@@ -18,6 +18,7 @@ import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import com.gtceu.calcboard.ClientGui.Theme;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.id;
 public final class ClientRender {
     private ClientRender() {}
 
@@ -90,7 +91,7 @@ public final class ClientRender {
         private float renderNodeWidgets(GuiGraphics graphics, ClientGuiScreen screen, List<ClientGuiCard> nodeWidgets, double canvasMouseX, double canvasMouseY, double screenLeft, double screenRight, double screenTop, double screenBottom, float partialTicks) {
             if (nodeWidgets == null || nodeWidgets.isEmpty()) return 1.0f;
             CoreModelGraph graph = screen.getGraph();
-            List<ClientGuiCard> deferredSelected = new ArrayList<>();
+            var deferredSelected = new ArrayList<ClientGuiCard>();
             for (int i = 0; i < nodeWidgets.size(); i++) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 String id = widget.node.id;
@@ -178,10 +179,10 @@ public final class ClientRender {
         }
 
         Collection<Wires.Wire> queryCandidates(double mouseX, double mouseY, double radius) {
-            Set<Wires.Wire> candidates = new LinkedHashSet<>();
+            var candidates = new LinkedHashSet<Wires.Wire>();
             for (int cx = cell(mouseX - radius); cx <= cell(mouseX + radius); cx++) {
                 for (int cy = cell(mouseY - radius); cy <= cell(mouseY + radius); cy++) {
-                    List<Wires.Wire> list = grid.get(key(cx, cy));
+                    var list = grid.get(key(cx, cy));
                     if (list != null) { candidates.addAll(list); }
                 }
             }
@@ -218,7 +219,7 @@ public final class ClientRender {
                         if (INT_CIRCUIT_STACK_METHOD.invoke(null, (int) c) instanceof ItemStack is && !is.isEmpty()) { return is; }
                     } catch (Throwable ignored) {}
                 }
-                var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("gtceu:programmed_circuit"));
+                var item = ForgeRegistries.ITEMS.getValue(id("gtceu:programmed_circuit"));
                 if (item == null || item == Items.AIR) { item = Items.REPEATER; }
                 ItemStack stack = new ItemStack(item);
                 stack.getOrCreateTag().putInt("Configuration", c);
@@ -300,7 +301,7 @@ public final class ClientRender {
             var fluid = ForgeRegistries.FLUIDS.getValue(id);
             if (fluid != null && fluid != Fluids.EMPTY) { return fluid; }
             for (String ns : new String[]{"gtceu", "start_core", "gtceu_start"}) {
-                var alt = ForgeRegistries.FLUIDS.getValue(ResourceLocation.tryParse(ns + ":" + id.getPath()));
+                var alt = ForgeRegistries.FLUIDS.getValue(id(ns + ":" + id.getPath()));
                 if (alt != null && alt != Fluids.EMPTY) { return alt; }
             }
             return null;
@@ -519,7 +520,7 @@ public final class ClientRender {
 
         public static void renderCentralLoadingCard(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, boolean anyModalOpen, ClientGuiWidgets.FavoritesDock favoritesDockWidget) {
             if (anyModalOpen) return;
-            List<LoadingTask> tasks = new ArrayList<>();
+            var tasks = new ArrayList<LoadingTask>();
             String recipesTitle = Component.translatable("gui.gtcalcboard.status.task_recipes").getString();
             String inProgress = Component.translatable("gui.gtcalcboard.status.in_progress").getString();
             if (ClientSearch.Cache.IS_CACHING) {
@@ -650,8 +651,8 @@ public final class ClientRender {
         private static float thicknessFor(double rate, double max) { return max <= 0 ? 1.5f : 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max))); }
 
         private void rebuild(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets) {
-            List<Resolved> all = new ArrayList<>();
-            Map<String, Integer> wiresPerOutput = new HashMap<>();
+            var all = new ArrayList<Resolved>();
+            var wiresPerOutput = new HashMap<String, Integer>();
             double maxItem = 0, maxFluid = 0;
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
@@ -893,7 +894,7 @@ public final class ClientRender {
             Integer[] order = new Integer[ends.size()];
             for (int i = 0; i < order.length; i++) order[i] = i;
             Arrays.sort(order, Comparator.comparingDouble(i -> ends.get(i).x1() + ends.get(i).x2()));
-            List<Integer> placed = new ArrayList<>();
+            var placed = new ArrayList<Integer>();
             for (int i : order) {
                 var e = ends.get(i);
                 float a = e.x1() + STUB * e.fromDirX(), b = e.x2() + STUB * e.toDirX();
@@ -1066,8 +1067,8 @@ public final class ClientRender {
             BufferBuilder buffer = beginQuads(graphics);
             long now = System.currentTimeMillis();
             int count = Math.min(wires.size(), 80);
-            List<float[]> badgePositions = new ArrayList<>();
-            List<String> badgeTexts = new ArrayList<>();
+            var badgePositions = new ArrayList<float[]>();
+            var badgeTexts = new ArrayList<String>();
             for (int w = 0; w < count; w++) {
                 Wires.Wire wire = wires.get(w);
                 float ratio = wire.sat(), fromEff = wire.fromEff(), badgeCode = wire.badgeCode();

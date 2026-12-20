@@ -309,14 +309,14 @@ public final class ClientGuiCanvas {
             if (Screen.hasAltDown()) { mode = CoreSolverBalance.Mode.FRACTIONAL; }
             else if (Screen.hasShiftDown()) { mode = CoreSolverBalance.Mode.HARMONIZED; }
             else { mode = CoreStorage.getInstance().isBalanceFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL; }
-            Map<String, Double> oldCounts = machineCounts(graph.getNodes());
+            var oldCounts = machineCounts(graph.getNodes());
             int changed = CoreSolverBalance.Group.balanceGroup(graph, box, mode);
             if (changed <= 0) {
                 ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.group_auto_ratio_empty"));
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.8F);
                 return true;
             }
-            List<CoreHistory.Command> subCmds = machineCountChanges(graph.getNodes(), oldCounts);
+            var subCmds = machineCountChanges(graph.getNodes(), oldCounts);
             if (!subCmds.isEmpty()) {
                 String modeTag = switch (mode) {
                     case FRACTIONAL -> " (exact)";
@@ -350,13 +350,13 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
             if (box.isCompoundBox) {
-                List<CoreModelNode> siblings = graph.findCompoundSiblingNodes(box.compoundGroupId);
+                var siblings = graph.findCompoundSiblingNodes(box.compoundGroupId);
                 Set<String> siblingIds = new HashSet<>();
                 for (CoreModelNode s : siblings) siblingIds.add(s.id);
-                List<CoreModelGraph.ConnectionEdge> removedEdges = new ArrayList<>();
+                var removedEdges = new ArrayList<CoreModelGraph.ConnectionEdge>();
                 for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) { if (siblingIds.contains(e.fromNodeId()) || siblingIds.contains(e.toNodeId())) removedEdges.add(e); }
                 graph.deleteCompoundGroup(box.compoundGroupId);
-                List<CoreHistory.Command> cmds = new ArrayList<>();
+                var cmds = new ArrayList<CoreHistory.Command>();
                 if (!siblings.isEmpty() || !removedEdges.isEmpty()) { cmds.add(new CoreHistory.RemoveNodes(siblings, removedEdges, "Delete compound " + box.title)); }
                 cmds.add(new CoreHistory.RemoveBoxes(List.of(box), "Delete compound frame"));
                 screen.recordCommand(new CoreHistory.Compound(cmds, "Delete " + box.title));
@@ -562,10 +562,10 @@ public final class ClientGuiCanvas {
     private static void recordMove(ClientGuiScreen screen, Map<String, double[]> starts) {
         CoreModelGraph graph = screen.getGraph();
         if (graph == null || starts.isEmpty()) return;
-        Map<String, double[]> nodeDeltas = new HashMap<>();
-        Map<String, double[]> noteDeltas = new HashMap<>();
-        Map<String, double[]> boxDeltas = new HashMap<>();
-        for (Map.Entry<String, double[]> entry : starts.entrySet()) {
+        var nodeDeltas = new HashMap<String, double[]>();
+        var noteDeltas = new HashMap<String, double[]>();
+        var boxDeltas = new HashMap<String, double[]>();
+        for (var entry : starts.entrySet()) {
             String id = entry.getKey();
             double[] orig = entry.getValue();
             CoreModelNode n = graph.findNodeById(id);
@@ -903,14 +903,14 @@ public final class ClientGuiCanvas {
     }
 
     private static Map<String, Double> machineCounts(List<CoreModelNode> nodes) {
-        Map<String, Double> counts = new HashMap<>();
+        var counts = new HashMap<String, Double>();
         for (CoreModelNode n : nodes) counts.put(n.id, n.getMachineCount());
         return counts;
     }
 
     /** One undo step per machine whose count moved since {@code oldCounts} was taken. */
     private static List<CoreHistory.Command> machineCountChanges(List<CoreModelNode> nodes, Map<String, Double> oldCounts) {
-        List<CoreHistory.Command> subCmds = new ArrayList<>();
+        var subCmds = new ArrayList<CoreHistory.Command>();
         for (CoreModelNode n : nodes) {
             double oldC = oldCounts.getOrDefault(n.id, 1.0);
             double newC = n.getMachineCount();

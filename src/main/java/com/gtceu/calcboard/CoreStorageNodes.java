@@ -57,7 +57,7 @@ public final class CoreStorageNodes {
         if (recipeTier == null) recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) baseEUt);
         CoreModelNode node = createNode(id, name, baseDuration, baseEUt, recipeTier, tag);
         if (node == null) return null;
-        if (tag.contains("hasCustomName")) node.hasCustomName = tag.getBoolean("hasCustomName");
+        node.hasCustomName = tag.getBoolean("hasCustomName");
         if (tag.contains("properties", Tag.TAG_COMPOUND)) { node.properties.deserializeNBT(tag.getCompound("properties")); }
         else if (tag.contains("threadingJson")) {
             CompoundTag legacyProps = new CompoundTag();
@@ -65,10 +65,10 @@ public final class CoreStorageNodes {
             node.properties.deserializeNBT(legacyProps);
         }
         restoreLegacyHardwareProperties(node, tag);
-        if (tag.contains("isBaseNode")) node.isBaseNode = tag.getBoolean("isBaseNode");
+        node.isBaseNode = tag.getBoolean("isBaseNode");
         if (tag.contains("cardWidth")) node.setCardWidth(tag.getInt("cardWidth"));
         if (tag.contains("cardHeight")) node.setCardHeight(tag.getInt("cardHeight"));
-        if (tag.contains("isFlipped")) node.isFlipped = tag.getBoolean("isFlipped");
+        node.isFlipped = tag.getBoolean("isFlipped");
         node.posX = tag.getDouble("posX");
         node.posY = tag.getDouble("posY");
         readStacks(tag, "inputs", node.inputs);
@@ -155,7 +155,7 @@ public final class CoreStorageNodes {
         CoreMods.PortProjection provider = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
         if (provider == null) provider = CoreMods.getAdapterForNode(node);
         List<CoreModelRecipe.Stack> coreInputs = provider != null ? provider.sanitizeLegacyCoreInputs(node, node.inputs) : new ArrayList<>(node.inputs);
-        List<CoreModelRecipe.Stack> coreOutputs = new ArrayList<>();
+        var coreOutputs = new ArrayList<CoreModelRecipe.Stack>();
         for (CoreModelRecipe.Stack out : node.outputs) coreOutputs.add(out.copy());
         node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), coreInputs, coreOutputs));
     }
@@ -185,15 +185,15 @@ public final class CoreStorageNodes {
             for (CoreModelNode n : graph.getNodes()) {
                 if (selectedNodeIds.contains(n.id) && n.isCompoundNode()) { for (CoreModelNode sib : graph.findCompoundSiblingNodes(n.getCompoundGroupId())) nodeIds.add(sib.id); }
             }
-            List<CoreModelNode> nodes = graph.getNodes().stream().filter(n -> nodeIds.contains(n.id)).toList();
-            List<CoreModelBox.Note> notes = graph.getStickyNotes().stream().filter(n -> selectedNoteIds.contains(n.id)).toList();
+            var nodes = graph.getNodes().stream().filter(n -> nodeIds.contains(n.id)).toList();
+            var notes = graph.getStickyNotes().stream().filter(n -> selectedNoteIds.contains(n.id)).toList();
             Set<String> boxIds = new HashSet<>(selectedBoxIds);
             for (CoreModelNode n : nodes) {
                 if (!n.isCompoundNode()) continue;
                 CoreModelBox compoundBox = graph.findCompoundBox(n.getCompoundGroupId());
                 if (compoundBox != null) boxIds.add(compoundBox.id);
             }
-            List<CoreModelBox> boxes = graph.getBoxes().stream().filter(f -> boxIds.contains(f.id)).toList();
+            var boxes = graph.getBoxes().stream().filter(f -> boxIds.contains(f.id)).toList();
             int count = nodes.size() + notes.size() + boxes.size();
             if (count == 0) {
                 clipboardData = null;
@@ -221,15 +221,15 @@ public final class CoreStorageNodes {
             ListTag noteList = clipboardData.getList("notes", Tag.TAG_COMPOUND);
             ListTag boxList = clipboardData.getList("frames", Tag.TAG_COMPOUND);
             ListTag edgeList = clipboardData.getList("connections", Tag.TAG_COMPOUND);
-            Map<String, CoreModelNode> idMap = new HashMap<>();
-            List<CoreModelNode> newNodes = new ArrayList<>();
-            List<CoreModelBox.Note> newNotes = new ArrayList<>();
-            List<CoreModelBox> newBoxes = new ArrayList<>();
+            var idMap = new HashMap<String, CoreModelNode>();
+            var newNodes = new ArrayList<CoreModelNode>();
+            var newNotes = new ArrayList<CoreModelBox.Note>();
+            var newBoxes = new ArrayList<CoreModelBox>();
             // Pasted compound machines get a new group, keeping their master layer.
-            Map<String, String> compoundGroupRemap = new HashMap<>();
-            Map<String, String> compoundMasterRemap = new HashMap<>();
+            var compoundGroupRemap = new HashMap<String, String>();
+            var compoundMasterRemap = new HashMap<String, String>();
             // Pasted shared machines share a new machine of their own.
-            Map<String, String> sharedGroupRemap = new HashMap<>();
+            var sharedGroupRemap = new HashMap<String, String>();
             for (int i = 0; i < nodeList.size(); i++) {
                 CoreModelNode origNode = CoreModelNode.deserializeNBT(nodeList.getCompound(i));
                 if (origNode == null) continue;
@@ -274,7 +274,7 @@ public final class CoreStorageNodes {
                 newBoxes.add(newBox);
                 graph.addBox(newBox);
             }
-            List<CoreModelGraph.ConnectionEdge> newEdges = new ArrayList<>();
+            var newEdges = new ArrayList<CoreModelGraph.ConnectionEdge>();
             for (int i = 0; i < edgeList.size(); i++) {
                 CoreModelGraph.ConnectionEdge orig = CoreModelGraph.ConnectionEdge.deserializeNBT(edgeList.getCompound(i));
                 CoreModelNode newFrom = idMap.get(orig.fromNodeId());

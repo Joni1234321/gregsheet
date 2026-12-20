@@ -154,7 +154,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         if (node == null) return;
         addonCatalogView.invalidateCache();
         // Keep the selected category only if this machine offers it
-        List<CoreCatalogAddon.Category> validCats = addonCatalogView.categories(node);
+        var validCats = addonCatalogView.categories(node);
         if (selectedCategory != null && !validCats.contains(selectedCategory)) {
             selectedCategory = getDefaultCategoryForNode(node);
             if (selectedCategory != null && !validCats.contains(selectedCategory)) selectedCategory = null;
@@ -304,7 +304,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         int titleW = presetX - x - 14;
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, titleW), x + 8, y + 7, Theme.TEXT);
         if (k.hover(x + 8, y + 4, titleW, 16)) {
-            List<Component> tt = new ArrayList<>(List.of(line(Theme.TEXT, text("gui.gtcalcboard.config_dialog_title", node.name))));
+            var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, text("gui.gtcalcboard.config_dialog_title", node.name))));
             CoreModelGraph graph = parent.getGraph();
             if (!node.role.isOperational(graph)) {
                 tt.add(line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.node_warning.inactive")));
@@ -316,7 +316,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     private static List<Component> presetTooltip(ResourceLocation catId, boolean hasPreset) {
         String[] keys = hasPreset ? new String[]{"tooltip_update", "tooltip_reapply", "tooltip_clear"} : new String[]{"tooltip_set_desc", "tooltip_click_save"};
-        List<Component> tt = new ArrayList<>(List.of(line(Theme.TEXT, text(hasPreset ? "gui.gtcalcboard.config.preset.tooltip_active_title" : "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", String.valueOf(catId)))));
+        var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, text(hasPreset ? "gui.gtcalcboard.config.preset.tooltip_active_title" : "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", String.valueOf(catId)))));
         for (String key : keys) tt.add(line(Theme.MUTED, text("gui.gtcalcboard.config.preset." + key)));
         return tt;
     }
@@ -347,7 +347,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     static String addonBadge(CoreModelNode node, CoreCatalogAddon addon) {
         String badge = CoreMods.getAdapterForNode(node).formatAddonBadge(node, addon);
         if (!badge.isEmpty()) return ChatFormatting.stripFormatting(badge);
-        List<String> parts = new ArrayList<>();
+        var parts = new ArrayList<String>();
         if (addon.parallelMultiplier > 1) parts.add(text("gui.gtcalcboard.addon.badge.parallel", addon.parallelMultiplier));
         if (addon.durationMultiplier != 1.0) parts.add(text("gui.gtcalcboard.addon.badge.time", CoreUtil.Numbers.formatMultiplier(addon.durationMultiplier)));
         if (addon.eutMultiplier != 1.0) parts.add(text("gui.gtcalcboard.addon.badge.power", CoreUtil.Numbers.formatMultiplier(addon.eutMultiplier)));
@@ -532,7 +532,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         private void populateEntries() {
             allEntries.clear();
-            Set<ResourceLocation> wsSet = new LinkedHashSet<>(CoreModelNodeLogic.Workstations.getMultiblockWorkstations(node));
+            var wsSet = new LinkedHashSet<ResourceLocation>(CoreModelNodeLogic.Workstations.getMultiblockWorkstations(node));
             boolean multiblockOnly = CoreModelNodeLogic.Workstations.isMultiblockOnly(node);
             for (ResourceLocation ws : node.getAvailableWorkstations()) { if (ws != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(ws))) wsSet.add(ws); }
             ResourceLocation currentIcon = node.getMachineIcon();
@@ -581,8 +581,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             boolean rotor = CoreCatalogMultiblocks.supportsTurbineRotor(ws, null), current = ws.equals(currentIcon);
             int helix = CoreCatalogMultiblocks.getMaxHelixCount(ws), parallel = CoreCatalogMultiblocks.getDefaultParallel(ws);
             CoreModelTypes.Voltage tier = extractTier(ws);
-            List<MachineBadge> b = new ArrayList<>();
-            List<Component> t = new ArrayList<>(List.of(line(Theme.TEXT, name), line(Theme.FAINT, ws.toString())));
+            var b = new ArrayList<MachineBadge>();
+            var t = new ArrayList<Component>(List.of(line(Theme.TEXT, name), line(Theme.FAINT, ws.toString())));
             if (multi) b.add(new MachineBadge(text("gui.gtcalcboard.multiblock_badge"), Theme.MODULE));
             else if (steam) b.add(new MachineBadge(text("gui.gtcalcboard.steam_badge"), Theme.MUTED));
             else if (tier != null) b.add(new MachineBadge(tier.name, 0, tier));
@@ -644,7 +644,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                 k.g.renderOutline(listX + 1, rowY - 1, listW - 8, ROW_HEIGHT, Theme.alpha(border, 119));
             }
             if (!e.itemStack().isEmpty()) k.g.renderItem(e.itemStack(), listX + 6, rowY + 3);
-            List<MachineBadge> badges = e.badges();
+            var badges = e.badges();
             int badgesW = 0;
             for (MachineBadge b : badges) badgesW += b.width() + 3;
             k.text(ClientDialogAddons.ellipsize(k.font, e.displayName(), listW - 46 - badgesW), listX + 26, rowY + 7, e.isCurrent() ? Theme.POWER : hov ? Theme.TEXT : Theme.MUTED);

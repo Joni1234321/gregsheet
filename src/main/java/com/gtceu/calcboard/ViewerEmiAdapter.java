@@ -16,17 +16,8 @@ import java.lang.reflect.Field;
 import java.util.*;
 /** Created by {@link Viewer} only when EMI is loaded. */
 public class ViewerEmiAdapter implements Viewer.Adapter {
-    private static final Field SEARCH_IS_FOCUSED_FIELD = privateField("dev.emi.emi.screen.widget.EmiSearchWidget", "isFocused");
-    private static final Field SEARCH_HIGHLIGHT_FIELD = privateField("dev.emi.emi.screen.widget.EmiSearchWidget", "highlight");
-
-    private static Field privateField(String className, String name) {
-        try {
-            Field f = Class.forName(className).getDeclaredField(name);
-            f.setAccessible(true);
-            return f;
-        } catch (Throwable ignored) { return null; }
-    }
-
+    private static final Field SEARCH_IS_FOCUSED_FIELD = CoreUtil.Reflect.field(CoreUtil.Reflect.cls("dev.emi.emi.screen.widget.EmiSearchWidget"), "isFocused");
+    private static final Field SEARCH_HIGHLIGHT_FIELD = CoreUtil.Reflect.field(CoreUtil.Reflect.cls("dev.emi.emi.screen.widget.EmiSearchWidget"), "highlight");
     @Override public String getViewerId() { return "emi"; }
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
@@ -40,7 +31,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
 
     @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
         try {
-            List<EmiRecipe> recipes = bakedRecipes();
+            var recipes = bakedRecipes();
             if (recipes.isEmpty()) return CoreModelRecipe.Fingerprint.EMPTY;
             long hash = 1125899906842597L;
             for (EmiRecipe r : recipes) { if (r != null && r.getId() != null) hash = hash * 31L + r.getId().hashCode(); }
@@ -50,8 +41,8 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
 
     @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
         try {
-            List<EmiRecipe> recipes = bakedRecipes();
-            List<CoreModelRecipe.Searchable> list = new ArrayList<>(recipes.size());
+            var recipes = bakedRecipes();
+            var list = new ArrayList<CoreModelRecipe.Searchable>(recipes.size());
             for (EmiRecipe r : recipes) {
                 try {
                     CoreModelRecipe.Searchable sr = ClientSearch.buildIndex(r);
@@ -84,7 +75,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
 
     /** Recipes favourited in EMI, plus every recipe making a favourited stack. */
     @Override public Set<ResourceLocation> getFavoriteRecipeIds() {
-        Set<ResourceLocation> ids = new HashSet<>();
+        var ids = new HashSet<ResourceLocation>();
         try {
             var rm = EmiApi.getRecipeManager();
             for (var favs : Arrays.asList(EmiFavorites.favorites, EmiFavorites.favoriteSidebar)) {
@@ -144,7 +135,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
 
     @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         if (viewerRecipe instanceof EmiRecipe r) {
-            List<EmiStack> inputs = r.getInputs().stream().filter(in -> !in.isEmpty() && !in.getEmiStacks().isEmpty()).map(in -> in.getEmiStacks().get(0)).toList();
+            var inputs = r.getInputs().stream().filter(in -> !in.isEmpty() && !in.getEmiStacks().isEmpty()).map(in -> in.getEmiStacks().get(0)).toList();
             return Viewer.renderRowIcon(graphics, font, listX, rowY, inputs, false, r.getOutputs(), s -> (matchedOutputId != null && matchedOutputId.equals(s.getId())) || (matchedOutputName != null && s.getName() != null && matchedOutputName.equalsIgnoreCase(s.getName().getString())), (s, x) -> s.render(graphics, x, rowY + 8, 0));
         }
         if (viewerRecipe instanceof CoreModelNode rn) { return Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName); }
@@ -170,7 +161,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
                     EmiStack stack = EmiStack.of(is, 1);
                     EmiRecipe rec = BoM.getRecipe(stack);
                     if (rec == null && recipeManager != null) {
-                        List<EmiRecipe> recs = recipeManager.getRecipesByOutput(stack);
+                        var recs = recipeManager.getRecipesByOutput(stack);
                         if (recs != null && !recs.isEmpty()) rec = recs.get(0);
                     }
                     if (rec != null) BoM.tree.addResolution(stack, rec);

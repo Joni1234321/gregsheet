@@ -15,6 +15,7 @@ import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.or;
 public final class ClientDialogDetails {
     private static final int PW = ClientGuiWidgets.DetailsPanel.PANEL_WIDTH;
     private static final int CONTENT_W = PW - 16;
@@ -154,7 +155,7 @@ public final class ClientDialogDetails {
             k.text(tr("page_settings.target_voltage"), x, y, Theme.MUTED);
             y += 12;
             // The first chip is "Auto" (no default tier), then every voltage tier.
-            List<CoreModelTypes.Voltage> tiers = new ArrayList<>();
+            var tiers = new ArrayList<CoreModelTypes.Voltage>();
             tiers.add(null);
             for (int i = 0; i < 15; i++) tiers.add(CoreModelTypes.Voltage.getByIndex(i));
             CoreModelTypes.Voltage currentTier = page.defaultVoltageTier;
@@ -403,7 +404,7 @@ public final class ClientDialogDetails {
                 if (node.isTurbine()) {
                     if (!node.isMultiblock()) { return List.of(CoreModelTypes.Voltage.LV, CoreModelTypes.Voltage.MV, CoreModelTypes.Voltage.HV); }
                     CoreModelTypes.Voltage baseTier = CompatGregtechTurbines.getTurbineBaseTier(node);
-                    return tierRange(node, (baseTier != null ? baseTier : CoreModelTypes.Voltage.EV).ordinal());
+                    return tierRange(node, or(baseTier, CoreModelTypes.Voltage.EV).ordinal());
                 }
                 int minIdx = node.getRecipeTier() != null ? node.getRecipeTier().ordinal() : CoreModelTypes.Voltage.LV.ordinal();
                 if (node.isGenerator() && node.isMultiblock()) { minIdx = CoreModelTypes.Voltage.LV.ordinal(); }
@@ -430,7 +431,7 @@ public final class ClientDialogDetails {
                     minIdx = Math.min(minIdx, node.getTargetTier().ordinal());
                     maxIdx = Math.max(maxIdx, node.getTargetTier().ordinal());
                 }
-                List<CoreModelTypes.Voltage> list = new ArrayList<>();
+                var list = new ArrayList<CoreModelTypes.Voltage>();
                 for (int i = minIdx; i <= maxIdx; i++) { list.add(CoreModelTypes.Voltage.getByIndex(i)); }
                 return list;
             }
@@ -479,7 +480,7 @@ public final class ClientDialogDetails {
                 int color = hatch != null ? Theme.POWER : Theme.PROBLEM;
                 k.box(x, y + 12, w, 20, Theme.CARD, color);
                 k.text(k.font.plainSubstrByWidth(banner, w - 8), x + 6, y + 18, color);
-                List<CoreModelTypes.Voltage> tiers = detailsTiers(node);
+                var tiers = detailsTiers(node);
                 CoreModelTypes.Voltage current = hatch != null ? hatch.tier : null;
                 int i = tierGrid(k, tiers, x, y + 36, w, current, t -> {
                     if (t != current && CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, t)) {
@@ -620,7 +621,7 @@ public final class ClientDialogDetails {
             /** The recipes this one takes turns with in one machine, how busy that machine is, and Unshare. */
             private Component shared(Kit k, int x, int y, int w) {
                 CoreModelGraph graph = screen.getGraph();
-                List<CoreModelNode> group = graph.sharedGroup(node);
+                var group = graph.sharedGroup(node);
                 double busy = graph.sharedBusy(group);
                 k.text(tr("inspector.shared", group.size()), x, y, Theme.TEXT);
                 k.text(tr("inspector.shared_busy", CoreModelGraph.machinesToBuild(busy), String.format(Locale.ROOT, "%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)), x, y + 11, Theme.MUTED);

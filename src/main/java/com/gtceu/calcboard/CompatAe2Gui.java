@@ -26,14 +26,6 @@ import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 public final class CompatAe2Gui {
     private CompatAe2Gui() {}
 
-    static Class<?> resolveClass(String... candidates) {
-        for (String candidate : candidates) {
-            try { return Class.forName(candidate); } catch (Throwable ignored) {
-            }
-        }
-        return null;
-    }
-
     private static void playClick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.6f, 1.0f);
@@ -43,7 +35,7 @@ public final class CompatAe2Gui {
     public static class CraftConfirm {
         /** Holds the link to the slowest step's page, as drawn last frame. */
         private static final Kit kit = new Kit();
-        private static final Class<?> craftConfirmScreenClass = resolveClass("appeng.client.gui.me.crafting.CraftConfirmScreen", "appeng.client.gui.me.CraftConfirmScreen");
+        private static final Class<?> craftConfirmScreenClass = CoreUtil.Reflect.cls("appeng.client.gui.me.crafting.CraftConfirmScreen", "appeng.client.gui.me.CraftConfirmScreen");
         private static Method getPlanMethod;
         private static Method getEntriesMethod;
         private static Method getCpuCoProcessorsMethod;
@@ -53,22 +45,18 @@ public final class CompatAe2Gui {
         private static CompatAe2.PlanResult cachedPlanResult;
 
         static {
-            Class<?> menuClass = resolveClass("appeng.menu.me.crafting.CraftConfirmMenu");
+            Class<?> menuClass = CoreUtil.Reflect.cls("appeng.menu.me.crafting.CraftConfirmMenu");
             if (menuClass != null) {
-                getCpuCoProcessorsMethod = resolveMethod(menuClass, "getCpuCoProcessors");
-                getPlanMethod = resolveMethod(menuClass, "getPlan");
+                getCpuCoProcessorsMethod = CoreUtil.Reflect.method(menuClass, "getCpuCoProcessors");
+                getPlanMethod = CoreUtil.Reflect.method(menuClass, "getPlan");
             }
-            Class<?> planSummaryClass = resolveClass("appeng.menu.me.crafting.CraftingPlanSummary");
-            if (planSummaryClass != null) { getEntriesMethod = resolveMethod(planSummaryClass, "getEntries"); }
-            Class<?> entryClass = resolveClass("appeng.menu.me.crafting.CraftingPlanSummaryEntry");
+            Class<?> planSummaryClass = CoreUtil.Reflect.cls("appeng.menu.me.crafting.CraftingPlanSummary");
+            if (planSummaryClass != null) { getEntriesMethod = CoreUtil.Reflect.method(planSummaryClass, "getEntries"); }
+            Class<?> entryClass = CoreUtil.Reflect.cls("appeng.menu.me.crafting.CraftingPlanSummaryEntry");
             if (entryClass != null) {
-                getCraftAmountMethod = resolveMethod(entryClass, "getCraftAmount");
-                getWhatMethod = resolveMethod(entryClass, "getWhat");
+                getCraftAmountMethod = CoreUtil.Reflect.method(entryClass, "getCraftAmount");
+                getWhatMethod = CoreUtil.Reflect.method(entryClass, "getWhat");
             }
-        }
-
-        private static Method resolveMethod(Class<?> targetClass, String name) {
-            try { return targetClass.getMethod(name); } catch (Throwable ignored) { return null; }
         }
 
         private static boolean isCraftConfirmScreen(Screen screen) { return craftConfirmScreenClass != null && craftConfirmScreenClass.isInstance(screen); }
@@ -76,7 +64,7 @@ public final class CompatAe2Gui {
         @SubscribeEvent
         public static void onScreenRender(ScreenEvent.Render.Post event) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !isCraftConfirmScreen(event.getScreen())) return;
-            AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) event.getScreen();
+            var screen = (AbstractContainerScreen<?>) event.getScreen();
             CompatAe2.PlanResult eta = evaluateFromMenu(screen.getMenu());
             Kit k = kit.begin(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
             if (eta != null && eta.totalDurationTicks() > 0) renderEtaPanel(k, screen, eta);
@@ -93,7 +81,7 @@ public final class CompatAe2Gui {
             if (!CoreUtil.ModCompat.isAe2Loaded()) return;
             ItemStack stack = event.getItemStack();
             try { if (stack.isEmpty() || !PatternDetailsHelper.isEncodedPattern(stack)) return; } catch (Throwable ignored) { return; }
-            Optional<CoreStoragePages.Page> bound = CompatAe2.Patterns.getInstance().getDirectBoundPage(CompatAe2.PatternId.of(stack));
+            var bound = CompatAe2.Patterns.getInstance().getDirectBoundPage(CompatAe2.PatternId.of(stack));
             event.getToolTip().add(bound.isPresent() ? line(Theme.INPUT, text("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name)) : line(Theme.MUTED, text("gui.gtcalcboard.ae2.tooltip.create_hint")));
         }
 
@@ -109,7 +97,7 @@ public final class CompatAe2Gui {
                 int coProcessors = getCpuCoProcessorsMethod != null ? (int) getCpuCoProcessorsMethod.invoke(menu) : 0;
                 List<?> entries = (List<?>) getEntriesMethod.invoke(planSummary);
                 if (entries == null || entries.isEmpty()) return null;
-                Map<CompatAe2.PatternId, Long> patternCounts = new HashMap<>();
+                var patternCounts = new HashMap<CompatAe2.PatternId, Long>();
                 for (Object entry : entries) { if (entry != null) addEntry(entry, patternCounts); }
                 cachedPlanResult = CompatAe2.PlanEvaluator.evaluatePatternCounts(patternCounts, coProcessors);
                 return cachedPlanResult;
@@ -148,7 +136,7 @@ public final class CompatAe2Gui {
             if (linked > 0) k.textRight(linked + " " + text("gui.gtcalcboard.ae2.badge.linked_short"), x + w - 6, y + 4, Theme.MUTED);
             renderSlowestStep(k, x + 4, y + 13, w - 8, eta);
             if (k.hover(x, y, w, 12)) {
-                List<Component> lines = new ArrayList<>(List.of(line(Theme.TEXT, title)));
+                var lines = new ArrayList<Component>(List.of(line(Theme.TEXT, title)));
                 if (eta.coProcessors() > 0) lines.add(line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.coprocessors", eta.coProcessors())));
                 for (CompatAe2.PlanStep step : eta.steps()) {
                     boolean isLinked = isLinked(step.boundPageId());
@@ -180,14 +168,14 @@ public final class CompatAe2Gui {
 
     /** Shift+A on a pattern or in the Pattern Encoding Terminal opens its page, making one first if needed. */
     public static class PatternTerm {
-        private static final Class<?> patternTermScreenClass = resolveClass("appeng.client.gui.me.items.PatternEncodingTermScreen", "appeng.client.gui.me.PatternEncodingTermScreen");
+        private static final Class<?> patternTermScreenClass = CoreUtil.Reflect.cls("appeng.client.gui.me.items.PatternEncodingTermScreen", "appeng.client.gui.me.PatternEncodingTermScreen");
 
         public static boolean tryHandlePatternShortcut(Screen screen, double mouseX, double mouseY) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !(screen instanceof AbstractContainerScreen<?> containerScreen)) return false;
             Slot hoveredSlot = containerScreen.getSlotUnderMouse();
             if (hoveredSlot != null && hoveredSlot.hasItem() && PatternDetailsHelper.isEncodedPattern(hoveredSlot.getItem())) {
                 ItemStack stack = hoveredSlot.getItem();
-                Optional<CoreStoragePages.Page> existing = CompatAe2.Patterns.getInstance().getBoundPage(stack);
+                var existing = CompatAe2.Patterns.getInstance().getBoundPage(stack);
                 if (existing.isPresent()) {
                     switchToPage(existing.get(), screen);
                     return true;
@@ -200,7 +188,7 @@ public final class CompatAe2Gui {
             }
             if (!isPatternEncodingScreen(screen) || !(containerScreen.getMenu() instanceof PatternEncodingTermMenu termMenu)) return false;
             var pattern = CompatAe2.PageGenerator.readTerminal(termMenu);
-            Optional<CoreStoragePages.Page> existing = CompatAe2.Patterns.getInstance().getBoundPage(pattern.patternId());
+            var existing = CompatAe2.Patterns.getInstance().getBoundPage(pattern.patternId());
             if (existing.isPresent()) { switchToPage(existing.get(), screen); }
             else { openNewPage(CompatAe2.PageGenerator.createPage(pattern), screen); }
             return true;
@@ -234,7 +222,7 @@ public final class CompatAe2Gui {
             if (!(containerScreen.getMenu() instanceof PatternEncodingTermMenu termMenu)) return false;
             CoreCatalogParts.Summary remaining = summary.filterPrepared(preparedItemIds);
             if (remaining.aggregatedItems().isEmpty()) return false;
-            List<List<GenericStack>> inputs = new ArrayList<>();
+            var inputs = new ArrayList<List<GenericStack>>();
             for (CoreCatalogParts.Summary.BOMItemEntry item : remaining.aggregatedItems()) {
                 ItemStack stack = item.resolveItemStack();
                 if (!stack.isEmpty()) inputs.add(List.of(new GenericStack(AEItemKey.of(stack), item.totalAmount())));

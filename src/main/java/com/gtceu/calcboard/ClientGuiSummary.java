@@ -39,10 +39,10 @@ public class ClientGuiSummary {
     private record Problem(CoreModelNode node, CoreModelRecipe.Stack stack, int percent, List<Component> warnings) {}
 
     private static List<Problem> findProblems(CoreModelGraph graph) {
-        List<Problem> found = new ArrayList<>();
+        var found = new ArrayList<Problem>();
         for (CoreModelNode node : graph.getNodes()) {
             if (node.isJunction()) continue;
-            List<Component> warnings = node.getOperationalWarnings(graph);
+            var warnings = node.getOperationalWarnings(graph);
             if (!warnings.isEmpty() || !node.role.isOperational(graph)) found.add(new Problem(node, null, 0, warnings));
             for (int i = 0; i < node.inputs.size(); i++) {
                 float got = ClientRender.Wires.calculateSaturationRatio(graph, node, i);
@@ -377,7 +377,7 @@ public class ClientGuiSummary {
             area.graphics().drawString(area.font(), Component.translatable(emptyKey).getString(), area.x() + 18, curY + 2, Theme.FAINT, false);
             curY += 14;
         }
-        for (Map.Entry<CoreModelRecipe.Stack, Double> entry : stacks.entrySet()) {
+        for (var entry : stacks.entrySet()) {
             if (area.shows(curY)) { renderSummaryRow(area, key, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, isInput); }
             curY += 18;
         }
@@ -415,7 +415,7 @@ public class ClientGuiSummary {
         curY = renderSectionHeader(area, curY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount(), power);
         if (foldedSections.contains("machines")) return curY;
         Font font = area.font();
-        for (Map.Entry<String, Integer> entry : summary.machineBreakdown().entrySet()) {
+        for (var entry : summary.machineBreakdown().entrySet()) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 12)) {
                     hoveredMachineName = entry.getKey();

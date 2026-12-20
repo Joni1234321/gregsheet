@@ -9,6 +9,9 @@ import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 public final class CompatGregtechMachines {
     private CompatGregtechMachines() {}
     private static boolean isSteamMode(CoreModelNode node) { return node.getSteamMode().isSteam(); }
@@ -210,7 +213,7 @@ public final class CompatGregtechMachines {
             // Preferences in order: named after the recipe category, a "large_" machine, a plain base machine, then any multiblock.
             ResourceLocation catId = node.getRecipeCategoryId();
             List<Predicate<ResourceLocation>> preferences = List.of(ws -> catId != null && CoreCatalogMultiblocks.isMultiblock(ws) && ws.getPath().equalsIgnoreCase(catId.getPath()), ws -> CoreCatalogMultiblocks.isMultiblock(ws) && lowerPath(ws).startsWith("large_"), ws -> isBaseMultiblockWithoutUpgradeTraits(ws) && !isUpgradeVariantPrefix(lowerPath(ws)), WorkstationSelector::isBaseMultiblockWithoutUpgradeTraits, ws -> CoreCatalogMultiblocks.isMultiblock(ws) && !isUpgradeVariantPrefix(lowerPath(ws)) && !lowerPath(ws).startsWith("advanced_"), CoreCatalogMultiblocks::isMultiblock);
-            for (Predicate<ResourceLocation> preference : preferences) {
+            for (var preference : preferences) {
                 for (ResourceLocation ws : availableWorkstations) { if (preference.test(ws)) return ws; }
             }
             return null;
@@ -476,7 +479,7 @@ public final class CompatGregtechMachines {
 
         private static boolean isNodeRecipeGenerator(CoreModelNode node) {
             ResourceLocation catId = node.getRecipeCategoryId();
-            return CoreCatalogMultiblocks.isTurbineRecipeCategory(catId) || CompatGregtechCombustion.COMBUSTION_GENERATOR.equals(catId) || ResourceLocation.tryParse("gtceu:combustion_generator_fuels").equals(catId);
+            return CoreCatalogMultiblocks.isTurbineRecipeCategory(catId) || CompatGregtechCombustion.COMBUSTION_GENERATOR.equals(catId) || id("gtceu:combustion_generator_fuels").equals(catId);
         }
 
         public static void onSteamModeChanged(CoreModelNode node, CoreModelTypes.SteamMode oldMode, CoreModelTypes.SteamMode newMode) {
@@ -486,7 +489,7 @@ public final class CompatGregtechMachines {
                     CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                     boolean low = newMode == CoreModelTypes.SteamMode.LOW_PRESSURE;
                     ResourceLocation icon = low ? cap.lowPressureWorkstation() : cap.highPressureWorkstation();
-                    if (icon == null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(catId)) { icon = ResourceLocation.tryParse(low ? "gtceu:lp_steam_furnace" : "gtceu:hp_steam_furnace"); }
+                    if (icon == null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(catId)) { icon = id(low ? "gtceu:lp_steam_furnace" : "gtceu:hp_steam_furnace"); }
                     if (icon != null) node.setMachineIcon(icon);
                 }
             } else if (oldMode.isSteam() && !node.isMultiblock() && !CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon())) {
@@ -525,7 +528,7 @@ public final class CompatGregtechMachines {
 
         @SuppressWarnings("unchecked")
         private static Map<String, Voltage> fusionTokens(Object... tiersAndTokens) {
-            List<Map.Entry<String, Voltage>> entries = new ArrayList<>();
+            var entries = new ArrayList<Map.Entry<String, Voltage>>();
             Voltage tier = null;
             for (Object o : tiersAndTokens) {
                 if (o instanceof Voltage v) tier = v;
@@ -533,7 +536,7 @@ public final class CompatGregtechMachines {
             }
             // Longest first, so mk_ii and mk_iv are found before mk_i.
             entries.sort(Comparator.comparingInt(e -> -e.getKey().length()));
-            Map<String, Voltage> tokens = new LinkedHashMap<>();
+            var tokens = new LinkedHashMap<String, Voltage>();
             entries.forEach(e -> tokens.put(e.getKey(), e.getValue()));
             return tokens;
         }
@@ -546,21 +549,21 @@ public final class CompatGregtechMachines {
                 if (tier != null) return tier;
             }
             String path = icon.getPath().toLowerCase(Locale.ROOT);
-            if (path.contains("auxiliary") || path.contains("aux_booster") || path.contains("aux_fusion")) {
-                if (path.contains("mk3") || path.contains("mk_3") || path.contains("iii") || path.contains("aux3") || path.contains("aux_3") || path.contains("opv")) return Voltage.OpV;
-                if (path.contains("mk2") || path.contains("mk_2") || path.contains("ii") || path.contains("aux2") || path.contains("aux_2") || path.contains("uiv")) return Voltage.UIV;
+            if (has(path, "auxiliary", "aux_booster", "aux_fusion")) {
+                if (has(path, "mk3", "mk_3", "iii", "aux3", "aux_3", "opv")) return Voltage.OpV;
+                if (has(path, "mk2", "mk_2", "ii", "aux2", "aux_2", "uiv")) return Voltage.UIV;
                 return Voltage.UHV;
             }
             for (Voltage tier : TIERS_LONGEST_NAME_FIRST) {
                 String nameLower = tier.name().toLowerCase(Locale.ROOT);
                 if (path.startsWith(nameLower + "_") || path.contains("_" + nameLower + "_") || path.endsWith("_" + nameLower)) return tier;
             }
-            for (Map.Entry<String, Voltage> entry : FUSION_TIER_TOKEN_MAP.entrySet()) { if (path.contains(entry.getKey())) return entry.getValue(); }
+            for (var entry : FUSION_TIER_TOKEN_MAP.entrySet()) { if (path.contains(entry.getKey())) return entry.getValue(); }
             return CompatGregtechCombustion.START_MCF.equals(icon) ? Voltage.LuV : null;
         }
 
         public static List<ResourceLocation> getMultiblockWorkstations(CoreModelNode node) {
-            List<ResourceLocation> result = new ArrayList<>();
+            var result = new ArrayList<ResourceLocation>();
             for (ResourceLocation ws : node.getAvailableWorkstations()) { if (CoreCatalogMultiblocks.isMultiblock(ws)) addUnique(result, ws); }
             ResourceLocation catId = node.getRecipeCategoryId();
             if (catId != null) {
@@ -590,7 +593,7 @@ public final class CompatGregtechMachines {
         }
 
         public static List<ResourceLocation> deductMultiblocksFromGTRegistries(ResourceLocation catId) {
-            List<ResourceLocation> list = new ArrayList<>();
+            var list = new ArrayList<ResourceLocation>();
             Iterable<?> iterable = CompatGregtechReflection.getMachinesRegistryIterable();
             if (iterable == null) return list;
             for (Object machineDef : iterable) {
@@ -637,9 +640,9 @@ public final class CompatGregtechMachines {
                         break;
                     }
                 }
-                ResourceLocation cand = ResourceLocation.tryParse("gtceu:" + tierName + "_" + cPath);
+                ResourceLocation cand = id("gtceu:" + tierName + "_" + cPath);
                 var itemReg = net.minecraftforge.registries.ForgeRegistries.ITEMS;
-                boolean hasGtItems = itemReg != null && itemReg.containsKey(ResourceLocation.tryParse("gtceu:lv_macerator"));
+                boolean hasGtItems = itemReg != null && itemReg.containsKey(id("gtceu:lv_macerator"));
                 if (!hasGtItems || itemReg.containsKey(cand)) return cand;
             }
             return null;
@@ -662,7 +665,7 @@ public final class CompatGregtechMachines {
         public static ResourceLocation getRecipeCategoryIdForMachine(ResourceLocation machineId) {
             Object def = CompatGregtechReflection.getMachineDefinition(machineId);
             if (def == null) return null;
-            List<Object> recipeTypes = CompatGregtechReflection.getRecipeTypes(def);
+            var recipeTypes = CompatGregtechReflection.getRecipeTypes(def);
             return recipeTypes.isEmpty() ? null : CoreCatalogMultiblocks.extractRecipeTypeId(recipeTypes.get(0));
         }
 
@@ -707,7 +710,7 @@ public final class CompatGregtechMachines {
         }
 
         private static List<Object> extractRecipeTypes(Object def) {
-            List<Object> recipeTypesList = new ArrayList<>();
+            var recipeTypesList = new ArrayList<Object>();
             Object rTypes = Reflect.call(def, "getRecipeTypes");
             Iterable<?> types = rTypes instanceof Object[] arr ? Arrays.asList(arr) : rTypes instanceof Iterable<?> it ? it : List.of();
             for (Object rt : types) { if (rt != null) recipeTypesList.add(rt); }
@@ -740,7 +743,7 @@ public final class CompatGregtechMachines {
                 b.isTurbine = true;
                 Voltage turbineTier = CoreCatalogMultiblocks.getTurbineBaseTier(mId);
                 Double baseProduction = CoreCatalogMultiblocks.getTurbineBaseProduction(mId);
-                double turbineBaseEnergy = baseProduction != null ? baseProduction : 4096.0;
+                double turbineBaseEnergy = or(baseProduction, 4096.0);
                 if (turbineTier != null) b.turbineBaseTier = turbineTier;
                 if (turbineBaseEnergy > 0) b.turbineBaseProduction = turbineBaseEnergy;
             }
@@ -756,9 +759,9 @@ public final class CompatGregtechMachines {
         public static ResourceLocation getRelatedRecipeCategory(ResourceLocation catId) {
             String path = catId.getPath().toLowerCase(Locale.ROOT);
             String ns = catId.getNamespace();
-            if (path.equals("large_chemical_reactor") || path.equals("extreme_chemical_reactor") || path.equals("incomprehensible_chemical_reactor")) { return ResourceLocation.tryParse(ns + ":chemical_reactor"); }
-            if (path.startsWith("large_")) return ResourceLocation.tryParse(ns + ":" + path.substring(6));
-            return path.startsWith("mega_") ? ResourceLocation.tryParse(ns + ":" + path.substring(5)) : null;
+            if (path.equals("large_chemical_reactor") || path.equals("extreme_chemical_reactor") || path.equals("incomprehensible_chemical_reactor")) { return id(ns + ":chemical_reactor"); }
+            if (path.startsWith("large_")) return id(ns + ":" + path.substring(6));
+            return path.startsWith("mega_") ? id(ns + ":" + path.substring(5)) : null;
         }
 
         public static boolean isSteamDefinition(Object def, ResourceLocation id) {
@@ -771,14 +774,14 @@ public final class CompatGregtechMachines {
             if (CoreCatalogMultiblocks.isSteamMultiblock(id)) return true;
             if (Reflect.call(def, "isHighPressure") instanceof Boolean b) return b;
             String path = id.getPath().toLowerCase(Locale.ROOT);
-            if (path.startsWith("hp_steam_") || path.contains("_hp_") || path.contains("high_pressure") || path.startsWith("steam_")) return true;
-            return !(path.startsWith("lp_steam_") || path.contains("_lp_") || path.contains("low_pressure"));
+            if (path.startsWith("hp_steam_") || has(path, "_hp_", "high_pressure") || path.startsWith("steam_")) return true;
+            return !(path.startsWith("lp_steam_") || has(path, "_lp_", "low_pressure"));
         }
     }
 
     /** Whether a GTCEu machine overclocks perfectly by itself, read from its definition and recipe modifiers. */
     public static final class Overclock {
-        private static final ResourceLocation LCR_ID = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
+        private static final ResourceLocation LCR_ID = id("gtceu:large_chemical_reactor");
         private Overclock() {}
 
         public static boolean hasNativePerfectOverclock(ResourceLocation id, Object def) {
@@ -796,8 +799,8 @@ public final class CompatGregtechMachines {
 
         private static boolean saysPerfectOverclock(String text, String extraMarker) {
             String lower = text.toLowerCase(Locale.ROOT);
-            if (lower.contains("non_perfect") || lower.contains("nonperfect") || lower.contains("not_perfect") || lower.contains("imperfect") || lower.contains("ebf")) { return false; }
-            return lower.contains("perfect_overclock") || lower.contains("oc_perfect") || lower.contains(extraMarker);
+            if (has(lower, "non_perfect", "nonperfect", "not_perfect", "imperfect", "ebf")) { return false; }
+            return has(lower, "perfect_overclock", "oc_perfect") || lower.contains(extraMarker);
         }
 
         /** The modifier's class name, text and String/ResourceLocation fields, for modifiers without a registered name. */

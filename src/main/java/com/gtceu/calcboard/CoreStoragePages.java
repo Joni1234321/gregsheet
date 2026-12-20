@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.ItemStack;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** Manages pages, open tabs, folders, and page lifecycle events for the Calculator Board. */
 public class CoreStoragePages {
     /** Where deleted pages go. Deleting a page in here removes it for good. */
@@ -167,7 +168,7 @@ public class CoreStoragePages {
     }
 
     public boolean openPage(String pageId) {
-        Optional<Page> opt = getPage(pageId);
+        var opt = getPage(pageId);
         if (opt.isEmpty()) return false;
         Page page = opt.get();
         if (!page.isModuleSubPage()) openTab(page);
@@ -233,9 +234,7 @@ public class CoreStoragePages {
 
     private void fireFolder(CoreStorage.FolderListener.FolderAction action, String oldPath, String newPath) {
         var event = new CoreStorage.FolderListener.FolderChangeEvent(action, oldPath, newPath);
-        for (CoreStorage.FolderListener listener : folderChangeListeners) {
-            try { listener.onFolderChanged(event); } catch (Throwable t) { t.printStackTrace(); }
-        }
+        for (CoreStorage.FolderListener listener : folderChangeListeners) { listener.onFolderChanged(event); }
     }
 
     private void firePage(Consumer<CoreStorage.PageListener> call) {
@@ -300,7 +299,7 @@ public class CoreStoragePages {
 
     /** Modules saved with pin cards get their slots worked out again, innermost first. */
     private void upgradePinModules() {
-        Map<String, Page> byId = new HashMap<>();
+        var byId = new HashMap<String, Page>();
         pages.forEach(p -> byId.put(p.id, p));
         List<Page> subPages = new ArrayList<>(pages.stream().filter(Page::isModuleSubPage).toList());
         subPages.sort(Comparator.comparingInt((Page p) -> {
@@ -349,11 +348,11 @@ public class CoreStoragePages {
 
         public void setName(String name) { this.name = name != null && !name.isEmpty() ? name : "Page"; }
         public void setFolderPath(String folderPath) { this.folderPath = folderPath != null ? folderPath.trim() : ""; }
-        public void setRepresentativeIcon(ItemStack icon) { this.representativeIcon = icon != null ? icon : ItemStack.EMPTY; }
-        public void setPageType(CoreStorage.PageType pageType) { this.pageType = pageType != null ? pageType : CoreStorage.PageType.STANDARD; }
+        public void setRepresentativeIcon(ItemStack icon) { this.representativeIcon = or(icon, ItemStack.EMPTY); }
+        public void setPageType(CoreStorage.PageType pageType) { this.pageType = or(pageType, CoreStorage.PageType.STANDARD); }
         public boolean isModuleSubPage() { return pageType == CoreStorage.PageType.MODULE; }
-        public void setParentPageId(String parentPageId) { this.parentPageId = parentPageId != null ? parentPageId : ""; }
-        public void setParentModuleNodeId(String id) { this.parentModuleNodeId = id != null ? id : ""; }
+        public void setParentPageId(String parentPageId) { this.parentPageId = or(parentPageId, ""); }
+        public void setParentModuleNodeId(String id) { this.parentModuleNodeId = or(id, ""); }
         public void setZoom(double zoom) { this.zoom = Math.max(0.2, Math.min(3.0, zoom)); }
 
         /** The chosen icon, else the first output of the base machine, else of the first machine. */
@@ -407,10 +406,10 @@ public class CoreStoragePages {
             if (tag.contains("pageType")) {
                 try { page.pageType = CoreStorage.PageType.valueOf(tag.getString("pageType")); } catch (Throwable ignored) {}
             }
-            if (tag.contains("parentPageId")) page.parentPageId = tag.getString("parentPageId");
-            if (tag.contains("parentModuleNodeId")) page.parentModuleNodeId = tag.getString("parentModuleNodeId");
-            if (tag.contains("folderPath")) page.folderPath = tag.getString("folderPath");
-            if (tag.contains("isFolderCollapsed")) page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed");
+            page.parentPageId = tag.getString("parentPageId");
+            page.parentModuleNodeId = tag.getString("parentModuleNodeId");
+            page.folderPath = tag.getString("folderPath");
+            page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed");
             if (tag.contains("icon", Tag.TAG_COMPOUND)) page.representativeIcon = ItemStack.of(tag.getCompound("icon"));
             if (tag.contains("defaultVoltageTier")) {
                 try { page.defaultVoltageTier = CoreModelTypes.Voltage.valueOf(tag.getString("defaultVoltageTier")); } catch (Throwable ignored) {}

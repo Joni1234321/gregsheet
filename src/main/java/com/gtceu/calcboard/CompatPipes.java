@@ -46,7 +46,7 @@ public final class CompatPipes {
     private static Fit gregtech(CoreModelRecipe.Stack stack, double rate) {
         loadGregtech();
         boolean fluid = stack.isFluid();
-        List<Material> usable = new ArrayList<>();
+        var usable = new ArrayList<Material>();
         Object gtFluid = fluid ? ForgeRegistries.FLUIDS.getValue(stack.id) : null;
         Object state = Reflect.call(gtFluid, "getState");
         boolean gas = state != null ? !"LIQUID".equals(state.toString()) : gtFluid instanceof net.minecraft.world.level.material.Fluid f && f.getFluidType().isLighterThanAir();
@@ -64,7 +64,7 @@ public final class CompatPipes {
             int count = (int) Math.ceil(rate / capacity(best, 4, fluid) - 1e-6);
             return new Fit(4, count, tr("gt.many", count, pipe(4, best)));
         }
-        List<String> options = new ArrayList<>(List.of(pipe(step, main)));
+        var options = new ArrayList<String>(List.of(pipe(step, main)));
         for (int size = step - 1; size >= (fluid ? 0 : 1) && options.size() < 3; size--) {
             for (Material m : usable) {
                 if (capacity(m, size, fluid) >= rate - 1e-6) { options.add(pipe(size, m)); break; }

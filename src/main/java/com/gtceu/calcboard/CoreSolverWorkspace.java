@@ -70,7 +70,7 @@ public final class CoreSolverWorkspace {
 
     public static String findPageIdForGraph(CoreModelGraph graph) {
         if (graph == null) return null;
-        for (Map.Entry<String, CoreStoragePages.Page> e : lastPageMap.entrySet()) if (e.getValue().graph == graph) return e.getKey();
+        for (var e : lastPageMap.entrySet()) if (e.getValue().graph == graph) return e.getKey();
         for (CoreStoragePages.Page p : CoreStorage.getInstance().pageManager.getPages()) if (p.graph == graph) return p.id;
         return null;
     }
@@ -79,7 +79,7 @@ public final class CoreSolverWorkspace {
     static Map<ConnectionEdge, Double> virtualDemands(CoreModelGraph graph, CoreModelNode junction) {
         if (junction.getExportTargets().isEmpty() && lastLinks.isEmpty()) return Map.of();
         String pageId = findPageIdForGraph(graph);
-        Map<ConnectionEdge, Double> out = new LinkedHashMap<>();
+        var out = new LinkedHashMap<ConnectionEdge, Double>();
         Set<String> done = new HashSet<>();
         for (CoreModelTypes.Ports.CrossPageTarget t : junction.getExportTargets()) {
             done.add(t.targetPageId());
@@ -101,11 +101,11 @@ public final class CoreSolverWorkspace {
     public static WorkspaceFlowResult coordinate() { return coordinate(CoreStorage.getInstance().pageManager.getPages()); }
 
     public static WorkspaceFlowResult coordinate(List<CoreStoragePages.Page> pages) {
-        Map<String, CoreStoragePages.Page> pageMap = new LinkedHashMap<>();
+        var pageMap = new LinkedHashMap<String, CoreStoragePages.Page>();
         if (pages != null) for (CoreStoragePages.Page p : pages) if (p != null && p.id != null) pageMap.put(p.id, p);
         lastPageMap = Collections.unmodifiableMap(pageMap);
         Set<String> broken = new HashSet<>(), brokenPages = new HashSet<>();
-        List<InterPageLink> links = collectLinks(pageMap, broken, brokenPages);
+        var links = collectLinks(pageMap, broken, brokenPages);
         lastLinks = Collections.unmodifiableList(links);
         if (links.isEmpty() && broken.isEmpty()) {
             if (!lastResult.allocatedRates().isEmpty() || !lastResult.demandRates().isEmpty()) pageMap.values().forEach(CoreSolverWorkspace::resetRates);
@@ -117,11 +117,11 @@ public final class CoreSolverWorkspace {
             involved.add(l.sourcePageId());
             involved.add(l.targetPageId());
         }
-        Map<String, Set<String>> next = new LinkedHashMap<>();
+        var next = new LinkedHashMap<String, Set<String>>();
         for (String id : involved) next.put(id, new LinkedHashSet<>());
         for (InterPageLink l : links) next.get(l.sourcePageId()).add(l.targetPageId());
         Set<String> circular = new HashSet<>(), circularNodes = new HashSet<>();
-        for (Set<String> part : CoreSolver.stronglyConnected(involved, next)) {
+        for (var part : CoreSolver.stronglyConnected(involved, next)) {
             String only = part.iterator().next();
             if (part.size() < 2 && !next.get(only).contains(only)) continue;
             circular.addAll(part);
@@ -131,7 +131,7 @@ public final class CoreSolverWorkspace {
                 if (!l.targetNodeId().isBlank()) circularNodes.add(l.targetNodeId());
             }
         }
-        List<String> order = order(involved, next, circular);
+        var order = order(involved, next, circular);
         for (String id : involved) resetRates(pageMap.get(id));
         Map<String, Double> allocated = new LinkedHashMap<>(), demands = new LinkedHashMap<>();
         Set<String> starved = new HashSet<>();
@@ -154,12 +154,12 @@ public final class CoreSolverWorkspace {
 
     /** Pages with every source before the pages it feeds; pages in a circle go last. */
     private static List<String> order(Set<String> pages, Map<String, Set<String>> next, Set<String> circular) {
-        Map<String, Integer> waiting = new LinkedHashMap<>();
+        var waiting = new LinkedHashMap<String, Integer>();
         for (String p : pages) waiting.put(p, 0);
         next.forEach((u, vs) -> vs.forEach(v -> { if (!(circular.contains(u) && circular.contains(v))) waiting.merge(v, 1, Integer::sum); }));
-        Deque<String> ready = new ArrayDeque<>();
+        var ready = new ArrayDeque<String>();
         waiting.forEach((p, n) -> { if (n == 0) ready.add(p); });
-        List<String> order = new ArrayList<>();
+        var order = new ArrayList<String>();
         while (!ready.isEmpty()) {
             String u = ready.poll();
             order.add(u);
@@ -173,7 +173,7 @@ public final class CoreSolverWorkspace {
     }
 
     private static List<InterPageLink> collectLinks(Map<String, CoreStoragePages.Page> pageMap, Set<String> broken, Set<String> brokenPages) {
-        List<InterPageLink> links = new ArrayList<>();
+        var links = new ArrayList<InterPageLink>();
         for (CoreStoragePages.Page page : pageMap.values()) {
             if (page.graph == null) continue;
             for (CoreModelNode n : page.graph.getNodes()) {
@@ -204,8 +204,8 @@ public final class CoreSolverWorkspace {
 
     /** Shares a source junction's flow over its own wires and its links, and hands each linked junction its part. */
     private static void shareOut(CoreStoragePages.Page page, CoreModelNode node, Map<String, CoreStoragePages.Page> pageMap, List<InterPageLink> links, Set<String> circular, Set<String> broken, Map<String, Double> allocated, Map<String, Double> demands, Set<String> starved) {
-        Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> consumers = new LinkedHashMap<>();
-        Map<CoreModelTypes.Ports.CrossPageTarget, Double> asked = new LinkedHashMap<>();
+        var consumers = new LinkedHashMap<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode>();
+        var asked = new LinkedHashMap<CoreModelTypes.Ports.CrossPageTarget, Double>();
         for (CoreModelTypes.Ports.CrossPageTarget t : node.getExportTargets()) {
             CoreStoragePages.Page dst = pageMap.get(t.targetPageId());
             if (dst == null) {
@@ -237,18 +237,18 @@ public final class CoreSolverWorkspace {
         if (asked.isEmpty()) return;
         CoreSolver.Flow flow = CoreSolver.flow(page.graph);
         double total = flow.output(node, 0), exported = 0;
-        Map<ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget> byWire = new LinkedHashMap<>();
-        Map<ConnectionEdge, Double> virtual = new LinkedHashMap<>();
+        var byWire = new LinkedHashMap<ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget>();
+        var virtual = new LinkedHashMap<ConnectionEdge, Double>();
         asked.forEach((t, d) -> {
             double demand = Math.max(0.0, d);
             ConnectionEdge e = new ConnectionEdge(node.id, 0, "__cross_page__:" + t.targetPageId(), 0, t.hasFixedLimit() ? Math.min(demand, t.fixedLimit()) : 0.0, t.priority(), 1.0);
             byWire.put(e, t);
             virtual.put(e, demand);
         });
-        List<ConnectionEdge> wires = new ArrayList<>(flow.outs(node.id, 0));
+        var wires = new ArrayList<ConnectionEdge>(flow.outs(node.id, 0));
         wires.addAll(virtual.keySet());
         Map<ConnectionEdge, Double> shares = total <= 0.00001 ? Map.of() : flow.allocate(node, wires, total, virtual);
-        for (Map.Entry<ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget> e : byWire.entrySet()) {
+        for (var e : byWire.entrySet()) {
             CoreModelTypes.Ports.CrossPageTarget t = e.getValue();
             double share = circular.contains(page.id) && circular.contains(t.targetPageId()) ? 0.0 : shares.getOrDefault(e.getKey(), 0.0);
             exported += shares.getOrDefault(e.getKey(), 0.0);
@@ -276,7 +276,7 @@ public final class CoreSolverWorkspace {
 
     private static boolean openEnded(CoreModelGraph graph, CoreModelNode n, Set<String> seen) {
         if (n == null || !n.isJunction() || n.isVoidSink() || !seen.add(n.id)) return false;
-        List<ConnectionEdge> outs = graph.getConnections().stream().filter(e -> e.fromNodeId().equals(n.id) && e.outputIndex() == 0).toList();
+        var outs = graph.getConnections().stream().filter(e -> e.fromNodeId().equals(n.id) && e.outputIndex() == 0).toList();
         return outs.isEmpty() || outs.stream().anyMatch(e -> openEnded(graph, graph.findNodeById(e.toNodeId()), seen));
     }
 

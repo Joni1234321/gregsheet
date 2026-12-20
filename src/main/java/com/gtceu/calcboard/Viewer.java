@@ -18,7 +18,7 @@ public final class Viewer {
         if (adapters == null) {
             synchronized (Viewer.class) {
                 if (adapters == null) {
-                    List<Adapter> list = new ArrayList<>();
+                    var list = new ArrayList<Adapter>();
                     if (CoreUtil.ModCompat.isEmiLoaded()) load(list, "com.gtceu.calcboard.ViewerEmiAdapter");
                     if (CoreUtil.ModCompat.isJeiLoaded()) load(list, "com.gtceu.calcboard.ViewerJeiAdapter");
                     list.add(FALLBACK_ADAPTER);
@@ -186,12 +186,10 @@ public final class Viewer {
         @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null || mc.level == null) return CoreModelRecipe.Fingerprint.EMPTY;
-            try {
-                var recipes = mc.level.getRecipeManager().getRecipes();
-                long hash = 1125899906842597L;
-                for (var r : recipes) { if (r != null && r.getId() != null) hash = hash * 31L + r.getId().hashCode(); }
-                return new CoreModelRecipe.Fingerprint(getViewerId(), recipes.size(), hash);
-            } catch (Throwable t) { return CoreModelRecipe.Fingerprint.EMPTY; }
+            var recipes = mc.level.getRecipeManager().getRecipes();
+            long hash = 1125899906842597L;
+            for (var r : recipes) { if (r != null && r.getId() != null) hash = hash * 31L + r.getId().hashCode(); }
+            return new CoreModelRecipe.Fingerprint(getViewerId(), recipes.size(), hash);
         }
 
         @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() { return Collections.emptyList(); }

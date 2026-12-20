@@ -179,7 +179,7 @@ public final class ClientGuiWidgets {
         public boolean isPointInside(double mouseX, double mouseY) { return visible && inside(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size())); }
 
         private List<HiddenPortEntry> hiddenPorts() {
-            List<HiddenPortEntry> list = new ArrayList<>();
+            var list = new ArrayList<HiddenPortEntry>();
             CoreModelNode node = widget.node;
             for (int idx : node.portVisibility.getHiddenInputIndices()) { if (idx >= 0 && idx < node.inputs.size()) list.add(new HiddenPortEntry(true, idx, node.inputs.get(idx))); }
             for (int idx : node.portVisibility.getHiddenOutputIndices()) { if (idx >= 0 && idx < node.outputs.size()) list.add(new HiddenPortEntry(false, idx, node.outputs.get(idx))); }
@@ -192,7 +192,7 @@ public final class ClientGuiWidgets {
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY) {
             if (!visible) return;
-            List<HiddenPortEntry> ports = hiddenPorts();
+            var ports = hiddenPorts();
             if (ports.isEmpty()) {
                 visible = false;
                 return;
@@ -434,7 +434,7 @@ public final class ClientGuiWidgets {
             double[] bounds = visible ? selectionBounds() : null;
             visible = bounds != null;
             if (!visible) return;
-            List<BarAction> shown = actions.stream().filter(a -> a.available().getAsBoolean()).toList();
+            var shown = actions.stream().filter(a -> a.available().getAsBoolean()).toList();
             String count = text("gui.gtcalcboard.floating_bar.count", selectedTotal());
             int buttonsX = font.width(count) + 19;
             barWidth = buttonsX + 3;

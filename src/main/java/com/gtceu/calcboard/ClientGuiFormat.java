@@ -5,31 +5,21 @@ import com.gtceu.calcboard.CoreModelTypes.*;
 /** Numbers, rates and amounts in the chosen time unit and fluid unit. */
 public final class ClientGuiFormat {
     private static final Pattern BATCH_AMOUNT_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$");
-    // Fallbacks for when the settings storage cannot load (e.g. in tests).
-    private static RateUnit activeTimeUnit = RateUnit.PER_SECOND;
-    private static FluidUnit activeFluidUnitMode = FluidUnit.AUTO;
     private ClientGuiFormat() {}
-
-    public static RateUnit getActiveTimeUnit() {
-        try { return CoreStorage.getInstance().getTimeUnit(); } catch (Throwable t) { return activeTimeUnit; }
-    }
+    public static RateUnit getActiveTimeUnit() { return CoreStorage.getInstance().getTimeUnit(); }
 
     public static void setActiveTimeUnit(RateUnit unit) {
         if (unit == null) return;
-        activeTimeUnit = unit;
-        try { CoreStorage.getInstance().setTimeUnit(unit); } catch (Throwable ignored) {}
-        try { ClientGui.Prefs.INSTANCE.onTimeUnitChanged(unit); } catch (Throwable ignored) {}
+        CoreStorage.getInstance().setTimeUnit(unit);
+        ClientGui.Prefs.INSTANCE.onTimeUnitChanged(unit);
     }
 
-    public static FluidUnit getActiveFluidUnitMode() {
-        try { return CoreStorage.getInstance().getFluidUnitMode(); } catch (Throwable t) { return activeFluidUnitMode; }
-    }
+    public static FluidUnit getActiveFluidUnitMode() { return CoreStorage.getInstance().getFluidUnitMode(); }
 
     public static void setActiveFluidUnitMode(FluidUnit mode) {
         if (mode == null) return;
-        activeFluidUnitMode = mode;
-        try { CoreStorage.getInstance().setFluidUnitMode(mode); } catch (Throwable ignored) {}
-        try { ClientGui.Prefs.INSTANCE.onFluidUnitModeChanged(mode); } catch (Throwable ignored) {}
+        CoreStorage.getInstance().setFluidUnitMode(mode);
+        ClientGui.Prefs.INSTANCE.onFluidUnitModeChanged(mode);
     }
 
     public static String formatRate(double rate, CoreModelRecipe.Stack stack) {

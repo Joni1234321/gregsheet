@@ -15,7 +15,7 @@ public final class ClientTutorialUi {
 
     /** Draws text wrapped to a width, at most {@code max} lines. */
     private static void wrapped(Kit k, Component text, int x, int y, int width, int lineH, int max, int color) {
-        List<FormattedCharSequence> lines = k.font.split(text, width);
+        var lines = k.font.split(text, width);
         for (int i = 0; i < Math.min(max, lines.size()); i++) { k.g.drawString(k.font, lines.get(i), x, y + i * lineH, color, false); }
     }
 
@@ -61,7 +61,7 @@ public final class ClientTutorialUi {
             int w = Math.min(620, screenW - 32);
             int textW = Math.max(160, w - nextW - (completed ? 0 : skipW + 6) - (hasPrev ? prevW + 6 : 0) - 24);
             String[] card = titleAndText(mgr);
-            List<FormattedCharSequence> lines = font.split(Component.literal(card[1]), textW);
+            var lines = font.split(Component.literal(card[1]), textW);
             int h = Math.max(72, 32 + lines.size() * 11);
             int x = (screenW - w) / 2, y = screenH - h - 12;
             k.box(x, y, w, h, Theme.PANEL, done ? ClientTutorial.getGlowBorderColor(Theme.POWER) : Theme.POWER);
@@ -122,7 +122,7 @@ public final class ClientTutorialUi {
         @Override protected void draw(Kit k, int x, int y) {
             k.g.fill(0, 0, k.g.guiWidth(), k.g.guiHeight(), 0xAA000000);
             k.box(x, y, w, h, Theme.PANEL, Theme.POWER);
-            List<FormattedCharSequence> title = k.font.split(Component.literal("▶ " + text("gui.gtcalcboard.welcome.title")), w - 24);
+            var title = k.font.split(Component.literal("▶ " + text("gui.gtcalcboard.welcome.title")), w - 24);
             for (int i = 0; i < title.size(); i++) { k.g.drawString(k.font, title.get(i), x + 12, y + 12 + i * 11, Theme.POWER, false); }
             wrapped(k, Component.literal(text("gui.gtcalcboard.welcome.desc")), x + 12, y + 14 + title.size() * 11, w - 24, 11, 5, Theme.MUTED);
             int btnW = (w - 32) / 2, btnY = y + h - 32;
@@ -196,7 +196,7 @@ public final class ClientTutorialUi {
             // Chapter cards, two to a row; a click anywhere on one starts it
             int gridY = y + 104, cardW = (cw - 8) / 2;
             k.g.drawCenteredString(k.font, "── " + text("gui.gtcalcboard.tutorial.launcher.academy_header") + " ──", cx + cw / 2, gridY, Theme.FAINT);
-            List<ClientTutorial.Chapter> chapters = ClientTutorial.Tracks.INSTANCE.getChapters();
+            var chapters = ClientTutorial.Tracks.INSTANCE.getChapters();
             for (int i = 0; i < Math.min(4, chapters.size()); i++) {
                 ClientTutorial.Chapter ch = chapters.get(i);
                 int px = cx + (i % 2) * (cardW + 8), py = gridY + 14 + (i / 2) * 74;

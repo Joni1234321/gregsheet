@@ -7,6 +7,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 public final class CoreModelRecipe {
     private CoreModelRecipe() {}
     /** An indexed recipe for search and filtering. */
@@ -71,7 +73,7 @@ public final class CoreModelRecipe {
         public static Stack item(ResourceLocation id, String displayName, double amount) { return item(id, displayName, amount, 1.0); }
         public static Stack fluid(ResourceLocation id, String displayName, double amountMilliBuckets, double chance) { return new Stack(Type.FLUID, id, displayName, amountMilliBuckets, chance); }
         public static Stack fluid(ResourceLocation id, String displayName, double amountMilliBuckets) { return fluid(id, displayName, amountMilliBuckets, 1.0); }
-        public static Stack stressUnit(double amount) { return item(ResourceLocation.tryParse("create:stress_units"), "Stress Units", amount); }
+        public static Stack stressUnit(double amount) { return item(id("create:stress_units"), "Stress Units", amount); }
         public boolean isStressUnit() { return id != null && id.getPath().equals("stress_units"); }
 
         public void setAlternatives(List<ResourceLocation> alts) {
@@ -121,7 +123,7 @@ public final class CoreModelRecipe {
         public String getDisplayName() {
             String resolved = id == null ? null : resolveRegistryDisplayName();
             if (resolved != null) return resolved;
-            return displayName != null ? displayName : "";
+            return or(displayName, "");
         }
 
         /** The name from the item or fluid registry, or null when there is no usable one. */
@@ -171,16 +173,16 @@ public final class CoreModelRecipe {
 
         public static Stack deserializeNBT(CompoundTag tag) {
             Type type = Type.valueOf(tag.getString("type"));
-            ResourceLocation id = tag.getString("id").isEmpty() ? null : ResourceLocation.tryParse(tag.getString("id"));
+            ResourceLocation id = tag.getString("id").isEmpty() ? null : id(tag.getString("id"));
             String name = tag.contains("name") ? tag.getString("name") : (id != null ? id.getPath() : "");
             double chance = tag.contains("chance") ? tag.getDouble("chance") : 1.0;
             Stack stack = new Stack(type, id, name, tag.getDouble("amount"), chance);
             stack.tierChanceBoost = tag.getDouble("tierChanceBoost");
             if (tag.contains("alternatives", Tag.TAG_LIST)) {
                 ListTag altList = tag.getList("alternatives", Tag.TAG_STRING);
-                List<ResourceLocation> alts = new ArrayList<>();
+                var alts = new ArrayList<ResourceLocation>();
                 for (int i = 0; i < altList.size(); i++) {
-                    ResourceLocation altId = ResourceLocation.tryParse(altList.getString(i));
+                    ResourceLocation altId = id(altList.getString(i));
                     if (altId != null) alts.add(altId);
                 }
                 stack.setAlternatives(alts);
@@ -266,7 +268,7 @@ public final class CoreModelRecipe {
 
         public static Spec deserializeNBT(CompoundTag tag) {
             if (tag == null || tag.isEmpty()) return null;
-            return new Spec(tag.contains("recipeId") ? tag.getString("recipeId") : null, tag.contains("categoryId") ? ResourceLocation.tryParse(tag.getString("categoryId")) : null, tag.getDouble("duration"), tag.getDouble("eut"), readStacks(tag, "baseInputs"), readStacks(tag, "baseOutputs"));
+            return new Spec(tag.contains("recipeId") ? tag.getString("recipeId") : null, tag.contains("categoryId") ? id(tag.getString("categoryId")) : null, tag.getDouble("duration"), tag.getDouble("eut"), readStacks(tag, "baseInputs"), readStacks(tag, "baseOutputs"));
         }
     }
 
@@ -289,11 +291,11 @@ public final class CoreModelRecipe {
             if (layers == null || layers.isEmpty()) return new CompoundCluster(List.of(), null, List.of());
             String groupId = UUID.randomUUID().toString();
             int totalLayers = layers.size();
-            List<CoreModelNode> createdNodes = new ArrayList<>();
+            var createdNodes = new ArrayList<CoreModelNode>();
             String masterId = null;
             for (int i = 0; i < totalLayers; i++) {
                 LayerSpec spec = layers.get(i);
-                CoreModelNode node = CoreModelNode.create(spec.machineIcon != null ? spec.machineIcon : machineIcon, baseMachineName + " (Layer " + formatRoman(i + 1) + ")", spec.durationTicks > 0.0 ? spec.durationTicks : baseDurationTicks, spec.eut > 0.0 ? spec.eut : baseEUt, recipeTier);
+                CoreModelNode node = CoreModelNode.create(or(spec.machineIcon, machineIcon), baseMachineName + " (Layer " + formatRoman(i + 1) + ")", spec.durationTicks > 0.0 ? spec.durationTicks : baseDurationTicks, spec.eut > 0.0 ? spec.eut : baseEUt, recipeTier);
                 if (i == 0) masterId = node.id;
                 node.setCompoundMetadata(groupId, i, totalLayers, masterId);
                 node.setPos(startX + i * LAYER_SPACING_X, startY);

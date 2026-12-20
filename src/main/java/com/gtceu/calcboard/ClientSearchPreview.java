@@ -195,7 +195,7 @@ public class ClientSearchPreview {
     private static void renderIngredientTooltip(GuiGraphics graphics, Font font, CoreModelRecipe.Stack stack, int mouseX, int mouseY, int screenW, int screenH) {
         if (stack.id == null) return;
         Minecraft mc = Minecraft.getInstance();
-        List<Component> lines = new ArrayList<>();
+        var lines = new ArrayList<Component>();
         String amountLabel = Component.translatable("gui.gtcalcboard.amount").getString();
         if (stack.isFluid()) {
             var fluid = net.minecraftforge.registries.ForgeRegistries.FLUIDS.getValue(stack.id);

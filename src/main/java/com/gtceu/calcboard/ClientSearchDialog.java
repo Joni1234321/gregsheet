@@ -226,7 +226,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             spawnX = center[0];
             spawnY = center[1];
         }
-        List<CoreModelNode> nodes = Viewer.placeRecipe(sr.recipe(), spawnX, spawnY);
+        var nodes = Viewer.placeRecipe(sr.recipe(), spawnX, spawnY);
         if (nodes.isEmpty()) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); }
         else if (target != null) {
             Spawner.linkContextualWire(parent, target, target.sourceIsInput() ? nodes.get(nodes.size() - 1) : nodes.get(0));
@@ -283,7 +283,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             CoreModelNode node;
             try { node = Spawner.convertRecipeToNode(k.recipe()); } catch (RuntimeException e) { return ""; }
             if (node == null) return "";
-            List<String> parts = new ArrayList<>();
+            var parts = new ArrayList<String>();
             double seconds = node.getBaseDurationTicks() / TICKS_PER_SECOND;
             if (seconds > 0) { parts.add((seconds == Math.rint(seconds) ? String.valueOf((long) seconds) : String.format(Locale.ROOT, "%.2f", seconds)) + " s"); }
             double power = Math.abs(node.getBaseEUt());
@@ -411,7 +411,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         int iconW = Viewer.getActiveAdapter().renderRowIcon(k.g, k.font, sr.recipe(), x - 1, y - 1, matchedId, matchedName);
         // Name first. Second line: recipe type (unless its tab is open), time and power, matched output.
         String name = sr.displayName();
-        List<String> second = new ArrayList<>();
+        var second = new ArrayList<String>();
         String cat = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
         if (selectedTab == null && !cat.isEmpty()) second.add(cat);
         String info = rowInfo(sr);

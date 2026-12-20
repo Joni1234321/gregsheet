@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 import java.util.*;
 import java.util.function.Function;
+import static com.gtceu.calcboard.CoreUtil.or;
 /**
  * Arrange: lays a page out left to right along its wires.
  * <p>
@@ -163,7 +164,7 @@ public final class CoreLayout {
             if (graph.getNodes().isEmpty() && graph.getBoxes().isEmpty() && graph.getStickyNotes().isEmpty()) return;
             findBoxParents();
             findNodeOwners();
-            Map<CoreModelBox.Note, Object> noteFollows = new HashMap<>();
+            var noteFollows = new HashMap<CoreModelBox.Note, Object>();
             List<Item> top = new ArrayList<>();
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
                 Object anchor = findNoteAnchor(note);
@@ -178,7 +179,7 @@ public final class CoreLayout {
                 topY = Math.min(topY, i.y);
             }
             place(top, snapDown(left), snapDown(topY));
-            for (Map.Entry<CoreModelBox.Note, Object> e : noteFollows.entrySet()) {
+            for (var e : noteFollows.entrySet()) {
                 double[] d = movedBy(before, e.getValue());
                 e.getKey().setPos(e.getKey().posX + d[0], e.getKey().posY + d[1]);
             }
@@ -210,7 +211,7 @@ public final class CoreLayout {
             for (CoreModelBox b : graph.getBoxes()) {
                 CoreModelBox outerRigid = null;
                 for (CoreModelBox a = b; a != null; a = parentOf.get(a)) { if (isRigid(a)) outerRigid = a; }
-                movesWith.put(b, outerRigid != null ? outerRigid : b);
+                movesWith.put(b, or(outerRigid, b));
             }
         }
 
@@ -269,7 +270,7 @@ public final class CoreLayout {
         private Item rigidItem(CoreModelBox box) {
             RigidBox item = new RigidBox(box);
             for (CoreModelBox b : graph.getBoxes()) { if (movesWith.get(b) == box) item.boxes.add(b); }
-            for (Map.Entry<CoreModelNode, CoreModelBox> e : ownerOf.entrySet()) {
+            for (var e : ownerOf.entrySet()) {
                 if (e.getValue() != box) continue;
                 item.nodes.add(e.getKey());
                 item.nodeIds.add(e.getKey().id);
@@ -294,7 +295,7 @@ public final class CoreLayout {
         // ------------------------------------------------ placing
         /** Places items from (left, top) and returns the {width, height} they take. */
         private double[] place(List<Item> items, double left, double top) {
-            Map<String, Integer> indexOfNode = new HashMap<>();
+            var indexOfNode = new HashMap<String, Integer>();
             for (int i = 0; i < items.size(); i++) { for (String id : items.get(i).nodeIds) indexOfNode.put(id, i); }
             List<Set<Integer>> out = new ArrayList<>(), in = new ArrayList<>();
             for (int i = 0; i < items.size(); i++) {
@@ -307,13 +308,13 @@ public final class CoreLayout {
                 out.get(a).add(b);
                 in.get(b).add(a);
             }
-            List<List<Integer>> groups = new ArrayList<>();
-            List<Integer> loose = new ArrayList<>();
+            var groups = new ArrayList<List<Integer>>();
+            var loose = new ArrayList<Integer>();
             boolean[] seen = new boolean[items.size()];
             for (int i = 0; i < items.size(); i++) {
                 if (seen[i]) continue;
-                List<Integer> group = new ArrayList<>();
-                Deque<Integer> todo = new ArrayDeque<>(List.of(i));
+                var group = new ArrayList<Integer>();
+                var todo = new ArrayDeque<Integer>(List.of(i));
                 seen[i] = true;
                 while (!todo.isEmpty()) {
                     int v = todo.pop();
@@ -327,7 +328,7 @@ public final class CoreLayout {
             groups.sort(Comparator.comparingDouble(g -> g.stream().mapToDouble(v -> items.get(v).y).min().orElse(0)));
             loose.sort(Comparator.comparingDouble((Integer v) -> items.get(v).y).thenComparingDouble(v -> items.get(v).x));
             double width = 0, y = 0;
-            for (List<Integer> group : groups) {
+            for (var group : groups) {
                 double[] size = placeGroup(items, group, out, in, left, top + y);
                 width = Math.max(width, size[0]);
                 y = snapUp(y + size[1] + GROUP_GAP);
@@ -352,21 +353,21 @@ public final class CoreLayout {
 
         /** Lays one wired group out in columns. Returns its {width, height}. */
         private double[] placeGroup(List<Item> items, List<Integer> group, List<Set<Integer>> out, List<Set<Integer>> in, double left, double top) {
-            Set<Integer> members = new HashSet<>(group);
+            var members = new HashSet<Integer>(group);
             // Wires that close a loop are ignored for the columns. Start from what nothing feeds, then from the left.
-            List<Integer> byX = new ArrayList<>(group);
+            var byX = new ArrayList<Integer>(group);
             byX.sort(Comparator.comparing((Integer v) -> !in.get(v).isEmpty()).thenComparingDouble(v -> items.get(v).x));
-            Map<Integer, Set<Integer>> forward = new HashMap<>();
-            Map<Integer, Integer> state = new HashMap<>();
-            List<Integer> finished = new ArrayList<>();
+            var forward = new HashMap<Integer, Set<Integer>>();
+            var state = new HashMap<Integer, Integer>();
+            var finished = new ArrayList<Integer>();
             for (int start : byX) {
                 if (state.containsKey(start)) continue;
-                Deque<int[]> stack = new ArrayDeque<>();
+                var stack = new ArrayDeque<int[]>();
                 stack.push(new int[]{start, 0});
                 state.put(start, 1);
                 while (!stack.isEmpty()) {
                     int[] top2 = stack.peek();
-                    List<Integer> next = new ArrayList<>(out.get(top2[0]));
+                    var next = new ArrayList<Integer>(out.get(top2[0]));
                     if (top2[1] < next.size()) {
                         int u = next.get(top2[1]++);
                         if (!members.contains(u)) continue;
@@ -385,9 +386,9 @@ public final class CoreLayout {
                 }
             }
             Collections.reverse(finished); // a topological order of the loop-free wires
-            Map<Integer, Set<Integer>> backward = new HashMap<>();
+            var backward = new HashMap<Integer, Set<Integer>>();
             forward.forEach((a, bs) -> bs.forEach(b -> backward.computeIfAbsent(b, k -> new HashSet<>()).add(a)));
-            Map<Integer, Integer> column = new HashMap<>();
+            var column = new HashMap<Integer, Integer>();
             for (int v : finished) {
                 int c = 0;
                 for (int p : backward.getOrDefault(v, Set.of())) c = Math.max(c, column.get(p) + 1);
@@ -402,10 +403,10 @@ public final class CoreLayout {
                 if (c != Integer.MAX_VALUE) column.put(v, Math.max(0, c));
             }
             int last = column.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-            List<List<Integer>> columns = new ArrayList<>();
+            var columns = new ArrayList<List<Integer>>();
             for (int c = 0; c <= last; c++) columns.add(new ArrayList<>());
             for (int v : group) columns.get(column.get(v)).add(v);
-            for (List<Integer> col : columns) col.sort(Comparator.comparingDouble(v -> items.get(v).y + items.get(v).h / 2));
+            for (var col : columns) col.sort(Comparator.comparingDouble(v -> items.get(v).y + items.get(v).h / 2));
             orderColumns(columns, column, out, in);
             double[] colX = new double[columns.size()];
             double x = 0;
@@ -415,7 +416,7 @@ public final class CoreLayout {
                 x = snapUp(x + widest + COLUMN_GAP);
             }
             // Cards line up by their top edge, so the first slots of a chain sit on one straight line.
-            Map<Integer, Double> topOf = new HashMap<>();
+            var topOf = new HashMap<Integer, Double>();
             for (int c = 0; c < columns.size(); c++) { stackColumn(items, columns.get(c), topOf, v -> neighbourTop(v, in.get(v), out.get(v), column, column.get(v), true, topOf)); }
             for (int c = columns.size() - 2; c >= 0; c--) {
                 final int col = c;
@@ -443,16 +444,16 @@ public final class CoreLayout {
         private void orderColumns(List<List<Integer>> columns, Map<Integer, Integer> column, List<Set<Integer>> out, List<Set<Integer>> in) {
             for (int sweep = 0; sweep < SWEEPS; sweep++) {
                 boolean down = sweep % 2 == 0;
-                Map<Integer, Double> rank = new HashMap<>();
-                for (List<Integer> col : columns) { for (int i = 0; i < col.size(); i++) rank.put(col.get(i), (i + 0.5) / col.size()); }
+                var rank = new HashMap<Integer, Double>();
+                for (var col : columns) { for (int i = 0; i < col.size(); i++) rank.put(col.get(i), (i + 0.5) / col.size()); }
                 int from = down ? 1 : columns.size() - 2, to = down ? columns.size() : -1, step = down ? 1 : -1;
                 for (int c = from; c != to; c += step) {
                     final int here = c;
-                    Map<Integer, Double> key = new HashMap<>();
+                    var key = new HashMap<Integer, Double>();
                     for (int v : columns.get(c)) {
                         double sum = 0;
                         int count = 0;
-                        for (Set<Integer> side : List.of(in.get(v), out.get(v))) {
+                        for (var side : List.of(in.get(v), out.get(v))) {
                             for (int u : side) {
                                 Integer uc = column.get(u);
                                 if (uc == null || (down ? uc >= here : uc <= here)) continue;
@@ -472,7 +473,7 @@ public final class CoreLayout {
         private Double neighbourTop(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, boolean earlier, Map<Integer, Double> topOf) {
             double sum = 0;
             int count = 0;
-            for (Set<Integer> side : List.of(ins, outs)) {
+            for (var side : List.of(ins, outs)) {
                 for (int u : side) {
                     Integer uc = column.get(u);
                     if (uc == null || !topOf.containsKey(u) || (earlier ? uc >= col : uc <= col)) continue;

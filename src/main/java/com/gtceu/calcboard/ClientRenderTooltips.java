@@ -62,7 +62,7 @@ public final class ClientRenderTooltips {
         public static void renderComponentTooltip(GuiGraphics graphics, Font font, List<Component> lines, int mouseX, int mouseY, int screenWidth, int screenHeight) {
             if (lines.isEmpty()) return;
             // Text with line breaks becomes several lines.
-            List<Component> shown = new ArrayList<>(lines.size());
+            var shown = new ArrayList<Component>(lines.size());
             for (Component line : lines) {
                 String text = line.getString();
                 if (text.contains("\n")) { for (String part : text.split("\n")) shown.add(Component.literal(part).withStyle(line.getStyle())); }
@@ -102,7 +102,7 @@ public final class ClientRenderTooltips {
             double canvasMouseX = screen.toCanvasX(mouseX);
             double canvasMouseY = screen.toCanvasY(mouseY);
             CoreModelGraph graph = screen.getGraph();
-            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
+            var nodeWidgets = screen.nodeWidgets;
             ClientRenderCard.hoveredSharedGroup = "";
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) { if (renderSharedTagTooltip(screen, graphics, font, nodeWidgets.get(i), graph, canvasMouseX, canvasMouseY, mouseX, mouseY)) return; }
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
@@ -117,7 +117,7 @@ public final class ClientRenderTooltips {
             int[] b = ClientRenderCard.sharedTagBounds(widget, font);
             if (b == null || cx < b[0] || cx > b[0] + b[2] || cy < b[1] || cy > b[1] + b[3]) return false;
             ClientRenderCard.hoveredSharedGroup = widget.node.properties.get(CoreModelProps.SHARED_GROUP);
-            List<CoreModelNode> group = graph.sharedGroup(widget.node);
+            var group = graph.sharedGroup(widget.node);
             double busy = graph.sharedBusy(group);
             Tip tip = new Tip().line(tr("gui.gtcalcboard.shared.title", widget.node.getMachineDisplayName()));
             for (CoreModelNode n : group) { tip.value(n.name != null && !n.name.isBlank() ? n.name : n.getMachineDisplayName(), "×" + ClientGuiFormat.formatExactNumber(n.getMachineCount())); }

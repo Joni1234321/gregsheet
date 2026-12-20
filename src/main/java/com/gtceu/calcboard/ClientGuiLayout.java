@@ -78,8 +78,8 @@ public final class ClientGuiLayout {
         if (node.getCircuitNumber() >= 0) { b.circuitIconBounds = new RectBounds(x + cardW - 38, y + STRIP_HEIGHT + 1, 16, 16); }
         b.separatorY = y + STRIP_HEIGHT - 2;
         b.contentStartY = y + STRIP_HEIGHT;
-        List<Integer> visInputs = node.getVisibleInputIndices();
-        List<Integer> visOutputs = node.getVisibleOutputIndices();
+        var visInputs = node.getVisibleInputIndices();
+        var visOutputs = node.getVisibleOutputIndices();
         b.inputPorts = cardPorts(visInputs, true, node.isFlipped, x, cardW, b.contentStartY);
         b.outputPorts = cardPorts(visOutputs, false, !node.isFlipped, x, cardW, b.contentStartY);
         b.cardBounds = new RectBounds(x, y, cardW, h);
@@ -96,7 +96,7 @@ public final class ClientGuiLayout {
         int slotX = onRight ? x + cardW - 19 : x + 3;
         int hitX = onRight ? x + cardW - 20 : x - 6;
         float anchorX = onRight ? x + cardW : x;
-        List<PortBounds> ports = new ArrayList<>(visible.size());
+        var ports = new ArrayList<PortBounds>(visible.size());
         for (int r = 0; r < visible.size(); r++) {
             int rowY = startY + r * ROW_HEIGHT;
             ports.add(new PortBounds(visible.get(r), input, new RectBounds(hitX, rowY - 1, 26, 18), new RectBounds(slotX - 1, rowY - 1, 18, 18), anchorX, rowY + 8));

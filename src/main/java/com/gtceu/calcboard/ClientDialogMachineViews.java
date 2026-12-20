@@ -144,7 +144,7 @@ public final class ClientDialogMachineViews {
             k.text(CompatGregtechCombustion.getLaserHatchRecommendation(totalPower).label(), x, startY + 91, Theme.MUTED);
             k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.bom_summary", activeModules), w), x, startY + 103, Theme.MUTED);
             int fy = startY + 115;
-            for (Map.Entry<CompatGregtechMultiblocks.Mcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
+            for (var entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 if (fy + 10 > startY + height) break;
                 String fuelStr = String.format(Locale.ROOT, "%s: %.1f mB/t", entry.getKey().displayName, entry.getValue() / 20.0);
                 k.text(k.font.plainSubstrByWidth(fuelStr, w), x, fy, Theme.INPUT);
@@ -384,7 +384,7 @@ public final class ClientDialogMachineViews {
                     k.button("+", x + width - 18, ry + 2, 14, 14, () -> stepAmount(isInput, index, 1.0));
                 }
                 if (hover && k.mouseX <= x + width - 40) {
-                    List<Component> tooltip = new ArrayList<>(List.of(line(Theme.TEXT, stack.getDisplayName()), line(Theme.FAINT, String.valueOf(stack.id)), line(Theme.MUTED, amount)));
+                    var tooltip = new ArrayList<Component>(List.of(line(Theme.TEXT, stack.getDisplayName()), line(Theme.FAINT, String.valueOf(stack.id)), line(Theme.MUTED, amount)));
                     if (isAux) tooltip.add(line(Theme.MUTED, text("gui.gtcalcboard.config.override.auxiliary_tooltip")));
                     dialog.deferredTooltip = tooltip;
                 }
@@ -527,7 +527,7 @@ public final class ClientDialogMachineViews {
                 k.button("+", btnX + 30, btnY, 14, 14, () -> addHelix(node, cfg, helix, 1));
                 k.button("+10", btnX + 46, btnY, 20, 14, () -> addHelix(node, cfg, helix, 10));
                 if (k.hover(startX, rowY, btnX - startX - 1, ROW_HEIGHT - 1)) {
-                    List<Component> tt = new ArrayList<>();
+                    var tt = new ArrayList<Component>();
                     tt.add(line(Theme.TEXT, helix.getDisplayName().getString()));
                     for (HelixStat s : HELIX_STATS) {
                         int v = s.value().applyAsInt(helix);

@@ -14,6 +14,8 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 public final class CoreCatalog {
     private CoreCatalog() {}
 
@@ -31,11 +33,11 @@ public final class CoreCatalog {
 
         public static CoreModelRecipe.Searchable createRecipe(CoreModelNode templateNode, ResourceLocation itemId, String categoryId, String categoryName, Supplier<CoreModelNode> nodeSupplier) {
             String displayName = templateNode.name;
-            List<String> inputNames = new ArrayList<>();
-            List<ResourceLocation> inputIds = new ArrayList<>();
+            var inputNames = new ArrayList<String>();
+            var inputIds = new ArrayList<ResourceLocation>();
             populateStackMetadata(templateNode.inputs, inputNames, inputIds);
-            List<String> outputNames = new ArrayList<>();
-            List<ResourceLocation> outputIds = new ArrayList<>();
+            var outputNames = new ArrayList<String>();
+            var outputIds = new ArrayList<ResourceLocation>();
             populateStackMetadata(templateNode.outputs, outputNames, outputIds);
             outputIds.add(itemId);
             outputNames.add(displayName.toLowerCase(Locale.ROOT));
@@ -44,7 +46,7 @@ public final class CoreCatalog {
             for (ResourceLocation id : templateNode.getAvailableWorkstations()) { if (id != null) appendId(ws, id); }
             return new CoreModelRecipe.Searchable(
                     nodeSupplier,
-                    ResourceLocation.tryParse("gtcalcboard:native/" + itemId.getNamespace() + "/" + itemId.getPath()),
+                    id("gtcalcboard:native/" + itemId.getNamespace() + "/" + itemId.getPath()),
                     displayName,
                     itemId.getNamespace().intern(),
                     categoryId.intern(),
@@ -95,7 +97,7 @@ public final class CoreCatalog {
             known(CoreModelTypes.Voltage.HV, "gtceu:large_steam_turbine", "gtceu:steam_large_turbine", "gtceu:steam_turbine", "gtceu:steam_turbine_fuels", "gtceu:steam_turbine_superheated");
         }
 
-        private static void known(CoreModelTypes.Voltage tier, String... ids) { for (String id : ids) KNOWN_TIERS.put(ResourceLocation.tryParse(id), tier); }
+        private static void known(CoreModelTypes.Voltage tier, String... ids) { for (String id : ids) KNOWN_TIERS.put(id(id), tier); }
         private Turbines() {}
         public static CoreModelTypes.Voltage classifyTurbineId(ResourceLocation id) { return KNOWN_TIERS.get(id); }
 
@@ -124,18 +126,18 @@ public final class CoreCatalog {
             turbine("start_core:nyinsane_plasma_turbine", null, CoreModelTypes.Voltage.IV, 196608.0);
         }
 
-        private static void turbine(String controller, String category, CoreModelTypes.Voltage tier, double production) { CoreCatalogMultiblocks.registerTurbine(controller != null ? ResourceLocation.tryParse(controller) : null, category != null ? ResourceLocation.tryParse(category) : null, tier, production); }
+        private static void turbine(String controller, String category, CoreModelTypes.Voltage tier, double production) { CoreCatalogMultiblocks.registerTurbine(controller != null ? id(controller) : null, category != null ? id(category) : null, tier, production); }
 
         /** large_X_turbine and X_large_turbine name the same machine in different packs. */
         public static ResourceLocation getTurbineAlias(ResourceLocation id) {
             String path = id.getPath();
             if (path.startsWith("large_") && path.endsWith("_turbine")) {
                 String middle = path.substring("large_".length(), path.length() - "_turbine".length());
-                return ResourceLocation.tryParse(id.getNamespace() + ":" + middle + "_large_turbine");
+                return id(id.getNamespace() + ":" + middle + "_large_turbine");
             }
             if (path.endsWith("_large_turbine")) {
                 String prefix = path.substring(0, path.length() - "_large_turbine".length());
-                return ResourceLocation.tryParse(id.getNamespace() + ":large_" + prefix + "_turbine");
+                return id(id.getNamespace() + ":large_" + prefix + "_turbine");
             }
             return null;
         }
@@ -167,7 +169,7 @@ public final class CoreCatalog {
 
         /** Tries the machine, the recipe type, then each workstation; HV if none is known. */
         private static <T> T firstKnown(CoreModelNode node, Function<ResourceLocation, T> get) {
-            List<ResourceLocation> ids = new ArrayList<>();
+            var ids = new ArrayList<ResourceLocation>();
             ids.add(node.getMachineIcon());
             ids.add(node.getRecipeCategoryId());
             ids.addAll(node.getAvailableWorkstations());
@@ -180,7 +182,7 @@ public final class CoreCatalog {
 
         public static CoreModelTypes.Voltage getTurbineBaseTier(CoreModelNode node) {
             CoreModelTypes.Voltage tier = firstKnown(node, Turbines::getTurbineBaseTier);
-            return tier != null ? tier : CoreModelTypes.Voltage.HV;
+            return or(tier, CoreModelTypes.Voltage.HV);
         }
 
         public static double getTurbineBaseProduction(CoreModelNode node) {
@@ -213,10 +215,10 @@ public final class CoreCatalog {
         public Template(String templateId, String displayName, ResourceLocation machineId, CoreModelTypes.Voltage voltageTier, CoreModelTypes.Overclock overclockMode, int parallelLimit, CoreModelTypes.SteamMode steamMode, boolean isMultiblock) {
             this.displayName = displayName;
             this.machineId = machineId;
-            this.voltageTier = voltageTier != null ? voltageTier : CoreModelTypes.Voltage.LV;
-            this.overclockMode = overclockMode != null ? overclockMode : CoreModelTypes.Overclock.STANDARD;
+            this.voltageTier = or(voltageTier, CoreModelTypes.Voltage.LV);
+            this.overclockMode = or(overclockMode, CoreModelTypes.Overclock.STANDARD);
             this.parallelLimit = Math.max(1, parallelLimit);
-            this.steamMode = steamMode != null ? steamMode : CoreModelTypes.SteamMode.NONE;
+            this.steamMode = or(steamMode, CoreModelTypes.SteamMode.NONE);
             this.isMultiblock = isMultiblock;
         }
 
@@ -245,7 +247,7 @@ public final class CoreCatalog {
         }
 
         public String getHardwareSummary() {
-            List<String> parts = new ArrayList<>();
+            var parts = new ArrayList<String>();
             parts.add(voltageTier.name());
             if (parallelLimit > 1) parts.add(parallelLimit + "x Parallel");
             if (overclockMode != CoreModelTypes.Overclock.STANDARD) parts.add(overclockMode.name());
@@ -274,7 +276,7 @@ public final class CoreCatalog {
         public static void setLevelRecipeProvider(CoreCatalog.LevelRecipes provider) { if (provider != null) levelRecipeProvider = provider; }
 
         public static List<CoreCatalogAddon> getBuiltinTraits() {
-            List<CoreCatalogAddon> list = new ArrayList<>();
+            var list = new ArrayList<CoreCatalogAddon>();
             for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(list, Collections.emptyList()); }
             CoreModelTypes.Events.AddonRegister event = new CoreModelTypes.Events.AddonRegister();
             MinecraftForge.EVENT_BUS.post(event);
@@ -286,7 +288,7 @@ public final class CoreCatalog {
 
         /** Recipe outputs that could be machine addons, from every source, without repeats. */
         public static List<ItemStack> collectAllActiveItemStacks() {
-            List<ItemStack> stacks = new ArrayList<>();
+            var stacks = new ArrayList<ItemStack>();
             Set<String> seenItemKeys = new HashSet<>();
             Consumer<ItemStack> collector = is -> {
                 if (is == null || is.isEmpty()) return;
@@ -304,7 +306,7 @@ public final class CoreCatalog {
 
         private static void scanGTOutputs(Consumer<ItemStack> collector) {
             if (!CoreUtil.ModCompat.isGTLoaded() || !(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "RECIPE_TYPES") instanceof Iterable<?> recipeTypes)) return;
-            List<ItemStack> outputs = new ArrayList<>();
+            var outputs = new ArrayList<ItemStack>();
             for (Object rt : recipeTypes) {
                 if (!(Reflect.call(rt, "getRecipes") instanceof Collection<?> col)) continue;
                 for (Object r : col) {
@@ -333,16 +335,16 @@ public final class CoreCatalog {
 
         public static List<CoreCatalogAddon> crawlFastRegistries() {
             long startNanos = System.nanoTime();
-            List<CoreCatalogAddon> rawList = new ArrayList<>();
-            List<ItemStack> activeStacks = collectAllActiveItemStacks();
+            var rawList = new ArrayList<CoreCatalogAddon>();
+            var activeStacks = collectAllActiveItemStacks();
             for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(rawList, activeStacks); }
-            List<CoreCatalogAddon> result = deduplicateAddons(rawList);
+            var result = deduplicateAddons(rawList);
             CalcBoardMod.LOGGER.info("[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.", result.size(), rawList.size(), activeStacks.size(), (System.nanoTime() - startNanos) / 1_000_000L);
             return result;
         }
 
         /** Items with these tags are hidden from recipe viewers or turned off by the pack. Built on first use. */
-        private static final class HiddenTags { static final List<TagKey<Item>> TAGS = java.util.stream.Stream.of("c:hidden_from_recipe_viewers", "forge:hidden_from_recipe_viewers", "c:hidden_from_recipe_viewer", "forge:hidden_from_recipe_viewer", "emi:hidden_from_recipe_viewers", "emi:hidden_from_recipe_viewer", "jei:hidden_from_recipe_viewers", "c:disabled", "forge:disabled", "c:disabled_items", "forge:disabled_items").map(id -> TagKey.create(Registries.ITEM, ResourceLocation.tryParse(id))).toList(); }
+        private static final class HiddenTags { static final List<TagKey<Item>> TAGS = java.util.stream.Stream.of("c:hidden_from_recipe_viewers", "forge:hidden_from_recipe_viewers", "c:hidden_from_recipe_viewer", "forge:hidden_from_recipe_viewer", "emi:hidden_from_recipe_viewers", "emi:hidden_from_recipe_viewer", "jei:hidden_from_recipe_viewers", "c:disabled", "forge:disabled", "c:disabled_items", "forge:disabled_items").map(id -> TagKey.create(Registries.ITEM, id(id))).toList(); }
 
         /** activeRecipeItems is not used. */
         public static boolean isItemDisabledOrHidden(Item item, Set<Item> activeRecipeItems) {
@@ -355,18 +357,18 @@ public final class CoreCatalog {
             List<CoreCatalogAddon> extraAddons = Collections.synchronizedList(new ArrayList<>());
             try {
                 if (progressCallback != null) progressCallback.accept(0.1);
-                List<ItemStack> activeStacks = collectAllActiveItemStacks();
+                var activeStacks = collectAllActiveItemStacks();
                 if (progressCallback != null) progressCallback.accept(0.5);
                 for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(extraAddons, activeStacks); }
             } finally { if (progressCallback != null) progressCallback.accept(1.0); }
-            List<CoreCatalogAddon> result = deduplicateAddons(extraAddons);
+            var result = deduplicateAddons(extraAddons);
             CalcBoardMod.LOGGER.info("[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).", (System.nanoTime() - startNanos) / 1_000_000L, result.size(), extraAddons.size());
             return result;
         }
 
         /** Keeps the first addon for each id. */
         public static List<CoreCatalogAddon> deduplicateAddons(List<CoreCatalogAddon> sourceList) {
-            Map<String, CoreCatalogAddon> unique = new LinkedHashMap<>();
+            var unique = new LinkedHashMap<String, CoreCatalogAddon>();
             for (CoreCatalogAddon a : sourceList) { if (a != null && a.id != null) unique.putIfAbsent(a.id, a); }
             return new ArrayList<>(unique.values());
         }

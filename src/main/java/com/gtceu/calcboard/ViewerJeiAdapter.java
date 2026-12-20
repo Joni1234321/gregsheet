@@ -74,7 +74,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) return Collections.emptyList();
-        List<CoreModelRecipe.Searchable> list = new ArrayList<>();
+        var list = new ArrayList<CoreModelRecipe.Searchable>();
         try {
             var recipeManager = runtime.getRecipeManager();
             var categoryLookup = recipeManager.createRecipeCategoryLookup();
@@ -175,11 +175,11 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
                 if (!focusMethodsResolved) {
                     var overlay = runtime.getIngredientListOverlay();
                     if (overlay != null) {
-                        ingredientHasKeyboardFocusMethod = publicMethod(overlay.getClass(), "hasKeyboardFocus");
-                        ingredientIsFilterFocusedMethod = publicMethod(overlay.getClass(), "isFilterFocused");
+                        ingredientHasKeyboardFocusMethod = CoreUtil.Reflect.method(overlay.getClass(), "hasKeyboardFocus");
+                        ingredientIsFilterFocusedMethod = CoreUtil.Reflect.method(overlay.getClass(), "isFilterFocused");
                     }
                     var bookmarkOverlay = runtime.getBookmarkOverlay();
-                    if (bookmarkOverlay != null) bookmarkHasKeyboardFocusMethod = publicMethod(bookmarkOverlay.getClass(), "hasKeyboardFocus");
+                    if (bookmarkOverlay != null) bookmarkHasKeyboardFocusMethod = CoreUtil.Reflect.method(bookmarkOverlay.getClass(), "hasKeyboardFocus");
                     focusMethodsResolved = true;
                 }
             }
@@ -192,8 +192,4 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     }
 
     private static boolean isTrue(Method m, Object target) throws ReflectiveOperationException { return m != null && target != null && Boolean.TRUE.equals(m.invoke(target)); }
-
-    private static Method publicMethod(Class<?> clazz, String name) {
-        try { return clazz.getMethod(name); } catch (Throwable ignored) { return null; }
-    }
 }

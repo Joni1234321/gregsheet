@@ -12,9 +12,9 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation destabilizer = ResourceLocation.tryParse("gtceu:molten_destabilizer");
         ResourceLocation lcr = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         CoreCatalogMultiblocks.registerMultiblock(destabilizer);
-        CoreCatalogMultiblocks.registerParallelHatchController(destabilizer);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(destabilizer);
         CoreCatalogMultiblocks.registerMultiblock(lcr);
-        CoreCatalogMultiblocks.registerParallelHatchController(lcr);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(lcr);
     }
 
     @Test
@@ -161,7 +161,7 @@ public class MultiblockEnergyParallelOverclockTest {
     public void testLargeCentrifuge16xParallelWith2AHVEnergyHatchDoesNotOverclockIntoSecondAmp() {
         ResourceLocation centrifugeId = ResourceLocation.tryParse("gtceu:large_centrifuge");
         CoreCatalogMultiblocks.registerMultiblock(centrifugeId);
-        CoreCatalogMultiblocks.registerParallelHatchController(centrifugeId);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(centrifugeId);
 
         CoreModelNode node = CoreModelNode.create(centrifugeId, "Sea Water Centrifuging", 50.0, 15.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);

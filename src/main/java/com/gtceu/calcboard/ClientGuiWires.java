@@ -22,7 +22,7 @@ public final class ClientGuiWires {
         private Bundle() {}
 
         static void handleBundleDrop(double canvasMouseX, double canvasMouseY, ClientGuiCard wireStartNode, ClientGuiScreen screen) {
-            Set<ClientGui.PortRef> bundlePorts = new HashSet<>(screen.selectionModel.selectedPorts);
+            var bundlePorts = new HashSet<ClientGui.PortRef>(screen.selectionModel.selectedPorts);
             CoreModelBox targetBox = findTargetBox(canvasMouseX, canvasMouseY, screen.getGraph());
             if (targetBox != null) { handleBundleConnectToBox(targetBox, bundlePorts, screen); }
             else {
@@ -51,9 +51,9 @@ public final class ClientGuiWires {
         private static void handleBundleCreateJunctions(double canvasX, double canvasY, Set<ClientGui.PortRef> ports, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null || ports.isEmpty()) return;
-            List<CoreModelNode> createdNodes = new ArrayList<>();
-            List<CoreModelGraph.ConnectionEdge> createdEdges = new ArrayList<>();
-            List<ClientGui.PortRef> sortedPorts = new ArrayList<>(ports);
+            var createdNodes = new ArrayList<CoreModelNode>();
+            var createdEdges = new ArrayList<CoreModelGraph.ConnectionEdge>();
+            var sortedPorts = new ArrayList<ClientGui.PortRef>(ports);
             sortedPorts.sort(Comparator.<ClientGui.PortRef>comparingDouble(p -> {
                         CoreModelNode n = graph.findNodeById(p.nodeId());
                         return n != null ? n.posY : 0.0;
@@ -90,7 +90,7 @@ public final class ClientGuiWires {
         private static boolean handleBundleConnectToBox(CoreModelBox box, Set<ClientGui.PortRef> ports, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null || ports.isEmpty()) return false;
-            List<CoreModelNode> boxNodes = new ArrayList<>(box.getEnclosedNodes(graph));
+            var boxNodes = new ArrayList<CoreModelNode>(box.getEnclosedNodes(graph));
             if (boxNodes.isEmpty()) {
                 for (String nid : box.containedNodeIds) {
                     CoreModelNode n = graph.findNodeById(nid);
@@ -111,9 +111,9 @@ public final class ClientGuiWires {
             }
             curMaxY = curMaxY <= -100000 ? box.posY + CoreModelBox.HEADER_HEIGHT + 16 : curMaxY + 16;
             double targetPosX = boxNodes.isEmpty() ? box.posX + 16.0 : boxNodes.get(0).posX;
-            List<CoreModelNode> createdNodes = new ArrayList<>();
-            List<CoreModelGraph.ConnectionEdge> createdEdges = new ArrayList<>();
-            List<CoreHistory.Command> subCmds = new ArrayList<>();
+            var createdNodes = new ArrayList<CoreModelNode>();
+            var createdEdges = new ArrayList<CoreModelGraph.ConnectionEdge>();
+            var subCmds = new ArrayList<CoreHistory.Command>();
             int connectedCount = 0;
             boolean shiftDown = ClientGui.Safety.isShiftDown();
             for (ClientGui.PortRef pref : ports) {
@@ -218,7 +218,7 @@ public final class ClientGuiWires {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null || ports.isEmpty()) return;
             CoreModelNode tn = targetWidget.node;
-            List<CoreHistory.Command> subCmds = new ArrayList<>();
+            var subCmds = new ArrayList<CoreHistory.Command>();
             int connectedCount = 0;
             boolean shiftDown = Screen.hasShiftDown();
             for (ClientGui.PortRef pref : ports) {
@@ -347,7 +347,7 @@ public final class ClientGuiWires {
             }
             if (targetBox == null) return false;
             CoreModelNode srcNode = wireStartNode.node;
-            Set<ClientGui.PortRef> singlePortSet = Collections.singleton(new ClientGui.PortRef(srcNode.id, wireStartIsInput, wireStartPortIdx));
+            var singlePortSet = Collections.singleton(new ClientGui.PortRef(srcNode.id, wireStartIsInput, wireStartPortIdx));
             return Bundle.handleBundleConnectToBox(targetBox, singlePortSet, screen);
         }
     }

@@ -127,7 +127,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     private void drawFiles(Kit k, int x, int y, int w) {
         String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
-        List<SavedBlueprintEntry> rows = files.stream().filter(f -> titleOf(f).toLowerCase(Locale.ROOT).contains(query) || f.fileName().toLowerCase(Locale.ROOT).contains(query)).toList();
+        var rows = files.stream().filter(f -> titleOf(f).toLowerCase(Locale.ROOT).contains(query) || f.fileName().toLowerCase(Locale.ROOT).contains(query)).toList();
         k.input(searchBox, x, y, w, 16);
         int listY = y + 20, listH = buttonY() - 6 - listY;
         k.list(scroll, rows, x, listY, w, listH, ROW_H, (file, i, rx, ry, rw) -> {

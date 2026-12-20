@@ -21,12 +21,12 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
         if (runtime == null) return;
         try {
             IRecipeManager recipeManager = runtime.getRecipeManager();
-            for (IRecipeCategory<?> cat : recipeManager.createRecipeCategoryLookup().get().toList()) {
+            for (var cat : recipeManager.createRecipeCategoryLookup().get().toList()) {
                 if (cat == null || cat.getRecipeType() == null) continue;
                 ResourceLocation catId = cat.getRecipeType().getUid();
                 var catalysts = recipeManager.createRecipeCatalystLookup(cat.getRecipeType());
                 if (catalysts == null) continue;
-                for (ITypedIngredient<?> typedIng : catalysts.get().toList()) {
+                for (var typedIng : catalysts.get().toList()) {
                     if (typedIng == null) continue;
                     ItemStack is = typedIng.getItemStack().orElse(ItemStack.EMPTY);
                     if (is.isEmpty() && typedIng.getIngredient() instanceof ItemStack s) is = s;

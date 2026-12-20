@@ -48,6 +48,8 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 ## Good to know
 - Read `dev/LIVE_UPDATES.md` before pushing to the running game or installing. It covers what can change live, the special Java, and working alongside other AI chats.
 - The game runs on the Java in `.tools`, so never move or delete that folder.
+- Three short helpers are in `CoreUtil`, used through `import static`: `id("mod:name")` makes a `ResourceLocation`, `or(a, b)` gives b when a is null (b must be cheap: it is always worked out), and `has(text, "a", "b")` is true when the text holds any part.
+- The user prefers code inlined: no local or method that is used once just to shorten a line. Catch errors only around other mods' calls, files, saved or typed text, and threads.
 - Shared numbers are in `CoreUtil.Numbers`: `EPS` (near-zero and equal checks; also the smallest machine count), `TICKS_PER_SECOND` and `round4` (fractional machine counts).
 - The user's Windows writes decimals with a comma. Use `Locale.ROOT` when formatting numbers that get trimmed or read back.
 - Do not use the Gradle daemon in the scripts. It keeps the output open and the script never finishes.

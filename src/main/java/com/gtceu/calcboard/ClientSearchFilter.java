@@ -276,11 +276,8 @@ public class ClientSearchFilter {
         }
 
         private static File configFile() {
-            try {
-                // Reflection, so this also works outside Forge (tests).
-                Object configDir = Class.forName("net.minecraftforge.fml.loading.FMLPaths").getField("CONFIGDIR").get(null);
-                if (configDir != null && configDir.getClass().getMethod("get").invoke(configDir) instanceof Path p) { return p.resolve("gtcalcboard_filters.json").toFile(); }
-            } catch (Throwable ignored) {}
+            // Reflection, so this also works outside Forge (tests).
+            if (CoreUtil.Reflect.call(CoreUtil.Reflect.getStatic(CoreUtil.Reflect.cls("net.minecraftforge.fml.loading.FMLPaths"), "CONFIGDIR"), "get") instanceof Path p) { return p.resolve("gtcalcboard_filters.json").toFile(); }
             return new File("config/gtcalcboard_filters.json");
         }
 

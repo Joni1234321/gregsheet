@@ -16,7 +16,7 @@ public class CoreModelGraph {
     public CoreSolverSummary.Balance cachedSummary = null;
 
     public Snapshot captureSnapshot() {
-        Map<String, CoreModelRoles.CalcSnapshot> map = new HashMap<>();
+        var map = new HashMap<String, CoreModelRoles.CalcSnapshot>();
         for (CoreModelNode node : nodes) map.put(node.id, node.role.captureSnapshot(this));
         Snapshot snapshot = new Snapshot(map, System.currentTimeMillis());
         currentSnapshot.set(snapshot);
@@ -116,7 +116,7 @@ public class CoreModelGraph {
     public List<CoreModelNode> sharedGroup(CoreModelNode node) {
         String group = node.properties.get(CoreModelProps.SHARED_GROUP);
         if (group.isEmpty() || node.isJunction()) return List.of(node);
-        List<CoreModelNode> result = new ArrayList<>();
+        var result = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : nodes) { if (!n.isJunction() && group.equals(n.properties.get(CoreModelProps.SHARED_GROUP))) result.add(n); }
         return result;
     }
@@ -127,7 +127,7 @@ public class CoreModelGraph {
     public Map<String, List<CoreModelNode>> sharedGroups() { return sharedGroups(nodes); }
 
     public static Map<String, List<CoreModelNode>> sharedGroups(Collection<CoreModelNode> from) {
-        Map<String, List<CoreModelNode>> groups = new LinkedHashMap<>();
+        var groups = new LinkedHashMap<String, List<CoreModelNode>>();
         for (CoreModelNode n : from) {
             String group = n.properties.get(CoreModelProps.SHARED_GROUP);
             if (!group.isEmpty() && !n.isJunction()) groups.computeIfAbsent(group, k -> new ArrayList<>()).add(n);
@@ -210,7 +210,7 @@ public class CoreModelGraph {
 
     public List<CoreModelNode> findCompoundSiblingNodes(String compoundGroupId) {
         if (compoundGroupId.isEmpty()) return Collections.emptyList();
-        List<CoreModelNode> siblings = new ArrayList<>();
+        var siblings = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : nodes) { if (compoundGroupId.equals(n.getCompoundGroupId())) siblings.add(n); }
         repairCompoundGroupIndices(siblings, compoundGroupId);
         return siblings;
@@ -226,7 +226,7 @@ public class CoreModelGraph {
 
     public void deleteCompoundGroup(String compoundGroupId) {
         if (compoundGroupId.isEmpty()) return;
-        List<CoreModelNode> siblings = findCompoundSiblingNodes(compoundGroupId);
+        var siblings = findCompoundSiblingNodes(compoundGroupId);
         Set<String> siblingIds = new HashSet<>();
         for (CoreModelNode n : siblings) {
             siblingIds.add(n.id);
@@ -249,7 +249,7 @@ public class CoreModelGraph {
     public void syncCompoundParameters(CoreModelNode sourceNode) {
         if (syncingCompound || !sourceNode.isCompoundNode()) return;
         String groupId = sourceNode.getCompoundGroupId();
-        List<CoreModelNode> siblings = findCompoundSiblingNodes(groupId);
+        var siblings = findCompoundSiblingNodes(groupId);
         syncingCompound = true;
         try {
             for (CoreModelNode sibling : siblings) { if (!sibling.id.equals(sourceNode.id)) syncSingleCompoundSibling(sourceNode, sibling, groupId); }
@@ -281,7 +281,7 @@ public class CoreModelGraph {
     }
 
     private boolean hasCorruptedCompoundIndices(List<CoreModelNode> siblings) {
-        Set<Integer> seenIndices = new HashSet<>();
+        var seenIndices = new HashSet<Integer>();
         boolean hasZeroIndex = false;
         for (CoreModelNode sibling : siblings) {
             int idx = sibling.getCompoundLayerIndex();
@@ -514,8 +514,8 @@ public class CoreModelGraph {
         String nodeId = targetNode.id;
         Predicate<ConnectionEdge> touches = e -> e.fromNodeId().equals(nodeId) || e.toNodeId().equals(nodeId);
         var before = CoreHistory.SetNodes.save(List.of(targetNode));
-        List<ConnectionEdge> edgesBefore = List.copyOf(connections);
-        List<ConnectionEdge> oldEdges = edgesBefore.stream().filter(touches).toList();
+        var edgesBefore = List.copyOf(connections);
+        var oldEdges = edgesBefore.stream().filter(touches).toList();
         List<CoreModelRecipe.Stack> oldInputs = new ArrayList<>(targetNode.inputs), oldOutputs = new ArrayList<>(targetNode.outputs);
         targetNode.setName(newRecipeTemplate.getRawName());
         targetNode.setBaseDurationTicks(newRecipeTemplate.getBaseDurationTicks());
@@ -527,7 +527,7 @@ public class CoreModelGraph {
         targetNode.setBaseSpec(incomingSpec);
         CoreModelNodeLogic.HardwareSync.reconcileForRecipe(targetNode, newRecipeTemplate);
         targetNode.syncProjectedPorts();
-        List<ConnectionEdge> newEdges = new ArrayList<>();
+        var newEdges = new ArrayList<ConnectionEdge>();
         for (ConnectionEdge edge : oldEdges) {
             boolean incoming = edge.toNodeId().equals(nodeId);
             List<CoreModelRecipe.Stack> oldPorts = incoming ? oldInputs : oldOutputs;

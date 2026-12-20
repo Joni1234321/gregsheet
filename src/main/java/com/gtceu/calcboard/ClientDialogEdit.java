@@ -19,6 +19,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.round4;
+import static com.gtceu.calcboard.CoreUtil.or;
 public final class ClientDialogEdit {
     private ClientDialogEdit() {}
 
@@ -78,7 +79,7 @@ public final class ClientDialogEdit {
         public void open(CoreModelBox box) {
             targetBox = box;
             selectedColor = initialColor = box.color;
-            initialTitle = box.title != null ? box.title : "";
+            initialTitle = or(box.title, "");
             visible = true;
             titleInput = input(w - 32, 18, 64, initialTitle);
             titleInput.setFocused(true);
@@ -140,8 +141,8 @@ public final class ClientDialogEdit {
         public void open(CoreModelBox.Note note) {
             targetNote = note;
             selectedColor = initialColor = note.color;
-            initialTitle = note.title != null ? note.title : "";
-            initialContent = note.content != null ? note.content : "";
+            initialTitle = or(note.title, "");
+            initialContent = or(note.content, "");
             visible = true;
             titleInput = input(w - 32, 18, 64, initialTitle);
             contentInput = new ClientGuiWidgets.BoardEditBox(Minecraft.getInstance().font, 0, 0, w - 32, 90, Component.empty(), Component.empty());

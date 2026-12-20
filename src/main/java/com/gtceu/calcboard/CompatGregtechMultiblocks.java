@@ -15,6 +15,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.google.gson.*;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 public final class CompatGregtechMultiblocks {
     private CompatGregtechMultiblocks() {}
 
@@ -79,7 +82,7 @@ public final class CompatGregtechMultiblocks {
                         if (emiManager.getCategories() == null) return;
                         for (dev.emi.emi.api.recipe.EmiRecipeCategory cat : emiManager.getCategories()) {
                             if (cat == null || cat.getId() == null || !isMultiblockCategoryPath(cat.getId().getPath())) continue;
-                            List<dev.emi.emi.api.recipe.EmiRecipe> mbRecipes = emiManager.getRecipes(cat);
+                            var mbRecipes = emiManager.getRecipes(cat);
                             if (mbRecipes != null) mbRecipes.forEach(EmiGTCEuScanner::processGTCEuEmiMultiblockRecipe);
                         }
                         return;
@@ -99,7 +102,7 @@ public final class CompatGregtechMultiblocks {
                 ResourceLocation controllerId = null;
                 if (recipe.getId() != null) {
                     String rPath = recipe.getId().getPath();
-                    controllerId = rPath.contains("/") ? ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + rPath.substring(rPath.lastIndexOf('/') + 1)) : recipe.getId();
+                    controllerId = rPath.contains("/") ? id(recipe.getId().getNamespace() + ":" + rPath.substring(rPath.lastIndexOf('/') + 1)) : recipe.getId();
                 }
                 if (controllerId == null && recipe.getOutputs() != null) { controllerId = recipe.getOutputs().stream().filter(es -> es != null && es.getId() != null).map(dev.emi.emi.api.stack.EmiStack::getId).findFirst().orElse(null); }
                 if (controllerId == null || recipe.getInputs() == null) return;
@@ -149,7 +152,7 @@ public final class CompatGregtechMultiblocks {
         /** Builds and registers the structure of a multiblock definition from its preview shapes; null if it has none. */
         private static StructureDef scanDefinition(ResourceLocation controllerId, Object def) {
             if (!def.getClass().getName().contains("MultiblockMachineDefinition") || !(Reflect.call(def, "getMatchingShapes") instanceof List<?> shapes)) return null;
-            List<StructureDef> variants = new ArrayList<>();
+            var variants = new ArrayList<StructureDef>();
             for (Object shape : shapes) {
                 StructureDef sDef = Reflect.call(shape, "getBlocks") instanceof Object[][][] blockGrid ? parseShapeToDef(controllerId, blockGrid) : null;
                 if (sDef != null) variants.add(sDef);
@@ -159,8 +162,8 @@ public final class CompatGregtechMultiblocks {
 
         private static StructureDef parseShapeToDef(ResourceLocation controllerId, Object[][][] blockGrid) {
             try {
-                Map<ResourceLocation, Integer> partCounts = new LinkedHashMap<>();
-                Map<ResourceLocation, String> partNames = new HashMap<>();
+                var partCounts = new LinkedHashMap<ResourceLocation, Integer>();
+                var partNames = new HashMap<ResourceLocation, String>();
                 for (Object[][] plane : blockGrid) {
                     if (plane == null) continue;
                     for (Object[] row : plane) {
@@ -169,13 +172,13 @@ public final class CompatGregtechMultiblocks {
                     }
                 }
                 if (partCounts.isEmpty()) return null;
-                List<StructurePart> parts = new ArrayList<>();
+                var parts = new ArrayList<StructurePart>();
                 CoreCatalogParts.Structures.StructureSlotCounts slots = new CoreCatalogParts.Structures.StructureSlotCounts();
-                for (Map.Entry<ResourceLocation, Integer> entry : partCounts.entrySet()) {
+                for (var entry : partCounts.entrySet()) {
                     ResourceLocation pId = entry.getKey();
                     String pName = partNames.get(pId);
                     if (!isValidDisplayName(pName)) pName = CoreCatalogParts.Structures.formatMachineName(pId.getPath());
-                    Category category = CoreCatalogParts.Structures.classifyPart(pId);
+                    Category category = CoreMods.classifyBOMPart(pId);
                     PartsResolver.accumulateStructureSlots(pId, category, entry.getValue(), slots);
                     if (!pId.equals(controllerId)) parts.add(new StructurePart(pId, pName, entry.getValue(), category));
                 }
@@ -238,8 +241,8 @@ public final class CompatGregtechMultiblocks {
                 CoreCatalogMultiblocks.registerCoilMultiblock(controllerId, null);
             }
             else { finalAbilities.remove("HEATING_COILS"); }
-            List<StructurePart> sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility);
-            List<StructureDef> sanitizedVariants = rawVariants;
+            var sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility);
+            var sanitizedVariants = rawVariants;
             if (!supportsCoilAbility) {
                 // Coil-looking blocks of a machine without coil bonuses are plain casings.
                 sanitizedVariants = new ArrayList<>(rawVariants.size());
@@ -249,7 +252,7 @@ public final class CompatGregtechMultiblocks {
                     sanitizedVariants.add(new StructureDef(v.controllerId(), v.controllerName(), sanitizePartsCoilCategory(v.parts(), false), 0, v.energyHatchSlotCount(), v.inputBusSlotCount(), v.outputBusSlotCount(), v.inputHatchSlotCount(), v.outputHatchSlotCount(), v.maintenanceSlotCount(), Collections.unmodifiableSet(cleanAbilities), v.candidateBlocks()));
                 }
             }
-            Set<ResourceLocation> allCandidates = new HashSet<>(patternRes.candidateBlocks());
+            var allCandidates = new HashSet<ResourceLocation>(patternRes.candidateBlocks());
             for (StructurePart p : sanitizedParts) { if (p != null && p.itemId() != null) allCandidates.add(p.itemId()); }
             StructureDef canonicalDef = new StructureDef(largest.controllerId(), largest.controllerName(), sanitizedParts, maxCoil, maxEnergy, maxOf(rawVariants, StructureDef::inputBusSlotCount), maxOf(rawVariants, StructureDef::outputBusSlotCount), maxOf(rawVariants, StructureDef::inputHatchSlotCount), maxOf(rawVariants, StructureDef::outputHatchSlotCount), maxMaint, Collections.unmodifiableSet(finalAbilities), Collections.unmodifiableSet(allCandidates));
             CoreCatalogParts.Structures.registerStructure(canonicalDef, sanitizedVariants);
@@ -258,7 +261,7 @@ public final class CompatGregtechMultiblocks {
 
         private static List<StructurePart> sanitizePartsCoilCategory(List<StructurePart> parts, boolean supportsCoilAbility) {
             if (supportsCoilAbility) return parts;
-            List<StructurePart> sanitized = new ArrayList<>(parts.size());
+            var sanitized = new ArrayList<StructurePart>(parts.size());
             for (StructurePart part : parts) { sanitized.add(part != null && part.category() == Category.COIL ? new StructurePart(part.itemId(), part.displayName(), part.amount(), Category.CASING) : part); }
             return sanitized;
         }
@@ -457,11 +460,11 @@ public final class CompatGregtechMultiblocks {
                 return;
             }
             String path = itemId.getPath().toLowerCase(Locale.ROOT);
-            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) { slots.energyHatchSlots = Math.max(slots.energyHatchSlots, amount); }
-            else if (path.contains("input_bus") || path.contains("import_bus")) { slots.inputBusSlots = Math.max(slots.inputBusSlots, amount); }
-            else if (path.contains("output_bus") || path.contains("export_bus")) { slots.outputBusSlots = Math.max(slots.outputBusSlots, amount); }
-            else if (path.contains("input_hatch") || path.contains("fluid_import")) { slots.inputHatchSlots = Math.max(slots.inputHatchSlots, amount); }
-            else if (path.contains("output_hatch") || path.contains("fluid_export")) { slots.outputHatchSlots = Math.max(slots.outputHatchSlots, amount); }
+            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target", "laser_source")) { slots.energyHatchSlots = Math.max(slots.energyHatchSlots, amount); }
+            else if (has(path, "input_bus", "import_bus")) { slots.inputBusSlots = Math.max(slots.inputBusSlots, amount); }
+            else if (has(path, "output_bus", "export_bus")) { slots.outputBusSlots = Math.max(slots.outputBusSlots, amount); }
+            else if (has(path, "input_hatch", "fluid_import")) { slots.inputHatchSlots = Math.max(slots.inputHatchSlots, amount); }
+            else if (has(path, "output_hatch", "fluid_export")) { slots.outputHatchSlots = Math.max(slots.outputHatchSlots, amount); }
             else if (path.contains("maintenance")) { slots.maintenanceSlots = Math.max(slots.maintenanceSlots, amount); }
         }
     }
@@ -478,7 +481,7 @@ public final class CompatGregtechMultiblocks {
 
             Fuel(String displayName, String fluid, double energyPerMb) {
                 this.displayName = displayName;
-                this.fluidId = ResourceLocation.tryParse("gtceu:" + fluid);
+                this.fluidId = id("gtceu:" + fluid);
                 this.energyPerMb = energyPerMb;
             }
 
@@ -510,7 +513,7 @@ public final class CompatGregtechMultiblocks {
             }
 
             public void setModuleType(ModuleType moduleType) {
-                this.moduleType = moduleType != null ? moduleType : ModuleType.UCM;
+                this.moduleType = or(moduleType, ModuleType.UCM);
                 setFuel(fuel);
             }
 

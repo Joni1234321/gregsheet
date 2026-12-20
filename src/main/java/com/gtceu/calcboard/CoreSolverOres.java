@@ -69,7 +69,7 @@ public final class CoreSolverOres {
     public List<OreChoice> listOres(OreSlot clicked) {
         OreSlot first = firstMachineSlot(clicked);
         OreItem current = first.ore();
-        Map<String, ResourceLocation> byMaterial = new TreeMap<>();
+        var byMaterial = new TreeMap<String, ResourceLocation>();
         for (CoreModelRecipe.Searchable recipe : recipes.inCategory(first.machine().getRecipeCategoryId())) {
             if (!recipe.isSupported() || recipe.inputIds() == null) continue;
             for (ResourceLocation id : recipe.inputIds()) {
@@ -79,7 +79,7 @@ public final class CoreSolverOres {
                 byMaterial.merge(ore.material(), id, (a, b) -> closerRock(a, b, current.stone()));
             }
         }
-        List<OreChoice> choices = new ArrayList<>();
+        var choices = new ArrayList<OreChoice>();
         byMaterial.forEach((material, id) -> choices.add(new OreChoice(material, id)));
         return choices;
     }
@@ -90,7 +90,7 @@ public final class CoreSolverOres {
         changed.clear();
         pending.clear();
         oldEdges = List.copyOf(graph.getConnections());
-        List<Change> roots = new ArrayList<>();
+        var roots = new ArrayList<Change>();
         for (OreSlot root : findRoots(clicked)) {
             Change change = createRootChange(root, material);
             if (change != null) roots.add(change);
@@ -107,7 +107,7 @@ public final class CoreSolverOres {
             return null;
         }
         Set<String> leftBehind = new LinkedHashSet<>();
-        List<ConnectionEdge> newEdges = rewire(leftBehind);
+        var newEdges = rewire(leftBehind);
         graph.clearConnections();
         graph.addConnections(newEdges);
         graph.invalidatePortStatsCache();
@@ -141,11 +141,11 @@ public final class CoreSolverOres {
             return new ModuleResult(null, 0, blocker, Set.of());
         }
         List<CoreModelRecipe.Stack> inputsBefore = copyOf(module.inputs), outputsBefore = copyOf(module.outputs);
-        List<ConnectionEdge> edgesBefore = List.copyOf(outer.getConnections());
+        var edgesBefore = List.copyOf(outer.getConnections());
         CoreSolverModules.syncModulePortsFromSubGraph(module, graph);
         MaterialChange change = new MaterialChange(old, material);
         Set<String> cut = new LinkedHashSet<>();
-        List<ConnectionEdge> edgesAfter = new ArrayList<>();
+        var edgesAfter = new ArrayList<ConnectionEdge>();
         for (ConnectionEdge edge : edgesBefore) {
             ConnectionEdge moved = moveModuleWire(outer, module, edge, inputsBefore, outputsBefore, change);
             if (moved != null) edgesAfter.add(moved);
@@ -195,7 +195,7 @@ public final class CoreSolverOres {
     private List<OreSlot> findRoots(OreSlot clicked) {
         String material = clicked.ore().material();
         Set<String> members = findMembers(clicked, material);
-        List<OreSlot> roots = new ArrayList<>();
+        var roots = new ArrayList<OreSlot>();
         for (String id : members) {
             CoreModelNode node = graph.findNodeById(id);
             if (node == null || !canFollow(node, material)) continue;
@@ -210,7 +210,7 @@ public final class CoreSolverOres {
 
     private Set<String> findMembers(OreSlot clicked, String material) {
         Set<String> members = new LinkedHashSet<>();
-        Deque<CoreModelNode> queue = new ArrayDeque<>();
+        var queue = new ArrayDeque<CoreModelNode>();
         members.add(clicked.machine().id);
         queue.add(clicked.machine());
         while (!queue.isEmpty()) {
@@ -260,7 +260,7 @@ public final class CoreSolverOres {
     /** Follows a wire through junctions to the first machine that takes the ore. */
     private static OreSlot findConsumer(CoreModelGraph graph, CoreModelNode source, int outputIndex, String material) {
         Set<String> seen = new HashSet<>();
-        Deque<CoreModelNode> queue = new ArrayDeque<>();
+        var queue = new ArrayDeque<CoreModelNode>();
         queue.add(source);
         seen.add(source.id);
         while (!queue.isEmpty()) {
@@ -279,7 +279,7 @@ public final class CoreSolverOres {
 
     private Set<String> findDownstream(List<Change> roots) {
         Set<String> found = new HashSet<>();
-        Deque<String> queue = new ArrayDeque<>();
+        var queue = new ArrayDeque<String>();
         for (Change root : roots) { if (found.add(root.node().id)) queue.add(root.node().id); }
         while (!queue.isEmpty()) {
             String id = queue.poll();
@@ -340,8 +340,8 @@ public final class CoreSolverOres {
         CoreModelNode node = change.node();
         if (node.isCompoundNode() || change.inputIndex() >= node.inputs.size()) return;
         ResourceLocation newId = change.to().id;
-        List<CoreModelRecipe.Stack> oldInputs = copyOf(node.inputs);
-        List<CoreModelRecipe.Stack> oldOutputs = copyOf(node.outputs);
+        var oldInputs = copyOf(node.inputs);
+        var oldOutputs = copyOf(node.outputs);
         if (oldInputs.get(change.inputIndex()).alternatives.contains(newId)) {
             remember(node);
             node.inputs.get(change.inputIndex()).selectAlternative(newId);
@@ -391,12 +391,12 @@ public final class CoreSolverOres {
 
     // ---------------------------------------------------------------- choosing a recipe
     private CoreModelNode chooseRecipe(CoreModelNode node, int inputIndex, ResourceLocation newId, MaterialChange material) {
-        List<CoreModelRecipe.Stack> otherInputs = new ArrayList<>(node.inputs);
+        var otherInputs = new ArrayList<CoreModelRecipe.Stack>(node.inputs);
         otherInputs.remove(inputIndex);
-        List<CoreModelRecipe.Searchable> matches = new ArrayList<>();
+        var matches = new ArrayList<CoreModelRecipe.Searchable>();
         for (CoreModelRecipe.Searchable recipe : recipes.inCategory(node.getRecipeCategoryId())) { if (recipe.isSupported() && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) matches.add(recipe); }
         matches.sort(Comparator.comparingLong(recipe -> -otherInputs.stream().filter(in -> recipe.hasExactInput(in.id)).count()));
-        List<Candidate> candidates = new ArrayList<>();
+        var candidates = new ArrayList<Candidate>();
         for (CoreModelRecipe.Searchable match : matches.subList(0, Math.min(matches.size(), MAX_BUILT_CANDIDATES))) {
             CoreModelNode recipe = recipes.build(match);
             boolean sameMachine = recipe != null && node.getRecipeCategoryId().equals(recipe.getRecipeCategoryId());
@@ -412,7 +412,7 @@ public final class CoreSolverOres {
     }
 
     private static Candidate rate(CoreModelNode node, int inputIndex, List<CoreModelRecipe.Stack> otherInputs, CoreModelNode recipe, ResourceLocation newId, MaterialChange material) {
-        List<CoreModelRecipe.Stack> unmatched = new ArrayList<>(recipe.inputs);
+        var unmatched = new ArrayList<CoreModelRecipe.Stack>(recipe.inputs);
         CoreModelRecipe.Stack newInput = unmatched.remove(indexOf(unmatched, newId));
         int missing = 0;
         for (CoreModelRecipe.Stack old : otherInputs) {
@@ -442,7 +442,7 @@ public final class CoreSolverOres {
     private static boolean namesItsOutputs(CoreModelNode node, MaterialChange material) { return node.outputs.stream().anyMatch(output -> Items.mentions(output.id, material.from())); }
 
     private static Set<ResourceLocation> outputIds(CoreModelNode node) {
-        Set<ResourceLocation> ids = new HashSet<>();
+        var ids = new HashSet<ResourceLocation>();
         for (CoreModelRecipe.Stack output : node.outputs) ids.add(output.id);
         return ids;
     }
@@ -450,7 +450,7 @@ public final class CoreSolverOres {
     /** The picked item has to be part of the recipe itself, because ports are rebuilt from it. */
     private static CoreModelNode withSelected(CoreModelNode recipe, ResourceLocation inputId) {
         CoreModelRecipe.Spec spec = recipe.getBaseSpec();
-        List<CoreModelRecipe.Stack> inputs = copyOf(spec.baseInputs());
+        var inputs = copyOf(spec.baseInputs());
         int index = indexOf(inputs, inputId);
         if (index >= 0) inputs.get(index).selectAlternative(inputId);
         recipe.setBaseSpec(new CoreModelRecipe.Spec(spec.recipeId(), spec.categoryId(), spec.baseDurationTicks(), spec.baseEUt(), inputs, spec.baseOutputs()));
@@ -459,7 +459,7 @@ public final class CoreSolverOres {
 
     // ---------------------------------------------------------------- slots and wires
     private List<ConnectionEdge> rewire(Set<String> leftBehind) {
-        List<ConnectionEdge> edges = new ArrayList<>();
+        var edges = new ArrayList<ConnectionEdge>();
         for (ConnectionEdge edge : oldEdges) {
             SlotMoves from = changed.get(edge.fromNodeId());
             SlotMoves to = changed.get(edge.toNodeId());
@@ -502,7 +502,7 @@ public final class CoreSolverOres {
     /** Pairs slots by item first. By-products differ between ores, so what is left is paired in order. */
     private static int[] matchSlots(List<CoreModelRecipe.Stack> before, List<CoreModelRecipe.Stack> after, MaterialChange material) {
         int[] moves = matchNamedSlots(before, after, material);
-        Set<Integer> used = new HashSet<>();
+        var used = new HashSet<Integer>();
         for (int index : moves) used.add(index);
         for (int i = 0; i < moves.length; i++) {
             for (int j = 0; j < after.size() && moves[i] < 0; j++) { if (after.get(j).type == before.get(i).type && used.add(j)) moves[i] = j; }
@@ -513,7 +513,7 @@ public final class CoreSolverOres {
     private static int[] matchNamedSlots(List<CoreModelRecipe.Stack> before, List<CoreModelRecipe.Stack> after, MaterialChange material) {
         int[] moves = new int[before.size()];
         Arrays.fill(moves, -1);
-        Set<Integer> used = new HashSet<>();
+        var used = new HashSet<Integer>();
         for (boolean renamed : new boolean[]{false, true}) {
             for (int i = 0; i < moves.length; i++) {
                 for (int j = 0; j < after.size() && moves[i] < 0; j++) {
@@ -554,7 +554,7 @@ public final class CoreSolverOres {
     }
 
     private static List<CoreModelRecipe.Stack> copyOf(List<CoreModelRecipe.Stack> stacks) {
-        List<CoreModelRecipe.Stack> copy = new ArrayList<>();
+        var copy = new ArrayList<CoreModelRecipe.Stack>();
         for (CoreModelRecipe.Stack stack : stacks) copy.add(stack.copy());
         return copy;
     }

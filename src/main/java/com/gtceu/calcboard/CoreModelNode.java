@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.or;
 public class CoreModelNode {
     public String id;
     public String name;
@@ -126,7 +127,7 @@ public class CoreModelNode {
     }
 
     public void setName(String name) { this.name = name; }
-    public String getRawName() { return name != null ? name : ""; }
+    public String getRawName() { return or(name, ""); }
 
     public String getMachineDisplayName() {
         ResourceLocation icon = getMachineIcon();
@@ -329,8 +330,8 @@ public class CoreModelNode {
     private void addStack(CoreModelRecipe.Stack stack, boolean input) {
         if (stack == null) return;
         if (hasAuxiliaryPorts(input ? getProjectedInputs() : getProjectedOutputs())) {
-            List<CoreModelRecipe.Stack> ins = extractCore(true);
-            List<CoreModelRecipe.Stack> outs = extractCore(false);
+            var ins = extractCore(true);
+            var outs = extractCore(false);
             (input ? ins : outs).add(stack);
             baseSpec = new CoreModelRecipe.Spec(baseSpec != null ? baseSpec.recipeId() : id, baseSpec != null ? baseSpec.categoryId() : getRecipeCategoryId(), getBaseDurationTicks(), getBaseEUt(), ins, outs);
             syncProjectedPorts();
@@ -338,7 +339,7 @@ public class CoreModelNode {
         }
         (input ? inputs : outputs).add(stack);
         if (baseSpec != null) {
-            List<CoreModelRecipe.Stack> grown = new ArrayList<>(input ? baseSpec.baseInputs() : baseSpec.baseOutputs());
+            var grown = new ArrayList<CoreModelRecipe.Stack>(input ? baseSpec.baseInputs() : baseSpec.baseOutputs());
             grown.add(stack);
             baseSpec = input ? respec(grown, baseSpec.baseOutputs()) : respec(baseSpec.baseInputs(), grown);
         }
@@ -371,7 +372,7 @@ public class CoreModelNode {
         if (baseSpec != null) return new ArrayList<>(input ? baseSpec.baseInputs() : baseSpec.baseOutputs());
         List<CoreModelTypes.Ports.Projected> projected = input ? projectedInputs : projectedOutputs;
         if (projected.isEmpty()) return new ArrayList<>(input ? inputs : outputs);
-        List<CoreModelRecipe.Stack> list = new ArrayList<>();
+        var list = new ArrayList<CoreModelRecipe.Stack>();
         for (CoreModelTypes.Ports.Projected p : projected) if (p.isCore()) list.add(p.stack());
         return list;
     }
@@ -447,8 +448,8 @@ public class CoreModelNode {
         }
         captureOriginalRecipeSpec();
         getBaseSpec();
-        List<CoreModelRecipe.Stack> ins = extractCore(true);
-        List<CoreModelRecipe.Stack> outs = extractCore(false);
+        var ins = extractCore(true);
+        var outs = extractCore(false);
         List<CoreModelRecipe.Stack> changed = input ? ins : outs;
         if (target >= changed.size()) return;
         changed.set(target, changed.get(target).withAmount(Math.max(EPS, amount)));
@@ -529,7 +530,7 @@ public class CoreModelNode {
 
     /** The recipe only knows each slot's first ingredient, so a slot keeps the alternative it had picked. */
     private static void refill(List<CoreModelRecipe.Stack> ports, List<CoreModelTypes.Ports.Projected> projected) {
-        List<CoreModelRecipe.Stack> old = new ArrayList<>(ports);
+        var old = new ArrayList<CoreModelRecipe.Stack>(ports);
         ports.clear();
         for (CoreModelTypes.Ports.Projected p : projected) ports.add(p.stack().copy());
         for (int i = 0; i < Math.min(old.size(), ports.size()); i++) ports.get(i).selectAlternative(old.get(i).id);
@@ -549,7 +550,6 @@ public class CoreModelNode {
         if (baseSpec != null) { baseSpec = new CoreModelRecipe.Spec(baseSpec.recipeId(), recipeCategoryId, baseSpec.baseDurationTicks(), baseSpec.baseEUt(), baseSpec.baseInputs(), baseSpec.baseOutputs()); }
     }
 
-    public static boolean isMultiblockWorkstation(ResourceLocation ws) { return CoreCatalogMultiblocks.isMultiblock(ws); }
     public List<CoreCatalogAddon> getAddons() { return role instanceof Machine m ? m.addons : Collections.emptyList(); }
 
     public void addAddon(CoreCatalogAddon addon) {

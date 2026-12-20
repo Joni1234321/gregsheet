@@ -8,6 +8,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import static com.gtceu.calcboard.CoreUtil.id;
 /** Interactive card widget representing a single GregTech recipe machine node on the canvas. */
 public class ClientGuiCard {
     public final CoreModelNode node;
@@ -108,7 +109,7 @@ public class ClientGuiCard {
     /** Cuts the wires of one slot as a single undo step and keeps the slot visible. */
     public void cutPortWires(boolean isInput, int portIndex) {
         if (parent == null || parent.getGraph() == null) return;
-        List<CoreHistory.Command> cuts = new ArrayList<>();
+        var cuts = new ArrayList<CoreHistory.Command>();
         for (CoreModelGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) { cuts.add(new CoreHistory.DisconnectWire(edge)); }
         if (cuts.isEmpty()) return;
         parent.recordCommand(new CoreHistory.Compound(cuts, "Cut wires"));
@@ -116,13 +117,13 @@ public class ClientGuiCard {
     }
 
     private List<CoreModelGraph.ConnectionEdge> disconnectPortWires(CoreModelGraph graph, boolean isInput, int portIndex) {
-        List<CoreModelGraph.ConnectionEdge> wires = findPortWires(graph, isInput, portIndex);
+        var wires = findPortWires(graph, isInput, portIndex);
         wires.forEach(graph::removeConnection);
         return wires;
     }
 
     private List<CoreModelGraph.ConnectionEdge> findPortWires(CoreModelGraph graph, boolean isInput, int portIndex) {
-        List<CoreModelGraph.ConnectionEdge> wires = new ArrayList<>();
+        var wires = new ArrayList<CoreModelGraph.ConnectionEdge>();
         for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) {
             boolean matches = isInput ? e.toNodeId().equals(node.id) && e.inputIndex() == portIndex : e.fromNodeId().equals(node.id) && e.outputIndex() == portIndex;
             if (matches) wires.add(e);
@@ -268,14 +269,14 @@ public class ClientGuiCard {
         }
 
         private static List<CoreModelGraph.ConnectionEdge> edgesTouching(CoreModelGraph graph, Predicate<String> nodeId) {
-            List<CoreModelGraph.ConnectionEdge> edges = new ArrayList<>();
+            var edges = new ArrayList<CoreModelGraph.ConnectionEdge>();
             for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) { if (nodeId.test(e.fromNodeId()) || nodeId.test(e.toNodeId())) edges.add(e); }
             return edges;
         }
 
         private static boolean handleExpandModule(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return true;
-            List<CoreModelGraph.ConnectionEdge> moduleEdges = edgesTouching(parent.getGraph(), node.id::equals);
+            var moduleEdges = edgesTouching(parent.getGraph(), node.id::equals);
             CoreModelGraph sub = node.getSubGraph();
             List<CoreModelNode> subNodes = sub != null ? new ArrayList<>(sub.getNodes()) : Collections.emptyList();
             List<CoreModelGraph.ConnectionEdge> subEdges = sub != null ? new ArrayList<>(sub.getConnections()) : Collections.emptyList();
@@ -285,7 +286,7 @@ public class ClientGuiCard {
             if (CoreSolverModules.expandModule(parent.getGraph(), node)) {
                 Set<String> subNodeIds = new HashSet<>();
                 for (CoreModelNode sn : subNodes) subNodeIds.add(sn.id);
-                List<CoreModelGraph.ConnectionEdge> restoredEdges = edgesTouching(parent.getGraph(), subNodeIds::contains);
+                var restoredEdges = edgesTouching(parent.getGraph(), subNodeIds::contains);
                 parent.recordCommand(new CoreHistory.ExpandModule(node, subNodes, restoredEdges, moduleEdges, subBoxes, subNotes, subPage));
                 parent.rebuildWidgets();
                 parent.markSummaryDirty();
@@ -502,7 +503,7 @@ public class ClientGuiCard {
             node.setTargetTier(lowestElectric);
             ResourceLocation sbWs = node.getWorkstationForTier(lowestElectric);
             if (sbWs != null) { node.setMachineIcon(sbWs); }
-            else if (isVanillaCooking) { node.setMachineIcon(ResourceLocation.tryParse("gtceu:lv_electric_furnace")); }
+            else if (isVanillaCooking) { node.setMachineIcon(id("gtceu:lv_electric_furnace")); }
         }
 
         private static void setSteam(CoreModelNode node, CoreModelTypes.SteamMode mode) {
@@ -530,7 +531,7 @@ public class ClientGuiCard {
                 if (direction > 0) { setSteam(node, CoreModelTypes.SteamMode.HIGH_PRESSURE); }
                 else if (direction < 0 && isVanillaCooking) {
                     node.setSteamMode(CoreModelTypes.SteamMode.NONE);
-                    node.setMachineIcon(ResourceLocation.tryParse("minecraft:furnace"));
+                    node.setMachineIcon(id("minecraft:furnace"));
                 }
                 else { return false; }
                 return applied(widget, node, parent);

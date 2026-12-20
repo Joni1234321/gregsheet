@@ -10,6 +10,8 @@ import net.minecraft.world.item.Items;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 // CoreMods.getAdapterForNode never returns null (it falls back to the default adapter).
 public final class CoreModelNodeLogic {
     private CoreModelNodeLogic() {}
@@ -88,7 +90,7 @@ public final class CoreModelNodeLogic {
         public static int getRotorPower(CoreModelProps.Store properties) { return properties.getById("rotor_power", 100); }
         public static void setRotorPower(CoreModelProps.Store properties, int rotorPower) { properties.setById("rotor_power", Mth.clamp(rotorPower, 1, 1000000)); }
         public static String getRotorName(CoreModelProps.Store properties) { return properties.getById("rotor_name", "Standard (100%)"); }
-        public static void setRotorName(CoreModelProps.Store properties, String rotorName) { properties.setById("rotor_name", rotorName != null ? rotorName : "Standard (100%)"); }
+        public static void setRotorName(CoreModelProps.Store properties, String rotorName) { properties.setById("rotor_name", or(rotorName, "Standard (100%)")); }
         public static int getRecipeTemperature(CoreModelProps.Store properties) { return properties.getById("ebf_temperature", 0); }
         public static void setRecipeTemperature(CoreModelProps.Store properties, int recipeTemperature) { properties.setById("ebf_temperature", Math.max(0, recipeTemperature)); }
         public static int getBoilerThrottle(CoreModelProps.Store properties) { return Mth.clamp(properties.getById("boiler_throttle", 100), 25, 100); }
@@ -145,7 +147,7 @@ public final class CoreModelNodeLogic {
         }
 
         private static void updateWorkstations(CoreModelNode node, CoreModelNode template) {
-            List<ResourceLocation> newWs = new ArrayList<>(template.getAvailableWorkstations());
+            var newWs = new ArrayList<ResourceLocation>(template.getAvailableWorkstations());
             if (newWs.isEmpty() && template.getMachineIcon() != null) newWs.add(template.getMachineIcon());
             if (node.getMachineIcon() != null && !newWs.contains(node.getMachineIcon())) newWs.add(node.getMachineIcon());
             node.setAvailableWorkstations(newWs);
@@ -277,7 +279,7 @@ public final class CoreModelNodeLogic {
         }
 
         public static List<Component> getOperationalWarnings(CoreModelNode node, CoreModelGraph graph) {
-            List<Component> warnings = new ArrayList<>();
+            var warnings = new ArrayList<Component>();
             CoreMods.getAdapterForNode(node).validateNode(node, graph, warnings);
             if (!node.hasValidReflector() && warnings.isEmpty()) {
                 int inst = node.getInstalledReflectorTier();
@@ -315,7 +317,7 @@ public final class CoreModelNodeLogic {
             if (!node.isCompoundNode()) return stepTicks;
             CoreModelGraph graph = node.parentGraph;
             if (graph != null) {
-                List<CoreModelNode> siblings = graph.findCompoundSiblingNodes(node.getCompoundGroupId());
+                var siblings = graph.findCompoundSiblingNodes(node.getCompoundGroupId());
                 if (siblings.size() > 1) {
                     double totalTicks = 0.0;
                     for (CoreModelNode sibling : siblings) totalTicks += sibling.getOverclockResult().durationTicks();
@@ -365,7 +367,7 @@ public final class CoreModelNodeLogic {
 
         private static ListTag serializeOriginList(List<List<PortOrigin>> list) {
             ListTag rootList = new ListTag();
-            for (List<PortOrigin> group : list) {
+            for (var group : list) {
                 ListTag groupList = new ListTag();
                 for (PortOrigin origin : group) groupList.add(origin.serializeNBT());
                 rootList.add(groupList);
@@ -376,7 +378,7 @@ public final class CoreModelNodeLogic {
         private static void deserializeOriginList(ListTag rootList, List<List<PortOrigin>> target) {
             for (int i = 0; i < rootList.size(); i++) {
                 ListTag groupList = rootList.getList(i);
-                List<PortOrigin> group = new ArrayList<>();
+                var group = new ArrayList<PortOrigin>();
                 for (int j = 0; j < groupList.size(); j++) group.add(PortOrigin.deserializeNBT(groupList.getCompound(j)));
                 target.add(group);
             }
@@ -441,14 +443,14 @@ public final class CoreModelNodeLogic {
 
         /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
         private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, boolean input, boolean effective, boolean postEvent) {
-            Map<CoreModelRecipe.Stack, Double> rates = new LinkedHashMap<>();
+            var rates = new LinkedHashMap<CoreModelRecipe.Stack, Double>();
             if (node.isJunction() && (effective || !input)) {
                 double rate = input ? (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0) : (node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0);
                 if (rate > 0.0 && node.getJunctionIngredient() != null) rates.put(node.getJunctionIngredient(), rate);
                 return rates;
             }
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
-            List<CoreModelRecipe.Stack> slots = slots(node, input);
+            var slots = slots(node, input);
             for (int i = 0; i < slots.size(); i++) { rates.merge(slots.get(i), slotRate(node, i, input, cps, effective, false), Double::sum); }
             if (postEvent) {
                 try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PostCalculation(node, input ? rates : Collections.emptyMap(), input ? Collections.emptyMap() : rates)); } catch (Throwable ignored) {}
@@ -534,7 +536,7 @@ public final class CoreModelNodeLogic {
 
         public static void setSteamMode(CoreModelNode node, CoreModelTypes.SteamMode steamMode) {
             CoreModelTypes.SteamMode oldMode = node.getSteamMode();
-            CoreModelTypes.SteamMode newMode = steamMode != null ? steamMode : CoreModelTypes.SteamMode.NONE;
+            CoreModelTypes.SteamMode newMode = or(steamMode, CoreModelTypes.SteamMode.NONE);
             node.properties.set(CoreModelProps.STEAM_MODE, newMode);
             CoreMods.Adapter adapter = steamAdapter(node);
             if (adapter != null) adapter.onSteamModeChanged(node, oldMode, newMode);
@@ -594,13 +596,13 @@ public final class CoreModelNodeLogic {
         }
 
         public static List<ResourceLocation> getMultiblockWorkstations(CoreModelNode node) {
-            List<ResourceLocation> adapterList = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+            var adapterList = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
             if (!adapterList.isEmpty()) return adapterList;
             return node.getAvailableWorkstations().stream().filter(CoreCatalogMultiblocks::isMultiblock).distinct().collect(Collectors.toCollection(ArrayList::new));
         }
 
         public static ResourceLocation getMultiblockWorkstation(CoreModelNode node) {
-            List<ResourceLocation> mbList = getMultiblockWorkstations(node);
+            var mbList = getMultiblockWorkstations(node);
             List<ResourceLocation> candidates = mbList.isEmpty() ? node.getAvailableWorkstations() : mbList;
             ResourceLocation preferred = CoreMods.getAdapterForNode(node).getPreferredMultiblockWorkstation(node, candidates);
             if (preferred != null) return preferred;
@@ -636,9 +638,9 @@ public final class CoreModelNodeLogic {
 
         public static ResourceLocation resolveLocationFromName(String name) {
             if (name == null || name.isEmpty()) return null;
-            if (name.contains(":")) return ResourceLocation.tryParse(name.trim());
+            if (name.contains(":")) return id(name.trim());
             String base = name.contains(" (") ? name.substring(0, name.indexOf(" (")) : name;
-            return ResourceLocation.tryParse("gtceu:" + base.toLowerCase(Locale.ROOT).trim().replace(" ", "_"));
+            return id("gtceu:" + base.toLowerCase(Locale.ROOT).trim().replace(" ", "_"));
         }
 
         public static String formatId(ResourceLocation id) { return Arrays.stream(id.getPath().split("_")).filter(part -> !part.isEmpty()).map(part -> Character.toUpperCase(part.charAt(0)) + part.substring(1)).collect(Collectors.joining(" ")); }

@@ -11,6 +11,9 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 public final class CompatGregtechHardware {
     private CompatGregtechHardware() {}
 
@@ -68,7 +71,7 @@ public final class CompatGregtechHardware {
         }
 
         private static CoilStats computeCoilStatsFromRegistry(String key) {
-            ResourceLocation id = ResourceLocation.tryParse(key.contains(":") ? key : "gtceu:" + key);
+            ResourceLocation id = id(key.contains(":") ? key : "gtceu:" + key);
             if (id == null) return null;
             Block block = ForgeRegistries.BLOCKS.getValue(id);
             if (block != null && block != Blocks.AIR) {
@@ -96,7 +99,7 @@ public final class CompatGregtechHardware {
         }
 
         private static Object resolveCoilTypeObject(Object obj) {
-            for (Class<?> iface : obj.getClass().getInterfaces()) { if (iface.getName().endsWith("ICoilType")) return obj; }
+            for (var iface : obj.getClass().getInterfaces()) { if (iface.getName().endsWith("ICoilType")) return obj; }
             if (Reflect.method(obj.getClass(), "getCoilTemperature") != null) return obj;
             for (String name : new String[] {"getCoilType", "coilType"}) {
                 Object res = Reflect.call(obj, name);
@@ -139,7 +142,7 @@ public final class CompatGregtechHardware {
 
         public static void discoverGTCEuCoils(List<CoreCatalogAddon> list) {
             if (ForgeRegistries.BLOCKS == null) return;
-            for (Map.Entry<net.minecraft.resources.ResourceKey<Block>, Block> entry : ForgeRegistries.BLOCKS.getEntries()) {
+            for (var entry : ForgeRegistries.BLOCKS.getEntries()) {
                 ResourceLocation id = entry.getKey().location();
                 if (!id.getPath().toLowerCase(Locale.ROOT).contains("coil")) continue;
                 Block block = entry.getValue();
@@ -159,10 +162,10 @@ public final class CompatGregtechHardware {
         }
 
         private static List<CoreCatalogAddon> getStandardCoils() {
-            List<CoreCatalogAddon> list = new ArrayList<>();
+            var list = new ArrayList<CoreCatalogAddon>();
             for (String[] coil : STANDARD_COILS) {
                 CoilStats stats = getCoilStats(coil[0]);
-                CompatGregtechAddons.Coil addon = new CompatGregtechAddons.Coil(coil[0], coil[1], formatCoilDescription(stats), ResourceLocation.tryParse(coil[0]), stats);
+                CompatGregtechAddons.Coil addon = new CompatGregtechAddons.Coil(coil[0], coil[1], formatCoilDescription(stats), id(coil[0]), stats);
                 addon.discoverySource = "GTCEu Standard Coil Specification";
                 list.add(addon);
             }
@@ -178,10 +181,10 @@ public final class CompatGregtechHardware {
 
         /** Catalog coils plus the standard ones, coolest first; an unknown temperature counts as 1800K. */
         public static List<CoreCatalogAddon> getAllCoils() {
-            Map<String, CoreCatalogAddon> map = new LinkedHashMap<>();
+            var map = new LinkedHashMap<String, CoreCatalogAddon>();
             for (CoreCatalogAddon c : CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.COIL)) map.putIfAbsent(c.id, c);
             for (CoreCatalogAddon std : getStandardCoils()) map.putIfAbsent(std.id, std);
-            List<CoreCatalogAddon> list = new ArrayList<>(map.values());
+            var list = new ArrayList<CoreCatalogAddon>(map.values());
             list.sort(Comparator.<CoreCatalogAddon>comparingInt(c -> {
                 int temp = coilTemperature(c);
                 return temp <= 0 ? 1800 : temp;
@@ -239,7 +242,7 @@ public final class CompatGregtechHardware {
 
         /** The coolest coil that reaches the temperature, else the hottest there is. */
         public static CoreCatalogAddon getCoilForTemperature(int requiredTemp) {
-            List<CoreCatalogAddon> coils = getAllCoils();
+            var coils = getAllCoils();
             for (CoreCatalogAddon c : coils) { if (coilTemperature(c) >= requiredTemp) return c; }
             return coils.get(coils.size() - 1);
         }
@@ -272,8 +275,8 @@ public final class CompatGregtechHardware {
 
         private static final Class<?> CONFIG_HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.config.ConfigHolder");
         private static final Map<ResourceLocation, CoilMachineSpec> SPEC_CACHE = new ConcurrentHashMap<>();
-        private static final Map<ResourceLocation, CoilMachineKind> KNOWN_COIL_MACHINE_KINDS = Map.of(ResourceLocation.tryParse("gtceu:pyrolyse_oven"), CoilMachineKind.PYROLYSE_OVEN, ResourceLocation.tryParse("gtceu:liquefaction_tower"), CoilMachineKind.PYROLYSE_OVEN, ResourceLocation.tryParse("gtceu:nuclear_fuel_factory"), CoilMachineKind.PYROLYSE_OVEN, ResourceLocation.tryParse("gtceu:electric_blast_furnace"), CoilMachineKind.BLAST_FURNACE, ResourceLocation.tryParse("gtceu:alloy_blast_smelter"), CoilMachineKind.BLAST_FURNACE, ResourceLocation.tryParse("gtceu:mega_blast_furnace"), CoilMachineKind.BLAST_FURNACE, ResourceLocation.tryParse("gtceu:cracking_unit"), CoilMachineKind.CRACKING_UNIT, ResourceLocation.tryParse("gtceu:cracker"), CoilMachineKind.CRACKING_UNIT, ResourceLocation.tryParse("gtceu:super_cracker"), CoilMachineKind.CRACKING_UNIT, ResourceLocation.tryParse("gtceu:multi_smelter"), CoilMachineKind.MULTI_SMELTER);
-        private static final Set<ResourceLocation> KNOWN_CHEMICAL_REACTOR_IDS = Set.of(ResourceLocation.tryParse("gtceu:large_chemical_reactor"), ResourceLocation.tryParse("gtceu:extreme_chemical_reactor"), ResourceLocation.tryParse("gtceu:industrial_chemical_reactor"));
+        private static final Map<ResourceLocation, CoilMachineKind> KNOWN_COIL_MACHINE_KINDS = Map.of(id("gtceu:pyrolyse_oven"), CoilMachineKind.PYROLYSE_OVEN, id("gtceu:liquefaction_tower"), CoilMachineKind.PYROLYSE_OVEN, id("gtceu:nuclear_fuel_factory"), CoilMachineKind.PYROLYSE_OVEN, id("gtceu:electric_blast_furnace"), CoilMachineKind.BLAST_FURNACE, id("gtceu:alloy_blast_smelter"), CoilMachineKind.BLAST_FURNACE, id("gtceu:mega_blast_furnace"), CoilMachineKind.BLAST_FURNACE, id("gtceu:cracking_unit"), CoilMachineKind.CRACKING_UNIT, id("gtceu:cracker"), CoilMachineKind.CRACKING_UNIT, id("gtceu:super_cracker"), CoilMachineKind.CRACKING_UNIT, id("gtceu:multi_smelter"), CoilMachineKind.MULTI_SMELTER);
+        private static final Set<ResourceLocation> KNOWN_CHEMICAL_REACTOR_IDS = Set.of(id("gtceu:large_chemical_reactor"), id("gtceu:extreme_chemical_reactor"), id("gtceu:industrial_chemical_reactor"));
 
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
         public static boolean isStarTCoilReactor() {
@@ -345,18 +348,18 @@ public final class CompatGregtechHardware {
                     Object val = f.get(obj);
                     if (val != null && val != obj) {
                         sb.append(val.getClass().getName()).append(' ').append(val).append(' ');
-                        if (depth < 1 && (val.getClass().getName().contains("rhino") || val.getClass().getName().contains("kubejs"))) { collectDescriptor(val, sb, depth + 1); }
+                        if (depth < 1 && (has(val.getClass().getName(), "rhino", "kubejs"))) { collectDescriptor(val, sb, depth + 1); }
                     }
                 } catch (Throwable ignored) {}
             }
         }
 
         private static CoilMachineKind matchModifierDescriptor(String desc) {
-            if (desc.contains("pyrolyse") || desc.contains("liquefaction")) return CoilMachineKind.PYROLYSE_OVEN;
-            if (desc.contains("ebf") || desc.contains("blastfurnace") || desc.contains("blast_furnace")) return CoilMachineKind.BLAST_FURNACE;
-            if (desc.contains("cracker") || desc.contains("cracking")) return CoilMachineKind.CRACKING_UNIT;
+            if (has(desc, "pyrolyse", "liquefaction")) return CoilMachineKind.PYROLYSE_OVEN;
+            if (has(desc, "ebf", "blastfurnace", "blast_furnace")) return CoilMachineKind.BLAST_FURNACE;
+            if (has(desc, "cracker", "cracking")) return CoilMachineKind.CRACKING_UNIT;
             if (desc.contains("smelter")) return CoilMachineKind.MULTI_SMELTER;
-            if (desc.contains("chemical_reactor") || desc.contains("chemicalreactor")) return CoilMachineKind.CHEMICAL_REACTOR;
+            if (has(desc, "chemical_reactor", "chemicalreactor")) return CoilMachineKind.CHEMICAL_REACTOR;
             if (desc.contains("chemical")) return isStarTCoilReactor() ? CoilMachineKind.CHEMICAL_REACTOR : CoilMachineKind.GENERIC;
             return null;
         }
@@ -380,10 +383,10 @@ public final class CompatGregtechHardware {
         private static CoilMachineKind classifyByMachineClass(Class<?> machineClass) {
             if (!CompatGregtechReflection.isCoilWorkableClass(machineClass)) return CoilMachineKind.GENERIC;
             String name = machineClass.getSimpleName().toLowerCase(Locale.ROOT);
-            if (name.contains("blastfurnace") || name.contains("ebf")) return CoilMachineKind.BLAST_FURNACE;
+            if (has(name, "blastfurnace", "ebf")) return CoilMachineKind.BLAST_FURNACE;
             if (name.contains("pyrolyse")) return CoilMachineKind.PYROLYSE_OVEN;
-            if (name.contains("cracking") || name.contains("cracker")) return CoilMachineKind.CRACKING_UNIT;
-            if (name.contains("chemical") || name.contains("reactor") || name.contains("plant")) { return isStarTCoilReactor() ? CoilMachineKind.CHEMICAL_REACTOR : CoilMachineKind.GENERIC; }
+            if (has(name, "cracking", "cracker")) return CoilMachineKind.CRACKING_UNIT;
+            if (has(name, "chemical", "reactor", "plant")) { return isStarTCoilReactor() ? CoilMachineKind.CHEMICAL_REACTOR : CoilMachineKind.GENERIC; }
             if (name.contains("smelter")) return CoilMachineKind.MULTI_SMELTER;
             return CoilMachineKind.CUSTOM_COIL_MULTIBLOCK;
         }
@@ -398,9 +401,9 @@ public final class CompatGregtechHardware {
                 for (Field f : machineClass.getDeclaredFields()) {
                     String fName = f.getName().toLowerCase(Locale.ROOT);
                     f.setAccessible(true);
-                    if (fName.contains("durationmultiplier") || fName.contains("speedmultiplier")) durationMult = f.getDouble(null);
-                    else if (fName.contains("energymultiplier") || fName.contains("eutmultiplier")) energyMult = f.getDouble(null);
-                    else if (fName.contains("parallelmultiplier") || fName.contains("parallelperlevel")) parMult = f.getInt(null);
+                    if (has(fName, "durationmultiplier", "speedmultiplier")) durationMult = f.getDouble(null);
+                    else if (has(fName, "energymultiplier", "eutmultiplier")) energyMult = f.getDouble(null);
+                    else if (has(fName, "parallelmultiplier", "parallelperlevel")) parMult = f.getInt(null);
                     else if (fName.contains("baseparallel")) basePar = f.getInt(null);
                 }
             } catch (Throwable ignored) {}
@@ -498,7 +501,7 @@ public final class CompatGregtechHardware {
             }
             Integer tier = inspectReflectorObject(stack.getItem(), 0);
             if (tier == null && stack.getItem() instanceof BlockItem blockItem) tier = inspectReflectorObject(blockItem.getBlock(), 0);
-            return tier != null ? tier : 0;
+            return or(tier, 0);
         }
 
         /** Looks for a reflector tier getter or field, then (two levels deep) inside reflector/type fields and getters. */
@@ -511,7 +514,7 @@ public final class CompatGregtechHardware {
             for (Field f : obj.getClass().getFields()) {
                 String name = f.getName().toLowerCase(Locale.ROOT);
                 boolean direct = name.equals("reflectortier") || name.equals("tier") || name.equals("fusionreflectortier");
-                boolean nested = depth < 2 && (name.contains("reflector") || name.contains("type"));
+                boolean nested = depth < 2 && has(name, "reflector", "type");
                 if (!direct && !nested) continue;
                 try {
                     f.setAccessible(true);
@@ -544,7 +547,7 @@ public final class CompatGregtechHardware {
 
         /** Reflector items from the registry, plus a stand-in for each tier 1-5 that no item covers. */
         public static void discoverGTCEuReflectors(List<CoreCatalogAddon> collector) {
-            Set<Integer> discoveredTiers = new HashSet<>();
+            var discoveredTiers = new HashSet<Integer>();
             if (ForgeRegistries.ITEMS != null) {
                 for (Item item : ForgeRegistries.ITEMS) {
                     ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
@@ -565,7 +568,7 @@ public final class CompatGregtechHardware {
         private static CompatGregtechAddons.Reflector standardReflector(int tier, String source) {
             String name = Component.translatable("gui.gtcalcboard.addon.reflector_tier_name", tier).getString();
             String desc = Component.translatable("gui.gtcalcboard.addon.reflector_desc", tier).getString();
-            CompatGregtechAddons.Reflector addon = new CompatGregtechAddons.Reflector(SYNTHETIC_PREFIX + tier, name, desc, ResourceLocation.tryParse("gtceu:fusion_reflector_t" + tier), tier);
+            CompatGregtechAddons.Reflector addon = new CompatGregtechAddons.Reflector(SYNTHETIC_PREFIX + tier, name, desc, id("gtceu:fusion_reflector_t" + tier), tier);
             addon.discoverySource = source;
             return addon;
         }
@@ -574,9 +577,9 @@ public final class CompatGregtechHardware {
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
         private static List<CoreCatalogAddon> getAllReflectors() {
-            List<CoreCatalogAddon> list = new ArrayList<>(CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.REFLECTOR));
+            var list = new ArrayList<CoreCatalogAddon>(CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.REFLECTOR));
             if (list.isEmpty()) { for (int t = 1; t <= 5; t++) list.add(standardReflector(t, "GTCEu Standard Reflector Specification")); }
-            Set<Integer> realTiers = new HashSet<>();
+            var realTiers = new HashSet<Integer>();
             for (CoreCatalogAddon a : list) { if (!a.id.startsWith(SYNTHETIC_PREFIX) && a instanceof CompatGregtechAddons.Reflector ra) realTiers.add(ra.reflectorTier); }
             list.removeIf(a -> a.id.startsWith(SYNTHETIC_PREFIX) && a instanceof CompatGregtechAddons.Reflector ra && realTiers.contains(ra.reflectorTier));
             list.sort(Comparator.comparingInt(Reflectors::tierOf).thenComparing(a -> a.id.startsWith(SYNTHETIC_PREFIX)).thenComparing(CoreCatalogAddon::getName, String::compareToIgnoreCase));
@@ -584,7 +587,7 @@ public final class CompatGregtechHardware {
         }
 
         public static List<Integer> getAvailableReflectorTiers() {
-            TreeSet<Integer> tiers = new TreeSet<>();
+            var tiers = new TreeSet<Integer>();
             tiers.add(0);
             for (CoreCatalogAddon a : getAllReflectors()) { if (tierOf(a) > 0) tiers.add(tierOf(a)); }
             if (tiers.size() == 1) { for (int t = 1; t <= 5; t++) tiers.add(t); }
@@ -648,7 +651,7 @@ public final class CompatGregtechHardware {
 
         /** Looks the machine up in GTRegistries.MACHINES. */
         private static ParallelStats computeParallelStats(String identifier) {
-            Object machineDef = CompatGregtechReflection.getMachineDefinition(ResourceLocation.tryParse(identifier.contains(":") ? identifier : "gtceu:" + identifier));
+            Object machineDef = CompatGregtechReflection.getMachineDefinition(id(identifier.contains(":") ? identifier : "gtceu:" + identifier));
             return machineDef != null ? extractStatsFromMachineDef(machineDef) : null;
         }
 
@@ -723,7 +726,7 @@ public final class CompatGregtechHardware {
             String[] tiers = {"EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UXV", "OpV", "MAX"};
             int[] parallels = {4, CoreUtil.ModCompat.isStarTLoaded() ? 8 : 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576, 4194304};
             for (int i = 0; i < tiers.length; i++) {
-                ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tiers[i].toLowerCase(Locale.ROOT) + "_parallel_hatch");
+                ResourceLocation id = id("gtceu:" + tiers[i].toLowerCase(Locale.ROOT) + "_parallel_hatch");
                 String desc = Component.translatable("gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(parallels[i])).getString();
                 CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), tiers[i] + " Parallel Control Hatch", desc, id, parallels[i], false);
                 if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
@@ -750,12 +753,12 @@ public final class CompatGregtechHardware {
     /** GTCEu fusion reactors: tier from start energy or machine, minimum voltage, reflector bonus. */
     public static final class Fusion {
         private Fusion() {}
-        private static final ResourceLocation FUSION_MK2 = ResourceLocation.tryParse("gtceu:zpm_fusion_reactor");
-        private static final ResourceLocation FUSION_MK3 = ResourceLocation.tryParse("gtceu:uv_fusion_reactor");
-        private static final ResourceLocation FUSION_MK4 = ResourceLocation.tryParse("gtceu:uev_fusion_reactor");
-        private static final ResourceLocation FUSION_MK5 = ResourceLocation.tryParse("gtceu:uxv_fusion_reactor");
-        private static final Set<ResourceLocation> REFLECTOR_FUSION = Set.of(ResourceLocation.tryParse("start_core:reflector_fusion_reactor_i"), ResourceLocation.tryParse("start_core:reflector_fusion_reactor_ii"), ResourceLocation.tryParse("start_core:reflector_fusion_reactor_iii"), ResourceLocation.tryParse("start_core:reflector_fusion_reactor"), ResourceLocation.tryParse("gtceu:reflector_fusion_reactor_i"), ResourceLocation.tryParse("gtceu:reflector_fusion_reactor_ii"), ResourceLocation.tryParse("gtceu:reflector_fusion_reactor_iii"), ResourceLocation.tryParse("gtceu:reflector_fusion_reactor"));
-        private static final Set<ResourceLocation> FUSION_MACHINES = Set.of(ResourceLocation.tryParse("gtceu:luv_fusion_reactor"), FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5);
+        private static final ResourceLocation FUSION_MK2 = id("gtceu:zpm_fusion_reactor");
+        private static final ResourceLocation FUSION_MK3 = id("gtceu:uv_fusion_reactor");
+        private static final ResourceLocation FUSION_MK4 = id("gtceu:uev_fusion_reactor");
+        private static final ResourceLocation FUSION_MK5 = id("gtceu:uxv_fusion_reactor");
+        private static final Set<ResourceLocation> REFLECTOR_FUSION = Set.of(id("start_core:reflector_fusion_reactor_i"), id("start_core:reflector_fusion_reactor_ii"), id("start_core:reflector_fusion_reactor_iii"), id("start_core:reflector_fusion_reactor"), id("gtceu:reflector_fusion_reactor_i"), id("gtceu:reflector_fusion_reactor_ii"), id("gtceu:reflector_fusion_reactor_iii"), id("gtceu:reflector_fusion_reactor"));
+        private static final Set<ResourceLocation> FUSION_MACHINES = Set.of(id("gtceu:luv_fusion_reactor"), FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5);
         public static boolean isFusionCategory(ResourceLocation catId) { return catId != null && (catId.toString().equals("gtceu:fusion_reactor") || REFLECTOR_FUSION.contains(catId)); }
 
         public static boolean isFusion(CoreModelNode node) {

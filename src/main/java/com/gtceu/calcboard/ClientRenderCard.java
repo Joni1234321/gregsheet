@@ -94,7 +94,7 @@ public class ClientRenderCard {
 
     /** "Shared 1/3 · build 2 · 90% busy": place in group, machines needed, and how busy unless always. */
     static String sharedTagText(CoreModelGraph graph, CoreModelNode node) {
-        List<CoreModelNode> group = graph.sharedGroup(node);
+        var group = graph.sharedGroup(node);
         double busy = graph.sharedBusy(group);
         long load = Math.round(CoreModelGraph.sharedLoad(busy) * 100.0);
         int build = CoreModelGraph.machinesToBuild(busy);

@@ -9,13 +9,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
 import com.gtceu.calcboard.ClientGui.Theme;
+import static com.gtceu.calcboard.CoreUtil.id;
 /**
  * The tutorial: the step-by-step basic tutorial, the fast track and the academy chapters
  * ({@link ClientTutorial.Tracks}). Board actions report in through the on... methods, and the board asks
  * the is...Glowing methods which button or slot to highlight.
  */
 public class ClientTutorial {
-    private static final ResourceLocation ELECTRIC_BLAST_FURNACE_ID = ResourceLocation.tryParse("gtceu:electric_blast_furnace");
+    private static final ResourceLocation ELECTRIC_BLAST_FURNACE_ID = id("gtceu:electric_blast_furnace");
     public static final ClientTutorial INSTANCE = new ClientTutorial();
 
     static {
@@ -150,7 +151,7 @@ public class ClientTutorial {
         stepActionCompleted = false;
         stepResultDescKey = null;
         if (fastTrackActive || activeChapterId != null) {
-            List<StepDef> steps = trackSteps();
+            var steps = trackSteps();
             int index = fastTrackActive ? ++fastTrackStepIndex : ++activeChapterStepIndex;
             if (index >= steps.size()) { completeTutorial(); }
             else {
@@ -248,11 +249,11 @@ public class ClientTutorial {
                 }
                 case STEP_6_MACHINE_SELECTOR -> {
                     if (selectorNodeId == null || graph.findNodeById(selectorNodeId) == null) {
-                        CoreModelNode furnace = CoreModelNode.create(ResourceLocation.tryParse("gtceu:lv_electric_blast_furnace"), "Iron Ingot to Steel", 200.0, 120.0, CoreModelTypes.Voltage.LV);
+                        CoreModelNode furnace = CoreModelNode.create(id("gtceu:lv_electric_blast_furnace"), "Iron Ingot to Steel", 200.0, 120.0, CoreModelTypes.Voltage.LV);
                         furnace.setRecipeCategoryId(ELECTRIC_BLAST_FURNACE_ID);
-                        furnace.setAvailableWorkstations(List.of(ResourceLocation.tryParse("gtceu:lv_electric_blast_furnace"), ELECTRIC_BLAST_FURNACE_ID));
-                        furnace.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 1.0));
-                        furnace.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:steel_ingot"), "Steel Ingot", 1.0));
+                        furnace.setAvailableWorkstations(List.of(id("gtceu:lv_electric_blast_furnace"), ELECTRIC_BLAST_FURNACE_ID));
+                        furnace.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "Iron Ingot", 1.0));
+                        furnace.addOutput(CoreModelRecipe.Stack.item(id("gtceu:steel_ingot"), "Steel Ingot", 1.0));
                         furnace.setPos(340, -50);
                         furnace.setMachineCount(1.0);
                         furnace.setMultiblock(false);
@@ -298,7 +299,7 @@ public class ClientTutorial {
     static CoreModelNode newBoiler(double x, double y) {
         CoreModelNode boiler = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, CoreModelTypes.Voltage.LV);
         boiler.setEnergyType(CoreModelTypes.Energy.HEAT_OR_SELF);
-        boiler.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 500.0, 1.0));
+        boiler.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 500.0, 1.0));
         boiler.setPos(x, y);
         boiler.setMachineCount(1.0);
         return boiler;
@@ -307,7 +308,7 @@ public class ClientTutorial {
     static CoreModelNode newTurbine(double x, double y) {
         CoreModelNode turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV);
         turbine.setGenerator(true);
-        turbine.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 100.0, 1.0));
+        turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 100.0, 1.0));
         turbine.setPos(x, y);
         turbine.setMachineCount(1.0);
         return turbine;
@@ -560,7 +561,7 @@ public class ClientTutorial {
             k.text(ClientDialog.text("gui.gtcalcboard.nudge.tip_tag"), x + 8, y + 6, Theme.TEXT);
             k.textRight(nudge.shortcut(), x + TOAST_WIDTH - 22, y + 6, Theme.FAINT);
             k.closeBox(x + TOAST_WIDTH - 18, y + 3, Nudges.INSTANCE::dismissActiveNudge);
-            List<net.minecraft.util.FormattedCharSequence> lines = k.font.split(nudge.message(), TOAST_WIDTH - 16);
+            var lines = k.font.split(nudge.message(), TOAST_WIDTH - 16);
             for (int i = 0; i < Math.min(2, lines.size()); i++) { graphics.drawString(k.font, lines.get(i), x + 8, y + 20 + i * 11, Theme.MUTED, false); }
         }
 
@@ -605,7 +606,7 @@ public class ClientTutorial {
         /** Step n uses the lang keys PREFIX.stepN_title, PREFIX.stepN_desc and PREFIX.stepN_result. */
         @SafeVarargs
         private static List<ClientTutorial.StepDef> steps(String keyPrefix, Consumer<CoreStoragePages.Page>... setups) {
-            List<ClientTutorial.StepDef> steps = new ArrayList<>();
+            var steps = new ArrayList<ClientTutorial.StepDef>();
             for (int i = 0; i < setups.length; i++) {
                 String key = keyPrefix + ".step" + (i + 1);
                 steps.add(new ClientTutorial.StepDef(key + "_title", key + "_desc", key + "_result", setups[i]));
@@ -614,8 +615,8 @@ public class ClientTutorial {
         }
 
         // --- Small builders for the practice boards ---
-        private static CoreModelRecipe.Stack item(String id, String name, double amount) { return CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, amount); }
-        private static CoreModelRecipe.Stack fluid(String id, String name, double amount) { return CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse(id), name, amount, 1.0); }
+        private static CoreModelRecipe.Stack item(String id, String name, double amount) { return CoreModelRecipe.Stack.item(id(id), name, amount); }
+        private static CoreModelRecipe.Stack fluid(String id, String name, double amount) { return CoreModelRecipe.Stack.fluid(id(id), name, amount, 1.0); }
 
         /** An LV machine at (x, y). Ports and machine count are set by the caller before it is added. */
         private static CoreModelNode machine(String name, double duration, double eut, double x, double y) {
@@ -758,8 +759,8 @@ public class ClientTutorial {
         private void setupCh2Step4(CoreStoragePages.Page page) {
             CoreModelNode extruder = machine("Plate Extruder", 20.0, 30.0, 0, -40);
             CoreModelRecipe.Stack ingot = item("minecraft:iron_ingot", "Iron Ingot", 1.0);
-            ingot.addAlternative(ResourceLocation.tryParse("gtceu:aluminium_ingot"));
-            ingot.addAlternative(ResourceLocation.tryParse("minecraft:copper_ingot"));
+            ingot.addAlternative(id("gtceu:aluminium_ingot"));
+            ingot.addAlternative(id("minecraft:copper_ingot"));
             extruder.addInput(ingot);
             extruder.addOutput(item("gtceu:iron_plate", "Plate", 1.0));
             fresh(page, extruder);
@@ -767,7 +768,7 @@ public class ClientTutorial {
 
         // --- Chapter 3: packaging ---
         private void setupCh3Step1(CoreStoragePages.Page page) {
-            ResourceLocation icon = ResourceLocation.tryParse("gtceu:lv_cutter");
+            ResourceLocation icon = id("gtceu:lv_cutter");
             CoreModelNode[] cutters = new CoreModelNode[3];
             double[] counts = {0.15, 0.20, 0.10};
             for (int i = 0; i < 3; i++) {
@@ -805,7 +806,7 @@ public class ClientTutorial {
         }
 
         private void setupCh3Step4(CoreStoragePages.Page page) {
-            CoreModelNode furnace = CoreModelNode.create(ResourceLocation.tryParse("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, CoreModelTypes.Voltage.LV);
+            CoreModelNode furnace = CoreModelNode.create(id("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, CoreModelTypes.Voltage.LV);
             furnace.setMultiblock(true);
             furnace.setMachineCount(1.0);
             furnace.setPos(0, -40);

@@ -48,10 +48,10 @@ public final class TestMultiblockFixtures {
         CoreCatalogMultiblocks.registerTurbine(npt, null, CoreModelTypes.Voltage.IV, 196608.0);
         CoreCatalogMultiblocks.registerTurbine(nptStart, null, CoreModelTypes.Voltage.IV, 196608.0);
 
-        CoreCatalogMultiblocks.registerLaserHatchController(spt);
-        CoreCatalogMultiblocks.registerLaserHatchController(sptStart);
-        CoreCatalogMultiblocks.registerLaserHatchController(npt);
-        CoreCatalogMultiblocks.registerLaserHatchController(nptStart);
+        CoreCatalogMultiblocks.registerLaserHatchMultiblock(spt);
+        CoreCatalogMultiblocks.registerLaserHatchMultiblock(sptStart);
+        CoreCatalogMultiblocks.registerLaserHatchMultiblock(npt);
+        CoreCatalogMultiblocks.registerLaserHatchMultiblock(nptStart);
         CoreCatalogMultiblocks.registerDefaultParallel(spt, 6);
         CoreCatalogMultiblocks.registerDefaultParallel(sptStart, 6);
         CoreCatalogMultiblocks.registerDefaultParallel(npt, 12);
@@ -151,21 +151,21 @@ public final class TestMultiblockFixtures {
         CoreCatalogMultiblocks.registerMultiblock(superCrackerStart);
         CoreCatalogMultiblocks.registerMultiblock(ResourceLocation.tryParse("gtceu:large_macerator"));
 
-        CoreCatalogMultiblocks.registerParallelHatchController(lcr);
-        CoreCatalogMultiblocks.registerParallelHatchController(ecr);
-        CoreCatalogMultiblocks.registerParallelHatchController(icr);
-        CoreCatalogMultiblocks.registerParallelHatchController(rhf);
-        CoreCatalogMultiblocks.registerParallelHatchController(rhfAlt);
-        CoreCatalogMultiblocks.registerParallelHatchController(rhfStart);
-        CoreCatalogMultiblocks.registerParallelHatchController(hif);
-        CoreCatalogMultiblocks.registerParallelHatchController(hifStart);
-        CoreCatalogMultiblocks.registerParallelHatchController(chef);
-        CoreCatalogMultiblocks.registerParallelHatchController(chefStart);
-        CoreCatalogMultiblocks.registerParallelHatchController(megaAbs);
-        CoreCatalogMultiblocks.registerParallelHatchController(ultimateAbs);
-        CoreCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("gtceu:processing_array"));
-        CoreCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("start_core:star_forge"));
-        CoreCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("start_core:supreme_assembly_line"));
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(lcr);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(ecr);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(icr);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(rhf);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(rhfAlt);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(rhfStart);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(hif);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(hifStart);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(chef);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(chefStart);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(megaAbs);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(ultimateAbs);
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(ResourceLocation.tryParse("gtceu:processing_array"));
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(ResourceLocation.tryParse("start_core:star_forge"));
+        CoreCatalogMultiblocks.registerParallelHatchMultiblock(ResourceLocation.tryParse("start_core:supreme_assembly_line"));
 
         CoreCatalogMultiblocks.registerBatchModeMultiblock(lcr);
         CoreCatalogMultiblocks.registerBatchModeMultiblock(ecr);
@@ -237,8 +237,8 @@ public final class TestMultiblockFixtures {
         }) {
             ResourceLocation rl = ResourceLocation.tryParse(idStr);
             CoreCatalogMultiblocks.registerMultiblock(rl);
-            CoreCatalogMultiblocks.registerParallelHatchController(rl);
-            CoreCatalogMultiblocks.registerBatchModeController(rl);
+            CoreCatalogMultiblocks.registerParallelHatchMultiblock(rl);
+            CoreCatalogMultiblocks.registerBatchModeMultiblock(rl);
         }
     }
 }

@@ -2,6 +2,7 @@ package com.gtceu.calcboard;
 import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.id;
 /** Registers the built-in mod adapters. Loaded by name at run time. */
 public final class Compat {
     private Compat() {}
@@ -41,20 +42,20 @@ public final class Compat {
         private Categories() {}
         /** Generator categories whose path does not end in _generator, _turbine or _dynamo. */
         private static final Set<ResourceLocation> OTHER_GENERATOR_CATEGORIES = Set.of(
-                ResourceLocation.tryParse("thermal:stirling_fuel"),
-                ResourceLocation.tryParse("thermal:compression_fuel"),
-                ResourceLocation.tryParse("thermal:magmatic_fuel"),
-                ResourceLocation.tryParse("thermal:numismatic_fuel"),
-                ResourceLocation.tryParse("thermal:lapidary_fuel"),
-                ResourceLocation.tryParse("thermal:disenchantment_fuel"),
-                ResourceLocation.tryParse("thermal:gourmand_fuel"),
-                ResourceLocation.tryParse("createdieselgenerators:diesel_engine"),
-                ResourceLocation.tryParse("createdieselgenerators:large_diesel_engine"),
-                ResourceLocation.tryParse("create_new_age:generator_coil"),
-                ResourceLocation.tryParse("create_new_age:motor"),
-                ResourceLocation.tryParse("gtcalcboard:kinetic_generation")
+                id("thermal:stirling_fuel"),
+                id("thermal:compression_fuel"),
+                id("thermal:magmatic_fuel"),
+                id("thermal:numismatic_fuel"),
+                id("thermal:lapidary_fuel"),
+                id("thermal:disenchantment_fuel"),
+                id("thermal:gourmand_fuel"),
+                id("createdieselgenerators:diesel_engine"),
+                id("createdieselgenerators:large_diesel_engine"),
+                id("create_new_age:generator_coil"),
+                id("create_new_age:motor"),
+                id("gtcalcboard:kinetic_generation")
         );
-        private static final Set<ResourceLocation> KINETIC_SEARCH_IDS = Set.of(ResourceLocation.tryParse("create:stress_units"), ResourceLocation.tryParse("create:cogwheel"), ResourceLocation.tryParse("create:large_cogwheel"), ResourceLocation.tryParse("create:shaft"));
+        private static final Set<ResourceLocation> KINETIC_SEARCH_IDS = Set.of(id("create:stress_units"), id("create:cogwheel"), id("create:large_cogwheel"), id("create:shaft"));
 
         public static boolean isGeneratorOrBoilerCategory(ResourceLocation categoryId) {
             if (CompatGregtechPower.Boilers.isBoilerCategory(categoryId)) return true;
@@ -133,7 +134,7 @@ public final class Compat {
         }
 
         @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
-            List<Component> lines = new ArrayList<>();
+            var lines = new ArrayList<Component>();
             if (node == null) return lines;
             double totSU = node.getEffectiveTotalEUt();
             if (node.isGenerator()) {

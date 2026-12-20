@@ -55,7 +55,7 @@ public class CoreHistory {
 
         public static Result delete(CoreModelGraph graph, Set<String> nodeIds, Set<String> noteIds, Set<String> boxIds) {
             int count = nodeIds.size() + noteIds.size() + boxIds.size();
-            List<CoreModelBox> removedBoxes = new ArrayList<>();
+            var removedBoxes = new ArrayList<CoreModelBox>();
             Set<String> allTargetNodeIds = new HashSet<>(nodeIds);
             for (CoreModelNode n : graph.getNodes()) {
                 if (nodeIds.contains(n.id) && n.isCompoundNode()) {
@@ -69,9 +69,9 @@ public class CoreHistory {
                 if (!removedBoxes.contains(box)) removedBoxes.add(box);
                 if (box.isCompoundBox) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(box.compoundGroupId));
             }
-            List<CoreModelNode> removedNodes = keep(graph.getNodes(), n -> allTargetNodeIds.contains(n.id));
-            List<CoreModelGraph.ConnectionEdge> removedEdges = keep(graph.getConnections(), e -> allTargetNodeIds.contains(e.fromNodeId()) || allTargetNodeIds.contains(e.toNodeId()));
-            List<CoreModelBox.Note> removedNotes = keep(graph.getStickyNotes(), note -> noteIds.contains(note.id));
+            var removedNodes = keep(graph.getNodes(), n -> allTargetNodeIds.contains(n.id));
+            var removedEdges = keep(graph.getConnections(), e -> allTargetNodeIds.contains(e.fromNodeId()) || allTargetNodeIds.contains(e.toNodeId()));
+            var removedNotes = keep(graph.getStickyNotes(), note -> noteIds.contains(note.id));
             for (CoreModelNode n : removedNodes) {
                 graph.removeNode(n.id);
                 if (n.isModule() && n.getSubPageId() != null) { CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId()); }
@@ -79,7 +79,7 @@ public class CoreHistory {
             removedEdges.forEach(graph::removeConnection);
             removedNotes.forEach(graph::removeStickyNote);
             removedBoxes.forEach(graph::removeBox);
-            List<Command> commands = new ArrayList<>();
+            var commands = new ArrayList<Command>();
             if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) { commands.add(new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete nodes")); }
             if (!removedNotes.isEmpty()) { commands.add(new CoreHistory.RemoveNotes(removedNotes, "Delete notes")); }
             if (!removedBoxes.isEmpty()) { commands.add(new CoreHistory.RemoveBoxes(removedBoxes, "Delete frames")); }
@@ -494,7 +494,7 @@ public class CoreHistory {
 
         /** The nodes' data as it is now, a compound machine's other layers included. */
         public static Map<String, CompoundTag> save(Collection<CoreModelNode> nodes) {
-            Map<String, CompoundTag> saved = new LinkedHashMap<>();
+            var saved = new LinkedHashMap<String, CompoundTag>();
             for (CoreModelNode n : nodes) save(saved, n);
             return saved;
         }
@@ -507,7 +507,7 @@ public class CoreHistory {
 
         /** The step from {@code before} to now. {@code edgesBefore} is every wire before, or null if wires did not change. */
         public static SetNodes since(CoreModelGraph graph, Map<String, CompoundTag> before, List<ConnectionEdge> edgesBefore, String description) {
-            Map<String, CompoundTag> after = new LinkedHashMap<>();
+            var after = new LinkedHashMap<String, CompoundTag>();
             for (String id : before.keySet()) { if (graph.findNodeById(id) != null) after.put(id, graph.findNodeById(id).serializeNBT()); }
             return new SetNodes(before, after, edgesBefore, edgesBefore != null ? graph.getConnections() : null, description);
         }

@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** "All Pages": pages to tick, with Totals (what they make and use) and Parts (blocks to build their multiblocks). */
 public class ClientDialogAllPages extends ClientDialog.Popup {
     public enum Tab {
@@ -92,7 +93,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     private void update() {
         dirty = false;
         included = includedPages();
-        List<CoreStoragePages.Page> shown = pages().stream().filter(p -> included.contains(p.id)).toList();
+        var shown = pages().stream().filter(p -> included.contains(p.id)).toList();
         if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown); }
         else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches, hatchTierMode)).toList()); }
     }
@@ -120,7 +121,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     /** The pages to include, with All and None under them. */
     private void drawPages(Kit k, int x, int y, int w, int h) {
-        List<CoreStoragePages.Page> pages = pages();
+        var pages = pages();
         k.text(k.fit(tr("all_pages.pages", pages.stream().filter(p -> included.contains(p.id)).count(), pages.size()), w), x + 2, y + 2, Theme.MUTED);
         k.list(pageScroll, pages, x, y + 14, w, h - 32, PAGE_ROW_H, (page, i, rx, ry, rw) -> {
             if (k.checkbox(k.fit(page.name, rw - 26), rx, ry, rw, PAGE_ROW_H, included.contains(page.id), () -> {
@@ -160,7 +161,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         int end = k.text(power, x + 2, y + 2, even ? Theme.INPUT : net > 0 ? Theme.POWER : Theme.PROBLEM);
         k.text("+" + CoreUtil.Numbers.formatCompactNumber(gen) + " -" + CoreUtil.Numbers.formatCompactNumber(drain), end + 8, y + 2, Theme.FAINT);
         if (k.hover(x + 2, y, end - x, 12)) {
-            CoreModelTypes.Voltage tier = totals.highestVoltageTier() != null ? totals.highestVoltageTier() : CoreModelTypes.Voltage.LV;
+            CoreModelTypes.Voltage tier = or(totals.highestVoltageTier(), CoreModelTypes.Voltage.LV);
             k.tooltip = List.of(line(tr("global_balance.power_made"), String.format(Locale.ROOT, "%,.2f EU/t", gen), Theme.POWER), line(tr("global_balance.power_used"), String.format(Locale.ROOT, "%,.2f EU/t", drain), Theme.PROBLEM), line(tr("global_balance.power_net"), String.format(Locale.ROOT, "%,.2f EU/t (%,.2fA %s)", net, Math.abs(net) / tier.voltage, tier.name), Theme.TEXT));
         }
         String machines = tr("summary.machines") + ": " + String.format(Locale.ROOT, "%,d", totals.totalMachineCount());
@@ -174,13 +175,13 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
             tr("addon_cat.all") + " (" + (deficits + surplus + balanced) + ")", tr("global_balance.tab_deficits") + " (" + deficits + ")",
             tr("global_balance.tab_surplus") + " (" + surplus + ")", tr("global_balance.tab_balanced") + " (" + balanced + ")"
         });
-        List<TotalsRow> rows = totalsRows();
+        var rows = totalsRows();
         k.list(rowScroll, rows, x, y + 32, w, h - 32, ROW_H, (row, i, rx, ry, rw) -> drawTotalsRow(k, row, rx, ry, rw));
         if (rows.isEmpty()) k.text(tr("none"), x + 8, y + 40, Theme.FAINT);
     }
 
     private List<TotalsRow> totalsRows() {
-        List<TotalsRow> rows = new ArrayList<>();
+        var rows = new ArrayList<TotalsRow>();
         totals.rawInputs().forEach((stack, rate) -> rows.add(new TotalsRow(stack, -rate, rateOf(totals.totalProduction(), stack), rateOf(totals.totalConsumption(), stack), Status.DEFICIT)));
         totals.netOutputs().forEach((stack, rate) -> rows.add(new TotalsRow(stack, rate, rateOf(totals.totalProduction(), stack), rateOf(totals.totalConsumption(), stack), Status.SURPLUS)));
         totals.fullyBalanced().forEach((stack, rate) -> rows.add(new TotalsRow(stack, 0, rate, rate, Status.BALANCED)));
@@ -247,7 +248,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         k.textRight(tr("bom.col.required"), amountRight, headerY, Theme.FAINT);
         k.text(tr("bom.col.stacks"), stacksX, headerY, Theme.FAINT);
         k.text(tr("bom.col.used_in"), usedX, headerY, Theme.FAINT);
-        List<BOMItemEntry> rows = parts.aggregatedItems().stream().filter(e -> (filter == 0 || e.category() == PART_CATEGORIES[filter]) && (searchMatches(e.displayName()) || searchMatches(e.itemId().toString()))).toList();
+        var rows = parts.aggregatedItems().stream().filter(e -> (filter == 0 || e.category() == PART_CATEGORIES[filter]) && (searchMatches(e.displayName()) || searchMatches(e.itemId().toString()))).toList();
         k.list(rowScroll, rows, x, y + 44, w, h - 44, ROW_H, (entry, i, rx, ry, rw) -> drawPartsRow(k, entry, rx, ry, rw, amountRight, stacksX, usedX));
         if (rows.isEmpty()) k.text(tr("none"), x + 8, y + 52, Theme.FAINT);
     }
@@ -308,7 +309,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     private static String listAsMarkdown(CoreCatalogParts.Summary all, Set<ResourceLocation> preparedIds) {
         CoreCatalogParts.Summary remaining = all.filterPrepared(preparedIds);
-        List<BOMItemEntry> done = all.getPreparedItems(preparedIds);
+        var done = all.getPreparedItems(preparedIds);
         StringBuilder sb = new StringBuilder("# Multiblock Parts List\n");
         sb.append(String.format(Locale.ROOT, "Multiblocks: %d | Block types: %d", all.totalMultiblockCount(), all.totalUniqueItemTypes()));
         if (!done.isEmpty()) sb.append(String.format(Locale.ROOT, " (Remaining: %d, Prepared: %d)", remaining.totalUniqueItemTypes(), done.size()));

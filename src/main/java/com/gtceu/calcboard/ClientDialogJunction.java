@@ -218,7 +218,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     /** The linked source page, falling back to the first candidate. */
     private CoreStoragePages.Page sourcePage() {
-        List<CoreStoragePages.Page> pages = getCandidatePages();
+        var pages = getCandidatePages();
         for (CoreStoragePages.Page p : pages) { if (p.id.equals(linkedSourcePageId)) return p; }
         if (pages.isEmpty()) return null;
         linkedSourcePageId = pages.get(0).id;
@@ -227,7 +227,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     /** The linked source junction on the page, falling back to the first candidate. */
     private CoreModelNode sourceJunction(CoreStoragePages.Page page) {
-        List<CoreModelNode> junctions = getCandidateJunctions(page);
+        var junctions = getCandidateJunctions(page);
         for (CoreModelNode n : junctions) { if (n.id.equals(linkedSourceNodeId)) return n; }
         if (junctions.isEmpty()) return null;
         linkedSourceNodeId = junctions.get(0).id;
@@ -240,17 +240,17 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     }
 
     private void cycleSourcePage(int dir) {
-        List<CoreStoragePages.Page> pages = getCandidatePages();
+        var pages = getCandidatePages();
         if (pages.isEmpty()) return;
         int idx = Math.max(0, pages.stream().map(p -> p.id).toList().indexOf(linkedSourcePageId));
         CoreStoragePages.Page next = pages.get((idx + dir + pages.size()) % pages.size());
         linkedSourcePageId = next.id;
-        List<CoreModelNode> junctions = getCandidateJunctions(next);
+        var junctions = getCandidateJunctions(next);
         linkedSourceNodeId = !junctions.isEmpty() ? junctions.get(0).id : null;
     }
 
     private void cycleSourceJunction(int dir) {
-        List<CoreModelNode> junctions = getCandidateJunctions(sourcePage());
+        var junctions = getCandidateJunctions(sourcePage());
         if (junctions.isEmpty()) return;
         int idx = Math.max(0, junctions.stream().map(n -> n.id).toList().indexOf(linkedSourceNodeId));
         linkedSourceNodeId = junctions.get((idx + dir + junctions.size()) % junctions.size()).id;
@@ -333,7 +333,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     /** Moves an other-page target to the next page that no other target uses. */
     private void cycleTargetPage(Row row) {
-        List<String> pages = getCandidatePages().stream().map(p -> p.id).toList();
+        var pages = getCandidatePages().stream().map(p -> p.id).toList();
         int cur = pages.indexOf(row.pageId);
         for (int step = 1; step <= pages.size(); step++) {
             String id = pages.get((cur + step) % pages.size());
@@ -430,7 +430,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         targetNode.setJunctionBufferSize(Math.max(0.0, num(bufferSizeEditBox)));
         if (isAnchor && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); }
         else if (targetNode.isBaseNode) { graph.setBaseNode(null); }
-        List<CoreModelTypes.Ports.CrossPageTarget> targets = new ArrayList<>();
+        var targets = new ArrayList<CoreModelTypes.Ports.CrossPageTarget>();
         for (Row row : rows) {
             int priority = Math.max(0, Math.min(99, (int) num(row.priority)));
             double cap = Math.max(0.0, num(row.limit));

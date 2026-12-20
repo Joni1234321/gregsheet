@@ -2,6 +2,7 @@ package com.gtceu.calcboard;
 import com.google.gson.*;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -16,8 +17,8 @@ public final class ClientWebJson {
     public static JsonObject serializeToJson(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
         JsonObject root = new JsonObject();
         root.addProperty("version", 1);
-        root.addProperty("pageId", pageId != null ? pageId : "default");
-        root.addProperty("pageTitle", pageTitle != null ? pageTitle : "Untitled Page");
+        root.addProperty("pageId", or(pageId, "default"));
+        root.addProperty("pageTitle", or(pageTitle, "Untitled Page"));
         root.addProperty("timestamp", System.currentTimeMillis());
         root.addProperty("wireStyle", CoreStorage.getInstance().getWireStyle().name());
         JsonObject viewport = new JsonObject();
@@ -93,7 +94,7 @@ public final class ClientWebJson {
         o.addProperty("width", size[0]);
         o.addProperty("height", size[1]);
         o.addProperty("isFlipped", node.isFlipped);
-        List<CoreModelNode> group = graph.sharedGroup(node);
+        var group = graph.sharedGroup(node);
         if (group.size() > 1) {
             JsonObject shared = new JsonObject();
             shared.addProperty("index", group.indexOf(node) + 1);
@@ -178,7 +179,7 @@ public final class ClientWebJson {
 
     private static String pageName(CoreStoragePages.Page page, String fallbackId) {
         if (page != null && page.name != null && !page.name.isEmpty()) return page.name;
-        return fallbackId != null ? fallbackId : "";
+        return or(fallbackId, "");
     }
 
     static String machineId(CoreModelNode node) {
@@ -192,7 +193,7 @@ public final class ClientWebJson {
         JsonObject p = new JsonObject();
         p.addProperty("type", stack.isFluid() ? "FLUID" : stack.isStressUnit() ? "STRESS" : "ITEM");
         p.addProperty("id", stack.id != null ? stack.id.toString() : "");
-        p.addProperty("displayName", stack.getDisplayName() != null ? stack.getDisplayName() : "");
+        p.addProperty("displayName", or(stack.getDisplayName(), ""));
         p.addProperty("amount", stack.amount);
         p.addProperty("ratePerSec", round3(rate));
         return p;

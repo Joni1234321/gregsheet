@@ -21,6 +21,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.lwjgl.glfw.GLFW;
 import java.lang.reflect.Method;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.has;
 @Mod(CalcBoardMod.MOD_ID)
 public class CalcBoardMod {
     public static final String MOD_ID = "gtcalcboard";
@@ -238,7 +239,7 @@ public class CalcBoardMod {
             if (!listener.isFocused() || listener instanceof AbstractButton) return false;
             // Other mods' text fields: anything with canConsumeInput(), or named like a search/text box.
             Class<?> cls = listener.getClass();
-            Optional<Method> canConsume = CAN_CONSUME_INPUT.get(cls);
+            var canConsume = CAN_CONSUME_INPUT.get(cls);
             if (canConsume.isPresent()) {
                 try { if (Boolean.TRUE.equals(canConsume.get().invoke(listener))) return true; } catch (Throwable ignored) {}
             }
@@ -258,7 +259,7 @@ public class CalcBoardMod {
         private static final ClassValue<Boolean> TYPING_CLASS_NAME = new ClassValue<>() {
             @Override protected Boolean computeValue(Class<?> type) {
                 String name = type.getSimpleName().toLowerCase(Locale.ROOT);
-                return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox") || name.contains("search") || name.contains("filter");
+                return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox") || has(name, "search", "filter");
             }
         };
 

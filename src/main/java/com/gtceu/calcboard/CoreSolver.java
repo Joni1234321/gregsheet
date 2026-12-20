@@ -76,7 +76,7 @@ public final class CoreSolver {
 
     /** Fit Loop: slows a loop's machines to the speed it can keep. Returns old and new counts. */
     public static Map<String, double[]> fitLoop(CoreModelGraph g, CoreModelNode n) {
-        Map<String, double[]> changed = new LinkedHashMap<>();
+        var changed = new LinkedHashMap<String, double[]>();
         Loop loop = loopOf(g, n);
         if (loop == null || !loop.isDamped()) return changed;
         for (String id : loop.nodeIds()) {
@@ -166,7 +166,7 @@ public final class CoreSolver {
         void computeWires() {
             through.clear();
             for (int round = 0; round < 200; round++) {
-                Map<ConnectionEdge, Double> before = new HashMap<>(flow);
+                var before = new HashMap<ConnectionEdge, Double>(flow);
                 for (CoreModelNode p : g.getNodes()) {
                     int ports = p.isJunction() ? 1 : p.outputs.size();
                     for (int out = 0; out < ports; out++) split(p, out, output(p, out));
@@ -178,7 +178,7 @@ public final class CoreSolver {
                     Double old = through.put(n.id, in);
                     if (old == null || !close(old, in)) settled = false;
                 }
-                for (Map.Entry<ConnectionEdge, Double> e : flow.entrySet()) if (!close(before.getOrDefault(e.getKey(), Double.NaN), e.getValue())) settled = false;
+                for (var e : flow.entrySet()) if (!close(before.getOrDefault(e.getKey(), Double.NaN), e.getValue())) settled = false;
                 if (settled) return;
             }
         }
@@ -193,7 +193,7 @@ public final class CoreSolver {
                 double speed = 1.0;
                 double[] ratios = new double[n.inputs.size()];
                 for (int in = 0; in < n.inputs.size(); in++) {
-                    List<ConnectionEdge> wires = ins(n.id, in);
+                    var wires = ins(n.id, in);
                     double nominal = n.getInputSlotRate(in, false);
                     ratios[in] = 1.0;
                     if (wires.isEmpty() || nominal <= 1e-5) continue;
@@ -268,8 +268,8 @@ public final class CoreSolver {
 
         /** What a producer slot must send so that, shared by its split rules, every wire gets what it asks. Wires in {@link #skip} ask nothing. */
         private double portDemand(CoreModelNode p, int out, boolean effective, Set<String> visiting) {
-            List<ConnectionEdge> wires = outs(p.id, out);
-            Map<ConnectionEdge, Double> asked = new HashMap<>();
+            var wires = outs(p.id, out);
+            var asked = new HashMap<ConnectionEdge, Double>();
             for (ConnectionEdge e : wires) asked.put(e, skip.contains(e) ? 0.0 : asked(e, effective, visiting));
             double sum = 0;
             for (ConnectionEdge e : wires) sum += want(e, asked);
@@ -297,7 +297,7 @@ public final class CoreSolver {
         /** What a slot fed by several wires asks of one: what the others do not bring (as of the last round), but at least an even part. */
         double asked(ConnectionEdge e, boolean effective, Set<String> visiting) {
             double need = demand(node(e.toNodeId()), e.inputIndex(), effective, visiting);
-            List<ConnectionEdge> feeds = ins(e.toNodeId(), e.inputIndex());
+            var feeds = ins(e.toNodeId(), e.inputIndex());
             if (feeds.size() <= 1) return need;
             double others = 0;
             for (ConnectionEdge f : feeds) if (!f.equals(e)) others += flow.getOrDefault(f, 0.0);
@@ -308,7 +308,7 @@ public final class CoreSolver {
 
         /** Shares a producer slot's output over its wires, and over links to other pages for a junction. */
         void split(CoreModelNode p, int out, double total) {
-            List<ConnectionEdge> wires = new ArrayList<>(outs(p.id, out));
+            var wires = new ArrayList<ConnectionEdge>(outs(p.id, out));
             if (noVoid.contains(p.id)) wires.removeIf(e -> node(e.toNodeId()).isVoidSink());
             Map<ConnectionEdge, Double> virtual = p.isJunction() ? CoreSolverWorkspace.virtualDemands(g, p) : Map.of();
             wires.addAll(virtual.keySet());
@@ -323,7 +323,7 @@ public final class CoreSolver {
                 ConnectionEdge e = wires.get(0);
                 return Map.of(e, virtual.containsKey(e) ? Math.min(total, virtual.get(e)) : total);
             }
-            Map<ConnectionEdge, Double> d = new HashMap<>();
+            var d = new HashMap<ConnectionEdge, Double>();
             for (ConnectionEdge e : wires) d.put(e, virtual.containsKey(e) ? virtual.get(e) : asked(e, true, new HashSet<>()));
             Splitter s = new Splitter(wires, d, virtual.keySet(), mode(p));
             s.run(total);
@@ -373,7 +373,7 @@ public final class CoreSolver {
 
             private void proportional(double total) {
                 double rest = total;
-                List<ConnectionEdge> free = new ArrayList<>();
+                var free = new ArrayList<ConnectionEdge>();
                 for (ConnectionEdge e : wires) {
                     if (!e.hasFixedLimit()) { free.add(e); continue; }
                     double a = Math.min(e.fixedFlowLimit(), rest);
@@ -402,7 +402,7 @@ public final class CoreSolver {
 
             private void byWeight(List<ConnectionEdge> normal, List<ConnectionEdge> voids, double total) {
                 if (normal.isEmpty()) { share(voids, total); return; }
-                Map<ConnectionEdge, Double> caps = new HashMap<>();
+                var caps = new HashMap<ConnectionEdge, Double>();
                 boolean uncapped = false;
                 double sum = 0;
                 for (ConnectionEdge e : normal) {
@@ -423,9 +423,9 @@ public final class CoreSolver {
 
             private void byPriority(List<ConnectionEdge> normal, List<ConnectionEdge> voids, double total) {
                 if (normal.isEmpty()) { share(voids, total); return; }
-                Map<ConnectionEdge, Double> caps = new HashMap<>();
+                var caps = new HashMap<ConnectionEdge, Double>();
                 for (ConnectionEdge e : normal) caps.put(e, cap(e, 0.0));
-                TreeMap<Integer, List<ConnectionEdge>> tiers = new TreeMap<>(Comparator.reverseOrder());
+                var tiers = new TreeMap<Integer, List<ConnectionEdge>>(Comparator.reverseOrder());
                 for (ConnectionEdge e : normal) tiers.computeIfAbsent(e.priority(), k -> new ArrayList<>()).add(e);
                 if (caps.values().stream().mapToDouble(Double::doubleValue).sum() <= EPS) {
                     if (!voids.isEmpty()) {
@@ -433,7 +433,7 @@ public final class CoreSolver {
                         for (ConnectionEdge e : normal) alloc.put(e, 0.0);
                     } else {
                         boolean first = true;
-                        for (List<ConnectionEdge> tier : tiers.values()) {
+                        for (var tier : tiers.values()) {
                             share(tier, first ? total : 0.0);
                             first = false;
                         }
@@ -441,7 +441,7 @@ public final class CoreSolver {
                     return;
                 }
                 double rest = total;
-                for (List<ConnectionEdge> tier : tiers.values()) {
+                for (var tier : tiers.values()) {
                     double need = tier.stream().mapToDouble(caps::get).sum();
                     if (rest <= 1e-6 || need <= EPS) {
                         share(tier, 0.0);
@@ -457,7 +457,7 @@ public final class CoreSolver {
                 }
                 if (rest <= EPS) return;
                 if (!voids.isEmpty()) { share(voids, rest); return; }
-                List<ConnectionEdge> open = normal.stream().filter(e -> !e.hasFixedLimit() && !capped(e)).toList();
+                var open = normal.stream().filter(e -> !e.hasFixedLimit() && !capped(e)).toList();
                 double need = open.stream().mapToDouble(demand::get).sum(), weights = open.stream().mapToDouble(this::weight).sum();
                 for (ConnectionEdge e : open) {
                     double part = mode == CoreModelTypes.SplitMode.WEIGHTED ? (weights <= EPS ? 1.0 / open.size() : weight(e) / weights) : mode == CoreModelTypes.SplitMode.EQUAL || need <= EPS ? 1.0 / open.size() : demand.get(e) / need;
@@ -467,7 +467,7 @@ public final class CoreSolver {
 
             /** Shares out by weight, giving any wire whose cap is below its share just its cap, and sharing the rest again. */
             private void fill(List<ConnectionEdge> list, Map<ConnectionEdge, Double> caps, double total) {
-                List<ConnectionEdge> active = new ArrayList<>(list);
+                var active = new ArrayList<ConnectionEdge>(list);
                 double rest = total;
                 while (!active.isEmpty() && rest > EPS) {
                     double weights = active.stream().mapToDouble(this::weight).sum(), left = rest;
@@ -494,17 +494,17 @@ public final class CoreSolver {
 
         /** The loops on the board, from its strongly connected parts, with the gain of what circulates inside each. */
         private void findLoops() {
-            for (Set<String> part : stronglyConnected(g)) {
+            for (var part : stronglyConnected(g)) {
                 boolean selfWire = part.size() == 1 && g.getConnections().stream().anyMatch(e -> part.contains(e.fromNodeId()) && part.contains(e.toNodeId()));
                 if (part.size() < 2 && !selfWire) continue;
-                Map<String, double[]> circulating = new HashMap<>();
+                var circulating = new HashMap<String, double[]>();
                 double speed = 1.0;
                 for (String id : part) {
                     CoreModelNode n = node(id);
                     if (n == null || n.isJunction()) continue;
                     speed = Math.min(speed, speed(n));
                     for (int out = 0; out < n.outputs.size(); out++) {
-                        List<ConnectionEdge> wires = outs(id, out);
+                        var wires = outs(id, out);
                         long inside = wires.stream().filter(e -> part.contains(e.toNodeId())).count();
                         if (inside > 0) circulating.computeIfAbsent(key(n.outputs.get(out)), k -> new double[2])[0] += n.getOutputSlotRate(out, false) * inside / wires.size();
                     }
@@ -526,7 +526,7 @@ public final class CoreSolver {
             double drain = n.isFixedDrain() ? n.getExternalDrainRate() : 0.0;
             double nominal = n.isJunction() ? portDemand(n, 0, false) + drain : n.getInputSlotRate(in, false);
             double wanted = n.isJunction() ? portDemand(n, 0, true) + drain : n.getInputSlotRate(in, true);
-            List<ConnectionEdge> wires = ins(n.id, in);
+            var wires = ins(n.id, in);
             double got = supply(wires);
             int count = wires.size();
             if (n.isJunction() && (n.isInfiniteSupply() || n.isExternalSupply() && n.getExternalSupplyRate() > 0.0)) {
@@ -562,16 +562,16 @@ public final class CoreSolver {
 
     /** Strongly connected parts of the board (Tarjan's method). */
     static List<Set<String>> stronglyConnected(CoreModelGraph g) {
-        Map<String, Collection<String>> next = new HashMap<>();
+        var next = new HashMap<String, Collection<String>>();
         for (ConnectionEdge e : g.getConnections()) next.computeIfAbsent(e.fromNodeId(), k -> new ArrayList<>()).add(e.toNodeId());
         return stronglyConnected(g.getNodes().stream().map(n -> n.id).toList(), next);
     }
 
     static List<Set<String>> stronglyConnected(Collection<String> ids, Map<String, ? extends Collection<String>> next) {
         Map<String, Integer> index = new HashMap<>(), low = new HashMap<>();
-        Deque<String> stack = new ArrayDeque<>();
+        var stack = new ArrayDeque<String>();
         Set<String> onStack = new HashSet<>();
-        List<Set<String>> parts = new ArrayList<>();
+        var parts = new ArrayList<Set<String>>();
         for (String id : ids) if (!index.containsKey(id)) connect(id, next, index, low, stack, onStack, parts);
         return parts;
     }
@@ -581,7 +581,7 @@ public final class CoreSolver {
         low.put(u, index.get(u));
         stack.push(u);
         onStack.add(u);
-        Collection<String> after = next.get(u);
+        var after = next.get(u);
         for (String v : after == null ? List.<String>of() : after) {
             if (!index.containsKey(v)) {
                 connect(v, next, index, low, stack, onStack, parts);
@@ -616,7 +616,7 @@ public final class CoreSolver {
             if (summary == null || ref == null) return 0.0;
             Map<CoreModelRecipe.Stack, Double> pool = isInputRef ? summary.rawInputs() : summary.netOutputs();
             if (pool.containsKey(ref)) return pool.get(ref);
-            for (Map.Entry<CoreModelRecipe.Stack, Double> e : pool.entrySet()) if (matches(e.getKey(), ref)) return e.getValue();
+            for (var e : pool.entrySet()) if (matches(e.getKey(), ref)) return e.getValue();
             return 0.0;
         }
 
@@ -624,9 +624,9 @@ public final class CoreSolver {
         private static CoreModelTypes.Voltage tier(CoreSolverSummary.Balance s) { return s != null && s.highestVoltageTier() != null ? s.highestVoltageTier() : CoreModelTypes.Voltage.ULV; }
 
         private static Map<CoreModelRecipe.Stack, Double> scale(Map<CoreModelRecipe.Stack, Double> rates, double seconds, CoreModelRecipe.Stack exact, double exactAmount) {
-            Map<CoreModelRecipe.Stack, Double> out = new LinkedHashMap<>();
+            var out = new LinkedHashMap<CoreModelRecipe.Stack, Double>();
             boolean replaced = false;
-            for (Map.Entry<CoreModelRecipe.Stack, Double> e : rates.entrySet()) {
+            for (var e : rates.entrySet()) {
                 boolean isRef = !replaced && exact != null && matches(e.getKey(), exact);
                 replaced |= isRef;
                 out.put(e.getKey(), isRef ? exactAmount : e.getValue() * seconds);

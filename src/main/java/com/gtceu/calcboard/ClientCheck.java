@@ -8,6 +8,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.id;
 /**
  * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
  * Test boards go on a temporary page that is removed afterwards, and the screen and page the user had come back, so their own pages are never touched.
@@ -132,7 +133,7 @@ final class ClientCheck {
             onGame(() -> setup.run(board()));
             Thread.sleep(800);
             onGame(() -> read.run(board()));
-            List<String> pictures = new ArrayList<>();
+            var pictures = new ArrayList<String>();
             shots.take(get(ClientCheck::board), pictures);
             return "OK: pictures " + String.join(", ", pictures) + "\n" + report;
         } finally {
@@ -152,9 +153,9 @@ final class ClientCheck {
     }
 
     private static CoreModelNode machine(CoreModelGraph g, String machine, String name, double count, double x, double y, String in, String out) {
-        CoreModelNode n = CoreModelNode.create(ResourceLocation.tryParse(machine), name, 100, 30, CoreModelTypes.Voltage.LV);
-        n.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse(in), in, 1));
-        n.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse(out), out, 1));
+        CoreModelNode n = CoreModelNode.create(id(machine), name, 100, 30, CoreModelTypes.Voltage.LV);
+        n.addInput(CoreModelRecipe.Stack.item(id(in), in, 1));
+        n.addOutput(CoreModelRecipe.Stack.item(id(out), out, 1));
         n.setMachineCount(count);
         n.setPos(x, y);
         g.addNode(n);

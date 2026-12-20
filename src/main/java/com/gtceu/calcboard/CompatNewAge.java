@@ -10,12 +10,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
 /** Create: New Age: generator coils with magnets, electric motors, the stirling engine and energising. */
 public class CompatNewAge implements CoreMods.Adapter {
     public static final String MOD_ID = "create_new_age";
-    private static final ResourceLocation CAT_GENERATOR = ResourceLocation.tryParse("create_new_age:generator");
-    private static final ResourceLocation ITEM_CARBON_BRUSHES = ResourceLocation.tryParse("create_new_age:carbon_brushes");
-    private static final ResourceLocation ITEM_GENERATOR_COIL = ResourceLocation.tryParse("create_new_age:generator_coil");
+    private static final ResourceLocation CAT_GENERATOR = id("create_new_age:generator");
+    private static final ResourceLocation ITEM_CARBON_BRUSHES = id("create_new_age:carbon_brushes");
+    private static final ResourceLocation ITEM_GENERATOR_COIL = id("create_new_age:generator_coil");
     private static final int MAX_MAGNETS = 12;
     static { CoreCatalogAddon.Factories.register(CoreCatalogAddon.Category.MAGNET, (id, name, desc, icon, tag) -> new MagnetAddon(id, name, desc, icon, 0)); }
     @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class, CoreMods.EnergySimulation.class, CoreMods.CapabilityMatrixProvider.class); }
@@ -185,7 +186,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
-        List<Component> lines = new ArrayList<>();
+        var lines = new ArrayList<Component>();
         if (node == null) return lines;
         boolean gen = node.isGenerator();
         if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
@@ -219,8 +220,8 @@ public class CompatNewAge implements CoreMods.Adapter {
             Set<String> seenIds = new HashSet<>();
             for (CoreCatalogAddon existing : collector) seenIds.add(existing.id);
             try {
-                TagKey<Item> magnetTag = TagKey.create(Registries.ITEM, ResourceLocation.tryParse("create_new_age:magnet"));
-                TagKey<Block> customMagnetTag = TagKey.create(Registries.BLOCK, ResourceLocation.tryParse("create_new_age:custom_magnet"));
+                var magnetTag = TagKey.create(Registries.ITEM, id("create_new_age:magnet"));
+                var customMagnetTag = TagKey.create(Registries.BLOCK, id("create_new_age:custom_magnet"));
                 for (Item item : ForgeRegistries.ITEMS) {
                     ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
                     if (id == null || seenIds.contains(id.toString())) continue;
@@ -242,7 +243,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         }
 
         private static boolean implementsMagneticBlock(Class<?> blockClass) {
-            for (Class<?> iface : blockClass.getInterfaces()) { if ("IMagneticBlock".equals(iface.getSimpleName()) || iface.getName().endsWith(".IMagneticBlock")) return true; }
+            for (var iface : blockClass.getInterfaces()) { if ("IMagneticBlock".equals(iface.getSimpleName()) || iface.getName().endsWith(".IMagneticBlock")) return true; }
             return false;
         }
 
@@ -262,16 +263,14 @@ public class CompatNewAge implements CoreMods.Adapter {
 
         private static int extractForceFromBlockTags(Block block) {
             if (block == null) return 0;
-            try {
-                for (TagKey<Block> tag : block.defaultBlockState().getTags().toList()) {
-                    ResourceLocation tagLoc = tag.location();
-                    if (!MOD_ID.equals(tagLoc.getNamespace()) || !tagLoc.getPath().startsWith("magnets/strength_")) continue;
-                    try {
-                        int force = Math.max(0, Integer.parseInt(tagLoc.getPath().substring("magnets/strength_".length())));
-                        if (force > 0) return force;
-                    } catch (NumberFormatException ignored) {}
-                }
-            } catch (Throwable ignored) {}
+            for (var tag : block.defaultBlockState().getTags().toList()) {
+                ResourceLocation tagLoc = tag.location();
+                if (!MOD_ID.equals(tagLoc.getNamespace()) || !tagLoc.getPath().startsWith("magnets/strength_")) continue;
+                try {
+                    int force = Math.max(0, Integer.parseInt(tagLoc.getPath().substring("magnets/strength_".length())));
+                    if (force > 0) return force;
+                } catch (NumberFormatException ignored) {}
+            }
             return 0;
         }
 
@@ -359,7 +358,7 @@ public class CompatNewAge implements CoreMods.Adapter {
             node.setEnergyType(energy);
             node.setGenerator(generator);
             node.setMachineIcon(itemId);
-            node.setRecipeCategoryId(ResourceLocation.tryParse(MOD_ID + ":" + category));
+            node.setRecipeCategoryId(id(MOD_ID + ":" + category));
             if (su < 0) node.addInput(CoreModelRecipe.Stack.stressUnit(-su));
             else if (su > 0) node.addOutput(CoreModelRecipe.Stack.stressUnit(su));
             return node;

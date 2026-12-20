@@ -39,6 +39,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | One word per thing, named numbers, shorter comments | Code names use the screen words (Box, Junction, Balance, Details section; `Port` stays), see `dev/RENAMES.md` and `dev/rename-words.mjs`. Near-zero checks use `CoreUtil.Numbers.EPS`, tick conversions `TICKS_PER_SECOND`, fractional counts `round4`. The 140 comments over 120 characters were cut to one short line. No number changed: the snapshot tests pass unchanged |
 
+| Shared small helpers, fewer safety nets | `CoreUtil.id("mod:name")` for `ResourceLocation.tryParse` (334 places), `or(a, b)` for `a != null ? a : b` (89), `has(text, "a", "b")` for chains of `contains` (66), and `var` for about 655 locals with long generic types. 67 of 327 try/catch blocks went: the ones around our own code or plain Minecraft calls. The rest call other mods, read files, parse saved text or run on threads, and stay. 29 `tag.contains` guards went where a missing key already loads as the same default; the others protect a non-zero default or pick between save formats. 9 methods that only passed a call along were folded into their callers. Not done: storing a machine kind on the card (what a card is changes with its rotor, energy mode and tier, so it would go stale), and moving the `§` colours in the `Compat` and `Core` tooltips to `Tip` (it makes those lines longer). Code lines after this: 42883 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

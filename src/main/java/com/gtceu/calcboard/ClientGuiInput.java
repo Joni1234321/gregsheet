@@ -237,7 +237,7 @@ public class ClientGuiInput {
         }
 
         private boolean handleHiddenPortsPopupClick(Context ctx, double canvasX, double canvasY, int button) {
-            List<ClientGuiCard> nodeWidgets = ctx.screen.nodeWidgets;
+            var nodeWidgets = ctx.screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 var popup = widget.hiddenPortsPopup;
@@ -250,7 +250,7 @@ public class ClientGuiInput {
 
         private boolean handleNodeWidgetsClick(Context ctx, double canvasX, double canvasY, int button) {
             ClientGuiScreen screen = ctx.screen;
-            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
+            var nodeWidgets = screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 if (!widget.isPointInside(canvasX, canvasY)) continue;
@@ -411,7 +411,7 @@ public class ClientGuiInput {
 
         @Override public void cancel(Context ctx) {
             CoreModelGraph graph = ctx.screen.getGraph();
-            for (Map.Entry<String, double[]> entry : ctx.dragStartPositions.entrySet()) {
+            for (var entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
                 if (item != null) setPosOf(item, entry.getValue()[0], entry.getValue()[1]);
             }
@@ -441,7 +441,7 @@ public class ClientGuiInput {
         /** Moves every dragged item by the delta, from its start position or from where it is now. */
         private void moveAll(Context ctx, double deltaX, double deltaY, boolean fromStart) {
             CoreModelGraph graph = ctx.screen.getGraph();
-            for (Map.Entry<String, double[]> entry : ctx.dragStartPositions.entrySet()) {
+            for (var entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
                 if (item == null) continue;
                 double[] base = fromStart ? entry.getValue() : posOf(item);
@@ -458,11 +458,11 @@ public class ClientGuiInput {
 
         private void recordDragMoveCommand(Context ctx) {
             if (ctx.dragStartPositions.isEmpty()) return;
-            Map<String, double[]> nodeDeltas = new HashMap<>();
-            Map<String, double[]> noteDeltas = new HashMap<>();
-            Map<String, double[]> boxDeltas = new HashMap<>();
+            var nodeDeltas = new HashMap<String, double[]>();
+            var noteDeltas = new HashMap<String, double[]>();
+            var boxDeltas = new HashMap<String, double[]>();
             CoreModelGraph graph = ctx.screen.getGraph();
-            for (Map.Entry<String, double[]> entry : ctx.dragStartPositions.entrySet()) {
+            for (var entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
                 if (item == null) continue;
                 double[] now = posOf(item);
@@ -556,7 +556,7 @@ public class ClientGuiInput {
             ClientGuiScreen screen = ctx.screen;
             if (screen.wireRenderer.findHoveredWire(canvasX, canvasY, 8.0) != null) return;
             boolean multi = screen.selectionModel.selectedNodeIds.size() > 1;
-            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
+            var nodeWidgets = screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard nw = nodeWidgets.get(i);
                 if (!nw.isPointInside(canvasX, canvasY)) continue;

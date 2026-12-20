@@ -6,6 +6,7 @@ import java.util.function.*;
 import net.minecraft.Util;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.ItemStack;
+import static com.gtceu.calcboard.CoreUtil.or;
 public final class CoreStorageBlueprints {
     private CoreStorageBlueprints() {}
 
@@ -49,7 +50,7 @@ public final class CoreStorageBlueprints {
     }
 
     private static List<CoreModelRecipe.Stack> readStacks(CompoundTag tag, String key) {
-        List<CoreModelRecipe.Stack> out = new ArrayList<>();
+        var out = new ArrayList<CoreModelRecipe.Stack>();
         ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) out.add(CoreModelRecipe.Stack.deserializeNBT(list.getCompound(i)));
         return out;
@@ -145,7 +146,7 @@ public final class CoreStorageBlueprints {
                 return lower.endsWith(".gtcb") || lower.endsWith(".gtboard") || lower.endsWith(".nbt") || lower.endsWith(".txt");
             });
             if (files == null) return Collections.emptyList();
-            List<SavedBlueprintEntry> entries = new ArrayList<>();
+            var entries = new ArrayList<SavedBlueprintEntry>();
             for (File file : files) {
                 try {
                     Metadata meta;
@@ -230,9 +231,9 @@ public final class CoreStorageBlueprints {
 
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
-            tag.putString("title", title != null ? title : "");
-            tag.putString("description", description != null ? description : "");
-            tag.putString("author", author != null ? author : "");
+            tag.putString("title", or(title, ""));
+            tag.putString("description", or(description, ""));
+            tag.putString("author", or(author, ""));
             tag.putLong("createdAt", createdAt);
             tag.putInt("nodeCount", nodeCount);
             tag.putInt("machineCount", machineCount);
@@ -248,16 +249,16 @@ public final class CoreStorageBlueprints {
         public static Metadata deserializeNBT(CompoundTag tag) {
             Metadata meta = new Metadata();
             if (tag.contains("title")) meta.title = tag.getString("title");
-            if (tag.contains("description")) meta.description = tag.getString("description");
-            if (tag.contains("author")) meta.author = tag.getString("author");
+            meta.description = tag.getString("description");
+            meta.author = tag.getString("author");
             if (tag.contains("createdAt")) meta.createdAt = tag.getLong("createdAt");
-            if (tag.contains("nodeCount")) meta.nodeCount = tag.getInt("nodeCount");
+            meta.nodeCount = tag.getInt("nodeCount");
             if (tag.contains("machineCount")) meta.machineCount = tag.getInt("machineCount");
             else if (tag.contains("nodeCount")) meta.machineCount = tag.getInt("nodeCount");
-            if (tag.contains("connectionCount")) meta.connectionCount = tag.getInt("connectionCount");
-            if (tag.contains("netEuPerTick")) meta.netEuPerTick = tag.getDouble("netEuPerTick");
-            if (tag.contains("netFePerTick")) meta.netFePerTick = tag.getDouble("netFePerTick");
-            if (tag.contains("netSuPerTick")) meta.netSuPerTick = tag.getDouble("netSuPerTick");
+            meta.connectionCount = tag.getInt("connectionCount");
+            meta.netEuPerTick = tag.getDouble("netEuPerTick");
+            meta.netFePerTick = tag.getDouble("netFePerTick");
+            meta.netSuPerTick = tag.getDouble("netSuPerTick");
             meta.primaryInputs.addAll(readStacks(tag, "primaryInputs"));
             meta.primaryOutputs.addAll(readStacks(tag, "primaryOutputs"));
             return meta;
@@ -298,7 +299,7 @@ public final class CoreStorageBlueprints {
             double panY = root.contains("panY") ? root.getDouble("panY") : 40.0;
             double zoom = root.contains("zoom") ? root.getDouble("zoom") : 1.0;
             if (root.contains("version") && root.contains("graph")) {
-                Metadata meta = root.contains("meta") ? Metadata.deserializeNBT(root.getCompound("meta")) : new Metadata();
+                Metadata meta = Metadata.deserializeNBT(root.getCompound("meta"));
                 return new Bundle(meta, CoreModelGraph.deserializeNBT(root.getCompound("graph")), panX, panY, zoom);
             }
             // Version 1: the root tag is the graph itself.
@@ -350,7 +351,7 @@ public final class CoreStorageBlueprints {
             if (pkg == null || pkg.pages.isEmpty()) return -1;
             CoreStorage bm = CoreStorage.getInstance();
             String baseFolder = targetParentFolder != null && !targetParentFolder.trim().isEmpty() ? targetParentFolder.trim() + "/" + pkg.rootFolderName : pkg.rootFolderName;
-            List<String> existing = bm.pageManager.getAllFolders();
+            var existing = bm.pageManager.getAllFolders();
             if (existing.contains(baseFolder)) {
                 int counter = 1;
                 while (existing.contains(baseFolder + " (" + counter + ")")) counter++;
@@ -383,14 +384,14 @@ public final class CoreStorageBlueprints {
         public record FolderPageEntry(String name, String relativeFolderPath, ItemStack icon, double panX, double panY, double zoom, CoreModelGraph graph) {}
 
         public FolderBundle(String rootFolderName, String description, String author, long createdAt) {
-            this.rootFolderName = rootFolderName != null ? rootFolderName : "Folder";
-            this.description = description != null ? description : "";
-            this.author = author != null ? author : "";
+            this.rootFolderName = or(rootFolderName, "Folder");
+            this.description = or(description, "");
+            this.author = or(author, "");
             this.createdAt = createdAt > 0 ? createdAt : System.currentTimeMillis();
         }
 
-        public void setRootFolderName(String name) { this.rootFolderName = name != null ? name : "Folder"; }
-        public void setDescription(String description) { this.description = description != null ? description : ""; }
+        public void setRootFolderName(String name) { this.rootFolderName = or(name, "Folder"); }
+        public void setDescription(String description) { this.description = or(description, ""); }
         private void addSubFolder(String relPath) { if (relPath != null && !relPath.trim().isEmpty() && !subFolders.contains(relPath.trim())) subFolders.add(relPath.trim()); }
 
         public CompoundTag serializeNBT() {

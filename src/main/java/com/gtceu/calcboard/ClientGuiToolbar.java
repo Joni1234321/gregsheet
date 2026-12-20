@@ -163,7 +163,7 @@ public class ClientGuiToolbar {
     private void hintIfTiny(CoreModelTypes.RateUnit unit) {
         CoreSolverSummary.Balance summary = screen.cachedSummary;
         if (summary == null || unit == CoreModelTypes.RateUnit.PER_RECIPE) return;
-        List<Double> rates = new ArrayList<>(summary.rawInputs().values());
+        var rates = new ArrayList<Double>(summary.rawInputs().values());
         rates.addAll(summary.netOutputs().values());
         if (rates.isEmpty() || !mostlyTiny(rates, unit)) return;
         for (CoreModelTypes.RateUnit bigger : CoreModelTypes.RateUnit.values()) {

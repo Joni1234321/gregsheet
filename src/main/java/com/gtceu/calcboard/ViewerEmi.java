@@ -37,6 +37,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** EMI plugin entry, plus the EMI-only helpers. Only loaded when EMI is present. */
 @EmiEntrypoint
 public class ViewerEmi implements EmiPlugin {
@@ -152,7 +154,7 @@ public class ViewerEmi implements EmiPlugin {
                     }
                     if (isEmiRecipeBakingComplete()) {
                         CalcBoardMod.LOGGER.info("[GTCalcBoard] [Lifecycle] EMI recipe baking verified complete. Dispatching deferred indexing actions ({} tasks)...", PENDING_ACTIONS.size());
-                        List<Runnable> actions = new ArrayList<>(PENDING_ACTIONS);
+                        var actions = new ArrayList<Runnable>(PENDING_ACTIONS);
                         reset();
                         for (Runnable act : actions) {
                             CompletableFuture.runAsync(() -> {
@@ -236,7 +238,7 @@ public class ViewerEmi implements EmiPlugin {
                 Fluid fluid = ForgeRegistries.FLUIDS.getValue(id);
                 for (String ns : new String[]{"gtceu", "start_core", "gtceu_start"}) {
                     if (fluid != null && fluid != Fluids.EMPTY) break;
-                    fluid = ForgeRegistries.FLUIDS.getValue(ResourceLocation.tryParse(ns + ":" + id.getPath()));
+                    fluid = ForgeRegistries.FLUIDS.getValue(id(ns + ":" + id.getPath()));
                 }
                 if (fluid == null || fluid == Fluids.EMPTY) return EmiStack.EMPTY;
                 EmiStack stack = EmiStack.of(fluid, Math.max(1, (long) ingredient.amount));
@@ -245,7 +247,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             try {
                 if (ingredient.isStressUnit()) {
-                    var cogItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("create:cogwheel"));
+                    var cogItem = ForgeRegistries.ITEMS.getValue(id("create:cogwheel"));
                     if (cogItem != null && cogItem != Items.AIR) return EmiStack.of(cogItem, 1);
                 }
                 EmiStack cached = ITEM_EMI_CACHE.get(id);
@@ -268,7 +270,7 @@ public class ViewerEmi implements EmiPlugin {
             if (!(recipeObj instanceof EmiRecipe recipe)) return null;
             Object backing = Details.unwrapBackingRecipe(recipe);
             ResourceLocation catId = recipe.getCategory() != null ? recipe.getCategory().getId() : null;
-            for (CoreMods.Adapter adapter : CoreMods.getAdapters()) {
+            for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
                 if (adapter.isLoaded() && (catId == null || adapter.handlesCategory(catId))) {
                     var cluster = adapter.buildCompoundRecipe(recipe, backing, preferredWorkstation, startX, startY);
                     if (cluster != null && !cluster.nodes().isEmpty()) return cluster;
@@ -327,7 +329,7 @@ public class ViewerEmi implements EmiPlugin {
                 Widget widget = widgets.get(i);
                 Bounds bounds = widget.getBounds();
                 if (bounds == null || !bounds.contains(mouseX - originX, mouseY - originY)) continue;
-                List<Component> tooltip = tooltipFor(widget);
+                var tooltip = tooltipFor(widget);
                 if (!tooltip.isEmpty()) {
                     ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenW, screenH);
                     return;
@@ -346,9 +348,9 @@ public class ViewerEmi implements EmiPlugin {
                 var lines = itemStack.getTooltipLines(Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
                 if (lines != null && !lines.isEmpty()) return lines;
             }
-            List<Component> text = stack.getTooltipText();
+            var text = stack.getTooltipText();
             if (text != null && !text.isEmpty()) return text;
-            List<Component> fallback = new ArrayList<>();
+            var fallback = new ArrayList<Component>();
             if (stack.getName() != null) fallback.add(stack.getName());
             if (stack.getAmount() > 0) fallback.add(Component.literal("§7" + stack.getAmount() + " mB"));
             return fallback;
@@ -357,7 +359,7 @@ public class ViewerEmi implements EmiPlugin {
 
     /** A made-up EMI recipe holding every part of the parts list, set as EMI's craft goal. */
     public static class PartsRecipe implements EmiRecipe {
-        private static final ResourceLocation ID = ResourceLocation.tryParse("gtcalcboard:factory_bom_project");
+        private static final ResourceLocation ID = id("gtcalcboard:factory_bom_project");
         private final List<EmiIngredient> inputs;
         private final List<EmiStack> outputs;
 
@@ -367,7 +369,7 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         public static PartsRecipe createProjectRootRecipe(CoreCatalogParts.Summary summary) {
-            List<EmiIngredient> inputs = new ArrayList<>();
+            var inputs = new ArrayList<EmiIngredient>();
             for (CoreCatalogParts.Summary.BOMItemEntry item : summary.aggregatedItems()) {
                 ItemStack is = item.resolveItemStack();
                 if (!is.isEmpty()) inputs.add(EmiStack.of(is, item.totalAmount()));
@@ -537,22 +539,20 @@ public class ViewerEmi implements EmiPlugin {
         private static Object lookupRecipeFromRecipeManager(EmiRecipe recipe) {
             ResourceLocation id = recipe.getId();
             if (id == null) return null;
-            try {
-                var level = Minecraft.getInstance().level;
-                if (level == null) return null;
-                RecipeManager rm = level.getRecipeManager();
-                var direct = rm.byKey(id);
-                if (direct.isPresent()) return unwrapInnerRecipe(direct.get());
-                // EMI's auto-generated packing recipes: try the plain recipe ID.
-                String path = id.getPath();
-                if (path.contains("automatic_packing/")) {
-                    ResourceLocation cleanId = ResourceLocation.tryParse(id.getNamespace() + ":" + path.replace("automatic_packing/", ""));
-                    if (cleanId != null) {
-                        var cleanRecipe = rm.byKey(cleanId);
-                        if (cleanRecipe.isPresent()) return unwrapInnerRecipe(cleanRecipe.get());
-                    }
+            var level = Minecraft.getInstance().level;
+            if (level == null) return null;
+            RecipeManager rm = level.getRecipeManager();
+            var direct = rm.byKey(id);
+            if (direct.isPresent()) return unwrapInnerRecipe(direct.get());
+            // EMI's auto-generated packing recipes: try the plain recipe ID.
+            String path = id.getPath();
+            if (path.contains("automatic_packing/")) {
+                ResourceLocation cleanId = id(id.getNamespace() + ":" + path.replace("automatic_packing/", ""));
+                if (cleanId != null) {
+                    var cleanRecipe = rm.byKey(cleanId);
+                    if (cleanRecipe.isPresent()) return unwrapInnerRecipe(cleanRecipe.get());
                 }
-            } catch (Throwable ignored) {}
+            }
             return null;
         }
 
@@ -592,14 +592,14 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         public static List<Chances.SlotChance> extractSlotChances(EmiRecipe recipe, boolean isInput) {
-            List<Chances.SlotChance> list = new ArrayList<>();
+            var list = new ArrayList<Chances.SlotChance>();
             if (recipe == null) return list;
             Object backing = Details.unwrapBackingRecipe(recipe);
             if (backing == null) return list;
             String key = isInput ? "inputs" : "outputs";
             if (CoreUtil.ModCompat.isGTLoaded() && CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
                 for (String k : new String[]{key, isInput ? "tickInputs" : "tickOutputs"}) {
-                    List<CoreModelRecipe.Stack> stacks = CompatGregtechRecipes.Ingredients.extractGTRecipeContents(backing, k);
+                    var stacks = CompatGregtechRecipes.Ingredients.extractGTRecipeContents(backing, k);
                     if (stacks == null) continue;
                     for (CoreModelRecipe.Stack is : stacks) { if (is != null && is.id != null) list.add(new SlotChance(is.id, is.chance, is.tierChanceBoost)); }
                 }
@@ -717,10 +717,10 @@ public class ViewerEmi implements EmiPlugin {
             }
             StringBuilder inSb = new StringBuilder();
             StringBuilder outSb = new StringBuilder();
-            List<ResourceLocation> inputIds = new ArrayList<>();
-            List<ResourceLocation> outputIds = new ArrayList<>();
-            List<String> inputNames = new ArrayList<>();
-            List<String> outputNames = new ArrayList<>();
+            var inputIds = new ArrayList<ResourceLocation>();
+            var outputIds = new ArrayList<ResourceLocation>();
+            var inputNames = new ArrayList<String>();
+            var outputNames = new ArrayList<String>();
             if (er.getOutputs() != null) { for (EmiStack out : er.getOutputs()) indexStack(out, outSb, outputIds, outputNames); }
             if (er.getInputs() != null) {
                 for (EmiIngredient in : er.getInputs()) {
@@ -732,7 +732,7 @@ public class ViewerEmi implements EmiPlugin {
                 inSb.append(" create:stress_units stress_units stress units su kinetic 스트레스");
                 inputNames.add("stress units");
                 inputNames.add("Stress Units");
-                inputIds.add(ResourceLocation.tryParse("create:stress_units"));
+                inputIds.add(id("create:stress_units"));
             }
             // Generators and boilers: index the fuel and output that their mod adapter adds.
             if (catResId != null && Compat.Categories.isGeneratorOrBoilerCategory(catResId)) {
@@ -883,11 +883,11 @@ public class ViewerEmi implements EmiPlugin {
 
         /** Lists the machines that can run the recipe and picks the one shown on the card. */
         private static void assignWorkstationsAndIcon(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details) {
-            List<ResourceLocation> workstations = node.getAvailableWorkstations();
+            var workstations = node.getAvailableWorkstations();
             workstations.clear();
             for (ResourceLocation ws : findAllWorkstations(recipe)) { if (ws != null && !RecipeConversion.isIgnoredWorkstation(ws)) workstations.add(ws); }
             var adapter = CoreMods.getAdapterForNode(node);
-            CoreModelTypes.Voltage initialTier = details.tier != null ? details.tier : CoreModelTypes.Voltage.LV;
+            CoreModelTypes.Voltage initialTier = or(details.tier, CoreModelTypes.Voltage.LV);
             if (adapter != null) initialTier = adapter.sanitizeTargetTier(node, initialTier);
             ResourceLocation tieredWs = node.getWorkstationForTier(initialTier);
             ResourceLocation icon = tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs)) ? tieredWs : findMachineIcon(recipe);
@@ -920,7 +920,7 @@ public class ViewerEmi implements EmiPlugin {
                 tickInputs = CompatGregtechRecipes.Ingredients.extractTickIngredients(backing, "tickInputs", details.durationTicks);
                 tickOutputs = CompatGregtechRecipes.Ingredients.extractTickIngredients(backing, "tickOutputs", details.durationTicks);
             }
-            List<Chances.SlotChance> inputChances = Chances.extractSlotChances(recipe, true);
+            var inputChances = Chances.extractSlotChances(recipe, true);
             boolean[] usedInputChances = new boolean[inputChances.size()];
             for (int i = 0; i < recipe.getInputs().size(); i++) {
                 CoreModelRecipe.Stack in = convertInput(node, recipe.getInputs().get(i), tickInputs);
@@ -929,7 +929,7 @@ public class ViewerEmi implements EmiPlugin {
                 node.addInput(in);
             }
             addMissingTickIngredients(tickInputs, node.inputs, node::addInput);
-            List<Chances.SlotChance> outputChances = Chances.extractSlotChances(recipe, false);
+            var outputChances = Chances.extractSlotChances(recipe, false);
             boolean[] usedOutputChances = new boolean[outputChances.size()];
             for (int i = 0; i < recipe.getOutputs().size(); i++) {
                 EmiStack outStack = recipe.getOutputs().get(i);
@@ -968,7 +968,7 @@ public class ViewerEmi implements EmiPlugin {
             long reqAmount = input.getAmount();
             float reqChance = input.getChance();
             CoreModelRecipe.Stack primary = null;
-            List<ResourceLocation> altIds = new ArrayList<>();
+            var altIds = new ArrayList<ResourceLocation>();
             for (EmiStack stack : input.getEmiStacks()) {
                 if (stack == null || stack.isEmpty()) continue;
                 if (RecipeConversion.isProgrammedCircuit(stack.getId()) && node.getCircuitNumber() < 0) {
@@ -985,15 +985,13 @@ public class ViewerEmi implements EmiPlugin {
             }
             if (primary == null) return null;
             if (primary.isFluid()) {
-                try {
-                    var tagKey = TagKey.create(Registries.FLUID, primary.id);
-                    if (ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) {
-                        for (Fluid fluid : ForgeRegistries.FLUIDS.tags().getTag(tagKey)) {
-                            ResourceLocation fId = ForgeRegistries.FLUIDS.getKey(fluid);
-                            if (fId != null && !altIds.contains(fId)) altIds.add(fId);
-                        }
+                var tagKey = TagKey.create(Registries.FLUID, primary.id);
+                if (ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) {
+                    for (Fluid fluid : ForgeRegistries.FLUIDS.tags().getTag(tagKey)) {
+                        ResourceLocation fId = ForgeRegistries.FLUIDS.getKey(fluid);
+                        if (fId != null && !altIds.contains(fId)) altIds.add(fId);
                     }
-                } catch (Throwable ignored) {}
+                }
             }
             primary = scaleToTickIngredient(primary, tickInputs);
             primary.setAlternatives(altIds);
@@ -1025,7 +1023,7 @@ public class ViewerEmi implements EmiPlugin {
             boolean hasAnySingle = false;
             boolean hasAnyMulti = false;
             for (ResourceLocation ws : node.getAvailableWorkstations()) {
-                if (CoreCatalogMultiblocks.isMultiblock(ws) || CoreModelNode.isMultiblockWorkstation(ws)) hasAnyMulti = true;
+                if (CoreCatalogMultiblocks.isMultiblock(ws)) hasAnyMulti = true;
                 else hasAnySingle = true;
             }
             if (hasAnyMulti && !hasAnySingle) {
@@ -1066,7 +1064,7 @@ public class ViewerEmi implements EmiPlugin {
             CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : node.getRecipeTier() != null ? node.getRecipeTier() : CoreModelTypes.Voltage.LV;
             if (adapter != null) tier = adapter.sanitizeTargetTier(node, tier);
             node.setTargetTier(tier);
-            List<CoreModelRecipe.Stack> pureInputs = node.inputs;
+            var pureInputs = node.inputs;
             var projection = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
             if (projection != null) pureInputs = projection.sanitizeLegacyCoreInputs(node, pureInputs);
             node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.outputs));
@@ -1075,7 +1073,7 @@ public class ViewerEmi implements EmiPlugin {
 
         /** Machines EMI lists for the recipe: the recipe's own, its category's, and the recipe manager's, without repeats. */
         public static List<ResourceLocation> findAllWorkstations(EmiRecipe recipe) {
-            List<ResourceLocation> list = new ArrayList<>();
+            var list = new ArrayList<ResourceLocation>();
             if (recipe == null) return list;
             try { addWorkstations(recipe.getClass().getMethod("getWorkstations").invoke(recipe), list); } catch (Throwable ignored) {}
             if (recipe.getCategory() != null) {
@@ -1099,7 +1097,7 @@ public class ViewerEmi implements EmiPlugin {
         /** The machine to show: a listed single-block, else any listed machine, else an item named like the category. */
         public static ResourceLocation findMachineIcon(EmiRecipe recipe) {
             if (recipe == null) return null;
-            List<ResourceLocation> allWs = findAllWorkstations(recipe);
+            var allWs = findAllWorkstations(recipe);
             allWs.removeIf(ws -> ws == null || RecipeConversion.isDummyConditionMarker(ws) || RecipeConversion.isIgnoredWorkstation(ws));
             for (ResourceLocation ws : allWs) { if (!CoreCatalogMultiblocks.isMultiblock(ws)) return ws; }
             if (!allWs.isEmpty()) return allWs.get(0);
@@ -1109,7 +1107,7 @@ public class ViewerEmi implements EmiPlugin {
             String path = catId.getPath();
             if (ForgeRegistries.ITEMS.containsKey(catId)) return catId;
             for (String candidate : new String[]{ns + ":lv_" + path, ns + ":" + path + "_lv", "gtceu:lv_" + path, "gtceu:" + path}) {
-                ResourceLocation id = ResourceLocation.tryParse(candidate);
+                ResourceLocation id = id(candidate);
                 if (id != null && ForgeRegistries.ITEMS.containsKey(id)) return id;
             }
             return null;
@@ -1122,16 +1120,13 @@ public class ViewerEmi implements EmiPlugin {
             Object key = stack.getKey();
             if (key instanceof Fluid fluid && fluid != Fluids.EMPTY) {
                 ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
-                return CoreModelRecipe.Stack.fluid(fluidId != null ? fluidId : id, displayName, amount, chance);
+                return CoreModelRecipe.Stack.fluid(or(fluidId, id), displayName, amount, chance);
             }
             if (key != null && key.getClass().getName().contains("FluidStack")) {
-                try {
-                    Method getFluidMethod = key.getClass().getMethod("getFluid");
-                    if (getFluidMethod.invoke(key) instanceof Fluid fluid && fluid != Fluids.EMPTY) {
-                        ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
-                        return CoreModelRecipe.Stack.fluid(fluidId != null ? fluidId : id, displayName, amount, chance);
-                    }
-                } catch (Throwable ignored) {}
+                if (Reflect.call(key, "getFluid") instanceof Fluid fluid && fluid != Fluids.EMPTY) {
+                    ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
+                    return CoreModelRecipe.Stack.fluid(or(fluidId, id), displayName, amount, chance);
+                }
                 return CoreModelRecipe.Stack.fluid(id, displayName, amount, chance);
             }
             if (id != null) {
@@ -1143,14 +1138,12 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         private static ResourceLocation firstFluidInTag(ResourceLocation tagId) {
-            try {
-                var tagKey = TagKey.create(Registries.FLUID, tagId);
-                if (!ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) return null;
-                var it = ForgeRegistries.FLUIDS.tags().getTag(tagKey).iterator();
-                if (!it.hasNext()) return null;
-                Fluid firstFluid = it.next();
-                return firstFluid != null && firstFluid != Fluids.EMPTY ? ForgeRegistries.FLUIDS.getKey(firstFluid) : tagId;
-            } catch (Throwable ignored) { return null; }
+            var tagKey = TagKey.create(Registries.FLUID, tagId);
+            if (!ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) return null;
+            var it = ForgeRegistries.FLUIDS.tags().getTag(tagKey).iterator();
+            if (!it.hasNext()) return null;
+            Fluid firstFluid = it.next();
+            return firstFluid != null && firstFluid != Fluids.EMPTY ? ForgeRegistries.FLUIDS.getKey(firstFluid) : tagId;
         }
 
         private static CoreModelRecipe.Stack scaleToTickIngredient(CoreModelRecipe.Stack stack, List<CoreModelRecipe.Stack> tickList) {

@@ -10,6 +10,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 public final class CompatGregtechRecipes {
     private CompatGregtechRecipes() {}
 
@@ -50,7 +53,7 @@ public final class CompatGregtechRecipes {
                 ResourceLocation emiCatId = EmiGTCEuHelper.getCategoryId(emiRecipeObj);
                 if (emiCatId != null) return emiCatId;
             }
-            return readRecipeTypeId(unwrapRecipe(backing != null ? backing : emiRecipeObj));
+            return readRecipeTypeId(unwrapRecipe(or(backing, emiRecipeObj)));
         }
 
         public static boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
@@ -78,9 +81,9 @@ public final class CompatGregtechRecipes {
             double totalWater = totalSteam / 160.0;
             details.overrideOutputs = true;
             details.customOutputs.clear();
-            details.customOutputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", totalSteam));
+            details.customOutputs.add(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", totalSteam));
             if (emi) EmiGTCEuHelper.enrichBucketOutputs(emiRecipeObj, details);
-            details.extraInputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", totalWater));
+            details.extraInputs.add(CoreModelRecipe.Stack.fluid(id("minecraft:water"), "Water", totalWater));
             return true;
         }
 
@@ -139,7 +142,7 @@ public final class CompatGregtechRecipes {
             private static boolean hasCategoryOrId(Object emiRecipeObj, Predicate<ResourceLocation> test) { return emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe er && ((er.getCategory() != null && test.test(er.getCategory().getId())) || (er.getId() != null && test.test(er.getId()))); }
 
             private static List<dev.emi.emi.api.stack.EmiStack> inputStacks(Object emiRecipeObj) {
-                List<dev.emi.emi.api.stack.EmiStack> stacks = new ArrayList<>();
+                var stacks = new ArrayList<dev.emi.emi.api.stack.EmiStack>();
                 if (emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe emiRecipe && emiRecipe.getInputs() != null) {
                     for (var in : emiRecipe.getInputs()) { if (in != null && in.getEmiStacks() != null) stacks.addAll(in.getEmiStacks()); }
                 }
@@ -159,7 +162,7 @@ public final class CompatGregtechRecipes {
 
             /** A boiler burning fuel from a bucket gives the empty bucket back. */
             private static void enrichBucketOutputs(Object emiRecipeObj, CoreModelRecipe.Details details) {
-                if (inputStacks(emiRecipeObj).stream().anyMatch(st -> st != null && st.getId() != null && st.getId().getPath().endsWith("_bucket"))) { details.customOutputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:bucket"), "Bucket", 1.0)); }
+                if (inputStacks(emiRecipeObj).stream().anyMatch(st -> st != null && st.getId() != null && st.getId().getPath().endsWith("_bucket"))) { details.customOutputs.add(CoreModelRecipe.Stack.item(id("minecraft:bucket"), "Bucket", 1.0)); }
             }
         }
     }
@@ -170,7 +173,7 @@ public final class CompatGregtechRecipes {
 
         /** {@code fieldName} is one of inputs, outputs, tickInputs and tickOutputs. */
         public static List<CoreModelRecipe.Stack> extractGTRecipeContents(Object gtRecipe, String fieldName) {
-            List<CoreModelRecipe.Stack> result = new ArrayList<>();
+            var result = new ArrayList<CoreModelRecipe.Stack>();
             if (gtRecipe == null) return result;
             Object unwrapped = Handler.unwrapRecipe(gtRecipe);
             // The content map sits on the recipe, or on its data object.
@@ -204,7 +207,7 @@ public final class CompatGregtechRecipes {
 
         /** Per-tick contents (EU, fluids) scaled to one whole recipe run. */
         public static List<CoreModelRecipe.Stack> extractTickIngredients(Object backing, String fieldName, double durationTicks) {
-            List<CoreModelRecipe.Stack> result = new ArrayList<>();
+            var result = new ArrayList<CoreModelRecipe.Stack>();
             double multiplier = Math.max(1.0, durationTicks);
             for (CoreModelRecipe.Stack stack : extractGTRecipeContents(backing, fieldName)) result.add(stack.withAmount(stack.amount * multiplier));
             return result;
@@ -213,7 +216,7 @@ public final class CompatGregtechRecipes {
         private static CoreModelRecipe.Stack parseGTContent(Object contentObj) {
             if (contentObj == null) return null;
             Object res = member(contentObj, new String[]{"content", "getContent", "getInner", "getStack", "getItems", "getItemStack", "getFluid", "getIngredient", "inner"}, "content", "inner", "stack", "itemStack", "ingredient", "fluid");
-            Object inner = res != null ? res : contentObj;
+            Object inner = or(res, contentObj);
             // GregTech's Content gives the chance and its per-tier boost out of maxChance (usually 10000).
             double maxChance = Math.max(1.0, readNumber(contentObj, "maxChance", 10000.0, "maxChance", "getMaxChance"));
             double chance = Math.max(0.0, Math.min(1.0, readNumber(contentObj, "chance", maxChance, "chance", "getChance") / maxChance));
@@ -352,7 +355,7 @@ public final class CompatGregtechRecipes {
 
         /** Layer recipes: GregTech's helper, data tag, layer info, or the recipe itself. */
         private static List<Object> extractLayeredSteps(Object candidate) {
-            List<Object> steps = asList(invokeHelper(GET_LAYERED_STEPS_RECIPE, candidate));
+            var steps = asList(invokeHelper(GET_LAYERED_STEPS_RECIPE, candidate));
             if (!steps.isEmpty()) return steps;
             CompoundTag dataTag = Details.extractRecipeDataTag(candidate);
             if (dataTag != null) {
@@ -371,15 +374,15 @@ public final class CompatGregtechRecipes {
 
         public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(Object backingRecipe, Object recipeObj, String machineName, ResourceLocation machineIcon, ResourceLocation preferredWorkstation, CoreModelTypes.Voltage tier, double startX, double startY) {
             Object resolvedRecipe = resolveBackingRecipe(backingRecipe, recipeObj);
-            List<Object> stepRecipes = extractLayeredSteps(resolvedRecipe);
+            var stepRecipes = extractLayeredSteps(resolvedRecipe);
             if (stepRecipes.size() < 2) return null;
             CoreModelRecipe.Details parentDetails = new CoreModelRecipe.Details();
             Details.extractGTRecipeDetails(resolvedRecipe, parentDetails);
             double totalDurationTicks = parentDetails.durationTicks;
             double baseEUt = parentDetails.eut;
             double fallbackDurationPerStep = totalDurationTicks > 0.0 ? totalDurationTicks / stepRecipes.size() : 20.0;
-            List<CoreModelRecipe.CompoundBuilder.LayerSpec> layers = new ArrayList<>();
-            List<Object> validSteps = new ArrayList<>();
+            var layers = new ArrayList<CoreModelRecipe.CompoundBuilder.LayerSpec>();
+            var validSteps = new ArrayList<Object>();
             double accumulatedDuration = 0.0;
             for (Object stepObj : stepRecipes) {
                 if (stepObj == null) continue;
@@ -395,7 +398,7 @@ public final class CompatGregtechRecipes {
             double finalDuration = accumulatedDuration > 0.0 ? accumulatedDuration : totalDurationTicks;
             CoreModelRecipe.CompoundBuilder.CompoundCluster cluster = CoreModelRecipe.CompoundBuilder.build(machineName, machineIcon, finalDuration, baseEUt, tier, layers, startX, startY);
             ResourceLocation categoryId = Handler.extractRecipeCategoryId(recipeObj, resolvedRecipe);
-            List<ResourceLocation> workstations = resolveLayeredWorkstations(categoryId, recipeObj, machineIcon);
+            var workstations = resolveLayeredWorkstations(categoryId, recipeObj, machineIcon);
             boolean multiblockOnly = isMultiblockOnly(categoryId, workstations);
             for (int i = 0; i < validSteps.size(); i++) { configureLayerNode(cluster.nodes().get(i), validSteps.get(i), categoryId, workstations, multiblockOnly, preferredWorkstation); }
             return cluster;
@@ -424,7 +427,7 @@ public final class CompatGregtechRecipes {
         }
 
         private static List<ResourceLocation> resolveLayeredWorkstations(ResourceLocation categoryId, Object recipeObj, ResourceLocation initialIcon) {
-            List<ResourceLocation> workstations = new ArrayList<>();
+            var workstations = new ArrayList<ResourceLocation>();
             CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(categoryId);
             cap.availableWorkstations().forEach(ws -> addUniqueWorkstation(workstations, ws));
             CoreMods.ViewerBridge bridge = CoreMods.ViewerBridges.getActiveBridge();
@@ -477,7 +480,7 @@ public final class CompatGregtechRecipes {
             if (callFirst(backing, "getDuration", "duration", "getDurationTicks", "durationTicks", "getTime", "time", "getCookingTime", "cookingTime") instanceof Number num && num.doubleValue() > 0) { return num.doubleValue(); }
             if (getFirst(backing, "duration", "durationTicks", "time", "cookingTime", "mDuration") instanceof Number num && num.doubleValue() > 0) { return num.doubleValue(); }
             Double tagged = tagDouble(extractRecipeDataTag(backing), "duration", "duration_ticks", "time");
-            return tagged != null ? tagged : 0.0;
+            return or(tagged, 0.0);
         }
 
         /** EU/t from the getter, else summed from the EU entries of the content maps, else from the data tag. */
@@ -487,12 +490,12 @@ public final class CompatGregtechRecipes {
             for (String mapName : mapNames) {
                 if (readFieldOrMethod(backing, mapName) instanceof Map<?, ?> map) {
                     double total = 0.0;
-                    for (Map.Entry<?, ?> entry : map.entrySet()) total += energyEntryAmount(entry);
+                    for (var entry : map.entrySet()) total += energyEntryAmount(entry);
                     if (total > 0.0) return total;
                 }
             }
             Double tagged = tagDouble(extractRecipeDataTag(backing), tagKeys);
-            return tagged != null ? tagged : 0.0;
+            return or(tagged, 0.0);
         }
 
         private static Double tagDouble(CompoundTag tag, String... keys) {
@@ -526,7 +529,7 @@ public final class CompatGregtechRecipes {
             if (key == null) return 0.0;
             String keyStr = key.toString().toLowerCase(Locale.ROOT);
             String keyCls = key.getClass().getName().toLowerCase(Locale.ROOT);
-            if (!keyStr.contains("eu") && !keyStr.contains("energy") && !keyCls.contains("eu") && !keyCls.contains("energy")) return 0.0;
+            if (!has(keyStr, "eu", "energy") && !has(keyCls, "eu", "energy")) return 0.0;
             if (!(entry.getValue() instanceof List<?> list)) return 0.0;
             double total = 0.0;
             for (Object contentObj : list) {

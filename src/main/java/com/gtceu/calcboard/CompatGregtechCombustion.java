@@ -6,38 +6,39 @@ import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
 /** Combustion generators and engines up to Star Technology's Modular Combustion Frame, and their boosts. */
 public final class CompatGregtechCombustion {
-    public static final ResourceLocation LV_COMBUSTION = ResourceLocation.tryParse("gtceu:lv_combustion");
-    public static final ResourceLocation MV_COMBUSTION = ResourceLocation.tryParse("gtceu:mv_combustion");
-    public static final ResourceLocation HV_COMBUSTION = ResourceLocation.tryParse("gtceu:hv_combustion");
+    public static final ResourceLocation LV_COMBUSTION = id("gtceu:lv_combustion");
+    public static final ResourceLocation MV_COMBUSTION = id("gtceu:mv_combustion");
+    public static final ResourceLocation HV_COMBUSTION = id("gtceu:hv_combustion");
     public static final ResourceLocation LV_COMBUSTION_GENERATOR = LV_COMBUSTION;
     public static final ResourceLocation MV_COMBUSTION_GENERATOR = MV_COMBUSTION;
     public static final ResourceLocation HV_COMBUSTION_GENERATOR = HV_COMBUSTION;
-    public static final ResourceLocation COMBUSTION_GENERATOR = ResourceLocation.tryParse("gtceu:combustion_generator");
+    public static final ResourceLocation COMBUSTION_GENERATOR = id("gtceu:combustion_generator");
     // Ids used by older saved boards.
-    private static final ResourceLocation LEGACY_LV_COMBUSTION_GENERATOR = ResourceLocation.tryParse("gtceu:lv_combustion_generator");
-    private static final ResourceLocation LEGACY_MV_COMBUSTION_GENERATOR = ResourceLocation.tryParse("gtceu:mv_combustion_generator");
-    private static final ResourceLocation LEGACY_HV_COMBUSTION_GENERATOR = ResourceLocation.tryParse("gtceu:hv_combustion_generator");
-    public static final ResourceLocation LARGE_COMBUSTION_ENGINE = ResourceLocation.tryParse("gtceu:large_combustion_engine");
-    public static final ResourceLocation EXTREME_COMBUSTION_ENGINE = ResourceLocation.tryParse("gtceu:extreme_combustion_engine");
-    public static final ResourceLocation START_T1_COMBUSTION = ResourceLocation.tryParse("start_core:luv_combustion_module");
-    public static final ResourceLocation START_T2_COMBUSTION = ResourceLocation.tryParse("start_core:zpm_combustion_module");
-    public static final ResourceLocation START_T3_ROCKET = ResourceLocation.tryParse("start_core:uv_combustion_module");
-    public static final ResourceLocation START_T4_ROCKET = ResourceLocation.tryParse("start_core:uev_combustion_module");
+    private static final ResourceLocation LEGACY_LV_COMBUSTION_GENERATOR = id("gtceu:lv_combustion_generator");
+    private static final ResourceLocation LEGACY_MV_COMBUSTION_GENERATOR = id("gtceu:mv_combustion_generator");
+    private static final ResourceLocation LEGACY_HV_COMBUSTION_GENERATOR = id("gtceu:hv_combustion_generator");
+    public static final ResourceLocation LARGE_COMBUSTION_ENGINE = id("gtceu:large_combustion_engine");
+    public static final ResourceLocation EXTREME_COMBUSTION_ENGINE = id("gtceu:extreme_combustion_engine");
+    public static final ResourceLocation START_T1_COMBUSTION = id("start_core:luv_combustion_module");
+    public static final ResourceLocation START_T2_COMBUSTION = id("start_core:zpm_combustion_module");
+    public static final ResourceLocation START_T3_ROCKET = id("start_core:uv_combustion_module");
+    public static final ResourceLocation START_T4_ROCKET = id("start_core:uev_combustion_module");
     public static final ResourceLocation START_T3_COMBUSTION = START_T3_ROCKET;
     public static final ResourceLocation START_T4_COMBUSTION = START_T4_ROCKET;
-    public static final ResourceLocation START_MCF = ResourceLocation.tryParse("start_core:modular_combustion_frame");
-    public static final ResourceLocation OXYGEN = ResourceLocation.tryParse("gtceu:oxygen");
-    public static final ResourceLocation LIQUID_OXYGEN = ResourceLocation.tryParse("gtceu:liquid_oxygen");
-    public static final ResourceLocation LUBRICANT = ResourceLocation.tryParse("gtceu:lubricant");
-    public static final ResourceLocation TUNGSTEN_DISULFIDE = ResourceLocation.tryParse("gtceu:tungsten_disulfide");
-    public static final ResourceLocation WHITE_FUMING_NITRIC_ACID = ResourceLocation.tryParse("gtceu:white_fuming_nitric_acid");
-    public static final ResourceLocation RED_FUMING_NITRIC_ACID = ResourceLocation.tryParse("gtceu:red_fuming_nitric_acid");
-    public static final ResourceLocation DIOXYGEN_DIFLUORIDE = ResourceLocation.tryParse("gtceu:dioxygen_difluoride");
-    public static final ResourceLocation FERROCENIUM_SUPEROXIDE = ResourceLocation.tryParse("gtceu:ferrocenium_superoxide");
-    public static final ResourceLocation DISTILLED_WATER = ResourceLocation.tryParse("gtceu:distilled_water");
-    public static final ResourceLocation DEIONIZED_WATER = ResourceLocation.tryParse("gtceu:deionized_water");
+    public static final ResourceLocation START_MCF = id("start_core:modular_combustion_frame");
+    public static final ResourceLocation OXYGEN = id("gtceu:oxygen");
+    public static final ResourceLocation LIQUID_OXYGEN = id("gtceu:liquid_oxygen");
+    public static final ResourceLocation LUBRICANT = id("gtceu:lubricant");
+    public static final ResourceLocation TUNGSTEN_DISULFIDE = id("gtceu:tungsten_disulfide");
+    public static final ResourceLocation WHITE_FUMING_NITRIC_ACID = id("gtceu:white_fuming_nitric_acid");
+    public static final ResourceLocation RED_FUMING_NITRIC_ACID = id("gtceu:red_fuming_nitric_acid");
+    public static final ResourceLocation DIOXYGEN_DIFLUORIDE = id("gtceu:dioxygen_difluoride");
+    public static final ResourceLocation FERROCENIUM_SUPEROXIDE = id("gtceu:ferrocenium_superoxide");
+    public static final ResourceLocation DISTILLED_WATER = id("gtceu:distilled_water");
+    public static final ResourceLocation DEIONIZED_WATER = id("gtceu:deionized_water");
     public static final Set<ResourceLocation> COMBUSTION_AUXILIARY_FLUIDS = Set.of(OXYGEN, LIQUID_OXYGEN, LUBRICANT, TUNGSTEN_DISULFIDE, WHITE_FUMING_NITRIC_ACID, RED_FUMING_NITRIC_ACID, DIOXYGEN_DIFLUORIDE, FERROCENIUM_SUPEROXIDE, DISTILLED_WATER, DEIONIZED_WATER);
     private static final Set<ResourceLocation> SINGLEBLOCK_COMBUSTION_GENERATORS = Set.of(LV_COMBUSTION, MV_COMBUSTION, HV_COMBUSTION, LEGACY_LV_COMBUSTION_GENERATOR, LEGACY_MV_COMBUSTION_GENERATOR, LEGACY_HV_COMBUSTION_GENERATOR, COMBUSTION_GENERATOR);
     private static final Set<ResourceLocation> COMBUSTION_ENGINES = Set.of(LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE, START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_ROCKET, START_T4_ROCKET, START_MCF);
@@ -45,8 +46,8 @@ public final class CompatGregtechCombustion {
     private static final Set<ResourceLocation> START_ROCKET_MODULES = Set.of(START_T3_ROCKET, START_T4_ROCKET);
     private static final Set<ResourceLocation> START_MODULES = Set.of(START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_ROCKET, START_T4_ROCKET);
     private static final Map<ResourceLocation, Voltage> MACHINE_TIERS = Map.of(LV_COMBUSTION, LV, MV_COMBUSTION, MV, HV_COMBUSTION, HV, LARGE_COMBUSTION_ENGINE, EV, EXTREME_COMBUSTION_ENGINE, IV, START_MCF, LuV, START_T1_COMBUSTION, LuV, START_T2_COMBUSTION, ZPM, START_T3_ROCKET, UV, START_T4_ROCKET, UEV);
-    public static final ResourceLocation COMBUSTION_CATEGORY_ID = ResourceLocation.tryParse("gtceu:combustion_generator");
-    public static final ResourceLocation ROCKET_CATEGORY_ID = ResourceLocation.tryParse("start_core:modular_rocket_module");
+    public static final ResourceLocation COMBUSTION_CATEGORY_ID = id("gtceu:combustion_generator");
+    public static final ResourceLocation ROCKET_CATEGORY_ID = id("start_core:modular_rocket_module");
     private CompatGregtechCombustion() {}
     public static boolean isStarTRocketMachine(ResourceLocation icon) { return icon != null && START_ROCKET_MODULES.contains(icon); }
     public static boolean isCombustionFamily(CoreModelNode node) { return node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.getMachineIcon()) || COMBUSTION_CATEGORY_ID.equals(node.getRecipeCategoryId())); }
@@ -100,7 +101,7 @@ public final class CompatGregtechCombustion {
     public static boolean hasModularCombustionFrame() { return (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF)); }
 
     public static List<Voltage> getAvailableCombustionTiers() {
-        List<Voltage> list = new ArrayList<>(List.of(LV, MV, HV, EV, IV));
+        var list = new ArrayList<Voltage>(List.of(LV, MV, HV, EV, IV));
         if (hasStarTCombustionModules()) list.addAll(List.of(LuV, ZPM));
         return list;
     }
@@ -233,7 +234,7 @@ public final class CompatGregtechCombustion {
     }
 
     public static Map<CompatGregtechMultiblocks.Mcf.Fuel, Double> getMCFFuelDemandMbPerSec(CoreModelNode node) {
-        Map<CompatGregtechMultiblocks.Mcf.Fuel, Double> fuelDemandMbPerSec = new LinkedHashMap<>();
+        var fuelDemandMbPerSec = new LinkedHashMap<CompatGregtechMultiblocks.Mcf.Fuel, Double>();
         if (!isModularCombustionFrame(node)) return fuelDemandMbPerSec;
         for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
             double demandPerTick = ((double) slot.moduleType.tier.voltage * (slot.oxidizerBoosted ? 2 : 1)) / slot.fuel.energyPerMb;
@@ -322,7 +323,7 @@ public final class CompatGregtechCombustion {
             return isStarTModuleBoosted(node) != hasOx || hasCoolant;
         }
         if (isModularCombustionFrame(node)) {
-            Set<ResourceLocation> expected = new HashSet<>();
+            var expected = new HashSet<ResourceLocation>();
             for (CompatGregtechMultiblocks.Mcf.Fuel fuel : getMCFFuelDemandMbPerSec(node).keySet()) expected.add(fuel.fluidId);
             if (getCentralCoolantDemandMbPerSec(node) > 0.0) {
                 String coolant = getMCFCoolantType(node);
@@ -333,7 +334,7 @@ public final class CompatGregtechCombustion {
                 expected.add(slot.moduleType.lubricantFluid);
                 if (slot.oxidizerBoosted) expected.add(slot.moduleType.oxidizerFluid);
             }
-            Set<ResourceLocation> actual = new HashSet<>();
+            var actual = new HashSet<ResourceLocation>();
             for (CoreModelRecipe.Stack in : node.inputs) { if (in.isFluid() && in.id != null) actual.add(in.id); }
             return !expected.equals(actual);
         }

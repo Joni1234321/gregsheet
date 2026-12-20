@@ -5,6 +5,7 @@ import java.util.stream.IntStream;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.or;
 /**
  * Registry of node property keys. Mod-specific keys live in their compat files and are added with {@link #register(Key)};
  * loading a node reads every registered key, so a key's id is its save name.
@@ -67,7 +68,7 @@ public final class CoreModelProps {
         public T readFromNBT(CompoundTag tag) {
             try {
                 T val = deserializer.apply(tag);
-                return val != null ? val : defaultValue;
+                return or(val, defaultValue);
             } catch (Throwable ignored) { return defaultValue; }
         }
 
@@ -143,7 +144,7 @@ public final class CoreModelProps {
         public void deserializeNBT(CompoundTag tag) {
             values.clear();
             if (tag == null || tag.isEmpty()) return;
-            for (Key<?> key : REGISTRY.values()) { if (key.presenceChecker.test(tag)) readAndPutKey(tag, key); }
+            for (var key : REGISTRY.values()) { if (key.presenceChecker.test(tag)) readAndPutKey(tag, key); }
         }
 
         private <T> void readAndPutKey(CompoundTag tag, Key<T> key) {

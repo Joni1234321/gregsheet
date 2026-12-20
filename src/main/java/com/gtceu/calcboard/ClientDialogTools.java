@@ -186,7 +186,7 @@ public final class ClientDialogTools {
             var item = preset.machineIcon == null ? null : ForgeRegistries.ITEMS.getValue(preset.machineIcon);
             if (item != null) k.g.renderItem(new ItemStack(item), x + 4, y + 4);
             k.text(k.fit(catId.toString(), 124), x + 26, y + 8, Theme.TEXT);
-            List<String> parts = new ArrayList<>();
+            var parts = new ArrayList<String>();
             if (preset.isMultiblock) parts.add(ClientDialog.text("gui.gtcalcboard.multiblock_badge"));
             if (preset.targetTier != null) parts.add(preset.targetTier.name);
             if (preset.parallel > 1) parts.add(ClientDialog.text("gui.gtcalcboard.parallel", preset.parallel));
@@ -240,7 +240,7 @@ public final class ClientDialogTools {
             visible = true;
             isInputMode = isInput;
             resetScroll();
-            List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
+            var candidates = getCandidates(getEffectiveSummary());
             CoreModelRecipe.Stack match = findMatchingStack(candidates, preselected);
             selectedIngredient = match != null ? match : preselected != null ? preselected : candidates.isEmpty() ? null : candidates.get(0);
             adjustCandidateOffsetToSelected(candidates);
@@ -277,7 +277,7 @@ public final class ClientDialogTools {
             if (isInputMode == inputMode) return;
             isInputMode = inputMode;
             resetScroll();
-            List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
+            var candidates = getCandidates(getEffectiveSummary());
             if (findMatchingStack(candidates, selectedIngredient) == null) {
                 selectedIngredient = candidates.isEmpty() ? null : candidates.get(0);
                 amountEditBox.setValue(getDefaultAmountString(selectedIngredient));
@@ -453,7 +453,7 @@ public final class ClientDialogTools {
         }
 
         private static List<ResourceEntry> scanCandidates(CoreModelGraph graph) {
-            Map<ResourceLocation, ResourceEntry> byId = new LinkedHashMap<>();
+            var byId = new LinkedHashMap<ResourceLocation, ResourceEntry>();
             for (CoreModelNode from : graph.getNodes()) {
                 for (int outIdx = 0; outIdx < from.outputs.size(); outIdx++) {
                     CoreModelRecipe.Stack out = from.outputs.get(outIdx);
@@ -473,7 +473,7 @@ public final class ClientDialogTools {
                     }
                 }
             }
-            List<ResourceEntry> list = new ArrayList<>(byId.values());
+            var list = new ArrayList<ResourceEntry>(byId.values());
             list.sort(Comparator.<ResourceEntry>comparingInt(e -> -e.wires).thenComparing(e -> e.stack.getDisplayName(), String.CASE_INSENSITIVE_ORDER));
             return list;
         }
@@ -482,7 +482,7 @@ public final class ClientDialogTools {
         private static boolean isPortConnected(CoreModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
             if (fromNodeId.equals(toNodeId)) return true;
             Set<String> visited = new HashSet<>();
-            Queue<String> queue = new ArrayDeque<>();
+            var queue = new ArrayDeque<String>();
             String current = null; // null: the starting output port itself
             do {
                 for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -512,7 +512,7 @@ public final class ClientDialogTools {
         private static boolean isReachable(CoreModelGraph graph, String startNodeId, String targetNodeId) {
             if (startNodeId.equals(targetNodeId)) return true;
             Set<String> visited = new HashSet<>(Set.of(startNodeId));
-            Queue<String> queue = new ArrayDeque<>(visited);
+            var queue = new ArrayDeque<String>(visited);
             while (!queue.isEmpty()) {
                 String curr = queue.poll();
                 for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -560,7 +560,7 @@ public final class ClientDialogTools {
         @Override protected void enter() { if (getSelectedWireCount() > 0) executeConnect(); }
 
         private void executeConnect() {
-            Set<ResourceLocation> allowedIds = new HashSet<>();
+            var allowedIds = new HashSet<ResourceLocation>();
             for (ResourceEntry e : entries) { if (e.selected && e.stack.id != null) allowedIds.add(e.stack.id); }
             close();
             ClientGuiActions.Toolbar.performAutoConnectWithFilter(parent, allowedIds);

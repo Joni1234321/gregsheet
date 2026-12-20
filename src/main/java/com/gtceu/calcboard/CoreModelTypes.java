@@ -7,6 +7,9 @@ import net.minecraftforge.eventbus.api.Event;
 import net.minecraft.nbt.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 public final class CoreModelTypes {
     private CoreModelTypes() {}
 
@@ -70,7 +73,7 @@ public final class CoreModelTypes {
 
     /** GregTech steam boiler types. */
     public enum BoilerTier {
-        LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, ResourceLocation.tryParse("gtceu:lp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:lp_steam_liquid_boiler"), false), HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, ResourceLocation.tryParse("gtceu:hp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:hp_steam_liquid_boiler"), false), LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, ResourceLocation.tryParse("gtceu:bronze_large_boiler"), ResourceLocation.tryParse("gtceu:bronze_large_boiler"), true), LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, ResourceLocation.tryParse("gtceu:steel_large_boiler"), ResourceLocation.tryParse("gtceu:steel_large_boiler"), true), LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, ResourceLocation.tryParse("gtceu:titanium_large_boiler"), ResourceLocation.tryParse("gtceu:titanium_large_boiler"), true), LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), true);
+        LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, id("gtceu:lp_steam_solid_boiler"), id("gtceu:lp_steam_liquid_boiler"), false), HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, id("gtceu:hp_steam_solid_boiler"), id("gtceu:hp_steam_liquid_boiler"), false), LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, id("gtceu:bronze_large_boiler"), id("gtceu:bronze_large_boiler"), true), LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, id("gtceu:steel_large_boiler"), id("gtceu:steel_large_boiler"), true), LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, id("gtceu:titanium_large_boiler"), id("gtceu:titanium_large_boiler"), true), LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, id("gtceu:tungstensteel_large_boiler"), id("gtceu:tungstensteel_large_boiler"), true);
         public final String displayName;
         public final String formatCode;
         private final double speedMultiplierSolid;
@@ -109,7 +112,7 @@ public final class CoreModelTypes {
         }
 
         public double getSteamRatePerSec(boolean isLiquid) { return isLiquid ? steamRatePerSecLiquid : steamRatePerSecSolid; }
-        public ResourceLocation getDefaultIcon() { return defaultSolidIcon != null ? defaultSolidIcon : defaultLiquidIcon; }
+        public ResourceLocation getDefaultIcon() { return or(defaultSolidIcon, defaultLiquidIcon); }
         public ResourceLocation getDefaultIcon(boolean isLiquid) { return isLiquid ? defaultLiquidIcon : defaultSolidIcon; }
         private static final java.util.Map<ResourceLocation, BoilerTier> EXACT_MAP = new java.util.HashMap<>();
 
@@ -118,12 +121,12 @@ public final class CoreModelTypes {
                 if (tier.defaultSolidIcon != null) EXACT_MAP.put(tier.defaultSolidIcon, tier);
                 if (tier.defaultLiquidIcon != null) EXACT_MAP.put(tier.defaultLiquidIcon, tier);
             }
-            EXACT_MAP.put(ResourceLocation.tryParse("gtceu:lp_steam_solar_boiler"), LP_BRONZE);
-            EXACT_MAP.put(ResourceLocation.tryParse("gtceu:hp_steam_solar_boiler"), HP_STEEL);
-            EXACT_MAP.put(ResourceLocation.tryParse("gtceu:large_bronze_boiler"), LARGE_BRONZE);
-            EXACT_MAP.put(ResourceLocation.tryParse("gtceu:large_steel_boiler"), LARGE_STEEL);
-            EXACT_MAP.put(ResourceLocation.tryParse("gtceu:large_titanium_boiler"), LARGE_TITANIUM);
-            EXACT_MAP.put(ResourceLocation.tryParse("gtceu:large_tungstensteel_boiler"), LARGE_TUNGSTENSTEEL);
+            EXACT_MAP.put(id("gtceu:lp_steam_solar_boiler"), LP_BRONZE);
+            EXACT_MAP.put(id("gtceu:hp_steam_solar_boiler"), HP_STEEL);
+            EXACT_MAP.put(id("gtceu:large_bronze_boiler"), LARGE_BRONZE);
+            EXACT_MAP.put(id("gtceu:large_steel_boiler"), LARGE_STEEL);
+            EXACT_MAP.put(id("gtceu:large_titanium_boiler"), LARGE_TITANIUM);
+            EXACT_MAP.put(id("gtceu:large_tungstensteel_boiler"), LARGE_TUNGSTENSTEEL);
         }
 
         public static BoilerTier getBoilerTier(CoreModelNode node) {
@@ -137,8 +140,8 @@ public final class CoreModelTypes {
                 if (p.contains("titanium")) return LARGE_TITANIUM;
                 if (p.contains("steel_large_boiler") || (p.contains("steel") && p.contains("large"))) return LARGE_STEEL;
                 if (p.contains("bronze_large_boiler") || (p.contains("bronze") && p.contains("large")) || p.contains("large_boiler")) return LARGE_BRONZE;
-                if (p.contains("steel_boiler") || p.contains("hp_") || p.contains("high_pressure") || p.contains("steel_liquid_boiler")) return HP_STEEL;
-                if (p.contains("bronze_boiler") || p.contains("lp_") || p.contains("small_boiler") || p.contains("bronze_liquid_boiler")) return LP_BRONZE;
+                if (has(p, "steel_boiler", "hp_", "high_pressure", "steel_liquid_boiler")) return HP_STEEL;
+                if (has(p, "bronze_boiler", "lp_", "small_boiler", "bronze_liquid_boiler")) return LP_BRONZE;
             }
             return node.isMultiblock() ? LARGE_BRONZE : LP_BRONZE;
         }
@@ -179,7 +182,7 @@ public final class CoreModelTypes {
         public final int threading;
 
         ThreadingHelix(String id, String englishName, Voltage tier, Category category, int general, int speed, int efficiency, int parallels, int threading) {
-            this.id = ResourceLocation.tryParse(id);
+            this.id = id(id);
             this.englishName = englishName;
             this.tier = tier;
             this.category = category;
@@ -241,7 +244,6 @@ public final class CoreModelTypes {
         }
 
         public static Voltage getByIndex(int index) { return index < 0 ? ULV : index >= values().length ? MAX : values()[index]; }
-        public static Voltage fromVoltage(long voltage) { return getTierForVoltage(voltage); }
 
         public static Voltage fromName(String name) {
             if (name == null || name.isEmpty()) return null;
@@ -307,7 +309,7 @@ public final class CoreModelTypes {
                 return String.format(java.util.Locale.ROOT, "§b♨ %,.0f mB/s", steamPerSec);
             }
             double totalEUt = node.getEffectiveTotalEUt();
-            Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : Voltage.LV;
+            Voltage tier = or(node.getTargetTier(), Voltage.LV);
             double amps = totalEUt / (double) tier.voltage;
             String head = node.isGenerator() ? "§a+" : "§e";
             String eut = CoreUtil.Numbers.formatEUt(totalEUt);
@@ -757,13 +759,13 @@ public final class CoreModelTypes {
 
             public static Preset deserializeNBT(CompoundTag tag) {
                 if (!tag.contains("categoryId")) return null;
-                ResourceLocation catId = ResourceLocation.tryParse(tag.getString("categoryId"));
+                ResourceLocation catId = id(tag.getString("categoryId"));
                 if (catId == null) return null;
                 Preset preset = new Preset(catId);
-                if (tag.contains("machineIcon")) preset.machineIcon = ResourceLocation.tryParse(tag.getString("machineIcon"));
+                if (tag.contains("machineIcon")) preset.machineIcon = id(tag.getString("machineIcon"));
                 preset.isMultiblock = tag.getBoolean("isMultiblock");
                 preset.targetTier = readEnum(tag, "targetTier", CoreModelTypes.Voltage.class, preset.targetTier);
-                if (tag.contains("parallel")) preset.parallel = Math.max(1, tag.getInt("parallel"));
+                preset.parallel = Math.max(1, tag.getInt("parallel"));
                 preset.overclockMode = readEnum(tag, "overclockMode", CoreModelTypes.Overclock.class, preset.overclockMode);
                 preset.steamMode = readEnum(tag, "steamMode", CoreModelTypes.SteamMode.class, preset.steamMode);
                 if (tag.contains("addons", Tag.TAG_LIST)) {

@@ -12,6 +12,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 /** The add-on parts of the machine settings dialog: installed add-ons tray, add-on catalog, custom add-on builder. */
 public final class ClientDialogAddons {
     private ClientDialogAddons() {}
@@ -26,7 +28,7 @@ public final class ClientDialogAddons {
 
     /** Name, mod-specific lines, and the description when the mod adds nothing. */
     private static List<Component> baseTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean installed) {
-        List<Component> tooltip = new ArrayList<>();
+        var tooltip = new ArrayList<Component>();
         tooltip.add(line(Theme.TEXT, addon.getName()));
         CoreMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip);
         String desc = addon.getDescription();
@@ -45,7 +47,7 @@ public final class ClientDialogAddons {
         void resetScroll() { scrollOffset = 0; }
 
         void draw(Kit k, CoreModelNode node, int x, int y, int w) {
-            List<CoreCatalogAddon> active = node.getAddons();
+            var active = node.getAddons();
             int visible = w / PITCH;
             int maxScroll = Math.max(0, active.size() - visible);
             scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
@@ -73,7 +75,7 @@ public final class ClientDialogAddons {
                 if (sample != null && sample.getCount() > 1) k.g.renderItemDecorations(k.font, sample, sx + 9, sy + 4);
                 k.textCenter(k.font.plainSubstrByWidth(ClientDialogMachine.addonBadge(node, addon), 32), sx + 17, sy + 22, Theme.MUTED);
                 if (hover) {
-                    List<Component> tooltip = baseTooltip(node, addon, true);
+                    var tooltip = baseTooltip(node, addon, true);
                     tooltip.add(line(Theme.PROBLEM, text("gui.gtcalcboard.addon.click_remove")));
                     ClientDialogMachine.addDebugInfo(tooltip, addon);
                     dialog.deferredTooltip = tooltip;
@@ -170,7 +172,7 @@ public final class ClientDialogAddons {
     }
 
     private static List<Component> catalogTooltip(CoreModelNode node, CoreCatalogAddon addon) {
-        List<Component> tooltip = baseTooltip(node, addon, false);
+        var tooltip = baseTooltip(node, addon, false);
         boolean hatch = addon.category == CoreCatalogAddon.Category.HATCH_BUS;
         if (hatch || addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) {
             int maxSlots = hatch ? maxHatchSlots(node, addon) : CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
@@ -224,16 +226,16 @@ public final class ClientDialogAddons {
     }
 
     /** Reset cards first, then by category priority, tier or temperature, parallel, name and id. */
-    private static final Comparator<CoreCatalogAddon> SORTING = Comparator.nullsLast(Comparator.comparing((CoreCatalogAddon a) -> !isResetCard(a)).thenComparing(a -> a.category != null ? a.category : CoreCatalogAddon.Category.CUSTOM, Comparator.comparingInt((CoreCatalogAddon.Category c) -> c.priority).reversed().thenComparing(c -> c.id)).thenComparingInt(ClientDialogAddons::categorySpecificKey).thenComparingInt(a -> a.parallelMultiplier).thenComparing(a -> Objects.toString(a.getName(), ""), String.CASE_INSENSITIVE_ORDER).thenComparing(a -> Objects.toString(a.id, "")));
+    private static final Comparator<CoreCatalogAddon> SORTING = Comparator.nullsLast(Comparator.comparing((CoreCatalogAddon a) -> !isResetCard(a)).thenComparing(a -> or(a.category, CoreCatalogAddon.Category.CUSTOM), Comparator.comparingInt((CoreCatalogAddon.Category c) -> c.priority).reversed().thenComparing(c -> c.id)).thenComparingInt(ClientDialogAddons::categorySpecificKey).thenComparingInt(a -> a.parallelMultiplier).thenComparing(a -> Objects.toString(a.getName(), ""), String.CASE_INSENSITIVE_ORDER).thenComparing(a -> Objects.toString(a.id, "")));
 
     // ---- Category chips ----
     /** "All", the categories this machine can use, then Recipe Override and Custom. */
     private static List<CoreCatalogAddon.Category> categoriesForFilter(CoreModelNode node) {
         CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
-        Set<CoreCatalogAddon.Category> activeCategories = new HashSet<>();
+        var activeCategories = new HashSet<CoreCatalogAddon.Category>();
         for (CoreCatalogAddon r : adapter.getResetAddonCards(node)) { if (r != null && adapter.isAddonCompatible(node, r)) activeCategories.add(r.category); }
         for (CoreCatalogAddon a : CoreCatalogAddon.Catalog.getInstance().getAllAddons()) { if (a != null && a.isCompatibleWith(node)) activeCategories.add(a.category); }
-        List<CoreCatalogAddon.Category> list = new ArrayList<>();
+        var list = new ArrayList<CoreCatalogAddon.Category>();
         list.add(null);
         for (CoreCatalogAddon.Category cat : CoreCatalogAddon.getRelevantCategories(node)) {
             if (cat == null || cat == CoreCatalogAddon.Category.CUSTOM || cat == CoreCatalogAddon.Category.MANUAL_OVERRIDE || list.contains(cat)) continue;
@@ -289,9 +291,9 @@ public final class ClientDialogAddons {
         var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon);
         if (stats != null) return stats.hatchType();
         String path = addon.id.toLowerCase(Locale.ROOT);
-        if (path.contains("input_hatch") || path.contains("fluid_import")) return CompatGregtechAddons.Hatch.HatchType.FLUID_INPUT;
-        if (path.contains("output_bus") || path.contains("export_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT;
-        if (path.contains("input_bus") || path.contains("import_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_INPUT;
+        if (has(path, "input_hatch", "fluid_import")) return CompatGregtechAddons.Hatch.HatchType.FLUID_INPUT;
+        if (has(path, "output_bus", "export_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT;
+        if (has(path, "input_bus", "import_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_INPUT;
         return CompatGregtechAddons.Hatch.HatchType.FLUID_OUTPUT;
     }
 
@@ -348,7 +350,7 @@ public final class ClientDialogAddons {
             String qUnder = q.replace(' ', '_').trim();
             CoreCatalogAddon.Category sel = dialog.selectedCategory;
             List<CoreCatalogAddon.Category> rel = sel == null ? CoreCatalogAddon.getRelevantCategories(node) : null;
-            List<CoreCatalogAddon> filtered = new ArrayList<>();
+            var filtered = new ArrayList<CoreCatalogAddon>();
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             String resetBtnText = text("gui.gtcalcboard.rotor.reset_btn").toLowerCase();
             for (CoreCatalogAddon resetCard : adapter.getResetAddonCards(node)) {
@@ -386,7 +388,7 @@ public final class ClientDialogAddons {
                 k.textCenter(text("gui.gtcalcboard.config.singleblock_custom_hint"), startX + width / 2, startY + 28, Theme.FAINT);
                 return;
             }
-            List<CoreCatalogAddon> filtered = getFilteredCatalog(node);
+            var filtered = getFilteredCatalog(node);
             Grid gr = grid(width, height, filtered.size());
             catalogScroll = Math.min(catalogScroll, gr.maxScroll());
             int currentPage = Math.min(gr.totalPages(), (int) Math.ceil((double) (catalogScroll + gr.visibleRows()) / gr.visibleRows()));
@@ -471,7 +473,7 @@ public final class ClientDialogAddons {
         }
 
         private void updatePageCardCache(Font font, CoreModelNode node, List<CoreCatalogAddon> filtered, Grid gr) {
-            List<Object> key = List.of(catalogScroll, gr, filtered.size(), node.getAddons().hashCode());
+            var key = List.of(catalogScroll, gr, filtered.size(), node.getAddons().hashCode());
             if (pageCardCache != null && key.equals(pageCardKey)) return;
             int startIndex = catalogScroll * gr.cols();
             pageCardCache = new ArrayList<>(gr.cardsPerPage());

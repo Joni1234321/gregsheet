@@ -8,6 +8,13 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 public final class CoreUtil {
     private CoreUtil() {}
+    public static ResourceLocation id(String text) { return ResourceLocation.tryParse(text); }
+    public static <T> T or(T value, T fallback) { return value != null ? value : fallback; }
+    /** True when the text holds any of the parts. */
+    public static boolean has(String text, String... parts) {
+        for (String part : parts) { if (text.contains(part)) return true; }
+        return false;
+    }
 
     /** Soft dependency checks, so optional mod code only runs when that mod is present. */
     public static class ModCompat {
@@ -117,13 +124,9 @@ public final class CoreUtil {
 
     /** Recipe input filtering and name formatting shared by the viewer and mod adapters. */
     public static final class RecipeConversion {
-        private static final Class<?> CREATE_BASIN_BLOCK_CLASS = classOrNull("com.simibubi.create.content.processing.basin.BasinBlock");
-        private static final Class<?> CREATE_BLAZE_BURNER_BLOCK_CLASS = classOrNull("com.simibubi.create.content.processing.burner.BlazeBurnerBlock");
+        private static final Class<?> CREATE_BASIN_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.basin.BasinBlock");
+        private static final Class<?> CREATE_BLAZE_BURNER_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.burner.BlazeBurnerBlock");
         private RecipeConversion() {}
-
-        private static Class<?> classOrNull(String name) {
-            try { return Class.forName(name); } catch (Throwable ignored) { return null; }
-        }
 
         public static String formatName(String raw) {
             if (raw == null || raw.isEmpty()) return "Unknown Machine";
@@ -149,12 +152,10 @@ public final class CoreUtil {
 
         public static boolean isIgnoredWorkstation(ResourceLocation id) {
             if (id == null || isDummyConditionMarker(id)) return true;
-            try {
-                if (ForgeRegistries.ITEMS.getValue(id) instanceof net.minecraft.world.item.BlockItem bi) {
-                    var block = bi.getBlock();
-                    return (CREATE_BASIN_BLOCK_CLASS != null && CREATE_BASIN_BLOCK_CLASS.isInstance(block)) || (CREATE_BLAZE_BURNER_BLOCK_CLASS != null && CREATE_BLAZE_BURNER_BLOCK_CLASS.isInstance(block));
-                }
-            } catch (Throwable ignored) {}
+            if (ForgeRegistries.ITEMS.getValue(id) instanceof net.minecraft.world.item.BlockItem bi) {
+                var block = bi.getBlock();
+                return (CREATE_BASIN_BLOCK_CLASS != null && CREATE_BASIN_BLOCK_CLASS.isInstance(block)) || (CREATE_BLAZE_BURNER_BLOCK_CLASS != null && CREATE_BLAZE_BURNER_BLOCK_CLASS.isInstance(block));
+            }
             return false;
         }
     }

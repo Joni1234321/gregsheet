@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.or;
 /**
  * Small web server on 127.0.0.1 for the board web dashboard.
  * <p>
@@ -67,11 +68,11 @@ public final class ClientWeb {
         server.createContext("/api/pages", get(ClientWeb::servePages));
         server.createContext("/api/events", get(SyncBus::handleSseConnection));
         server.createContext("/api/icon/item", get(ex -> {
-            Map<String, String> params = queryParams(ex);
+            var params = queryParams(ex);
             sendIcon(ex, ClientWebIcons.DiskCache.INSTANCE.getOrRenderItemIconResult(params.get("id"), params.get("nbt")));
         }));
         server.createContext("/api/icon/fluid", get(ex -> {
-            Map<String, String> params = queryParams(ex);
+            var params = queryParams(ex);
             sendIcon(ex, ClientWebIcons.DiskCache.INSTANCE.getOrRenderFluidIconResult(params.get("id"), parseTint(params.get("tint"))));
         }));
         server.createContext("/api/session", get(ex -> {
@@ -168,7 +169,7 @@ public final class ClientWeb {
 
     private static Map<String, String> queryParams(HttpExchange exchange) {
         String query = exchange.getRequestURI().getQuery();
-        Map<String, String> map = new HashMap<>();
+        var map = new HashMap<String, String>();
         if (query == null) return map;
         for (String pair : query.split("&")) {
             int idx = pair.indexOf('=');
@@ -260,13 +261,13 @@ public final class ClientWeb {
      * for the slot a wire was dragged from, which puts the recipes that make or use its item first.
      */
     private static void serveRecipes(HttpExchange exchange) throws IOException {
-        Map<String, String> params = queryParams(exchange);
+        var params = queryParams(exchange);
         ClientSearchDialog.ContextualWireTarget context;
         try { context = GameThread.call(() -> searchContext(params)); } catch (Exception e) {
             sendError(exchange, 503, "The game is busy. Try again.");
             return;
         }
-        List<CoreModelRecipe.Searchable> found = new ClientSearch.Query().computeSearchResults(params.getOrDefault("q", ""), context, false, null).recipes();
+        var found = new ClientSearch.Query().computeSearchResults(params.getOrDefault("q", ""), context, false, null).recipes();
         JsonArray recipes = new JsonArray();
         for (CoreModelRecipe.Searchable sr : found) {
             if (sr.recipeId() == null) continue;
@@ -302,7 +303,7 @@ public final class ClientWeb {
     private static JsonArray stackIcons(ResourceLocation[] ids) {
         JsonArray list = new JsonArray();
         if (ids == null) return list;
-        Set<ResourceLocation> seen = new LinkedHashSet<>();
+        var seen = new LinkedHashSet<ResourceLocation>();
         for (ResourceLocation id : ids) {
             if (id == null || !seen.add(id)) continue;
             JsonObject o = new JsonObject();
@@ -380,13 +381,11 @@ public final class ClientWeb {
         String message;
         try { message = Edits.apply(page, edit); } catch (Edits.EditException e) { return editAnswer(false, e.getMessage()); }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
-        try {
-            Minecraft mc = GameThread.gameOrNull();
-            if (mc != null && mc.screen instanceof ClientGuiScreen screen && screen.getGraph() == page.graph) {
-                screen.rebuildWidgets();
-                screen.markSummaryDirty();
-            }
-        } catch (Throwable e) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e); }
+        Minecraft mc = GameThread.gameOrNull();
+        if (mc != null && mc.screen instanceof ClientGuiScreen screen && screen.getGraph() == page.graph) {
+            screen.rebuildWidgets();
+            screen.markSummaryDirty();
+        }
         CoreStorage.getInstance().saveForCurrentContext();
         SyncBus.publishPageChanged(page.id);
         JsonObject answer = editAnswer(true, message);
@@ -438,8 +437,8 @@ public final class ClientWeb {
         }
 
         private static CoreHistory.Command move(CoreModelGraph graph, JsonObject edit) throws EditException {
-            Map<String, double[]> deltas = new HashMap<>();
-            for (Map.Entry<String, JsonElement> entry : field(edit, "nodes", JsonElement::isJsonObject).getAsJsonObject().entrySet()) {
+            var deltas = new HashMap<String, double[]>();
+            for (var entry : field(edit, "nodes", JsonElement::isJsonObject).getAsJsonObject().entrySet()) {
                 CoreModelNode node = node(graph, entry.getKey());
                 JsonArray xy = entry.getValue().isJsonArray() ? entry.getValue().getAsJsonArray() : null;
                 if (xy == null || xy.size() != 2) throw new EditException("A move needs [x, y] for each machine.");
@@ -658,7 +657,7 @@ public final class ClientWeb {
                 while (active) {
                     String msg = client.queue().poll(10, TimeUnit.SECONDS);
                     if ("__CLOSE__".equals(msg)) break;
-                    os.write((msg != null ? msg : ": ping\n\n").getBytes(StandardCharsets.UTF_8));
+                    os.write(or(msg, ": ping\n\n").getBytes(StandardCharsets.UTF_8));
                     os.flush();
                 }
             } catch (IOException | InterruptedException ignored) {

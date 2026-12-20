@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
 public final class CoreModelRoles {
     private CoreModelRoles() {}
 
@@ -45,9 +46,9 @@ public final class CoreModelRoles {
 
         CalcSnapshot passiveSnapshot() {
             if (owner == null) return CalcSnapshot.EMPTY;
-            Map<Integer, Double> inRates = new HashMap<>();
+            var inRates = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.inputs.size(); i++) inRates.put(i, owner.getInputSlotRate(i, true));
-            Map<Integer, Double> outRates = new HashMap<>();
+            var outRates = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.outputs.size(); i++) outRates.put(i, owner.getOutputSlotRate(i, true));
             return new CalcSnapshot(owner.id, getRoleType(), 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, true, false, List.of(), inRates, outRates, Map.of(), Map.of());
         }
@@ -55,15 +56,15 @@ public final class CoreModelRoles {
         /** Snapshot of a working card (machine or module); the caller computes the numbers in its own order. */
         CalcSnapshot workingSnapshot(CoreModelGraph graph, boolean op, double nomCps, double efficiency, double singlePower, double totPower, double durSec, int totPar, CoreModelTypes.Energy et) {
             double effCps = op ? nomCps * efficiency : 0.0;
-            List<Component> warnings = owner.getOperationalWarnings(graph);
-            Map<Integer, Double> inRates = new HashMap<>();
-            Map<Integer, Double> effInChances = new HashMap<>();
+            var warnings = owner.getOperationalWarnings(graph);
+            var inRates = new HashMap<Integer, Double>();
+            var effInChances = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.inputs.size(); i++) {
                 inRates.put(i, owner.getInputSlotRate(i, true));
                 effInChances.put(i, owner.getEffectiveInputChance(i));
             }
-            Map<Integer, Double> outRates = new HashMap<>();
-            Map<Integer, Double> effOutChances = new HashMap<>();
+            var outRates = new HashMap<Integer, Double>();
+            var effOutChances = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.outputs.size(); i++) {
                 outRates.put(i, owner.getOutputSlotRate(i, true));
                 effOutChances.put(i, owner.getEffectiveOutputChance(i));
@@ -498,7 +499,7 @@ public final class CoreModelRoles {
         }
 
         @Override public void deserializeRoleNBT(CompoundTag tag) {
-            if (tag.contains("icon")) machineIcon = ResourceLocation.tryParse(tag.getString("icon"));
+            if (tag.contains("icon")) machineIcon = id(tag.getString("icon"));
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration");
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt");
             recipeTier = readEnum(tag, "recipeTier", CoreModelTypes.Voltage.class, recipeTier);
@@ -513,12 +514,12 @@ public final class CoreModelRoles {
             if (tag.contains("isGenerator")) isGenerator = tag.getBoolean("isGenerator");
             if (tag.contains("isMultiblock")) isMultiblock = tag.getBoolean("isMultiblock");
             energyType = readEnum(tag, "energyType", CoreModelTypes.Energy.class, energyType);
-            if (tag.contains("recipeCategoryId")) recipeCategoryId = ResourceLocation.tryParse(tag.getString("recipeCategoryId"));
+            if (tag.contains("recipeCategoryId")) recipeCategoryId = id(tag.getString("recipeCategoryId"));
             if (tag.contains("workstations")) {
                 ListTag wsList = tag.getList("workstations", Tag.TAG_STRING);
                 availableWorkstations.clear();
                 for (int i = 0; i < wsList.size(); i++) {
-                    ResourceLocation ws = ResourceLocation.tryParse(wsList.getString(i));
+                    ResourceLocation ws = id(wsList.getString(i));
                     if (ws != null) availableWorkstations.add(ws);
                 }
             } else if (!capabilityWorkstations().isEmpty()) {

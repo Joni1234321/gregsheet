@@ -10,6 +10,9 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 /**
  * Recipe search. Query syntax:
  * - AND (spaces or '&'): 'pyrolyse oil'
@@ -28,8 +31,8 @@ public class ClientSearch {
     public record MatchedOutputResult(ResourceLocation id, String name, int index) {}
 
     public static Map<String, CategoryInfo> discoverCategories(List<CoreModelRecipe.Searchable> allRecipes) {
-        Map<String, Integer> counts = new HashMap<>();
-        Map<String, String> names = new HashMap<>();
+        var counts = new HashMap<String, Integer>();
+        var names = new HashMap<String, String>();
         for (CoreModelRecipe.Searchable sr : allRecipes) {
             String catId = sr.categoryId();
             if (catId == null || catId.isEmpty()) continue;
@@ -37,7 +40,7 @@ public class ClientSearch {
             String dName = sr.categoryName();
             names.putIfAbsent(catId, dName == null || dName.isEmpty() ? catId : dName);
         }
-        Map<String, CategoryInfo> map = new LinkedHashMap<>();
+        var map = new LinkedHashMap<String, CategoryInfo>();
         counts.forEach((id, n) -> map.put(id, new CategoryInfo(names.get(id), n)));
         return map;
     }
@@ -68,10 +71,10 @@ public class ClientSearch {
     /** A recipe using inputId in the template's machine, preferring ones that share its other inputs. */
     public static CoreModelRecipe.Searchable findRecipeForInput(CoreModelNode templateNode, ResourceLocation inputId) {
         if (templateNode == null || inputId == null) return null;
-        List<CoreModelRecipe.Searchable> allRecipes = Cache.getGlobalRecipes();
+        var allRecipes = Cache.getGlobalRecipes();
         if (allRecipes.isEmpty()) return null;
         Set<String> targetKeys = new HashSet<>();
-        List<ResourceLocation> keyIds = new ArrayList<>();
+        var keyIds = new ArrayList<ResourceLocation>();
         keyIds.add(templateNode.getRecipeCategoryId());
         keyIds.add(templateNode.getMachineIcon());
         if (templateNode.getAvailableWorkstations() != null) keyIds.addAll(templateNode.getAvailableWorkstations());
@@ -80,7 +83,7 @@ public class ClientSearch {
             targetKeys.add(id.toString().toLowerCase(Locale.ROOT));
             targetKeys.add(id.getPath().toLowerCase(Locale.ROOT));
         }
-        Set<ResourceLocation> templateInputIds = new HashSet<>();
+        var templateInputIds = new HashSet<ResourceLocation>();
         for (CoreModelRecipe.Stack in : templateNode.inputs) { if (in != null && in.id != null) templateInputIds.add(in.id); }
         CoreModelRecipe.Searchable best = bestBySharedInputs(allRecipes, inputId, templateInputIds, sr -> matchesCategoryOrWorkstation(sr.categoryId(), targetKeys));
         if (best != null) return best;
@@ -119,12 +122,12 @@ public class ClientSearch {
     /** Parses a search query into OR groups of AND terms. */
     public static ParsedQuery parseQuery(String query) {
         if (query == null || query.trim().isEmpty()) { return new ParsedQuery(Collections.emptyList(), true); }
-        List<AndGroup> orGroups = new ArrayList<>();
+        var orGroups = new ArrayList<AndGroup>();
         for (String part : query.split("\\|")) {
             String trimmedPart = part.trim();
             if (trimmedPart.isEmpty()) continue;
             if (trimmedPart.chars().filter(ch -> ch == '"').count() % 2 != 0) { trimmedPart += "\""; }
-            List<QueryTerm> terms = new ArrayList<>();
+            var terms = new ArrayList<QueryTerm>();
             Matcher matcher = TOKEN_PATTERN.matcher(trimmedPart);
             while (matcher.find()) {
                 QueryTerm term = parseToken(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4));
@@ -146,7 +149,7 @@ public class ClientSearch {
                 String p = prefix.toLowerCase(Locale.ROOT);
                 negated = p.startsWith("!");
                 if (negated) p = p.substring(1);
-                for (List<Prefix> list : List.of(SCOPE_PREFIXES, TYPE_PREFIXES)) {
+                for (var list : List.of(SCOPE_PREFIXES, TYPE_PREFIXES)) {
                     for (Prefix pre : list) {
                         if (pre.text().equals(p)) {
                             scope = pre.scope();
@@ -235,7 +238,7 @@ public class ClientSearch {
     private static boolean matchesWorkstation(CoreModelRecipe.Searchable recipe, String t, String sp, String un, String cl) {
         String ws = recipe.workstationSearchIndex();
         if (!ws.isEmpty()) return containsAny(ws, t, sp, un, cl);
-        ResourceLocation catId = ResourceLocation.tryParse(recipe.modId() + ":" + recipe.categoryId());
+        ResourceLocation catId = id(recipe.modId() + ":" + recipe.categoryId());
         if (catId == null) return false;
         var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
         if (cap == null) return false;
@@ -401,10 +404,7 @@ public class ClientSearch {
 
         public static void notifyFavoritesChanged() {
             ClientGuiWidgets.FavoritesDock.clearCache();
-            for (Runnable r : FAVORITES_LISTENERS) {
-                // One broken listener must not stop the others.
-                try { r.run(); } catch (Throwable ignored) {}
-            }
+            for (Runnable r : FAVORITES_LISTENERS) { r.run(); }
         }
 
         public static Set<ResourceLocation> getFavoriteRecipeIds() {
@@ -475,7 +475,7 @@ public class ClientSearch {
             CompletableFuture.runAsync(() -> {
                 try {
                     long startNanos = System.nanoTime();
-                    List<CoreModelRecipe.Searchable> tempList = new ArrayList<>(adapter.collectSearchableRecipes());
+                    var tempList = new ArrayList<CoreModelRecipe.Searchable>(adapter.collectSearchableRecipes());
                     CACHING_PROGRESS = progress(2, tempList.size() + " Recipes");
                     for (CoreMods.Adapter modAdapter : CoreMods.getAllLoadedAdapters()) {
                         try { modAdapter.collectNativeCatalogRecipes(tempList); } catch (Throwable ignored) {}
@@ -566,8 +566,8 @@ public class ClientSearch {
             ClientSearchFilter.Config filterConfig = ClientSearchFilter.Config.getInstance();
             boolean excludeCategories = !filterConfig.getExcludedCategories().isEmpty();
             boolean supportedOnly = !filterConfig.includeUnsupported;
-            Set<ResourceLocation> fetchedFavorites = Cache.getFavoriteRecipeIds();
-            Set<ResourceLocation> favoriteIds = fetchedFavorites != null ? fetchedFavorites : Collections.emptySet();
+            var fetchedFavorites = Cache.getFavoriteRecipeIds();
+            var favoriteIds = or(fetchedFavorites, Collections.emptySet());
             boolean hasQuery = query != null && !query.trim().isEmpty();
             ResourceLocation contextualDefaultId = hasContext && CoreUtil.ModCompat.isEmiLoaded() ? ViewerEmi.Search.resolveContextualDefaultRecipeId(target, target.isFluid()) : null;
             this.currentContextualDefaultRecipeId = contextualDefaultId;
@@ -580,13 +580,13 @@ public class ClientSearch {
                         // Vanilla crafting and furnace recipes come after a machine that does the same job
                         if (!VANILLA_CATEGORIES.contains(cat)) totalScore += 100;
                         if (hasQuery) { totalScore += calculateRelevanceScore(sr, parsedQuery); }
-                        else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) { totalScore += 50; }
+                        else if (has(cat, "turbine", "generator", "boiler")) { totalScore += 50; }
                         boolean isFav = sr.recipeId() != null && favoriteIds.contains(sr.recipeId());
                         return new ScoredRecipe(sr, totalScore, contextualScore, false, isFav);
                     })
                     .filter(sr -> !hasContext || sr.contextualScore() > 0).toList();
-            Map<String, Integer> counts = new HashMap<>();
-            Map<String, String> names = new HashMap<>();
+            var counts = new HashMap<String, Integer>();
+            var names = new HashMap<String, String>();
             for (ScoredRecipe sr : candidates) {
                 String id = sr.recipe().categoryId();
                 counts.merge(id, 1, Integer::sum);
@@ -597,7 +597,7 @@ public class ClientSearch {
             String only = onlyCategory;
             candidates = candidates.stream().filter(sr -> only == null || only.equals(sr.recipe().categoryId())).sorted((a, b) -> Integer.compare(b.score(), a.score())).limit(200).toList();
             // Default-recipe lookup is not thread-safe, so it runs here on the top candidates only.
-            List<ScoredRecipe> resolved = new ArrayList<>(candidates.size());
+            var resolved = new ArrayList<ScoredRecipe>(candidates.size());
             for (ScoredRecipe sr : candidates) {
                 boolean isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe().recipe(), hasContext, contextualDefaultId, hasQuery, parsedQuery);
                 resolved.add(new ScoredRecipe(sr.recipe(), sr.score(), sr.contextualScore(), isDefault, sr.isFavorite()));
@@ -617,7 +617,7 @@ public class ClientSearch {
         }
 
         public static List<CoreModelRecipe.Searchable> getTutorialDummyRecipes() {
-            ResourceLocation steam = ResourceLocation.tryParse("gtceu:steam");
+            ResourceLocation steam = id("gtceu:steam");
             CoreModelNode turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV);
             turbine.setGenerator(true);
             turbine.addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 100.0, 1.0));
@@ -627,7 +627,7 @@ public class ClientSearch {
             CoreModelNode engine = CoreModelNode.create("Steam Engine (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV);
             engine.setGenerator(true);
             engine.addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 200.0, 1.0));
-            List<CoreModelRecipe.Searchable> list = new ArrayList<>();
+            var list = new ArrayList<CoreModelRecipe.Searchable>();
             list.add(tutorialRecipe(turbine, "steam_turbine", "Steam Turbine"));
             list.add(tutorialRecipe(boiler, "boiler", "Boiler"));
             list.add(tutorialRecipe(engine, "steam_engine", "Steam Engine"));
@@ -637,8 +637,8 @@ public class ClientSearch {
         /** Ids, names (null when empty) and search text of one side of a tutorial recipe. */
         private record Side(ResourceLocation[] ids, String[] names, String index) {
             static Side of(List<CoreModelRecipe.Stack> stacks) {
-                List<ResourceLocation> ids = new ArrayList<>();
-                List<String> names = new ArrayList<>();
+                var ids = new ArrayList<ResourceLocation>();
+                var names = new ArrayList<String>();
                 StringBuilder sb = new StringBuilder();
                 for (CoreModelRecipe.Stack s : stacks) {
                     if (s.getDisplayName() != null) {

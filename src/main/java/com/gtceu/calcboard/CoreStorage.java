@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
 import net.minecraft.nbt.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** Singleton Coordinator managing Board persistence, active session state, display settings, and pages. */
 public class CoreStorage {
     private static final CoreStorage INSTANCE = new CoreStorage();
@@ -70,10 +71,10 @@ public class CoreStorage {
     public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.powerDisplayMode; }
     public CoreModelTypes.PowerDisplay cyclePowerDisplayMode() { return settings.powerDisplayMode = settings.powerDisplayMode.next(); }
     public CoreModelTypes.FluidUnit getFluidUnitMode() { return settings.fluidUnitMode; }
-    public void setFluidUnitMode(CoreModelTypes.FluidUnit mode) { settings.fluidUnitMode = mode != null ? mode : CoreModelTypes.FluidUnit.AUTO; }
+    public void setFluidUnitMode(CoreModelTypes.FluidUnit mode) { settings.fluidUnitMode = or(mode, CoreModelTypes.FluidUnit.AUTO); }
     public CoreModelTypes.FluidUnit cycleFluidUnitMode() { return settings.fluidUnitMode = settings.fluidUnitMode.next(); }
     public CoreModelTypes.RateUnit getTimeUnit() { return settings.timeUnit; }
-    public void setTimeUnit(CoreModelTypes.RateUnit unit) { settings.timeUnit = unit != null ? unit : CoreModelTypes.RateUnit.PER_SECOND; }
+    public void setTimeUnit(CoreModelTypes.RateUnit unit) { settings.timeUnit = or(unit, CoreModelTypes.RateUnit.PER_SECOND); }
     public CoreModelTypes.RateUnit cycleTimeUnit() { return settings.timeUnit = settings.timeUnit.next(); }
     public boolean hasSeenWelcomePrompt() { return settings.hasSeenWelcomePrompt; }
     public void setHasSeenWelcomePrompt(boolean seen) { settings.hasSeenWelcomePrompt = seen; }
@@ -150,7 +151,7 @@ public class CoreStorage {
             settings.serializeNBT(rootTag);
             pageManager.serializeNBT(rootTag);
             rootTag.put("categoryPresets", CoreModelTypes.Presets.INSTANCE.serializeNBT());
-            for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
+            for (var entry : storageExtensions.entrySet()) {
                 CompoundTag extTag = entry.getValue().serialize();
                 if (extTag != null) rootTag.put(entry.getKey(), extTag);
             }
@@ -172,7 +173,7 @@ public class CoreStorage {
             settings.deserializeNBT(rootTag);
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")); }
             else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
-            for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
+            for (var entry : storageExtensions.entrySet()) {
                 if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) { entry.getValue().deserialize(rootTag.getCompound(entry.getKey())); }
                 else { entry.getValue().onReset(); }
             }

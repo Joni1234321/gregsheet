@@ -7,31 +7,32 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.id;
 /** Parts list (bill of materials) for the multiblocks on a board. Each mod adapter says which parts its machines need. */
 public class CoreCatalogParts {
     private static final Summary EMPTY = new Summary(List.of(), List.of(), 0, 0);
     private static final int MAX_MODULE_DEPTH = 16;
 
     public static Summary calculateBOM(CoreModelGraph graph, boolean dualLowerTierEnergyHatches, HatchTierMode hatchTierMode) {
-        List<CoreModelNode> nodes = new ArrayList<>();
+        var nodes = new ArrayList<CoreModelNode>();
         flatten(graph.getNodes(), 1.0, "", nodes, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (nodes.isEmpty()) return EMPTY;
         // Recipes sharing a machine count it once: the first carries the total, the rest are skipped.
-        Map<String, Integer> sharedMasterCounts = new HashMap<>();
+        var sharedMasterCounts = new HashMap<String, Integer>();
         Set<String> sharedSkipped = new HashSet<>();
-        for (List<CoreModelNode> group : CoreModelGraph.sharedGroups(nodes).values()) {
+        for (var group : CoreModelGraph.sharedGroups(nodes).values()) {
             double totalDuty = 0.0;
             for (CoreModelNode n : group) { if (n.role.isOperational(null)) totalDuty += n.getMachineCount(); }
             sharedMasterCounts.put(group.get(0).id, CoreModelGraph.machinesToBuild(totalDuty));
             for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).id);
         }
-        Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
-        List<Summary.MachineBOMContribution> machineContributions = new ArrayList<>();
+        var itemMap = new LinkedHashMap<ResourceLocation, ItemTotal>();
+        var machineContributions = new ArrayList<Summary.MachineBOMContribution>();
         int totalMultiblocks = 0;
         for (CoreModelNode node : nodes) {
             if (sharedSkipped.contains(node.id) || isCoveredByCompoundMaster(node, nodes)) continue;
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
-            List<StructurePart> resolvedParts = adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode);
+            var resolvedParts = adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode);
             if (resolvedParts.isEmpty()) continue;
             Integer sharedCount = sharedMasterCounts.get(node.id);
             int machineCount = sharedCount != null ? sharedCount : Math.max(1, (int) Math.ceil(node.getMachineCount()));
@@ -45,7 +46,7 @@ public class CoreCatalogParts {
                 itemMap.computeIfAbsent(part.itemId(), k -> new ItemTotal(part.itemId(), part.displayName(), part.category())).add(part.amount() * machineCount, List.of(machineUsage));
             }
         }
-        List<Summary.BOMItemEntry> aggregatedItems = new ArrayList<>();
+        var aggregatedItems = new ArrayList<Summary.BOMItemEntry>();
         for (ItemTotal t : itemMap.values()) aggregatedItems.add(t.toEntry());
         // Controllers, casings, coils, hatches, other; then most needed first.
         aggregatedItems.sort(Comparator.comparingInt((Summary.BOMItemEntry e) -> e.category().ordinal()).thenComparing(Comparator.comparingInt(Summary.BOMItemEntry::totalAmount).reversed()));
@@ -120,40 +121,27 @@ public class CoreCatalogParts {
         @SuppressWarnings("deprecation")
         public static ItemStack resolveItemStack(ResourceLocation itemId) {
             if (itemId == null) return ItemStack.EMPTY;
-            try {
-                var item = ForgeRegistries.ITEMS.getValue(itemId);
-                if (item != null) return new ItemStack(item);
-            } catch (Throwable ignored) {}
-            try {
-                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(itemId);
-                if (item != null && item != net.minecraft.world.item.Items.AIR) return new ItemStack(item);
-            } catch (Throwable ignored) {}
-            return ItemStack.EMPTY;
+            var item = ForgeRegistries.ITEMS.getValue(itemId);
+            return item != null ? new ItemStack(item) : ItemStack.EMPTY;
         }
 
         /** Item name, block name, block or item lang key, the fallback, then the id path in title case. */
         public static String resolve(ResourceLocation itemId, String fallbackName) {
             ItemStack is = resolveItemStack(itemId);
             if (!is.isEmpty()) {
-                try {
-                    String hoverName = is.getHoverName().getString();
-                    if (isValidDisplayName(hoverName)) return hoverName;
-                } catch (Throwable ignored) {}
+                String hoverName = is.getHoverName().getString();
+                if (isValidDisplayName(hoverName)) return hoverName;
             }
             if (itemId != null) {
-                try {
-                    var blk = ForgeRegistries.BLOCKS.getValue(itemId);
-                    if (blk != null && blk != Blocks.AIR) {
-                        String bName = blk.getName().getString();
-                        if (isValidDisplayName(bName)) return bName;
-                    }
-                } catch (Throwable ignored) {}
-                try {
-                    String blockTrans = Component.translatable(itemId.toLanguageKey("block")).getString();
-                    if (isValidDisplayName(blockTrans)) return blockTrans;
-                    String itemTrans = Component.translatable(itemId.toLanguageKey("item")).getString();
-                    if (isValidDisplayName(itemTrans)) return itemTrans;
-                } catch (Throwable ignored) {}
+                var blk = ForgeRegistries.BLOCKS.getValue(itemId);
+                if (blk != null && blk != Blocks.AIR) {
+                    String bName = blk.getName().getString();
+                    if (isValidDisplayName(bName)) return bName;
+                }
+                String blockTrans = Component.translatable(itemId.toLanguageKey("block")).getString();
+                if (isValidDisplayName(blockTrans)) return blockTrans;
+                String itemTrans = Component.translatable(itemId.toLanguageKey("item")).getString();
+                if (isValidDisplayName(itemTrans)) return itemTrans;
             }
             if (isValidDisplayName(fallbackName)) return fallbackName;
             return itemId != null ? Structures.formatMachineName(itemId.getPath()) : "Unknown";
@@ -189,22 +177,22 @@ public class CoreCatalogParts {
         public static Summary merge(Collection<Summary> summaries) {
             if (summaries.isEmpty()) return EMPTY;
             if (summaries.size() == 1) return summaries.iterator().next();
-            Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
-            List<MachineBOMContribution> contributions = new ArrayList<>();
+            var itemMap = new LinkedHashMap<ResourceLocation, ItemTotal>();
+            var contributions = new ArrayList<MachineBOMContribution>();
             int totalMultiblocks = 0;
             for (Summary s : summaries) {
                 totalMultiblocks += s.totalMultiblockCount();
                 contributions.addAll(s.machineContributions());
                 for (BOMItemEntry item : s.aggregatedItems()) { itemMap.computeIfAbsent(item.itemId(), k -> new ItemTotal(item.itemId(), item.displayName(), item.category())).add(item.totalAmount(), item.usedByMachines()); }
             }
-            List<BOMItemEntry> aggregated = itemMap.values().stream().map(ItemTotal::toEntry).toList();
+            var aggregated = itemMap.values().stream().map(ItemTotal::toEntry).toList();
             return new Summary(aggregated, Collections.unmodifiableList(contributions), totalMultiblocks, aggregated.size());
         }
 
         /** The same list without the items marked as prepared. */
         public Summary filterPrepared(Set<ResourceLocation> preparedIds) {
             if (preparedIds.isEmpty()) return this;
-            List<BOMItemEntry> remaining = aggregatedItems.stream().filter(i -> !preparedIds.contains(i.itemId())).toList();
+            var remaining = aggregatedItems.stream().filter(i -> !preparedIds.contains(i.itemId())).toList();
             return new Summary(remaining, machineContributions, totalMultiblockCount, remaining.size());
         }
 
@@ -282,7 +270,7 @@ public class CoreCatalogParts {
         /** Registers under the controller id and under its "multiblock_info/" alias. */
         public static void registerStructure(StructureDef canonicalDef, List<StructureDef> variants) {
             ResourceLocation controllerId = canonicalDef.controllerId();
-            ResourceLocation infoAlias = ResourceLocation.tryParse(controllerId.getNamespace() + ":multiblock_info/" + controllerId.getPath());
+            ResourceLocation infoAlias = id(controllerId.getNamespace() + ":multiblock_info/" + controllerId.getPath());
             for (ResourceLocation id : new ResourceLocation[]{controllerId, infoAlias}) {
                 NEGATIVE_CACHE.remove(id);
                 STRUCTURES.put(id, canonicalDef);
@@ -293,7 +281,7 @@ public class CoreCatalogParts {
         /** "ns:a/b/name" becomes "ns:name"; null if there is no slash. */
         private static ResourceLocation withoutFolder(ResourceLocation id) {
             String path = id.getPath();
-            return path.contains("/") ? ResourceLocation.tryParse(id.getNamespace() + ":" + path.substring(path.lastIndexOf('/') + 1)) : null;
+            return path.contains("/") ? id(id.getNamespace() + ":" + path.substring(path.lastIndexOf('/') + 1)) : null;
         }
 
         public static StructureDef getStructureCached(ResourceLocation id) {
@@ -326,7 +314,7 @@ public class CoreCatalogParts {
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
         public static StructureDef getMatchingStructure(ResourceLocation id, int requiredFluidOut, int requiredItemOut, int requiredFluidIn, int requiredItemIn) {
             if (!initialized && !initializing) initializeAsync();
-            List<StructureDef> variants = STRUCTURE_VARIANTS.get(id);
+            var variants = STRUCTURE_VARIANTS.get(id);
             if (variants == null) {
                 ResourceLocation stripped = withoutFolder(id);
                 if (stripped != null) variants = STRUCTURE_VARIANTS.get(stripped);
@@ -342,7 +330,7 @@ public class CoreCatalogParts {
             if (existing == null) return emiDef;
             Set<String> mergedAbilities = new HashSet<>(existing.allowedAbilities());
             mergedAbilities.addAll(emiDef.allowedAbilities());
-            Set<ResourceLocation> mergedCandidates = new HashSet<>(existing.candidateBlocks());
+            var mergedCandidates = new HashSet<ResourceLocation>(existing.candidateBlocks());
             mergedCandidates.addAll(emiDef.candidateBlocks());
             return new StructureDef(
                     existing.controllerId(),
@@ -370,7 +358,6 @@ public class CoreCatalogParts {
             public int maintenanceSlots = 0;
         }
 
-        public static Category classifyPart(ResourceLocation itemId) { return CoreMods.classifyBOMPart(itemId); }
 
         /** "large_chemical_reactor" becomes "Large Chemical Reactor". */
         public static String formatMachineName(String raw) {

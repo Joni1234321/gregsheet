@@ -269,7 +269,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void updateGraphSummaryIfDirty() {
         if (summaryDirty || cachedSummary == null) {
             getGraph().cleanupInvalidConnections();
-            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().pageManager.getPages();
+            var pages = CoreStorage.getInstance().pageManager.getPages();
             if (pages != null && !pages.isEmpty()) { CoreSolverWorkspace.coordinate(pages); }
             cachedSummary = CoreSolverSummary.computeSummary(getGraph());
             summaryDirty = false;
@@ -363,7 +363,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     @Override public List<? extends GuiEventListener> children() {
-        List<GuiEventListener> all = new ArrayList<>(super.children());
+        var all = new ArrayList<GuiEventListener>(super.children());
         GuiEventListener active = getActiveFocusedWidget();
         if (active != null && !all.contains(active)) { all.add(active); }
         return all;

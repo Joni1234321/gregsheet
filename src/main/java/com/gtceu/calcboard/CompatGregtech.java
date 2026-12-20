@@ -1,6 +1,5 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
-import java.lang.reflect.*;
 import java.util.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -8,6 +7,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 /** GregTech CEu Modern: addons, overclocks, parts lists, recipes; most work is in other CompatGregtech* files. */
 public class CompatGregtech implements CoreMods.Adapter {
     static {
@@ -21,14 +23,11 @@ public class CompatGregtech implements CoreMods.Adapter {
         Badges.registerAll();
     }
 
-    public static final Set<ResourceLocation> VANILLA_COOKING_RECIPE_TYPES = Set.of(ResourceLocation.tryParse("minecraft:smelting"), ResourceLocation.tryParse("minecraft:blasting"), ResourceLocation.tryParse("minecraft:smoking"), ResourceLocation.tryParse("minecraft:campfire_cooking"), ResourceLocation.tryParse("minecraft:furnace"));
+    public static final Set<ResourceLocation> VANILLA_COOKING_RECIPE_TYPES = Set.of(id("minecraft:smelting"), id("minecraft:blasting"), id("minecraft:smoking"), id("minecraft:campfire_cooking"), id("minecraft:furnace"));
     @Override public String getModId() { return "gtceu"; }
     @Override public int getPriority() { return 100; }
     @Override public void invalidateTextCaches() { CompatGregtechMultiblocks.StructureScanner.invalidateTextCaches(); }
-
-    @Override public boolean isLoaded() {
-        try { return ModList.get() == null || ModList.get().isLoaded("gtceu"); } catch (Throwable ignored) { return true; }
-    }
+    @Override public boolean isLoaded() { return ModList.get() == null || ModList.get().isLoaded("gtceu"); }
 
     @Override public boolean handlesCategory(ResourceLocation categoryId) {
         // Info pages (ore processing / vein / bedrock diagrams, multiblock previews) are not recipes a machine runs
@@ -94,9 +93,9 @@ public class CompatGregtech implements CoreMods.Adapter {
     }
 
     @Override public List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) {
-        List<CoreCatalogAddon> list = new ArrayList<>();
+        var list = new ArrayList<CoreCatalogAddon>();
         if (node.isTurbine() && node.isMultiblock()) {
-            CompatGregtechAddons.Rotor stdRotor = new CompatGregtechAddons.Rotor("gtceu:rotor_standard", Component.translatable("gui.gtcalcboard.rotor.standard").getString(), Component.translatable("gui.gtcalcboard.addon.turbine_efficiency_desc", "100").getString(), ResourceLocation.tryParse("gtceu:turbine_rotor"), 100, 100, 1600.0);
+            CompatGregtechAddons.Rotor stdRotor = new CompatGregtechAddons.Rotor("gtceu:rotor_standard", Component.translatable("gui.gtcalcboard.rotor.standard").getString(), Component.translatable("gui.gtcalcboard.addon.turbine_efficiency_desc", "100").getString(), id("gtceu:turbine_rotor"), 100, 100, 1600.0);
             stdRotor.discoverySource = "Standard Default Rotor";
             list.add(stdRotor);
         }
@@ -130,7 +129,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             icon = bridge != null ? bridge.findMachineIcon(recipeObj) : null;
         }
         CoreModelRecipe.Details details = new CoreModelRecipe.Details();
-        CompatGregtechRecipes.Details.extractGTRecipeDetails(backingRecipe != null ? backingRecipe : recipeObj, details);
+        CompatGregtechRecipes.Details.extractGTRecipeDetails(or(backingRecipe, recipeObj), details);
         return CompatGregtechRecipes.Layered.buildCompoundCluster(backingRecipe, recipeObj, machineName, icon, preferredWorkstation, details.tier, startX, startY);
     }
 
@@ -291,12 +290,12 @@ public class CompatGregtech implements CoreMods.Adapter {
     /** Extra fluid inputs of GregTech machines: steam, oxygen, coolant, lubricant, oxidizer. */
     public static final class Ports implements CoreMods.PortProjection {
         static final Ports INSTANCE = new Ports();
-        private static final ResourceLocation STEAM_ID = ResourceLocation.tryParse("gtceu:steam");
+        private static final ResourceLocation STEAM_ID = id("gtceu:steam");
         private static final Map<ResourceLocation, String> FLUID_NAMES = Map.of(CompatGregtechCombustion.OXYGEN, "Oxygen", CompatGregtechCombustion.LIQUID_OXYGEN, "Liquid Oxygen", CompatGregtechCombustion.LUBRICANT, "Lubricant", CompatGregtechCombustion.TUNGSTEN_DISULFIDE, "Tungsten Disulfide", CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID, "White Fuming Nitric Acid", CompatGregtechCombustion.RED_FUMING_NITRIC_ACID, "Red Fuming Nitric Acid", CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE, "Dioxygen Difluoride", CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE, "Ferrocenium Superoxide", CompatGregtechCombustion.DISTILLED_WATER, "Distilled Water", CompatGregtechCombustion.DEIONIZED_WATER, "Deionized Water");
         private Ports() {}
 
         @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
-            List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>();
+            var ports = new ArrayList<CoreModelTypes.Ports.Projected>();
             double durSec = Math.max(0.05, node.getBaseDurationTicks() / TICKS_PER_SECOND);
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
                 projectMCFInputs(node, ports, durSec);
@@ -311,7 +310,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
         @Override public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             List<CoreModelRecipe.Stack> baseOutputs = baseSpec != null && !baseSpec.baseOutputs().isEmpty() ? baseSpec.baseOutputs() : node.outputs;
-            List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>(baseOutputs.size());
+            var ports = new ArrayList<CoreModelTypes.Ports.Projected>(baseOutputs.size());
             for (int i = 0; i < baseOutputs.size(); i++) ports.add(CoreModelTypes.Ports.Projected.ofCore(baseOutputs.get(i), i));
             return Collections.unmodifiableList(ports);
         }
@@ -353,7 +352,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         private static void projectMCFInputs(CoreModelNode node, List<CoreModelTypes.Ports.Projected> ports, double durSec) {
             int parallel = Math.max(1, CompatGregtechPower.computeEffectiveParallel(node));
             int coreIdx = 0;
-            for (Map.Entry<CompatGregtechMultiblocks.Mcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
+            for (var entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 CompatGregtechMultiblocks.Mcf.Fuel fuel = entry.getKey();
                 double batch = (entry.getValue() * durSec) / parallel;
                 ports.add(new CoreModelTypes.Ports.Projected(CoreModelRecipe.Stack.fluid(fuel.fluidId, fuel.displayName, batch), CoreModelTypes.Ports.Role.CORE_RECIPE, coreIdx++, null));
@@ -364,7 +363,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 if ("distilled_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DISTILLED_WATER, coolantRate, durSec, parallel, "start_core:distilled_water_coolant"); }
                 else if ("deionized_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DEIONIZED_WATER, coolantRate, durSec, parallel, "start_core:deionized_water_coolant"); }
             }
-            Map<ResourceLocation, Double> auxRates = new LinkedHashMap<>();
+            var auxRates = new LinkedHashMap<ResourceLocation, Double>();
             for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 ModuleType type = slot.moduleType;
                 auxRates.merge(type.lubricantFluid, type.lubricantMbPerPeriod / 3.6, Double::sum);
@@ -377,7 +376,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         @Override public List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) {
             boolean isSteam = node.getSteamMode().isSteam();
             boolean isCombustion = CompatGregtechCombustion.isCombustionEngine(node) || CompatGregtechCombustion.isModularCombustionFrame(node);
-            List<CoreModelRecipe.Stack> result = new ArrayList<>();
+            var result = new ArrayList<CoreModelRecipe.Stack>();
             for (CoreModelRecipe.Stack in : savedInputs) {
                 if (in.isFluid() && ((isSteam && STEAM_ID.equals(in.id)) || (isCombustion && CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS.contains(in.id)))) continue;
                 result.add(in.copy());
@@ -405,7 +404,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
         /** A red warning badge from plain translated lines. */
         private static List<CoreModelProps.Badge> warning(String text, String... lines) {
-            List<Component> tooltip = new ArrayList<>();
+            var tooltip = new ArrayList<Component>();
             for (String l : lines) tooltip.add(Component.literal(l));
             return List.of(new CoreModelProps.Badge(text, 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.copyOf(tooltip), true));
         }
@@ -454,7 +453,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 return List.of(new CoreModelProps.Badge("✦ T" + instTier, 0xFF55FFFF, 0xEE1E3D3D, 0xFF55FFFF, List.of(line("§b✦ ", "gui.gtcalcboard.reflector_installed_title"), line("§7", "gui.gtcalcboard.badge.installed_reflector", "§bTier " + instTier))));
             }
             if (instTier < reqTier) { return List.of(new CoreModelProps.Badge(Component.translatable("gui.gtcalcboard.node_badge.reflector_required", reqTier).getString(), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.reflector_missing_title"), line("§7", "gui.gtcalcboard.badge.required_reflector", reqTier), line("§7", "gui.gtcalcboard.badge.installed_reflector", instTier > 0 ? ("§eTier " + instTier) : tr("gui.gtcalcboard.reflector.none")), line("§c❌ ", "gui.gtcalcboard.reflector_missing_desc", reqTier)), true)); }
-            List<Component> tooltip = new ArrayList<>();
+            var tooltip = new ArrayList<Component>();
             tooltip.add(line("§b✦ ", "gui.gtcalcboard.reflector_valid_title"));
             tooltip.add(line("§7", "gui.gtcalcboard.badge.installed_reflector", "§aTier " + instTier));
             tooltip.add(line("§7", "gui.gtcalcboard.badge.required_reflector", reqTier));
@@ -496,7 +495,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         /** Oxygen, oxidizer and coolant boosts on combustion engines. */
         private static List<CoreModelProps.Badge> combustionBoostBadges(CoreModelNode node, CoreModelProps.Store store) {
             if (!CompatGregtechCombustion.isCombustionEngine(node)) return List.of();
-            List<CoreModelProps.Badge> badges = new ArrayList<>();
+            var badges = new ArrayList<CoreModelProps.Badge>();
             if (CompatGregtechCombustion.isOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (3.0x)", "oxygen_boost")); }
             else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (4.0x)", "liquid_oxygen_boost")); }
             if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
@@ -523,7 +522,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             Component fluidLine = line("§7", "gui.gtcalcboard.badge.hellforge_fluid", "§e" + fluid.getDisplayName(), String.format(Locale.ROOT, "%,d", curTemp));
             Component cycleLine = line("§8", "gui.gtcalcboard.hellforge.click_to_cycle_fluid");
             if (reqTemp > 0 && curTemp < reqTemp) { return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 ⚠ %,dMK", curTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.hellforge.temp_deficit_title"), line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), fluidLine, line("§c❌ ", "gui.gtcalcboard.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine), true, cycleAction)); }
-            List<Component> tooltip = new ArrayList<>();
+            var tooltip = new ArrayList<Component>();
             tooltip.add(line("§6🔥 ", "gui.gtcalcboard.hellforge.crucible_heat"));
             tooltip.add(fluidLine);
             if (reqTemp > 0) {
@@ -578,7 +577,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             if (categoryId != null) {
                 String ns = categoryId.getNamespace().toLowerCase(Locale.ROOT);
                 String path = categoryId.getPath().toLowerCase(Locale.ROOT);
-                if (Set.of("gtceu", "start_core", "gtceu_start", "star_technology", "start").contains(ns) || path.contains("fusion") || path.contains("reflector")) { return true; }
+                if (Set.of("gtceu", "start_core", "gtceu_start", "star_technology", "start").contains(ns) || has(path, "fusion", "reflector")) { return true; }
             }
             return backingRecipe != null && backingRecipe.getClass().getName().contains("GTRecipe");
         }
@@ -589,7 +588,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             if (recipeDataTag != null) {
                 for (String key : recipeDataTag.getAllKeys()) {
                     String k = key.toLowerCase(Locale.ROOT);
-                    if (k.contains("start") && (k.contains("eu") || k.contains("energy"))) {
+                    if (k.contains("start") && has(k, "eu", "energy")) {
                         euToStart = recipeDataTag.getLong(key);
                         break;
                     }
@@ -604,7 +603,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             for (Object c : recipeConditions(backingRecipe)) {
                 if (c == null) continue;
                 String cName = c.getClass().getName();
-                if (!cName.contains("Fusion") && !cName.contains("Reflector")) continue;
+                if (!has(cName, "Fusion", "Reflector")) continue;
                 if (euToStart <= 0) euToStart = readNumericMember(c, "getEuToStart", "euToStart");
                 if (minReflectorTier <= 0) {
                     long val = readNumericMember(c, "getReflectorTier", "reflectorTier");
@@ -625,25 +624,11 @@ public class CompatGregtech implements CoreMods.Adapter {
             if (minReflectorTier > 0) store.setById("required_reflector_tier", minReflectorTier);
         }
 
-        private static List<?> recipeConditions(Object backingRecipe) {
-            if (backingRecipe == null) return List.of();
-            try {
-                Method mConds = backingRecipe.getClass().getMethod("conditions");
-                if (mConds.invoke(backingRecipe) instanceof List<?> condList) return condList;
-            } catch (Throwable ignored) {}
-            return List.of();
-        }
+        private static List<?> recipeConditions(Object backingRecipe) { return CoreUtil.Reflect.call(backingRecipe, "conditions") instanceof List<?> condList ? condList : List.of(); }
 
         private static long readNumericMember(Object target, String methodName, String fieldName) {
-            try {
-                Method m = target.getClass().getMethod(methodName);
-                if (m.invoke(target) instanceof Number num) return num.longValue();
-            } catch (Throwable ignored) {}
-            try {
-                Field f = target.getClass().getField(fieldName);
-                if (f.get(target) instanceof Number num) return num.longValue();
-            } catch (Throwable ignored) {}
-            return 0L;
+            if (CoreUtil.Reflect.call(target, methodName) instanceof Number num) return num.longValue();
+            return CoreUtil.Reflect.get(target, fieldName) instanceof Number num ? num.longValue() : 0L;
         }
     }
 }

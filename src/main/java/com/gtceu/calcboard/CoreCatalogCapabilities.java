@@ -5,6 +5,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 public class CoreCatalogCapabilities {
     public static final CoreCatalogCapabilities INSTANCE = new CoreCatalogCapabilities();
     /** GTRegistries.MACHINES and its get(ResourceLocation), found by reflection because GregTech is optional. */
@@ -51,7 +53,7 @@ public class CoreCatalogCapabilities {
     public synchronized void bake(Object emiRecipeManager) {
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Starting pre-baking capability matrix...");
         CoreCatalogMultiblocks.reinitialize(emiRecipeManager);
-        Map<ResourceLocation, CategoryBuilder> builders = new HashMap<>();
+        var builders = new HashMap<ResourceLocation, CategoryBuilder>();
         currentBuilders = builders;
         CoreMods.ViewerBridges.getActiveBridges().forEach(bridge -> bridge.discoverCategoryWorkstations((catId, ws) -> {
             CategoryBuilder b = builders.computeIfAbsent(catId, CategoryBuilder::new);
@@ -81,7 +83,7 @@ public class CoreCatalogCapabilities {
             Double prod = CoreCatalogMultiblocks.getTurbineBaseProduction(catId);
             if (prod != null && prod > 0) b.turbineBaseProduction = prod;
         }
-        Map<ResourceLocation, Capability> newMap = new HashMap<>();
+        var newMap = new HashMap<ResourceLocation, Capability>();
         builders.forEach((id, b) -> newMap.put(id, b.build()));
         currentBuilders = null;
         if (newMap.isEmpty()) {
@@ -104,7 +106,7 @@ public class CoreCatalogCapabilities {
         boolean isCoil = CoreCatalogMultiblocks.isCoilRecipeCategory(categoryId);
         boolean isTurbine = CoreCatalogMultiblocks.isTurbineRecipeCategory(categoryId);
         Double prod = isTurbine ? CoreCatalogMultiblocks.getTurbineBaseProduction(categoryId) : null;
-        return new Capability(categoryId, Collections.emptyList(), null, true, isCoil || isTurbine, isCoil, isTurbine, isThermalNamespace(categoryId), false, false, null, null, isTurbine ? CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) : null, prod != null ? prod : 0.0);
+        return new Capability(categoryId, Collections.emptyList(), null, true, isCoil || isTurbine, isCoil, isTurbine, isThermalNamespace(categoryId), false, false, null, null, isTurbine ? CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) : null, or(prod, 0.0));
     }
 
     /** Built-in categories, used in tests and until the recipe viewers have been read. Plain names are gtceu ids. */
@@ -117,8 +119,8 @@ public class CoreCatalogCapabilities {
         for (String cat : List.of("gas_turbine", "gas_turbine_fuels")) { gt(cat, "gas_large_turbine", true, true, false, true, CoreModelTypes.Voltage.EV, 4096.0, "lv_gas_turbine", "mv_gas_turbine", "hv_gas_turbine", "gas_large_turbine", "large_gas_turbine"); }
         for (String cat : List.of("combustion_generator", "combustion_generator_fuels")) { gt(cat, "large_combustion_engine", true, true, false, false, CoreModelTypes.Voltage.EV, 4096.0, "lv_combustion", "mv_combustion", "hv_combustion", "large_combustion_engine", "extreme_combustion_engine"); }
         for (String cat : List.of("plasma_turbine", "plasma_generator_fuels")) { gt(cat, "plasma_large_turbine", false, true, false, true, CoreModelTypes.Voltage.IV, 16384.0, "plasma_large_turbine", "large_plasma_turbine", "supreme_plasma_turbine", "nyinsane_plasma_turbine"); }
-        ResourceLocation lapidary = ResourceLocation.tryParse("thermal:dynamo_lapidary");
-        registerMockCategory(ResourceLocation.tryParse("thermal:lapidary_fuel"), List.of(lapidary), lapidary, true, false, false, false, true, false, false, null, null, null, 0.0);
+        ResourceLocation lapidary = id("thermal:dynamo_lapidary");
+        registerMockCategory(id("thermal:lapidary_fuel"), List.of(lapidary), lapidary, true, false, false, false, true, false, false, null, null, null, 0.0);
         gt("rock_filtrator", "rock_filtrator", false, true, false, false, null, 0.0, "rock_filtrator");
         for (String cat : List.of("macerator", "ore_crushing", "macerator_recycling")) steam(cat, "macerator", true, "large_macerator");
         steam("compressor", "compressor", false);
@@ -128,12 +130,12 @@ public class CoreCatalogCapabilities {
         gt("centrifuge", "mv_centrifuge", true, false, false, false, null, 0.0, "mv_centrifuge", "hv_centrifuge");
     }
 
-    private static ResourceLocation gtId(String path) { return path != null ? ResourceLocation.tryParse("gtceu:" + path) : null; }
+    private static ResourceLocation gtId(String path) { return path != null ? id("gtceu:" + path) : null; }
     private void gt(String cat, String defWs, boolean single, boolean multi, boolean coil, boolean turbine, CoreModelTypes.Voltage tier, double prod, String... ws) { registerMockCategory(gtId(cat), Arrays.stream(ws).map(CoreCatalogCapabilities::gtId).toList(), gtId(defWs), single, multi, coil, turbine, false, false, false, null, null, tier, prod); }
 
     /** A machine line with low and high pressure steam versions: lp_steam_X, hp_steam_X, lv_X, then extras. */
     private void steam(String cat, String machine, boolean multi, String... extra) {
-        List<ResourceLocation> ws = new ArrayList<>(List.of(gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), gtId("lv_" + machine)));
+        var ws = new ArrayList<ResourceLocation>(List.of(gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), gtId("lv_" + machine)));
         for (String e : extra) ws.add(gtId(e));
         registerMockCategory(gtId(cat), List.copyOf(ws), gtId("lv_" + machine), true, multi, false, false, false, true, true, gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), null, 0.0);
     }
@@ -244,7 +246,7 @@ public class CoreCatalogCapabilities {
         /** The addon tabs to show for this node. */
         public List<CoreCatalogAddon.Category> getActiveCategoriesForNode(CoreModelNode node) {
             if (node == null) return new ArrayList<>(CoreCatalogAddon.Category.values());
-            List<CoreCatalogAddon.Category> cats = new ArrayList<>();
+            var cats = new ArrayList<CoreCatalogAddon.Category>();
             if (isThermal) {
                 cats.add(CoreCatalogAddon.Category.THERMAL_AUGMENT);
                 cats.add(CoreCatalogAddon.Category.CUSTOM);

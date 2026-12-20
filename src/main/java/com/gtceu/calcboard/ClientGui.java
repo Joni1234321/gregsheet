@@ -429,7 +429,7 @@ public final class ClientGui {
             graphics.drawString(font, title, x + 6, y + 4, Theme.TEXT, false);
             graphics.drawString(font, fpsStr, x + panelW - font.width(fpsStr) - 6, y + 4, Theme.MUTED, false);
             int curY = y + headerH + 2;
-            for (Map.Entry<String, SubsystemTimer> entry : timers.entrySet()) {
+            for (var entry : timers.entrySet()) {
                 renderMetricRow(graphics, font, x, curY, panelW, entry.getKey(), entry.getValue().emaDurationMs, 1.0, 4.0);
                 curY += rowH;
             }
@@ -549,7 +549,7 @@ public final class ClientGui {
             try {
                 RenderSystem.assertOnRenderThread();
                 var graph = screen.getGraph();
-                List<ClientGuiCard> nodes = graph.getNodes().stream().map(n -> new ClientGuiCard(n, screen)).toList();
+                var nodes = graph.getNodes().stream().map(n -> new ClientGuiCard(n, screen)).toList();
                 var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.node.id, n -> n));
                 ImageBounds bounds = new ImageBounds();
                 for (ClientGuiCard node : nodes) { bounds.include(node.node.posX, node.node.posY, node.node.getCardWidth(), node.getHeight()); }
@@ -901,7 +901,7 @@ public final class ClientGui {
             }
             CoreStorageNodes.Clipboard.PasteResult res = CoreStorageNodes.Clipboard.INSTANCE.paste(graph, canvasX, canvasY);
             if (res.isEmpty()) return;
-            List<CoreHistory.Command> commands = new ArrayList<>();
+            var commands = new ArrayList<CoreHistory.Command>();
             if (!res.nodes().isEmpty() || !res.edges().isEmpty()) { commands.add(new CoreHistory.AddNodes(res.nodes(), res.edges(), "Paste nodes")); }
             if (!res.notes().isEmpty()) { commands.add(new CoreHistory.AddNotes(res.notes(), "Paste sticky notes")); }
             if (!res.boxes().isEmpty()) { commands.add(new CoreHistory.AddBoxes(res.boxes(), "Paste frames")); }
@@ -922,10 +922,10 @@ public final class ClientGui {
             if (graph == null) return;
             int count = size();
             CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedBoxIds);
-            List<CoreModelNode> removedNodes = graph.getNodes().stream().filter(n -> selectedNodeIds.contains(n.id)).toList();
-            List<CoreModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream().filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
-            List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream().filter(note -> selectedNoteIds.contains(note.id)).toList();
-            List<CoreModelBox> removedBoxes = graph.getBoxes().stream().filter(box -> selectedBoxIds.contains(box.id)).toList();
+            var removedNodes = graph.getNodes().stream().filter(n -> selectedNodeIds.contains(n.id)).toList();
+            var removedEdges = graph.getConnections().stream().filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
+            var removedNotes = graph.getStickyNotes().stream().filter(note -> selectedNoteIds.contains(note.id)).toList();
+            var removedBoxes = graph.getBoxes().stream().filter(box -> selectedBoxIds.contains(box.id)).toList();
             for (CoreModelNode n : removedNodes) {
                 graph.removeNode(n.id);
                 if (n.isModule() && n.getSubPageId() != null) { CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId()); }
@@ -933,7 +933,7 @@ public final class ClientGui {
             removedEdges.forEach(graph::removeConnection);
             removedNotes.forEach(graph::removeStickyNote);
             removedBoxes.forEach(graph::removeBox);
-            List<CoreHistory.Command> commands = new ArrayList<>();
+            var commands = new ArrayList<CoreHistory.Command>();
             if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) { commands.add(new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Cut nodes")); }
             if (!removedNotes.isEmpty()) { commands.add(new CoreHistory.RemoveNotes(removedNotes, "Cut sticky notes")); }
             if (!removedBoxes.isEmpty()) { commands.add(new CoreHistory.RemoveBoxes(removedBoxes, "Cut frames")); }
@@ -1013,19 +1013,11 @@ public final class ClientGui {
         }
     }
 
-    /** Key and sound helpers that stay quiet when there is no game window (tests). */
+    /** Key, window and sound helpers. */
     public static final class Safety {
-        public static boolean isShiftDown() {
-            try { return Screen.hasShiftDown(); } catch (Throwable ignored) { return false; }
-        }
-
-        public static boolean isControlDown() {
-            try { return Screen.hasControlDown(); } catch (Throwable ignored) { return false; }
-        }
-
-        public static long getWindowHandleSafely() {
-            try { return Minecraft.getInstance().getWindow().getWindow(); } catch (Throwable ignored) { return 0L; }
-        }
+        public static boolean isShiftDown() { return Screen.hasShiftDown(); }
+        public static boolean isControlDown() { return Screen.hasControlDown(); }
+        public static long getWindowHandleSafely() { return Minecraft.getInstance().getWindow().getWindow(); }
 
         public static void playSoundSafely(SoundInstance sound) {
             Minecraft mc = Minecraft.getInstance();

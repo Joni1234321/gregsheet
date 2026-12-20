@@ -71,7 +71,7 @@ public final class ClientGuiHotkeys {
             case GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_U -> {
                 if (isControl || isAlt) break;
                 if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
-                List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
+                var nodeWidgets = screen.nodeWidgets;
                 for (int i = nodeWidgets.size() - 1; i >= 0; i--) { if (handleHoveredRecipeLookup(nodeWidgets.get(i), mx, my, keyCode)) return true; }
             }
             case GLFW.GLFW_KEY_SPACE -> {

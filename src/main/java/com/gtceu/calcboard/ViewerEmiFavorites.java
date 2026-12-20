@@ -110,7 +110,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             if (EmiFavorites.favoriteSidebar != null && !EmiFavorites.favoriteSidebar.isEmpty()) raw = EmiFavorites.favoriteSidebar;
             else if (EmiFavorites.favorites != null) raw = EmiFavorites.favorites;
         } catch (Throwable ignored) {}
-        List<EmiFavorite> filtered = new ArrayList<>(raw.size());
+        var filtered = new ArrayList<EmiFavorite>(raw.size());
         for (EmiFavorite fav : raw) { if (fav == null || !isExcluded(fav.getRecipe())) filtered.add(fav); }
         return filtered;
     }
@@ -118,12 +118,12 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     /** A recipe favourite: its recipe. A stack: recipes making it or run by it, EMI's default first. */
     private List<EmiRecipe> findRecipesForFavorite(EmiFavorite fav) {
         if (fav == null) return List.of();
-        List<EmiRecipe> cached = FAVORITE_RECIPES_CACHE.get(fav);
+        var cached = FAVORITE_RECIPES_CACHE.get(fav);
         if (cached != null) return cached;
         List<EmiRecipe> result;
         if (fav.getRecipe() != null) { result = isExcluded(fav.getRecipe()) ? List.of() : List.of(fav.getRecipe()); }
         else {
-            Set<EmiRecipe> found = new LinkedHashSet<>();
+            var found = new LinkedHashSet<EmiRecipe>();
             var rm = EmiApi.getRecipeManager();
             if (rm != null && !fav.getEmiStacks().isEmpty()) {
                 EmiRecipe defaultRecipe = null;
@@ -148,7 +148,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                     } catch (Throwable ignored) {}
                 }
                 if (defaultRecipe != null && found.remove(defaultRecipe)) {
-                    List<EmiRecipe> ordered = new ArrayList<>();
+                    var ordered = new ArrayList<EmiRecipe>();
                     ordered.add(defaultRecipe);
                     ordered.addAll(found);
                     found = new LinkedHashSet<>(ordered);
@@ -237,7 +237,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             }
             return true;
         }
-        List<EmiFavorite> favorites = getFavorites();
+        var favorites = getFavorites();
         if (button == 0 && scroll.click(mouseX, mouseY, dockW, listY, listH, favorites.size() * ROW_HEIGHT)) return true;
         int row = rowAt(mouseX, mouseY, 0, dockW, listY, listH, ROW_HEIGHT, scroll.y, favorites.size());
         if (row < 0 || (button != 0 && button != 1)) return false;
@@ -331,7 +331,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         Font font = Minecraft.getInstance().font;
         boolean loading = isEmiLoading();
-        List<EmiFavorite> favorites = getFavorites();
+        var favorites = getFavorites();
         hoveredFavorite = null;
         if (screen.dialogManager.isAnyModalOpen() || (activeFlyoutFavorite != null && !favorites.contains(activeFlyoutFavorite))) { closeFlyout(); }
         graphics.pose().pushPose();
@@ -480,7 +480,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             ClientSearchPreview.renderEmiPreviewDirect(graphics, hoveredFavorite.getRecipe(), dockW() + 6, hoveredFavRowY, mouseX, mouseY, 0, screenW, screenH);
             return true;
         }
-        List<Component> tooltip = new ClientRenderTooltips.Tip().line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite)).line(ClientDialog.text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size())).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.hover_flyout_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.click_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.remove_hint"));
+        var tooltip = new ClientRenderTooltips.Tip().line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite)).line(ClientDialog.text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size())).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.hover_flyout_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.click_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.remove_hint"));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenW, screenH);
         return true;
     }
@@ -515,7 +515,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     }
 
     private static String recipeRowName(EmiRecipe recipe, ResourceLocation preferredWs) {
-        for (List<? extends EmiIngredient> slots : List.of(recipe.getOutputs(), recipe.getInputs())) {
+        for (var slots : List.of(recipe.getOutputs(), recipe.getInputs())) {
             if (slots.isEmpty()) continue;
             var stacks = slots.get(0).getEmiStacks();
             if (!stacks.isEmpty() && !stacks.get(0).getName().getString().isEmpty()) return stacks.get(0).getName().getString();

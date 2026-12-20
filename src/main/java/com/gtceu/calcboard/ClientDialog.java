@@ -124,7 +124,7 @@ public class ClientDialog {
         ModalContext covered = new ModalContext(graphics, width, height, OFF_SCREEN, OFF_SCREEN, partialTicks);
         // Each open pop-up sits a layer above the one under it, so items in a lower one never show through.
         graphics.pose().pushPose();
-        Iterator<Modal> it = active.descendingIterator();
+        var it = active.descendingIterator();
         while (it.hasNext()) {
             Modal modal = it.next();
             if (modal.isVisible()) modal.renderModal(modal == active.peekFirst() ? context : covered);
@@ -190,8 +190,8 @@ public class ClientDialog {
 
     /** Moves pages to the Archive. Pages already in it are deleted for good, after asking. */
     public void openDeletePagesDialog(List<String> pageIds) {
-        List<String> archived = new ArrayList<>();
-        List<String> rest = new ArrayList<>();
+        var archived = new ArrayList<String>();
+        var rest = new ArrayList<String>();
         for (String id : pageIds) (CoreStoragePages.isArchived(CoreStorage.PageRegistry.resolvePage(id)) ? archived : rest).add(id);
         if (!rest.isEmpty()) {
             ClientDialogPages.delete(screen, rest, false);

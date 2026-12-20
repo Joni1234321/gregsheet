@@ -6,6 +6,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import java.lang.reflect.*;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.has;
 public final class CompatGregtechReflection {
     private static final String GT = "com.gregtechceu.gtceu.";
     private static final String BASE_PRODUCTION_KEY = "gtceu.universal.tooltip.base_production_eut";
@@ -47,7 +48,7 @@ public final class CompatGregtechReflection {
         Object registry = registry();
         if (id == null || registry == null) return null;
         if (registryGet == null) {
-            for (Class<?> param : new Class<?>[]{ResourceLocation.class, Object.class}) {
+            for (var param : new Class<?>[]{ResourceLocation.class, Object.class}) {
                 try {
                     registryGet = registry.getClass().getMethod("get", param);
                     break;
@@ -90,10 +91,10 @@ public final class CompatGregtechReflection {
             args = tooltipArgs(line, TURBINE_EFFICIENCY_KEY);
             if (tier == null && args != null && args.length > 0) { tier = Voltage.fromName(args[0] instanceof Component c ? c.getString() : String.valueOf(args[0])); }
         }
-        if (tier == null && base > 0.0) tier = Voltage.fromVoltage(Math.round(base / 2.0));
+        if (tier == null && base > 0.0) tier = Voltage.getTierForVoltage(Math.round(base / 2.0));
         if (tier == null) tier = getMachineTier(def);
         ResourceLocation id = getMachineId(def);
-        List<ResourceLocation> catalogIds = new ArrayList<>();
+        var catalogIds = new ArrayList<ResourceLocation>();
         if (id != null) catalogIds.add(id);
         for (Object rt : getRecipeTypes(def)) {
             ResourceLocation rtId = CoreCatalogMultiblocks.extractRecipeTypeId(rt);
@@ -108,7 +109,7 @@ public final class CompatGregtechReflection {
         }
         if (tier == null) {
             String path = id != null ? id.getPath().toLowerCase(Locale.ROOT) : "";
-            tier = path.contains("gas_turbine") || path.contains("gas_large") || path.contains("large_gas") ? Voltage.EV : path.contains("plasma") ? Voltage.IV : Voltage.HV;
+            tier = has(path, "gas_turbine", "gas_large", "large_gas") ? Voltage.EV : path.contains("plasma") ? Voltage.IV : Voltage.HV;
         }
         if (base <= 0.0) base = tier.voltage * 2L;
         return new TurbineSpecs(tier, base);
@@ -116,7 +117,7 @@ public final class CompatGregtechReflection {
 
     /** The tooltip lines of all pages of a paginated tooltip (a list of pages, each a list of components). */
     private static List<Object> tooltipLines(Object raw) {
-        List<Object> lines = new ArrayList<>();
+        var lines = new ArrayList<Object>();
         if (raw instanceof List<?> pages) { for (Object page : pages) if (page instanceof List<?> l) lines.addAll(l); }
         return lines;
     }
@@ -147,7 +148,7 @@ public final class CompatGregtechReflection {
     public static boolean isSteamMachine(Object def) {
         if (def == null) return false;
         Class<?> mCls = getMachineClass(def);
-        for (Class<?> steamCls : STEAM_MACHINE_CLASSES) { if (isSub(steamCls, mCls) || steamCls.isInstance(def)) return true; }
+        for (var steamCls : STEAM_MACHINE_CLASSES) { if (isSub(steamCls, mCls) || steamCls.isInstance(def)) return true; }
         for (Object mod : getRecipeModifiers(def)) {
             String name = getRecipeModifierName(mod);
             if (name != null && name.contains("STEAM")) return true;
@@ -156,7 +157,7 @@ public final class CompatGregtechReflection {
     }
 
     public static List<Object> getRecipeTypes(Object def) {
-        List<Object> list = new ArrayList<>();
+        var list = new ArrayList<Object>();
         if (Reflect.call(def, "getRecipeTypes") instanceof Object[] array) Collections.addAll(list, array);
         if (list.isEmpty()) {
             Object single = Reflect.call(def, "getRecipeType");
@@ -168,7 +169,7 @@ public final class CompatGregtechReflection {
     public static boolean isMultiblockDefinition(Object def) { return Reflect.is(MULTIBLOCK_DEF_CLASS, def) || Boolean.TRUE.equals(Reflect.call(def, "isMultiblock")); }
 
     public static List<Object> getRecipeModifiers(Object def) {
-        List<Object> result = new ArrayList<>();
+        var result = new ArrayList<Object>();
         Object rawMod = Reflect.call(def, "getRecipeModifier");
         if (rawMod == null) rawMod = Reflect.call(def, "getRecipeModifiers");
         if (rawMod == null) rawMod = Reflect.get(def, "recipeModifier");
@@ -223,5 +224,4 @@ public final class CompatGregtechReflection {
 
     public static Object getBlockMachineDefinition(net.minecraft.world.level.block.Block block) { return Reflect.call(block, "getDefinition"); }
     private static boolean isSub(Class<?> base, Class<?> cls) { return base != null && cls != null && base.isAssignableFrom(cls); }
-    public static Field findField(Class<?> targetClass, String fieldName) { return Reflect.field(targetClass, fieldName); }
 }

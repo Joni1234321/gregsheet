@@ -13,6 +13,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.id;
 /** Star Technology (a GregTech fork): Hellforge heat, threading helixes, plasma turbine boosters, bacteria stats. */
 public class CompatStarTech extends CompatGregtech {
     /** Id sets for the nested classes; a holder so using one doesn't load the whole GregTech adapter. */
@@ -56,7 +57,7 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
-        List<CoreCatalogAddon.Category> list = new ArrayList<>(super.getApplicableAddonCategories(node));
+        var list = new ArrayList<CoreCatalogAddon.Category>(super.getApplicableAddonCategories(node));
         if (HellForge.isHellForge(node)) list.remove(CoreCatalogAddon.Category.COIL);
         if (Reflection.isBacterialHarvester(node) && !list.contains(CoreCatalogAddon.Category.BACTERIA_STATS)) { list.add(0, CoreCatalogAddon.Category.BACTERIA_STATS); }
         if (node.isTurbine() && node.isMultiblock() && Turbines.isStarTTurbine(node) && !list.contains(CoreCatalogAddon.Category.MULTIBLOCK_TRAIT)) { list.add(CoreCatalogAddon.Category.MULTIBLOCK_TRAIT); }
@@ -108,7 +109,7 @@ public class CompatStarTech extends CompatGregtech {
     public static void syncThreadingAddons(CoreModelNode node) {
         ThreadingConfig cfg = Threading.getThreadingConfig(node);
         node.getAddons().removeIf(a -> a.category.equals(CoreCatalogAddon.Category.THREADING));
-        for (Map.Entry<CoreModelTypes.ThreadingHelix, Integer> entry : cfg.helixCounts.entrySet()) {
+        for (var entry : cfg.helixCounts.entrySet()) {
             CoreModelTypes.ThreadingHelix helix = entry.getKey();
             int count = entry.getValue();
             int[] stats = {helix.general, helix.speed, helix.efficiency, helix.parallels, helix.threading};
@@ -243,7 +244,7 @@ public class CompatStarTech extends CompatGregtech {
         }
 
         public static void addBuiltinStarTTraits(List<CoreCatalogAddon> list, Set<String> seenIds) {
-            add(list, seenIds, builtin("sterile_cleaning_maintenance_hatch", CoreCatalogAddon.Category.MAINTENANCE, ResourceLocation.tryParse("start_core:sterile_cleaning_maintenance_hatch"), "Star Technology Sterile Cleaning Maintenance Hatch Specification"));
+            add(list, seenIds, builtin("sterile_cleaning_maintenance_hatch", CoreCatalogAddon.Category.MAINTENANCE, id("start_core:sterile_cleaning_maintenance_hatch"), "Star Technology Sterile Cleaning Maintenance Hatch Specification"));
             addTrait(list, seenIds, "distilled_water_coolant", CompatGregtechCombustion.START_MCF, 1, 1.2, "Star Technology MCF Distilled Water Cooling Boost (+20%)");
             addTrait(list, seenIds, "deionized_water_coolant", CompatGregtechCombustion.START_MCF, 1, 1.4, "Star Technology MCF Deionized Water Cooling Boost (+40%)");
             addTrait(list, seenIds, "t1_oxidizer_boost", CompatGregtechCombustion.START_T1_COMBUSTION, 2, 5.0, "Star Technology T1 Combustion Module WFNA Boost (5x EU/t, 2x fuel)");
@@ -289,8 +290,8 @@ public class CompatStarTech extends CompatGregtech {
             /** The in-game fluid name (Star Technology's id first, then GregTech's), else the English name. */
             public String getDisplayName() {
                 String path = name().toLowerCase(Locale.ROOT);
-                String localized = fluidName(ResourceLocation.tryParse("start_core:" + path));
-                if (localized == null) localized = fluidName(ResourceLocation.tryParse("gtceu:" + path));
+                String localized = fluidName(id("start_core:" + path));
+                if (localized == null) localized = fluidName(id("gtceu:" + path));
                 return localized != null ? localized : Arrays.stream(path.split("_")).map(w -> Character.toUpperCase(w.charAt(0)) + w.substring(1)).collect(Collectors.joining(" "));
             }
         }
@@ -409,7 +410,7 @@ public class CompatStarTech extends CompatGregtech {
 
     /** Star Technology classes and recipe types, looked up by reflection (the mod is not on the compile path). */
     public static final class Reflection {
-        private static final ResourceLocation BACTERIAL_HARVESTER_RECIPE_ID = ResourceLocation.tryParse("gtceu:bacterial_hydrocarbon_harvester");
+        private static final ResourceLocation BACTERIAL_HARVESTER_RECIPE_ID = id("gtceu:bacterial_hydrocarbon_harvester");
         private static final Set<ResourceLocation> BACTERIAL_HARVESTER_MACHINES = Ids.of("start_core:bacterial_hydrocarbon_harvester", "gtceu:bacterial_hydrocarbon_harvester");
         private static final Set<String> START_NAMESPACES = Set.of("start_core", "gtceu_start", "start", "star_technology");
         private static final Set<String> BULKING_CLASSES = Set.of("com.startechnology.start_core.machine.bulking.BulkingMachine", "com.startechnology.start_core.machine.bulking.BulkingCoiledMachine", "com.startechnology.start_core.machine.bulking.BulkingThreadedMachine");
@@ -449,7 +450,7 @@ public class CompatStarTech extends CompatGregtech {
             if (I_BULKING_CLASS != null && I_BULKING_CLASS.isAssignableFrom(cls)) return true;
             for (Class<?> current = cls; current != null && current != Object.class; current = current.getSuperclass()) {
                 if (BULKING_CLASSES.contains(current.getName())) return true;
-                for (Class<?> iface : current.getInterfaces()) { if ("com.startechnology.start_core.machine.bulking.IBulking".equals(iface.getName())) return true; }
+                for (var iface : current.getInterfaces()) { if ("com.startechnology.start_core.machine.bulking.IBulking".equals(iface.getName())) return true; }
             }
             return false;
         }
@@ -478,9 +479,9 @@ public class CompatStarTech extends CompatGregtech {
     public static class Turbines {
         private static final Set<ResourceLocation> SPT_ICONS = Ids.of("start_core:supreme_plasma_turbine", "gtceu:supreme_plasma_turbine");
         private static final Set<ResourceLocation> NPT_ICONS = Ids.of("start_core:nyinsane_plasma_turbine", "gtceu:nyinsane_plasma_turbine");
-        private static final ResourceLocation TUNGSTEN_DISULFIDE = ResourceLocation.tryParse("gtceu:tungsten_disulfide");
-        private static final ResourceLocation SUPERSTATE_HELIUM_3 = ResourceLocation.tryParse("gtceu:superstate_helium_3");
-        private static final ResourceLocation BEC_OG = ResourceLocation.tryParse("gtceu:bec_og");
+        private static final ResourceLocation TUNGSTEN_DISULFIDE = id("gtceu:tungsten_disulfide");
+        private static final ResourceLocation SUPERSTATE_HELIUM_3 = id("gtceu:superstate_helium_3");
+        private static final ResourceLocation BEC_OG = id("gtceu:bec_og");
         private static final Set<ResourceLocation> STAR_T_BOOSTER_FLUIDS = Set.of(TUNGSTEN_DISULFIDE, SUPERSTATE_HELIUM_3, BEC_OG);
         private static boolean isSptIcon(ResourceLocation icon) { return icon != null && SPT_ICONS.contains(icon); }
         private static boolean isNptIcon(ResourceLocation icon) { return icon != null && NPT_ICONS.contains(icon); }
@@ -735,8 +736,8 @@ public class CompatStarTech extends CompatGregtech {
      */
     public static final class Ports implements CoreMods.PortProjection {
         private static final Ports INSTANCE = new Ports();
-        private static final ResourceLocation SUGAR_ID = ResourceLocation.tryParse("minecraft:sugar");
-        private static final ResourceLocation BIOMASS_ID = ResourceLocation.tryParse("gtceu:biomass");
+        private static final ResourceLocation SUGAR_ID = id("minecraft:sugar");
+        private static final ResourceLocation BIOMASS_ID = id("gtceu:biomass");
         private Ports() {}
 
         @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {

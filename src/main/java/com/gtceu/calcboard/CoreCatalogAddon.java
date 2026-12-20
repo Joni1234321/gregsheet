@@ -9,6 +9,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** A machine addon: coil, hatch, rotor, augment, trait or custom multiplier. The compat files subclass it per mod. */
 public class CoreCatalogAddon {
     public final String id;
@@ -43,8 +45,8 @@ public class CoreCatalogAddon {
     public CoreCatalogAddon(String id, String name, Category category, String description, ResourceLocation itemIcon) {
         this.id = id;
         this.name = name;
-        this.category = category != null ? category : Category.CUSTOM;
-        this.description = description != null ? description : "";
+        this.category = or(category, Category.CUSTOM);
+        this.description = or(description, "");
         this.itemIcon = itemIcon;
     }
 
@@ -74,16 +76,14 @@ public class CoreCatalogAddon {
         if (explicit != null) return explicit;
         String fromItem = nameFromItemIcon();
         if (fromItem != null) return fromItem;
-        return name != null ? name : id;
+        return or(name, id);
     }
 
     private String translatedName() {
         if (name == null || name.isEmpty() || name.contains("%s")) return null;
         if (name.contains(".")) {
-            try {
-                String trans = Component.translatable(name).getString();
-                if (!trans.contains("%s")) return trans;
-            } catch (Throwable ignored) {}
+            String trans = Component.translatable(name).getString();
+            if (!trans.contains("%s")) return trans;
         }
         return name;
     }
@@ -91,23 +91,19 @@ public class CoreCatalogAddon {
     /** The sample stack's name, with "Nx " in front for stacks of more than one. */
     private String nameFromStack() {
         if (itemStackSample == null || itemStackSample.isEmpty()) return null;
-        try {
-            String stackName = itemStackSample.getHoverName().getString();
-            if (stackName == null || stackName.isEmpty() || stackName.contains("%s")) return null;
-            int count = itemStackSample.getCount();
-            return count > 1 && !stackName.startsWith(count + "x") && !stackName.startsWith(count + " ") ? count + "x " + stackName : stackName;
-        } catch (Throwable ignored) { return null; }
+        String stackName = itemStackSample.getHoverName().getString();
+        if (stackName == null || stackName.isEmpty() || stackName.contains("%s")) return null;
+        int count = itemStackSample.getCount();
+        return count > 1 && !stackName.startsWith(count + "x") && !stackName.startsWith(count + " ") ? count + "x " + stackName : stackName;
     }
 
     private String nameFromItemIcon() {
         if (itemIcon == null) return null;
-        try {
-            var item = ForgeRegistries.ITEMS.getValue(itemIcon);
-            if (item != null && item != Items.AIR) {
-                String itemDesc = item.getDescription().getString();
-                if (!itemDesc.contains("%s")) return itemDesc;
-            }
-        } catch (Throwable ignored) {}
+        var item = ForgeRegistries.ITEMS.getValue(itemIcon);
+        if (item != null && item != Items.AIR) {
+            String itemDesc = item.getDescription().getString();
+            if (!itemDesc.contains("%s")) return itemDesc;
+        }
         return null;
     }
 
@@ -119,21 +115,17 @@ public class CoreCatalogAddon {
     /** The given description (translated if it is a lang key), else the item tooltip. */
     private String resolveDescription() {
         if (!description.trim().isEmpty()) {
-            if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) {
-                try { return Component.translatable(description).getString(); } catch (Throwable ignored) {}
-            }
+            if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) { return Component.translatable(description).getString(); }
             return description;
         }
         String fromStack = tooltipDescription(itemStackSample);
         if (fromStack != null) return fromStack;
         if (itemIcon == null || category == Category.ROTOR) return "";
-        try {
-            var item = ForgeRegistries.ITEMS.getValue(itemIcon);
-            if (item != null && item != Items.AIR) {
-                String desc = tooltipDescription(new ItemStack(item));
-                return desc != null ? desc : "";
-            }
-        } catch (Throwable ignored) {}
+        var item = ForgeRegistries.ITEMS.getValue(itemIcon);
+        if (item != null && item != Items.AIR) {
+            String desc = tooltipDescription(new ItemStack(item));
+            return or(desc, "");
+        }
         return "";
     }
 
@@ -151,17 +143,15 @@ public class CoreCatalogAddon {
     public ItemStack getItemStackSample() { return itemStackSample; }
 
     public ItemStack getRenderItemStack() {
-        try {
-            if (itemStackSample != null && !itemStackSample.isEmpty()) return itemStackSample;
-            if (itemIcon != null) {
-                Item item = ForgeRegistries.ITEMS.getValue(itemIcon);
-                if (item != null && item != Items.AIR) {
-                    itemStackSample = new ItemStack(item);
-                    return itemStackSample;
-                }
+        if (itemStackSample != null && !itemStackSample.isEmpty()) return itemStackSample;
+        if (itemIcon != null) {
+            Item item = ForgeRegistries.ITEMS.getValue(itemIcon);
+            if (item != null && item != Items.AIR) {
+                itemStackSample = new ItemStack(item);
+                return itemStackSample;
             }
-            return ItemStack.EMPTY;
-        } catch (Throwable ignored) { return null; }
+        }
+        return ItemStack.EMPTY;
     }
 
     public void setItemStackSample(ItemStack itemStackSample) {
@@ -267,9 +257,9 @@ public class CoreCatalogAddon {
         if (!tag.contains("id")) return null;
         String id = tag.getString("id");
         String name = tag.getString("name");
-        Category cat = tag.contains("category") ? Category.get(tag.getString("category")) : Category.CUSTOM;
+        Category cat = Category.get(tag.getString("category"));
         String desc = tag.getString("description");
-        ResourceLocation icon = tag.contains("icon") ? ResourceLocation.tryParse(tag.getString("icon")) : null;
+        ResourceLocation icon = tag.contains("icon") ? id(tag.getString("icon")) : null;
         CoreCatalogAddon addon = Factories.create(cat, id, name, desc, icon, tag);
         if (addon == null) addon = new CoreCatalogAddon(id, name, cat, desc, icon);
         addon.deserializeAdditionalNBT(tag);
@@ -319,7 +309,7 @@ public class CoreCatalogAddon {
         public static Category get(String id) { return REGISTRY.getOrDefault(id.toLowerCase(Locale.ROOT), CUSTOM); }
 
         public static Collection<Category> values() {
-            List<Category> list = new ArrayList<>(REGISTRY.values());
+            var list = new ArrayList<Category>(REGISTRY.values());
             list.sort((a, b) -> Integer.compare(b.priority, a.priority));
             return Collections.unmodifiableList(list);
         }
@@ -383,9 +373,7 @@ public class CoreCatalogAddon {
         }
 
         /** The language the names were read in, so a language change reloads them. */
-        private static String currentLanguage() {
-            try { return CoreCatalog.Crawler.levelRecipeProvider.getSelectedLanguage(); } catch (Throwable ignored) { return null; }
-        }
+        private static String currentLanguage() { return CoreCatalog.Crawler.levelRecipeProvider.getSelectedLanguage(); }
 
         private void replaceAll(List<CoreCatalogAddon> found) {
             allAddons.clear();
@@ -399,7 +387,7 @@ public class CoreCatalogAddon {
             if (isFastLoaded && !isDirty) return;
             String currentLang = currentLanguage();
             if (currentLang != null && !currentLang.isEmpty()) lastLanguageCode = currentLang;
-            List<CoreCatalogAddon> fastList = CoreCatalog.Crawler.crawlFastRegistries();
+            var fastList = CoreCatalog.Crawler.crawlFastRegistries();
             synchronized (allAddons) {
                 replaceAll(fastList);
                 isFastLoaded = true;
@@ -428,7 +416,7 @@ public class CoreCatalogAddon {
                 exhaustiveProgress = 1.0;
                 catalogVersion++;
                 CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size());
-                try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size())); } catch (Throwable ignored) {}
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size()));
             }).exceptionally(ex -> {
                 isExhaustiveScanRunning = false;
                 return null;

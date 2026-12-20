@@ -19,6 +19,8 @@ import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.*;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** Item and fluid icons for the web dashboard, as 32x32 PNGs. */
 public final class ClientWebIcons {
     private ClientWebIcons() {}
@@ -41,17 +43,15 @@ public final class ClientWebIcons {
         }
 
         private static Path defaultCacheDir() {
-            try {
-                Minecraft mc = Minecraft.getInstance();
-                if (mc != null && mc.gameDirectory != null) { return mc.gameDirectory.toPath().resolve("calcboard_cache").resolve("icons_v2"); }
-            } catch (Throwable ignored) {}
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.gameDirectory != null) { return mc.gameDirectory.toPath().resolve("calcboard_cache").resolve("icons_v2"); }
             return Path.of("build", "calcboard_cache", "icons_v2");
         }
 
         private static boolean isPng(byte[] data) { return data != null && data.length >= 4 && data[0] == (byte) 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47; }
-        static String itemKey(String itemId, String nbt) { return "item:" + (itemId != null ? itemId : "unknown") + (nbt != null && !nbt.isEmpty() ? ":" + nbt : ""); }
+        static String itemKey(String itemId, String nbt) { return "item:" + or(itemId, "unknown") + (nbt != null && !nbt.isEmpty() ? ":" + nbt : ""); }
         static String itemFile(String itemId, String nbt) { return fileName("item", itemId, nbt != null ? Integer.toHexString(nbt.hashCode()) : null); }
-        static String fluidKey(String fluidId, Integer tint) { return "fluid:" + (fluidId != null ? fluidId : "unknown") + (tint != null ? ":" + tint : ""); }
+        static String fluidKey(String fluidId, Integer tint) { return "fluid:" + or(fluidId, "unknown") + (tint != null ? ":" + tint : ""); }
         static String fluidFile(String fluidId, Integer tint) { return fileName("fluid", fluidId, tint != null ? Integer.toHexString(tint) : null); }
 
         private static String fileName(String prefix, String id, String extra) {
@@ -222,10 +222,8 @@ public final class ClientWebIcons {
         private Renderer() {}
 
         public static boolean isClientRenderAvailable() {
-            try {
-                Minecraft mc = Minecraft.getInstance();
-                return mc != null && mc.level != null && mc.getItemRenderer() != null;
-            } catch (Throwable t) { return false; }
+            Minecraft mc = Minecraft.getInstance();
+            return mc != null && mc.level != null && mc.getItemRenderer() != null;
         }
 
         public static byte[] renderItem(String itemId, String nbt) { return renderOnGameThread(mc -> toPng(renderItemImageDirect(mc, itemId, nbt), "item: " + itemId), "item: " + itemId); }
@@ -293,7 +291,7 @@ public final class ClientWebIcons {
 
         public static NativeImage renderFluidImageDirect(Minecraft mc, String fluidId, Integer tint) {
             if (fluidId == null || fluidId.isBlank()) return null;
-            ResourceLocation id = ResourceLocation.tryParse(fluidId);
+            ResourceLocation id = id(fluidId);
             if (id == null) return null;
             return renderOffscreen(mc, "fluid: " + fluidId, false, g -> ClientRender.Ingredients.renderFluid(g, id, 0, 0, 16));
         }
@@ -370,10 +368,10 @@ public final class ClientWebIcons {
         private static ItemStack resolveItemStack(String itemId, String nbt) {
             if (itemId == null || itemId.isBlank()) return null;
             if ("create:stress_units".equals(itemId) || "create:stress".equals(itemId)) {
-                var cogItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("create:cogwheel"));
+                var cogItem = ForgeRegistries.ITEMS.getValue(id("create:cogwheel"));
                 if (cogItem != null && cogItem != Items.AIR) return new ItemStack(cogItem);
             }
-            ResourceLocation id = ResourceLocation.tryParse(itemId);
+            ResourceLocation id = id(itemId);
             if (id == null) return null;
             var item = ForgeRegistries.ITEMS.getValue(id);
             if (item == null || item == Items.AIR) {

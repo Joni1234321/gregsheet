@@ -40,7 +40,6 @@ public class CoreMods {
         return ADAPTERS.stream().filter(Adapter::isLoaded).toList();
     }
 
-    public static List<Adapter> getAdapters() { return getAllLoadedAdapters(); }
     public static void setFallbackAdapter(Adapter fallback) { if (fallback != null) fallbackAdapter = fallback; }
 
     public static Adapter getAdapterForModId(String modId) {
@@ -48,7 +47,6 @@ public class CoreMods {
         return ADAPTER_MAP.getOrDefault(modId, fallbackAdapter);
     }
 
-    public static Adapter getAdapterForMod(String modId) { return getAdapterForModId(modId); }
 
     public static boolean isCategorySupported(ResourceLocation categoryId) {
         init();
@@ -154,7 +152,7 @@ public class CoreMods {
         @SuppressWarnings("unchecked")
         default <T> Optional<T> getExtension(Class<T> extensionClass) {
             if (extensionClass == null || !extensionClass.isInstance(this)) return Optional.empty();
-            Set<Class<? extends Extension>> supported = getSupportedExtensions();
+            var supported = getSupportedExtensions();
             return supported != null && supported.contains(extensionClass) ? Optional.of((T) this) : Optional.empty();
         }
         default <T> boolean hasExtension(Class<T> extensionClass) { return getExtension(extensionClass).isPresent(); }
@@ -333,7 +331,7 @@ public class CoreMods {
 
         /** The controller (at the machine's tier) and one line per kind of installed addon. */
         default List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
-            List<CoreCatalogParts.StructurePart> list = new ArrayList<>();
+            var list = new ArrayList<CoreCatalogParts.StructurePart>();
             if (node == null) return list;
             ResourceLocation machineId = node.getMachineIcon();
             if (machineId == null && !node.getAvailableWorkstations().isEmpty()) machineId = node.getAvailableWorkstations().get(0);
@@ -341,14 +339,14 @@ public class CoreMods {
             ResourceLocation tieredWs = targetTier != null ? node.getWorkstationForTierFromList(targetTier) : null;
             if (tieredWs != null) machineId = tieredWs;
             if (machineId != null && isLikelyMachineOrStructure(node, machineId)) { list.add(new CoreCatalogParts.StructurePart(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.getPath()), 1, CoreCatalogParts.Category.CONTROLLER)); }
-            Map<ResourceLocation, Integer> addonCounts = new LinkedHashMap<>();
-            Map<ResourceLocation, String> addonNames = new LinkedHashMap<>();
+            var addonCounts = new LinkedHashMap<ResourceLocation, Integer>();
+            var addonNames = new LinkedHashMap<ResourceLocation, String>();
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon == null || addon.itemIcon == null) continue;
                 addonCounts.merge(addon.itemIcon, 1, Integer::sum);
                 addonNames.put(addon.itemIcon, addon.getName());
             }
-            addonCounts.forEach((icon, count) -> list.add(new CoreCatalogParts.StructurePart(icon, addonNames.getOrDefault(icon, icon.getPath()), count, CoreCatalogParts.Structures.classifyPart(icon))));
+            addonCounts.forEach((icon, count) -> list.add(new CoreCatalogParts.StructurePart(icon, addonNames.getOrDefault(icon, icon.getPath()), count, CoreMods.classifyBOMPart(icon))));
             populateExtraBOMParts(node, list);
             return list;
         }
@@ -373,14 +371,14 @@ public class CoreMods {
 
         private static List<CoreModelTypes.Ports.Projected> asIs(List<CoreModelRecipe.Stack> stacks) {
             if (stacks == null) return Collections.emptyList();
-            List<CoreModelTypes.Ports.Projected> list = new ArrayList<>(stacks.size());
+            var list = new ArrayList<CoreModelTypes.Ports.Projected>(stacks.size());
             for (int i = 0; i < stacks.size(); i++) list.add(CoreModelTypes.Ports.Projected.ofCore(stacks.get(i), i));
             return Collections.unmodifiableList(list);
         }
 
         default List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) {
             if (savedInputs == null) return Collections.emptyList();
-            List<CoreModelRecipe.Stack> copy = new ArrayList<>(savedInputs.size());
+            var copy = new ArrayList<CoreModelRecipe.Stack>(savedInputs.size());
             for (CoreModelRecipe.Stack stack : savedInputs) copy.add(stack.copy());
             return copy;
         }
@@ -429,7 +427,7 @@ public class CoreMods {
         }
 
         public static ViewerBridge getActiveBridge() {
-            List<ViewerBridge> active = getActiveBridges();
+            var active = getActiveBridges();
             return active.isEmpty() ? null : active.get(0);
         }
 

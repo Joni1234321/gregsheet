@@ -3,6 +3,7 @@ import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** The Overview: inputs, outputs, power and machines; per-cycle slot amounts; time estimates; all-page totals. */
 public final class CoreSolverSummary {
     private CoreSolverSummary() {}
@@ -34,7 +35,7 @@ public final class CoreSolverSummary {
         if (solve) CoreSolver.solve(graph);
         Totals t = new Totals();
         Set<String> shared = new HashSet<>();
-        for (List<CoreModelNode> group : graph.sharedGroups().values()) {
+        for (var group : graph.sharedGroups().values()) {
             for (CoreModelNode n : group) shared.add(n.id);
             t.machines(group.get(0).getMachineDisplayName(), CoreModelGraph.machinesToBuild(graph.sharedBusy(group)));
         }
@@ -63,7 +64,7 @@ public final class CoreSolverSummary {
             }
         }
         Map<CoreModelRecipe.Stack, Double> raw = new LinkedHashMap<>(), net = new LinkedHashMap<>(), balanced = new LinkedHashMap<>(), voidedOut = new LinkedHashMap<>();
-        Set<CoreModelRecipe.Stack> stacks = new LinkedHashSet<>(made.keySet());
+        var stacks = new LinkedHashSet<CoreModelRecipe.Stack>(made.keySet());
         stacks.addAll(used.keySet());
         stacks.addAll(voided.keySet());
         for (CoreModelRecipe.Stack s : stacks) {
@@ -190,7 +191,7 @@ public final class CoreSolverSummary {
 
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         public Map<CoreModelRecipe.Stack, Double> usedInside() {
-            Map<CoreModelRecipe.Stack, Double> result = new LinkedHashMap<>();
+            var result = new LinkedHashMap<CoreModelRecipe.Stack, Double>();
             totalProduction.forEach((s, made) -> {
                 double inside = Math.min(made, totalConsumption.getOrDefault(s, 0.0));
                 if (inside > EPS) result.put(s, inside);
@@ -248,7 +249,7 @@ public final class CoreSolverSummary {
             if (graph == null || start == null) return 0.0;
             double longest = 0;
             Set<String> seen = new HashSet<>(Set.of(start.id));
-            Deque<String> todo = new ArrayDeque<>(List.of(start.id));
+            var todo = new ArrayDeque<String>(List.of(start.id));
             while (!todo.isEmpty()) {
                 String id = todo.poll();
                 for (ConnectionEdge e : graph.getConnections()) {
@@ -268,7 +269,7 @@ public final class CoreSolverSummary {
             if (Double.isInfinite(seconds) || seconds <= 0.0) return 0.0;
             double eut = 0;
             Set<String> seen = new HashSet<>(Set.of(node.id));
-            Deque<String> todo = new ArrayDeque<>(List.of(node.id));
+            var todo = new ArrayDeque<String>(List.of(node.id));
             while (!todo.isEmpty()) {
                 String id = todo.poll();
                 for (ConnectionEdge e : graph.getConnections()) {
@@ -291,9 +292,9 @@ public final class CoreSolverSummary {
             double madeEUt = 0, usedEUt = 0;
             CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.ULV;
             int machines = 0;
-            Map<String, Integer> breakdown = new LinkedHashMap<>();
+            var breakdown = new LinkedHashMap<String, Integer>();
             Map<CoreModelRecipe.Stack, Double> made = new LinkedHashMap<>(), used = new LinkedHashMap<>();
-            Map<CoreModelRecipe.Stack, List<GlobalSummary.PageContribution>> byItem = new LinkedHashMap<>();
+            var byItem = new LinkedHashMap<CoreModelRecipe.Stack, List<GlobalSummary.PageContribution>>();
             for (CoreStoragePages.Page page : pages) {
                 if (page == null || page.graph == null || page.isModuleSubPage()) continue;
                 CoreModelGraph graph = page.graph;
@@ -306,7 +307,7 @@ public final class CoreSolverSummary {
                     if (n.isGenerator()) madeEUt += eut; else usedEUt += eut;
                     if (n.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && n.getTargetTier() != null && n.getTargetTier().ordinal() > tier.ordinal()) tier = n.getTargetTier();
                 }
-                List<CoreModelRecipe.Stack> stacks = new ArrayList<>();
+                var stacks = new ArrayList<CoreModelRecipe.Stack>();
                 for (CoreModelRecipe.Stack st : s.totalProduction().keySet()) if (find(stacks, st) == null) stacks.add(st);
                 for (CoreModelRecipe.Stack st : s.totalConsumption().keySet()) if (find(stacks, st) == null) stacks.add(st);
                 for (CoreModelRecipe.Stack st : stacks) {
@@ -315,11 +316,11 @@ public final class CoreSolverSummary {
                     if (c > EPS) add(used, st, c);
                     if (p <= EPS && c <= EPS) continue;
                     CoreModelRecipe.Stack key = find(byItem.keySet(), st);
-                    byItem.computeIfAbsent(key != null ? key : st, k -> new ArrayList<>()).add(new GlobalSummary.PageContribution(page.id, page.name, p, c));
+                    byItem.computeIfAbsent(or(key, st), k -> new ArrayList<>()).add(new GlobalSummary.PageContribution(page.id, page.name, p, c));
                 }
             }
             Map<CoreModelRecipe.Stack, Double> raw = new LinkedHashMap<>(), net = new LinkedHashMap<>(), balanced = new LinkedHashMap<>();
-            List<CoreModelRecipe.Stack> all = new ArrayList<>();
+            var all = new ArrayList<CoreModelRecipe.Stack>();
             for (CoreModelRecipe.Stack st : made.keySet()) if (find(all, st) == null) all.add(st);
             for (CoreModelRecipe.Stack st : used.keySet()) if (find(all, st) == null) all.add(st);
             for (CoreModelRecipe.Stack st : all) {
@@ -339,7 +340,7 @@ public final class CoreSolverSummary {
 
         private static void add(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack st, double r) {
             CoreModelRecipe.Stack key = find(map.keySet(), st);
-            map.merge(key != null ? key : st, r, Double::sum);
+            map.merge(or(key, st), r, Double::sum);
         }
 
         private static double rate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack st) {
@@ -364,7 +365,7 @@ public final class CoreSolverSummary {
 
         public List<PageContribution> getContributionsFor(CoreModelRecipe.Stack stack) {
             if (stack == null) return List.of();
-            for (Map.Entry<CoreModelRecipe.Stack, List<PageContribution>> e : itemContributions.entrySet()) if (Global.same(e.getKey(), stack)) return e.getValue();
+            for (var e : itemContributions.entrySet()) if (Global.same(e.getKey(), stack)) return e.getValue();
             return List.of();
         }
     }

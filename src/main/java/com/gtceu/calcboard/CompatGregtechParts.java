@@ -3,13 +3,16 @@ import com.gtceu.calcboard.CoreCatalogParts.*;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.has;
 /** GTCEu multiblock parts lists (BOM): structure parts, hatch sizing, coils, helixes and casing reduction. */
 public final class CompatGregtechParts {
-    private static final ResourceLocation STEAM_INPUT_HATCH_ID = ResourceLocation.tryParse("gtceu:steam_input_hatch");
-    private static final ResourceLocation STEAM_HATCH_ID = ResourceLocation.tryParse("gtceu:steam_hatch");
-    private static final ResourceLocation STEAM_INPUT_BUS_ID = ResourceLocation.tryParse("gtceu:steam_input_bus");
-    private static final ResourceLocation STEAM_OUTPUT_BUS_ID = ResourceLocation.tryParse("gtceu:steam_output_bus");
-    private static final ResourceLocation MAINTENANCE_HATCH_ID = ResourceLocation.tryParse("gtceu:maintenance_hatch");
+    private static final ResourceLocation STEAM_INPUT_HATCH_ID = id("gtceu:steam_input_hatch");
+    private static final ResourceLocation STEAM_HATCH_ID = id("gtceu:steam_hatch");
+    private static final ResourceLocation STEAM_INPUT_BUS_ID = id("gtceu:steam_input_bus");
+    private static final ResourceLocation STEAM_OUTPUT_BUS_ID = id("gtceu:steam_output_bus");
+    private static final ResourceLocation MAINTENANCE_HATCH_ID = id("gtceu:maintenance_hatch");
     /** Item/fluid input/output slot kinds, as indexes into the per-kind arrays below. */
     private static final int ITEM_IN = 0, ITEM_OUT = 1, FLUID_IN = 2, FLUID_OUT = 3;
     private static final String[] STEAM_ABILITIES = {"STEAM_IMPORT_ITEMS", "STEAM_EXPORT_ITEMS", "STEAM_IMPORT_FLUIDS", "STEAM_EXPORT_FLUIDS"};
@@ -71,7 +74,7 @@ public final class CompatGregtechParts {
             if (def != null) break;
             if (ws != null) def = CoreCatalogParts.Structures.getMatchingStructure(ws, req[0], req[1], req[2], req[3]);
         }
-        List<StructurePart> list = resolveMachineParts(node, def, dualLowerTierEnergyHatches, tierMode);
+        var list = resolveMachineParts(node, def, dualLowerTierEnergyHatches, tierMode);
         return CompatGregtechCombustion.isModularCombustionFrame(node) ? appendMCFModuleParts(node, list) : list;
     }
 
@@ -87,12 +90,12 @@ public final class CompatGregtechParts {
             case FORCE_LV, AUTO_MINIMUM -> Voltage.LV;
             case FORCE_MV -> Voltage.MV;
             case FORCE_HV -> Voltage.HV;
-            case MATCH_MACHINE -> machineTier != null ? machineTier : Voltage.LV;
+            case MATCH_MACHINE -> or(machineTier, Voltage.LV);
         };
     }
 
     private static List<StructurePart> resolveMachineParts(CoreModelNode node, StructureDef def, boolean dualLowerTierEnergyHatches, HatchTierMode tierMode) {
-        Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : Voltage.LV;
+        Voltage tier = or(node.getTargetTier(), Voltage.LV);
         boolean isSteam = isSteamMachine(node, def);
         if (def == null) return resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches);
         PartsBuild build = new PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode);
@@ -107,7 +110,7 @@ public final class CompatGregtechParts {
 
     /** Parts for a machine with no known structure: the controller, its power input and its addons. */
     private static List<StructurePart> resolvePartsWithoutStructure(CoreModelNode node, Voltage tier, boolean isSteam, boolean dualLowerTierEnergyHatches) {
-        List<StructurePart> list = new ArrayList<>();
+        var list = new ArrayList<StructurePart>();
         CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
         if (adapter == null) return list;
         ResourceLocation tieredWs = adapter.getWorkstationForTier(node, tier);
@@ -246,7 +249,7 @@ public final class CompatGregtechParts {
                     handledParallel = true;
                     list.add(addonPart(equippedParallel, part.amount()));
                 }
-            } else if (path.contains("data_access") || path.contains("computing_data") || path.contains("optical_data") || path.contains("object_holder")) {
+            } else if (has(path, "data_access", "computing_data", "optical_data", "object_holder")) {
                 if (part.itemId() != null && node.getAddons().stream().anyMatch(a -> a != null && part.itemId().equals(a.itemIcon))) { list.add(part); }
             } else if (path.contains("helix")) {
                 if (!handledHelixes) {
@@ -256,17 +259,17 @@ public final class CompatGregtechParts {
             } else if (part.category() == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(part.itemId())) {
                 if (equippedCoil != null && equippedCoil.itemIcon != null && def.coilSlotCount() > 0) { list.add(new StructurePart(equippedCoil.itemIcon, equippedCoil.getName(), part.amount(), Category.COIL)); }
                 else { list.add(part); }
-            } else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) {
+            } else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target", "laser_source")) {
                 handledEnergyHatch = true;
                 if (!placeSteamOrEquippedEnergy()) {
                     int count = dualLowerTierEnergyHatches ? Math.max(2, part.amount() * 2) : part.amount();
                     list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), count));
                 }
             }
-            else if (path.contains("input_bus") || path.contains("import_bus") || path.contains("item_import")) { addIoPart(ITEM_IN, part); }
-            else if (path.contains("output_bus") || path.contains("export_bus") || path.contains("item_export")) { addIoPart(ITEM_OUT, part); }
-            else if (path.contains("input_hatch") || path.contains("fluid_import")) { addIoPart(FLUID_IN, part); }
-            else if (path.contains("output_hatch") || path.contains("fluid_export")) { addIoPart(FLUID_OUT, part); }
+            else if (has(path, "input_bus", "import_bus", "item_import")) { addIoPart(ITEM_IN, part); }
+            else if (has(path, "output_bus", "export_bus", "item_export")) { addIoPart(ITEM_OUT, part); }
+            else if (has(path, "input_hatch", "fluid_import")) { addIoPart(FLUID_IN, part); }
+            else if (has(path, "output_hatch", "fluid_export")) { addIoPart(FLUID_OUT, part); }
             else if (path.contains("maintenance")) {
                 handledMaint = true;
                 if (!isSteam) list.add(maintenancePart(equippedMaint, part.amount()));
@@ -353,8 +356,8 @@ public final class CompatGregtechParts {
 
     /** One part per distinct item, counting how many of the addons use it. */
     private static void appendCounted(List<StructurePart> list, List<CoreCatalogAddon> addons) {
-        Map<ResourceLocation, Integer> counts = new LinkedHashMap<>();
-        Map<ResourceLocation, String> names = new HashMap<>();
+        var counts = new LinkedHashMap<ResourceLocation, Integer>();
+        var names = new HashMap<ResourceLocation, String>();
         for (CoreCatalogAddon h : addons) {
             if (h.itemIcon != null) {
                 counts.merge(h.itemIcon, 1, Integer::sum);
@@ -365,7 +368,7 @@ public final class CompatGregtechParts {
     }
 
     private static List<StructurePart> appendMCFModuleParts(CoreModelNode node, List<StructurePart> list) {
-        List<StructurePart> result = new ArrayList<>(list);
+        var result = new ArrayList<StructurePart>(list);
         if (result.stream().noneMatch(p -> p != null && CompatGregtechCombustion.START_MCF.equals(p.itemId()))) { result.add(0, new StructurePart(CompatGregtechCombustion.START_MCF, "Modular Combustion Frame", 1, Category.CONTROLLER)); }
         Voltage laserTier = CompatGregtechCombustion.getLaserHatchRecommendation(CompatGregtechCombustion.computeMCFTotalPower(node)).tier();
         result.add(new StructurePart(tieredId(laserTier, "_laser_source_hatch"), laserTier.name() + " Laser Source Hatch", 1, Category.HATCH_BUS));
@@ -396,10 +399,10 @@ public final class CompatGregtechParts {
     }
 
     /** The GTCEu item {@code <tier><suffix>}, e.g. {@code gtceu:hv_input_bus}; no tier means LV. */
-    private static ResourceLocation tieredId(Voltage tier, String suffix) { return ResourceLocation.tryParse("gtceu:" + (tier != null ? tier : Voltage.LV).name.toLowerCase(Locale.ROOT) + suffix); }
+    private static ResourceLocation tieredId(Voltage tier, String suffix) { return id("gtceu:" + or(tier, Voltage.LV).name.toLowerCase(Locale.ROOT) + suffix); }
 
     private static ResourceLocation resolveEnergyHatchId(Voltage tier, boolean dualLowerTier) {
-        Voltage target = tier != null ? tier : Voltage.LV;
+        Voltage target = or(tier, Voltage.LV);
         if (dualLowerTier && target.ordinal() > 0) target = Voltage.getByIndex(target.ordinal() - 1);
         return tieredId(target, "_energy_input_hatch");
     }
@@ -408,6 +411,6 @@ public final class CompatGregtechParts {
         if (itemId == null) return false;
         String path = itemId.getPath().toLowerCase(Locale.ROOT);
         for (String notCasing : new String[]{"pipe", "frame", "glass", "gearbox", "firebox", "coil", "filter", "grate", "muffler", "rotor", "turbine"}) { if (path.contains(notCasing)) return false; }
-        return path.contains("casing") || path.contains("wall") || path.contains("plating") || path.contains("hull");
+        return has(path, "casing", "wall", "plating", "hull");
     }
 }

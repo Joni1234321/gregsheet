@@ -6,6 +6,8 @@ import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.or;
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
 public final class CompatGregtechPower {
     private CompatGregtechPower() {}
@@ -342,7 +344,7 @@ public final class CompatGregtechPower {
     private static final Set<ResourceLocation> MACERATOR_MACHINES = ids("gtceu:lp_steam_macerator", "gtceu:hp_steam_macerator", "gtceu:large_macerator");
 
     static {
-        for (Voltage tier : Voltage.values()) { MACERATOR_MACHINES.add(ResourceLocation.tryParse("gtceu:" + tier.name.toLowerCase(Locale.ROOT) + "_macerator")); }
+        for (Voltage tier : Voltage.values()) { MACERATOR_MACHINES.add(id("gtceu:" + tier.name.toLowerCase(Locale.ROOT) + "_macerator")); }
     }
 
     public static boolean isMaceratorNode(CoreModelNode node) { return node != null && (MACERATOR_CATEGORIES.contains(node.getRecipeCategoryId()) || MACERATOR_MACHINES.contains(node.getMachineIcon()) || node.getAvailableWorkstations().stream().anyMatch(MACERATOR_MACHINES::contains)); }
@@ -355,7 +357,7 @@ public final class CompatGregtechPower {
         if (isSteam(node)) return 0.0;
         // GregTech macerator byproducts need HV; each tier above adds the output's chance boost.
         if (isMaceratorNode(node)) {
-            int curTierIdx = (node.getTargetTier() != null ? node.getTargetTier() : Voltage.LV).ordinal();
+            int curTierIdx = or(node.getTargetTier(), Voltage.LV).ordinal();
             Voltage reqTier = node.getRecipeTier() != null && node.getRecipeTier().ordinal() > Voltage.HV.ordinal() ? node.getRecipeTier() : Voltage.HV;
             if (curTierIdx < reqTier.ordinal()) return 0.0;
             int extraTiers = curTierIdx - reqTier.ordinal();
@@ -369,10 +371,10 @@ public final class CompatGregtechPower {
     private static Component durationLine(CoreModelNode node, String secondsFormat, double cyclesPerSecond) { return line("§7Duration: §f" + secondsFormat + "s §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), cyclesPerSecond); }
 
     public static List<Component> buildEnergyTooltip(CoreModelNode node) {
-        List<Component> lines = new ArrayList<>();
+        var lines = new ArrayList<Component>();
         if (node == null) return lines;
         if (!node.role.isOperational(null)) {
-            List<Component> warnings = node.getOperationalWarnings(null);
+            var warnings = node.getOperationalWarnings(null);
             if (!warnings.isEmpty()) {
                 lines.add(Component.literal("§c⚠ " + tr("gui.gtcalcboard.node_warning.inactive")));
                 for (Component warning : warnings) lines.add(Component.literal("§c❌ ").append(warning));
@@ -413,7 +415,7 @@ public final class CompatGregtechPower {
             if (node.getEfficiency() < 0.999) { lines.add(line("§c⚠ %s: %.1f%%", tr("gui.gtcalcboard.tooltip.bottleneck_eff"), node.getEfficiency() * 100.0)); }
             return lines;
         }
-        Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : Voltage.LV;
+        Voltage tier = or(node.getTargetTier(), Voltage.LV);
         double amps = totEUt / (double) tier.voltage;
         if (node.isGenerator()) {
             lines.add(Component.literal("§a⚡ " + tr("gui.gtcalcboard.total_gen")));
@@ -468,7 +470,7 @@ public final class CompatGregtechPower {
     /** Throttle and steam generation rules for GTCEu boilers. */
     public static final class Boilers {
         private Boilers() {}
-        private static final ResourceLocation WATER_ID = ResourceLocation.tryParse("minecraft:water");
+        private static final ResourceLocation WATER_ID = id("minecraft:water");
         private static final Set<ResourceLocation> BOILER_CATEGORIES = ids("gtceu:steam_boiler", "gtceu:large_boiler", "systeams:boiling", "systeams:steam_boiler", "gtceu:super_boiler");
         private static final Set<ResourceLocation> LARGE_BOILER_CATEGORIES = ids("gtceu:large_boiler", "gtceu:super_boiler");
         private static final Set<ResourceLocation> LARGE_BOILER_MACHINES = ids("gtceu:large_bronze_boiler", "gtceu:large_steel_boiler", "gtceu:large_titanium_boiler", "gtceu:large_tungstensteel_boiler");

@@ -78,7 +78,7 @@ public class CoreModelBox {
     }
 
     public List<CoreModelNode> getEnclosedNodes(Collection<CoreModelNode> nodes) {
-        List<CoreModelNode> result = new ArrayList<>();
+        var result = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : nodes) { if (isPointInside(n.posX + n.getCardWidth() / 2.0, n.posY + n.getDisplayHeight() / 2.0)) result.add(n); }
         return result;
     }
@@ -99,7 +99,7 @@ public class CoreModelBox {
     }
 
     public boolean autoFit(CoreModelGraph graph, double padding) {
-        List<CoreModelNode> targets = new ArrayList<>();
+        var targets = new ArrayList<CoreModelNode>();
         for (String nid : containedNodeIds) {
             CoreModelNode n = graph.findNodeById(nid);
             if (n != null && !targets.contains(n)) targets.add(n);

@@ -143,16 +143,16 @@ public final class ClientGuiPages {
         // ---------------------------------------------------------------- tree
         /** By name, with "Page 10" after "Page 9". */
         private static List<CoreStoragePages.Page> byName(List<CoreStoragePages.Page> list) {
-            Map<CoreStoragePages.Page, String> keys = new HashMap<>();
+            var keys = new HashMap<CoreStoragePages.Page, String>();
             for (CoreStoragePages.Page p : list) keys.put(p, NUMBER.matcher(p.name.toLowerCase(Locale.ROOT)).replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group()));
-            List<CoreStoragePages.Page> sorted = new ArrayList<>(list);
+            var sorted = new ArrayList<CoreStoragePages.Page>(list);
             sorted.sort(Comparator.comparing(keys::get));
             return sorted;
         }
 
         /** The module pages inside each page, by the parent page's id. */
         private static Map<String, List<CoreStoragePages.Page>> modulesByParent() {
-            Map<String, List<CoreStoragePages.Page>> map = new HashMap<>();
+            var map = new HashMap<String, List<CoreStoragePages.Page>>();
             for (CoreStoragePages.Page p : byName(pages().getPages())) { if (p.isModuleSubPage()) map.computeIfAbsent(p.parentPageId, k -> new ArrayList<>()).add(p); }
             return map;
         }
@@ -253,7 +253,7 @@ public final class ClientGuiPages {
 
         /** Shift-click: selects every visible row between the last clicked one and this one. */
         private void selectRange(TreeItemRef end) {
-            List<TreeItemRef> items = visibleRows().stream().map(Row::ref).toList();
+            var items = visibleRows().stream().map(Row::ref).toList();
             int a = items.indexOf(cursor);
             int b = items.indexOf(end);
             if (a < 0 || b < 0) {
@@ -361,7 +361,7 @@ public final class ClientGuiPages {
         }
 
         private void renderTree(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTicks) {
-            List<Section> sections = sections();
+            var sections = sections();
             if (sections.stream().allMatch(sec -> sec.rows().isEmpty())) {
                 graphics.drawString(font, text("gui.gtcalcboard.none"), x + 10, listTop() + 4, ClientGui.Theme.FAINT, false);
                 return;
@@ -522,7 +522,7 @@ public final class ClientGuiPages {
             searchBox.setValue("");
             collapsedFolders.remove(parent);
             String base = (parent.isEmpty() ? "" : parent + "/") + text("gui.gtcalcboard.browser.new_folder");
-            List<String> taken = pages().getAllFolders();
+            var taken = pages().getAllFolders();
             String path = base;
             for (int n = 2; taken.contains(path); n++) path = base + " " + n;
             pages().notifyFolderCreated(path);
@@ -766,14 +766,14 @@ public final class ClientGuiPages {
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             if (active == null) return 0;
             active = CoreStorage.getInstance().pageManager.rootOf(active);
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
+            var open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (int i = 0; i < open.size(); i++) { if (open.get(i).id.equals(active.id)) return i; }
             return 0;
         }
 
         /** With no open pages a single placeholder tab "Page 1" is shown. */
         private List<Tab> layoutTabs(Font font) {
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
+            var open = CoreStorage.getInstance().pageManager.getOpenPages();
             int activeIdx = activeIndex();
             int count = Math.max(1, open.size());
             List<Tab> tabs = new ArrayList<>();
@@ -940,7 +940,7 @@ public final class ClientGuiPages {
 
         private boolean handleTabClick(Font font, Tab tab, int button, double virtualMouseX, double mouseY, int tabY) {
             int index = tab.index();
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
+            var open = CoreStorage.getInstance().pageManager.getOpenPages();
             boolean closeClicked = open.size() > 1 && button == 0 && virtualMouseX >= tab.x() + tab.w() - 14 && virtualMouseX <= tab.x() + tab.w() - 2;
             if (closeClicked || button == 2) return handleCloseTabClick(index);
             CoreStoragePages.Page page = index < open.size() ? open.get(index) : null;
@@ -981,7 +981,7 @@ public final class ClientGuiPages {
         /** Closes the page tab in use, as its x does (Ctrl+W). The last open tab stays. */
         public boolean closeActiveTab() {
             CoreStorage bm = CoreStorage.getInstance();
-            List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
+            var open = bm.pageManager.getOpenPages();
             int index = open.indexOf(bm.pageManager.getActivePage());
             if (index < 0 || open.size() < 2) return false;
             return handleCloseTabClick(index);
@@ -990,7 +990,7 @@ public final class ClientGuiPages {
         private boolean handleCloseTabClick(int index) {
             commitRename();
             CoreStorage bm = CoreStorage.getInstance();
-            List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
+            var open = bm.pageManager.getOpenPages();
             if (index >= open.size()) return false;
             CoreStoragePages.Page target = open.get(index);
             if (Screen.hasShiftDown()) {
@@ -1023,7 +1023,7 @@ public final class ClientGuiPages {
                 screen.dialogManager.openTutorialExitDialog(index);
                 return true;
             }
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
+            var open = CoreStorage.getInstance().pageManager.getOpenPages();
             if (index < open.size()) {
                 CoreStoragePages.Page target = open.get(index);
                 CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
@@ -1118,7 +1118,7 @@ public final class ClientGuiPages {
             renameBox = null;
             if (!newName.isEmpty()) {
                 CoreStorage bm = CoreStorage.getInstance();
-                List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
+                var open = bm.pageManager.getOpenPages();
                 if (pageIdx < open.size()) {
                     int actualIndex = bm.pageManager.getPages().indexOf(open.get(pageIdx));
                     if (actualIndex >= 0) bm.pageManager.renamePage(actualIndex, newName);
@@ -1181,7 +1181,7 @@ public final class ClientGuiPages {
             if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return null;
             Font font = Minecraft.getInstance().font;
             List<Tab> tabs = layoutTabs(font);
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
+            var open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (Tab tab : tabs) {
                 if (overBadge(font, tab, mouseX + scrollX, mouseY, tabY)) { return tab.index() < open.size() ? open.get(tab.index()) : null; }
             }

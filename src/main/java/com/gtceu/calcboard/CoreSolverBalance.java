@@ -35,9 +35,9 @@ public final class CoreSolverBalance {
             n.properties.remove(CoreModelProps.DIVERGENCE_REASON);
             n.properties.remove(CoreModelProps.DIVERGENCE_DETAIL);
         }
-        Map<String, String> warnings = new LinkedHashMap<>();
+        var warnings = new LinkedHashMap<String, String>();
         boolean[] clamped = {false};
-        Map<String, Double> otherAnchors = new HashMap<>();
+        var otherAnchors = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) if (n.isBaseNode && n != anchor) otherAnchors.put(n.id, n.getMachineCount());
         double count = anchor.getMachineCount();
         boolean keepFraction = !integerCounts || Math.abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor();
@@ -45,8 +45,8 @@ public final class CoreSolverBalance {
         setCount(graph, anchor, target);
         for (String id : otherAnchors.keySet()) if (hasUnmetDemand(graph, graph.findNodeById(id))) warnings.put(id, "anchor_conflict");
         if (warnings.isEmpty()) {
-            Map<String, Double> counts = spread(graph, anchor, warnings, clamped);
-            for (Map.Entry<String, Double> e : counts.entrySet()) {
+            var counts = spread(graph, anchor, warnings, clamped);
+            for (var e : counts.entrySet()) {
                 CoreModelNode n = graph.findNodeById(e.getKey());
                 if (!n.isJunction() && !groupOf(graph, anchor).contains(n.id)) setCount(graph, n, quantize(graph, n, e.getValue(), integerCounts, false));
             }
@@ -92,7 +92,7 @@ public final class CoreSolverBalance {
      * counts it started with, with demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
      */
     static Map<String, Double> spread(CoreModelGraph graph, CoreModelNode anchor, Map<String, String> warnings, boolean[] clamped) {
-        Map<String, Double> start = new HashMap<>();
+        var start = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) start.put(n.id, n.getMachineCount());
         Spread s = new Spread(graph, anchor, false, warnings, clamped);
         if (s.run()) return s.counts;
@@ -124,7 +124,7 @@ public final class CoreSolverBalance {
                 ins.computeIfAbsent(e.toNodeId(), k -> new ArrayList<>()).add(e);
                 outs.computeIfAbsent(e.fromNodeId(), k -> new ArrayList<>()).add(e);
             }
-            for (Set<String> part : CoreSolver.stronglyConnected(g)) { if (part.size() > 1 || outs(part.iterator().next()).stream().anyMatch(e -> part.contains(e.toNodeId()))) for (String id : part) loop.put(id, part); }
+            for (var part : CoreSolver.stronglyConnected(g)) { if (part.size() > 1 || outs(part.iterator().next()).stream().anyMatch(e -> part.contains(e.toNodeId()))) for (String id : part) loop.put(id, part); }
             anchors = groupOf(g, anchor);
             if (ignoreLoops) for (ConnectionEdge e : g.getConnections()) if (loop.containsKey(e.fromNodeId()) && loop.get(e.fromNodeId()).contains(e.toNodeId()) && !anchors.contains(e.toNodeId())) f.skip.add(e);
             Set<String> suppliers = new HashSet<>();
@@ -147,7 +147,7 @@ public final class CoreSolverBalance {
          * False if the counts were still moving at the end.
          */
         boolean run() {
-            List<String> ids = new ArrayList<>();
+            var ids = new ArrayList<String>();
             for (String id : down) if (!node(id).isJunction()) ids.add(id);
             for (String id : up) if (!node(id).isJunction()) ids.add(id);
             double[] step = null;
@@ -191,7 +191,7 @@ public final class CoreSolverBalance {
             for (int in = 0; in < n.inputs.size(); in++) {
                 double supply = 0;
                 int driven = 0;
-                List<ConnectionEdge> wires = ins(n.id + ":" + in);
+                var wires = ins(n.id + ":" + in);
                 for (ConnectionEdge e : wires) {
                     Set<String> from = new HashSet<>();
                     CoreModelNode p = node(e.fromNodeId());
@@ -240,7 +240,7 @@ public final class CoreSolverBalance {
 
         /** Machines feeding a slot (any slot when in is null), looking through junctions; supply junctions count too when asked. */
         void feeders(String id, Integer in, Set<String> out, boolean junctionSources) {
-            Deque<String> todo = new ArrayDeque<>(List.of(in == null ? id : id + ":" + in));
+            var todo = new ArrayDeque<String>(List.of(in == null ? id : id + ":" + in));
             Set<String> seen = new HashSet<>();
             while (!todo.isEmpty()) {
                 for (ConnectionEdge e : ins(todo.poll())) {
@@ -258,7 +258,7 @@ public final class CoreSolverBalance {
         /** Everything reachable along (or against) the wires, with compound layers, passing the filter. */
         Set<String> reach(Set<String> start, boolean forward, java.util.function.Predicate<String> keep) {
             Set<String> found = new LinkedHashSet<>();
-            Deque<String> todo = new ArrayDeque<>(start);
+            var todo = new ArrayDeque<String>(start);
             while (!todo.isEmpty()) {
                 String id = todo.poll();
                 for (ConnectionEdge e : forward ? outs(id) : ins(id)) { for (String next : groupOf(g, node(forward ? e.toNodeId() : e.fromNodeId()))) if (keep.test(next) && found.add(next)) todo.add(next); }
@@ -282,11 +282,11 @@ public final class CoreSolverBalance {
     /** No waste: the smallest anchor count (up to the limit) where every machine is whole, within tolerance. */
     public static Result balanceHarmonized(CoreModelGraph graph, CoreModelNode anchor) {
         if (graph == null || anchor == null) return Result.EMPTY;
-        Map<String, Double> before = new HashMap<>();
+        var before = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) before.put(n.id, n.getMachineCount());
         anchor.setMachineCount(1.0);
         balanceFromAnchor(graph, anchor, false);
-        List<Double> ratios = new ArrayList<>();
+        var ratios = new ArrayList<Double>();
         for (CoreModelNode n : graph.getNodes()) if (!n.isJunction() && n.getMachineCount() > EPS) ratios.add(n.getMachineCount());
         before.forEach((id, c) -> graph.findNodeById(id).setMachineCount(c));
         int maxScale = Math.max(1, CoreStorage.getInstance().getMaxHarmonizeScale());
