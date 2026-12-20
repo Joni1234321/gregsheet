@@ -55,7 +55,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - The user prefers code inlined: no local or method that is used once just to shorten a line. Catch errors only around other mods' calls, files, saved or typed text, and threads.
 - Shared numbers are in `CoreUtil.Numbers`: `EPS` (near-zero and equal checks; also the smallest machine count), `TICKS_PER_SECOND` and `round4` (fractional machine counts).
 - The user's Windows writes decimals with a comma. Use `Locale.ROOT` when formatting numbers that get trimmed or read back.
-- Do not use the Gradle daemon in the scripts. It keeps the output open and the script never finishes.
+- Do not use the Gradle daemon in the scripts (`--no-daemon`, and `org.gradle.daemon=false`). Kotlin does use its own daemon (`kotlin.compiler.execution.strategy=daemon`): only that compiles incrementally, so a small change builds in ~14 s instead of ~40 s. It does not hold the scripts' output open and stops by itself. Tests run in two JVMs (`maxParallelForks`) and build no jar (`kotlin.build.archivesTaskOutputAsFriendModule=false`).
 - `.tools` (JDK) and `libs` (mod jars copied from the Star Technology modpack, needed to compile) are git-ignored. A fresh clone needs both again.
 - Button text is English only: `assets/gtcalcboard/lang/en_us.json`. A test fails if the code names a key that is missing there.
 - The original mod and a backup of the user's boards are in `gtcalcboard-original` inside the Monifactory folder.

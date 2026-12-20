@@ -244,8 +244,10 @@ dependencies {
     testImplementation sourceSets.clipboard.output
 }
 
+/** Two test JVMs: SolverSnapshotTest alone takes ~12 s, so more forks gain nothing. */
 test {
     useJUnitPlatform()
+    maxParallelForks = 2
 }
 
 tasks.named('processResources', ProcessResources).configure {
