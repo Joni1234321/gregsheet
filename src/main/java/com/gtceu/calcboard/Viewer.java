@@ -151,11 +151,14 @@ public final class Viewer {
     public static class Vanilla implements Adapter {
         @Override public String getViewerId() { return "vanilla"; }
         @Override public boolean isAvailable() { return true; }
+
         @Override public boolean isRecipeBakingComplete() {
             Minecraft mc = Minecraft.getInstance();
             return mc != null && mc.level != null;
         }
+
         @Override public void runWhenReady(Runnable callback) { if (callback != null) callback.run(); }
+
         @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null || mc.level == null) return CoreModelRecipe.Fingerprint.EMPTY;
@@ -166,13 +169,16 @@ public final class Viewer {
                 return new CoreModelRecipe.Fingerprint(getViewerId(), recipes.size(), hash);
             } catch (Throwable t) { return CoreModelRecipe.Fingerprint.EMPTY; }
         }
+
         @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() { return Collections.emptyList(); }
+
         @Override public CoreModelNode convertToNode(Object viewerRecipe) {
             if (!(viewerRecipe instanceof CoreModelNode rn)) return null;
             CoreModelNode copy = rn.copy();
             CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(copy);
             return copy;
         }
+
         @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return false; }
         @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return false; }
         @Override public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.emptySet(); }

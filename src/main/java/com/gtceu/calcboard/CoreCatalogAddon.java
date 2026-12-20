@@ -277,6 +277,7 @@ public class CoreCatalogAddon {
 
     @Override public boolean equals(Object o) { return this == o || (o instanceof CoreCatalogAddon that && Objects.equals(id, that.id)); }
     @Override public int hashCode() { return Objects.hash(id); }
+
     /** Addon categories. Mod adapters can register their own; values() lists them by priority, highest first. */
     public static final class Category {
         private static final Map<String, Category> REGISTRY = new ConcurrentHashMap<>();

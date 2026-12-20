@@ -104,11 +104,13 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     private static String dlg(String key, Object... args) { return text("gui.gtcalcboard.dialog." + key, args); }
     private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard." + key, args)); }
     private static void sound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
+
     // ---------------------------------------------------------------- drawing
     @Override public void renderModal(ClientDialog.ModalContext context) {
         fitSize(440, 270);
         super.renderModal(context);
     }
+
     @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, dlg("blueprints_title"));
         for (Tab t : Tab.values()) { k.tab(dlg("bp_tab_" + t.name().toLowerCase(Locale.ROOT)), x + 10 + t.ordinal() * 68, y + 24, 64, 16, t == tab, () -> showTab(t)); }
@@ -119,6 +121,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
         hint(k, dlg("bp_hint_" + tab.name().toLowerCase(Locale.ROOT)));
     }
+
     /** Where the row of main buttons starts, above the hint line. */
     private int buttonY() { return y() + h - 40; }
 
@@ -260,6 +263,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             close();
         }
     }
+
     private void paste() {
         Subject copied = Subject.fromClipboard();
         if (copied == null) notice("import_fail");
@@ -380,6 +384,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.template_clone.title"));
             k.box(x + 14, y + 24, w - 28, 22, Theme.CARD, Theme.CARD_LINE);
@@ -401,7 +406,9 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.button(text("gui.gtcalcboard.cancel"), x + w - 204, y + h - 30, 90, 20, this::close);
             k.button(text("gui.gtcalcboard.template_clone.create_btn"), x + w - 108, y + h - 30, 94, 20, Kit.Style.PRIMARY, canCreate() ? this::performCreatePage : null);
         }
+
         @Override protected void enter() { if (canCreate()) performCreatePage(); }
+
         private void performCreatePage() {
             String pageName = pageNameBox.getValue().trim();
             CoreStorage storage = CoreStorage.getInstance();

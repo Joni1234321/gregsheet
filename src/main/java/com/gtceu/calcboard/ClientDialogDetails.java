@@ -104,6 +104,7 @@ public final class ClientDialogDetails {
             statRow(k, x, y + 34, CONTENT_W, tr("inspector.net_rate"), (netRate >= 0 ? "+" : "") + ClientGuiFormat.formatRate(netRate, boundStack), netCol);
             return null;
         }
+
         private void drawBatch(Kit k, int x, int y, CoreModelNode node, boolean isFluid) {
             k.text(tr("inspector.target_batch"), x, y, Theme.MUTED);
             field(k, x, y + 12, CONTENT_W, 24, () -> { if (targetWidget.targetBatchEditor != null) targetWidget.targetBatchEditor.startEditing(); });
@@ -131,6 +132,7 @@ public final class ClientDialogDetails {
         }
 
         @Override public int getContentHeight() { return 210; }
+
         @Override Component draw(Kit k, int px, int py) {
             CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
             if (page == null) return null;
@@ -261,8 +263,8 @@ public final class ClientDialogDetails {
             /** The node being drawn; set at the start of every draw. */
             private CoreModelNode node;
             MachineParts(ClientGuiScreen screen) { super(screen); }
-
             @Override public int getContentHeight() { return calculateContentHeight(node()); }
+
             public int calculateContentHeight(CoreModelNode node) {
                 if (node == null) return 0;
                 return 28 + parts.stream().filter(p -> p.applies.test(node)).mapToInt(p -> p.height.applyAsInt(node)).sum();
@@ -283,6 +285,7 @@ public final class ClientDialogDetails {
                 }
                 return tooltip;
             }
+
             @Override public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) {
                 if (!super.mouseClicked(px, py, mouseX, mouseY, button)) return false;
                 if (node != null && node.isCompoundNode() && screen.getGraph() != null) {
@@ -292,6 +295,7 @@ public final class ClientDialogDetails {
                 }
                 return true;
             }
+
             // ---- Keeping the board in step after a change ----
             /** Copies a compound node's settings to its children. */
             private void syncCompound() {

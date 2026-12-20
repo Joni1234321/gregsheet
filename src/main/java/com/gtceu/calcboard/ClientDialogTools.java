@@ -90,6 +90,7 @@ public final class ClientDialogTools {
             fitSize(510, 275);
             super.renderModal(ctx);
         }
+
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.box(x, y + HEADER_H, SIDEBAR_WIDTH, h - HEADER_H, Theme.BAR, Theme.LINE);
@@ -103,6 +104,7 @@ public final class ClientDialogTools {
                 case WEB -> drawWeb(k, cx, cy, cw);
             }
         }
+
         private void drawChecks(Kit k, List<Check> checks, int x, int y, int w) {
             for (Check c : checks) {
                 k.checkbox(c.label().get(), x, y, w, 22, c.checked().getAsBoolean(), changes(c.toggle()));
@@ -305,6 +307,7 @@ public final class ClientDialogTools {
             k.text(tr("produced_outputs"), x + 18 + COL_W, y + 122, Theme.MUTED);
             for (int col = 0; col < 2; col++) { drawList(k, col, x + 12 + col * (COL_W + 6), y + 136, COL_W, h - 144); }
         }
+
         private void drawCandidates(Kit k, int areaX, int stripY, List<CoreModelRecipe.Stack> candidates, CoreSolverSummary.Balance summary) {
             k.text(tr("select_resource"), areaX, stripY - 14, Theme.MUTED);
             if (candidates.isEmpty()) {
@@ -386,6 +389,7 @@ public final class ClientDialogTools {
             }
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
+
         private CoreSolverSummary.Balance getEffectiveSummary() {
             CoreSolverSummary.Balance cached = parent.cachedSummary;
             if (cached != null) return cached;
@@ -527,6 +531,7 @@ public final class ClientDialogTools {
             fitSize(360, 280);
             super.renderModal(ctx);
         }
+
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.text(tr("desc"), x + 10, y + 30, Theme.MUTED);
@@ -543,8 +548,10 @@ public final class ClientDialogTools {
             k.button(ClientDialog.text("gui.gtcalcboard.cancel"), x + 10, y + h - 28, 80, 20, this::close);
             k.button(tr("connect_count", wires), x + 96, y + h - 28, w - 106, 20, Kit.Style.PRIMARY, wires > 0 ? this::executeConnect : null);
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void enter() { if (getSelectedWireCount() > 0) executeConnect(); }
+
         private void executeConnect() {
             Set<ResourceLocation> allowedIds = new HashSet<>();
             for (ResourceEntry e : entries) { if (e.selected && e.stack.id != null) allowedIds.add(e.stack.id); }

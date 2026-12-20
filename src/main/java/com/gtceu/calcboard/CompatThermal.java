@@ -20,21 +20,26 @@ public class CompatThermal implements CoreMods.Adapter {
     @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.HardwareAddons.class, CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class, CoreMods.CapabilityMatrixProvider.class); }
     @Override public String getModId() { return "thermal"; }
     @Override public int getPriority() { return 101; }
+
     @Override public boolean isLoaded() {
         try { return ModList.get() == null || CoreUtil.ModCompat.isThermalLoaded() || ModList.get().isLoaded("cofh_core"); } catch (Throwable ignored) { return true; }
     }
+
     @Override public boolean handlesCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
         String ns = categoryId.getNamespace();
         return ns.equals("thermal") || ns.equals("thermal_expansion") || ns.equals("cofh_core");
     }
+
     @Override public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null && "gtceu".equalsIgnoreCase(node.getMachineIcon().getNamespace()) && CompatGregtechPower.Boilers.isBoilerRecipe(node)) { return false; }
         return Augments.isThermalMachine(node);
     }
+
     @Override public boolean supportsAddons(CoreModelNode node) { return true; }
     @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) { return List.of(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM); }
+
     /** Augments made for dynamos don't fit machines and the other way round. */
     @Override public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return false;
@@ -46,15 +51,19 @@ public class CompatThermal implements CoreMods.Adapter {
         }
         return true;
     }
+
     @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) { return Augments.canInstallThermalAddon(node, addon, this::isAddonCompatible); }
     @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { Augments.onThermalAddonInstalled(node, addon); }
     @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) { Augments.handleInstallThermalAddon(node, addon, shiftClick); }
     @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) { Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved); }
     @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) { Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip); }
+
     @Override public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
         // Thermal needs nothing here; the default would mark the overclock dirty.
     }
+
     @Override public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return augmentBadge(addon); }
+
     /** The badge on an installed augment. Also used by the Systeams adapter. */
     static String augmentBadge(CoreCatalogAddon addon) {
         if (addon == null) return "";
@@ -70,6 +79,7 @@ public class CompatThermal implements CoreMods.Adapter {
     @Override public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) { Crawler.discoverAddons(collector, recipeOutputStacks); }
     @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) { return Recipes.adaptRecipeDetails(emiRecipeObj, backing, details); }
     @Override public boolean isThermalMachine(CoreModelNode node) { return Augments.isThermalMachine(node); }
+
     /** The recipe's energy in RF, from getEnergy() or the energy field, or 0. */
     public static long extractEnergyRF(Object backing) {
         if (backing == null) return 0;
@@ -90,14 +100,17 @@ public class CompatThermal implements CoreMods.Adapter {
         double finalEut = Math.max(1.0, node.getBaseEUt() * scaleFactor * powerMult);
         return new CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), finalEut, batchesPerTick, 0);
     }
+
     @Override public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
     @Override public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
     @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
+
     @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
         if (node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF) { return node.getEfficiency() < 0.999 ? String.format(Locale.ROOT, "§e♨%.0f%%", node.getEfficiency() * 100.0) : "§6♨"; }
         return rfStats(node);
     }
+
     /** "+N RF/t" for a dynamo or "N RF/t" for a machine, with the efficiency when below 100%. Also used by Systeams. */
     static String rfStats(CoreModelNode node) {
         String rfStr = String.format(Locale.ROOT, node.isGenerator() ? "§a+%,.0f RF/t" : "§e%,.0f RF/t", node.getEffectiveTotalEUt());
@@ -105,6 +118,7 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     static Component durationLine(CoreModelNode node) { return Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())); }
+
     @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> lines = new ArrayList<>();
         if (node == null) return lines;
@@ -119,6 +133,7 @@ public class CompatThermal implements CoreMods.Adapter {
         lines.add(durationLine(node));
         return lines;
     }
+
     @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.ELECTRIC_FE; }
     private static final Set<ResourceLocation> WATER_FLUID_IDS = Set.of(ResourceLocation.tryParse("minecraft:water"), ResourceLocation.tryParse("minecraft:flowing_water"));
     private static final Set<ResourceLocation> STEAM_FLUID_IDS = Set.of(ResourceLocation.tryParse("gtceu:steam"), ResourceLocation.tryParse("thermal:steam"), ResourceLocation.tryParse("systeams:steamier"), ResourceLocation.tryParse("systeams:steamiest"), ResourceLocation.tryParse("systeams:steamiester"), ResourceLocation.tryParse("systeams:steamiestest"));
@@ -134,6 +149,7 @@ public class CompatThermal implements CoreMods.Adapter {
 
     @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return waterSteamRate(node, stack, isInput, defaultRate); }
     @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return waterSteamRate(node, stack, isInput, defaultRate); }
+
     /** Finds Thermal augments and KubeJS upgrade kits that carry AugmentData. */
     public static class Crawler {
         private static final String[] CANDIDATE_PATH_PARTS = {"augment", "upgrade_kit", "integral_component", "reaction_chamber", "injector", "amplifier", "sieve", "throttle"};
@@ -238,12 +254,14 @@ public class CompatThermal implements CoreMods.Adapter {
             cp.setItemStackSample(getItemStackSample());
             return cp;
         }
+
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putBoolean("isUpgradeKit", isUpgradeKit);
             tag.putString("augmentTarget", target.name());
             return tag;
         }
+
         @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("isUpgradeKit")) { isUpgradeKit = tag.getBoolean("isUpgradeKit"); }

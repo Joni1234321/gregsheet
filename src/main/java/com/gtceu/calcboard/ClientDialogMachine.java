@@ -276,6 +276,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             g.pose().popPose();
         }
     }
+
     /** Machine name, then from the right: close, font scale, block mode toggle, switch recipe, category preset. */
     private void drawTitleBar(Kit k, Frame f) {
         int x = f.x(), y = f.y();
@@ -394,6 +395,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         if (kit.click(f.mX(), f.mY())) changed();
         return true;
     }
+
     private void toggleMultiblock() {
         boolean nextMb = !node.isMultiblock();
         node.setMultiblock(nextMb);
@@ -418,16 +420,19 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         if (wheel != null) wheel.accept(delta);
         return true;
     }
+
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         EditBox box = focusedBox();
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
         else if (box != null) box.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
+
     @Override public boolean charTyped(char codePoint, int modifiers) {
         EditBox box = focusedBox();
         return box != null && box.charTyped(codePoint, modifiers);
     }
+
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
         if (pressedRow != null && pressedRow.max > 0) {
             double by = dragX / currentFontScale.scale;
@@ -437,6 +442,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
         return true;
     }
+
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
         Runnable pick = pressedChip;
         pressedRow = null;
@@ -447,6 +453,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
         return true;
     }
+
     /** Click saves this machine as the preset for its recipe type, Shift/Alt-click applies it again, right click clears it. */
     private void handlePresetButtonClick(ResourceLocation catId) {
         CoreModelTypes.Presets presets = CoreModelTypes.Presets.INSTANCE;
@@ -519,7 +526,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             super.close();
             searchBox.setFocused(false);
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
+
         private void populateEntries() {
             allEntries.clear();
             Set<ResourceLocation> wsSet = new LinkedHashSet<>(CoreModelNodeLogic.Workstations.getMultiblockWorkstations(node));
@@ -624,6 +633,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             }
             if (hovered != null) ClientRenderTooltips.Board.renderComponentTooltip(k.g, k.font, hovered.tooltip(), k.mouseX, k.mouseY);
         }
+
         /** One machine row; top and bottom are the part inside the list. Returns whether it is hovered. */
         private boolean drawRow(Kit k, MachineEntry e, int listX, int rowY, int listW, int top, int bottom) {
             boolean hov = k.row(listX + 2, top, listW - 10, bottom - top, e.isCurrent(), () -> select(e));
@@ -660,11 +670,13 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             if (inSearch || button == 0) searchBox.setFocused(inSearch);
             return (inSearch && searchBox.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button);
         }
+
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!visible || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
             scrollY = Math.max(0, Math.min(scrollY - delta * ROW_HEIGHT, maxScrollY));
             return true;
         }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!visible) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -679,6 +691,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             }
             return searchBox.keyPressed(keyCode, scanCode, modifiers);
         }
+
         @Override public boolean charTyped(char codePoint, int modifiers) { return visible && searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers); }
         @Override public GuiEventListener getFocusedWidget() { return searchBox.isFocused() ? searchBox : null; }
         @Override public void tick() { searchBox.tick(); }

@@ -368,12 +368,14 @@ public class ClientSearch {
     public static final class Source implements CoreSolverOres.RecipeSource {
         private final List<CoreModelRecipe.Searchable> recipes = Cache.getGlobalRecipes();
         private final Map<ResourceLocation, List<CoreModelRecipe.Searchable>> byCategory = new HashMap<>();
+
         @Override public List<CoreModelRecipe.Searchable> inCategory(ResourceLocation categoryId) {
             if (categoryId == null) return List.of();
             // The index keeps only the path of a category, so recipes from same-named categories are
             // told apart when they are built.
             return byCategory.computeIfAbsent(categoryId, id -> recipes.stream().filter(recipe -> id.getPath().equalsIgnoreCase(recipe.categoryId()) || id.toString().equalsIgnoreCase(recipe.categoryId())).toList());
         }
+
         @Override public CoreModelNode build(CoreModelRecipe.Searchable recipe) { return ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe()); }
     }
 

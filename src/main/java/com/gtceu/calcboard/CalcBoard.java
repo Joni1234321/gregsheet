@@ -335,8 +335,8 @@ public class CalcBoard {
     public static final class LevelRecipes implements CoreCatalog.LevelRecipes {
         public static final LevelRecipes INSTANCE = new LevelRecipes();
         private LevelRecipes() {}
-
         @Override public boolean isRecipeBakingComplete() { return Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete(); }
+
         @Override public void collectClientRecipes(Consumer<ItemStack> collector) {
             var level = Minecraft.getInstance().level;
             if (level == null) return;
@@ -350,13 +350,16 @@ public class CalcBoard {
                 } catch (Throwable ignored) {}
             }
         }
+
         @Override public ItemStack getRecipeResultItem(Recipe<?> r) {
             var level = Minecraft.getInstance().level;
             try { return r.getResultItem(level != null ? level.registryAccess() : RegistryAccess.EMPTY); } catch (Throwable ignored) {
                 try { return r.getResultItem(RegistryAccess.EMPTY); } catch (Throwable ignored2) { return ItemStack.EMPTY; }
             }
         }
+
         @Override public String getSelectedLanguage() { return Minecraft.getInstance().getLanguageManager().getSelected(); }
+
         @Override public RegistryAccess getRegistryAccess() {
             var level = Minecraft.getInstance().level;
             return level != null ? level.registryAccess() : null;

@@ -30,12 +30,13 @@ import java.util.stream.IntStream;
 @JeiPlugin
 public class ViewerJei implements IModPlugin {
     public static final ResourceLocation PLUGIN_UID = ResourceLocation.tryParse("gtcalcboard:jei_plugin");
-
     @Override public ResourceLocation getPluginUid() { return PLUGIN_UID; }
+
     @Override public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         ViewerJeiAdapter.setJeiRuntime(jeiRuntime);
         CoreCatalogCapabilities.INSTANCE.bake(jeiRuntime);
     }
+
     /** Puts the parts list into JEI++'s recipe tree, through reflection. */
     public static class PlusPlus {
         private static final String PKG = "com.lingmu0.JeiPlusPlusMod.client.";
@@ -325,8 +326,10 @@ public class ViewerJei implements IModPlugin {
                 add(stack);
                 return this;
             }
+
             @Override public IRecipeSlotBuilder addItemStacks(List<ItemStack> stacks) { return addIngredientsUnsafe(stacks); }
             @Override public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount) { return addFluidStack(fluid, amount, null); }
+
             @Override public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount, @Nullable CompoundTag tag) {
                 if (fluid != null && fluid != Fluids.EMPTY) {
                     FluidStack fs = new FluidStack(fluid, (int) Math.max(1, amount));
@@ -335,19 +338,24 @@ public class ViewerJei implements IModPlugin {
                 }
                 return this;
             }
+
             @Override public IRecipeSlotBuilder addIngredients(Ingredient ingredient) {
                 add(ingredient);
                 return this;
             }
+
             @Override public <I> IRecipeSlotBuilder addIngredients(IIngredientType<I> ingredientType, List<@Nullable I> ingredients) { return addIngredientsUnsafe(ingredients); }
+
             @Override public <I> IRecipeSlotBuilder addIngredient(IIngredientType<I> ingredientType, I ingredient) {
                 add(ingredient);
                 return this;
             }
+
             @Override public IRecipeSlotBuilder addIngredientsUnsafe(List<?> ingredients) {
                 if (ingredients != null) ingredients.forEach(this::add);
                 return this;
             }
+
             @Override public IRecipeSlotBuilder setBackground(IDrawable background, int xOffset, int yOffset) { return this; }
             @Override public IRecipeSlotBuilder setOverlay(IDrawable overlay, int xOffset, int yOffset) { return this; }
             @Override public IRecipeSlotBuilder setFluidRenderer(long capacity, boolean showCapacity, int width, int height) { return this; }
@@ -377,6 +385,7 @@ public class ViewerJei implements IModPlugin {
         @Override public void setShapeless() {}
         @Override public void setShapeless(int x, int y) {}
         @Override public void createFocusLink(IIngredientAcceptor<?>... acceptors) {}
+
         /** Outputs, or inputs with catalysts: one stack per slot, its first fluid else its first item, the rest as alternatives. */
         List<CoreModelRecipe.Stack> extract(boolean outputs) {
             List<CoreModelRecipe.Stack> list = new ArrayList<>();

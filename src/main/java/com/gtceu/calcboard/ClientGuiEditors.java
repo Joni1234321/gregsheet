@@ -179,6 +179,7 @@ public class ClientGuiEditors {
     public static class Count extends Field {
         public Count(ClientGuiCard widget) { super(widget, new ClientGuiEditors(12, c -> Character.isDigit(c) || c == '.'), true); }
         public void startEditing() { editor.startEditing(formatCount(widget.node.getMachineCount())); }
+
         @Override void apply(String text) {
             CoreModelNode node = widget.node;
             double oldVal = node.getMachineCount();
@@ -195,12 +196,15 @@ public class ClientGuiEditors {
                 parent.markSummaryDirty();
             }
         }
+
         @Override String idleText() { return formatCount(widget.node.getMachineCount()); }
+
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (!editor.isEditing) return false;
             if (codePoint == '.' && editor.getText().contains(".") && !editor.getSelectedText().contains(".")) { return false; }
             return editor.charTyped(codePoint, modifiers);
         }
+
         public static String formatCount(double count) { return String.format(java.util.Locale.ROOT, "%.2f", count).replaceAll("\\.?0+$", ""); }
     }
 
@@ -223,6 +227,7 @@ public class ClientGuiEditors {
         }
 
         @Override public void commit() { commitEdit(); }
+
         @Override void apply(String text) {
             String oldName = node.name;
             if (text.isEmpty() || text.equals(oldName)) return;
@@ -232,6 +237,7 @@ public class ClientGuiEditors {
             if (widget.parent != null) { widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text)); }
             ClientTutorial.INSTANCE.onNodeRenamed();
         }
+
         @Override String idleText() { return node.name; }
     }
 
@@ -239,6 +245,7 @@ public class ClientGuiEditors {
     public static class Parallel extends Field {
         public Parallel(ClientGuiCard widget) { super(widget, new ClientGuiEditors(8, Character::isDigit), true); }
         public void startEditing() { editor.startEditing(String.valueOf(widget.node.getParallel())); }
+
         @Override void apply(String text) {
             int parsed;
             try { parsed = Integer.parseInt(text); } catch (NumberFormatException e) { return; }
@@ -257,6 +264,7 @@ public class ClientGuiEditors {
             }
             parent.markSummaryDirty();
         }
+
         @Override String idleText() { return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString(); }
     }
 
@@ -273,6 +281,7 @@ public class ClientGuiEditors {
             if (widget.parent != null) widget.parent.markSummaryDirty();
             ClientTutorial.INSTANCE.onTargetBatchConfigured(node, parsed);
         }
+
         private boolean isFluid() {
             CoreModelNode node = widget.node;
             return !node.inputs.isEmpty() && node.inputs.get(0).isFluid();

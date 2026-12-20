@@ -74,6 +74,7 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class Generic implements Handler {
         @Override public String getModId() { return "generic"; }
+
         @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (!node.isMultiblock() && !CoreMods.getAdapterForNode(node).supportsAddons(node)) {
                 singleblockNote(k, x, y);
@@ -114,6 +115,7 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class Thermal implements Handler {
         @Override public String getModId() { return "thermal"; }
+
         @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (node.isMultiblock()) {
                 parallelRow(k, node, x, y, w);
@@ -129,6 +131,7 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class NewAge implements Handler {
         @Override public String getModId() { return "create_new_age"; }
+
         @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (node.isGenerator()) {
                 titleLine(k, text("gui.gtcalcboard.config.magnet_count", node.getAddons().stream().filter(CompatNewAge::isMagnet).count()), text("gui.gtcalcboard.config.magnet_force", CompatNewAge.calculateTotalMagnetStrength(node)), x, y, w);
@@ -190,6 +193,7 @@ public final class CompatGui {
                 for (int rpm : gen ? GENERATOR_RPM_PRESETS : MACHINE_RPM_PRESETS) { bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm, () -> node.setRpm(rpm)); }
             }
         }
+
         /** The steam boiler settings in the dialog's lower body: size, heat, water and blaze burners. */
         @OnlyIn(Dist.CLIENT)
         static final class BoilerView {

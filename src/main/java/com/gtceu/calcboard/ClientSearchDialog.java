@@ -133,6 +133,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     @Override public void close() { hide(); }
+
     private void onSearchQueryChanged(String query) {
         scroll.toTop();
         queryEngine.scheduleSearch(query, contextualWireTarget, showFavoritesOnly, selectedTab, this::applyResults);
@@ -168,7 +169,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         }
         return searchBox.isFocused() && searchBox.isVisible() ? searchBox : null;
     }
+
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return mouseClicked(mouseX, mouseY, button, parent.width, parent.height); }
+
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
         if (!visible) return false;
         if (filterDialog.visible) return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
@@ -190,6 +193,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         searchBox.setFocused(true); // typing always goes to the search box
         return true;
     }
+
     private void toggleFavorite(CoreModelRecipe.Searchable sr) {
         if (sr.recipe() == null) return;
         ClientSearch.Cache.toggleFavoriteRecipe(sr.recipe());
@@ -259,6 +263,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         } else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = true; }
         return true;
     }
+
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!visible) return false;
         if (filterDialog.visible) return filterDialog.keyPressed(keyCode, scanCode, modifiers);
@@ -270,6 +275,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         else if (!lookUpPreviewIngredient(keyCode)) searchBox.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
+
     /** R / U look up the recipes or uses of the ingredient hovered in the preview card. */
     private boolean lookUpPreviewIngredient(int keyCode) {
         if ((keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) || stickyHoverRecipe == null) return false;
@@ -283,6 +289,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (filterDialog.visible) return filterDialog.charTyped(codePoint, modifiers);
         return searchBox.charTyped(codePoint, modifiers);
     }
+
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return visible && kit.drag(mouseY); }
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
     public void destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible); }
@@ -361,6 +368,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         g.pose().popPose();
         if (filterDialog.visible) filterDialog.render(g, mouseX, mouseY, sw, sh);
     }
+
     /** One of the small buttons beside the search box, with its tooltip (split into lines on "\n"). */
     private static void topButton(ClientDialog.Kit k, String label, int x, int y, int w, boolean on, String tooltipKey, Runnable action) {
         if (k.tab(label, x, y, w, TOP_BTN_H, on, action)) { k.tooltip = Arrays.stream(ClientDialog.text(tooltipKey).split("\n")).<Component>map(Component::literal).toList(); }

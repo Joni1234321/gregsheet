@@ -85,8 +85,8 @@ public final class CompatGregtechAddons {
         }
 
         public void setTier(CoreModelTypes.Voltage tier) { this.tier = tier != null ? tier : CoreModelTypes.Voltage.LV; }
-
         @Override public CoreCatalogAddon copy() { return copyCommon(this, new EnergyHatch(id, getName(), getDescription(), itemIcon, tier, amperage, isLaser, isSubstation, isDualLowerTier, isDynamo), false); }
+
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putString("Tier", tier.name());
@@ -97,6 +97,7 @@ public final class CompatGregtechAddons {
             tag.putBoolean("IsDynamo", isDynamo);
             return tag;
         }
+
         @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("Tier")) this.tier = readTier(tag, CoreModelTypes.Voltage.LV);
@@ -164,6 +165,7 @@ public final class CompatGregtechAddons {
             cp.setAbilities(abilities);
             return cp;
         }
+
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putString("HatchType", hatchType.name());
@@ -174,6 +176,7 @@ public final class CompatGregtechAddons {
             if (!abilities.isEmpty()) tag.putString("Abilities", String.join(";", abilities));
             return tag;
         }
+
         @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("HatchType")) this.hatchType = HatchType.fromString(tag.getString("HatchType"));
@@ -202,11 +205,13 @@ public final class CompatGregtechAddons {
         }
 
         @Override public CoreCatalogAddon copy() { return copyCommon(this, new ParallelHatch(id, getName(), getDescription(), itemIcon, parallelMultiplier, isAbsolute), true); }
+
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putBoolean("isAbsolute", isAbsolute);
             return tag;
         }
+
         @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("isAbsolute")) {
@@ -230,6 +235,7 @@ public final class CompatGregtechAddons {
         }
 
         @Override public CoreCatalogAddon copy() { return copyCommon(this, new Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), true); }
+
         /** Always written, even 0, unlike the base class. */
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
@@ -254,6 +260,7 @@ public final class CompatGregtechAddons {
         }
 
         @Override public CoreCatalogAddon copy() { return copyCommon(this, new Rotor(id, getName(), getDescription(), itemIcon, rotorEfficiency, rotorPower, rotorMaxEUt), true); }
+
         /** Always written, even 0, unlike the base class. */
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
@@ -262,6 +269,7 @@ public final class CompatGregtechAddons {
             tag.putDouble("rotorMaxEUt", rotorMaxEUt);
             return tag;
         }
+
         /** Builds the GTCEu rotor item with its GT.PartStats material tag when the sample has none. */
         @Override public ItemStack getItemStackSample() {
             ItemStack sample = super.getItemStackSample();

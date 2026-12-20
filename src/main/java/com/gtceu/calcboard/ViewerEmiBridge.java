@@ -45,6 +45,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             if (def != null) consumer.accept(def);
         });
     }
+
     private record ControllerInfo(ResourceLocation id, String name) {}
 
     private CoreCatalogParts.StructureDef parseStructure(EmiRecipe recipe) {
@@ -155,6 +156,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             }
         } catch (Throwable ignored) {}
     }
+
     @Override public void discoverRecipeOutputs(Consumer<ItemStack> outputConsumer) {
         if (!ready()) return;
         try {
@@ -163,6 +165,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             for (EmiRecipe recipe : rm.getRecipes()) { if (recipe != null) addOutputs(recipe.getOutputs(), outputConsumer); }
         } catch (Throwable ignored) {}
     }
+
     @Override public boolean extractRecipeOutputs(Object recipe, List<ItemStack> outputs) {
         if (recipe instanceof EmiRecipe emiRecipe) {
             addOutputs(emiRecipe.getOutputs(), outputs::add);
@@ -174,6 +177,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         }
         return false;
     }
+
     /** Item outputs as ItemStacks, carrying the EMI stack's NBT when the ItemStack has none. */
     private static void addOutputs(List<EmiStack> stacks, Consumer<ItemStack> consumer) {
         if (stacks == null) return;
@@ -208,6 +212,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             if (controllerId != null) controllerConsumer.accept(controllerId);
         });
     }
+
     @Override public ResourceLocation findMachineIcon(Object recipe) { return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findMachineIcon(emi) : null; }
     @Override public List<ResourceLocation> findAllWorkstations(Object recipe) { return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findAllWorkstations(emi) : List.of(); }
 }

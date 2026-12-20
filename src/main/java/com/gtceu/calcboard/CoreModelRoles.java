@@ -29,7 +29,6 @@ public final class CoreModelRoles {
     /** Owner handling plus the defaults of a small fixed-size card that does no work (pins, junctions). */
     abstract static class Base implements Role {
         CoreModelNode owner;
-
         @Override public void attach(CoreModelNode owner) { this.owner = owner; }
         @Override public void detach() { this.owner = null; }
         @Override public void markDirty() {}
@@ -41,6 +40,7 @@ public final class CoreModelRoles {
         @Override public int getDefaultCardWidth() { return 32; }
         @Override public int getDefaultCardHeight() { return 32; }
         @Override public boolean isFixedSize() { return true; }
+
         CalcSnapshot passiveSnapshot() {
             if (owner == null) return CalcSnapshot.EMPTY;
             Map<Integer, Double> inRates = new HashMap<>();
@@ -105,8 +105,8 @@ public final class CoreModelRoles {
         public String linkedSourceNodeId = "";
         public double allocatedInputRate = 0.0;
         public double allocatedExportRate = 0.0;
-
         @Override public Type getRoleType() { return Type.JUNCTION; }
+
         @Override public void attach(CoreModelNode owner) {
             this.owner = owner;
             if (isBuffer) {
@@ -116,6 +116,7 @@ public final class CoreModelRoles {
             if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode); }
             if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindRerouteIngredient(owner, boundIngredient); } else if (owner.getRerouteIngredient() != null) { boundIngredient = owner.getRerouteIngredient().copy(); }
         }
+
         public void setSupplyMode(CoreModelTypes.Supply supplyMode) {
             this.supplyMode = Objects.requireNonNullElse(supplyMode, CoreModelTypes.Supply.NONE);
             if (this.supplyMode != CoreModelTypes.Supply.LINKED_JUNCTION) allocatedInputRate = 0.0;
@@ -207,6 +208,7 @@ public final class CoreModelRoles {
                 tag.put("exportTargets", list);
             }
         }
+
         @Override public void deserializeRoleNBT(CompoundTag tag) {
             supplyMode = readEnum(tag, "supplyMode", CoreModelTypes.Supply.class, supplyMode);
             if (tag.contains("externalSupplyRate")) externalSupplyRate = tag.getDouble("externalSupplyRate");
@@ -227,7 +229,9 @@ public final class CoreModelRoles {
                 }
             }
         }
+
         @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) { return passiveSnapshot(); }
+
         @Override public Junction copy(Set<CoreModelGraph> visitedGraphs, int depth) {
             Junction cp = new Junction();
             cp.supplyMode = supplyMode;
@@ -281,14 +285,17 @@ public final class CoreModelRoles {
         }
 
         @Override public Type getRoleType() { return Type.MACHINE; }
+
         @Override public void attach(CoreModelNode owner) {
             this.owner = owner;
             markDirty();
         }
+
         @Override public void detach() {
             this.owner = null;
             markDirty();
         }
+
         @Override public void markDirty() {
             cachedOverclockResult = null;
             cachedTotalParallel = -1;
@@ -298,9 +305,11 @@ public final class CoreModelRoles {
             cachedOperational = null;
             cachedOperationalGraph = null;
         }
+
         @Override public int getDefaultCardWidth() { return CoreModelNode.DEFAULT_CARD_WIDTH; }
         @Override public int getDefaultCardHeight() { return 0; }
         @Override public boolean isFixedSize() { return false; }
+
         public void setMachineIcon(ResourceLocation machineIcon) {
             if (Objects.equals(this.machineIcon, machineIcon)) return;
             cachedModAdapter = null;
@@ -428,18 +437,22 @@ public final class CoreModelRoles {
             }
             return op;
         }
+
         @Override public double getSingleMachinePower() {
             if (owner == null) return 0.0;
             if (cachedSingleMachinePower < 0.0) cachedSingleMachinePower = CoreModelNodeLogic.Performance.computeSingleMachinePower(owner);
             return cachedSingleMachinePower;
         }
+
         @Override public double getTotalPower() { return owner == null ? 0.0 : CoreModelNodeLogic.Performance.computeTotalEUt(owner); }
+
         public CoreModelTypes.Overclock.OverclockResult getOverclockResult() {
             if (cachedOverclockResult == null) { cachedOverclockResult = owner != null ? CoreModelNodeLogic.Performance.computeOverclockResult(owner) : new CoreModelTypes.Overclock.OverclockResult(baseDurationTicks, baseEUt, 1.0, 0); }
             return cachedOverclockResult;
         }
 
         @Override public double getEffectiveDurationSeconds() { return getOverclockResult().durationTicks() / 20.0; }
+
         public int getTotalParallel() {
             if (owner != null && owner.isMultiblock() && (customParallel <= 1 || CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(owner.getAddons()) > 1)) { customParallel = 0; }
             if (customParallel > 0) return customParallel;
@@ -454,6 +467,7 @@ public final class CoreModelRoles {
         }
 
         @Override public double getCyclesPerSecond() { return isOperational(null) ? getNominalCyclesPerSecond() : 0.0; }
+
         @Override public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
             if (machineIcon != null) tag.putString("icon", machineIcon.toString());
             if (baseDurationTicks != 0.0) tag.putDouble("baseDuration", baseDurationTicks);
@@ -476,6 +490,7 @@ public final class CoreModelRoles {
             // Workstations are only saved when they differ from what the recipe category already gives.
             if (!availableWorkstations.isEmpty() && !availableWorkstations.equals(capabilityWorkstations())) { writeStrings(tag, "workstations", availableWorkstations.stream().map(ResourceLocation::toString).toList()); }
         }
+
         @Override public void deserializeRoleNBT(CompoundTag tag) {
             if (tag.contains("icon")) machineIcon = ResourceLocation.tryParse(tag.getString("icon"));
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration");
@@ -514,6 +529,7 @@ public final class CoreModelRoles {
             }
             markDirty();
         }
+
         @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) {
             if (owner == null) return CalcSnapshot.EMPTY;
             boolean op = isOperational(graph);
@@ -524,6 +540,7 @@ public final class CoreModelRoles {
             int totPar = getTotalParallel();
             return workingSnapshot(graph, op, nomCps, efficiency, singlePower, totPower, durSec, totPar, getEnergyType());
         }
+
         @Override public Machine copy(Set<CoreModelGraph> visitedGraphs, int depth) {
             Machine cp = new Machine(baseDurationTicks, baseEUt, recipeTier);
             cp.machineIcon = machineIcon;
@@ -592,6 +609,7 @@ public final class CoreModelRoles {
             portOriginManager.serialize(tag);
             if (subGraph != null && depth < 16 && visitedGraphs.add(subGraph)) { tag.put("subGraph", subGraph.serializeNBT(0, 0, 1.0, visitedGraphs, depth + 1)); }
         }
+
         @Override public void deserializeRoleNBT(CompoundTag tag) {
             if (tag.contains("subPageId")) subPageId = tag.getString("subPageId");
             if (tag.contains("containedMachineCount")) containedMachineCount = tag.getInt("containedMachineCount");
@@ -604,6 +622,7 @@ public final class CoreModelRoles {
             portOriginManager.deserialize(tag);
             if (tag.contains("subGraph")) subGraph = CoreModelGraph.deserializeNBT(tag.getCompound("subGraph"));
         }
+
         @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) {
             if (owner == null) return CalcSnapshot.EMPTY;
             boolean op = isOperational(graph);
@@ -612,6 +631,7 @@ public final class CoreModelRoles {
             double totPower = op ? getTotalPower() : 0.0;
             return workingSnapshot(graph, op, cps, eff, getSingleMachinePower(), totPower, getEffectiveDurationSeconds(), 1, energyType);
         }
+
         @Override public SubPage copy(Set<CoreModelGraph> visitedGraphs, int depth) {
             SubPage cp = new SubPage(subPageId);
             cp.containedMachineCount = containedMachineCount;

@@ -548,10 +548,12 @@ public class ClientDialog {
         }
 
         @Override public boolean isVisible() { return visible; }
+
         @Override public void close() {
             visible = false;
             menu.open = false;
         }
+
         @Override public void renderModal(ModalContext context) {
             if (!visible) return;
             boolean busy = menu.open;
@@ -559,6 +561,7 @@ public class ClientDialog {
             if (kit.tooltip != null) ClientRenderTooltips.Board.renderComponentTooltip(kit.g, kit.font, kit.tooltip, kit.mouseX, kit.mouseY);
             menu.render(kit.g, kit.font, context.mouseX(), context.mouseY());
         }
+
         protected abstract void draw(Kit k, int x, int y);
 
         /** The frame with its title and close button. */
@@ -581,12 +584,15 @@ public class ClientDialog {
         @Override public GuiEventListener getFocusedWidget() { return kit.focused(); }
         /** Clicks go to the menu or the parts drawn; any click inside the pop-up is swallowed. */
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h)); }
+
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!menu.open) kit.scroll(mouseX, mouseY, delta);
             return true;
         }
+
         @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return kit.drag(mouseY); }
         @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 if (menu.open) menu.open = false;
@@ -594,6 +600,7 @@ public class ClientDialog {
             } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { enter(); } else if (kit.focused() != null) { kit.focused().keyPressed(keyCode, scanCode, modifiers); }
             return true;
         }
+
         @Override public boolean charTyped(char codePoint, int modifiers) { return kit.focused() != null && kit.focused().charTyped(codePoint, modifiers); }
     }
 
@@ -616,7 +623,9 @@ public class ClientDialog {
             close();
             action.run();
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, title);
             k.g.renderOutline(x, y, w, h, Theme.PROBLEM);

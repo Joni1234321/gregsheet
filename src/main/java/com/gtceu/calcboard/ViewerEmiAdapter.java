@@ -31,6 +31,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
     @Override public void runWhenReady(Runnable callback) { ViewerEmi.Lifecycle.runWhenEmiReady(callback); }
+
     private static List<EmiRecipe> bakedRecipes() {
         if (!ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) return List.of();
         EmiRecipeManager rm = EmiApi.getRecipeManager();
@@ -46,6 +47,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             return new CoreModelRecipe.Fingerprint(getViewerId(), recipes.size(), hash);
         } catch (Throwable t) { return CoreModelRecipe.Fingerprint.EMPTY; }
     }
+
     @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
         try {
             List<EmiRecipe> recipes = bakedRecipes();
@@ -59,13 +61,16 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             return list;
         } catch (Throwable t) { return Collections.emptyList(); }
     }
+
     @Override public CoreModelNode convertToNode(Object viewerRecipe) {
         if (viewerRecipe instanceof EmiRecipe er) return ViewerEmi.Converter.convert(er);
         if (viewerRecipe instanceof CoreModelNode rn) return rn.copy();
         return null;
     }
+
     @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return display(ingredient, true); }
     @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return display(ingredient, false); }
+
     private static boolean display(CoreModelRecipe.Stack ingredient, boolean recipes) {
         if (ingredient == null) return false;
         try {
@@ -98,7 +103,9 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         } catch (Throwable ignored) {}
         return ids;
     }
+
     @Override public boolean isFavorite(Object viewerRecipe) { return viewerRecipe instanceof EmiRecipe er && er.getId() != null && getFavoriteRecipeIds().contains(er.getId()); }
+
     @Override public void toggleFavorite(Object viewerRecipe) {
         if (!(viewerRecipe instanceof EmiRecipe recipe)) return;
         try {
@@ -117,6 +124,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             ClientSearch.Cache.notifyFavoritesChanged();
         } catch (Throwable ignored) {}
     }
+
     @Override public boolean handleHoveredIngredientClick(Object hoveredIngredient, EditBox searchBox) {
         if (!(hoveredIngredient instanceof EmiIngredient ing) || ing.isEmpty() || ing.getEmiStacks().isEmpty()) return false;
         if (searchBox != null) {
@@ -125,12 +133,14 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         }
         return true;
     }
+
     @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
         if (!(hoveredIngredient instanceof EmiIngredient ing) || ing.isEmpty()) return false;
         if (isRecipes) EmiApi.displayRecipes(ing);
         else EmiApi.displayUses(ing);
         return true;
     }
+
     @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         if (viewerRecipe instanceof EmiRecipe r) {
             List<EmiStack> inputs = r.getInputs().stream().filter(in -> !in.isEmpty() && !in.getEmiStacks().isEmpty()).map(in -> in.getEmiStacks().get(0)).toList();
@@ -139,7 +149,9 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         if (viewerRecipe instanceof CoreModelNode rn) { return Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName); }
         return 58;
     }
+
     @Override public boolean isBoMGoalRegistrationSupported() { return true; }
+
     /** Sets the parts list as EMI's craft goal, resolving each part to its first known recipe. */
     @Override
     @SuppressWarnings("deprecation")

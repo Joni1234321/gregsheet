@@ -78,10 +78,12 @@ public final class Compat {
         @Override public boolean handlesNode(CoreModelNode node) { return true; }
         @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.NONE; }
         @Override public double computeSingleMachinePower(CoreModelNode node) { return 0.0; }
+
         @Override public boolean handlesCategory(ResourceLocation categoryId) {
             if (categoryId == null) return false;
             return categoryId.getNamespace().toLowerCase(Locale.ROOT).equals("minecraft") || VANILLA_CATEGORIES.contains(categoryId.getPath().toLowerCase(Locale.ROOT));
         }
+
         @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
         @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) { return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString(); }
         @Override public List<Component> buildEnergyTooltip(CoreModelNode node) { return List.of(Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()), Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))); }
@@ -91,8 +93,8 @@ public final class Compat {
     public abstract static class KineticAdapter implements CoreMods.Adapter {
         private static final Set<String> FAN_PROCESSING_PATHS = Set.of("splashing", "washing", "haunting", "smoking", "blasting");
         private static final Set<String> FAN_ICON_PATHS = Set.of("encased_fan", "fan");
-
         @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
+
         public static boolean isFanProcessingRecipe(CoreModelNode node) {
             if (node == null) return false;
             ResourceLocation catId = node.getRecipeCategoryId();
@@ -103,6 +105,7 @@ public final class Compat {
         @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.KINETIC_SU; }
         @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
         @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
+
         @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
             int rpm = node.getRpm();
             double baseDuration = node.getBaseDurationTicks();
@@ -122,10 +125,12 @@ public final class Compat {
             }
             return new CoreModelTypes.Overclock.OverclockResult(durationTicks, effectivePower, batchesPerTick, 0);
         }
+
         @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
             if (node == null) return "";
             return String.format(Locale.ROOT, node.isGenerator() ? "§6+%,.0f SU" : "§e%,.0f SU", node.getEffectiveTotalEUt());
         }
+
         @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
             List<Component> lines = new ArrayList<>();
             if (node == null) return lines;

@@ -36,6 +36,7 @@ public final class ClientTutorialUi {
             h = Math.min(maxH, screen.height - 24);
             super.renderModal(context);
         }
+
         @Override protected int x() { return (screen.width - w) / 2; }
         @Override protected int y() { return (screen.height - h) / 2; }
     }
@@ -145,8 +146,8 @@ public final class ClientTutorialUi {
         }
 
         public void openForCreateNewPage() { openForSwitch(-1); }
-
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.exit_dialog.title"));
             wrapped(k, Component.literal(text("gui.gtcalcboard.tutorial.exit_dialog.desc").replace("\\n", "\n")), x + 12, y + 28, w - 24, 11, 4, Theme.MUTED);
@@ -154,6 +155,7 @@ public final class ClientTutorialUi {
             k.button(text("gui.gtcalcboard.tutorial.exit_dialog.cancel"), x + 12, btnY, btnW, 20, this::close);
             k.button(text("gui.gtcalcboard.tutorial.exit_dialog.confirm"), x + w - btnW - 12, btnY, btnW, 20, Kit.Style.DANGER, this::exitAndSwitch);
         }
+
         private void exitAndSwitch() {
             ClientTutorial.INSTANCE.stopTutorial();
             CoreStoragePages pages = CoreStorage.getInstance().pageManager;
@@ -244,6 +246,7 @@ public final class ClientTutorialUi {
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, "? " + text("gui.gtcalcboard.guide.modal_title"));
             k.closeBox(x + w - 18, y + 3, this::close);
@@ -295,11 +298,13 @@ public final class ClientTutorialUi {
             }
             k.g.disableScissor();
         }
+
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!ClientDialog.inside(mouseX, mouseY, x() + SIDEBAR_WIDTH + 18, y() + 32, w - SIDEBAR_WIDTH - 28, h - 40)) return false;
             scrollOffset = Math.max(0, Math.min(300, scrollOffset - (int) (delta * 20)));
             return true;
         }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             int count = GuideCategory.values().length;
             switch (keyCode) {

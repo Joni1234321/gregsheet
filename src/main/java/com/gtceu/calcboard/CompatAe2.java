@@ -412,6 +412,7 @@ public final class CompatAe2 {
         }
 
         @Override public ItemStack outputIcon() { return outputIcon.copy(); }
+
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
             tag.putString("key", key);
@@ -444,6 +445,7 @@ public final class CompatAe2 {
             });
             CoreStorage.getInstance().registerStorageExtension("ae2Bindings", new CoreStorage.Extension() {
                 @Override public void onReset() { clear(); }
+
                 @Override public CompoundTag serialize() {
                     CompoundTag tag = new CompoundTag();
                     ListTag list = new ListTag();
@@ -451,6 +453,7 @@ public final class CompatAe2 {
                     tag.put("bindings", list);
                     return tag;
                 }
+
                 @Override public void deserialize(CompoundTag tag) {
                     clear();
                     if (tag == null || !tag.contains("bindings", Tag.TAG_LIST)) return;

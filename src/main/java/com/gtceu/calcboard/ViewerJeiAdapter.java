@@ -38,6 +38,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     @Override public String getViewerId() { return "jei"; }
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return jeiRuntime != null; }
+
     @Override public void runWhenReady(Runnable callback) {
         if (callback == null) return;
         synchronized (READY_CALLBACKS) {
@@ -48,6 +49,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         }
         callback.run();
     }
+
     /** Recipe count, and a hash of the category ids. */
     @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
         IJeiRuntime runtime = jeiRuntime;
@@ -68,6 +70,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             return new CoreModelRecipe.Fingerprint(getViewerId(), totalCount, hash);
         } catch (Throwable t) { return CoreModelRecipe.Fingerprint.EMPTY; }
     }
+
     @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) return Collections.emptyList();
@@ -94,13 +97,16 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         } catch (Throwable t) { CalcBoard.LOGGER.error("Failed to collect searchable recipes from JEI", t); }
         return list;
     }
+
     @Override public CoreModelNode convertToNode(Object viewerRecipe) {
         if (viewerRecipe instanceof CoreModelNode rn) return rn.copy();
         if (viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJei.Converter.convert(wrapper);
         return null;
     }
+
     @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.OUTPUT); }
     @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.INPUT); }
+
     /** Opens JEI on the recipes making (OUTPUT) or using (INPUT) the stack. */
     private static boolean showFocus(CoreModelRecipe.Stack ingredient, RecipeIngredientRole role) {
         IJeiRuntime runtime = jeiRuntime;
@@ -124,14 +130,17 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
 
     /** JEI has no recipe favourites of its own; these live only for the session. */
     @Override public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.unmodifiableSet(FAVORITE_RECIPES); }
+
     @Override public boolean isFavorite(Object viewerRecipe) {
         ResourceLocation id = recipeId(viewerRecipe);
         return id != null && FAVORITE_RECIPES.contains(id);
     }
+
     @Override public void toggleFavorite(Object viewerRecipe) {
         ResourceLocation id = recipeId(viewerRecipe);
         if (id != null && !FAVORITE_RECIPES.remove(id)) FAVORITE_RECIPES.add(id);
     }
+
     private static ResourceLocation recipeId(Object viewerRecipe) {
         if (viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper) return wrapper.getRecipeId();
         if (viewerRecipe instanceof CoreModelNode rn) return rn.getRecipeCategoryId();
@@ -142,17 +151,21 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         if (!(hoveredIngredient instanceof CoreModelRecipe.Stack is)) return false;
         return isRecipes ? displayRecipes(is) : displayUses(is);
     }
+
     @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         CoreModelNode rn = viewerRecipe instanceof CoreModelNode r ? r : viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper ? ViewerJei.Converter.convert(wrapper) : null;
         return rn != null ? Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58;
     }
+
     @Override public boolean isBoMGoalRegistrationSupported() { return ViewerJei.PlusPlus.isJeiPlusPlusLoaded() || ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime); }
+
     @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {
         if (summary == null) return;
         boolean success = ViewerJei.PlusPlus.isJeiPlusPlusLoaded() ? ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary) : ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary);
         Minecraft mc = Minecraft.getInstance();
         if (success && mc.player != null) { mc.player.displayClientMessage(Component.translatable("message.gtcalcboard.bom_registered_jei", summary.totalUniqueItemTypes()), true); }
     }
+
     /** Whether JEI's ingredient search or bookmark panel has the keyboard (methods looked up once, by name). */
     @Override public boolean isSearchFieldFocused() {
         IJeiRuntime runtime = jeiRuntime;
@@ -177,6 +190,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             return isTrue(ingredientHasKeyboardFocusMethod, overlay) || isTrue(ingredientIsFilterFocusedMethod, overlay) || isTrue(bookmarkHasKeyboardFocusMethod, bookmarkOverlay);
         } catch (Throwable ignored) { return false; }
     }
+
     private static boolean isTrue(Method m, Object target) throws ReflectiveOperationException { return m != null && target != null && Boolean.TRUE.equals(m.invoke(target)); }
 
     private static Method publicMethod(Class<?> clazz, String name) {

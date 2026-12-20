@@ -83,6 +83,7 @@ public final class ClientDialogEdit {
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             editorFrame(k, x, y, w, h, selectedColor, "gui.gtcalcboard.frame_edit_title");
             k.text(text("gui.gtcalcboard.frame_label_title"), x + 16, y + 31, Theme.MUTED);
@@ -91,21 +92,25 @@ public final class ClientDialogEdit {
             field(titleInput, k, x + 16, y + 42, w - 32);
             saveCancel(k, x + w, y + h - 26, this::commitSave, this::close);
         }
+
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (titleInput.mouseClicked(mouseX, mouseY, button)) titleInput.setFocused(true);
             else return super.mouseClicked(mouseX, mouseY, button);
             return true;
         }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
             else if (isEnter(keyCode)) commitSave();
             else if (titleInput.isFocused()) titleInput.keyPressed(keyCode, scanCode, modifiers);
             return true;
         }
+
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (titleInput.isFocused()) titleInput.charTyped(codePoint, modifiers);
             return true;
         }
+
         private void commitSave() {
             String newTitle = titleInput.getValue().trim();
             if (newTitle.isEmpty()) newTitle = initialTitle;
@@ -144,6 +149,7 @@ public final class ClientDialogEdit {
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             editorFrame(k, x, y, w, h, selectedColor, "gui.gtcalcboard.note_edit_title");
             k.text(text("gui.gtcalcboard.note_label_title"), x + 16, y + 31, Theme.MUTED);
@@ -154,22 +160,27 @@ public final class ClientDialogEdit {
             place(contentInput, k, x + 16, y + 82);
             saveCancel(k, x + w, y + h - 28, this::commitSave, this::close);
         }
+
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (titleInput.mouseClicked(mouseX, mouseY, button)) focus(titleInput, contentInput);
             else if (contentInput.mouseClicked(mouseX, mouseY, button)) focus(contentInput, titleInput);
             else return super.mouseClicked(mouseX, mouseY, button);
             return true;
         }
+
         @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return contentInput.mouseReleased(mouseX, mouseY, button); }
         @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return contentInput.mouseDragged(mouseX, mouseY, button, dragX, dragY); }
+
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             contentInput.mouseScrolled(mouseX, mouseY, delta);
             return true;
         }
+
         @Override public void tick() {
             titleInput.tick();
             contentInput.tick();
         }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             // In the text itself Enter makes a new line, so there Ctrl+Enter saves.
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
@@ -180,11 +191,13 @@ public final class ClientDialogEdit {
             } else if (contentInput.isFocused()) contentInput.keyPressed(keyCode, scanCode, modifiers);
             return true;
         }
+
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (titleInput.isFocused()) titleInput.charTyped(codePoint, modifiers);
             else if (contentInput.isFocused()) contentInput.charTyped(codePoint, modifiers);
             return true;
         }
+
         private void commitSave() {
             String newTitle = titleInput.getValue().trim();
             if (newTitle.isEmpty()) newTitle = initialTitle;
@@ -236,6 +249,7 @@ public final class ClientDialogEdit {
         }
 
         @Override public void tick() { if (loading) loadWhenReady(); }
+
         private void loadWhenReady() {
             if (ClientSearch.Cache.GLOBAL_CACHED) {
                 loading = false;
@@ -260,6 +274,7 @@ public final class ClientDialogEdit {
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.swap_ore.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
@@ -297,6 +312,7 @@ public final class ClientDialogEdit {
             }
             k.text(text("gui.gtcalcboard.swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT);
         }
+
         /** The line's outputs after the swap as icons, with their names and rates on hover. */
         private void drawOutputs(Kit k, Preview preview, int x, int rowY, int right) {
             if (preview == null) {
@@ -340,6 +356,7 @@ public final class ClientDialogEdit {
             scrollTo(scroll - (int) Math.signum(delta));
             return true;
         }
+
         private void scrollTo(int row) { scroll = Math.max(0, Math.min(Math.max(0, results.size() - VISIBLE_ROWS), row)); }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -356,10 +373,12 @@ public final class ClientDialogEdit {
             }
             return true;
         }
+
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (searchBox.charTyped(codePoint, modifiers)) updateResults();
             return true;
         }
+
         private void moveSelection(int step) {
             if (results.isEmpty()) return;
             selectedIndex = Math.floorMod(selectedIndex + step, results.size());
@@ -398,6 +417,7 @@ public final class ClientDialogEdit {
             this.targetNode = null;
             this.rateEditBox = null;
         }
+
         private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack stack) {
             double singleCps = node.getEffectiveCyclesPerSecond() / Math.max(0.0001, node.getMachineCount());
             return stack.amount * stack.chance * singleCps;
@@ -425,7 +445,9 @@ public final class ClientDialogEdit {
             k.button(text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, this::apply);
             k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
         }
+
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)); }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!visible) return false;
             if (isEnter(keyCode)) {
@@ -438,7 +460,9 @@ public final class ClientDialogEdit {
             }
             return rateEditBox.keyPressed(keyCode, scanCode, modifiers);
         }
+
         @Override public boolean charTyped(char codePoint, int modifiers) { return visible && rateEditBox.charTyped(codePoint, modifiers); }
+
         private void apply() {
             OptionalDouble count = requiredCount(targetNode.outputs.get(outputIndex));
             if (count.isEmpty()) return;

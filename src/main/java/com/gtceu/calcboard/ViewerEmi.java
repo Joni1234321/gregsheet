@@ -48,6 +48,7 @@ public class ViewerEmi implements EmiPlugin {
         CoreCatalogAddon.Catalog.getInstance().markDirty();
         ClientSearch.Cache.clearGlobalCache();
     }
+
     /** Adds the recipe (or the multi-step cluster it starts) to the active page. */
     public static void addRecipeToBoard(EmiRecipe recipe) {
         if (recipe == null) return;
@@ -93,10 +94,12 @@ public class ViewerEmi implements EmiPlugin {
         @Override public boolean supportsRecipe(EmiRecipe recipe) { return recipe != null; }
         @Override public boolean alwaysDisplaySupport(EmiRecipe recipe) { return true; }
         @Override public boolean canCraft(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) { return true; }
+
         @Override public boolean craft(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) {
             addRecipeToBoard(recipe);
             return true;
         }
+
         @Override public List<ClientTooltipComponent> getTooltip(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) { return List.of(ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_title").getVisualOrderText()), ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_desc1").getVisualOrderText())); }
     }
 
@@ -297,10 +300,12 @@ public class ViewerEmi implements EmiPlugin {
 
         @Override public int getWidth() { return width; }
         @Override public int getHeight() { return height; }
+
         @Override public <T extends Widget> T add(T widget) {
             if (widget != null) widgets.add(widget);
             return widget;
         }
+
         public EmiIngredient getHoveredIngredient(int originX, int originY, int mouseX, int mouseY) {
             for (int i = widgets.size() - 1; i >= 0; i--) {
                 Bounds bounds = widgets.get(i).getBounds();
@@ -387,9 +392,11 @@ public class ViewerEmi implements EmiPlugin {
         @Override public List<EmiStack> getOutputs() { return outputs; }
         @Override public int getDisplayWidth() { return 160; }
         @Override public int getDisplayHeight() { return 120; }
+
         @Override public void addWidgets(WidgetHolder widgets) {
             for (int i = 0; i < inputs.size(); i++) { widgets.addSlot(inputs.get(i), (i % 8) * 18, (i / 8) * 18); }
         }
+
         @Override public boolean supportsRecipeTree() { return true; }
         @Override public boolean hideCraftable() { return false; }
         @Override public @Nullable Recipe<?> getBackingRecipe() { return null; }

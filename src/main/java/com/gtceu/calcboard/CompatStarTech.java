@@ -25,10 +25,12 @@ public class CompatStarTech extends CompatGregtech {
         if (CoreMods.PortProjection.class.equals(extensionClass)) return Optional.of(extensionClass.cast(Ports.INSTANCE));
         return super.getExtension(extensionClass);
     }
+
     @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) { return Ports.INSTANCE.projectInputPorts(node, baseSpec); }
     @Override public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) { return Ports.INSTANCE.projectOutputPorts(node, baseSpec); }
     @Override public String getModId() { return "start_core"; }
     @Override public int getPriority() { return 105; }
+
     @Override public boolean isLoaded() {
         try {
             ModList mods = ModList.get();
@@ -36,18 +38,23 @@ public class CompatStarTech extends CompatGregtech {
         } catch (Throwable ignored) {}
         return true;
     }
+
     @Override public boolean handlesCategory(ResourceLocation categoryId) { return Reflection.isStarTRecipeType(categoryId); }
+
     @Override public boolean handlesNode(CoreModelNode node) {
         if (node.getEnergyTypeOverride() == CoreModelTypes.Energy.KINETIC_SU) return false;
         return Reflection.isBacterialHarvester(node) || handlesCategory(node.getRecipeCategoryId()) || Reflection.isStarTMachine(node.getMachineIcon()) || Turbines.isStarTTurbine(node) || HellForge.isHellForge(node) || Threading.hasThreading(node);
     }
+
     @Override public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) { Crawler.discoverAddons(collector); }
+
     @Override public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon.category.equals(CoreCatalogAddon.Category.CUSTOM)) return true;
         if (HellForge.isHellForge(node) && addon.category.equals(CoreCatalogAddon.Category.COIL)) return false;
         if (Turbines.isStarTTrait(addon)) return Turbines.isCompatibleStarTTrait(node, addon);
         return super.isAddonCompatible(node, addon);
     }
+
     @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
         List<CoreCatalogAddon.Category> list = new ArrayList<>(super.getApplicableAddonCategories(node));
         if (HellForge.isHellForge(node)) list.remove(CoreCatalogAddon.Category.COIL);
@@ -56,6 +63,7 @@ public class CompatStarTech extends CompatGregtech {
         if (node.hasThreading() && !list.contains(CoreCatalogAddon.Category.THREADING)) list.add(CoreCatalogAddon.Category.THREADING);
         return list;
     }
+
     private static CoreModelTypes.ThreadingHelix helixOf(CoreCatalogAddon addon) { return addon.category.equals(CoreCatalogAddon.Category.THREADING) ? CoreModelTypes.ThreadingHelix.fromId(addon.id) : null; }
 
     /** How many of this helix the add-on stands for: its sample stack size, else the node's threading setup. */
@@ -70,12 +78,14 @@ public class CompatStarTech extends CompatGregtech {
         CoreModelTypes.ThreadingHelix helix = helixOf(addon);
         if (helix != null) Threading.getThreadingConfig(node).setHelixCount(helix, 0);
     }
+
     @Override public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
         CoreModelTypes.ThreadingHelix helix = helixOf(addon);
         if (helix == null) return super.formatAddonBadge(node, addon);
         int count = helixCount(node, addon, helix);
         return count > 1 ? count + "x " + helix.tier.name() : helix.tier.name();
     }
+
     @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isInstalled, List<Component> tooltip) {
         CoreModelTypes.ThreadingHelix helix = helixOf(addon);
         if (helix == null) {
@@ -86,10 +96,12 @@ public class CompatStarTech extends CompatGregtech {
         tooltip.add(Component.literal("§f" + helixCount(node, addon, helix) + "x ").append(helix.getDisplayName()));
         if (!addon.getDescription().isEmpty()) tooltip.add(Component.literal("§7" + addon.getDescription()));
     }
+
     @Override public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon.category.equals(CoreCatalogAddon.Category.THREADING)) return addon.getDescription();
         return super.formatAddonSubtitle(node, addon);
     }
+
     private static final String[] HELIX_STAT_KEYS = {"gen", "spd", "eff", "par", "thrd"};
 
     /** Rebuilds the node's THREADING add-ons (one per helix type) from its threading setup. */
@@ -117,6 +129,7 @@ public class CompatStarTech extends CompatGregtech {
 
     // ---- plasma turbine boosters (Supreme and Nyinsane turbines) ----
     @Override public boolean supportsBoosterControl(CoreModelNode node) { return Turbines.supportsBoost(node); }
+
     @Override public Component getBoosterDisplayComponent(CoreModelNode node) {
         if (!Turbines.supportsBoost(node)) return null;
         boolean npt = Plasma.getModel(node) == Plasma.NPT;
@@ -126,8 +139,10 @@ public class CompatStarTech extends CompatGregtech {
             default -> Component.translatable("gui.gtcalcboard.config.turbine_boost_none", npt ? "0.8x" : "0.9x");
         };
     }
+
     @Override public void cycleBooster(CoreModelNode node, int direction) { Turbines.cycleTurbineBoost(node, direction); }
     @Override public void syncBoosterInputs(CoreModelNode node) { Turbines.syncBoosterInputs(node); }
+
     @Override public void buildBoosterTooltip(CoreModelNode node, List<Component> tt) {
         if (!Turbines.supportsBoost(node)) return;
         boolean npt = Plasma.getModel(node) == Plasma.NPT;
@@ -150,6 +165,7 @@ public class CompatStarTech extends CompatGregtech {
             }
         }
     }
+
     @Override public void onMachineIconChanged(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
         super.onMachineIconChanged(node, oldIcon, newIcon);
         HellForge.ensureDefaultHeat(node);
@@ -158,6 +174,7 @@ public class CompatStarTech extends CompatGregtech {
         if (wasPlasmaTurbine && !isPlasmaTurbine) Turbines.removeBoosterInputs(node);
         else if (isPlasmaTurbine) Turbines.syncBoosterInputs(node);
     }
+
     @Override public boolean isThreadingAvailable(CoreModelNode node) { return Threading.isThreadingAvailable(node); }
     @Override public boolean hasThreading(CoreModelNode node) { return Threading.hasThreading(node); }
     @Override public void setThreadingActive(CoreModelNode node, boolean active) { Threading.setThreadingActive(node, active); }
@@ -167,12 +184,15 @@ public class CompatStarTech extends CompatGregtech {
         if (isBoosterInput(node, stack, isInput)) { return node.role.isOperational(null) ? Turbines.getBoosterRatePerSec(node, stack.id) * node.getMachineCount() : 0.0; }
         return super.computeEffectiveIngredientRate(node, stack, isInput, defaultRate);
     }
+
     @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         if (isBoosterInput(node, stack, isInput)) return node.role.isOperational(null) ? Turbines.getBoosterRatePerSec(node, stack.id) : 0.0;
         return super.computeSingleMachineIngredientRate(node, stack, isInput, defaultRate);
     }
+
     @Override public boolean canUseCoils(CoreModelNode node) { return !HellForge.isHellForge(node) && super.canUseCoils(node); }
     @Override public boolean isCoilMultiblock(ResourceLocation machineId) { return !HellForge.isHellForgeMachine(machineId) && super.isCoilMultiblock(machineId); }
+
     /** Finds Star Technology add-on items (parallel hatches, reflectors, maintenance hatches) and adds the built-in traits. */
     public static class Crawler {
         private static final Set<ResourceLocation> STAR_T_MAINTENANCE_IDS = Ids.of("start_core:sterile_cleaning_maintenance_hatch", "start_core:auto_maintenance_hatch", "start_core:cleaning_maintenance_hatch");
@@ -723,11 +743,13 @@ public class CompatStarTech extends CompatGregtech {
             int metabolism = Bacteria.getMetabolism(node);
             return project(baseSpec != null ? baseSpec.baseInputs() : null, node.inputs, s -> is(s, CoreModelRecipe.Stack.Type.ITEM, SUGAR_ID) ? s.withAmount(1 << metabolism) : is(s, CoreModelRecipe.Stack.Type.FLUID, BIOMASS_ID) ? s.withAmount(100 << metabolism) : s.copy());
         }
+
         @Override public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             if (!Reflection.isBacterialHarvester(node)) return CompatGregtech.Ports.INSTANCE.projectOutputPorts(node, baseSpec);
             int production = Bacteria.getProduction(node);
             return project(baseSpec != null ? baseSpec.baseOutputs() : null, node.outputs, s -> s.withAmount(s.amount / 5.0 * production));
         }
+
         private static List<CoreModelTypes.Ports.Projected> project(List<CoreModelRecipe.Stack> fromSpec, List<CoreModelRecipe.Stack> fromNode, UnaryOperator<CoreModelRecipe.Stack> scale) {
             List<CoreModelRecipe.Stack> source = fromSpec != null && !fromSpec.isEmpty() ? fromSpec : fromNode;
             return IntStream.range(0, source.size()).mapToObj(i -> CoreModelTypes.Ports.Projected.ofCore(scale.apply(source.get(i)), i)).toList();

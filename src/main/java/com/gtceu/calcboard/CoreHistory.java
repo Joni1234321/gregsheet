@@ -117,14 +117,17 @@ public class CoreHistory {
 
         abstract void put(CoreModelGraph graph);
         abstract void take(CoreModelGraph graph);
+
         @Override public void undo(CoreModelGraph graph) {
             if (adds) take(graph);
             else put(graph);
         }
+
         @Override public void redo(CoreModelGraph graph) {
             if (adds) put(graph);
             else take(graph);
         }
+
         @Override public String getDescription() { return description; }
     }
 
@@ -185,6 +188,7 @@ public class CoreHistory {
             for (CoreModelNode n : items) addMissing(graph, n);
             edges.forEach(graph::addConnection);
         }
+
         @Override void take(CoreModelGraph graph) {
             edges.forEach(graph::removeConnection);
             items.forEach(graph::removeNode);
@@ -206,6 +210,7 @@ public class CoreHistory {
             super.put(graph);
             for (CoreStoragePages.Page p : capturedSubPages) { if (CoreStorage.getInstance().pageManager.getPage(p.id).isEmpty()) CoreStorage.getInstance().pageManager.addPage(p); }
         }
+
         @Override void take(CoreModelGraph graph) {
             super.take(graph);
             capturedSubPages.forEach(CoreStorage.getInstance().pageManager::removePage);
@@ -261,6 +266,7 @@ public class CoreHistory {
     /** A new wire, optionally with the machine count Shift-drag balanced. */
     public record ConnectWire(ConnectionEdge edge, String scaledNodeId, Double oldMachineCount, Double newMachineCount) implements TwoWay {
         public ConnectWire(ConnectionEdge edge) { this(edge, null, null, null); }
+
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             if (redo) graph.addConnection(edge);
             else graph.removeConnection(edge);
@@ -268,6 +274,7 @@ public class CoreHistory {
             CoreModelNode node = scaledNodeId != null && count != null ? graph.findNodeById(scaledNodeId) : null;
             if (node != null) node.setMachineCount(count);
         }
+
         @Override public String getDescription() { return "Connect wire"; }
     }
 
@@ -312,6 +319,7 @@ public class CoreHistory {
 
     public static class ExpandModule extends ModuleSwap {
         public ExpandModule(CoreModelNode moduleNode, List<CoreModelNode> expandedNodes, List<ConnectionEdge> restoredEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> expandedFrames, List<CoreModelBox.Note> expandedNotes, CoreStoragePages.Page capturedSubPage) { super(moduleNode, expandedNodes, restoredEdges, moduleEdges, expandedFrames, expandedNotes, capturedSubPage); }
+
         @Override public void undo(CoreModelGraph graph) {
             innerNodes.forEach(graph::removeNode);
             innerEdges.forEach(graph::removeConnection);
@@ -321,21 +329,25 @@ public class CoreHistory {
             moduleEdges.forEach(graph::addConnection);
             restoreSubPage();
         }
+
         @Override public void redo(CoreModelGraph graph) {
             showInside(graph);
             String subPageId = subPageId();
             if (subPageId != null) CoreStorage.PageRegistry.removeModuleSubPage(subPageId);
         }
+
         @Override public String getDescription() { return "Expand Module into " + innerNodes.size() + " components"; }
     }
 
     public static class GroupModule extends ModuleSwap {
         public GroupModule(List<CoreModelNode> groupedNodes, CoreModelNode moduleNode, List<ConnectionEdge> originalEdges, List<ConnectionEdge> rewires) { super(moduleNode, groupedNodes, originalEdges, rewires, moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getFrames() : List.of(), moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getStickyNotes() : List.of(), null); }
+
         @Override public void undo(CoreModelGraph graph) {
             showInside(graph);
             String subPageId = subPageId();
             if (subPageId != null) CoreSolverModules.removeModuleSubPageSafely(subPageId);
         }
+
         @Override public void redo(CoreModelGraph graph) {
             innerNodes.forEach(graph::removeNode);
             addMissing(graph, moduleNode);
@@ -344,6 +356,7 @@ public class CoreHistory {
             notes.forEach(graph::removeStickyNote);
             restoreSubPage();
         }
+
         @Override public String getDescription() { return "Group " + innerNodes.size() + " components into Module"; }
     }
 
@@ -354,12 +367,14 @@ public class CoreHistory {
         }
 
         public FlipNodes(CoreModelNode node, boolean previousState, boolean newState) { this(Map.of(node.id, previousState), Map.of(node.id, newState)); }
+
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             (redo ? newStates : previousStates).forEach((id, flipped) -> {
                 CoreModelNode node = graph.findNodeById(id);
                 if (node != null) node.isFlipped = flipped;
             });
         }
+
         @Override public String getDescription() { return "Flip " + newStates.size() + " nodes horizontally"; }
     }
 
@@ -371,6 +386,7 @@ public class CoreHistory {
             frame.setTitle(redo ? newTitle : oldTitle);
             frame.color = redo ? newColor : oldColor;
         }
+
         @Override public String getDescription() { return "Modify Frame Properties"; }
     }
 
@@ -410,6 +426,7 @@ public class CoreHistory {
             });
             graph.invalidatePortStatsCache();
         }
+
         @Override public String getDescription() { return description; }
     }
 
@@ -450,6 +467,7 @@ public class CoreHistory {
             setter.set(graph, node, val);
             if (node.isCompoundNode()) graph.syncCompoundParameters(node);
         }
+
         @Override public String getDescription() { return "Modify " + label; }
     }
 
@@ -498,6 +516,7 @@ public class CoreHistory {
             frame.setWidth(redo ? newW : oldW);
             frame.setHeight(redo ? newH : oldH);
         }
+
         @Override public String getDescription() { return description; }
     }
 
@@ -508,6 +527,7 @@ public class CoreHistory {
             note.setWidth(redo ? newW : oldW);
             note.setHeight(redo ? newH : oldH);
         }
+
         @Override public String getDescription() { return description; }
     }
 
@@ -553,6 +573,7 @@ public class CoreHistory {
             node.role.markDirty();
             if (node.isCompoundNode()) graph.syncCompoundParameters(node);
         }
+
         @Override public String getDescription() { return "Switch machine icon to " + (after.icon() != null ? after.icon().getPath() : "none"); }
     }
 
@@ -624,6 +645,7 @@ public class CoreHistory {
             graph.addConnections(redo ? edgesAfter : edgesBefore);
             graph.invalidatePortStatsCache();
         }
+
         @Override public String getDescription() { return "Swap ore in module"; }
     }
 

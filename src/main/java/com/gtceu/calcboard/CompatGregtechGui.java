@@ -18,6 +18,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 @OnlyIn(Dist.CLIENT)
 public class CompatGregtechGui implements CompatGui.Handler {
     @Override public String getModId() { return "gtceu"; }
+
     @Override public void drawHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) turbineHeader(d, k, node, x, y, w);
         else if (CompatGregtechCombustion.isCombustionEngine(node)) combustionHeader(d, k, node, x, y, w);
@@ -31,6 +32,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             controllerRow(d, k, node, x, y + 18, w, 16);
         }
     }
+
     private static boolean has(String s, String... parts) { return Stream.of(parts).anyMatch(s::contains); }
 
     private static boolean isCoilMultiblock(CoreModelNode node) {

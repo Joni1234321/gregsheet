@@ -140,10 +140,12 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         CompatGui.InventoryProfiles.ensureIntegrationHintInstalled();
         CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})", storage.pageManager.getActivePage() != null ? storage.pageManager.getActivePage().name : "Main", getGraph().getNodes().size(), getGraph().getConnections().size());
     }
+
     @Override public void removed() {
         dialogManager.destroy();
         if (!this.returningToPreviousScreen) { super.removed(); }
     }
+
     public void clearForeignWidgets() { this.clearWidgets(); }
 
     public void rebuildWidgets() {
@@ -183,6 +185,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         dock.tick();
         if (++nudgeScanTicks % 20 == 0) { ClientTutorial.Nudges.INSTANCE.checkTriggers(CoreStorage.getInstance().pageManager.getActivePage()); }
     }
+
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         boolean showDebug = CoreStorage.getInstance().isShowDebugInfo();
         ClientGui.Profiler profiler = ClientGui.Profiler.INSTANCE;
@@ -222,6 +225,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
         graphics.pose().popPose();
     }
+
     private void renderWidgetLayer(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         pageTabBar.render(graphics, mouseX, mouseY, partialTicks);
         updateGraphSummaryIfDirty();
@@ -302,12 +306,14 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (nodeInspectorPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button) || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button)) { return true; }
         return super.mouseClicked(mouseX, mouseY, button);
     }
+
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
         if (dialogManager.handleMouseReleased(vx, vy, button) || dock.mouseReleased(vx, vy, button) || pageTabBar.mouseReleased(vx, vy, button) || toolbarWidget.mouseReleased(vx, vy, button) || canvasHandler.mouseReleased(vx, vy, button)) { return true; }
         return super.mouseReleased(mouseX, mouseY, button);
     }
+
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
@@ -320,6 +326,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
+
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
@@ -331,14 +338,17 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (canvasHandler.ctx.wires.handleWireScroll(canvasMouseX, canvasMouseY, delta, this) || canvasHandler.mouseScrolled(vx, vy, delta)) { return true; }
         return super.mouseScrolled(mouseX, mouseY, delta);
     }
+
     @Override public boolean charTyped(char codePoint, int modifiers) {
         if (ClientGuiHotkeys.Keybinds.handleCharTyped(this, codePoint, modifiers)) return true;
         return super.charTyped(codePoint, modifiers);
     }
+
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (ClientGuiHotkeys.Keybinds.handleKeyPressed(this, keyCode, scanCode, modifiers, (int) lastMouseX, (int) lastMouseY)) return true;
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
+
     public GuiEventListener getActiveFocusedWidget() {
         GuiEventListener w = dialogManager.getActiveFocusedWidget();
         if (w != null) return w;
@@ -353,12 +363,14 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         GuiEventListener active = getActiveFocusedWidget();
         return active != null ? active : super.getFocused();
     }
+
     @Override public List<? extends GuiEventListener> children() {
         List<GuiEventListener> all = new ArrayList<>(super.children());
         GuiEventListener active = getActiveFocusedWidget();
         if (active != null && !all.contains(active)) { all.add(active); }
         return all;
     }
+
     public double toCanvasX(double screenX) { return (screenX - panX) / zoom; }
     public double toCanvasY(double screenY) { return (screenY - panY) / zoom; }
     public double toScreenX(double canvasX) { return canvasX * zoom + panX; }
@@ -686,5 +698,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             this.minecraft.setScreen(prev);
         } else if (this.minecraft != null) { super.onClose(); }
     }
+
     @Override public boolean isPauseScreen() { return CoreStorage.getInstance().isPauseGameInSingleplayer(); }
 }

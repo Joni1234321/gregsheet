@@ -259,8 +259,10 @@ public final class CoreCatalog {
         public static class Crawler {
         public static volatile CoreCatalog.LevelRecipes levelRecipeProvider = new CoreCatalog.LevelRecipes() {
             @Override public boolean isRecipeBakingComplete() { return true; }
+
             @Override public void collectClientRecipes(Consumer<ItemStack> collector) {
             }
+
             @Override public ItemStack getRecipeResultItem(Recipe<?> recipe) { return recipe != null ? recipe.getResultItem(RegistryAccess.EMPTY) : ItemStack.EMPTY; }
             @Override public String getSelectedLanguage() { return "en_us"; }
         };

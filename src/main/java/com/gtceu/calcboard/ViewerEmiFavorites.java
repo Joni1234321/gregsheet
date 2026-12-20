@@ -73,6 +73,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         draggingFlyoutRecipe = null;
         isDragging = false;
     }
+
     private void closeFlyout() {
         activeFlyoutFavorite = null;
         activeFlyoutRecipes = Collections.emptyList();
@@ -89,6 +90,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             return rm == null || rm.getRecipes().isEmpty();
         } catch (Throwable ignored) { return false; }
     }
+
     public static void clearCache() { FAVORITE_RECIPES_CACHE.clear(); }
 
     /** Hidden by the search filter settings. */
@@ -179,6 +181,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     }
 
     private static void playClick(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), pitch)); }
+
     // ---- Input ----
     /** Over the preview card: R / U look up the hovered ingredient, Space / Enter add the recipe. */
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -202,6 +205,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         return false;
     }
+
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int dockW = dockW();
         int dockY = dockY();
@@ -244,6 +248,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         } else { startDrag(fav, null, mouseX, mouseY); }
         return true;
     }
+
     private static int rowTop(int listY, int index, int rowHeight, double scrollY) { return (int) (listY + (index * rowHeight) - scrollY); }
 
     /** Index of the visible row under the mouse in a list of the given x and width, or -1. */
@@ -280,6 +285,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         return false;
     }
+
     /** Ends a drag: a dragged row lands where it was dropped; a click adds a recipe at the screen centre, or opens the flyout for a stack favourite. */
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0 && (scroll.dragging || subScroll.dragging)) {
@@ -299,6 +305,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         isDragging = false;
         return true;
     }
+
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         int dockY = dockY();
         int subX = subX();
@@ -312,6 +319,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         return false;
     }
+
     // ---- Drawing ----
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         Font font = Minecraft.getInstance().font;
@@ -350,6 +358,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         graphics.pose().popPose();
     }
+
     private void drawCenteredLines(GuiGraphics graphics, Font font, Component text, int y, int color) {
         for (FormattedCharSequence line : font.split(text, dockW() - 16)) {
             graphics.drawString(font, line, (dockW() - font.width(line)) / 2, y, color, false);
@@ -466,6 +475,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenW, screenH);
         return true;
     }
+
     private static void renderFavoriteIcon(GuiGraphics graphics, EmiFavorite fav, int x, int y) {
         if (fav.getRecipe() != null && !fav.getRecipe().getOutputs().isEmpty()) { fav.getRecipe().getOutputs().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON); } else if (!fav.getEmiStacks().isEmpty()) { fav.getEmiStacks().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON); } else { graphics.fill(x, y, x + 16, y + 16, ClientGui.Theme.INPUT); }
     }

@@ -103,6 +103,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         super.renderModal(covered ? new ModalContext(ctx.graphics(), ctx.screenWidth(), ctx.screenHeight(), -1000, -1000, ctx.partialTicks()) : ctx);
         if (covered) contributions.render(ctx.graphics(), ctx.screenWidth(), ctx.screenHeight(), ctx.mouseX(), ctx.mouseY());
     }
+
     @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, tr("all_pages.title"));
         k.tab(tr("all_pages.tab_totals"), x + 8, y + 24, 60, 16, tab == Tab.TOTALS, () -> showTab(Tab.TOTALS));
@@ -114,6 +115,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         else drawParts(k, mainX, top, mainW, bodyH);
         hint(k, tr(tab == Tab.TOTALS ? "all_pages.hint_totals" : "all_pages.hint_parts"));
     }
+
     /** The pages to include, with All and None under them. */
     private void drawPages(Kit k, int x, int y, int w, int h) {
         List<CoreStoragePages.Page> pages = pages();
@@ -342,11 +344,13 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     // ---------------------------------------------------------------- input
     @Override public boolean closesOnOutsideClick() { return true; }
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return contributions.visible ? contributions.mouseClicked(mouseX, mouseY, button, parent.width, parent.height) : super.mouseClicked(mouseX, mouseY, button); }
+
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!contributions.visible) return super.mouseScrolled(mouseX, mouseY, delta);
         contributions.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         return true;
     }
+
     /** The key of the open tab closes the pop-up; the other tab's key switches to it. */
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (contributions.visible) return contributions.keyPressed(keyCode, scanCode, modifiers);

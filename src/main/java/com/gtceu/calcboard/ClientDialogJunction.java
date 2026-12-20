@@ -118,6 +118,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         k.button(tr("cancel_btn"), x + w - 164, y + h - 24, 75, 18, this::close);
         k.button(tr("apply_btn"), x + w - 83, y + h - 24, 75, 18, ClientDialog.Kit.Style.PRIMARY, this::applyChanges);
     }
+
     private void drawSupplyTab(ClientDialog.Kit k, int x, int y) {
         CoreModelTypes.Supply[] modes = CoreModelTypes.Supply.values();
         for (int i = 0; i < modes.length; i++) {
@@ -347,6 +348,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(delta)));
         return scroll != old;
     }
+
     /** A click focuses the edit box under it and unfocuses the others; anything else goes to the parts drawn. */
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!visible) return false;
@@ -359,6 +361,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         if (hit != null) hit.mouseClicked(mouseX, mouseY, button);
         return hit != null || super.mouseClicked(mouseX, mouseY, button);
     }
+
     /** What the consumers on output 0 still need after their other suppliers. */
     private double downstreamDemand() {
         CoreModelGraph graph = parent.getGraph();
@@ -478,6 +481,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         else if (focused != null) focused.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
+
     @Override public boolean charTyped(char codePoint, int modifiers) {
         EditBox focused = focusedBox();
         return focused != null && focused.charTyped(codePoint, modifiers);

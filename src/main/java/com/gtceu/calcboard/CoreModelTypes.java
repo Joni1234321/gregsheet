@@ -462,8 +462,8 @@ public final class CoreModelTypes {
         /** Base Forge event for catalog lifecycle transitions (Recipes, Addons, Multiblock structures). */
         public abstract static class CatalogLifecycle extends Event {
             private static ListenerList LISTENER_LIST = new ListenerList();
-
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+
             /** Fired when global recipe search indexing and capability matrices are fully baked. */
             public static class RecipesReady extends CatalogLifecycle {
                 private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
@@ -504,8 +504,8 @@ public final class CoreModelTypes {
             public final CoreModelGraph graph;
             public Graph() { this(null); }
             public Graph(CoreModelGraph graph) { this.graph = graph; }
-
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+
             /** Fired before flow graph solving starts (AutoRatio BFS, bottleneck solving). */
             public static class PreSolve extends Graph {
                 private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
@@ -613,8 +613,8 @@ public final class CoreModelTypes {
             public final CoreModelNode node;
             public Node() { this(null); }
             public Node(CoreModelNode node) { this.node = node; }
-
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+
             /** Fired when a CoreModelNode is created or initialized from EMI/Search. */
             public static class Created extends Node {
                 private static ListenerList LISTENER_LIST = new ListenerList(Node.LISTENER_LIST);

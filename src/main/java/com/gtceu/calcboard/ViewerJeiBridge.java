@@ -15,6 +15,7 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
     @Override public String getViewerId() { return "jei"; }
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return ViewerJeiAdapter.jeiRuntime != null; }
+
     @Override public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
         IJeiRuntime runtime = isAvailable() ? ViewerJeiAdapter.jeiRuntime : null;
         if (runtime == null) return;
@@ -36,5 +37,6 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
             }
         } catch (Throwable ignored) {}
     }
+
     @Override public void invalidateTextCaches() { ViewerJei.Indexer.clearCaches(); }
 }

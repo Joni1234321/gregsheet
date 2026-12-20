@@ -210,6 +210,7 @@ public class CoreCatalogParts {
 
         public record BOMItemEntry(ResourceLocation itemId, String displayName, int totalAmount, int stackCount, int remainder, Category category, List<String> usedByMachines) {
             @Override public String displayName() { return Names.resolve(itemId, displayName); }
+
             public String formatStackCount() {
                 if (totalAmount <= 0) return "0";
                 if (stackCount > 0 && remainder > 0) return String.format(Locale.ROOT, "%d stacks + %d (%d)", stackCount, remainder, totalAmount);
