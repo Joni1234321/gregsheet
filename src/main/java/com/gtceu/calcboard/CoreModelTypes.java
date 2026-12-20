@@ -396,7 +396,6 @@ public final class CoreModelTypes {
         private final String translationKey;
         PipeMod(String translationKey) { this.translationKey = translationKey; }
         public String getDisplayName() { return Component.translatable(translationKey).getString(); }
-        public PipeMod next() { return nextOf(this); }
     }
     public static final class Ports {
         private Ports() {}

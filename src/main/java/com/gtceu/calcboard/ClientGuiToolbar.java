@@ -25,10 +25,12 @@ public class ClientGuiToolbar {
     private final List<Button> buttons = new ArrayList<>();
     private final List<MenuItem> menuItems = new ArrayList<>();
     public boolean menuOpen = false;
-    /** Which menu is open: the rate units, or More. */
-    private boolean rateMenu = false;
+    /** The dropdowns on the bar. */
+    private enum Menu { RATE, PIPES, MORE }
+    private Menu openMenu = Menu.MORE;
     private boolean fitInMenu = false;
-    private int moreBtnX, moreBtnW, rateBtnX, rateBtnW;
+    /** Each dropdown button's x and width, by Menu. */
+    private final int[] menuBtnX = new int[3], menuBtnW = new int[3];
     private int menuX, menuW, menuH, menuScroll;
     private int tbX, tbY, tbW, tbH = 18;
     public ClientGuiToolbar(ClientGuiScreen screen) {
@@ -63,18 +65,23 @@ public class ClientGuiToolbar {
             x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard);
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, this.actionHandler::performDefaultAutoRatio);
             if (!fitInMenu) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
-            rateBtnX = x;
-            x = add(font, x, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit", menuOpen && rateMenu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(true));
-            rateBtnW = x - GAP - rateBtnX;
-            moreBtnX = x;
-            x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen && !rateMenu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(false));
-            moreBtnW = x - GAP - moreBtnX;
+            x = addMenu(font, x, Menu.RATE, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit");
+            CoreModelTypes.PipeMod pipes = CoreStorage.getInstance().getPipeMod();
+            x = addMenu(font, x, Menu.PIPES, text("gui.gtcalcboard.settings.pipes") + (pipes == CoreModelTypes.PipeMod.OFF ? "" : ": " + pipes.getDisplayName()) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes");
+            x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog);
+            x = addMenu(font, x, Menu.MORE, more, "gui.gtcalcboard.toolbar.more_tooltip");
             if (x <= rightStart) break;
         }
         int x = rightStart + 6;
         x = add(font, x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, screen.actionHandler::undo) - GAP + 2;
         x = add(font, x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, screen.actionHandler::redo) - GAP + 6;
         add(font, x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, screen::onClose);
+    }
+    private int addMenu(Font font, int x, Menu menu, String label, String tooltipKey) {
+        menuBtnX[menu.ordinal()] = x;
+        int end = add(font, x, label, tooltipKey, menuOpen && openMenu == menu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(menu));
+        menuBtnW[menu.ordinal()] = end - GAP - x;
+        return end;
     }
     private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) {
         int w = Math.max(18, font.width(label) + 10);
@@ -115,25 +122,37 @@ public class ClientGuiToolbar {
             }
         }
     }
-    /** Opens the rate menu or More, or closes it when it is already open. */
-    private void toggleMenu(boolean rate) {
-        menuOpen = !(menuOpen && rateMenu == rate);
-        rateMenu = rate;
+    /** Opens a dropdown, or closes it when it is already open. */
+    private void toggleMenu(Menu menu) {
+        menuOpen = !(menuOpen && openMenu == menu);
+        openMenu = menu;
         menuScroll = 0;
         if (menuOpen) buildMenu();
     }
-    private int anchorX() { return rateMenu ? rateBtnX : moreBtnX; }
+    private int anchorX() { return menuBtnX[openMenu.ordinal()]; }
     // ---------------------------------------------------------------- the menus
     private void buildMenu() {
         menuItems.clear();
-        if (rateMenu) {
-            CoreModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
-            for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) {
-                menuItems.add(new MenuItem(text(unit.translationKey), unit.suffix, null, () -> setTimeUnit(unit), false, unit == active));
+        switch (openMenu) {
+            case RATE -> {
+                CoreModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
+                for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) {
+                    menuItems.add(new MenuItem(text(unit.translationKey), unit.suffix, null, () -> setTimeUnit(unit), false, unit == active));
+                }
             }
-        } else { buildMoreMenu(); }
+            case PIPES -> {
+                CoreStorage storage = CoreStorage.getInstance();
+                for (CoreModelTypes.PipeMod mod : CoreModelTypes.PipeMod.values()) {
+                    menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + mod.name().toLowerCase(Locale.ROOT), () -> {
+                        storage.setPipeMod(mod);
+                        storage.saveForCurrentContext();
+                    }, false, mod == storage.getPipeMod()));
+                }
+            }
+            case MORE -> buildMoreMenu();
+        }
         Font font = Minecraft.getInstance().font;
-        menuW = rateMenu ? 0 : 160;
+        menuW = openMenu == Menu.MORE ? 160 : 0;
         for (MenuItem it : menuItems) {
             if (it.label() != null) { menuW = Math.max(menuW, font.width(it.label()) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20); }
         }
@@ -181,7 +200,6 @@ public class ClientGuiToolbar {
                     () -> screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS), false));
         }
         menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals", () -> screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS), false));
-        menuItems.add(new MenuItem(text("gui.gtcalcboard.settings.title"), null, null, screen.dialogManager::openSettingsDialog, false));
         menuItems.add(MenuItem.divider());
         menuItems.add(new MenuItem(text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
             if (screen.dialogManager.guideDialog != null) screen.dialogManager.guideDialog.open();
@@ -263,7 +281,7 @@ public class ClientGuiToolbar {
                 return true;
             }
             if (overMenu(mouseX, mouseY)) return true;
-            if (!isHovered(mouseX, mouseY, anchorX(), rateMenu ? rateBtnW : moreBtnW)) menuOpen = false;
+            if (!isHovered(mouseX, mouseY, anchorX(), menuBtnW[openMenu.ordinal()])) menuOpen = false;
         }
         for (Button b : buttons) {
             if (isHovered(mouseX, mouseY, b.x(), b.w())) {

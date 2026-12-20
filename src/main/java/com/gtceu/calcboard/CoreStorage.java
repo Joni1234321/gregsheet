@@ -98,7 +98,7 @@ public class CoreStorage {
     public CoreModelTypes.WireStyle getWireStyle() { return settings.wireStyle; }
     public void cycleWireStyle() { settings.wireStyle = settings.wireStyle.next(); }
     public CoreModelTypes.PipeMod getPipeMod() { return settings.pipeMod; }
-    public void cyclePipeMod() { settings.pipeMod = settings.pipeMod.next(); }
+    public void setPipeMod(CoreModelTypes.PipeMod mod) { settings.pipeMod = mod; }
     public boolean isGridSnapEnabled() { return settings.gridSnapEnabled; }
     public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled; }
     public int getGridSnapSize() { return settings.gridSnapSize; }
