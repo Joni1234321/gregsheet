@@ -203,7 +203,9 @@ object CoreCatalogParts {
         val STRUCTURES: MutableMap<ResourceLocation, StructureDef> = ConcurrentHashMap()
         val STRUCTURE_VARIANTS: MutableMap<ResourceLocation, List<StructureDef>> = ConcurrentHashMap()
         val NEGATIVE_CACHE: MutableSet<ResourceLocation> = ConcurrentHashMap.newKeySet()
-        @JvmField val load = CoreUtil.Once()
+        /** Made on first use: a live push leaves a new static field null. */
+        var loadOrNull: CoreUtil.Once? = null
+        @JvmStatic val load get() = loadOrNull ?: CoreUtil.Once().also { loadOrNull = it }
 
         fun clear() {
             STRUCTURES.clear()

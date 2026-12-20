@@ -33,7 +33,9 @@ object CoreCatalogMultiblocks {
     val DEFAULT_MULTIBLOCK_PARALLELS: MutableMap<ResourceLocation, Int> = ConcurrentHashMap()
     val COMBUSTION_GENERATOR = id("gtceu:combustion_generator")
     val STEAM_ORE_FACTORIES = setOfNotNull(id("gtceu:steam_ore_factory"), id("gtceu:bronze_steam_ore_factory"), id("gtceu:steel_steam_ore_factory"))
-    val load = CoreUtil.Once()
+    /** Made on first use: a live push leaves a new static field null. */
+    var loadOrNull: CoreUtil.Once? = null
+    val load get() = loadOrNull ?: CoreUtil.Once().also { loadOrNull = it }
 
     /** Adds the controller to the set and marks it as a multiblock. */
     fun addController(set: MutableSet<ResourceLocation>, controllerId: ResourceLocation) {
