@@ -5,7 +5,7 @@ import appeng.integration.modules.jeirei.EncodingHelper
 import appeng.menu.me.items.PatternEncodingTermMenu
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.*
-import com.gtceu.calcboard.client.ClientDialogMachine.line
+import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreUtil.ModCompat

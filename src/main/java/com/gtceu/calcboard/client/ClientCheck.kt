@@ -1,0 +1,484 @@
+package com.gtceu.calcboard.client
+import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelTypes.Build
+import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
+import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
+import com.gtceu.calcboard.core.CoreModelTypes.Side
+import com.gtceu.calcboard.core.CoreModelTypes.SteamMode
+import com.gtceu.calcboard.core.CoreModelTypes.Supply
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreModelTypes.Voltage
+import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
+import com.gtceu.calcboard.core.CoreUtil.fmt
+import com.gtceu.calcboard.core.CoreUtil.id
+import com.gtceu.calcboard.core.CoreUtil.lower
+import java.nio.file.*
+import java.util.UUID
+import java.util.concurrent.*
+import java.util.function.Supplier
+import net.minecraft.client.Minecraft
+import net.minecraft.client.Screenshot
+import net.minecraft.client.gui.screens.Screen
+import org.lwjgl.glfw.GLFW
+/**
+ * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
+ * Test boards go on a temporary page that is removed afterwards, and the screen and page the user had come back, so their own pages are never touched.
+ */
+object ClientCheck {
+    /** Card width, so the checks space their cards as wide as they are drawn. */
+    val W = CoreModelNode.DEFAULT_CARD_WIDTH.toDouble()
+
+    fun run(name: String, out: Path): String {
+        Files.createDirectories(out)
+        return when (name) {
+            "screenshot" -> "OK: " + picture(out, "screen")
+            "shared" -> shared(out)
+            "module" -> module(out)
+            "wires" -> wires(out)
+            "power" -> power(out)
+            "reasons" -> reasons(out)
+            "drag" -> drag(out)
+            "routing" -> routing(out)
+            "tasks" -> tasks(out)
+            "tiles" -> tiles(out)
+            "nonrecipe" -> nonrecipe(out)
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe"
+        }
+    }
+
+    /** Two LV Assemblers share a machine next to a Macerator: pictures before and on tag hover, and the Overview count. */
+    fun shared(out: Path): String {
+        val g = CoreModelGraph()
+        val a = machine(g, "gtceu:lv_assembler", "Circuit Board", 0.2, 0.0, 0.0, "gtceu:copper_plate", "gtceu:resistor")
+        val b = machine(g, "gtceu:lv_assembler", "Vacuum Tube", 0.3, 0.0, 140.0, "gtceu:glass_tube", "gtceu:vacuum_tube")
+        machine(g, "gtceu:lv_macerator", "Iron Dust", 0.4, W + 100, 60.0, "minecraft:iron_ingot", "gtceu:iron_dust")
+        val report = StringBuilder()
+        return onTempPage("Check: shared machine", g, report, { board ->
+            board.selectNode(a.id, Toggle.OFF)
+            board.selectNode(b.id, Toggle.ON)
+            board.actionHandler.shareSelection()
+            board.clearSelection()
+            board.actionHandler.fitToView()
+        }, {
+            report.append("Shared: A ${g.isShared(a)}, B ${g.isShared(b)}\n")
+            report.append("Tags: ${ClientRenderCard.sharedTagText(g, a)} / ${ClientRenderCard.sharedTagText(g, b)}\n")
+            val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(g)
+            report.append("Machines to build: ${summary.totalMachineCount} ${summary.machineBreakdown} (expected 2: one shared Assembler, one Macerator)\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "shared"))
+            pointAt(board, a.posX + 20, a.posY + a.displayHeight + 5)
+            Thread.sleep(500)
+            pictures.add(picture(out, "shared-hover"))
+        }
+    }
+
+    /** A wired Macerator and Ore Washer packed into a module: its name, its slots and a picture of the card. */
+    fun module(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 100, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        g.addConnection(mac.id, 0, wash.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: module", g, report, { board ->
+            board.selectNode(mac.id, Toggle.OFF)
+            board.selectNode(wash.id, Toggle.ON)
+            board.toolbarWidget.actionHandler.performGroupIntoModule()
+            board.clearSelection()
+            board.actionHandler.fitToView()
+        }, {
+            for (n in g.nodes) {
+                if (!n.isModule) continue
+                report.append("Module name: ${n.name} (expected Raw Iron → Purified Iron Ore or similar)\n")
+                report.append("Slots in: ${n.inputs.map { it.getDisplayName() }}, out: ${n.outputs.map { it.getDisplayName() }}\n")
+                report.append("Page: ${n.dedicatedSubPage?.name ?: "none"}\n")
+            }
+        }) { _, pictures -> pictures.add(picture(out, "module")) }
+    }
+
+    /** A Macerator into two Ore Washers: as drawn, after a card moves, in Right Angles with GT pipes, and on wire hover. */
+    fun wires(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 80.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val a = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 120, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        val b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 120, 160.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        g.addConnection(mac.id, 0, a.id, 0)
+        g.addConnection(mac.id, 0, b.id, 0)
+        val storage = CoreStorage.getInstance()
+        val style = storage.wireStyle
+        val pipes = storage.pipeMod
+        val report = StringBuilder()
+        return try {
+            onTempPage("Check: wires", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
+                pictures.add(picture(out, "wires"))
+                onGame { b.setPos(b.posX + 40, b.posY + 60) }
+                Thread.sleep(300)
+                pictures.add(picture(out, "wires-moved"))
+                onGame {
+                    while (storage.wireStyle != WireStyle.RIGHT_ANGLES) storage.cycleWireStyle()
+                    storage.pipeMod = PipeMod.GT
+                }
+                Thread.sleep(300)
+                pictures.add(picture(out, "wires-right-angles-pipes"))
+                val ends = get { ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[0])!! }
+                val mx = ((ends.x1 + ends.x2) / 2).toDouble()
+                val my = ((ends.y1 + ends.y2) / 2).toDouble()
+                pointAt(board, mx, my)
+                Thread.sleep(500)
+                pictures.add(picture(out, "wires-hover"))
+                report.append("Hovered wire found: ${get { board.wireRenderer.findHoveredWire(mx, my, 8.0) != null }} (expected true)\n")
+            }
+        } finally {
+            onGame {
+                while (storage.wireStyle != style) storage.cycleWireStyle()
+                storage.pipeMod = pipes
+            }
+        }
+    }
+
+    /** A Macerator wired to an Ore Washer with a Centrifuge in the way: the wire goes round it in each Wire Style, and runs straight again once the Centrifuge moves off. */
+    fun routing(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val middle = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 1.0, W + 80, -10.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
+        val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, 2 * W + 160, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        g.addConnection(mac.id, 0, wash.id, 0)
+        val storage = CoreStorage.getInstance()
+        val style = storage.wireStyle
+        val report = StringBuilder()
+        return try {
+            onTempPage("Check: routing", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
+                for (s in WireStyle.values()) {
+                    onGame { while (storage.wireStyle != s) storage.cycleWireStyle() }
+                    Thread.sleep(300)
+                    pictures.add(picture(out, "routing-${lower(s.name)}"))
+                    report.append("$s: ${get { wireAgainst(board, middle) }} (expected clear of the card, more than 2 points)\n")
+                }
+                onGame { middle.setPos(middle.posX, middle.posY + 220) }
+                Thread.sleep(300)
+                pictures.add(picture(out, "routing-moved"))
+                report.append("Centrifuge moved off: ${get { wireAgainst(board, middle) }} (expected the plain shape again)\n")
+            }
+        } finally {
+            onGame { while (storage.wireStyle != style) storage.cycleWireStyle() }
+        }
+    }
+
+    /** The first wire's point count on the board, and whether it runs through the card. */
+    fun wireAgainst(board: ClientGuiScreen, card: CoreModelNode): String {
+        val wire = board.wireRenderer.wires[0]
+        return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.getCardWidth().toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
+    }
+
+    /** A boiler's steam into three steam Macerators in a line and a turbine: the rail as placed, after Arrange, and the Overview's Power rows. */
+    fun power(out: Path): String {
+        val g = CoreModelGraph()
+        val boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1.0, 0.0, 0.0, "minecraft:coal", "gtceu:tiny_ash_dust")
+        boiler.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 16000.0))
+        val turbine = machine(g, "gtceu:lv_steam_turbine", "Steam Turbine", 2.0, 0.0, 420.0, "minecraft:stick", "minecraft:stick")
+        turbine.clearInputs()
+        turbine.clearOutputs()
+        turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 640.0))
+        turbine.setGenerator(PowerFlow.GENERATOR)
+        val takers = ArrayList<CoreModelNode>()
+        val steps = arrayOf("minecraft:raw_iron", "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore", "gtceu:iron_dust")
+        for (i in 0 until 3) {
+            val n = machine(g, "gtceu:lv_macerator", "Step ${i + 1}", (i + 1).toDouble(), W + 100 + (W + 80) * i, (120 + 70 * i).toDouble(), steps[i], steps[i + 1])
+            n.steamMode = SteamMode.HIGH_PRESSURE
+            n.syncProjectedPorts()
+            takers.add(n)
+            if (i > 0) g.addConnection(takers[i - 1].id, 0, n.id, 0)
+        }
+        machine(g, "gtceu:lv_assembler", "Electric", 4.0, W + 100, 460.0, "gtceu:copper_plate", "gtceu:resistor")
+        for (n in takers) { for (i in n.inputs.indices) if (n.isPowerInput(i)) g.addConnection(boiler.id, 1, n.id, i) }
+        g.addConnection(boiler.id, 1, turbine.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: power", g, report, { it.actionHandler.fitToView() }, {
+            report.append("Power wires: ${g.connections.count(g::isPowerWire)} (expected 4)\n")
+            for (row in CoreSolverSummary.powerRows(g)) report.append("Power row: ${row.node.name} ${row.flow} ${fmt("%.2f EU/t", row.eut)}${if (row.steam != null) fmt(" steam %.1f/s", row.steamRate) else ""}\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "power"))
+            onGame { board.actionHandler.arrangeBoard() }
+            Thread.sleep(600)
+            pictures.add(picture(out, "power-arranged"))
+        }
+    }
+
+    /** Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Problems. */
+    fun reasons(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 3.0, W + 80, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        g.addConnection(mac.id, 0, wash.id, 0)
+        val a = machine(g, "gtceu:lv_electrolyzer", "Loop A", 1.0, 0.0, 180.0, "gtceu:iron_dust", "minecraft:iron_ingot")
+        a.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
+        val b = machine(g, "gtceu:lv_macerator", "Loop B", 1.0, W + 80, 180.0, "minecraft:iron_ingot", "gtceu:iron_dust")
+        b.clearInputs()
+        b.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2.0))
+        val starved = machine(g, "gtceu:lv_centrifuge", "After the loop", 1.0, 2 * W + 160, 260.0, "gtceu:tiny_ash_dust", "gtceu:tiny_carbon_dust")
+        g.addConnection(a.id, 0, b.id, 0)
+        g.addConnection(b.id, 0, a.id, 0)
+        g.addConnection(a.id, 1, starved.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: reasons", g, report, { board ->
+            CoreSolverSummary.computeSummary(g, Toggle.ON)
+            board.actionHandler.fitToView()
+        }, {
+            for (n in listOf(mac, wash, a, b, starved)) report.append("${n.name}: ${CoreSolver.reason(g, n)?.let { "${it.kind} \"${it.text(n)}\"" } ?: "full speed"}\n")
+            report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "reasons"))
+            zoomFarOut(board)
+            pictures.add(picture(out, "reasons-far"))
+        }
+    }
+
+    /** A 3-pixel press moves nothing; an Assembler dragged onto a Macerator stops beside it (one undo step); a wire held from the Macerator lights the Ore Washer and snaps to its slot. */
+    fun drag(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, 2 * W + 140, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        val asm = machine(g, "gtceu:lv_assembler", "Circuit Board", 1.0, W + 70, 160.0, "gtceu:copper_plate", "gtceu:resistor")
+        val report = StringBuilder()
+        return onTempPage("Check: drag", g, report, { it.actionHandler.fitToView() }, {}) { board, pictures ->
+            val input = board.canvasHandler
+            // A plain part of the head row, right of the name, picks the card up.
+            val startX = asm.posX
+            val startY = asm.posY
+            val hx = asm.posX + W - 60
+            val hy = asm.posY + 6
+            onGame {
+                input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0)
+                input.mouseDragged(board.toScreenX(hx) + 3, board.toScreenY(hy), 0, 3.0, 0.0)
+                input.mouseReleased(board.toScreenX(hx) + 3, board.toScreenY(hy), 0)
+            }
+            report.append("3-pixel press moved the card: ${asm.posX != startX || asm.posY != startY} (expected false)\n")
+            Thread.sleep(700)
+            onGame { input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0) }
+            for (i in 1..12) {
+                val t = i / 12.0
+                val mx = hx + (mac.posX + 30 - startX) * t
+                val my = hy + (mac.posY + 10 - startY) * t
+                onGame { input.mouseDragged(board.toScreenX(mx), board.toScreenY(my), 0, 0.0, 0.0) }
+                Thread.sleep(40)
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "drag-held"))
+            onGame { input.mouseReleased(board.toScreenX(hx + mac.posX + 30 - startX), board.toScreenY(hy + mac.posY + 10 - startY), 0) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "drag-dropped"))
+            report.append("Dragged card moved: ${asm.posX != startX || asm.posY != startY}, lands on the Macerator: ${asm.posX < mac.posX + mac.getCardWidth() && mac.posX < asm.posX + asm.getCardWidth() && asm.posY < mac.posY + mac.displayHeight && mac.posY < asm.posY + asm.displayHeight} (expected true, false)\n")
+            onGame { CoreStorage.getInstance().pageManager.activePage.historyManager.undo(g) }
+            report.append("One undo puts it back: ${asm.posX == startX && asm.posY == startY} (expected true)\n")
+            onGame { board.actionHandler.fitToView() }
+            Thread.sleep(200)
+            val slot = get { board.findWidgetForNode(mac)!!.getLayoutBounds().findPort(Side.OUTPUT, 0)!!.slotBounds }
+            val into = get { board.findWidgetForNode(wash)!!.getLayoutBounds().findPort(Side.INPUT, 0)!!.slotBounds }
+            val sx = slot.x + 9.0
+            val sy = slot.y + 9.0
+            val ex = into.x - 6.0
+            val ey = into.y + 12.0
+            onGame { input.mouseClicked(board.toScreenX(sx), board.toScreenY(sy), 0) }
+            for (i in 1..8) {
+                val t = i / 8.0
+                val mx = sx + (ex - sx) * t
+                val my = sy + (ey - sy) * t
+                onGame { input.mouseDragged(board.toScreenX(mx), board.toScreenY(my), 0, 0.0, 0.0) }
+                Thread.sleep(30)
+            }
+            pointAt(board, ex, ey)
+            Thread.sleep(500)
+            pictures.add(picture(out, "wire-held"))
+            val wires = input.ctx.wires
+            report.append("Cards that take the wire: ${get { wires.takerCards.map { it.node.name } }} (expected [Purified Iron])\n")
+            report.append("Snaps to: ${get { wires.target(ex, ey)?.let { "${it.card.node.name} slot ${it.index}" } ?: "nothing" }} (expected Purified Iron slot 0)\n")
+            onGame { input.mouseReleased(board.toScreenX(ex), board.toScreenY(ey), 0) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "wire-dropped"))
+            report.append("Wires after the drop: ${g.connections.size} (expected 1, Macerator to Ore Washer)\n")
+        }
+    }
+
+    /** Two shared Centrifuges and a Macerator: a new task for one Centrifuge, the other added to it (one thing), and a new task for the Macerator; the Task board, the Centrifuge task's page, and the page after its thing is ticked (the task moves to Done). The tasks are removed afterwards. */
+    fun tasks(out: Path): String {
+        val g = CoreModelGraph()
+        val a = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 0.4, 0.0, 0.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
+        val b = machine(g, "gtceu:lv_centrifuge", "Glowstone", 0.3, 0.0, 160.0, "minecraft:glowstone_dust", "minecraft:redstone")
+        val mac = machine(g, "gtceu:lv_macerator", "Iron Dust", 2.5, W + 100, 60.0, "minecraft:iron_ingot", "gtceu:iron_dust")
+        val ids = setOf(a.id, b.id, mac.id)
+        val report = StringBuilder()
+        return try {
+            onTempPage("Check: tasks", g, report, { board ->
+                board.selectNode(a.id, Toggle.OFF)
+                board.selectNode(b.id, Toggle.ON)
+                board.actionHandler.shareSelection()
+                board.clearSelection()
+                ClientDialogTasks.addToTasks(null, a.machineDisplayName, listOf(a.id))
+                val centrifuge = CoreTasks.tasks.last()
+                ClientDialogTasks.addToTasks(centrifuge, b.machineDisplayName, listOf(b.id))
+                ClientDialogTasks.addToTasks(null, mac.machineDisplayName, listOf(mac.id))
+                CoreTasks.tasks.last().waitingOn.add(centrifuge.id)
+                board.dialogManager.openTasks()
+            }, {
+                for (t in CoreTasks.tasks) {
+                    if (t.things.none { th -> th.nodeIds.any(ids::contains) }) continue
+                    report.append("Task: ${t.title}, ${t.status}, ✓ ${CoreTasks.ticked(t)}/${t.things.size}")
+                    for (th in t.things) report.append(", ${CoreTasks.count(th)}× ${th.machine} (${th.nodeIds.size} machines)")
+                    report.append(if (CoreTasks.waiting(t)) ", waiting" else "").append('\n')
+                }
+                report.append("Expected: Build Centrifuge (1× Centrifuge, 2 machines, shared) and Build Macerator (3× Macerator, waiting), both TODO 0/1\n")
+            }) { board, pictures ->
+                pictures.add(picture(out, "tasks"))
+                val centrifuge = get { CoreTasks.tasks.first { t -> t.things.any { th -> th.nodeIds.contains(a.id) } } }
+                onGame { board.dialogManager.tasksDialog!!.openTask(centrifuge) }
+                Thread.sleep(300)
+                pictures.add(picture(out, "task-page"))
+                onGame { CoreTasks.tick(centrifuge, centrifuge.things[0]) }
+                Thread.sleep(300)
+                pictures.add(picture(out, "task-ticked"))
+                report.append("After the tick: ${centrifuge.status} (expected DONE)\n")
+            }
+        } finally {
+            onGame {
+                CoreTasks.tasks.filter { t -> t.things.any { th -> th.nodeIds.any(ids::contains) } }.forEach(CoreTasks::delete)
+                CoreStorage.getInstance().saveForCurrentContext()
+            }
+        }
+    }
+
+    /** An Assembler fed by a Macerator: a wired and an unwired input, an unwired and a voided output, and its power tile; close up and zoomed far out. */
+    fun tiles(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Copper Plate", 1.0, 0.0, 0.0, "minecraft:copper_ingot", "gtceu:copper_plate")
+        val asm = machine(g, "gtceu:lv_assembler", "Circuit Board", 1.0, W + 80, 0.0, "gtceu:copper_plate", "gtceu:basic_circuit_board")
+        asm.addInput(CoreModelRecipe.Stack.item(id("gtceu:resistor"), "gtceu:resistor", 2.0))
+        asm.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
+        asm.setOutputPortVoided(1, Toggle.ON)
+        g.addConnection(mac.id, 0, asm.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: tiles", g, report, { it.actionHandler.fitToView() }, { board ->
+            val b = board.findWidgetForNode(asm)!!.getLayoutBounds()
+            report.append("Assembler: ${b.cardBounds.width}x${b.cardBounds.height}, input tiles ${b.ports(Side.INPUT).size}, output tiles ${b.ports(Side.OUTPUT).size}, power tile ${!b.powerTileBounds.isEmpty} (expected 300 wide, 2, 2, true)\n")
+            val wire = ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[0])!!
+            report.append("Wire ends on the card edges: ${wire.x1.toDouble() == mac.posX + W && wire.x2.toDouble() == asm.posX} (expected true)\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "tiles"))
+            zoomFarOut(board)
+            pictures.add(picture(out, "tiles-far"))
+        }
+    }
+
+    /** A fixed supply of Raw Iron into two Macerators whose Crushed Iron goes to a fixed drain, with the Overview open: the tiles' sizes, their wires and the Overview's rows. */
+    fun nonrecipe(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val tileY = CoreModelNode.CARD_HEAD + CoreModelNode.TILE_H / 2.0 - CoreModelNode.SUPPLY_TILE_H / 2.0
+        val source = supplyTile(g, mac.inputs[0], Supply.FIXED_RATE, (-CoreModelNode.SUPPLY_TILE_W - 80).toDouble(), tileY)
+        val drain = supplyTile(g, mac.outputs[0], Supply.FIXED_DRAIN, W + 80, tileY)
+        g.addConnection(source.id, 0, mac.id, 0)
+        g.addConnection(mac.id, 0, drain.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: non-recipe tiles", g, report, { board ->
+            board.dock.show(ClientGuiDock.Tab.OVERVIEW)
+            board.actionHandler.fitToView()
+        }, { board ->
+            for (n in listOf(source, drain)) {
+                val b = board.findWidgetForNode(n)!!.getLayoutBounds()
+                report.append("${n.supplyMode} tile: ${b.cardBounds.width}x${b.cardBounds.height}, slots in ${b.ports(Side.INPUT).size}, out ${b.ports(Side.OUTPUT).size}, flow ${fmt("%.2f/s", CoreSolver.tileFlow(g, n))}\n")
+            }
+            report.append("Expected: both 112x30; the source has 1 output slot, the drain 1 input slot; both 0.40/s\n")
+            report.append("Wires on the tile edges: ${ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[0])!!.x1.toDouble() == source.posX + CoreModelNode.SUPPLY_TILE_W && ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[1])!!.x2.toDouble() == drain.posX} (expected true)\n")
+            val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(g)
+            report.append("Inputs: ${rows(summary.rawInputs)} (expected Raw Iron 0.40/s)\n")
+            report.append("Outputs: ${rows(summary.netOutputs)} (expected Crushed Iron Ore 0.40/s)\n")
+            report.append("Used inside: ${rows(summary.usedInside())} (expected none)\n")
+        }) { _, pictures -> pictures.add(picture(out, "nonrecipe")) }
+    }
+
+    /** A source or drain junction of one item at a fixed 0.4/s. */
+    fun supplyTile(g: CoreModelGraph, item: CoreModelRecipe.Stack, mode: Supply, x: Double, y: Double) = CoreModelNode.createJunction(x, y).also {
+        it.bindJunctionIngredient(item)
+        it.targetBatchAmount = 0.0
+        it.supplyMode = mode
+        if (mode == Supply.FIXED_RATE) { it.externalSupplyRate = 0.4 }
+        else { it.externalDrainRate = 0.4 }
+        g.addNode(it)
+    }
+
+    /** Overview rows as "Raw Iron 0.40/s". */
+    fun rows(rates: Map<CoreModelRecipe.Stack, Double>) = rates.map { (stack, rate) -> "${stack.getDisplayName()} ${fmt("%.2f/s", rate)}" }
+
+    // ---- Helpers ----
+    /** Zooms the board to 0.25 round the window's middle, where cards show only their machine and count. */
+    fun zoomFarOut(board: ClientGuiScreen) {
+        val view = get { doubleArrayOf(board.panX, board.panY, board.zoom) }
+        onGame {
+            val cx = board.width / 2.0
+            val cy = board.height / 2.0
+            val scale = 0.25 / view[2]
+            board.setZoom(0.25)
+            board.setPanX(cx - (cx - view[0]) * scale)
+            board.setPanY(cy - (cy - view[1]) * scale)
+        }
+        Thread.sleep(400)
+    }
+
+    /** Opens the calculator on a temporary page, runs the steps a few frames apart, then puts everything back. */
+    fun onTempPage(title: String, graph: CoreModelGraph, report: StringBuilder, setup: (ClientGuiScreen) -> Unit, read: (ClientGuiScreen) -> Unit, shots: (ClientGuiScreen, MutableList<String>) -> Unit): String {
+        val mc = Minecraft.getInstance()
+        val pages = CoreStorage.getInstance().pageManager
+        var screenBefore: Screen? = null
+        var pageBefore = 0
+        val temp = CoreStoragePages.Page(UUID.randomUUID().toString(), "$title (temporary)", graph)
+        try {
+            onGame {
+                screenBefore = mc.screen
+                pageBefore = pages.activePageIndex
+                pages.addPage(temp)
+                ClientGuiScreen.openScreen(mc.screen.let { if (it is ClientGuiScreen) it.previousScreen else it })
+            }
+            Thread.sleep(400)
+            onGame { setup(board()) }
+            Thread.sleep(800)
+            onGame { read(board()) }
+            val pictures = ArrayList<String>()
+            shots(get { board() }, pictures)
+            return "OK: pictures ${pictures.joinToString(", ")}\n$report"
+        } finally {
+            onGame {
+                pages.removePage(temp)
+                pages.cleanupOrphanSubpages()
+                pages.switchPage(pageBefore)
+                screenBefore.let { if (it is ClientGuiScreen) ClientGuiScreen.openScreen(it.previousScreen) else mc.setScreen(it) }
+            }
+        }
+    }
+
+    fun board() = Minecraft.getInstance().screen as? ClientGuiScreen ?: throw IllegalStateException("the calculator did not open")
+
+    fun machine(g: CoreModelGraph, machine: String, name: String, count: Double, x: Double, y: Double, input: String, output: String) = CoreModelNode.create(id(machine), name, 100.0, 30.0, Voltage.LV).also {
+        it.addInput(CoreModelRecipe.Stack.item(id(input), input, 1.0))
+        it.addOutput(CoreModelRecipe.Stack.item(id(output), output, 1.0))
+        it.machineCount = count
+        it.setPos(x, y)
+        g.addNode(it)
+    }
+
+    /** Moves the real mouse over a board position, so hover effects show in the next picture. */
+    fun pointAt(board: ClientGuiScreen, canvasX: Double, canvasY: Double) {
+        onGame {
+            val window = Minecraft.getInstance().window
+            GLFW.glfwSetCursorPos(window.window, board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.guiScale, board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.guiScale)
+        }
+    }
+
+    /** Saves what the game window showed in its last frame. */
+    fun picture(out: Path, name: String): String {
+        val file = out.resolve("$name.png")
+        get { Screenshot.takeScreenshot(Minecraft.getInstance().mainRenderTarget) }.use { it.writeToFile(file) }
+        return file.toString()
+    }
+
+    /** Runs on the game's main thread and waits for it. */
+    fun onGame(action: () -> Unit) { get(action) }
+    fun <T> get(task: () -> T): T = try { Minecraft.getInstance().submit(Supplier { task() }).get(20, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw e.cause as? Exception ?: e }
+}

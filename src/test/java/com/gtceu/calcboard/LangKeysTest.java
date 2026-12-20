@@ -25,15 +25,15 @@ class LangKeysTest {
         };
         TreeSet<String> keys = new TreeSet<>();
         try (Stream<Path> s = Files.walk(Path.of("src/main/java"))) {
-            for (Path p : s.filter(p -> p.toString().endsWith(".java")).toList()) {
+            for (Path p : s.filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".kt")).toList()) {
                 String src = Files.readString(p);
                 for (Pattern pt : patterns) for (Matcher m = pt.matcher(src); m.find(); ) keys.add(m.group(1));
             }
         }
         JsonObject json = JsonParser.parseString(Files.readString(LANG.resolve("en_us.json"))).getAsJsonObject();
         TreeSet<String> missing = new TreeSet<>(keys);
-        // A key ending in "." is a prefix the code completes at run time: at least one key must start with it.
-        missing.removeIf(k -> k.endsWith(".") ? json.keySet().stream().anyMatch(j -> j.startsWith(k)) : json.has(k));
+        // A key ending in "." (Java "prefix." + x) or holding a Kotlin "$x" is completed at run time: at least one key must start with the fixed part.
+        missing.removeIf(k -> k.endsWith(".") || k.contains("$") ? json.keySet().stream().anyMatch(j -> j.startsWith(k.split("\\$")[0])) : json.has(k));
         assertTrue(missing.isEmpty(), "missing: " + missing);
     }
 }

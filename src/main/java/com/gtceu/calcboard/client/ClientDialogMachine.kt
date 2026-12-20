@@ -1,0 +1,624 @@
+package com.gtceu.calcboard.client
+import com.gtceu.calcboard.client.ClientDialog.Kit
+import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
+import com.gtceu.calcboard.client.ClientGui.Safety.playSound
+import com.gtceu.calcboard.client.ClientGui.Theme
+import com.gtceu.calcboard.compat.*
+import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreCatalogAddon.Category
+import com.gtceu.calcboard.core.CoreModelTypes.Build
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreUtil.blank
+import com.gtceu.calcboard.core.CoreUtil.clamp
+import com.gtceu.calcboard.core.CoreUtil.fmt
+import com.gtceu.calcboard.core.CoreUtil.hasWord
+import com.gtceu.calcboard.core.CoreUtil.lower
+import com.gtceu.calcboard.core.CoreUtil.stackOf
+import com.gtceu.calcboard.core.CoreUtil.text
+import java.util.function.DoubleConsumer
+import java.util.function.Supplier
+import net.minecraft.ChatFormatting
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.EditBox
+import net.minecraft.client.gui.components.events.GuiEventListener
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.*
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.world.item.ItemStack
+import net.minecraftforge.registries.ForgeRegistries
+import org.lwjgl.glfw.GLFW
+/**
+ * Machine settings dialog. Top to bottom: title bar buttons, the machine's own header controls (from [CompatGui]),
+ * the installed add-ons tray, the category chips, and a lower body that shows the add-on catalog or a special view
+ * (custom add-on, recipe override, threading helix, Create boiler, MCF modules, bacteria stats).
+ * Everything is drawn with one Kit, so a click runs the part under the mouse and then [changed].
+ * The whole dialog is drawn scaled by the font scale, so mouse positions are turned into dialog space first.
+ */
+class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
+    var node: CoreModelNode? = null
+    var visible = Toggle.OFF
+    val kit = Kit()
+    /** The mouse button of the click being handled: a right click steps back, removes, or opens the machine picker. */
+    var button = 0
+    /** What the wheel does over the part under the mouse; set while drawing. */
+    var wheel: DoubleConsumer? = null
+    /** The text boxes drawn last frame: only these take clicks and keys. */
+    val boxes = ArrayList<EditBox>()
+    @JvmField var selectedCategory: Category? = null
+    val activeAddonsView = ClientDialogAddons.ActiveAddons(this)
+    val addonCatalogView = ClientDialogAddons.CatalogView(this)
+    val customAddonBuilderView = ClientDialogAddons.CustomAddon(this)
+    val threadingHelixView = ClientDialogMachineViews.ThreadingHelix(this)
+    val mcfConfigView = ClientDialogMachineViews.Mcf(this)
+    val recipeOverrideView = ClientDialogMachineViews.RecipeOverride(this)
+    val categoryChips = ChipRow()
+    /** Two rows for the machine's header: controllers, then coils, reflectors or heating fluids. */
+    val headerChips = arrayOf(ChipRow(), ChipRow())
+    var pressedRow: ChipRow? = null
+    var pressedChip: Runnable? = null
+    var dragged = 0.0
+    var wasReady = Toggle.OFF
+    var seenScan = CoreCatalogAddon.Catalog.Scan.NONE
+    var lastObservedCatalogVersion = -1L
+    var deferredTooltip: List<Component>? = null
+    var onCloseCallback: Runnable? = null
+    init { kit.scissor = ClientDialog.Clipper { g, x1, y1, x2, y2 -> enableScaledScissor(g, x1, y1, x2, y2) } }
+
+    /** Dialog zoom; each step's name is in the lang files under font_scale. */
+    enum class FontScale(val scale: Float) {
+        MINI(0.75f), COMPACT(0.85f), NORMAL(1.0f), LARGE(1.15f), HUGE(1.30f);
+        fun label() = fmt("%.2fx", scale)
+        fun key() = "gui.gtcalcboard.font_scale.${lower(name)}"
+        fun step(by: Int) = entries[(ordinal + by + entries.size) % entries.size]
+    }
+
+    /** Mouse position in the scaled dialog space, and the dialog rectangle. */
+    data class Frame(val mX: Int, val mY: Int, val x: Int, val y: Int, val w: Int, val h: Int)
+
+    /** Chips in a row that scrolls sideways. A chip is picked on release, so dragging does not pick one. */
+    class ChipRow {
+        /** problem chips are red: they can't run the recipe. The tooltip may be null. */
+        data class Chip(val label: String, val selected: Toggle, val problem: Toggle, val pick: Runnable, val tooltip: Supplier<List<Component>>?)
+        var scroll = 0.0
+        var max = 0.0
+        /** Scroll to the selected chip at the next draw. */
+        var reveal = Toggle.OFF
+        fun scrollBy(by: Double) { scroll = clamp(scroll + by, 0.0, max) }
+
+        fun draw(d: ClientDialogMachine, k: Kit, chips: List<Chip>, x: Int, y: Int, w: Int, h: Int, minW: Int) {
+            val widths = chips.map { Math.max(minW, k.font.width(it.label) + 12) }
+            val total = widths.sum() + 4 * (widths.size - 1)
+            val arrows = total > w
+            val left = x + (if (arrows) 14 else 0)
+            val areaW = w - (if (arrows) 28 else 0)
+            max = Math.max(0, total - areaW).toDouble()
+            if (reveal == Toggle.ON) {
+                var at = 0
+                for (i in widths.indices) {
+                    if (chips[i].selected == Toggle.ON) scroll = clamp(at.toDouble(), (at + widths[i] - areaW).toDouble(), scroll)
+                    at += widths[i] + 4
+                }
+                reveal = Toggle.OFF
+            }
+            scrollBy(0.0)
+            if (arrows) {
+                k.button("◀", x, y, 12, h, if (scroll > 0) Runnable { scrollBy(-areaW * 0.75) } else null)
+                k.button("▶", x + w - 12, y, 12, h, if (scroll < max) Runnable { scrollBy(areaW * 0.75) } else null)
+            }
+            if (k.hover(x, y, w, h)) d.wheel = DoubleConsumer { delta -> scrollBy(-delta * 24) }
+            d.enableScaledScissor(k.g, left, y, left + areaW, y + h)
+            var cx = left - scroll.toInt()
+            for ((i, c) in chips.withIndex()) {
+                val from = Math.max(cx, left)
+                val to = Math.min(cx + widths[i], left + areaW)
+                if (to > from) {
+                    val hov = k.hit(from, y, to - from, h) { d.press(this, c.pick) }
+                    if (c.problem == Toggle.ON) {
+                        k.box(cx, y, widths[i], h, if (hov) Theme.CARD_LINE else Theme.CARD, if (c.selected == Toggle.ON) Theme.SELECTED else Theme.PROBLEM)
+                        k.textCenter(c.label, cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM)
+                    }
+                    else { k.tab(c.label, cx, y, widths[i], h, c.selected, null) }
+                    if (hov && c.tooltip != null) d.deferredTooltip = c.tooltip.get()
+                }
+                cx += widths[i] + 4
+            }
+            k.g.disableScissor()
+        }
+    }
+
+    fun setSelectedCategory(category: Category?) {
+        selectedCategory = category
+        addonCatalogView.invalidateCache()
+        categoryChips.reveal = Toggle.ON
+    }
+
+    fun open(node: CoreModelNode, initialCategory: Category?, onCloseCallback: Runnable?) {
+        this.onCloseCallback = onCloseCallback
+        visible = Toggle.ON
+        selectedCategory = initialCategory ?: getDefaultCategoryForNode(node)
+        pressedRow = null
+        pressedChip = null
+        val catalog = CoreCatalogAddon.Catalog.getInstance()
+        lastObservedCatalogVersion = catalog.catalogVersion
+        wasReady = if (catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked) Toggle.ON else Toggle.OFF
+        seenScan = catalog.scan
+        rebind(node)
+    }
+
+    fun rebind(node: CoreModelNode?) {
+        this.node = node
+        if (node == null) return
+        addonCatalogView.invalidateCache()
+        // Keep the selected category only if this machine offers it
+        val validCats = addonCatalogView.categories(node)
+        if (selectedCategory != null && selectedCategory !in validCats) {
+            selectedCategory = getDefaultCategoryForNode(node)
+            if (selectedCategory != null && selectedCategory !in validCats) selectedCategory = null
+        }
+        resetCombustionParallel(node)
+        activeAddonsView.resetScroll()
+        addonCatalogView.init()
+        customAddonBuilderView.init()
+        recipeOverrideView.init(node)
+        categoryChips.reveal = Toggle.ON
+        for (row in headerChips) row.reveal = Toggle.ON
+        CompatStarTech.syncThreadingAddons(node)
+    }
+
+    /** Combustion engines never run in parallel. */
+    fun resetCombustionParallel(node: CoreModelNode) {
+        if (!CompatGregtechCombustion.isCombustionEngine(node)) return
+        node.parallel = 1
+        node.customParallel = 0
+    }
+
+    override fun close() {
+        syncCompoundIfApplicable()
+        visible = Toggle.OFF
+        onCloseCallback?.let {
+            it.run()
+            onCloseCallback = null
+        }
+        parent.markSummaryDirty()
+        parent.rebuildWidgets()
+    }
+
+    override val isVisible get() = visible == Toggle.ON
+
+    /** Rebuilds the add-on lists once the catalog changes or finishes loading. */
+    fun watchCatalog() {
+        val catalog = CoreCatalogAddon.Catalog.getInstance()
+        val ready = wasReady == Toggle.OFF && catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked
+        if (catalog.catalogVersion != lastObservedCatalogVersion || ready || (seenScan != catalog.scan && catalog.scan == CoreCatalogAddon.Catalog.Scan.DONE)) addonCatalogView.invalidateCache()
+        lastObservedCatalogVersion = catalog.catalogVersion
+        if (ready) wasReady = Toggle.ON
+        seenScan = catalog.scan
+    }
+
+    override fun renderModal(context: ClientDialog.ModalContext) {
+        val node = node
+        if (visible == Toggle.OFF || node == null) return
+        val g = context.graphics
+        val screenWidth = context.screenWidth
+        val screenHeight = context.screenHeight
+        deferredTooltip = null
+        wheel = null
+        boxes.clear()
+        watchCatalog()
+        g.fill(0, 0, screenWidth, screenHeight, Theme.alpha(Theme.BAR, 150))
+        val scale = currentFontScale.scale
+        val cx = screenWidth / 2
+        val cy = screenHeight / 2
+        g.pose().pushPose()
+        g.pose().translate(0f, 0f, 600f)
+        g.pose().translate(cx.toFloat(), cy.toFloat(), 0f)
+        g.pose().scale(scale, scale, 1.0f)
+        g.pose().translate(-cx.toFloat(), -cy.toFloat(), 0f)
+        val f = frame(context.mouseX.toDouble(), context.mouseY.toDouble(), screenWidth, screenHeight)
+        val x = f.x
+        val y = f.y
+        val w = f.w
+        val innerX = x + 10
+        val innerW = w - 20
+        val k = kit.begin(g, f.mX, f.mY)
+        k.panel(x, y, w, f.h)
+        k.box(x, y, w, 23, Theme.BAR, Theme.LINE)
+        drawTitleBar(k, f, node)
+        k.box(x + 6, y + 26, w - 12, 40, Theme.CARD, Theme.LINE)
+        CompatGui.getHandlerForNode(node).drawHeader(this, k, node, innerX, y + 26, innerW)
+        k.panel(x + 6, y + 70, w - 12, 54)
+        activeAddonsView.draw(k, node, innerX, y + 70, innerW)
+        k.box(x + 6, y + 128, w - 12, 20, Theme.CARD, Theme.LINE)
+        categoryChips.draw(this, k, addonCatalogView.categories(node).map { cat -> ChipRow.Chip(text(if (cat == null) "gui.gtcalcboard.addon_cat.all" else cat.translatableKey), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, y + 130, innerW, 16, 0)
+        k.box(x + 6, y + 152, w - 12, f.h - 158, Theme.SLOT, Theme.LINE)
+        val bodyY = y + 156
+        val bodyH = f.h - 166
+        // The lower body: a special view for some categories, else the add-on catalog.
+        when {
+            selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW)
+            selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, innerX, bodyY, innerW, bodyH)
+            selectedCategory === Category.THREADING -> threadingHelixView.draw(k, node, innerX, bodyY, innerW, bodyH)
+            selectedCategory === Category.HEATER && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, innerX, bodyY, innerW)
+            selectedCategory === Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, innerX, bodyY, innerW, bodyH)
+            selectedCategory === Category.BACTERIA_STATS && CompatStarTech.Reflection.isBacterialHarvester(node) -> ClientDialogMachineViews.Bacteria.draw(k, node, innerX, bodyY, innerW, bodyH)
+            else -> addonCatalogView.draw(k, node, innerX, bodyY, innerW, bodyH)
+        }
+        g.pose().popPose()
+        deferredTooltip?.takeIf { it.isNotEmpty() }?.let {
+            g.pose().pushPose()
+            g.pose().translate(0f, 0f, 1000f)
+            ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, it, context.mouseX, context.mouseY, screenWidth, screenHeight)
+            g.pose().popPose()
+        }
+    }
+
+    /** Machine name, then from the right: close, font scale, block mode toggle, switch recipe, category preset. */
+    fun drawTitleBar(k: Kit, f: Frame, node: CoreModelNode) {
+        val x = f.x
+        val y = f.y
+        val closeX = x + f.w - 20
+        k.closeBox(closeX + 1, y + 4, ::close)
+        val fontX = closeX - 48
+        if (k.button("Aa " + currentFontScale.label(), fontX, y + 4, 44, 14) { currentFontScale = currentFontScale.step(if (button == 1) -1 else 1) }) { deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.font_scale", text(currentFontScale.key()))), line(Theme.MUTED, text("gui.gtcalcboard.config.font_scale.tooltip"))) }
+        var switchX = fontX - 84
+        if (node.hasMultiblockOption()) {
+            val toggleX = fontX - 76
+            switchX = toggleX - 84
+            val isMb = node.isMultiblock
+            val mode = text(if (isMb) "gui.gtcalcboard.config.multiblock_mode" else "gui.gtcalcboard.config.singleblock_mode")
+            if (k.tab(mode, toggleX, y + 3, 72, 16, if (isMb) Toggle.ON else Toggle.OFF) {
+                if (button == 1) parent.dialogManager.openMachineSelectorDialog(node)
+                else toggleMultiblock(node)
+            }) { deferredTooltip = listOf(line(Theme.TEXT, mode), line(Theme.MUTED, text(if (isMb) "gui.gtcalcboard.config.click_to_singleblock" else "gui.gtcalcboard.config.click_to_multiblock")), line(Theme.MUTED, text("gui.gtcalcboard.config.right_click_pick_machine"))) }
+        }
+        k.button(text("gui.gtcalcboard.switch_recipe.button"), switchX, y + 3, 80, 16) { parent.dialogManager.openRecipeSwitchDialog(node) }
+        val presetX = switchX - 70
+        val catId = node.recipeCategoryId ?: node.machineIcon
+        val hasPreset = catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId)
+        if (k.tab(text(if (hasPreset) "gui.gtcalcboard.config.preset.active" else "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, if (hasPreset) Toggle.ON else Toggle.OFF) { if (catId != null) handlePresetButtonClick(catId, node) }) { deferredTooltip = listOf(line(Theme.TEXT, text(if (hasPreset) "gui.gtcalcboard.config.preset.tooltip_active_title" else "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", catId.toString()))) + (if (hasPreset) listOf("tooltip_update", "tooltip_reapply", "tooltip_clear") else listOf("tooltip_set_desc", "tooltip_click_save")).map { line(Theme.MUTED, text("gui.gtcalcboard.config.preset.$it")) } }
+        val titleW = presetX - x - 14
+        k.text(ClientDialogAddons.ellipsize(k.font, node.name, titleW), x + 8, y + 7, Theme.TEXT)
+        if (k.hover(x + 8, y + 4, titleW, 16)) {
+            val tt = arrayListOf<Component>(line(Theme.TEXT, text("gui.gtcalcboard.config_dialog_title", node.name)))
+            val graph = parent.graph
+            if (!node.role.isOperational(graph)) {
+                tt.add(line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.node_warning.inactive")))
+                for (warning in node.getOperationalWarnings(graph)) tt.add(line(Theme.PROBLEM, warning.string))
+            }
+            deferredTooltip = tt
+        }
+    }
+
+    /** Clips drawing to a box given in dialog space. */
+    fun enableScaledScissor(graphics: GuiGraphics, x1: Int, y1: Int, x2: Int, y2: Int) {
+        val scale = currentFontScale.scale
+        val cx = parent.width / 2
+        val cy = parent.height / 2
+        ClientGui.Scissor.enableScissor(graphics, Math.max(0, Math.floor(((x1 - cx) * scale + cx).toDouble()).toInt()), Math.max(0, Math.floor(((y1 - cy) * scale + cy).toDouble()).toInt()), Math.min(parent.width, Math.ceil(((x2 - cx) * scale + cx).toDouble()).toInt()), Math.min(parent.height, Math.ceil(((y2 - cy) * scale + cy).toDouble()).toInt()))
+    }
+
+    /** Puts a text box in its place, draws it, and lets it take clicks and keys this frame. */
+    fun place(box: EditBox, x: Int, y: Int, w: Int) {
+        ClientGuiDock.field(kit.g, box, x, y, w, box.height, kit.mouseX, kit.mouseY, 0f)
+        boxes.add(box)
+    }
+
+    fun focusedBox() = boxes.firstOrNull { it.isFocused }
+    fun syncCompoundIfApplicable() { node?.let { if (it.isCompoundNode) parent.graph.syncCompoundParameters(it) } }
+
+    /** Call after anything that may have changed the machine; clicks do it by themselves. */
+    fun changed() {
+        addonCatalogView.invalidateCache()
+        syncCompoundIfApplicable()
+        parent.markSummaryDirty()
+    }
+
+    fun press(row: ChipRow, pick: Runnable) {
+        pressedRow = row
+        pressedChip = pick
+        dragged = 0.0
+    }
+
+    /** Any mouse button reaches the parts drawn; their actions read [button]. */
+    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenWidth: Int, screenHeight: Int): Boolean {
+        if (visible == Toggle.OFF || node == null) return false
+        this.button = button
+        val f = frame(mouseX, mouseY, screenWidth, screenHeight)
+        for (box in boxes) box.setFocused(box.mouseClicked(f.mX.toDouble(), f.mY.toDouble(), button))
+        if (kit.click(f.mX.toDouble(), f.mY.toDouble())) changed()
+        return true
+    }
+
+    fun toggleMultiblock(node: CoreModelNode) {
+        val nextMb = !node.isMultiblock
+        node.setMultiblock(if (nextMb) Build.MULTIBLOCK else Build.SINGLEBLOCK)
+        val adapter = CoreMods.getAdapterForNode(node)
+        if (nextMb) {
+            if (node.steamMode.isSteam) node.steamMode = CoreModelTypes.SteamMode.NONE
+            adapter.getPreferredMultiblockWorkstation(node, node.availableWorkstations)?.let { node.machineIcon = it }
+            val defPar = adapter.getDefaultParallel(node)
+            if (defPar > 1 && node.parallel <= 1) node.parallel = defPar
+        }
+        else { (adapter.getWorkstationForTier(node, node.targetTier) ?: node.singleblockWorkstation)?.let { node.machineIcon = it } }
+        CoreModelNodeLogic.HardwareSync.purgeIncompatibleAddons(node)
+        CoreModelNodeLogic.HardwareSync.clampParallel(node)
+        rebind(node)
+    }
+
+    /** A list drawn with the kit scrolls itself; elsewhere the wheel does what the part under the mouse set. */
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
+        val f = frame(mouseX, mouseY, parent.width, parent.height)
+        if (!kit.scroll(f.mX.toDouble(), f.mY.toDouble(), delta)) wheel?.accept(delta)
+        return true
+    }
+
+    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) close()
+        else focusedBox()?.keyPressed(keyCode, scanCode, modifiers)
+        return true
+    }
+
+    override fun charTyped(codePoint: Char, modifiers: Int) = focusedBox()?.charTyped(codePoint, modifiers) == true
+
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int): Boolean {
+        if (kit.drag(frame(mouseX, mouseY, screenWidth, screenHeight).mY.toDouble())) return true
+        val row = pressedRow
+        if (row != null && row.max > 0) {
+            val by = dragX / currentFontScale.scale
+            dragged += Math.abs(by)
+            row.scrollBy(-by)
+            if (dragged > 2) pressedChip = null
+        }
+        return true
+    }
+
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (kit.release()) return true
+        val pick = pressedChip
+        pressedRow = null
+        pressedChip = null
+        if (pick != null) {
+            pick.run()
+            changed()
+        }
+        return true
+    }
+
+    /** Click saves the preset for this recipe type, Shift/Alt-click applies it, right-click clears it. */
+    fun handlePresetButtonClick(catId: ResourceLocation, node: CoreModelNode) {
+        val presets = CoreModelTypes.Presets.INSTANCE
+        val hasPreset = presets.hasPreset(catId)
+        val catDisplayName = catId.path
+        if (button == 1) {
+            if (!hasPreset) return
+            presets.removePreset(catId)
+            CoreStorage.getInstance().saveForCurrentContext()
+            ClientGuiWidgets.Notice.show(line(Theme.TEXT, text("message.gtcalcboard.preset_cleared", catDisplayName)))
+            return
+        }
+        if ((Screen.hasAltDown() || Screen.hasShiftDown()) && hasPreset) {
+            presets.getPreset(catId)?.applyTo(node)
+            resetCombustionParallel(node)
+            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.preset_reapplied", catDisplayName)))
+        }
+        else {
+            presets.setPreset(CoreModelTypes.Presets.Preset.fromNode(node))
+            CoreStorage.getInstance().saveForCurrentContext()
+            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.preset_saved", catDisplayName)))
+        }
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
+    }
+
+    /** Dialog for switching the machine (or multiblock controller) of a node. Machine presets are applied on selection. */
+    class Picker(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 540, 280) {
+        /** A machine row, with its tags and tooltip worked out once when the list is built. */
+        data class MachineEntry(val id: ResourceLocation, val itemStack: ItemStack, val displayName: String, val build: Build, val isSteam: Toggle, val tier: CoreModelTypes.Voltage?, val isCurrent: Toggle, val badges: List<MachineBadge>, val tooltip: List<Component>)
+
+        /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
+        data class MachineBadge(val text: String, val color: Int, val tier: CoreModelTypes.Voltage? = null) {
+            fun width() = if (tier != null) ClientGui.TierLabel.width(tier) else Minecraft.getInstance().font.width(text) + 6
+        }
+
+        lateinit var node: CoreModelNode
+        val searchBox = EditBox(Minecraft.getInstance().font, 0, 0, SEARCH_W, 14, Component.translatable("gui.gtcalcboard.search.placeholder"))
+        val allEntries = ArrayList<MachineEntry>()
+        val filteredEntries = ArrayList<MachineEntry>()
+        val scroll = ClientDialog.Scroll()
+
+        init {
+            searchBox.setHint(Component.translatable("gui.gtcalcboard.search.placeholder"))
+            searchBox.setMaxLength(30)
+            searchBox.setResponder { s ->
+                scroll.toTop()
+                updateFilteredList(lower(s.trim()))
+            }
+        }
+
+        fun open(node: CoreModelNode) {
+            this.node = node
+            visible = Toggle.ON
+            searchBox.value = ""
+            searchBox.setFocused(false)
+            scroll.toTop()
+            populateEntries()
+            updateFilteredList("")
+        }
+
+        override fun close() {
+            super.close()
+            searchBox.setFocused(false)
+        }
+
+        override fun closesOnOutsideClick() = true
+
+        fun populateEntries() {
+            allEntries.clear()
+            val wsSet = LinkedHashSet<ResourceLocation>(CoreModelNodeLogic.Workstations.getMultiblockWorkstations(node))
+            val multiblockOnly = CoreModelNodeLogic.Workstations.isMultiblockOnly(node)
+            node.availableWorkstations.filterTo(wsSet) { !multiblockOnly || CoreCatalogMultiblocks.isMultiblock(it) }
+            val currentIcon = node.machineIcon
+            if (currentIcon != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(currentIcon))) { wsSet.add(currentIcon) }
+            val isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty
+            for (ws in wsSet) {
+                if (multiblockOnly && !CoreCatalogMultiblocks.isMultiblock(ws)) continue
+                val stack = stackOf(ws)
+                // In the live game, skip IDs with no registered item or block (unmapped placeholders)
+                if (isLiveRegistry && stack.isEmpty) continue
+                allEntries.add(entry(ws, stack, if (!stack.isEmpty) stack.hoverName.string else CoreModelNodeLogic.Workstations.formatId(ws), currentIcon))
+            }
+            // Fallback when nothing resolved (e.g. empty registries): list the raw IDs
+            if (allEntries.isEmpty()) { for (ws in wsSet) allEntries.add(entry(ws, ItemStack.EMPTY, CoreModelNodeLogic.Workstations.formatId(ws), currentIcon)) }
+            allEntries.sortWith(compareBy<MachineEntry>({ it.build == Build.SINGLEBLOCK }, { it.isSteam == Toggle.OFF }, { it.tier?.ordinal ?: -1 }).thenBy(String.CASE_INSENSITIVE_ORDER) { it.displayName }.thenBy { it.id.toString() })
+        }
+
+        fun updateFilteredList(query: String) {
+            filteredEntries.clear()
+            allEntries.filterTo(filteredEntries) { query.isEmpty() || lower(it.displayName).contains(query) || lower(it.id.path).contains(query) }
+        }
+
+        override fun draw(k: Kit, x: Int, y: Int) {
+            frame(k, x, y, text("gui.gtcalcboard.machine_selector.title"))
+            k.text(text("gui.gtcalcboard.machine_selector.for_node", node.name), x + 12, y + 28, Theme.MUTED)
+            ClientGuiDock.field(k.g, searchBox, x + w - 10 - SEARCH_W, y + 24, SEARCH_W, searchBox.height, k.mouseX, k.mouseY, 0f)
+            k.list(scroll, filteredEntries, x + 10, y + LIST_Y, w - 20, h - LIST_Y - 10, ROW_HEIGHT) { e, _, rx, ry, rw ->
+                val hov = k.row(rx, ry, rw, ROW_HEIGHT, e.isCurrent) { select(e) }
+                if (hov) k.tooltip = e.tooltip
+                if (ClientTutorial.isMachineSelectorRowGlowing(e.id)) k.box(rx, ry, rw, ROW_HEIGHT, ClientTutorial.getGlowBgColor(Theme.CARD), ClientTutorial.getGlowBorderColor(Theme.SELECTED))
+                if (!e.itemStack.isEmpty) k.g.renderItem(e.itemStack, rx + 5, ry + 4)
+                k.text(ClientDialogAddons.ellipsize(k.font, e.displayName, rw - 36 - e.badges.sumOf { it.width() + 3 }), rx + 25, ry + 8, if (e.isCurrent == Toggle.ON) Theme.POWER else if (hov) Theme.TEXT else Theme.MUTED)
+                var badgeRight = rx + rw - 4
+                for (b in e.badges.asReversed()) {
+                    badgeRight -= b.width() + 3
+                    if (b.tier != null) { ClientGui.TierLabel.draw(k.g, b.tier, badgeRight, ry + 7) }
+                    else {
+                        k.box(badgeRight, ry + 5, b.width(), 14, Theme.CARD, Theme.CARD_LINE)
+                        k.text(b.text, badgeRight + 3, ry + 8, b.color)
+                    }
+                }
+            }
+        }
+
+        fun select(selected: MachineEntry) {
+            parent.actionHandler.switchMachineWorkstation(node, selected.id, selected.displayName)
+            close()
+        }
+
+        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+            if (visible == Toggle.OFF) return false
+            val inSearch = searchBox.isMouseOver(mouseX, mouseY)
+            if (inSearch || button == 0) searchBox.setFocused(inSearch)
+            return (inSearch && searchBox.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button)
+        }
+
+        override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+            if (visible == Toggle.OFF) return false
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                close()
+                return true
+            }
+            if (!searchBox.isFocused) return false
+            if (keyCode == GLFW.GLFW_KEY_ENTER && filteredEntries.isNotEmpty()) {
+                clickSound(1.1f)
+                select(filteredEntries[0])
+                return true
+            }
+            return searchBox.keyPressed(keyCode, scanCode, modifiers)
+        }
+
+        override fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && searchBox.isFocused && searchBox.charTyped(codePoint, modifiers)
+        override val focusedWidget: GuiEventListener? get() = if (searchBox.isFocused) searchBox else null
+        override fun tick() { searchBox.tick() }
+
+        companion object {
+            const val ROW_HEIGHT = 24
+            const val SEARCH_W = 140
+            const val LIST_Y = 44
+            fun extractTier(ws: ResourceLocation) = CoreModelTypes.Voltage.entries.firstOrNull { hasWord(lower(ws.path), lower(it.name)) }
+
+            fun entry(ws: ResourceLocation, stack: ItemStack, name: String, currentIcon: ResourceLocation?): MachineEntry {
+                val multi = CoreCatalogMultiblocks.isMultiblock(ws)
+                val steam = CoreCatalogMultiblocks.isSteamMultiblock(ws)
+                val current = ws == currentIcon
+                val helix = CoreCatalogMultiblocks.getMaxHelixCount(ws)
+                val parallel = CoreCatalogMultiblocks.getDefaultParallel(ws)
+                val tier = extractTier(ws)
+                val b = ArrayList<MachineBadge>()
+                val t = arrayListOf<Component>(line(Theme.TEXT, name), line(Theme.FAINT, ws.toString()))
+                if (multi) b.add(MachineBadge(text("gui.gtcalcboard.multiblock_badge"), Theme.MODULE))
+                else if (steam) b.add(MachineBadge(text("gui.gtcalcboard.steam_badge"), Theme.MUTED))
+                else if (tier != null) b.add(MachineBadge(tier.name, 0, tier))
+                if (multi) t.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.multiblock_structure")))
+                tag(b, t, if (CoreCatalogMultiblocks.isCoilMultiblock(ws)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.coil_badge"), text("gui.gtcalcboard.tooltip.requires_heating_coil"))
+                tag(b, t, if (CoreCatalogMultiblocks.supportsThroughputBoosting(ws)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.throughput_boosting_badge"), text("gui.gtcalcboard.tooltip.supports_throughput_boosting"))
+                tag(b, t, if (CoreCatalogMultiblocks.supportsBulkProcessing(ws)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.bulk_processing_badge"), text("gui.gtcalcboard.tooltip.supports_bulk_processing"))
+                tag(b, t, if (CoreCatalogMultiblocks.supportsBatchMode(ws, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.batch_mode_badge"), text("gui.gtcalcboard.tooltip.supports_batch_mode"))
+                tag(b, t, if (helix > 0) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.helix_badge", helix), text("gui.gtcalcboard.tooltip.supports_threading_helix", helix))
+                tag(b, t, if (CoreCatalogMultiblocks.supportsTurbineRotor(ws, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.rotor_badge"), text("gui.gtcalcboard.tooltip.supports_turbine_rotor"))
+                tag(b, t, if (CoreCatalogMultiblocks.supportsLaserHatch(ws, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.laser_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_laser_hatch"))
+                tag(b, t, if (CoreCatalogMultiblocks.supportsParallelHatch(ws, null, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"))
+                tag(b, t, if (parallel > 1) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel))
+                t.add(if (current) line(Theme.POWER, text("gui.gtcalcboard.tooltip.currently_selected_machine")) else line(Theme.MUTED, text("gui.gtcalcboard.tooltip.apply_machine_preset")))
+                return MachineEntry(ws, stack, name, if (multi) Build.MULTIBLOCK else Build.SINGLEBLOCK, if (steam) Toggle.ON else Toggle.OFF, tier, if (current) Toggle.ON else Toggle.OFF, b, t)
+            }
+
+            /** A tag after the name, with what it means as a tooltip line. */
+            fun tag(badges: MutableList<MachineBadge>, tooltip: MutableList<Component>, applies: Toggle, label: String, meaning: String) {
+                if (applies == Toggle.OFF) return
+                badges.add(MachineBadge(label, Theme.MUTED))
+                tooltip.add(line(Theme.MUTED, meaning))
+            }
+        }
+    }
+
+    companion object {
+        const val DIALOG_WIDTH = 500
+        const val DIALOG_HEIGHT = 295
+        var currentFontScale = FontScale.NORMAL
+        /** One tooltip or message line in a Theme colour. */
+        fun line(color: Int, text: String): MutableComponent = Component.literal(text).withStyle { it.withColor(color) }
+
+        fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
+            val scale = currentFontScale.scale
+            val cx = screenWidth / 2
+            val cy = screenHeight / 2
+            val w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24))
+            val h = Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24))
+            return Frame(Math.round((mouseX - cx) / scale + cx).toInt(), Math.round((mouseY - cy) / scale + cy).toInt(), (screenWidth - w) / 2, (screenHeight - h) / 2, w, h)
+        }
+
+        fun getDefaultCategoryForNode(node: CoreModelNode): Category? = when {
+            node.properties.get(CoreModelProps.IS_GENERIC_UNSUPPORTED) == true -> Category.MANUAL_OVERRIDE
+            CompatCreate.Properties.isCreateBoiler(node) -> Category.HEATER
+            CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock -> Category.ROTOR
+            CompatGregtechCombustion.isModularCombustionFrame(node) -> Category.MCF_MODULE
+            CompatStarTech.Reflection.isBacterialHarvester(node) -> Category.BACTERIA_STATS
+            CoreCatalogAddon.isCombustionMachine(node) && node.isMultiblock -> Category.MULTIBLOCK_TRAIT
+            else -> null
+        }
+
+        /** What an add-on does, in a few letters. The mods' own badges come with colour codes, which are dropped. */
+        fun addonBadge(node: CoreModelNode, addon: CoreCatalogAddon): String {
+            val badge = CoreMods.getAdapterForNode(node).formatAddonBadge(node, addon)
+            if (badge.isNotEmpty()) return ChatFormatting.stripFormatting(badge).orEmpty()
+            val parts = ArrayList<String>()
+            if (addon.parallelMultiplier > 1) parts.add(text("gui.gtcalcboard.addon.badge.parallel", addon.parallelMultiplier))
+            if (addon.durationMultiplier != 1.0) parts.add(text("gui.gtcalcboard.addon.badge.time", CoreUtil.Numbers.formatMultiplier(addon.durationMultiplier)))
+            if (addon.eutMultiplier != 1.0) parts.add(text("gui.gtcalcboard.addon.badge.power", CoreUtil.Numbers.formatMultiplier(addon.eutMultiplier)))
+            return if (parts.isEmpty()) text("gui.gtcalcboard.addon.subtitle.default") else parts.joinToString(" ")
+        }
+
+        fun addonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(node).formatAddonSubtitle(node, addon).ifEmpty { addon.getDescription().ifEmpty { addon.getName() } }).orEmpty()
+
+        fun addDebugInfo(tooltip: MutableList<Component>, addon: CoreCatalogAddon) {
+            if (!CoreStorage.getInstance().isShowDebugInfo) return
+            tooltip.add(line(Theme.FAINT, "ID: " + addon.id))
+            if (addon.itemIcon != null) tooltip.add(line(Theme.FAINT, "Icon: " + addon.itemIcon))
+            tooltip.add(line(Theme.FAINT, "Category: " + addon.category.name()))
+            if (!blank(addon.discoverySource)) tooltip.add(line(Theme.FAINT, "Found by: " + addon.discoverySource))
+            val sample = addon.renderItemStack
+            if (!blank(sample) && sample.hasTag()) tooltip.add(line(Theme.FAINT, "NBT: " + sample.tag))
+        }
+    }
+}

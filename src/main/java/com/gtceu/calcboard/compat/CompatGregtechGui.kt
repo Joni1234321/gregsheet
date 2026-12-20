@@ -3,7 +3,7 @@ import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogAddons
 import com.gtceu.calcboard.client.ClientDialogMachine
 import com.gtceu.calcboard.client.ClientDialogMachine.ChipRow.Chip
-import com.gtceu.calcboard.client.ClientDialogMachine.line
+import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
 import com.gtceu.calcboard.client.ClientGui
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.CompatGregtechHardware.Coils

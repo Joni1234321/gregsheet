@@ -152,7 +152,7 @@ class ViewerEmi : EmiPlugin {
         }
 
         /** Default for an output matching any positive term of the query. */
-        @JvmStatic fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups().any { group -> group.terms().any { it.negated() == Toggle.OFF && matches(out, it.text()) } } }
+        @JvmStatic fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups.any { group -> group.terms.any { it.negated == Toggle.OFF && matches(out, it.text) } } }
 
         /** Default for an output matching the search box text. */
         @JvmStatic fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, searchBoxValue: String?): Boolean {

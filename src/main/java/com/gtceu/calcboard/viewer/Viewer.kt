@@ -43,8 +43,8 @@ object Viewer {
         for (n in nodes) {
             ClientGuiActions.Provisioning.provision(n, page)
             page.graph.addNode(n)
-            ClientTutorial.INSTANCE.onNodeAdded(n)
-            ClientWebIcons.Prewarmer.INSTANCE.enqueue(n)
+            ClientTutorial.onNodeAdded(n)
+            ClientWebIcons.Prewarmer.enqueue(n)
         }
         page.graph.addConnections(edges)
         var add: CoreHistory.Command = CoreHistory.AddNodes(nodes, edges, "Add ${nodes[0].name}")

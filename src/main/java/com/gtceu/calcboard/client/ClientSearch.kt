@@ -1,0 +1,514 @@
+package com.gtceu.calcboard.client
+import com.gtceu.calcboard.CalcBoardMod
+import com.gtceu.calcboard.client.ClientSearchDialog.ContextualWireTarget
+import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreUtil.blank
+import com.gtceu.calcboard.core.CoreUtil.has
+import com.gtceu.calcboard.core.CoreUtil.id
+import com.gtceu.calcboard.viewer.*
+import java.util.Collections
+import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.function.Consumer
+import net.minecraft.client.Minecraft
+import net.minecraft.core.RegistryAccess
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.crafting.Recipe
+import net.minecraftforge.common.MinecraftForge
+/**
+ * Recipe search. Query syntax:
+ * - AND (spaces or '&'): 'pyrolyse oil'
+ * - OR ('|'): 'oil | creosote'
+ * - NOT ('!'): 'pyrolyse !charcoal'
+ * - Mod ID ('@'): '@gtceu'
+ * - Tag ('#'): '#logs', '#forge:dusts'
+ * - Category ('[' or '%'): '[pyrolyse_oven]'
+ * - Machine ('m:', 'ws:', 'machine:', 'workstation:'): 'm:large_macerator'
+ * - Input ('in:', 'input:', '>'): 'in:iron', '>polyethylene'
+ * - Output ('out:', 'output:', '<', '^'): 'out:steel', '<phenol'
+ * - Quoted phrases ("..."): '"heavy fuel"', 'in:"heavy fuel"'
+ */
+object ClientSearch {
+    data class CategoryInfo(val displayName: String, val count: Int)
+    data class MatchedOutputResult(val id: ResourceLocation?, val name: String?, val index: Int)
+    enum class Scope { ALL, INPUT, OUTPUT }
+    enum class MatchType { GENERAL, MOD_ID, TAG, CATEGORY, MACHINE }
+
+    /** A search word with its _ and space variants worked out once. */
+    data class QueryTerm(val text: String, val type: MatchType, val scope: Scope, val negated: Toggle, val spaced: String, val under: String, val clean: String) {
+        constructor(text: String, type: MatchType, scope: Scope, negated: Toggle) : this(text, type, scope, negated, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replace(Regex("_+$"), "").trim())
+    }
+
+    data class AndGroup(val terms: List<QueryTerm>)
+    data class ParsedQuery(val orGroups: List<AndGroup>, val isEmpty: Toggle)
+    /** A query prefix. needsMore: only counts when more text follows it. */
+    data class Prefix(val text: String, val scope: Scope, val type: MatchType, val needsMore: Toggle)
+    val TOKEN_PATTERN = Regex("(!?(?:in:|input:|out:|output:|>|<|\\^|m:|ws:|machine:|workstation:))?\"([^\"]*)\"|\\[([^\\]]*)\\]|(\\S+)")
+    val SCOPE_PREFIXES = listOf(Prefix("in:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), Prefix("input:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), Prefix(">", Scope.INPUT, MatchType.GENERAL, Toggle.ON), Prefix("out:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), Prefix("output:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), Prefix("<", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON), Prefix("^", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON))
+    val TYPE_PREFIXES = listOf(Prefix("@", Scope.ALL, MatchType.MOD_ID, Toggle.ON), Prefix("#", Scope.ALL, MatchType.TAG, Toggle.ON), Prefix("[", Scope.ALL, MatchType.CATEGORY, Toggle.ON), Prefix("%", Scope.ALL, MatchType.CATEGORY, Toggle.ON), Prefix("m:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("ws:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("machine:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("workstation:", Scope.ALL, MatchType.MACHINE, Toggle.ON))
+    val BARE_OPERATORS = listOf("&", "|", "!", "@", "#", "%", "[", "]", "in:", "input:", "out:", "output:", ">", "<", "^", "m:", "ws:", "machine:", "workstation:")
+    val COLOR_PATTERN = Regex("§[0-9a-fk-or]")
+
+    fun discoverCategories(allRecipes: List<CoreModelRecipe.Searchable>): Map<String, CategoryInfo> {
+        val counts = HashMap<String, Int>()
+        val names = HashMap<String, String>()
+        for (sr in allRecipes) {
+            val catId = sr.categoryId
+            if (catId.isNullOrEmpty()) continue
+            counts.merge(catId, 1) { a, b -> a + b }
+            names.putIfAbsent(catId, sr.categoryName.ifEmpty { catId })
+        }
+        return counts.entries.associateTo(LinkedHashMap()) { (id, n) -> id to CategoryInfo(names[id]!!, n) }
+    }
+
+    fun buildIndex(recipe: Any?): CoreModelRecipe.Searchable? {
+        if (recipe is ViewerJei.Wrapper<*>) { return ViewerJei.Indexer.buildIndex(recipe, ViewerJeiAdapter.jeiRuntime) }
+        val className = recipe?.javaClass?.name ?: return null
+        return if (CoreUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.viewer.ViewerEmi")) ViewerEmi.Indexer.buildIndex(recipe) else null
+    }
+
+    /** A recipe using inputId in the template's machine, preferring ones that share its other inputs. */
+    fun findRecipeForInput(templateNode: CoreModelNode?, inputId: ResourceLocation?): CoreModelRecipe.Searchable? {
+        if (templateNode == null || inputId == null) return null
+        val allRecipes = Cache.globalRecipes
+        if (allRecipes.isEmpty()) return null
+        val targetKeys = HashSet<String>()
+        for (id in listOfNotNull(templateNode.recipeCategoryId, templateNode.machineIcon) + templateNode.availableWorkstations) {
+            targetKeys += id.toString().lowercase()
+            targetKeys += id.path.lowercase()
+        }
+        val templateInputIds = templateNode.inputs.mapNotNullTo(HashSet()) { it.id }
+        bestBySharedInputs(allRecipes, inputId, templateInputIds) { matchesCategoryOrWorkstation(it.categoryId, targetKeys) }?.let { return it }
+        val baseName = (templateNode.name ?: "").substringBefore(" (").lowercase().trim()
+        return if (baseName.isEmpty()) null else bestBySharedInputs(allRecipes, inputId, templateInputIds) { it.categoryLower.contains(baseName) }
+    }
+
+    /** The supported recipe consuming inputId that shares the most other inputs with the template. */
+    fun bestBySharedInputs(recipes: List<CoreModelRecipe.Searchable>, inputId: ResourceLocation, templateInputIds: Set<ResourceLocation>, filter: (CoreModelRecipe.Searchable) -> Boolean) = recipes.filter { it.isSupported == Toggle.ON && it.hasExactInput(inputId) && filter(it) }.maxByOrNull { sr -> 100 * (sr.inputIds?.count { it != inputId && it in templateInputIds } ?: 0) }
+
+    fun matchesCategoryOrWorkstation(srCat: String?, targetKeys: Set<String>): Boolean {
+        if (srCat.isNullOrEmpty()) return false
+        val lowerCat = srCat.lowercase()
+        return lowerCat in targetKeys || lowerCat.contains(":") && lowerCat.substringAfter(':') in targetKeys
+    }
+
+    /** Parses a search query into OR groups of AND terms. */
+    fun parseQuery(query: String?): ParsedQuery {
+        if (query.isNullOrBlank()) { return ParsedQuery(listOf(), Toggle.ON) }
+        val orGroups = ArrayList<AndGroup>()
+        for (part in query.split('|')) {
+            var trimmedPart = part.trim()
+            if (trimmedPart.isEmpty()) continue
+            if (trimmedPart.count { it == '"' } % 2 != 0) { trimmedPart += "\"" }
+            val terms = TOKEN_PATTERN.findAll(trimmedPart).mapNotNull { m -> parseToken(m.groups[1]?.value, m.groups[2]?.value, m.groups[3]?.value, m.groups[4]?.value) }.toList()
+            if (terms.isNotEmpty()) orGroups.add(AndGroup(terms))
+        }
+        return ParsedQuery(orGroups, if (orGroups.isEmpty()) Toggle.ON else Toggle.OFF)
+    }
+
+    fun parseToken(prefix: String?, quoted: String?, bracketed: String?, word: String?): QueryTerm? {
+        var token: String
+        var type = MatchType.GENERAL
+        var scope = Scope.ALL
+        var negated = Toggle.OFF
+        if (quoted != null) {
+            token = quoted.trim()
+            if (prefix != null) {
+                var p = prefix.lowercase()
+                if (p.startsWith("!")) {
+                    negated = Toggle.ON
+                    p = p.substring(1)
+                }
+                for (pre in SCOPE_PREFIXES + TYPE_PREFIXES) {
+                    if (pre.text == p) {
+                        scope = pre.scope
+                        type = pre.type
+                    }
+                }
+            }
+        }
+        else if (bracketed != null) {
+            token = bracketed.trim()
+            type = MatchType.CATEGORY
+        }
+        else {
+            token = word!!
+            if (BARE_OPERATORS.any { it.equals(token, ignoreCase = true) }) return null
+            if (token.startsWith("!") && token.length > 1) {
+                negated = Toggle.ON
+                token = token.substring(1)
+            }
+            /** Machine prefixes are checked against the text before the scope prefix was cut off, so 'in:m:x' stays a plain search for "m:x". */
+            val lower = token.lowercase()
+            SCOPE_PREFIXES.firstOrNull { lower.startsWith(it.text) && (it.needsMore == Toggle.OFF || token.length > it.text.length) }?.let {
+                scope = it.scope
+                token = token.substring(it.text.length)
+            }
+            TYPE_PREFIXES.firstOrNull { (if (it.type == MatchType.MACHINE) lower else token).startsWith(it.text) && token.length > it.text.length }?.let {
+                type = it.type
+                token = token.substring(it.text.length)
+            }
+            token = token.removeSuffix("]")
+        }
+        token = token.lowercase().trim()
+        return if (token.isEmpty()) null else QueryTerm(token, type, scope, negated)
+    }
+
+    /** True if any OR group has all its terms matching (negated terms must not match). */
+    fun matches(recipe: CoreModelRecipe.Searchable?, query: ParsedQuery): Boolean {
+        if (query.isEmpty == Toggle.ON) return true
+        return recipe != null && query.orGroups.any { group -> group.terms.all { matchesTerm(recipe, it) != (it.negated == Toggle.ON) } }
+    }
+
+    fun stripFormatting(str: String?): String = str.orEmpty().replace(COLOR_PATTERN, "")
+    /** text, or one of its variants with spaces, underscores or trailing underscores changed; empty variants are skipped. */
+    fun containsAny(hay: String, text: String, spaced: String, under: String, clean: String) = hay.contains(text) || (spaced.isNotEmpty() && hay.contains(spaced)) || (under.isNotEmpty() && hay.contains(under)) || (clean.isNotEmpty() && hay.contains(clean))
+
+    fun matchesTerm(recipe: CoreModelRecipe.Searchable, term: QueryTerm): Boolean {
+        val t = term.text
+        val sp = term.spaced
+        val un = term.under
+        val cl = term.clean
+        val inp = recipe.inputSearchIndex()
+        val out = recipe.outputSearchIndex()
+        val mod = recipe.modId.orEmpty()
+        val catId = recipe.categoryId.orEmpty()
+        val scope = term.scope
+        return when (term.type) {
+            MatchType.MOD_ID -> (scope == Scope.ALL && mod.contains(t)) || (scope != Scope.OUTPUT && inp.contains(t)) || (scope != Scope.INPUT && out.contains(t))
+            MatchType.TAG -> (scope != Scope.OUTPUT && containsAny(inp, t, "", un, "")) || (scope != Scope.INPUT && containsAny(out, t, "", un, ""))
+            MatchType.CATEGORY -> scope == Scope.ALL && (catId.contains(t) || catId.contains(un) || recipe.categoryLower.contains(t) || recipe.categoryLower.contains(sp))
+            MatchType.MACHINE -> scope == Scope.ALL && matchesWorkstation(recipe, t, sp, un, cl)
+            MatchType.GENERAL -> when (scope) {
+                Scope.INPUT -> containsAny(inp, t, sp, un, cl)
+                Scope.OUTPUT -> containsAny(out, t, sp, un, cl) || containsAny(recipe.nameLower, t, sp, un, cl)
+                Scope.ALL -> containsAny(recipe.nameLower, t, sp, un, cl) || containsAny(out, t, sp, un, cl) || containsAny(inp, t, sp, un, cl) || containsAny(recipe.categoryLower, t, sp, "", cl) || containsAny(catId, t, "", un, "") || mod.contains(t)
+            }
+        }
+    }
+
+    fun matchesWorkstation(recipe: CoreModelRecipe.Searchable, t: String, sp: String, un: String, cl: String): Boolean {
+        val ws = recipe.workstationSearchIndex()
+        if (ws.isNotEmpty()) return containsAny(ws, t, sp, un, cl)
+        val catId = id("${recipe.modId}:${recipe.categoryId}") ?: return false
+        return CoreCatalogCapabilities.INSTANCE.getCapability(catId).availableWorkstations.any { containsAny(it.path.lowercase(), t, sp, un, "") || it.toString().lowercase().contains(t) }
+    }
+
+    fun outputId(recipe: CoreModelRecipe.Searchable, i: Int) = recipe.outputIds?.getOrNull(i)
+
+    /** The output matching the wire target (id, then name) or the query; shown first in the row. */
+    fun findMatchedOutput(recipe: CoreModelRecipe.Searchable?, query: ParsedQuery?, contextId: ResourceLocation?, contextName: String?): MatchedOutputResult? {
+        if (recipe == null) return null
+        if (contextId != null) {
+            recipe.outputIds?.forEachIndexed { i, outId -> if (outId == contextId || outId.path.equals(contextId.path, ignoreCase = true)) { return MatchedOutputResult(outId, recipe.outputNames?.getOrNull(i), i) } }
+        }
+        if (!blank(contextName)) {
+            recipe.outputNames?.forEachIndexed { i, outName -> if (outName.equals(contextName, ignoreCase = true)) { return MatchedOutputResult(outputId(recipe, i), outName, i) } }
+        }
+        if (query == null || query.isEmpty == Toggle.ON || recipe.outputNames == null) return null
+        for (term in query.orGroups.flatMap { it.terms }) {
+            if (term.negated == Toggle.ON || term.scope == Scope.INPUT || term.type == MatchType.CATEGORY || term.type == MatchType.MACHINE) continue
+            (matchOutputTerm(recipe, term, Toggle.ON) ?: matchOutputTerm(recipe, term, Toggle.OFF))?.let { return it }
+        }
+        return null
+    }
+
+    fun matchOutputTerm(recipe: CoreModelRecipe.Searchable, term: QueryTerm, exactOnly: Toggle): MatchedOutputResult? {
+        recipe.outputNames!!.forEachIndexed { i, outName -> if (matchesOutputNameOrPath(outName, outputId(recipe, i), term.text, term.spaced, term.under, exactOnly)) { return MatchedOutputResult(outputId(recipe, i), outName, i) } }
+        return null
+    }
+
+    fun matchesOutputNameOrPath(outName: String, outId: ResourceLocation?, t: String, tSpaced: String, tUnder: String, exactOnly: Toggle): Boolean {
+        val n = outName.lowercase()
+        if (if (exactOnly == Toggle.ON) n.startsWith(t) || n.startsWith(tSpaced) else n.contains(t) || (tSpaced.isNotEmpty() && n.contains(tSpaced))) return true
+        val p = outId?.path?.lowercase() ?: return false
+        return if (exactOnly == Toggle.ON) p.startsWith(t) || p.startsWith(tUnder) else p.contains(t) || (tUnder.isNotEmpty() && p.contains(tUnder))
+    }
+
+    /** Relevance score for sorting search results. */
+    fun calculateRelevanceScore(recipe: CoreModelRecipe.Searchable, query: ParsedQuery): Int {
+        if (query.isEmpty == Toggle.ON) return 0
+        val dn = recipe.nameLower
+        val cat = recipe.categoryLower
+        val catId = recipe.categoryId.orEmpty()
+        var score = 0
+        for (group in query.orGroups) {
+            val terms = group.terms.filter { it.negated == Toggle.OFF }
+            score += terms.sumOf { termScore(it, recipe, cat, catId, dn) }
+            val full = terms.joinToString(" ") { it.text }
+            if (full.isEmpty()) continue
+            val fullUnder = full.replace(' ', '_')
+            score += if (dn == full) 20000 else if (dn.startsWith(full)) 10000 else if (dn.contains(full)) 6000 else 0
+            score += if (cat == full || catId == full || catId == fullUnder) 18000 else if (cat.contains(full) || catId.contains(full) || catId.contains(fullUnder)) 9000 else 0
+        }
+        return score
+    }
+
+    fun termScore(term: QueryTerm, recipe: CoreModelRecipe.Searchable, cat: String, catId: String, dn: String): Int {
+        val t = term.text
+        val tUnder = term.under
+        val inp = recipe.inputSearchIndex()
+        val out = recipe.outputSearchIndex()
+        val mod = recipe.modId.orEmpty()
+        when (term.type) {
+            MatchType.CATEGORY -> return if (cat == t || catId == t || catId == tUnder) 20000 else if (cat.contains(t) || catId.contains(t) || catId.contains(tUnder)) 10000 else 0
+            MatchType.MACHINE -> return recipe.workstationSearchIndex().let { if (it.contains(t) || it.contains(tUnder)) 15000 else 0 }
+            MatchType.MOD_ID -> {
+                if (term.scope != Scope.ALL) { return (if (term.scope == Scope.INPUT) inp else out).let { if (it.startsWith("$t:") || it.contains(" $t:")) 10000 else 0 } }
+                return if (mod == t) 10000 else if (mod.contains(t)) 5000 else 0
+            }
+            MatchType.TAG -> return if (inp.contains(t) || inp.contains(tUnder) || out.contains(t) || out.contains(tUnder)) 8000 else 0
+            MatchType.GENERAL -> {}
+        }
+        if (term.scope == Scope.OUTPUT) { return (if (dn == t) 12000 else if (dn.startsWith(t)) 6000 else if (dn.contains(t)) 3000 else 0) + (if (out.contains(t)) 3000 else 0) }
+        if (term.scope == Scope.INPUT) { return if (inp.contains(t)) 4000 else 0 }
+        return (if (dn == t) 10000 else if (dn.startsWith(t)) 5000 else if (dn.contains(t)) 2500 else 0) + (if (cat == t || catId == t || catId == tUnder) 4000 else if (cat.contains(t) || catId.contains(t) || catId.contains(tUnder)) 2000 else 0) + (if (out.contains(t)) 1500 else if (inp.contains(t)) 800 else 0)
+    }
+
+    /** Recipe viewer recipes by machine. Make a new one per action, so none survive a reload. */
+    class Source : CoreSolverOres.RecipeSource {
+        val recipes = Cache.globalRecipes
+        val byCategory = HashMap<ResourceLocation, List<CoreModelRecipe.Searchable>>()
+        /** The index keeps only the path of a category, so recipes from same-named categories are told apart when they are built. */
+        override fun inCategory(categoryId: ResourceLocation?): List<CoreModelRecipe.Searchable> = if (categoryId == null) listOf() else byCategory.getOrPut(categoryId) { recipes.filter { categoryId.path.equals(it.categoryId, ignoreCase = true) || categoryId.toString().equals(it.categoryId, ignoreCase = true) } }
+        override fun build(recipe: CoreModelRecipe.Searchable) = ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe)
+    }
+
+    /** The global recipe cache, its background indexing, and recipe favorites. */
+    object Cache {
+        data class RecipeLoadingProgress(val phase: LoadPhase, val detail: String)
+
+        /** The steps of reading the viewer's recipes; the loading bar shows how far along it is. */
+        enum class LoadPhase {
+            CONNECTING, READING, BAKING, DONE;
+            fun number() = ordinal + 1
+            fun key() = "gui.gtcalcboard.loading_recipe_phase.${minOf(number(), 3)}"
+        }
+
+        val INDEX_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "GTCalcBoard-RecipeIndexer").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+        val GLOBAL_RECIPES: MutableList<CoreModelRecipe.Searchable> = Collections.synchronizedList(ArrayList())
+        val ON_COMPLETE_CALLBACKS: MutableList<Runnable> = Collections.synchronizedList(ArrayList())
+        val FAVORITES_LISTENERS = CopyOnWriteArrayList<Runnable>()
+        @Volatile var GLOBAL_CACHED = Toggle.OFF
+        @Volatile var IS_CACHING = Toggle.OFF
+        @Volatile var GLOBAL_VERSION = 0L
+        @Volatile var CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY
+        @Volatile var CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.CONNECTING, "")
+        fun registerFavoritesListener(listener: Runnable?) { if (listener != null) FAVORITES_LISTENERS.add(listener) }
+        fun unregisterFavoritesListener(listener: Runnable?) { FAVORITES_LISTENERS.remove(listener) }
+
+        @JvmStatic fun notifyFavoritesChanged() {
+            ClientGuiWidgets.FavoritesDock.clearCache()
+            for (r in FAVORITES_LISTENERS) { r.run() }
+        }
+
+        val favoriteRecipeIds: Set<ResourceLocation> get() = try { Viewer.getActiveAdapter().favoriteRecipeIds } catch (t: Throwable) { emptySet() }
+        fun isRecipeFavorite(recipe: Any?) = recipe != null && try { Viewer.getActiveAdapter().isFavorite(recipe) } catch (t: Throwable) { false }
+        fun toggleFavoriteRecipe(recipe: Any?) { if (recipe != null) { try { Viewer.getActiveAdapter().toggleFavorite(recipe) } catch (ignored: Throwable) {} } }
+
+        @JvmStatic fun clearGlobalCache() {
+            GLOBAL_RECIPES.clear()
+            ON_COMPLETE_CALLBACKS.clear()
+            GLOBAL_CACHED = Toggle.OFF
+            IS_CACHING = Toggle.OFF
+            CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY
+            GLOBAL_VERSION++
+        }
+
+        val cachedRecipeCount get() = GLOBAL_RECIPES.size
+        val globalRecipes: List<CoreModelRecipe.Searchable> get() = synchronized(GLOBAL_RECIPES) { ArrayList(GLOBAL_RECIPES) }
+
+        @JvmStatic fun ensureGlobalRecipesCachedAsync(onComplete: Runnable?) {
+            if (onComplete != null && !ON_COMPLETE_CALLBACKS.contains(onComplete)) { ON_COMPLETE_CALLBACKS.add(onComplete) }
+            val adapter = Viewer.getActiveAdapter()
+            val viewer = adapter.viewerId.uppercase()
+            if (!adapter.isRecipeBakingComplete) {
+                if (IS_CACHING == Toggle.ON) return
+                IS_CACHING = Toggle.ON
+                CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.CONNECTING, "Waiting for $viewer recipes to bake...")
+                adapter.runWhenReady {
+                    IS_CACHING = Toggle.OFF
+                    ensureGlobalRecipesCachedAsync(null)
+                }
+                return
+            }
+            val currentFingerprint = adapter.computeFingerprint()
+            if (GLOBAL_CACHED == Toggle.ON && CACHED_FINGERPRINT.matches(currentFingerprint)) {
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.", currentFingerprint.recipeCount, viewer)
+                dispatchCompletedCallbacks()
+                return
+            }
+            if (IS_CACHING == Toggle.ON || Minecraft.getInstance().level == null) return
+            startIndexingAsync(adapter, currentFingerprint, viewer)
+        }
+
+        fun dispatchCompletedCallbacks() { synchronized(ON_COMPLETE_CALLBACKS) { ArrayList(ON_COMPLETE_CALLBACKS).also { ON_COMPLETE_CALLBACKS.clear() } }.forEach { Minecraft.getInstance().execute(it) } }
+
+        fun startIndexingAsync(adapter: Viewer.Adapter, fingerprint: CoreModelRecipe.Fingerprint, viewer: String) {
+            IS_CACHING = Toggle.ON
+            CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.CONNECTING, "Connecting to $viewer Recipe Manager")
+            CompletableFuture.runAsync({
+                try {
+                    val startNanos = System.nanoTime()
+                    val tempList = ArrayList(adapter.collectSearchableRecipes())
+                    CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.READING, "${tempList.size} Recipes")
+                    for (modAdapter in CoreMods.getAllLoadedAdapters()) {
+                        try { modAdapter.collectNativeCatalogRecipes(tempList) } catch (ignored: Throwable) {}
+                    }
+                    synchronized(GLOBAL_RECIPES) {
+                        GLOBAL_RECIPES.clear()
+                        GLOBAL_RECIPES.addAll(tempList)
+                        GLOBAL_CACHED = Toggle.ON
+                        CACHED_FINGERPRINT = if (fingerprint.isEmpty) adapter.computeFingerprint() else fingerprint
+                        GLOBAL_VERSION++
+                    }
+                    CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.BAKING, "Baking Machine Capabilities Matrix")
+                    ClientSearchFilter.LAST_DISCOVERED = discoverCategories(tempList)
+                    try { CoreCatalogCapabilities.INSTANCE.bake(null) } catch (ignored: Throwable) {}
+                    CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.DONE, "Completed")
+                    val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+                    CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size, viewer, elapsedMs)
+                    try { MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.RecipesReady(tempList.size, elapsedMs)) } catch (ignored: Throwable) {}
+                    dispatchCompletedCallbacks()
+                } catch (t: Throwable) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t) } finally { IS_CACHING = Toggle.OFF }
+            }, INDEX_EXECUTOR)
+        }
+    }
+
+    /** Runs recipe searches: debounced on a background thread, filtered, scored and sorted. */
+    class Query {
+        val searchVersion = AtomicInteger(0)
+        var pendingSearchTask: ScheduledFuture<*>? = null
+        var currentContextualDefaultRecipeId: ResourceLocation? = null
+        var currentParsedQuery: ParsedQuery? = null
+
+        fun cancelPendingSearch() {
+            pendingSearchTask?.cancel(false)
+            pendingSearchTask = null
+        }
+
+        fun scheduleSearch(query: String?, contextualTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, onResults: (Results) -> Unit) {
+            val currentVersion = searchVersion.incrementAndGet()
+            cancelPendingSearch()
+            if (query.isNullOrBlank()) {
+                onResults(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory))
+                return
+            }
+            pendingSearchTask = SEARCH_SCHEDULER.schedule(Runnable {
+                try {
+                    if (currentVersion == searchVersion.get()) {
+                        val results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory)
+                        if (currentVersion == searchVersion.get()) { Minecraft.getInstance().execute { if (currentVersion == searchVersion.get()) onResults(results) } }
+                    }
+                } catch (t: Throwable) { t.printStackTrace() }
+            }, 50, TimeUnit.MILLISECONDS)
+        }
+
+        data class ScoredRecipe(val recipe: CoreModelRecipe.Searchable, val score: Int, val contextualScore: Int, val isDefault: Toggle, val isFavorite: Toggle)
+        /** One machine tab above the results: a recipe type and how many matches it has. */
+        data class Tab(val categoryId: String?, val name: String, val count: Int)
+        /** The recipes to list (only the chosen tab's) and the tabs for every match. */
+        data class Results(val recipes: List<CoreModelRecipe.Searchable>, val tabs: List<Tab>) { companion object { val EMPTY = Results(listOf(), listOf()) } }
+
+        /** onlyCategory: the tab's category id, or null for all. */
+        fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?): Results {
+            val parsedQuery = parseQuery(query)
+            currentParsedQuery = parsedQuery
+            val sourceList = if (ClientTutorial.active == Toggle.ON) tutorialDummyRecipes else Cache.globalRecipes.ifEmpty {
+                Cache.ensureGlobalRecipesCachedAsync(null)
+                return Results.EMPTY
+            }
+            val target = contextualWireTarget?.sourceStack
+            val wantProducers = if (target != null && contextualWireTarget?.sourceSide == CoreModelTypes.Side.INPUT) Toggle.ON else Toggle.OFF
+            val targetIdPath = target?.id?.path?.lowercase()
+            val targetName = target?.getDisplayName()?.lowercase()
+            val filterConfig = ClientSearchFilter.Config.getInstance()
+            val excludeCategories = filterConfig.excludedCategories.isNotEmpty()
+            val favoriteIds = Cache.favoriteRecipeIds
+            val hasQuery = if (query.isNullOrBlank()) Toggle.OFF else Toggle.ON
+            val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target, if (target.isFluid) Toggle.ON else Toggle.OFF) else null
+            currentContextualDefaultRecipeId = contextualDefaultId
+            val candidates = sourceList.parallelStream().filter { sr -> (!excludeCategories || !filterConfig.isCategoryExcluded(sr.categoryId)) && (filterConfig.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
+                val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
+                val cat = sr.categoryId
+                /** Vanilla crafting and furnace recipes come after a machine that does the same job. */
+                var totalScore = contextualScore + if (cat in VANILLA_CATEGORIES) 0 else 100
+                if (hasQuery == Toggle.ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
+                else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
+                ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, if (sr.recipeId != null && sr.recipeId in favoriteIds) Toggle.ON else Toggle.OFF)
+            }.filter { target == null || it.contextualScore > 0 }.toList()
+            val counts = HashMap<String?, Int>()
+            val names = HashMap<String?, String?>()
+            for (sr in candidates) {
+                val id = sr.recipe.categoryId
+                counts.merge(id, 1) { a, b -> a + b }
+                names.putIfAbsent(id, sr.recipe.categoryName.ifEmpty { id })
+            }
+            val tabs = counts.entries.map { Tab(it.key, names[it.key]!!, it.value) }.sortedWith(compareByDescending<Tab> { it.count }.thenBy { it.name })
+            val only = onlyCategory?.takeIf { it in counts }
+            /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
+            val resolved = candidates.filter { only == null || only == it.recipe.categoryId }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = if (CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, if (target != null) Toggle.ON else Toggle.OFF, contextualDefaultId, hasQuery, parsedQuery)) Toggle.ON else Toggle.OFF) }
+            return Results(resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).take(150).map { it.recipe }, tabs)
+        }
+
+        companion object {
+            val SEARCH_SCHEDULER: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "GTCalcBoard-SearchScheduler").apply { isDaemon = true } }
+            val VANILLA_CATEGORIES = setOf("crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing")
+
+            /** How well a recipe fits the wire being dragged: it must consume (or, for producers, make) the target. */
+            fun contextualScore(sr: CoreModelRecipe.Searchable, target: CoreModelRecipe.Stack, wantProducers: Toggle, targetIdPath: String?, targetName: String?): Int {
+                val producers = wantProducers == Toggle.ON
+                val targetId = target.id
+                if (targetId != null && (if (producers) sr.hasExactOutput(targetId) else sr.hasExactInput(targetId))) return 100000
+                if (targetIdPath != null && (if (producers) sr.hasOutputPath(targetIdPath) else sr.hasInputPath(targetIdPath))) return 80000
+                if (targetName != null && (if (producers) sr.hasExactOutputName(targetName) else sr.hasExactInputName(targetName))) return 50000
+                return if (target.isStressUnit && (if (producers) sr.outputIndex else sr.inputIndex)?.contains("stress_units") == true) 90000 else 0
+            }
+
+            val tutorialDummyRecipes: List<CoreModelRecipe.Searchable> get() {
+                val steam = id("gtceu:steam")
+                val turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV).apply { setGenerator(PowerFlow.GENERATOR); addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 100.0, 1.0)) }
+                val boiler = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, CoreModelTypes.Voltage.LV).apply { energyType = CoreModelTypes.Energy.HEAT_OR_SELF; addOutput(CoreModelRecipe.Stack.fluid(steam, "Steam", 500.0, 1.0)) }
+                val engine = CoreModelNode.create("Steam Engine (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV).apply { setGenerator(PowerFlow.GENERATOR); addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 200.0, 1.0)) }
+                return arrayListOf(tutorialRecipe(turbine, "steam_turbine", "Steam Turbine"), tutorialRecipe(boiler, "boiler", "Boiler"), tutorialRecipe(engine, "steam_engine", "Steam Engine"))
+            }
+
+            fun tutorialRecipe(template: CoreModelNode, categoryId: String, categoryName: String): CoreModelRecipe.Searchable {
+                val ins = SideIndex(template.inputs)
+                val outs = SideIndex(template.outputs)
+                return CoreModelRecipe.Searchable(template, template.recipeCategoryId ?: template.machineIcon, template.name!!, "gtceu", categoryId, categoryName, ins.index, outs.index, ins.ids, outs.ids, ins.names, outs.names, Toggle.ON)
+            }
+        }
+
+        /** Ids, names (null when empty) and search text of one side of a tutorial recipe. */
+        class SideIndex(stacks: List<CoreModelRecipe.Stack>) {
+            val ids = stacks.mapNotNull { it.id }.ifEmpty { null }?.toTypedArray()
+            val names = stacks.map { it.getDisplayName() }.ifEmpty { null }?.toTypedArray()
+            val index = stacks.joinToString("") { s -> s.getDisplayName().lowercase() + " " + (s.id?.let { "${it.toString().lowercase()} ${it.path.lowercase()} " } ?: "") }.trim()
+        }
+    }
+
+    /** Client-only access to the level's recipes and the language. */
+    object LevelRecipes : CoreCatalog.LevelRecipes {
+        override val isRecipeBakingComplete get() = Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete
+
+        override fun collectClientRecipes(collector: Consumer<ItemStack>) {
+            val level = Minecraft.getInstance().level ?: return
+            for (r in level.recipeManager.recipes) {
+                try {
+                    val outputs = ArrayList<ItemStack>()
+                    CoreCatalog.Crawler.extractRecipeOutputs(r, outputs)
+                    if (outputs.isEmpty()) outputs.add(r.getResultItem(level.registryAccess()))
+                    for (s in outputs) { if (!blank(s)) collector.accept(s) }
+                } catch (ignored: Throwable) {}
+            }
+        }
+
+        override fun getRecipeResultItem(recipe: Recipe<*>?): ItemStack = try { recipe!!.getResultItem(Minecraft.getInstance().level?.registryAccess() ?: RegistryAccess.EMPTY) } catch (ignored: Throwable) { try { recipe!!.getResultItem(RegistryAccess.EMPTY) } catch (ignored2: Throwable) { ItemStack.EMPTY } }
+        override val selectedLanguage: String get() = Minecraft.getInstance().languageManager.selected
+        override val registryAccess get() = Minecraft.getInstance().level?.registryAccess()
+    }
+}
