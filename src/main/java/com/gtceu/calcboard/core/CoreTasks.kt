@@ -53,6 +53,12 @@ object CoreTasks {
         for (t in tasks) t.waitingOn.remove(task.id)
     }
 
+    /** A blank title keeps the old one. */
+    fun rename(task: Task, title: String) { title.trim().takeIf { it.isNotEmpty() }?.let { task.title = it } }
+    /** Tasks it may wait on: not itself, not one it already waits on, and none that waits on it, so there are no loops. */
+    fun candidates(task: Task) = tasks.filter { o -> o !== task && o.id !in task.waitingOn && !waitsOn(o, task, HashSet()) }
+    /** Returns false when other may not be waited on (see candidates). */
+    @JvmStatic fun waitOn(task: Task, other: Task) = (other in candidates(task)).also { if (it) task.waitingOn.add(other.id) }
     /** True when the task waits on a task that is not done yet. */
     @JvmStatic fun waiting(task: Task) = task.waitingOn.any { find(it)?.let { o -> o.status != Status.DONE } ?: false }
     /** True when task waits on other, directly or through other tasks; other may then not wait on task. */

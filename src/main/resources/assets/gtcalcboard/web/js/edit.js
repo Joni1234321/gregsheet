@@ -35,16 +35,14 @@ async function loadEditKey() {
     }
 }
 
-/** Sends one edit for the shown page. On failure the game's own board is shown again. */
-async function sendEdit(edit, retried) {
-    if (!currentPageId) return null;
-    const body = JSON.stringify(Object.assign({ page: currentPageId }, edit));
+/** Posts one edit to the game (a board edit, or a Task board one from tasks.js). Returns its answer, or null after showing why it failed. */
+async function postEdit(edit, retried) {
     let resp;
     try {
         resp = await fetch("/api/edit", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Edit-Key": editKey },
-            body
+            body: JSON.stringify(edit)
         });
     } catch (e) {
         showEditMessage("The game is not reachable. Is Minecraft running?", true);
@@ -53,7 +51,7 @@ async function sendEdit(edit, retried) {
     if (resp.status === 403 && !retried) {
         // The game was restarted, so its key changed.
         await loadEditKey();
-        return sendEdit(edit, true);
+        return postEdit(edit, true);
     }
     let answer = null;
     try {
@@ -63,6 +61,16 @@ async function sendEdit(edit, retried) {
     }
     if (!resp.ok || !answer || !answer.ok) {
         showEditMessage(answer && answer.message ? answer.message : "The game refused this change (" + resp.status + ").", true);
+        return null;
+    }
+    return answer;
+}
+
+/** Sends one edit for the shown page. On failure the game's own board is shown again. */
+async function sendEdit(edit) {
+    if (!currentPageId) return null;
+    const answer = await postEdit(Object.assign({ page: currentPageId }, edit));
+    if (!answer) {
         await fetchBoardData(currentPageId);
         return null;
     }

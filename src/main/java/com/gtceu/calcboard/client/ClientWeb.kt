@@ -3,6 +3,8 @@ import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreTasks.Priority
+import com.gtceu.calcboard.core.CoreTasks.Status
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.google.gson.*
 import com.sun.net.httpserver.*
@@ -54,6 +56,7 @@ object ClientWeb {
         bound.createContext("/assets", assets)
         bound.createContext("/api/board", get { ex -> queryParams(ex)["pageId"].let { pageId -> sendFromGame(ex) { boardJson(pageId) } } })
         bound.createContext("/api/pages", get { sendFromGame(it, ::pagesJson) })
+        bound.createContext("/api/tasks", get { sendFromGame(it) { GSON.toJson(ClientWebJson.tasks()) } })
         bound.createContext("/api/events", get(SyncBus::handleSseConnection))
         bound.createContext("/api/icon/item", get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderItemIconResult(it["id"], it["nbt"])) } })
         bound.createContext("/api/icon/fluid", get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderFluidIconResult(it["id"], parseTint(it["tint"]))) } })
@@ -235,7 +238,9 @@ object ClientWeb {
         sendJson(exchange, if (answer.get("ok").asBoolean) 200 else 400, answer)
     }
 
+    /** A Task board edit has "task" and no page; see Edits.task. */
     fun applyEdit(edit: JsonObject): JsonObject {
+        if (edit.has("task")) return applyTaskEdit(edit)
         val page = CoreStorage.getInstance().pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "").orElse(null) ?: return editAnswer(Toggle.OFF, "That page no longer exists. Reload the page.")
         val message = try { Edits.apply(page, edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
@@ -249,6 +254,17 @@ object ClientWeb {
         return editAnswer(Toggle.ON, message).apply { add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)) }
     }
 
+    /** Answers with the new Task board, and the task's id (a new one's, to open it). */
+    fun applyTaskEdit(edit: JsonObject): JsonObject {
+        val task = try { Edits.task(edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
+        CoreStorage.getInstance().saveForCurrentContext()
+        SyncBus.publishTasksChanged()
+        return editAnswer(Toggle.ON, null).apply {
+            addProperty("id", task.id)
+            add("tasks", ClientWebJson.tasks())
+        }
+    }
+
     fun editAnswer(ok: Toggle, message: String?) = obj("ok" to (ok == Toggle.ON), "message" to message)
 
     /** Applies one web edit to a page and records it in the page's undo history. Main thread only. */
@@ -257,6 +273,8 @@ object ClientWeb {
         class EditException(message: String) : Exception(message)
         /** What the web page can ask for; sent as the lower-case name. */
         enum class Action { UNDO, REDO, MOVE, CONNECT, DISCONNECT, DELETE, COUNT, ARRANGE, ADD }
+        /** What the web Task board can ask for; sent as the lower-case name under "task". */
+        enum class TaskAction { CREATE, RENAME, NOTES, STATUS, PRIORITY, TICK, WAIT, UNWAIT, DELETE }
         /** Machine counts above this are almost certainly typos. */
         const val MAX_MACHINE_COUNT = 1_000_000.0
 
@@ -278,6 +296,27 @@ object ClientWeb {
             history.record(command)
             return command.description
         }
+
+        /** Changes the Task board by the rules the game's Tasks pop-up uses (CoreTasks). Not undoable, as in the game. Returns the task. */
+        fun task(edit: JsonObject): CoreTasks.Task {
+            val action = text(edit, "task").let { id -> TaskAction.entries.firstOrNull { lower(it.name) == id } ?: throw EditException("Unknown task change: $id") }
+            if (action == TaskAction.CREATE) return CoreTasks.newTask(choice<Status>(edit, "status"), text(edit, "title"))
+            val t = CoreTasks.find(text(edit, "id")) ?: throw EditException("That task is gone. Reload the page.")
+            when (action) {
+                TaskAction.CREATE -> {}
+                TaskAction.RENAME -> CoreTasks.rename(t, text(edit, "title"))
+                TaskAction.NOTES -> t.notes = text(edit, "notes").take(2000)
+                TaskAction.STATUS -> CoreTasks.move(t, choice<Status>(edit, "status"))
+                TaskAction.PRIORITY -> t.priority = choice<Priority>(edit, "priority")
+                TaskAction.TICK -> CoreTasks.tick(t, t.things[index(edit, "thing", t.things.size)])
+                TaskAction.WAIT -> { if (!CoreTasks.waitOn(t, CoreTasks.find(text(edit, "other")) ?: throw EditException("That task is gone. Reload the page."))) throw EditException("It can't wait on that task: that one waits on it.") }
+                TaskAction.UNWAIT -> t.waitingOn.remove(text(edit, "other"))
+                TaskAction.DELETE -> CoreTasks.delete(t)
+            }
+            return t
+        }
+
+        inline fun <reified E : Enum<E>> choice(edit: JsonObject, key: String) = text(edit, key).let { v -> enumValues<E>().firstOrNull { it.name == v } ?: throw EditException("Unknown $key: $v") }
 
         fun move(graph: CoreModelGraph, edit: JsonObject): CoreHistory.Command {
             val deltas = HashMap<String, DoubleArray>()
@@ -415,6 +454,9 @@ object ClientWeb {
         @Volatile var active = Toggle.ON
         /** When the board first changed since open web pages last heard of it; 0 when they are up to date. Game thread only. */
         var changedAt = 0L
+
+        /** Tells open web pages that the Task board changed; they fetch it again. */
+        fun publishTasksChanged() { for (client in clients) client.queue.offer("event: tasks_updated\ndata: {}\n\n") }
 
         /** Tells open web pages that a page changed; they fetch it again. */
         fun publishPageChanged(pageId: String) {

@@ -83,7 +83,7 @@ canvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 window.addEventListener("keydown", (e) => {
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (tasksShown || (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA"))) return;
     if (handleEditKey(e)) return;
     if (e.key === "f" || e.key === "F") {
         fitView();

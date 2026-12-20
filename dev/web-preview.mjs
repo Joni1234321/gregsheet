@@ -4,6 +4,7 @@
 //   node dev/web-preview.mjs            uses the running game (Settings > Web Dashboard must be on)
 //   node dev/web-preview.mjs --sample   uses a made-up board, no game needed. Edits are faked,
 //                                       and Add Recipe offers copies of the sample's own machines.
+//                                       The Task board tab shows the sample's tasks and takes changes in memory.
 //
 // Options: --port 5173 (this preview), --game 8080 (the game's web dashboard port).
 // Then open http://localhost:5173/
@@ -101,6 +102,9 @@ function proxyToGame(req, res) {
 // ---- The made-up board (--sample) ----
 
 let sample = JSON.parse(fs.readFileSync(sampleFile, "utf8"));
+/** The sample's Task board, kept apart from the board so undo leaves it alone (as in the game). */
+let sampleTasks = sample.tasks || [];
+delete sample.tasks;
 /** The fake recipe list: one recipe per machine on the sample board. */
 const sampleRecipes = sample.nodes.filter((n) => n.type === "MACHINE").map((n) => JSON.parse(JSON.stringify(n)));
 let addedCount = 0;
@@ -234,6 +238,78 @@ function sampleEdit(edit) {
     return message + " (sample, rates not recalculated)";
 }
 
+// ---- The made-up Task board, by the game's rules (CoreTasks) ----
+
+const findTask = (id) => sampleTasks.find((t) => t.id === id);
+/** True when task waits on other, directly or through other tasks. */
+const waitsOn = (task, other, seen = new Set()) => task.waitingOn.some((id) => id === other.id || (!seen.has(id) && seen.add(id) && findTask(id) && waitsOn(findTask(id), other, seen)));
+const candidates = (task) => sampleTasks.filter((o) => o !== task && !task.waitingOn.includes(o.id) && !waitsOn(o, task));
+
+/** /api/tasks: counts follow the sample board, and a thing whose machines were deleted is gone. */
+function sampleTasksJson() {
+    for (const t of sampleTasks) {
+        t.waiting = t.waitingOn.some((id) => findTask(id) && findTask(id).status !== "DONE");
+        t.candidates = candidates(t).map((o) => o.id);
+        for (const th of t.things.filter((x) => x.pageId === sample.pageId)) {
+            const nodes = sample.nodes.filter((n) => th.nodeIds.includes(n.id));
+            th.gone = nodes.length === 0 ? "MACHINES" : null;
+            th.count = nodes.length === 0 ? null : Math.ceil(nodes.reduce((sum, n) => sum + n.metrics.machineCount, 0) - 1e-9);
+        }
+    }
+    return { tasks: sampleTasks };
+}
+
+/** Moves a task to the end of that column. */
+function moveTask(t, status) {
+    if (t.status !== status) t.statusSince = Date.now();
+    t.status = status;
+    sampleTasks = sampleTasks.filter((x) => x !== t).concat(t);
+}
+
+function sampleTaskEdit(edit) {
+    if (edit.task === "create") {
+        const t = { id: "t_" + Date.now(), title: edit.title, status: edit.status, priority: "MEDIUM", notes: "", made: Date.now(), statusSince: Date.now(), waitingOn: [], things: [] };
+        sampleTasks.push(t);
+        return t.id;
+    }
+    const t = findTask(edit.id);
+    if (!t) throw new Error("That task is gone. Reload the page.");
+    switch (edit.task) {
+        case "rename":
+            if (edit.title.trim()) t.title = edit.title.trim();
+            break;
+        case "notes":
+            t.notes = edit.notes;
+            break;
+        case "status":
+            moveTask(t, edit.status);
+            break;
+        case "priority":
+            t.priority = edit.priority;
+            break;
+        case "tick": {
+            const th = t.things[edit.thing];
+            th.ticked = !th.ticked;
+            if (th.ticked && t.things.every((x) => x.ticked)) moveTask(t, "DONE");
+            break;
+        }
+        case "wait":
+            if (!candidates(t).includes(findTask(edit.other))) throw new Error("It can't wait on that task: that one waits on it.");
+            t.waitingOn.push(edit.other);
+            break;
+        case "unwait":
+            t.waitingOn = t.waitingOn.filter((id) => id !== edit.other);
+            break;
+        case "delete":
+            sampleTasks = sampleTasks.filter((x) => x !== t);
+            for (const o of sampleTasks) o.waitingOn = o.waitingOn.filter((id) => id !== t.id);
+            break;
+        default:
+            throw new Error("Unknown task change: " + edit.task);
+    }
+    return t.id;
+}
+
 function serveSample(req, res) {
     const route = new URL(req.url, "http://localhost").pathname;
     if (route === "/api/board") return sendJson(res, 200, sample);
@@ -244,6 +320,7 @@ function serveSample(req, res) {
         });
     }
     if (route === "/api/session") return sendJson(res, 200, { editKey: "sample" });
+    if (route === "/api/tasks") return sendJson(res, 200, sampleTasksJson());
     if (route === "/api/recipes") return sendJson(res, 200, sampleRecipeSearch(new URL(req.url, "http://localhost").searchParams));
     if (route === "/api/events") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
@@ -255,7 +332,9 @@ function serveSample(req, res) {
         req.on("data", (chunk) => { body += chunk; });
         req.on("end", () => {
             try {
-                const message = sampleEdit(JSON.parse(body));
+                const edit = JSON.parse(body);
+                if (edit.task) return sendJson(res, 200, { ok: true, id: sampleTaskEdit(edit), tasks: sampleTasksJson() });
+                const message = sampleEdit(edit);
                 sendJson(res, 200, { ok: true, message, board: sample });
             } catch (e) {
                 sendJson(res, 400, { ok: false, message: e.message });

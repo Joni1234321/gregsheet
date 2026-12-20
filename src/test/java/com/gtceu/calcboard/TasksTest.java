@@ -30,7 +30,8 @@ public class TasksTest {
         assertEquals(3, CoreTasks.count(built.things.get(0)), "2.4 Centrifuges round up to 3 to build");
         built.notes = "two lines\nof notes";
         built.priority = Priority.HIGH;
-        built.waitingOn.add(ore.id);
+        assertTrue(CoreTasks.waitOn(built, ore));
+        assertFalse(CoreTasks.waitOn(ore, built), "no loops: ore may not wait on what waits on it");
         assertTrue(CoreTasks.waiting(built));
         CoreTasks.tick(built, built.things.get(0));
         assertEquals(Status.DONE, built.status, "the last tick moves it to Done");

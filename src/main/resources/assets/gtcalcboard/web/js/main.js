@@ -20,7 +20,10 @@ function initSSE() {
                 fetchBoardData();
             }
             fetchPagesList();
+            if (tasksShown) fetchTasks();
         });
+
+        sse.addEventListener("tasks_updated", () => { if (tasksShown) fetchTasks(); });
 
         sse.onerror = () => setConnection("connecting", "Reconnecting");
     } catch (e) {

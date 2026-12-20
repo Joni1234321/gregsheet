@@ -127,5 +127,14 @@ object ClientWebJson {
         return if (to != null && !to.isJunction) minOf(flow, CoreSolver.demand(graph, to, edge.inputIndex)) else flow
     }
 
+    /** The Task board for the web: each thing with its live count, page name, machine icon and why it is gone; waiting and the tasks it may wait on come from CoreTasks too. */
+    fun tasks(): JsonObject {
+        CoreTasks.reloadIfOld()
+        return obj("tasks" to JsonArray().apply {
+            for (t in CoreTasks.tasks) add(obj("id" to t.id, "title" to t.title, "status" to t.status.name, "priority" to t.priority.name, "notes" to t.notes, "made" to t.made, "statusSince" to t.statusSince, "waiting" to CoreTasks.waiting(t), "waitingOn" to strings(t.waitingOn), "candidates" to strings(CoreTasks.candidates(t).map { it.id }), "things" to JsonArray().apply { for (th in t.things) add(obj("pageId" to th.pageId, "pageName" to CoreStorage.PageRegistry.resolvePage(th.pageId)?.name, "machine" to th.machine, "icon" to CoreTasks.firstNode(th)?.let(::machineId), "count" to CoreTasks.count(th), "gone" to CoreTasks.gone(th)?.name, "ticked" to (th.ticked == Toggle.ON), "nodeIds" to strings(th.nodeIds))) }))
+        })
+    }
+
+    fun strings(list: List<String>) = JsonArray().apply { list.forEach { add(it) } }
     fun round3(v: Double) = Math.round(v * 1000.0) / 1000.0
 }

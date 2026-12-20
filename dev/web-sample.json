@@ -456,5 +456,119 @@
     "voided": [],
     "totalEUt": 66
   },
-  "cardWidth": 300
+  "cardWidth": 300,
+  "tasks": [
+    {
+      "id": "t_macerate",
+      "title": "Build the macerators",
+      "status": "DONE",
+      "priority": "HIGH",
+      "notes": "Two LV macerators next to the ore chest.",
+      "made": 1797508800000,
+      "statusSince": 1797681600000,
+      "waitingOn": [],
+      "things": [
+        {
+          "pageId": "sample_iron",
+          "pageName": "Sample: Iron Ore",
+          "machine": "Macerator",
+          "icon": "gtceu:lv_macerator",
+          "count": 2,
+          "gone": null,
+          "ticked": true,
+          "nodeIds": [
+            "macerator"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_wash",
+      "title": "Ore washing line",
+      "status": "DOING",
+      "priority": "MEDIUM",
+      "notes": "",
+      "made": 1797595200000,
+      "statusSince": 1797750000000,
+      "waitingOn": [
+        "t_macerate"
+      ],
+      "things": [
+        {
+          "pageId": "sample_iron",
+          "pageName": "Sample: Iron Ore",
+          "machine": "Ore Washer",
+          "icon": "gtceu:lv_ore_washer",
+          "count": 4,
+          "gone": null,
+          "ticked": true,
+          "nodeIds": [
+            "washer"
+          ]
+        },
+        {
+          "pageId": "sample_iron",
+          "pageName": "Sample: Iron Ore",
+          "machine": "Thermal Centrifuge",
+          "icon": "gtceu:lv_thermal_centrifuge",
+          "count": 4,
+          "gone": null,
+          "ticked": false,
+          "nodeIds": [
+            "centrifuge"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_steam",
+      "title": "Steam for the line",
+      "status": "TODO",
+      "priority": "LOW",
+      "notes": "Needs a water pump first.",
+      "made": 1797681600000,
+      "statusSince": 1797681600000,
+      "waitingOn": [
+        "t_pump"
+      ],
+      "things": [
+        {
+          "pageId": "sample_iron",
+          "pageName": "Sample: Iron Ore",
+          "machine": "Steam Boiler",
+          "icon": "gtceu:hp_steam_solid_boiler",
+          "count": 1,
+          "gone": null,
+          "ticked": false,
+          "nodeIds": [
+            "boiler"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_pump",
+      "title": "Water pump",
+      "status": "BLOCKED",
+      "priority": "HIGH",
+      "notes": "",
+      "made": 1797696000000,
+      "statusSince": 1797696000000,
+      "waitingOn": [],
+      "things": [
+        {
+          "pageId": "old_page",
+          "pageName": null,
+          "machine": "Pump",
+          "icon": null,
+          "count": null,
+          "gone": "PAGE",
+          "ticked": false,
+          "nodeIds": [
+            "pump"
+          ]
+        }
+      ]
+    }
+  ]
 }

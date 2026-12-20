@@ -582,6 +582,11 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)
+                /** Restarted, so a web address added by the push (/api/...) answers; open web pages reconnect by themselves. */
+                if (ClientWeb.running == Toggle.ON) {
+                    ClientWeb.stop()
+                    ClientWeb.start()
+                }
             }
         }
 

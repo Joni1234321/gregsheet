@@ -25,6 +25,10 @@
                     <div id="pageListContainer" class="page-list-container"></div>
                 </div>
             </div>
+            <button id="taskBoardTab" class="tab" title="Task board: build jobs made from the board's machines">
+                <svg class="tab-mark" width="11" height="13" viewBox="0 0 11 13" aria-hidden="true"><rect x="0.5" y="1.5" width="10" height="11" rx="1" fill="none" stroke="currentColor"/><rect x="3" y="0" width="5" height="3" rx="0.5" fill="currentColor"/><path d="M3 6h5M3 9h5" stroke="currentColor"/></svg>
+                <span>Task board</span>
+            </button>
         </nav>
         <div class="topbar-right">
             <span id="connectionBadge" class="conn conn-connecting"><span class="status-dot"></span><span id="connectionText">Connecting</span></span>
@@ -61,6 +65,7 @@
                     <button id="btnZoomIn" class="tb tb-icon" title="Zoom in (+)">+</button>
                 </div>
             </div>
+            <div id="taskBoard" class="task-board hidden"></div>
             <div id="tooltip" class="tooltip hidden"></div>
             <div id="editMessage" class="edit-message hidden"></div>
             <div id="recipeSearch" class="recipe-search hidden">
@@ -80,6 +85,7 @@
     <script src="js/edit.js"></script>
     <script src="js/search.js"></script>
     <script src="js/input.js"></script>
+    <script src="js/tasks.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

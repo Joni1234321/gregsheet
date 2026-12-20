@@ -695,3 +695,463 @@ input::placeholder {
     padding: 10px;
     color: var(--muted);
 }
+
+/* ---- Task board tab (tasks.js) ---- */
+
+.tab-mark {
+    flex: none;
+}
+
+body.tasks-view .overview {
+    display: none;
+}
+
+.task-board {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    background: var(--canvas);
+    padding: 12px;
+    overflow: hidden;
+}
+
+.task-board.hidden {
+    display: none;
+}
+
+.tk-columns {
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.tk-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+}
+
+.tk-col.drop {
+    border-color: var(--selected);
+}
+
+.tk-col-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 6px 0 10px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+}
+
+.tk-dot {
+    font-size: 10px;
+    flex: none;
+}
+
+.tk-col-name {
+    font-weight: 600;
+}
+
+.tk-count {
+    color: var(--faint);
+    flex: 1;
+}
+
+.tk-add,
+.tk-close,
+.tk-unlink {
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: var(--muted);
+    cursor: pointer;
+    flex: none;
+}
+
+.tk-add:hover,
+.tk-close:hover {
+    border-color: var(--hover-line);
+    color: var(--text);
+}
+
+.tk-unlink:hover {
+    color: var(--problem);
+}
+
+.tk-cards {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.tk-card {
+    background: var(--card);
+    border: 1px solid var(--card-line);
+    border-radius: 2px;
+    padding: 7px 9px;
+    cursor: pointer;
+}
+
+.tk-card:hover {
+    border-color: var(--hover-line);
+    background: #2c2d32;
+}
+
+.tk-card.dragging {
+    opacity: 0.4;
+}
+
+.tk-card-top,
+.tk-card-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tk-card-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tk-prio {
+    flex: none;
+    font-weight: 700;
+}
+
+.tk-card-foot {
+    margin-top: 6px;
+    font-size: 11px;
+    min-height: 14px;
+}
+
+.tk-waiting {
+    color: #e6d05a;
+}
+
+.tk-ticked {
+    color: var(--muted);
+}
+
+.tk-ticked.all {
+    color: var(--power);
+}
+
+/* The task page, over the columns */
+
+.tk-shade {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 10, 12, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.tk-page {
+    width: min(980px, 100%);
+    height: min(640px, 100%);
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.tk-page-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 6px 0 14px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+}
+
+.tk-crumb-link {
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.tk-crumb-link:hover {
+    color: var(--text);
+}
+
+.tk-crumb-sep {
+    color: var(--faint);
+}
+
+.tk-crumb {
+    flex: 1;
+}
+
+.tk-page-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 16px;
+    padding: 16px;
+}
+
+.tk-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tk-title {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    cursor: text;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tk-title:hover {
+    color: var(--selected);
+}
+
+.tk-title-input {
+    font-size: 18px !important;
+    margin-bottom: 12px;
+}
+
+.tk-label {
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.tk-notes {
+    height: 90px;
+    resize: vertical;
+    font: inherit;
+    color: var(--text);
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 6px 8px;
+    outline: none;
+    margin-bottom: 14px;
+    user-select: text;
+}
+
+.tk-notes:focus {
+    border-color: var(--hover-line);
+}
+
+.tk-bar {
+    height: 3px;
+    background: var(--bar);
+    margin-bottom: 8px;
+}
+
+.tk-bar-fill {
+    height: 100%;
+    background: var(--power);
+}
+
+.tk-things {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+}
+
+.tk-thing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+}
+
+.tk-thing:nth-child(even) {
+    background: rgba(38, 39, 43, 0.6);
+}
+
+.tk-thing input[type="checkbox"] {
+    accent-color: var(--power);
+    cursor: pointer;
+}
+
+.tk-icon {
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+    flex: none;
+}
+
+.tk-thing-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.tk-thing-name,
+.tk-thing-where {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tk-thing-where {
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.tk-thing.ticked .tk-thing-name {
+    color: var(--muted);
+}
+
+.tk-thing.gone .tk-thing-name {
+    color: var(--faint);
+}
+
+.tk-thing.gone .tk-thing-where {
+    color: #e6d05a;
+}
+
+.tk-hint,
+.tk-none {
+    color: var(--faint);
+    font-size: 12px;
+    padding: 6px 0;
+}
+
+.tk-things .tk-none {
+    padding: 8px;
+}
+
+.tk-side {
+    width: 230px;
+    flex: none;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 10px 12px;
+}
+
+.tk-side-label {
+    color: var(--faint);
+    font-size: 11px;
+    margin: 10px 0 4px;
+}
+
+.tk-side-label:first-child {
+    margin-top: 0;
+}
+
+.tk-choice {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding-left: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+}
+
+.tk-choice:hover {
+    border-color: var(--hover-line);
+}
+
+.tk-choice select,
+.tk-add-wait {
+    flex: 1;
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    outline: none;
+    height: 24px;
+    cursor: pointer;
+    color-scheme: dark;
+}
+
+.tk-add-wait {
+    width: auto;
+    color: var(--input);
+    margin-top: 2px;
+}
+
+.tk-add-wait:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.tk-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+}
+
+.tk-link-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.tk-link-name:hover {
+    color: var(--text);
+}
+
+.tk-rule {
+    height: 1px;
+    background: var(--line);
+    margin: 12px 0 8px;
+}
+
+.tk-fact {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 20px;
+}
+
+.tk-fact-name {
+    color: var(--faint);
+}
+
+.tk-fact-value {
+    color: var(--muted);
+    text-align: right;
+}
+
+.tk-delete {
+    width: 100%;
+    margin-top: 12px;
+    border-color: var(--problem);
+    color: var(--problem);
+}
+
+.tk-delete:hover {
+    border-color: var(--problem);
+    background-color: rgba(229, 83, 75, 0.15);
+    color: var(--text);
+}
+

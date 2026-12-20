@@ -34,7 +34,12 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.task_added", machine, to.title))
         }
 
-        fun save() { CoreStorage.getInstance().saveForCurrentContext() }
+        /** Saves the board and tells open web pages, whose Task board then reads it again. */
+        fun save() {
+            CoreStorage.getInstance().saveForCurrentContext()
+            ClientWeb.SyncBus.publishTasksChanged()
+        }
+
         fun columnName(s: Status) = tr("tasks.column_" + lower(s.name))
         fun priorityName(p: Priority) = tr("tasks.priority_" + lower(p.name))
         fun color(s: Status) = when (s) { Status.BLOCKED -> Theme.PROBLEM; Status.TODO -> Theme.MUTED; Status.DOING -> Theme.INPUT; Status.DONE -> Theme.POWER }
@@ -51,6 +56,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     val scrolls = EnumMap<Status, ClientDialog.Scroll>(Status::class.java).apply { for (s in Status.entries) put(s, ClientDialog.Scroll()) }
     val thingScroll = ClientDialog.Scroll()
+    val sideScroll = ClientDialog.Scroll()
     val titleBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.tasks.title_hint"), 80)
     /** The task whose page is open, or null for the board. */
     var shown: Task? = null
@@ -91,6 +97,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     override fun draw(k: Kit, x: Int, y: Int) {
         if (renaming == Toggle.ON && !titleBox.isFocused) finishRename()
+        shown?.let { if (it !in CoreTasks.tasks) back() }
         shown?.let {
             drawTask(k, it, x, y)
             return
@@ -168,6 +175,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             it.value = notes?.value ?: t.notes
             notes = it
         }
+        if (!box.isFocused && box.value != t.notes) box.value = t.notes
         box.x = lx
         box.y = top + 38
         box.render(k.g, k.mouseX, k.mouseY, 0f)
@@ -197,63 +205,72 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         k.button(tr("tasks.show"), showX, y + 6, 40, 14, if (gone == null) Runnable { show(th) } else null)
     }
 
+    /** Status, priority, what it waits on and unblocks, Made and Time, then Delete task right under them; it scrolls when the window is short. */
     fun drawSide(k: Kit, t: Task, x: Int, y: Int, w: Int, h: Int) {
         k.box(x, y, w, h, Theme.CARD, Theme.LINE)
         val ix = x + 8
         val iw = w - 16
-        var cy = y + 8
-        k.text(tr("tasks.status"), ix, cy, Theme.FAINT)
-        dropdown(k, ix, cy + 11, iw, "●", color(t.status), columnName(t.status)) { m -> for (s in Status.entries) m.add(columnName(s)) { moveTo(t, s) } }
-        cy += 38
-        k.text(tr("tasks.priority"), ix, cy, Theme.FAINT)
-        dropdown(k, ix, cy + 11, iw, mark(t.priority), color(t.priority), priorityName(t.priority)) { m ->
-            for (p in Priority.entries) {
-                m.add(mark(p) + " " + priorityName(p)) {
-                    t.priority = p
-                    save()
-                }
-            }
-        }
-        cy += 38
-        k.text(tr("tasks.waiting_on"), ix, cy, Theme.FAINT)
-        cy += 12
-        for (id in t.waitingOn.toList()) {
-            val other = CoreTasks.find(id) ?: continue
-            taskRow(k, other, ix, cy, iw) {
-                t.waitingOn.remove(id)
-                save()
-            }
-            cy += 13
-        }
-        val candidates = CoreTasks.tasks.filter { o -> o !== t && o.id !in t.waitingOn && !CoreTasks.waitsOn(o, t, HashSet()) }
-        val addY = cy
-        val addHov = k.hit(ix, cy, k.font.width(tr("tasks.add_waiting")) + 4, 12, if (candidates.isEmpty()) null else Runnable {
-            openMenu(ix, addY + 12) { m ->
-                for (o in candidates) {
-                    m.add(o.title) {
-                        t.waitingOn.add(o.id)
+        k.area(sideScroll, x + 1, y + 1, w - 2, h - 2, 13) { top ->
+            var cy = top + 7
+            k.text(tr("tasks.status"), ix, cy, Theme.FAINT)
+            dropdown(k, ix, cy + 11, iw, "●", color(t.status), columnName(t.status)) { m -> for (s in Status.entries) m.add(columnName(s)) { moveTo(t, s) } }
+            cy += 38
+            k.text(tr("tasks.priority"), ix, cy, Theme.FAINT)
+            dropdown(k, ix, cy + 11, iw, mark(t.priority), color(t.priority), priorityName(t.priority)) { m ->
+                for (p in Priority.entries) {
+                    m.add(mark(p) + " " + priorityName(p)) {
+                        t.priority = p
                         save()
                     }
                 }
             }
-        })
-        k.text(tr("tasks.add_waiting"), ix, cy + 2, if (candidates.isEmpty()) Theme.FAINT else if (addHov) Theme.TEXT else Theme.INPUT)
-        cy += 20
-        k.text(tr("tasks.unblocks"), ix, cy, Theme.FAINT)
-        cy += 12
-        val unblocks = CoreTasks.unblocks(t)
-        if (unblocks.isEmpty()) k.text(tr("tasks.nothing_waits"), ix, cy + 2, Theme.FAINT)
-        for (o in unblocks) {
-            taskRow(k, o, ix, cy, iw, null)
-            cy += 13
+            cy += 38
+            k.text(tr("tasks.waiting_on"), ix, cy, Theme.FAINT)
+            cy += 12
+            for (id in t.waitingOn.toList()) {
+                val other = CoreTasks.find(id) ?: continue
+                taskRow(k, other, ix, cy, iw) {
+                    t.waitingOn.remove(id)
+                    save()
+                }
+                cy += 13
+            }
+            val candidates = CoreTasks.candidates(t)
+            val addY = cy
+            val addHov = k.hit(ix, cy, k.font.width(tr("tasks.add_waiting")) + 4, 12, if (candidates.isEmpty()) null else Runnable {
+                openMenu(ix, addY + 12) { m ->
+                    for (o in candidates) {
+                        m.add(o.title) {
+                            CoreTasks.waitOn(t, o)
+                            save()
+                        }
+                    }
+                }
+            })
+            k.text(tr("tasks.add_waiting"), ix, cy + 2, if (candidates.isEmpty()) Theme.FAINT else if (addHov) Theme.TEXT else Theme.INPUT)
+            cy += 20
+            k.text(tr("tasks.unblocks"), ix, cy, Theme.FAINT)
+            cy += 12
+            val unblocks = CoreTasks.unblocks(t)
+            if (unblocks.isEmpty()) {
+                k.text(tr("tasks.nothing_waits"), ix, cy + 2, Theme.FAINT)
+                cy += 13
+            }
+            for (o in unblocks) {
+                taskRow(k, o, ix, cy, iw, null)
+                cy += 13
+            }
+            cy += 10
+            k.g.fill(ix, cy, ix + iw, cy + 1, Theme.LINE)
+            cy += 8
+            k.text(tr("tasks.made"), ix, cy, Theme.FAINT)
+            k.textRight(ago(t.made), ix + iw, cy, Theme.MUTED)
+            val days = (System.currentTimeMillis() - t.statusSince) / 86_400_000L
+            k.text(tr("tasks.time"), ix, cy + 12, Theme.FAINT)
+            k.textRight(k.fit(if (days < 1) tr("tasks.in_column_today", columnName(t.status)) else tr("tasks.in_column_days", columnName(t.status), days), iw - 30), ix + iw, cy + 12, Theme.MUTED)
+            k.button(tr("tasks.delete_task"), ix, cy + 30, iw, 16, Kit.Style.DANGER) { confirmDelete(t) }
+            cy + 30 + 16 + 8
         }
-        cy = Math.max(cy + 20, y + h - 56)
-        k.text(tr("tasks.made"), ix, cy, Theme.FAINT)
-        k.textRight(ago(t.made), ix + iw, cy, Theme.MUTED)
-        val days = (System.currentTimeMillis() - t.statusSince) / 86_400_000L
-        k.text(tr("tasks.time"), ix, cy + 12, Theme.FAINT)
-        k.textRight(k.fit(if (days < 1) tr("tasks.in_column_today", columnName(t.status)) else tr("tasks.in_column_days", columnName(t.status), days), iw - 30), ix + iw, cy + 12, Theme.MUTED)
-        k.button(tr("tasks.delete_task"), ix, y + h - 22, iw, 16, Kit.Style.DANGER) { confirmDelete(t) }
     }
 
     /** A field that opens a menu of choices under itself. */
@@ -304,6 +321,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         leaveTask()
         shown = t
         thingScroll.toTop()
+        sideScroll.toTop()
     }
 
     fun back() {
@@ -334,11 +352,9 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         titleBox.setHighlightPos(0)
     }
 
-    /** An empty title keeps the old one. */
     fun finishRename() {
-        val typed = titleBox.value.trim()
-        if (typed.isNotEmpty() && typed != shown!!.title) {
-            shown!!.title = typed
+        if (titleBox.value.trim() != shown!!.title) {
+            CoreTasks.rename(shown!!, titleBox.value)
             save()
         }
         renaming = Toggle.OFF
