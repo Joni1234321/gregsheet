@@ -14,13 +14,15 @@ import static com.gtceu.calcboard.core.CoreUtil.*;
  */
 public final class CompatPipes {
     private CompatPipes() {}
-    /** step 0-4 is the size or card count (sets wire thickness); count is how many side by side. */
-    public record Fit(int step, int count, String text) {}
+    /** step 0-4 is the size or card count (sets wire thickness); count is how many side by side; tag is the short form on the wire label, or null. */
+    public record Fit(int step, int count, String text, String tag) {}
     /** Per extracting pipe end, from pipez-server.toml: items every 20 ticks, and fluid mB per tick, times 20. */
     private static final double[] PIPEZ_ITEMS = {16, 32, 64, 128, 256}, PIPEZ_FLUID = {1000, 2000, 5000, 10000, 20000};
     /** An AE2 bus works every 5 ticks: 1, 8, 32, 64 or 96 items for 0-4 cards; 125 mB per item. */
     private static final double[] AE2_ITEMS = {4, 32, 128, 256, 384}, AE2_FLUID = {500, 4000, 16000, 32000, 48000};
     private static final String[] GT_SIZES = {"tiny", "small", "normal", "large", "huge"};
+    /** Tiny to Huge, as on the wire label. */
+    private static final String[] GT_LETTERS = {"T", "S", "N", "L", "H"};
     /** Fluid pipe mB/t and item pipe rate multipliers, smallest to Huge. */
     private static final int[] GT_FLUID_MULT = {1, 2, 6, 12, 24};
     private static final double[] GT_ITEM_MULT = {0, 0.5, 1, 2, 4};
@@ -43,9 +45,9 @@ public final class CompatPipes {
     }
 
     private static Fit steps(double rate, double[] caps, String mod) {
-        for (int i = 0; i < caps.length; i++) { if (rate <= caps[i] + 1e-6) return new Fit(i, 1, tr(mod + "." + i)); }
+        for (int i = 0; i < caps.length; i++) { if (rate <= caps[i] + 1e-6) return new Fit(i, 1, tr(mod + "." + i), null); }
         int count = (int) Math.ceil(rate / caps[caps.length - 1] - 1e-6);
-        return new Fit(caps.length - 1, count, tr(mod + ".many", count));
+        return new Fit(caps.length - 1, count, tr(mod + ".many", count), "×" + count);
     }
 
     /** The material picked in the Pipes menu, at its smallest size that carries it; else the weakest material that can, then smaller pipes of stronger materials. */
@@ -63,14 +65,14 @@ public final class CompatPipes {
         if (picked != null && usable.contains(picked)) return sized(picked, rate, stack.type);
         if (usable.isEmpty()) return null;
         Fit auto = weakest(usable, rate, stack.type);
-        return picked == null ? auto : new Fit(auto.step(), auto.count(), tr("gt.cant", picked.name(), auto.text()));
+        return picked == null ? auto : new Fit(auto.step(), auto.count(), tr("gt.cant", picked.name(), auto.text()), auto.tag());
     }
 
     /** This material at its smallest size that carries the flow, or as many Huge pipes as it takes. */
     private static Fit sized(Material m, double rate, Type type) {
-        for (int size = smallest(type); size < GT_SIZES.length; size++) { if (capacity(m, size, type) >= rate - 1e-6) return new Fit(size, 1, pipe(size, m)); }
+        for (int size = smallest(type); size < GT_SIZES.length; size++) { if (capacity(m, size, type) >= rate - 1e-6) return new Fit(size, 1, pipe(size, m), "[" + GT_LETTERS[size] + "]"); }
         int count = (int) Math.ceil(rate / capacity(m, 4, type) - 1e-6);
-        return new Fit(4, count, tr("gt.many", count, pipe(4, m)));
+        return new Fit(4, count, tr("gt.many", count, pipe(4, m)), "[" + count + "×H]");
     }
 
     private static Fit weakest(List<Material> usable, double rate, Type type) {
@@ -83,7 +85,7 @@ public final class CompatPipes {
                 if (capacity(m, size, type) >= rate - 1e-6) { options.add(pipe(size, m)); break; }
             }
         }
-        return new Fit(fit.step(), 1, String.join(tr("gt.or"), options));
+        return new Fit(fit.step(), 1, String.join(tr("gt.or"), options), fit.tag());
     }
 
     /** Item pipes have no Tiny size. */
@@ -100,9 +102,12 @@ public final class CompatPipes {
     /** What a Normal pipe of this material carries, as GregTech shows it: mB/t for fluids, items/s for items. */
     public static String normalRate(Material m, Type type) { return type == Type.FLUID ? Math.round(m.base() * GT_FLUID_MULT[2]) + " mB/t" : Math.round(capacity(m, 2, type)) + "/s"; }
 
+    /** The id of this material's Normal pipe item. */
+    public static ResourceLocation pipeId(Material m, Type type) { return ResourceLocation.tryParse("gtceu:" + m.id() + "_normal_" + (type == Type.FLUID ? "fluid" : "item") + "_pipe"); }
+
     /** The Normal pipe item of this material, or empty if the pack has none. */
     public static ItemStack icon(Material m, Type type) {
-        Item item = item(ResourceLocation.tryParse("gtceu:" + m.id() + "_normal_" + (type == Type.FLUID ? "fluid" : "item") + "_pipe"));
+        Item item = item(pipeId(m, type));
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
     }
 

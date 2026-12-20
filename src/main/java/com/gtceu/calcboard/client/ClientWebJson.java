@@ -242,6 +242,7 @@ public final class ClientWebJson {
             p.addProperty("step", pipe.step());
             p.addProperty("count", pipe.count());
             p.addProperty("text", pipe.text());
+            if (pipe.tag() != null) p.addProperty("tag", pipe.tag());
             o.add("pipe", p);
         }
         o.addProperty("unit", unit);

@@ -4,6 +4,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.core.CoreModelTypes.Side;
 import com.gtceu.calcboard.client.ClientGui.Theme;
 import com.gtceu.calcboard.compat.CompatPipes;
+import com.gtceu.calcboard.viewer.Viewer;
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack.Type;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -20,8 +21,9 @@ public class ClientGuiToolbar {
     /** A button on the bar, with an item drawn before its label when the icon is not empty. Positions are worked out each frame. */
     private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w, ItemStack icon) {}
 
-    /** A row in a menu. A null label draws a dividing line. A selected row is lit up. */
-    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected, ItemStack icon) {
+    /** A row in a menu. A null label draws a dividing line. A selected row is lit up. A tier, when given, is drawn before the shortcut. */
+    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected, ItemStack icon, CoreModelTypes.Voltage tier) {
+        MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected, ItemStack icon) { this(label, shortcut, tooltipKey, action, keepOpen, selected, icon, null); }
         MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected) { this(label, shortcut, tooltipKey, action, keepOpen, selected, ItemStack.EMPTY); }
         MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen) { this(label, shortcut, tooltipKey, action, keepOpen, Toggle.OFF); }
         static MenuItem divider() { return new MenuItem(null, null, null, null, Toggle.OFF); }
@@ -205,7 +207,7 @@ public class ClientGuiToolbar {
         Font font = Minecraft.getInstance().font;
         menuW = openMenu == Menu.MORE ? 160 : 0;
         for (MenuItem it : menuItems) {
-            if (it.label() != null) { menuW = Math.max(menuW, font.width(it.label()) + (it.icon().isEmpty() ? 0 : ICON_W) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20); }
+            if (it.label() != null) { menuW = Math.max(menuW, font.width(it.label()) + (it.icon().isEmpty() ? 0 : ICON_W) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + (it.tier() != null ? ClientGui.TierLabel.width(it.tier()) + 8 : 0) + 20); }
         }
         int contentH = contentHeight();
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
@@ -237,7 +239,7 @@ public class ClientGuiToolbar {
         String picked = CoreStorage.getInstance().getGtPipe(type);
         menuItems.add(new MenuItem(text("gui.gtcalcboard.pipes.back"), null, null, () -> pipePick = null, Toggle.ON));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", () -> pickPipe(type, ""), Toggle.ON, picked.isEmpty() ? Toggle.ON : Toggle.OFF));
-        for (CompatPipes.Material m : CompatPipes.materials(type)) { menuItems.add(new MenuItem(m.name(), CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", () -> pickPipe(type, m.id()), Toggle.ON, m.id().equals(picked) ? Toggle.ON : Toggle.OFF, CompatPipes.icon(m, type))); }
+        for (CompatPipes.Material m : CompatPipes.materials(type)) { menuItems.add(new MenuItem(m.name(), CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", () -> pickPipe(type, m.id()), Toggle.ON, m.id().equals(picked) ? Toggle.ON : Toggle.OFF, CompatPipes.icon(m, type), Viewer.getActiveAdapter().earliestTier(CompatPipes.pipeId(m, type)))); }
     }
 
     private void pickPipe(Type type, String material) {
@@ -325,6 +327,7 @@ public class ClientGuiToolbar {
                 if (!it.icon().isEmpty()) drawIcon(graphics, it.icon(), menuX + 5, y + 2, 0.625f);
                 graphics.drawString(font, it.label(), menuX + 6 + (it.icon().isEmpty() ? 0 : ICON_W), y + 3, it.selected() == Toggle.ON ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) { graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, Theme.FAINT, false); }
+                if (it.tier() != null) { ClientGui.TierLabel.draw(graphics, it.tier(), menuX + menuW - (it.shortcut() != null ? font.width(it.shortcut()) + 12 : 6) - ClientGui.TierLabel.width(it.tier()), y + 2); }
             }
             y += it.height();
         }

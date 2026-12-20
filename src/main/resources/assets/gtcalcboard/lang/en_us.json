@@ -1292,7 +1292,7 @@
   "gui.gtcalcboard.tooltip.pipes_ae2": "AE2 import and export buses: how many acceleration cards one needs",
   "gui.gtcalcboard.tooltip.pipes_pick_material": "Pick the material your pipes are made of. Auto picks the weakest material that carries each wire",
   "gui.gtcalcboard.tooltip.pipes_gt_auto": "Each wire gets the weakest material that carries it, at its smallest size",
-  "gui.gtcalcboard.tooltip.pipes_material": "Every wire uses this material, at the smallest size that carries it. The number is what a Normal pipe carries",
+  "gui.gtcalcboard.tooltip.pipes_material": "Every wire uses this material, at the smallest size that carries it. The tier is the earliest you can make the pipe; the number is what a Normal pipe carries",
   "gui.gtcalcboard.toolbar.more_tooltip": "Everything else: connect, display, sharing, help",
   "gui.gtcalcboard.toolbar.blueprints": "Saved Blueprints",
   "gui.gtcalcboard.toolbar.parts_list": "Parts List",

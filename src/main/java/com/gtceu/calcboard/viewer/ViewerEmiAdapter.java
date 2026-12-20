@@ -27,6 +27,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
     @Override public void runWhenReady(Runnable callback) { ViewerEmi.Lifecycle.runWhenEmiReady(callback); }
+    @Override public CoreModelTypes.Voltage earliestTier(ResourceLocation id) { return ViewerEmi.Progression.of(id); }
 
     private static List<EmiRecipe> bakedRecipes() {
         if (!ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) return List.of();

@@ -176,6 +176,8 @@ public final class Viewer {
         boolean isBoMGoalRegistrationSupported();
         void registerBoMGoal(CoreCatalogParts.Summary summary);
         default boolean isSearchFieldFocused() { return false; }
+        /** The earliest voltage tier this item or fluid can be made at, or null when unknown. */
+        default CoreModelTypes.Voltage earliestTier(ResourceLocation id) { return null; }
     }
 
     public static class Vanilla implements Adapter {

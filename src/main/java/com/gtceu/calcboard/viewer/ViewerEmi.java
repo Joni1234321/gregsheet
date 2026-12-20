@@ -1158,4 +1158,78 @@ public class ViewerEmi implements EmiPlugin {
             return scaled;
         }
     }
+
+    /**
+     * The earliest voltage tier each item or fluid can be made at, from EMI's recipes. What no recipe makes is ULV; a recipe runs at the highest of
+     * its own tier (GregTech's EU/t; ULV for others) and its inputs' tiers, taking the earliest choice of each input. Worked out once, in the background.
+     */
+    public static final class Progression {
+        private static volatile Map<ResourceLocation, CoreModelTypes.Voltage> tiers;
+        private static final AtomicBoolean STARTED = new AtomicBoolean();
+        private Progression() {}
+
+        /** The tier, or null while it is still being worked out or when nothing makes it. */
+        public static CoreModelTypes.Voltage of(ResourceLocation id) {
+            if (STARTED.compareAndSet(false, true)) Lifecycle.runWhenEmiReady(() -> tiers = work());
+            var t = tiers;
+            return t == null ? null : t.get(id);
+        }
+
+        private static Map<ResourceLocation, CoreModelTypes.Voltage> work() {
+            var recipeTier = new ArrayList<Integer>();
+            var recipeOutputs = new ArrayList<List<ResourceLocation>>();
+            var missing = new ArrayList<Integer>();
+            /** Each id's uses: recipe index and input slot. */
+            var uses = new HashMap<ResourceLocation, List<int[]>>();
+            var slotDone = new ArrayList<boolean[]>();
+            var made = new HashSet<ResourceLocation>();
+            for (EmiRecipe r : EmiApi.getRecipeManager().getRecipes()) {
+                ResourceLocation cat = r.getCategory() == null ? null : r.getCategory().getId();
+                if (cat == null || cat.getPath().endsWith("_diagram") || cat.getPath().startsWith("multiblock")) continue;
+                var outs = r.getOutputs().stream().map(EmiStack::getId).filter(Objects::nonNull).toList();
+                if (outs.isEmpty()) continue;
+                int index = recipeTier.size();
+                var slots = r.getInputs().stream().filter(in -> in != null && !in.isEmpty()).toList();
+                for (int j = 0; j < slots.size(); j++) {
+                    for (EmiStack st : slots.get(j).getEmiStacks()) { if (st.getId() != null) uses.computeIfAbsent(st.getId(), k -> new ArrayList<>()).add(new int[] {index, j}); }
+                }
+                int tier = 0;
+                if (CompatGregtechRecipes.Handler.isGTCategoryNamespace(cat.getNamespace())) {
+                    var details = new CoreModelRecipe.Details();
+                    CompatGregtechRecipes.Details.extractGTRecipeDetails(Details.unwrapBackingRecipe(r), details);
+                    tier = details.tier.ordinal();
+                }
+                recipeTier.add(tier);
+                recipeOutputs.add(outs);
+                missing.add(slots.size());
+                slotDone.add(new boolean[slots.size()]);
+                made.addAll(outs);
+            }
+            var best = new HashMap<ResourceLocation, CoreModelTypes.Voltage>();
+            var later = new ArrayList<List<Integer>>();
+            for (int t = 0; t < CoreModelTypes.Voltage.values().length; t++) later.add(new ArrayList<>());
+            var now = new ArrayDeque<ResourceLocation>();
+            for (ResourceLocation id : uses.keySet()) { if (!made.contains(id)) now.add(id); }
+            for (int i = 0; i < missing.size(); i++) { if (missing.get(i) == 0) later.get(recipeTier.get(i)).add(i); }
+            for (int t = 0; t < later.size(); t++) {
+                var voltage = CoreModelTypes.Voltage.values()[t];
+                var ready = new ArrayDeque<>(later.get(t));
+                while (!now.isEmpty() || !ready.isEmpty()) {
+                    if (!ready.isEmpty()) { now.addAll(recipeOutputs.get(ready.poll())); }
+                    ResourceLocation id = now.poll();
+                    if (id == null || best.putIfAbsent(id, voltage) != null) continue;
+                    for (int[] use : uses.getOrDefault(id, List.of())) {
+                        int i = use[0];
+                        if (slotDone.get(i)[use[1]]) continue;
+                        slotDone.get(i)[use[1]] = true;
+                        missing.set(i, missing.get(i) - 1);
+                        if (missing.get(i) > 0) continue;
+                        if (recipeTier.get(i) <= t) { ready.add(i); }
+                        else { later.get(recipeTier.get(i)).add(i); }
+                    }
+                }
+            }
+            return best;
+        }
+    }
 }

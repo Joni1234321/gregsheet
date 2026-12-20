@@ -434,7 +434,7 @@ function drawConnections() {
     for (const w of drawn) {
         if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
             const pipe = w.c.pipe;
-            const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.count > 1 ? " ×" + pipe.count : "") : "";
+            const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.tag ? " " + pipe.tag : "") : "";
             const kind = w.type === "POWER" ? "FLUID" : w.type;
             if (w.type !== "POWER") {
                 const mid = pointAlong(w.pts, 0.5);

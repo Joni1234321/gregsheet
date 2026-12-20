@@ -725,7 +725,7 @@ public final class ClientRender {
                 int color = ClientGui.Colors.interpolateOklab(Theme.PROBLEM, rail ? Theme.WIRE_POWER : fluid ? Theme.WIRE_FLUID : Theme.WIRE_ITEM, sat);
                 // Priority only means something where one output feeds several wires.
                 boolean showPriority = edge.priority() > 0 && wiresPerOutput.get(wire.source()) > 1;
-                String label = carried == null ? null : ClientGuiFormat.formatRate(wire.rate(), carried) + (pipe != null && pipe.count() > 1 ? " ×" + pipe.count() : "");
+                String label = carried == null ? null : ClientGuiFormat.formatRate(wire.rate(), carried) + (pipe != null && pipe.tag() != null ? " " + pipe.tag() : "");
                 // With a priority badge at the midpoint, the rate sits just right of it.
                 float labelX = showPriority && label != null ? mid[0] + 9 + font.width(label) / 2.0f : mid[0];
                 if (rail) {
