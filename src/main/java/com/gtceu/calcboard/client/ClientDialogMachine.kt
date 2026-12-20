@@ -303,7 +303,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val hasPreset = catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId)
         if (k.tab(text(if (hasPreset) "gui.gtcalcboard.config.preset.active" else "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, if (hasPreset) Toggle.ON else Toggle.OFF) { if (catId != null) handlePresetButtonClick(catId, node) }) { deferredTooltip = listOf(line(Theme.TEXT, text(if (hasPreset) "gui.gtcalcboard.config.preset.tooltip_active_title" else "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", catId.toString()))) + (if (hasPreset) listOf("tooltip_update", "tooltip_reapply", "tooltip_clear") else listOf("tooltip_set_desc", "tooltip_click_save")).map { line(Theme.MUTED, text("gui.gtcalcboard.config.preset.$it")) } }
         val titleW = presetX - x - 14
-        k.text(ClientDialogAddons.ellipsize(k.font, node.name, titleW), x + 8, y + 7, Theme.TEXT)
+        // "Machine (recipe)" reads "recipe [Machine]" here: the Machine row below shows the machine
+        val name = node.name.orEmpty()
+        val bracket = name.indexOf(" (")
+        if (bracket <= 0 || !name.endsWith(")")) { k.text(ClientDialogAddons.ellipsize(k.font, name, titleW), x + 8, y + 7, Theme.TEXT) }
+        else {
+            val end = k.text(ClientDialogAddons.ellipsize(k.font, name.substring(bracket + 2, name.length - 1), titleW - 40), x + 8, y + 7, Theme.TEXT)
+            k.text(ClientDialogAddons.ellipsize(k.font, "[" + name.substring(0, bracket) + "]", x + 8 + titleW - end - 6), end + 6, y + 7, Theme.MUTED)
+        }
         if (k.hover(x + 8, y + 4, titleW, 16)) {
             val tt = arrayListOf<Component>(line(Theme.TEXT, text("gui.gtcalcboard.config_dialog_title", node.name)))
             val graph = parent.graph
