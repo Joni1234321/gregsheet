@@ -20,7 +20,7 @@ object CoreModelProps {
     val TARGET_BATCH_TIME_SEC: Key<Double> = register(Key.ofDouble("target_batch_time_sec", 0.0))
     val IS_OUTPUT_PORT: Key<Boolean> = register(Key.ofBoolean("is_output_port", Toggle.OFF))
     /** Marks a recipe the calculator can only show, not compute. */
-    @JvmField val IS_GENERIC_UNSUPPORTED: Key<Boolean> = register(Key.ofBoolean("is_generic_unsupported", Toggle.OFF))
+    val IS_GENERIC_UNSUPPORTED: Key<Boolean> = register(Key.ofBoolean("is_generic_unsupported", Toggle.OFF))
     val CIRCUIT_NUMBER: Key<Int> = register(Key.ofInt("circuit_number", -1))
     val STEAM_MODE: Key<CoreModelTypes.SteamMode> = register(Key.ofEnum("steam_mode", CoreModelTypes.SteamMode::class.java, CoreModelTypes.SteamMode.NONE))
     // Compound (layered) recipes
@@ -162,7 +162,7 @@ object CoreModelProps {
     }
 
     /** A label on a machine card; `warning` marks a failed requirement, `onClick` is optional. */
-    @JvmRecord data class Badge @JvmOverloads constructor(val text: String, val textColor: Int, val bgColor: Int, val outlineColor: Int, val tooltipLines: List<Component>, val warning: Toggle = Toggle.OFF, val onClick: Runnable? = null)
+    data class Badge constructor(val text: String, val textColor: Int, val bgColor: Int, val outlineColor: Int, val tooltipLines: List<Component>, val warning: Toggle = Toggle.OFF, val onClick: Runnable? = null)
 
     object Badges {
         const val KEY = "gui.gtcalcboard.node_badge."
@@ -232,7 +232,7 @@ object CoreModelProps {
         @Synchronized fun register(provider: BadgeProvider) { if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider) }
 
         /** All badges for the node; a null graph means the node's own page. A failing provider is skipped. */
-        @JvmStatic @JvmOverloads fun getBadgesForNode(node: CoreModelNode?, graph: CoreModelGraph? = null): List<Badge> {
+        fun getBadgesForNode(node: CoreModelNode?, graph: CoreModelGraph? = null): List<Badge> {
             if (node == null) return listOf()
             val effectiveGraph = graph ?: node.parentGraph
             val list = ArrayList<Badge>()

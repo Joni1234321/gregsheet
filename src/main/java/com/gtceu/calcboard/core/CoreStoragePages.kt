@@ -307,13 +307,13 @@ class CoreStoragePages {
         @JvmField var pageType = CoreStorage.PageType.STANDARD
         @JvmField var parentPageId = ""
         @JvmField var parentModuleNodeId = ""
-        @JvmField var defaultVoltageTier: CoreModelTypes.Voltage? = null
-        @JvmField var autoEquipEnergyHatches = Toggle.ON
+        var defaultVoltageTier: CoreModelTypes.Voltage? = null
+        var autoEquipEnergyHatches = Toggle.ON
         @JvmField val graph: CoreModelGraph = graph ?: CoreModelGraph()
         @JvmField var panX = 40.0
         @JvmField var panY = 40.0
         @JvmField var zoom = 1.0
-        @JvmField val historyManager = CoreHistory()
+        val historyManager = CoreHistory()
         init { setName(name) }
         constructor(name: String?) : this(UUID.randomUUID().toString(), name, CoreModelGraph())
         fun setName(name: String?) { this.name = if (name.isNullOrEmpty()) "Page" else name }
@@ -395,6 +395,6 @@ class CoreStoragePages {
         const val ARCHIVE = "Archive"
         /** Where a page goes when nothing gives it a folder: no page sits at the top level. */
         const val UNSORTED = "Unsorted"
-        @JvmStatic fun isArchived(page: Page) = page.folderPath == ARCHIVE || page.folderPath.startsWith("$ARCHIVE/")
+        fun isArchived(page: Page) = page.folderPath == ARCHIVE || page.folderPath.startsWith("$ARCHIVE/")
     }
 }

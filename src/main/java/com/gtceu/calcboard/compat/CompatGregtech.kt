@@ -36,7 +36,7 @@ open class CompatGregtech : CoreMods.Adapter {
             Badges.registerAll()
         }
 
-        @JvmField val VANILLA_COOKING_RECIPE_TYPES: Set<ResourceLocation?> = setOf(id("minecraft:smelting"), id("minecraft:blasting"), id("minecraft:smoking"), id("minecraft:campfire_cooking"), id("minecraft:furnace"))
+        val VANILLA_COOKING_RECIPE_TYPES: Set<ResourceLocation?> = setOf(id("minecraft:smelting"), id("minecraft:blasting"), id("minecraft:smoking"), id("minecraft:campfire_cooking"), id("minecraft:furnace"))
     }
 
     override val modId = "gtceu"

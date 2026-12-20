@@ -240,7 +240,7 @@ class CoreStorage {
         /** The backups of a board file, newest first. */
         @JvmStatic fun list(board: File): List<File> = File(board.parentFile, "backups").listFiles { _, name -> Regex("""\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}(_\d+p)?\.nbt""").matches(name) }?.sortedByDescending { it.name } ?: listOf()
         /** "2026-12-20 14:03:05" from a backup's name. */
-        @JvmStatic fun `when`(backup: File) = backup.name.substring(0, 10) + " " + backup.name.substring(11, 19).replace('-', ':')
+        fun `when`(backup: File) = backup.name.substring(0, 10) + " " + backup.name.substring(11, 19).replace('-', ':')
         /** The page count in a backup's name, or -1 when it was not known. */
         @JvmStatic fun pages(backup: File) = if (backup.name.length > 27) backup.name.substring(24, backup.name.length - 5).toInt() else -1
     }
@@ -256,7 +256,7 @@ class CoreStorage {
     fun interface FolderListener {
         enum class FolderAction { CREATED, RENAMED, MOVED, DELETED }
         /** CREATED has an empty oldPath, DELETED an empty newPath; MOVED gives the source and the target parent. */
-        @JvmRecord data class FolderChangeEvent(val action: FolderAction, val oldPath: String, val newPath: String)
+        data class FolderChangeEvent(val action: FolderAction, val oldPath: String, val newPath: String)
         fun onFolderChanged(event: FolderChangeEvent)
     }
 
@@ -276,10 +276,10 @@ class CoreStorage {
     /** Looks up board pages and manages the subpages that hold module contents. */
     object PageRegistry {
         /** @return the page with this ID, or null if there is none */
-        @JvmStatic fun resolvePage(pageId: String?): CoreStoragePages.Page? = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null)
+        fun resolvePage(pageId: String?): CoreStoragePages.Page? = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null)
 
         /** @return the page that owns the graph, or the active page if none does */
-        @JvmStatic fun findPageForGraph(graph: CoreModelGraph?): CoreStoragePages.Page? {
+        fun findPageForGraph(graph: CoreModelGraph?): CoreStoragePages.Page? {
             if (graph == null) return null
             val bm = CoreStorage.getInstance()
             return bm.pageManager.pages.stream().filter { it.graph === graph }.findFirst().orElse(bm.pageManager.activePage)

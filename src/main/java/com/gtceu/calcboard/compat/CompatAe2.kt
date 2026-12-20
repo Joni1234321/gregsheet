@@ -201,12 +201,12 @@ object CompatAe2 {
     }
 
     /** A crafting time estimate: the total, the slowest step, and each step. */
-    @JvmRecord data class PlanResult(val totalDurationTicks: Long, val formattedEta: String, val bottleneckName: String, val bottleneckPageId: String, val steps: List<PlanStep>, val coProcessors: Int) {
-        companion object { @JvmField val EMPTY = PlanResult(0L, "0s", "", "", listOf(), 0) }
+    data class PlanResult(val totalDurationTicks: Long, val formattedEta: String, val bottleneckName: String, val bottleneckPageId: String, val steps: List<PlanStep>, val coProcessors: Int) {
+        companion object { val EMPTY = PlanResult(0L, "0s", "", "", listOf(), 0) }
     }
 
     /** One step of a crafting estimate: a linked page, or an unlinked pattern. */
-    @JvmRecord data class PlanStep(val stepName: String, val totalCount: Long, val unitDurationTicks: Double, val totalDurationTicks: Double, val boundPageId: String, val boundPageName: String)
+    data class PlanStep(val stepName: String, val totalCount: Long, val unitDurationTicks: Double, val totalDurationTicks: Double, val boundPageId: String, val boundPageName: String)
 
     /** How long one run of a page takes and how many run at once. */
     class ProcessingSpec(unitDurationTicks: Double, effectiveParallel: Int, pageId: String?, pageName: String?, primaryOutputName: String?) {

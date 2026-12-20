@@ -10,7 +10,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
     @JvmField var width = max(MIN_WIDTH, width)
     @JvmField var height = max(MIN_HEIGHT, height)
     @JvmField var note = ""
-    @JvmField val containedNodeIds: MutableSet<String> = LinkedHashSet()
+    val containedNodeIds: MutableSet<String> = LinkedHashSet()
     /** A normal Box, or a compound one that moves as one piece. */
     enum class BoxKind { NORMAL, COMPOUND }
     @JvmField var boxKind = BoxKind.NORMAL
@@ -149,7 +149,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
         companion object {
             const val COLOR_AMBER = 0xFFF59E0B.toInt()
             // amber, emerald, cyan, purple, rose, slate
-            @JvmField val PALETTE = intArrayOf(COLOR_AMBER, 0xFF10B981.toInt(), 0xFF06B6D4.toInt(), 0xFF8B5CF6.toInt(), 0xFFF43F5E.toInt(), 0xFF64748B.toInt())
+            val PALETTE = intArrayOf(COLOR_AMBER, 0xFF10B981.toInt(), 0xFF06B6D4.toInt(), 0xFF8B5CF6.toInt(), 0xFFF43F5E.toInt(), 0xFF64748B.toInt())
             const val MIN_WIDTH = 100.0
             const val MIN_HEIGHT = 60.0
             const val HEADER_HEIGHT = 18.0
@@ -163,7 +163,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
         const val COLOR_EMERALD = 0xFF10B981.toInt()
         const val COLOR_PURPLE = 0xFF8B5CF6.toInt()
         // blue, emerald, purple, amber, rose, slate, cyan, lime
-        @JvmField val PALETTE = intArrayOf(COLOR_BLUE, COLOR_EMERALD, COLOR_PURPLE, 0xFFF59E0B.toInt(), 0xFFF43F5E.toInt(), 0xFF64748B.toInt(), 0xFF06B6D4.toInt(), 0xFF84CC16.toInt())
+        val PALETTE = intArrayOf(COLOR_BLUE, COLOR_EMERALD, COLOR_PURPLE, 0xFFF59E0B.toInt(), 0xFFF43F5E.toInt(), 0xFF64748B.toInt(), 0xFF06B6D4.toInt(), 0xFF84CC16.toInt())
         const val HEADER_HEIGHT = 24.0
         const val MIN_WIDTH = 120.0
         const val MIN_HEIGHT = 80.0
@@ -175,9 +175,9 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
             return palette[0]
         }
 
-        @JvmStatic fun createFromNodes(title: String, nodes: Collection<CoreModelNode>, color: Int) = createFromElements(title, nodes, listOf(), color)
+        fun createFromNodes(title: String, nodes: Collection<CoreModelNode>, color: Int) = createFromElements(title, nodes, listOf(), color)
 
-        @JvmStatic fun createFromElements(title: String, nodes: Collection<CoreModelNode>, notes: Collection<Note>, color: Int): CoreModelBox {
+        fun createFromElements(title: String, nodes: Collection<CoreModelNode>, notes: Collection<Note>, color: Int): CoreModelBox {
             val box = CoreModelBox(UUID.randomUUID().toString(), title, color, 0.0, 0.0, MIN_WIDTH, MIN_HEIGHT)
             val bounds = emptyBounds()
             for (n in nodes) {
@@ -192,7 +192,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
         /** {minX, minY, maxX, maxY}; minX stays at MAX_VALUE while nothing was added. */
         fun emptyBounds() = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
 
-        @JvmStatic fun grow(b: DoubleArray, x: Double, y: Double, w: Double, h: Double) {
+        fun grow(b: DoubleArray, x: Double, y: Double, w: Double, h: Double) {
             b[0] = min(b[0], x)
             b[1] = min(b[1], y)
             b[2] = max(b[2], x + w)

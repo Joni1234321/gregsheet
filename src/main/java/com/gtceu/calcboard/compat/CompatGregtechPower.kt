@@ -297,7 +297,7 @@ object CompatGregtechPower {
     fun ids(vararg ids: String) = ids.mapNotNullTo(HashSet<ResourceLocation>()) { id(it) }
     val MACERATOR_CATEGORIES = ids("gtceu:macerator", "gtceu:macerator_recipes", "gtceu:ore_crushing", "gtceu:macerator_recycling")
     val MACERATOR_MACHINES = ids("gtceu:lp_steam_macerator", "gtceu:hp_steam_macerator", "gtceu:large_macerator").apply { Voltage.entries.mapNotNullTo(this) { id("gtceu:" + lower(it.name) + "_macerator") } }
-    @JvmStatic fun isMaceratorNode(node: CoreModelNode?) = node != null && (node.recipeCategoryId in MACERATOR_CATEGORIES || node.machineIcon in MACERATOR_MACHINES || node.availableWorkstations.any { it in MACERATOR_MACHINES })
+    fun isMaceratorNode(node: CoreModelNode?) = node != null && (node.recipeCategoryId in MACERATOR_CATEGORIES || node.machineIcon in MACERATOR_MACHINES || node.availableWorkstations.any { it in MACERATOR_MACHINES })
 
     fun computeEffectiveOutputChance(node: CoreModelNode?, outputIndex: Int, defaultChance: Double): Double {
         if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size) return defaultChance

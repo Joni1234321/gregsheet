@@ -17,31 +17,31 @@ import net.minecraftforge.fml.ModList
 import net.minecraftforge.registries.ForgeRegistries
 object CoreUtil {
     @JvmStatic fun id(text: String?) = ResourceLocation.tryParse(text)
-    @JvmStatic fun <T> or(value: T?, fallback: T): T = value ?: fallback
-    @JvmStatic fun text(key: String, vararg args: Any?): String = Component.translatable(key, *args).string
+    fun <T> or(value: T?, fallback: T): T = value ?: fallback
+    fun text(key: String, vararg args: Any?): String = Component.translatable(key, *args).string
     /** The saved enum under this key, or the current value when it is missing or unknown. */
     @Suppress("UNCHECKED_CAST") fun <E : Enum<E>, T : E?> readEnum(tag: CompoundTag, key: String, type: Class<E>, current: T): T = try { java.lang.Enum.valueOf(type, tag.getString(key)) as T } catch (ignored: IllegalArgumentException) { current }
     fun <T> listTag(items: Collection<T>, save: Function<in T, out Tag>) = ListTag().apply { for (item in items) add(save.apply(item)) }
     @JvmStatic fun lower(text: String) = text.lowercase()
     @JvmStatic fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)
-    @JvmStatic fun clamp(value: Int, low: Int, high: Int) = Math.max(low, Math.min(high, value))
-    @JvmStatic fun clamp(value: Long, low: Long, high: Long) = Math.max(low, Math.min(high, value))
-    @JvmStatic fun clamp(value: Float, low: Float, high: Float) = Math.max(low, Math.min(high, value))
-    @JvmStatic fun clamp(value: Double, low: Double, high: Double) = Math.max(low, Math.min(high, value))
-    @JvmStatic fun blank(text: String?) = text == null || text.isEmpty()
-    @JvmStatic fun blank(items: Collection<*>?) = items == null || items.isEmpty()
-    @JvmStatic fun blank(map: Map<*, *>?) = map == null || map.isEmpty()
-    @JvmStatic fun blank(stack: ItemStack?) = stack == null || stack.isEmpty()
+    fun clamp(value: Int, low: Int, high: Int) = Math.max(low, Math.min(high, value))
+    fun clamp(value: Long, low: Long, high: Long) = Math.max(low, Math.min(high, value))
+    fun clamp(value: Float, low: Float, high: Float) = Math.max(low, Math.min(high, value))
+    fun clamp(value: Double, low: Double, high: Double) = Math.max(low, Math.min(high, value))
+    fun blank(text: String?) = text == null || text.isEmpty()
+    fun blank(items: Collection<*>?) = items == null || items.isEmpty()
+    fun blank(map: Map<*, *>?) = map == null || map.isEmpty()
+    fun blank(stack: ItemStack?) = stack == null || stack.isEmpty()
     @JvmStatic fun item(id: ResourceLocation?) = ForgeRegistries.ITEMS.getValue(id)
     @JvmStatic fun fluid(id: ResourceLocation?) = ForgeRegistries.FLUIDS.getValue(id)
-    @JvmStatic fun block(id: ResourceLocation?) = ForgeRegistries.BLOCKS.getValue(id)
+    fun block(id: ResourceLocation?) = ForgeRegistries.BLOCKS.getValue(id)
     /** The item with this id, or else the block's item, as a stack; empty when neither exists. */
-    @JvmStatic fun stackOf(id: ResourceLocation?): ItemStack = (item(id)?.takeIf { it !== Items.AIR } ?: block(id)?.asItem()?.takeIf { it !== Items.AIR })?.let { ItemStack(it) } ?: ItemStack.EMPTY
-    @JvmStatic fun keyOf(item: Item?) = ForgeRegistries.ITEMS.getKey(item)
-    @JvmStatic fun keyOf(fluid: Fluid?) = ForgeRegistries.FLUIDS.getKey(fluid)
-    @JvmStatic fun keyOf(block: Block?) = ForgeRegistries.BLOCKS.getKey(block)
+    fun stackOf(id: ResourceLocation?): ItemStack = (item(id)?.takeIf { it !== Items.AIR } ?: block(id)?.asItem()?.takeIf { it !== Items.AIR })?.let { ItemStack(it) } ?: ItemStack.EMPTY
+    fun keyOf(item: Item?) = ForgeRegistries.ITEMS.getKey(item)
+    fun keyOf(fluid: Fluid?) = ForgeRegistries.FLUIDS.getKey(fluid)
+    fun keyOf(block: Block?) = ForgeRegistries.BLOCKS.getKey(block)
     /** True when the word stands in the text between underscores or at an end, like a tier name in an item id. */
-    @JvmStatic fun hasWord(text: String, word: String) = text.startsWith(word + "_") || text.contains("_" + word + "_") || text.endsWith("_" + word)
+    fun hasWord(text: String, word: String) = text.startsWith(word + "_") || text.contains("_" + word + "_") || text.endsWith("_" + word)
     fun <T> addUnique(list: MutableList<T>, item: T?) { if (item != null && !list.contains(item)) list.add(item) }
     /** True when the text holds any of the parts. */
     @JvmStatic fun has(text: String, vararg parts: String) = parts.any { text.contains(it) }
@@ -51,7 +51,7 @@ object CoreUtil {
 
     /** Work that runs once, often on a background thread. A caller that finds it running or done goes on without waiting; it counts as done even when it fails. */
     class Once {
-        @Volatile @JvmField var state = Load.NOT_STARTED
+        @Volatile var state = Load.NOT_STARTED
 
         fun run(work: () -> Unit) {
             if (state != Load.NOT_STARTED) return
@@ -101,7 +101,7 @@ object CoreUtil {
 
         @JvmStatic fun isEmiLoaded() = isModLoaded("emi")
         fun isJeiLoaded() = isModLoaded("jei") || isModLoaded("jei_plus_plus") || isModLoaded("jeiplusplus") || isModLoaded("justenoughcalculation") || isModLoaded("rei")
-        @JvmStatic fun isBoMSupported() = isEmiLoaded() || isJeiLoaded()
+        fun isBoMSupported() = isEmiLoaded() || isJeiLoaded()
         @JvmStatic fun isAe2Loaded() = isModLoaded("ae2") || isModLoaded("appliedenergistics2")
 
         fun isModLoaded(modId: String): Boolean {
@@ -122,11 +122,11 @@ object CoreUtil {
         const val EPS = 1e-4
         const val TICKS_PER_SECOND = 20.0
         /** Rounded to 4 decimals and at least [EPS]: how fractional machine counts are kept. */
-        @JvmStatic fun round4(v: Double) = Math.max(EPS, Math.round(v * 10000.0) / 10000.0)
+        fun round4(v: Double) = Math.max(EPS, Math.round(v * 10000.0) / 10000.0)
         fun eNotation(formatted: String) = formatted.replace("e-0", "E-").replace("e+", "E+").replace("e-", "E-")
 
         /** SI prefixes (k..Y), or E-notation below 0.0001 and beyond Yotta. */
-        @JvmStatic fun formatCompactNumber(v: Double): String {
+        fun formatCompactNumber(v: Double): String {
             if (v == 0.0) return "0"
             val abs = Math.abs(v)
             val exponent = Math.floor(Math.log10(abs) / 3.0).toInt()
@@ -137,9 +137,9 @@ object CoreUtil {
             return fmt(if (Math.abs(scaled) >= 100.0) "%.1f%s" else "%.2f%s", scaled, prefix).replace(Regex("\\.?0+" + prefix + "$"), prefix)
         }
 
-        @JvmStatic fun formatEUt(eut: Double) = if (Math.abs(eut) >= 10_000.0) formatCompactNumber(eut) + " EU/t" else fmt("%.1f EU/t", eut)
+        fun formatEUt(eut: Double) = if (Math.abs(eut) >= 10_000.0) formatCompactNumber(eut) + " EU/t" else fmt("%.1f EU/t", eut)
 
-        @JvmStatic fun formatAmps(amps: Double, tier: CoreModelTypes.Voltage?): String {
+        fun formatAmps(amps: Double, tier: CoreModelTypes.Voltage?): String {
             val tierName = if (tier != null) tier.name else ""
             val abs = Math.abs(amps)
             if (abs >= 10_000.0) { return (formatCompactNumber(amps) + "A " + tierName).trim() }
@@ -149,7 +149,7 @@ object CoreUtil {
         }
 
         /** Up to 2 decimals, one trailing zero dropped. */
-        @JvmStatic fun formatMultiplier(v: Double): String = if (Math.abs(v - Math.round(v)) < 1e-6) Math.round(v).toString() else fmt("%.2f", v).removeSuffix("0")
+        fun formatMultiplier(v: Double): String = if (Math.abs(v - Math.round(v)) < 1e-6) Math.round(v).toString() else fmt("%.2f", v).removeSuffix("0")
     }
 
     /** Recipe input filtering and name formatting shared by the viewer and mod adapters. */
@@ -189,7 +189,7 @@ object CoreUtil {
         val FIELDS = ConcurrentHashMap<String, Optional<Field>>()
 
         /** The first of these classes that exists, without running its static setup. */
-        @JvmStatic fun cls(vararg names: String): Class<*>? {
+        fun cls(vararg names: String): Class<*>? {
             for (name in names) {
                 val found = CLASSES.computeIfAbsent(name) { n -> try { Optional.of<Class<*>>(Class.forName(n, false, Reflect::class.java.classLoader)) } catch (e: Throwable) { Optional.empty() } }
                 if (found.isPresent) return found.get()
@@ -227,7 +227,7 @@ object CoreUtil {
         }
 
         /** Calls target.name(args). Null when the target is null, the method is missing or it throws. */
-        @JvmStatic fun call(target: Any?, name: String, vararg args: Any?): Any? = if (target == null) null else invoke(method(target.javaClass, name, *args), target, args)
+        fun call(target: Any?, name: String, vararg args: Any?): Any? = if (target == null) null else invoke(method(target.javaClass, name, *args), target, args)
         fun callStatic(type: Class<*>?, name: String, vararg args: Any?): Any? = invoke(method(type, name, *args), null, args)
         fun invoke(m: Method?, target: Any?, args: Array<out Any?>): Any? = try { m?.invoke(target, *args) } catch (e: Throwable) { null }
 
@@ -248,7 +248,7 @@ object CoreUtil {
 
         /** The value of target.name. Null when the target is null or the field is missing. */
         fun get(target: Any?, name: String): Any? = if (target == null) null else read(field(target.javaClass, name), target)
-        @JvmStatic fun getStatic(type: Class<*>?, name: String): Any? = read(field(type, name), null)
+        fun getStatic(type: Class<*>?, name: String): Any? = read(field(type, name), null)
         fun read(f: Field?, target: Any?): Any? = try { f?.get(target) } catch (e: Throwable) { null }
     }
 }

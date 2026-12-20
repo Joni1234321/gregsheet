@@ -130,7 +130,7 @@ class ViewerJei : IModPlugin {
         fun bookmarkList(jeiRuntime: IJeiRuntime?) = jeiRuntime?.bookmarkOverlay.let { CoreUtil.Reflect.call(it, "getBookmarkList") ?: CoreUtil.Reflect.get(it, "bookmarkList") }
     }
 
-    @JvmRecord data class Wrapper<T>(val category: IRecipeCategory<T>?, val recipe: T?) {
+    data class Wrapper<T>(val category: IRecipeCategory<T>?, val recipe: T?) {
         val recipeId: ResourceLocation? get() {
             if (category != null && recipe != null) { try { category.getRegistryName(recipe)?.let { return it } } catch (ignored: Throwable) {} }
             return if (recipe is Recipe<*>) recipe.id else CoreUtil.Reflect.call(recipe, "getId") as? ResourceLocation
@@ -141,7 +141,7 @@ class ViewerJei : IModPlugin {
     object Indexer {
         val STACK_DATA_CACHE: MutableMap<ResourceLocation, Pair<String, String>> = ConcurrentHashMap()
         val CATEGORY_CATALYST_TEXT_CACHE: MutableMap<ResourceLocation, String> = ConcurrentHashMap()
-        @JvmStatic fun buildIndex(wrapper: Wrapper<*>?, jeiRuntime: IJeiRuntime?) = if (wrapper == null) null else buildIndex(wrapper.category, wrapper.recipe, jeiRuntime)
+        fun buildIndex(wrapper: Wrapper<*>?, jeiRuntime: IJeiRuntime?) = if (wrapper == null) null else buildIndex(wrapper.category, wrapper.recipe, jeiRuntime)
 
         @Suppress("UNCHECKED_CAST")
         fun buildIndex(category: IRecipeCategory<*>?, recipe: Any?, jeiRuntime: IJeiRuntime?): CoreModelRecipe.Searchable? {
@@ -296,7 +296,7 @@ class ViewerJei : IModPlugin {
         fun title(category: IRecipeCategory<*>) = (try { category.title?.string } catch (ignored: Throwable) { null }) ?: ""
         fun isGT(recipe: Any, catId: ResourceLocation?) = CompatGregtechRecipes.Handler.isGTRecipe(recipe) || (catId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(catId.namespace))
 
-        @JvmStatic @Suppress("UNCHECKED_CAST")
+        @Suppress("UNCHECKED_CAST")
         fun convert(wrapper: Wrapper<*>?): CoreModelNode? {
             if (wrapper == null) return null
             val recipe = wrapper.recipe ?: return null

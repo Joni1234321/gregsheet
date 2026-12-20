@@ -156,7 +156,7 @@ object CompatGregtechHatches {
         fun formatHatchDescription(stats: EnergyHatchStats) = fmt("%s (%s, %,dA)", if (stats.direction == Direction.OUTPUT) (if (stats.kind == Kind.LASER) "Laser Source Output" else "Dynamo Output Hatch") else (if (stats.kind == Kind.LASER) "Laser Target Input" else "Energy Input Hatch"), stats.tier.name, stats.amperage)
 
         /** Puts in the tier's plain 2A energy input (or, on a generator, dynamo) hatch in place of the current ones. */
-        @JvmStatic fun installDefaultEnergyHatch(node: CoreModelNode?, targetTier: Voltage?): Boolean {
+        fun installDefaultEnergyHatch(node: CoreModelNode?, targetTier: Voltage?): Boolean {
             if (node == null || targetTier == null || !node.isMultiblock) return false
             if (!EnergyCalculator.requiresEnergyHatch(node)) return false
             node.addons.removeIf { it.category === Category.ENERGY_HATCH }
@@ -248,7 +248,7 @@ object CompatGregtechHatches {
         fun energyHatches(node: CoreModelNode) = node.addons.filterIsInstance<CompatGregtechAddons.EnergyHatch>()
 
         /** The structure's energy hatch slots, else 2; one on a turbine or combustion engine, none on a steam multiblock. */
-        @JvmStatic fun getMaxAllowedEnergyHatches(node: CoreModelNode?): Int {
+        fun getMaxAllowedEnergyHatches(node: CoreModelNode?): Int {
             if (node == null || !node.isMultiblock) return 1
             if (node.isGenerator && (node.isTurbine || CompatGregtechCombustion.isCombustionFamily(node))) return 1
             var mbId = node.machineIcon
@@ -275,7 +275,7 @@ object CompatGregtechHatches {
             return maxOf(Voltage.ULV, hatches.maxOf { it.tier })
         }
 
-        @JvmStatic fun requiresEnergyHatch(node: CoreModelNode?): Boolean {
+        fun requiresEnergyHatch(node: CoreModelNode?): Boolean {
             if (node == null || !node.isMultiblock || node.isModule) return false
             if (node.isTurbine || CompatGregtechTurbines.isTurbine(node) || node.isFusion || CompatGregtechHardware.Fusion.isFusion(node)) return false
             if (node.energyType != CoreModelTypes.Energy.ELECTRIC_EU) return false
@@ -298,7 +298,7 @@ object CompatGregtechHatches {
         fun parallelOverclockTier(node: CoreModelNode): Voltage? = node.targetTier?.takeIf { node.addons.any { a -> a is CompatGregtechAddons.ParallelHatch || a.category === Category.PARALLEL } && it > node.recipeTier }
 
         /** Volts x amps over the hatches; without hatches, 16A at the machine tier for parallel machines. */
-        @JvmStatic fun getMaxEUtCapacity(node: CoreModelNode?): Long {
+        fun getMaxEUtCapacity(node: CoreModelNode?): Long {
             if (node == null) return Long.MAX_VALUE
             val hatches = energyHatches(node)
             if (hatches.isNotEmpty()) return hatches.sumOf { it.tier.voltage * it.amperage }
@@ -349,12 +349,12 @@ object CompatGregtechHatches {
         }
 
         fun isPowerOfFour(l: Long) = l != 0L && (l and (l - 1)) == 0L && (l and 0x55555555L) != 0L
-        @JvmStatic fun hasEnergyHatch(node: CoreModelNode?) = node != null && node.addons.any { it is CompatGregtechAddons.EnergyHatch || it.category === Category.ENERGY_HATCH }
+        fun hasEnergyHatch(node: CoreModelNode?) = node != null && node.addons.any { it is CompatGregtechAddons.EnergyHatch || it.category === Category.ENERGY_HATCH }
     }
 
     object Hatches {
         val STATS_CACHE = ConcurrentHashMap<ResourceLocation, GTHatchStats>()
-        @JvmRecord data class GTHatchStats(val hatchType: HatchType, val tier: Voltage, val slotCapacity: Int, val tankCapacityMB: Long, val isME: Toggle, val abilities: Set<String>)
+        data class GTHatchStats(val hatchType: HatchType, val tier: Voltage, val slotCapacity: Int, val tankCapacityMB: Long, val isME: Toggle, val abilities: Set<String>)
 
         /** Input/output buses and hatches from GTCEu's machine registry; the default set when none are found. */
         fun discoverGTCEuHatches(collector: MutableList<CoreCatalogAddon>) { if (!scanMachineRegistry { processMachineDefHatch(it, collector) } || collector.none { it.category === Category.HATCH_BUS }) registerDefaultHatches(collector) }
@@ -372,7 +372,7 @@ object CompatGregtechHatches {
         }
 
         /** Kind, tier, size and abilities of a bus or hatch, from its id; null for anything else. */
-        @JvmStatic fun extractStatsFromMachineDef(machineDef: Any?, id: ResourceLocation?): GTHatchStats? {
+        fun extractStatsFromMachineDef(machineDef: Any?, id: ResourceLocation?): GTHatchStats? {
             if (id == null) return null
             STATS_CACHE[id]?.let { return it }
             val path = lower(id.path)

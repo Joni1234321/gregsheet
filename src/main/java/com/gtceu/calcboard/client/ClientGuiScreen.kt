@@ -567,17 +567,17 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         }
 
         /** Saves the world before a live push (dev/hotpush), so a crash loses nothing. Found by name: keep it here. */
-        @JvmStatic fun beforeHotPush(): String {
+        fun beforeHotPush(): String {
             val server = Minecraft.getInstance().singleplayerServer ?: return ""
             server.submit(Supplier { server.saveEverything(true, true, true) }).get(60, TimeUnit.SECONDS)
             return " World saved first."
         }
 
         /** Runs a ClientCheck for dev/check.ps1 and returns its report. Found by name: keep it here. */
-        @JvmStatic fun runCheck(name: String, outDir: String): String = ClientCheck.run(name, Path.of(outDir))
+        fun runCheck(name: String, outDir: String): String = ClientCheck.run(name, Path.of(outDir))
 
         /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
-        @JvmStatic fun afterHotPush(textChanged: Toggle) {
+        fun afterHotPush(textChanged: Toggle) {
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
@@ -585,7 +585,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             }
         }
 
-        @JvmStatic fun getNextNodeCenterPosition(): DoubleArray {
+        fun getNextNodeCenterPosition(): DoubleArray {
             val board = Minecraft.getInstance().screen as? ClientGuiScreen
             val transform = board?.viewportTransform ?: ClientGui.ViewportTransform().apply { update(Minecraft.getInstance()) }
             return if (board == null || transform.isScaled) getNextNodeCenterPosition(transform.virtualWidth, transform.virtualHeight) else getNextNodeCenterPosition(board.width, board.height)

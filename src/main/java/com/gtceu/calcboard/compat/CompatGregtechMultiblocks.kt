@@ -262,7 +262,7 @@ object CompatGregtechMultiblocks {
             gives(listOf("REFLECTOR"), "REFLECTOR_FUSION_REACTOR")
         }
 
-        @JvmRecord data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int, val maxMaintenanceHatches: Int) {
+        data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int, val maxMaintenanceHatches: Int) {
             companion object { val EMPTY = PatternScanResult(setOf(), setOf(), 0, 0) }
         }
 
@@ -400,7 +400,7 @@ object CompatGregtechMultiblocks {
 
     object Mcf {
         /** Fuels for GTCEu combustion engines and the Star Technology modular combustion frame. */
-        enum class Fuel(@JvmField val displayName: String, fluid: String, @JvmField val energyPerMb: Double) {
+        enum class Fuel(val displayName: String, fluid: String, val energyPerMb: Double) {
             CETANE_DIESEL("Cetane Diesel", "cetane_boosted_diesel", 720.0), DIESEL("Diesel", "diesel", 480.0), HIGH_OCTANE_GASOLINE("High Octane Gas", "high_octane_gasoline", 3200.0), GASOLINE("Gasoline", "gasoline", 1600.0), BIO_DIESEL("Bio Diesel", "bio_diesel", 256.0), ROCKET_FUEL("Rocket Fuel", "rocket_fuel", 5120.0), RP_1("RP-1", "rp_1", 7680.0), MONOMETHYLHYDRAZINE("Monomethylhydrazine", "monomethylhydrazine", 12800.0), SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel", "sorbitol_hypergolic_fuel", 20480.0);
             val fluidId: ResourceLocation = id("gtceu:$fluid")!!
 
@@ -438,7 +438,7 @@ object CompatGregtechMultiblocks {
         }
 
         /** Star Technology modular combustion and rocket modules. */
-        enum class ModuleType(@JvmField val displayName: String, @JvmField val machineId: ResourceLocation?, @JvmField val tier: Voltage, @JvmField val baseAmps: Int, @JvmField val boostAmps: Int, @JvmField val lubricantFluid: ResourceLocation, @JvmField val lubricantMbPerPeriod: Double, @JvmField val oxidizerFluid: ResourceLocation, @JvmField val oxidizerMbPerPeriod: Double) {
+        enum class ModuleType(val displayName: String, val machineId: ResourceLocation?, val tier: Voltage, val baseAmps: Int, val boostAmps: Int, val lubricantFluid: ResourceLocation, val lubricantMbPerPeriod: Double, val oxidizerFluid: ResourceLocation, val oxidizerMbPerPeriod: Double) {
             UCM("UCM (LuV)", CompatGregtechCombustion.START_T1_COMBUSTION, Voltage.LuV, 1, 5, CompatGregtechCombustion.LUBRICANT, 100.0, CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID, 324.0), SCM("SCM (ZPM)", CompatGregtechCombustion.START_T2_COMBUSTION, Voltage.ZPM, 1, 6, CompatGregtechCombustion.LUBRICANT, 200.0, CompatGregtechCombustion.RED_FUMING_NITRIC_ACID, 432.0), SRM("SRM (UV)", CompatGregtechCombustion.START_T3_COMBUSTION, Voltage.UV, 2, 8, CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 200.0, CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE, 756.0), NRM("NRM (UEV)", CompatGregtechCombustion.START_T4_COMBUSTION, Voltage.UEV, 2, 12, CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 400.0, CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE, 864.0);
             /** The addon that turns on this module's oxidizer boost: t1 for UCM up to t4 for NRM. */
             val oxidizerAddonId get() = "start_core:t" + (ordinal + 1) + "_oxidizer_boost"
@@ -482,7 +482,7 @@ object CompatGregtechMultiblocks {
             companion object {
                 const val MAX_SLOTS = 8
 
-                @JvmStatic fun readFromNode(node: CoreModelNode): SlotConfig {
+                fun readFromNode(node: CoreModelNode): SlotConfig {
                     try {
                         val config = SlotConfig()
                         for (elem in JsonParser.parseString(node.properties.get(CompatGregtech.Properties.MCF_SLOTS_DATA)).asJsonArray) {

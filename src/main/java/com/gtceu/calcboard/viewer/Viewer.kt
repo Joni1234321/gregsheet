@@ -31,11 +31,11 @@ object Viewer {
         null
     }
 
-    @JvmStatic fun getActiveAdapter() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
+    fun getActiveAdapter() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
     @JvmStatic fun isAnySearchFocused() = adapters.any { try { it.isAvailable && it.isSearchFieldFocused } catch (ignored: Throwable) { false } }
 
     /** Puts a recipe on the page as one undo step (with its EMI cluster if any). Returns the new machines. */
-    @JvmStatic fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
+    fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
         val page = CoreStorage.getInstance().pageManager.activePage
         val cluster = if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x, y) else null
         val nodes = cluster?.nodes ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())

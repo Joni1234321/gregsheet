@@ -128,7 +128,7 @@ class CompatCreate : Compat.KineticAdapter() {
         enum class BoilerBottleneck { NONE, SIZE, WATER, HEAT, INACTIVE }
         /** Loading the class registers the keys. */
         fun init() {}
-        @JvmStatic fun isCreateBoiler(node: CoreModelNode?) = node != null && node.isGenerator && node.energyType == Energy.KINETIC_SU && (node.properties.get(IS_CREATE_BOILER) || Stress.isSteamEngine(Stress.findBlock(node.machineIcon)))
+        fun isCreateBoiler(node: CoreModelNode?) = node != null && node.isGenerator && node.energyType == Energy.KINETIC_SU && (node.properties.get(IS_CREATE_BOILER) || Stress.isSteamEngine(Stress.findBlock(node.machineIcon)))
         fun getSizeLevel(sizeBlocks: Int) = clamp(sizeBlocks / 4, 0, 18)
         fun getWaterLevel(waterMbTick: Int) = clamp(waterMbTick / 10, 0, 18)
 
@@ -252,7 +252,7 @@ class CompatCreate : Compat.KineticAdapter() {
 
     /** Stress capacity, impact and generated RPM, read from Create's API by reflection. */
     object Stress {
-        @JvmRecord data class KineticStats(val capacityPerRpm: Double, val rpm: Int, val totalSu: Double)
+        data class KineticStats(val capacityPerRpm: Double, val rpm: Int, val totalSu: Double)
         /** Total stress units produced by one Create steam engine. */
         const val STEAM_ENGINE_TOTAL_SU = 2048.0
         const val STEAM_ENGINE_RPM = 64
@@ -309,7 +309,7 @@ class CompatCreate : Compat.KineticAdapter() {
 
     /** Create recipe details and the kinetic generator nodes. */
     object Recipes {
-        @JvmRecord data class KineticCategorySpec(val defaultDurationTicks: Int, val baseStressAt32Rpm: Double)
+        data class KineticCategorySpec(val defaultDurationTicks: Int, val baseStressAt32Rpm: Double)
         /** Matched by "path contains key", in this map's iteration order. */
         val CATEGORY_SPEC_MAP = HashMap<String, KineticCategorySpec>()
         val DEFAULT_SPEC = KineticCategorySpec(100, 128.0)
@@ -561,7 +561,7 @@ class CompatCreate : Compat.KineticAdapter() {
                 return true
             }
 
-            @JvmRecord data class EngineSpec(val rpm: Int, val totalSu: Double, val fuelMbPerSec: Double)
+            data class EngineSpec(val rpm: Int, val totalSu: Double, val fuelMbPerSec: Double)
 
             fun deduceEngineSpec(itemId: ResourceLocation?, fallbackRpm: Int, fallbackSu: Double, fallbackBurnMbPerSec: Double): EngineSpec {
                 val fallback = EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec)

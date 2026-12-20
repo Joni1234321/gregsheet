@@ -30,7 +30,7 @@ object CoreSolverBalance {
     /** divergentNodeIds get a warning badge; clampedBySafetyLimit means a count hit MAX_BALANCE_COUNT. */
     @JvmRecord data class Result(val totalNodesUpdated: Int, val divergentNodeIds: Set<String>, val clampedBySafetyLimit: Toggle) {
         fun hasDivergence() = divergentNodeIds.isNotEmpty() || clampedBySafetyLimit == Toggle.ON
-        companion object { @JvmField val EMPTY = Result(0, setOf(), Toggle.OFF) }
+        companion object { val EMPTY = Result(0, setOf(), Toggle.OFF) }
     }
 
     /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
@@ -275,7 +275,7 @@ object CoreSolverBalance {
     }
 
     /** No waste: the smallest anchor count (up to the limit) where every machine is whole, within tolerance. */
-    @JvmStatic fun balanceHarmonized(graph: CoreModelGraph?, anchor: CoreModelNode?): Result {
+    fun balanceHarmonized(graph: CoreModelGraph?, anchor: CoreModelNode?): Result {
         if (graph == null || anchor == null) { return Result.EMPTY }
         val before = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
         anchor.machineCount = 1.0
@@ -315,7 +315,7 @@ object CoreSolverBalance {
     }
 
     /** How many consumers a new wire from this slot keeps busy, counting existing feeds. Rounded down. */
-    @JvmStatic fun calculateConsumerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
+    fun calculateConsumerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
         if (graph == null || producer == null || consumer == null || consumer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
         val made = if (producer.isJunction) CoreSolver.output(graph, producer, out) else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
@@ -325,7 +325,7 @@ object CoreSolverBalance {
     }
 
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
-    @JvmStatic fun calculateProducerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
+    fun calculateProducerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
         if (graph == null || producer == null || consumer == null || producer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
         val need = if (consumer.isJunction) CoreSolver.demand(graph, consumer, input) else consumer.calculateSingleMachineInputRate(consumer.inputs[input]) * consumer.machineCount
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
@@ -347,7 +347,7 @@ object CoreSolverBalance {
 
     /** Balances a Box as one piece against what is wired to it from outside: only the machines outside it change. */
     object Group {
-        @JvmStatic fun balanceGroup(graph: CoreModelGraph?, box: CoreModelBox?, mode: Mode?): Int {
+        fun balanceGroup(graph: CoreModelGraph?, box: CoreModelBox?, mode: Mode?): Int {
             if (graph == null || box == null || graph.nodes.isEmpty()) { return 0 }
             val inside = LinkedHashSet<String>()
             for (n in box.getEnclosedNodes(graph)) { if (!n.isJunction && n.role.isOperational(graph)) { inside.add(n.id) } }

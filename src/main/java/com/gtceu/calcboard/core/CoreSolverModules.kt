@@ -25,7 +25,7 @@ object CoreSolverModules {
         return generateSequence(page?.parentPageId) { CoreStorage.PageRegistry.resolvePage(it)?.parentPageId }.takeWhile { it.isNotEmpty() && visited.add(it) }.count()
     }
 
-    @JvmStatic fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
+    fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
     @JvmStatic @JvmOverloads fun groupIntoModule(graph: CoreModelGraph?, targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null): CoreModelNode? {
@@ -101,7 +101,7 @@ object CoreSolverModules {
     }
 
     fun inside(a: CoreModelBox, b: CoreModelBox, margin: Double) = a.posX >= b.posX - margin && a.posY >= b.posY - margin && a.posX + a.width <= b.posX + b.width + margin && a.posY + a.height <= b.posY + b.height + margin
-    @JvmStatic fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page?) { if (module != null && subPage != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
+    fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page?) { if (module != null && subPage != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
 
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
     @JvmStatic fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph?) {
@@ -115,7 +115,7 @@ object CoreSolverModules {
     fun pointsAtMissingNodes(module: CoreModelNode, subGraph: CoreModelGraph) = (module.moduleInputOrigins + module.moduleOutputOrigins).flatten().any { subGraph.findNodeById(it.internalNodeId) == null }
 
     /** Refreshes the module card on the parent page after its page changed. */
-    @JvmStatic fun syncParentModule(subPage: Page?) {
+    fun syncParentModule(subPage: Page?) {
         if (subPage == null || !subPage.isModuleSubPage) { return }
         val parent = CoreStorage.PageRegistry.resolvePage(subPage.parentPageId) ?: return
         syncModulePortsFromSubPage(parent.graph.findNodeById(subPage.parentModuleNodeId), subPage)
@@ -180,10 +180,10 @@ object CoreSolverModules {
     }
 
     /** The slot a module is mostly about: items before fluids, then the biggest rate. */
-    @JvmStatic fun main(slots: List<Stack>): Optional<Stack> = Optional.ofNullable(slots.maxWithOrNull(compareBy({ !it.isFluid }, { it.amount })))
+    fun main(slots: List<Stack>): Optional<Stack> = Optional.ofNullable(slots.maxWithOrNull(compareBy({ !it.isFluid }, { it.amount })))
 
     /** A name typed for a module or for its page goes to both, and stays when the module changes. */
-    @JvmStatic fun rename(module: CoreModelNode, name: String) {
+    fun rename(module: CoreModelNode, name: String) {
         module.setName(name)
         module.naming = Naming.CUSTOM
         module.dedicatedSubPage?.setName(name)
@@ -205,7 +205,7 @@ object CoreSolverModules {
     }
 
     /** The module's own page graph, from the card or else from the page list. */
-    @JvmStatic fun pageGraph(module: CoreModelNode): CoreModelGraph? = if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
+    fun pageGraph(module: CoreModelNode): CoreModelGraph? = if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
 
     /** Expands a Compound Module back into its constituent sub-graph nodes, Boxes, and N:N connections. */
     @JvmStatic fun expandModule(graph: CoreModelGraph?, module: CoreModelNode?): Boolean {

@@ -157,7 +157,7 @@ class CoreCatalogCapabilities {
     }
 
     /** What a recipe category can run on: its machines, single/multiblock, coils, turbine, steam and thermal options. */
-    @JvmRecord data class Capability(val categoryId: ResourceLocation?, val availableWorkstations: List<ResourceLocation>, val defaultWorkstation: ResourceLocation?, val hasSingleblockOption: Toggle, val hasMultiblockOption: Toggle, val canUseCoils: Toggle, val isTurbine: Toggle, val isThermal: Toggle, val hasLowPressureSteamOption: Toggle, val hasHighPressureSteamOption: Toggle, val lowPressureWorkstation: ResourceLocation?, val highPressureWorkstation: ResourceLocation?, val turbineBaseTier: CoreModelTypes.Voltage?, val turbineBaseProduction: Double) {
+    data class Capability(val categoryId: ResourceLocation?, val availableWorkstations: List<ResourceLocation>, val defaultWorkstation: ResourceLocation?, val hasSingleblockOption: Toggle, val hasMultiblockOption: Toggle, val canUseCoils: Toggle, val isTurbine: Toggle, val isThermal: Toggle, val hasLowPressureSteamOption: Toggle, val hasHighPressureSteamOption: Toggle, val lowPressureWorkstation: ResourceLocation?, val highPressureWorkstation: ResourceLocation?, val turbineBaseTier: CoreModelTypes.Voltage?, val turbineBaseProduction: Double) {
         /** The addon tabs to show for this node. */
         fun getActiveCategoriesForNode(node: CoreModelNode?): List<CoreCatalogAddon.Category> {
             if (node == null) return ArrayList(CoreCatalogAddon.Category.values())
@@ -208,7 +208,7 @@ class CoreCatalogCapabilities {
     }
 
     companion object {
-        @JvmField val INSTANCE = CoreCatalogCapabilities()
+        val INSTANCE = CoreCatalogCapabilities()
         fun isThermalNamespace(id: ResourceLocation?) = id?.namespace?.lowercase() in listOf("thermal", "thermal_expansion", "systeams", "cofh_core")
         fun gtId(path: String): ResourceLocation = id("gtceu:$path")!!
     }

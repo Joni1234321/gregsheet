@@ -52,7 +52,7 @@ object CompatGregtechReflection {
         else -> null
     }
 
-    @JvmRecord data class TurbineSpecs(val tier: Voltage, val baseEnergy: Double)
+    data class TurbineSpecs(val tier: Voltage, val baseEnergy: Double)
 
     /** Large turbine tier and EU/t: tooltips, machine tier, catalog, then name. */
     fun deductTurbineSpecs(def: Any?): TurbineSpecs {
@@ -132,7 +132,7 @@ object CompatGregtechReflection {
     fun isMufflerMachineClass(cls: Class<*>?) = isSub(MUFFLER_PART_CLASS, cls)
     fun isMaintenanceMachineClass(cls: Class<*>?) = isSub(MAINTENANCE_HATCH_CLASS, cls)
     fun isConfigurableMaintenanceMachineClass(cls: Class<*>?) = isSub(CONFIGURABLE_MAINT_HATCH_CLASS, cls)
-    @JvmStatic fun getDefaultParallel(def: Any?) = arrayOf("getParallelAmount", "getSteamParallel", "getBaseParallel", "getParallels", "getParallelCount", "getDefaultParallel").firstNotNullOfOrNull { (Reflect.call(def, it) as? Number)?.toInt()?.takeIf { n -> n > 1 } } ?: 1
+    fun getDefaultParallel(def: Any?) = arrayOf("getParallelAmount", "getSteamParallel", "getBaseParallel", "getParallels", "getParallelCount", "getDefaultParallel").firstNotNullOfOrNull { (Reflect.call(def, it) as? Number)?.toInt()?.takeIf { n -> n > 1 } } ?: 1
     fun getSteamDrainRate(def: Any?) = arrayOf("getSteamDrainRate", "getSteamDrain", "getSteamConsumption", "getSteamPerTick", "getSteamRate", "getBaseSteamRate", "getConversionRate").firstNotNullOfOrNull { (Reflect.call(def, it) as? Number)?.toDouble()?.takeIf { n -> n > 0 } } ?: 64.0
     fun getBlockMachineDefinition(block: Block?) = Reflect.call(block, "getDefinition")
     fun isSub(base: Class<*>?, cls: Class<*>?) = base != null && cls != null && base.isAssignableFrom(cls)

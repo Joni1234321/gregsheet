@@ -195,7 +195,7 @@ object CompatGregtechHardware {
     object CoilModifiers {
         enum class CoilMachineKind { BLAST_FURNACE, PYROLYSE_OVEN, CRACKING_UNIT, CHEMICAL_REACTOR, MULTI_SMELTER, CUSTOM_COIL_MULTIBLOCK, GENERIC }
 
-        @JvmRecord data class CustomCoilMultiplier(val durationMultiplier: Double, val energyMultiplier: Double, val parallelMultiplier: Int, val baseParallel: Int) {
+        data class CustomCoilMultiplier(val durationMultiplier: Double, val energyMultiplier: Double, val parallelMultiplier: Int, val baseParallel: Int) {
             companion object { val DEFAULT = CustomCoilMultiplier(0.0, 0.0, 0, 1) }
         }
 
@@ -469,7 +469,7 @@ object CompatGregtechHardware {
         val PARALLEL_FIELDS = setOf("maxparallel", "currentparallel", "parallel")
         val ABSOLUTE_FIELDS = setOf("isabsolute", "isfixedenergy", "powerconstant", "energyfree")
         val BASE_HATCH_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.ParallelHatchPartMachine")
-        @JvmRecord data class ParallelStats(val maxParallel: Int, val isAbsolute: Toggle)
+        data class ParallelStats(val maxParallel: Int, val isAbsolute: Toggle)
 
         fun getParallelStats(stack: ItemStack): ParallelStats? {
             if (stack.isEmpty) return null

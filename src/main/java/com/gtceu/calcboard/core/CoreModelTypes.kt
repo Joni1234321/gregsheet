@@ -35,7 +35,7 @@ object CoreModelTypes {
     }
 
     /** What drives a recipe. */
-    enum class Energy(@JvmField val unitLabel: String) {
+    enum class Energy(val unitLabel: String) {
         ELECTRIC_EU("EU/t"),   // GregTech electric
         ELECTRIC_FE("FE/t"),   // Thermal / Mekanism RF
         KINETIC_SU("SU"),      // Create stress units
@@ -48,13 +48,13 @@ object CoreModelTypes {
     enum class SplitMode { PROPORTIONAL, EQUAL, WEIGHTED }
 
     /** Fluid amounts in mB, in buckets, or whichever fits. */
-    enum class FluidUnit(@JvmField val label: String, @JvmField val translationKey: String) {
+    enum class FluidUnit(val label: String, val translationKey: String) {
         AUTO("Auto", "gui.gtcalcboard.config.fluid_unit.auto"), ALWAYS_MB("mB", "gui.gtcalcboard.config.fluid_unit.always_mb"), ALWAYS_B("B", "gui.gtcalcboard.config.fluid_unit.always_b");
         fun next() = nextOf(this)
     }
 
     /** GregTech steam boiler types. */
-    enum class BoilerTier(@JvmField val displayName: String, @JvmField val formatCode: String, val speedMultiplierSolid: Double, val speedMultiplierLiquid: Double, val steamRatePerSecSolid: Double, val steamRatePerSecLiquid: Double, val defaultSolidIcon: ResourceLocation?, val defaultLiquidIcon: ResourceLocation?, @JvmField val build: Build) {
+    enum class BoilerTier(val displayName: String, val formatCode: String, val speedMultiplierSolid: Double, val speedMultiplierLiquid: Double, val steamRatePerSecSolid: Double, val steamRatePerSecLiquid: Double, val defaultSolidIcon: ResourceLocation?, val defaultLiquidIcon: ResourceLocation?, val build: Build) {
         LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, id("gtceu:lp_steam_solid_boiler"), id("gtceu:lp_steam_liquid_boiler"), Build.SINGLEBLOCK), HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, id("gtceu:hp_steam_solid_boiler"), id("gtceu:hp_steam_liquid_boiler"), Build.SINGLEBLOCK), LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, id("gtceu:bronze_large_boiler"), id("gtceu:bronze_large_boiler"), Build.MULTIBLOCK), LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, id("gtceu:steel_large_boiler"), id("gtceu:steel_large_boiler"), Build.MULTIBLOCK), LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, id("gtceu:titanium_large_boiler"), id("gtceu:titanium_large_boiler"), Build.MULTIBLOCK), LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, id("gtceu:tungstensteel_large_boiler"), id("gtceu:tungstensteel_large_boiler"), Build.MULTIBLOCK);
         fun getSpeedMultiplier(isLiquid: Toggle) = if (isLiquid == Toggle.ON) speedMultiplierLiquid else speedMultiplierSolid
 
@@ -91,7 +91,7 @@ object CoreModelTypes {
                 EXACT_MAP[id("gtceu:large_tungstensteel_boiler")] = LARGE_TUNGSTENSTEEL
             }
 
-            @JvmStatic fun getBoilerTier(node: CoreModelNode?): BoilerTier {
+            fun getBoilerTier(node: CoreModelNode?): BoilerTier {
                 if (node == null) return LP_BRONZE
                 val icon = node.machineIcon
                 if (icon != null) {
@@ -110,7 +110,7 @@ object CoreModelTypes {
     }
 
     /** Star Technology threading helixes and their stats. */
-    enum class ThreadingHelix(id: String, @JvmField val englishName: String, @JvmField val tier: Voltage, @JvmField val category: Category, @JvmField val general: Int, @JvmField val speed: Int, @JvmField val efficiency: Int, @JvmField val parallels: Int, @JvmField val threading: Int) {
+    enum class ThreadingHelix(id: String, val englishName: String, val tier: Voltage, val category: Category, val general: Int, val speed: Int, val efficiency: Int, val parallels: Int, val threading: Int) {
         // Supreme
         UEV_SUPREME("start_core:uev_supreme_thread_helix", "UEV Supreme", Voltage.UEV, Category.SUPREME, 20, 0, 0, 0, 0),
         UXV_SUPREME("start_core:uxv_supreme_thread_helix", "UXV Supreme", Voltage.UXV, Category.SUPREME, 40, 0, 0, 0, 0),
@@ -150,7 +150,7 @@ object CoreModelTypes {
         ULV(8L, 0xFF8C8C8C.toInt(), "§7"), LV(32L, 0xFFFFFFFF.toInt(), "§f"), MV(128L, 0xFF55FFFF.toInt(), "§b"), HV(512L, 0xFFFFAA00.toInt(), "§6"), EV(2048L, 0xFFAA00AA.toInt(), "§5"), IV(8192L, 0xFF0000AA.toInt(), "§1"), LuV(32768L, 0xFFFF55FF.toInt(), "§d"), ZPM(131072L, 0xFFFF5555.toInt(), "§c"), UV(524288L, 0xFF55FF55.toInt(), "§a"), UHV(2097152L, 0xFF00AA00.toInt(), "§2"), UEV(8388608L, 0xFF00AAAA.toInt(), "§3"), UIV(33554432L, 0xFFAA0000.toInt(), "§4"), UXV(134217728L, 0xFFFFD700.toInt(), "§e"), OpV(536870912L, 0xFF40E0D0.toInt(), "§3"), MAX(2147483647L, 0xFFFF0055.toInt(), "§c");
 
         companion object {
-            @JvmStatic fun getTierForVoltage(voltage: Long) = entries.firstOrNull { voltage <= it.voltage } ?: MAX
+            fun getTierForVoltage(voltage: Long) = entries.firstOrNull { voltage <= it.voltage } ?: MAX
 
             fun getMaxTierProvided(totalEUtCapacity: Long): Voltage {
                 var tier = ULV
@@ -161,7 +161,7 @@ object CoreModelTypes {
                 return tier
             }
 
-            @JvmStatic fun getByIndex(index: Int) = if (index < 0) ULV else if (index >= entries.size) MAX else entries[index]
+            fun getByIndex(index: Int) = if (index < 0) ULV else if (index >= entries.size) MAX else entries[index]
             fun fromName(name: String?): Voltage? = if (name.isNullOrEmpty()) null else entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         }
     }
@@ -191,7 +191,7 @@ object CoreModelTypes {
     }
 
     /** Power shown as EU/t, Amperes or both. */
-    enum class PowerDisplay(@JvmField val label: String, val translatableKey: String) {
+    enum class PowerDisplay(val label: String, val translatableKey: String) {
         EUT("EU/t", "gui.gtcalcboard.power_mode.eut"), AMPS("Amperes (A)", "gui.gtcalcboard.power_mode.amps"), BOTH("Both (EU/t + A)", "gui.gtcalcboard.power_mode.both");
         val displayName: String get() = text(translatableKey)
         fun next() = nextOf(this)
@@ -240,14 +240,14 @@ object CoreModelTypes {
     }
 
     /** The time unit rates are shown in; 1x is per craft. */
-    enum class RateUnit(@JvmField val suffix: String, @JvmField val factor: Double, @JvmField val translationKey: String) {
+    enum class RateUnit(val suffix: String, val factor: Double, val translationKey: String) {
         PER_TICK("/t", 0.05, "gui.gtcalcboard.unit.per_tick"), PER_SECOND("/s", 1.0, "gui.gtcalcboard.unit.per_second"), PER_MINUTE("/min", 60.0, "gui.gtcalcboard.unit.per_minute"), PER_HOUR("/h", 3600.0, "gui.gtcalcboard.unit.per_hour"), PER_DAY("/d", 86400.0, "gui.gtcalcboard.unit.per_day"), PER_RECIPE("1x", 1.0, "gui.gtcalcboard.unit.per_recipe");
         val isRecipeBatchMode: Boolean get() = this == PER_RECIPE
         fun next() = nextOf(this)
     }
 
     /** Steam-era GregTech machines: electric, low or high pressure steam. */
-    enum class SteamMode(@JvmField val displayName: String, @JvmField val formatCode: String, @JvmField val durationMultiplier: Double) {
+    enum class SteamMode(val displayName: String, val formatCode: String, val durationMultiplier: Double) {
         NONE("Electric", "§f", 1.0), LOW_PRESSURE("LP Steam", "§6", 2.0), HIGH_PRESSURE("HP Steam", "§7", 1.0);
         val isSteam: Boolean get() = this != NONE
     }
@@ -274,7 +274,7 @@ object CoreModelTypes {
     enum class Side { INPUT, OUTPUT }
 
     /** Where a junction gets its supply from, or whether it drains. */
-    enum class Supply(@JvmField val translationKey: String, @JvmField val external: Toggle) {
+    enum class Supply(val translationKey: String, val external: Toggle) {
         NONE("gui.gtcalcboard.junction.supply_mode.none", Toggle.OFF), INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", Toggle.ON), FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", Toggle.ON), VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", Toggle.OFF), FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", Toggle.OFF), LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", Toggle.ON);
         /** The one slot a source or sink is drawn with as a tile: a source's output, a sink's input; null for a plain or linked junction. */
         val tile: Side? get() = when (this) { INFINITE, FIXED_RATE -> Side.OUTPUT; VOID_SINK, FIXED_DRAIN -> Side.INPUT; else -> null }
@@ -307,7 +307,7 @@ object CoreModelTypes {
         /** Marks the steam slot of a machine in steam mode. */
         const val STEAM_MODE = "gtceu:steam_mode"
         /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
-        @JvmRecord data class Projected(val stack: CoreModelRecipe.Stack, val role: Role, val coreIndex: Int, val sourceAddonId: String?) {
+        data class Projected(val stack: CoreModelRecipe.Stack, val role: Role, val coreIndex: Int, val sourceAddonId: String?) {
             init { Objects.requireNonNull(stack, "stack cannot be null") }
             val isCore: Boolean get() = role == Role.CORE_RECIPE
             val isAuxiliary: Boolean get() = role != Role.CORE_RECIPE
@@ -377,7 +377,7 @@ object CoreModelTypes {
             }
 
             /** Fired when a connection wire is created between two nodes. */
-            class WireConnected @JvmOverloads constructor(graph: CoreModelGraph? = null, @JvmField val edge: CoreModelGraph.ConnectionEdge? = null, @JvmField val shiftDown: Toggle = Toggle.OFF) : Graph(graph) {
+            class WireConnected constructor(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null, val shiftDown: Toggle = Toggle.OFF) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
@@ -486,13 +486,13 @@ object CoreModelTypes {
         /** One category's defaults: machine, multiblock, tier, parallel, overclock, steam mode, addons and extra properties. */
         class Preset(categoryId: ResourceLocation) {
             val categoryId: ResourceLocation = Objects.requireNonNull(categoryId, "categoryId cannot be null")
-            @JvmField var machineIcon: ResourceLocation? = null
-            @JvmField var build = Build.SINGLEBLOCK
-            @JvmField var targetTier = Voltage.ULV
-            @JvmField var parallel = 1
+            var machineIcon: ResourceLocation? = null
+            var build = Build.SINGLEBLOCK
+            var targetTier = Voltage.ULV
+            var parallel = 1
             var overclockMode = Overclock.STANDARD
             var steamMode = SteamMode.NONE
-            @JvmField val addons: MutableList<CoreCatalogAddon> = ArrayList()
+            val addons: MutableList<CoreCatalogAddon> = ArrayList()
             val properties = CoreModelProps.Store()
 
             fun applyTo(node: CoreModelNode) {
@@ -531,7 +531,7 @@ object CoreModelTypes {
             }
 
             companion object {
-                @JvmStatic fun fromNode(node: CoreModelNode): Preset? {
+                fun fromNode(node: CoreModelNode): Preset? {
                     val preset = Preset(categoryOf(node) ?: return null)
                     preset.machineIcon = node.machineIcon
                     preset.build = if (node.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK
@@ -572,7 +572,7 @@ object CoreModelTypes {
         }
 
         companion object {
-            @JvmField val INSTANCE = Presets()
+            val INSTANCE = Presets()
             fun categoryOf(node: CoreModelNode): ResourceLocation? = node.recipeCategoryId ?: node.machineIcon
         }
     }

@@ -22,7 +22,7 @@ object CoreLayout {
     const val LOOSE_ROW_WIDTH = 1400.0
     const val SWEEPS = 8
     /** A card's saved size, for when the screen has not measured it. */
-    @JvmStatic fun savedSize(node: CoreModelNode) = doubleArrayOf(node.getCardWidth().toDouble(), node.displayHeight.toDouble())
+    fun savedSize(node: CoreModelNode) = doubleArrayOf(node.getCardWidth().toDouble(), node.displayHeight.toDouble())
     /** Pages saved before the slot tiles were laid out for 120-wide cards with 18px rows. */
     const val OLD_CARD_WIDTH = 120.0
     const val SPREAD_X = 2.5
@@ -55,7 +55,7 @@ object CoreLayout {
      * @param sizeOf a card's {width, height}
      * @param grid   grid size to round positions to, or 0 for none
      */
-    @JvmStatic fun arrange(graph: CoreModelGraph, sizeOf: Function<CoreModelNode, DoubleArray>, grid: Int): CoreHistory.Command {
+    fun arrange(graph: CoreModelGraph, sizeOf: Function<CoreModelNode, DoubleArray>, grid: Int): CoreHistory.Command {
         val before = Positions.capture(graph)
         Arranger(graph, sizeOf, grid).run(before)
         return CoreHistory.ArrangeBoard(before, Positions.capture(graph))
@@ -627,7 +627,7 @@ object CoreLayout {
             }
 
             /** Notes the cells the path runs through as taken by its output, where no other output has them yet. */
-            @JvmStatic fun mark(p: FloatArray, source: String, taken: MutableMap<Long, String>) {
+            fun mark(p: FloatArray, source: String, taken: MutableMap<Long, String>) {
                 for (k in 1 until p.size / 2) {
                     val dx = p[2 * k] - p[2 * k - 2]
                     val dy = p[2 * k + 1] - p[2 * k - 1]

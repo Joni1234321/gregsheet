@@ -17,7 +17,7 @@ import net.minecraft.world.level.material.Fluids
 import net.minecraftforge.registries.ForgeRegistries
 object CoreModelRecipe {
     /** An indexed recipe for search and filtering. */
-    @JvmRecord data class Searchable(
+    data class Searchable(
             val recipe: Any?,
             val recipeId: ResourceLocation?,
             val displayName: String,
@@ -57,7 +57,7 @@ object CoreModelRecipe {
         enum class Type { ITEM, FLUID }
         @JvmField var chance = 0.0 // 0.0 ~ 1.0 (1.0 = 100%)
         @JvmField var tierChanceBoost = 0.0
-        @JvmField val alternatives: MutableList<ResourceLocation> = ArrayList()
+        val alternatives: MutableList<ResourceLocation> = ArrayList()
         var selectedAltIndex = 0
 
         init {
@@ -186,7 +186,7 @@ object CoreModelRecipe {
     class Details {
         var durationTicks = 20.0
         var eut = 0.0
-        @JvmField var tier = CoreModelTypes.Voltage.ULV
+        var tier = CoreModelTypes.Voltage.ULV
         var powerFlow = PowerFlow.CONSUMER
         var energyType = CoreModelTypes.Energy.NONE
         var backingRecipeTemp = 0
@@ -217,7 +217,7 @@ object CoreModelRecipe {
     @JvmRecord data class Fingerprint(val viewerId: String?, val recipeCount: Int, val contentHash: Long) {
         val isEmpty: Boolean get() = recipeCount <= 0 || viewerId.isNullOrEmpty()
         fun matches(other: Fingerprint?) = other != null && !isEmpty && !other.isEmpty && this == other
-        companion object { @JvmField val EMPTY = Fingerprint("", 0, 0L) }
+        companion object { val EMPTY = Fingerprint("", 0, 0L) }
     }
 
     /** The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. A plain class, not a record, so the constructor can copy the stacks; it keeps the record's accessors. */
@@ -260,7 +260,7 @@ object CoreModelRecipe {
             constructor(layerName: String?, durationTicks: Double, eut: Double, inputs: List<Stack>?, outputs: List<Stack>?) : this(layerName, null, durationTicks, eut, inputs, outputs)
         }
 
-        @JvmRecord data class CompoundCluster(
+        data class CompoundCluster(
                 val nodes: List<CoreModelNode>,
                 val box: CoreModelBox?,
                 val internalEdges: List<CoreModelGraph.ConnectionEdge>
@@ -268,7 +268,7 @@ object CoreModelRecipe {
         const val LAYER_SPACING_X = CoreModelNode.DEFAULT_CARD_WIDTH + CoreLayout.COLUMN_GAP
         val ROMAN = arrayOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI")
 
-        @JvmStatic fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, layers: List<LayerSpec>?, startX: Double, startY: Double): CompoundCluster {
+        fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, layers: List<LayerSpec>?, startX: Double, startY: Double): CompoundCluster {
             if (layers.isNullOrEmpty()) return CompoundCluster(listOf(), null, listOf())
             val groupId = UUID.randomUUID().toString()
             val totalLayers = layers.size

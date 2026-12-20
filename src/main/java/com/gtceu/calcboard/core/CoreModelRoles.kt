@@ -235,8 +235,8 @@ object CoreModelRoles {
         var powerFlow = PowerFlow.CONSUMER
         @JvmField var efficiency = 1.0
         @JvmField var energyType: CoreModelTypes.Energy? = null
-        @JvmField var build = Build.SINGLEBLOCK
-        @JvmField val addons: MutableList<CoreCatalogAddon> = ArrayList()
+        var build = Build.SINGLEBLOCK
+        val addons: MutableList<CoreCatalogAddon> = ArrayList()
         @Transient var cachedOverclockResult: CoreModelTypes.Overclock.OverclockResult? = null
         @Transient var cachedModAdapter: CoreMods.Adapter? = null
         @Transient var cachedTotalParallel = -1
@@ -578,9 +578,9 @@ object CoreModelRoles {
     }
 
     /** Immutable snapshot of a node's worked-out throughput, power, duration and slot rates, for drawing. The callers pass immutable copies. */
-    @JvmRecord data class CalcSnapshot(val nodeId: String, val roleType: Type, val nominalCyclesPerSecond: Double, val effectiveCyclesPerSecond: Double, val singleMachinePower: Double, val totalPower: Double, val effectiveTotalPower: Double, val durationSeconds: Double, val totalParallel: Int, val energyType: CoreModelTypes.Energy?, val isOperational: Toggle, val isStarved: Toggle, val operationalWarnings: List<Component>, val inputPortRates: Map<Int, Double>, val outputPortRates: Map<Int, Double>, val effectiveInputChances: Map<Int, Double>, val effectiveOutputChances: Map<Int, Double>) {
+    data class CalcSnapshot(val nodeId: String, val roleType: Type, val nominalCyclesPerSecond: Double, val effectiveCyclesPerSecond: Double, val singleMachinePower: Double, val totalPower: Double, val effectiveTotalPower: Double, val durationSeconds: Double, val totalParallel: Int, val energyType: CoreModelTypes.Energy?, val isOperational: Toggle, val isStarved: Toggle, val operationalWarnings: List<Component>, val inputPortRates: Map<Int, Double>, val outputPortRates: Map<Int, Double>, val effectiveInputChances: Map<Int, Double>, val effectiveOutputChances: Map<Int, Double>) {
         companion object {
-            @JvmField val EMPTY = CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, CoreModelTypes.Energy.ELECTRIC_EU, Toggle.ON, Toggle.OFF, listOf(), mapOf(), mapOf(), mapOf(), mapOf())
+            val EMPTY = CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, CoreModelTypes.Energy.ELECTRIC_EU, Toggle.ON, Toggle.OFF, listOf(), mapOf(), mapOf(), mapOf(), mapOf())
         }
     }
 

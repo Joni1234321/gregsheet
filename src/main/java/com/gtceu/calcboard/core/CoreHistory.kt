@@ -43,9 +43,9 @@ class CoreHistory {
      */
     object Deleter {
         /** [command] is null when nothing was deleted. It is already applied, so only record it. */
-        @JvmRecord data class Result(val command: Command?, val removedNodes: List<CoreModelNode>)
+        data class Result(val command: Command?, val removedNodes: List<CoreModelNode>)
 
-        @JvmStatic fun delete(graph: CoreModelGraph, nodeIds: Set<String>, noteIds: Set<String>, boxIds: Set<String>): Result {
+        fun delete(graph: CoreModelGraph, nodeIds: Set<String>, noteIds: Set<String>, boxIds: Set<String>): Result {
             val removedBoxes = ArrayList<CoreModelBox>()
             val allTargetNodeIds = HashSet(nodeIds)
             for (n in graph.nodes) {
@@ -101,20 +101,20 @@ class CoreHistory {
         override fun redo(graph: CoreModelGraph) = if (placing == Placing.ADD) put(graph) else take(graph)
     }
 
-    open class AddBoxes @JvmOverloads constructor(boxes: List<CoreModelBox>, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelBox>(boxes, description, placing, { g, b -> g.addBox(b) }, { g, b -> g.removeBox(b) }) {
+    open class AddBoxes constructor(boxes: List<CoreModelBox>, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelBox>(boxes, description, placing, { g, b -> g.addBox(b) }, { g, b -> g.removeBox(b) }) {
         constructor(box: CoreModelBox, description: String) : this(listOf(box), description)
     }
 
     class RemoveBoxes(boxes: List<CoreModelBox>, description: String) : AddBoxes(boxes, description, Placing.REMOVE)
 
-    open class AddNotes @JvmOverloads constructor(notes: List<CoreModelBox.Note>, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelBox.Note>(notes, description, placing, { g, n -> g.addStickyNote(n) }, { g, n -> g.removeStickyNote(n) }) {
+    open class AddNotes constructor(notes: List<CoreModelBox.Note>, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelBox.Note>(notes, description, placing, { g, n -> g.addStickyNote(n) }, { g, n -> g.removeStickyNote(n) }) {
         constructor(note: CoreModelBox.Note, description: String) : this(listOf(note), description)
     }
 
     class RemoveNotes(notes: List<CoreModelBox.Note>, description: String) : AddNotes(notes, description, Placing.REMOVE)
 
     /** Recipe nodes and their wires. */
-    open class AddNodes @JvmOverloads constructor(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelNode>(nodes, description, placing, { g, n -> addMissing(g, n) }, { g, n -> g.removeNode(n) }) {
+    open class AddNodes constructor(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelNode>(nodes, description, placing, { g, n -> addMissing(g, n) }, { g, n -> g.removeNode(n) }) {
         val edges = ArrayList(edges.orEmpty())
 
         override fun put(graph: CoreModelGraph) {
@@ -151,7 +151,7 @@ class CoreHistory {
     }
 
     /** A new wire, optionally with the machine count Shift-drag balanced. */
-    class ConnectWire @JvmOverloads constructor(val edge: ConnectionEdge, val scaledNodeId: String? = null, val oldMachineCount: Double? = null, val newMachineCount: Double? = null) : TwoWay {
+    class ConnectWire constructor(val edge: ConnectionEdge, val scaledNodeId: String? = null, val oldMachineCount: Double? = null, val newMachineCount: Double? = null) : TwoWay {
         override val description get() = "Connect wire"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
@@ -271,14 +271,14 @@ class CoreHistory {
         }
 
         companion object {
-            @JvmStatic fun machineCount(nodeId: String, oldVal: Double, newVal: Double) = ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
-            @JvmStatic fun targetTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
-            @JvmStatic fun overclockMode(nodeId: String, oldVal: CoreModelTypes.Overclock?, newVal: CoreModelTypes.Overclock?) = ModifyProperty<CoreModelTypes.Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
-            @JvmStatic fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
-            @JvmStatic fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.setName(v) }
+            fun machineCount(nodeId: String, oldVal: Double, newVal: Double) = ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
+            fun targetTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
+            fun overclockMode(nodeId: String, oldVal: CoreModelTypes.Overclock?, newVal: CoreModelTypes.Overclock?) = ModifyProperty<CoreModelTypes.Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
+            fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
+            fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.setName(v) }
 
             /** Turning the anchor on takes it off every other node. */
-            @JvmStatic fun baseAnchor(nodeId: String, oldVal: Anchoring?, newVal: Anchoring?) = ModifyProperty<Anchoring>(nodeId, "base anchor", oldVal, newVal) { g, n, v ->
+            fun baseAnchor(nodeId: String, oldVal: Anchoring?, newVal: Anchoring?) = ModifyProperty<Anchoring>(nodeId, "base anchor", oldVal, newVal) { g, n, v ->
                 if (v == Anchoring.FREE) { n.anchoring = Anchoring.FREE }
                 else { for (other in g.nodes) other.anchoring = if (other.id == nodeId) Anchoring.ANCHOR else Anchoring.FREE }
             }
@@ -292,7 +292,7 @@ class CoreHistory {
     }
 
     /** Moves nodes, notes and Boxes by {dx, dy}. */
-    class MoveComponents @JvmOverloads constructor(nodeDeltas: Map<String, DoubleArray>?, noteDeltas: Map<String, DoubleArray>? = null, boxDeltas: Map<String, DoubleArray>? = null) : TwoWay {
+    class MoveComponents constructor(nodeDeltas: Map<String, DoubleArray>?, noteDeltas: Map<String, DoubleArray>? = null, boxDeltas: Map<String, DoubleArray>? = null) : TwoWay {
         val nodeDeltas = HashMap(nodeDeltas.orEmpty())
         val noteDeltas = HashMap(noteDeltas.orEmpty())
         val boxDeltas = HashMap(boxDeltas.orEmpty())

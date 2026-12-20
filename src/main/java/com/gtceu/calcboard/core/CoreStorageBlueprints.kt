@@ -77,7 +77,7 @@ object CoreStorageBlueprints {
         @JvmStatic fun exportToString(graph: CoreModelGraph?, panX: Double, panY: Double, zoom: Double) = exportToString(graph, "Factory Blueprint", "", "", panX, panY, zoom)
 
         /** The "GTBOARD:" prefix is optional. A title in the code fills in a missing or generic title. */
-        @JvmStatic fun importPackageFromString(code: String?): Bundle? {
+        fun importPackageFromString(code: String?): Bundle? {
             if (code == null) return null
             var body = code.trim()
             if (body.startsWith(PREFIX)) body = body.substring(PREFIX.length).trim()
@@ -145,9 +145,9 @@ object CoreStorageBlueprints {
     /** Blueprint files (*.gtcb) in the blueprints folder. */
     object Disk {
         const val DEFAULT_EXTENSION = ".gtcb"
-        @JvmRecord data class SavedBlueprintEntry(val file: File, val fileName: String, val lastModified: Long, val fileSize: Long, val metadata: Metadata)
+        data class SavedBlueprintEntry(val file: File, val fileName: String, val lastModified: Long, val fileSize: Long, val metadata: Metadata)
         /** Where board pictures are saved; the Files tab lists the ones that carry a page. */
-        @JvmStatic fun getPicturesDirectory() = File(CoreStorage.getInstance().saveDirectory.parentFile, "screenshots/gtcalcboard")
+        fun getPicturesDirectory() = File(CoreStorage.getInstance().saveDirectory.parentFile, "screenshots/gtcalcboard")
         fun getBlueprintsDirectory(): File = File(CoreStorage.getInstance().saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
 
         fun sanitizeFilename(name: String?): String {
@@ -155,8 +155,8 @@ object CoreStorageBlueprints {
             return name.trim().replace(Regex("[\\\\/:*?\"<>|]+"), "_").replace(Regex("\\s+"), " ").replace(Regex("^[_\\s]+|[_\\s]+$"), "").trim().ifEmpty { "blueprint" }
         }
 
-        @JvmStatic fun saveBlueprint(title: String?, pkg: Bundle?): File? = if (pkg == null) null else save(title) { pkg.serializeNBT() }
-        @JvmStatic fun saveFolderBlueprint(title: String?, pkg: FolderBundle?): File? = if (pkg == null) null else save(title) { pkg.serializeNBT() }
+        fun saveBlueprint(title: String?, pkg: Bundle?): File? = if (pkg == null) null else save(title) { pkg.serializeNBT() }
+        fun saveFolderBlueprint(title: String?, pkg: FolderBundle?): File? = if (pkg == null) null else save(title) { pkg.serializeNBT() }
 
         /** Writes a temp file first, so a failed save never leaves a broken blueprint. Returns null on failure. */
         fun save(title: String?, tag: () -> CompoundTag): File? {
@@ -172,8 +172,8 @@ object CoreStorageBlueprints {
             }
         }
 
-        @JvmStatic fun loadFolderBlueprint(file: File?): FolderBundle? = load(file, { FolderBundle.deserializeNBT(it) }, { FolderCodec.importPackageFromString(it) })
-        @JvmStatic fun loadBlueprint(file: File?): Bundle? = load(file, { Bundle.deserializeNBT(it) }, { Codec.importPackageFromString(it) })
+        fun loadFolderBlueprint(file: File?): FolderBundle? = load(file, { FolderBundle.deserializeNBT(it) }, { FolderCodec.importPackageFromString(it) })
+        fun loadBlueprint(file: File?): Bundle? = load(file, { Bundle.deserializeNBT(it) }, { Codec.importPackageFromString(it) })
 
         /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text, or a picture with the code in its chunk. */
         fun <T> load(file: File?, fromTag: (CompoundTag) -> T?, fromText: (String) -> T?): T? {
@@ -183,7 +183,7 @@ object CoreStorageBlueprints {
             }
         }
 
-        @JvmStatic fun listSavedBlueprints(): List<SavedBlueprintEntry> {
+        fun listSavedBlueprints(): List<SavedBlueprintEntry> {
             val files = (getBlueprintsDirectory().listFiles { _, name -> Regex(""".*\.(gtcb|gtboard|nbt|txt)""").matches(name.lowercase()) } ?: arrayOf()).toList() + (getPicturesDirectory().listFiles { _, name -> name.lowercase().endsWith(".png") } ?: arrayOf())
             return files.mapNotNull { file ->
                 try {
@@ -211,9 +211,9 @@ object CoreStorageBlueprints {
             }.sortedByDescending { it.lastModified }
         }
 
-        @JvmStatic fun deleteBlueprint(file: File?) = file != null && file.exists() && file.delete()
+        fun deleteBlueprint(file: File?) = file != null && file.exists() && file.delete()
 
-        @JvmStatic fun openBlueprintsFolder() {
+        fun openBlueprintsFolder() {
             try { Util.getPlatform().openFile(getBlueprintsDirectory()) } catch (t: Throwable) { t.printStackTrace() }
         }
     }
@@ -221,15 +221,15 @@ object CoreStorageBlueprints {
     /** Title, author and summary numbers shown for a blueprint. */
     class Metadata {
         @JvmField var title = "Factory Blueprint"
-        @JvmField var description = ""
-        @JvmField var author = ""
+        var description = ""
+        var author = ""
         var createdAt = System.currentTimeMillis()
         @JvmField var nodeCount = 0
         @JvmField var machineCount = 0
         @JvmField var connectionCount = 0
-        @JvmField var netEuPerTick = 0.0
-        @JvmField var netFePerTick = 0.0
-        @JvmField var netSuPerTick = 0.0
+        var netEuPerTick = 0.0
+        var netFePerTick = 0.0
+        var netSuPerTick = 0.0
         @JvmField val primaryInputs = ArrayList<CoreModelRecipe.Stack>()
         @JvmField val primaryOutputs = ArrayList<CoreModelRecipe.Stack>()
         fun getMachineCount() = if (machineCount > 0) machineCount else nodeCount
@@ -254,7 +254,7 @@ object CoreStorageBlueprints {
         }
 
         companion object {
-            @JvmStatic fun fromGraph(graph: CoreModelGraph?, title: String?, description: String?, author: String?): Metadata {
+            fun fromGraph(graph: CoreModelGraph?, title: String?, description: String?, author: String?): Metadata {
                 val meta = Metadata()
                 meta.title = title?.trim()?.ifEmpty { null } ?: "Factory Blueprint"
                 meta.description = description?.trim() ?: ""
@@ -299,8 +299,8 @@ object CoreStorageBlueprints {
     }
 
     /** One blueprint: metadata, graph and view position. */
-    class Bundle(metadata: Metadata?, graph: CoreModelGraph?, @JvmField val panX: Double, @JvmField val panY: Double, @JvmField val zoom: Double) {
-        @JvmField val metadata: Metadata = metadata ?: Metadata()
+    class Bundle(metadata: Metadata?, graph: CoreModelGraph?, val panX: Double, val panY: Double, val zoom: Double) {
+        val metadata: Metadata = metadata ?: Metadata()
         @JvmField val graph: CoreModelGraph = graph ?: CoreModelGraph()
 
         fun serializeNBT(): CompoundTag {
@@ -334,7 +334,7 @@ object CoreStorageBlueprints {
         const val PREFIX = "GTFOLDER:"
 
         /** Packs every page in the folder and its subfolders; an empty path packs the whole board. */
-        @JvmStatic fun createFolderPackage(folderPath: String?, title: String?, description: String?, author: String?): FolderBundle {
+        fun createFolderPackage(folderPath: String?, title: String?, description: String?, author: String?): FolderBundle {
             val targetFolder = folderPath?.trim() ?: ""
             val pkg = FolderBundle(title?.trim()?.ifEmpty { null } ?: targetFolder.ifEmpty { "Root" }, description, author, System.currentTimeMillis())
             for (page in CoreStorage.getInstance().pageManager.pages) {
@@ -357,7 +357,7 @@ object CoreStorageBlueprints {
         @JvmStatic fun exportToString(pkg: FolderBundle?): String = if (pkg == null) "" else CoreStorageBlueprints.encode(PREFIX, pkg.rootFolderName.replace(":", "-").trim()) { pkg.serializeNBT() }
 
         /** Needs the "GTFOLDER:" prefix. A title in the code fills in a missing or generic folder name. */
-        @JvmStatic fun importPackageFromString(code: String?): FolderBundle? {
+        fun importPackageFromString(code: String?): FolderBundle? {
             if (code == null) return null
             val body = code.trim()
             if (!body.startsWith(PREFIX)) return null
@@ -369,7 +369,7 @@ object CoreStorageBlueprints {
         }
 
         /** Adds the pages under a new folder (renamed if taken). Returns the index of the first page, or -1. */
-        @JvmStatic fun importFolderToBoardManager(pkg: FolderBundle?, targetParentFolder: String?): Int {
+        fun importFolderToBoardManager(pkg: FolderBundle?, targetParentFolder: String?): Int {
             if (pkg == null || pkg.pages.isEmpty()) return -1
             val bm = CoreStorage.getInstance()
             var baseFolder = targetParentFolder?.trim()?.ifEmpty { null }?.let { "$it/${pkg.rootFolderName}" } ?: pkg.rootFolderName
@@ -398,7 +398,7 @@ object CoreStorageBlueprints {
     class FolderBundle(rootFolderName: String?, description: String?, author: String?, createdAt: Long) {
         @JvmField var rootFolderName: String = or(rootFolderName, "Folder")
         @JvmField var description: String = or(description, "")
-        @JvmField val author: String = or(author, "")
+        val author: String = or(author, "")
         val createdAt = if (createdAt > 0) createdAt else System.currentTimeMillis()
         @JvmField val pages = ArrayList<FolderPageEntry>()
         val subFolders = ArrayList<String>()

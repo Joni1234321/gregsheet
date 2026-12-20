@@ -23,16 +23,16 @@ object CoreSolverWorkspace {
         fun isStarved(nodeId: String) = starvedNodeIds.contains(nodeId)
         fun getAllocatedRate(nodeId: String) = allocatedRates.getOrDefault(nodeId, 0.0)
         fun getDemandRate(nodeId: String) = demandRates.getOrDefault(nodeId, 0.0)
-        companion object { @JvmField val EMPTY = WorkspaceFlowResult(listOf(), setOf(), setOf(), setOf(), setOf(), mapOf(), mapOf()) }
+        companion object { val EMPTY = WorkspaceFlowResult(listOf(), setOf(), setOf(), setOf(), setOf(), mapOf(), mapOf()) }
     }
 
     @JvmRecord data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double, val availableSurplus: Double) { companion object { val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) } }
 
-    @JvmField @Volatile var lastResult = WorkspaceFlowResult.EMPTY
+    @Volatile var lastResult = WorkspaceFlowResult.EMPTY
     @Volatile var lastPageMap: Map<String, Page> = mapOf()
     @Volatile var lastLinks: List<InterPageLink> = listOf()
 
-    @JvmStatic fun calculateSourceJunctionMetrics(page: Page?, node: CoreModelNode?): SourceJunctionMetrics {
+    fun calculateSourceJunctionMetrics(page: Page?, node: CoreModelNode?): SourceJunctionMetrics {
         if (page == null || node == null || page.graph == null) { return SourceJunctionMetrics.EMPTY }
         val made = calculateJunctionProduction(node, page.graph)
         val local = CoreSolver.portDemand(page.graph, node, 0, RateBasis.EFFECTIVE) + (if (node.isFixedDrain) node.externalDrainRate else 0.0)
@@ -40,7 +40,7 @@ object CoreSolverWorkspace {
         return SourceJunctionMetrics(made, local, node.allocatedExportRate, used, if (made.isInfinite()) Double.POSITIVE_INFINITY else max(0.0, made - used))
     }
 
-    @JvmStatic fun calculateJunctionProduction(node: CoreModelNode?, graph: CoreModelGraph?): Double = when {
+    fun calculateJunctionProduction(node: CoreModelNode?, graph: CoreModelGraph?): Double = when {
         node == null -> 0.0
         node.isInfiniteSupply -> Double.POSITIVE_INFINITY
         node.isExternalSupply -> node.externalSupplyRate
@@ -49,7 +49,7 @@ object CoreSolverWorkspace {
     }
 
     /** The highest wire priority after a node, looking through junctions on unprioritised wires. */
-    @JvmStatic @JvmOverloads fun getOutgoingMaxPriority(graph: CoreModelGraph?, node: CoreModelNode?, seen: MutableSet<String> = HashSet()): Int {
+    fun getOutgoingMaxPriority(graph: CoreModelGraph?, node: CoreModelNode?, seen: MutableSet<String> = HashSet()): Int {
         if (graph == null || node == null || !seen.add(node.id)) { return 0 }
         var best = 0
         for (e in graph.connections) {

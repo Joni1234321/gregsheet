@@ -25,11 +25,11 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     var powerConstant = Toggle.OFF
     var upgradeTierKit = Toggle.OFF
     var magneticForce = 0
-    @JvmField var discoverySource: String? = null
+    var discoverySource: String? = null
     @Transient var cachedResolvedName: String? = null
     @Transient var cachedResolvedDescription: String? = null
     // Coil bonuses for the machines that use them
-    @JvmField var coilTemperature = 1800
+    var coilTemperature = 1800
     var pyrolyseSpeedPercent = 100
     var crackingEnergyPercent = 100
     var chemicalSpeedPercent = 100
@@ -39,7 +39,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     var rotorEfficiency = 100
     var rotorPower = 100
     var rotorMaxEUt = 1600.0
-    @JvmField var reflectorTier = 0
+    var reflectorTier = 0
 
     /** The set mod id, else the namespace of the addon id. */
     fun getModId() = if (!modId.isEmpty()) modId else if (id.contains(":")) id.substring(0, id.indexOf(":")) else ""
@@ -158,21 +158,21 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         companion object {
             val REGISTRY: MutableMap<String, Category> = ConcurrentHashMap()
             val PARALLEL = register("parallel", "Parallel Hatches", "gui.gtcalcboard.addon_cat.parallel", 100)
-            @JvmField val ENERGY_HATCH = register("energy_hatch", "Energy Hatches", "gui.gtcalcboard.addon_cat.energy_hatch", 98)
-            @JvmField val HATCH_BUS = register("hatch_bus", "Hatches & Buses", "gui.gtcalcboard.addon_cat.hatch_bus", 96)
+            val ENERGY_HATCH = register("energy_hatch", "Energy Hatches", "gui.gtcalcboard.addon_cat.energy_hatch", 98)
+            val HATCH_BUS = register("hatch_bus", "Hatches & Buses", "gui.gtcalcboard.addon_cat.hatch_bus", 96)
             val MAINTENANCE = register("maintenance", "Maintenance & Hatches", "gui.gtcalcboard.addon_cat.maintenance", 95)
             @JvmField val COIL = register("coil", "Heating Coils", "gui.gtcalcboard.addon_cat.coil", 90)
-            @JvmField val HEATER = register("heater", "Heaters & Burners", "gui.gtcalcboard.addon_cat.heater", 85)
-            @JvmField val ROTOR = register("rotor", "Turbine Rotors", "gui.gtcalcboard.addon_cat.rotor", 80)
-            @JvmField val MCF_MODULE = register("mcf_module", "MCF Modules", "gui.gtcalcboard.addon_cat.mcf_module", 75)
-            @JvmField val BACTERIA_STATS = register("bacteria_stats", "Bacteria Stats", "gui.gtcalcboard.addon_cat.bacteria_stats", 72)
-            @JvmField val REFLECTOR = register("reflector", "Fusion Reflectors", "gui.gtcalcboard.addon_cat.reflector", 70)
-            @JvmField val THREADING = register("threading", "Threading Helixes", "gui.gtcalcboard.addon_cat.threading", 68)
-            @JvmField val MULTIBLOCK_TRAIT = register("multiblock_trait", "Multiblock Traits", "gui.gtcalcboard.addon_cat.trait", 65)
-            @JvmField val THERMAL_AUGMENT = register("thermal_augment", "Thermal Augments & Kits", "gui.gtcalcboard.addon_cat.thermal", 60)
-            @JvmField val MAGNET = register("magnet", "Magnets & Magnetic Cores", "gui.gtcalcboard.addon_cat.magnet", 50)
-            @JvmField val MANUAL_OVERRIDE = register("manual_override", "Recipe Override", "gui.gtcalcboard.addon_cat.manual_override", 5)
-            @JvmField val CUSTOM = register("custom", "Custom Modifiers", "gui.gtcalcboard.addon_cat.custom", 0)
+            val HEATER = register("heater", "Heaters & Burners", "gui.gtcalcboard.addon_cat.heater", 85)
+            val ROTOR = register("rotor", "Turbine Rotors", "gui.gtcalcboard.addon_cat.rotor", 80)
+            val MCF_MODULE = register("mcf_module", "MCF Modules", "gui.gtcalcboard.addon_cat.mcf_module", 75)
+            val BACTERIA_STATS = register("bacteria_stats", "Bacteria Stats", "gui.gtcalcboard.addon_cat.bacteria_stats", 72)
+            val REFLECTOR = register("reflector", "Fusion Reflectors", "gui.gtcalcboard.addon_cat.reflector", 70)
+            val THREADING = register("threading", "Threading Helixes", "gui.gtcalcboard.addon_cat.threading", 68)
+            val MULTIBLOCK_TRAIT = register("multiblock_trait", "Multiblock Traits", "gui.gtcalcboard.addon_cat.trait", 65)
+            val THERMAL_AUGMENT = register("thermal_augment", "Thermal Augments & Kits", "gui.gtcalcboard.addon_cat.thermal", 60)
+            val MAGNET = register("magnet", "Magnets & Magnetic Cores", "gui.gtcalcboard.addon_cat.magnet", 50)
+            val MANUAL_OVERRIDE = register("manual_override", "Recipe Override", "gui.gtcalcboard.addon_cat.manual_override", 5)
+            val CUSTOM = register("custom", "Custom Modifiers", "gui.gtcalcboard.addon_cat.custom", 0)
 
             @Synchronized fun register(id: String, englishName: String, translatableKey: String, priority: Int): Category {
                 val cat = Category(id.lowercase(), englishName, translatableKey, priority)
@@ -205,11 +205,11 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         @JvmField val allAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         val customAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         @Volatile var isDirty = Toggle.ON
-        @Volatile @JvmField var isFastLoaded = Toggle.OFF
-        @Volatile @JvmField var scan = Scan.NONE
-        @Volatile @JvmField var exhaustiveProgress = 0.0
+        @Volatile var isFastLoaded = Toggle.OFF
+        @Volatile var scan = Scan.NONE
+        @Volatile var exhaustiveProgress = 0.0
         @Volatile var exhaustiveFuture: CompletableFuture<Void>? = null
-        @Volatile @JvmField var catalogVersion = 0L
+        @Volatile var catalogVersion = 0L
         var lastLanguageCode = ""
         var wasRecipeReady = Toggle.OFF
         val isLoading get() = isFastLoaded == Toggle.OFF || scan == Scan.RUNNING
@@ -326,7 +326,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     }
 
     companion object {
-        @JvmStatic fun custom(name: String, durationMult: Double, eutMult: Double, parallelMult: Int): CoreCatalogAddon {
+        fun custom(name: String, durationMult: Double, eutMult: Double, parallelMult: Int): CoreCatalogAddon {
             val addon = CoreCatalogAddon("custom:" + System.currentTimeMillis(), name, Category.CUSTOM, "gui.gtcalcboard.addon.custom_modifier_desc", null)
             addon.setDurationMultiplier(durationMult)
             addon.setEutMultiplier(eutMult)
@@ -345,9 +345,9 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             } catch (ignored: Throwable) { return null }
         }
 
-        @JvmStatic fun isTurbineMachine(node: CoreModelNode) = node.isTurbine
-        @JvmStatic fun isCombustionMachine(node: CoreModelNode?) = CoreMods.getAdapterForNode(node).isCombustionMachine(node)
-        @JvmStatic fun getRelevantCategories(node: CoreModelNode?) = CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node)
+        fun isTurbineMachine(node: CoreModelNode) = node.isTurbine
+        fun isCombustionMachine(node: CoreModelNode?) = CoreMods.getAdapterForNode(node).isCombustionMachine(node)
+        fun getRelevantCategories(node: CoreModelNode?) = CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node)
         /** The whole-number fields, saved under their own names. */
         val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent, CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent, CoreCatalogAddon::smelterParallel, CoreCatalogAddon::rotorEfficiency, CoreCatalogAddon::rotorPower, CoreCatalogAddon::reflectorTier)
 

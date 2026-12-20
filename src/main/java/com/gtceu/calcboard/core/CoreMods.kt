@@ -42,7 +42,7 @@ object CoreMods {
         try { adapter.initialize() } catch (ignored: Throwable) {} // an adapter's mod may be missing or broken
     }
 
-    @JvmStatic fun getAllLoadedAdapters(): List<Adapter> {
+    fun getAllLoadedAdapters(): List<Adapter> {
         init()
         return ADAPTERS.filter { it.isLoaded }
     }

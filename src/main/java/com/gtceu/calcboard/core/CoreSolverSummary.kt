@@ -21,9 +21,9 @@ object CoreSolverSummary {
     fun getInputPortStats(graph: CoreModelGraph, node: CoreModelNode?, input: Int) = CoreSolver.flow(graph).inputStats(node, input)
     fun getOutputPortStats(graph: CoreModelGraph, node: CoreModelNode?, out: Int) = CoreSolver.flow(graph).outputStats(node, out)
     /** Sums with the machines' current speeds, for a selection or module page that must not slow itself. */
-    @JvmStatic fun computeSummaryPreservingEfficiencies(graph: CoreModelGraph?) = computeSummary(graph, Toggle.OFF)
+    fun computeSummaryPreservingEfficiencies(graph: CoreModelGraph?) = computeSummary(graph, Toggle.OFF)
 
-    @JvmStatic fun computeSubsetSummary(graph: CoreModelGraph, ids: Set<String>?): Balance {
+    fun computeSubsetSummary(graph: CoreModelGraph, ids: Set<String>?): Balance {
         if (ids.isNullOrEmpty() || ids.size == graph.nodes.size) { return computeSummaryPreservingEfficiencies(graph) }
         val sub = graph.subset(ids)
         return computeSummaryPreservingEfficiencies(if (sub.nodes.isEmpty()) graph else sub)
@@ -229,7 +229,7 @@ object CoreSolverSummary {
     @JvmRecord data class PowerRow(val node: CoreModelNode, val flow: CoreModelTypes.PowerFlow, val eut: Double, val steam: Stack?, val steamRate: Double)
 
     /** Who makes and takes power on the page: makers first, then takers, biggest first. */
-    @JvmStatic fun powerRows(graph: CoreModelGraph): List<PowerRow> {
+    fun powerRows(graph: CoreModelGraph): List<PowerRow> {
         val rows = ArrayList<PowerRow>()
         val railSources = LinkedHashSet<String>()
         for (e in graph.connections) {
@@ -261,13 +261,13 @@ object CoreSolverSummary {
         fun hasVoidedOutputs() = voidedOutputs.isNotEmpty()
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         fun usedInside() = totalProduction.mapValues { (s, made) -> min(made, totalConsumption.getOrDefault(s, 0.0)) }.filterValues { it > EPS }
-        companion object { @JvmField val EMPTY = Balance(0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), 0L, mapOf(), mapOf(), 0.0) }
+        companion object { val EMPTY = Balance(0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), 0L, mapOf(), mapOf(), 0.0) }
     }
 
     /** Time estimates for a junction or slot: how long until a target amount has come in, or a stock has run out. */
     object Eta {
         /** What comes into a slot per second; infinite if a source behind it is infinite. */
-        @JvmStatic fun calculateNetInflowRate(graph: CoreModelGraph?, node: CoreModelNode?, input: Int): Double {
+        fun calculateNetInflowRate(graph: CoreModelGraph?, node: CoreModelNode?, input: Int): Double {
             if (graph == null || node == null) { return 0.0 }
             if (node.isInfiniteSupply) { return Double.POSITIVE_INFINITY }
             var total = if (node.isJunction && node.isExternalSupply) node.externalSupplyRate else 0.0
@@ -285,7 +285,7 @@ object CoreSolverSummary {
         }
 
         /** What leaves a node per second: its drain plus its wires. */
-        @JvmStatic fun calculateNetOutflowRate(graph: CoreModelGraph?, node: CoreModelNode?): Double {
+        fun calculateNetOutflowRate(graph: CoreModelGraph?, node: CoreModelNode?): Double {
             if (graph == null || node == null) { return 0.0 }
             var total = if (node.isFixedDrain) node.externalDrainRate else 0.0
             for (e in graph.connections) { if (e.fromNodeId == node.id) { total += CoreSolver.edgeFlow(graph, e) } }
@@ -293,9 +293,9 @@ object CoreSolverSummary {
         }
 
         /** Seconds until the target amount has come in, in whole cycles of the slowest machine feeding it. */
-        @JvmStatic fun calculateETA(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF))
+        fun calculateETA(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF))
         /** Seconds until a stock runs out, in whole cycles of the slowest machine using it. */
-        @JvmStatic fun calculateDepletionTime(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON))
+        fun calculateDepletionTime(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON))
 
         fun wholeCycles(amount: Double, rate: Double, cycle: Double): Double {
             if (amount <= 0.0) { return 0.0 }
@@ -324,7 +324,7 @@ object CoreSolverSummary {
         }
 
         /** EU the machines before a node use while the target amount comes in. */
-        @JvmStatic fun calculateTotalEnergyForBatch(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double): Double {
+        fun calculateTotalEnergyForBatch(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double): Double {
             if (graph == null || node == null || amount <= 0.0) { return 0.0 }
             val seconds = calculateETA(graph, node, amount, calculateNetInflowRate(graph, node, 0))
             if (seconds.isInfinite() || seconds <= 0.0) { return 0.0 }
@@ -412,6 +412,6 @@ object CoreSolverSummary {
         val isPowerDeficit: Boolean get() = totalConsumedEUt > totalGeneratedEUt
         @get:JvmName("getNetPower") val netPower: Double get() = totalGeneratedEUt - totalConsumedEUt
         fun getContributionsFor(stack: Stack?): List<PageContribution> = if (stack == null) listOf() else itemContributions.entries.firstOrNull { Global.same(it.key, stack) }?.value ?: listOf()
-        companion object { @JvmStatic fun empty() = GlobalSummary(listOf(), 0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf()) }
+        companion object { fun empty() = GlobalSummary(listOf(), 0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf()) }
     }
 }

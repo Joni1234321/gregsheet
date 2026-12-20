@@ -33,13 +33,13 @@ class CoreModelNode {
 
     /** The anchor is the machine Balance works out all other counts from. */
     enum class Anchoring { FREE, ANCHOR }
-    @JvmField var naming = Naming.AUTO
+    var naming = Naming.AUTO
     @JvmField var posX = 0.0
     @JvmField var posY = 0.0
     /** The raw stored size; getCardWidth() and getCardHeight() give the size the card really has. */
     @JvmField var cardWidth = DEFAULT_CARD_WIDTH
     @JvmField var cardHeight = 0
-    @JvmField var facing = Facing.NORMAL
+    var facing = Facing.NORMAL
     @JvmField var anchoring = Anchoring.FREE
     @JvmField val inputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
     @JvmField val outputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
@@ -55,7 +55,7 @@ class CoreModelNode {
     @Transient @JvmField var projectedInputs: List<CoreModelTypes.Ports.Projected> = Collections.emptyList()
     @Transient @JvmField var projectedOutputs: List<CoreModelTypes.Ports.Projected> = Collections.emptyList()
 
-    @JvmRecord data class PortOrigin(val internalNodeId: String, val internalPortIndex: Int) {
+    data class PortOrigin(val internalNodeId: String, val internalPortIndex: Int) {
         fun serializeNBT(): CompoundTag {
             val tag = CompoundTag()
             tag.putString("nodeId", internalNodeId)
@@ -97,7 +97,7 @@ class CoreModelNode {
         syncProjectedPorts()
     }
 
-    @JvmOverloads fun copy(newId: String = UUID.randomUUID().toString(), visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0) = CoreModelNode(this, newId, visitedGraphs, depth)
+    fun copy(newId: String = UUID.randomUUID().toString(), visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0) = CoreModelNode(this, newId, visitedGraphs, depth)
 
     fun setRole(newRole: CoreModelRoles.Role) {
         val wasFixed = this::role.isInitialized && role.isFixedSize

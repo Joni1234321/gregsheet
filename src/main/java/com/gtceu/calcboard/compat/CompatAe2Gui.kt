@@ -187,12 +187,12 @@ object CompatAe2Gui {
             ClientGuiScreen.openScreen(screen)
         }
 
-        @JvmStatic fun isPatternEncodingScreen(screen: Screen?) = patternTermScreenClass?.isInstance(screen) == true
+        fun isPatternEncodingScreen(screen: Screen?) = patternTermScreenClass?.isInstance(screen) == true
     }
 
     /** Puts the parts list (minus the parts marked ready) into the open Pattern Encoding Terminal as a processing pattern. */
     object Transfer {
-        @JvmStatic fun transferBoMToPatternTerminal(screen: Screen?, summary: CoreCatalogParts.Summary?, preparedItemIds: Set<ResourceLocation>): Boolean {
+        fun transferBoMToPatternTerminal(screen: Screen?, summary: CoreCatalogParts.Summary?, preparedItemIds: Set<ResourceLocation>): Boolean {
             if (!ModCompat.isAe2Loaded() || summary == null) return false
             val termMenu = (screen as? AbstractContainerScreen<*>)?.menu as? PatternEncodingTermMenu ?: return false
             val remaining = summary.filterPrepared(preparedItemIds)

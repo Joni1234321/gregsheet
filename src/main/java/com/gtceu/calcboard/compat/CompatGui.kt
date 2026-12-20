@@ -28,7 +28,7 @@ object CompatGui {
         for (modId in arrayOf("gtceu", "start_core", "gtceu_start", "start", "star_technology")) HANDLERS[modId] = gt
     }
 
-    @JvmStatic fun getHandlerForNode(node: CoreModelNode?): Handler {
+    fun getHandlerForNode(node: CoreModelNode?): Handler {
         if (node == null) return FALLBACK_HANDLER
         val adapter = CoreMods.getAdapterForNode(node)
         HANDLERS[adapter.modId]?.let { return it }
@@ -200,7 +200,7 @@ object CompatGui {
             val SIZE_PRESETS = intArrayOf(4, 16, 36, 72)
             const val BUTTONS_W = 250
 
-            @JvmStatic fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
+            fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
                 val size = node.properties.get(Properties.BOILER_SIZE_BLOCKS)
                 val heat = node.properties.get(Properties.BOILER_HEAT_LEVEL)
                 val water = node.properties.get(Properties.BOILER_WATER_MB_TICK)

@@ -144,7 +144,7 @@ class ViewerEmi : EmiPlugin {
 
     /** EMI's default recipes (the ones set in its recipe tree) for the search list. */
     object Search {
-        @JvmStatic fun resolveContextualDefaultRecipeId(sourceStack: CoreModelRecipe.Stack, targetIsFluid: Toggle): ResourceLocation? {
+        fun resolveContextualDefaultRecipeId(sourceStack: CoreModelRecipe.Stack, targetIsFluid: Toggle): ResourceLocation? {
             try {
                 val id = sourceStack.id ?: return null
                 return BoM.getRecipe(if (targetIsFluid == Toggle.ON) EmiStack.of(fluid(id) ?: return null) else EmiStack.of(item(id) ?: return null))?.id
@@ -152,10 +152,10 @@ class ViewerEmi : EmiPlugin {
         }
 
         /** Default for an output matching any positive term of the query. */
-        @JvmStatic fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups.any { group -> group.terms.any { it.negated == Toggle.OFF && matches(out, it.text) } } }
+        fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups.any { group -> group.terms.any { it.negated == Toggle.OFF && matches(out, it.text) } } }
 
         /** Default for an output matching the search box text. */
-        @JvmStatic fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, searchBoxValue: String?): Boolean {
+        fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, searchBoxValue: String?): Boolean {
             val q = searchBoxValue?.let { lower(it.trim()) } ?: ""
             return isDefault(recipeObj, hasContext, finalContextualDefaultId) { q.isEmpty() || matches(it, q) }
         }
@@ -180,7 +180,7 @@ class ViewerEmi : EmiPlugin {
         val FLUID_EMI_CACHE: MutableMap<ResourceLocation, EmiStack> = ConcurrentHashMap()
 
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */
-        @JvmStatic fun toEmiStack(ingredient: CoreModelRecipe.Stack?): EmiStack {
+        fun toEmiStack(ingredient: CoreModelRecipe.Stack?): EmiStack {
             val stackId = ingredient?.id ?: return EmiStack.EMPTY
             if (ingredient.isFluid) {
                 FLUID_EMI_CACHE[stackId]?.let { return it }
@@ -387,7 +387,7 @@ class ViewerEmi : EmiPlugin {
         val CATEGORY_WS_TEXT_CACHE: MutableMap<EmiRecipeCategory, String> = ConcurrentHashMap()
         val CATEGORY_NAME_CACHE: MutableMap<EmiRecipeCategory, String> = ConcurrentHashMap()
 
-        @JvmStatic fun buildIndex(recipe: Any?): CoreModelRecipe.Searchable? {
+        fun buildIndex(recipe: Any?): CoreModelRecipe.Searchable? {
             if (recipe !is EmiRecipe) return null
             val recipeId = recipe.id
             val cat = recipe.category

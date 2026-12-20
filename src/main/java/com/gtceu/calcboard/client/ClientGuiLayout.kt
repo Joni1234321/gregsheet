@@ -124,7 +124,7 @@ object ClientGuiLayout {
             fun contains(px: Double, py: Double) = !isEmpty && px >= x && px <= x + width && py >= y && py <= y + height
             fun contains(px: Int, py: Int) = contains(px.toDouble(), py.toDouble())
             val isEmpty get() = width <= 0 || height <= 0
-            companion object { @JvmField val EMPTY = RectBounds(0, 0, 0, 0) }
+            companion object { val EMPTY = RectBounds(0, 0, 0, 0) }
         }
 
         data class PortBounds(val portIndex: Int, val side: Side, val hitBox: RectBounds, val slotBounds: RectBounds, val anchorX: Float, val anchorY: Float)

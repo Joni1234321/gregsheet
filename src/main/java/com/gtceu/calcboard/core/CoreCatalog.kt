@@ -116,20 +116,20 @@ object CoreCatalog {
         /** Looks up the id, then its alias. */
         fun <T> lookup(map: Map<ResourceLocation, T>, key: ResourceLocation): T? = map[key] ?: getTurbineAlias(key)?.let { map[it] }
 
-        @JvmStatic fun getTurbineBaseTier(turbineId: ResourceLocation?): Voltage? = turbineId?.let { lookup(TURBINE_BASE_TIERS, it) ?: classifyTurbineId(it) }
+        fun getTurbineBaseTier(turbineId: ResourceLocation?): Voltage? = turbineId?.let { lookup(TURBINE_BASE_TIERS, it) ?: classifyTurbineId(it) }
         /** Falls back to twice the base tier's voltage. */
         fun getTurbineBaseProduction(turbineId: ResourceLocation?): Double? = turbineId?.let { lookup(TURBINE_BASE_PRODUCTIONS, it) ?: getTurbineBaseTier(it)?.let { t -> (t.voltage * 2L).toDouble() } }
 
         /** Tries the machine, the recipe type, then each workstation; HV if none is known. */
         fun <T : Any> firstKnown(node: CoreModelNode, get: (ResourceLocation?) -> T?): T? = (listOf(node.machineIcon, node.recipeCategoryId) + node.availableWorkstations).firstNotNullOfOrNull(get)
-        @JvmStatic fun getTurbineBaseTier(node: CoreModelNode): Voltage = firstKnown(node) { getTurbineBaseTier(it) } ?: Voltage.HV
+        fun getTurbineBaseTier(node: CoreModelNode): Voltage = firstKnown(node) { getTurbineBaseTier(it) } ?: Voltage.HV
         fun getTurbineBaseProduction(node: CoreModelNode): Double = firstKnown(node) { rl -> getTurbineBaseProduction(rl)?.takeIf { it > 0 } } ?: (getTurbineBaseTier(node).voltage * 2L).toDouble()
 
         fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = getTurbineBaseTier(turbineId)?.let { it.ordinal >= Voltage.IV.ordinal } == true
     }
 
     /** A machine's hardware setup (tier, overclock, parallel, addons...), copied onto other recipes. templateId is no longer used; kept so callers need not change. */
-    class Template(templateId: String?, @JvmField val displayName: String?, val machineId: ResourceLocation?, voltageTier: Voltage?, overclockMode: CoreModelTypes.Overclock?, parallelLimit: Int, steamMode: CoreModelTypes.SteamMode?, val build: Build) {
+    class Template(templateId: String?, val displayName: String?, val machineId: ResourceLocation?, voltageTier: Voltage?, overclockMode: CoreModelTypes.Overclock?, parallelLimit: Int, steamMode: CoreModelTypes.SteamMode?, val build: Build) {
         val voltageTier = voltageTier ?: Voltage.LV
         val overclockMode = overclockMode ?: CoreModelTypes.Overclock.STANDARD
         val parallelLimit = Math.max(1, parallelLimit)
@@ -166,7 +166,7 @@ object CoreCatalog {
         }
 
         companion object {
-            @JvmStatic fun fromNode(node: CoreModelNode) = Template(null, node.machineDisplayName, node.machineIcon, node.targetTier, node.overclockMode, node.parallel, node.steamMode, if (node.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK).apply {
+            fun fromNode(node: CoreModelNode) = Template(null, node.machineDisplayName, node.machineIcon, node.targetTier, node.overclockMode, node.parallel, node.steamMode, if (node.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK).apply {
                 properties.copyFrom(node.properties)
                 addons.addAll(node.addons)
             }
@@ -228,7 +228,7 @@ object CoreCatalog {
             }
         }
 
-        @JvmStatic fun extractRecipeOutputs(recipe: Any?, outputStacks: MutableList<ItemStack>) {
+        fun extractRecipeOutputs(recipe: Any?, outputStacks: MutableList<ItemStack>) {
             if (recipe == null) return
             for (bridge in CoreMods.ViewerBridges.getActiveBridges()) { if (bridge.extractRecipeOutputs(recipe, outputStacks)) return }
             if (recipe.javaClass.name.contains("GTRecipe")) { extractItemStacks(Reflect.get(recipe, "outputs") ?: Reflect.call(recipe, "outputs"), outputStacks) }

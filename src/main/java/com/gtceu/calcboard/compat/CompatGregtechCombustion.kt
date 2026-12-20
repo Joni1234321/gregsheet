@@ -54,9 +54,9 @@ object CompatGregtechCombustion {
     @JvmStatic fun isCombustionFamily(node: CoreModelNode?) = node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId)
     fun isSingleblockCombustionGenerator(icon: ResourceLocation?) = icon in SINGLEBLOCK_COMBUSTION_GENERATORS
     fun isCombustionMachine(icon: ResourceLocation?) = isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon)
-    @JvmStatic fun isCombustionEngine(icon: ResourceLocation?) = icon in COMBUSTION_ENGINES
+    fun isCombustionEngine(icon: ResourceLocation?) = icon in COMBUSTION_ENGINES
 
-    @JvmStatic fun isCombustionEngine(node: CoreModelNode?): Boolean {
+    fun isCombustionEngine(node: CoreModelNode?): Boolean {
         if (node == null || isSingleblockCombustionGenerator(node.machineIcon)) return false
         if (isCombustionEngine(node.machineIcon)) return true
         if (node.isMultiblock && isCombustionEngine(node.multiblockWorkstation)) return true
@@ -87,18 +87,18 @@ object CompatGregtechCombustion {
         return icon in modules || node.isMultiblock && node.multiblockWorkstation in modules
     }
 
-    @JvmStatic fun isModularCombustionFrame(node: CoreModelNode?): Boolean {
+    fun isModularCombustionFrame(node: CoreModelNode?): Boolean {
         if (node == null) return false
         node.machineIcon?.let { return START_MCF == it }
         return node.isMultiblock && START_MCF == node.multiblockWorkstation
     }
 
     fun isModularCombustionFrame(icon: ResourceLocation?) = START_MCF == icon
-    @JvmStatic fun getMinCombustionTier() = LV
-    @JvmStatic fun getMaxCombustionTier() = if (hasStarTCombustionModules()) ZPM else IV
+    fun getMinCombustionTier() = LV
+    fun getMaxCombustionTier() = if (hasStarTCombustionModules()) ZPM else IV
     fun hasStarTCombustionModules() = ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION)
     fun hasModularCombustionFrame() = (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF))
-    @JvmStatic fun getAvailableCombustionTiers(): List<Voltage> = mutableListOf(LV, MV, HV, EV, IV).apply { if (hasStarTCombustionModules()) addAll(listOf(LuV, ZPM)) }
+    fun getAvailableCombustionTiers(): List<Voltage> = mutableListOf(LV, MV, HV, EV, IV).apply { if (hasStarTCombustionModules()) addAll(listOf(LuV, ZPM)) }
 
     fun getCombustionMachineForTier(tier: Voltage?) = when (tier) {
         LV -> LV_COMBUSTION_GENERATOR
@@ -111,7 +111,7 @@ object CompatGregtechCombustion {
         else -> null
     }
 
-    @JvmStatic fun getCombustionTierForMachine(icon: ResourceLocation?) = if (icon == null) null else MACHINE_TIERS[normalizeMachineIcon(icon)]
+    fun getCombustionTierForMachine(icon: ResourceLocation?) = if (icon == null) null else MACHINE_TIERS[normalizeMachineIcon(icon)]
 
     fun normalizeMachineIcon(icon: ResourceLocation?) = when (icon) {
         LEGACY_LV_COMBUSTION_GENERATOR -> LV_COMBUSTION_GENERATOR
@@ -120,7 +120,7 @@ object CompatGregtechCombustion {
         else -> icon
     }
 
-    @JvmStatic fun syncCombustionMachine(node: CoreModelNode?, targetTier: Voltage?): Boolean {
+    fun syncCombustionMachine(node: CoreModelNode?, targetTier: Voltage?): Boolean {
         if (node == null || targetTier == null) return false
         val targetMachine = getCombustionMachineForTier(targetTier) ?: return false
         val oldIcon = node.machineIcon
@@ -160,20 +160,20 @@ object CompatGregtechCombustion {
     fun isStarTModuleBoosted(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE).let { !blank(it) && !"none".equals(it, ignoreCase = true) }
 
     /** What cools a Modular Combustion Frame; saved by its lower-case name. */
-    enum class Coolant(@JvmField val label: String, @JvmField val key: String) {
+    enum class Coolant(val label: String, val key: String) {
         NONE("None", "gui.gtcalcboard.mcf.coolant_none"), DISTILLED_WATER("Distilled (+20%)", "gui.gtcalcboard.mcf.coolant_distilled"), DEIONIZED_WATER("Deionized (+40%)", "gui.gtcalcboard.mcf.coolant_deionized");
         @JvmField val fluid: ResourceLocation? = id("gtceu:" + name.lowercase())
         fun addonId() = "start_core:" + name.lowercase() + "_coolant"
         fun next() = entries[(ordinal + 1) % entries.size]
     }
 
-    @JvmStatic fun getMCFCoolantType(node: CoreModelNode?): Coolant {
+    fun getMCFCoolantType(node: CoreModelNode?): Coolant {
         if (node == null) return Coolant.NONE
         val mcf = node.properties.get(CompatGregtech.Properties.MCF_COOLANT_TYPE)
         return if (mcf != Coolant.NONE) mcf else node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE)
     }
 
-    @JvmStatic fun setMCFCoolantType(node: CoreModelNode?, coolant: Coolant) {
+    fun setMCFCoolantType(node: CoreModelNode?, coolant: Coolant) {
         if (node == null) return
         setCoolant(node, coolant)
         syncCombustionInputs(node)
@@ -190,28 +190,28 @@ object CompatGregtechCombustion {
         Coolant.NONE -> if (isModularCombustionFrame(node)) 0.9 else 1.0
     }
 
-    @JvmStatic fun computeMCFTotalPower(node: CoreModelNode?): Double {
+    fun computeMCFTotalPower(node: CoreModelNode?): Double {
         if (node == null) return 0.0
         return Mcf.SlotConfig.readFromNode(node).activeSlots.sumOf { it.moduleType.tier.voltage.toDouble() * (if (it.oxidizerBoosted == Toggle.ON) it.moduleType.boostAmps else it.moduleType.baseAmps) } * getFrameCoolantMultiplier(node)
     }
 
-    @JvmRecord data class LaserHatchRecommendation(val tier: Voltage, val amps: Double, val label: String)
+    data class LaserHatchRecommendation(val tier: Voltage, val amps: Double, val label: String)
 
     /** The highest laser hatch tier above IV whose voltage the power reaches. */
-    @JvmStatic fun getLaserHatchRecommendation(totalPowerEUt: Double): LaserHatchRecommendation {
+    fun getLaserHatchRecommendation(totalPowerEUt: Double): LaserHatchRecommendation {
         if (totalPowerEUt <= 0.0) return LaserHatchRecommendation(IV, 0.0, "IV Laser Hatch, 0.0A")
         val chosenTier = Voltage.entries.subList(IV.ordinal + 1, MAX.ordinal + 1).lastOrNull { totalPowerEUt >= it.voltage } ?: IV
         val amps = totalPowerEUt / chosenTier.voltage.toDouble()
         return LaserHatchRecommendation(chosenTier, amps, fmt("%s Laser Hatch, %.1fA", chosenTier.name, amps))
     }
 
-    @JvmStatic fun getCentralCoolantDemandMbPerSec(node: CoreModelNode?): Double {
+    fun getCentralCoolantDemandMbPerSec(node: CoreModelNode?): Double {
         if (node == null || !isModularCombustionFrame(node) || getMCFCoolantType(node) == Coolant.NONE) return 0.0
         val activeModules = Mcf.SlotConfig.readFromNode(node).activeSlotCount
         return if (activeModules <= 0) 0.0 else activeModules * (500000.0 / 3600.0)
     }
 
-    @JvmStatic fun getMCFFuelDemandMbPerSec(node: CoreModelNode?): Map<Mcf.Fuel, Double> {
+    fun getMCFFuelDemandMbPerSec(node: CoreModelNode?): Map<Mcf.Fuel, Double> {
         val demand = LinkedHashMap<Mcf.Fuel, Double>()
         if (node == null || !isModularCombustionFrame(node)) return demand
         for (slot in Mcf.SlotConfig.readFromNode(node).activeSlots) { demand.merge(slot.fuel, slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2 else 1) / slot.fuel.energyPerMb * TICKS_PER_SECOND) { a, b -> a + b } }
@@ -254,7 +254,7 @@ object CompatGregtechCombustion {
     fun getExpectedOxidizerAddonId(node: CoreModelNode?) = moduleOfIcon(node)?.oxidizerAddonId
     fun getExpectedOxidizerPropertyType(node: CoreModelNode?) = moduleOfIcon(node)?.oxidizerFluid?.path
     fun moduleOfIcon(node: CoreModelNode?) = node?.let { ModuleType.fromMachineId(it.machineIcon) }
-    @JvmStatic fun syncCombustionInputs(node: CoreModelNode?) { if (node != null && isCombustionFamily(node)) node.syncProjectedPorts() }
+    fun syncCombustionInputs(node: CoreModelNode?) { if (node != null && isCombustionFamily(node)) node.syncProjectedPorts() }
 
     fun removeCombustionAuxiliaryInputs(node: CoreModelNode?) {
         if (node == null) return

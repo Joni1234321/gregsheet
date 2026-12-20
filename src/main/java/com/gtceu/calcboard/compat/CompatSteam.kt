@@ -160,10 +160,10 @@ class CompatSteam : CoreMods.Adapter {
             return true
         }
 
-        @JvmRecord data class BoiledFluidResult(val outputFluidId: ResourceLocation?, val outputName: String?, val waterToSteamRatio: Double)
+        data class BoiledFluidResult(val outputFluidId: ResourceLocation?, val outputName: String?, val waterToSteamRatio: Double)
 
         /** Water, plus Thermal steam and the Systeams steams that can be boiled further. */
-        @JvmStatic fun getAllBoilingFluidInputs(): List<ResourceLocation?> {
+        fun getAllBoilingFluidInputs(): List<ResourceLocation?> {
             val list = arrayListOf(WATER)
             if (ModCompat.isThermalLoaded()) list.add(id("thermal:steam"))
             if (ModCompat.isSysteamsLoaded()) { for (s in arrayOf("systeams:steam", "systeams:steamier", "systeams:steamiest", "systeams:steamiester")) list.add(id(s)) }
@@ -204,7 +204,7 @@ class CompatSteam : CoreMods.Adapter {
         }
 
         /** A Thermal dynamo (or a boiler made from one) that Systeams can turn into a boiler and back. */
-        @JvmStatic fun isDynamoToBoilerConvertible(node: CoreModelNode?): Boolean {
+        fun isDynamoToBoilerConvertible(node: CoreModelNode?): Boolean {
             if (node == null || !ModCompat.isSysteamsLoaded()) return false
             if (STEAM_DYNAMO_IDS.contains(node.machineIcon) || STEAM_DYNAMO_IDS.contains(node.recipeCategoryId)) return false
             return getDynamoBoilerType(node) != null
@@ -228,7 +228,7 @@ class CompatSteam : CoreMods.Adapter {
         }
 
         /** Re-plans a boiler for another input fluid: steam can be boiled again into hotter steam. */
-        @JvmStatic fun updateBoilerFluidRecipe(node: CoreModelNode?, selectedFluidId: ResourceLocation?) {
+        fun updateBoilerFluidRecipe(node: CoreModelNode?, selectedFluidId: ResourceLocation?) {
             if (node == null || selectedFluidId == null) return
             val catRef = id("systeams:" + getDynamoBoilerType(node))
             val energyRF = baseEnergyRF(node, catRef)

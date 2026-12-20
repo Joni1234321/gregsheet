@@ -37,7 +37,7 @@ class CoreModelGraph {
         return (if (snap === Snapshot.EMPTY && nodeList.isNotEmpty()) captureSnapshot() else snap).getNodeSnapshot(nodeId)
     }
 
-    @JvmRecord data class PortKey(val nodeId: String, val side: Side, val portIndex: Int)
+    data class PortKey(val nodeId: String, val side: Side, val portIndex: Int)
 
     fun invalidatePortStatsCache() {
         portStatsCache.clear()
@@ -46,7 +46,7 @@ class CoreModelGraph {
     }
 
     /** The board's worked-out flows; cleared with every change. */
-    @JvmField var flow: CoreSolver.Flow? = null
+    var flow: CoreSolver.Flow? = null
 
     fun markSummaryDirty() {
         cachedSummary = null
@@ -360,7 +360,7 @@ class CoreModelGraph {
         }
     }
 
-    @JvmOverloads fun copy(visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CoreModelGraph? {
+    fun copy(visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CoreModelGraph? {
         if (depth >= 10 || !visitedGraphs.add(this)) { return null }
         val graph = CoreModelGraph()
         for (n in nodeList) { graph.addNode(n.copy(n.id, visitedGraphs, depth)) }
@@ -415,9 +415,9 @@ class CoreModelGraph {
     fun setConnectionProperties(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, limit: Double, priority: Int, weight: Double) = replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) { ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, limit, priority, weight) }
 
     /** The calculation state of every node on a board. Only captureSnapshot makes one, from a map nothing else holds. */
-    @JvmRecord data class Snapshot(val nodeSnapshots: Map<String, CoreModelRoles.CalcSnapshot>, val timestamp: Long) {
+    data class Snapshot(val nodeSnapshots: Map<String, CoreModelRoles.CalcSnapshot>, val timestamp: Long) {
         fun getNodeSnapshot(nodeId: String): CoreModelRoles.CalcSnapshot = nodeSnapshots.getOrDefault(nodeId, CoreModelRoles.CalcSnapshot.EMPTY)
-        companion object { @JvmField val EMPTY = Snapshot(mapOf(), 0L) }
+        companion object { val EMPTY = Snapshot(mapOf(), 0L) }
     }
 
     companion object {
@@ -435,9 +435,9 @@ class CoreModelGraph {
         }
 
         /** Whole machines needed for that much work. */
-        @JvmStatic fun machinesToBuild(busy: Double) = max(1, ceil(busy - 0.00001).toInt())
+        fun machinesToBuild(busy: Double) = max(1, ceil(busy - 0.00001).toInt())
         /** How much of the time those machines are working, 0 to 1. */
-        @JvmStatic fun sharedLoad(busy: Double) = busy / machinesToBuild(busy)
+        fun sharedLoad(busy: Double) = busy / machinesToBuild(busy)
 
         /** A recipe's machine and its settings, for shared machines and compound layers. New machine settings go here. */
         fun copyHardware(from: CoreModelNode, to: CoreModelNode) {

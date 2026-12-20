@@ -22,9 +22,9 @@ object CoreTasks {
     /** In column order: a moved task goes to the end. */
     @JvmField val tasks = ArrayList<Task>()
     @JvmStatic fun newTask(status: Status, title: String) = System.currentTimeMillis().let { Task(UUID.randomUUID().toString(), title, status, Priority.MEDIUM, "", ArrayList(), ArrayList(), it, it) }.also { tasks.add(it) }
-    @JvmStatic fun find(id: String) = tasks.firstOrNull { it.id == id }
+    fun find(id: String) = tasks.firstOrNull { it.id == id }
     /** Up to n unfinished tasks, last moved or made first. */
-    @JvmStatic fun recent(n: Int) = tasks.filter { it.status != Status.DONE }.sortedByDescending { it.statusSince }.take(n)
+    fun recent(n: Int) = tasks.filter { it.status != Status.DONE }.sortedByDescending { it.statusSince }.take(n)
 
     /** Adds machines of one kind on a page to the task: to its thing for that page and machine, or as a new thing. */
     @JvmStatic fun addMachines(task: Task, pageId: String, machine: String, nodeIds: Collection<String>) {
@@ -41,14 +41,14 @@ object CoreTasks {
     }
 
     /** Into that column, at its end. */
-    @JvmStatic fun move(task: Task, status: Status) {
+    fun move(task: Task, status: Status) {
         if (task.status != status) task.statusSince = System.currentTimeMillis()
         task.status = status
         tasks.remove(task)
         tasks.add(task)
     }
 
-    @JvmStatic fun delete(task: Task) {
+    fun delete(task: Task) {
         tasks.remove(task)
         for (t in tasks) t.waitingOn.remove(task.id)
     }
@@ -56,12 +56,12 @@ object CoreTasks {
     /** True when the task waits on a task that is not done yet. */
     @JvmStatic fun waiting(task: Task) = task.waitingOn.any { find(it)?.let { o -> o.status != Status.DONE } ?: false }
     /** True when task waits on other, directly or through other tasks; other may then not wait on task. */
-    @JvmStatic fun waitsOn(task: Task, other: Task, seen: MutableSet<String>): Boolean = task.waitingOn.any { it == other.id || (seen.add(it) && find(it)?.let { o -> waitsOn(o, other, seen) } == true) }
+    fun waitsOn(task: Task, other: Task, seen: MutableSet<String>): Boolean = task.waitingOn.any { it == other.id || (seen.add(it) && find(it)?.let { o -> waitsOn(o, other, seen) } == true) }
     /** Tasks that wait on this one. */
-    @JvmStatic fun unblocks(task: Task) = tasks.filter { task.id in it.waitingOn }
+    fun unblocks(task: Task) = tasks.filter { task.id in it.waitingOn }
 
     /** Null while the page and at least one of the thing's machines are there. */
-    @JvmStatic fun gone(thing: Thing): Gone? {
+    fun gone(thing: Thing): Gone? {
         val page = CoreStorage.PageRegistry.resolvePage(thing.pageId) ?: return Gone.PAGE
         return if (thing.nodeIds.none { page.graph.findNodeById(it) != null }) Gone.MACHINES else null
     }
@@ -74,10 +74,10 @@ object CoreTasks {
     }
 
     /** One of the thing's machines still on its page, for its icon. */
-    @JvmStatic fun firstNode(thing: Thing) = CoreStorage.PageRegistry.resolvePage(thing.pageId)?.graph?.let { g -> thing.nodeIds.firstNotNullOfOrNull { g.findNodeById(it) } }
+    fun firstNode(thing: Thing) = CoreStorage.PageRegistry.resolvePage(thing.pageId)?.graph?.let { g -> thing.nodeIds.firstNotNullOfOrNull { g.findNodeById(it) } }
 
     /** Tasks that live-pushed code finds in the old shape (no things) are read again from the board file, whose load gives them the new one. */
-    @JvmStatic fun reloadIfOld() {
+    fun reloadIfOld() {
         if (tasks.none { Objects.isNull(it.things) }) return
         val file = CoreStorage.getInstance().defaultSaveFile
         load(if (file.exists()) NbtIo.readCompressed(file).getList("tasks", Tag.TAG_COMPOUND.toInt()) else ListTag())
@@ -112,7 +112,7 @@ object CoreTasks {
     fun toggle(tag: CompoundTag, key: String) = if (tag.getBoolean(key)) Toggle.ON else Toggle.OFF
 
     /** Boards saved before the Task board have no list, and load none. A task saved before things (pageId, machine, done, total) gets one thing, ticked if it was all done, and is titled "Build machine" if it had no title. */
-    @JvmStatic fun load(list: ListTag) {
+    fun load(list: ListTag) {
         tasks.clear()
         val now = System.currentTimeMillis()
         for (i in list.indices) {

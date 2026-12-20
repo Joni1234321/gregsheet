@@ -37,7 +37,7 @@ object CompatPipes {
     val CACHE = HashMap<String, Fit?>()
 
     /** The pipe for this flow per second, or null with Pipes off, for stress, or when the mod has no pipe for it. */
-    @JvmStatic fun fit(stack: CoreModelRecipe.Stack?, rate: Double): Fit? {
+    fun fit(stack: CoreModelRecipe.Stack?, rate: Double): Fit? {
         val mod = CoreStorage.getInstance().pipeMod
         if (mod == PipeMod.OFF || stack == null || stack.isStressUnit || !(rate > 0)) return null
         val key = "$mod|${stack.id}|${stack.isFluid}|${Math.round(rate * 1000)}|${CoreStorage.getInstance().getGtPipe(stack.type)}"
@@ -97,17 +97,17 @@ object CompatPipes {
     fun capacity(m: Material, size: Int, type: Type) = if (type == Type.FLUID) m.base * GT_FLUID_MULT[size] * 20 else m.base * GT_ITEM_MULT[size] * 64
 
     /** Every GregTech fluid or item pipe material, weakest first. */
-    @JvmStatic fun materials(type: Type): List<Material> {
+    fun materials(type: Type): List<Material> {
         loadGregtech()
         return if (type == Type.FLUID) fluidPipes else itemPipes
     }
 
     /** What a Normal pipe of this material carries, as GregTech shows it: mB/t for fluids, items/s for items. */
-    @JvmStatic fun normalRate(m: Material, type: Type) = if (type == Type.FLUID) "${Math.round(m.base * GT_FLUID_MULT[2])} mB/t" else "${Math.round(capacity(m, 2, type))}/s"
+    fun normalRate(m: Material, type: Type) = if (type == Type.FLUID) "${Math.round(m.base * GT_FLUID_MULT[2])} mB/t" else "${Math.round(capacity(m, 2, type))}/s"
     /** The id of this material's Normal pipe item. */
-    @JvmStatic fun pipeId(m: Material, type: Type): ResourceLocation? = id("gtceu:" + m.id + "_normal_" + (if (type == Type.FLUID) "fluid" else "item") + "_pipe")
+    fun pipeId(m: Material, type: Type): ResourceLocation? = id("gtceu:" + m.id + "_normal_" + (if (type == Type.FLUID) "fluid" else "item") + "_pipe")
     /** The Normal pipe item of this material, or empty if the pack has none. */
-    @JvmStatic fun icon(m: Material, type: Type): ItemStack = item(pipeId(m, type)).let { if (it == null || it === Items.AIR) ItemStack.EMPTY else ItemStack(it) }
+    fun icon(m: Material, type: Type): ItemStack = item(pipeId(m, type)).let { if (it == null || it === Items.AIR) ItemStack.EMPTY else ItemStack(it) }
 
     /** Every GregTech material with a fluid or item pipe, weakest first. Read once the game has registered them. */
     fun loadGregtech() {

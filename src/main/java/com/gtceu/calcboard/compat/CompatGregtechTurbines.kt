@@ -60,15 +60,15 @@ object CompatGregtechTurbines {
         return rotor(node) != null || isNamedRotor(node.rotorName) || node.rotorPower.let { it > 0 && it != 100 }
     }
 
-    @JvmStatic fun getTurbineBaseTier(node: CoreModelNode): Voltage = CoreCatalogMultiblocks.getTurbineBaseTier(node)
+    fun getTurbineBaseTier(node: CoreModelNode): Voltage = CoreCatalogMultiblocks.getTurbineBaseTier(node)
     /** Rotor holders start at HV, or at the turbine's own tier when that is higher. */
     fun holderMin(baseTier: Voltage) = if (baseTier.ordinal >= HV.ordinal) baseTier else HV
     fun atLeast(tier: Voltage?, min: Voltage) = if (tier == null || tier.ordinal < min.ordinal) min else tier
     /** The next tier from min up to the last one, wrapping around. */
     fun step(cur: Voltage, min: Voltage, direction: Int) = Voltage.entries[min.ordinal + Math.floorMod(maxOf(0, cur.ordinal - min.ordinal) + direction, Voltage.entries.size - min.ordinal)]
-    @JvmStatic fun getRotorHolderTier(node: CoreModelNode) = atLeast(node.targetTier ?: node.properties.get(CompatGregtech.Properties.ROTOR_HOLDER_TIER), holderMin(getTurbineBaseTier(node)))
+    fun getRotorHolderTier(node: CoreModelNode) = atLeast(node.targetTier ?: node.properties.get(CompatGregtech.Properties.ROTOR_HOLDER_TIER), holderMin(getTurbineBaseTier(node)))
 
-    @JvmStatic fun setRotorHolderTier(node: CoreModelNode, tier: Voltage?) {
+    fun setRotorHolderTier(node: CoreModelNode, tier: Voltage?) {
         val clamped = atLeast(tier, holderMin(getTurbineBaseTier(node)))
         node.properties.set(CompatGregtech.Properties.ROTOR_HOLDER_TIER, clamped)
         node.targetTier = clamped
@@ -216,7 +216,7 @@ object CompatGregtechTurbines {
         fun rotorKey() = Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey"), "ROTOR")
         fun materialRegistry() = Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "MATERIALS")
 
-        @JvmRecord data class RotorStats(val efficiency: Int, val power: Int, val durability: Double) {
+        data class RotorStats(val efficiency: Int, val power: Int, val durability: Double) {
             companion object { val DEFAULT = RotorStats(100, 100, 1600.0) }
         }
 
@@ -354,7 +354,7 @@ object CompatGregtechTurbines {
     fun defaultWorkstation(node: CoreModelNode) = CoreCatalogCapabilities.INSTANCE.getCapability(node.recipeCategoryId).defaultWorkstation
 
     /** Points the machine icon at the multiblock (large turbines) or the tier's single block. */
-    @JvmStatic fun syncTurbineMachineIcon(node: CoreModelNode) {
+    fun syncTurbineMachineIcon(node: CoreModelNode) {
         if (!node.isTurbine) return
         val hasRotor = hasRotorAddon(node)
         if (node.isMultiblock || hasRotor) {

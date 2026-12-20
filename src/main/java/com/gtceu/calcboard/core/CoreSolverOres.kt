@@ -26,13 +26,13 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
 
     /** A slot that takes an ore. */
     @JvmRecord data class OreSlot(val machine: CoreModelNode, val inputIndex: Int) { fun ore() = Items.parse(machine.inputs[inputIndex].id) }
-    @JvmRecord data class OreChoice(val material: String, val itemId: ResourceLocation)
+    data class OreChoice(val material: String, val itemId: ResourceLocation)
     /** leftBehind: nodes that lost a wire because they could not follow the new ore. */
-    @JvmRecord data class Result(val command: CoreHistory.SetNodes, val changedMachines: Int, val leftBehind: Set<String>)
+    data class Result(val command: CoreHistory.SetNodes, val changedMachines: Int, val leftBehind: Set<String>)
     /** Swap Ore on a module card. Nothing changes when a machine on its page can't follow: [blockedBy] names it. cutOutside: cards on the outer page that lost a wire because they don't take the new item. */
-    @JvmRecord data class ModuleResult(val command: CoreHistory.Command?, val changedMachines: Int, val blockedBy: String?, val cutOutside: Set<String>)
-    @JvmRecord data class Change(val node: CoreModelNode, val inputIndex: Int, val from: Stack, val to: Stack)
-    @JvmRecord data class Candidate(val recipe: CoreModelNode, val inputMismatch: Int, val sameCircuit: Toggle, val keptOutputs: Int, val distance: Double)
+    data class ModuleResult(val command: CoreHistory.Command?, val changedMachines: Int, val blockedBy: String?, val cutOutside: Set<String>)
+    data class Change(val node: CoreModelNode, val inputIndex: Int, val from: Stack, val to: Stack)
+    data class Candidate(val recipe: CoreModelNode, val inputMismatch: Int, val sameCircuit: Toggle, val keptOutputs: Int, val distance: Double)
     /** Where each old slot went; -1 when it is gone. */
     @JvmRecord data class SlotMoves(val inputs: IntArray, val outputs: IntArray)
     val before = LinkedHashMap<String, CompoundTag>()
@@ -310,7 +310,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         const val MAX_BUILT_CANDIDATES = 16
 
         /** The ore slot behind a clicked slot, or null. An output leads to its machine's ore input or its target. */
-        @JvmStatic fun findOreSlot(graph: CoreModelGraph?, node: CoreModelNode?, side: Side, portIndex: Int): OreSlot? {
+        fun findOreSlot(graph: CoreModelGraph?, node: CoreModelNode?, side: Side, portIndex: Int): OreSlot? {
             if (node == null || !isPlainMachine(node)) { return null }
             val ports = if (side == Side.INPUT) node.inputs else node.outputs
             if (portIndex < 0 || portIndex >= ports.size) { return null }
@@ -322,7 +322,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         }
 
         /** A machine on a module's page taking the ore on a module slot, or null. */
-        @JvmStatic fun findModuleOreSlot(module: CoreModelNode, side: Side, portIndex: Int): OreSlot? {
+        fun findModuleOreSlot(module: CoreModelNode, side: Side, portIndex: Int): OreSlot? {
             val ports = if (side == Side.INPUT) module.inputs else module.outputs
             val page = if (module.isModule) CoreSolverModules.pageGraph(module) else null
             val ore = (if (page != null && portIndex >= 0 && portIndex < ports.size) oreOf(ports[portIndex]) else null) ?: return null
@@ -487,9 +487,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         val STONES = listOf("deepslate", "netherrack", "nether", "endstone", "end", "stone", "granite", "red_granite", "diorite", "andesite", "marble", "basalt", "blackstone", "tuff", "sand", "red_sand", "gravel", "moon", "mars", "mercury", "venus", "glacio").sortedByDescending { it.length }
         enum class Form { ORE, RAW, RAW_BLOCK, CRUSHED, PURIFIED, REFINED }
         /** stone: the rock around the ore, or empty. */
-        @JvmRecord data class OreItem(val form: Form, val material: String, val stone: String)
+        data class OreItem(val form: Form, val material: String, val stone: String)
         /** The words that differ between an item and its counterpart of another material. */
-        @JvmRecord data class MaterialChange(val from: String, val to: String)
+        data class MaterialChange(val from: String, val to: String)
 
         /** Returns null when the item is not a stage of ore processing. */
         fun parse(id: ResourceLocation?): OreItem? {

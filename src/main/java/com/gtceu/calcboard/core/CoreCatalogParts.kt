@@ -19,7 +19,7 @@ object CoreCatalogParts {
     val EMPTY = Summary(listOf(), listOf(), 0, 0)
     const val MAX_MODULE_DEPTH = 16
 
-    @JvmStatic fun calculateBOM(graph: CoreModelGraph, dualLowerTierEnergyHatches: Toggle?, hatchTierMode: HatchTierMode?): Summary {
+    fun calculateBOM(graph: CoreModelGraph, dualLowerTierEnergyHatches: Toggle?, hatchTierMode: HatchTierMode?): Summary {
         val nodes = ArrayList<CoreModelNode>()
         flatten(graph.nodes, 1.0, "", nodes, 0, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()))
         if (nodes.isEmpty()) return EMPTY
@@ -153,7 +153,7 @@ object CoreCatalogParts {
         fun previous() = entries[(ordinal - 1 + entries.size) % entries.size]
     }
 
-    @JvmRecord data class Summary(val aggregatedItems: List<BOMItemEntry>, val machineContributions: List<MachineBOMContribution>, val totalMultiblockCount: Int, val totalUniqueItemTypes: Int) {
+    data class Summary(val aggregatedItems: List<BOMItemEntry>, val machineContributions: List<MachineBOMContribution>, val totalMultiblockCount: Int, val totalUniqueItemTypes: Int) {
         /** The same list without the items marked as prepared. */
         fun filterPrepared(preparedIds: Set<ResourceLocation>): Summary {
             if (preparedIds.isEmpty()) return this
@@ -164,7 +164,7 @@ object CoreCatalogParts {
         fun getPreparedItems(preparedIds: Set<ResourceLocation>) = aggregatedItems.filter { preparedIds.contains(it.itemId) }
 
         /** displayName() gives the resolved name; rawDisplayName is the one it was made with. */
-        @JvmRecord data class BOMItemEntry(val itemId: ResourceLocation, val rawDisplayName: String?, val totalAmount: Int, val stackCount: Int, val remainder: Int, val category: Category, val usedByMachines: List<String>) {
+        data class BOMItemEntry(val itemId: ResourceLocation, val rawDisplayName: String?, val totalAmount: Int, val stackCount: Int, val remainder: Int, val category: Category, val usedByMachines: List<String>) {
             @get:JvmName("displayName") val displayName: String get() = Names.resolve(itemId, rawDisplayName)
 
             fun formatStackCount(): String {
@@ -177,11 +177,11 @@ object CoreCatalogParts {
             fun resolveItemStack() = Names.resolveItemStack(itemId)
         }
 
-        @JvmRecord data class MachineBOMContribution(val node: CoreModelNode, val machineName: String, val physicalMachineCount: Int, val requiredParts: List<StructurePart>)
+        data class MachineBOMContribution(val node: CoreModelNode, val machineName: String, val physicalMachineCount: Int, val requiredParts: List<StructurePart>)
 
         companion object {
             /** Adds up several pages' lists. */
-            @JvmStatic fun merge(summaries: Collection<Summary>): Summary {
+            fun merge(summaries: Collection<Summary>): Summary {
                 if (summaries.isEmpty()) return EMPTY
                 if (summaries.size == 1) return summaries.iterator().next()
                 val itemMap = LinkedHashMap<ResourceLocation, ItemTotal>()
@@ -205,7 +205,7 @@ object CoreCatalogParts {
         val NEGATIVE_CACHE: MutableSet<ResourceLocation> = ConcurrentHashMap.newKeySet()
         /** Made on first use: a live push leaves a new static field null. */
         var loadOrNull: CoreUtil.Once? = null
-        @JvmStatic val load get() = loadOrNull ?: CoreUtil.Once().also { loadOrNull = it }
+        val load get() = loadOrNull ?: CoreUtil.Once().also { loadOrNull = it }
 
         fun clear() {
             STRUCTURES.clear()
@@ -254,7 +254,7 @@ object CoreCatalogParts {
         fun getStructureCached(machineId: ResourceLocation): StructureDef? = STRUCTURES[machineId] ?: withoutFolder(machineId)?.let { STRUCTURES[it] }
 
         /** Asks the adapters for shapes not seen yet, and remembers misses. */
-        @JvmStatic fun getStructure(machineId: ResourceLocation?): StructureDef? {
+        fun getStructure(machineId: ResourceLocation?): StructureDef? {
             initializeAsync()
             if (machineId == null) return null
             getStructureCached(machineId)?.let { return it }
@@ -273,7 +273,7 @@ object CoreCatalogParts {
         }
 
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
-        @JvmStatic fun getMatchingStructure(machineId: ResourceLocation, requiredFluidOut: Int, requiredItemOut: Int, requiredFluidIn: Int, requiredItemIn: Int): StructureDef? {
+        fun getMatchingStructure(machineId: ResourceLocation, requiredFluidOut: Int, requiredItemOut: Int, requiredFluidIn: Int, requiredItemIn: Int): StructureDef? {
             initializeAsync()
             val variants = STRUCTURE_VARIANTS[machineId] ?: withoutFolder(machineId)?.let { STRUCTURE_VARIANTS[it] } ?: return getStructure(machineId)
             for (def in variants) {
@@ -306,7 +306,7 @@ object CoreCatalogParts {
     }
 
     /** A multiblock's parts and how many hatch/bus/coil slots it has. */
-    @JvmRecord data class StructureDef constructor(val controllerId: ResourceLocation, val controllerName: String?, val parts: List<StructurePart>, val coilSlotCount: Int, val energyHatchSlotCount: Int, val inputBusSlotCount: Int, val outputBusSlotCount: Int, val inputHatchSlotCount: Int, val outputHatchSlotCount: Int, val maintenanceSlotCount: Int, val allowedAbilities: Set<String> = emptySet(), val candidateBlocks: Set<ResourceLocation> = emptySet()) {
+    data class StructureDef constructor(val controllerId: ResourceLocation, val controllerName: String?, val parts: List<StructurePart>, val coilSlotCount: Int, val energyHatchSlotCount: Int, val inputBusSlotCount: Int, val outputBusSlotCount: Int, val inputHatchSlotCount: Int, val outputHatchSlotCount: Int, val maintenanceSlotCount: Int, val allowedAbilities: Set<String> = emptySet(), val candidateBlocks: Set<ResourceLocation> = emptySet()) {
         /** STEAM and STEAM_IMPORT_FLUIDS count as the same ability. */
         fun supportsAbility(abilityName: String): Boolean {
             val upper = abilityName.uppercase()
@@ -317,7 +317,7 @@ object CoreCatalogParts {
     }
 
     /** One part of a multiblock and how many are needed. displayName() gives the resolved name; rawDisplayName is the one it was made with. */
-    @JvmRecord data class StructurePart(val itemId: ResourceLocation?, val rawDisplayName: String?, val amount: Int, val category: Category) {
+    data class StructurePart(val itemId: ResourceLocation?, val rawDisplayName: String?, val amount: Int, val category: Category) {
         fun resolveItemStack() = Names.resolveItemStack(itemId)
         @get:JvmName("displayName") val displayName: String get() = Names.resolve(itemId, rawDisplayName)
     }

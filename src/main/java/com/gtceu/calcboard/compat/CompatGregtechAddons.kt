@@ -66,8 +66,8 @@ object CompatGregtechAddons {
         enum class Direction { INPUT, OUTPUT }
         /** A laser hatch that also takes a substation's amps counts as a laser. */
         enum class Kind { NORMAL, SUBSTATION, LASER }
-        @JvmField var tier = Voltage.LV
-        @JvmField var amperage = 1
+        var tier = Voltage.LV
+        var amperage = 1
         @JvmField var kind = Kind.NORMAL
         var direction = Direction.INPUT
         init { modId = "gtceu" }
@@ -109,8 +109,8 @@ object CompatGregtechAddons {
             }
         }
 
-        @JvmField var hatchType = HatchType.GENERIC_HATCH
-        @JvmField var tier = Voltage.LV
+        var hatchType = HatchType.GENERIC_HATCH
+        var tier = Voltage.LV
         var slotCapacity = 1
         var tankCapacityMB = 16000L
         var isME = Toggle.OFF

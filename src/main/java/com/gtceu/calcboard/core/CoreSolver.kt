@@ -67,7 +67,7 @@ object CoreSolver {
 
     /** Why a machine runs below full speed, or null when it runs at full speed. */
     @JvmStatic fun reason(g: CoreModelGraph, n: CoreModelNode?): Reason? = n?.let { flow(g).reasons()[it.id] }
-    @JvmStatic fun flow(g: CoreModelGraph): Flow = g.flow ?: Flow(g, Toggle.OFF).settle().also { g.flow = it }
+    fun flow(g: CoreModelGraph): Flow = g.flow ?: Flow(g, Toggle.OFF).settle().also { g.flow = it }
 
     /** Works out every machine's speed from scratch and stores it on the machines. */
     fun solve(g: CoreModelGraph): Map<String, Double> {
@@ -75,16 +75,16 @@ object CoreSolver {
         return Flow(g, Toggle.ON).settle().also { g.invalidatePortStatsCache(); g.flow = it }.eff
     }
 
-    @JvmStatic fun edgeFlow(g: CoreModelGraph, e: ConnectionEdge): Double = flow(g).flow.getOrDefault(e, 0.0)
+    fun edgeFlow(g: CoreModelGraph, e: ConnectionEdge): Double = flow(g).flow.getOrDefault(e, 0.0)
     /** What flows through a source or sink tile's one slot: out of a source, into a sink. */
-    @JvmStatic fun tileFlow(g: CoreModelGraph, n: CoreModelNode) = g.connections.filter { if (n.supplyMode.tile == Side.OUTPUT) it.fromNodeId == n.id else it.toNodeId == n.id }.sumOf { edgeFlow(g, it) }
+    fun tileFlow(g: CoreModelGraph, n: CoreModelNode) = g.connections.filter { if (n.supplyMode.tile == Side.OUTPUT) it.fromNodeId == n.id else it.toNodeId == n.id }.sumOf { edgeFlow(g, it) }
     /** What a producer slot sends out (a junction: what passes through it). */
-    @JvmStatic fun output(g: CoreModelGraph, n: CoreModelNode?, out: Int) = flow(g).output(n, out)
+    fun output(g: CoreModelGraph, n: CoreModelNode?, out: Int) = flow(g).output(n, out)
     /** What one consumer slot takes at its current speed; through a junction, what the machines after it take. */
-    @JvmStatic fun demand(g: CoreModelGraph, n: CoreModelNode?, input: Int) = flow(g).demand(n, input, RateBasis.EFFECTIVE)
+    fun demand(g: CoreModelGraph, n: CoreModelNode?, input: Int) = flow(g).demand(n, input, RateBasis.EFFECTIVE)
     /** What all consumers on an output slot take, at their current speed or at full speed. */
-    @JvmStatic fun portDemand(g: CoreModelGraph, n: CoreModelNode, out: Int, basis: RateBasis) = flow(g).portDemand(n, out, basis)
-    @JvmStatic fun loopOf(g: CoreModelGraph, n: CoreModelNode?) = flow(g).loops.firstOrNull { it.contains(n) }
+    fun portDemand(g: CoreModelGraph, n: CoreModelNode, out: Int, basis: RateBasis) = flow(g).portDemand(n, out, basis)
+    fun loopOf(g: CoreModelGraph, n: CoreModelNode?) = flow(g).loops.firstOrNull { it.contains(n) }
     @JvmStatic fun loops(g: CoreModelGraph): List<Loop> = flow(g).loops
     /** How a producer slot's output would be shared over its wires, by the split rules. */
     @JvmStatic fun share(g: CoreModelGraph, p: CoreModelNode, out: Int, total: Double) = flow(g).allocate(p, flow(g).outs(p.id, out), total, mapOf())
@@ -107,7 +107,7 @@ object CoreSolver {
     }
 
     /** What of an item goes round inside loops on a board, and the total flow into the loops' machines. */
-    @JvmStatic fun circulation(g: CoreModelGraph, item: CoreModelRecipe.Stack): DoubleArray {
+    fun circulation(g: CoreModelGraph, item: CoreModelRecipe.Stack): DoubleArray {
         var inside = 0.0
         var total = 0.0
         for (loop in loops(g)) {
@@ -122,7 +122,7 @@ object CoreSolver {
     }
 
     /** Finds a buffer junction feeding a consumer slot. */
-    @JvmStatic fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode?, inputIndex: Int) = if (graph == null || consumer == null) null else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
+    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode?, inputIndex: Int) = if (graph == null || consumer == null) null else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
 
     /** Wires by slot; with solving, every machine at full speed until [settle] or Balance moves them. */
     class Flow(val g: CoreModelGraph, val solving: Toggle) {
@@ -618,7 +618,7 @@ object CoreSolver {
 
     /** A finite batch run from the board's steady state: time, ins and outs, and energy. */
     object Batch {
-        @JvmStatic fun calculate(summary: CoreSolverSummary.Balance?, ref: CoreModelRecipe.Stack?, amount: Double, refSide: Side): Result {
+        fun calculate(summary: CoreSolverSummary.Balance?, ref: CoreModelRecipe.Stack?, amount: Double, refSide: Side): Result {
             if (summary == null || ref == null || !(amount > 0.0) || amount.isInfinite()) { return Result.empty(summary, ref, amount, refSide, 0.0) }
             val pool = if (refSide == Side.INPUT) summary.rawInputs else summary.netOutputs
             val rate = pool[ref] ?: pool.entries.firstOrNull { CoreSolverSummary.Global.same(it.key, ref) }?.value ?: 0.0
@@ -642,7 +642,7 @@ object CoreSolver {
             val isInfinite: Boolean get() = durationSeconds.isInfinite() || durationSeconds.isNaN()
 
             companion object {
-                @JvmStatic fun empty(): Result = empty(null, null, 0.0, Side.INPUT, 0.0)
+                fun empty(): Result = empty(null, null, 0.0, Side.INPUT, 0.0)
                 fun empty(s: CoreSolverSummary.Balance?, ref: CoreModelRecipe.Stack?, amount: Double, refSide: Side, seconds: Double) = Result(ref, amount, refSide, seconds, if (seconds.isInfinite()) Long.MAX_VALUE else 0L, mapOf(), mapOf(), mapOf(), 0.0, 0.0, 0.0, s?.highestVoltageTier ?: Voltage.ULV, s?.totalMachineCount ?: 0)
             }
         }

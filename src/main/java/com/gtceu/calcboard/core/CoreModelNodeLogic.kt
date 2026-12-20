@@ -156,7 +156,7 @@ object CoreModelNodeLogic {
             if (!node.isMultiblock) Workstations.getWorkstationForTier(node, node.targetTier)?.let { node.machineIcon = it }
         }
 
-        @JvmStatic fun purgeIncompatibleAddons(node: CoreModelNode) {
+        fun purgeIncompatibleAddons(node: CoreModelNode) {
             if (node.addons.isEmpty()) return
             val adapter = CoreMods.getAdapterForNode(node)
             for (addon in ArrayList(node.addons)) {
@@ -184,7 +184,7 @@ object CoreModelNodeLogic {
             return def == null || def.coilSlotCount != 0 || CoreCatalogMultiblocks.isCoilMultiblock(mbId)
         }
 
-        @JvmStatic fun clampParallel(node: CoreModelNode) {
+        fun clampParallel(node: CoreModelNode) {
             if (!node.isMultiblock || CoreMods.getAdapterForNode(node).isCombustionMachine(node)) {
                 node.parallel = 1
                 node.customParallel = 0
@@ -446,14 +446,14 @@ object CoreModelNodeLogic {
         fun calculateEffectiveInputRates(node: CoreModelNode, notify: Notify) = sumRates(node, Side.INPUT, RateBasis.EFFECTIVE, notify)
         fun calculateEffectiveOutputRates(node: CoreModelNode, notify: Notify) = sumRates(node, Side.OUTPUT, RateBasis.EFFECTIVE, notify)
 
-        @JvmStatic fun getInputSlotRate(node: CoreModelNode, index: Int, basis: RateBasis): Double {
+        fun getInputSlotRate(node: CoreModelNode, index: Int, basis: RateBasis): Double {
             if (index < 0 || index >= node.inputs.size) return 0.0
             if (node.isJunction) return if (node.isFixedDrain) node.externalDrainRate else 0.0
             val cps = if (basis == RateBasis.EFFECTIVE) node.effectiveCyclesPerSecond else node.nominalCyclesPerSecond
             return slotRate(node, index, Side.INPUT, cps, basis, if (basis == RateBasis.NOMINAL) Toggle.ON else Toggle.OFF)
         }
 
-        @JvmStatic fun getOutputSlotRate(node: CoreModelNode, index: Int, basis: RateBasis): Double {
+        fun getOutputSlotRate(node: CoreModelNode, index: Int, basis: RateBasis): Double {
             if (index < 0 || index >= node.outputs.size) return 0.0
             if (node.isJunction) return if (node.isExternalSupply) node.externalSupplyRate else 0.0
             val cps = if (basis == RateBasis.EFFECTIVE) node.effectiveCyclesPerSecond else node.role.cyclesPerSecond
@@ -532,13 +532,13 @@ object CoreModelNodeLogic {
     object Workstations {
         fun isSingleblock(ws: ResourceLocation?) = ws != null && !CoreCatalogMultiblocks.isMultiblock(ws)
 
-        @JvmStatic fun isMultiblockOnly(node: CoreModelNode): Boolean {
+        fun isMultiblockOnly(node: CoreModelNode): Boolean {
             if (node.isModule) return false
             val cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.recipeCategoryId)
             return cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF
         }
 
-        @JvmStatic fun getWorkstationForTier(node: CoreModelNode, tier: CoreModelTypes.Voltage?): ResourceLocation? {
+        fun getWorkstationForTier(node: CoreModelNode, tier: CoreModelTypes.Voltage?): ResourceLocation? {
             if (tier == null || isMultiblockOnly(node)) return null
             return CoreMods.getAdapterForNode(node).getWorkstationForTier(node, tier) ?: getWorkstationForTierFromList(node, tier)
         }
@@ -565,7 +565,7 @@ object CoreModelNodeLogic {
             return node.availableWorkstations.any { CoreCatalogMultiblocks.isMultiblock(it) }
         }
 
-        @JvmStatic fun getMultiblockWorkstations(node: CoreModelNode): List<ResourceLocation> {
+        fun getMultiblockWorkstations(node: CoreModelNode): List<ResourceLocation> {
             val adapterList = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node)
             if (adapterList.isNotEmpty()) return adapterList
             return node.availableWorkstations.filter { CoreCatalogMultiblocks.isMultiblock(it) }.distinct().toCollection(ArrayList())
@@ -609,9 +609,9 @@ object CoreModelNodeLogic {
             return id("gtceu:" + name.substringBefore(" (").lowercase().trim().replace(" ", "_"))
         }
 
-        @JvmStatic fun formatId(id: ResourceLocation) = id.path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { part -> part.replaceFirstChar { it.uppercaseChar() } }
+        fun formatId(id: ResourceLocation) = id.path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { part -> part.replaceFirstChar { it.uppercaseChar() } }
 
-        @JvmStatic fun getWorkstationDisplayName(id: ResourceLocation): String {
+        fun getWorkstationDisplayName(id: ResourceLocation): String {
             try {
                 if (!ForgeRegistries.ITEMS.isEmpty()) {
                     val item = item(id)

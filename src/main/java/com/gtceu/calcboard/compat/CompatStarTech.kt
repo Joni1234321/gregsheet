@@ -169,7 +169,7 @@ class CompatStarTech : CompatGregtech() {
         fun isBoosterInput(node: CoreModelNode?, stack: Stack?, side: Side?) = side == Side.INPUT && Turbines.isBoosterFluid(stack!!) && Turbines.supportsBoost(node!!)
 
         /** Rebuilds the node's THREADING add-ons (one per helix type) from its threading setup. */
-        @JvmStatic fun syncThreadingAddons(node: CoreModelNode) {
+        fun syncThreadingAddons(node: CoreModelNode) {
             val cfg = Threading.getThreadingConfig(node)
             node.addons.removeIf { it.category == Category.THREADING }
             for ((helix, count) in cfg.helixCounts) {
@@ -234,15 +234,15 @@ class CompatStarTech : CompatGregtech() {
         val BACTERIA_METABOLISM: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("start_bacteria_metabolism", DEFAULT_STAT))
         fun get(node: CoreModelNode, key: CoreModelProps.Key<Int>) = clamp(node.properties.get(key), 1, 5)
         fun set(node: CoreModelNode, key: CoreModelProps.Key<Int>, value: Int) { node.properties.set(key, clamp(value, 1, 5)) }
-        @JvmStatic fun getProduction(node: CoreModelNode) = get(node, BACTERIA_PRODUCTION)
-        @JvmStatic fun setProduction(node: CoreModelNode, production: Int) { set(node, BACTERIA_PRODUCTION, production) }
-        @JvmStatic fun getMetabolism(node: CoreModelNode) = get(node, BACTERIA_METABOLISM)
-        @JvmStatic fun setMetabolism(node: CoreModelNode, metabolism: Int) { set(node, BACTERIA_METABOLISM, metabolism) }
+        fun getProduction(node: CoreModelNode) = get(node, BACTERIA_PRODUCTION)
+        fun setProduction(node: CoreModelNode, production: Int) { set(node, BACTERIA_PRODUCTION, production) }
+        fun getMetabolism(node: CoreModelNode) = get(node, BACTERIA_METABOLISM)
+        fun setMetabolism(node: CoreModelNode, metabolism: Int) { set(node, BACTERIA_METABOLISM, metabolism) }
     }
 
     /** Hellforge and Infernal Rotary Engine: every 450 MK above the recipe's heat doubles the parallel. */
     object HellForge {
-        enum class HeatingFluid(@JvmField val maxTempMK: Int, @JvmField val heatPerBucketMK: Int) {
+        enum class HeatingFluid(val maxTempMK: Int, val heatPerBucketMK: Int) {
             FLAMEWAKE_SOLVENT(900, 50), CINDERBREW_SOLVENT(1350, 10), EMBERHEART_NECTAR(1800, 75), COREFIRE_NECTAR(2250, 15), IGNIFEROUS_ELIXIR(2700, 100), INFERNUM_ELIXIR(3150, 20), BLAZING_PHLOGISTON(3600, 125), HELLFIRE_ESSENCE(4050, 25);
 
             /** The in-game fluid name (Star Technology's id first, then GregTech's), else the English name. */
@@ -266,23 +266,23 @@ class CompatStarTech : CompatGregtech() {
         }
 
         fun isHellForgeMachine(machineId: ResourceLocation?) = machineId != null && HELLFORGE_MACHINES.contains(machineId)
-        @JvmStatic fun isHellForge(node: CoreModelNode) = node.recipeCategoryId?.let { HELLFORGE_CATEGORIES.contains(it) } == true || isHellForgeMachine(node.machineIcon) || node.availableWorkstations.any { isHellForgeMachine(it) }
-        @JvmStatic fun getRequiredTemperature(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).let { if (it > 0) it else Math.max(0, node.recipeTemperature) }
+        fun isHellForge(node: CoreModelNode) = node.recipeCategoryId?.let { HELLFORGE_CATEGORIES.contains(it) } == true || isHellForgeMachine(node.machineIcon) || node.availableWorkstations.any { isHellForgeMachine(it) }
+        fun getRequiredTemperature(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).let { if (it > 0) it else Math.max(0, node.recipeTemperature) }
         /** The coolest fluid that reaches the temperature, or the hottest one. */
-        @JvmStatic fun getFluidForTemperature(requiredTempMK: Int) = ALL_FLUIDS.firstOrNull { it.maxTempMK >= requiredTempMK } ?: HeatingFluid.HELLFIRE_ESSENCE
-        @JvmStatic fun getSelectedFluid(node: CoreModelNode) = getFluidForTemperature(getOperatingTemperature(node))
+        fun getFluidForTemperature(requiredTempMK: Int) = ALL_FLUIDS.firstOrNull { it.maxTempMK >= requiredTempMK } ?: HeatingFluid.HELLFIRE_ESSENCE
+        fun getSelectedFluid(node: CoreModelNode) = getFluidForTemperature(getOperatingTemperature(node))
         fun normalizeTemperature(tempMK: Int) = if (tempMK <= 0) HeatingFluid.FLAMEWAKE_SOLVENT.maxTempMK else getFluidForTemperature(tempMK).maxTempMK
         /** The chosen fluid's heat, or by default the coolest fluid hot enough for the recipe. */
-        @JvmStatic fun getOperatingTemperature(node: CoreModelNode) = normalizeTemperature(node.properties.get(Properties.HELLFORGE_TEMP).let { if (it > 0) it else getRequiredTemperature(node) })
+        fun getOperatingTemperature(node: CoreModelNode) = normalizeTemperature(node.properties.get(Properties.HELLFORGE_TEMP).let { if (it > 0) it else getRequiredTemperature(node) })
 
-        @JvmStatic fun setOperatingTemperature(node: CoreModelNode, tempMK: Int) {
+        fun setOperatingTemperature(node: CoreModelNode, tempMK: Int) {
             node.properties.set(Properties.HELLFORGE_TEMP, normalizeTemperature(tempMK))
             purgeLegacyCoilAddons(node)
             node.markOverclockDirty()
             node.role.markDirty()
         }
 
-        @JvmStatic fun ensureDefaultHeat(node: CoreModelNode) {
+        fun ensureDefaultHeat(node: CoreModelNode) {
             if (!isHellForge(node)) return
             purgeLegacyCoilAddons(node)
             val req = getRequiredTemperature(node)
@@ -297,9 +297,9 @@ class CompatStarTech : CompatGregtech() {
             }
         }
 
-        @JvmStatic fun cycleTemperature(node: CoreModelNode, direction: Int) { if (isHellForge(node)) setOperatingTemperature(node, ALL_FLUIDS[Math.floorMod(ALL_FLUIDS.indexOf(getSelectedFluid(node)) + direction, ALL_FLUIDS.size)].maxTempMK) }
+        fun cycleTemperature(node: CoreModelNode, direction: Int) { if (isHellForge(node)) setOperatingTemperature(node, ALL_FLUIDS[Math.floorMod(ALL_FLUIDS.indexOf(getSelectedFluid(node)) + direction, ALL_FLUIDS.size)].maxTempMK) }
 
-        @JvmStatic fun computeInfernalParallel(node: CoreModelNode): Int {
+        fun computeInfernalParallel(node: CoreModelNode): Int {
             if (!isHellForge(node)) return 1
             val reqTemp = getRequiredTemperature(node)
             return if (reqTemp <= 0) 1 else computeInfernalParallelForTemp(reqTemp, getOperatingTemperature(node))
@@ -357,7 +357,7 @@ class CompatStarTech : CompatGregtech() {
         fun isStarTNamespace(namespace: String) = START_NAMESPACES.contains(lower(namespace))
         fun isStarTRecipeType(categoryId: ResourceLocation?) = categoryId != null && (isStarTNamespace(categoryId.namespace) || START_RECIPE_TYPE_IDS.contains(categoryId))
         fun isStarTMachine(icon: ResourceLocation?) = icon != null && (isStarTNamespace(icon.namespace) || BACTERIAL_HARVESTER_MACHINES.contains(icon) || CoreCatalogMultiblocks.isThreadingMultiblock(icon))
-        @JvmStatic fun isBacterialHarvester(node: CoreModelNode?) = node != null && (BACTERIAL_HARVESTER_RECIPE_ID == node.recipeCategoryId || node.machineIcon?.let { BACTERIAL_HARVESTER_MACHINES.contains(it) } == true)
+        fun isBacterialHarvester(node: CoreModelNode?) = node != null && (BACTERIAL_HARVESTER_RECIPE_ID == node.recipeCategoryId || node.machineIcon?.let { BACTERIAL_HARVESTER_MACHINES.contains(it) } == true)
 
         fun isBulkingMachineClass(cls: Class<*>?): Boolean {
             if (cls == null) return false
@@ -451,7 +451,7 @@ class CompatStarTech : CompatGregtech() {
     /** Threading on Star Technology multiblocks. */
     object Threading {
         /** The node's threading setup, created when missing; picks up the machine's helix slots. */
-        @JvmStatic fun getThreadingConfig(node: CoreModelNode): ThreadingConfig {
+        fun getThreadingConfig(node: CoreModelNode): ThreadingConfig {
             val cfg = node.properties.get(Properties.THREADING_CONFIG) ?: ThreadingConfig().also { node.properties.set(Properties.THREADING_CONFIG, it) }
             val max = CoreCatalogMultiblocks.getMaxHelixCount(node.machineIcon)
             if (max > 0 && cfg.maxHelixCapacity <= 0) cfg.maxHelixCapacity = max
@@ -460,7 +460,7 @@ class CompatStarTech : CompatGregtech() {
 
         fun setThreadingConfig(node: CoreModelNode, cfg: ThreadingConfig?) { node.properties.set(Properties.THREADING_CONFIG, cfg) }
         fun isThreadingAvailable(node: CoreModelNode) = CoreCatalogMultiblocks.getMaxHelixCount(node) > 0
-        @JvmStatic fun hasThreading(node: CoreModelNode) = CoreCatalogMultiblocks.isThreadingMultiblock(node.machineIcon) || node.properties.get(Properties.THREADING_CONFIG)?.isActive == true
+        fun hasThreading(node: CoreModelNode) = CoreCatalogMultiblocks.isThreadingMultiblock(node.machineIcon) || node.properties.get(Properties.THREADING_CONFIG)?.isActive == true
 
         /** Turning on switches to a threading controller; turning off clears helixes and switches back. */
         fun setThreadingActive(node: CoreModelNode, active: Toggle?) {
@@ -478,7 +478,7 @@ class CompatStarTech : CompatGregtech() {
 
     /** Threading multiblock helixes and its points in speed, efficiency, parallels and threads. */
     class ThreadingConfig {
-        @JvmField val helixCounts: MutableMap<ThreadingHelix, Int> = EnumMap(ThreadingHelix::class.java)
+        val helixCounts: MutableMap<ThreadingHelix, Int> = EnumMap(ThreadingHelix::class.java)
 
         var maxHelixCapacity = 0
             set(value) { field = Math.max(0, value) }
