@@ -219,7 +219,7 @@ class CoreStorage {
         val NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ROOT)
         val backedUp = HashSet<File>()
         /** Page count of each board file as last read or written. */
-        @JvmField val pagesOnDisk = ConcurrentHashMap<File, Int>()
+        val pagesOnDisk = ConcurrentHashMap<File, Int>()
 
         @Synchronized fun beforeSave(board: File, pages: Int) {
             val before = pagesOnDisk.put(board, pages)
@@ -285,7 +285,7 @@ class CoreStorage {
             return bm.pageManager.pages.stream().filter { it.graph === graph }.findFirst().orElse(bm.pageManager.activePage)
         }
 
-        @JvmStatic fun addModuleSubPage(subPageId: String?, title: String?, subGraph: CoreModelGraph?, parentPageId: String?, parentModuleNodeId: String?) {
+        fun addModuleSubPage(subPageId: String?, title: String?, subGraph: CoreModelGraph?, parentPageId: String?, parentModuleNodeId: String?) {
             val subPage = CoreStoragePages.Page(subPageId, title, subGraph)
             subPage.setPageType(PageType.MODULE)
             subPage.setParentPageId(parentPageId)
@@ -293,10 +293,10 @@ class CoreStorage {
             CoreStorage.getInstance().pageManager.addPage(subPage)
         }
 
-        @JvmStatic fun removeModuleSubPage(subPageId: String?) { CoreStorage.getInstance().pageManager.removePage(subPageId) }
+        fun removeModuleSubPage(subPageId: String?) { CoreStorage.getInstance().pageManager.removePage(subPageId) }
 
         /** Puts a removed subpage back, for undo. */
-        @JvmStatic fun restoreModuleSubPage(page: CoreStoragePages.Page?) {
+        fun restoreModuleSubPage(page: CoreStoragePages.Page?) {
             if (page != null && CoreStorage.getInstance().pageManager.getPage(page.id).isEmpty()) { CoreStorage.getInstance().pageManager.addPage(page) }
         }
     }

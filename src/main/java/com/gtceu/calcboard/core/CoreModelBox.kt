@@ -16,7 +16,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
     @JvmField var boxKind = BoxKind.NORMAL
     @JvmField var compoundGroupId = ""
     /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
-    @Transient @JvmField var legacySharedMachine = false
+    @Transient var legacySharedMachine = false
 
     fun fitAround(b: DoubleArray, padding: Double) {
         if (b[0] == Double.MAX_VALUE) return

@@ -34,19 +34,19 @@ object CompatGregtechReflection {
     var registryGet: Method? = null
     fun classes(vararg names: String) = names.mapNotNull { Reflect.cls(it) }
     fun registry() = Reflect.getStatic(GT_REGISTRIES, "MACHINES")
-    @JvmStatic fun getMachinesRegistryIterable() = Reflect.call(registry(), "values") as? Iterable<*>
+    fun getMachinesRegistryIterable() = Reflect.call(registry(), "values") as? Iterable<*>
 
-    @JvmStatic fun getMachineDefinition(id: ResourceLocation?): Any? {
+    fun getMachineDefinition(id: ResourceLocation?): Any? {
         val registry = registry()
         if (id == null || registry == null) return null
         if (registryGet == null) registryGet = arrayOf(ResourceLocation::class.java, Any::class.java).firstNotNullOfOrNull { try { registry.javaClass.getMethod("get", it) } catch (ignored: NoSuchMethodException) { null } }
         return try { registryGet?.invoke(registry, id) } catch (e: Throwable) { null }
     }
 
-    @JvmStatic fun getMachineId(def: Any?) = Reflect.call(def, "getId") as? ResourceLocation
-    @JvmStatic fun getMachineClass(def: Any?) = Reflect.call(def, "getMachineClass") as? Class<*>
+    fun getMachineId(def: Any?) = Reflect.call(def, "getId") as? ResourceLocation
+    fun getMachineClass(def: Any?) = Reflect.call(def, "getMachineClass") as? Class<*>
 
-    @JvmStatic fun getMachineTier(def: Any?): Voltage? = when (val v = Reflect.call(def, "getTier")) {
+    fun getMachineTier(def: Any?): Voltage? = when (val v = Reflect.call(def, "getTier")) {
         is Number -> v.toInt().let { if (it > 0 && it < Voltage.entries.size) Voltage.entries[it] else null }
         is Enum<*> -> try { Voltage.valueOf(v.name).takeIf { it != Voltage.ULV } } catch (ignored: IllegalArgumentException) { null }
         else -> null
@@ -55,7 +55,7 @@ object CompatGregtechReflection {
     @JvmRecord data class TurbineSpecs(val tier: Voltage, val baseEnergy: Double)
 
     /** Large turbine tier and EU/t: tooltips, machine tier, catalog, then name. */
-    @JvmStatic fun deductTurbineSpecs(def: Any?): TurbineSpecs {
+    fun deductTurbineSpecs(def: Any?): TurbineSpecs {
         if (def == null) return TurbineSpecs(Voltage.HV, 1024.0)
         var tier: Voltage? = null
         var base = 0.0
@@ -79,10 +79,10 @@ object CompatGregtechReflection {
     /** The tooltip lines of all pages of a paginated tooltip (a list of pages, each a list of components). */
     fun tooltipLines(raw: Any?): List<Any?> = (raw as? List<*>)?.flatMap { it as? List<*> ?: emptyList() } ?: emptyList()
     fun tooltipArgs(line: Any?, key: String): Array<out Any?>? = ((line as? Component)?.contents as? TranslatableContents)?.takeIf { key == it.key }?.args
-    @JvmStatic fun isGenerator(def: Any?) = Reflect.`is`(GENERATOR_DEF_CLASS, def) && (Reflect.call(def, "isGenerator") as? Boolean ?: (Reflect.get(def, "generator") == true))
+    fun isGenerator(def: Any?) = Reflect.`is`(GENERATOR_DEF_CLASS, def) && (Reflect.call(def, "isGenerator") as? Boolean ?: (Reflect.get(def, "generator") == true))
     fun isCombustionMachineClass(mCls: Class<*>?) = isSub(LARGE_COMBUSTION_ENGINE_CLASS, mCls)
 
-    @JvmStatic fun hasTurbineSignature(def: Any?): Boolean {
+    fun hasTurbineSignature(def: Any?): Boolean {
         if (!isGenerator(def)) return false
         val id = getMachineId(def)
         if (id != null && (CompatGregtechCombustion.isCombustionEngine(id) || CompatGregtechCombustion.isSingleblockCombustionGenerator(id))) return false
@@ -94,15 +94,15 @@ object CompatGregtechReflection {
         return id != null && CoreCatalogMultiblocks.getAllTurbineControllers().contains(id)
     }
 
-    @JvmStatic fun isSteamMachine(def: Any?): Boolean {
+    fun isSteamMachine(def: Any?): Boolean {
         if (def == null) return false
         val mCls = getMachineClass(def)
         return STEAM_MACHINE_CLASSES.any { isSub(it, mCls) || it.isInstance(def) } || getRecipeModifiers(def).any { getRecipeModifierName(it)?.contains("STEAM") == true }
     }
 
-    @JvmStatic fun getRecipeTypes(def: Any?): List<Any?> = (Reflect.call(def, "getRecipeTypes") as? Array<*>)?.toList()?.takeIf { it.isNotEmpty() } ?: listOfNotNull(Reflect.call(def, "getRecipeType"))
-    @JvmStatic fun isMultiblockDefinition(def: Any?) = Reflect.`is`(MULTIBLOCK_DEF_CLASS, def) || Reflect.call(def, "isMultiblock") == true
-    @JvmStatic fun getRecipeModifiers(def: Any?): List<Any> = ArrayList<Any>().also { flattenRecipeModifiers(Reflect.call(def, "getRecipeModifier") ?: Reflect.call(def, "getRecipeModifiers") ?: Reflect.get(def, "recipeModifier"), it) }
+    fun getRecipeTypes(def: Any?): List<Any?> = (Reflect.call(def, "getRecipeTypes") as? Array<*>)?.toList()?.takeIf { it.isNotEmpty() } ?: listOfNotNull(Reflect.call(def, "getRecipeType"))
+    fun isMultiblockDefinition(def: Any?) = Reflect.`is`(MULTIBLOCK_DEF_CLASS, def) || Reflect.call(def, "isMultiblock") == true
+    fun getRecipeModifiers(def: Any?): List<Any> = ArrayList<Any>().also { flattenRecipeModifiers(Reflect.call(def, "getRecipeModifier") ?: Reflect.call(def, "getRecipeModifiers") ?: Reflect.get(def, "recipeModifier"), it) }
 
     /** Unpacks arrays, lists and combined modifiers (a `modifiers` method or field) into single modifiers. */
     fun flattenRecipeModifiers(modifier: Any?, collector: MutableList<Any>) {
@@ -116,7 +116,7 @@ object CompatGregtechReflection {
         else { collector.add(m) }
     }
 
-    @JvmStatic fun getRecipeModifierName(modifier: Any?): String? {
+    fun getRecipeModifierName(modifier: Any?): String? {
         if (modifier == null) return null
         RECIPE_MODIFIER_NAMES[modifier]?.let { return it }
         CompatStarTech.Reflection.getRecipeModifierName(modifier)?.let { return it }
@@ -125,15 +125,15 @@ object CompatGregtechReflection {
         return if (delegate != null && delegate !== modifier) getRecipeModifierName(delegate) else null
     }
 
-    @JvmStatic fun isMultiblockClass(cls: Class<*>?) = MULTIBLOCK_MACHINE_CLASSES.any { isSub(it, cls) }
-    @JvmStatic fun isCoilWorkableClass(cls: Class<*>?) = isSub(COIL_WORKABLE_CLASS, cls)
-    @JvmStatic fun isLargeTurbineClass(cls: Class<*>?) = isSub(LARGE_TURBINE_CLASS, cls)
-    @JvmStatic fun isITurbineClass(cls: Class<*>?) = isSub(I_TURBINE_CLASS, cls)
-    @JvmStatic fun isMufflerMachineClass(cls: Class<*>?) = isSub(MUFFLER_PART_CLASS, cls)
-    @JvmStatic fun isMaintenanceMachineClass(cls: Class<*>?) = isSub(MAINTENANCE_HATCH_CLASS, cls)
-    @JvmStatic fun isConfigurableMaintenanceMachineClass(cls: Class<*>?) = isSub(CONFIGURABLE_MAINT_HATCH_CLASS, cls)
+    fun isMultiblockClass(cls: Class<*>?) = MULTIBLOCK_MACHINE_CLASSES.any { isSub(it, cls) }
+    fun isCoilWorkableClass(cls: Class<*>?) = isSub(COIL_WORKABLE_CLASS, cls)
+    fun isLargeTurbineClass(cls: Class<*>?) = isSub(LARGE_TURBINE_CLASS, cls)
+    fun isITurbineClass(cls: Class<*>?) = isSub(I_TURBINE_CLASS, cls)
+    fun isMufflerMachineClass(cls: Class<*>?) = isSub(MUFFLER_PART_CLASS, cls)
+    fun isMaintenanceMachineClass(cls: Class<*>?) = isSub(MAINTENANCE_HATCH_CLASS, cls)
+    fun isConfigurableMaintenanceMachineClass(cls: Class<*>?) = isSub(CONFIGURABLE_MAINT_HATCH_CLASS, cls)
     @JvmStatic fun getDefaultParallel(def: Any?) = arrayOf("getParallelAmount", "getSteamParallel", "getBaseParallel", "getParallels", "getParallelCount", "getDefaultParallel").firstNotNullOfOrNull { (Reflect.call(def, it) as? Number)?.toInt()?.takeIf { n -> n > 1 } } ?: 1
-    @JvmStatic fun getSteamDrainRate(def: Any?) = arrayOf("getSteamDrainRate", "getSteamDrain", "getSteamConsumption", "getSteamPerTick", "getSteamRate", "getBaseSteamRate", "getConversionRate").firstNotNullOfOrNull { (Reflect.call(def, it) as? Number)?.toDouble()?.takeIf { n -> n > 0 } } ?: 64.0
-    @JvmStatic fun getBlockMachineDefinition(block: Block?) = Reflect.call(block, "getDefinition")
+    fun getSteamDrainRate(def: Any?) = arrayOf("getSteamDrainRate", "getSteamDrain", "getSteamConsumption", "getSteamPerTick", "getSteamRate", "getBaseSteamRate", "getConversionRate").firstNotNullOfOrNull { (Reflect.call(def, it) as? Number)?.toDouble()?.takeIf { n -> n > 0 } } ?: 64.0
+    fun getBlockMachineDefinition(block: Block?) = Reflect.call(block, "getDefinition")
     fun isSub(base: Class<*>?, cls: Class<*>?) = base != null && cls != null && base.isAssignableFrom(cls)
 }

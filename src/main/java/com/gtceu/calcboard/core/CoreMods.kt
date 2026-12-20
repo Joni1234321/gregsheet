@@ -20,7 +20,7 @@ object CoreMods {
     var initialized = Toggle.OFF
     init { init() }
 
-    @JvmStatic @Synchronized fun init() {
+    @Synchronized fun init() {
         if (initialized == Toggle.ON) return
         initialized = Toggle.ON
         register(fallbackAdapter)
@@ -33,7 +33,7 @@ object CoreMods {
         } catch (ignored: Throwable) {}
     }
 
-    @JvmStatic @Synchronized fun register(adapter: Adapter?) {
+    @Synchronized fun register(adapter: Adapter?) {
         if (adapter == null) return
         ADAPTERS.removeIf { it.modId == adapter.modId }
         ADAPTERS.add(adapter)
@@ -49,21 +49,21 @@ object CoreMods {
 
     @JvmStatic fun setFallbackAdapter(fallback: Adapter?) { if (fallback != null) fallbackAdapter = fallback }
 
-    @JvmStatic fun getAdapterForModId(modId: String): Adapter {
+    fun getAdapterForModId(modId: String): Adapter {
         init()
         return ADAPTER_MAP.getOrDefault(modId, fallbackAdapter)
     }
 
-    @JvmStatic fun isCategorySupported(categoryId: ResourceLocation?): Boolean {
+    fun isCategorySupported(categoryId: ResourceLocation?): Boolean {
         init()
         if (categoryId == null) return false
         for (a in ADAPTERS) { if (!a.isGenericFallback && a.isLoaded && a.handlesCategory(categoryId)) return true }
         return "minecraft" == categoryId.namespace
     }
 
-    @JvmStatic fun isRecipeSupported(modId: String?, categoryId: ResourceLocation?) = isCategorySupported(categoryId)
+    fun isRecipeSupported(modId: String?, categoryId: ResourceLocation?) = isCategorySupported(categoryId)
 
-    @JvmStatic fun classifyBOMPart(itemId: ResourceLocation?): CoreCatalogParts.Category {
+    fun classifyBOMPart(itemId: ResourceLocation?): CoreCatalogParts.Category {
         init()
         for (a in ADAPTERS) {
             if (a.isLoaded && a.hasExtension(PartsProvider::class.java)) {
@@ -74,7 +74,7 @@ object CoreMods {
         return CoreCatalogParts.Category.OTHER
     }
 
-    @JvmStatic fun getAdapterForCategory(categoryId: ResourceLocation?): Adapter {
+    fun getAdapterForCategory(categoryId: ResourceLocation?): Adapter {
         init()
         if (categoryId == null) return fallbackAdapter
         for (a in ADAPTERS) { if (a.isLoaded && a.handlesCategory(categoryId)) return a }
@@ -94,9 +94,9 @@ object CoreMods {
         return (ADAPTERS.firstOrNull { it.isLoaded && it.handlesNode(node) } ?: fallbackAdapter).also { node.cachedModAdapter = it }
     }
 
-    @JvmStatic fun <T : Extension> findExtension(node: CoreModelNode?, extensionClass: Class<T>): Optional<T> = getAdapterForNode(node).getExtension(extensionClass)
+    fun <T : Extension> findExtension(node: CoreModelNode?, extensionClass: Class<T>): Optional<T> = getAdapterForNode(node).getExtension(extensionClass)
 
-    @JvmStatic fun accumulateStructureSlots(itemId: ResourceLocation?, category: CoreCatalogParts.Category?, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) {
+    fun accumulateStructureSlots(itemId: ResourceLocation?, category: CoreCatalogParts.Category?, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) {
         init()
         for (a in ADAPTERS) {
             if (a.isLoaded && a.hasExtension(PartsProvider::class.java)) { a.accumulateStructureSlots(itemId, category, amount, slots) }
@@ -391,7 +391,7 @@ object CoreMods {
         val BRIDGE_MAP: MutableMap<String, ViewerBridge> = ConcurrentHashMap()
         var initialized = Toggle.OFF
 
-        @JvmStatic @Synchronized fun init() {
+        @Synchronized fun init() {
             if (initialized == Toggle.ON) return
             initialized = Toggle.ON
             for (name in arrayOf("com.gtceu.calcboard.viewer.ViewerEmiBridge", "com.gtceu.calcboard.viewer.ViewerJeiBridge")) {
@@ -399,7 +399,7 @@ object CoreMods {
             }
         }
 
-        @JvmStatic @Synchronized fun register(bridge: ViewerBridge?) {
+        @Synchronized fun register(bridge: ViewerBridge?) {
             if (bridge == null) return
             BRIDGES.removeIf { it.viewerId == bridge.viewerId }
             BRIDGES.add(bridge)
@@ -411,7 +411,7 @@ object CoreMods {
             return BRIDGES.filter { it.isAvailable }
         }
 
-        @JvmStatic fun getActiveBridge(): ViewerBridge? = getActiveBridges().firstOrNull()
+        fun getActiveBridge(): ViewerBridge? = getActiveBridges().firstOrNull()
         @JvmStatic fun invalidateAllTextCaches() { getActiveBridges().forEach { it.invalidateTextCaches() } }
     }
 }

@@ -31,7 +31,7 @@ object CoreModelTypes {
         val displayName: String get() = text(translationKey)
         fun next() = nextOf(this)
         /** Auto uses the game's own GUI scale, so the board is the same size as the rest of Minecraft. */
-        @JvmOverloads fun resolveEffectiveScale(gameGuiScale: Int, windowPhysW: Int = 1920, windowPhysH: Int = 1080) = if (scaleFactor > 0) scaleFactor else max(1, gameGuiScale)
+        fun resolveEffectiveScale(gameGuiScale: Int, windowPhysW: Int = 1920, windowPhysH: Int = 1080) = if (scaleFactor > 0) scaleFactor else max(1, gameGuiScale)
     }
 
     /** What drives a recipe. */
@@ -139,9 +139,9 @@ object CoreModelTypes {
             }
 
         companion object {
-            @JvmStatic fun fromId(id: ResourceLocation?): ThreadingHelix? = entries.firstOrNull { it.id == id }
+            fun fromId(id: ResourceLocation?): ThreadingHelix? = entries.firstOrNull { it.id == id }
             /** By item id or by constant name. */
-            @JvmStatic fun fromId(idStr: String?): ThreadingHelix? = if (idStr == null) null else entries.firstOrNull { it.id.toString() == idStr || it.name.equals(idStr, ignoreCase = true) }
+            fun fromId(idStr: String?): ThreadingHelix? = if (idStr == null) null else entries.firstOrNull { it.id.toString() == idStr || it.name.equals(idStr, ignoreCase = true) }
         }
     }
 
@@ -152,7 +152,7 @@ object CoreModelTypes {
         companion object {
             @JvmStatic fun getTierForVoltage(voltage: Long) = entries.firstOrNull { voltage <= it.voltage } ?: MAX
 
-            @JvmStatic fun getMaxTierProvided(totalEUtCapacity: Long): Voltage {
+            fun getMaxTierProvided(totalEUtCapacity: Long): Voltage {
                 var tier = ULV
                 for (t in entries) {
                     if (totalEUtCapacity < t.voltage) break
@@ -162,7 +162,7 @@ object CoreModelTypes {
             }
 
             @JvmStatic fun getByIndex(index: Int) = if (index < 0) ULV else if (index >= entries.size) MAX else entries[index]
-            @JvmStatic fun fromName(name: String?): Voltage? = if (name.isNullOrEmpty()) null else entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            fun fromName(name: String?): Voltage? = if (name.isNullOrEmpty()) null else entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         }
     }
 
@@ -311,8 +311,8 @@ object CoreModelTypes {
             val isAuxiliary: Boolean get() = role != Role.CORE_RECIPE
 
             companion object {
-                @JvmStatic fun ofCore(stack: CoreModelRecipe.Stack, coreIndex: Int) = Projected(stack, Role.CORE_RECIPE, coreIndex, null)
-                @JvmStatic fun ofAuxInput(stack: CoreModelRecipe.Stack, sourceAddonId: String?) = Projected(stack, Role.AUXILIARY_INPUT, -1, sourceAddonId)
+                fun ofCore(stack: CoreModelRecipe.Stack, coreIndex: Int) = Projected(stack, Role.CORE_RECIPE, coreIndex, null)
+                fun ofAuxInput(stack: CoreModelRecipe.Stack, sourceAddonId: String?) = Projected(stack, Role.AUXILIARY_INPUT, -1, sourceAddonId)
             }
         }
 
@@ -344,13 +344,13 @@ object CoreModelTypes {
             }
 
             /** Fired when machine hardware addons (hatches, coils, rotors, augments) are crawled and cached. */
-            class AddonsReady @JvmOverloads constructor(@JvmField val addonCount: Int = 0) : CatalogLifecycle() {
+            class AddonsReady constructor(val addonCount: Int = 0) : CatalogLifecycle() {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
             }
 
             /** Fired when GTCEu 3D multiblock structures and EMI fallback blueprints are fully indexed. */
-            class MultiblocksReady @JvmOverloads constructor(@JvmField val structureCount: Int = 0) : CatalogLifecycle() {
+            class MultiblocksReady constructor(val structureCount: Int = 0) : CatalogLifecycle() {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
             }
@@ -363,13 +363,13 @@ object CoreModelTypes {
             override fun getListenerList() = LISTENER_LIST
 
             /** Fired before flow graph solving starts (Balance, bottleneck solving). */
-            class PreSolve @JvmOverloads constructor(graph: CoreModelGraph? = null) : Graph(graph) {
+            class PreSolve constructor(graph: CoreModelGraph? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired after flow graph solving completes. */
-            class PostSolve @JvmOverloads constructor(graph: CoreModelGraph? = null) : Graph(graph) {
+            class PostSolve constructor(graph: CoreModelGraph? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
@@ -381,19 +381,19 @@ object CoreModelTypes {
             }
 
             /** Fired when a connection wire is cut or removed. */
-            class WireDisconnected @JvmOverloads constructor(graph: CoreModelGraph? = null, @JvmField val edge: CoreModelGraph.ConnectionEdge? = null) : Graph(graph) {
+            class WireDisconnected constructor(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired when a wire is split by inserting a junction. */
-            class JunctionInserted @JvmOverloads constructor(graph: CoreModelGraph? = null, @JvmField val originalEdge: CoreModelGraph.ConnectionEdge? = null, @JvmField val junction: CoreModelNode? = null) : Graph(graph) {
+            class JunctionInserted constructor(graph: CoreModelGraph? = null, val originalEdge: CoreModelGraph.ConnectionEdge? = null, val junction: CoreModelNode? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired when a junction node's external supply mode, drain, or buffer configuration is modified. */
-            class JunctionConfigured @JvmOverloads constructor(graph: CoreModelGraph? = null, @JvmField val junction: CoreModelNode? = null, @JvmField val mode: Supply? = null) : Graph(graph) {
+            class JunctionConfigured constructor(graph: CoreModelGraph? = null, val junction: CoreModelNode? = null, val mode: Supply? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
@@ -424,23 +424,23 @@ object CoreModelTypes {
         }
 
         /** Base Forge event for lifecycle hooks and calculation events of CoreModelNode instances. */
-        abstract class Node @JvmOverloads constructor(@JvmField val node: CoreModelNode? = null) : Event() {
+        abstract class Node constructor(val node: CoreModelNode? = null) : Event() {
             override fun getListenerList() = LISTENER_LIST
 
             /** Fired when a CoreModelNode is created or initialized from EMI/Search. */
-            class Created @JvmOverloads constructor(node: CoreModelNode? = null) : Node(node) {
+            class Created constructor(node: CoreModelNode? = null) : Node(node) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
             }
 
             /** Fired before overclocking, duration, and energy calculations are computed. */
-            class PreCalculation @JvmOverloads constructor(node: CoreModelNode? = null) : Node(node) {
+            class PreCalculation constructor(node: CoreModelNode? = null) : Node(node) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
             }
 
             /** Fired after effective input/output rates are calculated. Listeners can read and modify the effective rate mappings. */
-            class PostCalculation @JvmOverloads constructor(node: CoreModelNode? = null, @JvmField val inputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap(), @JvmField val outputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap()) : Node(node) {
+            class PostCalculation constructor(node: CoreModelNode? = null, val inputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap(), val outputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap()) : Node(node) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
             }

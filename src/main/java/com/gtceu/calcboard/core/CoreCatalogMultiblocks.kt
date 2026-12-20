@@ -92,11 +92,11 @@ object CoreCatalogMultiblocks {
     @JvmStatic fun registerBulkProcessingMultiblock(controllerId: ResourceLocation) { addController(BULK_PROCESSING_CONTROLLERS, controllerId) }
     @JvmStatic fun supportsBulkProcessing(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, BULK_PROCESSING_CONTROLLERS, "BULK_PROCESSING") { registerBulkProcessingMultiblock(it) }
     @JvmStatic fun registerOverpressureMultiblock(controllerId: ResourceLocation) { OVERPRESSURE_CONTROLLERS.add(controllerId) }
-    @JvmStatic fun supportsOverpressure(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, OVERPRESSURE_CONTROLLERS, "OVERPRESSURE") { registerOverpressureMultiblock(it) }
+    fun supportsOverpressure(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, OVERPRESSURE_CONTROLLERS, "OVERPRESSURE") { registerOverpressureMultiblock(it) }
     @JvmStatic fun registerCoilParallelMultiblock(controllerId: ResourceLocation) { addController(COIL_PARALLEL_CONTROLLERS, controllerId) }
-    @JvmStatic fun isCoilParallelMultiblock(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, COIL_PARALLEL_CONTROLLERS, "COIL_PARALLEL") { registerCoilParallelMultiblock(it) }
-    @JvmStatic fun isCoilParallelMultiblock(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { isCoilParallelMultiblock(it) }
-    @JvmStatic fun isSteamOreFactory(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { STEAM_ORE_FACTORIES.contains(it) }
+    fun isCoilParallelMultiblock(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, COIL_PARALLEL_CONTROLLERS, "COIL_PARALLEL") { registerCoilParallelMultiblock(it) }
+    fun isCoilParallelMultiblock(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { isCoilParallelMultiblock(it) }
+    fun isSteamOreFactory(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { STEAM_ORE_FACTORIES.contains(it) }
     @JvmStatic fun registerParallelHatchMultiblock(controllerId: ResourceLocation) { addController(PARALLEL_HATCH_CONTROLLERS, controllerId) }
     @JvmStatic fun registerLaserHatchMultiblock(controllerId: ResourceLocation) { addController(LASER_HATCH_CONTROLLERS, controllerId) }
 
@@ -111,9 +111,9 @@ object CoreCatalogMultiblocks {
         MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId)
     }
 
-    @JvmStatic fun registerPerfectOverclockMachine(controllerId: ResourceLocation) { PERFECT_OVERCLOCK_MACHINES.add(controllerId) }
+    fun registerPerfectOverclockMachine(controllerId: ResourceLocation) { PERFECT_OVERCLOCK_MACHINES.add(controllerId) }
 
-    @JvmStatic fun isPerfectOverclockMachine(machineId: ResourceLocation?): Boolean {
+    fun isPerfectOverclockMachine(machineId: ResourceLocation?): Boolean {
         if (machineId == null) return false
         ensureInitialized()
         return PERFECT_OVERCLOCK_MACHINES.contains(machineId) || CoreMods.getAdapterForModId(machineId.namespace).hasNativePerfectOverclock(machineId)
@@ -228,15 +228,15 @@ object CoreCatalogMultiblocks {
     }
 
     @JvmStatic fun getTurbineBaseTier(node: CoreModelNode) = CoreCatalog.Turbines.getTurbineBaseTier(node)
-    @JvmStatic fun getTurbineBaseProduction(node: CoreModelNode) = CoreCatalog.Turbines.getTurbineBaseProduction(node)
-    @JvmStatic fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = CoreCatalog.Turbines.requiresMinimumBaseTier(turbineId)
+    fun getTurbineBaseProduction(node: CoreModelNode) = CoreCatalog.Turbines.getTurbineBaseProduction(node)
+    fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = CoreCatalog.Turbines.requiresMinimumBaseTier(turbineId)
 
     @JvmStatic fun getTurbineBaseTier(machineId: ResourceLocation?): CoreModelTypes.Voltage? {
         ensureInitialized()
         return CoreCatalog.Turbines.getTurbineBaseTier(machineId)
     }
 
-    @JvmStatic fun getTurbineBaseProduction(machineId: ResourceLocation?): Double? {
+    fun getTurbineBaseProduction(machineId: ResourceLocation?): Double? {
         ensureInitialized()
         return CoreCatalog.Turbines.getTurbineBaseProduction(machineId)
     }
@@ -270,7 +270,7 @@ object CoreCatalogMultiblocks {
 
     fun registerCoilCategory(categoryId: ResourceLocation) { COIL_RECIPE_CATEGORIES.add(categoryId) }
 
-    @JvmStatic fun isCoilRecipeCategory(categoryId: ResourceLocation?): Boolean {
+    fun isCoilRecipeCategory(categoryId: ResourceLocation?): Boolean {
         if (categoryId == null) return false
         initIfNeeded()
         return COIL_RECIPE_CATEGORIES.contains(categoryId)
@@ -296,15 +296,15 @@ object CoreCatalogMultiblocks {
         return false
     }
 
-    @JvmStatic fun isTurbineRecipeCategory(categoryId: ResourceLocation?): Boolean {
+    fun isTurbineRecipeCategory(categoryId: ResourceLocation?): Boolean {
         if (categoryId == null || COMBUSTION_GENERATOR == categoryId) return false
         initIfNeeded()
         return TURBINE_RECIPE_CATEGORIES.contains(categoryId)
     }
 
     fun getAllCoilCategories(): Set<ResourceLocation> = Collections.unmodifiableSet(COIL_RECIPE_CATEGORIES)
-    @JvmStatic fun getAllTurbineControllers(): Set<ResourceLocation> = Collections.unmodifiableSet(TURBINE_CONTROLLERS)
-    @JvmStatic fun getAllTurbineCategories(): Set<ResourceLocation> = Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES)
+    fun getAllTurbineControllers(): Set<ResourceLocation> = Collections.unmodifiableSet(TURBINE_CONTROLLERS)
+    fun getAllTurbineCategories(): Set<ResourceLocation> = Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES)
 
     @JvmStatic fun getMaxHelixCount(machineId: ResourceLocation?): Int {
         if (machineId == null) return 0
@@ -317,7 +317,7 @@ object CoreCatalogMultiblocks {
         return node.machineIcon?.let { THREADING_MAX_HELIX_CAPACITY.getOrDefault(it, 0) } ?: 0
     }
 
-    @JvmStatic fun isThreadingMultiblock(machineId: ResourceLocation?) = getMaxHelixCount(machineId) > 0
+    fun isThreadingMultiblock(machineId: ResourceLocation?) = getMaxHelixCount(machineId) > 0
     // ---- Reading GregTech machine definitions by reflection (GregTech and Star Technology are optional) ----
     val COIL_WORKABLE_CLS = Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine", "com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine")
     val THREADING_CAPABLE_CLS = Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingCapableMachine")
@@ -336,7 +336,7 @@ object CoreCatalogMultiblocks {
      * Works out from a machine definition (GregTech's, read by reflection) whether it is a multiblock and which
      * options it has, and registers them. Without a definition the known lists and shapes decide.
      */
-    @JvmStatic fun inspectAndRegisterMachine(machineId: ResourceLocation, def: Any?, recipeCategoryId: ResourceLocation?): Boolean {
+    fun inspectAndRegisterMachine(machineId: ResourceLocation, def: Any?, recipeCategoryId: ResourceLocation?): Boolean {
         if (def == null) {
             if (!isMultiblock(machineId)) return false
             registerMultiblock(machineId)
@@ -389,7 +389,7 @@ object CoreCatalogMultiblocks {
     fun isHelixPart(itemId: ResourceLocation?) = CoreModelTypes.ThreadingHelix.fromId(itemId) != null
 
     /** A recipe type's id from any mod: Forge registry, fields, getters, GT registry, then toString. */
-    @JvmStatic fun extractRecipeTypeId(rt: Any?): ResourceLocation? {
+    fun extractRecipeTypeId(rt: Any?): ResourceLocation? {
         if (rt == null) return null
         if (rt is ResourceLocation) return rt
         if (rt is RecipeType<*> && ForgeRegistries.RECIPE_TYPES != null) {
@@ -404,7 +404,7 @@ object CoreCatalogMultiblocks {
     }
 
     /** The registry itself if it is iterable, else its values(). */
-    @JvmStatic fun getRegistryIterable(registry: Any?): Iterable<*>? = registry as? Iterable<*> ?: Reflect.call(registry, "values") as? Iterable<*>
+    fun getRegistryIterable(registry: Any?): Iterable<*>? = registry as? Iterable<*> ?: Reflect.call(registry, "values") as? Iterable<*>
 
     /** Searches arrays, iterables and the fields of wrapper objects for the target modifier. */
     fun containsModifierObject(obj: Any?, target: Any): Boolean {

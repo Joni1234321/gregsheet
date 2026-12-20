@@ -66,8 +66,8 @@ object CompatGregtechAddons {
         @JvmField var amperage = 1
         @JvmField var isLaser = Toggle.OFF
         @JvmField var isSubstation = Toggle.OFF
-        @JvmField var isDualLowerTier = Toggle.OFF
-        @JvmField var isDynamo = Toggle.OFF
+        var isDualLowerTier = Toggle.OFF
+        var isDynamo = Toggle.OFF
         init { modId = "gtceu" }
 
         @JvmOverloads constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, tier: Voltage?, amperage: Int, isLaser: Toggle = Toggle.OFF, isSubstation: Toggle = Toggle.OFF, isDualLowerTier: Toggle = Toggle.OFF, isDynamo: Toggle = Toggle.OFF) : this(id, name, description, itemIcon) {
@@ -113,9 +113,9 @@ object CompatGregtechAddons {
 
         @JvmField var hatchType = HatchType.GENERIC_HATCH
         @JvmField var tier = Voltage.LV
-        @JvmField var slotCapacity = 1
-        @JvmField var tankCapacityMB = 16000L
-        @JvmField var isME = Toggle.OFF
+        var slotCapacity = 1
+        var tankCapacityMB = 16000L
+        var isME = Toggle.OFF
         val abilities = LinkedHashSet<String>()
         init { modId = "gtceu" }
 
@@ -161,7 +161,7 @@ object CompatGregtechAddons {
 
     /** GTCEu parallel control hatch. */
     class ParallelHatch(id: String, name: String?, description: String?, itemIcon: ResourceLocation?) : CoreCatalogAddon(id, name, Category.PARALLEL, description, itemIcon) {
-        @JvmField var isAbsolute = Toggle.OFF
+        var isAbsolute = Toggle.OFF
         init { modId = "gtceu" }
 
         constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, parallel: Int, isAbsolute: Toggle) : this(id, name, description, itemIcon) {

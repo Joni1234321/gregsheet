@@ -60,7 +60,7 @@ object CompatGregtechParts {
         return def.parts.any { isSteamInputHatchId(it.itemId) || isSteamBusId(it.itemId) }
     }
 
-    @JvmStatic fun resolveGTMultiblockParts(node: CoreModelNode?, dualLowerTierEnergyHatches: Toggle?, tierMode: HatchTierMode?): List<StructurePart> {
+    fun resolveGTMultiblockParts(node: CoreModelNode?, dualLowerTierEnergyHatches: Toggle?, tierMode: HatchTierMode?): List<StructurePart> {
         if (node == null) return listOf()
         val machineId = node.machineIcon ?: node.availableWorkstations.firstOrNull() ?: return listOf()
         // Hatches the player equipped lower how many slots the matching structure must offer.

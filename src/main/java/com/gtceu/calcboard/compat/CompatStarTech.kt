@@ -214,7 +214,7 @@ class CompatStarTech : CompatGregtech() {
 
         fun add(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>?, addon: CoreCatalogAddon) { if (if (seenIds != null) seenIds.add(addon.id) else list.none { it.id == addon.id }) list.add(addon) }
 
-        @JvmStatic fun addBuiltinStarTTraits(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>?) {
+        fun addBuiltinStarTTraits(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>?) {
             add(list, seenIds, builtin("sterile_cleaning_maintenance_hatch", Category.MAINTENANCE, id("start_core:sterile_cleaning_maintenance_hatch"), "Star Technology Sterile Cleaning Maintenance Hatch Specification"))
             addTrait(list, seenIds, "distilled_water_coolant", CompatGregtechCombustion.START_MCF, 1, 1.2, "Star Technology MCF Distilled Water Cooling Boost (+20%)")
             addTrait(list, seenIds, "deionized_water_coolant", CompatGregtechCombustion.START_MCF, 1, 1.4, "Star Technology MCF Deionized Water Cooling Boost (+40%)")
@@ -252,7 +252,7 @@ class CompatStarTech : CompatGregtech() {
             }
         }
 
-        @JvmField val ALL_FLUIDS: List<HeatingFluid> = HeatingFluid.entries
+        val ALL_FLUIDS: List<HeatingFluid> = HeatingFluid.entries
         val HELLFORGE_CATEGORIES = Ids.of("gtceu:hellforge", "gtceu:hellforge_heating", "start_core:hellforge", "start_core:hellforge_heating")
         val BOOSTED_HELLFORGE_MACHINES = Ids.of("start_core:fornaxs_infernal_rotary_engine", "gtceu:fornaxs_infernal_rotary_engine")
         val HELLFORGE_MACHINES = Ids.of("start_core:hellforge", "gtceu:hellforge", "start_core:fornaxs_infernal_rotary_engine", "gtceu:fornaxs_infernal_rotary_engine")
@@ -265,7 +265,7 @@ class CompatStarTech : CompatGregtech() {
             BOOSTED_HELLFORGE_MACHINES.forEach { CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(it) }
         }
 
-        @JvmStatic fun isHellForgeMachine(machineId: ResourceLocation?) = machineId != null && HELLFORGE_MACHINES.contains(machineId)
+        fun isHellForgeMachine(machineId: ResourceLocation?) = machineId != null && HELLFORGE_MACHINES.contains(machineId)
         @JvmStatic fun isHellForge(node: CoreModelNode) = node.recipeCategoryId?.let { HELLFORGE_CATEGORIES.contains(it) } == true || isHellForgeMachine(node.machineIcon) || node.availableWorkstations.any { isHellForgeMachine(it) }
         @JvmStatic fun getRequiredTemperature(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).let { if (it > 0) it else Math.max(0, node.recipeTemperature) }
         /** The coolest fluid that reaches the temperature, or the hottest one. */
@@ -290,7 +290,7 @@ class CompatStarTech : CompatGregtech() {
         }
 
         /** The Hellforge takes no coils; older boards may still have some. */
-        @JvmStatic fun purgeLegacyCoilAddons(node: CoreModelNode) {
+        fun purgeLegacyCoilAddons(node: CoreModelNode) {
             if (node.addons.removeIf { it.category === Category.COIL }) {
                 node.markOverclockDirty()
                 node.role.markDirty()
@@ -305,8 +305,8 @@ class CompatStarTech : CompatGregtech() {
             return if (reqTemp <= 0) 1 else computeInfernalParallelForTemp(reqTemp, getOperatingTemperature(node))
         }
 
-        @JvmStatic fun computeInfernalParallelForTemp(requiredTempMK: Int, operatingTempMK: Int) = 1 shl Math.min(20, computeExcessTiers(requiredTempMK, operatingTempMK))
-        @JvmStatic fun computeExcessTiers(requiredTempMK: Int, operatingTempMK: Int) = if (requiredTempMK <= 0 || operatingTempMK < requiredTempMK) 0 else (operatingTempMK - requiredTempMK) / 450
+        fun computeInfernalParallelForTemp(requiredTempMK: Int, operatingTempMK: Int) = 1 shl Math.min(20, computeExcessTiers(requiredTempMK, operatingTempMK))
+        fun computeExcessTiers(requiredTempMK: Int, operatingTempMK: Int) = if (requiredTempMK <= 0 || operatingTempMK < requiredTempMK) 0 else (operatingTempMK - requiredTempMK) / 450
 
         fun fluidName(fluidId: ResourceLocation?): String? {
             try {
@@ -322,10 +322,10 @@ class CompatStarTech : CompatGregtech() {
 
     /** Saved node properties: the Hellforge heat and the threading setup. */
     object Properties {
-        @JvmField val HELLFORGE_TEMP: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("start_hellforge_temp", 0))
+        val HELLFORGE_TEMP: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("start_hellforge_temp", 0))
 
         @Suppress("UNCHECKED_CAST")
-        @JvmField val THREADING_CONFIG: CoreModelProps.Key<ThreadingConfig?> = CoreModelProps.register(CoreModelProps.Key("threading_config", ThreadingConfig::class.java as Class<ThreadingConfig?>, null, { tag, cfg -> if (cfg?.isActive == true) tag.putString("threading_config", cfg.toJson().toString()) }, { tag ->
+        val THREADING_CONFIG: CoreModelProps.Key<ThreadingConfig?> = CoreModelProps.register(CoreModelProps.Key("threading_config", ThreadingConfig::class.java as Class<ThreadingConfig?>, null, { tag, cfg -> if (cfg?.isActive == true) tag.putString("threading_config", cfg.toJson().toString()) }, { tag ->
             val cfg = ThreadingConfig()
             val json = if (tag.contains("threading_config")) tag.getString("threading_config") else tag.getString("threadingJson")
             if (json.isNotEmpty()) { try { cfg.fromJson(JsonParser.parseString(json).asJsonObject) } catch (ignored: Throwable) {} }
@@ -341,7 +341,7 @@ class CompatStarTech : CompatGregtech() {
         val BULKING_CLASSES = setOf("com.startechnology.start_core.machine.bulking.BulkingMachine", "com.startechnology.start_core.machine.bulking.BulkingCoiledMachine", "com.startechnology.start_core.machine.bulking.BulkingThreadedMachine")
         val START_RECIPE_MODIFIER_NAMES = IdentityHashMap<Any, String>()
         val START_RECIPE_TYPE_IDS = HashSet(Ids.of("gtceu:hellforge", "gtceu:hellforge_heating", "start_core:hellforge", "start_core:hellforge_heating", "gtceu:bacterial_hydrocarbon_harvester", "gtceu:large_rotor_machine", "gtceu:gate_construction", "gtceu:stargate_component_assembly", "gtceu:reflector_fusion_reactor", "gtceu:bacterial_breeding_vat", "gtceu:bacterial_runic_mutator", "gtceu:abyssal_containment", "gtceu:gcrop_mutator", "gtceu:gcrop_breeder", "gtceu:gcrop_harvester", "gtceu:void_mesh", "gtceu:void_gas_collector", "gtceu:genome_gathering", "gtceu:genome_mixing", "gtceu:genome_separating", "gtceu:genome_insertion", "gtceu:vacuum_chemical_reaction_chamber"))
-        @JvmField val STAR_T_LOADED: Toggle
+        val STAR_T_LOADED: Toggle
         val I_BULKING_CLASS = Reflect.cls("com.startechnology.start_core.machine.bulking.IBulking")
 
         init {
@@ -395,7 +395,7 @@ class CompatStarTech : CompatGregtech() {
             companion object { fun of(node: CoreModelNode) = if (!node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST)) NONE else if (node.properties.get(CompatGregtech.Properties.COOLANT_BOOST)) FULL else PASSIVE }
         }
 
-        @JvmStatic fun getTurbineBoostMultiplier(node: CoreModelNode): Double {
+        fun getTurbineBoostMultiplier(node: CoreModelNode): Double {
             if (!supportsBoost(node)) return 1.0
             return when (Boost.of(node)) {
                 Boost.NONE -> if (Plasma.getModel(node) == Plasma.NPT) 0.8 else 0.9
@@ -443,9 +443,9 @@ class CompatStarTech : CompatGregtech() {
 
         fun isSptTraitId(id: String) = id.startsWith("start_core:spt_") || id.startsWith("gtceu:spt_")
         fun isNptTraitId(id: String) = id.startsWith("start_core:npt_") || id.startsWith("gtceu:npt_")
-        @JvmStatic fun isStarTTrait(addon: CoreCatalogAddon) = isSptTraitId(addon.id) || isNptTraitId(addon.id)
+        fun isStarTTrait(addon: CoreCatalogAddon) = isSptTraitId(addon.id) || isNptTraitId(addon.id)
         /** SPT traits fit only Supreme turbines, NPT traits only Nyinsane ones. */
-        @JvmStatic fun isCompatibleStarTTrait(node: CoreModelNode, addon: CoreCatalogAddon) = if (isSptIcon(node.machineIcon)) isSptTraitId(addon.id) else isNptIcon(node.machineIcon) && isNptTraitId(addon.id)
+        fun isCompatibleStarTTrait(node: CoreModelNode, addon: CoreCatalogAddon) = if (isSptIcon(node.machineIcon)) isSptTraitId(addon.id) else isNptIcon(node.machineIcon) && isNptTraitId(addon.id)
     }
 
     /** Threading on Star Technology multiblocks. */
@@ -458,12 +458,12 @@ class CompatStarTech : CompatGregtech() {
             return cfg
         }
 
-        @JvmStatic fun setThreadingConfig(node: CoreModelNode, cfg: ThreadingConfig?) { node.properties.set(Properties.THREADING_CONFIG, cfg) }
-        @JvmStatic fun isThreadingAvailable(node: CoreModelNode) = CoreCatalogMultiblocks.getMaxHelixCount(node) > 0
+        fun setThreadingConfig(node: CoreModelNode, cfg: ThreadingConfig?) { node.properties.set(Properties.THREADING_CONFIG, cfg) }
+        fun isThreadingAvailable(node: CoreModelNode) = CoreCatalogMultiblocks.getMaxHelixCount(node) > 0
         @JvmStatic fun hasThreading(node: CoreModelNode) = CoreCatalogMultiblocks.isThreadingMultiblock(node.machineIcon) || node.properties.get(Properties.THREADING_CONFIG)?.isActive == true
 
         /** Turning on switches to a threading controller; turning off clears helixes and switches back. */
-        @JvmStatic fun setThreadingActive(node: CoreModelNode, active: Toggle?) {
+        fun setThreadingActive(node: CoreModelNode, active: Toggle?) {
             if (active == Toggle.ON) {
                 getThreadingConfig(node).active = Toggle.ON
                 node.availableWorkstations.firstOrNull { CoreCatalogMultiblocks.isThreadingMultiblock(it) }?.let { node.machineIcon = it }

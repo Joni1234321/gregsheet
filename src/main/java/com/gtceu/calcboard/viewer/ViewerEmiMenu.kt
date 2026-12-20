@@ -13,6 +13,6 @@ class ViewerEmiMenu(containerId: Int, playerInventory: Inventory?) : AbstractCon
 
     object Types {
         @JvmField val MENUS: DeferredRegister<MenuType<*>> = DeferredRegister.create(ForgeRegistries.MENU_TYPES, CalcBoardMod.MOD_ID)
-        @JvmField val BOARD_MENU: RegistryObject<MenuType<ViewerEmiMenu>> = MENUS.register("board_menu") { IForgeMenuType.create<ViewerEmiMenu> { windowId, inv, _ -> ViewerEmiMenu(windowId, inv) } }
+        val BOARD_MENU: RegistryObject<MenuType<ViewerEmiMenu>> = MENUS.register("board_menu") { IForgeMenuType.create<ViewerEmiMenu> { windowId, inv, _ -> ViewerEmiMenu(windowId, inv) } }
     }
 }

@@ -159,7 +159,7 @@ object CoreModelRecipe {
         companion object {
             @JvmStatic @JvmOverloads fun item(id: ResourceLocation?, displayName: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, displayName, amount, chance)
             @JvmStatic @JvmOverloads fun fluid(id: ResourceLocation?, displayName: String?, amountMilliBuckets: Double, chance: Double = 1.0) = Stack(Type.FLUID, id, displayName, amountMilliBuckets, chance)
-            @JvmStatic fun stressUnit(amount: Double) = item(CoreUtil.id("create:stress_units"), "Stress Units", amount)
+            fun stressUnit(amount: Double) = item(CoreUtil.id("create:stress_units"), "Stress Units", amount)
 
             @JvmStatic fun deserializeNBT(tag: CompoundTag): Stack {
                 val type = Type.valueOf(tag.getString("type"))
@@ -184,17 +184,17 @@ object CoreModelRecipe {
 
     /** Recipe details pulled from a recipe viewer or a mod, before they become a node. */
     class Details {
-        @JvmField var durationTicks = 20.0
-        @JvmField var eut = 0.0
+        var durationTicks = 20.0
+        var eut = 0.0
         @JvmField var tier = CoreModelTypes.Voltage.ULV
-        @JvmField var powerFlow = PowerFlow.CONSUMER
-        @JvmField var energyType = CoreModelTypes.Energy.NONE
-        @JvmField var backingRecipeTemp = 0
-        @JvmField var circuitNumber = -1
-        @JvmField var extraInputs: MutableList<Stack> = ArrayList()
-        @JvmField var extraOutputs: MutableList<Stack> = ArrayList()
-        @JvmField var overrideOutputs = Toggle.OFF
-        @JvmField var customOutputs: MutableList<Stack> = ArrayList()
+        var powerFlow = PowerFlow.CONSUMER
+        var energyType = CoreModelTypes.Energy.NONE
+        var backingRecipeTemp = 0
+        var circuitNumber = -1
+        var extraInputs: MutableList<Stack> = ArrayList()
+        var extraOutputs: MutableList<Stack> = ArrayList()
+        var overrideOutputs = Toggle.OFF
+        var customOutputs: MutableList<Stack> = ArrayList()
 
         fun copy(): Details {
             val copy = Details()
@@ -238,7 +238,7 @@ object CoreModelRecipe {
 
         companion object {
             fun copyStacks(stacks: List<Stack?>?): List<Stack> = stacks?.filterNotNull()?.map { it.copy() }?.let { Collections.unmodifiableList(it) } ?: listOf()
-            @JvmStatic fun of(recipeId: String?, categoryId: ResourceLocation?, durationTicks: Double, eut: Double, inputs: List<Stack?>?, outputs: List<Stack?>?) = Spec(recipeId, categoryId, durationTicks, eut, inputs, outputs)
+            fun of(recipeId: String?, categoryId: ResourceLocation?, durationTicks: Double, eut: Double, inputs: List<Stack?>?, outputs: List<Stack?>?) = Spec(recipeId, categoryId, durationTicks, eut, inputs, outputs)
 
             fun readStacks(tag: CompoundTag, key: String): List<Stack> {
                 val list = tag.getList(key, Tag.TAG_COMPOUND.toInt())
@@ -290,6 +290,6 @@ object CoreModelRecipe {
             return CompoundCluster(createdNodes, box, ArrayList())
         }
 
-        @JvmStatic fun formatRoman(num: Int) = if (num >= 1 && num <= ROMAN.size) ROMAN[num - 1] else num.toString()
+        fun formatRoman(num: Int) = if (num >= 1 && num <= ROMAN.size) ROMAN[num - 1] else num.toString()
     }
 }

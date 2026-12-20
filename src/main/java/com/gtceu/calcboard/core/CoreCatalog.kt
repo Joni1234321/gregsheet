@@ -30,7 +30,7 @@ object CoreCatalog {
     }
 
     object NativeSearch {
-        @JvmStatic fun createRecipe(templateNode: CoreModelNode, itemId: ResourceLocation, categoryId: String, categoryName: String, nodeSupplier: Supplier<CoreModelNode>): CoreModelRecipe.Searchable {
+        fun createRecipe(templateNode: CoreModelNode, itemId: ResourceLocation, categoryId: String, categoryName: String, nodeSupplier: Supplier<CoreModelNode>): CoreModelRecipe.Searchable {
             val displayName = templateNode.name!!
             val inputNames = ArrayList<String>()
             val inputIds = ArrayList<ResourceLocation>()
@@ -75,14 +75,14 @@ object CoreCatalog {
         /** Known turbine ids (the built-in ones below), used when nothing was registered for an id. */
         val KNOWN_TIERS = HashMap<ResourceLocation, Voltage>()
         init { baseline { controller, category, tier, _ -> for (s in listOfNotNull(controller, category)) KNOWN_TIERS[id(s)!!] = tier } }
-        @JvmStatic fun classifyTurbineId(turbineId: ResourceLocation?) = KNOWN_TIERS[turbineId]
+        fun classifyTurbineId(turbineId: ResourceLocation?) = KNOWN_TIERS[turbineId]
 
         fun registerTurbineTierAndProduction(turbineId: ResourceLocation, baseTier: Voltage?, baseProduction: Double) {
             if (baseTier != null) TURBINE_BASE_TIERS[turbineId] = baseTier
             if (baseProduction > 0) TURBINE_BASE_PRODUCTIONS[turbineId] = baseProduction
         }
 
-        @JvmStatic fun clear() {
+        fun clear() {
             TURBINE_BASE_TIERS.clear()
             TURBINE_BASE_PRODUCTIONS.clear()
         }
@@ -118,14 +118,14 @@ object CoreCatalog {
 
         @JvmStatic fun getTurbineBaseTier(turbineId: ResourceLocation?): Voltage? = turbineId?.let { lookup(TURBINE_BASE_TIERS, it) ?: classifyTurbineId(it) }
         /** Falls back to twice the base tier's voltage. */
-        @JvmStatic fun getTurbineBaseProduction(turbineId: ResourceLocation?): Double? = turbineId?.let { lookup(TURBINE_BASE_PRODUCTIONS, it) ?: getTurbineBaseTier(it)?.let { t -> (t.voltage * 2L).toDouble() } }
+        fun getTurbineBaseProduction(turbineId: ResourceLocation?): Double? = turbineId?.let { lookup(TURBINE_BASE_PRODUCTIONS, it) ?: getTurbineBaseTier(it)?.let { t -> (t.voltage * 2L).toDouble() } }
 
         /** Tries the machine, the recipe type, then each workstation; HV if none is known. */
         fun <T : Any> firstKnown(node: CoreModelNode, get: (ResourceLocation?) -> T?): T? = (listOf(node.machineIcon, node.recipeCategoryId) + node.availableWorkstations).firstNotNullOfOrNull(get)
         @JvmStatic fun getTurbineBaseTier(node: CoreModelNode): Voltage = firstKnown(node) { getTurbineBaseTier(it) } ?: Voltage.HV
-        @JvmStatic fun getTurbineBaseProduction(node: CoreModelNode): Double = firstKnown(node) { rl -> getTurbineBaseProduction(rl)?.takeIf { it > 0 } } ?: (getTurbineBaseTier(node).voltage * 2L).toDouble()
+        fun getTurbineBaseProduction(node: CoreModelNode): Double = firstKnown(node) { rl -> getTurbineBaseProduction(rl)?.takeIf { it > 0 } } ?: (getTurbineBaseTier(node).voltage * 2L).toDouble()
 
-        @JvmStatic fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = getTurbineBaseTier(turbineId)?.let { it.ordinal >= Voltage.IV.ordinal } == true
+        fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = getTurbineBaseTier(turbineId)?.let { it.ordinal >= Voltage.IV.ordinal } == true
     }
 
     /** A machine's hardware setup (tier, overclock, parallel, addons...), copied onto other recipes. templateId is no longer used; kept so callers need not change. */
@@ -195,7 +195,7 @@ object CoreCatalog {
             return list
         }
 
-        @JvmStatic fun isRecipeBakingComplete() = levelRecipeProvider.isRecipeBakingComplete
+        fun isRecipeBakingComplete() = levelRecipeProvider.isRecipeBakingComplete
 
         /** Recipe outputs that could be machine addons, from every source, without repeats. */
         fun collectAllActiveItemStacks(): List<ItemStack> {
@@ -256,7 +256,7 @@ object CoreCatalog {
         object HiddenTags { val TAGS: List<TagKey<Item>> = listOf("c:hidden_from_recipe_viewers", "forge:hidden_from_recipe_viewers", "c:hidden_from_recipe_viewer", "forge:hidden_from_recipe_viewer", "emi:hidden_from_recipe_viewers", "emi:hidden_from_recipe_viewer", "jei:hidden_from_recipe_viewers", "c:disabled", "forge:disabled", "c:disabled_items", "forge:disabled_items").map { TagKey.create(Registries.ITEM, id(it)) } }
 
         /** activeRecipeItems is not used. */
-        @JvmStatic fun isItemDisabledOrHidden(item: Item?, activeRecipeItems: Set<Item>?): Boolean {
+        fun isItemDisabledOrHidden(item: Item?, activeRecipeItems: Set<Item>?): Boolean {
             if (item == null || item === Items.AIR) return true
             return ForgeRegistries.ITEMS.getHolder(item).map { h -> HiddenTags.TAGS.any { h.containsTag(it) } }.orElse(false)
         }

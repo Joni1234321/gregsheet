@@ -26,10 +26,10 @@ object CompatGregtechHatches {
     val HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.api.machine.IMachineBlockEntity")
     @Volatile var holder: Any? = null
     /** GTCEu's machine registry; null without GTCEu. */
-    @JvmStatic fun machines() = Reflect.getStatic(GT_REGISTRIES, "MACHINES")
+    fun machines() = Reflect.getStatic(GT_REGISTRIES, "MACHINES")
 
     /** A machine holder that answers zero/false/null, to build machines off-world and read their stats. */
-    @JvmStatic fun dummyHolder(): Any? {
+    fun dummyHolder(): Any? {
         holder?.let { return it }
         if (HOLDER_CLS == null) return null
         synchronized(CompatGregtechHatches::class.java) {
@@ -52,14 +52,14 @@ object CompatGregtechHatches {
     }
 
     /** Hands every GTCEu machine definition to process; true when it accepted any. */
-    @JvmStatic fun scanMachineRegistry(process: Predicate<Any>): Boolean {
+    fun scanMachineRegistry(process: Predicate<Any>): Boolean {
         var foundAny = false
         (machines() as? Iterable<*>)?.forEach { if (it != null && process.test(it)) foundAny = true }
         return foundAny
     }
 
     /** "lv_input_hatch" becomes "Lv Input Hatch". */
-    @JvmStatic fun formatDisplayName(id: ResourceLocation) = id.path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }
+    fun formatDisplayName(id: ResourceLocation) = id.path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }
 
     object EnergyHatches {
         val STATS_CACHE = ConcurrentHashMap<ResourceLocation, EnergyHatchStats>()
@@ -108,7 +108,7 @@ object CompatGregtechHatches {
         fun addIfAbsent(collector: MutableList<CoreCatalogAddon>, addon: CoreCatalogAddon) { if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon) }
 
         /** From GTCEu's machine registry and the item registry; the default set fills in when inputs or dynamos are missing. */
-        @JvmStatic fun discoverGTCEuEnergyHatches(collector: MutableList<CoreCatalogAddon>) {
+        fun discoverGTCEuEnergyHatches(collector: MutableList<CoreCatalogAddon>) {
             val registrySuccess = scanMachineRegistry { processMachineDefHatch(it, collector) } or scanHatchesFromItemRegistry(collector)
             if (!registrySuccess || collector.none { it is CompatGregtechAddons.EnergyHatch && it.isDynamo == Toggle.OFF } || collector.none { it is CompatGregtechAddons.EnergyHatch && it.isDynamo == Toggle.ON }) {
                 registerDefaultHatches(collector, Toggle.OFF)
@@ -229,7 +229,7 @@ object CompatGregtechHatches {
         fun extractAmperageFromFields(machine: Any) = arrayOf("amperage", "maxAmperage").firstNotNullOfOrNull { (Reflect.get(machine, it) as? Number)?.toInt()?.takeIf { n -> n > 0 } } ?: arrayOf("energyContainer", "buffer").firstNotNullOfOrNull { extractInt(Reflect.get(machine, it), "getInputAmperage", "getOutputAmperage", "getAmperage").takeIf { n -> n > 0 } } ?: 0
         fun isAbilityApplicable(ability: Any?, block: Block?) = block != null && Reflect.call(ability, "isApplicable", block) == true
 
-        @JvmStatic fun parseEnergyHatch(stack: ItemStack?, id: ResourceLocation?): CoreCatalogAddon? {
+        fun parseEnergyHatch(stack: ItemStack?, id: ResourceLocation?): CoreCatalogAddon? {
             if (id == null) return null
             val sample = stack?.takeIf { !blank(it) }
             val stats = (if (sample != null) resolveStatsForItem(sample.item, id) else getEnergyHatchStats(id)) ?: return null
@@ -239,9 +239,9 @@ object CompatGregtechHatches {
         }
 
         /** The first of the named no-argument methods that returns a positive number. */
-        @JvmStatic fun extractInt(target: Any?, vararg methodNames: String) = methodNames.firstNotNullOfOrNull { (Reflect.call(target, it) as? Number)?.toInt()?.takeIf { n -> n > 0 } } ?: 0
+        fun extractInt(target: Any?, vararg methodNames: String) = methodNames.firstNotNullOfOrNull { (Reflect.call(target, it) as? Number)?.toInt()?.takeIf { n -> n > 0 } } ?: 0
         /** The first of the named no-argument methods that returns a boolean. */
-        @JvmStatic fun extractBoolean(target: Any?, vararg methodNames: String) = methodNames.firstNotNullOfOrNull { Reflect.call(target, it) as? Boolean } ?: false
+        fun extractBoolean(target: Any?, vararg methodNames: String) = methodNames.firstNotNullOfOrNull { Reflect.call(target, it) as? Boolean } ?: false
     }
 
     /** Voltage tiers, overclock limits and energy capacity from a GTCEu machine's energy hatches. */
@@ -265,7 +265,7 @@ object CompatGregtechHatches {
         }
 
         /** Two hatches of one tier run the machine a tier higher, as in GregTech; else the best hatch. */
-        @JvmStatic fun getPrimaryEnergyHatchTier(node: CoreModelNode?): Voltage? {
+        fun getPrimaryEnergyHatchTier(node: CoreModelNode?): Voltage? {
             if (node == null) return null
             val hatches = energyHatches(node)
             if (hatches.isEmpty()) return null
@@ -285,7 +285,7 @@ object CompatGregtechHatches {
         }
 
         /** The machine runs at its hatches' tier (or its recipe tier without hatches); a turbine's dynamo follows them too. */
-        @JvmStatic fun updateNodeTierFromEnergyHatches(node: CoreModelNode?) {
+        fun updateNodeTierFromEnergyHatches(node: CoreModelNode?) {
             if (node == null) return
             val hatchTier = getPrimaryEnergyHatchTier(node)
             node.targetTier = hatchTier ?: node.recipeTier
@@ -306,7 +306,7 @@ object CompatGregtechHatches {
             return parallelOverclockTier(node)?.let { it.voltage * 16L } ?: Long.MAX_VALUE
         }
 
-        @JvmStatic fun getOverclockVoltage(node: CoreModelNode?): Long {
+        fun getOverclockVoltage(node: CoreModelNode?): Long {
             if (node == null) return Long.MAX_VALUE
             val hatches = energyHatches(node)
             if (hatches.isNotEmpty()) {
@@ -358,7 +358,7 @@ object CompatGregtechHatches {
         @JvmRecord data class GTHatchStats(val hatchType: HatchType, val tier: Voltage, val slotCapacity: Int, val tankCapacityMB: Long, val isME: Toggle, val abilities: Set<String>)
 
         /** Input/output buses and hatches from GTCEu's machine registry; the default set when none are found. */
-        @JvmStatic fun discoverGTCEuHatches(collector: MutableList<CoreCatalogAddon>) { if (!scanMachineRegistry { processMachineDefHatch(it, collector) } || collector.none { it.category === Category.HATCH_BUS }) registerDefaultHatches(collector) }
+        fun discoverGTCEuHatches(collector: MutableList<CoreCatalogAddon>) { if (!scanMachineRegistry { processMachineDefHatch(it, collector) } || collector.none { it.category === Category.HATCH_BUS }) registerDefaultHatches(collector) }
 
         fun processMachineDefHatch(machineDef: Any, collector: MutableList<CoreCatalogAddon>): Boolean {
             val id = Reflect.call(machineDef, "getId") as? ResourceLocation ?: return false

@@ -54,7 +54,7 @@ object CoreLayout {
         }
 
         companion object {
-            @JvmStatic fun capture(graph: CoreModelGraph): Positions {
+            fun capture(graph: CoreModelGraph): Positions {
                 val p = Positions()
                 for (n in graph.nodes) p.nodes[n.id] = doubleArrayOf(n.posX, n.posY)
                 for (n in graph.stickyNotes) p.notes[n.id] = doubleArrayOf(n.posX, n.posY)

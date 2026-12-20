@@ -242,7 +242,7 @@ class CompatNewAge : CoreMods.Adapter {
     object Recipes {
         const val MOD_ID = "create_new_age"
 
-        @JvmStatic fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
+        fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
             val catId = if (ModCompat.isEmiLoaded()) Compat.EmiCategory.of(emiRecipe) else null
             if (catId == null || catId.namespace != MOD_ID) return false
             val path = lower(catId.path)

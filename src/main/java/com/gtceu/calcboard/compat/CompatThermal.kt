@@ -116,7 +116,7 @@ class CompatThermal : CoreMods.Adapter {
         }
 
         /** The recipe's energy in RF, from getEnergy() or the energy field, or 0. */
-        @JvmStatic fun extractEnergyRF(backing: Any?): Long = (Reflect.call(backing, "getEnergy") as? Number)?.toLong() ?: (Reflect.get(backing, "energy") as? Number)?.toLong() ?: 0L
+        fun extractEnergyRF(backing: Any?): Long = (Reflect.call(backing, "getEnergy") as? Number)?.toLong() ?: (Reflect.get(backing, "energy") as? Number)?.toLong() ?: 0L
 
         /** "+N RF/t" for a dynamo or "N RF/t" for a machine, with the efficiency when below 100%. Also used by Systeams. */
         fun rfStats(node: CoreModelNode): String {
@@ -171,14 +171,14 @@ class CompatThermal : CoreMods.Adapter {
 
     /** Thermal's saved node settings. The key name is saved in boards. */
     object Properties {
-        @JvmField val THERMAL_BASE_ENERGY_RF: CoreModelProps.Key<Double> = CoreModelProps.register(CoreModelProps.Key.ofDouble("thermal_base_energy_rf", 0.0))
+        val THERMAL_BASE_ENERGY_RF: CoreModelProps.Key<Double> = CoreModelProps.register(CoreModelProps.Key.ofDouble("thermal_base_energy_rf", 0.0))
         /** Loading the class registers the key. */
         fun init() {}
     }
 
     /** Thermal recipe details: dynamos make RF, machines use it. */
     object Recipes {
-        @JvmStatic fun adaptRecipeDetails(emiRecipeObj: Any?, backing: Any?, details: CoreModelRecipe.Details?): Boolean {
+        fun adaptRecipeDetails(emiRecipeObj: Any?, backing: Any?, details: CoreModelRecipe.Details?): Boolean {
             val catId = if (ModCompat.isEmiLoaded()) Compat.EmiCategory.of(emiRecipeObj) else null
             if (catId != null) { if (catId.namespace !in listOf("thermal", "thermal_expansion", "cofh_core", "systeams")) return false }
             else if (backing != null && !has(backing.javaClass.name.lowercase(), "thermal", "cofh", "systeams")) return false
@@ -198,8 +198,8 @@ class CompatThermal : CoreMods.Adapter {
     /** A Thermal augment or upgrade kit. Kits scale the machine; augments change power and fuel. */
     class AugmentAddon(id: String, name: String?, description: String?, itemIcon: ResourceLocation?) : CoreCatalogAddon(id, name, Category.THERMAL_AUGMENT, description, itemIcon) {
         enum class AugmentTarget { ALL, DYNAMO, MACHINE }
-        @JvmField var isUpgradeKit = Toggle.OFF
-        @JvmField var target = AugmentTarget.ALL
+        var isUpgradeKit = Toggle.OFF
+        var target = AugmentTarget.ALL
         init { modId = "thermal" }
 
         constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, parallel: Int, durationMultiplier: Double, eutMultiplier: Double, isUpgradeKit: Toggle, target: AugmentTarget?) : this(id, name, description, itemIcon) {
@@ -340,7 +340,7 @@ class CompatThermal : CoreMods.Adapter {
         /** The first of these numeric tags, or the default. */
         fun tagNumber(tag: CompoundTag, def: Double, vararg keys: String) = keys.firstNotNullOfOrNull { (tag.get(it) as? NumericTag)?.asDouble } ?: def
 
-        @JvmStatic fun isThermalMachine(node: CoreModelNode?): Boolean {
+        fun isThermalMachine(node: CoreModelNode?): Boolean {
             if (node == null) return false
             val icon = node.machineIcon
             if (icon != null && (isThermalNamespace(icon.namespace) || hasItemTag(icon, "thermal:dynamos", "systeams:dynamos", "thermal:machines", "systeams:machines", "systeams:boilers"))) return true

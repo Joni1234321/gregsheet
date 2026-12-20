@@ -35,7 +35,7 @@ object CoreSolver {
         val isNominalDeficit: Boolean get() = wiring == Wiring.WIRED && recirculating == Toggle.OFF && connectedRate < requiredOrProducedRate - 0.001
         val isOutputSurplus: Boolean get() = wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - 0.001
         val isOutputDeficit: Boolean get() = wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + 0.001
-        companion object { @JvmField val NONE = PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) }
+        companion object { val NONE = PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) }
     }
 
     /** A loop on the board: its members, how much comes back round, and its slowest machine's speed. */

@@ -16,44 +16,44 @@ import net.minecraft.resources.ResourceLocation
  */
 object CoreModelProps {
     val REGISTRY = HashMap<String, Key<*>>()
-    @JvmField val TARGET_BATCH_AMOUNT: Key<Double> = register(Key.ofDouble("target_batch_amount", 0.0))
-    @JvmField val TARGET_BATCH_TIME_SEC: Key<Double> = register(Key.ofDouble("target_batch_time_sec", 0.0))
-    @JvmField val IS_OUTPUT_PORT: Key<Boolean> = register(Key.ofBoolean("is_output_port", Toggle.OFF))
+    val TARGET_BATCH_AMOUNT: Key<Double> = register(Key.ofDouble("target_batch_amount", 0.0))
+    val TARGET_BATCH_TIME_SEC: Key<Double> = register(Key.ofDouble("target_batch_time_sec", 0.0))
+    val IS_OUTPUT_PORT: Key<Boolean> = register(Key.ofBoolean("is_output_port", Toggle.OFF))
     /** Marks a recipe the calculator can only show, not compute. */
     @JvmField val IS_GENERIC_UNSUPPORTED: Key<Boolean> = register(Key.ofBoolean("is_generic_unsupported", Toggle.OFF))
-    @JvmField val CIRCUIT_NUMBER: Key<Int> = register(Key.ofInt("circuit_number", -1))
-    @JvmField val STEAM_MODE: Key<CoreModelTypes.SteamMode> = register(Key.ofEnum("steam_mode", CoreModelTypes.SteamMode::class.java, CoreModelTypes.SteamMode.NONE))
+    val CIRCUIT_NUMBER: Key<Int> = register(Key.ofInt("circuit_number", -1))
+    val STEAM_MODE: Key<CoreModelTypes.SteamMode> = register(Key.ofEnum("steam_mode", CoreModelTypes.SteamMode::class.java, CoreModelTypes.SteamMode.NONE))
     // Compound (layered) recipes
-    @JvmField val COMPOUND_GROUP_ID: Key<String> = register(Key.ofString("compound_group_id", ""))
-    @JvmField val COMPOUND_LAYER_INDEX: Key<Int> = register(Key.ofInt("compound_layer_index", 0))
-    @JvmField val COMPOUND_TOTAL_LAYERS: Key<Int> = register(Key.ofInt("compound_total_layers", 1))
-    @JvmField val COMPOUND_MASTER_NODE_ID: Key<String> = register(Key.ofString("compound_master_node_id", ""))
+    val COMPOUND_GROUP_ID: Key<String> = register(Key.ofString("compound_group_id", ""))
+    val COMPOUND_LAYER_INDEX: Key<Int> = register(Key.ofInt("compound_layer_index", 0))
+    val COMPOUND_TOTAL_LAYERS: Key<Int> = register(Key.ofInt("compound_total_layers", 1))
+    val COMPOUND_MASTER_NODE_ID: Key<String> = register(Key.ofString("compound_master_node_id", ""))
     // Recipes that take turns in one machine share this id
     @JvmField val SHARED_GROUP: Key<String> = register(Key.ofString("shared_group", ""))
     // Junction split and buffer
-    @JvmField val JUNCTION_IS_BUFFER: Key<Boolean> = register(Key.ofBoolean("junction_is_buffer", Toggle.OFF))
-    @JvmField val JUNCTION_BUFFER_SIZE: Key<Double> = register(Key.ofDouble("junction_buffer_size", 0.0))
-    @JvmField val JUNCTION_SPLIT_MODE: Key<CoreModelTypes.SplitMode> = register(Key.ofEnum("junction_split_mode", CoreModelTypes.SplitMode::class.java, CoreModelTypes.SplitMode.PROPORTIONAL))
+    val JUNCTION_IS_BUFFER: Key<Boolean> = register(Key.ofBoolean("junction_is_buffer", Toggle.OFF))
+    val JUNCTION_BUFFER_SIZE: Key<Double> = register(Key.ofDouble("junction_buffer_size", 0.0))
+    val JUNCTION_SPLIT_MODE: Key<CoreModelTypes.SplitMode> = register(Key.ofEnum("junction_split_mode", CoreModelTypes.SplitMode::class.java, CoreModelTypes.SplitMode.PROPORTIONAL))
     // Balance warnings about loops that don't settle
-    @JvmField val DIVERGENCE_WARNING: Key<Boolean> = register(Key.ofBoolean("divergence_warning", Toggle.OFF))
-    @JvmField val DIVERGENCE_REASON: Key<Divergence> = register(Key.ofEnumLowerCase("divergence_reason", Divergence::class.java, Divergence.NONE))
-    @JvmField val DIVERGENCE_DETAIL: Key<String> = register(Key.ofString("divergence_detail", ""))
+    val DIVERGENCE_WARNING: Key<Boolean> = register(Key.ofBoolean("divergence_warning", Toggle.OFF))
+    val DIVERGENCE_REASON: Key<Divergence> = register(Key.ofEnumLowerCase("divergence_reason", Divergence::class.java, Divergence.NONE))
+    val DIVERGENCE_DETAIL: Key<String> = register(Key.ofString("divergence_detail", ""))
     // Manual recipe overrides
-    @JvmField val IS_MANUAL_OVERRIDE: Key<Boolean> = register(Key.ofBoolean("is_manual_override", Toggle.OFF))
-    @JvmField val ORIGINAL_RECIPE_SPEC: Key<CompoundTag> = register(Key.ofCompoundTag("original_recipe_spec"))
+    val IS_MANUAL_OVERRIDE: Key<Boolean> = register(Key.ofBoolean("is_manual_override", Toggle.OFF))
+    val ORIGINAL_RECIPE_SPEC: Key<CompoundTag> = register(Key.ofCompoundTag("original_recipe_spec"))
 
-    @JvmStatic fun <T> register(key: Key<T>): Key<T> {
+    fun <T> register(key: Key<T>): Key<T> {
         REGISTRY[key.id] = key
         return key
     }
 
-    @JvmStatic fun getById(id: String): Key<*>? = REGISTRY[id]
+    fun getById(id: String): Key<*>? = REGISTRY[id]
 
     /** Why Balance put a warning on a machine; saved by its lower-case name. */
     enum class Divergence { NONE, POSITIVE_FEEDBACK, RECIRCULATION_LOOP, ANCHOR_CONFLICT, MICRO_YIELD_CLAMP, SAFETY_CLAMP }
 
     /** A typed property: its id (also the NBT key), default value, and how it is written and read. */
-    class Key<T> @JvmOverloads constructor(id: String, type: Class<T>, @JvmField val defaultValue: T, serializer: BiConsumer<CompoundTag, T>?, deserializer: Function<CompoundTag, T>?, presenceChecker: Predicate<CompoundTag>? = null) {
+    class Key<T> constructor(id: String, type: Class<T>, val defaultValue: T, serializer: BiConsumer<CompoundTag, T>?, deserializer: Function<CompoundTag, T>?, presenceChecker: Predicate<CompoundTag>? = null) {
         @JvmField val id: String = Objects.requireNonNull(id, "Property key ID must not be null")
         val type: Class<T> = Objects.requireNonNull(type, "Property key type must not be null")
         val serializer: BiConsumer<CompoundTag, T> = serializer ?: BiConsumer { _, _ -> }
@@ -71,23 +71,23 @@ object CoreModelProps {
         override fun toString() = "Key[" + id + " : " + type.simpleName + "]"
 
         companion object {
-            @JvmStatic fun ofInt(id: String, defaultValue: Int) = Key(id, Int::class.javaObjectType, defaultValue, { tag, v -> tag.putInt(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getInt(id) else defaultValue })
-            @JvmStatic fun ofLong(id: String, defaultValue: Long) = Key(id, Long::class.javaObjectType, defaultValue, { tag, v -> tag.putLong(id, v) }, { tag -> (tag.get(id) as? NumericTag)?.asLong ?: defaultValue })
-            @JvmStatic fun ofDouble(id: String, defaultValue: Double) = Key(id, Double::class.javaObjectType, defaultValue, { tag, v -> tag.putDouble(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getDouble(id) else defaultValue })
-            @JvmStatic fun ofBoolean(id: String, defaultValue: Toggle) = Key(id, Boolean::class.javaObjectType, defaultValue == Toggle.ON, { tag, v -> tag.putBoolean(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getBoolean(id) else defaultValue == Toggle.ON })
-            @JvmStatic fun ofString(id: String, defaultValue: String) = Key(id, String::class.java, defaultValue, { tag, v -> tag.putString(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_STRING.toInt())) tag.getString(id) else defaultValue })
+            fun ofInt(id: String, defaultValue: Int) = Key(id, Int::class.javaObjectType, defaultValue, { tag, v -> tag.putInt(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getInt(id) else defaultValue })
+            fun ofLong(id: String, defaultValue: Long) = Key(id, Long::class.javaObjectType, defaultValue, { tag, v -> tag.putLong(id, v) }, { tag -> (tag.get(id) as? NumericTag)?.asLong ?: defaultValue })
+            fun ofDouble(id: String, defaultValue: Double) = Key(id, Double::class.javaObjectType, defaultValue, { tag, v -> tag.putDouble(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getDouble(id) else defaultValue })
+            fun ofBoolean(id: String, defaultValue: Toggle) = Key(id, Boolean::class.javaObjectType, defaultValue == Toggle.ON, { tag, v -> tag.putBoolean(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getBoolean(id) else defaultValue == Toggle.ON })
+            fun ofString(id: String, defaultValue: String) = Key(id, String::class.java, defaultValue, { tag, v -> tag.putString(id, v) }, { tag -> if (tag.contains(id, Tag.TAG_STRING.toInt())) tag.getString(id) else defaultValue })
             /** Like ofEnum, for values that were saved as lower-case text before they became an enum. */
-            @JvmStatic fun <E : Enum<E>> ofEnumLowerCase(id: String, enumClass: Class<E>, defaultValue: E) = Key(id, enumClass, defaultValue, { tag, v -> tag.putString(id, v.name.lowercase()) }, { tag -> java.lang.Enum.valueOf(enumClass, tag.getString(id).uppercase()) })
+            fun <E : Enum<E>> ofEnumLowerCase(id: String, enumClass: Class<E>, defaultValue: E) = Key(id, enumClass, defaultValue, { tag, v -> tag.putString(id, v.name.lowercase()) }, { tag -> java.lang.Enum.valueOf(enumClass, tag.getString(id).uppercase()) })
             /** An unknown saved name reads as the default (the read's catch-all). */
-            @JvmStatic fun <E : Enum<E>> ofEnum(id: String, enumClass: Class<E>, defaultValue: E) = Key(id, enumClass, defaultValue, { tag, v -> tag.putString(id, v.name) }, { tag -> if (tag.contains(id, Tag.TAG_STRING.toInt())) java.lang.Enum.valueOf(enumClass, tag.getString(id)) else defaultValue })
-            @JvmStatic fun ofCompoundTag(id: String) = Key(id, CompoundTag::class.java, CompoundTag(), { tag, v -> if (!v.isEmpty) tag.put(id, v.copy()) }, { tag -> if (tag.contains(id, Tag.TAG_COMPOUND.toInt())) tag.getCompound(id).copy() else CompoundTag() })
+            fun <E : Enum<E>> ofEnum(id: String, enumClass: Class<E>, defaultValue: E) = Key(id, enumClass, defaultValue, { tag, v -> tag.putString(id, v.name) }, { tag -> if (tag.contains(id, Tag.TAG_STRING.toInt())) java.lang.Enum.valueOf(enumClass, tag.getString(id)) else defaultValue })
+            fun ofCompoundTag(id: String) = Key(id, CompoundTag::class.java, CompoundTag(), { tag, v -> if (!v.isEmpty) tag.put(id, v.copy()) }, { tag -> if (tag.contains(id, Tag.TAG_COMPOUND.toInt())) tag.getCompound(id).copy() else CompoundTag() })
         }
     }
 
     /** A node's extra settings (temperatures, RPM, cleanroom...). Only values that differ from the default are kept. */
     class Store {
         val values = LinkedHashMap<Key<*>, Any?>()
-        @JvmField var changeListener: Runnable? = null
+        var changeListener: Runnable? = null
         fun notifyChanged() { changeListener?.run() }
         @Suppress("UNCHECKED_CAST") fun <T> get(key: Key<T>): T = values.getOrDefault(key, key.defaultValue) as T
 
@@ -152,9 +152,9 @@ object CoreModelProps {
 
     object Extractors {
         val EXTRACTORS = ArrayList<Extractor>()
-        @JvmStatic @Synchronized fun register(extractor: Extractor) { if (!EXTRACTORS.contains(extractor)) EXTRACTORS.add(extractor) }
+        @Synchronized fun register(extractor: Extractor) { if (!EXTRACTORS.contains(extractor)) EXTRACTORS.add(extractor) }
 
-        @JvmStatic fun extractAll(backingRecipe: Any?, recipeDataTag: CompoundTag?, categoryId: ResourceLocation?, store: Store) {
+        fun extractAll(backingRecipe: Any?, recipeDataTag: CompoundTag?, categoryId: ResourceLocation?, store: Store) {
             for (extractor in EXTRACTORS) {
                 try { if (extractor.matches(backingRecipe, categoryId)) extractor.extract(backingRecipe, recipeDataTag, categoryId, store) } catch (ignored: Throwable) {}
             }
@@ -229,7 +229,7 @@ object CoreModelProps {
             loopScaledListener?.accept(node)
         }
 
-        @JvmStatic @Synchronized fun register(provider: BadgeProvider) { if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider) }
+        @Synchronized fun register(provider: BadgeProvider) { if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider) }
 
         /** All badges for the node; a null graph means the node's own page. A failing provider is skipped. */
         @JvmStatic @JvmOverloads fun getBadgesForNode(node: CoreModelNode?, graph: CoreModelGraph? = null): List<Badge> {

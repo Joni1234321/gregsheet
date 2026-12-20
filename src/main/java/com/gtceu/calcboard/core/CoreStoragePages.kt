@@ -18,7 +18,7 @@ class CoreStoragePages {
     val openPageIds = ArrayList<String>()
     val folderChangeListeners = CopyOnWriteArrayList<CoreStorage.FolderListener>()
     val pageLifecycleListeners = CopyOnWriteArrayList<CoreStorage.PageListener>()
-    @JvmField var pageRemovalListener: Consumer<Page>? = null
+    var pageRemovalListener: Consumer<Page>? = null
     init { resetToDefault() }
 
     fun resetToDefault() {

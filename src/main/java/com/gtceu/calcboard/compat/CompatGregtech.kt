@@ -202,30 +202,30 @@ open class CompatGregtech : CoreMods.Adapter {
 
     /** GTCEu property keys. The names are saved in boards, so never change them. */
     object Properties {
-        @JvmField val FUSION_START_EU: CoreModelProps.Key<Long> = CoreModelProps.register(CoreModelProps.Key.ofLong("fusion_start_eu", 0L))
-        @JvmField val REQUIRED_REFLECTOR_TIER: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("required_reflector_tier", 0))
-        @JvmField val EBF_TEMPERATURE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_temperature", 0))
-        @JvmField val CLEANROOM_TYPE: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("cleanroom_type", ""))
-        @JvmField val BOILER_THROTTLE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("boiler_throttle", 100))
-        @JvmField val TURBINE_ROTOR_EFFICIENCY: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("rotor_efficiency", 100))
-        @JvmField val TURBINE_ROTOR_POWER: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("rotor_power", 100))
-        @JvmField val TURBINE_ROTOR_NAME: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("rotor_name", "Standard (100%)"))
+        val FUSION_START_EU: CoreModelProps.Key<Long> = CoreModelProps.register(CoreModelProps.Key.ofLong("fusion_start_eu", 0L))
+        val REQUIRED_REFLECTOR_TIER: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("required_reflector_tier", 0))
+        val EBF_TEMPERATURE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_temperature", 0))
+        val CLEANROOM_TYPE: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("cleanroom_type", ""))
+        val BOILER_THROTTLE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("boiler_throttle", 100))
+        val TURBINE_ROTOR_EFFICIENCY: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("rotor_efficiency", 100))
+        val TURBINE_ROTOR_POWER: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("rotor_power", 100))
+        val TURBINE_ROTOR_NAME: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("rotor_name", "Standard (100%)"))
         /** No default tier: Class.cast(null) hands ofEnum the null its type does not allow. */
-        @JvmField val ROTOR_HOLDER_TIER: CoreModelProps.Key<Voltage> = CoreModelProps.register(CoreModelProps.Key.ofEnum("rotor_holder_tier", Voltage::class.java, Voltage::class.java.cast(null)))
-        @JvmField val DYNAMO_HATCH_TIER: CoreModelProps.Key<Voltage> = CoreModelProps.register(CoreModelProps.Key.ofEnum("dynamo_hatch_tier", Voltage::class.java, Voltage::class.java.cast(null)))
-        @JvmField val DYNAMO_AMPERAGE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("dynamo_amperage", 16))
-        @JvmField val LUBRICANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", Toggle.OFF))
-        @JvmField val COOLANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", Toggle.OFF))
-        @JvmField val ROTOR_WEAR_PER_SEC: CoreModelProps.Key<Double> = CoreModelProps.register(CoreModelProps.Key.ofDouble("rotor_wear_per_sec", 0.0))
+        val ROTOR_HOLDER_TIER: CoreModelProps.Key<Voltage> = CoreModelProps.register(CoreModelProps.Key.ofEnum("rotor_holder_tier", Voltage::class.java, Voltage::class.java.cast(null)))
+        val DYNAMO_HATCH_TIER: CoreModelProps.Key<Voltage> = CoreModelProps.register(CoreModelProps.Key.ofEnum("dynamo_hatch_tier", Voltage::class.java, Voltage::class.java.cast(null)))
+        val DYNAMO_AMPERAGE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("dynamo_amperage", 16))
+        val LUBRICANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", Toggle.OFF))
+        val COOLANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", Toggle.OFF))
+        val ROTOR_WEAR_PER_SEC: CoreModelProps.Key<Double> = CoreModelProps.register(CoreModelProps.Key.ofDouble("rotor_wear_per_sec", 0.0))
         @JvmField val EBF_PERFECT_OC_COUNT: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_perfect_oc_count", 0))
         @JvmField val OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", Toggle.OFF))
         @JvmField val LIQUID_OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", Toggle.OFF))
-        @JvmField val COMBUSTION_COOLANT_TYPE: CoreModelProps.Key<CompatGregtechCombustion.Coolant> = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("combustion_coolant_type", CompatGregtechCombustion.Coolant::class.java, CompatGregtechCombustion.Coolant.NONE))
-        @JvmField val COMBUSTION_OXIDIZER_TYPE: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("combustion_oxidizer_type", "none"))
-        @JvmField val MCF_COOLANT_TYPE: CoreModelProps.Key<CompatGregtechCombustion.Coolant> = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("mcf_coolant_type", CompatGregtechCombustion.Coolant::class.java, CompatGregtechCombustion.Coolant.NONE))
-        @JvmField val MCF_SLOTS_DATA: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("mcf_slots_data", "[]"))
+        val COMBUSTION_COOLANT_TYPE: CoreModelProps.Key<CompatGregtechCombustion.Coolant> = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("combustion_coolant_type", CompatGregtechCombustion.Coolant::class.java, CompatGregtechCombustion.Coolant.NONE))
+        val COMBUSTION_OXIDIZER_TYPE: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("combustion_oxidizer_type", "none"))
+        val MCF_COOLANT_TYPE: CoreModelProps.Key<CompatGregtechCombustion.Coolant> = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("mcf_coolant_type", CompatGregtechCombustion.Coolant::class.java, CompatGregtechCombustion.Coolant.NONE))
+        val MCF_SLOTS_DATA: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("mcf_slots_data", "[]"))
         /** Loads the class, which registers the keys above. */
-        @JvmStatic fun init() {}
+        fun init() {}
     }
 
     /** The one main kind of a GTCEu machine, worked out from its generator role, machine class and capabilities. */

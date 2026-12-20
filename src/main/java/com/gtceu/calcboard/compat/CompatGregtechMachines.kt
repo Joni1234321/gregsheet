@@ -111,7 +111,7 @@ object CompatGregtechMachines {
 
     /** Selects preferred multiblock workstations and controllers for recipes and nodes. */
     object WorkstationSelector {
-        @JvmStatic fun getPreferredMultiblockWorkstation(node: CoreModelNode, availableWorkstations: List<ResourceLocation>): ResourceLocation? {
+        fun getPreferredMultiblockWorkstation(node: CoreModelNode, availableWorkstations: List<ResourceLocation>): ResourceLocation? {
             if (CompatGregtechHardware.Fusion.isFusion(node)) {
                 // The fusion reactor of the recipe's minimum tier, else the lowest one above it.
                 val minTier = CompatGregtechHardware.Fusion.getMinFusionVoltageTier(node)
@@ -133,9 +133,9 @@ object CompatGregtechMachines {
     object Muffler {
         val MUFFLER_SUPPORT_CACHE = ConcurrentHashMap<ResourceLocation, Boolean>()
         val MUFFLER_ADDON_IDS = Voltage.entries.mapTo(hashSetOf("gtceu:muffler_hatch")) { "gtceu:" + lower(it.name) + "_muffler_hatch" }
-        @JvmStatic fun isMufflerAddon(addon: CoreCatalogAddon) = addon.id in MUFFLER_ADDON_IDS || (addon.itemIcon != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, addon.itemIcon))
+        fun isMufflerAddon(addon: CoreCatalogAddon) = addon.id in MUFFLER_ADDON_IDS || (addon.itemIcon != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, addon.itemIcon))
 
-        @JvmStatic fun isMaintenanceAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
+        fun isMaintenanceAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
             if (!node.isMultiblock) return false
             val mbId = node.machineIcon ?: node.multiblockWorkstation ?: return true
             val def = CoreCatalogParts.Structures.getStructure(mbId) ?: return true
@@ -152,7 +152,7 @@ object CompatGregtechMachines {
             val isSteam get() = archetype == Archetype.STEAM_MACHINE
         }
 
-        @JvmStatic fun analyze(id: ResourceLocation, def: Any?): MachineCapabilities {
+        fun analyze(id: ResourceLocation, def: Any?): MachineCapabilities {
             val mCls = CompatGregtechReflection.getMachineClass(def)
             val abilities = CompatGregtechMultiblocks.Patterns.scanPattern(def).allowedAbilities
             val isMb = CompatGregtechReflection.isMultiblockDefinition(def) || CompatGregtechReflection.isMultiblockClass(mCls) || abilities.isNotEmpty()
@@ -318,7 +318,7 @@ object CompatGregtechMachines {
             }
         }
 
-        @JvmStatic fun ensureDefaultMachineTraits(node: CoreModelNode, icon: ResourceLocation?) {
+        fun ensureDefaultMachineTraits(node: CoreModelNode, icon: ResourceLocation?) {
             if (!node.isMultiblock) return
             for ((addonId, supported) in listOf("gtceu:throughput_boosting" to CoreCatalogMultiblocks.supportsThroughputBoosting(icon), "gtceu:overpressure_autoclave" to CoreCatalogMultiblocks.supportsOverpressure(icon))) {
                 if (supported && node.addons.none { it.id == addonId }) CoreCatalogAddon.Catalog.getInstance().getAddon(addonId)?.let { node.addAddon(it) }
@@ -364,7 +364,7 @@ object CompatGregtechMachines {
         /** Fusion reactor name tokens (Mk1, Mk_II, Aux1...) and the tier they run at; longest first, so mk_ii and mk_iv are found before mk_i. */
         val FUSION_TIER_TOKENS = listOf(Voltage.LuV to listOf("mk1", "mk_1", "mk_i", "mki"), Voltage.ZPM to listOf("mk2", "mk_2", "mk_ii", "mkii"), Voltage.UV to listOf("mk3", "mk_3", "mk_iii", "mkiii"), Voltage.UHV to listOf("aux1", "aux_1", "aux_i", "auxi"), Voltage.UEV to listOf("mk4", "mk_4", "mk_iv", "mkiv"), Voltage.UIV to listOf("aux2", "aux_2", "aux_ii", "auxii"), Voltage.UXV to listOf("mk5", "mk_5"), Voltage.OpV to listOf("aux3", "aux_3"), Voltage.MAX to listOf("mk6", "mk_6")).flatMap { (tier, tokens) -> tokens.map { it to tier } }.sortedByDescending { it.first.length }
 
-        @JvmStatic fun extractVoltageTierFromIcon(icon: ResourceLocation?): Voltage? {
+        fun extractVoltageTierFromIcon(icon: ResourceLocation?): Voltage? {
             if (icon == null) return null
             CompatGregtechReflection.getMachineTier(CompatGregtechReflection.getMachineDefinition(icon))?.let { return it }
             val path = lower(icon.path)
@@ -396,7 +396,7 @@ object CompatGregtechMachines {
             return result
         }
 
-        @JvmStatic fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.getMachinesRegistryIterable()?.mapNotNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) && matchesRecipeType(def, catId) } }?.distinct() ?: ArrayList()
+        fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.getMachinesRegistryIterable()?.mapNotNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) && matchesRecipeType(def, catId) } }?.distinct() ?: ArrayList()
 
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? {
             if (tier == null) return null
@@ -439,7 +439,7 @@ object CompatGregtechMachines {
         /** The lowest tier among the recipe's machines; LV for a GTCEu recipe with no tiered machine. */
         fun getMinimumWorkstationTier(node: CoreModelNode) = node.availableWorkstations.filter { !CoreUtil.RecipeConversion.isIgnoredWorkstation(it) }.mapNotNull { extractVoltageTierFromIcon(it) }.minOrNull() ?: (if (node.recipeCategoryId?.namespace == "gtceu") Voltage.LV else null)
 
-        @JvmStatic fun sanitizeTargetTier(node: CoreModelNode, requestedTier: Voltage?): Voltage {
+        fun sanitizeTargetTier(node: CoreModelNode, requestedTier: Voltage?): Voltage {
             EnergyCalculator.getPrimaryEnergyHatchTier(node)?.let { return it }
             var tier = requestedTier ?: node.recipeTier
             val unpoweredOrCooking = node.recipeCategoryId in CompatGregtech.VANILLA_COOKING_RECIPE_TYPES || node.steamMode.isSteam || node.energyType == Energy.NONE
@@ -500,7 +500,7 @@ object CompatGregtechMachines {
             }
         }
 
-        @JvmStatic fun getRelatedRecipeCategory(catId: ResourceLocation): ResourceLocation? {
+        fun getRelatedRecipeCategory(catId: ResourceLocation): ResourceLocation? {
             val path = lower(catId.path)
             val ns = catId.namespace
             if (path == "large_chemical_reactor" || path == "extreme_chemical_reactor" || path == "incomprehensible_chemical_reactor") return id("$ns:chemical_reactor")

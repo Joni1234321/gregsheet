@@ -107,14 +107,14 @@ object CoreCatalogParts {
 
     /** Display names and item stacks for parts. */
     object Names {
-        @JvmStatic fun resolveItemStack(itemId: ResourceLocation?): ItemStack {
+        fun resolveItemStack(itemId: ResourceLocation?): ItemStack {
             if (itemId == null) return ItemStack.EMPTY
             val item = item(itemId)
             return if (item != null) ItemStack(item) else ItemStack.EMPTY
         }
 
         /** Item name, block name, block or item lang key, the fallback, then the id path in title case. */
-        @JvmStatic fun resolve(itemId: ResourceLocation?, fallbackName: String?): String {
+        fun resolve(itemId: ResourceLocation?, fallbackName: String?): String {
             val stack = resolveItemStack(itemId)
             if (!stack.isEmpty) {
                 val hoverName = stack.hoverName.string
@@ -136,7 +136,7 @@ object CoreCatalogParts {
         }
 
         /** False for blank names and untranslated lang keys. */
-        @JvmStatic fun isValidDisplayName(name: String?): Boolean {
+        fun isValidDisplayName(name: String?): Boolean {
             if (name == null || name.isBlank()) return false
             return !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.") && !name.startsWith("gtceu.") && !name.contains(".gtceu.")
         }
@@ -206,7 +206,7 @@ object CoreCatalogParts {
         @Volatile @JvmField var initialized = Toggle.OFF
         @Volatile var initializing = Toggle.OFF
 
-        @JvmStatic fun clear() {
+        fun clear() {
             STRUCTURES.clear()
             STRUCTURE_VARIANTS.clear()
             NEGATIVE_CACHE.clear()
@@ -219,7 +219,7 @@ object CoreCatalogParts {
             for (adapter in CoreMods.getAllLoadedAdapters()) adapter.invalidateTextCaches()
         }
 
-        @JvmStatic fun initialize() {
+        fun initialize() {
             if (initialized == Toggle.ON) return
             synchronized(this) {
                 if (initialized == Toggle.ON || initializing == Toggle.ON) return
@@ -246,7 +246,7 @@ object CoreCatalogParts {
         }
 
         /** Registers under the controller id and under its "multiblock_info/" alias. */
-        @JvmStatic fun registerStructure(canonicalDef: StructureDef, variants: List<StructureDef>) {
+        fun registerStructure(canonicalDef: StructureDef, variants: List<StructureDef>) {
             val controllerId = canonicalDef.controllerId
             for (rl in arrayOf(controllerId, id(controllerId.namespace + ":multiblock_info/" + controllerId.path)!!)) {
                 NEGATIVE_CACHE.remove(rl)
@@ -261,7 +261,7 @@ object CoreCatalogParts {
             return if (path.contains("/")) id(rl.namespace + ":" + path.substring(path.lastIndexOf('/') + 1)) else null
         }
 
-        @JvmStatic fun getStructureCached(machineId: ResourceLocation): StructureDef? = STRUCTURES[machineId] ?: withoutFolder(machineId)?.let { STRUCTURES[it] }
+        fun getStructureCached(machineId: ResourceLocation): StructureDef? = STRUCTURES[machineId] ?: withoutFolder(machineId)?.let { STRUCTURES[it] }
 
         /** Asks the adapters for shapes not seen yet, and remembers misses. */
         @JvmStatic fun getStructure(machineId: ResourceLocation?): StructureDef? {
@@ -302,21 +302,21 @@ object CoreCatalogParts {
         }
 
         class StructureSlotCounts {
-            @JvmField var coilSlots = 0
-            @JvmField var energyHatchSlots = 0
-            @JvmField var inputBusSlots = 0
-            @JvmField var outputBusSlots = 0
-            @JvmField var inputHatchSlots = 0
-            @JvmField var outputHatchSlots = 0
-            @JvmField var maintenanceSlots = 0
+            var coilSlots = 0
+            var energyHatchSlots = 0
+            var inputBusSlots = 0
+            var outputBusSlots = 0
+            var inputHatchSlots = 0
+            var outputHatchSlots = 0
+            var maintenanceSlots = 0
         }
 
         /** "large_chemical_reactor" becomes "Large Chemical Reactor". */
-        @JvmStatic fun formatMachineName(raw: String) = raw.split("_").filter { !it.isEmpty() }.joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } }
+        fun formatMachineName(raw: String) = raw.split("_").filter { !it.isEmpty() }.joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } }
     }
 
     /** A multiblock's parts and how many hatch/bus/coil slots it has. */
-    @JvmRecord data class StructureDef @JvmOverloads constructor(val controllerId: ResourceLocation, val controllerName: String?, val parts: List<StructurePart>, val coilSlotCount: Int, val energyHatchSlotCount: Int, val inputBusSlotCount: Int, val outputBusSlotCount: Int, val inputHatchSlotCount: Int, val outputHatchSlotCount: Int, val maintenanceSlotCount: Int, val allowedAbilities: Set<String> = emptySet(), val candidateBlocks: Set<ResourceLocation> = emptySet()) {
+    @JvmRecord data class StructureDef constructor(val controllerId: ResourceLocation, val controllerName: String?, val parts: List<StructurePart>, val coilSlotCount: Int, val energyHatchSlotCount: Int, val inputBusSlotCount: Int, val outputBusSlotCount: Int, val inputHatchSlotCount: Int, val outputHatchSlotCount: Int, val maintenanceSlotCount: Int, val allowedAbilities: Set<String> = emptySet(), val candidateBlocks: Set<ResourceLocation> = emptySet()) {
         /** STEAM and STEAM_IMPORT_FLUIDS count as the same ability. */
         fun supportsAbility(abilityName: String): Boolean {
             val upper = abilityName.uppercase()

@@ -26,7 +26,7 @@ object CoreSolverWorkspace {
         companion object { @JvmField val EMPTY = WorkspaceFlowResult(listOf(), setOf(), setOf(), setOf(), setOf(), mapOf(), mapOf()) }
     }
 
-    @JvmRecord data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double, val availableSurplus: Double) { companion object { @JvmField val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) } }
+    @JvmRecord data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double, val availableSurplus: Double) { companion object { val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) } }
 
     @JvmField @Volatile var lastResult = WorkspaceFlowResult.EMPTY
     @Volatile var lastPageMap: Map<String, Page> = mapOf()

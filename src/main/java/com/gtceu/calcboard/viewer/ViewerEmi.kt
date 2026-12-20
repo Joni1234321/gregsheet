@@ -97,7 +97,7 @@ class ViewerEmi : EmiPlugin {
         val WATCHER_RUNNING = AtomicBoolean(false)
         val SCHEDULER: ScheduledExecutorService by lazy { Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "GTCalcBoard-EmiWatcher").apply { isDaemon = true } } }
         var CURRENT_POLL_TASK: ScheduledFuture<*>? = null
-        @JvmStatic fun isEmiRecipeBakingComplete() = try { EmiReloadManager.isLoaded() && !blank(EmiApi.getRecipeManager()?.recipes) } catch (ignored: Throwable) { false }
+        fun isEmiRecipeBakingComplete() = try { EmiReloadManager.isLoaded() && !blank(EmiApi.getRecipeManager()?.recipes) } catch (ignored: Throwable) { false }
 
         /** Runs the action on a background thread now if EMI is ready, else once it is (the same action is queued once). */
         @JvmStatic fun runWhenEmiReady(action: Runnable?) {

@@ -148,7 +148,7 @@ object CoreStorageBlueprints {
         @JvmRecord data class SavedBlueprintEntry(val file: File, val fileName: String, val lastModified: Long, val fileSize: Long, val metadata: Metadata)
         /** Where board pictures are saved; the Files tab lists the ones that carry a page. */
         @JvmStatic fun getPicturesDirectory() = File(CoreStorage.getInstance().saveDirectory.parentFile, "screenshots/gtcalcboard")
-        @JvmStatic fun getBlueprintsDirectory(): File = File(CoreStorage.getInstance().saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
+        fun getBlueprintsDirectory(): File = File(CoreStorage.getInstance().saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
 
         fun sanitizeFilename(name: String?): String {
             if (name == null) return "blueprint"

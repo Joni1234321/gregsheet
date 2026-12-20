@@ -235,7 +235,7 @@ object CoreModelRoles {
         @JvmField var build = Build.SINGLEBLOCK
         @JvmField val addons: MutableList<CoreCatalogAddon> = ArrayList()
         @Transient var cachedOverclockResult: CoreModelTypes.Overclock.OverclockResult? = null
-        @Transient @JvmField var cachedModAdapter: CoreMods.Adapter? = null
+        @Transient var cachedModAdapter: CoreMods.Adapter? = null
         @Transient var cachedTotalParallel = -1
         @Transient var cachedNominalCps = -1.0
         @Transient var cachedSingleMachinePower = -1.0
@@ -502,7 +502,7 @@ object CoreModelRoles {
         @JvmField var targetTier = CoreModelTypes.Voltage.LV
         @JvmField var powerFlow = PowerFlow.CONSUMER
         @JvmField var energyType = CoreModelTypes.Energy.ELECTRIC_EU
-        @JvmField val portOriginManager = CoreModelNodeLogic.PortOrigins()
+        val portOriginManager = CoreModelNodeLogic.PortOrigins()
         constructor(subPageId: String) : this() { setSubPageId(subPageId) }
         override val roleType get() = Type.MODULE
         override val singleMachinePower get() = baseEUt

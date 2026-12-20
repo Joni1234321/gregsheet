@@ -48,19 +48,19 @@ object CompatGui {
     }
 
     /** First line of a header: what it is, and on the right how it stands. */
-    @JvmStatic fun titleLine(k: Kit, title: String, value: String, x: Int, y: Int, w: Int) {
+    fun titleLine(k: Kit, title: String, value: String, x: Int, y: Int, w: Int) {
         k.text(title, x, y + 4, Theme.TEXT)
         k.textRight(value, x + w, y + 4, Theme.MUTED)
     }
 
     /** A button of the header's second line, as wide as its text needs. Returns where the next one starts. */
-    @JvmStatic fun option(k: Kit, label: String, x: Int, y: Int, minW: Int, selected: Toggle, action: Runnable): Int {
+    fun option(k: Kit, label: String, x: Int, y: Int, minW: Int, selected: Toggle, action: Runnable): Int {
         val w = Math.max(minW, k.font.width(label) + 10)
         k.tab(label, x, y + 18, w, 16, selected, action)
         return x + w + 4
     }
 
-    @JvmStatic fun singleblockNote(k: Kit, x: Int, y: Int) {
+    fun singleblockNote(k: Kit, x: Int, y: Int) {
         k.text(text("gui.gtcalcboard.config.singleblock_parallel_fixed"), x, y + 6, Theme.TEXT)
         k.text(text("gui.gtcalcboard.config.singleblock_parallel_desc"), x, y + 22, Theme.MUTED)
     }

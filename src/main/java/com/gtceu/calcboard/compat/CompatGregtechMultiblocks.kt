@@ -402,7 +402,7 @@ object CompatGregtechMultiblocks {
         /** Fuels for GTCEu combustion engines and the Star Technology modular combustion frame. */
         enum class Fuel(@JvmField val displayName: String, fluid: String, @JvmField val energyPerMb: Double) {
             CETANE_DIESEL("Cetane Diesel", "cetane_boosted_diesel", 720.0), DIESEL("Diesel", "diesel", 480.0), HIGH_OCTANE_GASOLINE("High Octane Gas", "high_octane_gasoline", 3200.0), GASOLINE("Gasoline", "gasoline", 1600.0), BIO_DIESEL("Bio Diesel", "bio_diesel", 256.0), ROCKET_FUEL("Rocket Fuel", "rocket_fuel", 5120.0), RP_1("RP-1", "rp_1", 7680.0), MONOMETHYLHYDRAZINE("Monomethylhydrazine", "monomethylhydrazine", 12800.0), SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel", "sorbitol_hypergolic_fuel", 20480.0);
-            @JvmField val fluidId: ResourceLocation = id("gtceu:$fluid")!!
+            val fluidId: ResourceLocation = id("gtceu:$fluid")!!
 
             companion object {
                 fun fromIdOrDefault(id: String, moduleType: ModuleType) = entries.firstOrNull { it.fluidId.toString().equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) || it.displayName.equals(id, ignoreCase = true) } ?: moduleType.defaultFuel

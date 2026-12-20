@@ -21,7 +21,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
 object CompatGregtechPower {
-    @JvmStatic fun getEnergyType(node: CoreModelNode?): Energy {
+    fun getEnergyType(node: CoreModelNode?): Energy {
         if (node == null) return Energy.ELECTRIC_EU
         if (Boilers.isBoilerRecipe(node)) return Energy.HEAT_OR_SELF
         return if (node.baseEUt <= 0.0 && !node.isGenerator) Energy.NONE else Energy.ELECTRIC_EU
@@ -414,9 +414,9 @@ object CompatGregtechPower {
             addAll(LIQUID_BOILER_MACHINES)
         }
 
-        @JvmStatic fun isBoilerCategory(catId: ResourceLocation?) = catId in BOILER_CATEGORIES
-        @JvmStatic fun isLargeBoilerCategory(catId: ResourceLocation?) = catId in LARGE_BOILER_CATEGORIES
-        @JvmStatic fun isBoilerRecipe(node: CoreModelNode?) = node != null && (isBoilerCategory(node.recipeCategoryId) || node.machineIcon in BOILER_MACHINES)
+        fun isBoilerCategory(catId: ResourceLocation?) = catId in BOILER_CATEGORIES
+        fun isLargeBoilerCategory(catId: ResourceLocation?) = catId in LARGE_BOILER_CATEGORIES
+        fun isBoilerRecipe(node: CoreModelNode?) = node != null && (isBoilerCategory(node.recipeCategoryId) || node.machineIcon in BOILER_MACHINES)
         fun isLargeBoilerRecipe(node: CoreModelNode) = isLargeBoilerCategory(node.recipeCategoryId) || node.machineIcon in LARGE_BOILER_MACHINES
 
         /** A boiler burning a fluid other than water; with no such fluid, any item input makes it a solid boiler. */

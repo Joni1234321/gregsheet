@@ -115,20 +115,20 @@ class CoreCatalogCapabilities {
     fun add(c: Capability) { capabilities[c.categoryId!!] = c }
 
     /** Collects what is known about one category while baking; the adapters fill in the public fields. */
-    class CategoryBuilder(@JvmField val categoryId: ResourceLocation?) {
-        @JvmField val workstations = ArrayList<ResourceLocation>()
-        @JvmField var defaultWorkstation: ResourceLocation? = null
-        @JvmField var hasSingleblockOption = Toggle.OFF
-        @JvmField var hasMultiblockOption = Toggle.OFF
-        @JvmField var canUseCoils = Toggle.OFF
-        @JvmField var isTurbine = Toggle.OFF
-        @JvmField var isThermal = if (isThermalNamespace(categoryId)) Toggle.ON else Toggle.OFF
-        @JvmField var hasLowPressureSteamOption = Toggle.OFF
-        @JvmField var hasHighPressureSteamOption = Toggle.OFF
-        @JvmField var lowPressureWorkstation: ResourceLocation? = null
-        @JvmField var highPressureWorkstation: ResourceLocation? = null
-        @JvmField var turbineBaseTier: CoreModelTypes.Voltage? = null
-        @JvmField var turbineBaseProduction = 0.0
+    class CategoryBuilder(val categoryId: ResourceLocation?) {
+        val workstations = ArrayList<ResourceLocation>()
+        var defaultWorkstation: ResourceLocation? = null
+        var hasSingleblockOption = Toggle.OFF
+        var hasMultiblockOption = Toggle.OFF
+        var canUseCoils = Toggle.OFF
+        var isTurbine = Toggle.OFF
+        var isThermal = if (isThermalNamespace(categoryId)) Toggle.ON else Toggle.OFF
+        var hasLowPressureSteamOption = Toggle.OFF
+        var hasHighPressureSteamOption = Toggle.OFF
+        var lowPressureWorkstation: ResourceLocation? = null
+        var highPressureWorkstation: ResourceLocation? = null
+        var turbineBaseTier: CoreModelTypes.Voltage? = null
+        var turbineBaseProduction = 0.0
 
         /** A machine named like the category goes first and becomes the default. */
         fun addWorkstation(ws: ResourceLocation?, isMb: Toggle) {
@@ -203,7 +203,7 @@ class CoreCatalogCapabilities {
         fun supportsSteamMode() = hasLowPressureSteamOption == Toggle.ON || hasHighPressureSteamOption == Toggle.ON
 
         companion object {
-            @JvmField val DEFAULT = Capability(null, emptyList(), null, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, null, 0.0)
+            val DEFAULT = Capability(null, emptyList(), null, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, null, 0.0)
         }
     }
 

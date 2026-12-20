@@ -420,7 +420,7 @@ class CoreModelGraph {
     }
 
     companion object {
-        @JvmStatic fun sharedGroups(from: Collection<CoreModelNode>): Map<String, List<CoreModelNode>> {
+        fun sharedGroups(from: Collection<CoreModelNode>): Map<String, List<CoreModelNode>> {
             val groups = LinkedHashMap<String, MutableList<CoreModelNode>>()
             for (n in from) {
                 val group = n.properties.get(CoreModelProps.SHARED_GROUP)

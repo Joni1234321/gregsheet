@@ -111,20 +111,20 @@ class CompatCreate : Compat.KineticAdapter() {
             return HeaterAddon(if (superheated == Toggle.ON) "create:blaze_burner_superheated" else "create:blaze_burner_heated", "gui.gtcalcboard.addon.$key", "gui.gtcalcboard.addon.${key}_desc", ITEM_BLAZE_BURNER, if (superheated == Toggle.ON) 2 else 1)
         }
 
-        @JvmStatic fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? = Recipes.createKineticGeneratorNode(stack) ?: CompatNewAge.Recipes.createKineticGeneratorNode(stack) ?: stack?.takeIf { !it.isEmpty }?.let { Diesel.Recipes.createKineticGeneratorNode(keyOf(it.item), it.hoverName.string) }
+        fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? = Recipes.createKineticGeneratorNode(stack) ?: CompatNewAge.Recipes.createKineticGeneratorNode(stack) ?: stack?.takeIf { !it.isEmpty }?.let { Diesel.Recipes.createKineticGeneratorNode(keyOf(it.item), it.hoverName.string) }
     }
 
     /** Create's saved node settings: RPM, steam boiler and windmill. The key names are saved in boards. */
     object Properties {
-        @JvmField val KINETIC_RPM: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("kinetic_rpm", 32))
-        @JvmField val BASE_GENERATOR_RPM: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("base_generator_rpm", 0))
-        @JvmField val BOILER_SIZE_BLOCKS: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_size_blocks", 72))
-        @JvmField val BOILER_HEAT_LEVEL: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_heat_level", 0))
-        @JvmField val BOILER_WATER_MB_TICK: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_water_mbt", 180))
-        @JvmField val BOILER_LEVEL: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_level", 0))
-        @JvmField val BOILER_WATER_MODE: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("create_boiler_water_mode", Toggle.ON))
-        @JvmField val IS_CREATE_BOILER: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("is_create_boiler", Toggle.OFF))
-        @JvmField val WINDMILL_SAILS: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("windmill_sails", 8))
+        val KINETIC_RPM: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("kinetic_rpm", 32))
+        val BASE_GENERATOR_RPM: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("base_generator_rpm", 0))
+        val BOILER_SIZE_BLOCKS: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_size_blocks", 72))
+        val BOILER_HEAT_LEVEL: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_heat_level", 0))
+        val BOILER_WATER_MB_TICK: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_water_mbt", 180))
+        val BOILER_LEVEL: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_level", 0))
+        val BOILER_WATER_MODE: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("create_boiler_water_mode", Toggle.ON))
+        val IS_CREATE_BOILER: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("is_create_boiler", Toggle.OFF))
+        val WINDMILL_SAILS: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("windmill_sails", 8))
         enum class BoilerBottleneck { NONE, SIZE, WATER, HEAT, INACTIVE }
         /** Loading the class registers the keys. */
         fun init() {}
@@ -214,8 +214,8 @@ class CompatCreate : Compat.KineticAdapter() {
     /** The calculator's own search categories for kinetic sources, engines, motors and alternators. */
     enum class Kinetic(path: String) {
         SOURCE("kinetic_source"), FUEL_ENGINE("fuel_kinetic_engine"), MOTOR("electric_motor"), ALTERNATOR("kinetic_alternator");
-        @JvmField val langKey = "category.gtcalcboard.$path"
-        @JvmField val categoryId = id("gtcalcboard:$path")
+        val langKey = "category.gtcalcboard.$path"
+        val categoryId = id("gtcalcboard:$path")
     }
 
     /** A blaze burner heating a Create steam boiler. */
@@ -324,7 +324,7 @@ class CompatCreate : Compat.KineticAdapter() {
             spec(100, 128.0, "milling", "vibrating", "centrifugation")
         }
 
-        @JvmStatic fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
+        fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
             val catId = (if (ModCompat.isEmiLoaded()) Compat.EmiCategory.of(emiRecipe) else null) ?: return false
             if (!ModCompat.isCreateFamilyNamespace(catId.namespace)) return false
             if ("create_new_age" == catId.namespace) return false // New Age has its own adapter

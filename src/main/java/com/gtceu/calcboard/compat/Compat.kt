@@ -39,13 +39,13 @@ object Compat {
         val OTHER_GENERATOR_CATEGORIES = setOf(id("thermal:stirling_fuel"), id("thermal:compression_fuel"), id("thermal:magmatic_fuel"), id("thermal:numismatic_fuel"), id("thermal:lapidary_fuel"), id("thermal:disenchantment_fuel"), id("thermal:gourmand_fuel"), id("createdieselgenerators:diesel_engine"), id("createdieselgenerators:large_diesel_engine"), id("create_new_age:generator_coil"), id("create_new_age:motor"), id("gtcalcboard:kinetic_generation"))
         val KINETIC_SEARCH_IDS = setOf(id("create:stress_units"), id("create:cogwheel"), id("create:large_cogwheel"), id("create:shaft"))
 
-        @JvmStatic fun isGeneratorOrBoilerCategory(categoryId: ResourceLocation?): Boolean {
+        fun isGeneratorOrBoilerCategory(categoryId: ResourceLocation?): Boolean {
             if (CompatGregtechPower.Boilers.isBoilerCategory(categoryId)) return true
             if (categoryId == null) return false
             return OTHER_GENERATOR_CATEGORIES.contains(categoryId) || listOf("generator", "turbine", "dynamo").any { categoryId.path.endsWith("_$it") || categoryId.path == it }
         }
 
-        @JvmStatic fun isKineticUnitOrGear(id: ResourceLocation?) = id != null && KINETIC_SEARCH_IDS.contains(id)
+        fun isKineticUnitOrGear(id: ResourceLocation?) = id != null && KINETIC_SEARCH_IDS.contains(id)
     }
 
     /** Fallback adapter for vanilla Minecraft and mods without their own adapter. */

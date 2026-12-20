@@ -22,23 +22,23 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     @JvmField var durationMultiplier = 1.0
     @JvmField var eutMultiplier = 1.0
     @JvmField var parallelMultiplier = 1
-    @JvmField var powerConstant = Toggle.OFF
-    @JvmField var upgradeTierKit = Toggle.OFF
-    @JvmField var magneticForce = 0
+    var powerConstant = Toggle.OFF
+    var upgradeTierKit = Toggle.OFF
+    var magneticForce = 0
     @JvmField var discoverySource: String? = null
     @Transient var cachedResolvedName: String? = null
     @Transient var cachedResolvedDescription: String? = null
     // Coil bonuses for the machines that use them
     @JvmField var coilTemperature = 1800
-    @JvmField var pyrolyseSpeedPercent = 100
-    @JvmField var crackingEnergyPercent = 100
-    @JvmField var chemicalSpeedPercent = 100
-    @JvmField var chemicalEnergyPercent = 100
-    @JvmField var smelterParallel = 16
+    var pyrolyseSpeedPercent = 100
+    var crackingEnergyPercent = 100
+    var chemicalSpeedPercent = 100
+    var chemicalEnergyPercent = 100
+    var smelterParallel = 16
     // Turbine rotor
-    @JvmField var rotorEfficiency = 100
-    @JvmField var rotorPower = 100
-    @JvmField var rotorMaxEUt = 1600.0
+    var rotorEfficiency = 100
+    var rotorPower = 100
+    var rotorMaxEUt = 1600.0
     @JvmField var reflectorTier = 0
 
     /** The set mod id, else the namespace of the addon id. */
@@ -157,10 +157,10 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
 
         companion object {
             val REGISTRY: MutableMap<String, Category> = ConcurrentHashMap()
-            @JvmField val PARALLEL = register("parallel", "Parallel Hatches", "gui.gtcalcboard.addon_cat.parallel", 100)
+            val PARALLEL = register("parallel", "Parallel Hatches", "gui.gtcalcboard.addon_cat.parallel", 100)
             @JvmField val ENERGY_HATCH = register("energy_hatch", "Energy Hatches", "gui.gtcalcboard.addon_cat.energy_hatch", 98)
             @JvmField val HATCH_BUS = register("hatch_bus", "Hatches & Buses", "gui.gtcalcboard.addon_cat.hatch_bus", 96)
-            @JvmField val MAINTENANCE = register("maintenance", "Maintenance & Hatches", "gui.gtcalcboard.addon_cat.maintenance", 95)
+            val MAINTENANCE = register("maintenance", "Maintenance & Hatches", "gui.gtcalcboard.addon_cat.maintenance", 95)
             @JvmField val COIL = register("coil", "Heating Coils", "gui.gtcalcboard.addon_cat.coil", 90)
             @JvmField val HEATER = register("heater", "Heaters & Burners", "gui.gtcalcboard.addon_cat.heater", 85)
             @JvmField val ROTOR = register("rotor", "Turbine Rotors", "gui.gtcalcboard.addon_cat.rotor", 80)
@@ -174,14 +174,14 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             @JvmField val MANUAL_OVERRIDE = register("manual_override", "Recipe Override", "gui.gtcalcboard.addon_cat.manual_override", 5)
             @JvmField val CUSTOM = register("custom", "Custom Modifiers", "gui.gtcalcboard.addon_cat.custom", 0)
 
-            @JvmStatic @Synchronized fun register(id: String, englishName: String, translatableKey: String, priority: Int): Category {
+            @Synchronized fun register(id: String, englishName: String, translatableKey: String, priority: Int): Category {
                 val cat = Category(id.lowercase(), englishName, translatableKey, priority)
                 REGISTRY[cat.id] = cat
                 return cat
             }
 
-            @JvmStatic fun get(id: String): Category = REGISTRY.getOrDefault(id.lowercase(), CUSTOM)
-            @JvmStatic fun values(): Collection<Category> = Collections.unmodifiableList(ArrayList(REGISTRY.values).apply { sortWith { a, b -> Integer.compare(b.priority, a.priority) } })
+            fun get(id: String): Category = REGISTRY.getOrDefault(id.lowercase(), CUSTOM)
+            fun values(): Collection<Category> = Collections.unmodifiableList(ArrayList(REGISTRY.values).apply { sortWith { a, b -> Integer.compare(b.priority, a.priority) } })
         }
     }
 
@@ -189,7 +189,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     object Factories {
         fun interface AddonFactory { fun create(id: String, name: String, description: String, icon: ResourceLocation?, tag: CompoundTag): CoreCatalogAddon? }
         val FACTORIES: MutableMap<Category, AddonFactory> = ConcurrentHashMap()
-        @JvmStatic fun register(category: Category, factory: AddonFactory) { FACTORIES[category] = factory }
+        fun register(category: Category, factory: AddonFactory) { FACTORIES[category] = factory }
 
         /** @return null when there is no factory or it fails */
         @JvmStatic fun create(category: Category, id: String, name: String, description: String, icon: ResourceLocation?, tag: CompoundTag): CoreCatalogAddon? {

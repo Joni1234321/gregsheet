@@ -64,8 +64,8 @@ object CoreModelNodeLogic {
         fun getCombinedDurationMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).fold(1.0) { a, b -> a * b.durationMultiplier }
         fun getCombinedEutMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).fold(1.0) { a, b -> a * b.eutMultiplier }
         fun getCombinedParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).fold(1) { a, b -> a * b.parallelMultiplier }
-        @JvmStatic fun getPowerConsumingParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).filter { it.powerConstant == Toggle.OFF }.fold(1) { a, b -> a * b.parallelMultiplier }
-        @JvmStatic fun getPowerConstantParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).filter { it.powerConstant == Toggle.ON && it.parallelMultiplier > 1 }.fold(1) { a, b -> a * b.parallelMultiplier }
+        fun getPowerConsumingParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).filter { it.powerConstant == Toggle.OFF }.fold(1) { a, b -> a * b.parallelMultiplier }
+        fun getPowerConstantParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).filter { it.powerConstant == Toggle.ON && it.parallelMultiplier > 1 }.fold(1) { a, b -> a * b.parallelMultiplier }
         fun hasPowerConstantAddon(addons: List<CoreCatalogAddon>) = addons.any { it.powerConstant == Toggle.ON }
     }
 
@@ -294,7 +294,7 @@ object CoreModelNodeLogic {
             return node.role.singleMachinePower * node.machineCount
         }
 
-        @JvmStatic fun computeCompoundCycleDurationTicks(node: CoreModelNode): Double {
+        fun computeCompoundCycleDurationTicks(node: CoreModelNode): Double {
             val stepTicks = node.overclockResult.durationTicks
             if (!node.isCompoundNode) return stepTicks
             val graph = node.parentGraph
@@ -320,8 +320,8 @@ object CoreModelNodeLogic {
 
     /** Which inner slots each Slot of a module (sub-page) stands for. */
     class PortOrigins {
-        @JvmField val inputOrigins: MutableList<List<PortOrigin>> = ArrayList()
-        @JvmField val outputOrigins: MutableList<List<PortOrigin>> = ArrayList()
+        val inputOrigins: MutableList<List<PortOrigin>> = ArrayList()
+        val outputOrigins: MutableList<List<PortOrigin>> = ArrayList()
 
         fun clear() {
             inputOrigins.clear()
