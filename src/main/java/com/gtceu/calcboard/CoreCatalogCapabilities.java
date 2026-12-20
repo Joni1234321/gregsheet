@@ -49,7 +49,7 @@ public class CoreCatalogCapabilities {
 
     /** Works out, for every recipe category, which machines can run it and what options they have. */
     public synchronized void bake(Object emiRecipeManager) {
-        CalcBoard.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Starting pre-baking capability matrix...");
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Starting pre-baking capability matrix...");
         CoreCatalogMultiblocks.reinitialize(emiRecipeManager);
         Map<ResourceLocation, CategoryBuilder> builders = new HashMap<>();
         currentBuilders = builders;
@@ -64,7 +64,7 @@ public class CoreCatalogCapabilities {
         }));
         for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
             try { adapter.enrichCapabilities(this, emiRecipeManager); } catch (Exception e) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] [CoreCatalogCapabilities] Adapter '{}' enrichCapabilities failed: {}", adapter.getModId(), e.getMessage());
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogCapabilities] Adapter '{}' enrichCapabilities failed: {}", adapter.getModId(), e.getMessage());
             }
         }
         for (ResourceLocation catId : CoreCatalogMultiblocks.getAllCoilCategories()) {
@@ -85,13 +85,13 @@ public class CoreCatalogCapabilities {
         builders.forEach((id, b) -> newMap.put(id, b.build()));
         currentBuilders = null;
         if (newMap.isEmpty()) {
-            CalcBoard.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Pre-baking deferred: recipe list not yet available.");
+            CalcBoardMod.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Pre-baking deferred: recipe list not yet available.");
             return;
         }
         capabilities.clear();
         capabilities.putAll(newMap);
         baked = true;
-        CalcBoard.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Pre-baking completed successfully. Total baked categories: {}", capabilities.size());
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [CoreCatalogCapabilities] Pre-baking completed successfully. Total baked categories: {}", capabilities.size());
     }
 
     private static boolean isThermalNamespace(ResourceLocation id) {

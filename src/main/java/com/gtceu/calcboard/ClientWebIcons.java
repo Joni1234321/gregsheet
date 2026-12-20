@@ -196,7 +196,7 @@ public final class ClientWebIcons {
                 processed++;
                 NativeImage image = req.fluid() ? Renderer.renderFluidImageDirect(mc, req.id(), req.tint()) : Renderer.renderItemImageDirect(mc, req.id(), null);
                 if (image == null) {
-                    CalcBoard.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", key);
+                    CalcBoardMod.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", key);
                     failedKeys.add(key);
                     continue;
                 }
@@ -238,23 +238,23 @@ public final class ClientWebIcons {
             CompletableFuture<byte[]> future = new CompletableFuture<>();
             mc.execute(() -> {
                 try { future.complete(render.apply(mc)); } catch (Throwable t) {
-                    CalcBoard.LOGGER.error("[IconRenderer] mc.execute failed for " + what, t);
+                    CalcBoardMod.LOGGER.error("[IconRenderer] mc.execute failed for " + what, t);
                     future.complete(null);
                 }
             });
             try { return future.get(5000, TimeUnit.MILLISECONDS); } catch (Throwable t) {
-                CalcBoard.LOGGER.error("[IconRenderer] future.get timed out or failed for " + what, t);
+                CalcBoardMod.LOGGER.error("[IconRenderer] future.get timed out or failed for " + what, t);
                 return null;
             }
         }
 
         private static byte[] toPng(NativeImage image, String what) {
             if (image == null) {
-                CalcBoard.LOGGER.warn("[IconRenderer] image is null for " + what);
+                CalcBoardMod.LOGGER.warn("[IconRenderer] image is null for " + what);
                 return null;
             }
             try (image) { return image.asByteArray(); } catch (Throwable t) {
-                CalcBoard.LOGGER.error("[IconRenderer] image.asByteArray failed for " + what, t);
+                CalcBoardMod.LOGGER.error("[IconRenderer] image.asByteArray failed for " + what, t);
                 return null;
             }
         }
@@ -278,7 +278,7 @@ public final class ClientWebIcons {
             try {
                 ItemStack stack = resolveItemStack(itemId, nbt);
                 if (stack == null || stack.isEmpty()) {
-                    CalcBoard.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: " + itemId);
+                    CalcBoardMod.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: " + itemId);
                     return null;
                 }
                 return renderOffscreen(mc, "item: " + itemId, true, g -> {
@@ -286,7 +286,7 @@ public final class ClientWebIcons {
                     return true;
                 });
             } catch (Throwable t) {
-                CalcBoard.LOGGER.error("[IconRenderer] renderItemImageDirect exception for: " + itemId, t);
+                CalcBoardMod.LOGGER.error("[IconRenderer] renderItemImageDirect exception for: " + itemId, t);
                 return null;
             }
         }
@@ -344,7 +344,7 @@ public final class ClientWebIcons {
                 graphics.flush();
                 return drawn ? net.minecraft.client.Screenshot.takeScreenshot(target) : null;
             } catch (Throwable t) {
-                CalcBoard.LOGGER.error("Renderer failed to render " + what, t);
+                CalcBoardMod.LOGGER.error("Renderer failed to render " + what, t);
                 return null;
             } finally {
                 try { if (graphics != null) graphics.flush(); } finally {

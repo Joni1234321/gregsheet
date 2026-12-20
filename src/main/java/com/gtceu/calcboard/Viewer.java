@@ -31,7 +31,7 @@ public final class Viewer {
 
     private static void load(List<Adapter> list, String className) {
         try { list.add((Adapter) Class.forName(className).getConstructor().newInstance()); } catch (Throwable t) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to instantiate {}: {}", className, t.getMessage());
+            CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to instantiate {}: {}", className, t.getMessage());
         }
     }
 

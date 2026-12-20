@@ -10,7 +10,7 @@ public class ViewerEmiMenu extends AbstractContainerMenu {
     @Override public boolean stillValid(Player player) { return true; }
 
     public static final class Types {
-        public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, CalcBoard.MOD_ID);
+        public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, CalcBoardMod.MOD_ID);
         public static final RegistryObject<MenuType<ViewerEmiMenu>> BOARD_MENU = MENUS.register("board_menu", () -> IForgeMenuType.create((windowId, inv, data) -> new ViewerEmiMenu(windowId, inv)));
     }
 }

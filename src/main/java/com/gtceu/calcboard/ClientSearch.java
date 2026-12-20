@@ -452,7 +452,7 @@ public class ClientSearch {
             }
             CoreModelRecipe.Fingerprint currentFingerprint = adapter.computeFingerprint();
             if (GLOBAL_CACHED && CACHED_FINGERPRINT.matches(currentFingerprint)) {
-                CalcBoard.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.", currentFingerprint.recipeCount(), viewer);
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.", currentFingerprint.recipeCount(), viewer);
                 dispatchCompletedCallbacks();
                 return;
             }
@@ -492,10 +492,10 @@ public class ClientSearch {
                     try { CoreCatalogCapabilities.INSTANCE.bake(null); } catch (Throwable ignored) {}
                     CACHING_PROGRESS = progress(4, "Completed");
                     long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
-                    CalcBoard.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size(), viewer, elapsedMs);
+                    CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size(), viewer, elapsedMs);
                     try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs)); } catch (Throwable ignored) {}
                     dispatchCompletedCallbacks();
-                } catch (Throwable t) { CalcBoard.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t); } finally { IS_CACHING = false; }
+                } catch (Throwable t) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t); } finally { IS_CACHING = false; }
             }, INDEX_EXECUTOR);
         }
     }

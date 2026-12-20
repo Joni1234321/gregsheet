@@ -186,7 +186,7 @@ public class CoreCatalogMultiblocks {
                 CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockControllers(MULTIBLOCK_RECIPE_CONTROLLERS::add));
                 for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
                     try { adapter.scanMultiblocks(rmObj); } catch (Throwable t) {
-                        CalcBoard.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.getModId(), t.getMessage());
+                        CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.getModId(), t.getMessage());
                     }
                 }
             } finally {

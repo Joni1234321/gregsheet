@@ -83,13 +83,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftBalance) {
         this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, canvasX, canvasY, shiftBalance);
-        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput);
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput);
         showAt(canvasX, canvasY);
     }
 
     public void openAt(double canvasX, double canvasY) {
         this.contextualWireTarget = null;
-        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened at canvas pos ({}, {}).", canvasX, canvasY);
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened at canvas pos ({}, {}).", canvasX, canvasY);
         showAt(canvasX, canvasY);
     }
 
@@ -227,7 +227,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             spawnY = center[1];
         }
         List<CoreModelNode> nodes = Viewer.placeRecipe(sr.recipe(), spawnX, spawnY);
-        if (nodes.isEmpty()) { CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); }
+        if (nodes.isEmpty()) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); }
         else if (target != null) {
             Spawner.linkContextualWire(parent, target, target.sourceIsInput() ? nodes.get(nodes.size() - 1) : nodes.get(0));
             contextualWireTarget = null;

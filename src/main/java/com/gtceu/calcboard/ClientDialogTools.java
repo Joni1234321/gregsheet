@@ -198,10 +198,10 @@ public final class ClientDialogTools {
         /** Turns the local web dashboard on and off. */
         private void drawWeb(Kit k, int x, int y, int w) {
             k.text(tr("web_server_section"), x, y, Theme.MUTED);
-            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get(), () -> {
-                boolean wasEnabled = CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get();
-                CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled);
-                CalcBoard.Config.SPEC.save();
+            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get(), () -> {
+                boolean wasEnabled = CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get();
+                CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled);
+                CalcBoardMod.Config.SPEC.save();
                 if (wasEnabled) { ClientWeb.INSTANCE.stop(); }
                 else {
                     ClientWeb.INSTANCE.start();

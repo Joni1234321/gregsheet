@@ -91,10 +91,10 @@ public class ViewerJei implements IModPlugin {
                 }
                 sessionCls.getMethod("setCraftingMode", boolean.class).invoke(null, true);
                 try { Class.forName(PKG + "RecipeTreeFavorites").getMethod("refreshNow").invoke(null); } catch (Throwable ignored) {}
-                CalcBoard.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI++ Recipe Tree!", inputList.size());
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI++ Recipe Tree!", inputList.size());
                 return true;
             } catch (Throwable t) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to register Multiblock BOM into JEI++ Recipe Tree: {}", t.getMessage(), t);
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to register Multiblock BOM into JEI++ Recipe Tree: {}", t.getMessage(), t);
                 return false;
             }
         }
@@ -146,10 +146,10 @@ public class ViewerJei implements IModPlugin {
                     IBookmarkOverlay overlay = jeiRuntime.getBookmarkOverlay();
                     overlay.getClass().getMethod("showBookmarkPanel").invoke(overlay);
                 } catch (Throwable ignored) {}
-                CalcBoard.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI Unofficial group '{}'!", createdBookmarks.size(), groupTitle);
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI Unofficial group '{}'!", createdBookmarks.size(), groupTitle);
                 return true;
             } catch (Throwable t) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to register Multiblock BOM into JEI Unofficial: {}", t.getMessage(), t);
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to register Multiblock BOM into JEI Unofficial: {}", t.getMessage(), t);
                 return false;
             }
         }

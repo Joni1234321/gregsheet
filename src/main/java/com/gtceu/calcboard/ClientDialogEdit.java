@@ -350,7 +350,7 @@ public final class ClientDialogEdit {
                 outputs.sort(Map.Entry.<CoreModelRecipe.Stack, Double>comparingByValue().reversed());
                 return new Preview(outputs, false);
             } catch (RuntimeException e) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] Swap Ore preview failed for {}", choice.material(), e);
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] Swap Ore preview failed for {}", choice.material(), e);
                 return new Preview(List.of(), true);
             }
         }

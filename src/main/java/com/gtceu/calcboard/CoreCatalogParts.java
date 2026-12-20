@@ -261,7 +261,7 @@ public class CoreCatalogParts {
                 try {
                     for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
                         try { adapter.scanMultiblockStructures(); } catch (Throwable t) {
-                            CalcBoard.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.getModId(), t.getMessage());
+                            CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.getModId(), t.getMessage());
                         }
                     }
                     CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockStructures(def -> STRUCTURES.put(def.controllerId(), mergeStructureDefs(STRUCTURES.get(def.controllerId()), def))));

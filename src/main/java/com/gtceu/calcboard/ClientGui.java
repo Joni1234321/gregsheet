@@ -569,12 +569,12 @@ public final class ClientGui {
                 busy = false;
                 if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) { toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large"); }
                 else {
-                    CalcBoard.LOGGER.error("Invalid flow geometry during PNG capture", e);
+                    CalcBoardMod.LOGGER.error("Invalid flow geometry during PNG capture", e);
                     toast("gui.gtcalcboard.png.failed");
                 }
             } catch (Exception | OutOfMemoryError e) {
                 busy = false;
-                CalcBoard.LOGGER.error("Flow PNG capture failed", e);
+                CalcBoardMod.LOGGER.error("Flow PNG capture failed", e);
                 toast("gui.gtcalcboard.png.failed");
             }
         }
@@ -673,11 +673,11 @@ public final class ClientGui {
                     Files.createDirectories(directory);
                     Path file = Files.createTempFile(directory, "flow-", ".png");
                     Files.write(file, png);
-                    CalcBoard.LOGGER.warn("Image clipboard unavailable; saved flow to {}", file, e);
+                    CalcBoardMod.LOGGER.warn("Image clipboard unavailable; saved flow to {}", file, e);
                     notifyResult("gui.gtcalcboard.png.saved", file.toAbsolutePath().toString());
                 }
             } catch (Exception | OutOfMemoryError e) {
-                CalcBoard.LOGGER.error("Flow PNG encoding/copy failed", e);
+                CalcBoardMod.LOGGER.error("Flow PNG encoding/copy failed", e);
                 notifyResult("gui.gtcalcboard.png.failed");
             } finally { Minecraft.getInstance().execute(() -> busy = false); }
         }
@@ -759,7 +759,7 @@ public final class ClientGui {
                 try { preferredTimeUnit = CoreModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString()); } catch (Exception ignored) {}
                 try { preferredFluidUnitMode = CoreModelTypes.FluidUnit.valueOf(json.get("preferredFluidUnitMode").getAsString()); } catch (Exception ignored) {}
             } catch (Throwable t) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to load client preferences: {}", t.getMessage());
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to load client preferences: {}", t.getMessage());
             }
         }
 
@@ -770,7 +770,7 @@ public final class ClientGui {
             json.addProperty("preferredTimeUnit", preferredTimeUnit.name());
             json.addProperty("preferredFluidUnitMode", preferredFluidUnitMode.name());
             try (FileWriter writer = new FileWriter(preferencesFile(), StandardCharsets.UTF_8)) { GSON.toJson(json, writer); } catch (Throwable t) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.getMessage());
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.getMessage());
             }
         }
 
@@ -973,7 +973,7 @@ public final class ClientGui {
 
         private static int openWeb() {
             Minecraft mc = Minecraft.getInstance();
-            if (!CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
+            if (!CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
                 tell(mc, Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint")));
                 return 0;
             }

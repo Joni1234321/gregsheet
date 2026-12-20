@@ -21,12 +21,12 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.lwjgl.glfw.GLFW;
 import java.lang.reflect.Method;
 import java.util.*;
-@Mod(CalcBoard.MOD_ID)
-public class CalcBoard {
+@Mod(CalcBoardMod.MOD_ID)
+public class CalcBoardMod {
     public static final String MOD_ID = "gtcalcboard";
     public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
-    public CalcBoard(FMLJavaModLoadingContext context) {
+    public CalcBoardMod(FMLJavaModLoadingContext context) {
         // The mod is optional on both client and server.
         context.registerExtensionPoint(IExtensionPoint.DisplayTest.class, () -> new IExtensionPoint.DisplayTest(() -> IExtensionPoint.DisplayTest.IGNORESERVERONLY, (remoteVersion, isServer) -> true));
         ViewerEmiMenu.Types.MENUS.register(context.getModEventBus());

@@ -80,7 +80,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             var categoryLookup = recipeManager.createRecipeCategoryLookup();
             if (categoryLookup == null) return list;
             var categories = categoryLookup.get().toList();
-            CalcBoard.LOGGER.info("[GTCalcBoard] [JEI] Discovered {} recipe categories in JEI.", categories.size());
+            CalcBoardMod.LOGGER.info("[GTCalcBoard] [JEI] Discovered {} recipe categories in JEI.", categories.size());
             for (var category : categories) {
                 if (category == null || category.getRecipeType() == null) continue;
                 try {
@@ -91,10 +91,10 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
                         if (sr != null) list.add(sr);
                     }
                 } catch (Throwable t) {
-                    CalcBoard.LOGGER.warn("[GTCalcBoard] [JEI] Failed to collect recipes for category '{}': {}", category.getRecipeType().getUid(), t.getMessage());
+                    CalcBoardMod.LOGGER.warn("[GTCalcBoard] [JEI] Failed to collect recipes for category '{}': {}", category.getRecipeType().getUid(), t.getMessage());
                 }
             }
-        } catch (Throwable t) { CalcBoard.LOGGER.error("Failed to collect searchable recipes from JEI", t); }
+        } catch (Throwable t) { CalcBoardMod.LOGGER.error("Failed to collect searchable recipes from JEI", t); }
         return list;
     }
 

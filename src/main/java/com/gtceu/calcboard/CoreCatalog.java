@@ -337,7 +337,7 @@ public final class CoreCatalog {
             List<ItemStack> activeStacks = collectAllActiveItemStacks();
             for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(rawList, activeStacks); }
             List<CoreCatalogAddon> result = deduplicateAddons(rawList);
-            CalcBoard.LOGGER.info("[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.", result.size(), rawList.size(), activeStacks.size(), (System.nanoTime() - startNanos) / 1_000_000L);
+            CalcBoardMod.LOGGER.info("[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.", result.size(), rawList.size(), activeStacks.size(), (System.nanoTime() - startNanos) / 1_000_000L);
             return result;
         }
 
@@ -360,7 +360,7 @@ public final class CoreCatalog {
                 for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(extraAddons, activeStacks); }
             } finally { if (progressCallback != null) progressCallback.accept(1.0); }
             List<CoreCatalogAddon> result = deduplicateAddons(extraAddons);
-            CalcBoard.LOGGER.info("[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).", (System.nanoTime() - startNanos) / 1_000_000L, result.size(), extraAddons.size());
+            CalcBoardMod.LOGGER.info("[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).", (System.nanoTime() - startNanos) / 1_000_000L, result.size(), extraAddons.size());
             return result;
         }
 

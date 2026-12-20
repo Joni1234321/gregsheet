@@ -138,7 +138,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
         clearForeignWidgets();
         CompatGui.InventoryProfiles.ensureIntegrationHintInstalled();
-        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})", storage.pageManager.getActivePage() != null ? storage.pageManager.getActivePage().name : "Main", getGraph().getNodes().size(), getGraph().getConnections().size());
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})", storage.pageManager.getActivePage() != null ? storage.pageManager.getActivePage().name : "Main", getGraph().getNodes().size(), getGraph().getConnections().size());
     }
 
     @Override public void removed() {
@@ -445,7 +445,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void copyFlowAsPng() { ClientGui.PngExporter.request(this); }
 
     public void openWebDashboard() {
-        if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
+        if (CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
             ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.disabled_hint"));
             dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.WEB);
             return;
@@ -458,7 +458,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
         String url = daemon.getUrl();
         try { net.minecraft.Util.getPlatform().openUri(java.net.URI.create(url)); } catch (Throwable t) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to open system browser for web dashboard: {}", t.getMessage());
+            CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to open system browser for web dashboard: {}", t.getMessage());
         }
         try { Minecraft.getInstance().keyboardHandler.setClipboard(url); } catch (Throwable ignored) {}
         ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.web.opened", url));
@@ -681,7 +681,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         storage.setSummaryOverlayCollapsed(dock.isFolded());
         storage.setDockTab(dock.tab().name());
         storage.saveToFile(storage.getDefaultSaveFile(), this.panX, this.panY, this.zoom);
-        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.");
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.");
         ClientWeb.SyncBus.publishCurrentBoard();
         if (this.previousScreen != null && this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isAlive()) {
             Screen prev = this.previousScreen;

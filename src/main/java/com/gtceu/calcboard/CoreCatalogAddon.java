@@ -427,7 +427,7 @@ public class CoreCatalogAddon {
                 isExhaustiveScanComplete = true;
                 exhaustiveProgress = 1.0;
                 catalogVersion++;
-                CalcBoard.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size());
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size());
                 try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size())); } catch (Throwable ignored) {}
             }).exceptionally(ex -> {
                 isExhaustiveScanRunning = false;

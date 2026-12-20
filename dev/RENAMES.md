@@ -6,7 +6,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 
 | Old (under `com/gtceu/calcboard/`) | New |
 |---|---|
-| `GregTechCalcBoard` | `CalcBoard` |
+| `GregTechCalcBoard` | `CalcBoardMod` |
 | `api/bom/BOMDisplayNameResolver` | `CoreCatalogParts.Names` |
 | `api/bom/BOMHatchTierMode` | `CoreCatalogParts.HatchTierMode` |
 | `api/bom/MultiblockBOMCalculator` | `CoreCatalogParts` |
@@ -197,8 +197,8 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/ClientLevelHelper` | `ClientSearch.LevelRecipes` |
 | `client/ClientSaveHelper` | `ClientGui.Saves` |
 | `client/command/CalcBoardClientCommands` | `ClientGui.ChatCommands` |
-| `client/event/ClientForgeEvents` | `CalcBoard.Events` |
-| `client/event/ClientModBusEvents` | `CalcBoard.Setup` |
+| `client/event/ClientForgeEvents` | `CalcBoardMod.Events` |
+| `client/event/ClientModBusEvents` | `CalcBoardMod.Setup` |
 | `client/gui/BoardHotkeyHandler` | `ClientGuiHotkeys` |
 | `client/gui/BoardInputRouter` | `ClientGuiScreen.InputRouter` |
 | `client/gui/BoardNavigationHandler` | `ClientGuiScreen.Navigation` |
@@ -423,7 +423,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/widget/SelectionFloatingToolbarWidget` | `ClientGuiWidgets.SelectionBar` |
 | `client/gui/widget/SummaryOverlay` | `ClientGuiSummary` |
 | `client/gui/widget/ToolbarWidget` | `ClientGuiToolbar` |
-| `client/key/KeyBindings` | `CalcBoard.Keys` |
+| `client/key/KeyBindings` | `CalcBoardMod.Keys` |
 | `client/storage/ClientPreferenceManager` | `ClientPrefs` |
 | `client/util/ClientSafetyHelper` | `ClientGui.Safety` |
 | `client/web/BoardEdits` | `ClientWeb.Edits` |
@@ -526,7 +526,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `compat/thermal/addon/ThermalAugmentAddon` | `CompatThermal.AugmentAddon` |
 | `compat/thermal/helper/ThermalAugmentHelper` | `CompatThermal.Augments` |
 | `compat/vanilla/VanillaModAdapter` | `Compat.Vanilla` |
-| `config/CalcBoardClientConfig` | `CalcBoard.Config` |
+| `config/CalcBoardClientConfig` | `CalcBoardMod.Config` |
 | `integration/ae2/evaluator/Ae2CraftingPlanEvaluator` | `CompatAe2.PlanEvaluator` |
 | `integration/ae2/evaluator/PageDurationEvaluator` | `CompatAe2.PageDuration` |
 | `integration/ae2/generator/Ae2PatternPageGenerator` | `CompatAe2.PageGenerator` |

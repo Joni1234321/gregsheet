@@ -103,10 +103,10 @@ public final class CompatGui {
                 Path target = Files.createDirectories(ipnDir.resolve("integrationHints")).resolve("gtcalcboard.json");
                 if (!Files.exists(target) || !HINT_JSON.trim().equals(Files.readString(target).trim())) {
                     Files.writeString(target, HINT_JSON);
-                    CalcBoard.LOGGER.info("[GTCalcBoard] Installed IPN integration hint at: {}", target);
+                    CalcBoardMod.LOGGER.info("[GTCalcBoard] Installed IPN integration hint at: {}", target);
                 }
             } catch (Throwable t) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to write IPN integration hint: {}", t.getMessage());
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to write IPN integration hint: {}", t.getMessage());
             }
         }
     }

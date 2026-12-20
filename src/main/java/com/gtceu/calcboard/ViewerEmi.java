@@ -151,18 +151,18 @@ public class ViewerEmi implements EmiPlugin {
                         return;
                     }
                     if (isEmiRecipeBakingComplete()) {
-                        CalcBoard.LOGGER.info("[GTCalcBoard] [Lifecycle] EMI recipe baking verified complete. Dispatching deferred indexing actions ({} tasks)...", PENDING_ACTIONS.size());
+                        CalcBoardMod.LOGGER.info("[GTCalcBoard] [Lifecycle] EMI recipe baking verified complete. Dispatching deferred indexing actions ({} tasks)...", PENDING_ACTIONS.size());
                         List<Runnable> actions = new ArrayList<>(PENDING_ACTIONS);
                         reset();
                         for (Runnable act : actions) {
                             CompletableFuture.runAsync(() -> {
-                                try { act.run(); } catch (Throwable t) { CalcBoard.LOGGER.error("[GTCalcBoard] [Lifecycle] Error executing post-EMI action: ", t); }
+                                try { act.run(); } catch (Throwable t) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [Lifecycle] Error executing post-EMI action: ", t); }
                             }, Util.backgroundExecutor());
                         }
                         return;
                     }
                     if (attempts.incrementAndGet() >= 240) {
-                        CalcBoard.LOGGER.warn("[GTCalcBoard] [Lifecycle] EMI recipe baking wait timed out (60s). Discarding {} pending actions.", PENDING_ACTIONS.size());
+                        CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Lifecycle] EMI recipe baking wait timed out (60s). Discarding {} pending actions.", PENDING_ACTIONS.size());
                         reset();
                     }
                 } catch (Throwable t) { reset(); }

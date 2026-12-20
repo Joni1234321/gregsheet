@@ -27,12 +27,12 @@ public final class CompatGregtechMultiblocks {
                     for (Object def : iterable) {
                         if (def == null) continue;
                         try { processScannedMachineDefinition(def); } catch (Throwable t) {
-                            CalcBoard.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.getMessage());
+                            CalcBoardMod.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.getMessage());
                         }
                     }
                 }
             } catch (Throwable t) {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] [Scanner] GTCEu Registry scan failed: {}", t.getMessage());
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Scanner] GTCEu Registry scan failed: {}", t.getMessage());
             }
             if (CoreUtil.ModCompat.isEmiLoaded()) EmiGTCEuScanner.scan(emiRecipeManager);
         }

@@ -19,7 +19,7 @@ public final class ClientGuiHotkeys {
         for (ClientGuiCard w : screen.nodeWidgets) {
             if (w.isAnyEditorActive()) { w.keyPressed(keyCode, scanCode, modifiers); return true; }
         }
-        if (CalcBoard.Keys.OPEN_BOARD.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode)) && screen.getActiveFocusedWidget() == null) {
+        if (CalcBoardMod.Keys.OPEN_BOARD.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode)) && screen.getActiveFocusedWidget() == null) {
             screen.onClose();
             return true;
         }

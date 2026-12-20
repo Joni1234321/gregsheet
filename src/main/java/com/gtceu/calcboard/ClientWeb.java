@@ -34,8 +34,8 @@ public final class ClientWeb {
 
     public synchronized void start() {
         int port = 8080;
-        try { if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) return; } catch (Throwable ignored) {}
-        try { if (CalcBoard.Config.LOCAL_WEB_SERVER_PORT != null) port = CalcBoard.Config.LOCAL_WEB_SERVER_PORT.get(); } catch (Throwable ignored) {}
+        try { if (CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) return; } catch (Throwable ignored) {}
+        try { if (CalcBoardMod.Config.LOCAL_WEB_SERVER_PORT != null) port = CalcBoardMod.Config.LOCAL_WEB_SERVER_PORT.get(); } catch (Throwable ignored) {}
         start(port);
     }
 
@@ -48,7 +48,7 @@ public final class ClientWeb {
             } catch (IOException ignored) {}
         }
         if (server == null) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to bind local web server on ports {}-{}", preferredPort, preferredPort + 9);
+            CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to bind local web server on ports {}-{}", preferredPort, preferredPort + 9);
             return false;
         }
         executor = Executors.newCachedThreadPool(runnable -> {
@@ -83,7 +83,7 @@ public final class ClientWeb {
         server.createContext("/api/edit", ex -> { if (checkRequest(ex, "POST")) handleEdit(ex); });
         server.start();
         running = true;
-        CalcBoard.LOGGER.info("[GTCalcBoard] Local Web Server started at http://127.0.0.1:{}/", boundPort);
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] Local Web Server started at http://127.0.0.1:{}/", boundPort);
         return true;
     }
 
@@ -100,7 +100,7 @@ public final class ClientWeb {
             executor = null;
         }
         boundPort = 0;
-        CalcBoard.LOGGER.info("[GTCalcBoard] Local Web Server stopped.");
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] Local Web Server stopped.");
     }
 
     public String getUrl() { return "http://127.0.0.1:" + boundPort + "/"; }
@@ -187,7 +187,7 @@ public final class ClientWeb {
         else name = null;
         // Read through the resource packs, so a push (dev/push.ps1) shows web changes without a restart.
         byte[] content = null;
-        ResourceLocation location = name == null || name.contains("..") ? null : ResourceLocation.tryBuild(CalcBoard.MOD_ID, "web/" + name);
+        ResourceLocation location = name == null || name.contains("..") ? null : ResourceLocation.tryBuild(CalcBoardMod.MOD_ID, "web/" + name);
         if (location != null) {
             var resource = Minecraft.getInstance().getResourceManager().getResource(location);
             if (resource.isPresent()) {
@@ -366,7 +366,7 @@ public final class ClientWeb {
         }
         JsonObject answer;
         try { answer = GameThread.call(() -> applyEdit(edit)); } catch (Exception e) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] Web edit failed", e);
+            CalcBoardMod.LOGGER.warn("[GTCalcBoard] Web edit failed", e);
             sendJson(exchange, 500, editAnswer(false, "The game could not make this change. See the game log."));
             return;
         }
@@ -386,7 +386,7 @@ public final class ClientWeb {
                 screen.rebuildWidgets();
                 screen.markSummaryDirty();
             }
-        } catch (Throwable e) { CalcBoard.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e); }
+        } catch (Throwable e) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e); }
         CoreStorage.getInstance().saveForCurrentContext();
         SyncBus.publishPageChanged(page.id);
         JsonObject answer = editAnswer(true, message);
