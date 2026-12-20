@@ -31,8 +31,6 @@ import net.minecraftforge.api.distmarker.*
 @OnlyIn(Dist.CLIENT)
 class CompatGregtechGui : CompatGui.Handler {
     val ROMAN = arrayOf("", "I", "II", "III", "IV", "V", "VI")
-    /** Room for a header row's name. */
-    val LABEL_W = 60
     override fun getModId() = "gtceu"
 
     override fun drawHeader(dialog: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
@@ -63,7 +61,7 @@ class CompatGregtechGui : CompatGui.Handler {
     fun labeledRow(d: ClientDialogMachine, k: Kit, row: Int, label: String, chips: List<Chip>, note: String, x: Int, y: Int, w: Int, h: Int, minW: Int) {
         k.text(label, x, y + (h - 8) / 2, Theme.MUTED)
         val noteW = if (note.isEmpty()) 0 else k.textRight(note, x + w, y + (h - 8) / 2, Theme.MUTED).let { x + w - it + 6 }
-        d.headerChips[row].draw(d, k, chips, x + LABEL_W, y, w - LABEL_W - noteW, h, minW)
+        d.headerChips[row].draw(d, k, chips, x + ClientDialogAddons.LABEL_W, y, w - ClientDialogAddons.LABEL_W - noteW, h, minW)
     }
 
     // ---- controllers ----

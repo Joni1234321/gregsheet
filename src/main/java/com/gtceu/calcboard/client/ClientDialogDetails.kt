@@ -173,7 +173,7 @@ object ClientDialogDetails {
                 CoreModelTypes.Energy.ELECTRIC_FE -> "FE/t"
                 else -> "EU/t"
             }
-            return fmt(if (power > 0) "+%,.0f %s" else "%,.0f %s", power, unit)
+            return fmt(if (power > 0) "+%,.0f %s" else "%,.0f %s", if (power == 0.0) 0.0 else power, unit)
         }
 
         /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */

@@ -16,6 +16,7 @@ import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
 import java.util.function.DoubleConsumer
+import net.minecraft.ChatFormatting
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.Minecraft
@@ -73,9 +74,9 @@ object ClientDialogAddons {
                     val same = opts.filter { it.tier == t }
                     set(node, same.firstOrNull { it.amperage == first?.amperage && it.kind == first?.kind } ?: same.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: same.first(), count)
                 }, null).apply { this.tier = t }
-            }, x + 60, y + 3, w - 60, 15, 26)
+            }, x + LABEL_W, y + 3, w - LABEL_W, 15, 26)
             k.text(text("gui.gtcalcboard.config.row.amps"), x, y + 25, Theme.MUTED)
-            amps.draw(dialog, k, atTier.map { h -> ClientDialogMachine.ChipRow.Chip(ampsLabel(h), if (first != null && h.amperage == first.amperage && h.kind == first.kind) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, h, count) }) { listOf(line(Theme.TEXT, h.getName()), line(Theme.MUTED, h.getDescription())) } }, x + 60, y + 22, 150, 15, 30)
+            amps.draw(dialog, k, atTier.map { h -> ClientDialogMachine.ChipRow.Chip(ampsLabel(h), if (first != null && h.amperage == first.amperage && h.kind == first.kind) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, h, count) }) { listOf(line(Theme.TEXT, ChatFormatting.stripFormatting(h.getName()).orEmpty()), line(Theme.MUTED, h.getDescription())) } }, x + LABEL_W, y + 22, 150, 15, 30)
             val maxCount = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node)
             var cx = k.text(text("gui.gtcalcboard.config.row.hatches"), x + 218, y + 25, Theme.MUTED) + 6
             for (n in ((1..maxCount).take(4) + (if (maxCount > 4) listOf(maxCount) else listOf())).distinct()) {
