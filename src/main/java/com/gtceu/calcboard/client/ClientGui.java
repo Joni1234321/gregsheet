@@ -230,10 +230,10 @@ public final class ClientGui {
             return picture.width();
         }
 
-        private static Picture picture(CoreModelTypes.Voltage tier) { return CACHE.computeIfAbsent(tier == null ? "Auto" : tier.name, n -> make(tier)); }
+        private static Picture picture(CoreModelTypes.Voltage tier) { return CACHE.computeIfAbsent(tier == null ? "Auto" : tier.name(), n -> make(tier)); }
 
         private static Picture make(CoreModelTypes.Voltage tier) {
-            String name = tier == null ? "Auto" : tier.name;
+            String name = tier == null ? "Auto" : tier.name();
             java.awt.Font font = new java.awt.Font("Arial", java.awt.Font.BOLD, 8 * RES);
             java.awt.image.BufferedImage probe = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D measure = probe.createGraphics();

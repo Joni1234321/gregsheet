@@ -589,7 +589,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             var t = new ArrayList<Component>(List.of(line(Theme.TEXT, name), line(Theme.FAINT, ws.toString())));
             if (multi) b.add(new MachineBadge(text("gui.gtcalcboard.multiblock_badge"), Theme.MODULE));
             else if (steam) b.add(new MachineBadge(text("gui.gtcalcboard.steam_badge"), Theme.MUTED));
-            else if (tier != null) b.add(new MachineBadge(tier.name, 0, tier));
+            else if (tier != null) b.add(new MachineBadge(tier.name(), 0, tier));
             if (multi) t.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.multiblock_structure")));
             tag(b, t, coil ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.coil_badge"), text("gui.gtcalcboard.tooltip.requires_heating_coil"));
             tag(b, t, boost ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.throughput_boosting_badge"), text("gui.gtcalcboard.tooltip.supports_throughput_boosting"));

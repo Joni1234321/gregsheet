@@ -152,7 +152,7 @@ final class ClientCheck {
     private static String wireAgainst(ClientGuiScreen board, CoreModelNode card) {
         var wire = board.wireRenderer.wires.get(0);
         var rect = new float[]{(float) card.posX, (float) card.posY, card.getCardWidth(), board.findWidgetForNode(card).getHeight()};
-        return wire.n() + " points, " + (CoreLayout.Router.hits(wire.path(), wire.n(), List.of(rect)) ? "RUNS THROUGH the card" : "clear of the card");
+        return wire.n() + " points, " + (CoreLayoutRouter.hits(wire.path(), wire.n(), List.of(rect)) ? "RUNS THROUGH the card" : "clear of the card");
     }
 
     /** A boiler's steam into three steam Macerators in a line and a turbine: the rail as placed, after Arrange, and the Overview's Power rows. */

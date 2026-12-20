@@ -166,7 +166,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         k.text("+" + CoreUtil.Numbers.formatCompactNumber(gen) + " -" + CoreUtil.Numbers.formatCompactNumber(drain), end + 8, y + 2, Theme.FAINT);
         if (k.hover(x + 2, y, end - x, 12)) {
             CoreModelTypes.Voltage tier = or(totals.highestVoltageTier(), CoreModelTypes.Voltage.LV);
-            k.tooltip = List.of(line(tr("global_balance.power_made"), fmt("%,.2f EU/t", gen), Theme.POWER), line(tr("global_balance.power_used"), fmt("%,.2f EU/t", drain), Theme.PROBLEM), line(tr("global_balance.power_net"), fmt("%,.2f EU/t (%,.2fA %s)", net, Math.abs(net) / tier.voltage, tier.name), Theme.TEXT));
+            k.tooltip = List.of(line(tr("global_balance.power_made"), fmt("%,.2f EU/t", gen), Theme.POWER), line(tr("global_balance.power_used"), fmt("%,.2f EU/t", drain), Theme.PROBLEM), line(tr("global_balance.power_net"), fmt("%,.2f EU/t (%,.2fA %s)", net, Math.abs(net) / tier.voltage, tier.name()), Theme.TEXT));
         }
         String machines = tr("summary.machines") + ": " + fmt("%,d", totals.totalMachineCount());
         int machinesX = k.textRight(machines, x + w - 2, y + 2, Theme.MUTED);

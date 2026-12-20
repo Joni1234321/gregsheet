@@ -25,6 +25,14 @@ description='''${mod_description}'''
     ordering="NONE"
     side="BOTH"
 
+# Our code is partly Kotlin; Kotlin for Forge (in Monifactory) brings the Kotlin library.
+[[dependencies.${mod_id}]]
+    modId="kotlinforforge"
+    mandatory=true
+    versionRange="[4.12,)"
+    ordering="NONE"
+    side="BOTH"
+
 [[dependencies.${mod_id}]]
     modId="emi"
     mandatory=false

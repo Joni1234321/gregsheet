@@ -25,7 +25,7 @@ public final class ClientGuiPages {
 
     private static void renderTierTooltip(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int mouseX, int mouseY, ClientGuiScreen screen) {
         CoreModelTypes.Voltage tier = page.defaultVoltageTier;
-        String tierText = tier != null ? tier.name : "Auto";
+        String tierText = tier != null ? tier.name() : "Auto";
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, List.of(Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_title", tierText), Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_cycle"), Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_settings")), mouseX, mouseY, screen.width, screen.height);
     }
 

@@ -193,7 +193,7 @@ public final class ClientDialogTools {
             k.text(k.fit(catId.toString(), 124), x + 26, y + 8, Theme.TEXT);
             var parts = new ArrayList<String>();
             if (preset.build == Build.MULTIBLOCK) parts.add(text("gui.gtcalcboard.multiblock_badge"));
-            if (preset.targetTier != null) parts.add(preset.targetTier.name);
+            if (preset.targetTier != null) parts.add(preset.targetTier.name());
             if (preset.parallel > 1) parts.add(text("gui.gtcalcboard.parallel", preset.parallel));
             if (!preset.addons.isEmpty()) parts.add(tr("preset_addons", preset.addons.size()));
             k.text(k.fit(String.join(", ", parts), w - 186), x + 156, y + 8, Theme.MUTED);

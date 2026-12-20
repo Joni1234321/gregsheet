@@ -752,3 +752,4 @@ Names inside the code that used old words now use the screen words: Frame became
 | `ClientRenderTooltips.Reroute` | `ClientRenderTooltips.JunctionTip` |
 | `frame` / `frames` (a Box) | `box` / `boxes` |
 | `reroute` (a junction node) | `junction` |
+- `CoreLayout.Router` → `CoreLayoutRouter` (its own Java file while `core` became Kotlin)

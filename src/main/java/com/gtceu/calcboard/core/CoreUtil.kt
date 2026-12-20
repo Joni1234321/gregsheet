@@ -1,0 +1,232 @@
+package com.gtceu.calcboard.core
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import java.lang.reflect.Field
+import java.lang.reflect.Method
+import java.util.Locale
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
+import java.util.function.Function
+import net.minecraft.nbt.*
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.*
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.material.Fluid
+import net.minecraftforge.fml.ModList
+import net.minecraftforge.registries.ForgeRegistries
+object CoreUtil {
+    @JvmStatic fun id(text: String?) = ResourceLocation.tryParse(text)
+    @JvmStatic fun <T> or(value: T?, fallback: T): T = value ?: fallback
+    @JvmStatic fun text(key: String, vararg args: Any?): String = Component.translatable(key, *args).string
+    /** The saved enum under this key, or the current value when it is missing or unknown. */
+    @Suppress("UNCHECKED_CAST") @JvmStatic fun <E : Enum<E>, T : E?> readEnum(tag: CompoundTag, key: String, type: Class<E>, current: T): T = try { java.lang.Enum.valueOf(type, tag.getString(key)) as T } catch (ignored: IllegalArgumentException) { current }
+    @JvmStatic fun <T> listTag(items: Collection<T>, save: Function<in T, out Tag>) = ListTag().apply { for (item in items) add(save.apply(item)) }
+    @JvmStatic fun lower(text: String) = text.lowercase()
+    @JvmStatic fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)
+    @JvmStatic fun clamp(value: Int, low: Int, high: Int) = Math.max(low, Math.min(high, value))
+    @JvmStatic fun clamp(value: Long, low: Long, high: Long) = Math.max(low, Math.min(high, value))
+    @JvmStatic fun clamp(value: Float, low: Float, high: Float) = Math.max(low, Math.min(high, value))
+    @JvmStatic fun clamp(value: Double, low: Double, high: Double) = Math.max(low, Math.min(high, value))
+    @JvmStatic fun blank(text: String?) = text == null || text.isEmpty()
+    @JvmStatic fun blank(items: Collection<*>?) = items == null || items.isEmpty()
+    @JvmStatic fun blank(map: Map<*, *>?) = map == null || map.isEmpty()
+    @JvmStatic fun blank(stack: ItemStack?) = stack == null || stack.isEmpty()
+    @JvmStatic fun item(id: ResourceLocation?) = ForgeRegistries.ITEMS.getValue(id)
+    @JvmStatic fun fluid(id: ResourceLocation?) = ForgeRegistries.FLUIDS.getValue(id)
+    @JvmStatic fun block(id: ResourceLocation?) = ForgeRegistries.BLOCKS.getValue(id)
+    @JvmStatic fun keyOf(item: Item?) = ForgeRegistries.ITEMS.getKey(item)
+    @JvmStatic fun keyOf(fluid: Fluid?) = ForgeRegistries.FLUIDS.getKey(fluid)
+    @JvmStatic fun keyOf(block: Block?) = ForgeRegistries.BLOCKS.getKey(block)
+    /** True when the word stands in the text between underscores or at an end, like a tier name in an item id. */
+    @JvmStatic fun hasWord(text: String, word: String) = text.startsWith(word + "_") || text.contains("_" + word + "_") || text.endsWith("_" + word)
+    @JvmStatic fun <T> addUnique(list: MutableList<T>, item: T?) { if (item != null && !list.contains(item)) list.add(item) }
+    /** True when the text holds any of the parts. */
+    @JvmStatic fun has(text: String, vararg parts: String) = parts.any { text.contains(it) }
+
+    /** Soft dependency checks, so optional mod code only runs when that mod is present. */
+    object ModCompat {
+        val TEST_OVERRIDES = ConcurrentHashMap<String, Boolean>()
+        val CREATE_NAMESPACES = setOf("create", "createaddition", "createdieselgenerators", "vintageimprovements", "vintage_improvements", "vintage", "createbigcannons", "createsifter", "sliceanddice")
+        val NOT_CREATE = setOf("minecraft", "emi", "gtceu", "start_core", "gtceu_start")
+        @JvmStatic fun setTestOverride(modId: String, loaded: Toggle) { TEST_OVERRIDES[modId] = loaded == Toggle.ON }
+        @JvmStatic fun clearTestOverrides() { TEST_OVERRIDES.clear() }
+        @JvmStatic fun isGTLoaded() = isModLoaded("gtceu")
+        @JvmStatic fun isThermalLoaded() = isModLoaded("thermal") || isModLoaded("thermal_expansion") || isModLoaded("thermal_foundation")
+        @JvmStatic fun isSysteamsLoaded() = isModLoaded("systeams")
+        @JvmStatic fun isStarTLoaded() = arrayOf("start_core", "start").firstNotNullOfOrNull { TEST_OVERRIDES[it] } ?: (isModLoaded("start_core") || isModLoaded("gtceu_start") || isModLoaded("start"))
+        @JvmStatic fun isCreateLoaded() = isModLoaded("create")
+        @JvmStatic fun isCreateNewAgeLoaded() = isModLoaded("create_new_age")
+        @JvmStatic fun isCreateAdditionsLoaded() = isModLoaded("createaddition")
+        @JvmStatic fun isCreateDieselGeneratorsLoaded() = isModLoaded("createdieselgenerators")
+
+        @JvmStatic fun isCreateFamilyNamespace(namespace: String?): Boolean {
+            if (namespace == null) return false
+            val lower = lower(namespace)
+            return CREATE_NAMESPACES.contains(lower) || lower.startsWith("create_") || lower.startsWith("create-")
+        }
+
+        @JvmStatic fun isCreateMachine(node: CoreModelNode?): Boolean {
+            if (node == null) return false
+            if (node.energyTypeOverride == CoreModelTypes.Energy.KINETIC_SU) return true
+            for (id in arrayOf(node.machineIcon, node.recipeCategoryId)) {
+                if (id == null) continue
+                val ns = lower(id.namespace)
+                if (NOT_CREATE.contains(ns)) return false
+                if (isCreateFamilyNamespace(ns)) return true
+            }
+            return false
+        }
+
+        @JvmStatic fun isEmiLoaded() = isModLoaded("emi")
+        @JvmStatic fun isJeiLoaded() = isModLoaded("jei") || isModLoaded("jei_plus_plus") || isModLoaded("jeiplusplus") || isModLoaded("justenoughcalculation") || isModLoaded("rei")
+        @JvmStatic fun isBoMSupported() = isEmiLoaded() || isJeiLoaded()
+        @JvmStatic fun isAe2Loaded() = isModLoaded("ae2") || isModLoaded("appliedenergistics2")
+
+        @JvmStatic fun isModLoaded(modId: String): Boolean {
+            return TEST_OVERRIDES[modId] ?: try {
+                val list: ModList? = ModList.get()
+                list == null || list.isLoaded(modId)
+            } catch (t: Throwable) {
+                // Headless tests have no Forge ModList: count every mod as loaded.
+                true
+            }
+        }
+    }
+
+    /** SI-prefixed numbers, EU/t and Amperes, with no client classes. */
+    object Numbers {
+        val SI_PREFIXES = arrayOf("", "k", "M", "G", "T", "P", "E", "Z", "Y")
+        /** Rates and counts closer than this are equal; also the smallest machine count. */
+        const val EPS = 1e-4
+        const val TICKS_PER_SECOND = 20.0
+        /** Rounded to 4 decimals and at least [EPS]: how fractional machine counts are kept. */
+        @JvmStatic fun round4(v: Double) = Math.max(EPS, Math.round(v * 10000.0) / 10000.0)
+        fun eNotation(formatted: String) = formatted.replace("e-0", "E-").replace("e+", "E+").replace("e-", "E-")
+
+        /** SI prefixes (k..Y), or E-notation below 0.0001 and beyond Yotta. */
+        @JvmStatic fun formatCompactNumber(v: Double): String {
+            if (v == 0.0) return "0"
+            val abs = Math.abs(v)
+            val exponent = Math.floor(Math.log10(abs) / 3.0).toInt()
+            if (abs < 1e-4 || exponent >= SI_PREFIXES.size) { return eNotation(fmt("%.2e", v)).replace(Regex("\\.?0+E"), "E") }
+            if (exponent <= 0) { return fmt("%." + (if (abs >= 100.0) 1 else if (abs >= 1.0) 2 else if (abs >= 0.01) 3 else 4) + "f", v).replace(Regex("\\.?0+$"), "") }
+            val scaled = v / Math.pow(10.0, (exponent * 3).toDouble())
+            val prefix = SI_PREFIXES[exponent]
+            return fmt(if (Math.abs(scaled) >= 100.0) "%.1f%s" else "%.2f%s", scaled, prefix).replace(Regex("\\.?0+" + prefix + "$"), prefix)
+        }
+
+        @JvmStatic fun formatEUt(eut: Double) = if (Math.abs(eut) >= 10_000.0) formatCompactNumber(eut) + " EU/t" else fmt("%.1f EU/t", eut)
+
+        @JvmStatic fun formatAmps(amps: Double, tier: CoreModelTypes.Voltage?): String {
+            val tierName = if (tier != null) tier.name else ""
+            val abs = Math.abs(amps)
+            if (abs >= 10_000.0) { return (formatCompactNumber(amps) + "A " + tierName).trim() }
+            else if (abs < 0.0001 && abs > 0.0) { return eNotation(fmt("%.2eA %s", amps, tierName)).replace(Regex("\\.?0+A"), "A").trim() }
+            else if (abs < 0.01 && abs > 0.0) { return fmt("%.4fA %s", amps, tierName).replace(Regex("\\.?0+A "), "A ").trim() }
+            return fmt(if (Math.abs(amps - Math.round(amps)) < 0.001) "%.0fA %s" else if (Math.abs(amps * 10 - Math.round(amps * 10)) < 0.01) "%.1fA %s" else "%.2fA %s", amps, tierName).trim()
+        }
+
+        /** Up to 2 decimals, one trailing zero dropped. */
+        @JvmStatic fun formatMultiplier(v: Double): String = if (Math.abs(v - Math.round(v)) < 1e-6) Math.round(v).toString() else fmt("%.2f", v).removeSuffix("0")
+    }
+
+    /** Recipe input filtering and name formatting shared by the viewer and mod adapters. */
+    object RecipeConversion {
+        val CREATE_BASIN_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.basin.BasinBlock")
+        val CREATE_BLAZE_BURNER_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.burner.BlazeBurnerBlock")
+        @JvmStatic fun formatName(raw: String?): String = if (raw.isNullOrEmpty()) "Unknown Machine" else raw.split(Regex("[_\\-.]")).filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }.trim()
+        @JvmStatic fun isIgnoredInput(id: ResourceLocation?, chance: Double) = id == null || isDummyConditionMarker(id) || isProgrammedCircuit(id)
+
+        @JvmStatic fun isProgrammedCircuit(id: ResourceLocation?): Boolean {
+            if (id == null) return false
+            val path = lower(id.path)
+            val ns = lower(id.namespace)
+            return (ns == "gtceu" || ns == "gtce" || ns == "gregtech") && (path == "programmed_circuit" || path == "integrated_circuit" || path.startsWith("circuit_config"))
+        }
+
+        @JvmStatic fun isDummyConditionMarker(id: ResourceLocation?): Boolean {
+            if (id == null) return false
+            val path = lower(id.path)
+            return path.endsWith("_marker") || path.endsWith("_marker_item") || path.endsWith("_marker_block") || path.startsWith("dimension_marker") || path.startsWith("biome_marker") || path.startsWith("planet_marker") || path.startsWith("environmental_marker") || path.startsWith("altitude_marker") || path.startsWith("temperature_marker")
+        }
+
+        @JvmStatic fun isIgnoredWorkstation(id: ResourceLocation?): Boolean {
+            if (id == null || isDummyConditionMarker(id)) return true
+            val block = (item(id) as? BlockItem ?: return false).block
+            return (CREATE_BASIN_BLOCK_CLASS != null && CREATE_BASIN_BLOCK_CLASS.isInstance(block)) || (CREATE_BLAZE_BURNER_BLOCK_CLASS != null && CREATE_BLAZE_BURNER_BLOCK_CLASS.isInstance(block))
+        }
+    }
+
+    /**
+     * Looks up classes, methods and fields of other mods by name, so the mod runs with or without them and
+     * across their versions. A miss gives null instead of throwing, and what was found is remembered.
+     */
+    object Reflect {
+        val CLASSES = ConcurrentHashMap<String, Optional<Class<*>>>()
+        val METHODS = ConcurrentHashMap<String, Optional<Method>>()
+        val FIELDS = ConcurrentHashMap<String, Optional<Field>>()
+
+        /** The first of these classes that exists, without running its static setup. */
+        @JvmStatic fun cls(vararg names: String): Class<*>? {
+            for (name in names) {
+                val found = CLASSES.computeIfAbsent(name) { n -> try { Optional.of<Class<*>>(Class.forName(n, false, Reflect::class.java.classLoader)) } catch (e: Throwable) { Optional.empty() } }
+                if (found.isPresent) return found.get()
+            }
+            return null
+        }
+
+        @JvmStatic fun `is`(type: Class<*>?, value: Any?) = type != null && type.isInstance(value)
+
+        /** A method by name that can take these arguments: public ones first, then hidden ones up the class chain. */
+        @JvmStatic fun method(type: Class<*>?, name: String, vararg args: Any?): Method? {
+            if (type == null) return null
+            val key = StringBuilder(type.name).append("#").append(name)
+            for (arg in args) key.append("/").append(if (arg == null) "null" else arg.javaClass.name)
+            return METHODS.computeIfAbsent(key.toString()) {
+                for (m in type.methods) { if (fits(m, name, args)) return@computeIfAbsent Optional.of(m) }
+                for (c in generateSequence<Class<*>>(type) { it.superclass }) {
+                    for (m in c.declaredMethods) {
+                        if (!fits(m, name, args)) continue
+                        try {
+                            m.setAccessible(true)
+                            return@computeIfAbsent Optional.of(m)
+                        } catch (ignored: Throwable) {}
+                    }
+                }
+                Optional.empty()
+            }.orElse(null)
+        }
+
+        fun fits(m: Method, name: String, args: Array<out Any?>): Boolean {
+            if (m.name != name || m.parameterCount != args.size) return false
+            val types = m.parameterTypes
+            for (i in args.indices) { if (if (args[i] == null) types[i].isPrimitive else !types[i].isPrimitive && !types[i].isInstance(args[i])) return false }
+            return true
+        }
+
+        /** Calls target.name(args). Null when the target is null, the method is missing or it throws. */
+        @JvmStatic fun call(target: Any?, name: String, vararg args: Any?): Any? = if (target == null) null else invoke(method(target.javaClass, name, *args), target, args)
+        @JvmStatic fun callStatic(type: Class<*>?, name: String, vararg args: Any?): Any? = invoke(method(type, name, *args), null, args)
+        fun invoke(m: Method?, target: Any?, args: Array<out Any?>): Any? = try { m?.invoke(target, *args) } catch (e: Throwable) { null }
+
+        /** A field by name, hidden or not, looked for up the class chain. */
+        @JvmStatic fun field(type: Class<*>?, name: String): Field? {
+            if (type == null) return null
+            return FIELDS.computeIfAbsent(type.name + "#" + name) {
+                for (c in generateSequence<Class<*>>(type) { it.superclass }) {
+                    try {
+                        val f = c.getDeclaredField(name)
+                        f.setAccessible(true)
+                        return@computeIfAbsent Optional.of(f)
+                    } catch (ignored: Throwable) {}
+                }
+                Optional.empty()
+            }.orElse(null)
+        }
+
+        /** The value of target.name. Null when the target is null or the field is missing. */
+        @JvmStatic fun get(target: Any?, name: String): Any? = if (target == null) null else read(field(target.javaClass, name), target)
+        @JvmStatic fun getStatic(type: Class<*>?, name: String): Any? = read(field(type, name), null)
+        fun read(f: Field?, target: Any?): Any? = try { f?.get(target) } catch (e: Throwable) { null }
+    }
+}

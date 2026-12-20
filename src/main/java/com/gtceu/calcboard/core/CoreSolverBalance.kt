@@ -1,0 +1,374 @@
+package com.gtceu.calcboard.core
+import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring
+import com.gtceu.calcboard.core.CoreModelProps.Divergence
+import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
+import com.gtceu.calcboard.core.CoreUtil.Numbers.round4
+import java.util.ArrayDeque
+import java.util.Collections
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.eventbus.api.Event
+/**
+ * Balance: machine counts that make every wire carry what its consumer needs, starting from one anchor machine.
+ * Machines that feed the anchor (upstream) grow to what is asked of them; machines it feeds (downstream) grow to use what
+ * reaches them. The counts are spread without rounding until they stop changing, then rounded up once.
+ */
+object CoreSolverBalance {
+    const val MAX_BALANCE_COUNT = 100_000.0
+    enum class Mode { FRACTIONAL, INTEGER_CEIL, HARMONIZED }
+    /** Machine counts as whole machines, or with four decimals. */
+    enum class Counts { WHOLE, FRACTIONAL }
+    enum class Rounding { UP, DOWN }
+
+    /** divergentNodeIds get a warning badge; clampedBySafetyLimit means a count hit MAX_BALANCE_COUNT. */
+    @JvmRecord data class Result(val totalNodesUpdated: Int, val divergentNodeIds: Set<String>, val clampedBySafetyLimit: Toggle) {
+        fun hasDivergence() = divergentNodeIds.isNotEmpty() || clampedBySafetyLimit == Toggle.ON
+        companion object { @JvmField val EMPTY = Result(0, setOf(), Toggle.OFF) }
+    }
+
+    /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
+    fun quantize(graph: CoreModelGraph?, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) = if (countMode == Counts.FRACTIONAL || graph != null && graph.isShared(node)) round4(raw) else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
+
+    @JvmStatic fun balanceFromAnchor(graph: CoreModelGraph?, anchor: CoreModelNode?, countMode: Counts): Result {
+        if (graph == null || anchor == null || graph.nodes.isEmpty()) { return Result.EMPTY }
+        post(CoreModelTypes.Events.Graph.PreSolve(graph))
+        graph.cleanupInvalidConnections()
+        for (n in graph.nodes) {
+            n.properties.remove(CoreModelProps.DIVERGENCE_WARNING)
+            n.properties.remove(CoreModelProps.DIVERGENCE_REASON)
+            n.properties.remove(CoreModelProps.DIVERGENCE_DETAIL)
+        }
+        val warnings = LinkedHashMap<String, Divergence>()
+        val clamped = booleanArrayOf(false)
+        val otherAnchors = graph.nodes.filter { it.anchoring == Anchoring.ANCHOR && it !== anchor }.associateTo(HashMap()) { it.id to it.machineCount }
+        val count = anchor.machineCount
+        val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor
+        val target = if (anchor.isJunction) 1.0 else if (keepFraction) round4(count) else quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP)
+        setCount(graph, anchor, target)
+        for (id in otherAnchors.keys) { if (hasUnmetDemand(graph, graph.findNodeById(id)!!)) { warnings[id] = Divergence.ANCHOR_CONFLICT } }
+        if (warnings.isEmpty()) {
+            for ((id, c) in spread(graph, anchor, warnings, clamped)) {
+                val n = graph.findNodeById(id)!!
+                if (!n.isJunction && !groupOf(graph, anchor).contains(n.id)) { setCount(graph, n, quantize(graph, n, c, countMode, Rounding.UP)) }
+            }
+            setCount(graph, anchor, target)
+            otherAnchors.forEach { (id, before) ->
+                val n = graph.findNodeById(id)!!
+                if (abs(n.machineCount - before) > 1e-3 || hasUnmetDemand(graph, n)) { warnings[id] = Divergence.ANCHOR_CONFLICT }
+            }
+            // A loop that still cannot run at full speed after balancing gets a warning on its machines.
+            CoreSolver.solve(graph)
+            for (loop in CoreSolver.loops(graph)) {
+                if (loop.speed >= 0.95) { continue }
+                for (id in loop.nodeIds) { if (!graph.findNodeById(id)!!.isJunction) { warnings.putIfAbsent(id, if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP) } }
+            }
+        }
+        warnings.forEach { (id, reason) ->
+            val n = graph.findNodeById(id)!!
+            n.properties.set(CoreModelProps.DIVERGENCE_WARNING, true)
+            n.properties.set(CoreModelProps.DIVERGENCE_REASON, reason)
+        }
+        post(CoreModelTypes.Events.Graph.PostSolve(graph))
+        return Result(graph.nodes.size, Collections.unmodifiableSet(warnings.keys), if (clamped[0]) Toggle.ON else Toggle.OFF)
+    }
+
+    fun post(event: Event) { try { MinecraftForge.EVENT_BUS.post(event) } catch (ignored: Throwable) {} }
+
+    fun setCount(graph: CoreModelGraph, n: CoreModelNode, count: Double) {
+        n.machineCount = count
+        if (n.isCompoundNode) { graph.syncCompoundParameters(n) }
+    }
+
+    /** The anchor and the other layers of its compound recipe. */
+    fun groupOf(graph: CoreModelGraph, n: CoreModelNode): Set<String> = linkedSetOf(n.id).apply { if (n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(this) { it.id } } }
+
+    /**
+     * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again from the
+     * counts it started with, with demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
+     */
+    fun spread(graph: CoreModelGraph, anchor: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
+        val start = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
+        val s = Spread(graph, anchor, Toggle.OFF, warnings, clamped)
+        if (s.run()) { return s.counts }
+        start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
+        val again = Spread(graph, anchor, Toggle.ON, warnings, clamped).apply { run() }
+        for (id in again.counts.keys) { if (again.loop.containsKey(id) && !again.anchors.contains(id)) { warnings.putIfAbsent(id, Divergence.RECIRCULATION_LOOP) } }
+        return again.counts
+    }
+
+    /** One Balance run: the board's own flow rules ([CoreSolver.Flow]) at full speed, with the counts moved on the board until they settle. */
+    class Spread(val g: CoreModelGraph, anchor: CoreModelNode, ignoreLoops: Toggle, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray) {
+        val f = CoreSolver.Flow(g, Toggle.ON)
+        val ins = HashMap<String, MutableList<ConnectionEdge>>()
+        val outs = HashMap<String, MutableList<ConnectionEdge>>()
+        val counts = LinkedHashMap<String, Double>()
+        val loop = HashMap<String, Set<String>>()
+        val anchors: Set<String>
+        val down: Set<String>
+        val up = LinkedHashSet<String>()
+
+        init {
+            for (e in g.connections) {
+                ins.getOrPut(e.toNodeId + ":" + e.inputIndex) { ArrayList() }.add(e)
+                ins.getOrPut(e.toNodeId) { ArrayList() }.add(e)
+                outs.getOrPut(e.fromNodeId) { ArrayList() }.add(e)
+            }
+            for (part in CoreSolver.stronglyConnected(g)) { if (part.size > 1 || outs(part.first()).any { part.contains(it.toNodeId) }) { for (id in part) { loop[id] = part } } }
+            anchors = groupOf(g, anchor)
+            if (ignoreLoops == Toggle.ON) { for (e in g.connections) { if (loop.containsKey(e.fromNodeId) && loop.getValue(e.fromNodeId).contains(e.toNodeId) && !anchors.contains(e.toNodeId)) { f.skip.add(e) } } }
+            val suppliers = HashSet<String>()
+            for (id in anchors) { feeders(id, null, suppliers, Toggle.OFF) }
+            down = reach(anchors, Toggle.ON) { !anchors.contains(it) && !suppliers.contains(it) }
+            val from = anchors + down
+            up.addAll(reach(from, Toggle.OFF) { !anchors.contains(it) && !down.contains(it) })
+            f.noVoid.addAll(from)
+            for (id in anchors) { counts[id] = g.findNodeById(id)!!.machineCount }
+        }
+
+        fun ins(key: String): List<ConnectionEdge> = ins[key] ?: listOf()
+        fun outs(key: String): List<ConnectionEdge> = outs[key] ?: listOf()
+        fun node(id: String) = g.findNodeById(id)!!
+
+        /**
+         * Sizes every machine after the anchor to what reaches it and every machine before it to what is asked of it, until nothing moves. A loop
+         * that feeds back slowly settles geometrically, so once the steps shrink by a steady ratio the counts jump to where that ends.
+         * False if the counts were still moving at the end.
+         */
+        fun run(): Boolean {
+            val ids = down.filter { !node(it).isJunction } + up.filter { !node(it).isJunction }
+            var step: DoubleArray? = null
+            var ratio = 0.0
+            for (pass in 0 until 500) {
+                val before = DoubleArray(ids.size) { node(ids[it]).machineCount }
+                val now = DoubleArray(ids.size)
+                f.computeWires()
+                var moved = 0.0
+                for (id in ids) {
+                    val need = if (down.contains(id)) reached(node(id)) else asked(node(id))
+                    if (need > EPS) { moved = max(moved, put(node(id), need)) }
+                }
+                if (moved < 1e-9) { return true }
+                var size = 0.0
+                var last = 0.0
+                for (i in ids.indices) {
+                    now[i] = node(ids[i]).machineCount - before[i]
+                    size += abs(now[i])
+                    if (step != null) { last += abs(step[i]) }
+                }
+                val r = if (last > 0) size / last else 0.0
+                if (r > 0 && r < 0.999 && abs(r - ratio) < 1e-3 * r) {
+                    for (i in ids.indices) { put(node(ids[i]), max(1e-4, node(ids[i]).machineCount + now[i] * r / (1 - r))) }
+                    step = null
+                    ratio = 0.0
+                    continue
+                }
+                step = now
+                ratio = r
+            }
+            return false
+        }
+
+        /**
+         * A machine after the anchor: as many as its worst-fed slot can keep busy. Each wire into a slot covers an even part; only the wires from the
+         * anchor's side size it (an infinite source gives what is asked, so it sizes nothing). The producers before it are split again first, so a chain
+         * settles in one pass.
+         */
+        fun reached(n: CoreModelNode): Double {
+            var need = Double.MAX_VALUE
+            for (i in n.inputs.indices) {
+                var supply = 0.0
+                var driven = 0
+                val wires = ins(n.id + ":" + i)
+                for (e in wires) {
+                    val from = HashSet<String>()
+                    val p = node(e.fromNodeId)
+                    if (p.isJunction) {
+                        feeders(p.id, 0, from, Toggle.ON)
+                        from.add(p.id)
+                    }
+                    else { from.addAll(groupOf(g, p)) }
+                    if (p.isInfiniteSupply || from.none { anchors.contains(it) || down.contains(it) }) { continue }
+                    driven++
+                    val out = if (p.isJunction) 0 else e.outputIndex
+                    f.split(p, out, f.output(p, out))
+                    supply += f.flow.getOrDefault(e, 0.0)
+                }
+                val single = n.calculateSingleMachineInputRate(n.inputs[i])
+                if (driven > 0 && single > 1e-4) { need = min(need, supply * wires.size / driven / single) }
+            }
+            return if (need == Double.MAX_VALUE) 0.0 else need
+        }
+
+        /** A machine before the anchor: enough for its most asked-for output, shared by the split rules. */
+        fun asked(n: CoreModelNode): Double {
+            var need = 0.0
+            for (out in n.outputs.indices) {
+                val single = n.calculateSingleMachineOutputRate(n.outputs[out])
+                if (single > 1e-4) { need = max(need, f.portDemand(n, out, RateBasis.NOMINAL) / single) }
+            }
+            return need
+        }
+
+        /** Sets a count on the board (and its compound layers), at most the safety ceiling; returns how far it moved, relative to its size. */
+        fun put(n: CoreModelNode, count: Double): Double {
+            var c = count
+            if (c >= MAX_BALANCE_COUNT - EPS) {
+                warnings[n.id] = if (n.outputs.any { n.calculateSingleMachineOutputRate(it) < EPS }) Divergence.MICRO_YIELD_CLAMP else Divergence.SAFETY_CLAMP
+                clamped[0] = true
+                c = MAX_BALANCE_COUNT
+            }
+            var moved = 0.0
+            for (id in groupOf(g, n)) {
+                val old = counts.put(id, c)
+                node(id).machineCount = c
+                moved = max(moved, if (old == null) 1.0 else abs(old - c) / max(1.0, c))
+            }
+            return moved
+        }
+
+        /** Machines feeding a slot (any slot when input is null), looking through junctions; supply junctions count too when asked. */
+        fun feeders(id: String, input: Int?, out: MutableSet<String>, junctionSources: Toggle) {
+            val todo = ArrayDeque(listOf(if (input == null) id else "$id:$input"))
+            val seen = HashSet<String>()
+            while (!todo.isEmpty()) {
+                for (e in ins(todo.poll())) {
+                    val p = node(e.fromNodeId)
+                    if (!p.isJunction) {
+                        out.addAll(groupOf(g, p))
+                        continue
+                    }
+                    if (junctionSources == Toggle.ON && (p.isExternalSupply || p.isInfiniteSupply || p.anchoring == Anchoring.ANCHOR)) { out.add(p.id) }
+                    if (seen.add(p.id)) { todo.add(p.id + ":0") }
+                }
+            }
+        }
+
+        /** Everything reachable along (or against) the wires, with compound layers, passing the filter. */
+        fun reach(start: Set<String>, forward: Toggle, keep: (String) -> Boolean): Set<String> {
+            val found = LinkedHashSet<String>()
+            val todo = ArrayDeque(start)
+            while (!todo.isEmpty()) {
+                val id = todo.poll()
+                for (e in if (forward == Toggle.ON) outs(id) else ins(id)) { for (next in groupOf(g, node(if (forward == Toggle.ON) e.toNodeId else e.fromNodeId))) { if (keep(next) && found.add(next)) { todo.add(next) } } }
+            }
+            return found
+        }
+    }
+
+    /** Whether a machine (or a draining junction) gets less than it needs at the current counts, with every machine at full speed. */
+    fun hasUnmetDemand(graph: CoreModelGraph, n: CoreModelNode): Boolean {
+        val f = CoreSolver.Flow(graph, Toggle.ON)
+        f.computeWires()
+        if (n.isJunction) { return n.isFixedDrain && n.externalDrainRate > 0.0 && f.supply(f.ins(n.id, 0)) < n.externalDrainRate - 2e-4 }
+        for (i in n.inputs.indices) {
+            val need = n.getInputSlotRate(i, RateBasis.NOMINAL)
+            if (f.ins(n.id, i).isNotEmpty() && need > 1e-5 && f.supply(f.ins(n.id, i)) < need * (1.0 - EPS) - EPS) { return true }
+        }
+        return false
+    }
+
+    /** No waste: the smallest anchor count (up to the limit) where every machine is whole, within tolerance. */
+    @JvmStatic fun balanceHarmonized(graph: CoreModelGraph?, anchor: CoreModelNode?): Result {
+        if (graph == null || anchor == null) { return Result.EMPTY }
+        val before = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
+        anchor.machineCount = 1.0
+        balanceFromAnchor(graph, anchor, Counts.FRACTIONAL)
+        val ratios = graph.nodes.filter { !it.isJunction && it.machineCount > EPS }.map { it.machineCount }
+        before.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
+        val maxScale = max(1, CoreStorage.getInstance().maxHarmonizeScale)
+        val tolerance = max(0.0, CoreStorage.getInstance().harmonizeSurplusTolerance)
+        var best = 1
+        var bestScore = Double.MAX_VALUE
+        for (scale in 1..maxScale) {
+            var score = 0.0
+            var worst = 0.0
+            var machines = 0.0
+            var fits = true
+            for (r in ratios) {
+                val scaled = r * scale
+                val whole = max(1.0, Math.round(scaled).toDouble())
+                val err = abs(scaled - whole) / max(1.0, scaled)
+                fits = fits and (if (tolerance <= 1e-5) abs(scaled - Math.round(scaled)) <= 0.005 else scaled < 0.8 || abs(scaled - whole) / scaled <= tolerance)
+                if (scaled >= 0.8) { worst = max(worst, err) }
+                score += err * 10.0
+                machines += whole
+            }
+            if (fits) {
+                best = scale
+                break
+            }
+            score += (if (worst <= tolerance) 0.0 else (worst - tolerance) * 100.0) + machines * 0.1
+            if (score < bestScore) {
+                bestScore = score
+                best = scale
+            }
+        }
+        anchor.machineCount = best.toDouble()
+        return balanceFromAnchor(graph, anchor, Counts.WHOLE)
+    }
+
+    /** How many consumers a new wire from this slot keeps busy, counting existing feeds. Rounded down. */
+    @JvmStatic fun calculateConsumerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
+        if (graph == null || producer == null || consumer == null || consumer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
+        val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
+        val made = if (producer.isJunction) CoreSolver.output(graph, producer, out) else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
+        val single = consumer.calculateSingleMachineInputRate(consumer.inputs[input])
+        if (single <= EPS) { return 1.0 }
+        return quantize(graph, consumer, (made + otherSupply(graph, consumer, input, producer.id)) / single, if (graph.isShared(consumer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.DOWN)
+    }
+
+    /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
+    @JvmStatic fun calculateProducerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
+        if (graph == null || producer == null || consumer == null || producer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
+        val need = if (consumer.isJunction) CoreSolver.demand(graph, consumer, input) else consumer.calculateSingleMachineInputRate(consumer.inputs[input]) * consumer.machineCount
+        val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
+        val single = producer.calculateSingleMachineOutputRate(producer.outputs[out]) * speed
+        if (single <= EPS) { return 1.0 }
+        return quantize(graph, producer, max(0.0, need - otherSupply(graph, consumer, input, producer.id)) / single, if (graph.isShared(producer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.UP)
+    }
+
+    fun otherSupply(graph: CoreModelGraph, consumer: CoreModelNode, input: Int, except: String): Double {
+        var total = 0.0
+        for (e in graph.connections) {
+            if (e.toNodeId != consumer.id || e.inputIndex != input || e.fromNodeId == except) { continue }
+            val p = graph.findNodeById(e.fromNodeId)!!
+            val wires = graph.connections.count { it.fromNodeId == p.id && it.outputIndex == e.outputIndex && !graph.findNodeById(it.toNodeId)!!.isVoidSink }
+            if (e.outputIndex < p.outputs.size) { total += CoreSolver.output(graph, p, e.outputIndex) / max(1, wires) }
+        }
+        return total
+    }
+
+    /** Balances a Box as one piece against what is wired to it from outside: only the machines outside it change. */
+    object Group {
+        @JvmStatic fun balanceGroup(graph: CoreModelGraph?, box: CoreModelBox?, mode: Mode?): Int {
+            if (graph == null || box == null || graph.nodes.isEmpty()) { return 0 }
+            val inside = LinkedHashSet<String>()
+            for (n in box.getEnclosedNodes(graph)) { if (!n.isJunction && n.role.isOperational(graph)) { inside.add(n.id) } }
+            if (inside.isEmpty() || graph.connections.none { inside.contains(it.fromNodeId) != inside.contains(it.toNodeId) }) { return 0 }
+            val copy = graph.copy() ?: return 0
+            val module = CoreSolverModules.compressToVirtualModule(copy, inside, box.title) ?: return 0
+            module.machineCount = 1.0
+            when (mode ?: Mode.INTEGER_CEIL) {
+                Mode.FRACTIONAL -> balanceFromAnchor(copy, module, Counts.FRACTIONAL)
+                Mode.HARMONIZED -> balanceHarmonized(copy, module)
+                Mode.INTEGER_CEIL -> balanceFromAnchor(copy, module, Counts.WHOLE)
+            }
+            var changed = 0
+            for (n in graph.nodes) {
+                val c = copy.findNodeById(n.id)
+                if (inside.contains(n.id) || n.isJunction || c == null || abs(n.machineCount - c.machineCount) <= EPS) { continue }
+                n.machineCount = c.machineCount
+                changed++
+            }
+            if (changed > 0) { CoreSolverSummary.computeSummary(graph) }
+            return changed
+        }
+    }
+}

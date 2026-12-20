@@ -225,7 +225,7 @@ public final class ClientDialogPages {
                     changed();
                 });
                 ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier ? Toggle.ON : Toggle.OFF, hov ? Toggle.ON : Toggle.OFF, Toggle.OFF);
-                if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name, fmt("%,d EU/t", tier.voltage), Theme.TEXT)); }
+                if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name(), fmt("%,d EU/t", tier.voltage), Theme.TEXT)); }
             }
             if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches, () -> {
                 targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other();

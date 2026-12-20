@@ -43,7 +43,7 @@ public final class CompatGregtechMachines {
                 Voltage curTier = node.getTargetTier();
                 Voltage reqTier = node.getRecipeTier();
                 if (curTier != null && curTier.ordinal() < reqTier.ordinal()) {
-                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.voltage_tier_deficit", reqTier.name, curTier.name));
+                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.voltage_tier_deficit", reqTier.name(), curTier.name()));
                     valid = false;
                 }
             }
@@ -149,7 +149,7 @@ public final class CompatGregtechMachines {
             boolean valid = true;
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon instanceof CompatGregtechAddons.EnergyHatch eh && eh.tier != node.getTargetTier()) {
-                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.fusion_energy_hatch_tier_mismatch", node.getTargetTier() != null ? node.getTargetTier().name : "?", eh.tier.name));
+                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.fusion_energy_hatch_tier_mismatch", node.getTargetTier() != null ? node.getTargetTier().name() : "?", eh.tier.name()));
                     valid = false;
                 }
             }
@@ -167,11 +167,11 @@ public final class CompatGregtechMachines {
             Voltage hatchTier = CompatGregtechHatches.EnergyCalculator.getPrimaryEnergyHatchTier(node);
             Voltage reqTier = node.getRecipeTier();
             if (node.isGenerator()) {
-                addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", reqTier.name, hatchTier != null ? hatchTier.name : "?"));
+                addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", reqTier.name(), hatchTier != null ? hatchTier.name() : "?"));
                 return false;
             }
             if (hatchTier != null && hatchTier.ordinal() < reqTier.ordinal()) {
-                addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", reqTier.name, hatchTier.name));
+                addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", reqTier.name(), hatchTier.name()));
                 return false;
             }
             return true;

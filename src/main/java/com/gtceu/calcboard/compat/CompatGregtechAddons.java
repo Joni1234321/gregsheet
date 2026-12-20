@@ -403,9 +403,9 @@ public final class CompatGregtechAddons {
             // Muffler hatches LV and up. Checked against the list only, so they are not marked as seen.
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
                 if (tier.ordinal() < CoreModelTypes.Voltage.LV.ordinal()) continue;
-                ResourceLocation mId = id("gtceu:" + lower(tier.name) + "_muffler_hatch");
-                CoreCatalogAddon muffler = new CoreCatalogAddon(mId.toString(), tier.name + " Muffler Hatch", maint, "gui.gtcalcboard.addon.muffler_hatch_desc", mId);
-                muffler.discoverySource = "GTCEu Muffler Hatch Specification [" + tier.name + "]";
+                ResourceLocation mId = id("gtceu:" + lower(tier.name()) + "_muffler_hatch");
+                CoreCatalogAddon muffler = new CoreCatalogAddon(mId.toString(), tier.name() + " Muffler Hatch", maint, "gui.gtcalcboard.addon.muffler_hatch_desc", mId);
+                muffler.discoverySource = "GTCEu Muffler Hatch Specification [" + tier.name() + "]";
                 if (!containsAddonId(list, muffler.id)) list.add(muffler);
             }
             CompatStarTech.Crawler.addBuiltinStarTTraits(list, null);

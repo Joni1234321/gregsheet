@@ -344,7 +344,7 @@ public final class CompatGregtechPower {
     private static final Set<ResourceLocation> MACERATOR_MACHINES = ids("gtceu:lp_steam_macerator", "gtceu:hp_steam_macerator", "gtceu:large_macerator");
 
     static {
-        for (Voltage tier : Voltage.values()) { MACERATOR_MACHINES.add(id("gtceu:" + lower(tier.name) + "_macerator")); }
+        for (Voltage tier : Voltage.values()) { MACERATOR_MACHINES.add(id("gtceu:" + lower(tier.name()) + "_macerator")); }
     }
 
     public static boolean isMaceratorNode(CoreModelNode node) { return node != null && (MACERATOR_CATEGORIES.contains(node.getRecipeCategoryId()) || MACERATOR_MACHINES.contains(node.getMachineIcon()) || node.getAvailableWorkstations().stream().anyMatch(MACERATOR_MACHINES::contains)); }
@@ -408,9 +408,9 @@ public final class CompatGregtechPower {
             if (startEU > 0) { lines.add(line("§7Start Ignition Energy: §e%,d EU §7(§f%s EU§7)", startEU, CoreUtil.Numbers.formatCompactNumber(startEU))); }
             Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : node.getMinFusionVoltageTier();
             lines.add(line("§7Running Power: §c%,.2f EU/t", totEUt));
-            lines.add(line("§7Current: §e%,.4fA %s", totEUt / (double) tier.voltage, tier.name));
+            lines.add(line("§7Current: §e%,.4fA %s", totEUt / (double) tier.voltage, tier.name()));
             lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond()));
-            lines.add(line("§7Minimum Voltage Tier: §f%s", node.getMinFusionVoltageTier().name));
+            lines.add(line("§7Minimum Voltage Tier: §f%s", node.getMinFusionVoltageTier().name()));
             if (node.getEfficiency() < 0.999) { lines.add(line("§c⚠ %s: %.1f%%", text("gui.gtcalcboard.tooltip.bottleneck_eff"), node.getEfficiency() * 100.0)); }
             return lines;
         }
@@ -419,11 +419,11 @@ public final class CompatGregtechPower {
         if (node.isGenerator()) {
             lines.add(Component.literal("§a⚡ " + text("gui.gtcalcboard.total_gen")));
             lines.add(line("§7Total Generation: §a+%,.2f EU/t", totEUt));
-            lines.add(line("§7Current: §a+%,.4fA %s", amps, tier.name));
+            lines.add(line("§7Current: §a+%,.4fA %s", amps, tier.name()));
             double dispCps = CompatGregtechCombustion.isCombustionEngine(node) ? (1.0 / Math.max(0.05, node.role.getEffectiveDurationSeconds())) * node.getMachineCount() : node.getEffectiveCyclesPerSecond();
             lines.add(durationLine(node, "%.4f", dispCps));
             if (CompatGregtechTurbines.isTurbine(node)) {
-                lines.add(line("§7Holder: §b%s §7| Dynamo: §e%s §7(%dA)", CompatGregtechTurbines.getRotorHolderTier(node).name, CompatGregtechTurbines.getDynamoTier(node).name, CompatGregtechTurbines.getDynamoAmperage(node)));
+                lines.add(line("§7Holder: §b%s §7| Dynamo: §e%s §7(%dA)", CompatGregtechTurbines.getRotorHolderTier(node).name(), CompatGregtechTurbines.getDynamoTier(node).name(), CompatGregtechTurbines.getDynamoAmperage(node)));
                 if (CompatGregtechTurbines.isCoolantBoost(node)) { lines.add(Component.literal("§b❄ " + text("gui.gtcalcboard.boost_coolant_active") + " §a(+50%)")); }
                 else if (CompatGregtechTurbines.isLubricantBoost(node)) { lines.add(Component.literal("§e~ " + text("gui.gtcalcboard.boost_lubricant_active") + " §a(+25%)")); }
                 if (CompatGregtechTurbines.hasRotorAddon(node)) appendTurbineRotorWearTooltip(node, lines);
@@ -443,7 +443,7 @@ public final class CompatGregtechPower {
         }
         lines.add(Component.literal("§e⚡ " + text("gui.gtcalcboard.total_power")));
         lines.add(line("§7Total Consumption: §e%,.2f EU/t", totEUt));
-        lines.add(line("§7Current: §e%,.4fA %s", amps, tier.name));
+        lines.add(line("§7Current: §e%,.4fA %s", amps, tier.name()));
         if (node.isCompoundNode()) {
             double totalCycleSec = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / TICKS_PER_SECOND;
             lines.add(line("§7Duration: §f%.4fs §7/ §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), totalCycleSec, node.getEffectiveCyclesPerSecond()));

@@ -169,7 +169,7 @@ public final class ClientDialogDetails {
             });
             if (hovered >= 0) {
                 CoreModelTypes.Voltage tier = tiers.get(hovered);
-                tooltip = tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : Component.literal(fmt("%s (%,d EU/t)", tier.name, tier.voltage));
+                tooltip = tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : Component.literal(fmt("%s (%,d EU/t)", tier.name(), tier.voltage));
             }
             y += 80;
             String autoHatch = k.font.plainSubstrByWidth(tr("page_settings.autohatch_toggle"), CONTENT_W - 24);
@@ -445,7 +445,7 @@ public final class ClientDialogDetails {
                 boolean locked = CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node);
                 int i = tierGrid(k, detailsTiers(node), x, y + 12, w, currentTier, locked ? null : this::applyTier);
                 if (!locked || i < 0) return null;
-                return Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier != null ? currentTier.name : "Unknown");
+                return Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier != null ? currentTier.name() : "Unknown");
             }
 
             private void applyTier(CoreModelTypes.Voltage tier) {
@@ -477,7 +477,7 @@ public final class ClientDialogDetails {
                 if (hatch != null) {
                     long capacity = CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node);
                     long count = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.EnergyHatch).count();
-                    banner = fmt("%s%s %dA (%,d EU/t)", count > 1 ? count + "x " : "", hatch.tier.name, hatch.amperage, capacity);
+                    banner = fmt("%s%s %dA (%,d EU/t)", count > 1 ? count + "x " : "", hatch.tier.name(), hatch.amperage, capacity);
                 }
                 int color = hatch != null ? Theme.POWER : Theme.PROBLEM;
                 k.box(x, y + 12, w, 20, Theme.CARD, color);
@@ -493,7 +493,7 @@ public final class ClientDialogDetails {
                 });
                 if (i < 0) return null;
                 CoreModelTypes.Voltage t = tiers.get(i);
-                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name, 2, fmt("%,d", t.voltage * 2L));
+                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name(), 2, fmt("%,d", t.voltage * 2L));
             }
 
             private static CompatGregtechAddons.EnergyHatch primaryEnergyHatch(CoreModelNode node) {

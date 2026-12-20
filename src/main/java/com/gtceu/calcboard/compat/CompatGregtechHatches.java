@@ -179,7 +179,7 @@ public final class CompatGregtechHatches {
 
         private static String formatHatchDescription(EnergyHatchStats stats) {
             String kind = stats.isDynamo() == Toggle.ON ? (stats.isLaser() == Toggle.ON ? "Laser Source Output" : "Dynamo Output Hatch") : (stats.isLaser() == Toggle.ON ? "Laser Target Input" : "Energy Input Hatch");
-            return fmt("%s (%s, %,dA)", kind, stats.tier().name, stats.amperage());
+            return fmt("%s (%s, %,dA)", kind, stats.tier().name(), stats.amperage());
         }
 
         /** Puts in the tier's plain 2A energy input (or, on a generator, dynamo) hatch in place of the current ones. */
@@ -192,7 +192,7 @@ public final class CompatGregtechHatches {
             if (hatchId == null) return false;
             EnergyHatchStats stats = getEnergyHatchStats(hatchId, Toggle.ON);
             int amp = stats != null ? stats.amperage() : 2;
-            String name = targetTier.name + (isDynamo ? " Dynamo Hatch (" : " Energy Input Hatch (") + amp + "A)";
+            String name = targetTier.name() + (isDynamo ? " Dynamo Hatch (" : " Energy Input Hatch (") + amp + "A)";
             CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, name, new EnergyHatchStats(targetTier, amp, Toggle.OFF, Toggle.OFF, isDynamo ? Toggle.ON : Toggle.OFF)));
             node.setTargetTier(targetTier);
             node.markOverclockDirty();
@@ -206,20 +206,20 @@ public final class CompatGregtechHatches {
             CoreModelTypes.Voltage[] tiers = CoreModelTypes.Voltage.values();
             for (CoreModelTypes.Voltage tier : tiers) {
                 ResourceLocation id = id("gtceu:" + lower(tier.name()) + "_energy_" + dir + "_hatch");
-                addIfAbsent(collector, hatchAddon(id, tier.name + " " + labelBase + " (2A)", new EnergyHatchStats(tier, 2, Toggle.OFF, Toggle.OFF, isDynamo)));
+                addIfAbsent(collector, hatchAddon(id, tier.name() + " " + labelBase + " (2A)", new EnergyHatchStats(tier, 2, Toggle.OFF, Toggle.OFF, isDynamo)));
             }
             for (int amp : new int[] {4, 16}) {
                 for (CoreModelTypes.Voltage tier : tiers) {
                     if (tier.ordinal() < CoreModelTypes.Voltage.EV.ordinal()) continue;
                     ResourceLocation id = id("gtceu:" + lower(tier.name()) + "_energy_" + dir + "_hatch_" + amp + "a");
-                    addIfAbsent(collector, hatchAddon(id, tier.name + " " + amp + "A " + labelBase, new EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, isDynamo)));
+                    addIfAbsent(collector, hatchAddon(id, tier.name() + " " + amp + "A " + labelBase, new EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, isDynamo)));
                 }
             }
             String subLabel = isDynamo == Toggle.ON ? "64A Substation Dynamo Hatch" : "64A Substation Input Hatch";
             for (CoreModelTypes.Voltage tier : tiers) {
                 if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 ResourceLocation id = id("gtceu:" + lower(tier.name()) + "_substation_" + dir + "_hatch_64a");
-                addIfAbsent(collector, hatchAddon(id, tier.name + " " + subLabel, new EnergyHatchStats(tier, 64, Toggle.OFF, Toggle.ON, isDynamo)));
+                addIfAbsent(collector, hatchAddon(id, tier.name() + " " + subLabel, new EnergyHatchStats(tier, 64, Toggle.OFF, Toggle.ON, isDynamo)));
             }
             String kind = isDynamo == Toggle.ON ? "source" : "target";
             String label = isDynamo == Toggle.ON ? "Laser Source Hatch" : "Laser Target Hatch";
@@ -227,7 +227,7 @@ public final class CompatGregtechHatches {
                 if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 String tierLower = lower(tier.name());
                 for (int amp : new int[] {256, 1024, 4096}) {
-                    String name = fmt("%s %,dA %s", tier.name, amp, label);
+                    String name = fmt("%s %,dA %s", tier.name(), amp, label);
                     EnergyHatchStats stats = new EnergyHatchStats(tier, amp, Toggle.ON, Toggle.OFF, isDynamo);
                     addIfAbsent(collector, hatchAddon(id("gtceu:" + tierLower + "_laser_" + kind + "_hatch_" + amp + "a"), name, stats));
                     addIfAbsent(collector, hatchAddon(id("gtceu:" + tierLower + "_" + amp + "a_laser_" + kind + "_hatch"), name, stats));
@@ -637,7 +637,7 @@ public final class CompatGregtechHatches {
             Set<String> abilities = stats.abilities();
             if (abilities.contains("STEAM_IMPORT_ITEMS") || abilities.contains("STEAM_EXPORT_ITEMS") || abilities.contains("STEAM_IMPORT_FLUIDS") || abilities.contains("STEAM_EXPORT_FLUIDS")) { return stats.hatchType().isFluid == Toggle.ON ? fmt("Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB()) : fmt("Steam Item Bus (%d Slots)", stats.slotCapacity()); }
             if (stats.isME() == Toggle.ON) return "ME Automation Hatch (" + stats.slotCapacity() + " Slots)";
-            return stats.hatchType().isFluid == Toggle.ON ? fmt("%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB()) : fmt("%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
+            return stats.hatchType().isFluid == Toggle.ON ? fmt("%s Fluid Hatch (%dx, %,d mB)", stats.tier().name(), stats.slotCapacity(), stats.tankCapacityMB()) : fmt("%s Item Bus (%d Slots)", stats.tier().name(), stats.slotCapacity());
         }
 
         /** Steam, per-tier, 4x/9x (from EV) and ME buses and hatches. */
@@ -654,7 +654,7 @@ public final class CompatGregtechHatches {
             int[] multiSlots = {1, 4, 9};
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
                 String id = "gtceu:" + lower(tier.name());
-                String name = tier.name;
+                String name = tier.name();
                 int busSlots = getBusSlotCount(tier);
                 registerDefaultHatch(collector, id + "_input_bus", name + " Input Bus", name + " Input Bus (" + busSlots + " Slots)", HatchType.ITEM_INPUT, tier, busSlots, 0L, Toggle.OFF, "IMPORT_ITEMS");
                 registerDefaultHatch(collector, id + "_output_bus", name + " Output Bus", name + " Output Bus (" + busSlots + " Slots)", HatchType.ITEM_OUTPUT, tier, busSlots, 0L, Toggle.OFF, "EXPORT_ITEMS");

@@ -193,14 +193,14 @@ public class CompatGregtech implements CoreMods.Adapter {
     @Override public CoreModelTypes.Voltage sanitizeTargetTier(CoreModelNode node, CoreModelTypes.Voltage requestedTier) { return CompatGregtechMachines.Workstations.sanitizeTargetTier(node, requestedTier); }
 
     @Override public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
-        if (addon instanceof CompatGregtechAddons.EnergyHatch eh) { return String.format("Tier: %s (%,dA)", eh.tier.name, eh.amperage); }
-        if (addon instanceof CompatGregtechAddons.Hatch h) { return String.format("Tier: %s", h.tier.name); }
+        if (addon instanceof CompatGregtechAddons.EnergyHatch eh) { return String.format("Tier: %s (%,dA)", eh.tier.name(), eh.amperage); }
+        if (addon instanceof CompatGregtechAddons.Hatch h) { return String.format("Tier: %s", h.tier.name()); }
         return CoreMods.Adapter.super.formatAddonSubtitle(node, addon);
     }
 
     @Override public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
-        if (addon instanceof CompatGregtechAddons.EnergyHatch eh) { return eh.amperage > 2 ? String.format("§e⚡%s (%,dA)", eh.tier.name, eh.amperage) : String.format("§e⚡%s", eh.tier.name); }
-        if (addon instanceof CompatGregtechAddons.Hatch h) { return String.format("§d⚡%s", h.tier.name); }
+        if (addon instanceof CompatGregtechAddons.EnergyHatch eh) { return eh.amperage > 2 ? String.format("§e⚡%s (%,dA)", eh.tier.name(), eh.amperage) : String.format("§e⚡%s", eh.tier.name()); }
+        if (addon instanceof CompatGregtechAddons.Hatch h) { return String.format("§d⚡%s", h.tier.name()); }
         return CoreMods.Adapter.super.formatAddonBadge(node, addon);
     }
 
@@ -426,7 +426,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 case MAX -> mkLabel = "Mk6";
                 default -> mkLabel = "Mk" + (startEU <= 160_000_000L ? 1 : (startEU <= 320_000_000L ? 2 : 3));
             }
-            CoreModelProps.Badge tierBadge = new CoreModelProps.Badge("⚛ " + mkLabel, 0xFFFFFFFF, 0xEE3D1B5E, 0xFFCC44FF, List.of(line("§d⚛ ", "gui.gtcalcboard.badge.fusion_reactor_title", mkLabel), line("§7", "gui.gtcalcboard.badge.operating_voltage_tier", "§f" + node.getTargetTier().name)));
+            CoreModelProps.Badge tierBadge = new CoreModelProps.Badge("⚛ " + mkLabel, 0xFFFFFFFF, 0xEE3D1B5E, 0xFFCC44FF, List.of(line("§d⚛ ", "gui.gtcalcboard.badge.fusion_reactor_title", mkLabel), line("§7", "gui.gtcalcboard.badge.operating_voltage_tier", "§f" + node.getTargetTier().name())));
             if (startEU <= 0) return List.of(tierBadge);
             String compact = CoreUtil.Numbers.formatCompactNumber(startEU);
             return List.of(tierBadge, new CoreModelProps.Badge("⚡ " + compact + " EU", 0xFFFFAA00, 0xEE3D2B1E, 0xFFFFAA00, List.of(line("§e⚡ ", "gui.gtcalcboard.fusion_start_buffer_title"), line("§7", "gui.gtcalcboard.badge.required_ignition_energy", fmt("§e%,d", startEU)), Component.literal(fmt("§7Formatted: §f%s EU", compact)))));

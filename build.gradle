@@ -4,6 +4,7 @@ plugins {
     id 'maven-publish'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
     id 'org.spongepowered.mixin' version '0.7.+'
+    id 'org.jetbrains.kotlin.jvm' version '2.2.21'
 }
 
 version = "${minecraft_version}-${mod_version}"
@@ -16,6 +17,14 @@ base {
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+}
+
+/** Kotlin for Forge (already in Monifactory) brings the Kotlin library at run time, so it is not packed into the jar. While Java still calls into Kotlin, Kotlin adds no null checks of its own: a null goes where Java would let it. */
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        freeCompilerArgs.addAll('-Xno-param-assertions', '-Xno-call-assertions', '-Xno-receiver-assertions')
+    }
 }
 
 minecraft {
@@ -125,6 +134,8 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
+    testImplementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
 
     // Recipe Viewer Selection: 'emi' (Default), 'jei' (Pure GTCEuM + Official JEI + JEI++), or 'jeiu' / 'jei_unofficial' (JEI Unofficial)
     def envViewer = System.getenv('recipe_viewer') ?: System.getenv('RECIPE_VIEWER')

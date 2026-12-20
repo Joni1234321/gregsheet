@@ -235,7 +235,7 @@ public class ClientGuiSummary {
             if (tier == null) tier = CoreModelTypes.Voltage.LV;
             for (boolean peak : new boolean[]{false, true}) {
                 double eut = peak ? lastSummary.peakEUt() : lastSummary.totalEUt();
-                tip.value(powerLabel(eut, peak ? Toggle.ON : Toggle.OFF), Theme.TEXT, fmt("%,.2f EU/t", eut), fmt(" (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name));
+                tip.value(powerLabel(eut, peak ? Toggle.ON : Toggle.OFF), Theme.TEXT, fmt("%,.2f EU/t", eut), fmt(" (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name()));
             }
             tip.hint(text("gui.gtcalcboard.tooltip.power_mode_hint"));
         } else if (hoveredStress == Toggle.ON && lastSummary != null) {

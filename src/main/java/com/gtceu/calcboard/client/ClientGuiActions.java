@@ -39,11 +39,11 @@ public class ClientGuiActions {
             changed++;
         }
         if (changed == 0) return;
-        screen.recordCommand(CoreHistory.SetNodes.since(screen.getGraph(), before, null, "Apply " + targetTier.name + " to " + changed + " machines"));
+        screen.recordCommand(CoreHistory.SetNodes.since(screen.getGraph(), before, null, "Apply " + targetTier.name() + " to " + changed + " machines"));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
-        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.page_settings.apply_success_toast", targetTier.name, changed));
+        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.page_settings.apply_success_toast", targetTier.name(), changed));
     }
 
     private static boolean isTierCandidate(CoreModelNode node) { return node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && !node.isModule(); }

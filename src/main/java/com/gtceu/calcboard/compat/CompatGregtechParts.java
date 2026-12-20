@@ -418,7 +418,7 @@ public final class CompatGregtechParts {
     }
 
     /** The GTCEu item {@code <tier><suffix>}, e.g. {@code gtceu:hv_input_bus}; no tier means LV. */
-    private static ResourceLocation tieredId(Voltage tier, String suffix) { return id("gtceu:" + lower(or(tier, Voltage.LV).name) + suffix); }
+    private static ResourceLocation tieredId(Voltage tier, String suffix) { return id("gtceu:" + lower(or(tier, Voltage.LV).name()) + suffix); }
 
     private static ResourceLocation resolveEnergyHatchId(Voltage tier, Toggle dualLowerTier) {
         Voltage target = or(tier, Voltage.LV);

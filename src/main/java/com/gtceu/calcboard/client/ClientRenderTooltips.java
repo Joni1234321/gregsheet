@@ -312,7 +312,7 @@ public final class ClientRenderTooltips {
                 if (side == Side.OUTPUT && node.getSteamMode() != null && node.getSteamMode().isSteam()) { reason = " (Steam Mode: No Byproducts)"; }
                 else if (side == Side.OUTPUT && CompatGregtechPower.isMaceratorNode(node)) {
                     var reqTier = (node.getRecipeTier() != null && node.getRecipeTier().ordinal() > CoreModelTypes.Voltage.HV.ordinal()) ? node.getRecipeTier() : CoreModelTypes.Voltage.HV;
-                    reason = " (Requires " + reqTier.name + "+)";
+                    reason = " (Requires " + reqTier.name() + "+)";
                 }
                 tip.line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.chance", "0") + reason);
                 return;

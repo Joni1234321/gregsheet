@@ -1,0 +1,477 @@
+package com.gtceu.calcboard.core
+import com.gtceu.calcboard.core.CoreModelBox.BoxKind
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring
+import com.gtceu.calcboard.core.CoreModelTypes.Build
+import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
+import com.gtceu.calcboard.core.CoreModelTypes.Side
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreSolver.Wiring
+import com.gtceu.calcboard.core.CoreSolverBalance.Counts
+import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
+import com.gtceu.calcboard.core.CoreUtil.clamp
+import com.gtceu.calcboard.core.CoreUtil.listTag
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.concurrent.atomic.AtomicReference
+import java.util.function.Predicate
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.Tag
+/** One board: nodes, wires, boxes and notes, and their saving. The maths is in CoreSolver and CoreSolverModules. */
+class CoreModelGraph {
+    val nodeList = ArrayList<CoreModelNode>()
+    val edgeList = ArrayList<ConnectionEdge>()
+    val boxList = ArrayList<CoreModelBox>()
+    val noteList = ArrayList<CoreModelBox.Note>()
+    val nodeMap = HashMap<String, CoreModelNode>()
+    val portStatsCache = HashMap<PortKey, CoreSolver.PortFlowStats>()
+    val currentSnapshot = AtomicReference(Snapshot.EMPTY)
+    @JvmField var cachedSummary: CoreSolverSummary.Balance? = null
+
+    fun captureSnapshot() = Snapshot(nodeList.associateTo(HashMap()) { it.id to it.role.captureSnapshot(this) }, System.currentTimeMillis()).also { currentSnapshot.set(it) }
+
+    fun getNodeSnapshot(nodeId: String): CoreModelRoles.CalcSnapshot {
+        val snap = currentSnapshot.get()
+        return (if (snap === Snapshot.EMPTY && nodeList.isNotEmpty()) captureSnapshot() else snap).getNodeSnapshot(nodeId)
+    }
+
+    @JvmRecord data class PortKey(val nodeId: String, val side: Side, val portIndex: Int)
+
+    fun invalidatePortStatsCache() {
+        portStatsCache.clear()
+        markSummaryDirty()
+        for (n in nodeList) { n.role.markDirty() }
+    }
+
+    /** The board's worked-out flows; cleared with every change. */
+    @JvmField var flow: CoreSolver.Flow? = null
+
+    fun markSummaryDirty() {
+        cachedSummary = null
+        flow = null
+    }
+
+    fun setCachedSummary(cachedSummary: CoreSolverSummary.Balance?) { this.cachedSummary = cachedSummary }
+
+    /** A wire. A plain class, not a record, because the constructor tidies its numbers; equals, hashCode and toString are a record's. */
+    class ConnectionEdge @JvmOverloads constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
+        @get:JvmName("fromNodeId") val fromNodeId = fromNodeId
+        @get:JvmName("outputIndex") val outputIndex = outputIndex
+        @get:JvmName("toNodeId") val toNodeId = toNodeId
+        @get:JvmName("inputIndex") val inputIndex = inputIndex
+        @get:JvmName("fixedFlowLimit") val fixedFlowLimit = if (fixedFlowLimit.isFinite()) max(0.0, fixedFlowLimit) else 0.0
+        @get:JvmName("priority") val priority = clamp(priority, 0, 99)
+        @get:JvmName("weight") val weight = sanitizeWeight(weight)
+        fun hasFixedLimit() = fixedFlowLimit > EPS
+        override fun equals(other: Any?) = other is ConnectionEdge && fromNodeId == other.fromNodeId && outputIndex == other.outputIndex && toNodeId == other.toNodeId && inputIndex == other.inputIndex && fixedFlowLimit.compareTo(other.fixedFlowLimit) == 0 && priority == other.priority && weight.compareTo(other.weight) == 0
+        override fun hashCode() = (((((fromNodeId.hashCode() * 31 + outputIndex) * 31 + toNodeId.hashCode()) * 31 + inputIndex) * 31 + fixedFlowLimit.hashCode()) * 31 + priority) * 31 + weight.hashCode()
+        override fun toString() = "ConnectionEdge[fromNodeId=$fromNodeId, outputIndex=$outputIndex, toNodeId=$toNodeId, inputIndex=$inputIndex, fixedFlowLimit=$fixedFlowLimit, priority=$priority, weight=$weight]"
+
+        fun serializeNBT(): CompoundTag {
+            val tag = CompoundTag()
+            tag.putString("fromNode", fromNodeId)
+            tag.putInt("outIdx", outputIndex)
+            tag.putString("toNode", toNodeId)
+            tag.putInt("inIdx", inputIndex)
+            if (hasFixedLimit()) { tag.putDouble("fixedLimit", fixedFlowLimit) }
+            if (priority != 0) { tag.putInt("priority", priority) }
+            if (abs(weight - 1.0) > EPS) { tag.putDouble("weight", weight) }
+            return tag
+        }
+
+        companion object {
+            fun sanitizeWeight(w: Double) = if (w.isFinite() && w >= 0.0) w else 1.0
+
+            @JvmStatic fun deserializeNBT(tag: CompoundTag): ConnectionEdge {
+                // A missing key reads as 0; a negative weight loads as 0, not as the default 1.
+                val weight = if (tag.contains("weight")) max(0.0, tag.getDouble("weight")) else 1.0
+                return ConnectionEdge(tag.getString("fromNode"), tag.getInt("outIdx"), tag.getString("toNode"), tag.getInt("inIdx"), tag.getDouble("fixedLimit"), tag.getInt("priority"), weight)
+            }
+        }
+    }
+
+    val nodes: List<CoreModelNode> get() = Collections.unmodifiableList(nodeList)
+    val connections: List<ConnectionEdge> get() = Collections.unmodifiableList(edgeList)
+    val boxes: List<CoreModelBox> get() = Collections.unmodifiableList(boxList)
+    val stickyNotes: List<CoreModelBox.Note> get() = Collections.unmodifiableList(noteList)
+    fun addStickyNote(note: CoreModelBox.Note) { if (!noteList.contains(note)) { noteList.add(note) } }
+    fun removeStickyNote(note: CoreModelBox.Note) { noteList.remove(note) }
+    fun findStickyNoteById(id: String?) = noteList.firstOrNull { it.id == id }
+    fun addBox(box: CoreModelBox) { if (!boxList.contains(box)) { boxList.add(box) } }
+
+    fun removeBox(box: CoreModelBox) {
+        if (box.boxKind == BoxKind.COMPOUND && box.compoundGroupId.isNotEmpty()) { deleteCompoundGroup(box.compoundGroupId) }
+        else { boxList.remove(box) }
+    }
+
+    fun findBoxById(id: String?) = boxList.firstOrNull { it.id == id }
+
+    // ---------------------------------------------------------------- shared machines
+    /** The recipes sharing this node's machine, itself included, in board order. */
+    fun sharedGroup(node: CoreModelNode): List<CoreModelNode> {
+        val group = node.properties.get(CoreModelProps.SHARED_GROUP)
+        if (group.isEmpty() || node.isJunction) { return listOf(node) }
+        return nodeList.filter { !it.isJunction && group == it.properties.get(CoreModelProps.SHARED_GROUP) }
+    }
+
+    /** Whether the node takes turns in one machine with at least one other recipe on this page. */
+    fun isShared(node: CoreModelNode) = sharedGroup(node).size > 1
+    /** Every group of two or more recipes sharing a machine, by group id. */
+    fun sharedGroups() = CoreModelGraph.sharedGroups(nodeList)
+
+    /** How busy the one shared machine is: the machine counts of the working recipes added up. */
+    fun sharedBusy(group: List<CoreModelNode>) = group.filter { it.role.isOperational(this) }.sumOf { it.machineCount }
+
+    /** Copies the source's machine, tier and settings to its shared group (circuits stay). */
+    fun syncSharedHardware(source: CoreModelNode) { for (target in sharedGroup(source)) { if (target !== source) { copyHardware(source, target) } } }
+
+    fun addNode(node: CoreModelNode?) {
+        if (node == null) { return }
+        node.setParentGraph(this)
+        nodeList.add(node)
+        nodeMap[node.id] = node
+        if (node.isCompoundNode) { findCompoundSiblingNodes(node.compoundGroupId).forEach { it.markOverclockDirty() } }
+        invalidatePortStatsCache()
+    }
+
+    /** A throwaway graph of the given nodes and the wires between them, for sums. The nodes still belong to this graph. */
+    fun subset(ids: Set<String>): CoreModelGraph {
+        val sub = CoreModelGraph()
+        for (n in nodeList) {
+            if (!ids.contains(n.id)) { continue }
+            sub.nodeList.add(n)
+            sub.nodeMap[n.id] = n
+        }
+        for (e in edgeList) { if (ids.contains(e.fromNodeId) && ids.contains(e.toNodeId)) { sub.edgeList.add(e) } }
+        return sub
+    }
+
+    fun removeNode(nodeId: String?) { removeNode(findNodeById(nodeId)) }
+
+    fun removeNode(node: CoreModelNode?) {
+        if (node == null) { return }
+        if (node.isCompoundNode) {
+            deleteCompoundGroup(node.compoundGroupId)
+            return
+        }
+        nodeList.remove(node)
+        nodeMap.remove(node.id)
+        node.setParentGraph(null)
+        edgeList.removeIf { it.fromNodeId == node.id || it.toNodeId == node.id }
+        for (f in boxList) { f.removeNode(node.id) }
+        invalidatePortStatsCache()
+    }
+
+    fun bringNodeToFront(node: CoreModelNode) { if (nodeList.remove(node)) { nodeList.add(node) } }
+
+    fun findCompoundSiblingNodes(compoundGroupId: String): List<CoreModelNode> {
+        if (compoundGroupId.isEmpty()) { return Collections.emptyList() }
+        val siblings = nodeList.filter { compoundGroupId == it.compoundGroupId }
+        // Repairs layer numbers that are doubled or have no layer 0.
+        val seen = HashSet<Int>()
+        if (siblings.size <= 1 || siblings.all { seen.add(it.compoundLayerIndex) } && siblings.any { it.compoundLayerIndex == 0 }) { return siblings }
+        val masterId = siblings.firstOrNull { it.compoundMasterNodeId.isNotEmpty() && it.id == it.compoundMasterNodeId }?.compoundMasterNodeId ?: siblings[0].id
+        val totalLayers = max(siblings.size, siblings[0].compoundTotalLayers)
+        var nextIdx = 1
+        for (sibling in siblings) { sibling.setCompoundMetadata(compoundGroupId, if (sibling.id == masterId) 0 else nextIdx++, totalLayers, masterId) }
+        return siblings
+    }
+
+    fun findCompoundBox(compoundGroupId: String): CoreModelBox? {
+        if (compoundGroupId.isEmpty()) { return null }
+        return boxList.firstOrNull { it.boxKind == BoxKind.COMPOUND && compoundGroupId == it.compoundGroupId }
+    }
+
+    fun deleteCompoundGroup(compoundGroupId: String) {
+        if (compoundGroupId.isEmpty()) { return }
+        val siblings = findCompoundSiblingNodes(compoundGroupId)
+        val siblingIds = HashSet<String>()
+        for (n in siblings) {
+            siblingIds.add(n.id)
+            nodeList.remove(n)
+            nodeMap.remove(n.id)
+            n.setParentGraph(null)
+        }
+        edgeList.removeIf { siblingIds.contains(it.fromNodeId) || siblingIds.contains(it.toNodeId) }
+        boxList.removeIf { it.boxKind == BoxKind.COMPOUND && compoundGroupId == it.compoundGroupId }
+        for (f in boxList) { siblingIds.forEach(f::removeNode) }
+        invalidatePortStatsCache()
+    }
+
+    @Transient var syncingCompound = Toggle.OFF
+    fun markCompoundGroupRolesDirty(compoundGroupId: String) { for (n in nodeList) { if (compoundGroupId == n.compoundGroupId) { n.role.markDirty() } } }
+
+    fun syncCompoundParameters(sourceNode: CoreModelNode) {
+        if (syncingCompound == Toggle.ON || !sourceNode.isCompoundNode) { return }
+        val groupId = sourceNode.compoundGroupId
+        val siblings = findCompoundSiblingNodes(groupId)
+        syncingCompound = Toggle.ON
+        try {
+            for (sibling in siblings) {
+                if (sibling.id == sourceNode.id) { continue }
+                val layer = sibling.compoundLayerIndex
+                val totalLayers = sibling.compoundTotalLayers
+                val masterId = sibling.compoundMasterNodeId
+                sibling.setGenerator(if (sourceNode.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
+                sibling.properties.copyFrom(sourceNode.properties)
+                sibling.setCompoundMetadata(groupId, layer, totalLayers, masterId)
+                sibling.machineCount = sourceNode.machineCount
+                copyHardware(sourceNode, sibling)
+            }
+            for (sibling in siblings) { sibling.syncProjectedPorts() }
+        } finally { syncingCompound = Toggle.OFF }
+        invalidatePortStatsCache()
+    }
+
+    fun findNodeById(id: String?): CoreModelNode? {
+        if (id == null) { return null }
+        // The map can miss nodes added straight to the list.
+        return nodeMap[id] ?: nodeList.firstOrNull { it.id == id }?.also { nodeMap[id] = it }
+    }
+
+    fun findBaseNode() = nodeList.firstOrNull { it.anchoring == Anchoring.ANCHOR }
+    fun setBaseNode(target: CoreModelNode?) { for (n in nodeList) { n.anchoring = if (n === target) Anchoring.ANCHOR else Anchoring.FREE } }
+
+    fun clear() {
+        for (n in nodeList) { n.setParentGraph(null) }
+        nodeList.clear()
+        edgeList.clear()
+        boxList.clear()
+        noteList.clear()
+        nodeMap.clear()
+        invalidatePortStatsCache()
+    }
+
+    @JvmOverloads fun addConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
+        val wanted = ConnectionEdge(fromNodeId, outIdx, toNodeId, inIdx, fixedFlowLimit, priority, weight)
+        val i = indexOf(fromNodeId, outIdx, toNodeId, inIdx)
+        if (i < 0) { edgeList.add(wanted) }
+        else {
+            val edge = edgeList[i]
+            if (abs(edge.fixedFlowLimit - fixedFlowLimit) <= EPS && edge.priority == priority && abs(edge.weight - wanted.weight) <= EPS) { return }
+            edgeList[i] = wanted
+        }
+        invalidatePortStatsCache()
+    }
+
+    fun indexOf(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) = edgeList.indexOfFirst { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
+    fun addConnection(edge: ConnectionEdge) { addConnection(edge.fromNodeId, edge.outputIndex, edge.toNodeId, edge.inputIndex, edge.fixedFlowLimit, edge.priority, edge.weight) }
+    fun addConnections(edges: Collection<ConnectionEdge>) { for (e in edges) { addConnection(e) } }
+
+    fun removeConnection(edge: ConnectionEdge): Boolean {
+        if (!edgeList.remove(edge)) { return false }
+        invalidatePortStatsCache()
+        return true
+    }
+
+    fun removeConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) = removeConnectionIf { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
+
+    fun removeConnectionIf(filter: Predicate<ConnectionEdge>): Boolean {
+        if (!edgeList.removeIf(filter)) { return false }
+        invalidatePortStatsCache()
+        return true
+    }
+
+    fun clearConnections() {
+        edgeList.clear()
+        invalidatePortStatsCache()
+    }
+
+    fun clearBoxes() { boxList.clear() }
+
+    fun cleanupInvalidConnections() = removeConnectionIf { edge ->
+        val from = findNodeById(edge.fromNodeId)
+        val to = findNodeById(edge.toNodeId)
+        if (from == null || to == null) { return@removeConnectionIf true }
+        if (edge.outputIndex < 0 || (!from.isJunction && edge.outputIndex >= from.outputs.size)) { return@removeConnectionIf true }
+        if (edge.inputIndex < 0 || (!to.isJunction && edge.inputIndex >= to.inputs.size)) { return@removeConnectionIf true }
+        val outStack = if (from.isJunction) from.outputs.firstOrNull() else from.outputs[edge.outputIndex]
+        val inStack = if (to.isJunction) to.inputs.firstOrNull() else to.inputs[edge.inputIndex]
+        // A junction with no ingredient yet keeps its wires.
+        if (outStack == null || inStack == null || outStack.id == null || inStack.id == null) { return@removeConnectionIf !from.isJunction && !to.isJunction }
+        if (outStack.isFluid != inStack.isFluid) { return@removeConnectionIf true }
+        !(outStack.id == inStack.id || outStack.matchesOrAlternative(inStack) || inStack.matchesOrAlternative(outStack) || (outStack.isStressUnit && inStack.isStressUnit))
+    }
+
+    fun copyFrom(other: CoreModelGraph) {
+        clear()
+        for (n in other.nodeList) { addNode(n) }
+        copyWiresAndBoxes(other)
+    }
+
+    fun copyWiresAndBoxes(other: CoreModelGraph) {
+        edgeList.addAll(other.edgeList)
+        for (f in other.boxList) { boxList.add(f.copy()) }
+        for (sn in other.noteList) { noteList.add(sn.copy()) }
+    }
+
+    // ---------------------------------------------------------------- solver calls
+    @JvmOverloads fun balanceFromAnchor(anchor: CoreModelNode?, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
+    fun computeNodeEfficiencies() = CoreSolver.solve(this)
+    fun balanceHarmonized(anchor: CoreModelNode?) = CoreSolverBalance.balanceHarmonized(this, anchor)
+    fun getEdgeFlow(edge: ConnectionEdge) = CoreSolver.edgeFlow(this, edge)
+    /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
+    fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true
+    fun getInputPortStats(node: CoreModelNode?, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)
+    fun getOutputPortStats(node: CoreModelNode?, outputIndex: Int) = cachedPortStats(node, Side.OUTPUT, outputIndex)
+
+    fun cachedPortStats(node: CoreModelNode?, side: Side, index: Int): CoreSolver.PortFlowStats {
+        if (node == null) { return CoreSolver.PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) }
+        return portStatsCache.getOrPut(PortKey(node.id, side, index)) { if (side == Side.INPUT) CoreSolverSummary.getInputPortStats(this, node, index) else CoreSolverSummary.getOutputPortStats(this, node, index) }
+    }
+
+    fun getBatchInputPortStats(node: CoreModelNode?, inputIndex: Int) = if (node == null) CoreSolver.PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) else CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex)
+    fun getBatchOutputPortStats(node: CoreModelNode?, outputIndex: Int) = if (node == null) CoreSolver.PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) else CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex)
+
+    fun computeSummary() = CoreSolverSummary.computeSummary(this).also { setCachedSummary(it) }
+
+    // ---------------------------------------------------------------- modules
+    fun groupIntoModule(moduleName: String?) = CoreSolverModules.groupIntoModule(this, null, moduleName)
+    @JvmOverloads fun groupIntoModule(targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox)
+
+    // ---------------------------------------------------------------- saving
+    @JvmOverloads fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0, visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
+        val tag = CompoundTag()
+        tag.putDouble("panX", panX)
+        tag.putDouble("panY", panY)
+        tag.putDouble("zoom", zoom)
+        visitedGraphs.add(this)
+        tag.put("nodes", listTag(nodeList) { it.serializeNBT(visitedGraphs, depth) })
+        tag.put("connections", listTag(edgeList) { it.serializeNBT() })
+        if (boxList.isNotEmpty()) { tag.put("frames", listTag(boxList) { it.serializeNBT() }) }
+        if (noteList.isNotEmpty()) { tag.put("stickyNotes", listTag(noteList) { it.serializeNBT() }) }
+        return tag
+    }
+
+    /** An old shared machine box becomes a shared group of its recipes, with normal cards and no box. */
+    fun readBox(box: CoreModelBox) {
+        if (!box.legacySharedMachine) {
+            boxList.add(box)
+            return
+        }
+        for (n in box.containedNodeIds.mapNotNull { findNodeById(it) }.ifEmpty { box.getEnclosedNodes(nodeList) }) {
+            if (n.isJunction) { continue }
+            n.properties.set(CoreModelProps.SHARED_GROUP, box.id)
+            n.setCardWidth(CoreModelNode.DEFAULT_CARD_WIDTH)
+            n.setCardHeight(0)
+        }
+    }
+
+    @JvmOverloads fun copy(visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CoreModelGraph? {
+        if (depth >= 10 || !visitedGraphs.add(this)) { return null }
+        val graph = CoreModelGraph()
+        for (n in nodeList) { graph.addNode(n.copy(n.id, visitedGraphs, depth)) }
+        graph.copyWiresAndBoxes(this)
+        return graph
+    }
+
+    /** Puts another recipe on a node, keeping the wires whose ingredient (same id, fluid or not) is still there. */
+    fun switchNodeRecipe(targetNode: CoreModelNode, newRecipeTemplate: CoreModelNode): CoreHistory.SetNodes {
+        val nodeId = targetNode.id
+        val touches = { e: ConnectionEdge -> e.fromNodeId == nodeId || e.toNodeId == nodeId }
+        val before = CoreHistory.SetNodes.save(listOf(targetNode))
+        val edgesBefore = edgeList.toList()
+        val oldEdges = edgesBefore.filter(touches)
+        val oldInputs = ArrayList(targetNode.inputs)
+        val oldOutputs = ArrayList(targetNode.outputs)
+        targetNode.setName(newRecipeTemplate.rawName)
+        targetNode.baseDurationTicks = newRecipeTemplate.baseDurationTicks
+        targetNode.baseEUt = newRecipeTemplate.baseEUt
+        targetNode.recipeTier = newRecipeTemplate.recipeTier
+        targetNode.recipeCategoryId = newRecipeTemplate.recipeCategoryId
+        var incomingSpec = newRecipeTemplate.getBaseSpec()
+        if (incomingSpec.baseInputs.isEmpty() && incomingSpec.baseOutputs.isEmpty()) { incomingSpec = CoreModelRecipe.Spec.of(targetNode.id, newRecipeTemplate.recipeCategoryId, newRecipeTemplate.baseDurationTicks, newRecipeTemplate.baseEUt, newRecipeTemplate.inputs, newRecipeTemplate.outputs) }
+        targetNode.setBaseSpec(incomingSpec)
+        CoreModelNodeLogic.HardwareSync.reconcileForRecipe(targetNode, newRecipeTemplate)
+        targetNode.syncProjectedPorts()
+        val newEdges = ArrayList<ConnectionEdge>()
+        for (edge in oldEdges) {
+            val incoming = edge.toNodeId == nodeId
+            val oldPorts = if (incoming) oldInputs else oldOutputs
+            val oldIdx = if (incoming) edge.inputIndex else edge.outputIndex
+            if (oldIdx < 0 || oldIdx >= oldPorts.size) { continue }
+            val newIdx = findMatchingPortIndex(if (incoming) targetNode.inputs else targetNode.outputs, oldPorts[oldIdx])
+            if (newIdx < 0) { continue }
+            newEdges.add(if (incoming) ConnectionEdge(edge.fromNodeId, edge.outputIndex, nodeId, newIdx, edge.fixedFlowLimit, edge.priority, edge.weight) else ConnectionEdge(nodeId, newIdx, edge.toNodeId, edge.inputIndex, edge.fixedFlowLimit, edge.priority, edge.weight))
+        }
+        edgeList.removeIf { touches(it) }
+        for (e in newEdges) { if (!edgeList.contains(e)) { edgeList.add(e) } }
+        invalidatePortStatsCache()
+        return CoreHistory.SetNodes.since(this, before, edgesBefore, "Switch recipe to " + targetNode.rawName)
+    }
+
+    fun replaceEdge(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, change: (ConnectionEdge) -> ConnectionEdge): Boolean {
+        val i = indexOf(fromNodeId, outputIndex, toNodeId, inputIndex)
+        if (i < 0) { return false }
+        edgeList[i] = change(edgeList[i])
+        invalidatePortStatsCache()
+        return true
+    }
+
+    fun setConnectionPriority(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, priority: Int) = replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) { ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, it.fixedFlowLimit, priority, it.weight) }
+    fun setConnectionProperties(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, limit: Double, priority: Int, weight: Double) = replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) { ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, limit, priority, weight) }
+
+    /** The calculation state of every node on a board. Only captureSnapshot makes one, from a map nothing else holds. */
+    @JvmRecord data class Snapshot(val nodeSnapshots: Map<String, CoreModelRoles.CalcSnapshot>, val timestamp: Long) {
+        fun getNodeSnapshot(nodeId: String): CoreModelRoles.CalcSnapshot = nodeSnapshots.getOrDefault(nodeId, CoreModelRoles.CalcSnapshot.EMPTY)
+        companion object { @JvmField val EMPTY = Snapshot(mapOf(), 0L) }
+    }
+
+    companion object {
+        @JvmStatic fun sharedGroups(from: Collection<CoreModelNode>): Map<String, List<CoreModelNode>> {
+            val groups = LinkedHashMap<String, MutableList<CoreModelNode>>()
+            for (n in from) {
+                val group = n.properties.get(CoreModelProps.SHARED_GROUP)
+                if (group.isNotEmpty() && !n.isJunction) { groups.getOrPut(group) { ArrayList() }.add(n) }
+            }
+            groups.values.removeIf { it.size < 2 }
+            return groups
+        }
+
+        /** Whole machines needed for that much work. */
+        @JvmStatic fun machinesToBuild(busy: Double) = max(1, ceil(busy - 0.00001).toInt())
+        /** How much of the time those machines are working, 0 to 1. */
+        @JvmStatic fun sharedLoad(busy: Double) = busy / machinesToBuild(busy)
+
+        /** A recipe's machine and its settings, for shared machines and compound layers. New machine settings go here. */
+        fun copyHardware(from: CoreModelNode, to: CoreModelNode) {
+            if (from.machineIcon != null) { to.machineIcon = from.machineIcon }
+            to.setMultiblock(if (from.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK)
+            to.addons.clear()
+            for (addon in from.addons) { to.addons.add(addon.copy()) }
+            to.targetTier = from.targetTier
+            to.steamMode = from.steamMode
+            to.overclockMode = from.overclockMode
+            to.parallel = from.parallel
+            to.customParallel = from.customParallel
+            to.rotorName = from.rotorName
+            to.rotorEfficiency = from.rotorEfficiency
+            to.rotorPower = from.rotorPower
+            to.boilerThrottle = from.boilerThrottle
+            to.markOverclockDirty()
+        }
+
+        fun readList(tag: CompoundTag, key: String, read: (CompoundTag) -> Unit) {
+            if (!tag.contains(key, Tag.TAG_LIST.toInt())) { return }
+            val list = tag.getList(key, Tag.TAG_COMPOUND.toInt())
+            for (i in 0 until list.size) { read(list.getCompound(i)) }
+        }
+
+        @JvmStatic fun deserializeNBT(tag: CompoundTag): CoreModelGraph {
+            val graph = CoreModelGraph()
+            readList(tag, "nodes") { graph.addNode(CoreModelNode.deserializeNBT(it)) }
+            readList(tag, "connections") { graph.edgeList.add(ConnectionEdge.deserializeNBT(it)) }
+            graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) }
+            readList(tag, "frames") { graph.readBox(CoreModelBox.deserializeNBT(it)) }
+            readList(tag, "stickyNotes") { graph.noteList.add(CoreModelBox.Note.deserializeNBT(it)) }
+            return graph
+        }
+
+        fun findMatchingPortIndex(ports: List<CoreModelRecipe.Stack>, target: CoreModelRecipe.Stack): Int {
+            if (target.id == null) { return -1 }
+            return ports.indexOfFirst { target.id == it.id && it.isFluid == target.isFluid }
+        }
+    }
+}

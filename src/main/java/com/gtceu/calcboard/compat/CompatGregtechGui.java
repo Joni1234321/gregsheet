@@ -160,7 +160,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         CoreModelTypes.Voltage minTier = node.getMinFusionVoltageTier();
         d.headerChips[0].draw(d, k, controllerChips(node, id -> {
             CoreModelTypes.Voltage tier = CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id);
-            return minTier == null || tier == null || tier.ordinal() >= minTier.ordinal() ? null : text("gui.gtcalcboard.config.fusion_req_tooltip", minTier.name);
+            return minTier == null || tier == null || tier.ordinal() >= minTier.ordinal() ? null : text("gui.gtcalcboard.config.fusion_req_tooltip", minTier.name());
         }, id -> {
             node.setMachineIcon(id);
             CoreModelTypes.Voltage tier = CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id);
@@ -219,7 +219,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         double total = node.getEffectiveTotalEUt();
         CoreModelTypes.Voltage tier = or(node.getTargetTier(), CoreModelTypes.Voltage.EV);
         int resetX = resetButton(k, x + w, y + 2, () -> clearCombustionBoosts(node));
-        String power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name);
+        String power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name());
         k.textRight(power, resetX - 8, y + 5, Theme.POWER);
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, resetX - 16 - k.font.width(power) - x), x, y + 5, Theme.TEXT);
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, CompatGregtechCombustion.isOxygenBoosted(node) ? Toggle.ON : Toggle.OFF, x, y + 20); }

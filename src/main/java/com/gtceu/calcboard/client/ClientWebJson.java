@@ -67,7 +67,7 @@ public final class ClientWebJson {
                 p.addProperty("maker", row.flow() == CoreModelTypes.PowerFlow.GENERATOR);
                 p.addProperty("eut", round3(row.eut()));
                 p.addProperty("amps", round3(row.eut() / or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV).voltage));
-                p.addProperty("tier", or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV).name);
+                p.addProperty("tier", or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV).name());
                 if (row.steam() != null) p.addProperty("steamPerSec", round3(row.steamRate()));
                 power.add(p);
             }
