@@ -21,6 +21,7 @@ import java.util.zip.ZipEntry;
  */
 public final class HotPushAgent {
     private static final String OUR_CLASSES = "com.gtceu.calcboard.";
+    private static final String SCREEN = OUR_CLASSES + "client.ClientGuiScreen";
 
     public static void agentmain(String args, Instrumentation instrumentation) throws Exception {
         String[] parts = args.split("\\|");
@@ -44,7 +45,7 @@ public final class HotPushAgent {
     private static String check(String name, String outDir, Instrumentation instrumentation) {
         try {
             for (Class<?> type : instrumentation.getAllLoadedClasses()) {
-                if (!type.getName().equals(OUR_CLASSES + "ClientGuiScreen")) continue;
+                if (!type.getName().equals(SCREEN)) continue;
                 return type.getMethod("runCheck", String.class, String.class).invoke(null, name, outDir) + "\n";
             }
             return "FAILED: the calculator mod is not loaded in this game.\n";
@@ -84,7 +85,7 @@ public final class HotPushAgent {
         }
         String saved;
         try {
-            saved = (String) Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
+            saved = (String) Class.forName(SCREEN, true, neighbour.getClassLoader())
                     .getMethod("beforeHotPush").invoke(null);
         } catch (NoSuchMethodException e) {
             saved = " The world was not saved first: the game runs a version from before that was added.";
@@ -98,7 +99,7 @@ public final class HotPushAgent {
         }
         String result = "OK: swapped " + replacements.size() + " classes and added " + added.size() + "." + saved;
         try {
-            Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
+            Class.forName(SCREEN, true, neighbour.getClassLoader())
                     .getMethod("afterHotPush", boolean.class).invoke(null, textChanged);
             result += " The calculator reopens by itself" + (textChanged ? " and the button text is loaded." : ".");
         } catch (Throwable e) {
