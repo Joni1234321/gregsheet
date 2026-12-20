@@ -114,24 +114,26 @@ public class ClientRenderCard {
         graphics.drawString(font, sharedTag(widget), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
     }
 
-    /** Flat card with a 1px edge. A top line marks modules, generators, fusion and the Balance target; a stopped machine's edge is red, and a dead loop's pulses. */
+    /** Card with a 1px edge whose corner pixels are cut, and a soft shadow down and to the right. A top line marks modules, generators, fusion and the Balance target; a stopped machine's edge is red, and a dead loop's pulses. */
     private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, Toggle isOperational, Toggle hovered, CoreSolver.Reason reason) {
-        graphics.fill(x, y, x + cardW, y + height, isOperational == Toggle.ON ? Theme.CARD : Theme.PROBLEM_FILL);
+        graphics.fill(x + 2, y + height, x + cardW, y + height + 2, 0x55000000);
+        graphics.fill(x + cardW, y + 2, x + cardW + 2, y + height, 0x55000000);
+        graphics.fill(x + 1, y + 1, x + cardW - 1, y + height - 1, isOperational == Toggle.ON ? Theme.CARD : Theme.PROBLEM_FILL);
         int accent = node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
         int outline;
         if (isNodeSelected(node)) {
             outline = Theme.SELECTED;
-            graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.SELECTED, 0x88));
+            cutOutline(graphics, x - 1, y - 1, x + cardW + 1, y + height + 1, Theme.alpha(Theme.SELECTED, 0x88));
         } else if (Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.summaryOverlay.highlightIds.contains(node.id) || !hoveredSharedGroup.isEmpty() && hoveredSharedGroup.equals(node.properties.get(CoreModelProps.SHARED_GROUP))) {
             // Lit up by the Overview row or the shared machine tag under the mouse.
             outline = Theme.TEXT;
-            graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
+            cutOutline(graphics, x - 1, y - 1, x + cardW + 1, y + height + 1, Theme.alpha(Theme.TEXT, 0x88));
         }
         else if (isOperational == Toggle.OFF || reason != null && reason.kind() != CoreSolver.Reason.Kind.SHORT) { outline = Theme.PROBLEM; }
         else { outline = hovered == Toggle.ON ? Theme.HOVER_LINE : Theme.CARD_LINE; }
-        graphics.renderOutline(x, y, cardW, height, outline);
-        if (reason != null && reason.kind() == CoreSolver.Reason.Kind.DEAD_LOOP) graphics.renderOutline(x - 2, y - 2, cardW + 4, height + 4, Theme.alpha(Theme.PROBLEM, pulse()));
+        cutOutline(graphics, x, y, x + cardW, y + height, outline);
+        if (reason != null && reason.kind() == CoreSolver.Reason.Kind.DEAD_LOOP) cutOutline(graphics, x - 2, y - 2, x + cardW + 2, y + height + 2, Theme.alpha(Theme.PROBLEM, pulse()));
     }
 
     /** A dead loop's outline alpha, rising and falling about every 1.6 s; steady in an image export. */
@@ -316,6 +318,11 @@ public class ClientRenderCard {
         int l = t.x(), r = t.x() + t.width(), top = t.y(), bottom = t.y() + t.height();
         graphics.fill(l + 1, top + 1, r - 1, bottom - 1, Theme.SLOT);
         if (tint != 0) graphics.fill(l + 1, top + 1, r - 1, bottom - 1, Theme.alpha(tint, 0x1E));
+        cutOutline(graphics, l, top, r, bottom, edge);
+    }
+
+    /** A 1px edge without its corner pixels, so the box reads as rounded in the pixel style. */
+    private static void cutOutline(GuiGraphics graphics, int l, int top, int r, int bottom, int edge) {
         graphics.fill(l + 1, top, r - 1, top + 1, edge);
         graphics.fill(l + 1, bottom - 1, r - 1, bottom, edge);
         graphics.fill(l, top + 1, l + 1, bottom - 1, edge);
