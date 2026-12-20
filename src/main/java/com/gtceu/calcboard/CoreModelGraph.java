@@ -175,6 +175,18 @@ public class CoreModelGraph {
         invalidatePortStatsCache();
     }
 
+    /** A throwaway graph of the given nodes and the wires between them, for sums. The nodes still belong to this graph. */
+    public CoreModelGraph subset(Set<String> ids) {
+        CoreModelGraph sub = new CoreModelGraph();
+        for (CoreModelNode n : nodes) {
+            if (!ids.contains(n.id)) continue;
+            sub.nodes.add(n);
+            sub.nodeMap.put(n.id, n);
+        }
+        for (ConnectionEdge e : connections) { if (ids.contains(e.fromNodeId) && ids.contains(e.toNodeId)) sub.connections.add(e); }
+        return sub;
+    }
+
     public void removeNode(String nodeId) { removeNode(findNodeById(nodeId)); }
 
     public void removeNode(CoreModelNode node) {

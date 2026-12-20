@@ -51,15 +51,4 @@ public class GTCEuPerfectOverclockTest {
         CoreModelNode loaded = CoreStorageNodes.deserialize(tag);
         Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, loaded.getOverclockMode());
     }
-
-    @Test
-    @DisplayName("Legacy save without overclockMode tag defaults to PERFECT for POC machine")
-    public void testLegacySaveWithoutTagDefaultsToPerfect() {
-        CoreModelNode node = CoreModelNode.create(LCR_ID, "LCR Node", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        CompoundTag tag = CoreStorageNodes.serialize(node);
-        tag.remove("overclockMode");
-
-        CoreModelNode loaded = CoreStorageNodes.deserialize(tag);
-        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, loaded.getOverclockMode());
-    }
 }

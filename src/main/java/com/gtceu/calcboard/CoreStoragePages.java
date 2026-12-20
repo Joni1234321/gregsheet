@@ -288,7 +288,10 @@ public class CoreStoragePages {
         for (Page sub : pages) {
             if (!sub.isModuleSubPage()) continue;
             CoreModelNode module = getPage(sub.parentPageId).map(p -> p.graph.findNodeById(sub.parentModuleNodeId)).orElse(null);
-            if (module != null) CoreSolverModules.applyAutoName(module, sub);
+            if (module == null) continue;
+            // The card and its page share one graph, as when the module was made; the card's saved copy is dropped.
+            module.setSubGraph(sub.graph);
+            CoreSolverModules.applyAutoName(module, sub);
         }
         // Pages no longer sit at the top level: the ones saved there go to the Archive.
         archive(pages.stream().filter(p -> !p.isModuleSubPage() && p.folderPath.isEmpty()).map(p -> p.id).toList());

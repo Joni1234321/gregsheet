@@ -14,11 +14,8 @@ public final class CoreSolverSummary {
 
     public static Balance computeSubsetSummary(CoreModelGraph graph, Set<String> ids) {
         if (ids == null || ids.isEmpty() || ids.size() == graph.getNodes().size()) return computeSummaryPreservingEfficiencies(graph);
-        CoreModelGraph sub = new CoreModelGraph();
-        for (CoreModelNode n : graph.getNodes()) if (ids.contains(n.id)) sub.addNode(n);
-        if (sub.getNodes().isEmpty()) return computeSummaryPreservingEfficiencies(graph);
-        for (ConnectionEdge e : graph.getConnections()) if (ids.contains(e.fromNodeId()) && ids.contains(e.toNodeId())) sub.addConnection(e);
-        return computeSummaryPreservingEfficiencies(sub);
+        CoreModelGraph sub = graph.subset(ids);
+        return computeSummaryPreservingEfficiencies(sub.getNodes().isEmpty() ? graph : sub);
     }
 
     public static Balance computeSummary(CoreModelGraph graph, boolean recomputeEfficiencies) {

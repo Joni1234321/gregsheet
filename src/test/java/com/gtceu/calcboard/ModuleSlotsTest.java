@@ -29,8 +29,9 @@ public class ModuleSlotsTest {
 
     /** Crusher makes dust and slag from ore; the press turns the dust into plates. */
     private record Line(CoreModelGraph graph, CoreModelNode crusher, CoreModelNode press) {
-        static Line build() {
-            CoreModelGraph graph = new CoreModelGraph();
+        static Line build() { return build(new CoreModelGraph()); }
+
+        static Line build(CoreModelGraph graph) {
             CoreModelNode crusher = machine(graph, "Crusher", List.of(item("minecraft:iron_ore", "Ore")), List.of(item("gtceu:iron_dust", "Dust"), item("gtceu:slag", "Slag")));
             CoreModelNode press = machine(graph, "Press", List.of(item("gtceu:iron_dust", "Dust")), List.of(item("gtceu:iron_plate", "Plate")));
             graph.addConnection(crusher.id, 0, press.id, 0);
@@ -80,6 +81,22 @@ public class ModuleSlotsTest {
         Assertions.assertEquals(1, line.graph.getConnections().size());
         Assertions.assertEquals(0, wire.outputIndex());
         Assertions.assertEquals(buyer.id, wire.toNodeId());
+    }
+
+    /** After a reload the card and its page are one graph again, so a machine added on the page counts in the parent's Overview. */
+    @Test
+    public void moduleCardSeesItsPageAfterReload() {
+        CoreStoragePages pages = CoreStorage.getInstance().pageManager;
+        pages.resetToDefault();
+        CoreStoragePages.Page parent = pages.getActivePage();
+        CoreModelNode module = Line.build(parent.graph).group();
+        CompoundTag saved = new CompoundTag();
+        pages.serializeNBT(saved);
+        pages.deserializeNBT(saved);
+        CoreModelGraph board = pages.getPage(parent.id).orElseThrow().graph;
+        CoreModelGraph page = pages.getPage(board.findNodeById(module.id).getSubPageId()).orElseThrow().graph;
+        machine(page, "Kiln", List.of(item("gtceu:slag", "Slag")), List.of(item("minecraft:brick", "Brick")));
+        Assertions.assertEquals(3, CoreSolverSummary.computeSummary(board).totalMachineCount());
     }
 
     @Test

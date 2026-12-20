@@ -358,7 +358,7 @@ public class ClientGuiCard {
 
         private static void applyNewCount(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, double oldVal, double newVal) {
             if (oldVal != newVal) {
-                if (node.isModule()) { CoreSolverModules.scaleModuleSubPage(node, newVal); } else { node.setMachineCount(newVal); }
+                node.setMachineCount(newVal);
                 if (parent != null) {
                     parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, newVal));
                     if (node.isCompoundNode()) parent.getGraph().syncCompoundParameters(node);
@@ -366,7 +366,6 @@ public class ClientGuiCard {
                     parent.markSummaryDirty();
                 }
             }
-            widget.invalidateCache();
             widget.invalidateCache();
         }
 

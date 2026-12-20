@@ -336,38 +336,6 @@ public final class CoreSolverModules {
         return page != null ? page.graph : null;
     }
 
-    public static void scaleModuleSubPage(CoreModelNode moduleNode, double newCount) {
-        if (moduleNode == null || !moduleNode.isModule() || newCount <= 0.0) return;
-        double oldCount = moduleNode.getMachineCount();
-        if (Math.abs(oldCount - newCount) < 1e-6) return;
-        double factor = newCount / Math.max(0.01, oldCount);
-        moduleNode.setMachineCount(newCount);
-        CoreModelGraph subGraph = moduleNode.getSubGraph();
-        if (subGraph == null && !moduleNode.getSubPageId().isEmpty()) {
-            CoreStoragePages.Page p = CoreStorage.PageRegistry.resolvePage(moduleNode.getSubPageId());
-            if (p != null) {
-                scaleGraphInternalNodes(p.graph, factor);
-                CoreSolverSummary.computeSummary(p.graph);
-                syncModulePortsFromSubPage(moduleNode, p);
-            }
-            return;
-        }
-        if (subGraph != null) {
-            scaleGraphInternalNodes(subGraph, factor);
-            CoreSolverSummary.computeSummary(subGraph);
-            syncModulePortsFromSubGraph(moduleNode, subGraph);
-        }
-    }
-
-    private static void scaleGraphInternalNodes(CoreModelGraph graph, double factor) {
-        if (graph == null || factor <= 0.0) return;
-        for (CoreModelNode node : graph.getNodes()) {
-            if (node == null || node.isJunction()) continue;
-            double updated = Math.round(node.getMachineCount() * factor * 10000.0) / 10000.0;
-            node.setMachineCount(Math.max(0.0001, updated));
-        }
-    }
-
     /** Expands a Compound Module back into its constituent sub-graph nodes, frames, and N:N connections. */
     public static boolean expandModule(CoreModelGraph graph, CoreModelNode moduleNode) {
         if (graph == null || moduleNode == null || !moduleNode.isModule() || moduleNode.getSubGraph() == null) { return false; }
@@ -414,13 +382,13 @@ public final class CoreSolverModules {
         int mInIdx = edge.inputIndex();
         if (mInIdx >= moduleNode.getModuleInputOrigins().size()) return;
         List<CoreModelNode.PortOrigin> origins = moduleNode.getModuleInputOrigins().get(mInIdx);
-        for (CoreModelNode.PortOrigin orig : origins) { rewiredEdges.add(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), orig.internalNodeId(), orig.internalPortIndex(), edge.fixedFlowLimit(), edge.priority())); }
+        for (CoreModelNode.PortOrigin orig : origins) { rewiredEdges.add(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), orig.internalNodeId(), orig.internalPortIndex(), edge.fixedFlowLimit(), edge.priority(), edge.weight())); }
     }
 
     private static void rewireModuleOutgoingEdge(CoreModelGraph.ConnectionEdge edge, CoreModelNode moduleNode, List<CoreModelGraph.ConnectionEdge> rewiredEdges) {
         int mOutIdx = edge.outputIndex();
         if (mOutIdx >= moduleNode.getModuleOutputOrigins().size()) return;
         List<CoreModelNode.PortOrigin> origins = moduleNode.getModuleOutputOrigins().get(mOutIdx);
-        for (CoreModelNode.PortOrigin orig : origins) { rewiredEdges.add(new CoreModelGraph.ConnectionEdge(orig.internalNodeId(), orig.internalPortIndex(), edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority())); }
+        for (CoreModelNode.PortOrigin orig : origins) { rewiredEdges.add(new CoreModelGraph.ConnectionEdge(orig.internalNodeId(), orig.internalPortIndex(), edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority(), edge.weight())); }
     }
 }

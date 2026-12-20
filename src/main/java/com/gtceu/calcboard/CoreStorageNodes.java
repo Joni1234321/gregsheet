@@ -29,10 +29,7 @@ public final class CoreStorageNodes {
         CoreModelRoles.Role role = node.role;
         if (role != null) {
             tag.putString("roleType", role.getRoleType().name());
-            CompoundTag roleData = new CompoundTag();
-            role.serializeRoleNBT(roleData, copyVisitedGraphs(visitedGraphs), depth);
-            if (!roleData.isEmpty()) tag.put("roleData", roleData);
-            // Also written flat on the node tag, which older versions read.
+            // Written flat on the node tag, which every version reads. Saves from before also hold a "roleData" copy, still read on load.
             role.serializeRoleNBT(tag, visitedGraphs, depth);
         }
         if (node.getSteamMode() != null && node.getSteamMode() != CoreModelTypes.SteamMode.NONE) { tag.putString("steamMode", node.getSteamMode().name()); }
@@ -157,13 +154,6 @@ public final class CoreStorageNodes {
         node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), coreInputs, coreOutputs));
     }
 
-    private static Set<CoreModelGraph> copyVisitedGraphs(Set<CoreModelGraph> visitedGraphs) {
-        if (visitedGraphs == null) return null;
-        Set<CoreModelGraph> copy = Collections.newSetFromMap(new IdentityHashMap<>());
-        copy.addAll(visitedGraphs);
-        return copy;
-    }
-
     public static class Clipboard {
         public static final Clipboard INSTANCE = new Clipboard();
 
@@ -284,7 +274,7 @@ public final class CoreStorageNodes {
                 CoreModelNode newFrom = idMap.get(orig.fromNodeId());
                 CoreModelNode newTo = idMap.get(orig.toNodeId());
                 if (newFrom == null || newTo == null) continue;
-                CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(newFrom.id, orig.outputIndex(), newTo.id, orig.inputIndex(), orig.fixedFlowLimit(), orig.priority());
+                CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(newFrom.id, orig.outputIndex(), newTo.id, orig.inputIndex(), orig.fixedFlowLimit(), orig.priority(), orig.weight());
                 graph.addConnection(edge);
                 newEdges.add(edge);
             }

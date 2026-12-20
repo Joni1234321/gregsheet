@@ -186,7 +186,7 @@ public class ClientGuiEditors {
             double parsed;
             try { parsed = Double.parseDouble(text); } catch (NumberFormatException e) { return; }
             if (parsed <= 0 || Math.abs(parsed - oldVal) <= 0.0001) return;
-            if (node.isModule()) { CoreSolverModules.scaleModuleSubPage(node, parsed); } else { node.setMachineCount(parsed); }
+            node.setMachineCount(parsed);
             var parent = widget.parent;
             if (parent == null) return;
             parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, parsed));
