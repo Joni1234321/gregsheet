@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreSolverBalance.Counts;
-import com.gtceu.calcboard.CoreSolver.Wiring;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.core.CoreSolver.Wiring;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;

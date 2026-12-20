@@ -1,5 +1,5 @@
 package com.gtceu.calcboard.mixin;
-import com.gtceu.calcboard.ClientGuiScreen;
+import com.gtceu.calcboard.client.ClientGuiScreen;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;

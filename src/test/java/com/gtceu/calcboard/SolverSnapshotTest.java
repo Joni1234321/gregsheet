@@ -1,8 +1,9 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.RateBasis;
-import com.gtceu.calcboard.CoreSolverBalance.Counts;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.core.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;

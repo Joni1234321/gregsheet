@@ -1,4 +1,8 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.client.*;
+import com.gtceu.calcboard.compat.*;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.viewer.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.*;
@@ -21,7 +25,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.lwjgl.glfw.GLFW;
 import java.lang.reflect.Method;
 import java.util.*;
-import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.core.CoreUtil.*;
 @Mod(CalcBoardMod.MOD_ID)
 public class CalcBoardMod {
     public static final String MOD_ID = "gtcalcboard";

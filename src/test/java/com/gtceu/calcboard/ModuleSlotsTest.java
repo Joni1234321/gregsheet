@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.CoreModelTypes.RateBasis;
 
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;

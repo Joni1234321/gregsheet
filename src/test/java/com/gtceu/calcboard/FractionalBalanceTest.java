@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreSolverBalance.Counts;
-import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;

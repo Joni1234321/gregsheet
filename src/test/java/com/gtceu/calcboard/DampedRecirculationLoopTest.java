@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreSolver.Wiring;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreSolver.Wiring;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;

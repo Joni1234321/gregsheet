@@ -2,6 +2,8 @@
 
 In 2026-12 all code moved into one folder, `src/main/java/com/gtceu/calcboard/`. The first word of each file says its area (`Core`, `Client`, `Compat`, `Viewer`, `CalcBoard`). Small classes now sit inside a bigger file: `CoreHistory.MoveNodes` is the class `MoveNodes` in `CoreHistory.java`. Use this table to find something from the author's version or an old note.
 
+Later in 2026-12 each area got a folder and package again, and the names kept their first word: `CoreHistory` is `core/CoreHistory.java` (package `com.gtceu.calcboard.core`), and likewise `client/`, `compat/` and `viewer/`. `CalcBoardMod` and `mixin/` stay at the top.
+
 A second rename later in 2026-12 changed the first words, and the table already uses the new names: `Api*` became `Core*`, `Integration*` became `Viewer*` (AE2 went to `CompatAe2`), `CompatStart` became `CompatStarTech`, and `ClientGuiNode` became `ClientGuiCard`. Notes and commits from before then use the old names.
 
 | Old (under `com/gtceu/calcboard/`) | New |

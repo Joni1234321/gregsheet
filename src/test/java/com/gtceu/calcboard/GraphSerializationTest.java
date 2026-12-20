@@ -1,7 +1,8 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
-import com.gtceu.calcboard.CoreModelTypes.Build;
-import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.core.CoreModelTypes.Build;
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;

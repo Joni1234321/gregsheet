@@ -1,7 +1,9 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreModelTypes.RateBasis;
-import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.compat.CompatGregtechAddons;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.core.CoreModelTypes.Build;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -53,14 +55,14 @@ public class HighVoltageOverclockTest {
         multiblock.addInput(fluidIn);
         multiblock.addOutput(fluidOut);
 
-        multiblock.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:zpm_energy_hatch", "ZPM Energy Hatch", "", ResourceLocation.tryParse("gtceu:zpm_energy_hatch"), CoreModelTypes.Voltage.ZPM, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
+        multiblock.addAddon(new CompatGregtechAddons.EnergyHatch("gtceu:zpm_energy_hatch", "ZPM Energy Hatch", "", ResourceLocation.tryParse("gtceu:zpm_energy_hatch"), CoreModelTypes.Voltage.ZPM, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         multiblock.setTargetTier(CoreModelTypes.Voltage.ZPM);
         Assertions.assertEquals(1.0 / 20.0, multiblock.role.getEffectiveDurationSeconds(), 1e-6);
         Assertions.assertEquals(20.0, multiblock.getEffectiveCyclesPerSecond(), 1e-6);
         Assertions.assertEquals(61440.0, multiblock.role.getSingleMachinePower(), 1e-6);
 
         multiblock.removeAddon("gtceu:zpm_energy_hatch");
-        multiblock.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:uv_energy_hatch", "UV Energy Hatch", "", ResourceLocation.tryParse("gtceu:uv_energy_hatch"), CoreModelTypes.Voltage.UV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
+        multiblock.addAddon(new CompatGregtechAddons.EnergyHatch("gtceu:uv_energy_hatch", "UV Energy Hatch", "", ResourceLocation.tryParse("gtceu:uv_energy_hatch"), CoreModelTypes.Voltage.UV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         multiblock.setTargetTier(CoreModelTypes.Voltage.UV);
         Assertions.assertEquals(1.0 / 20.0, multiblock.role.getEffectiveDurationSeconds(), 1e-6);
         Assertions.assertEquals(40.0, multiblock.getEffectiveCyclesPerSecond(), 1e-6);

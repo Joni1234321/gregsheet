@@ -1,7 +1,9 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreModelTypes.Build;
-import com.gtceu.calcboard.CoreModelTypes.Voltage;
+import com.gtceu.calcboard.compat.*;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.CoreModelTypes.Build;
+import com.gtceu.calcboard.core.CoreModelTypes.Voltage;
 import java.util.List;
 import java.util.stream.Stream;
 import net.minecraft.resources.ResourceLocation;

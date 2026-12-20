@@ -1,6 +1,8 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.compat.*;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.CoreModelTypes.Build;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -143,8 +145,8 @@ public class MultiblockEnergyParallelOverclockTest {
         node.getAddons().add(energyHatch);
 
         // Install custom addon with 50% EU/t discount (simulating coil discount)
-        com.gtceu.calcboard.CoreCatalogAddon coilAddon = new com.gtceu.calcboard.CoreCatalogAddon(
-                "custom:discount_coil", "Super Coil", com.gtceu.calcboard.CoreCatalogAddon.Category.COIL,
+        CoreCatalogAddon coilAddon = new CoreCatalogAddon(
+                "custom:discount_coil", "Super Coil", CoreCatalogAddon.Category.COIL,
                 "50% EU/t discount", ResourceLocation.tryParse("minecraft:iron_block")
         );
         coilAddon.setEutMultiplier(0.5);
@@ -182,7 +184,7 @@ public class MultiblockEnergyParallelOverclockTest {
         );
         node.getAddons().add(energyHatch);
 
-        node.outputs.add(com.gtceu.calcboard.CoreModelRecipe.Stack.item(
+        node.outputs.add(CoreModelRecipe.Stack.item(
                 ResourceLocation.tryParse("minecraft:sand"), "Mineral Sand", 1.0, 1.0));
 
         node.markOverclockDirty();

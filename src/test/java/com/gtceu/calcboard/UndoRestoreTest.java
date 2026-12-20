@@ -1,5 +1,6 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.Build;
 
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;

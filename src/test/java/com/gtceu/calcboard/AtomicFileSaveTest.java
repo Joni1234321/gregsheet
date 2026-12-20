@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.core.*;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -20,7 +21,7 @@ public class AtomicFileSaveTest {
         File tmpFile = tempDir.resolve("calcboard_save.nbt.tmp").toFile();
 
         CoreStoragePages.Page testPage = new CoreStoragePages.Page("page_atomic", "Atomic Test", new CoreModelGraph());
-        CoreModelNode node = CoreModelNode.create("Centrifuge", 10.0, 30.0, com.gtceu.calcboard.CoreModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create("Centrifuge", 10.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setMachineCount(4.0);
         testPage.graph.addNode(node);
 

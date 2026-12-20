@@ -1,7 +1,9 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreSolverBalance.Counts;
-import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.compat.CompatGregtechAddons;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.core.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -275,21 +277,21 @@ public class BalanceBottleneckTest {
         graph.addNode(elec);
 
         CoreModelNode cracker1 = CoreModelNode.create(idCracker, "Cracker Heavy", 20, 30, CoreModelTypes.Voltage.HV);
-        cracker1.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
+        cracker1.getAddons().add(new CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         cracker1.inputs.add(CoreModelRecipe.Stack.fluid(fluidHeavy, "Heavy Fuel", 0.25));
         cracker1.inputs.add(CoreModelRecipe.Stack.fluid(fluidH2, "H2", 0.05));
         cracker1.outputs.add(CoreModelRecipe.Stack.fluid(fluidCrackedHeavy, "Cracked Heavy", 0.25));
         graph.addNode(cracker1);
 
         CoreModelNode cracker2 = CoreModelNode.create(idCracker, "Cracker Light", 20, 30, CoreModelTypes.Voltage.HV);
-        cracker2.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
+        cracker2.getAddons().add(new CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         cracker2.inputs.add(CoreModelRecipe.Stack.fluid(fluidLight, "Light Fuel", 0.24));
         cracker2.inputs.add(CoreModelRecipe.Stack.fluid(fluidH2, "H2", 0.05));
         cracker2.outputs.add(CoreModelRecipe.Stack.fluid(fluidCrackedLight, "Cracked Light", 0.24));
         graph.addNode(cracker2);
 
         CoreModelNode cracker3 = CoreModelNode.create(idCracker, "Cracker Naphtha", 20, 30, CoreModelTypes.Voltage.HV);
-        cracker3.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
+        cracker3.getAddons().add(new CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         cracker3.inputs.add(CoreModelRecipe.Stack.fluid(fluidNaphtha, "Naphtha", 0.50));
         cracker3.inputs.add(CoreModelRecipe.Stack.fluid(fluidH2, "H2", 0.05));
         cracker3.outputs.add(CoreModelRecipe.Stack.fluid(fluidCrackedNaphtha, "Cracked Naphtha", 0.50));

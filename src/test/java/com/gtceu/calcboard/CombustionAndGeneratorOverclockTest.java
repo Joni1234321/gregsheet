@@ -1,7 +1,9 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreModelTypes.RateBasis;
-import com.gtceu.calcboard.CoreModelTypes.Build;
-import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.compat.*;
+import com.gtceu.calcboard.core.*;
+import com.gtceu.calcboard.core.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.core.CoreModelTypes.Build;
+import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -146,7 +148,7 @@ public class CombustionAndGeneratorOverclockTest {
     @DisplayName("Test High Octane Gasoline (HOG) Fuel Rates Across All Combustion Tiers")
     public void testHOGCombustionFuelConsumptionRates() {
         // HOG: 1 mB, 100 ticks (5s, 0.2/s), 32 EU/t
-        com.gtceu.calcboard.CoreModelRecipe.Stack hogInput = com.gtceu.calcboard.CoreModelRecipe.Stack.fluid(
+        CoreModelRecipe.Stack hogInput = CoreModelRecipe.Stack.fluid(
                 ResourceLocation.tryParse("gtceu:high_octane_gasoline"), "High Octane Gasoline", 1.0
         );
 
