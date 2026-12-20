@@ -6,6 +6,34 @@ Later in 2026-12 each area got a folder and package again, and the names kept th
 
 A second rename later in 2026-12 changed the first words, and the table already uses the new names: `Api*` became `Core*`, `Integration*` became `Viewer*` (AE2 went to `CompatAe2`), `CompatStart` became `CompatStarTech`, and `ClientGuiNode` became `ClientGuiCard`. Notes and commits from before then use the old names.
 
+At the end of 2026-12 small files were joined into a bigger file of their area, without renaming any class: the class keeps its name and package, only its file changed. A class's file is no longer always its name.
+
+| Class | Now in the file |
+|---|---|
+| `CoreCatalogCapabilities` | `core/CoreCatalog.kt` |
+| `CoreCatalogParts` | `core/CoreCatalogAddon.kt` |
+| `CoreSolverModules` | `core/CoreSolverWorkspace.kt` |
+| `CoreStorageNodes` | `core/CoreStorage.kt` |
+| `CoreTasks` | `core/CoreStoragePages.kt` |
+| `CoreModelBox` | `core/CoreModelGraph.kt` |
+| `CoreModelProps` | `core/CoreModelTypes.kt` |
+| `CompatGregtechReflection` | `compat/CompatGregtech.kt` |
+| `CompatAe2Gui` | `compat/CompatAe2.kt` |
+| `CompatGregtechParts` | `compat/CompatGregtechHatches.kt` |
+| `CompatGregtechCombustion` | `compat/CompatGregtechTurbines.kt` |
+| `CompatSteam` (Thermal Systeams) | `compat/CompatThermal.kt` |
+| `ClientWebJson`, `ClientWebIcons` | `client/ClientWeb.kt` |
+| `ClientGuiLayout` | `client/ClientGuiCard.kt` |
+| `ClientRenderBox` | `client/ClientRenderCard.kt` |
+| `ClientGuiFormat` | `client/ClientRenderTooltips.kt` |
+| `ClientGuiDock` | `client/ClientGuiSummary.kt` |
+| `ClientGuiHotkeys` | `client/ClientGuiToolbar.kt` |
+| `ClientSearchPreview` | `client/ClientSearchDialog.kt` |
+| `ClientSearchFilter` | `client/ClientSearch.kt` |
+| `ClientDialogPages` | `client/ClientDialogAllPages.kt` |
+| `ClientGuiEditors` | `client/ClientGuiWidgets.kt` |
+| `ClientTutorialUi` | `client/ClientTutorial.kt` |
+
 | Old (under `com/gtceu/calcboard/`) | New |
 |---|---|
 | `GregTechCalcBoard` | `CalcBoardMod` |
