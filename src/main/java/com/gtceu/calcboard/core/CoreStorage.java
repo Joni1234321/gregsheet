@@ -110,6 +110,14 @@ public class CoreStorage {
     public void cycleWireStyle() { settings.wireStyle = settings.wireStyle.next(); }
     public CoreModelTypes.PipeMod getPipeMod() { return settings.pipeMod; }
     public void setPipeMod(CoreModelTypes.PipeMod mod) { settings.pipeMod = mod; }
+    /** The GregTech material picked for fluid or item pipes, or "" for the weakest that fits. */
+    public String getGtPipe(CoreModelRecipe.Stack.Type type) { return type == CoreModelRecipe.Stack.Type.FLUID ? settings.gtFluidPipe : settings.gtItemPipe; }
+
+    public void setGtPipe(CoreModelRecipe.Stack.Type type, String material) {
+        if (type == CoreModelRecipe.Stack.Type.FLUID) { settings.gtFluidPipe = material; }
+        else { settings.gtItemPipe = material; }
+    }
+
     public boolean isGridSnapEnabled() { return settings.gridSnapEnabled == Toggle.ON; }
     public void setGridSnapEnabled(Toggle enabled) { settings.gridSnapEnabled = enabled; }
     public int getGridSnapSize() { return settings.gridSnapSize; }
@@ -289,6 +297,7 @@ public class CoreStorage {
         Toggle gridSnapEnabled = Toggle.OFF;
         CoreModelTypes.WireStyle wireStyle = CoreModelTypes.WireStyle.CURVED;
         CoreModelTypes.PipeMod pipeMod = CoreModelTypes.PipeMod.OFF;
+        String gtFluidPipe = "", gtItemPipe = "";
         int gridSnapSize = 16;
         Toggle showDebugInfo = Toggle.OFF;
         Toggle balanceFractionalDefault = Toggle.OFF;
@@ -325,6 +334,8 @@ public class CoreStorage {
             tag.putBoolean("gridSnapEnabled", gridSnapEnabled == Toggle.ON);
             tag.putString("wireStyle", wireStyle.name());
             tag.putString("pipeMod", pipeMod.name());
+            tag.putString("gtFluidPipe", gtFluidPipe);
+            tag.putString("gtItemPipe", gtItemPipe);
             tag.putInt("gridSnapSize", gridSnapSize);
             tag.putBoolean("showDebugInfo", showDebugInfo == Toggle.ON);
             tag.putBoolean("autoRatioFractionalDefault", balanceFractionalDefault == Toggle.ON);
@@ -358,6 +369,8 @@ public class CoreStorage {
             gridSnapEnabled = toggle(t, "gridSnapEnabled", gridSnapEnabled);
             wireStyle = enumOf(t, "wireStyle", wireStyle);
             pipeMod = enumOf(t, "pipeMod", pipeMod);
+            gtFluidPipe = t.getString("gtFluidPipe");
+            gtItemPipe = t.getString("gtItemPipe");
             if (t.contains("gridSnapSize")) gridSnapSize = t.getInt("gridSnapSize");
             showDebugInfo = toggle(t, "showDebugInfo", showDebugInfo);
             balanceFractionalDefault = toggle(t, "autoRatioFractionalDefault", balanceFractionalDefault);

@@ -3,6 +3,8 @@ import com.gtceu.calcboard.core.*;
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.core.CoreModelTypes.Side;
 import com.gtceu.calcboard.client.ClientGui.Theme;
+import com.gtceu.calcboard.compat.CompatPipes;
+import com.gtceu.calcboard.core.CoreModelRecipe.Stack.Type;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
@@ -38,6 +40,8 @@ public class ClientGuiToolbar {
     /** The dropdowns on the bar. */
     private enum Menu { RATE, PIPES, MORE }
     private Menu openMenu = Menu.MORE;
+    /** In the Pipes menu: the GT material list for fluid or item pipes, or null for the main rows. */
+    private Type pipePick;
     private Toggle fitInMenu = Toggle.OFF;
     /** Each dropdown button's x and width, by Menu. */
     private final int[] menuBtnX = new int[3], menuBtnW = new int[3];
@@ -178,6 +182,7 @@ public class ClientGuiToolbar {
         menuOpen = !(menuOpen == Toggle.ON && openMenu == menu) ? Toggle.ON : Toggle.OFF;
         openMenu = menu;
         menuScroll = 0;
+        pipePick = null;
         if (menuOpen == Toggle.ON) buildMenu();
     }
 
@@ -192,13 +197,8 @@ public class ClientGuiToolbar {
                 for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) { menuItems.add(new MenuItem(text(unit.translationKey), unit.suffix, null, () -> setTimeUnit(unit), Toggle.OFF, unit == active ? Toggle.ON : Toggle.OFF)); }
             }
             case PIPES -> {
-                CoreStorage storage = CoreStorage.getInstance();
-                for (CoreModelTypes.PipeMod mod : CoreModelTypes.PipeMod.values()) {
-                    menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + lower(mod.name()), () -> {
-                        storage.setPipeMod(mod);
-                        storage.saveForCurrentContext();
-                    }, Toggle.OFF, mod == storage.getPipeMod() ? Toggle.ON : Toggle.OFF, pipeIcon(mod)));
-                }
+                if (pipePick != null) { buildPipeMaterials(); }
+                else { buildPipesMenu(); }
             }
             case MORE -> buildMoreMenu();
         }
@@ -211,6 +211,40 @@ public class ClientGuiToolbar {
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
         menuX = clamp(anchorX(), tbX, screen.width - menuW - 8);
         menuScroll = clamp(contentH - menuH, 0, menuScroll);
+    }
+
+    private void buildPipesMenu() {
+        CoreStorage storage = CoreStorage.getInstance();
+        for (CoreModelTypes.PipeMod mod : CoreModelTypes.PipeMod.values()) {
+            menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + lower(mod.name()), () -> {
+                storage.setPipeMod(mod);
+                storage.saveForCurrentContext();
+            }, mod == CoreModelTypes.PipeMod.GT ? Toggle.ON : Toggle.OFF, mod == storage.getPipeMod() ? Toggle.ON : Toggle.OFF, pipeIcon(mod)));
+        }
+        if (storage.getPipeMod() != CoreModelTypes.PipeMod.GT) return;
+        menuItems.add(MenuItem.divider());
+        for (Type type : Type.values()) {
+            String id = storage.getGtPipe(type);
+            var picked = CompatPipes.materials(type).stream().filter(m -> m.id().equals(id)).findFirst();
+            String label = text(type == Type.FLUID ? "gui.gtcalcboard.pipes.gt_fluid" : "gui.gtcalcboard.pipes.gt_item", picked.map(CompatPipes.Material::name).orElse(text("gui.gtcalcboard.pipes.auto")));
+            menuItems.add(new MenuItem(label, "▸", "gui.gtcalcboard.tooltip.pipes_pick_material", () -> pipePick = type, Toggle.ON, Toggle.OFF, picked.map(m -> CompatPipes.icon(m, type)).orElse(ItemStack.EMPTY)));
+        }
+    }
+
+    /** The GT materials for the fluid or item pipe, weakest first, after Back and Auto. */
+    private void buildPipeMaterials() {
+        Type type = pipePick;
+        String picked = CoreStorage.getInstance().getGtPipe(type);
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.pipes.back"), null, null, () -> pipePick = null, Toggle.ON));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", () -> pickPipe(type, ""), Toggle.ON, picked.isEmpty() ? Toggle.ON : Toggle.OFF));
+        for (CompatPipes.Material m : CompatPipes.materials(type)) { menuItems.add(new MenuItem(m.name(), CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", () -> pickPipe(type, m.id()), Toggle.ON, m.id().equals(picked) ? Toggle.ON : Toggle.OFF, CompatPipes.icon(m, type))); }
+    }
+
+    private void pickPipe(Type type, String material) {
+        CoreStorage storage = CoreStorage.getInstance();
+        storage.setGtPipe(type, material);
+        storage.saveForCurrentContext();
+        pipePick = null;
     }
 
     private void buildMoreMenu() {
