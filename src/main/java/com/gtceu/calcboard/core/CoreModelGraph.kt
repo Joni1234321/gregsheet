@@ -337,6 +337,7 @@ class CoreModelGraph {
         tag.putDouble("panX", panX)
         tag.putDouble("panY", panY)
         tag.putDouble("zoom", zoom)
+        tag.putInt("layoutVersion", LAYOUT_VERSION)
         visitedGraphs.add(this)
         tag.put("nodes", listTag(nodeList) { it.serializeNBT(visitedGraphs, depth) })
         tag.put("connections", listTag(edgeList) { it.serializeNBT() })
@@ -420,6 +421,9 @@ class CoreModelGraph {
     }
 
     companion object {
+        /** Saved with every graph. Older pages were laid out for 120-wide cards and get spread out once when read ([CoreLayout.spreadOldLayout]). */
+        const val LAYOUT_VERSION = 2
+
         fun sharedGroups(from: Collection<CoreModelNode>): Map<String, List<CoreModelNode>> {
             val groups = LinkedHashMap<String, MutableList<CoreModelNode>>()
             for (n in from) {
@@ -464,8 +468,11 @@ class CoreModelGraph {
             readList(tag, "nodes") { graph.addNode(CoreModelNode.deserializeNBT(it)) }
             readList(tag, "connections") { graph.edgeList.add(ConnectionEdge.deserializeNBT(it)) }
             graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) }
-            readList(tag, "frames") { graph.readBox(CoreModelBox.deserializeNBT(it)) }
+            val boxes = ArrayList<CoreModelBox>()
+            readList(tag, "frames") { boxes.add(CoreModelBox.deserializeNBT(it)) }
             readList(tag, "stickyNotes") { graph.noteList.add(CoreModelBox.Note.deserializeNBT(it)) }
+            if (tag.getInt("layoutVersion") < LAYOUT_VERSION) CoreLayout.spreadOldLayout(graph.nodeList, graph.noteList, boxes)
+            boxes.forEach { graph.readBox(it) }
             return graph
         }
 

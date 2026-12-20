@@ -18,8 +18,7 @@ function checkHover(sx, sy) {
         }
         if (!found) {
             for (const n of boardData.nodes) {
-                const dims = resolveNodeDimensions(n);
-                if (pt.x >= n.posX && pt.x <= n.posX + dims.w && pt.y >= n.posY && pt.y <= n.posY + dims.h) {
+                if (pt.x >= n.posX && pt.x <= n.posX + n.width && pt.y >= n.posY && pt.y <= n.posY + n.height) {
                     found = { type: "node", node: n };
                     break;
                 }

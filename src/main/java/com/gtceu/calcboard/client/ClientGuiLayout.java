@@ -1,17 +1,20 @@
 package com.gtceu.calcboard.client;
 import com.gtceu.calcboard.core.CoreModelNode;
+import com.gtceu.calcboard.core.CoreModelTypes;
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.core.CoreModelNode.Facing;
 import com.gtceu.calcboard.core.CoreModelTypes.Side;
 import com.gtceu.calcboard.client.ClientGuiLayout.Bounds.*;
 import java.util.*;
+import static com.gtceu.calcboard.core.CoreModelNode.*;
 public final class ClientGuiLayout {
     private static final int JUNCTION_SIZE = 32;
     private ClientGuiLayout() {}
 
-    public static Bounds compute(CoreModelNode node, int fontCountBoxW, Toggle targetBatchEditing) {
+    /** countTextW and titleW are the pixel widths of the count and the card's title; they only place the count box and the name button. */
+    public static Bounds compute(CoreModelNode node, int countTextW, int titleW, Toggle targetBatchEditing) {
         if (node.isJunction()) { return computeJunctionLayout(node, targetBatchEditing); }
-        return computeStandardLayout(node, fontCountBoxW);
+        return computeStandardLayout(node, countTextW, titleW);
     }
 
     /** The single slot on the left or right edge of a 32x32 junction. */
@@ -24,8 +27,6 @@ public final class ClientGuiLayout {
         Bounds b = new Bounds();
         b.cardBounds = new RectBounds(x, y, size, size);
         b.headerBounds = b.cardBounds;
-        b.separatorY = y;
-        b.contentStartY = y;
         b.autoHeight = size;
         b.cardHeight = size;
         return b;
@@ -43,76 +44,60 @@ public final class ClientGuiLayout {
         return b;
     }
 
-    /** Height of the name strip at the top of a machine card. Slot rows start right below it. */
-    public static final int STRIP_HEIGHT = 18;
-    public static final int ROW_HEIGHT = 18;
-    public static final int BUTTON_TAB_W = 55, BUTTON_TAB_H = 16;
-    /** The count is drawn this much larger than normal text. */
-    public static final float COUNT_SCALE = 2.0f;
+    /** Tiles sit this far in from the card's edge. */
+    static final int TILE_INSET = 4;
+    /** The count is drawn this much larger than normal text, or COUNT_SCALE_NARROW when that does not fit between the tiles with its - and + buttons. */
+    static final float COUNT_SCALE = 2.0f, COUNT_SCALE_NARROW = 1.5f;
+    /** Whether the head row shows a tier label. */
+    static boolean showsTier(CoreModelNode node) { return node.getTargetTier() != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE; }
 
     /**
-     * The compact machine card: a name strip, input slots down the left edge and outputs down the right
-     * (swapped when flipped), and the machine with its count in the middle. Small buttons show on hover.
+     * A machine card like GTNH Planner's: a head row (menu button, machine name, tier), input tiles down the left edge and outputs down the right
+     * (swapped when flipped), the power tile last on the input side, and the machine with its count in the middle.
      */
-    private static Bounds computeStandardLayout(CoreModelNode node, int fontCountBoxW) {
-        int x = (int) node.posX;
-        int y = (int) node.posY;
-        int cardW = node.getCardWidth();
+    private static Bounds computeStandardLayout(CoreModelNode node, int countTextW, int titleW) {
+        int x = (int) node.posX, y = (int) node.posY, cardW = node.getCardWidth();
         Bounds b = new Bounds();
         b.autoHeight = node.getAutoCardHeight();
         b.cardHeight = node.getDisplayHeight();
-        int h = b.cardHeight;
-        b.headerBounds = new RectBounds(x, y, cardW, STRIP_HEIGHT - 2);
-        // The hover buttons sit in a tab on top of the card's right corner, so the name keeps the whole strip.
-        b.buttonTabBounds = new RectBounds(x + cardW - BUTTON_TAB_W, y - BUTTON_TAB_H, BUTTON_TAB_W, BUTTON_TAB_H);
-        RectBounds switchOrExpand = new RectBounds(x + cardW - 53, y - 14, 12, 12);
-        if (node.isModule()) { b.expandBtnBounds = switchOrExpand; }
-        else { b.switchBtnBounds = switchOrExpand; }
-        b.flipBtnBounds = new RectBounds(x + cardW - 40, y - 14, 12, 12);
-        b.targetBtnBounds = new RectBounds(x + cardW - 27, y - 14, 12, 12);
-        b.closeBtnBounds = new RectBounds(x + cardW - 14, y - 14, 12, 12);
-        // The reason bar takes the bottom 11px when the machine runs slow; the power row the 20px above it: a line, then one slot row.
-        int foot = node.hasReasonBar() ? 11 : 0;
-        int bodyH = h - foot - (node.hasPowerRow() ? 20 : 0);
-        if (node.hasPowerRow()) b.powerRowBounds = new RectBounds(x, y + bodyH, cardW, 20);
+        int h = b.cardHeight, foot = node.hasReasonBar() ? 11 : 0, top = y + CARD_HEAD;
+        b.cardBounds = new RectBounds(x, y, cardW, h);
+        b.headerBounds = new RectBounds(x, y, cardW, CARD_HEAD - 2);
+        b.menuBtnBounds = new RectBounds(x + 3, y + 3, 13, 12);
+        if (!node.isModule()) { b.nameBtnBounds = new RectBounds(x + 18, y + 2, Math.min(titleW + 14, cardW - 22 - (showsTier(node) ? ClientGui.TierLabel.width(node.getTargetTier()) + 4 : 0)), 15); }
         b.reasonBarBounds = new RectBounds(x, y + h - foot, cardW, foot);
-        int iconY = y + STRIP_HEIGHT + Math.max(1, (bodyH - STRIP_HEIGHT - 4 - 52) / 2);
-        if (!node.isModule() && node.getMachineIcon() != null) { b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32); }
-        int countBoxW = (int) ((fontCountBoxW + 6) * COUNT_SCALE) + 6;
-        int countBoxX = x + (cardW - countBoxW) / 2;
-        int countY = iconY + 33;
-        b.countBoxBounds = new RectBounds(countBoxX, countY, countBoxW, 18);
-        b.countMinusBtnBounds = new RectBounds(countBoxX - 13, countY + 3, 12, 12);
-        b.countPlusBtnBounds = new RectBounds(countBoxX + countBoxW + 1, countY + 3, 12, 12);
-        if (node.getCircuitNumber() >= 0) { b.circuitIconBounds = new RectBounds(x + cardW - 38, y + STRIP_HEIGHT + 1, 16, 16); }
-        b.separatorY = y + STRIP_HEIGHT - 2;
-        b.contentStartY = y + STRIP_HEIGHT;
+        Toggle inputsRight = node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF;
         int steam = node.steamSlot();
         var visInputs = node.getVisibleInputIndices().stream().filter(i -> i != steam).toList();
         var visOutputs = node.getVisibleOutputIndices();
-        b.inputPorts = cardPorts(visInputs, Side.INPUT, node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF, x, cardW, b.contentStartY);
-        // The steam slot of a steam machine sits in the power row.
-        if (node.getVisibleInputIndices().contains(steam)) { b.inputPorts.addAll(cardPorts(List.of(steam), Side.INPUT, node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF, x, cardW, y + bodyH + 2)); }
-        b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, node.facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF, x, cardW, b.contentStartY);
-        b.cardBounds = new RectBounds(x, y, cardW, h);
-        b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
-        if (node.portVisibility.getTotalHiddenCount() > 0) {
-            int rows = Math.max(visInputs.size(), visOutputs.size());
-            b.hiddenPortsBadgeBounds = new RectBounds(x + 3, b.contentStartY + rows * ROW_HEIGHT + 1, 18, 10);
+        b.inputPorts = tiles(visInputs, Side.INPUT, inputsRight, x, cardW, top);
+        if (node.hasPowerTile()) {
+            b.powerTileBounds = tileAt(inputsRight, x, cardW, top + visInputs.size() * TILE_PITCH);
+            // The steam slot of a steam machine is its power tile.
+            if (node.getVisibleInputIndices().contains(steam)) { b.inputPorts.add(port(steam, Side.INPUT, inputsRight, x, cardW, b.powerTileBounds)); }
         }
+        b.outputPorts = tiles(visOutputs, Side.OUTPUT, inputsRight.other(), x, cardW, top);
+        int mid = x + cardW / 2, iconY = top + Math.max(0, (h - CARD_HEAD - foot - 54) / 2);
+        if (!node.isModule() && node.getMachineIcon() != null) { b.machineIconBounds = new RectBounds(mid - 16, iconY, 32, 32); }
+        b.countScale = (countTextW + 6) * COUNT_SCALE + 32 <= cardW - 2 * (TILE_INSET + TILE_W) - 4 ? COUNT_SCALE : COUNT_SCALE_NARROW;
+        int countBoxW = (int) ((countTextW + 6) * b.countScale) + 6, countBoxX = mid - countBoxW / 2, countY = iconY + 34;
+        b.countBoxBounds = new RectBounds(countBoxX, countY, countBoxW, 18);
+        b.countMinusBtnBounds = new RectBounds(countBoxX - 13, countY + 3, 12, 12);
+        b.countPlusBtnBounds = new RectBounds(countBoxX + countBoxW + 1, countY + 3, 12, 12);
+        if (node.getCircuitNumber() >= 0) { b.circuitIconBounds = new RectBounds(mid + 24, top + 1, 16, 16); }
+        b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
+        if (node.portVisibility.getTotalHiddenCount() > 0) { b.hiddenPortsBadgeBounds = new RectBounds(x + TILE_INSET, top + Math.max(visInputs.size() + (node.hasPowerTile() ? 1 : 0), visOutputs.size()) * TILE_PITCH, 18, 10); }
         return b;
     }
 
-    /** One 16px slot per row on one edge. The wire meets the card edge, level with the slot. */
-    private static List<PortBounds> cardPorts(List<Integer> visible, Side side, Toggle onRight, int x, int cardW, int startY) {
-        int slotX = onRight == Toggle.ON ? x + cardW - 19 : x + 3;
-        int hitX = onRight == Toggle.ON ? x + cardW - 20 : x - 6;
-        float anchorX = onRight == Toggle.ON ? x + cardW : x;
-        var ports = new ArrayList<PortBounds>(visible.size());
-        for (int r = 0; r < visible.size(); r++) {
-            int rowY = startY + r * ROW_HEIGHT;
-            ports.add(new PortBounds(visible.get(r), side, new RectBounds(hitX, rowY - 1, 26, 18), new RectBounds(slotX - 1, rowY - 1, 18, 18), anchorX, rowY + 8));
-        }
+    /** A tile on the card's left or right edge. */
+    private static RectBounds tileAt(Toggle onRight, int x, int cardW, int tileY) { return new RectBounds(onRight == Toggle.ON ? x + cardW - TILE_INSET - TILE_W : x + TILE_INSET, tileY, TILE_W, TILE_H); }
+    /** The slot on a tile. The wire meets the card edge level with the tile's middle, and the hit box reaches over the edge to the wire's dot. */
+    private static PortBounds port(int index, Side side, Toggle onRight, int x, int cardW, RectBounds tile) { return new PortBounds(index, side, new RectBounds(onRight == Toggle.ON ? tile.x() : x - 6, tile.y(), TILE_W + TILE_INSET + 6, TILE_H), tile, onRight == Toggle.ON ? x + cardW : x, tile.y() + TILE_H / 2f); }
+
+    private static List<PortBounds> tiles(List<Integer> visible, Side side, Toggle onRight, int x, int cardW, int top) {
+        var ports = new ArrayList<PortBounds>(visible.size() + 1);
+        for (int r = 0; r < visible.size(); r++) ports.add(port(visible.get(r), side, onRight, x, cardW, tileAt(onRight, x, cardW, top + r * TILE_PITCH)));
         return ports;
     }
 
@@ -131,8 +116,9 @@ public final class ClientGuiLayout {
                 float anchorX,
                 float anchorY
         ) {}
-        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY, machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY, countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY, switchBtnBounds = RectBounds.EMPTY, expandBtnBounds = RectBounds.EMPTY, flipBtnBounds = RectBounds.EMPTY, targetBtnBounds = RectBounds.EMPTY, closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY, circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY, hiddenPortsBadgeBounds = RectBounds.EMPTY, powerRowBounds = RectBounds.EMPTY, reasonBarBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY, buttonTabBounds = RectBounds.EMPTY;
-        public int separatorY, contentStartY, autoHeight, cardHeight;
+        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY, menuBtnBounds = RectBounds.EMPTY, nameBtnBounds = RectBounds.EMPTY, machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY, countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY, circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY, hiddenPortsBadgeBounds = RectBounds.EMPTY, powerTileBounds = RectBounds.EMPTY, reasonBarBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY;
+        public int autoHeight, cardHeight;
+        public float countScale = COUNT_SCALE;
         private List<PortBounds> inputPorts = List.of(), outputPorts = List.of();
         private Bounds() {}
 
@@ -141,7 +127,7 @@ public final class ClientGuiLayout {
             return null;
         }
 
-        public boolean isPointInside(double mouseX, double mouseY) { return cardBounds.contains(mouseX, mouseY) || buttonTabBounds.contains(mouseX, mouseY) || hovered(inputPorts, mouseX, mouseY) != null || hovered(outputPorts, mouseX, mouseY) != null || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY); }
+        public boolean isPointInside(double mouseX, double mouseY) { return cardBounds.contains(mouseX, mouseY) || hovered(inputPorts, mouseX, mouseY) != null || hovered(outputPorts, mouseX, mouseY) != null || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY); }
 
         public int getHoveredInputPortIndex(double mouseX, double mouseY) {
             PortBounds port = hovered(inputPorts, mouseX, mouseY);
@@ -167,6 +153,13 @@ public final class ClientGuiLayout {
             return new double[]{sb.x(), sb.y(), sb.x() + sb.width(), sb.y() + sb.height()};
         }
 
-        public boolean isHeaderHovered(double mouseX, double mouseY) { return !machineIconBounds.contains(mouseX, mouseY) && !targetBatchBadgeBounds.contains(mouseX, mouseY) && hovered(inputPorts, mouseX, mouseY) == null && hovered(outputPorts, mouseX, mouseY) == null && headerBounds.contains(mouseX, mouseY); }
+        /** A plain part of the card, where a press picks it up to drag: not a slot, button, count or badge. */
+        public boolean isGrabArea(double mouseX, double mouseY) {
+            for (RectBounds r : new RectBounds[]{menuBtnBounds, nameBtnBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds, countPlusBtnBounds, circuitIconBounds, hiddenPortsBadgeBounds, targetBatchBadgeBounds}) { if (r.contains(mouseX, mouseY)) return false; }
+            return cardBounds.contains(mouseX, mouseY) && hovered(inputPorts, mouseX, mouseY) == null && hovered(outputPorts, mouseX, mouseY) == null;
+        }
+
+        /** A plain part of the head row: double-click renames. */
+        public boolean isHeaderHovered(double mouseX, double mouseY) { return headerBounds.contains(mouseX, mouseY) && isGrabArea(mouseX, mouseY); }
     }
 }

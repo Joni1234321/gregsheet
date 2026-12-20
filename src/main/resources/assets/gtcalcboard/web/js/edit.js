@@ -122,25 +122,23 @@ function nodeAt(pt) {
     const nodes = boardData.nodes || [];
     for (let i = nodes.length - 1; i >= 0; i--) {
         const n = nodes[i];
-        const dims = resolveNodeDimensions(n);
-        if (pt.x >= n.posX && pt.x <= n.posX + dims.w && pt.y >= n.posY && pt.y <= n.posY + dims.h) return n;
+        if (pt.x >= n.posX && pt.x <= n.posX + n.width && pt.y >= n.posY && pt.y <= n.posY + n.height) return n;
     }
     return null;
 }
 
-/** The slot under the mouse: { node, index, isInput }, or null. */
+/** The slot under the mouse, on its tile or its wire dot: { node, index, isInput }, or null. */
 function portAt(pt) {
     const nodes = boardData.nodes || [];
     const radius = PORT_HIT_RADIUS / Math.min(1, zoom);
     for (let i = nodes.length - 1; i >= 0; i--) {
         const n = nodes[i];
-        for (let j = 0; j < (n.outputs || []).length; j++) {
-            const p = getNodeOutputPortPos(n, j);
-            if (Math.hypot(pt.x - p.x, pt.y - p.y) <= radius) return { node: n, index: j, isInput: false };
-        }
-        for (let j = 0; j < (n.inputs || []).length; j++) {
-            const p = getNodeInputPortPos(n, j);
-            if (Math.hypot(pt.x - p.x, pt.y - p.y) <= radius) return { node: n, index: j, isInput: true };
+        for (const [list, isInput] of [[n.outputs || [], false], [n.inputs || [], true]]) {
+            for (const port of list) {
+                const index = parsePortIndex(port.portId), p = portPos(n, index, isInput), t = port.tile;
+                const onTile = t && n.type !== "JUNCTION" && pt.x >= n.posX + t[0] && pt.x <= n.posX + t[0] + t[2] && pt.y >= n.posY + t[1] && pt.y <= n.posY + t[1] + t[3];
+                if (onTile || Math.hypot(pt.x - p.x, pt.y - p.y) <= radius) return { node: n, index, isInput };
+            }
         }
     }
     return null;

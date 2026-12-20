@@ -260,6 +260,31 @@ public class GraphSerializationTest {
         Assertions.assertEquals(8, importedFurnace.getParallel());
         Assertions.assertTrue(importedFurnace.isMultiblock());
     }
+
+    /** A page saved for the old 120-wide cards is spread out once when read, round its top left, and its Box is fitted round the machine it held. */
+    @Test
+    public void oldLayoutIsSpreadOnce() {
+        CoreModelGraph graph = new CoreModelGraph();
+        CoreModelNode a = CoreModelNode.create("Machine A", 20.0, 32.0, CoreModelTypes.Voltage.LV);
+        a.setPos(100, 50);
+        CoreModelNode b = CoreModelNode.create("Machine B", 20.0, 32.0, CoreModelTypes.Voltage.LV);
+        b.setPos(260, 150);
+        graph.addNode(a);
+        graph.addNode(b);
+        graph.addBox(new CoreModelBox("box", "Box", 0, 220, 120, 200, 120));
+        CompoundTag tag = graph.serializeNBT();
+        tag.remove("layoutVersion");
+        CoreModelGraph loaded = CoreModelGraph.deserializeNBT(tag);
+        CoreModelNode la = loaded.findNodeById(a.id), lb = loaded.findNodeById(b.id);
+        Assertions.assertEquals(100, la.posX, 1e-9);
+        Assertions.assertEquals(50, la.posY, 1e-9);
+        Assertions.assertEquals(100 + 160 * 2.5, lb.posX, 1e-9);
+        Assertions.assertEquals(50 + 100 * 1.4, lb.posY, 1e-9);
+        CoreModelBox box = loaded.findBoxById("box");
+        Assertions.assertTrue(box.posX < lb.posX && box.posX + box.width > lb.posX + lb.getCardWidth() && box.posY < lb.posY && box.posY + box.height > lb.posY + lb.getDisplayHeight());
+        Assertions.assertFalse(box.posX < la.posX + la.getCardWidth() && box.posY < la.posY + la.getDisplayHeight());
+        CoreModelGraph again = CoreModelGraph.deserializeNBT(loaded.serializeNBT());
+        Assertions.assertEquals(lb.posX, again.findNodeById(b.id).posX, 1e-9);
+        Assertions.assertEquals(lb.posY, again.findNodeById(b.id).posY, 1e-9);
+    }
 }
-
-

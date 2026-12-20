@@ -24,7 +24,7 @@ public class ClientRenderCard {
         return MACHINE_ICON_CACHE.computeIfAbsent(iconId, CoreUtil::stackOf);
     }
 
-    private static CoreModelGraph graphOf(ClientGuiCard widget) {
+    static CoreModelGraph graphOf(ClientGuiCard widget) {
         if (widget.parent != null) return widget.parent.getGraph();
         return Minecraft.getInstance().screen instanceof ClientGuiScreen bs ? bs.getGraph() : null;
     }
@@ -52,22 +52,20 @@ public class ClientRenderCard {
             return;
         }
         boolean isOperational = node.role.isOperational(graph);
-        // Hover effects only follow the mouse while it is over this card or its button tab.
+        // Hover effects only follow the mouse while it is over this card or a wire dot on its edge.
         var bounds = widget.getLayoutBounds();
-        boolean isCardHovered = !exporting && (bounds.cardBounds.contains(mouseX, mouseY) || bounds.buttonTabBounds.contains(mouseX, mouseY));
+        boolean isCardHovered = !exporting && bounds.isPointInside(mouseX, mouseY);
         int activeMouseX = isCardHovered ? mouseX : -9999;
         int activeMouseY = isCardHovered ? mouseY : -9999;
         TextCache textCache = widget.textCache;
         textCache.update(widget, graph, node);
         renderCardBorder(graphics, node, x, y, cardW, height, isOperational ? Toggle.ON : Toggle.OFF, isCardHovered ? Toggle.ON : Toggle.OFF, reason);
-        if (reason != null) renderReason(graphics, font, node, bounds, reason, x, cardW);
-        renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
-        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active == Toggle.ON) ? Toggle.ON : Toggle.OFF);
+        if (reason != null) renderReason(graphics, font, node, bounds, reason);
+        renderHead(widget, graphics, font, node, bounds, x, y, cardW, textCache, activeMouseX, activeMouseY);
+        renderTiles(graphics, font, node, bounds, textCache, reason, activeMouseX, activeMouseY);
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
         renderCount(widget, graphics, font, bounds, isCardHovered ? Toggle.ON : Toggle.OFF, activeMouseX, activeMouseY, isOperational ? Toggle.ON : Toggle.OFF);
         if (!bounds.circuitIconBounds.isEmpty()) { renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY); }
-        renderSlots(widget, graphics, font, node, bounds, textCache, activeMouseX, activeMouseY);
-        if (!bounds.powerRowBounds.isEmpty()) renderPowerRow(graphics, font, node, bounds.powerRowBounds, textCache);
         if (node.portVisibility.getTotalHiddenCount() > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY); }
         renderSharedTag(widget, graphics, font, mouseX, mouseY);
         widget.hiddenPortsPopup.render(graphics, mouseX, mouseY);
@@ -141,46 +139,51 @@ public class ClientRenderCard {
     /** The reason bar's colour: amber when short, red when stopped. */
     static int reasonColor(CoreSolver.Reason reason) { return reason.kind() == CoreSolver.Reason.Kind.SHORT ? Theme.OUTPUT : Theme.PROBLEM; }
 
-    /** The bar along the foot, "62% · short Iron Dust", and a tint behind the input row it names (the power row for steam). */
-    private static void renderReason(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, CoreSolver.Reason reason, int x, int cardW) {
+    /** The bar along the foot, "62% · short Iron Dust". The input tile it names is tinted by renderTile. */
+    private static void renderReason(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, CoreSolver.Reason reason) {
         int color = reasonColor(reason);
-        var port = reason.port() >= 0 ? bounds.findPort(Side.INPUT, reason.port()) : null;
-        if (port != null) {
-            var slot = port.slotBounds();
-            boolean left = port.anchorX() <= x;
-            graphics.fill(left ? x + 1 : x + cardW / 2, slot.y(), left ? x + cardW / 2 : x + cardW - 1, slot.y() + slot.height(), Theme.alpha(color, 0x26));
-            graphics.fill(left ? x + 1 : x + cardW - 3, slot.y(), left ? x + 3 : x + cardW - 1, slot.y() + slot.height(), color);
-        }
         var bar = bounds.reasonBarBounds;
         if (bar.isEmpty()) return;
         graphics.fill(bar.x() + 1, bar.y(), bar.x() + bar.width() - 1, bar.y() + bar.height() - 1, Theme.alpha(color, 0x30));
         graphics.fill(bar.x() + 1, bar.y(), bar.x() + bar.width() - 1, bar.y() + 1, Theme.alpha(color, 0x99));
-        String text = reason.text(node);
-        if (font.width(text) > bar.width() - 8) text = font.plainSubstrByWidth(text, bar.width() - 8 - font.width("..")) + "..";
-        graphics.drawString(font, text, bar.x() + 4, bar.y() + 2, color, false);
+        graphics.drawString(font, fit(font, reason.text(node), bar.width() - 8), bar.x() + 4, bar.y() + 2, color, false);
     }
 
-    /** The top strip: tier and name, or the name editor. */
-    private static void renderStrip(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int cardW, TextCache textCache) {
+    /** Text cut with ".." to fit the room. */
+    static String fit(Font font, String text, int room) { return font.width(text) <= room ? text : font.plainSubstrByWidth(text, Math.max(0, room - font.width(".."))) + ".."; }
+    /** Where the name starts in the head row, right of the menu button. */
+    static final int NAME_X = 20;
+
+    /** The head row: the menu button, the name with a ▾ (click to pick another machine) or the name editor, and the tier label at the right. */
+    private static void renderHead(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds b, int x, int y, int cardW, TextCache textCache, int mx, int my) {
+        var menu = b.menuBtnBounds;
+        boolean menuHover = menu.contains(mx, my);
+        if (menuHover) Theme.hoverBox(graphics, menu.x(), menu.y(), menu.width(), menu.height());
+        if (!ClientRender.ExportScope.isActive() && ClientTutorial.INSTANCE.isNodeMenuGlowing(node.id)) { graphics.renderOutline(menu.x() - 1, menu.y() - 1, menu.width() + 2, menu.height() + 2, ClientTutorial.getGlowBorderColor(Theme.SELECTED)); }
+        for (int i = 0; i < 3; i++) graphics.fill(menu.x() + 3, menu.y() + 3 + 3 * i, menu.x() + menu.width() - 3, menu.y() + 4 + 3 * i, menuHover ? Theme.TEXT : Theme.MUTED);
+        int right = x + cardW - 4;
+        if (ClientGuiLayout.showsTier(node)) { right -= ClientGui.TierLabel.draw(graphics, node.getTargetTier(), right - ClientGui.TierLabel.width(node.getTargetTier()), y + 4) + 4; }
         ClientGuiEditors.Name nameEditor = widget.nameEditor;
-        if (nameEditor != null && nameEditor.editor.isEditing == Toggle.ON) {
-            int editW = cardW - 6;
-            graphics.fill(x + 3, y + 3, x + 3 + editW, y + 15, Theme.BAR);
-            graphics.renderOutline(x + 3, y + 3, editW, 12, Theme.SELECTED);
+        if (nameEditor.editor.isEditing == Toggle.ON) {
+            graphics.fill(x + NAME_X - 2, y + 3, right, y + 15, Theme.BAR);
+            graphics.renderOutline(x + NAME_X - 2, y + 3, right - x - NAME_X + 2, 12, Theme.SELECTED);
             var editor = nameEditor.editor;
-            if (editor != null && editor.hasSelection()) { drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), x + 5, y + 4, y + 14, y + 5); }
-            else { graphics.drawString(font, nameEditor.getDisplayText(), x + 5, y + 5, Theme.TEXT, false); }
+            if (editor.hasSelection()) { drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), x + NAME_X, y + 4, y + 14, y + 5); }
+            else { graphics.drawString(font, nameEditor.getDisplayText(), x + NAME_X, y + 5, Theme.TEXT, false); }
             return;
         }
-        int titleX = x + 4;
-        CoreModelTypes.Voltage tier = node.getTargetTier();
-        if (tier != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE) { titleX += ClientGui.TierLabel.draw(graphics, tier, titleX, y + 4) + 4; }
-        int available = x + cardW - 4 - titleX;
+        var name = b.nameBtnBounds;
+        boolean nameHover = name.contains(mx, my);
+        if (nameHover) Theme.hoverBox(graphics, name.x(), name.y(), name.width(), name.height());
+        int room = name.isEmpty() ? right - x - NAME_X : name.width() - 14;
         String title = textCache.title;
         int bracket = title.indexOf(" (");
-        if (font.width(title) > available && bracket > 0) title = title.substring(0, bracket);
-        if (font.width(title) > available) { title = font.getSplitter().formattedHeadByWidth(title, Math.max(0, available - font.width("…")), net.minecraft.network.chat.Style.EMPTY) + "…"; }
-        graphics.drawString(font, title, titleX, y + 5, textCache.titleColor, false);
+        if (font.width(title) > room && bracket > 0) title = title.substring(0, bracket);
+        title = fit(font, title, room);
+        graphics.drawString(font, title, x + NAME_X, y + 5, nameHover ? Theme.TEXT : textCache.titleColor, false);
+        if (name.isEmpty()) return;
+        int ax = x + NAME_X + font.width(title) + 4, color = nameHover ? Theme.TEXT : Theme.FAINT;
+        for (int r = 0; r < 3; r++) graphics.fill(ax + r, y + 8 + r, ax + 5 - r, y + 9 + r, color);
     }
 
     /** Draws the editor text with its selection highlighted. */
@@ -200,34 +203,9 @@ public class ClientRenderCard {
         graphics.drawString(font, symbol, b.x() + (b.width() - font.width(symbol) + 1) / 2, b.y() + 2, hover || on == Toggle.ON ? color : Theme.MUTED, false);
     }
 
-    /**
-     * The buttons, in a tab on top of the card's right corner that opens into the card. They show while the card is hovered;
-     * the balance target is marked by its star in the name, and tutorial highlights show their one button.
-     */
-    private static void renderHeaderButtons(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my, Toggle showAll) {
-        var b = widget.getLayoutBounds();
-        ClientTutorial tutorial = ClientTutorial.INSTANCE;
-        boolean exporting = ClientRender.ExportScope.isActive();
-        boolean targetGlow = !exporting && tutorial.isNodeBaseTargetButtonGlowing(node.id);
-        boolean closeGlow = !exporting && tutorial.isNodeCloseButtonGlowing(node.id);
-        if (showAll == Toggle.ON) {
-            var tab = b.buttonTabBounds;
-            int left = tab.x(), right = tab.x() + tab.width(), top = tab.y(), bottom = tab.y() + tab.height() + 1;
-            graphics.fill(left, top, right, bottom, Theme.CARD);
-            graphics.fill(left, top, right, top + 1, Theme.HOVER_LINE);
-            graphics.fill(left, top, left + 1, bottom, Theme.HOVER_LINE);
-            graphics.fill(right - 1, top, right, bottom, Theme.HOVER_LINE);
-            if (node.isModule()) smallButton(graphics, font, b.expandBtnBounds, "⤢", mx, my, Theme.MODULE, Toggle.OFF);
-            else smallButton(graphics, font, b.switchBtnBounds, "⟲", mx, my, Theme.INPUT, Toggle.OFF);
-            smallButton(graphics, font, b.flipBtnBounds, "⇄", mx, my, Theme.TEXT, Toggle.OFF);
-        }
-        if (showAll == Toggle.ON || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.anchoring == Anchoring.ANCHOR || targetGlow ? Toggle.ON : Toggle.OFF); }
-        if (showAll == Toggle.ON || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow ? Toggle.ON : Toggle.OFF); }
-    }
-
     /** The machine, drawn twice the size of an item. A module shows its main output, or its symbol when it makes nothing. */
     private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW, int mx, int my) {
-        int iconY = bounds.countBoxBounds.y() - 33;
+        int iconY = bounds.countBoxBounds.y() - 34;
         int iconX = x + (cardW - 32) / 2;
         ItemStack stack = node.isModule() ? CoreSolverModules.main(node.outputs).map(s -> s.isFluid() ? ItemStack.EMPTY : getOrCreateMachineIcon(s.id)).orElse(ItemStack.EMPTY) : getOrCreateMachineIcon(node.getMachineIcon());
         if (bounds.machineIconBounds.contains(mx, my)) Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36);
@@ -259,7 +237,7 @@ public class ClientRenderCard {
         }
         if (box.contains(mx, my)) Theme.hoverBox(graphics, box.x(), box.y(), box.width(), box.height());
         String text = "×" + countEditor.getDisplayText();
-        float scale = ClientGuiLayout.COUNT_SCALE;
+        float scale = bounds.countScale;
         graphics.pose().pushPose();
         graphics.pose().translate(box.x() + box.width() / 2.0f, box.y() + box.height() / 2.0f, 0);
         graphics.pose().scale(scale, scale, 1.0f);
@@ -290,59 +268,85 @@ public class ClientRenderCard {
         if (bounds.contains(mouseX, mouseY)) { graphics.renderOutline(cx - 1, cy - 1, bounds.width() + 2, bounds.height() + 2, Theme.HOVER_LINE); }
     }
 
-    /** Slots down both edges, each with its wire dot on the card edge, and a rate tag outside the card when unwired. */
-    private static void renderSlots(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, TextCache textCache, int mx, int my) {
-        for (int idx : node.getVisibleInputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(Side.INPUT, idx), textCache.inputs.get(idx), mx, my); }
-        for (int idx : node.getVisibleOutputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(Side.OUTPUT, idx), textCache.outputs.get(idx), mx, my); }
+    /** The slot tiles down both edges, each with its wire dot on the card edge, and the power tile when it is no slot. */
+    private static void renderTiles(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, TextCache textCache, CoreSolver.Reason reason, int mx, int my) {
+        var power = bounds.powerTileBounds;
+        if (!power.isEmpty() && bounds.findPort(Side.INPUT, node.steamSlot()) == null) powerTile(graphics, font, node, power, textCache, Theme.alpha(Theme.WIRE_POWER, 0x88));
+        for (var port : bounds.ports(Side.INPUT)) renderTile(graphics, font, node, port, textCache, reason, mx, my);
+        for (var port : bounds.ports(Side.OUTPUT)) renderTile(graphics, font, node, port, textCache, reason, mx, my);
     }
 
-    private static void renderSlot(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.PortBounds port, TextCache.PortView view, int mx, int my) {
-        if (port == null) return;
+    /**
+     * A slot tile like GTNH Planner's: the item at the outer edge, the rate big and the name small beside it. Unwired inputs are tinted blue and
+     * unwired outputs amber, a voided output says so in purple, and the input a slow machine's reason names gets the reason's colour.
+     */
+    private static void renderTile(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.PortBounds port, TextCache textCache, CoreSolver.Reason reason, int mx, int my) {
         int idx = port.portIndex();
         Side side = port.side();
-        CoreModelRecipe.Stack stack = (side == Side.INPUT ? node.inputs : node.outputs).get(idx);
         boolean exporting = ClientRender.ExportScope.isActive();
         boolean glowing = !exporting && ClientTutorial.INSTANCE.isPortGlowing(node.id, side, idx);
         boolean selected = !exporting && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.selectionModel.isPortSelected(node.id, side, idx);
-        boolean voided = side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(idx);
-        boolean hover = port.hitBox().contains(mx, my);
-        var slot = port.slotBounds();
-        int sx = slot.x() + 1, sy = slot.y() + 1;
-        graphics.fill(sx, sy, sx + 16, sy + 16, Theme.SLOT);
-        int edge = selected ? Theme.SELECTED : voided ? Theme.VOIDED : glowing ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : hover ? Theme.HOVER_LINE : Theme.SLOT_LINE;
-        graphics.renderOutline(sx - (selected || glowing ? 1 : 0), sy - (selected || glowing ? 1 : 0), selected || glowing ? 18 : 16, selected || glowing ? 18 : 16, edge);
-        ClientRender.Ingredients.render(graphics, stack, sx, sy);
-        if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(graphics, font, sx, sy); }
-        int ax = Math.round(port.anchorX());
-        int ay = Math.round(port.anchorY());
-        int pin = hover ? Theme.TEXT : view != null ? view.pinColor() : Theme.WIRE_ITEM;
-        graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS);
-        graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, pin);
-        if (view != null && view.tag() != null) {
-            boolean outRight = ax > slot.x();
-            int color = view.pinColor() == Theme.VOIDED ? Theme.VOIDED : side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT;
-            int w = font.width(view.tag()) + 6;
-            int tx = outRight ? ax + 5 : ax - 5 - w;
-            graphics.fill(tx, ay - 6, tx + w, ay + 6, Theme.CANVAS);
-            graphics.fill(tx, ay - 6, tx + w, ay + 6, Theme.alpha(color, 0x20));
-            graphics.renderOutline(tx, ay - 6, w, 12, Theme.alpha(color, 0x88));
-            graphics.drawString(font, view.tag(), tx + 3, ay - 4, color, false);
+        TextCache.PortView view = (side == Side.INPUT ? textCache.inputs : textCache.outputs).get(idx);
+        var t = port.slotBounds();
+        Toggle iconLeft = port.anchorX() <= t.x() ? Toggle.ON : Toggle.OFF;
+        boolean power = side == Side.INPUT && idx == node.steamSlot();
+        int tint = power ? Theme.WIRE_POWER : view != null ? view.tint() : 0;
+        int edge = selected ? Theme.SELECTED : glowing ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : port.hitBox().contains(mx, my) ? Theme.HOVER_LINE : tint != 0 ? Theme.alpha(tint, 0x88) : Theme.SLOT_LINE;
+        if (power) { powerTile(graphics, font, node, t, textCache, edge); }
+        else {
+            tileBox(graphics, t, tint, edge);
+            CoreModelRecipe.Stack stack = (side == Side.INPUT ? node.inputs : node.outputs).get(idx);
+            int ix = iconLeft == Toggle.ON ? t.x() + 4 : t.x() + t.width() - 20, iy = t.y() + 4;
+            ClientRender.Ingredients.render(graphics, stack, ix, iy);
+            if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(graphics, font, ix, iy); }
+            if (view != null) tileText(graphics, font, t, iconLeft, view.rate(), view.rateColor(), view.name(), view.nameColor());
         }
+        if (reason != null && side == Side.INPUT && reason.port() == idx) {
+            int color = reasonColor(reason);
+            graphics.fill(t.x() + 1, t.y() + 1, t.x() + t.width() - 1, t.y() + t.height() - 1, Theme.alpha(color, 0x26));
+            graphics.fill(iconLeft == Toggle.ON ? t.x() : t.x() + t.width() - 2, t.y() + 1, iconLeft == Toggle.ON ? t.x() + 2 : t.x() + t.width(), t.y() + t.height() - 1, color);
+        }
+        int ax = Math.round(port.anchorX()), ay = Math.round(port.anchorY());
+        graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS);
+        graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, port.hitBox().contains(mx, my) ? Theme.TEXT : view != null ? view.pinColor() : Theme.WIRE_ITEM);
+    }
+
+    /** A tile's dark box with its corner pixels cut, so it reads as rounded; tinted when tint is not 0. */
+    private static void tileBox(GuiGraphics graphics, ClientGuiLayout.Bounds.RectBounds t, int tint, int edge) {
+        int l = t.x(), r = t.x() + t.width(), top = t.y(), bottom = t.y() + t.height();
+        graphics.fill(l + 1, top + 1, r - 1, bottom - 1, Theme.SLOT);
+        if (tint != 0) graphics.fill(l + 1, top + 1, r - 1, bottom - 1, Theme.alpha(tint, 0x1E));
+        graphics.fill(l + 1, top, r - 1, top + 1, edge);
+        graphics.fill(l + 1, bottom - 1, r - 1, bottom, edge);
+        graphics.fill(l, top + 1, l + 1, bottom - 1, edge);
+        graphics.fill(r - 1, top + 1, r, bottom - 1, edge);
+    }
+
+    /** The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. */
+    private static void tileText(GuiGraphics graphics, Font font, ClientGuiLayout.Bounds.RectBounds t, Toggle iconLeft, String big, int bigColor, String small, int smallColor) {
+        int room = t.width() - 27, textX = iconLeft == Toggle.ON ? t.x() + 23 : t.x() + t.width() - 23;
+        String line = fit(font, big, room);
+        graphics.drawString(font, line, iconLeft == Toggle.ON ? textX : textX - font.width(line), t.y() + 3, bigColor, false);
+        String under = fit(font, small, room * 4 / 3);
+        graphics.pose().pushPose();
+        graphics.pose().translate(textX, t.y() + 14, 0);
+        graphics.pose().scale(0.75f, 0.75f, 1.0f);
+        graphics.drawString(font, under, iconLeft == Toggle.ON ? 0 : -font.width(under), 0, smallColor, false);
+        graphics.pose().popPose();
     }
 
     private static final String[] BOLT = {"....XX", "...XX.", "..XX..", ".XXXXX", "XXXXX.", "..XX..", ".XX...", "XX...."};
 
-    /** The bottom row, like GTNH Planner's: a yellow bolt on the input edge and what the card takes or makes, "128 EU/t · 4A" or the steam it burns. */
-    private static void renderPowerRow(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.RectBounds row, TextCache textCache) {
-        graphics.fill(row.x() + 1, row.y(), row.x() + row.width() - 1, row.y() + 1, Theme.LINE);
-        boolean left = node.facing == Facing.NORMAL;
-        int sx = left ? row.x() + 3 : row.x() + row.width() - 19, sy = row.y() + 2;
+    /** The power tile, last on the input side like GTNH Planner's: a yellow bolt, "128 EU/t" over "Power · 4A", or the steam it burns. */
+    private static void powerTile(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.RectBounds t, TextCache textCache, int edge) {
+        tileBox(graphics, t, Theme.WIRE_POWER, edge);
+        Toggle iconLeft = node.facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF;
+        int sx = iconLeft == Toggle.ON ? t.x() + 4 : t.x() + t.width() - 20, sy = t.y() + 4;
         graphics.fill(sx, sy, sx + 16, sy + 16, Theme.alpha(Theme.WIRE_POWER, 0x30));
         graphics.fill(sx + 1, sy + 1, sx + 15, sy + 15, Theme.SLOT);
         graphics.renderOutline(sx, sy, 16, 16, Theme.WIRE_POWER);
         for (int r = 0; r < BOLT.length; r++) { for (int c = 0; c < 6; c++) if (BOLT[r].charAt(c) == 'X') graphics.fill(sx + 5 + c, sy + 4 + r, sx + 6 + c, sy + 5 + r, Theme.WIRE_POWER); }
-        String text = font.width(textCache.power) <= row.width() - 28 ? textCache.power : textCache.powerShort;
-        graphics.drawString(font, text, left ? sx + 21 : sx - 5 - font.width(text), sy + 4, textCache.powerColor, false);
+        tileText(graphics, font, t, iconLeft, textCache.power, textCache.powerColor, textCache.powerNote, Theme.MUTED);
     }
 
     /** "+2" under the slots when some are hidden. Click it to show them. */
@@ -553,76 +557,76 @@ public class ClientRenderCard {
         return !hasIncoming && hasOutgoing;
     }
 
-    /** Card parts that take work to find (title, shared tag, slot dots and tags). Rebuilt when marked dirty. */
+    /** Card parts that take work to find (title, shared tag, tile texts). Rebuilt when marked dirty. */
     public static class TextCache {
-        /** A slot's dot colour, and the rate tag shown beside it when nothing is wired to it (null for none). */
-        public record PortView(String tag, int pinColor) {}
+        /** A tile's rate and name lines, its tint (0 for none: wired, or nothing to show) and its wire dot colour. */
+        public record PortView(String rate, int rateColor, String name, int nameColor, int tint, int pinColor) {}
         private Toggle dirty = Toggle.ON;
         private String title = "";
         private int titleColor = Theme.MUTED;
         private String shared;
-        /** The power row: with amps, and without for when that does not fit. */
-        private String power = "", powerShort = "";
+        /** The power tile's lines: "128 EU/t" or the steam rate, and "Power · 4A" or the steam's name. */
+        private String power = "", powerNote = "";
         private int powerColor = Theme.WIRE_POWER;
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
         public void markDirty() { this.dirty = Toggle.ON; }
+
+        /** The card's title, for its name button. */
+        String title(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
+            update(widget, graph, node);
+            return title;
+        }
 
         void update(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
             if (dirty == Toggle.OFF) return;
             CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.id) : CoreModelRoles.CalcSnapshot.EMPTY;
             boolean isOperational = snapshot != CoreModelRoles.CalcSnapshot.EMPTY ? snapshot.isOperational() == Toggle.ON : node.role.isOperational(graph);
             title = (!isOperational ? "⚠ " : "") + (node.anchoring == Anchoring.ANCHOR ? "★ " : "") + node.name;
-            titleColor = !isOperational ? Theme.PROBLEM : node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : Theme.MUTED;
+            titleColor = !isOperational ? Theme.PROBLEM : node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : Theme.TEXT;
             shared = graph != null && graph.isShared(node) ? sharedTagText(graph, node) : null;
             inputs.clear();
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
             int steam = node.steamSlot();
             if (steam >= 0) {
-                // The power row says what the steam slot burns, so it needs no tag of its own.
-                if (inputs.get(steam) != null) inputs.put(steam, new PortView(null, inputs.get(steam).pinColor()));
-                power = powerShort = ClientGuiFormat.formatRate(widget.getInputRate(steam), node.inputs.get(steam));
+                power = ClientGuiFormat.formatRate(widget.getInputRate(steam), node.inputs.get(steam));
+                powerNote = node.inputs.get(steam).getDisplayName();
                 powerColor = Theme.WIRE_POWER;
-            } else if (node.hasPowerRow()) {
+            } else if (node.hasPowerTile()) {
                 double eut = Math.abs(node.getEffectiveTotalEUt());
-                var tier = or(node.getTargetTier(), CoreModelTypes.Voltage.LV);
-                powerShort = (node.isGenerator() ? "+" : "") + CoreUtil.Numbers.formatCompactNumber(eut) + " EU/t";
-                power = powerShort + " · " + CoreUtil.Numbers.formatAmps(eut / tier.voltage, null);
+                power = (node.isGenerator() ? "+" : "") + CoreUtil.Numbers.formatCompactNumber(eut) + " EU/t";
+                powerNote = text("gui.gtcalcboard.summary.power") + " · " + CoreUtil.Numbers.formatAmps(eut / or(node.getTargetTier(), CoreModelTypes.Voltage.LV).voltage, null);
                 powerColor = node.isGenerator() ? Theme.POWER : Theme.WIRE_POWER;
             }
             for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
             this.dirty = Toggle.OFF;
         }
 
-        /** Blue tag: what an unwired input still needs. Dot: green balanced, amber short, cyan looped or throttled. */
+        /** Blue tint: an unwired input the machine still needs. Dot: green balanced, amber short, cyan looped or throttled. */
         private PortView inputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, Toggle isOperational) {
             CoreModelRecipe.Stack in = node.inputs.get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? in.amount : widget.getInputRate(idx);
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
             Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
-            if (isOperational == Toggle.OFF) return new PortView(null, Theme.PROBLEM);
-            if (wiring == Wiring.UNWIRED) { return new PortView(amount > 1e-9 ? "-" + ClientGuiFormat.formatRate(amount, in) : null, Theme.INPUT); }
-            boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
-            int pin = stats.isBalanced() ? Theme.POWER : stats.recirculating() == Toggle.ON ? Theme.WIRE_FLUID : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
-            return new PortView(null, pin);
+            int tint = wiring == Wiring.UNWIRED && amount > 1e-9 ? Theme.INPUT : 0;
+            int pin = isOperational == Toggle.OFF ? Theme.PROBLEM : wiring == Wiring.UNWIRED ? Theme.INPUT : stats.isBalanced() ? Theme.POWER : stats.recirculating() == Toggle.ON ? Theme.WIRE_FLUID : stats.isInputDeficit() ? (!batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
+            return new PortView(ClientGuiFormat.formatRate(amount, in), tint != 0 ? tint : Theme.TEXT, in.getDisplayName(), Theme.MUTED, tint, pin);
         }
 
-        /** Amber tag: what an unwired output makes that nothing uses. Voided outputs are purple and tagged "Voided". */
+        /** Amber tint: what an unwired output makes that nothing uses. A voided output is purple and says "Voided". */
         private PortView outputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, Toggle isOperational) {
             CoreModelRecipe.Stack out = node.outputs.get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? out.amount * out.chance : widget.getOutputRate(idx);
+            String rate = ClientGuiFormat.formatRate(amount, out);
+            if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(rate, Theme.VOIDED, text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED, Theme.VOIDED, isOperational == Toggle.OFF ? Theme.PROBLEM : Theme.VOIDED); }
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
             Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
-            if (isOperational == Toggle.OFF) return new PortView(null, Theme.PROBLEM);
-            if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED); }
-            if (wiring == Wiring.UNWIRED) {
-                boolean makesSome = batch || amount > 1e-9;
-                return new PortView(makesSome ? "+" + ClientGuiFormat.formatRate(amount, out) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);
-            }
-            return new PortView(null, stats.isBalanced() ? Theme.POWER : stats.isOutputDeficit() ? Theme.OUTPUT : Theme.WIRE_FLUID);
+            int tint = wiring == Wiring.UNWIRED && (batch || amount > 1e-9) ? Theme.OUTPUT : 0;
+            int pin = isOperational == Toggle.OFF ? Theme.PROBLEM : wiring == Wiring.UNWIRED ? (tint != 0 ? Theme.OUTPUT : Theme.FAINT) : stats.isBalanced() ? Theme.POWER : stats.isOutputDeficit() ? Theme.OUTPUT : Theme.WIRE_FLUID;
+            return new PortView(rate, tint != 0 ? tint : wiring == Wiring.UNWIRED ? Theme.FAINT : Theme.TEXT, out.getDisplayName(), Theme.MUTED, tint, pin);
         }
     }
 }

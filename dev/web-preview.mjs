@@ -199,7 +199,7 @@ function sampleEdit(edit) {
             for (const n of [...sample.nodes].sort((a, b) => a.posX - b.posX)) {
                 n.posX = x;
                 n.posY = 0;
-                x += (n.width || 120) + 80;
+                x += n.width + 60;
             }
             message = "Arrange";
             break;
@@ -214,7 +214,7 @@ function sampleEdit(edit) {
             sample.nodes.push(added);
             if (edit.node) {
                 const from = node(edit.node);
-                const slot = (edit.side === "in" ? from.inputs : from.outputs)[edit.port];
+                const slot = (edit.side === "in" ? from.inputs : from.outputs).find((s) => s.portId === (edit.side === "in" ? "in_" : "out_") + edit.port);
                 const match = (edit.side === "in" ? added.outputs : added.inputs).find((s) => s.id === slot.id);
                 if (match) {
                     sample.connections.push(edit.side === "in"

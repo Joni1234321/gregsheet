@@ -3,6 +3,8 @@ import com.gtceu.calcboard.compat.CompatPipes;
 import com.gtceu.calcboard.core.*;
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.core.CoreModelNode.Facing;
+import com.gtceu.calcboard.core.CoreModelTypes.Side;
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.google.gson.*;
 import java.util.*;
 import static com.gtceu.calcboard.core.CoreUtil.Numbers.EPS;
@@ -25,6 +27,7 @@ public final class ClientWebJson {
         root.addProperty("pageTitle", or(pageTitle, "Untitled Page"));
         root.addProperty("timestamp", System.currentTimeMillis());
         root.addProperty("wireStyle", CoreStorage.getInstance().getWireStyle().name());
+        root.addProperty("cardWidth", CoreModelNode.DEFAULT_CARD_WIDTH);
         JsonObject viewport = new JsonObject();
         viewport.addProperty("panX", panX);
         viewport.addProperty("panY", panY);
@@ -132,27 +135,39 @@ public final class ClientWebJson {
         metrics.addProperty("overclockMode", node.getOverclockMode() != null ? node.getOverclockMode().name() : "STANDARD");
         metrics.addProperty("isGenerator", node.isGenerator());
         o.add("metrics", metrics);
+        // The card's parts, from its top left, laid out as in the game. Hidden slots are left out.
+        var layout = ClientGuiLayout.compute(node, 0, 0, Toggle.OFF);
+        var card = layout.cardBounds;
         JsonArray inputs = new JsonArray(), outputs = new JsonArray();
-        for (int i = 0; i < node.inputs.size(); i++) {
+        for (var port : layout.ports(Side.INPUT)) {
+            int i = port.portIndex();
+            if (i >= node.inputs.size()) continue;
             JsonObject p = stack(node.inputs.get(i), CoreModelNodeLogic.Rates.getInputSlotRate(node, i, RateBasis.EFFECTIVE));
             p.addProperty("portId", "in_" + i);
             p.addProperty("wired", wired.contains(node.id + "|in|" + i));
+            place(p, port, card);
             inputs.add(p);
         }
-        for (int i = 0; i < node.outputs.size(); i++) {
+        for (var port : layout.ports(Side.OUTPUT)) {
+            int i = port.portIndex();
+            if (i >= node.outputs.size()) continue;
             JsonObject p = stack(node.outputs.get(i), CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, RateBasis.EFFECTIVE));
             p.addProperty("portId", "out_" + i);
             p.addProperty("wired", wired.contains(node.id + "|out|" + i));
+            if (node.portVisibility.isOutputPortVoided(i)) p.addProperty("voided", true);
+            place(p, port, card);
             outputs.add(p);
         }
         o.add("inputs", inputs);
         o.add("outputs", outputs);
-        if (node.hasPowerRow()) {
+        if (!node.isJunction()) o.addProperty("middleY", layout.countBoxBounds.y() - 34 - card.y());
+        if (node.hasPowerTile()) {
             JsonObject power = new JsonObject();
             power.addProperty("port", node.steamSlot());
+            power.add("tile", rect(layout.powerTileBounds, card));
             power.addProperty("eut", round3(Math.abs(node.getEffectiveTotalEUt())));
             power.addProperty("amps", round3(Math.abs(node.getEffectiveTotalEUt()) / or(node.getTargetTier(), CoreModelTypes.Voltage.LV).voltage));
-            o.add("powerRow", power);
+            o.add("powerTile", power);
         }
         CoreSolver.Reason reason = CoreSolver.reason(graph, node);
         if (reason != null) {
@@ -182,6 +197,21 @@ public final class ClientWebJson {
             }
         }
         return o;
+    }
+
+    /** A slot's tile {x, y, w, h} and the point its wires meet {x, y}, from the card's top left. */
+    private static void place(JsonObject p, ClientGuiLayout.Bounds.PortBounds port, ClientGuiLayout.Bounds.RectBounds card) {
+        p.add("tile", rect(port.slotBounds(), card));
+        JsonArray anchor = new JsonArray();
+        anchor.add(port.anchorX() - card.x());
+        anchor.add(port.anchorY() - card.y());
+        p.add("anchor", anchor);
+    }
+
+    private static JsonArray rect(ClientGuiLayout.Bounds.RectBounds r, ClientGuiLayout.Bounds.RectBounds card) {
+        JsonArray a = new JsonArray();
+        for (int v : new int[]{r.x() - card.x(), r.y() - card.y(), r.width(), r.height()}) a.add(v);
+        return a;
     }
 
     private static JsonObject linkedSource(CoreModelNode node, CoreModelGraph graph) {

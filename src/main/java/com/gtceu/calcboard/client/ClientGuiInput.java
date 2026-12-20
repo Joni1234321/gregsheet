@@ -283,7 +283,7 @@ public class ClientGuiInput {
                     String id = widget.node.id;
                     if (ClientGui.Safety.isShiftDown()) { screen.selectionModel.toggle(id); }
                     else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, Toggle.OFF); }
-                    if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY); }
+                    if (widget.getLayoutBounds().isGrabArea(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY); }
                     return true;
                 }
             }

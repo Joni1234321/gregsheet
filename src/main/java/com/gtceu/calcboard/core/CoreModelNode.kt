@@ -191,20 +191,20 @@ class CoreModelNode {
     fun getCardWidth() = if (role.isFixedSize) role.defaultCardWidth else cardWidth.coerceIn(DEFAULT_CARD_WIDTH, 500)
     fun setCardWidth(cardWidth: Int) { this.cardWidth = if (role.isFixedSize) role.defaultCardWidth else cardWidth.coerceIn(DEFAULT_CARD_WIDTH, 500) }
 
-    /** The compact card's own height: a name strip, one 18px row per shown slot, room for the machine and count, the power row and the reason bar. */
+    /** The card's own height: the head row, one tile per shown slot down each side (the power tile last on the input side) or the machine and its count if taller, the hidden-slots badge and the reason bar. */
     val autoCardHeight: Int
         get() {
             if (isJunction) return 32
-            val rows = max(visibleInputIndices.size - (if (steamSlot() in visibleInputIndices) 1 else 0), visibleOutputIndices.size)
-            return max(74, 18 + rows * 18 + 6 + (if (portVisibility.totalHiddenCount > 0) 12 else 0)) + (if (hasPowerRow()) 20 else 0) + (if (hasReasonBar()) 11 else 0)
+            val rows = max(visibleInputIndices.size - (if (steamSlot() in visibleInputIndices) 1 else 0) + (if (hasPowerTile()) 1 else 0), visibleOutputIndices.size)
+            return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + (if (portVisibility.totalHiddenCount > 0) 12 else 0) + (if (hasReasonBar()) 11 else 0)
         }
 
     /** Whether the card ends in a bar saying why the machine runs below full speed ([CoreSolver.reason]). */
     fun hasReasonBar() = !isJunction && efficiency < CoreSolver.FULL_SPEED
-    /** The steam slot of a machine in steam mode, which sits in the card's power row; -1 when there is none. */
+    /** The steam slot of a machine in steam mode, which is the card's power tile; -1 when there is none. */
     fun steamSlot() = getProjectedInputs().take(inputs.size).indexOfFirst { it.sourceAddonId == CoreModelTypes.Ports.STEAM_MODE }
-    /** Whether the card ends in a power row, like GTNH Planner's: it burns steam, or makes or takes EU. */
-    fun hasPowerRow() = !isJunction && (steamSlot() >= 0 || energyType == CoreModelTypes.Energy.ELECTRIC_EU && baseEUt > 0)
+    /** Whether the card's input side ends in a power tile, like GTNH Planner's: it burns steam, or makes or takes EU. */
+    fun hasPowerTile() = !isJunction && (steamSlot() >= 0 || energyType == CoreModelTypes.Energy.ELECTRIC_EU && baseEUt > 0)
 
     /** How tall the card is drawn: its own height, or taller if it was stretched. */
     val displayHeight: Int get() = max(autoCardHeight, getCardHeight())
@@ -704,8 +704,16 @@ class CoreModelNode {
     fun serializeNBT(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): CompoundTag = CoreStorageNodes.serialize(this, visitedGraphs, depth)
 
     companion object {
-        /** Width of the compact machine card, shared with the web board. */
-        const val DEFAULT_CARD_WIDTH = 120
+        /** Width of a machine card, shared with the web board. */
+        const val DEFAULT_CARD_WIDTH = 300
+        /** The head row's height: tiles start this far below the card's top. */
+        const val CARD_HEAD = 20
+        /** A slot tile: icon, rate and name, down the card's left or right edge. */
+        const val TILE_W = 100
+        const val TILE_H = 24
+        const val TILE_PITCH = 26
+        /** The machine and its count in the middle column. */
+        const val MIDDLE_HEIGHT = 56
 
         @JvmStatic fun create(machineId: ResourceLocation?, name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?): CoreModelNode {
             val node = CoreModelNode(UUID.randomUUID().toString(), name, baseDurationTicks, baseEUt, recipeTier)

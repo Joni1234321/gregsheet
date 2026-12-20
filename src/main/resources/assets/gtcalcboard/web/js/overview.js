@@ -128,11 +128,10 @@ function focusNodes(nodes) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const n of nodes) {
         selectedNodeIds.add(n.id);
-        const d = resolveNodeDimensions(n);
         minX = Math.min(minX, n.posX);
         minY = Math.min(minY, n.posY);
-        maxX = Math.max(maxX, n.posX + d.w);
-        maxY = Math.max(maxY, n.posY + d.h);
+        maxX = Math.max(maxX, n.posX + n.width);
+        maxY = Math.max(maxY, n.posY + n.height);
     }
     panX = canvas.clientWidth / 2 - (minX + maxX) / 2 * zoom;
     panY = canvas.clientHeight / 2 - (minY + maxY) / 2 * zoom;

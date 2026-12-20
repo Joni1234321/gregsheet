@@ -14,8 +14,8 @@ import java.util.function.Function
  * from position.
  */
 object CoreLayout {
-    /** Wide enough for the rate tags beside unwired slots. */
-    const val COLUMN_GAP = 120.0
+    /** Room for the wires between columns; the rates sit in the cards' tiles. */
+    const val COLUMN_GAP = 60.0
     const val ROW_GAP = 30.0
     const val GROUP_GAP = 60.0
     const val NOTE_REACH = 120.0
@@ -23,6 +23,31 @@ object CoreLayout {
     const val SWEEPS = 8
     /** A card's saved size, for when the screen has not measured it. */
     @JvmStatic fun savedSize(node: CoreModelNode) = doubleArrayOf(node.getCardWidth().toDouble(), node.displayHeight.toDouble())
+    /** Pages saved before the slot tiles were laid out for 120-wide cards with 18px rows. */
+    const val OLD_CARD_WIDTH = 120.0
+    const val SPREAD_X = 2.5
+    const val SPREAD_Y = 1.4
+
+    /**
+     * Spreads a page saved for the old 120-wide cards round its top left corner, so the wider cards do not overlap,
+     * and fits each Box round the machines it held. A machine stays in a Box it was listed in or whose area held its old card's top middle.
+     */
+    fun spreadOldLayout(nodes: List<CoreModelNode>, notes: List<CoreModelBox.Note>, boxes: List<CoreModelBox>) {
+        val members = boxes.associateWith { b -> nodes.filter { b.containsNode(it.id) || b.isPointInside(it.posX + OLD_CARD_WIDTH / 2, it.posY + 20) } }
+        val left = (nodes.map { it.posX } + notes.map { it.posX } + boxes.map { it.posX }).minOrNull() ?: return
+        val top = (nodes.map { it.posY } + notes.map { it.posY } + boxes.map { it.posY }).min()
+        for (n in nodes) n.setPos(left + (n.posX - left) * SPREAD_X, top + (n.posY - top) * SPREAD_Y)
+        for (n in notes) n.setPos(left + (n.posX - left) * SPREAD_X, top + (n.posY - top) * SPREAD_Y)
+        for (b in boxes) {
+            b.setPos(left + (b.posX - left) * SPREAD_X, top + (b.posY - top) * SPREAD_Y)
+            b.setWidth(b.width * SPREAD_X)
+            b.setHeight(b.height * SPREAD_Y)
+            val inside = members.getValue(b)
+            if (inside.isEmpty()) continue
+            b.recomputeBounds(inside, CoreModelBox.DEFAULT_PADDING)
+            for (n in inside) b.addNode(n.id)
+        }
+    }
 
     /**
      * Arranges the page and returns the undo step.

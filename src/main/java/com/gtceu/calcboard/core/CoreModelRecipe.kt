@@ -265,7 +265,7 @@ object CoreModelRecipe {
                 val box: CoreModelBox?,
                 val internalEdges: List<CoreModelGraph.ConnectionEdge>
         )
-        const val LAYER_SPACING_X = 285.0
+        const val LAYER_SPACING_X = CoreModelNode.DEFAULT_CARD_WIDTH + CoreLayout.COLUMN_GAP
         val ROMAN = arrayOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI")
 
         @JvmStatic fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, layers: List<LayerSpec>?, startX: Double, startY: Double): CompoundCluster {

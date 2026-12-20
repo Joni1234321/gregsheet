@@ -83,9 +83,10 @@ public final class ClientGuiCanvas {
             } else {
                 if (node.isModule()) {
                     add("gui.gtcalcboard.subpage.open_canvas", "Enter", () -> screen.openModuleSubPage(node));
-                    add("gui.gtcalcboard.menu.rename_module", null, widget.nameEditor::startEditing);
+                    add("gui.gtcalcboard.menu.expand_module", null, () -> ClientGuiCard.Interaction.handleExpandModule(screen, node));
                 }
-                add("gui.gtcalcboard.menu.switch_recipe", null, () -> screen.dialogManager.openRecipeSwitchDialog(node));
+                else { add("gui.gtcalcboard.menu.switch_recipe", null, () -> screen.dialogManager.openRecipeSwitchDialog(node)); }
+                add("gui.gtcalcboard.menu.rename", null, widget.nameEditor::startEditing);
                 addBaseAnchorToggle(node);
                 addInspect(widget);
                 if (!node.isModule()) add("gui.gtcalcboard.menu.add_to_tasks", null, () -> ClientDialogTasks.addToTasks(node.getMachineDisplayName(), List.of(node.id)));
@@ -182,7 +183,7 @@ public final class ClientGuiCanvas {
             CoreModelNode node = widget.node;
             List<CoreModelRecipe.Stack> stacks = side == Side.INPUT ? node.inputs : node.outputs;
             if (portIndex < 0 || portIndex >= stacks.size()) return;
-            double x = side == Side.INPUT ? node.posX - 40 : node.posX + widget.node.getCardWidth() + 40;
+            double x = side == Side.INPUT ? node.posX - CoreLayout.COLUMN_GAP : node.posX + node.getCardWidth() + CoreLayout.COLUMN_GAP;
             double y = widget.portY(side, portIndex);
             screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, side, stacks.get(portIndex), x, y, Toggle.OFF);
         }

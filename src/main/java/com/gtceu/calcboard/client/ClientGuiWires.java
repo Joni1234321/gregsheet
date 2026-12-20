@@ -111,8 +111,7 @@ public final class ClientGuiWires {
             // New recipes go below the lowest card.
             double curMaxY = -Double.MAX_VALUE;
             for (CoreModelNode n : boxNodes) {
-                double nh = n.getCardHeight() > 0 ? n.getCardHeight() : (n.isJunction() ? 32 : 160);
-                curMaxY = Math.max(curMaxY, n.posY + nh);
+                curMaxY = Math.max(curMaxY, n.posY + n.getDisplayHeight());
             }
             curMaxY = curMaxY <= -100000 ? box.posY + CoreModelBox.HEADER_HEIGHT + 16 : curMaxY + 16;
             double targetPosX = boxNodes.isEmpty() ? box.posX + 16.0 : boxNodes.get(0).posX;
@@ -442,14 +441,15 @@ public final class ClientGuiWires {
             }
         }
 
-        /** The slot the wire goes to if let go here: the nearest taker within SNAP_RADIUS, else the nearest taker on the card under the mouse, else null. */
+        /** The slot the wire goes to if let go here: the nearest taker tile within SNAP_RADIUS, else the nearest taker on the card under the mouse, else null. */
         public Taker target(double canvasX, double canvasY) {
             Taker best = null;
             double bestDist = Double.MAX_VALUE;
             for (Taker t : takers) {
                 var p = t.card().getLayoutBounds().findPort(targetSide(), t.index());
                 if (p == null) continue;
-                double dist = Math.hypot(p.slotBounds().x() + p.slotBounds().width() / 2.0 - canvasX, p.slotBounds().y() + p.slotBounds().height() / 2.0 - canvasY);
+                var tile = p.slotBounds();
+                double dist = Math.hypot(Math.max(0, Math.max(tile.x() - canvasX, canvasX - tile.x() - tile.width())), Math.max(0, Math.max(tile.y() - canvasY, canvasY - tile.y() - tile.height())));
                 if ((dist <= SNAP_RADIUS || t.card().isPointInside(canvasX, canvasY)) && dist < bestDist) {
                     best = t;
                     bestDist = dist;

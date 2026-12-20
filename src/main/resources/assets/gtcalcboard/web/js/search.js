@@ -27,7 +27,7 @@ function openRecipeSearch(at, wire) {
     };
     let hint = "";
     if (wire) {
-        const stack = (wire.isInput ? wire.node.inputs : wire.node.outputs)[wire.index] || {};
+        const stack = findPort(wire.node, wire.index, wire.isInput) || {};
         const name = stripFormatting(stack.displayName || stack.id || "this");
         hint = (wire.isInput ? "Recipes that make " : "Recipes that use ") + name;
     }
@@ -111,8 +111,8 @@ function pickRecipe(r) {
     const target = recipeTarget;
     closeRecipeSearch();
     if (!target || !r) return;
-    const wire = target.wire;
-    const x = wire ? (wire.side === "in" ? target.x - 220 : target.x + 20) : target.x - 100;
+    const wire = target.wire, cardWidth = boardData.cardWidth || 300;
+    const x = wire ? (wire.side === "in" ? target.x - cardWidth - 20 : target.x + 20) : target.x - cardWidth / 2;
     const edit = { action: "add", recipe: r.id, x: Math.round(x), y: Math.round(target.y - 30) };
     if (wire) Object.assign(edit, wire);
     pendingBoard = null;

@@ -664,8 +664,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         return getNextNodeCenterPosition(800, 600);
     }
 
-    public static double[] getNextNodeCenterPosition(int screenW, int screenH) { return freeSpotNear(CoreStorage.getInstance().pageManager.getActiveGraph(), (screenW / 2.0 - lastPanX) / lastZoom - 100.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0); }
-    public double[] getScreenCenterCanvasPosition() { return freeSpotNear(getGraph(), (width / 2.0 - panX) / zoom - 100.0, (height / 2.0 - panY) / zoom - 40.0); }
+    public static double[] getNextNodeCenterPosition(int screenW, int screenH) { return freeSpotNear(CoreStorage.getInstance().pageManager.getActiveGraph(), (screenW / 2.0 - lastPanX) / lastZoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0); }
+    public double[] getScreenCenterCanvasPosition() { return freeSpotNear(getGraph(), (width / 2.0 - panX) / zoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (height / 2.0 - panY) / zoom - 40.0); }
 
     /** Steps diagonally away from (x, y) until no machine sits there, so new machines do not stack. */
     private static double[] freeSpotNear(CoreModelGraph graph, double x, double y) {

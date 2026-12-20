@@ -16,6 +16,8 @@ import static com.gtceu.calcboard.core.CoreUtil.*;
  */
 final class ClientCheck {
     private ClientCheck() {}
+    /** Card width, so the checks space their cards as wide as they are drawn. */
+    private static final double W = CoreModelNode.DEFAULT_CARD_WIDTH;
 
     static String run(String name, Path out) throws Exception {
         Files.createDirectories(out);
@@ -29,7 +31,8 @@ final class ClientCheck {
             case "drag" -> drag(out);
             case "routing" -> routing(out);
             case "tasks" -> tasks(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks";
+            case "tiles" -> tiles(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles";
         };
     }
 
@@ -38,7 +41,7 @@ final class ClientCheck {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode a = machine(g, "gtceu:lv_assembler", "Circuit Board", 0.2, 0, 0, "gtceu:copper_plate", "gtceu:resistor");
         CoreModelNode b = machine(g, "gtceu:lv_assembler", "Vacuum Tube", 0.3, 0, 140, "gtceu:glass_tube", "gtceu:vacuum_tube");
-        machine(g, "gtceu:lv_macerator", "Iron Dust", 0.4, 240, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
+        machine(g, "gtceu:lv_macerator", "Iron Dust", 0.4, W + 100, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
         StringBuilder report = new StringBuilder();
         return onTempPage("Check: shared machine", g, board -> {
             board.selectNode(a.id, Toggle.OFF);
@@ -63,7 +66,7 @@ final class ClientCheck {
     private static String module(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
-        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 200, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, W + 100, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
         g.addConnection(mac.id, 0, wash.id, 0);
         StringBuilder report = new StringBuilder();
         return onTempPage("Check: module", g, board -> {
@@ -86,8 +89,8 @@ final class ClientCheck {
     private static String wires(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2, 0, 80, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
-        CoreModelNode a = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 240, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
-        CoreModelNode b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 240, 160, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode a = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, W + 120, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, W + 120, 160, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
         g.addConnection(mac.id, 0, a.id, 0);
         g.addConnection(mac.id, 0, b.id, 0);
         CoreStorage storage = CoreStorage.getInstance();
@@ -125,8 +128,8 @@ final class ClientCheck {
     private static String routing(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
-        CoreModelNode middle = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 1, 200, -10, "gtceu:stone_dust", "gtceu:quartz_sand_dust");
-        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 400, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode middle = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 1, W + 80, -10, "gtceu:stone_dust", "gtceu:quartz_sand_dust");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 2 * W + 160, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
         g.addConnection(mac.id, 0, wash.id, 0);
         CoreStorage storage = CoreStorage.getInstance();
         CoreModelTypes.WireStyle style = storage.getWireStyle();
@@ -161,7 +164,7 @@ final class ClientCheck {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1, 0, 0, "minecraft:coal", "gtceu:tiny_ash_dust");
         boiler.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 16000));
-        CoreModelNode turbine = machine(g, "gtceu:lv_steam_turbine", "Steam Turbine", 2, 100, 420, "minecraft:stick", "minecraft:stick");
+        CoreModelNode turbine = machine(g, "gtceu:lv_steam_turbine", "Steam Turbine", 2, 0, 420, "minecraft:stick", "minecraft:stick");
         turbine.inputs.clear();
         turbine.outputs.clear();
         turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 640));
@@ -169,13 +172,13 @@ final class ClientCheck {
         var takers = new ArrayList<CoreModelNode>();
         String[] steps = {"minecraft:raw_iron", "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore", "gtceu:iron_dust"};
         for (int i = 0; i < 3; i++) {
-            CoreModelNode n = machine(g, "gtceu:lv_macerator", "Step " + (i + 1), i + 1, 220 + 200 * i, 120 + 70 * i, steps[i], steps[i + 1]);
+            CoreModelNode n = machine(g, "gtceu:lv_macerator", "Step " + (i + 1), i + 1, W + 100 + (W + 80) * i, 120 + 70 * i, steps[i], steps[i + 1]);
             n.setSteamMode(CoreModelTypes.SteamMode.HIGH_PRESSURE);
             n.syncProjectedPorts();
             takers.add(n);
             if (i > 0) g.addConnection(takers.get(i - 1).id, 0, n.id, 0);
         }
-        machine(g, "gtceu:lv_assembler", "Electric", 4, 220, 460, "gtceu:copper_plate", "gtceu:resistor");
+        machine(g, "gtceu:lv_assembler", "Electric", 4, W + 100, 460, "gtceu:copper_plate", "gtceu:resistor");
         for (CoreModelNode n : takers) { for (int i = 0; i < n.inputs.size(); i++) if (n.isPowerInput(i)) g.addConnection(boiler.id, 1, n.id, i); }
         g.addConnection(boiler.id, 1, turbine.id, 0);
         StringBuilder report = new StringBuilder();
@@ -194,14 +197,14 @@ final class ClientCheck {
     private static String reasons(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
-        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 3, 200, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 3, W + 80, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
         g.addConnection(mac.id, 0, wash.id, 0);
         CoreModelNode a = machine(g, "gtceu:lv_electrolyzer", "Loop A", 1, 0, 180, "gtceu:iron_dust", "minecraft:iron_ingot");
         a.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1));
-        CoreModelNode b = machine(g, "gtceu:lv_macerator", "Loop B", 1, 200, 180, "minecraft:iron_ingot", "gtceu:iron_dust");
+        CoreModelNode b = machine(g, "gtceu:lv_macerator", "Loop B", 1, W + 80, 180, "minecraft:iron_ingot", "gtceu:iron_dust");
         b.inputs.clear();
         b.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2));
-        CoreModelNode starved = machine(g, "gtceu:lv_centrifuge", "After the loop", 1, 400, 260, "gtceu:tiny_ash_dust", "gtceu:tiny_carbon_dust");
+        CoreModelNode starved = machine(g, "gtceu:lv_centrifuge", "After the loop", 1, 2 * W + 160, 260, "gtceu:tiny_ash_dust", "gtceu:tiny_carbon_dust");
         g.addConnection(a.id, 0, b.id, 0);
         g.addConnection(b.id, 0, a.id, 0);
         g.addConnection(a.id, 1, starved.id, 0);
@@ -217,14 +220,7 @@ final class ClientCheck {
             report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n");
         }, (board, pictures) -> {
             pictures.add(picture(out, "reasons"));
-            double[] view = get(() -> new double[]{board.panX, board.panY, board.zoom});
-            onGame(() -> {
-                double cx = board.width / 2.0, cy = board.height / 2.0, scale = 0.25 / view[2];
-                board.setZoom(0.25);
-                board.setPanX(cx - (cx - view[0]) * scale);
-                board.setPanY(cy - (cy - view[1]) * scale);
-            });
-            Thread.sleep(400);
+            zoomFarOut(board);
             pictures.add(picture(out, "reasons-far"));
         }, report);
     }
@@ -233,12 +229,13 @@ final class ClientCheck {
     private static String drag(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
-        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 380, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
-        CoreModelNode asm = machine(g, "gtceu:lv_assembler", "Circuit Board", 1, 190, 160, "gtceu:copper_plate", "gtceu:resistor");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 2 * W + 140, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode asm = machine(g, "gtceu:lv_assembler", "Circuit Board", 1, W + 70, 160, "gtceu:copper_plate", "gtceu:resistor");
         StringBuilder report = new StringBuilder();
         return onTempPage("Check: drag", g, board -> board.actionHandler.fitToView(), board -> {}, (board, pictures) -> {
             ClientGuiInput input = board.canvasHandler;
-            double startX = asm.posX, startY = asm.posY, hx = asm.posX + 60, hy = asm.posY + 6;
+            // A plain part of the head row, right of the name, picks the card up.
+            double startX = asm.posX, startY = asm.posY, hx = asm.posX + W - 60, hy = asm.posY + 6;
             onGame(() -> {
                 input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0);
                 input.mouseDragged(board.toScreenX(hx) + 3, board.toScreenY(hy), 0, 3, 0);
@@ -289,7 +286,7 @@ final class ClientCheck {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode a = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 0.4, 0, 0, "gtceu:stone_dust", "gtceu:quartz_sand_dust");
         CoreModelNode b = machine(g, "gtceu:lv_centrifuge", "Glowstone", 0.3, 0, 160, "minecraft:glowstone_dust", "minecraft:redstone");
-        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Iron Dust", 2.5, 240, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Iron Dust", 2.5, W + 100, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
         Set<String> ids = Set.of(a.id, b.id, mac.id);
         StringBuilder report = new StringBuilder();
         try {
@@ -323,7 +320,41 @@ final class ClientCheck {
         }
     }
 
+    /** An Assembler fed by a Macerator: a wired and an unwired input, an unwired and a voided output, and its power tile; close up and zoomed far out. */
+    private static String tiles(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Copper Plate", 1, 0, 0, "minecraft:copper_ingot", "gtceu:copper_plate");
+        CoreModelNode asm = machine(g, "gtceu:lv_assembler", "Circuit Board", 1, W + 80, 0, "gtceu:copper_plate", "gtceu:basic_circuit_board");
+        asm.addInput(CoreModelRecipe.Stack.item(id("gtceu:resistor"), "gtceu:resistor", 2));
+        asm.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1));
+        asm.setOutputPortVoided(1, Toggle.ON);
+        g.addConnection(mac.id, 0, asm.id, 0);
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: tiles", g, board -> board.actionHandler.fitToView(), board -> {
+            var b = board.findWidgetForNode(asm).getLayoutBounds();
+            report.append("Assembler: ").append(b.cardBounds.width()).append('x').append(b.cardBounds.height()).append(", input tiles ").append(b.ports(CoreModelTypes.Side.INPUT).size()).append(", output tiles ").append(b.ports(CoreModelTypes.Side.OUTPUT).size()).append(", power tile ").append(!b.powerTileBounds.isEmpty()).append(" (expected 300 wide, 2, 2, true)\n");
+            var wire = ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.getConnections().get(0));
+            report.append("Wire ends on the card edges: ").append(wire.x1() == mac.posX + W && wire.x2() == asm.posX).append(" (expected true)\n");
+        }, (board, pictures) -> {
+            pictures.add(picture(out, "tiles"));
+            zoomFarOut(board);
+            pictures.add(picture(out, "tiles-far"));
+        }, report);
+    }
+
     // ---- Helpers ----
+    /** Zooms the board to 0.25 round the window's middle, where cards show only their machine and count. */
+    private static void zoomFarOut(ClientGuiScreen board) throws Exception {
+        double[] view = get(() -> new double[]{board.panX, board.panY, board.zoom});
+        onGame(() -> {
+            double cx = board.width / 2.0, cy = board.height / 2.0, scale = 0.25 / view[2];
+            board.setZoom(0.25);
+            board.setPanX(cx - (cx - view[0]) * scale);
+            board.setPanY(cy - (cy - view[1]) * scale);
+        });
+        Thread.sleep(400);
+    }
+
     /** Opens the calculator on a temporary page, runs the steps a few frames apart, then puts everything back. */
     private static String onTempPage(String title, CoreModelGraph graph, Step setup, Step read, Shots shots, StringBuilder report) throws Exception {
         Minecraft mc = Minecraft.getInstance();

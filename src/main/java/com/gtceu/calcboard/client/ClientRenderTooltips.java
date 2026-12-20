@@ -5,7 +5,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.core.CoreSolver.Wiring;
 import com.gtceu.calcboard.core.CoreModelNode.Naming;
-import com.gtceu.calcboard.core.CoreModelNode.Facing;
 import com.gtceu.calcboard.core.CoreModelTypes.Side;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.*;
@@ -134,22 +133,18 @@ public final class ClientRenderTooltips {
             return show(graphics, font, screen, tip, mouseX, mouseY);
         }
 
-        private static boolean renderWidgetHoverAction(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) { return renderWidgetHeaderButtons(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || JunctionTip.renderJunctionTooltip(graphics, font, screen, widget, graph, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT, mouseX, mouseY) || renderMachineIconTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCountBoxTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCircuitBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || renderInactiveHeaderTooltip(screen, graphics, font, widget, graph, cx, cy, mouseX, mouseY); }
+        private static boolean renderWidgetHoverAction(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) { return renderMenuButtonTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || JunctionTip.renderJunctionTooltip(graphics, font, screen, widget, graph, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT, mouseX, mouseY) || renderMachineIconTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCountBoxTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCircuitBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || renderInactiveHeaderTooltip(screen, graphics, font, widget, graph, cx, cy, mouseX, mouseY); }
 
-        private static boolean renderWidgetHeaderButtons(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            var b = widget.getLayoutBounds();
-            String key = b.closeBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.remove_node" : b.targetBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.target_base" : b.flipBtnBounds.contains(cx, cy) ? (widget.node.facing == Facing.FLIPPED ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right") : b.expandBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.expand_module" : b.switchBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.switch_recipe.button" : null;
-            return key != null && show(graphics, font, screen, text(key), mouseX, mouseY);
-        }
+        private static boolean renderMenuButtonTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) { return widget.getLayoutBounds().menuBtnBounds.contains(cx, cy) && show(graphics, font, screen, text("gui.gtcalcboard.tooltip.card_menu"), mouseX, mouseY); }
 
         private static boolean renderInactiveHeaderTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) {
             if (!widget.getLayoutBounds().isHeaderHovered(cx, cy) || widget.node.role.isOperational(graph)) return false;
             return show(graphics, font, screen, new Tip().problems(widget.node.getOperationalWarnings(graph)), mouseX, mouseY);
         }
 
-        /** The machine in the middle of the card: its name, power, notes, and how to switch it. */
+        /** The machine in the middle of the card, or its name in the head row: its name, power, notes, and how to switch it. */
         private static boolean renderMachineIconTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.getLayoutBounds().machineIconBounds.contains(cx, cy)) { return false; }
+            if (!widget.getLayoutBounds().machineIconBounds.contains(cx, cy) && !widget.getLayoutBounds().nameBtnBounds.contains(cx, cy)) { return false; }
             CoreModelNode n = widget.node;
             CoreModelGraph graph = screen.getGraph();
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(n);

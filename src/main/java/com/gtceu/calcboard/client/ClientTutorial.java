@@ -225,7 +225,7 @@ public class ClientTutorial {
             CoreModelNode boiler = boilerNodeId != null ? graph.findNodeById(boilerNodeId) : null;
             if (boiler == null) { boiler = graph.getNodes().stream().filter(n -> !n.isJunction() && n.outputs.stream().anyMatch(out -> "Steam".equalsIgnoreCase(out.getDisplayName()) || (out.id != null && "steam".equals(out.id.getPath())))).findFirst().orElse(graph.getNodes().isEmpty() ? null : graph.getNodes().get(0)); }
             if (boiler == null) {
-                boiler = newBoiler(-180, -50);
+                boiler = newBoiler(-450, -50);
                 graph.addNode(boiler);
             }
             boilerNodeId = boiler.id;
@@ -259,7 +259,7 @@ public class ClientTutorial {
                         furnace.setAvailableWorkstations(List.of(id("gtceu:lv_electric_blast_furnace"), ELECTRIC_BLAST_FURNACE_ID));
                         furnace.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "Iron Ingot", 1.0));
                         furnace.addOutput(CoreModelRecipe.Stack.item(id("gtceu:steel_ingot"), "Steel Ingot", 1.0));
-                        furnace.setPos(340, -50);
+                        furnace.setPos(850, -50);
                         furnace.setMachineCount(1.0);
                         furnace.setMultiblock(Build.SINGLEBLOCK);
                         selectorNodeId = furnace.id;
@@ -281,12 +281,12 @@ public class ClientTutorial {
 
     private void ensureBoilerAndTurbineExist(CoreModelGraph graph) {
         if (boilerNodeId == null || graph.findNodeById(boilerNodeId) == null) {
-            CoreModelNode boiler = newBoiler(-180, -50);
+            CoreModelNode boiler = newBoiler(-450, -50);
             boilerNodeId = boiler.id;
             graph.addNode(boiler);
         }
         if (turbineNodeId == null || graph.findNodeById(turbineNodeId) == null) {
-            CoreModelNode turbine = newTurbine(80, -50);
+            CoreModelNode turbine = newTurbine(200, -50);
             turbineNodeId = turbine.id;
             graph.addNode(turbine);
         }
@@ -294,7 +294,7 @@ public class ClientTutorial {
 
     /** A junction right of the boiler, carrying its first output and wired from it. */
     private static CoreModelNode addJunctionAfter(CoreModelGraph graph, CoreModelNode boiler) {
-        CoreModelNode junction = CoreModelNode.createJunction(boiler.posX + 180, boiler.posY + 20);
+        CoreModelNode junction = CoreModelNode.createJunction(boiler.posX + boiler.getCardWidth() + CoreLayout.COLUMN_GAP, boiler.posY + 20);
         if (!boiler.outputs.isEmpty()) junction.bindJunctionIngredient(boiler.outputs.get(0).copy());
         graph.addNode(junction);
         graph.addConnection(boiler.id, 0, junction.id, 0);
@@ -373,9 +373,9 @@ public class ClientTutorial {
     public Chapter getActiveChapter() { return activeChapterId != null ? ClientTutorial.Tracks.INSTANCE.chapters.get(activeChapterId) : null; }
     // --- Highlights ---
     private boolean waiting() { return active == Toggle.ON && stepActionCompleted == Toggle.OFF; }
-    public boolean isNodeCloseButtonGlowing(String nodeId) { return false; }
 
-    public boolean isNodeBaseTargetButtonGlowing(String nodeId) {
+    /** The menu button of the card to balance around, whose menu holds Balance Around This. */
+    public boolean isNodeMenuGlowing(String nodeId) {
         if (!waiting() || nodeId == null || !inChapter("ch1_solver", 0)) return false;
         CoreStoragePages.Page tutPage = getTutorialPage();
         CoreModelNode target = tutPage != null ? findNode(tutPage.graph, "Plate Bender") : null;
@@ -520,7 +520,7 @@ public class ClientTutorial {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 CoreModelNode from = graph.findNodeById(edge.fromNodeId());
                 CoreModelNode to = graph.findNodeById(edge.toNodeId());
-                if (from != null && to != null && Math.hypot(to.posX - from.posX, to.posY - from.posY) >= 250.0) return true;
+                if (from != null && to != null && Math.hypot(to.posX - from.posX, to.posY - from.posY) >= 2.0 * CoreModelNode.DEFAULT_CARD_WIDTH) return true;
             }
             return false;
         }
@@ -646,7 +646,7 @@ public class ClientTutorial {
         private void setupFastTrackStep2(CoreStoragePages.Page page) {
             CoreModelNode existingBoiler = page.graph.getNodes().stream().filter(n -> !n.isJunction() && n.outputs.stream().anyMatch(o -> o.isFluid() && "Steam".equalsIgnoreCase(o.getDisplayName()))).findFirst().orElse(null);
             if (existingBoiler == null) {
-                existingBoiler = ClientTutorial.newBoiler(-160, -40);
+                existingBoiler = ClientTutorial.newBoiler(-400, -40);
                 fresh(page, existingBoiler);
             }
             ClientTutorial.INSTANCE.boilerNodeId = existingBoiler.id;
@@ -658,8 +658,8 @@ public class ClientTutorial {
             String bId = tutorial.boilerNodeId;
             String tId = tutorial.turbineNodeId;
             if (bId != null && tId != null && graph.findNodeById(bId) != null && graph.findNodeById(tId) != null && ClientTutorial.connected(graph, bId, tId)) { return; }
-            CoreModelNode boiler = ClientTutorial.newBoiler(-160, -40);
-            CoreModelNode turbine = ClientTutorial.newTurbine(100, -40);
+            CoreModelNode boiler = ClientTutorial.newBoiler(-400, -40);
+            CoreModelNode turbine = ClientTutorial.newTurbine(250, -40);
             wire(fresh(page, boiler, turbine), boiler, turbine);
             tutorial.boilerNodeId = boiler.id;
             tutorial.turbineNodeId = turbine.id;
@@ -678,11 +678,11 @@ public class ClientTutorial {
 
         // --- Chapter 1: the solver ---
         private void setupCh1Step1(CoreStoragePages.Page page) {
-            CoreModelNode smelter = machine("Iron Smelter", 20.0, 32.0, -160, -40);
+            CoreModelNode smelter = machine("Iron Smelter", 20.0, 32.0, -400, -40);
             smelter.addInput(item("minecraft:iron_ore", "Iron Ore", 1.0));
             smelter.addOutput(item("minecraft:iron_ingot", "Iron Ingot", 1.0));
             smelter.setMachineCount(1.0);
-            CoreModelNode bender = machine("Plate Bender", 20.0, 32.0, 120, -40);
+            CoreModelNode bender = machine("Plate Bender", 20.0, 32.0, 300, -40);
             bender.addInput(item("minecraft:iron_ingot", "Iron Ingot", 1.0));
             bender.addOutput(item("gtceu:iron_plate", "Iron Plate", 1.0));
             bender.setMachineCount(2.0);
@@ -696,11 +696,11 @@ public class ClientTutorial {
         }
 
         private void setupCh1Step3(CoreStoragePages.Page page) {
-            CoreModelNode wiremill = machine("Wire Mill", 40.0, 30.0, -160, -40);
+            CoreModelNode wiremill = machine("Wire Mill", 40.0, 30.0, -400, -40);
             wiremill.addInput(item("minecraft:copper_ingot", "Copper Ingot", 1.0));
             wiremill.addOutput(item("gtceu:copper_single_wire", "Copper Wire", 2.0));
             wiremill.setMachineCount(2.0);
-            CoreModelNode assembler = machine("Cable Assembler", 40.0, 30.0, 120, -40);
+            CoreModelNode assembler = machine("Cable Assembler", 40.0, 30.0, 300, -40);
             assembler.addInput(item("gtceu:copper_single_wire", "Copper Wire", 3.0));
             assembler.addOutput(item("gtceu:copper_single_cable", "Copper Cable", 1.0));
             assembler.setMachineCount(1.0);
@@ -709,16 +709,16 @@ public class ClientTutorial {
         }
 
         private void setupCh1Step4(CoreStoragePages.Page page) {
-            CoreModelNode feed = machine("Acid Supply Tank", 20.0, 30.0, -240, 40);
+            CoreModelNode feed = machine("Acid Supply Tank", 20.0, 30.0, -600, 40);
             feed.addOutput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 10.0));
             feed.setMachineCount(1.0);
-            CoreModelNode bath = machine("Chemical Bath", 20.0, 30.0, -20, -70);
+            CoreModelNode bath = machine("Chemical Bath", 20.0, 30.0, -50, -70);
             bath.addInput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 100.0));
             bath.addInput(item("minecraft:raw_iron", "Raw Iron", 1.0));
             bath.addOutput(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0));
             bath.addOutput(item("gtceu:purified_iron_ore", "Purified Iron", 1.0));
             bath.setMachineCount(1.0);
-            CoreModelNode centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 160, 40);
+            CoreModelNode centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 400, 40);
             centrifuge.addInput(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0));
             centrifuge.addOutput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 80.0));
             centrifuge.addOutput(item("gtceu:iron_dust", "Iron Dust", 1.0));
@@ -731,21 +731,21 @@ public class ClientTutorial {
 
         // --- Chapter 2: wiring ---
         private void setupCh2Step1(CoreStoragePages.Page page) {
-            CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -240, -40);
+            CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -600, -40);
             pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
-            CoreModelNode consumer = machine("Main Consumer", 20.0, 16.0, 200, -40);
+            CoreModelNode consumer = machine("Main Consumer", 20.0, 16.0, 500, -40);
             consumer.addInput(fluid("gtceu:water", "Water", 1000.0));
             wire(fresh(page, pump, consumer), pump, consumer);
         }
 
         private void setupCh2Step2(CoreStoragePages.Page page) {
-            CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -200, -40);
+            CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -500, -40);
             pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
             CoreModelNode junction = CoreModelNode.createJunction(0, -40);
             junction.bindJunctionIngredient(fluid("gtceu:water", "Water", 1000.0));
-            CoreModelNode lineA = machine("Line A (Priority)", 20.0, 16.0, 200, -90);
+            CoreModelNode lineA = machine("Line A (Priority)", 20.0, 16.0, 500, -90);
             lineA.addInput(fluid("gtceu:water", "Water", 600.0));
-            CoreModelNode lineB = machine("Line B (Surplus)", 20.0, 16.0, 200, 30);
+            CoreModelNode lineB = machine("Line B (Surplus)", 20.0, 16.0, 500, 30);
             lineB.addInput(fluid("gtceu:water", "Water", 600.0));
             CoreModelGraph graph = fresh(page, pump, junction, lineA, lineB);
             wire(graph, pump, junction);
@@ -754,11 +754,11 @@ public class ClientTutorial {
         }
 
         private void setupCh2Step3(CoreStoragePages.Page page) {
-            CoreModelNode separator = machine("Air Separator", 20.0, 30.0, -160, -40);
+            CoreModelNode separator = machine("Air Separator", 20.0, 30.0, -400, -40);
             separator.addInput(fluid("gtceu:air", "Air", 200.0));
             separator.addOutput(fluid("gtceu:nitrogen", "Nitrogen", 150.0));
             separator.addOutput(fluid("gtceu:oxygen", "Oxygen", 50.0));
-            CoreModelNode consumer = machine("Nitrogen Consumer", 20.0, 30.0, 140, -40);
+            CoreModelNode consumer = machine("Nitrogen Consumer", 20.0, 30.0, 350, -40);
             consumer.addInput(fluid("gtceu:nitrogen", "Nitrogen", 150.0));
             wire(fresh(page, separator, consumer), separator, consumer);
         }
@@ -781,15 +781,15 @@ public class ClientTutorial {
             for (int i = 0; i < 3; i++) {
                 cutters[i] = CoreModelNode.create(icon, "Cutter " + (i + 1), 20.0, 30.0, CoreModelTypes.Voltage.LV);
                 cutters[i].setMachineCount(counts[i]);
-                cutters[i].setPos(-240 + i * 240, -40);
+                cutters[i].setPos(-540 + i * 360, -40);
             }
             fresh(page, cutters);
         }
 
         private void setupCh3Step2(CoreStoragePages.Page page) {
             if (!page.graph.getBoxes().isEmpty()) return;
-            CoreModelNode a = machine("Module Step A", 20.0, 30.0, -120, -40);
-            CoreModelNode b = machine("Module Step B", 20.0, 30.0, 120, -40);
+            CoreModelNode a = machine("Module Step A", 20.0, 30.0, -300, -40);
+            CoreModelNode b = machine("Module Step B", 20.0, 30.0, 300, -40);
             fresh(page, a, b).addBox(CoreModelBox.createFromNodes("Factory Block", List.of(a, b), CoreModelBox.COLOR_BLUE));
         }
 
@@ -802,12 +802,11 @@ public class ClientTutorial {
                 subPage.setParentPageId(page.id);
             }
             else { subPage.graph.clear(); }
-            subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
-            subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
+            subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -250, -30));
+            subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 250, -30));
             CoreModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
             moduleNode.setModule(Toggle.ON);
             moduleNode.setSubPageId(subPage.id);
-            moduleNode.setCardWidth(230);
             subPage.setParentModuleNodeId(moduleNode.id);
             page.graph.addNode(moduleNode);
         }

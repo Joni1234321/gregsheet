@@ -16,25 +16,20 @@ function parsePortIndex(portStr) {
     return parts.length > 1 ? parseInt(parts[1], 10) || 0 : 0;
 }
 
-/** Machine card layout, the same as the game's: a name strip, then one 18px row per slot. */
-const CARD = { width: 120, top: 18, row: 18 };
-
-function resolveNodeDimensions(n) {
-    if (n.type === "JUNCTION") return { w: n.width || 32, h: n.height || 32 };
-    const rows = Math.max((n.inputs || []).length - (n.powerRow && n.powerRow.port >= 0 ? 1 : 0), (n.outputs || []).length);
-    return { w: n.width || CARD.width, h: n.height || Math.max(74, CARD.top + rows * CARD.row + 6) + (n.powerRow ? 20 : 0) + (n.reason ? 11 : 0) };
+/** A shown slot of a card by its index, or undefined when it is hidden. */
+function findPort(node, portIdx, isInput) {
+    return ((isInput ? node.inputs : node.outputs) || []).find(p => parsePortIndex(p.portId) === portIdx);
 }
 
-/** Where a wire meets a slot. Inputs sit on the left edge and outputs on the right, swapped when flipped. */
+/**
+ * Where a wire meets a slot: the game sends each shown slot's point from the card's top left (ClientWebJson.place).
+ * A hidden slot's wire meets the card edge beside the head row: inputs left and outputs right, swapped when flipped.
+ */
 function portPos(node, portIdx, isInput) {
-    const dims = resolveNodeDimensions(node);
+    const port = findPort(node, portIdx, isInput);
+    if (port && port.anchor) return { x: node.posX + port.anchor[0], y: node.posY + port.anchor[1] };
     const onLeft = isInput !== !!node.isFlipped;
-    const x = onLeft ? node.posX : node.posX + dims.w;
-    if (node.type === "JUNCTION") return { x, y: node.posY + dims.h / 2 };
-    // A steam machine's steam slot sits in the power row at the bottom, above the reason bar; the slots after it move up one.
-    const steam = isInput && node.powerRow ? node.powerRow.port : -1;
-    if (portIdx === steam) return { x, y: node.posY + dims.h - 10 - (node.reason ? 11 : 0) };
-    return { x, y: node.posY + CARD.top + (portIdx - (steam >= 0 && portIdx > steam ? 1 : 0)) * CARD.row + 8 };
+    return { x: onLeft ? node.posX : node.posX + node.width, y: node.posY + (node.type === "JUNCTION" ? node.height / 2 : 9) };
 }
 
 function getNodeInputPortPos(node, portIdx) {
@@ -65,11 +60,10 @@ function fitView() {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
     for (const n of nodes) {
-        const dims = resolveNodeDimensions(n);
         minX = Math.min(minX, n.posX);
         minY = Math.min(minY, n.posY);
-        maxX = Math.max(maxX, n.posX + dims.w);
-        maxY = Math.max(maxY, n.posY + dims.h);
+        maxX = Math.max(maxX, n.posX + n.width);
+        maxY = Math.max(maxY, n.posY + n.height);
     }
     for (const f of frames) {
         minX = Math.min(minX, f.posX);
@@ -84,9 +78,9 @@ function fitView() {
         maxY = Math.max(maxY, n.posY + n.height);
     }
 
-    // Room for the slot tags beside the cards, and the buttons over the top.
-    const padX = 90;
-    const padY = 60;
+    // A margin round the cards.
+    const padX = 40;
+    const padY = 40;
     const dpr = window.devicePixelRatio || 1;
     const viewW = canvas.width / dpr;
     const viewH = canvas.height / dpr;

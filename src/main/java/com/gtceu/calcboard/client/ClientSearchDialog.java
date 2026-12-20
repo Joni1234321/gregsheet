@@ -225,7 +225,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             spawnX = target.sourceSide() == Side.INPUT ? target.canvasX() - CoreModelNode.DEFAULT_CARD_WIDTH : target.canvasX();
             spawnY = target.canvasY() - 30;
         } else if (hasTargetSpawnPos == Toggle.ON) {
-            spawnX = targetSpawnCanvasX - 80;
+            spawnX = targetSpawnCanvasX - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0;
             spawnY = targetSpawnCanvasY - 30;
         } else {
             double[] center = ClientGuiScreen.getNextNodeCenterPosition(screenWidth, screenHeight);

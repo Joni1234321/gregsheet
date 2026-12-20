@@ -645,11 +645,9 @@ public final class ClientRender {
             if (node == null) { return new PortAnchor(0, 0, side == Side.INPUT ? -1.0f : 1.0f); }
             // Inputs point left and outputs right, mirrored when the card is flipped.
             float dir = (side == Side.INPUT) == (node.facing == Facing.FLIPPED) ? 1.0f : -1.0f;
-            ClientGuiCard widget = widgets.apply(node);
-            if (widget != null) { return new PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex), dir); }
-            if (node.isJunction()) { return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir); }
-            float x = side == Side.INPUT ? (float) node.posX : (float) (node.posX + node.getCardWidth());
-            return new PortAnchor(x, (float) (node.posY + 20.0), dir);
+            ClientGuiCard shown = widgets.apply(node);
+            ClientGuiCard widget = shown != null ? shown : new ClientGuiCard(node, null);
+            return new PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex), dir);
         }
 
         public static ResolvedWireEndpoints resolveWireEndpointsForWidgets(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, CoreModelGraph.ConnectionEdge edge) {
@@ -751,7 +749,7 @@ public final class ClientRender {
                 // With a priority badge at the midpoint, the rate sits just right of it.
                 float labelX = showPriority && label != null ? mid[0] + 9 + font.width(label) / 2.0f : mid[0];
                 if (rail) {
-                    // Left of the tap that comes down to the taker. The card's power row has the number, so it shows on hover only, unless Pipes is on.
+                    // Left of the tap that comes down to the taker. The card's power tile has the number, so it shows on hover only, unless Pipes is on.
                     float tapX = path[2 * n - 4], railY = path[2 * n - 5], reach = pts.y2() - railY;
                     mid[0] = tapX;
                     mid[1] = Math.abs(reach) > 40 ? pts.y2() - Math.signum(reach) * 20 : railY + reach * 0.5f;

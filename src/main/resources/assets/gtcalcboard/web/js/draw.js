@@ -19,6 +19,7 @@ const C = {
     power: "#7fcf6a",
     problem: "#e5534b",
     module: "#a58bd8",
+    voided: "#c084fc",
     wireItem: "#8a8f99",
     wireFluid: "#5fa8c8",
     wirePower: "#f2d03b",
@@ -147,19 +148,6 @@ function shadeColor(hex, keep) {
     return "rgb(" + Math.round(r * keep) + "," + Math.round(g * keep) + "," + Math.round(b * keep) + ")";
 }
 
-function drawSlot(port, x, y) {
-    ctx.fillStyle = C.slot;
-    ctx.strokeStyle = C.slotLine;
-    ctx.lineWidth = 1;
-    ctx.fillRect(x, y, 16, 16);
-    ctx.strokeRect(x + 0.5, y + 0.5, 15, 15);
-    const isFluid = port.type === "FLUID";
-    if (!drawIcon(isFluid ? "fluid" : "item", port.id, x + 1, y + 1, 14)) {
-        ctx.fillStyle = isFluid ? C.wireFluid : C.faint;
-        ctx.fillRect(x + 5, y + 5, 6, 6);
-    }
-}
-
 function portColor(port) {
     if (port.type === "FLUID") return C.wireFluid;
     if (port.type === "POWER") return C.wirePower;
@@ -178,35 +166,10 @@ function drawPortPin(x, y, color) {
     ctx.fill();
 }
 
-/** A rate without its time unit, for slot tags. */
+/** A rate without its time unit, for the Overview. */
 function shortRate(rate, type) {
     const text = formatRate(rate, type);
     return text.endsWith(rateUnit[0]) ? text.slice(0, -rateUnit[0].length) : text;
-}
-
-/**
- * The tag next to an unwired slot: what the machine still needs (blue, minus) or makes too much of (amber, plus).
- * Drawn outside the card, pointing away from it.
- */
-function drawSlotTag(port, isInput, pinX, pinY, outward) {
-    const rate = Math.abs(port.ratePerSec || 0);
-    if (rate < 1e-9) return;
-    const text = (isInput ? "−" : "+") + formatRate(rate, port.type);
-    const color = isInput ? C.input : C.output;
-    ctx.font = font(10, 600);
-    const w = ctx.measureText(text).width + 8;
-    const x = outward > 0 ? pinX + 6 : pinX - 6 - w;
-    roundRect(ctx, x, pinY - 7, w, 14, 2);
-    ctx.fillStyle = C.canvas;
-    ctx.fill();
-    ctx.fillStyle = rgba(color, 0.12);
-    ctx.fill();
-    ctx.strokeStyle = rgba(color, 0.5);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.textAlign = "left";
-    ctx.fillText(text, x + 4, pinY + 0.5);
 }
 
 function isHoveredNode(n) {
@@ -559,7 +522,7 @@ function smoothCorners(p) {
  */
 function assignRoutes(conns) {
     const style = boardData.wireStyle || "CURVED", pad = ROUTE_PAD * CELL;
-    const cards = (boardData.nodes || []).map(n => { const d = resolveNodeDimensions(n); return [n.posX, n.posY, d.w, d.h]; });
+    const cards = (boardData.nodes || []).map(n => [n.posX, n.posY, n.width, n.height]);
     const taken = new Map(), todo = [], seen = new Set(), budget = { steps: 4 * MAX_STEPS };
     for (const c of conns) {
         c._route = undefined;
@@ -763,8 +726,7 @@ function drawNodes() {
 }
 
 function drawNodeCard(n) {
-    const { w, h } = resolveNodeDimensions(n);
-    const x = n.posX, y = n.posY;
+    const w = n.width, h = n.height, x = n.posX, y = n.posY;
     const count = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
     const isModule = n.type === "COMPOUND";
 
@@ -791,50 +753,85 @@ function drawNodeCard(n) {
         return;
     }
 
-    // Top strip: tier and name.
-    let tx = x + 5;
-    if (n.tier && !isModule) tx += drawTierChip(n.tier, tx, y + 10) + 5;
-    ctx.font = font(10);
-    drawText(truncateText(ctx, stripFormatting(n.title || "Machine"), x + w - 5 - tx), tx, y + 10, C.muted, 10);
+    // Head row: name, and the tier at the right. Like ClientRenderCard.renderHead, without the game's menu button.
+    let right = x + w - 5;
+    if (n.tier && !isModule) {
+        ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
+        right -= drawTierChip(n.tier, right - ctx.measureText(n.tier).width - 11, y + 10) + 5;
+    }
+    ctx.font = font(10, 600);
+    drawText(truncateText(ctx, stripFormatting(n.title || "Machine"), right - x - 6), x + 6, y + 10, C.text, 10, 600);
 
     // Middle: the machine and how many.
-    const middleTop = y + CARD.top;
-    const foot = n.reason ? 11 : 0;
-    const iconY = middleTop + Math.max(1, (h - (n.powerRow ? 20 : 0) - foot - CARD.top - 56) / 2);
+    const iconY = y + (n.middleY || 22);
     drawMachineIcon(n, x + (w - 32) / 2, iconY, 32);
     drawText(formatCount(count), x + w / 2, iconY + 44, C.text, 18, 700, "center");
 
-    // Slots on the edges, and tags for the unwired ones.
-    const ports = [[n.inputs || [], true], [n.outputs || [], false]];
-    for (const [list, isInput] of ports) {
-        list.forEach((port, i) => {
-            const pin = isInput ? getNodeInputPortPos(n, i) : getNodeOutputPortPos(n, i);
-            const onLeft = pin.x === x;
-            if (isInput && n.reason && n.reason.port === i) drawReasonRow(n, onLeft ? x + 1 : x + w / 2, pin.y - 9, w / 2 - 1, onLeft ? x + 1 : x + w - 3);
-            drawSlot(port, onLeft ? x + 3 : x + w - 19, pin.y - 8);
-            drawPortPin(pin.x, pin.y, portColor(port));
-            if (!port.wired && !(isInput && n.powerRow && n.powerRow.port === i)) drawSlotTag(port, isInput, pin.x, pin.y, onLeft ? -1 : 1);
-        });
+    // Tiles down the edges, and the power tile when it is no slot.
+    if (n.powerTile && n.powerTile.tile && !findPort(n, n.powerTile.port, true)) drawPowerTile(n, n.powerTile.tile, null);
+    for (const [list, isInput] of [[n.inputs || [], true], [n.outputs || [], false]]) {
+        for (const port of list) if (port.tile) drawTile(n, port, isInput);
     }
-    if (n.powerRow) drawPowerRow(n, x, y + h - 20 - foot, w);
     if (n.shared) drawSharedTag(n, x, y + h);
 }
 
-/** A tint behind the input row a reason names, and a mark on the card edge. */
-function drawReasonRow(n, x, y, w, edgeX) {
-    ctx.fillStyle = reasonColor(n.reason);
-    ctx.fillRect(edgeX, y, 2, 18);
-    ctx.globalAlpha = 0.15;
-    ctx.fillRect(x, y, w, 18);
-    ctx.globalAlpha = 1;
+/**
+ * A slot tile like the game's (ClientRenderCard.renderTile): the item at the outer edge, the rate big and the name small.
+ * Unwired inputs are tinted blue and unwired outputs amber; a voided output says so in purple; the input a reason names gets its colour.
+ */
+function drawTile(n, port, isInput) {
+    const index = parsePortIndex(port.portId), pin = portPos(n, index, isInput);
+    const [tx, ty, tw, th] = port.tile, x = n.posX + tx, y = n.posY + ty, iconLeft = pin.x <= x;
+    if (isInput && n.powerTile && n.powerTile.port === index) drawPowerTile(n, port.tile, port);
+    else {
+        const tint = port.voided ? C.voided : port.wired || Math.abs(port.ratePerSec || 0) < 1e-9 ? null : isInput ? C.input : C.output;
+        tileBox(x, y, tw, th, tint);
+        const isFluid = port.type === "FLUID", ix = iconLeft ? x + 4 : x + tw - 20;
+        if (!drawIcon(isFluid ? "fluid" : "item", port.id, ix, y + 4, 16)) {
+            ctx.fillStyle = isFluid ? C.wireFluid : C.faint;
+            ctx.fillRect(ix + 5, y + 9, 6, 6);
+        }
+        tileText(x, y, tw, iconLeft, formatRate(Math.abs(port.ratePerSec || 0), port.type), tint || C.text, port.voided ? "Voided" : stripFormatting(port.displayName || port.id || ""), port.voided ? C.voided : C.muted);
+    }
+    if (isInput && n.reason && n.reason.port === index) {
+        ctx.fillStyle = reasonColor(n.reason);
+        ctx.fillRect(iconLeft ? x : x + tw - 2, y + 1, 2, th - 2);
+        ctx.globalAlpha = 0.15;
+        ctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
+        ctx.globalAlpha = 1;
+    }
+    drawPortPin(pin.x, pin.y, portColor(port));
 }
 
-/** The bottom row, like GTNH Planner's: a yellow bolt and what the card takes or makes, or the steam it burns. Like ClientRenderCard.renderPowerRow. */
-function drawPowerRow(n, x, y, w) {
-    const p = n.powerRow, left = !n.isFlipped, sx = left ? x + 3 : x + w - 19, sy = y + 2;
+/** A tile's dark rounded box, tinted when tint is given. */
+function tileBox(x, y, w, h, tint) {
+    roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2.5);
+    ctx.fillStyle = C.slot;
+    ctx.fill();
+    if (tint) {
+        ctx.fillStyle = rgba(tint, 0.12);
+        ctx.fill();
+    }
+    ctx.strokeStyle = tint ? rgba(tint, 0.55) : C.slotLine;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+}
+
+/** The big line and the small line beside a tile's icon, set against the icon's side. */
+function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor) {
+    const room = w - 27, textX = iconLeft ? x + 23 : x + w - 23, align = iconLeft ? "left" : "right";
+    ctx.font = font(10, 600);
+    drawText(truncateText(ctx, big, room), textX, y + 8, bigColor, 10, 600, align);
+    ctx.font = font(8);
+    drawText(truncateText(ctx, small, room), textX, y + 17.5, smallColor, 8, 400, align);
+}
+
+/** The power tile, last on the input side: a yellow bolt, "128 EU/t" over "Power · 4A", or the steam it burns. Like ClientRenderCard.powerTile. */
+function drawPowerTile(n, tile, steamPort) {
+    const p = n.powerTile, [tx, ty, tw, th] = tile, x = n.posX + tx, y = n.posY + ty, iconLeft = !n.isFlipped;
     const maker = n.metrics && n.metrics.isGenerator;
-    ctx.fillStyle = C.cardLine;
-    ctx.fillRect(x + 1, y, w - 2, 1);
+    tileBox(x, y, tw, th, C.wirePower);
+    const sx = iconLeft ? x + 4 : x + tw - 20, sy = y + 4;
     ctx.fillStyle = C.slot;
     ctx.fillRect(sx, sy, 16, 16);
     ctx.strokeStyle = C.wirePower;
@@ -844,8 +841,9 @@ function drawPowerRow(n, x, y, w) {
     ctx.beginPath();
     for (const [i, [px, py]] of [[10, 3], [5, 9], [8, 9], [6, 14], [11, 7], [8, 7]].entries()) ctx[i ? "lineTo" : "moveTo"](sx + px, sy + py);
     ctx.fill();
-    const text = p.port >= 0 ? shortRate(n.inputs[p.port].ratePerSec, "FLUID") : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t · " + trimZeros(p.amps.toFixed(2)) + "A";
-    drawText(text, left ? sx + 21 : sx - 5, sy + 8.5, maker ? C.power : C.wirePower, 10, 500, left ? "left" : "right");
+    const big = steamPort ? formatRate(steamPort.ratePerSec, "FLUID") : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
+    const small = steamPort ? stripFormatting(steamPort.displayName || "Steam") : "Power · " + trimZeros(p.amps.toFixed(2)) + "A";
+    tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
 }
 
 /** "Shared 1/3 · 45%" under a card whose recipe takes turns in one machine with others. */
@@ -863,7 +861,7 @@ function drawSharedTag(n, x, y) {
 }
 
 function drawJunctionNode(n) {
-    const { w, h } = resolveNodeDimensions(n);
+    const w = n.width, h = n.height;
     ctx.fillStyle = C.card;
     roundRect(ctx, n.posX, n.posY, w, h, 2);
     ctx.fill();
@@ -903,7 +901,7 @@ function getLinkedBadgeBounds(n) {
     const tw = ctx.measureText(visual.text).width;
     ctx.restore();
     const badgeW = Math.max(36, tw + 8);
-    return { x: n.posX + (n.width || 32) / 2 - badgeW / 2, y: n.posY - 17, w: badgeW, h: 14, visual };
+    return { x: n.posX + n.width / 2 - badgeW / 2, y: n.posY - 17, w: badgeW, h: 14, visual };
 }
 
 function drawLinkedBadge(n) {

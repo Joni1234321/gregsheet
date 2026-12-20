@@ -29,7 +29,7 @@ public class ClientGuiCard {
     public final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
-    private record LayoutKey(double x, double y, int cardW, int cardH, int autoH, Facing facing, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, Toggle targetBatch, Toggle module, int circuit, Toggle targetBatchEditing, String countText) {}
+    private record LayoutKey(double x, double y, int cardW, int cardH, int autoH, Facing facing, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, CoreModelTypes.Voltage tier, Toggle targetBatch, Toggle module, int circuit, Toggle targetBatchEditing, String countText, String title) {}
     private ClientGuiLayout.Bounds layoutBounds;
     private LayoutKey layoutKey;
 
@@ -47,9 +47,11 @@ public class ClientGuiCard {
     public ClientGuiLayout.Bounds getLayoutBounds() {
         boolean targetBatchEditing = targetBatchEditor.editor.isEditing == Toggle.ON;
         String countText = countEditor.getDisplayText();
-        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.getAutoCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch() ? Toggle.ON : Toggle.OFF, node.isModule() ? Toggle.ON : Toggle.OFF, node.getCircuitNumber(), targetBatchEditing ? Toggle.ON : Toggle.OFF, countText);
+        String title = node.isJunction() ? "" : textCache.title(this, ClientRenderCard.graphOf(this), node);
+        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.getAutoCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.getTargetTier(), node.hasTargetBatch() ? Toggle.ON : Toggle.OFF, node.isModule() ? Toggle.ON : Toggle.OFF, node.getCircuitNumber(), targetBatchEditing ? Toggle.ON : Toggle.OFF, countText, title);
         if (layoutBounds == null || !key.equals(layoutKey)) {
-            layoutBounds = ClientGuiLayout.compute(node, Minecraft.getInstance().font.width(countText), targetBatchEditing ? Toggle.ON : Toggle.OFF);
+            Font font = Minecraft.getInstance().font;
+            layoutBounds = ClientGuiLayout.compute(node, font.width(countText), font.width(title), targetBatchEditing ? Toggle.ON : Toggle.OFF);
             layoutKey = key;
         }
         return layoutBounds;
@@ -71,20 +73,16 @@ public class ClientGuiCard {
     public int calculateAutoHeight() { return getLayoutBounds().autoHeight; }
     public int getHeight() { return getLayoutBounds().cardHeight; }
 
+    /** Where a wire meets the slot: the card edge level with its tile. A hidden slot's wire meets the edge beside the head row. */
     public float portX(Side side, int index) {
         var port = getLayoutBounds().findPort(side, index);
-        if (port != null) return port.anchorX();
-        boolean onRight = (side == Side.INPUT) == (node.facing == Facing.FLIPPED);
-        if (node.isJunction()) return (float) (node.posX + (onRight ? 32 : 0));
-        return (float) (node.posX + (onRight ? node.getCardWidth() - 6 : 6));
+        var card = getLayoutBounds().cardBounds;
+        return port != null ? port.anchorX() : (side == Side.INPUT) == (node.facing == Facing.FLIPPED) ? card.x() + card.width() : card.x();
     }
 
     public float portY(Side side, int index) {
-        var bounds = getLayoutBounds();
-        var port = bounds.findPort(side, index);
-        if (port != null) return port.anchorY();
-        if (node.isJunction()) return (float) (node.posY + 16);
-        return bounds.contentStartY + index * 18 + 8;
+        var port = getLayoutBounds().findPort(side, index);
+        return port != null ? port.anchorY() : getLayoutBounds().headerBounds.y() + getLayoutBounds().headerBounds.height() / 2f;
     }
 
     public boolean isPointInside(double canvasMouseX, double canvasMouseY) { return getLayoutBounds().isPointInside(canvasMouseX, canvasMouseY); }
@@ -186,11 +184,8 @@ public class ClientGuiCard {
         if (button != 0) return false;
         Font font = Minecraft.getInstance().font;
         int x = (int) node.posX;
-        if (nameEditor.editor.isEditing == Toggle.ON) {
-            int textX = x + (node.getMachineIcon() != null ? 22 : 6) + 2;
-            nameEditor.onDrag(font, canvasMouseX, textX);
-        }
-        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(font, canvasMouseX, x + 54); }
+        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(font, canvasMouseX, x + ClientRenderCard.NAME_X); }
+        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(font, canvasMouseX, getLayoutBounds().countBoxBounds.x() + 2); }
         else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(font, canvasMouseX, x + 6); }
         else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(font, canvasMouseX, x - 10); }
         else { return false; }
@@ -219,36 +214,22 @@ public class ClientGuiCard {
                 return true;
             }
             if (node.isJunction()) { return handleJunctionClick(widget, mouseX, mouseY, button); }
-            // Clicking the machine in the middle of the card picks another machine, as in the author's mod.
-            if (button == 0 && parent != null && widget.getLayoutBounds().machineIconBounds.contains(mouseX, mouseY)) {
+            var bounds = widget.getLayoutBounds();
+            // The menu button opens the card's menu below it.
+            if (button == 0 && parent != null && bounds.menuBtnBounds.contains(mouseX, mouseY)) {
+                parent.selectNode(node.id, Toggle.OFF);
+                parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x()), parent.toScreenY(bounds.menuBtnBounds.y() + bounds.menuBtnBounds.height() + 1), widget);
+                clickSound(1.1F);
+                return true;
+            }
+            // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
+            if (button == 0 && parent != null && (bounds.machineIconBounds.contains(mouseX, mouseY) || widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.nameBtnBounds.contains(mouseX, mouseY))) {
                 parent.selectNode(node.id, Toggle.OFF);
                 parent.dialogManager.openMachineSelectorDialog(node);
                 clickSound(1.1F);
                 return true;
             }
-            if (widget.getLayoutBounds().switchBtnBounds.contains(mouseX, mouseY)) {
-                if (parent != null) {
-                    parent.dialogManager.openRecipeSwitchDialog(node);
-                    clickSound(1.1F);
-                }
-                return true;
-            }
-            if (widget.getLayoutBounds().expandBtnBounds.contains(mouseX, mouseY)) { return handleExpandModule(parent, node); }
-            if (button == 0 && widget.getLayoutBounds().closeBtnBounds.contains(mouseX, mouseY)) {
-                if (parent != null) parent.actionHandler.removeNode(widget);
-                return true;
-            }
-            if (widget.getLayoutBounds().flipBtnBounds.contains(mouseX, mouseY)) {
-                Facing oldFacing = node.facing;
-                node.facing = oldFacing.other();
-                if (parent != null) { parent.recordCommand(new CoreHistory.FlipNodes(node, oldFacing, oldFacing.other())); }
-                widget.invalidateCache();
-                clickSound(1.1F);
-                return true;
-            }
-            if (widget.getLayoutBounds().targetBtnBounds.contains(mouseX, mouseY)) { return handleTargetBaseToggle(parent, node); }
-            if (handleCountButtonsAndEditors(widget, parent, node, mouseX, mouseY, button)) { return true; }
-            return false;
+            return handleCountButtonsAndEditors(widget, parent, node, mouseX, mouseY, button);
         }
 
         private static boolean handlePortRightClick(ClientGuiCard widget, double mouseX, double mouseY) {
@@ -281,7 +262,7 @@ public class ClientGuiCard {
             return edges;
         }
 
-        private static boolean handleExpandModule(ClientGuiScreen parent, CoreModelNode node) {
+        public static boolean handleExpandModule(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return true;
             var moduleEdges = edgesTouching(parent.getGraph(), node.id::equals);
             CoreModelGraph sub = node.getSubGraph();
@@ -336,11 +317,9 @@ public class ClientGuiCard {
             var bounds = widget.getLayoutBounds();
             Font font = Minecraft.getInstance().font;
             if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, -1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF); }
-            if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON) {
-                if (widget.getLayoutBounds().isHeaderHovered(mouseX, mouseY)) {
-                    widget.nameEditor.onClick(font, mouseX, (int) node.posX + 5, Screen.hasShiftDown() ? Toggle.ON : Toggle.OFF);
-                    return true;
-                }
+            if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouseX, mouseY)) {
+                widget.nameEditor.onClick(font, mouseX, (int) node.posX + ClientRenderCard.NAME_X, Screen.hasShiftDown() ? Toggle.ON : Toggle.OFF);
+                return true;
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
                 if (widget.countEditor.editor.isEditing == Toggle.OFF) { widget.countEditor.startEditing(); }
