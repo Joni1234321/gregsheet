@@ -99,8 +99,8 @@ public final class HotPushAgent {
         }
         String result = "OK: swapped " + replacements.size() + " classes and added " + added.size() + "." + saved;
         try {
-            Class.forName(SCREEN, true, neighbour.getClassLoader())
-                    .getMethod("afterHotPush", boolean.class).invoke(null, textChanged);
+            Class<?> toggle = Class.forName(OUR_CLASSES + "core.CoreModelTypes$Toggle", true, neighbour.getClassLoader());
+            Class.forName(SCREEN, true, neighbour.getClassLoader()).getMethod("afterHotPush", toggle).invoke(null, toggle.getField(textChanged ? "ON" : "OFF").get(null));
             result += " The calculator reopens by itself" + (textChanged ? " and the button text is loaded." : ".");
         } catch (Throwable e) {
             result += " Close and reopen the calculator to see it (" + e + ").";
