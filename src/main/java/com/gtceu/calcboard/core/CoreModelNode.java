@@ -532,6 +532,12 @@ public class CoreModelNode {
         return p != null && p.isAuxiliary();
     }
 
+    /** A slot that takes power and is no recipe part: a steam machine's steam, or steam into a generator. */
+    public boolean isPowerInput(int index) {
+        CoreModelTypes.Ports.Projected p = getProjectedInput(index);
+        return p != null && (CoreModelTypes.Ports.STEAM_MODE.equals(p.sourceAddonId()) || isGenerator() && p.stack().isFluid() && p.stack().id.getPath().equals("steam"));
+    }
+
     public boolean isAuxiliaryOutputPort(int index) {
         CoreModelTypes.Ports.Projected p = getProjectedOutput(index);
         return p != null && p.isAuxiliary();

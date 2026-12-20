@@ -29,6 +29,7 @@ function renderOverview() {
     const matches = name => !query || stripFormatting(name).toLowerCase().includes(query);
     overviewBody.replaceChildren();
 
+    powerSection(ov, matches);
     stackSection("inputs", "INPUTS", C.input, ov.inputs, matches);
     stackSection("outputs", "OUTPUTS", C.output, ov.outputs, matches);
     stackSection("inside", "USED INSIDE", C.muted, ov.inside, matches);
@@ -73,6 +74,23 @@ function stackSection(key, title, color, stacks, matches) {
     }
 }
 
+/** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns. */
+function powerSection(ov, matches) {
+    const rows = (ov.power || []).filter(p => matches(p.name || ""));
+    if (rows.length === 0 || !sectionHeader("power", "POWER", C.wirePower, rows.length, compactNumber(Math.abs(ov.totalEUt || 0)) + " EU/t")) return;
+    for (const p of rows) {
+        const row = el("div", "ov-row clickable");
+        const steam = typeof p.steamPerSec === "number";
+        row.title = steam ? "Steam worth about " + compactNumber(p.eut) + " EU/t" : "Show this machine";
+        const amps = trimZeros(p.amps.toFixed(2)) + "A " + p.tier;
+        const value = el("span", "ov-rate", (p.maker ? "+" : "") + (steam ? shortRate(p.steamPerSec, "FLUID") : compactNumber(p.eut) + " EU/t · " + amps));
+        value.style.color = steam ? C.wirePower : p.maker ? C.power : C.output;
+        row.append(el("span", "ov-label", stripFormatting(p.name || "Machine")), value);
+        row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => n.id === p.node)));
+        overviewBody.append(row);
+    }
+}
+
 /** Machines grouped by kind and tier, with their total count. */
 function machineSection(ov, matches) {
     const groups = new Map();
@@ -86,8 +104,7 @@ function machineSection(ov, matches) {
         g.nodes.push(n);
     }
     const total = [...groups.values()].reduce((sum, g) => sum + Math.ceil(g.count - 1e-9), 0);
-    const power = compactNumber(Math.abs(ov.totalEUt || 0)) + " EU/t";
-    if (!sectionHeader("machines", "MACHINES", C.text, total, power)) return;
+    if (!sectionHeader("machines", "MACHINES", C.text, total, "")) return;
 
     for (const g of [...groups.values()].sort((a, b) => b.count - a.count)) {
         const row = el("div", "ov-row clickable");

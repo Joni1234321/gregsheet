@@ -196,7 +196,7 @@ public final class ClientRenderTooltips {
             else if (edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size()) { stack = fromNode.outputs.get(edge.outputIndex()); }
             else if (edge.inputIndex() >= 0 && edge.inputIndex() < toNode.inputs.size()) { stack = toNode.inputs.get(edge.inputIndex()); }
             else { stack = null; }
-            if (stack != null) tip.line(Theme.TEXT, stack.getDisplayName());
+            if (stack != null) tip.line(graph.isPowerWire(edge) ? Theme.WIRE_POWER : Theme.TEXT, graph.isPowerWire(edge) ? text("gui.gtcalcboard.tooltip.power_wire", stack.getDisplayName()) : stack.getDisplayName());
             double flow = CoreSolver.edgeFlow(graph, edge);
             double demand = !toNode.isVoidSink() ? CoreSolver.demand(graph, toNode, edge.inputIndex()) : 0.0;
             String flowLabel = text("gui.gtcalcboard.tooltip.allocated_flow");

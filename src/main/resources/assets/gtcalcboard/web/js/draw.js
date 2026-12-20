@@ -21,6 +21,7 @@ const C = {
     module: "#a58bd8",
     wireItem: "#8a8f99",
     wireFluid: "#5fa8c8",
+    wirePower: "#f2d03b",
     wireStress: "#a58bd8"
 };
 
@@ -161,6 +162,7 @@ function drawSlot(port, x, y) {
 
 function portColor(port) {
     if (port.type === "FLUID") return C.wireFluid;
+    if (port.type === "POWER") return C.wirePower;
     if (port.type === "STRESS") return C.wireStress;
     return C.wireItem;
 }
@@ -273,7 +275,38 @@ function wireEnds(c) {
 /** The wire as a list of points, in the board's Wire Style, on the lane the last drawing gave it. Null if either end is missing. */
 function wirePath(c) {
     const e = wireEnds(c);
-    return e && wirePoints(e.p1, e.p2, e.d1, e.d2, c._lane);
+    if (!e || c._rail === undefined) return e && wirePoints(e.p1, e.p2, e.d1, e.d2, c._lane);
+    // A power wire: out of the slot, to its rail, along it, and down beside the taker. Like ClientRender.Connections.rail.
+    const a = e.p1.x + STUB * e.d1, b = e.p2.x + STUB * e.d2;
+    return [e.p1, { x: a, y: e.p1.y }, { x: a, y: c._rail }, { x: b, y: c._rail }, { x: b, y: e.p2.y }, e.p2];
+}
+
+/**
+ * Gives each power wire its rail (c._rail) and the rail's total flow (c._railFlow): one rail per output, 20 above its top taker
+ * (turbines only count when nothing else takes it) and 8 above the rail before it. Like ClientRender.Wires.rebuild.
+ */
+function assignRails(conns) {
+    const rails = new Map();
+    for (const c of conns) {
+        c._rail = c._railFlow = undefined;
+        const to = c.power && findNode(c.toNode);
+        if (!to) continue;
+        const r = rails.get(wireSource(c)) || { top: Infinity, turbineTop: Infinity, flow: 0, wires: [] };
+        if (to.metrics && to.metrics.isGenerator) r.turbineTop = Math.min(r.turbineTop, to.posY);
+        else r.top = Math.min(r.top, to.posY);
+        r.flow += c.flowRate || 0;
+        r.wires.push(c);
+        rails.set(wireSource(c), r);
+    }
+    let i = 0;
+    for (const r of rails.values()) {
+        const y = (r.top < Infinity ? r.top : r.turbineTop) - 20 - 8 * i++;
+        for (const c of r.wires) {
+            c._rail = y;
+            c._railFlow = r.flow;
+            c._railTaps = r.wires.length;
+        }
+    }
 }
 
 const STUB = 12, LANE_GAP = 6;
@@ -289,7 +322,7 @@ function assignLanes(conns) {
     const items = [];
     for (const c of conns) {
         c._lane = undefined;
-        const e = (boardData.wireStyle || "CURVED") === "CURVED" ? null : wireEnds(c);
+        const e = (boardData.wireStyle || "CURVED") === "CURVED" || c._rail !== undefined ? null : wireEnds(c);
         if (!e) continue;
         const a = e.p1.x + STUB * e.d1, b = e.p2.x + STUB * e.d2;
         if (!(e.d1 === -e.d2 && (b - a) * e.d1 >= 0) || Math.abs(e.p2.y - e.p1.y) < 0.5) continue;
@@ -359,6 +392,7 @@ function pointAlong(pts, f) {
 }
 
 function wireType(c) {
+    if (c.power) return "POWER";
     if (c.unit === "L/s" || c.unit === "mB/s" || c.unit === "B/s") return "FLUID";
     if (c.unit === "su") return "STRESS";
     return "ITEM";
@@ -369,10 +403,14 @@ function wireThickness(rate, max) { return max <= 0 ? 1.5 : 1 + 0.5 * Math.round
 
 function drawConnections() {
     const conns = boardData.connections || [];
+    assignRails(conns);
     assignLanes(conns);
     const max = {};
-    // An endless supply would make every other wire thin.
-    for (const c of conns) if (c.flowRate < 999999) max[wireType(c) === "FLUID"] = Math.max(max[wireType(c) === "FLUID"] || 0, c.flowRate || 0);
+    // An endless supply would make every other wire thin. A power wire is as thick as its whole rail, so the rail reads as one bar.
+    for (const c of conns) {
+        if (c._rail !== undefined) max.POWER = Math.max(max.POWER || 0, c._railFlow);
+        else if (c.flowRate < 999999) max[wireType(c) === "FLUID"] = Math.max(max[wireType(c) === "FLUID"] || 0, c.flowRate || 0);
+    }
     const drawn = [];
     for (const c of conns) {
         const pts = wirePath(c);
@@ -380,7 +418,7 @@ function drawConnections() {
         const selected = isWireSelected(c);
         const type = wireType(c);
         // With Pipes on in the game, the pipe size the flow needs.
-        const base = c.pipe ? 1 + 0.5 * c.pipe.step : wireThickness(c.flowRate, max[type === "FLUID"] || 0);
+        const base = c.pipe ? 1 + 0.5 * c.pipe.step : type === "POWER" ? wireThickness(c._railFlow, max.POWER) : wireThickness(c.flowRate, max[type === "FLUID"] || 0);
         const color = selected ? SELECTED_COLOR : portColor({ type });
         const width = selected ? Math.max(2.5, base + 0.5) : base;
         ctx.beginPath();
@@ -395,10 +433,18 @@ function drawConnections() {
     drawSplitDots(drawn);
     for (const w of drawn) {
         if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
-            const mid = pointAlong(w.pts, 0.5);
             const pipe = w.c.pipe;
             const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.count > 1 ? " ×" + pipe.count : "") : "";
-            drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, w.type) + extra, w.selected);
+            const kind = w.type === "POWER" ? "FLUID" : w.type;
+            if (w.type !== "POWER") {
+                const mid = pointAlong(w.pts, 0.5);
+                drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, kind) + extra, w.selected);
+                continue;
+            }
+            // The rate sits on the tap that comes down to the taker, near the taker when the tap is long; the rail's total above its start.
+            const tap = w.pts[4], end = w.pts[5], reach = end.y - w.c._rail;
+            drawWireLabel(tap.x, Math.abs(reach) > 40 ? end.y - Math.sign(reach) * 20 : w.c._rail + reach / 2, formatRate(w.c.flowRate, kind) + extra, w.selected);
+            if (w.c._railTaps > 1 && drawn.find(d => d.src === w.src && d.type === "POWER") === w) drawText(formatRate(w.c._railFlow, kind), w.pts[1].x + 4, w.c._rail - 8, C.wirePower, 10, 600, "left");
         }
     }
 }

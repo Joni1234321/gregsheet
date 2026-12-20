@@ -57,7 +57,23 @@ public final class ClientWebJson {
         root.add("connections", connections);
         root.add("frames", boxes);
         root.add("stickyNotes", notes);
-        if (graph != null) root.add("overview", overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph)));
+        if (graph != null) {
+            JsonObject overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph));
+            JsonArray power = new JsonArray();
+            for (var row : CoreSolverSummary.powerRows(graph)) {
+                JsonObject p = new JsonObject();
+                p.addProperty("node", row.node().id);
+                p.addProperty("name", row.node().getMachineDisplayName());
+                p.addProperty("maker", row.flow() == CoreModelTypes.PowerFlow.GENERATOR);
+                p.addProperty("eut", round3(row.eut()));
+                p.addProperty("amps", round3(row.eut() / or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV).voltage));
+                p.addProperty("tier", or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV).name);
+                if (row.steam() != null) p.addProperty("steamPerSec", round3(row.steamRate()));
+                power.add(p);
+            }
+            overview.add("power", power);
+            root.add("overview", overview);
+        }
         return root;
     }
 
@@ -219,6 +235,7 @@ public final class ClientWebJson {
         }
         double rate = validOut ? flowRate(graph, edge) : 0.0;
         o.addProperty("flowRate", round3(rate));
+        if (graph.isPowerWire(edge)) o.addProperty("power", true);
         CompatPipes.Fit pipe = validOut ? CompatPipes.fit(from.outputs.get(edge.outputIndex()), rate) : null;
         if (pipe != null) {
             JsonObject p = new JsonObject();

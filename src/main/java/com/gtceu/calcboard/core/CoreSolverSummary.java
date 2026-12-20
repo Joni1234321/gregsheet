@@ -186,6 +186,37 @@ public final class CoreSolverSummary {
         return new CoreSolver.PortFlowStats(per, s.connectedRate() * scale, s.connectionCount(), s.wiring());
     }
 
+    /** One card that makes or takes power. eut is for all its machines; a steam machine has its steam slot and rate too, and eut is what that steam is worth. */
+    public record PowerRow(CoreModelNode node, CoreModelTypes.PowerFlow flow, double eut, CoreModelRecipe.Stack steam, double steamRate) {}
+
+    /** Who makes and takes power on the page: makers first, then takers, biggest first. */
+    public static List<PowerRow> powerRows(CoreModelGraph graph) {
+        var rows = new ArrayList<PowerRow>();
+        var railSources = new LinkedHashSet<String>();
+        for (ConnectionEdge e : graph.getConnections()) {
+            CoreModelNode from = graph.findNodeById(e.fromNodeId());
+            // A boiler makes the steam on the rail: one row per output that feeds it.
+            if (from == null || from.isJunction() || !graph.isPowerWire(e) || !railSources.add(e.fromNodeId() + "#" + e.outputIndex())) continue;
+            double made = graph.getOutputPortStats(from, e.outputIndex()).effectiveRate();
+            rows.add(new PowerRow(from, CoreModelTypes.PowerFlow.GENERATOR, made / TICKS_PER_SECOND / 2.0, from.outputs.get(e.outputIndex()), made));
+        }
+        for (CoreModelNode node : graph.getNodes()) {
+            if (node.isJunction()) continue;
+            CoreModelRecipe.Stack steam = null;
+            double steamRate = 0;
+            for (int i = 0; i < node.inputs.size() && !node.isGenerator(); i++) {
+                if (!node.isPowerInput(i)) continue;
+                steam = node.inputs.get(i);
+                steamRate += graph.getInputPortStats(node, i).effectiveRate();
+            }
+            // Single steam machines burn 2 steam per EU.
+            double eut = steam != null ? steamRate / TICKS_PER_SECOND / 2.0 : node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU ? Math.abs(node.getEffectiveTotalEUt()) : 0.0;
+            if (eut > EPS) rows.add(new PowerRow(node, node.isGenerator() ? CoreModelTypes.PowerFlow.GENERATOR : CoreModelTypes.PowerFlow.CONSUMER, eut, steam, steamRate));
+        }
+        rows.sort(Comparator.comparing((PowerRow r) -> r.flow() == CoreModelTypes.PowerFlow.CONSUMER).thenComparing(Comparator.comparingDouble(PowerRow::eut).reversed()));
+        return rows;
+    }
+
     public record Balance(double totalEUt, double totalSU, double totalFE, CoreModelTypes.Voltage highestVoltageTier, int totalMachineCount, Map<String, Integer> machineBreakdown, Map<CoreModelRecipe.Stack, Double> rawInputs, Map<CoreModelRecipe.Stack, Double> netOutputs, Map<CoreModelRecipe.Stack, Double> fullyBalanced, Map<CoreModelRecipe.Stack, Double> totalProduction, Map<CoreModelRecipe.Stack, Double> totalConsumption, Map<CoreModelRecipe.Stack, Double> voidedOutputs, long totalFusionStartupEU, Map<Integer, Integer> fusionTierCounts, Map<Integer, Long> fusionTierStartupEU, double peakEUt) {
         public static final Balance EMPTY = new Balance(0, 0, 0, CoreModelTypes.Voltage.ULV, 0, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), 0L, Map.of(), Map.of(), 0);
         public boolean hasDeficits() { return !rawInputs.isEmpty(); }

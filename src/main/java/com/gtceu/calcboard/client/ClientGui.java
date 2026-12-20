@@ -155,6 +155,8 @@ public final class ClientGui {
         public static final int VOIDED = 0xFFC084FC;
         public static final int WIRE_ITEM = 0xFF8A8F99;
         public static final int WIRE_FLUID = 0xFF5FA8C8;
+        /** Power wires and their rail: steam to steam machines and turbines. */
+        public static final int WIRE_POWER = 0xFFF2D03B;
         /** Dims what is behind a pop-up. */
         public static final int SHADE = 0x77000000;
         public static final int FUSION = 0xFFD07CE6;

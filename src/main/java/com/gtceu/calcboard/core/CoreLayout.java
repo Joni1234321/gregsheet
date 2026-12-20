@@ -304,9 +304,15 @@ public final class CoreLayout {
                 out.add(new LinkedHashSet<>());
                 in.add(new LinkedHashSet<>());
             }
+            var onRail = new HashSet<Integer>();
             for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) {
                 Integer a = indexOfNode.get(e.fromNodeId()), b = indexOfNode.get(e.toNodeId());
                 if (a == null || b == null || a.equals(b)) continue;
+                // Power wires run on their rail, so they don't pull a boiler into the line of machines.
+                if (graph.isPowerWire(e)) {
+                    onRail.addAll(List.of(a, b));
+                    continue;
+                }
                 out.get(a).add(b);
                 in.get(b).add(a);
             }
@@ -330,6 +336,19 @@ public final class CoreLayout {
             groups.sort(Comparator.comparingDouble(g -> g.stream().mapToDouble(v -> items.get(v).y).min().orElse(0)));
             loose.sort(Comparator.comparingDouble((Integer v) -> items.get(v).y).thenComparingDouble(v -> items.get(v).x));
             double width = 0, y = 0;
+            // Boilers and turbines wired by power alone go in a row on top, the rail under them.
+            double makerX = 0, makerHeight = 0;
+            for (int v : loose) {
+                if (!onRail.contains(v)) continue;
+                items.get(v).moveTo(left + makerX, top);
+                makerX = snapUp(makerX + items.get(v).w + ROW_GAP);
+                makerHeight = Math.max(makerHeight, items.get(v).h);
+            }
+            loose.removeIf(onRail::contains);
+            if (makerX > 0) {
+                width = makerX - ROW_GAP;
+                y = snapUp(makerHeight + GROUP_GAP);
+            }
             for (var group : groups) {
                 double[] size = placeGroup(items, group, out, in, left, top + y);
                 width = Math.max(width, size[0]);

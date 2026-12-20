@@ -423,6 +423,12 @@ public class CoreModelGraph {
     public Map<String, Double> computeNodeEfficiencies() { return CoreSolver.solve(this); }
     public CoreSolverBalance.Result balanceHarmonized(CoreModelNode anchor) { return CoreSolverBalance.balanceHarmonized(this, anchor); }
     public double getEdgeFlow(ConnectionEdge edge) { return CoreSolver.edgeFlow(this, edge); }
+    /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
+    public boolean isPowerWire(ConnectionEdge edge) {
+        CoreModelNode to = findNodeById(edge.toNodeId());
+        return to != null && to.isPowerInput(edge.inputIndex());
+    }
+
     public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) { return cachedPortStats(node, Side.INPUT, inputIndex); }
     public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, Side.OUTPUT, outputIndex); }
 

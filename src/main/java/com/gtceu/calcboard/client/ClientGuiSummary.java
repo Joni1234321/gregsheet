@@ -38,7 +38,9 @@ public class ClientGuiSummary {
     private String hoveredRowSection = null;
     private String hoveredMachineName = null;
     private Problem hoveredProblem = null;
+    private CoreSolverSummary.PowerRow hoveredPowerRow = null;
     private List<Problem> problems = List.of();
+    private List<CoreSolverSummary.PowerRow> powerRows = List.of();
     /** A machine that can't run, or an input that gets less than it needs (then stack and percent are set). */
     private record Problem(CoreModelNode node, CoreModelRecipe.Stack stack, int percent, List<Component> warnings) {}
 
@@ -66,8 +68,8 @@ public class ClientGuiSummary {
         highlightIds.clear();
         CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
-        if (hoveredProblem != null) {
-            highlightIds.add(hoveredProblem.node().id);
+        if (hoveredProblem != null || hoveredPowerRow != null) {
+            highlightIds.add(hoveredProblem != null ? hoveredProblem.node().id : hoveredPowerRow.node().id);
             return;
         }
         if (hoveredStack == null && hoveredMachineName == null) return;
@@ -92,6 +94,7 @@ public class ClientGuiSummary {
         hoveredStack = null;
         hoveredMachineName = null;
         hoveredProblem = null;
+        hoveredPowerRow = null;
         hoveredActionStack = null;
         hoveredSection = null;
         hoveredPower = hoveredStress = hoveredFusion = Toggle.OFF;
@@ -111,7 +114,10 @@ public class ClientGuiSummary {
         hoveredStackIsVoid = Toggle.OFF;
         hoveredRate = 0.0;
         hoveredActionIsRestore = Toggle.OFF;
-        if (summary != lastSummary) problems = screen.getGraph() == null ? List.of() : findProblems(screen.getGraph());
+        if (summary != lastSummary) {
+            problems = screen.getGraph() == null ? List.of() : findProblems(screen.getGraph());
+            powerRows = screen.getGraph() == null ? List.of() : CoreSolverSummary.powerRows(screen.getGraph());
+        }
         lastSummary = summary;
         // Fixed header: power, stress and fusion lines
         int curY = y + 6;
@@ -141,6 +147,7 @@ public class ClientGuiSummary {
         ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + w - 1, area.top + area.height);
         curY = area.top - (int) scrollY;
         if (!problems.isEmpty()) curY = renderProblemsSection(area, curY);
+        if (!powerRows.isEmpty()) curY = renderPowerSection(area, curY);
         curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs(), -1, Theme.INPUT, Toggle.OFF, Toggle.OFF, Side.INPUT);
         curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs(), 1, Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT);
         // Rows here can't open the batch calculator: nothing enters or leaves the page.
@@ -257,6 +264,19 @@ public class ClientGuiSummary {
             for (Component w : p.warnings()) tip.line(Theme.PROBLEM, w.getString());
             tip.hint(text("gui.gtcalcboard.summary.click_show"));
         }
+        else if (hoveredPowerRow != null) {
+            var row = hoveredPowerRow;
+            tip.line(row.node().getMachineDisplayName());
+            if (row.steam() != null) {
+                tip.value(row.steam().getDisplayName(), Theme.WIRE_POWER, (row.flow() == CoreModelTypes.PowerFlow.GENERATOR ? "+" : "-") + ClientGuiFormat.formatExactRate(row.steamRate(), row.steam()), "");
+                tip.line(text("gui.gtcalcboard.summary.power_steam_worth", fmt("%,.1f", row.eut())));
+            } else {
+                var tier = or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV);
+                tip.value(text(row.flow() == CoreModelTypes.PowerFlow.GENERATOR ? "gui.gtcalcboard.summary.power_makes" : "gui.gtcalcboard.summary.power_takes"), row.flow() == CoreModelTypes.PowerFlow.GENERATOR ? Theme.POWER : Theme.OUTPUT, fmt("%,.2f EU/t", row.eut()), " (" + CoreUtil.Numbers.formatAmps(row.eut() / tier.voltage, tier) + ")");
+                tip.line(text("gui.gtcalcboard.summary.power_per_machine", fmt("%,.2f", row.eut() / Math.max(1.0, row.node().getMachineCount())), CoreUtil.Numbers.formatCompactNumber(row.node().getMachineCount())));
+            }
+            tip.hint(text("gui.gtcalcboard.summary.click_show"));
+        }
         else if (hoveredMachineName != null) { tip.line(hoveredMachineName).hint(text("gui.gtcalcboard.summary.click_select")); }
         else if (hoveredStack != null) {
             tip.line(hoveredStack.getDisplayName());
@@ -302,7 +322,7 @@ public class ClientGuiSummary {
             return true;
         }
         // A row click shows its machines on the board; right-click opens the batch run calculator.
-        if ((hoveredProblem != null || hoveredStack != null) && button == 0) {
+        if ((hoveredProblem != null || hoveredPowerRow != null || hoveredStack != null) && button == 0) {
             screen.actionHandler.showNodes(highlightIds);
             clickSound(1.0F);
             return true;
@@ -413,9 +433,31 @@ public class ClientGuiSummary {
         return curY + 2;
     }
 
+    /** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns. */
+    private int renderPowerSection(Area area, int curY) {
+        curY = renderSectionHeader(area, curY, "power", Theme.WIRE_POWER, "gui.gtcalcboard.summary.power", powerRows.size(), CoreUtil.Numbers.formatCompactNumber(Math.abs(lastSummary.totalEUt())) + " EU/t");
+        if (foldedSections.contains("power")) return curY;
+        Font font = area.font();
+        for (var row : powerRows) {
+            if (area.shows(curY)) {
+                if (area.hovers(curY, 12)) {
+                    hoveredPowerRow = row;
+                    Theme.hoverBox(area.graphics(), area.x() + 1, curY - 1, area.width() - 3, 13);
+                }
+                boolean maker = row.flow() == CoreModelTypes.PowerFlow.GENERATOR;
+                var tier = or(row.node().getTargetTier(), CoreModelTypes.Voltage.LV);
+                String value = (maker ? "+" : "") + (row.steam() != null ? ClientGuiFormat.formatRate(row.steamRate(), row.steam()) : CoreUtil.Numbers.formatCompactNumber(row.eut()) + " EU/t · " + CoreUtil.Numbers.formatAmps(row.eut() / tier.voltage, tier));
+                int valueW = font.width(value);
+                area.graphics().drawString(font, font.plainSubstrByWidth(row.node().getMachineDisplayName(), area.width() - valueW - 34), area.x() + 18, curY + 2, Theme.TEXT, false);
+                area.graphics().drawString(font, value, area.x() + area.width() - 10 - valueW, curY + 2, row.steam() != null ? Theme.WIRE_POWER : maker ? Theme.POWER : Theme.OUTPUT, false);
+            }
+            curY += 14;
+        }
+        return curY + 2;
+    }
+
     private int renderMachinesSection(Area area, int curY, CoreSolverSummary.Balance summary) {
-        String power = CoreUtil.Numbers.formatCompactNumber(Math.abs(summary.totalEUt())) + " EU/t";
-        curY = renderSectionHeader(area, curY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount(), power);
+        curY = renderSectionHeader(area, curY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount(), "");
         if (foldedSections.contains("machines")) return curY;
         Font font = area.font();
         for (var entry : summary.machineBreakdown().entrySet()) {

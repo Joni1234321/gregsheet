@@ -444,6 +444,8 @@ public final class CoreModelTypes {
 
     public static final class Ports {
         private Ports() {}
+        /** Marks the steam slot of a machine in steam mode. */
+        public static final String STEAM_MODE = "gtceu:steam_mode";
 
         /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
         public record Projected(CoreModelRecipe.Stack stack, Role role, int coreIndex, String sourceAddonId) {

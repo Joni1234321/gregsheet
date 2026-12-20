@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
-import static com.gtceu.calcboard.core.CoreUtil.id;
+import static com.gtceu.calcboard.core.CoreUtil.*;
 /**
  * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
  * Test boards go on a temporary page that is removed afterwards, and the screen and page the user had come back, so their own pages are never touched.
@@ -24,7 +24,8 @@ final class ClientCheck {
             case "shared" -> shared(out);
             case "module" -> module(out);
             case "wires" -> wires(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires";
+            case "power" -> power(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power";
         };
     }
 
@@ -114,6 +115,40 @@ final class ClientCheck {
                 storage.setPipeMod(pipes);
             });
         }
+    }
+
+    /** A boiler's steam into three steam Macerators in a line and a turbine: the rail as placed, after Arrange, and the Overview's Power rows. */
+    private static String power(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1, 0, 0, "minecraft:coal", "gtceu:tiny_ash_dust");
+        boiler.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 16000));
+        CoreModelNode turbine = machine(g, "gtceu:lv_steam_turbine", "Steam Turbine", 2, 100, 420, "minecraft:stick", "minecraft:stick");
+        turbine.inputs.clear();
+        turbine.outputs.clear();
+        turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 640));
+        turbine.setGenerator(CoreModelTypes.PowerFlow.GENERATOR);
+        var takers = new ArrayList<CoreModelNode>();
+        String[] steps = {"minecraft:raw_iron", "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore", "gtceu:iron_dust"};
+        for (int i = 0; i < 3; i++) {
+            CoreModelNode n = machine(g, "gtceu:lv_macerator", "Step " + (i + 1), i + 1, 220 + 200 * i, 120 + 70 * i, steps[i], steps[i + 1]);
+            n.setSteamMode(CoreModelTypes.SteamMode.HIGH_PRESSURE);
+            n.syncProjectedPorts();
+            takers.add(n);
+            if (i > 0) g.addConnection(takers.get(i - 1).id, 0, n.id, 0);
+        }
+        machine(g, "gtceu:lv_assembler", "Electric", 4, 220, 460, "gtceu:copper_plate", "gtceu:resistor");
+        for (CoreModelNode n : takers) { for (int i = 0; i < n.inputs.size(); i++) if (n.isPowerInput(i)) g.addConnection(boiler.id, 1, n.id, i); }
+        g.addConnection(boiler.id, 1, turbine.id, 0);
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: power", g, board -> board.actionHandler.fitToView(), board -> {
+            report.append("Power wires: ").append(g.getConnections().stream().filter(g::isPowerWire).count()).append(" (expected 4)\n");
+            for (var row : CoreSolverSummary.powerRows(g)) report.append("Power row: ").append(row.node().name).append(' ').append(row.flow()).append(' ').append(fmt("%.2f EU/t", row.eut())).append(row.steam() != null ? fmt(" steam %.1f/s", row.steamRate()) : "").append('\n');
+        }, (board, pictures) -> {
+            pictures.add(picture(out, "power"));
+            onGame(() -> board.actionHandler.arrangeBoard());
+            Thread.sleep(600);
+            pictures.add(picture(out, "power-arranged"));
+        }, report);
     }
 
     // ---- Helpers ----

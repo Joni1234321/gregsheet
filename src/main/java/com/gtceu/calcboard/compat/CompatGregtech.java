@@ -329,7 +329,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 // Singleblock steam machines burn 2 steam per EU.
                 batchAmount = ((node.getBaseEUt() > 0 ? node.getBaseEUt() : 4.0) * 2.0) * durTicks;
             }
-            ports.add(CoreModelTypes.Ports.Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(STEAM_ID, "Steam", batchAmount), "gtceu:steam_mode"));
+            ports.add(CoreModelTypes.Ports.Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(STEAM_ID, "Steam", batchAmount), CoreModelTypes.Ports.STEAM_MODE));
         }
 
         private static void appendCombustionInputs(CoreModelNode node, List<CoreModelTypes.Ports.Projected> ports, double durSec) {

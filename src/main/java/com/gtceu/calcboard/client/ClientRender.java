@@ -588,12 +588,15 @@ public final class ClientRender {
         record Gap(int over, int under, float[] overPiece, float[] underPiece) {}
         /** A dot where wires p and q from one output part ways. */
         record Dot(int p, int q, float x, float y) {}
+        /** The total a power rail carries, written above its start. */
+        record RailLabel(float x, float y, String text) {}
         /** What the wires were worked out with, besides their ends. Flow is new after every change to the board. */
         private record Stamp(CoreModelGraph graph, CoreSolver.Flow flow, CoreModelTypes.WireStyle style, CoreModelTypes.PipeMod pipes, CoreModelTypes.RateUnit unit, CoreModelTypes.FluidUnit fluids) {}
         public final WireIndex wireSpatialIndex = new WireIndex();
         private List<Wire> wires = List.of();
         private final List<Gap> gaps = new ArrayList<>();
         private final List<Dot> dots = new ArrayList<>();
+        private final List<RailLabel> railLabels = new ArrayList<>();
         private final List<Wire> visible = new ArrayList<>();
         private int[] colors = new int[0];
         private float[] thick = new float[0];
@@ -664,6 +667,12 @@ public final class ClientRender {
             var all = new ArrayList<Resolved>();
             var wiresPerOutput = new HashMap<String, Integer>();
             double maxItem = 0, maxFluid = 0;
+            // Power wires share a rail per output: its top taker's card top (turbines only count when nothing else takes it), its total flow, and its wire count.
+            var railTop = new LinkedHashMap<String, Float>();
+            var turbineTop = new LinkedHashMap<String, Float>();
+            var railFlow = new HashMap<String, Double>();
+            var railTaps = new HashMap<String, Integer>();
+            var power = new HashSet<CoreModelGraph.ConnectionEdge>();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
                 if (pts == null) continue;
@@ -673,12 +682,25 @@ public final class ClientRender {
                 String source = edge.fromNodeId() + "#" + edge.outputIndex();
                 wiresPerOutput.merge(source, 1, Integer::sum);
                 all.add(new Resolved(edge, pts, fromNode, graph.findNodeById(edge.toNodeId()), carried, source, rate));
+                if (graph.isPowerWire(edge)) {
+                    power.add(edge);
+                    (all.get(all.size() - 1).to().isGenerator() ? turbineTop : railTop).merge(source, (float) all.get(all.size() - 1).to().posY, Math::min);
+                    railFlow.merge(source, rate, Double::sum);
+                    railTaps.merge(source, 1, Integer::sum);
+                    continue;
+                }
                 // An endless supply would make every other wire thin.
                 if (fromNode.isInfiniteSupply()) continue;
                 if (carried != null && carried.isFluid()) { maxFluid = Math.max(maxFluid, rate); }
                 else { maxItem = Math.max(maxItem, rate); }
             }
-            float[] laneOf = Connections.lanes(all.stream().map(Resolved::pts).toList(), all.stream().map(Resolved::source).toList());
+            turbineTop.forEach(railTop::putIfAbsent);
+            // Each rail runs 20 above its top taker, and 8 above the rail before it.
+            int railCount = 0;
+            for (var rail : railTop.entrySet()) rail.setValue(rail.getValue() - 20 - 8 * railCount++);
+            double maxPower = railFlow.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
+            railLabels.clear();
+            float[] laneOf = Connections.lanes(all.stream().map(Resolved::pts).toList(), all.stream().map(Resolved::source).toList(), all.stream().map(r -> power.contains(r.edge()) ? Toggle.ON : Toggle.OFF).toList());
             Font font = Minecraft.getInstance().font;
             float[] path = new float[Connections.PATH_SIZE];
             List<Wire> built = new ArrayList<>();
@@ -687,7 +709,8 @@ public final class ClientRender {
                 CoreModelGraph.ConnectionEdge edge = wire.edge();
                 ResolvedWireEndpoints pts = wire.pts();
                 CoreModelNode fromNode = wire.from();
-                int n = Connections.path(pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX(), laneOf[w], path);
+                boolean rail = power.contains(edge);
+                int n = rail ? Connections.rail(pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX(), railTop.get(wire.source()), path) : Connections.path(pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX(), laneOf[w], path);
                 float[] box = new float[4], mid = new float[2];
                 Connections.bounds(path, n, 16.0f, box);
                 Connections.pointAt(path, n, 0.5f, mid);
@@ -696,14 +719,23 @@ public final class ClientRender {
                 boolean fluid = carried != null && carried.isFluid();
                 CompatPipes.Fit pipe = CompatPipes.fit(carried, wire.rate());
                 // With Pipes on, the pipe size the flow needs; else the flow against the biggest of its kind on the page.
-                float thickness = pipe != null ? 1.0f + 0.5f * pipe.step() : thicknessFor(wire.rate(), fluid ? maxFluid : maxItem);
+                // A power wire is as thick as its whole rail, so the rail reads as one bar.
+                float thickness = pipe != null ? 1.0f + 0.5f * pipe.step() : rail ? thicknessFor(railFlow.get(wire.source()), maxPower) : thicknessFor(wire.rate(), fluid ? maxFluid : maxItem);
                 // Under-supplied wires shade towards red.
-                int color = ClientGui.Colors.interpolateOklab(Theme.PROBLEM, fluid ? Theme.WIRE_FLUID : Theme.WIRE_ITEM, sat);
+                int color = ClientGui.Colors.interpolateOklab(Theme.PROBLEM, rail ? Theme.WIRE_POWER : fluid ? Theme.WIRE_FLUID : Theme.WIRE_ITEM, sat);
                 // Priority only means something where one output feeds several wires.
                 boolean showPriority = edge.priority() > 0 && wiresPerOutput.get(wire.source()) > 1;
                 String label = carried == null ? null : ClientGuiFormat.formatRate(wire.rate(), carried) + (pipe != null && pipe.count() > 1 ? " ×" + pipe.count() : "");
                 // With a priority badge at the midpoint, the rate sits just right of it.
                 float labelX = showPriority && label != null ? mid[0] + 9 + font.width(label) / 2.0f : mid[0];
+                if (rail) {
+                    // The rate sits left of the tap that comes down to the taker, near the taker when the tap is long.
+                    float tapX = path[2 * n - 4], railY = path[2 * n - 5], reach = pts.y2() - railY;
+                    mid[0] = tapX;
+                    mid[1] = Math.abs(reach) > 40 ? pts.y2() - Math.signum(reach) * 20 : railY + reach * 0.5f;
+                    labelX = label == null ? tapX : tapX - 5 - font.width(label) / 2.0f - (showPriority ? 9 : 0);
+                    if (or(railTaps.remove(wire.source()), 0) > 1) { railLabels.add(new RailLabel(path[2], railTop.get(wire.source()) - 12, ClientGuiFormat.formatRate(railFlow.get(wire.source()), carried))); }
+                }
                 // Pulse speed: a buffer's charge time (badge -1), or the source's speed with its batch size as the badge.
                 float fromEff = 1.0f, badgeCode = 1.0f;
                 if (fromNode.isJunctionBuffer()) {
@@ -765,6 +797,7 @@ public final class ClientRender {
                 graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, Theme.CANVAS);
                 graphics.drawString(font, w.label(), lx, ly, hovered ? Theme.TEXT : Theme.MUTED, false);
             }
+            for (RailLabel l : railLabels) { if (showRates) graphics.drawString(font, l.text(), Math.round(l.x() + 4), Math.round(l.y()), Theme.WIRE_POWER, false); }
             if (zoom < 0.28) return;
             for (Wire w : visible) {
                 if (w.showPriority() == Toggle.OFF) continue;
@@ -889,6 +922,16 @@ public final class ClientRender {
             return put(o, n, x2, y2) / 2;
         }
 
+        /** A power wire: out of the slot, up or down to the rail at railY, along it, and down beside the taker into its slot. Straight pieces in every Wire Style. */
+        static int rail(float x1, float y1, float x2, float y2, float d1, float d2, float railY, float[] o) {
+            int n = put(o, 0, x1, y1);
+            n = put(o, n, x1 + STUB * d1, y1);
+            n = put(o, n, x1 + STUB * d1, railY);
+            n = put(o, n, x2 + STUB * d2, railY);
+            n = put(o, n, x2 + STUB * d2, y2);
+            return put(o, n, x2, y2) / 2;
+        }
+
         private static boolean forward(float a, float b, float d1, float d2) { return d1 == -d2 && (b - a) * d1 >= 0; }
         /** Space between two wires from different outputs that run up or down side by side. */
         private static final float LANE_GAP = 6.0f;
@@ -897,7 +940,7 @@ public final class ClientRender {
          * For each wire, the x where it runs up or down, so wires from different outputs never share a line: halfway if that is free,
          * else the nearest free spot a few pixels to either side, within the straight stubs. NaN where there is no such run (curves, backwards wires).
          */
-        static float[] lanes(List<Wires.ResolvedWireEndpoints> ends, List<String> sources) {
+        static float[] lanes(List<Wires.ResolvedWireEndpoints> ends, List<String> sources, List<Toggle> onRail) {
             float[] lane = new float[ends.size()];
             Arrays.fill(lane, Float.NaN);
             if (CoreStorage.getInstance().getWireStyle() == CoreModelTypes.WireStyle.CURVED) return lane;
@@ -908,7 +951,7 @@ public final class ClientRender {
             for (int i : order) {
                 var e = ends.get(i);
                 float a = e.x1() + STUB * e.fromDirX(), b = e.x2() + STUB * e.toDirX();
-                if (!forward(a, b, e.fromDirX(), e.toDirX()) || Math.abs(e.y2() - e.y1()) < 0.5f) continue;
+                if (onRail.get(i) == Toggle.ON || !forward(a, b, e.fromDirX(), e.toDirX()) || Math.abs(e.y2() - e.y1()) < 0.5f) continue;
                 float m = (e.x1() + e.x2()) * 0.5f, lo = Math.min(a, b), hi = Math.max(a, b);
                 float yLo = Math.min(e.y1(), e.y2()) - 2, yHi = Math.max(e.y1(), e.y2()) + 2;
                 lane[i] = m;
