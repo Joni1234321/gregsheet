@@ -73,6 +73,13 @@ public final class ClientGuiPages {
         private int x, top, w, bottom;
         private double scrollY = 0;
         private double maxScrollY = 0;
+        /** The Archive sits at the bottom edge of the panel with its own scroll, up to a third of the panel high. */
+        private double archiveScrollY = 0;
+        /** One scrolling part of the list: the pages, or the Archive below them. */
+        private record Section(List<Row> rows, int top, int bottom, boolean archive) {
+            int scroll(Browser b) { return (int) (archive ? b.archiveScrollY : b.scrollY); }
+            int maxScroll() { return Math.max(0, rows.size() * ROW_H + (archive ? 0 : ROW_H) - (bottom - top)); }
+        }
         /** The row being renamed and its text box, else null. */
         private TreeItemRef renaming = null;
         private EditBox renameBox = null;
@@ -179,9 +186,24 @@ public final class ClientGuiPages {
         private static boolean hasModules(CoreStoragePages.Page page) { return pages().getPages().stream().anyMatch(p -> p.isModuleSubPage() && p.parentPageId.equals(page.id)); }
         /** Where a page row's fold arrow is drawn. */
         private int chevronX(Row row) { return x + 5 + row.depth() * INDENT; }
-        private Row rowAt(List<Row> rows, double mouseY) {
-            int i = (int) Math.floor((mouseY - listTop() + (int) scrollY) / ROW_H);
-            return i >= 0 && i < rows.size() ? rows.get(i) : null;
+        private static boolean inArchive(Row row) { return (row.node().folderPath + "/").startsWith(CoreStoragePages.ARCHIVE + "/"); }
+        /** The pages on top, and the Archive pinned to the bottom edge when there is one. */
+        private List<Section> sections() {
+            List<Row> rows = visibleRows();
+            List<Row> archive = rows.stream().filter(Browser::inArchive).toList();
+            if (archive.isEmpty()) return List.of(new Section(rows, listTop(), bottom, false));
+            int split = bottom - Math.min(archive.size() * ROW_H, Math.max(ROW_H, (bottom - listTop()) / 3));
+            return List.of(new Section(rows.stream().filter(r -> !inArchive(r)).toList(), listTop(), split - 1, false), new Section(archive, split, bottom, true));
+        }
+        private Section sectionAt(double mouseY) {
+            for (Section s : sections()) { if (mouseY >= s.top() && mouseY < s.bottom()) return s; }
+            return null;
+        }
+        private Row rowAt(double mouseY) {
+            Section s = sectionAt(mouseY);
+            if (s == null) return null;
+            int i = (int) Math.floor((mouseY - s.top() + s.scroll(this)) / ROW_H);
+            return i >= 0 && i < s.rows().size() ? s.rows().get(i) : null;
         }
         private boolean isSelected(TreeItemRef ref) { return (ref.isFolder() ? selectedFolderPaths : selectedPageIds).contains(ref.idOrPath()); }
         private int selectedCount() { return selectedFolderPaths.size() + selectedPageIds.size(); }
@@ -207,8 +229,12 @@ public final class ClientGuiPages {
         /** Selects a row and scrolls it into view. */
         private void reveal(TreeItemRef ref) {
             selectOnly(ref);
-            int y = visibleRows().stream().map(Row::ref).toList().indexOf(ref) * ROW_H;
-            scrollY = Math.max(y + ROW_H - (bottom - listTop()), Math.min(scrollY, y));
+            for (Section s : sections()) {
+                int y = s.rows().stream().map(Row::ref).toList().indexOf(ref) * ROW_H;
+                if (y < 0) continue;
+                double scroll = Math.max(y + ROW_H - (s.bottom() - s.top()), Math.min(s.scroll(this), y));
+                if (s.archive()) archiveScrollY = scroll; else scrollY = scroll;
+            }
         }
         /** The folder a new or dropped page goes in when it lands on this row. */
         private static String folderOf(Row row) { return row == null ? "" : row.node().folderPath; }
@@ -285,33 +311,37 @@ public final class ClientGuiPages {
             }
         }
         private void renderTree(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTicks) {
-            int listTop = listTop();
-            List<Row> rows = visibleRows();
-            maxScrollY = Math.max(0, rows.size() * ROW_H + ROW_H - (bottom - listTop));
-            scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
-            if (rows.isEmpty()) {
-                graphics.drawString(font, text("gui.gtcalcboard.none"), x + 10, listTop + 4, ClientGui.Theme.FAINT, false);
+            List<Section> sections = sections();
+            if (sections.stream().allMatch(sec -> sec.rows().isEmpty())) {
+                graphics.drawString(font, text("gui.gtcalcboard.none"), x + 10, listTop() + 4, ClientGui.Theme.FAINT, false);
                 return;
             }
             CoreStoragePages.Page active = pages().getActivePage();
-            Row under = inList(mouseX, mouseY) ? rowAt(rows, mouseY) : null;
+            Row under = inList(mouseX, mouseY) ? rowAt(mouseY) : null;
             String dropFolder = isDragging && inList(mouseX, mouseY) ? folderOf(under) : null;
-            ClientGui.Scissor.enableScissor(graphics, x, listTop, x + w, bottom);
-            if ("".equals(dropFolder)) graphics.fill(x, listTop, x + w, bottom, ClientGui.Theme.ROW_HOVER);
-            for (int i = (int) scrollY / ROW_H; i < rows.size(); i++) {
-                int y = listTop - (int) scrollY + i * ROW_H;
-                if (y > bottom) break;
-                Row row = rows.get(i);
-                boolean drop = dropFolder != null && !dropFolder.isEmpty() && (row.node().folderPath + "/").startsWith(dropFolder + "/");
-                renderRow(graphics, font, row, y, row.page() != null && row.page() == active, drop, dragging == null && row == under, mouseX, mouseY, partialTicks);
+            for (Section sec : sections) {
+                if (sec.archive()) graphics.fill(x, sec.top() - 1, x + w, sec.top(), ClientGui.Theme.LINE);
+                int max = sec.maxScroll();
+                if (sec.archive()) archiveScrollY = Math.max(0, Math.min(max, archiveScrollY)); else maxScrollY = max;
+                if (!sec.archive()) scrollY = Math.max(0, Math.min(max, scrollY));
+                int scroll = sec.scroll(this);
+                ClientGui.Scissor.enableScissor(graphics, x, sec.top(), x + w, sec.bottom());
+                if ("".equals(dropFolder) && !sec.archive()) graphics.fill(x, sec.top(), x + w, sec.bottom(), ClientGui.Theme.ROW_HOVER);
+                for (int i = scroll / ROW_H; i < sec.rows().size(); i++) {
+                    int y = sec.top() - scroll + i * ROW_H;
+                    if (y > sec.bottom()) break;
+                    Row row = sec.rows().get(i);
+                    boolean drop = dropFolder != null && !dropFolder.isEmpty() && (row.node().folderPath + "/").startsWith(dropFolder + "/");
+                    renderRow(graphics, font, row, y, row.page() != null && row.page() == active, drop, dragging == null && row == under, mouseX, mouseY, partialTicks);
+                }
+                if (max > 0) {
+                    int view = sec.bottom() - sec.top();
+                    int barH = Math.max(14, (int) ((long) view * view / (view + max)));
+                    int barY = sec.top() + (int) ((long) (view - barH) * scroll / max);
+                    graphics.fill(x + w - 3, barY, x + w - 1, barY + barH, ClientGui.Theme.HOVER_LINE);
+                }
+                graphics.disableScissor();
             }
-            if (maxScrollY > 0) {
-                int view = bottom - listTop;
-                int barH = Math.max(14, (int) (view * view / (view + maxScrollY)));
-                int barY = listTop + (int) ((view - barH) * scrollY / maxScrollY);
-                graphics.fill(x + w - 3, barY, x + w - 1, barY + barH, ClientGui.Theme.HOVER_LINE);
-            }
-            graphics.disableScissor();
         }
         private void renderRow(GuiGraphics graphics, Font font, Row row, int y, boolean active, boolean drop, boolean hover, int mouseX, int mouseY, float partialTicks) {
             TreeItemRef ref = row.ref();
@@ -504,7 +534,7 @@ public final class ClientGuiPages {
                 else searchBox.mouseClicked(mouseX, mouseY, button);
                 searchBox.setFocused(true);
             } else if (listFocused) {
-                Row row = rowAt(visibleRows(), mouseY);
+                Row row = rowAt(mouseY);
                 if (row != null) { clickRow(row, mouseX, mouseY, button); } else {
                     selectedFolderPaths.clear();
                     selectedPageIds.clear();
@@ -554,7 +584,7 @@ public final class ClientGuiPages {
                 selectOnly(dragging);
                 if (dragging.isFolder()) flip(collapsedFolders, dragging.idOrPath());
             } else if (inList(mouseX, mouseY)) {
-                String target = folderOf(rowAt(visibleRows(), mouseY));
+                String target = folderOf(rowAt(mouseY));
                 if (!isSelected(dragging)) selectOnly(dragging);
                 for (String f : selectedFolderPaths) if (!f.equals(CoreStoragePages.ARCHIVE)) pages().moveFolder(f, target);
                 // Pages can't go to the top level, and dropped into the Archive their tabs close.
@@ -573,7 +603,9 @@ public final class ClientGuiPages {
                 click();
                 return;
             }
-            scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 2 * ROW_H));
+            Section sec = sectionAt(mouseY);
+            if (sec != null && sec.archive()) archiveScrollY = Math.max(0, Math.min(sec.maxScroll(), archiveScrollY - delta * 2 * ROW_H));
+            else scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 2 * ROW_H));
         }
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
