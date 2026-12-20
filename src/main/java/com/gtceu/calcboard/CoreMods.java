@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -13,12 +14,12 @@ public class CoreMods {
     private static final List<Adapter> ADAPTERS = new CopyOnWriteArrayList<>();
     private static final Map<String, Adapter> ADAPTER_MAP = new ConcurrentHashMap<>();
     private static Adapter fallbackAdapter = new DefaultFallbackAdapter();
-    private static boolean initialized = false;
+    private static Toggle initialized = Toggle.OFF;
     static { init(); }
 
     public static synchronized void init() {
-        if (initialized) return;
-        initialized = true;
+        if (initialized == Toggle.ON) return;
+        initialized = Toggle.ON;
         register(fallbackAdapter);
         try { Class.forName("com.gtceu.calcboard.Compat").getMethod("registerBuiltinAdapters").invoke(null); } catch (Throwable ignored) {}
         // Adapters from other mods and KubeJS
@@ -406,12 +407,12 @@ public class CoreMods {
     public static final class ViewerBridges {
         private static final List<ViewerBridge> BRIDGES = new CopyOnWriteArrayList<>();
         private static final Map<String, ViewerBridge> BRIDGE_MAP = new ConcurrentHashMap<>();
-        private static boolean initialized = false;
+        private static Toggle initialized = Toggle.OFF;
         private ViewerBridges() {}
 
         public static synchronized void init() {
-            if (initialized) return;
-            initialized = true;
+            if (initialized == Toggle.ON) return;
+            initialized = Toggle.ON;
             for (String name : new String[] {"com.gtceu.calcboard.ViewerEmiBridge", "com.gtceu.calcboard.ViewerJeiBridge"}) {
                 try { if (Class.forName(name).getMethod("getInstance").invoke(null) instanceof ViewerBridge bridge) register(bridge); } catch (Throwable ignored) {} // that viewer is not installed
             }

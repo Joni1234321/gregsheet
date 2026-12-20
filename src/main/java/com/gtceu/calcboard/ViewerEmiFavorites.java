@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.*;
 import dev.emi.emi.api.stack.*;
@@ -38,7 +39,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private EmiRecipe draggingFlyoutRecipe = null;
     private double dragStartX = 0;
     private double dragStartY = 0;
-    private boolean isDragging = false;
+    private Toggle isDragging = Toggle.OFF;
     private EmiFavorite hoveredFavorite = null;
     private int hoveredFavRowY = 0;
     private EmiRecipe activePreviewRecipe = null;
@@ -68,18 +69,18 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
 
     @Override public void onHidden() {
         closeFlyout();
-        scroll.dragging = false;
-        subScroll.dragging = false;
+        scroll.dragging = Toggle.OFF;
+        subScroll.dragging = Toggle.OFF;
         draggingFavorite = null;
         draggingFlyoutRecipe = null;
-        isDragging = false;
+        isDragging = Toggle.OFF;
     }
 
     private void closeFlyout() {
         activeFlyoutFavorite = null;
         activeFlyoutRecipes = Collections.emptyList();
         subScroll.y = 0;
-        subScroll.dragging = false;
+        subScroll.dragging = Toggle.OFF;
         activePreviewRecipe = null;
         hoveredFavorite = null;
     }
@@ -271,21 +272,21 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         draggingFlyoutRecipe = recipe;
         dragStartX = mouseX;
         dragStartY = mouseY;
-        isDragging = false;
+        isDragging = Toggle.OFF;
     }
 
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (button != 0) return false;
-        if (scroll.dragging) {
+        if (scroll.dragging == Toggle.ON) {
             scroll.drag(mouseY, listY(), listH(), getFavorites().size() * ROW_HEIGHT);
             return true;
         }
-        if (subScroll.dragging) {
+        if (subScroll.dragging == Toggle.ON) {
             if (activeFlyoutFavorite != null) subScroll.drag(mouseY, dockY() + HEADER_HEIGHT + 2, subListH(), activeFlyoutRecipes.size() * SUB_ROW_HEIGHT);
             return true;
         }
         if (draggingFavorite != null || draggingFlyoutRecipe != null) {
-            if (!isDragging && Math.hypot(mouseX - dragStartX, mouseY - dragStartY) > 5) isDragging = true;
+            if (isDragging == Toggle.OFF && Math.hypot(mouseX - dragStartX, mouseY - dragStartY) > 5) isDragging = Toggle.ON;
             return true;
         }
         return false;
@@ -293,15 +294,15 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
 
     /** Drop moves a dragged row; a click adds the recipe at screen centre, or opens a stack's flyout. */
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0 && (scroll.dragging || subScroll.dragging)) {
-            scroll.dragging = false;
-            subScroll.dragging = false;
+        if (button == 0 && (scroll.dragging == Toggle.ON || subScroll.dragging == Toggle.ON)) {
+            scroll.dragging = Toggle.OFF;
+            subScroll.dragging = Toggle.OFF;
             return true;
         }
         if (draggingFavorite == null && draggingFlyoutRecipe == null) return false;
-        double[] pos = isDragging ? new double[]{screen.toCanvasX(mouseX), screen.toCanvasY(mouseY)} : screen.getScreenCenterCanvasPosition();
+        double[] pos = isDragging == Toggle.ON ? new double[]{screen.toCanvasX(mouseX), screen.toCanvasY(mouseY)} : screen.getScreenCenterCanvasPosition();
         if (draggingFlyoutRecipe != null) { ViewerEmi.FavoritesSpawner.spawnRecipeNode(screen, draggingFlyoutRecipe, pos[0], pos[1]); }
-        else if (isDragging || draggingFavorite.getRecipe() != null) { ViewerEmi.FavoritesSpawner.spawnFavoriteNode(screen, draggingFavorite, pos[0], pos[1]); }
+        else if (isDragging == Toggle.ON || draggingFavorite.getRecipe() != null) { ViewerEmi.FavoritesSpawner.spawnFavoriteNode(screen, draggingFavorite, pos[0], pos[1]); }
         else {
             activeFlyoutFavorite = draggingFavorite;
             activeFlyoutRecipes = findRecipesForFavorite(draggingFavorite);
@@ -309,7 +310,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         draggingFlyoutRecipe = null;
         draggingFavorite = null;
-        isDragging = false;
+        isDragging = Toggle.OFF;
         return true;
     }
 
@@ -348,7 +349,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         int right = activeFlyoutFavorite != null ? subX + SUB_WIDTH : dockW;
         boolean mouseInDockArea = mouseX >= 0 && mouseX <= right && mouseY >= dockY && mouseY <= screen.dock.bottom();
         boolean mouseInBridge = activeFlyoutFavorite != null && previewBounds != null && mouseX >= subX + SUB_WIDTH && mouseX <= previewBounds[0] && mouseY >= Math.min(dockY, previewBounds[1]) && mouseY <= Math.max(dockY + subH(), previewBounds[1] + previewBounds[3]);
-        if (!scroll.dragging && !subScroll.dragging && !isDragging && !mouseInDockArea && !mouseInPreview && !mouseInBridge) { closeFlyout(); }
+        if (scroll.dragging == Toggle.OFF && subScroll.dragging == Toggle.OFF && isDragging == Toggle.OFF && !mouseInDockArea && !mouseInPreview && !mouseInBridge) { closeFlyout(); }
         if (favorites.isEmpty()) {
             if (loading) { drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.syncing"), listY + 16, ClientGui.Theme.MUTED); }
             else {
@@ -358,7 +359,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         else { renderFavoritesList(graphics, font, favorites, listY, listH, mouseInPreview, mouseX, mouseY); }
         if (activeFlyoutFavorite != null && !activeFlyoutRecipes.isEmpty()) { renderFlyout(graphics, font, subX, dockY, subH(), mouseX, mouseY); }
-        if (isDragging && (draggingFavorite != null || draggingFlyoutRecipe != null)) {
+        if (isDragging == Toggle.ON && (draggingFavorite != null || draggingFlyoutRecipe != null)) {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
             if (draggingFlyoutRecipe != null) renderRecipeIcon(graphics, draggingFlyoutRecipe, mouseX - 8, mouseY - 8, null);
@@ -379,7 +380,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         int dockW = dockW();
         int totalH = favorites.size() * ROW_HEIGHT;
         scroll.fit(totalH, listH);
-        boolean barDragging = scroll.dragging || subScroll.dragging;
+        boolean barDragging = scroll.dragging == Toggle.ON || subScroll.dragging == Toggle.ON;
         ClientGui.Scissor.enableScissor(graphics, 0, listY, dockW, listY + listH);
         for (int i = 0; i < favorites.size(); i++) {
             EmiFavorite fav = favorites.get(i);
@@ -430,7 +431,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         int listH = subH - HEADER_HEIGHT - 4;
         int totalH = activeFlyoutRecipes.size() * SUB_ROW_HEIGHT;
         subScroll.fit(totalH, listH);
-        boolean barDragging = scroll.dragging || subScroll.dragging;
+        boolean barDragging = scroll.dragging == Toggle.ON || subScroll.dragging == Toggle.ON;
         ClientGui.Scissor.enableScissor(graphics, subX, listY, subX + subW, listY + listH);
         ResourceLocation preferredWs = null;
         if (!activeFlyoutFavorite.getEmiStacks().isEmpty() && activeFlyoutFavorite.getEmiStacks().get(0).getItemStack() != null) { preferredWs = ForgeRegistries.ITEMS.getKey(activeFlyoutFavorite.getEmiStacks().get(0).getItemStack().getItem()); }
@@ -466,7 +467,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     }
 
     @Override public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        if (isDragging) return false;
+        if (isDragging == Toggle.ON) return false;
         int screenW = screen.width;
         int screenH = screen.height;
         boolean onFlyout = activeFlyoutFavorite != null && mouseX >= subX() && mouseX <= subX() + SUB_WIDTH && mouseY >= dockY() && mouseY <= dockY() + subH();
@@ -545,7 +546,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private static final class Scroll {
         double y;
         double max;
-        boolean dragging;
+        Toggle dragging = Toggle.OFF;
         private double grabOffset;
 
         void fit(int contentH, int viewH) {
@@ -567,7 +568,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                 y = clamp((mouseY - listY - thumbH / 2.0) / Math.max(1.0, listH - thumbH) * max);
                 grabOffset = thumbH / 2.0;
             }
-            dragging = true;
+            dragging = Toggle.ON;
             return true;
         }
 
@@ -582,7 +583,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             int thumbY = thumbY(listY, listH, thumbH);
             int trackX = right - SCROLLBAR_TRACK_WIDTH - 1;
             graphics.fill(trackX, listY, trackX + SCROLLBAR_TRACK_WIDTH, listY + listH, ClientGui.Theme.BAR);
-            graphics.fill(trackX, thumbY, trackX + SCROLLBAR_TRACK_WIDTH, thumbY + thumbH, (dragging || hover) ? ClientGui.Theme.TEXT : ClientGui.Theme.HOVER_LINE);
+            graphics.fill(trackX, thumbY, trackX + SCROLLBAR_TRACK_WIDTH, thumbY + thumbH, (dragging == Toggle.ON || hover) ? ClientGui.Theme.TEXT : ClientGui.Theme.HOVER_LINE);
         }
     }
 }

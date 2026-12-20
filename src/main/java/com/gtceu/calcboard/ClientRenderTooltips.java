@@ -245,17 +245,17 @@ public final class ClientRenderTooltips {
         /** Formats a slot's rates: short, or short with the exact rate after it while Shift is held. */
         private static final class Rates {
             final CoreModelRecipe.Stack stack;
-            final boolean showExact = Screen.hasShiftDown();
+            final Toggle showExact = Screen.hasShiftDown() ? Toggle.ON : Toggle.OFF;
             /** Some rate was shortened, so holding Shift shows more. */
-            boolean shortened;
+            Toggle shortened = Toggle.OFF;
             Rates(CoreModelRecipe.Stack stack) { this.stack = stack; }
 
             String of(double rate) {
                 String compact = ClientGuiFormat.formatRate(rate, stack);
                 String exact = ClientGuiFormat.formatExactRate(rate, stack);
                 if (compact.equals(exact)) return compact;
-                shortened = true;
-                return showExact ? compact + " (" + exact + ")" : compact;
+                shortened = Toggle.ON;
+                return showExact == Toggle.ON ? compact + " (" + exact + ")" : compact;
             }
         }
 
@@ -290,7 +290,7 @@ public final class ClientRenderTooltips {
             }
             if (side == Side.INPUT && stack.hasAlternatives()) { tip.keys(tr("gui.gtcalcboard.tooltip.scroll_cycle"), tr("gui.gtcalcboard.tooltip.tag_alts", String.valueOf(stack.alternatives.indexOf(stack.id) + 1), String.valueOf(stack.alternatives.size()))); }
             // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
-            if (!rates.showExact) { return show(graphics, font, screen, tip.keys("Shift", tr("gui.gtcalcboard.tooltip.shift_more")), mouseX, mouseY); }
+            if (rates.showExact == Toggle.OFF) { return show(graphics, font, screen, tip.keys("Shift", tr("gui.gtcalcboard.tooltip.shift_more")), mouseX, mouseY); }
             tip.keys("Drag", tr("gui.gtcalcboard.tooltip.drag_connect"));
             tip.keys("Shift+Drag", tr("gui.gtcalcboard.tooltip.shift_auto_ratio"));
             if (side == Side.OUTPUT) tip.keys("Ctrl+Click", tr("gui.gtcalcboard.tooltip.port_target_rate"));

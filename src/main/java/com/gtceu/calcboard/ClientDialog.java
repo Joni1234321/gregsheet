@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.*;
@@ -530,7 +531,7 @@ public class ClientDialog {
         protected final ClientGuiScreen parent;
         protected final Kit kit = new Kit();
         private final Menu menu = new Menu();
-        protected boolean visible;
+        protected Toggle visible = Toggle.OFF;
         protected int w, h;
 
         protected Popup(ClientGuiScreen parent, int w, int h) {
@@ -548,16 +549,16 @@ public class ClientDialog {
             h = Math.min(maxH, parent.height - 16);
         }
 
-        @Override public boolean isVisible() { return visible; }
+        @Override public boolean isVisible() { return visible == Toggle.ON; }
 
         @Override public void close() {
-            visible = false;
-            menu.open = false;
+            visible = Toggle.OFF;
+            menu.open = Toggle.OFF;
         }
 
         @Override public void renderModal(ModalContext context) {
-            if (!visible) return;
-            boolean busy = menu.open;
+            if (visible == Toggle.OFF) return;
+            boolean busy = menu.open == Toggle.ON;
             draw(kit.begin(context.graphics(), busy ? OFF_SCREEN : context.mouseX(), busy ? OFF_SCREEN : context.mouseY()), x(), y());
             if (kit.tooltip != null) ClientRenderTooltips.Board.renderComponentTooltip(kit.g, kit.font, kit.tooltip, kit.mouseX, kit.mouseY);
             menu.render(kit.g, kit.font, context.mouseX(), context.mouseY());
@@ -584,10 +585,10 @@ public class ClientDialog {
         protected void enter() {}
         @Override public GuiEventListener getFocusedWidget() { return kit.focused(); }
         /** Clicks go to the menu or the parts drawn; any click inside the pop-up is swallowed. */
-        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h)); }
+        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible == Toggle.ON && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h)); }
 
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!menu.open) kit.scroll(mouseX, mouseY, delta);
+            if (menu.open == Toggle.OFF) kit.scroll(mouseX, mouseY, delta);
             return true;
         }
 
@@ -596,7 +597,7 @@ public class ClientDialog {
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                if (menu.open) menu.open = false;
+                if (menu.open == Toggle.ON) menu.open = Toggle.OFF;
                 else close();
             }
             else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { enter(); }
@@ -619,7 +620,7 @@ public class ClientDialog {
             this.button = button;
             this.action = action;
             fitSize(320, 115);
-            visible = true;
+            visible = Toggle.ON;
         }
 
         @Override protected void enter() {
@@ -649,11 +650,11 @@ public class ClientDialog {
         private record Item(String label, boolean danger, Runnable action) {}
         private final List<Item> items = new ArrayList<>();
         private int x, y, w;
-        boolean open;
+        Toggle open = Toggle.OFF;
 
         Menu clear() {
             items.clear();
-            open = false;
+            open = Toggle.OFF;
             return this;
         }
 
@@ -673,7 +674,7 @@ public class ClientDialog {
             for (Item it : items) w = Math.max(w, font.width(it.label()) + 16);
             x = Math.max(left, Math.min((int) mouseX, right - w));
             y = Math.min((int) mouseY, bottom - height());
-            open = !items.isEmpty();
+            open = !items.isEmpty() ? Toggle.ON : Toggle.OFF;
         }
 
         private int height() { return items.size() * ROW_H + 4; }
@@ -685,7 +686,7 @@ public class ClientDialog {
         }
 
         void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (!open) return;
+            if (open == Toggle.OFF) return;
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 420.0f);
             graphics.fill(x, y, x + w, y + height(), Theme.PANEL);
@@ -703,9 +704,9 @@ public class ClientDialog {
 
         /** While open it takes every click: a row runs, anything else just closes the menu. */
         boolean mouseClicked(double mouseX, double mouseY) {
-            if (!open) return false;
+            if (open == Toggle.OFF) return false;
             int row = rowAt(mouseX, mouseY);
-            open = false;
+            open = Toggle.OFF;
             if (row >= 0) {
                 clickSound(1.0F);
                 items.get(row).action().run();

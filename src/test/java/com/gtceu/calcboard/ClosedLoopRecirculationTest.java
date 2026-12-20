@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreSolver.Wiring;
 
@@ -33,7 +34,7 @@ public class ClosedLoopRecirculationTest {
 
         // 3. Cracker: Consumes Slurry 40 mB/s and Steam 4 mB/s, Produces Cracked Slurry 40 mB/s (1 sec recipe)
         CoreModelNode cracker = CoreModelNode.create("Cracker", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        cracker.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:lv_energy_hatch", "LV Energy Hatch", "", ResourceLocation.tryParse("gtceu:lv_energy_hatch"), CoreModelTypes.Voltage.LV, 1, false, false, false));
+        cracker.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:lv_energy_hatch", "LV Energy Hatch", "", ResourceLocation.tryParse("gtceu:lv_energy_hatch"), CoreModelTypes.Voltage.LV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         cracker.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
         cracker.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 4.0, 1.0));
         cracker.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:cracked_slurry"), "Cracked Slurry", 40.0, 1.0));

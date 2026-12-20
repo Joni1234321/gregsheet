@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -23,7 +24,7 @@ public class ClientSearchFilter {
     private static final Component[] PRESETS = {Component.translatable("gui.gtcalcboard.filter.all"), Component.translatable("gui.gtcalcboard.filter.none"), Component.translatable("gui.gtcalcboard.filter.defaults")};
     private static final int ROW_HEIGHT = 18;
     public static Map<String, ClientSearch.CategoryInfo> LAST_DISCOVERED = null;
-    public boolean visible = false;
+    public Toggle visible = Toggle.OFF;
     public final EditBox searchBox;
     private final ClientDialog.Kit kit = new ClientDialog.Kit();
     private final List<CategoryEntry> allCategories = new ArrayList<>();
@@ -40,9 +41,9 @@ public class ClientSearchFilter {
         searchBox.setHint(Component.translatable("gui.gtcalcboard.filter.search_hint"));
     }
 
-    public void setVisible(boolean visible) {
+    public void setVisible(Toggle visible) {
         this.visible = visible;
-        if (visible) {
+        if (visible == Toggle.ON) {
             scrollOffset = 0;
             searchBox.setValue("");
             searchBox.setFocused(true);
@@ -89,7 +90,7 @@ public class ClientSearchFilter {
     private int visibleRows(Layout l) { return Math.max(1, l.listH() / ROW_HEIGHT); }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, int screenW, int screenH) {
-        if (!visible) return;
+        if (visible == Toggle.OFF) return;
         ClientDialog.Kit k = kit.begin(graphics, mouseX, mouseY);
         Font font = k.font;
         Layout l = layout(font, screenW, screenH);
@@ -138,7 +139,7 @@ public class ClientSearchFilter {
             graphics.fill(barX, listY + 2, barX + 3, listY + 2 + trackH, Theme.LINE);
             graphics.fill(barX, barY, barX + 3, barY + barH, Theme.HOVER_LINE);
         }
-        boolean incUnsupp = config.includeUnsupported;
+        boolean incUnsupp = config.includeUnsupported == Toggle.ON;
         boolean unsuppHover = k.checkbox(Component.translatable("gui.gtcalcboard.filter.include_unsupported").getString(),
                 listX, l.unsuppY(), listW, 14, incUnsupp, () -> {
                     config.setIncludeUnsupported(!incUnsupp);
@@ -162,14 +163,14 @@ public class ClientSearchFilter {
     private void changed() { if (onFilterChanged != null) onFilterChanged.run(); }
 
     private boolean close() {
-        setVisible(false);
+        setVisible(Toggle.OFF);
         changed();
         return true;
     }
 
     /** Left clicks go to the parts drawn; a click outside closes. The category search box keeps the typing focus. */
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenW, int screenH) {
-        if (!visible) return false;
+        if (visible == Toggle.OFF) return false;
         Layout l = layout(Minecraft.getInstance().font, screenW, screenH);
         if (!in(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) return close();
         if (button == 0 && kit.click(mouseX, mouseY)) return true;
@@ -179,7 +180,7 @@ public class ClientSearchFilter {
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenW, int screenH) {
-        if (!visible) return false;
+        if (visible == Toggle.OFF) return false;
         Layout l = layout(Minecraft.getInstance().font, screenW, screenH);
         if (in(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) {
             int maxScroll = Math.max(0, filteredCategories.size() - visibleRows(l));
@@ -189,13 +190,13 @@ public class ClientSearchFilter {
     }
 
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!visible) return false;
+        if (visible == Toggle.OFF) return false;
         if (keyCode == 256) return close(); // Escape
         searchBox.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
 
-    public boolean charTyped(char codePoint, int modifiers) { return visible && searchBox.charTyped(codePoint, modifiers); }
+    public boolean charTyped(char codePoint, int modifiers) { return visible == Toggle.ON && searchBox.charTyped(codePoint, modifiers); }
 
     /** Which recipe categories are hidden, saved to a JSON file in the config folder. */
     public static class Config {
@@ -204,13 +205,13 @@ public class ClientSearchFilter {
         private static final Config INSTANCE = new Config();
         private final Set<String> excludedCategories = new HashSet<>(DEFAULT_EXCLUSIONS);
         private final List<Runnable> changeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-        public boolean includeUnsupported = false;
-        private boolean initialized = false;
+        public Toggle includeUnsupported = Toggle.OFF;
+        private Toggle initialized = Toggle.OFF;
 
         public static Config getInstance() {
-            if (!INSTANCE.initialized) {
+            if (INSTANCE.initialized == Toggle.OFF) {
                 INSTANCE.load();
-                INSTANCE.initialized = true;
+                INSTANCE.initialized = Toggle.ON;
             }
             return INSTANCE;
         }
@@ -225,7 +226,7 @@ public class ClientSearchFilter {
         }
 
         void setIncludeUnsupported(boolean include) {
-            includeUnsupported = include;
+            includeUnsupported = include ? Toggle.ON : Toggle.OFF;
             changed();
         }
 
@@ -261,7 +262,7 @@ public class ClientSearchFilter {
         void resetDefaults() {
             excludedCategories.clear();
             excludedCategories.addAll(DEFAULT_EXCLUSIONS);
-            includeUnsupported = false;
+            includeUnsupported = Toggle.OFF;
             changed();
         }
 
@@ -297,7 +298,7 @@ public class ClientSearchFilter {
                     ConfigData data = GSON.fromJson(element, ConfigData.class);
                     if (data != null) {
                         loaded = data.excludedCategories;
-                        if (data.includeUnsupported != null) includeUnsupported = data.includeUnsupported;
+                        if (data.includeUnsupported != null) includeUnsupported = data.includeUnsupported ? Toggle.ON : Toggle.OFF;
                     }
                 } else if (element.isJsonArray()) {
                     loaded = GSON.fromJson(element, new TypeToken<Set<String>>() {}.getType());
@@ -317,7 +318,7 @@ public class ClientSearchFilter {
                 try (FileWriter writer = new FileWriter(file)) {
                     ConfigData data = new ConfigData();
                     data.excludedCategories = new HashSet<>(excludedCategories);
-                    data.includeUnsupported = includeUnsupported;
+                    data.includeUnsupported = includeUnsupported == Toggle.ON;
                     GSON.toJson(data, writer);
                 }
             } catch (Throwable t) { t.printStackTrace(); }

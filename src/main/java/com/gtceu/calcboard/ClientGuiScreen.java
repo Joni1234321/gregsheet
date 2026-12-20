@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -47,15 +48,15 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public CoreSolverSummary.Balance cachedSummary = null;
     private CoreSolverSummary.Balance cachedSelectionSummary = null;
     private Set<String> lastSelectedNodeIds = Collections.emptySet();
-    private boolean summaryDirty = true;
+    private Toggle summaryDirty = Toggle.ON;
     public double lastMouseX, lastMouseY;
     private int nudgeScanTicks = 0;
-    private boolean pngCaptureRequested;
+    private Toggle pngCaptureRequested = Toggle.OFF;
     private double wasdVelX = 0.0;
     private double wasdVelY = 0.0;
     private long lastFrameTimeNano = 0;
     public Screen previousScreen;
-    private boolean returningToPreviousScreen = false;
+    private Toggle returningToPreviousScreen = Toggle.OFF;
 
     public ClientGuiScreen(Screen previousScreen) {
         super(new ViewerEmiMenu(0, Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getInventory() : null), Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getInventory() : new Inventory(null), Component.translatable("gui.gtcalcboard.title"));
@@ -130,10 +131,10 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         ClientWebIcons.Prewarmer.INSTANCE.enqueue(getGraph());
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null);
         CoreStorage storage = CoreStorage.getInstance();
-        dock.setFolded(storage.isSummaryOverlayCollapsed() || this.width < 640);
+        dock.setFolded(storage.isSummaryOverlayCollapsed() || this.width < 640 ? Toggle.ON : Toggle.OFF);
         if (!storage.hasSeenWelcomePrompt() && getGraph().getNodes().isEmpty()) {
             dialogManager.welcomeDialog.show();
-            dock.setFolded(true);
+            dock.setFolded(Toggle.ON);
             storage.setHasSeenWelcomePrompt(true);
             storage.saveToFile(storage.getDefaultSaveFile());
         }
@@ -144,7 +145,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
 
     @Override public void removed() {
         dialogManager.destroy();
-        if (!this.returningToPreviousScreen) { super.removed(); }
+        if (this.returningToPreviousScreen == Toggle.OFF) { super.removed(); }
     }
 
     public void clearForeignWidgets() { this.clearWidgets(); }
@@ -165,7 +166,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     public void markSummaryDirty() {
-        this.summaryDirty = true;
+        this.summaryDirty = Toggle.ON;
         if (getGraph() != null) { getGraph().invalidatePortStatsCache(); }
         wireRenderer.markDirty();
         dialogManager.markDirty();
@@ -204,8 +205,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         this.lastMouseY = localMouseY;
         if (showDebug) profiler.startSection("Summary Solver");
         updateGraphSummaryIfDirty();
-        if (pngCaptureRequested) {
-            pngCaptureRequested = false;
+        if (pngCaptureRequested == Toggle.ON) {
+            pngCaptureRequested = Toggle.OFF;
             graphics.flush();
             ClientGui.PngExporter.capture(this);
         }
@@ -241,7 +242,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, dialogManager.isAnyModalOpen(), favoritesDockWidget);
         if (dialogManager.isAnyModalOpen()) return;
         clearDepth(graphics);
-        if (!dock.renderTooltips(graphics, font, mouseX, mouseY) && !toolbarWidget.menuOpen) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY); }
+        if (!dock.renderTooltips(graphics, font, mouseX, mouseY) && toolbarWidget.menuOpen == Toggle.OFF) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY); }
         toolbarWidget.renderTooltips(graphics, font, mouseX, mouseY);
         statusBar.renderTooltips(graphics, font, mouseX, mouseY);
         pageTabBar.renderTooltips(graphics, font, mouseX, mouseY);
@@ -268,12 +269,12 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     public void updateGraphSummaryIfDirty() {
-        if (summaryDirty || cachedSummary == null) {
+        if (summaryDirty == Toggle.ON || cachedSummary == null) {
             getGraph().cleanupInvalidConnections();
             var pages = CoreStorage.getInstance().pageManager.getPages();
             if (pages != null && !pages.isEmpty()) { CoreSolverWorkspace.coordinate(pages); }
             cachedSummary = CoreSolverSummary.computeSummary(getGraph());
-            summaryDirty = false;
+            summaryDirty = Toggle.OFF;
             ClientTutorial.Nudges.INSTANCE.checkTriggers(CoreStorage.getInstance().pageManager.getActivePage());
         }
     }
@@ -452,8 +453,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             return;
         }
         var daemon = ClientWeb.INSTANCE;
-        if (!daemon.running) { daemon.start(); }
-        if (!daemon.running) {
+        if (daemon.running == Toggle.OFF) { daemon.start(); }
+        if (daemon.running == Toggle.OFF) {
             ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.bind_failed"));
             return;
         }
@@ -465,13 +466,13 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.web.opened", url));
     }
 
-    public void requestPngCapture() { pngCaptureRequested = true; }
+    public void requestPngCapture() { pngCaptureRequested = Toggle.ON; }
     public Font getMinecraftFont() { return this.font; }
 
     public CoreSolverSummary.Balance getActiveSummary() {
         Set<String> selected = selectionModel.selectedNodeIds;
         if (selected.isEmpty()) { return cachedSummary; }
-        if (cachedSelectionSummary == null || summaryDirty || !selected.equals(lastSelectedNodeIds)) {
+        if (cachedSelectionSummary == null || summaryDirty == Toggle.ON || !selected.equals(lastSelectedNodeIds)) {
             cachedSelectionSummary = CoreSolverSummary.computeSubsetSummary(getGraph(), selected);
             lastSelectedNodeIds = new HashSet<>(selected);
         }
@@ -686,7 +687,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         ClientWeb.SyncBus.publishCurrentBoard();
         if (this.previousScreen != null && this.minecraft != null && this.minecraft.player != null && this.minecraft.player.isAlive()) {
             Screen prev = this.previousScreen;
-            this.returningToPreviousScreen = true;
+            this.returningToPreviousScreen = Toggle.ON;
             this.previousScreen = null;
             this.minecraft.setScreen(prev);
         }

@@ -551,10 +551,10 @@ public final class CoreModelTypes {
             public static class WireConnected extends Graph {
                 private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
                 public final CoreModelGraph.ConnectionEdge edge;
-                public final boolean shiftDown;
-                public WireConnected() { this(null, null, false); }
+                public final Toggle shiftDown;
+                public WireConnected() { this(null, null, Toggle.OFF); }
 
-                public WireConnected(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, boolean shiftDown) {
+                public WireConnected(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, Toggle shiftDown) {
                     super(graph);
                     this.edge = edge;
                     this.shiftDown = shiftDown;

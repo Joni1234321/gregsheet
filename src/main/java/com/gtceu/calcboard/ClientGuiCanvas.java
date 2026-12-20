@@ -17,7 +17,7 @@ public final class ClientGuiCanvas {
 
     public static class ContextMenu {
         private final ClientGuiScreen screen;
-        public boolean open = false;
+        public Toggle open = Toggle.OFF;
         private int menuX = 0;
         private int menuY = 0;
         private int menuW = 160;
@@ -37,11 +37,11 @@ public final class ClientGuiCanvas {
         private void show(double screenX, double screenY) {
             menuX = (int) screenX;
             menuY = (int) screenY;
-            open = true;
+            open = Toggle.ON;
         }
 
         public void close() {
-            open = false;
+            open = Toggle.OFF;
             items.clear();
         }
 
@@ -209,7 +209,7 @@ public final class ClientGuiCanvas {
         }
 
         public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (!open || items.isEmpty()) return;
+            if (open == Toggle.OFF || items.isEmpty()) return;
             menuW = 160;
             for (Item it : items) {
                 if (it.labelKey() == null) continue;
@@ -242,7 +242,7 @@ public final class ClientGuiCanvas {
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!open) return false;
+            if (open == Toggle.OFF) return false;
             int menuH = menuHeight();
             int mx = left();
             int my = top(menuH);
@@ -726,20 +726,20 @@ public final class ClientGuiCanvas {
 
     /** Handles canvas panning (middle/right-click dragging) and smooth cursor-anchored zooming. */
     public static class PanZoom {
-        public boolean isPanning = false;
+        public Toggle isPanning = Toggle.OFF;
         private double panStartX = 0;
         private double panStartY = 0;
 
         public void startPan(double mouseX, double mouseY) {
-            isPanning = true;
+            isPanning = Toggle.ON;
             panStartX = mouseX;
             panStartY = mouseY;
         }
 
-        public void stopPan() { isPanning = false; }
+        public void stopPan() { isPanning = Toggle.OFF; }
 
         public boolean handleMouseDragged(double mouseX, double mouseY, int button, ClientGuiScreen screen) {
-            if (!isPanning) return false;
+            if (isPanning == Toggle.OFF) return false;
             screen.setPanX(screen.panX + (mouseX - panStartX));
             screen.setPanY(screen.panY + (mouseY - panStartY));
             panStartX = mouseX;
@@ -763,7 +763,7 @@ public final class ClientGuiCanvas {
 
     /** The + marker for adding a recipe, from a double-click or a wire dropped on empty board. */
     public static class QuickAdd {
-        private boolean hasQuickAddMarker = false;
+        private Toggle hasQuickAddMarker = Toggle.OFF;
         public double quickAddMarkerCanvasX = 0;
         public double quickAddMarkerCanvasY = 0;
         private long quickAddMarkerTime = 0;
@@ -773,16 +773,16 @@ public final class ClientGuiCanvas {
         public int quickAddWirePortIdx = -1;
         public Side quickAddWireSide = Side.OUTPUT;
         public CoreModelRecipe.Stack quickAddWireStack = null;
-        public boolean quickAddWireShiftBalance = false;
+        public Toggle quickAddWireShiftBalance = Toggle.OFF;
 
         /** The marker disappears on its own after four seconds. */
         public boolean hasQuickAddMarker() {
-            if (hasQuickAddMarker && System.currentTimeMillis() - quickAddMarkerTime > 4000) clearQuickAddMarker();
-            return hasQuickAddMarker;
+            if (hasQuickAddMarker == Toggle.ON && System.currentTimeMillis() - quickAddMarkerTime > 4000) clearQuickAddMarker();
+            return hasQuickAddMarker == Toggle.ON;
         }
 
         public void checkMarkerCursorDistance(double canvasMouseX, double canvasMouseY) {
-            if (!hasQuickAddMarker) return;
+            if (hasQuickAddMarker == Toggle.OFF) return;
             // Distance from the mouse to the marker's 96x28 box.
             double dx = Math.max(0, Math.max(quickAddMarkerCanvasX - 48 - canvasMouseX, canvasMouseX - (quickAddMarkerCanvasX + 48)));
             double dy = Math.max(0, Math.max(quickAddMarkerCanvasY - 14 - canvasMouseY, canvasMouseY - (quickAddMarkerCanvasY + 14)));
@@ -795,12 +795,12 @@ public final class ClientGuiCanvas {
         public boolean hasQuickAddWireContext() { return quickAddWireSourceNode != null; }
 
         public void clearQuickAddMarker() {
-            hasQuickAddMarker = false;
+            hasQuickAddMarker = Toggle.OFF;
             setWire(null, -1, Side.OUTPUT, null, false);
         }
 
         public void triggerContextualMarker(double canvasX, double canvasY, CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, boolean shiftBalance) {
-            hasQuickAddMarker = true;
+            hasQuickAddMarker = Toggle.ON;
             quickAddMarkerCanvasX = canvasX;
             quickAddMarkerCanvasY = canvasY;
             quickAddMarkerTime = System.currentTimeMillis();
@@ -812,34 +812,34 @@ public final class ClientGuiCanvas {
             quickAddWirePortIdx = portIdx;
             quickAddWireSide = side;
             quickAddWireStack = stack;
-            quickAddWireShiftBalance = shiftBalance;
+            quickAddWireShiftBalance = shiftBalance ? Toggle.ON : Toggle.OFF;
         }
     }
 
     /** Handles marquee / box selection of multiple canvas entities (nodes, Boxes, notes). */
     public static class Selection {
-        public boolean isBoxSelecting = false;
+        public Toggle isBoxSelecting = Toggle.OFF;
         public double boxSelectStartX, boxSelectStartY;
         public double boxSelectCurX, boxSelectCurY;
 
         public void startBoxSelection(double canvasX, double canvasY) {
-            isBoxSelecting = true;
+            isBoxSelecting = Toggle.ON;
             boxSelectStartX = boxSelectCurX = canvasX;
             boxSelectStartY = boxSelectCurY = canvasY;
         }
 
         public void updateBoxSelection(double canvasX, double canvasY) {
-            if (isBoxSelecting) {
+            if (isBoxSelecting == Toggle.ON) {
                 boxSelectCurX = canvasX;
                 boxSelectCurY = canvasY;
             }
         }
 
-        public void stopBoxSelection() { isBoxSelecting = false; }
+        public void stopBoxSelection() { isBoxSelecting = Toggle.OFF; }
 
         public void finishBoxSelection(ClientGuiScreen screen, boolean shiftOrCtrlDown) {
-            if (!isBoxSelecting) return;
-            isBoxSelecting = false;
+            if (isBoxSelecting == Toggle.OFF) return;
+            isBoxSelecting = Toggle.OFF;
             double minX = Math.min(boxSelectStartX, boxSelectCurX);
             double maxX = Math.max(boxSelectStartX, boxSelectCurX);
             double minY = Math.min(boxSelectStartY, boxSelectCurY);
@@ -871,7 +871,7 @@ public final class ClientGuiCanvas {
         }
 
         public void renderMarquee(GuiGraphics graphics, ClientGuiScreen screen) {
-            if (!isBoxSelecting) return;
+            if (isBoxSelecting == Toggle.OFF) return;
             int minX = (int) Math.floor(Math.min(boxSelectStartX, boxSelectCurX));
             int maxX = (int) Math.ceil(Math.max(boxSelectStartX, boxSelectCurX));
             int minY = (int) Math.floor(Math.min(boxSelectStartY, boxSelectCurY));

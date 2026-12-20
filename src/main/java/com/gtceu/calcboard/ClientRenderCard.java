@@ -66,7 +66,7 @@ public class ClientRenderCard {
         textCache.update(widget, graph, node);
         renderCardBorder(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
-        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active));
+        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active == Toggle.ON));
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
         renderCount(widget, graphics, font, bounds, isCardHovered, activeMouseX, activeMouseY, isOperational);
         if (!bounds.circuitIconBounds.isEmpty()) { renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY); }
@@ -141,7 +141,7 @@ public class ClientRenderCard {
     /** The top strip: tier and name, or the name editor. */
     private static void renderStrip(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int cardW, TextCache textCache) {
         ClientGuiEditors.Name nameEditor = widget.nameEditor;
-        if (nameEditor != null && nameEditor.editor.isEditing) {
+        if (nameEditor != null && nameEditor.editor.isEditing == Toggle.ON) {
             int editW = cardW - 6;
             graphics.fill(x + 3, y + 3, x + 3 + editW, y + 15, Theme.BAR);
             graphics.renderOutline(x + 3, y + 3, editW, 12, Theme.SELECTED);
@@ -225,7 +225,7 @@ public class ClientRenderCard {
     private static void renderCount(ClientGuiCard widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds, boolean isCardHovered, int mx, int my, boolean isOperational) {
         ClientGuiEditors.Count countEditor = widget.countEditor;
         var box = bounds.countBoxBounds;
-        if (countEditor.editor.isEditing) {
+        if (countEditor.editor.isEditing == Toggle.ON) {
             graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), Theme.BAR);
             graphics.renderOutline(box.x(), box.y(), box.width(), box.height(), Theme.SELECTED);
             var editor = countEditor.editor;
@@ -409,7 +409,7 @@ public class ClientRenderCard {
         else { graphics.drawString(font, facing == Facing.FLIPPED ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
         // Target amount: the inline editor, or the amount (shrunk when wide).
         ClientGuiEditors.TargetBatch batchEditor = widget.targetBatchEditor;
-        if (batchEditor.editor.isEditing) {
+        if (batchEditor.editor.isEditing == Toggle.ON) {
             String editStr = batchEditor.getDisplayText();
             int textW = font.width(editStr);
             int boxW = Math.max(28, textW + 6);
@@ -436,7 +436,7 @@ public class ClientRenderCard {
             else { graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true); }
             graphics.pose().popPose();
         }
-        if (node.hasTargetBatch() || batchEditor.editor.isEditing) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y); }
+        if (node.hasTargetBatch() || batchEditor.editor.isEditing == Toggle.ON) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y); }
         if (node.isLinkedJunction()) { renderLinkedJunctionBadge(widget, graphics, font, x, y, mouseX, mouseY); }
     }
 
@@ -515,16 +515,16 @@ public class ClientRenderCard {
     public static class TextCache {
         /** A slot's dot colour, and the rate tag shown beside it when nothing is wired to it (null for none). */
         public record PortView(String tag, int pinColor) {}
-        private boolean dirty = true;
+        private Toggle dirty = Toggle.ON;
         private String title = "";
         private int titleColor = Theme.MUTED;
         private String shared;
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
-        public void markDirty() { this.dirty = true; }
+        public void markDirty() { this.dirty = Toggle.ON; }
 
         void update(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
-            if (!dirty) return;
+            if (dirty == Toggle.OFF) return;
             CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.id) : CoreModelRoles.CalcSnapshot.EMPTY;
             boolean isOperational = snapshot != CoreModelRoles.CalcSnapshot.EMPTY ? snapshot.isOperational() : node.role.isOperational(graph);
             title = (!isOperational ? "⚠ " : "") + (node.anchoring == Anchoring.ANCHOR ? "★ " : "") + node.name;
@@ -534,7 +534,7 @@ public class ClientRenderCard {
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational));
             for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational));
-            this.dirty = false;
+            this.dirty = Toggle.OFF;
         }
 
         /** Blue tag: what an unwired input still needs. Dot: green balanced, amber short, cyan looped or throttled. */

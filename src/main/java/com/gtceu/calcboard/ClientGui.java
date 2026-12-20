@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.*;
@@ -534,19 +535,19 @@ public final class ClientGui {
     /** Off-screen full-page export. The live screen is never panned, resized, or deselected. */
     public static final class PngExporter {
         // Accessed only on the Minecraft thread; also prevents queued captures retaining large images.
-        private static boolean busy;
+        private static Toggle busy = Toggle.OFF;
         private PngExporter() {}
 
         public static void request(ClientGuiScreen screen) {
-            if (busy) { toast("gui.gtcalcboard.png.busy"); return; }
+            if (busy == Toggle.ON) { toast("gui.gtcalcboard.png.busy"); return; }
             // Run at the start of a subsequent frame, outside the toolbar's active render batch.
             screen.requestPngCapture();
             toast("gui.gtcalcboard.png.working");
         }
 
         public static void capture(ClientGuiScreen screen) {
-            if (busy) return;
-            busy = true;
+            if (busy == Toggle.ON) return;
+            busy = Toggle.ON;
             try {
                 RenderSystem.assertOnRenderThread();
                 var graph = screen.getGraph();
@@ -567,14 +568,14 @@ public final class ClientGui {
                 NativeImage image = render(screen, nodes, widgets, plan);
                 CompletableFuture.runAsync(() -> finish(image, plan));
             } catch (IllegalArgumentException e) {
-                busy = false;
+                busy = Toggle.OFF;
                 if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) { toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large"); }
                 else {
                     CalcBoardMod.LOGGER.error("Invalid flow geometry during PNG capture", e);
                     toast("gui.gtcalcboard.png.failed");
                 }
             } catch (Exception | OutOfMemoryError e) {
-                busy = false;
+                busy = Toggle.OFF;
                 CalcBoardMod.LOGGER.error("Flow PNG capture failed", e);
                 toast("gui.gtcalcboard.png.failed");
             }
@@ -680,7 +681,7 @@ public final class ClientGui {
             } catch (Exception | OutOfMemoryError e) {
                 CalcBoardMod.LOGGER.error("Flow PNG encoding/copy failed", e);
                 notifyResult("gui.gtcalcboard.png.failed");
-            } finally { Minecraft.getInstance().execute(() -> busy = false); }
+            } finally { Minecraft.getInstance().execute(() -> busy = Toggle.OFF); }
         }
 
         private static void toast(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
@@ -691,41 +692,41 @@ public final class ClientGui {
     public static final class Prefs {
         public static final Prefs INSTANCE = new Prefs();
         private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-        private boolean hasSeenWelcomeMessage = false;
-        private boolean preserveUnitPreferences = true;
+        private Toggle hasSeenWelcomeMessage = Toggle.OFF;
+        private Toggle preserveUnitPreferences = Toggle.ON;
         private CoreModelTypes.RateUnit preferredTimeUnit = CoreModelTypes.RateUnit.PER_SECOND;
         private CoreModelTypes.FluidUnit preferredFluidUnitMode = CoreModelTypes.FluidUnit.AUTO;
-        private boolean loaded = false;
+        private Toggle loaded = Toggle.OFF;
         private Prefs() {}
-        public synchronized void ensureLoaded() { if (!loaded) load(); }
+        public synchronized void ensureLoaded() { if (loaded == Toggle.OFF) load(); }
 
         public synchronized boolean isWelcomeMessageSeen() {
             ensureLoaded();
-            return hasSeenWelcomeMessage;
+            return hasSeenWelcomeMessage == Toggle.ON;
         }
 
         public synchronized void markWelcomeMessageSeen() {
             ensureLoaded();
-            if (!hasSeenWelcomeMessage) {
-                hasSeenWelcomeMessage = true;
+            if (hasSeenWelcomeMessage == Toggle.OFF) {
+                hasSeenWelcomeMessage = Toggle.ON;
                 save();
             }
         }
 
         public synchronized boolean isPreserveUnitPreferences() {
             ensureLoaded();
-            return preserveUnitPreferences;
+            return preserveUnitPreferences == Toggle.ON;
         }
 
         public synchronized void setPreserveUnitPreferences(boolean preserve) {
             ensureLoaded();
-            preserveUnitPreferences = preserve;
+            preserveUnitPreferences = preserve ? Toggle.ON : Toggle.OFF;
             save();
         }
 
         public synchronized void onTimeUnitChanged(CoreModelTypes.RateUnit unit) {
             ensureLoaded();
-            if (preserveUnitPreferences && unit != null) {
+            if (preserveUnitPreferences == Toggle.ON && unit != null) {
                 preferredTimeUnit = unit;
                 save();
             }
@@ -733,7 +734,7 @@ public final class ClientGui {
 
         public synchronized void onFluidUnitModeChanged(CoreModelTypes.FluidUnit mode) {
             ensureLoaded();
-            if (preserveUnitPreferences && mode != null) {
+            if (preserveUnitPreferences == Toggle.ON && mode != null) {
                 preferredFluidUnitMode = mode;
                 save();
             }
@@ -741,7 +742,7 @@ public final class ClientGui {
 
         public synchronized void applyPreferencesTo(CoreStorage bm) {
             ensureLoaded();
-            if (preserveUnitPreferences) {
+            if (preserveUnitPreferences == Toggle.ON) {
                 bm.setTimeUnit(preferredTimeUnit);
                 bm.setFluidUnitMode(preferredFluidUnitMode);
             }
@@ -750,13 +751,13 @@ public final class ClientGui {
         }
 
         private void load() {
-            loaded = true;
+            loaded = Toggle.ON;
             File file = preferencesFile();
             if (!file.exists()) return;
             try (FileReader reader = new FileReader(file, StandardCharsets.UTF_8)) {
                 JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                if (json.has("hasSeenWelcomeMessage")) { hasSeenWelcomeMessage = json.get("hasSeenWelcomeMessage").getAsBoolean(); }
-                if (json.has("preserveUnitPreferences")) { preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean(); }
+                if (json.has("hasSeenWelcomeMessage")) { hasSeenWelcomeMessage = json.get("hasSeenWelcomeMessage").getAsBoolean() ? Toggle.ON : Toggle.OFF; }
+                if (json.has("preserveUnitPreferences")) { preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean() ? Toggle.ON : Toggle.OFF; }
                 try { preferredTimeUnit = CoreModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString()); } catch (Exception ignored) {}
                 try { preferredFluidUnitMode = CoreModelTypes.FluidUnit.valueOf(json.get("preferredFluidUnitMode").getAsString()); } catch (Exception ignored) {}
             } catch (Throwable t) {
@@ -766,8 +767,8 @@ public final class ClientGui {
 
         private void save() {
             JsonObject json = new JsonObject();
-            json.addProperty("hasSeenWelcomeMessage", hasSeenWelcomeMessage);
-            json.addProperty("preserveUnitPreferences", preserveUnitPreferences);
+            json.addProperty("hasSeenWelcomeMessage", hasSeenWelcomeMessage == Toggle.ON);
+            json.addProperty("preserveUnitPreferences", preserveUnitPreferences == Toggle.ON);
             json.addProperty("preferredTimeUnit", preferredTimeUnit.name());
             json.addProperty("preferredFluidUnitMode", preferredFluidUnitMode.name());
             try (FileWriter writer = new FileWriter(preferencesFile(), StandardCharsets.UTF_8)) { GSON.toJson(json, writer); } catch (Throwable t) {
@@ -979,8 +980,8 @@ public final class ClientGui {
                 return 0;
             }
             var daemon = ClientWeb.INSTANCE;
-            if (!daemon.running) daemon.start();
-            if (!daemon.running) {
+            if (daemon.running == Toggle.OFF) daemon.start();
+            if (daemon.running == Toggle.OFF) {
                 tell(mc, Component.literal("§c⚠ ").append(Component.translatable("gui.gtcalcboard.web.bind_failed")));
                 return 0;
             }

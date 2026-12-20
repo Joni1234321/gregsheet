@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
@@ -81,7 +82,7 @@ public final class ClientDialogEdit {
             targetBox = box;
             selectedColor = initialColor = box.color;
             initialTitle = or(box.title, "");
-            visible = true;
+            visible = Toggle.ON;
             titleInput = input(w - 32, 18, 64, initialTitle);
             titleInput.setFocused(true);
         }
@@ -144,7 +145,7 @@ public final class ClientDialogEdit {
             selectedColor = initialColor = note.color;
             initialTitle = or(note.title, "");
             initialContent = or(note.content, "");
-            visible = true;
+            visible = Toggle.ON;
             titleInput = input(w - 32, 18, 64, initialTitle);
             contentInput = new ClientGuiWidgets.BoardEditBox(Minecraft.getInstance().font, 0, 0, w - 32, 90, Component.empty(), Component.empty());
             contentInput.setCharacterLimit(1024);
@@ -231,7 +232,7 @@ public final class ClientDialogEdit {
         private final List<Row> ores = new ArrayList<>();
         private final Map<String, Preview> previews = new HashMap<>();
         private final List<Row> results = new ArrayList<>();
-        private boolean loading;
+        private Toggle loading = Toggle.OFF;
         private OreSlot slot;
         private CoreModelNode module;
         private EditBox searchBox;
@@ -242,22 +243,22 @@ public final class ClientDialogEdit {
         public void open(OreSlot slot, CoreModelNode module) {
             this.slot = slot;
             this.module = module;
-            visible = true;
+            visible = Toggle.ON;
             ores.clear();
             previews.clear();
             searchBox = input(w - 24, 16, 64, "");
             searchBox.setHint(Component.translatable("gui.gtcalcboard.swap_ore.hint"));
             searchBox.setFocused(true);
-            loading = true;
+            loading = Toggle.ON;
             ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null);
             loadWhenReady();
         }
 
-        @Override public void tick() { if (loading) loadWhenReady(); }
+        @Override public void tick() { if (loading == Toggle.ON) loadWhenReady(); }
 
         private void loadWhenReady() {
-            if (ClientSearch.Cache.GLOBAL_CACHED) {
-                loading = false;
+            if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.ON) {
+                loading = Toggle.OFF;
                 CoreModelGraph graph = module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph();
                 for (OreChoice choice : new CoreSolverOres(graph, new ClientSearch.Source()).listOres(slot)) {
                     var item = ForgeRegistries.ITEMS.getValue(choice.itemId());
@@ -287,7 +288,7 @@ public final class ClientDialogEdit {
             int listX = x + 10, listY = y + LIST_TOP, listW = w - 20;
             k.box(listX, listY, listW, LIST_HEIGHT, Theme.SLOT, Theme.LINE);
             if (results.isEmpty()) {
-                String key = loading ? "gui.gtcalcboard.swap_ore.loading" : "gui.gtcalcboard.swap_ore.no_results";
+                String key = loading == Toggle.ON ? "gui.gtcalcboard.swap_ore.loading" : "gui.gtcalcboard.swap_ore.no_results";
                 k.g.drawCenteredString(k.font, text(key), listX + listW / 2, listY + LIST_HEIGHT / 2 - 4, Theme.MUTED);
             }
             boolean worked = false;
@@ -410,7 +411,7 @@ public final class ClientDialogEdit {
             if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size()) return;
             this.targetNode = node;
             this.outputIndex = outputIndex;
-            this.visible = true;
+            this.visible = Toggle.ON;
             this.rateEditBox = input(w - 32, 16, 32, "");
             this.rateEditBox.setFocused(true);
             CoreModelRecipe.Stack outStack = node.outputs.get(outputIndex);
@@ -453,10 +454,10 @@ public final class ClientDialogEdit {
             k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
         }
 
-        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)); }
+        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible == Toggle.ON && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)); }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
+            if (visible == Toggle.OFF) return false;
             if (isEnter(keyCode)) {
                 apply();
                 return true;
@@ -468,7 +469,7 @@ public final class ClientDialogEdit {
             return rateEditBox.keyPressed(keyCode, scanCode, modifiers);
         }
 
-        @Override public boolean charTyped(char codePoint, int modifiers) { return visible && rateEditBox.charTyped(codePoint, modifiers); }
+        @Override public boolean charTyped(char codePoint, int modifiers) { return visible == Toggle.ON && rateEditBox.charTyped(codePoint, modifiers); }
 
         private void apply() {
             OptionalDouble count = requiredCount(targetNode.outputs.get(outputIndex));

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
@@ -34,11 +35,11 @@ public class ClientGuiToolbar {
     private static final Map<CoreModelTypes.PipeMod, ItemStack> PIPE_ICONS = new EnumMap<>(CoreModelTypes.PipeMod.class);
     private final List<Button> buttons = new ArrayList<>();
     private final List<MenuItem> menuItems = new ArrayList<>();
-    public boolean menuOpen = false;
+    public Toggle menuOpen = Toggle.OFF;
     /** The dropdowns on the bar. */
     private enum Menu { RATE, PIPES, MORE }
     private Menu openMenu = Menu.MORE;
-    private boolean fitInMenu = false;
+    private Toggle fitInMenu = Toggle.OFF;
     /** Each dropdown button's x and width, by Menu. */
     private final int[] menuBtnX = new int[3], menuBtnW = new int[3];
     private int menuX, menuW, menuH, menuScroll;
@@ -49,7 +50,7 @@ public class ClientGuiToolbar {
         this.actionHandler = new ClientGuiActions.Toolbar(screen);
     }
 
-    public void closeDropdown() { this.menuOpen = false; }
+    public void closeDropdown() { this.menuOpen = Toggle.OFF; }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.pose().pushPose();
@@ -63,7 +64,7 @@ public class ClientGuiToolbar {
         graphics.renderOutline(tbX, tbY, tbW, tbH, Theme.LINE);
         layoutButtons(font);
         for (Button b : buttons) drawButton(graphics, font, b, mouseX, mouseY);
-        if (menuOpen) renderMenu(graphics, font, mouseX, mouseY);
+        if (menuOpen == Toggle.ON) renderMenu(graphics, font, mouseX, mouseY);
         graphics.pose().popPose();
     }
 
@@ -75,11 +76,11 @@ public class ClientGuiToolbar {
         int rightStart = tbX + tbW - 70;
         for (int hide = 0; hide <= 1; hide++) {
             buttons.clear();
-            fitInMenu = hide >= 1;
+            fitInMenu = hide >= 1 ? Toggle.ON : Toggle.OFF;
             int x = tbX + 2;
             x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard);
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, this.actionHandler::performDefaultBalance);
-            if (!fitInMenu) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
+            if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
             x = addMenu(font, x, Menu.RATE, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit");
             CoreModelTypes.PipeMod pipes = CoreStorage.getInstance().getPipeMod();
             x = addMenu(font, x, Menu.PIPES, text("gui.gtcalcboard.settings.pipes") + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", pipes == CoreModelTypes.PipeMod.OFF ? ItemStack.EMPTY : pipeIcon(pipes));
@@ -97,7 +98,7 @@ public class ClientGuiToolbar {
 
     private int addMenu(Font font, int x, Menu menu, String label, String tooltipKey, ItemStack icon) {
         menuBtnX[menu.ordinal()] = x;
-        int end = add(font, x, label, tooltipKey, menuOpen && openMenu == menu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(menu), icon);
+        int end = add(font, x, label, tooltipKey, menuOpen == Toggle.ON && openMenu == menu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(menu), icon);
         menuBtnW[menu.ordinal()] = end - GAP - x;
         return end;
     }
@@ -136,7 +137,7 @@ public class ClientGuiToolbar {
     }
 
     private void drawButton(GuiGraphics graphics, Font font, Button b, int mouseX, int mouseY) {
-        boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (menuOpen && b.x() == anchorX());
+        boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (menuOpen == Toggle.ON && b.x() == anchorX());
         boolean close = "✕".equals(b.label());
         int fill = hovered ? (close ? 0xFF4A2224 : 0xFF29292D) : Theme.PANEL;
         int outline = hovered ? (close ? Theme.PROBLEM : Theme.HOVER_LINE) : Theme.LINE;
@@ -177,10 +178,10 @@ public class ClientGuiToolbar {
 
     /** Opens a dropdown, or closes it when it is already open. */
     private void toggleMenu(Menu menu) {
-        menuOpen = !(menuOpen && openMenu == menu);
+        menuOpen = !(menuOpen == Toggle.ON && openMenu == menu) ? Toggle.ON : Toggle.OFF;
         openMenu = menu;
         menuScroll = 0;
-        if (menuOpen) buildMenu();
+        if (menuOpen == Toggle.ON) buildMenu();
     }
 
     private int anchorX() { return menuBtnX[openMenu.ordinal()]; }
@@ -222,7 +223,7 @@ public class ClientGuiToolbar {
         menuItems.add(new MenuItem(text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.dialogManager.openBatchRunCalculator(null, Side.INPUT), false));
         menuItems.add(MenuItem.divider());
-        if (fitInMenu) { menuItems.add(new MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, false)); }
+        if (fitInMenu == Toggle.ON) { menuItems.add(new MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, false)); }
         var fluidMode = ClientGuiFormat.getActiveFluidUnitMode();
         menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
             var next = fluidMode.next();
@@ -266,7 +267,7 @@ public class ClientGuiToolbar {
 
     /** The menu row under the mouse, or -1. */
     private int rowAt(double mouseX, double mouseY) {
-        if (!menuOpen || !overMenu(mouseX, mouseY)) return -1;
+        if (menuOpen == Toggle.OFF || !overMenu(mouseX, mouseY)) return -1;
         int y = menuTop() + 2 - menuScroll;
         for (int i = 0; i < menuItems.size(); i++) {
             int h = menuItems.get(i).height();
@@ -307,7 +308,7 @@ public class ClientGuiToolbar {
     }
 
     public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        if (menuOpen) {
+        if (menuOpen == Toggle.ON) {
             int row = rowAt(mouseX, mouseY);
             if (row < 0 || menuItems.get(row).tooltipKey() == null) return;
             // Beside the menu rather than at the cursor, so it does not cover the other rows.
@@ -326,18 +327,18 @@ public class ClientGuiToolbar {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0) return false;
-        if (menuOpen) {
+        if (menuOpen == Toggle.ON) {
             int row = rowAt(mouseX, mouseY);
             if (row >= 0) {
                 MenuItem it = menuItems.get(row);
                 playClickSound();
-                if (!it.keepOpen()) menuOpen = false;
+                if (!it.keepOpen()) menuOpen = Toggle.OFF;
                 it.action().run();
-                if (menuOpen) buildMenu();
+                if (menuOpen == Toggle.ON) buildMenu();
                 return true;
             }
             if (overMenu(mouseX, mouseY)) return true;
-            if (!isHovered(mouseX, mouseY, anchorX(), menuBtnW[openMenu.ordinal()])) menuOpen = false;
+            if (!isHovered(mouseX, mouseY, anchorX(), menuBtnW[openMenu.ordinal()])) menuOpen = Toggle.OFF;
         }
         for (Button b : buttons) {
             if (isHovered(mouseX, mouseY, b.x(), b.w())) {
@@ -354,7 +355,7 @@ public class ClientGuiToolbar {
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return false; }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!menuOpen || !overMenu(mouseX, mouseY)) return false;
+        if (menuOpen == Toggle.OFF || !overMenu(mouseX, mouseY)) return false;
         menuScroll = Math.max(0, Math.min(contentHeight() - menuH, menuScroll - (int) Math.signum(delta) * ROW_H * 2));
         return true;
     }

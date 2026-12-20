@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.*;
@@ -22,7 +23,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     public record ContextualWireTarget(CoreModelNode sourceNode, int sourcePortIdx, Side sourceSide, CoreModelRecipe.Stack sourceStack,
                                        double canvasX, double canvasY, boolean shiftBalance) {}
     private final ClientSearch.Query queryEngine = new ClientSearch.Query();
-    private boolean showFavoritesOnly = false;
+    private Toggle showFavoritesOnly = Toggle.OFF;
     private final List<CoreModelRecipe.Searchable> filteredRecipes = new ArrayList<>();
     private List<ClientSearch.Query.Tab> tabs = List.of();
     /** The chosen machine tab's category id, or null for All. */
@@ -31,8 +32,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     /** Time and power per result row, worked out once when the row is first shown. */
     private final Map<CoreModelRecipe.Searchable, String> rowInfo = new IdentityHashMap<>();
     private final ClientSearchFilter filterDialog = new ClientSearchFilter();
-    private boolean visible = false;
-    private boolean hasTargetSpawnPos = false;
+    private Toggle visible = Toggle.OFF;
+    private Toggle hasTargetSpawnPos = Toggle.OFF;
     private double targetSpawnCanvasX = 0;
     private double targetSpawnCanvasY = 0;
     private ContextualWireTarget contextualWireTarget = null;
@@ -42,7 +43,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     /** The lit row, by index into the results: what Enter picks. Up/Down move it, and so does the mouse once it moves. */
     private int cursor = 0;
     /** Whether the row under the mouse takes the light; off after typing or Up/Down until the mouse moves. */
-    private boolean mouseCursor = false;
+    private Toggle mouseCursor = Toggle.OFF;
     private int lastMouseX = 0;
     private int lastMouseY = 0;
     private long lastObservedGlobalVersion = -1;
@@ -78,7 +79,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.searchBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.search.search_help"), 256);
         this.searchBox.setResponder(this::onSearchQueryChanged);
         this.filterDialog.onFilterChanged = () -> onSearchQueryChanged(searchBox.getValue());
-        this.refreshIfVisible = () -> { if (this.visible) onSearchQueryChanged(searchBox.getValue()); };
+        this.refreshIfVisible = () -> { if (this.visible == Toggle.ON) onSearchQueryChanged(searchBox.getValue()); };
         ClientSearch.Cache.registerFavoritesListener(refreshIfVisible);
     }
 
@@ -95,7 +96,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     private void showAt(double canvasX, double canvasY) {
-        this.hasTargetSpawnPos = true;
+        this.hasTargetSpawnPos = Toggle.ON;
         this.targetSpawnCanvasX = canvasX;
         this.targetSpawnCanvasY = canvasY;
         show("");
@@ -105,17 +106,17 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (targetNode == null) return;
         this.switchTargetNode = targetNode;
         this.contextualWireTarget = null;
-        this.hasTargetSpawnPos = false;
+        this.hasTargetSpawnPos = Toggle.OFF;
         String prefill = "";
         if (targetNode.getMachineIcon() != null) { prefill = "m:" + targetNode.getMachineIcon().getPath() + " "; }
         else if (targetNode.getRecipeCategoryId() != null) { prefill = "[" + targetNode.getRecipeCategoryId().getPath() + "] "; }
         show(prefill);
     }
 
-    public boolean isVisible() { return visible; }
+    public boolean isVisible() { return visible == Toggle.ON; }
 
     private void show(String prefill) {
-        this.visible = true;
+        this.visible = Toggle.ON;
         this.selectedTab = null;
         this.tabScroll = 0;
         this.stickyHoverRecipe = null;
@@ -128,7 +129,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     private void hide() {
-        this.visible = false;
+        this.visible = Toggle.OFF;
         this.contextualWireTarget = null;
         this.switchTargetNode = null;
         this.stickyHoverRecipe = null;
@@ -139,10 +140,10 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     private void onSearchQueryChanged(String query) {
         scroll.toTop();
-        queryEngine.scheduleSearch(query, contextualWireTarget, showFavoritesOnly, selectedTab, this::applyResults);
+        queryEngine.scheduleSearch(query, contextualWireTarget, showFavoritesOnly == Toggle.ON, selectedTab, this::applyResults);
     }
 
-    private void updateSearchResultsSynchronously(String query) { applyResults(queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly, selectedTab)); }
+    private void updateSearchResultsSynchronously(String query) { applyResults(queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly == Toggle.ON, selectedTab)); }
 
     private void applyResults(ClientSearch.Query.Results results) {
         filteredRecipes.clear();
@@ -151,7 +152,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         tabs = results.tabs();
         if (selectedTab != null && tabs.stream().noneMatch(t -> t.categoryId().equals(selectedTab))) selectedTab = null;
         cursor = 0;
-        mouseCursor = false;
+        mouseCursor = Toggle.OFF;
     }
 
     /** The lit row, kept inside the results. Only call with results present. */
@@ -160,13 +161,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     /** Up/Down: moves the lit row, scrolls it into view and shows its preview (its place is taken when drawn). */
     private void moveCursor(int step) {
         cursor = Math.max(0, Math.min(filteredRecipes.size() - 1, cursorIndex() + step));
-        mouseCursor = false;
+        mouseCursor = Toggle.OFF;
         scroll.show(cursor);
         stickyHoverRecipe = filteredRecipes.get(cursor);
     }
 
     @Override public GuiEventListener getFocusedWidget() {
-        if (filterDialog.visible) {
+        if (filterDialog.visible == Toggle.ON) {
             EditBox fb = filterDialog.searchBox;
             if (fb != null && fb.isFocused() && fb.isVisible()) return fb;
         }
@@ -176,8 +177,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return mouseClicked(mouseX, mouseY, button, parent.width, parent.height); }
 
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (!visible) return false;
-        if (filterDialog.visible) return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
+        if (visible == Toggle.OFF) return false;
+        if (filterDialog.visible == Toggle.ON) return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
         Layout l = layout();
         if (stickyHoverRecipe != null) {
             int[] b = ClientSearchPreview.calculatePreviewBounds(stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, screenWidth, screenHeight);
@@ -201,7 +202,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (sr.recipe() == null) return;
         ClientSearch.Cache.toggleFavoriteRecipe(sr.recipe());
         updateSearchResultsSynchronously(searchBox.getValue());
-        mouseCursor = true; // the light stays on the row just clicked
+        mouseCursor = Toggle.ON; // the light stays on the row just clicked
     }
 
     private void pick(CoreModelRecipe.Searchable sr) {
@@ -219,7 +220,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (target != null) {
             spawnX = target.sourceSide() == Side.INPUT ? target.canvasX() - CoreModelNode.DEFAULT_CARD_WIDTH : target.canvasX();
             spawnY = target.canvasY() - 30;
-        } else if (hasTargetSpawnPos) {
+        } else if (hasTargetSpawnPos == Toggle.ON) {
             spawnX = targetSpawnCanvasX - 80;
             spawnY = targetSpawnCanvasY - 30;
         } else {
@@ -238,19 +239,19 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!visible) return false;
-        if (filterDialog.visible) return filterDialog.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
+        if (visible == Toggle.OFF) return false;
+        if (filterDialog.visible == Toggle.ON) return filterDialog.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         Layout l = layout();
         if (l.hasTabs() && ClientDialog.inside(mouseX, mouseY, l.listX(), l.tabY(), l.listW(), TAB_H)) {
             tabScroll = Math.max(0, tabScroll - (int) Math.signum(delta) * 40); // the upper bound is applied when drawing
         }
-        else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = true; }
+        else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = Toggle.ON; }
         return true;
     }
 
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!visible) return false;
-        if (filterDialog.visible) return filterDialog.keyPressed(keyCode, scanCode, modifiers);
+        if (visible == Toggle.OFF) return false;
+        if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(keyCode, scanCode, modifiers);
         boolean any = !filteredRecipes.isEmpty();
         // Enter does what a click on the lit row does; Up/Down move the light
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) hide();
@@ -269,12 +270,12 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     @Override public boolean charTyped(char codePoint, int modifiers) {
-        if (!visible) return false;
-        if (filterDialog.visible) return filterDialog.charTyped(codePoint, modifiers);
+        if (visible == Toggle.OFF) return false;
+        if (filterDialog.visible == Toggle.ON) return filterDialog.charTyped(codePoint, modifiers);
         return searchBox.charTyped(codePoint, modifiers);
     }
 
-    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return visible && kit.drag(mouseY); }
+    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return visible == Toggle.ON && kit.drag(mouseY); }
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
     public void destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible); }
 
@@ -298,23 +299,23 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     // ---- Rendering ----
     @Override public void renderModal(ClientDialog.ModalContext context) {
-        if (!visible) return;
+        if (visible == Toggle.OFF) return;
         int sw = context.screenWidth(), sh = context.screenHeight();
         int mouseX = context.mouseX(), mouseY = context.mouseY();
         // Retry if the recipe viewer was not ready yet when the dialog opened
-        if (!ClientSearch.Cache.GLOBAL_CACHED && !ClientSearch.Cache.IS_CACHING) ClientSearch.Cache.ensureGlobalRecipesCachedAsync(refreshIfVisible);
+        if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF && ClientSearch.Cache.IS_CACHING == Toggle.OFF) ClientSearch.Cache.ensureGlobalRecipesCachedAsync(refreshIfVisible);
         // Refresh when background indexing finishes or the recipe cache changes
         if (ClientSearch.Cache.GLOBAL_VERSION != lastObservedGlobalVersion) {
             lastObservedGlobalVersion = ClientSearch.Cache.GLOBAL_VERSION;
             onSearchQueryChanged(searchBox.getValue());
         }
-        if (mouseX != lastMouseX || mouseY != lastMouseY) mouseCursor = true;
+        if (mouseX != lastMouseX || mouseY != lastMouseY) mouseCursor = Toggle.ON;
         lastMouseX = mouseX;
         lastMouseY = mouseY;
         GuiGraphics g = context.graphics();
         g.pose().pushPose();
         g.pose().translate(0, 0, 600);
-        boolean busy = filterDialog.visible;
+        boolean busy = filterDialog.visible == Toggle.ON;
         ClientDialog.Kit k = kit.begin(g, busy ? -10_000 : mouseX, busy ? -10_000 : mouseY);
         Layout l = layout();
         k.frame(l.x(), l.y(), l.w(), l.h(), k.fit(headerTitle(), l.w() - 36));
@@ -326,19 +327,19 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             hide();
             if (parent.dialogManager.guideDialog != null) parent.dialogManager.guideDialog.openCategory(ClientTutorialUi.Guide.GuideCategory.SEARCH);
         });
-        topButton(k, showFavoritesOnly ? "★" : "☆", l.favBtnX(), btnY, TOP_BTN_W, showFavoritesOnly, "gui.gtcalcboard.filter.favorites_tooltip", () -> {
-            showFavoritesOnly = !showFavoritesOnly;
+        topButton(k, showFavoritesOnly == Toggle.ON ? "★" : "☆", l.favBtnX(), btnY, TOP_BTN_W, showFavoritesOnly == Toggle.ON, "gui.gtcalcboard.filter.favorites_tooltip", () -> {
+            showFavoritesOnly = showFavoritesOnly == Toggle.OFF ? Toggle.ON : Toggle.OFF;
             updateSearchResultsSynchronously(searchBox.getValue());
         });
         topButton(k, ClientDialog.text("gui.gtcalcboard.filter.btn"), l.filterBtnX(), btnY, l.filterW(),
                 !ClientSearchFilter.Config.getInstance().getExcludedCategories().isEmpty(), "gui.gtcalcboard.filter.btn_tooltip", () -> {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.getGlobalRecipes()));
-            filterDialog.setVisible(true);
+            filterDialog.setVisible(Toggle.ON);
         });
         if (l.hasTabs()) renderTabs(k, l);
         k.list(scroll, filteredRecipes, l.listX(), l.listY(), l.listW(), l.listH(), ROW_HEIGHT, (sr, i, x, y, w) -> {
             // Once the mouse moves, the row under it takes the light and shows its preview
-            if (mouseCursor && k.hover(x, y, w, ROW_HEIGHT)) {
+            if (mouseCursor == Toggle.ON && k.hover(x, y, w, ROW_HEIGHT)) {
                 cursor = i;
                 stickyHoverRecipe = sr;
             }
@@ -350,7 +351,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         renderPreview(g, l, mouseX, mouseY, sw, sh);
         if (k.tooltip != null) ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, k.tooltip, mouseX, mouseY);
         g.pose().popPose();
-        if (filterDialog.visible) filterDialog.render(g, mouseX, mouseY, sw, sh);
+        if (filterDialog.visible == Toggle.ON) filterDialog.render(g, mouseX, mouseY, sw, sh);
     }
 
     /** One of the small buttons beside the search box, with its tooltip (split into lines on "\n"). */
@@ -363,7 +364,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (stickyHoverRecipe == null) return;
         int[] b = ClientSearchPreview.calculatePreviewBounds(stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, sw, sh);
         if (b == null || mouseX < Math.min(l.x(), b[0]) - 16 || mouseX > Math.max(l.x() + l.w(), b[0] + b[2]) + 16 || mouseY < Math.min(l.y(), b[1]) - 16 || mouseY > Math.max(l.y() + l.h(), b[1] + b[3]) + 16) { stickyHoverRecipe = null; }
-        else if (!filterDialog.visible) { ClientSearchPreview.renderPreview(g, stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, mouseX, mouseY, 0, sw, sh); }
+        else if (filterDialog.visible == Toggle.OFF) { ClientSearchPreview.renderPreview(g, stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, mouseX, mouseY, 0, sw, sh); }
     }
 
     private String headerTitle() {
@@ -377,7 +378,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     /** No results: the loading bar while recipes are still being read, else "no matching recipes". */
     private static void renderEmptyList(ClientDialog.Kit k, Layout l) {
         int centerX = l.listX() + l.listW() / 2, centerY = l.listY() + l.listH() / 2;
-        if (ClientSearch.Cache.getCachedRecipeCount() > 0 && ClientSearch.Cache.GLOBAL_CACHED) {
+        if (ClientSearch.Cache.getCachedRecipeCount() > 0 && ClientSearch.Cache.GLOBAL_CACHED == Toggle.ON) {
             k.textCenter(ClientDialog.text("gui.gtcalcboard.no_matching_recipes"), centerX, centerY - 4, Theme.MUTED);
             return;
         }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.forge.ForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -22,7 +23,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     private static volatile Method ingredientHasKeyboardFocusMethod = null;
     private static volatile Method ingredientIsFilterFocusedMethod = null;
     private static volatile Method bookmarkHasKeyboardFocusMethod = null;
-    private static volatile boolean focusMethodsResolved = false;
+    private static volatile Toggle focusMethodsResolved = Toggle.OFF;
 
     public static void setJeiRuntime(IJeiRuntime runtime) {
         synchronized (READY_CALLBACKS) {
@@ -170,9 +171,9 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     @Override public boolean isSearchFieldFocused() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) return false;
-        if (!focusMethodsResolved) {
+        if (focusMethodsResolved == Toggle.OFF) {
             synchronized (ViewerJeiAdapter.class) {
-                if (!focusMethodsResolved) {
+                if (focusMethodsResolved == Toggle.OFF) {
                     var overlay = runtime.getIngredientListOverlay();
                     if (overlay != null) {
                         ingredientHasKeyboardFocusMethod = CoreUtil.Reflect.method(overlay.getClass(), "hasKeyboardFocus");
@@ -180,7 +181,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
                     }
                     var bookmarkOverlay = runtime.getBookmarkOverlay();
                     if (bookmarkOverlay != null) bookmarkHasKeyboardFocusMethod = CoreUtil.Reflect.method(bookmarkOverlay.getClass(), "hasKeyboardFocus");
-                    focusMethodsResolved = true;
+                    focusMethodsResolved = Toggle.ON;
                 }
             }
         }

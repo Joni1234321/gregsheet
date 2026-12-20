@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 
 import net.minecraft.resources.ResourceLocation;
@@ -29,7 +30,7 @@ public class MultiblockEnergyParallelOverclockTest {
         // Install 64x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:luv_parallel_hatch");
         CompatGregtechAddons.ParallelHatch parHatch = new CompatGregtechAddons.ParallelHatch(
-                parHatchId.toString(), "LuV Parallel Hatch", "64x Parallel", parHatchId, 64, false
+                parHatchId.toString(), "LuV Parallel Hatch", "64x Parallel", parHatchId, 64, Toggle.OFF
         );
         node.getAddons().add(parHatch);
 
@@ -37,7 +38,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:uv_energy_input_hatch_4a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "4A UV Energy Hatch", "Energy Hatch", energyHatchId,
-                CoreModelTypes.Voltage.UV, 4, false, false, false
+                CoreModelTypes.Voltage.UV, 4, Toggle.OFF, Toggle.OFF, Toggle.OFF
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -65,14 +66,14 @@ public class MultiblockEnergyParallelOverclockTest {
         // Install 64x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:luv_parallel_hatch");
         CompatGregtechAddons.ParallelHatch parHatch = new CompatGregtechAddons.ParallelHatch(
-                parHatchId.toString(), "LuV Parallel Hatch", "64x Parallel", parHatchId, 64, false
+                parHatchId.toString(), "LuV Parallel Hatch", "64x Parallel", parHatchId, 64, Toggle.OFF
         );
         node.getAddons().add(parHatch);
 
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:ev_energy_input_hatch_2a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "2A EV Energy Hatch", "Energy Hatch", energyHatchId,
-                CoreModelTypes.Voltage.EV, 2, false, false, false
+                CoreModelTypes.Voltage.EV, 2, Toggle.OFF, Toggle.OFF, Toggle.OFF
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -99,7 +100,7 @@ public class MultiblockEnergyParallelOverclockTest {
         // Install 4x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:ev_parallel_hatch");
         CompatGregtechAddons.ParallelHatch parHatch = new CompatGregtechAddons.ParallelHatch(
-                parHatchId.toString(), "EV Parallel Hatch", "4x Parallel", parHatchId, 4, false
+                parHatchId.toString(), "EV Parallel Hatch", "4x Parallel", parHatchId, 4, Toggle.OFF
         );
         node.getAddons().add(parHatch);
 
@@ -107,7 +108,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:lv_energy_input_hatch_4a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "4A LV Energy Hatch", "4A LV", energyHatchId,
-                CoreModelTypes.Voltage.LV, 4, false, false, false
+                CoreModelTypes.Voltage.LV, 4, Toggle.OFF, Toggle.OFF, Toggle.OFF
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -129,7 +130,7 @@ public class MultiblockEnergyParallelOverclockTest {
         // Install 4x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:ev_parallel_hatch");
         CompatGregtechAddons.ParallelHatch parHatch = new CompatGregtechAddons.ParallelHatch(
-                parHatchId.toString(), "EV Parallel Hatch", "4x Parallel", parHatchId, 4, false
+                parHatchId.toString(), "EV Parallel Hatch", "4x Parallel", parHatchId, 4, Toggle.OFF
         );
         node.getAddons().add(parHatch);
 
@@ -137,7 +138,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:hv_energy_input_hatch");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "HV Energy Hatch", "2A HV", energyHatchId,
-                CoreModelTypes.Voltage.HV, 2, false, false, false
+                CoreModelTypes.Voltage.HV, 2, Toggle.OFF, Toggle.OFF, Toggle.OFF
         );
         node.getAddons().add(energyHatch);
 
@@ -170,14 +171,14 @@ public class MultiblockEnergyParallelOverclockTest {
 
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:advanced_parallel_hatch");
         CompatGregtechAddons.ParallelHatch parHatch = new CompatGregtechAddons.ParallelHatch(
-                parHatchId.toString(), "Advanced Parallel Hatch", "16x Parallel", parHatchId, 16, false
+                parHatchId.toString(), "Advanced Parallel Hatch", "16x Parallel", parHatchId, 16, Toggle.OFF
         );
         node.getAddons().add(parHatch);
 
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:hv_energy_input_hatch_2a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "2A HV Energy Hatch", "2A HV", energyHatchId,
-                CoreModelTypes.Voltage.HV, 2, false, false, false
+                CoreModelTypes.Voltage.HV, 2, Toggle.OFF, Toggle.OFF, Toggle.OFF
         );
         node.getAddons().add(energyHatch);
 

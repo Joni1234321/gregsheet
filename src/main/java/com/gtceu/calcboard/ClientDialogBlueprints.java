@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -69,7 +70,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     // ---------------------------------------------------------------- opening
     public void open(Tab t) {
-        visible = true;
+        visible = Toggle.ON;
         importing = null;
         exporting = null;
         searchBox.setValue("");
@@ -359,7 +360,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             }
             CoreCatalog.Template fromNode = baseNode != null ? CoreCatalog.Template.fromNode(baseNode) : null;
             template = fromNode != null ? fromNode : new CoreCatalog.Template(null, "Standard", null, null, null, 1, null, Build.SINGLEBLOCK);
-            visible = true;
+            visible = Toggle.ON;
             selectedRecipe = null;
             scroll.toTop();
             recipeSearchBox.setValue("");

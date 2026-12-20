@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.CoreModelTypes.Voltage.*;
@@ -224,7 +225,7 @@ public final class CompatGregtechCombustion {
         double rawTotal = 0.0;
         for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
             ModuleType type = slot.moduleType;
-            rawTotal += (double) type.tier.voltage * (slot.oxidizerBoosted ? type.boostAmps : type.baseAmps);
+            rawTotal += (double) type.tier.voltage * (slot.oxidizerBoosted == Toggle.ON ? type.boostAmps : type.baseAmps);
         }
         return rawTotal * getFrameCoolantMultiplier(node);
     }
@@ -254,7 +255,7 @@ public final class CompatGregtechCombustion {
         var fuelDemandMbPerSec = new LinkedHashMap<CompatGregtechMultiblocks.Mcf.Fuel, Double>();
         if (!isModularCombustionFrame(node)) return fuelDemandMbPerSec;
         for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
-            double demandPerTick = ((double) slot.moduleType.tier.voltage * (slot.oxidizerBoosted ? 2 : 1)) / slot.fuel.energyPerMb;
+            double demandPerTick = ((double) slot.moduleType.tier.voltage * (slot.oxidizerBoosted == Toggle.ON ? 2 : 1)) / slot.fuel.energyPerMb;
             fuelDemandMbPerSec.merge(slot.fuel, demandPerTick * TICKS_PER_SECOND, Double::sum);
         }
         return fuelDemandMbPerSec;
@@ -284,7 +285,7 @@ public final class CompatGregtechCombustion {
         if (!isModularCombustionFrame(node)) return 0.0;
         if (DISTILLED_WATER.equals(fluidId) || DEIONIZED_WATER.equals(fluidId)) return fluidId.equals(getMCFCoolantType(node).fluid) ? getCentralCoolantDemandMbPerSec(node) : 0.0;
         double rate = 0.0;
-        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) { rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted, fluidId); }
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) { rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted == Toggle.ON, fluidId); }
         return rate;
     }
 
@@ -332,7 +333,7 @@ public final class CompatGregtechCombustion {
             if (getCentralCoolantDemandMbPerSec(node) > 0.0) expected.add(getMCFCoolantType(node).fluid);
             for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 expected.add(slot.moduleType.lubricantFluid);
-                if (slot.oxidizerBoosted) expected.add(slot.moduleType.oxidizerFluid);
+                if (slot.oxidizerBoosted == Toggle.ON) expected.add(slot.moduleType.oxidizerFluid);
             }
             var actual = new HashSet<ResourceLocation>();
             for (CoreModelRecipe.Stack in : node.inputs) { if (in.isFluid() && in.id != null) actual.add(in.id); }

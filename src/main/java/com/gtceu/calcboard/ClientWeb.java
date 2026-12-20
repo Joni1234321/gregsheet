@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.google.gson.*;
 import com.sun.net.httpserver.*;
@@ -26,7 +27,7 @@ public final class ClientWeb {
     private static final String JSON = "application/json; charset=UTF-8";
     private HttpServer server;
     public int boundPort = 0;
-    public volatile boolean running = false;
+    public volatile Toggle running = Toggle.OFF;
     private ExecutorService executor;
     /** Needed for edits. Made new each time the server starts. */
     private volatile String editKey = "";
@@ -42,7 +43,7 @@ public final class ClientWeb {
     }
 
     public synchronized boolean start(int preferredPort) {
-        if (running) return true;
+        if (running == Toggle.ON) return true;
         for (int p = preferredPort; p <= preferredPort + 9 && server == null; p++) {
             try {
                 server = HttpServer.create(new InetSocketAddress("127.0.0.1", p), 0);
@@ -84,14 +85,14 @@ public final class ClientWeb {
         server.createContext("/api/recipes", get(ClientWeb::serveRecipes));
         server.createContext("/api/edit", ex -> { if (checkRequest(ex, "POST")) handleEdit(ex); });
         server.start();
-        running = true;
+        running = Toggle.ON;
         CalcBoardMod.LOGGER.info("[GTCalcBoard] Local Web Server started at http://127.0.0.1:{}/", boundPort);
         return true;
     }
 
     public synchronized void stop() {
-        if (!running) return;
-        running = false;
+        if (running == Toggle.OFF) return;
+        running = Toggle.OFF;
         SyncBus.reset();
         if (server != null) {
             server.stop(0);
@@ -633,7 +634,7 @@ public final class ClientWeb {
     public static final class SyncBus {
         public record SseClient(HttpExchange exchange, BlockingQueue<String> queue) {}
         private static final List<SseClient> clients = new CopyOnWriteArrayList<>();
-        private static volatile boolean active = true;
+        private static volatile Toggle active = Toggle.ON;
         /** When the board first changed since open web pages last heard of it; 0 when they are up to date. Game thread only. */
         private static long changedAt;
         private SyncBus() {}
@@ -643,7 +644,7 @@ public final class ClientWeb {
 
         public static void publishCurrentBoard() {
             changedAt = 0;
-            if (!ClientWeb.INSTANCE.running) return;
+            if (ClientWeb.INSTANCE.running == Toggle.OFF) return;
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             ClientWebIcons.Prewarmer.INSTANCE.enqueue(active.graph);
             publishPageChanged(active.id);
@@ -654,7 +655,7 @@ public final class ClientWeb {
         public static void tick() { if (changedAt != 0 && System.currentTimeMillis() - changedAt > 300) { publishCurrentBoard(); } }
 
         public static void handleSseConnection(HttpExchange exchange) throws IOException {
-            active = true;
+            active = Toggle.ON;
             Headers headers = exchange.getResponseHeaders();
             headers.set("Content-Type", "text/event-stream; charset=UTF-8");
             headers.set("Cache-Control", "no-cache, no-transform");
@@ -667,7 +668,7 @@ public final class ClientWeb {
             os.write(("event: connected\ndata: {\"status\":\"connected\",\"timestamp\":" + System.currentTimeMillis() + "}\n\n").getBytes(StandardCharsets.UTF_8));
             os.flush();
             try {
-                while (active) {
+                while (active == Toggle.ON) {
                     String msg = client.queue().poll(10, TimeUnit.SECONDS);
                     if ("__CLOSE__".equals(msg)) break;
                     os.write(or(msg, ": ping\n\n").getBytes(StandardCharsets.UTF_8));
@@ -686,7 +687,7 @@ public final class ClientWeb {
         }
 
         public static void reset() {
-            active = false;
+            active = Toggle.OFF;
             for (SseClient client : clients) {
                 client.queue().offer("__CLOSE__");
                 try { client.exchange().close(); } catch (Throwable ignored) {}

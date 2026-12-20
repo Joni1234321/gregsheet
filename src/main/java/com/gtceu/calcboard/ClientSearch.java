@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.ClientSearchDialog.ContextualWireTarget;
 import java.util.*;
@@ -400,8 +401,8 @@ public class ClientSearch {
         private static final List<CoreModelRecipe.Searchable> GLOBAL_RECIPES = Collections.synchronizedList(new ArrayList<>());
         private static final List<Runnable> ON_COMPLETE_CALLBACKS = Collections.synchronizedList(new ArrayList<>());
         private static final List<Runnable> FAVORITES_LISTENERS = new CopyOnWriteArrayList<>();
-        public static volatile boolean GLOBAL_CACHED = false;
-        public static volatile boolean IS_CACHING = false;
+        public static volatile Toggle GLOBAL_CACHED = Toggle.OFF;
+        public static volatile Toggle IS_CACHING = Toggle.OFF;
         public static volatile long GLOBAL_VERSION = 0;
         private static volatile CoreModelRecipe.Fingerprint CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY;
         public static volatile RecipeLoadingProgress CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.CONNECTING, "");
@@ -431,8 +432,8 @@ public class ClientSearch {
         public static void clearGlobalCache() {
             GLOBAL_RECIPES.clear();
             ON_COMPLETE_CALLBACKS.clear();
-            GLOBAL_CACHED = false;
-            IS_CACHING = false;
+            GLOBAL_CACHED = Toggle.OFF;
+            IS_CACHING = Toggle.OFF;
             CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY;
             GLOBAL_VERSION++;
         }
@@ -448,22 +449,22 @@ public class ClientSearch {
             var adapter = Viewer.getActiveAdapter();
             String viewer = adapter.getViewerId().toUpperCase(Locale.ROOT);
             if (!adapter.isRecipeBakingComplete()) {
-                if (IS_CACHING) return;
-                IS_CACHING = true;
+                if (IS_CACHING == Toggle.ON) return;
+                IS_CACHING = Toggle.ON;
                 CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.CONNECTING, "Waiting for " + viewer + " recipes to bake...");
                 adapter.runWhenReady(() -> {
-                    IS_CACHING = false;
+                    IS_CACHING = Toggle.OFF;
                     ensureGlobalRecipesCachedAsync(null);
                 });
                 return;
             }
             CoreModelRecipe.Fingerprint currentFingerprint = adapter.computeFingerprint();
-            if (GLOBAL_CACHED && CACHED_FINGERPRINT.matches(currentFingerprint)) {
+            if (GLOBAL_CACHED == Toggle.ON && CACHED_FINGERPRINT.matches(currentFingerprint)) {
                 CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.", currentFingerprint.recipeCount(), viewer);
                 dispatchCompletedCallbacks();
                 return;
             }
-            if (IS_CACHING || Minecraft.getInstance().level == null) return;
+            if (IS_CACHING == Toggle.ON || Minecraft.getInstance().level == null) return;
             startIndexingAsync(adapter, currentFingerprint, viewer);
         }
 
@@ -477,7 +478,7 @@ public class ClientSearch {
         }
 
         private static void startIndexingAsync(Viewer.Adapter adapter, CoreModelRecipe.Fingerprint fingerprint, String viewer) {
-            IS_CACHING = true;
+            IS_CACHING = Toggle.ON;
             CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.CONNECTING, "Connecting to " + viewer + " Recipe Manager");
             CompletableFuture.runAsync(() -> {
                 try {
@@ -490,7 +491,7 @@ public class ClientSearch {
                     synchronized (GLOBAL_RECIPES) {
                         GLOBAL_RECIPES.clear();
                         GLOBAL_RECIPES.addAll(tempList);
-                        GLOBAL_CACHED = true;
+                        GLOBAL_CACHED = Toggle.ON;
                         CACHED_FINGERPRINT = fingerprint.isEmpty() ? adapter.computeFingerprint() : fingerprint;
                         GLOBAL_VERSION++;
                     }
@@ -502,7 +503,7 @@ public class ClientSearch {
                     CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size(), viewer, elapsedMs);
                     try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs)); } catch (Throwable ignored) {}
                     dispatchCompletedCallbacks();
-                } catch (Throwable t) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t); } finally { IS_CACHING = false; }
+                } catch (Throwable t) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t); } finally { IS_CACHING = Toggle.OFF; }
             }, INDEX_EXECUTOR);
         }
     }
@@ -557,7 +558,7 @@ public class ClientSearch {
             ParsedQuery parsedQuery = parseQuery(query);
             this.currentParsedQuery = parsedQuery;
             List<CoreModelRecipe.Searchable> sourceList;
-            if (ClientTutorial.INSTANCE.active) { sourceList = getTutorialDummyRecipes(); }
+            if (ClientTutorial.INSTANCE.active == Toggle.ON) { sourceList = getTutorialDummyRecipes(); }
             else {
                 sourceList = Cache.getGlobalRecipes();
                 if (sourceList.isEmpty()) {
@@ -572,7 +573,7 @@ public class ClientSearch {
             String targetName = hasContext && target.getDisplayName() != null ? target.getDisplayName().toLowerCase(Locale.ROOT) : null;
             ClientSearchFilter.Config filterConfig = ClientSearchFilter.Config.getInstance();
             boolean excludeCategories = !filterConfig.getExcludedCategories().isEmpty();
-            boolean supportedOnly = !filterConfig.includeUnsupported;
+            boolean supportedOnly = filterConfig.includeUnsupported == Toggle.OFF;
             var fetchedFavorites = Cache.getFavoriteRecipeIds();
             var favoriteIds = or(fetchedFavorites, Collections.emptySet());
             boolean hasQuery = query != null && !query.trim().isEmpty();

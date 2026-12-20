@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -85,7 +86,7 @@ public class ClientGuiInput {
         double resizeStartX, resizeStartY;
         int origNodeWidth, origNodeHeight, origCardWidth, origCardHeight;
         double rightClickStartMouseX, rightClickStartMouseY, rightClickStartCanvasX, rightClickStartCanvasY;
-        boolean potentialRightClick;
+        Toggle potentialRightClick = Toggle.OFF;
 
         Context(ClientGuiScreen screen) {
             this.screen = screen;
@@ -133,7 +134,7 @@ public class ClientGuiInput {
         @Override public void onExit(Context ctx) { ctx.selection.stopBoxSelection(); }
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            if (button != 0 || !ctx.selection.isBoxSelecting) return false;
+            if (button != 0 || ctx.selection.isBoxSelecting == Toggle.OFF) return false;
             ctx.selection.updateBoxSelection(canvasX, canvasY);
             return true;
         }
@@ -160,12 +161,12 @@ public class ClientGuiInput {
 
     /** Dragging a Box or a note; its own handler does the work. */
     public static final class ItemInteracting implements State {
-        private final boolean note;
-        ItemInteracting(boolean note) { this.note = note; }
+        private final Toggle note;
+        ItemInteracting(Toggle note) { this.note = note; }
         @Override public void onExit(Context ctx) { ctx.dragStartPositions.clear(); }
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            boolean handled = note ? ctx.notes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions) : ctx.boxes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions);
+            boolean handled = note == Toggle.ON ? ctx.notes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions) : ctx.boxes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions);
             if (handled) {
                 ctx.lastDragX = canvasX;
                 ctx.lastDragY = canvasY;
@@ -175,7 +176,7 @@ public class ClientGuiInput {
 
         @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0) return false;
-            boolean handled = note ? ctx.notes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions) : ctx.boxes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions);
+            boolean handled = note == Toggle.ON ? ctx.notes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions) : ctx.boxes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions);
             ctx.stateMachine.returnToIdle();
             return handled;
         }
@@ -190,12 +191,12 @@ public class ClientGuiInput {
             ctx.dragStartPositions.clear();
             ctx.draggingNode = null;
             ctx.resizingNode = null;
-            ctx.potentialRightClick = false;
+            ctx.potentialRightClick = Toggle.OFF;
         }
 
         @Override public boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
             ClientGuiScreen screen = ctx.screen;
-            if (ctx.contextMenu.open) {
+            if (ctx.contextMenu.open == Toggle.ON) {
                 if (ctx.contextMenu.mouseClicked(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button)) return true;
                 ctx.contextMenu.close();
             }
@@ -205,7 +206,7 @@ public class ClientGuiInput {
             if (onBox || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
                 ctx.lastDragX = canvasX;
                 ctx.lastDragY = canvasY;
-                ctx.stateMachine.transitionTo(new ItemInteracting(!onBox));
+                ctx.stateMachine.transitionTo(new ItemInteracting(!onBox ? Toggle.ON : Toggle.OFF));
                 return true;
             }
             commitActiveNodeWidgetEdits(screen);
@@ -224,7 +225,7 @@ public class ClientGuiInput {
                 ctx.rightClickStartMouseY = screenY;
                 ctx.rightClickStartCanvasX = canvasX;
                 ctx.rightClickStartCanvasY = canvasY;
-                ctx.potentialRightClick = button == 1;
+                ctx.potentialRightClick = button == 1 ? Toggle.ON : Toggle.OFF;
                 ctx.panZoom.startPan(screenX, screenY);
                 ctx.stateMachine.transitionTo(new Panning());
                 return true;
@@ -242,7 +243,7 @@ public class ClientGuiInput {
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 var popup = widget.hiddenPortsPopup;
-                if (popup == null || !popup.visible) continue;
+                if (popup == null || popup.visible == Toggle.OFF) continue;
                 if (popup.isPointInside(canvasX, canvasY)) return popup.mouseClicked(canvasX, canvasY, button);
                 if (button == 0) popup.close();
             }
@@ -277,7 +278,7 @@ public class ClientGuiInput {
                     String id = widget.node.id;
                     if (ClientGui.Safety.isShiftDown()) { screen.selectionModel.toggle(id); }
                     else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, false); }
-                    if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && !widget.nameEditor.editor.isEditing) { startNodeDrag(ctx, widget, canvasX, canvasY); }
+                    if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY); }
                     return true;
                 }
             }
@@ -339,7 +340,7 @@ public class ClientGuiInput {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true;
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false;
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); }
+                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance == Toggle.ON); }
                 else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
@@ -526,13 +527,13 @@ public class ClientGuiInput {
     public static final class Panning implements State {
         @Override public void onExit(Context ctx) {
             ctx.panZoom.stopPan();
-            ctx.potentialRightClick = false;
+            ctx.potentialRightClick = Toggle.OFF;
         }
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             ClientGuiScreen screen = ctx.screen;
             if (ctx.panZoom.handleMouseDragged(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)) return true;
-            if (ctx.panZoom.isPanning && (button == 1 || button == 2)) {
+            if (ctx.panZoom.isPanning == Toggle.ON && (button == 1 || button == 2)) {
                 screen.setPanX(screen.panX + dx);
                 screen.setPanY(screen.panY + dy);
                 ClientTutorial.INSTANCE.onPanOrZoom();
@@ -543,8 +544,8 @@ public class ClientGuiInput {
 
         @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 1 && button != 2) return false;
-            if (button == 1 && ctx.potentialRightClick) {
-                ctx.potentialRightClick = false;
+            if (button == 1 && ctx.potentialRightClick == Toggle.ON) {
+                ctx.potentialRightClick = Toggle.OFF;
                 double screenX = ctx.screen.toScreenX(canvasX);
                 double screenY = ctx.screen.toScreenY(canvasY);
                 if (Math.hypot(screenX - ctx.rightClickStartMouseX, screenY - ctx.rightClickStartMouseY) < 4.5) { openAppropriateContextMenu(ctx, screenX, screenY, ctx.rightClickStartCanvasX, ctx.rightClickStartCanvasY); }

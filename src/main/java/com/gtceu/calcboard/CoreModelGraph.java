@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
@@ -247,21 +248,21 @@ public class CoreModelGraph {
         invalidatePortStatsCache();
     }
 
-    private transient boolean syncingCompound = false;
+    private transient Toggle syncingCompound = Toggle.OFF;
 
     public void markCompoundGroupRolesDirty(String compoundGroupId) {
         for (CoreModelNode n : nodes) { if (compoundGroupId.equals(n.getCompoundGroupId())) n.role.markDirty(); }
     }
 
     public void syncCompoundParameters(CoreModelNode sourceNode) {
-        if (syncingCompound || !sourceNode.isCompoundNode()) return;
+        if (syncingCompound == Toggle.ON || !sourceNode.isCompoundNode()) return;
         String groupId = sourceNode.getCompoundGroupId();
         var siblings = findCompoundSiblingNodes(groupId);
-        syncingCompound = true;
+        syncingCompound = Toggle.ON;
         try {
             for (CoreModelNode sibling : siblings) { if (!sibling.id.equals(sourceNode.id)) syncSingleCompoundSibling(sourceNode, sibling, groupId); }
             for (CoreModelNode sibling : siblings) sibling.syncProjectedPorts();
-        } finally { syncingCompound = false; }
+        } finally { syncingCompound = Toggle.OFF; }
         invalidatePortStatsCache();
     }
 

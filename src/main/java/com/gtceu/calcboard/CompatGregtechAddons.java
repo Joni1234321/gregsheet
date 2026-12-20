@@ -67,12 +67,12 @@ public final class CompatGregtechAddons {
     public static class EnergyHatch extends CoreCatalogAddon {
         public CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.LV;
         public int amperage = 1;
-        public boolean isLaser;
-        public boolean isSubstation;
-        public boolean isDualLowerTier;
-        public boolean isDynamo;
+        public Toggle isLaser = Toggle.OFF;
+        public Toggle isSubstation = Toggle.OFF;
+        public Toggle isDualLowerTier = Toggle.OFF;
+        public Toggle isDynamo = Toggle.OFF;
 
-        public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon, CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDualLowerTier, boolean isDynamo) {
+        public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon, CoreModelTypes.Voltage tier, int amperage, Toggle isLaser, Toggle isSubstation, Toggle isDualLowerTier, Toggle isDynamo) {
             this(id, name, description, itemIcon);
             this.tier = or(tier, CoreModelTypes.Voltage.LV);
             this.amperage = Math.max(1, amperage);
@@ -82,8 +82,8 @@ public final class CompatGregtechAddons {
             this.isDynamo = isDynamo;
         }
 
-        public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon, CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDualLowerTier) { this(id, name, description, itemIcon, tier, amperage, isLaser, isSubstation, isDualLowerTier, false); }
-        public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon, CoreModelTypes.Voltage tier, int amperage) { this(id, name, description, itemIcon, tier, amperage, false, false, false); }
+        public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon, CoreModelTypes.Voltage tier, int amperage, Toggle isLaser, Toggle isSubstation, Toggle isDualLowerTier) { this(id, name, description, itemIcon, tier, amperage, isLaser, isSubstation, isDualLowerTier, Toggle.OFF); }
+        public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon, CoreModelTypes.Voltage tier, int amperage) { this(id, name, description, itemIcon, tier, amperage, Toggle.OFF, Toggle.OFF, Toggle.OFF); }
 
         public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, Category.ENERGY_HATCH, description, itemIcon);
@@ -97,10 +97,10 @@ public final class CompatGregtechAddons {
             CompoundTag tag = super.serializeNBT();
             tag.putString("Tier", tier.name());
             tag.putInt("Amperage", amperage);
-            tag.putBoolean("IsLaser", isLaser);
-            tag.putBoolean("IsSubstation", isSubstation);
-            tag.putBoolean("IsDualLowerTier", isDualLowerTier);
-            tag.putBoolean("IsDynamo", isDynamo);
+            tag.putBoolean("IsLaser", isLaser == Toggle.ON);
+            tag.putBoolean("IsSubstation", isSubstation == Toggle.ON);
+            tag.putBoolean("IsDualLowerTier", isDualLowerTier == Toggle.ON);
+            tag.putBoolean("IsDynamo", isDynamo == Toggle.ON);
             return tag;
         }
 
@@ -108,22 +108,22 @@ public final class CompatGregtechAddons {
             super.deserializeAdditionalNBT(tag);
             this.tier = readTier(tag, CoreModelTypes.Voltage.LV);
             if (tag.contains("Amperage")) this.amperage = tag.getInt("Amperage");
-            this.isLaser = tag.getBoolean("IsLaser");
-            this.isSubstation = tag.getBoolean("IsSubstation");
-            this.isDualLowerTier = tag.getBoolean("IsDualLowerTier");
-            this.isDynamo = tag.getBoolean("IsDynamo");
+            this.isLaser = tag.getBoolean("IsLaser") ? Toggle.ON : Toggle.OFF;
+            this.isSubstation = tag.getBoolean("IsSubstation") ? Toggle.ON : Toggle.OFF;
+            this.isDualLowerTier = tag.getBoolean("IsDualLowerTier") ? Toggle.ON : Toggle.OFF;
+            this.isDynamo = tag.getBoolean("IsDynamo") ? Toggle.ON : Toggle.OFF;
         }
     }
 
     /** GTCEu input/output hatches and buses, multi-fluid hatches, ME dual hatches and AE2 pattern providers. */
     public static class Hatch extends CoreCatalogAddon {
         public enum HatchType {
-            ITEM_INPUT("item_input", Side.INPUT, false), ITEM_OUTPUT("item_output", Side.OUTPUT, false), FLUID_INPUT("fluid_input", Side.INPUT, true), FLUID_OUTPUT("fluid_output", Side.OUTPUT, true), DUAL_INPUT("dual_input", Side.INPUT, true), DUAL_OUTPUT("dual_output", Side.OUTPUT, true), ME_PATTERN_PROVIDER("me_pattern_provider", Side.INPUT, true), GENERIC_HATCH("generic_hatch", Side.OUTPUT, false);
+            ITEM_INPUT("item_input", Side.INPUT, Toggle.OFF), ITEM_OUTPUT("item_output", Side.OUTPUT, Toggle.OFF), FLUID_INPUT("fluid_input", Side.INPUT, Toggle.ON), FLUID_OUTPUT("fluid_output", Side.OUTPUT, Toggle.ON), DUAL_INPUT("dual_input", Side.INPUT, Toggle.ON), DUAL_OUTPUT("dual_output", Side.OUTPUT, Toggle.ON), ME_PATTERN_PROVIDER("me_pattern_provider", Side.INPUT, Toggle.ON), GENERIC_HATCH("generic_hatch", Side.OUTPUT, Toggle.OFF);
             public final String id;
             public final Side side;
-            public final boolean isFluid;
+            public final Toggle isFluid;
 
-            HatchType(String id, Side side, boolean isFluid) {
+            HatchType(String id, Side side, Toggle isFluid) {
                 this.id = id;
                 this.side = side;
                 this.isFluid = isFluid;
@@ -139,10 +139,10 @@ public final class CompatGregtechAddons {
         public CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.LV;
         public int slotCapacity = 1;
         public long tankCapacityMB = 16000L;
-        public boolean isME;
+        public Toggle isME = Toggle.OFF;
         private final Set<String> abilities = new LinkedHashSet<>();
 
-        public Hatch(String id, String name, String description, ResourceLocation itemIcon, HatchType hatchType, CoreModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB, boolean isME) {
+        public Hatch(String id, String name, String description, ResourceLocation itemIcon, HatchType hatchType, CoreModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB, Toggle isME) {
             this(id, name, description, itemIcon);
             this.hatchType = or(hatchType, HatchType.GENERIC_HATCH);
             this.tier = or(tier, CoreModelTypes.Voltage.LV);
@@ -178,7 +178,7 @@ public final class CompatGregtechAddons {
             tag.putString("Tier", tier.name());
             tag.putInt("SlotCapacity", slotCapacity);
             tag.putLong("TankCapacityMB", tankCapacityMB);
-            tag.putBoolean("IsME", isME);
+            tag.putBoolean("IsME", isME == Toggle.ON);
             if (!abilities.isEmpty()) tag.putString("Abilities", String.join(";", abilities));
             return tag;
         }
@@ -189,10 +189,10 @@ public final class CompatGregtechAddons {
             this.tier = readTier(tag, this.tier);
             this.slotCapacity = Math.max(1, tag.getInt("SlotCapacity"));
             if (tag.contains("TankCapacityMB")) this.tankCapacityMB = Math.max(0L, tag.getLong("TankCapacityMB"));
-            this.isME = tag.getBoolean("IsME");
+            this.isME = tag.getBoolean("IsME") ? Toggle.ON : Toggle.OFF;
             for (String a : tag.getString("Abilities").split(";")) { addAbility(a); }
             // Older boards saved GregTech's bus and hatch sizes from a wrong table.
-            if (isME || !id.startsWith("gtceu:") || id.contains("steam")) return;
+            if (isME == Toggle.ON || !id.startsWith("gtceu:") || id.contains("steam")) return;
             if (hatchType == HatchType.ITEM_INPUT || hatchType == HatchType.ITEM_OUTPUT) { slotCapacity = CompatGregtechHatches.Hatches.getBusSlotCount(tier); }
             else if (hatchType == HatchType.FLUID_INPUT || hatchType == HatchType.FLUID_OUTPUT) { tankCapacityMB = CompatGregtechHatches.Hatches.tankPerSlotMB(tier, slotCapacity) * slotCapacity; }
         }
@@ -200,13 +200,13 @@ public final class CompatGregtechAddons {
 
     /** GTCEu parallel control hatch. */
     public static class ParallelHatch extends CoreCatalogAddon {
-        public boolean isAbsolute;
+        public Toggle isAbsolute = Toggle.OFF;
 
-        public ParallelHatch(String id, String name, String description, ResourceLocation itemIcon, int parallel, boolean isAbsolute) {
+        public ParallelHatch(String id, String name, String description, ResourceLocation itemIcon, int parallel, Toggle isAbsolute) {
             this(id, name, description, itemIcon);
             this.isAbsolute = isAbsolute;
             setParallelMultiplier(parallel);
-            powerConstant = isAbsolute ? Toggle.ON : Toggle.OFF;
+            powerConstant = isAbsolute == Toggle.ON ? Toggle.ON : Toggle.OFF;
         }
 
         public ParallelHatch(String id, String name, String description, ResourceLocation itemIcon) {
@@ -218,15 +218,15 @@ public final class CompatGregtechAddons {
 
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
-            tag.putBoolean("isAbsolute", isAbsolute);
+            tag.putBoolean("isAbsolute", isAbsolute == Toggle.ON);
             return tag;
         }
 
         @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("isAbsolute")) {
-                isAbsolute = tag.getBoolean("isAbsolute");
-                powerConstant = isAbsolute ? Toggle.ON : Toggle.OFF;
+                isAbsolute = tag.getBoolean("isAbsolute") ? Toggle.ON : Toggle.OFF;
+                powerConstant = isAbsolute == Toggle.ON ? Toggle.ON : Toggle.OFF;
             }
         }
     }
@@ -571,7 +571,7 @@ public final class CompatGregtechAddons {
         private static boolean isEnergyHatchCompatible(CoreModelNode node, CoreCatalogAddon addon, boolean isGen, boolean isFusion) {
             if (!node.isMultiblock() && !isFusion) return false;
             if (isGen && (node.isTurbine() || CompatGregtechCombustion.isCombustionFamily(node))) return false;
-            if (addon instanceof EnergyHatch eh && (eh.isDynamo != isGen || (isFusion && eh.tier != node.getTargetTier()))) return false;
+            if (addon instanceof EnergyHatch eh && ((eh.isDynamo == Toggle.ON) != isGen || (isFusion && eh.tier != node.getTargetTier()))) return false;
             ResourceLocation mbId = mbId(node);
             if (mbId == null) return true;
             CoreCatalogParts.StructureDef def = CoreCatalogParts.Structures.getStructure(mbId);
@@ -583,12 +583,12 @@ public final class CompatGregtechAddons {
         private static boolean matchesEnergyHatchAbilities(CoreCatalogParts.StructureDef def, CoreCatalogAddon addon, CoreModelNode node, ResourceLocation mbId, boolean isGen) {
             if (addon instanceof EnergyHatch eh) {
                 if (isGen) {
-                    if (eh.isLaser) return def.supportsAbility("OUTPUT_LASER") || def.supportsAbility("LASER_SOURCE_HATCH") || def.allowedAbilities().isEmpty();
-                    if (eh.isSubstation) return def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.allowedAbilities().isEmpty();
+                    if (eh.isLaser == Toggle.ON) return def.supportsAbility("OUTPUT_LASER") || def.supportsAbility("LASER_SOURCE_HATCH") || def.allowedAbilities().isEmpty();
+                    if (eh.isSubstation == Toggle.ON) return def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.allowedAbilities().isEmpty();
                     return def.supportsAbility("OUTPUT_ENERGY") || def.energyHatchSlotCount() > 0 || def.allowedAbilities().isEmpty();
                 }
-                if (eh.isLaser) return def.supportsAbility("INPUT_LASER") || def.allowedAbilities().isEmpty();
-                if (eh.isSubstation) return def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.allowedAbilities().isEmpty();
+                if (eh.isLaser == Toggle.ON) return def.supportsAbility("INPUT_LASER") || def.allowedAbilities().isEmpty();
+                if (eh.isSubstation == Toggle.ON) return def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.allowedAbilities().isEmpty();
                 if (def.supportsAbility("INPUT_ENERGY") || def.energyHatchSlotCount() > 0 || def.allowedAbilities().isEmpty()) return true;
                 boolean isSteam = (node.getSteamMode() != null && node.getSteamMode().isSteam()) || CoreCatalogMultiblocks.isSteamMultiblock(mbId);
                 return !isSteam && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU;

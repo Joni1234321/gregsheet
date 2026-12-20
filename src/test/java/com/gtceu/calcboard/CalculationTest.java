@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
@@ -114,7 +115,7 @@ public class CalculationTest {
         CoreModelGraph graph = new CoreModelGraph();
 
         CoreModelNode pyrolyse = CoreModelNode.create("Pyrolyse Oven (Charcoal)", 320.0, 64.0, CoreModelTypes.Voltage.MV);
-        pyrolyse.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, false, false, false));
+        pyrolyse.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         pyrolyse.setTargetTier(CoreModelTypes.Voltage.HV); // 1 OC -> 256 EU/t, 160 ticks (8s -> 0.125 cycles/s)
         pyrolyse.setMachineCount(1.0);
         pyrolyse.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", 16, 1.0));
@@ -123,7 +124,7 @@ public class CalculationTest {
         graph.addNode(pyrolyse);
 
         CoreModelNode distTower = CoreModelNode.create("Distillation Tower (Wood Tar)", 200.0, 120.0, CoreModelTypes.Voltage.MV);
-        distTower.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, false, false, false));
+        distTower.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:hv_energy_hatch", "HV Energy Hatch", "", null, CoreModelTypes.Voltage.HV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         distTower.setTargetTier(CoreModelTypes.Voltage.HV); // 1 OC -> 480 EU/t, 100 ticks (5s -> 0.2 cycles/s)
         distTower.setMachineCount(3.0); // 3 machines -> 0.6 cycles/s
         distTower.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:wood_tar"), "Wood Tar", 1000, 1.0));
@@ -187,14 +188,14 @@ public class CalculationTest {
         CoreModelGraph graph = new CoreModelGraph();
 
         CoreModelNode pyrolyse = CoreModelNode.create("Pyrolyse Oven", 320.0, 64.0, CoreModelTypes.Voltage.MV);
-        pyrolyse.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", null, CoreModelTypes.Voltage.MV, 1, false, false, false));
+        pyrolyse.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", null, CoreModelTypes.Voltage.MV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         pyrolyse.setTargetTier(CoreModelTypes.Voltage.MV);
         pyrolyse.setMachineCount(1.0);
         pyrolyse.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:wood_tar"), "Wood Tar", 1000, 1.0));
         graph.addNode(pyrolyse);
 
         CoreModelNode distTower = CoreModelNode.create("Distillation Tower", 100.0, 120.0, CoreModelTypes.Voltage.MV);
-        distTower.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", null, CoreModelTypes.Voltage.MV, 1, false, false, false));
+        distTower.getAddons().add(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", null, CoreModelTypes.Voltage.MV, 1, Toggle.OFF, Toggle.OFF, Toggle.OFF));
         distTower.setTargetTier(CoreModelTypes.Voltage.MV);
         distTower.setMachineCount(2.0);
         distTower.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:wood_tar"), "Wood Tar", 1000, 1.0));

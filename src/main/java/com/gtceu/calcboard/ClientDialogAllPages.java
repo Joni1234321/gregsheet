@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import static com.gtceu.calcboard.ClientDialog.line;
 import com.gtceu.calcboard.ClientDialog.*;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -37,7 +38,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     private static Set<String> chosen;
     private Tab tab = Tab.TOTALS;
     private Set<String> included = Set.of();
-    private boolean dirty = true;
+    private Toggle dirty = Toggle.ON;
     private int filter;
     private final EditBox searchBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.search.placeholder"), 256);
     private final Scroll pageScroll = new Scroll(), rowScroll = new Scroll();
@@ -45,7 +46,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     private final ClientGuiWidgets.ContributionPopup contributions = new ClientGuiWidgets.ContributionPopup();
     private CoreCatalogParts.Summary parts;
     private final Set<ResourceLocation> prepared = new HashSet<>();
-    private boolean dualLowerTierEnergyHatches;
+    private Toggle dualLowerTierEnergyHatches = Toggle.OFF;
     private CoreCatalogParts.HatchTierMode hatchTierMode = CoreCatalogParts.HatchTierMode.MATCH_MACHINE;
 
     public ClientDialogAllPages(ClientGuiScreen parent) {
@@ -56,7 +57,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     public void open(Tab t) {
         if (t == Tab.PARTS && !CoreUtil.ModCompat.isBoMSupported()) return;
         if (chosen != null && pages().stream().noneMatch(p -> chosen.contains(p.id))) chosen = null;
-        visible = true;
+        visible = Toggle.ON;
         pageScroll.toTop();
         contributions.close();
         searchBox.setValue("");
@@ -68,12 +69,12 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         tab = t;
         filter = 0;
         rowScroll.toTop();
-        dirty = true;
+        dirty = Toggle.ON;
         if (t == Tab.TOTALS) ClientTutorial.INSTANCE.onGlobalBalanceOpened();
         else ClientTutorial.INSTANCE.onBOMOpened();
     }
 
-    public void markDirty() { dirty = true; }
+    public void markDirty() { dirty = Toggle.ON; }
     private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
     private static List<CoreStoragePages.Page> pages() { return CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> !p.isModuleSubPage()).toList(); }
 
@@ -87,22 +88,22 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     private void choose(Collection<String> pageIds) {
         chosen = new HashSet<>(pageIds);
-        dirty = true;
+        dirty = Toggle.ON;
     }
 
     private void update() {
-        dirty = false;
+        dirty = Toggle.OFF;
         included = includedPages();
         var shown = pages().stream().filter(p -> included.contains(p.id)).toList();
         if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown); }
-        else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches, hatchTierMode)).toList()); }
+        else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches == Toggle.ON, hatchTierMode)).toList()); }
     }
 
     // ---------------------------------------------------------------- drawing
     @Override public void renderModal(ModalContext ctx) {
         fitSize(580, 320);
-        if (dirty) update();
-        boolean covered = contributions.visible;
+        if (dirty == Toggle.ON) update();
+        boolean covered = contributions.visible == Toggle.ON;
         super.renderModal(covered ? new ModalContext(ctx.graphics(), ctx.screenWidth(), ctx.screenHeight(), -1000, -1000, ctx.partialTicks()) : ctx);
         if (covered) contributions.render(ctx.graphics(), ctx.screenWidth(), ctx.screenHeight(), ctx.mouseX(), ctx.mouseY());
     }
@@ -228,11 +229,11 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     // ---------------------------------------------------------------- Parts
     private void drawParts(Kit k, int x, int y, int w, int h) {
         drawPartsButtons(k, x + w, y - 20);
-        String dual = tr(dualLowerTierEnergyHatches ? "bom.dual_hatch_2x" : "bom.dual_hatch_1x");
+        String dual = tr(dualLowerTierEnergyHatches == Toggle.ON ? "bom.dual_hatch_2x" : "bom.dual_hatch_1x");
         int dualW = k.font.width(dual) + 8, dualX = x + w - dualW;
-        k.tab(dual, dualX, y - 1, dualW, 14, dualLowerTierEnergyHatches, () -> {
-            dualLowerTierEnergyHatches = !dualLowerTierEnergyHatches;
-            dirty = true;
+        k.tab(dual, dualX, y - 1, dualW, 14, dualLowerTierEnergyHatches == Toggle.ON, () -> {
+            dualLowerTierEnergyHatches = dualLowerTierEnergyHatches == Toggle.OFF ? Toggle.ON : Toggle.OFF;
+            dirty = Toggle.ON;
         });
         String mode = "bom.hatch_tier." + hatchTierMode.name().toLowerCase(Locale.ROOT);
         int modeW = k.font.width(tr(mode)) + 8, modeX = dualX - modeW - 2;
@@ -255,7 +256,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     private void setHatchTierMode(CoreCatalogParts.HatchTierMode mode) {
         hatchTierMode = mode;
-        dirty = true;
+        dirty = Toggle.ON;
     }
 
     /** Copy List, Register in EMI/JEI and Export to AE2, from the right. */
@@ -346,17 +347,17 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     // ---------------------------------------------------------------- input
     @Override public boolean closesOnOutsideClick() { return true; }
-    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return contributions.visible ? contributions.mouseClicked(mouseX, mouseY, button, parent.width, parent.height) : super.mouseClicked(mouseX, mouseY, button); }
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return contributions.visible == Toggle.ON ? contributions.mouseClicked(mouseX, mouseY, button, parent.width, parent.height) : super.mouseClicked(mouseX, mouseY, button); }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!contributions.visible) return super.mouseScrolled(mouseX, mouseY, delta);
+        if (contributions.visible == Toggle.OFF) return super.mouseScrolled(mouseX, mouseY, delta);
         contributions.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         return true;
     }
 
     /** The key of the open tab closes the pop-up; the other tab's key switches to it. */
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (contributions.visible) return contributions.keyPressed(keyCode, scanCode, modifiers);
+        if (contributions.visible == Toggle.ON) return contributions.keyPressed(keyCode, scanCode, modifiers);
         boolean tabKey = (keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0;
         if (!tabKey || kit.focused() != null) return super.keyPressed(keyCode, scanCode, modifiers);
         Tab t = Tab.forKey(keyCode, (modifiers & GLFW.GLFW_MOD_SHIFT) != 0);

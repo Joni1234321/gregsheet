@@ -379,7 +379,7 @@ public final class ClientDialogDetails {
                 k.button("-", x, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, ClientGui.Safety.isShiftDown()));
                 field(k, x + 18, cy, 56, 16, () -> editCount(k, x + 20));
                 ClientGuiEditors.Count editor = widget.countEditor;
-                String countStr = editor != null && editor.editor.isEditing ? editor.getDisplayText() : ClientGuiEditors.Count.formatCount(node.getMachineCount());
+                String countStr = editor != null && editor.editor.isEditing == Toggle.ON ? editor.getDisplayText() : ClientGuiEditors.Count.formatCount(node.getMachineCount());
                 k.g.drawCenteredString(k.font, countStr, x + 46, cy + 4, Theme.SELECTED);
                 k.button("+", x + 76, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, ClientGui.Safety.isShiftDown()));
                 k.button("/2", x + 94, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 0.5));
@@ -392,7 +392,7 @@ public final class ClientDialogDetails {
             private void editCount(Kit k, int textX) {
                 ClientGuiEditors.Count editor = targetWidget.countEditor;
                 if (editor == null) return;
-                if (!editor.editor.isEditing) editor.startEditing();
+                if (editor.editor.isEditing == Toggle.OFF) editor.startEditing();
                 else editor.onClick(k.font, k.mouseX, textX, ClientGui.Safety.isShiftDown());
             }
 

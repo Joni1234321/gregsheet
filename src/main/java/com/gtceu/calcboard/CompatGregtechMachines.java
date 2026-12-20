@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Build;
@@ -273,7 +274,7 @@ public final class CompatGregtechMachines {
                 boolean supportsLaserHatch,
                 double steamDrainRate,
                 int defaultParallel,
-                boolean hasNativePerfectOverclock
+                Toggle hasNativePerfectOverclock
 
         ) {
             public boolean isTurbine() { return archetype == CompatGregtech.Archetype.TURBINE; }
@@ -298,7 +299,7 @@ public final class CompatGregtechMachines {
             int innatePar = CompatGregtechReflection.getDefaultParallel(def);
             if (archetype == CompatGregtech.Archetype.STEAM_MACHINE && innatePar <= 1) innatePar = 8;
             if (abilities.contains("COIL_PARALLEL") || CoreCatalogMultiblocks.isCoilParallelMultiblock(id)) { CoreCatalogMultiblocks.registerCoilParallelMultiblock(id); }
-            return new MachineCapabilities(id, archetype, isMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def));
+            return new MachineCapabilities(id, archetype, isMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def) ? Toggle.ON : Toggle.OFF);
         }
 
         private static CompatGregtech.Archetype deductArchetype(ResourceLocation id, Object def, Class<?> mCls, Set<String> abilities, boolean isMb) {
@@ -378,7 +379,7 @@ public final class CompatGregtechMachines {
                 node.setRotorPower(100);
                 node.setRotorName(null);
             }
-            if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) { removeAddons(node, a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isLaser); }
+            if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) { removeAddons(node, a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isLaser == Toggle.ON); }
             if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) { CompatStarTech.Threading.setThreadingConfig(node, null); }
             else {
                 CompatStarTech.ThreadingConfig cfg = node.properties.get(CompatStarTech.Properties.THREADING_CONFIG);
@@ -722,18 +723,18 @@ public final class CompatGregtechMachines {
             boolean isTurbine = CoreCatalogMultiblocks.isTurbineMachine(mId);
             CoreCatalogCapabilities.CategoryBuilder b = matrix.getOrCreateBuilder(catId);
             b.addWorkstation(mId, isMb);
-            if (usesCoils) b.canUseCoils = true;
+            if (usesCoils) b.canUseCoils = Toggle.ON;
             if (isSteamDefinition(def, mId)) {
                 if (isHighPressureDefinition(def, mId)) {
-                    b.hasHighPressureSteamOption = true;
+                    b.hasHighPressureSteamOption = Toggle.ON;
                     b.highPressureWorkstation = mId;
                 } else {
-                    b.hasLowPressureSteamOption = true;
+                    b.hasLowPressureSteamOption = Toggle.ON;
                     b.lowPressureWorkstation = mId;
                 }
             }
             if (isTurbine && CoreCatalogMultiblocks.isTurbineRecipeCategory(catId)) {
-                b.isTurbine = true;
+                b.isTurbine = Toggle.ON;
                 Voltage turbineTier = CoreCatalogMultiblocks.getTurbineBaseTier(mId);
                 Double baseProduction = CoreCatalogMultiblocks.getTurbineBaseProduction(mId);
                 double turbineBaseEnergy = or(baseProduction, 4096.0);
@@ -745,7 +746,7 @@ public final class CompatGregtechMachines {
             if (relatedCatId != null && !relatedCatId.equals(catId)) {
                 CoreCatalogCapabilities.CategoryBuilder relB = matrix.getOrCreateBuilder(relatedCatId);
                 relB.addWorkstation(mId, true);
-                if (usesCoils) relB.canUseCoils = true;
+                if (usesCoils) relB.canUseCoils = Toggle.ON;
             }
         }
 

@@ -16,7 +16,7 @@ public class CoreStorage {
     private final Map<String, Extension> storageExtensions = new ConcurrentHashMap<>();
     private final Map<String, CompoundTag> pendingExtensionTags = new ConcurrentHashMap<>();
     private static volatile Function<File, File> customSaveDirectoryProvider = null;
-    private boolean autoLoaded = false;
+    private Toggle autoLoaded = Toggle.OFF;
 
     private CoreStorage() {
         // Keep the collapsed-folder list in step when folders are renamed or deleted.
@@ -46,8 +46,8 @@ public class CoreStorage {
     }
 
     public void ensureLoaded() {
-        if (autoLoaded) return;
-        autoLoaded = true;
+        if (autoLoaded == Toggle.ON) return;
+        autoLoaded = Toggle.ON;
         File defaultFile = getDefaultSaveFile();
         if (defaultFile.exists()) loadFromFile(defaultFile);
     }
@@ -57,16 +57,16 @@ public class CoreStorage {
         settings.resetToDefault();
         CoreModelTypes.Presets.INSTANCE.clearAll();
         for (Extension ext : storageExtensions.values()) ext.onReset();
-        autoLoaded = true;
+        autoLoaded = Toggle.ON;
     }
 
     public void reloadForCurrentContext() {
         resetToDefault();
-        autoLoaded = false;
+        autoLoaded = Toggle.OFF;
         ensureLoaded();
     }
 
-    public void saveForCurrentContext() { if (autoLoaded) saveToFile(getDefaultSaveFile()); }
+    public void saveForCurrentContext() { if (autoLoaded == Toggle.ON) saveToFile(getDefaultSaveFile()); }
     // Settings
     public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.powerDisplayMode; }
     public CoreModelTypes.PowerDisplay cyclePowerDisplayMode() { return settings.powerDisplayMode = settings.powerDisplayMode.next(); }

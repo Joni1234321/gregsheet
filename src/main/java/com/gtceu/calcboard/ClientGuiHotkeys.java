@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -117,13 +118,13 @@ public final class ClientGuiHotkeys {
 
     /** Escape closes the topmost thing that is open, in this order. */
     private static boolean closeTopmost(ClientGuiScreen screen, ClientGuiInput canvas, int keyCode, int scanCode, int modifiers) {
-        if (canvas.ctx.contextMenu.open) canvas.ctx.contextMenu.close();
-        else if (screen.toolbarWidget.menuOpen) screen.toolbarWidget.closeDropdown();
+        if (canvas.ctx.contextMenu.open == Toggle.ON) canvas.ctx.contextMenu.close();
+        else if (screen.toolbarWidget.menuOpen == Toggle.ON) screen.toolbarWidget.closeDropdown();
         else if (canvas.isDraggingWire()) canvas.cancelWireDrag();
         else if (screen.dialogManager.welcomeDialog.isVisible()) screen.dialogManager.welcomeDialog.hide();
         else if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers)) return true;
         else if (isSubPage()) screen.returnToParentPage();
-        else if (ClientTutorial.INSTANCE.active) ClientTutorial.INSTANCE.stopTutorial();
+        else if (ClientTutorial.INSTANCE.active == Toggle.ON) ClientTutorial.INSTANCE.stopTutorial();
         else return false;
         return true;
     }
@@ -218,7 +219,7 @@ public final class ClientGuiHotkeys {
 
     private static void closePopups(ClientGuiScreen screen) {
         screen.toolbarWidget.closeDropdown();
-        if (screen.canvasHandler.ctx.contextMenu.open) { screen.canvasHandler.ctx.contextMenu.close(); }
+        if (screen.canvasHandler.ctx.contextMenu.open == Toggle.ON) { screen.canvasHandler.ctx.contextMenu.close(); }
     }
 
     private static void playClick() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
@@ -246,7 +247,7 @@ public final class ClientGuiHotkeys {
             if (tabs.keyPressed(keyCode, scanCode, modifiers)) return true;
             if (Viewer.isAnySearchFocused()) return false;
             ClientTutorial tutorial = ClientTutorial.INSTANCE;
-            if (tutorial.active && tutorial.stepActionCompleted && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+            if (tutorial.active == Toggle.ON && tutorial.stepActionCompleted == Toggle.ON && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
                 tutorial.nextStep();
                 return true;
             }

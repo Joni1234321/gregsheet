@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.chat.Component;
@@ -224,15 +225,15 @@ public class CoreCatalogParts {
         private static final Map<ResourceLocation, StructureDef> STRUCTURES = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, List<StructureDef>> STRUCTURE_VARIANTS = new ConcurrentHashMap<>();
         private static final Set<ResourceLocation> NEGATIVE_CACHE = ConcurrentHashMap.newKeySet();
-        public static volatile boolean initialized = false;
-        private static volatile boolean initializing = false;
+        public static volatile Toggle initialized = Toggle.OFF;
+        private static volatile Toggle initializing = Toggle.OFF;
 
         public static void clear() {
             STRUCTURES.clear();
             STRUCTURE_VARIANTS.clear();
             NEGATIVE_CACHE.clear();
-            initialized = false;
-            initializing = false;
+            initialized = Toggle.OFF;
+            initializing = Toggle.OFF;
         }
 
         public static void invalidateTextCaches() {
@@ -241,10 +242,10 @@ public class CoreCatalogParts {
         }
 
         public static void initialize() {
-            if (initialized) return;
+            if (initialized == Toggle.ON) return;
             synchronized (Structures.class) {
-                if (initialized || initializing) return;
-                initializing = true;
+                if (initialized == Toggle.ON || initializing == Toggle.ON) return;
+                initializing = Toggle.ON;
 
                 try {
                     for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
@@ -255,15 +256,15 @@ public class CoreCatalogParts {
                     CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockStructures(def -> STRUCTURES.put(def.controllerId(), mergeStructureDefs(STRUCTURES.get(def.controllerId()), def))));
                 } catch (Throwable ignored) {
                 } finally {
-                    initialized = true;
-                    initializing = false;
+                    initialized = Toggle.ON;
+                    initializing = Toggle.OFF;
                     try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size())); } catch (Throwable ignored) {}
                 }
             }
         }
 
         public static java.util.concurrent.CompletableFuture<Void> initializeAsync() {
-            if (initialized || initializing) return java.util.concurrent.CompletableFuture.completedFuture(null);
+            if (initialized == Toggle.ON || initializing == Toggle.ON) return java.util.concurrent.CompletableFuture.completedFuture(null);
             return java.util.concurrent.CompletableFuture.runAsync(Structures::initialize, net.minecraft.Util.backgroundExecutor());
         }
 
@@ -293,7 +294,7 @@ public class CoreCatalogParts {
 
         /** Asks the adapters for shapes not seen yet, and remembers misses. */
         public static StructureDef getStructure(ResourceLocation id) {
-            if (!initialized && !initializing) initializeAsync();
+            if (initialized == Toggle.OFF && initializing == Toggle.OFF) initializeAsync();
             if (id == null) return null;
             StructureDef def = getStructureCached(id);
             if (def != null) return def;
@@ -313,7 +314,7 @@ public class CoreCatalogParts {
 
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
         public static StructureDef getMatchingStructure(ResourceLocation id, int requiredFluidOut, int requiredItemOut, int requiredFluidIn, int requiredItemIn) {
-            if (!initialized && !initializing) initializeAsync();
+            if (initialized == Toggle.OFF && initializing == Toggle.OFF) initializeAsync();
             var variants = STRUCTURE_VARIANTS.get(id);
             if (variants == null) {
                 ResourceLocation stripped = withoutFolder(id);

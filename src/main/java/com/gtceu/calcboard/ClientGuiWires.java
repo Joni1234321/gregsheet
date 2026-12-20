@@ -306,7 +306,7 @@ public final class ClientGuiWires {
             else { ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
             screen.recordCommand(new CoreHistory.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
             screen.markSummaryDirty();
-            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireConnected(graph, newEdge, shiftDown));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireConnected(graph, newEdge, shiftDown ? Toggle.ON : Toggle.OFF));
         }
 
         public static void bindJunctionStacks(CoreModelNode fromNode, CoreModelNode toNode, int outIdx, int inIdx) {

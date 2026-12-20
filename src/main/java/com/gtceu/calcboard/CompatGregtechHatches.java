@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechAddons.Hatch.HatchType;
 import com.gtceu.calcboard.CoreUtil.Reflect;
@@ -117,15 +118,15 @@ public final class CompatGregtechHatches {
         }
 
         public record EnergyHatchStats(CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDynamo) {}
-        private static CompatGregtechAddons.EnergyHatch hatchAddon(ResourceLocation id, String name, EnergyHatchStats stats) { return new CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier(), stats.amperage(), stats.isLaser(), stats.isSubstation(), false, stats.isDynamo()); }
+        private static CompatGregtechAddons.EnergyHatch hatchAddon(ResourceLocation id, String name, EnergyHatchStats stats) { return new CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier(), stats.amperage(), stats.isLaser() ? Toggle.ON : Toggle.OFF, stats.isSubstation() ? Toggle.ON : Toggle.OFF, Toggle.OFF, stats.isDynamo() ? Toggle.ON : Toggle.OFF); }
         private static void addIfAbsent(List<CoreCatalogAddon> collector, CoreCatalogAddon addon) { if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon); }
 
         /** From GTCEu's machine registry and the item registry; the default set fills in when inputs or dynamos are missing. */
         public static void discoverGTCEuEnergyHatches(List<CoreCatalogAddon> collector) {
             boolean registrySuccess = scanMachineRegistry(def -> processMachineDefHatch(def, collector));
             registrySuccess |= scanHatchesFromItemRegistry(collector);
-            boolean hasInput = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && !eh.isDynamo);
-            boolean hasDynamo = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isDynamo);
+            boolean hasInput = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isDynamo == Toggle.OFF);
+            boolean hasDynamo = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isDynamo == Toggle.ON);
             if (!registrySuccess || !hasInput || !hasDynamo) {
                 registerDefaultHatches(collector, false);
                 registerDefaultHatches(collector, true);
@@ -521,7 +522,7 @@ public final class CompatGregtechHatches {
             if (stats == null) return false;
             ItemStack stack = getItemStackForDef(id);
             String name = !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id);
-            CompatGregtechAddons.Hatch addon = new CompatGregtechAddons.Hatch(id.toString(), name, formatHatchDescription(stats), id, stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME());
+            CompatGregtechAddons.Hatch addon = new CompatGregtechAddons.Hatch(id.toString(), name, formatHatchDescription(stats), id, stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME() ? Toggle.ON : Toggle.OFF);
             addon.setAbilities(stats.abilities());
             addon.setItemStackSample(stack);
             addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
@@ -546,7 +547,7 @@ public final class CompatGregtechHatches {
             HatchTypeAndCapacity parsed = isSteam ? resolveSteamHatch(path, abilities) : resolveHatchTypeAndCapacity(path, tier, isME, abilities);
             if (parsed == null) return null;
             long baseTank = isSteam ? ((has(path, "hp_", "high_pressure")) ? 16000L : 8000L) : tankPerSlotMB(tier, parsed.hatchType == HatchType.FLUID_INPUT || parsed.hatchType == HatchType.FLUID_OUTPUT ? parsed.slotCapacity : 1);
-            long tankCapacityMB = parsed.hatchType.isFluid ? baseTank * parsed.slotCapacity : 0L;
+            long tankCapacityMB = parsed.hatchType.isFluid == Toggle.ON ? baseTank * parsed.slotCapacity : 0L;
             GTHatchStats stats = new GTHatchStats(parsed.hatchType, tier, parsed.slotCapacity, tankCapacityMB, parsed.isME, Collections.unmodifiableSet(abilities));
             STATS_CACHE.put(id, stats);
             return stats;
@@ -635,9 +636,9 @@ public final class CompatGregtechHatches {
 
         private static String formatHatchDescription(GTHatchStats stats) {
             Set<String> abilities = stats.abilities();
-            if (abilities.contains("STEAM_IMPORT_ITEMS") || abilities.contains("STEAM_EXPORT_ITEMS") || abilities.contains("STEAM_IMPORT_FLUIDS") || abilities.contains("STEAM_EXPORT_FLUIDS")) { return stats.hatchType().isFluid ? String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB()) : String.format(Locale.ROOT, "Steam Item Bus (%d Slots)", stats.slotCapacity()); }
+            if (abilities.contains("STEAM_IMPORT_ITEMS") || abilities.contains("STEAM_EXPORT_ITEMS") || abilities.contains("STEAM_IMPORT_FLUIDS") || abilities.contains("STEAM_EXPORT_FLUIDS")) { return stats.hatchType().isFluid == Toggle.ON ? String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB()) : String.format(Locale.ROOT, "Steam Item Bus (%d Slots)", stats.slotCapacity()); }
             if (stats.isME()) return "ME Automation Hatch (" + stats.slotCapacity() + " Slots)";
-            return stats.hatchType().isFluid ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB()) : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
+            return stats.hatchType().isFluid == Toggle.ON ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB()) : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
         }
 
         /** Steam, per-tier, 4x/9x (from EV) and ME buses and hatches. */
@@ -685,7 +686,7 @@ public final class CompatGregtechHatches {
 
         private static void registerDefaultHatch(List<CoreCatalogAddon> collector, String idStr, String name, String desc, HatchType hatchType, CoreModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB, boolean isME, String... abilities) {
             ResourceLocation id = id(idStr);
-            CompatGregtechAddons.Hatch hatch = new CompatGregtechAddons.Hatch(id.toString(), name, desc, id, hatchType, tier, slotCapacity, tankCapacityMB, isME);
+            CompatGregtechAddons.Hatch hatch = new CompatGregtechAddons.Hatch(id.toString(), name, desc, id, hatchType, tier, slotCapacity, tankCapacityMB, isME ? Toggle.ON : Toggle.OFF);
             hatch.setAbilities(List.of(abilities));
             if (!CompatGregtechAddons.Crawler.containsAddonId(collector, hatch.id)) collector.add(hatch);
         }

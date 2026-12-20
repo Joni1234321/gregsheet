@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -132,12 +133,12 @@ public final class ClientRender {
     /** Render-thread-local presentation override; never changes the live board or its selection. */
     public static final class ExportScope implements AutoCloseable {
         private static final ThreadLocal<Boolean> ACTIVE = ThreadLocal.withInitial(() -> false);
-        private final boolean previous = ACTIVE.get();
+        private final Toggle previous = ACTIVE.get() ? Toggle.ON : Toggle.OFF;
         public ExportScope() { ACTIVE.set(true); }
         public static boolean isActive() { return ACTIVE.get(); }
 
         @Override public void close() {
-            if (previous) ACTIVE.set(true);
+            if (previous == Toggle.ON) ACTIVE.set(true);
             else ACTIVE.remove();
         }
     }
@@ -531,17 +532,17 @@ public final class ClientRender {
             var tasks = new ArrayList<LoadingTask>();
             String recipesTitle = Component.translatable("gui.gtcalcboard.status.task_recipes").getString();
             String inProgress = Component.translatable("gui.gtcalcboard.status.in_progress").getString();
-            if (ClientSearch.Cache.IS_CACHING) {
+            if (ClientSearch.Cache.IS_CACHING == Toggle.ON) {
                 var prog = ClientSearch.Cache.CACHING_PROGRESS;
                 int pct = prog.phase().number() * 100 / ClientSearch.Cache.LoadPhase.values().length;
                 tasks.add(new LoadingTask(recipesTitle, pct, false, pct + "%", Component.translatable(prog.phase().key()).getString()));
             }
             else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
-            if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning) {
+            if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning == Toggle.ON) {
                 int pct = (int) Math.round(CoreCatalogAddon.Catalog.getInstance().exhaustiveProgress * 100.0);
                 tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, false, pct + "%", Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
             }
-            if (!CoreCatalogParts.Structures.initialized) { tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, true, inProgress, Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString())); }
+            if (CoreCatalogParts.Structures.initialized == Toggle.OFF) { tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, true, inProgress, Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString())); }
             if (tasks.isEmpty()) return;
             int cardW = 340;
             int rowH = 34;
@@ -595,10 +596,10 @@ public final class ClientRender {
         private int[] colors = new int[0];
         private float[] thick = new float[0];
         private Stamp stamp;
-        private boolean dirty = true;
+        private Toggle dirty = Toggle.ON;
 
         public void markDirty() {
-            this.dirty = true;
+            this.dirty = Toggle.ON;
             Particles.clearCache();
         }
 
@@ -637,7 +638,7 @@ public final class ClientRender {
         private void update(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets) {
             CoreStorage storage = CoreStorage.getInstance();
             Stamp now = new Stamp(graph, CoreSolver.flow(graph), storage.getWireStyle(), storage.getPipeMod(), ClientGuiFormat.getActiveTimeUnit(), ClientGuiFormat.getActiveFluidUnitMode());
-            boolean same = !dirty && now.equals(stamp);
+            boolean same = dirty == Toggle.OFF && now.equals(stamp);
             int i = 0;
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 if (!same) break;
@@ -649,7 +650,7 @@ public final class ClientRender {
             if (same && i == wires.size()) return;
             rebuild(graph, widgets);
             stamp = now;
-            dirty = false;
+            dirty = Toggle.OFF;
         }
 
         /** One wire before its path: its ends, what it carries, and from where. Wires from the same output share a source. */

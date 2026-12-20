@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -91,11 +92,11 @@ public final class ClientGuiPages {
         private EditBox renameBox = null;
         /** The row the keyboard is on. The list takes keys after a click in it, until a click somewhere else. */
         private TreeItemRef cursor = null;
-        private boolean listFocused = false;
+        private Toggle listFocused = Toggle.OFF;
         private TreeItemRef dragging = null;
         private double dragStartX = 0;
         private double dragStartY = 0;
-        private boolean isDragging = false;
+        private Toggle isDragging = Toggle.OFF;
         private CoreStoragePages.Page hoveredBadgePage = null;
         private Component tip = null;
         /** The tree's rows and the module pages by parent, as last worked out, and what they were worked out for. */
@@ -114,10 +115,10 @@ public final class ClientGuiPages {
         public void onHidden() {
             finishRename(true);
             searchBox.setFocused(false);
-            listFocused = false;
+            listFocused = Toggle.OFF;
             menu.clear();
             dragging = null;
-            isDragging = false;
+            isDragging = Toggle.OFF;
         }
 
         public EditBox getFocusedEditBox() {
@@ -289,8 +290,8 @@ public final class ClientGuiPages {
             hoveredBadgePage = null;
             tip = null;
             Font font = Minecraft.getInstance().font;
-            int mx = menu.open ? -1 : mouseX;
-            int my = menu.open ? -1 : mouseY;
+            int mx = menu.open == Toggle.ON ? -1 : mouseX;
+            int my = menu.open == Toggle.ON ? -1 : mouseY;
             kit.begin(graphics, mx, my);
             ClientGuiDock.field(graphics, searchBox, x + 6, top + 4, searchW(), 16, mouseX, mouseY, partialTicks);
             int bx = x + 6 + searchW() + 3;
@@ -368,7 +369,7 @@ public final class ClientGuiPages {
             }
             CoreStoragePages.Page active = pages().getActivePage();
             Row under = inList(mouseX, mouseY) ? rowAt(mouseY) : null;
-            String dropFolder = isDragging && inList(mouseX, mouseY) ? folderOf(under) : null;
+            String dropFolder = isDragging == Toggle.ON && inList(mouseX, mouseY) ? folderOf(under) : null;
             for (Section sec : sections) {
                 if (sec.archive()) graphics.fill(x, sec.top() - 1, x + w, sec.top(), ClientGui.Theme.LINE);
                 int max = sec.maxScroll();
@@ -399,7 +400,7 @@ public final class ClientGuiPages {
             if (drop || isSelected(ref)) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.CARD_LINE);
             else if (active || hover) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.ROW_HOVER);
             if (active) graphics.fill(x, y, x + 2, y + ROW_H, ClientGui.Theme.SELECTED);
-            if (listFocused && ref.equals(cursor)) graphics.renderOutline(x, y, w, ROW_H, ClientGui.Theme.HOVER_LINE);
+            if (listFocused == Toggle.ON && ref.equals(cursor)) graphics.renderOutline(x, y, w, ROW_H, ClientGui.Theme.HOVER_LINE);
             int left = x + 5;
             for (int d = 0; d < row.depth(); d++) { graphics.fill(left + d * INDENT + 2, y, left + d * INDENT + 3, y + ROW_H, ClientGui.Theme.HOVER_LINE); }
             int cx = left + row.depth() * INDENT;
@@ -447,7 +448,7 @@ public final class ClientGuiPages {
         }
 
         private void renderDragGhost(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (!isDragging) return;
+            if (isDragging == Toggle.OFF) return;
             int total = selectedCount();
             String name = nameOf(dragging);
             String ghost = total > 1 && isSelected(dragging) ? Component.translatable("gui.gtcalcboard.browser.drag_multiple_ghost", name, total - 1, total).getString() : name;
@@ -545,7 +546,7 @@ public final class ClientGuiPages {
             renameBox.setHighlightPos(0);
             renameBox.setFocused(true);
             searchBox.setFocused(false);
-            listFocused = true;
+            listFocused = Toggle.ON;
             reveal(ref);
         }
 
@@ -579,14 +580,14 @@ public final class ClientGuiPages {
             }
             if (menu.mouseClicked(mouseX, mouseY)) return true;
             searchBox.setFocused(false);
-            listFocused = inList(mouseX, mouseY);
+            listFocused = inList(mouseX, mouseY) ? Toggle.ON : Toggle.OFF;
             if (!inArea(mouseX, mouseY)) return false;
             if (button == 0 && kit.click(mouseX, mouseY)) return true;
             if (hit(mouseX, mouseY, x + 6, top + 4, searchW(), 16)) {
                 if (button == 1) searchBox.setValue("");
                 else searchBox.mouseClicked(mouseX, mouseY, button);
                 searchBox.setFocused(true);
-            } else if (listFocused) {
+            } else if (listFocused == Toggle.ON) {
                 Row row = rowAt(mouseY);
                 if (row != null) { clickRow(row, mouseX, mouseY, button); }
                 else {
@@ -631,14 +632,14 @@ public final class ClientGuiPages {
 
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
             if (dragging == null) return false;
-            if (Math.abs(mouseX - dragStartX) > 3 || Math.abs(mouseY - dragStartY) > 3) isDragging = true;
+            if (Math.abs(mouseX - dragStartX) > 3 || Math.abs(mouseY - dragStartY) > 3) isDragging = Toggle.ON;
             return true;
         }
 
         /** Drops a dragged selection into the folder under the mouse. Folders may go to the top level, pages may not. */
         public boolean mouseReleased(double mouseX, double mouseY, int button) {
             if (dragging == null) return false;
-            if (!isDragging) {
+            if (isDragging == Toggle.OFF) {
                 // A plain click selects just that row once the mouse is released, and folds or unfolds a folder.
                 selectOnly(dragging);
                 if (dragging.isFolder()) flip(collapsedFolders, dragging.idOrPath());
@@ -653,7 +654,7 @@ public final class ClientGuiPages {
                 click();
             }
             dragging = null;
-            isDragging = false;
+            isDragging = Toggle.OFF;
             return true;
         }
 
@@ -675,8 +676,8 @@ public final class ClientGuiPages {
                 else renameBox.keyPressed(keyCode, scanCode, modifiers);
                 return true;
             }
-            if (menu.open && keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                menu.open = false;
+            if (menu.open == Toggle.ON && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                menu.open = Toggle.OFF;
                 return true;
             }
             if (searchBox.isFocused()) {
@@ -684,7 +685,7 @@ public final class ClientGuiPages {
                 else searchBox.keyPressed(keyCode, scanCode, modifiers);
                 return true;
             }
-            return listFocused && modifiers == 0 && listKey(keyCode, enter);
+            return listFocused == Toggle.ON && modifiers == 0 && listKey(keyCode, enter);
         }
 
         /** Arrows move through the rows and fold folders, Enter opens, F2 renames and Delete deletes. */
@@ -730,7 +731,7 @@ public final class ClientGuiPages {
 
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             if (hoveredBadgePage != null) renderTierTooltip(graphics, font, hoveredBadgePage, mouseX, mouseY, screen);
-            else if (tip != null && !isDragging) ClientRenderTooltips.Board.renderTooltip(graphics, font, tip, mouseX, mouseY);
+            else if (tip != null && isDragging == Toggle.OFF) ClientRenderTooltips.Board.renderTooltip(graphics, font, tip, mouseX, mouseY);
         }
     }
 
@@ -752,7 +753,7 @@ public final class ClientGuiPages {
         public EditBox renameBox = null;
         private double scrollX = 0;
         private double maxScrollX = 0;
-        private boolean isDraggingTabBar = false;
+        private Toggle isDraggingTabBar = Toggle.OFF;
         private double dragStartX = 0;
         private double initialScrollX = 0;
         private long lastClickTime = 0;
@@ -928,7 +929,7 @@ public final class ClientGuiPages {
             if (maxScrollX > 0 && mouseX <= addX + 38 && (button == 0 || button == 2)) {
                 commitRename();
                 resetCanvasInteraction();
-                isDraggingTabBar = true;
+                isDraggingTabBar = Toggle.ON;
                 dragStartX = mouseX;
                 initialScrollX = scrollX;
                 return true;
@@ -1018,7 +1019,7 @@ public final class ClientGuiPages {
 
         private boolean performTabSwitch(int index) {
             resetCanvasInteraction();
-            if (ClientTutorial.INSTANCE.active && index != activeIndex()) {
+            if (ClientTutorial.INSTANCE.active == Toggle.ON && index != activeIndex()) {
                 screen.dialogManager.openTutorialExitDialog(index);
                 return true;
             }
@@ -1058,13 +1059,13 @@ public final class ClientGuiPages {
         }
 
         public boolean mouseReleased(double mouseX, double mouseY, int button) {
-            if (!isDraggingTabBar) return false;
-            isDraggingTabBar = false;
+            if (isDraggingTabBar == Toggle.OFF) return false;
+            isDraggingTabBar = Toggle.OFF;
             return true;
         }
 
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-            if (!isDraggingTabBar || maxScrollX <= 0) return false;
+            if (isDraggingTabBar == Toggle.OFF || maxScrollX <= 0) return false;
             scrollX = Math.max(0, Math.min(maxScrollX, initialScrollX + dragStartX - mouseX));
             return true;
         }

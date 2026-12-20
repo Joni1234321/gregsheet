@@ -44,7 +44,7 @@ public class CoreModelNode {
     /** Set by every constructor and never null afterwards. */
     public CoreModelRoles.Role role;
     private CoreModelRecipe.Spec baseSpec;
-    private transient boolean portsDirty = true;
+    private transient Toggle portsDirty = Toggle.ON;
     private transient List<CoreModelTypes.Ports.Projected> projectedInputs = Collections.emptyList();
     private transient List<CoreModelTypes.Ports.Projected> projectedOutputs = Collections.emptyList();
 
@@ -499,18 +499,18 @@ public class CoreModelNode {
     }
 
     public void markPortsDirty() {
-        portsDirty = true;
+        portsDirty = Toggle.ON;
         markOverclockDirty();
     }
 
     /** Rebuilds the card's slots from the base recipe; a mod extension or adapter may add hardware slots. */
     public void ensurePortsProjected() {
-        if (!portsDirty) return;
+        if (portsDirty == Toggle.OFF) return;
         CoreModelRecipe.Spec spec = getBaseSpec();
         CoreMods.PortProjection provider = CoreMods.findExtension(this, CoreMods.PortProjection.class).orElseGet(() -> CoreMods.getAdapterForNode(this));
         projectedInputs = provider.projectInputPorts(this, spec);
         projectedOutputs = provider.projectOutputPorts(this, spec);
-        portsDirty = false;
+        portsDirty = Toggle.OFF;
     }
 
     public List<CoreModelTypes.Ports.Projected> getProjectedInputs() {

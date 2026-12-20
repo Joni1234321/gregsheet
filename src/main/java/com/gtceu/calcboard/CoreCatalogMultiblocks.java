@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.Field;
 import java.util.*;
@@ -31,8 +32,8 @@ public class CoreCatalogMultiblocks {
     private static final Map<ResourceLocation, Integer> DEFAULT_MULTIBLOCK_PARALLELS = new ConcurrentHashMap<>();
     private static final ResourceLocation COMBUSTION_GENERATOR = id("gtceu:combustion_generator");
     private static final Set<ResourceLocation> STEAM_ORE_FACTORIES = Set.of(id("gtceu:steam_ore_factory"), id("gtceu:bronze_steam_ore_factory"), id("gtceu:steel_steam_ore_factory"));
-    private static volatile boolean initialized = false;
-    private static volatile boolean initializing = false;
+    private static volatile Toggle initialized = Toggle.OFF;
+    private static volatile Toggle initializing = Toggle.OFF;
 
     /** Adds the controller to the set and marks it as a multiblock. */
     private static void addController(Set<ResourceLocation> set, ResourceLocation controllerId) {
@@ -165,15 +166,15 @@ public class CoreCatalogMultiblocks {
     }
 
     public static java.util.concurrent.CompletableFuture<Void> initializeAsync() {
-        if (initialized || initializing) return java.util.concurrent.CompletableFuture.completedFuture(null);
+        if (initialized == Toggle.ON || initializing == Toggle.ON) return java.util.concurrent.CompletableFuture.completedFuture(null);
         return java.util.concurrent.CompletableFuture.runAsync(() -> initialize(null), net.minecraft.Util.backgroundExecutor());
     }
 
     private static void initialize(Object rmObj) {
-        if (initialized || initializing) return;
+        if (initialized == Toggle.ON || initializing == Toggle.ON) return;
         synchronized (CoreCatalogMultiblocks.class) {
-            if (initialized || initializing) return;
-            initializing = true;
+            if (initialized == Toggle.ON || initializing == Toggle.ON) return;
+            initializing = Toggle.ON;
 
             try {
                 CoreCatalog.Turbines.registerBaselineTurbines();
@@ -188,8 +189,8 @@ public class CoreCatalogMultiblocks {
                     }
                 }
             } finally {
-                initialized = true;
-                initializing = false;
+                initialized = Toggle.ON;
+                initializing = Toggle.OFF;
             }
         }
     }
@@ -198,7 +199,7 @@ public class CoreCatalogMultiblocks {
 
     /** Forgets everything and scans again; rmObj is the recipe viewer's recipe manager, if any. */
     public static void reinitialize(Object rmObj) {
-        initialized = false;
+        initialized = Toggle.OFF;
         for (var c : List.of(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, COIL_RECIPE_CATEGORIES, TURBINE_CONTROLLERS, TURBINE_RECIPE_CATEGORIES, BATCH_MODE_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BULK_PROCESSING_CONTROLLERS, OVERPRESSURE_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, LASER_HATCH_CONTROLLERS, PERFECT_OVERCLOCK_MACHINES, STEAM_MULTIBLOCKS)) { c.clear(); }
         CoreCatalog.Turbines.clear();
         DEFAULT_MULTIBLOCK_PARALLELS.clear();
@@ -207,9 +208,9 @@ public class CoreCatalogMultiblocks {
         initialize(rmObj);
     }
 
-    private static void ensureInitialized() { if (!initialized || MULTIBLOCK_RECIPE_CONTROLLERS.isEmpty()) initialize(null); }
+    private static void ensureInitialized() { if (initialized == Toggle.OFF || MULTIBLOCK_RECIPE_CONTROLLERS.isEmpty()) initialize(null); }
     /** Starts the scan unless it is done or running. */
-    private static void initIfNeeded() { if (!initialized && !initializing) initialize(null); }
+    private static void initIfNeeded() { if (initialized == Toggle.OFF && initializing == Toggle.OFF) initialize(null); }
 
     public static boolean supportsLaserHatch(ResourceLocation machineIcon, List<ResourceLocation> availableWorkstations) {
         ensureInitialized();

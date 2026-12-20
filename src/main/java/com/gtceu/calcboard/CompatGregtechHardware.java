@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.Field;
 import java.util.*;
@@ -136,7 +137,7 @@ public final class CompatGregtechHardware {
 
         private static String formatCoilDescription(CoilStats stats) {
             String desc = String.format(Locale.ROOT, "Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature(), stats.smelterParallel(), stats.pyrolyseSpeedPercent(), stats.crackingEnergyPercent());
-            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED) { desc += String.format(Locale.ROOT, "\nChemical Reactor: %d%% Spd, %d%% Energy", stats.chemicalSpeedPercent(), stats.chemicalEnergyPercent()); }
+            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) { desc += String.format(Locale.ROOT, "\nChemical Reactor: %d%% Spd, %d%% Energy", stats.chemicalSpeedPercent(), stats.chemicalEnergyPercent()); }
             return desc;
         }
 
@@ -280,7 +281,7 @@ public final class CompatGregtechHardware {
 
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
         public static boolean isStarTCoilReactor() {
-            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED) return true;
+            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) return true;
             Object machines = Reflect.get(Reflect.getStatic(CONFIG_HOLDER_CLS, "INSTANCE"), "machines");
             return Reflect.get(machines, "lcrCoilBenefits") instanceof Boolean b && b;
         }
@@ -696,7 +697,7 @@ public final class CompatGregtechHardware {
 
         private static CompatGregtechAddons.ParallelHatch parallelAddon(ResourceLocation id, String name, ParallelStats stats, ItemStack sample, String source) {
             String desc = Component.translatable(stats.isAbsolute() ? "gui.gtcalcboard.addon.absolute_parallel_hatch_desc" : "gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(stats.maxParallel())).getString();
-            CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), name, desc, id, stats.maxParallel(), stats.isAbsolute());
+            CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), name, desc, id, stats.maxParallel(), stats.isAbsolute() ? Toggle.ON : Toggle.OFF);
             if (sample != null) addon.setItemStackSample(sample);
             addon.discoverySource = source;
             return addon;
@@ -728,7 +729,7 @@ public final class CompatGregtechHardware {
             for (int i = 0; i < tiers.length; i++) {
                 ResourceLocation id = id("gtceu:" + tiers[i].toLowerCase(Locale.ROOT) + "_parallel_hatch");
                 String desc = Component.translatable("gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(parallels[i])).getString();
-                CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), tiers[i] + " Parallel Control Hatch", desc, id, parallels[i], false);
+                CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), tiers[i] + " Parallel Control Hatch", desc, id, parallels[i], Toggle.OFF);
                 if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
             }
         }

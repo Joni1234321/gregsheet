@@ -26,8 +26,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private Tab activeTab;
     private CoreModelTypes.Supply selectedMode;
     private CoreModelTypes.SplitMode splitMode;
-    private boolean isAnchor;
-    private Toggle buffering;
+    private Toggle isAnchor = Toggle.OFF;
+    private Toggle buffering = Toggle.OFF;
     private EditBox nameEditBox, rateEditBox, bufferSizeEditBox;
     private int scroll;
     private final List<Row> rows = new ArrayList<>();
@@ -78,10 +78,10 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         selectedMode = node.getSupplyMode();
         splitMode = node.getJunctionSplitMode();
         buffering = node.isJunctionBuffer() ? Toggle.ON : Toggle.OFF;
-        isAnchor = node.anchoring == Anchoring.ANCHOR;
+        isAnchor = node.anchoring == Anchoring.ANCHOR ? Toggle.ON : Toggle.OFF;
         activeTab = Tab.SUPPLY;
         scroll = 0;
-        visible = true;
+        visible = Toggle.ON;
         nameEditBox = new EditBox(Minecraft.getInstance().font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
         nameEditBox.setMaxLength(48);
         nameEditBox.setValue(node.naming == Naming.CUSTOM ? node.name : "");
@@ -136,7 +136,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY);
         }
         if (isRateMode(selectedMode)) {
-            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = !isAnchor)) { tip(k, "junction.anchor_tooltip"); }
+            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor == Toggle.ON, () -> isAnchor = isAnchor == Toggle.OFF ? Toggle.ON : Toggle.OFF)) { tip(k, "junction.anchor_tooltip"); }
         }
         else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) { drawLinkedSource(k, x, y + 174); }
     }
@@ -359,7 +359,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     /** A click focuses the edit box under it and unfocuses the others; anything else goes to the parts drawn. */
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!visible) return false;
+        if (visible == Toggle.OFF) return false;
         EditBox hit = null;
         for (EditBox box : shown) {
             boolean over = box.isMouseOver(mouseX, mouseY);
@@ -434,7 +434,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
         targetNode.setJunctionBuffer(buffering);
         targetNode.setJunctionBufferSize(Math.max(0.0, num(bufferSizeEditBox)));
-        if (isAnchor && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); }
+        if (isAnchor == Toggle.ON && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); }
         else if (targetNode.anchoring == Anchoring.ANCHOR) { graph.setBaseNode(null); }
         var targets = new ArrayList<CoreModelTypes.Ports.CrossPageTarget>();
         for (Row row : rows) {

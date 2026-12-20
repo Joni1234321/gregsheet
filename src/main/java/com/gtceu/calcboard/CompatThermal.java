@@ -73,7 +73,7 @@ public class CompatThermal implements CoreMods.Adapter {
     /** The badge on an installed augment. Also used by the Systeams adapter. */
     static String augmentBadge(CoreCatalogAddon addon) {
         if (addon == null) return "";
-        if ((addon instanceof AugmentAddon ta && ta.isUpgradeKit) || addon.parallelMultiplier > 1) { return String.format("§d⚡%dx", addon.parallelMultiplier); }
+        if ((addon instanceof AugmentAddon ta && ta.isUpgradeKit == Toggle.ON) || addon.parallelMultiplier > 1) { return String.format("§d⚡%dx", addon.parallelMultiplier); }
         boolean eut = addon.eutMultiplier != 1.0;
         boolean dur = addon.durationMultiplier != 1.0;
         if (eut && dur) return String.format("§e⚡%.1fx ⏱%.1fx", addon.eutMultiplier, addon.durationMultiplier);
@@ -225,13 +225,13 @@ public class CompatThermal implements CoreMods.Adapter {
     /** A Thermal augment or upgrade kit. Kits scale the machine; augments change power and fuel. */
     public static class AugmentAddon extends CoreCatalogAddon {
         public enum AugmentTarget { ALL, DYNAMO, MACHINE }
-        public boolean isUpgradeKit = false;
+        public Toggle isUpgradeKit = Toggle.OFF;
         public AugmentTarget target = AugmentTarget.ALL;
 
-        public AugmentAddon(String id, String name, String description, ResourceLocation itemIcon, int parallel, double durationMultiplier, double eutMultiplier, boolean isUpgradeKit, AugmentTarget target) {
+        public AugmentAddon(String id, String name, String description, ResourceLocation itemIcon, int parallel, double durationMultiplier, double eutMultiplier, Toggle isUpgradeKit, AugmentTarget target) {
             this(id, name, description, itemIcon);
             this.isUpgradeKit = isUpgradeKit;
-            upgradeTierKit = isUpgradeKit ? Toggle.ON : Toggle.OFF;
+            upgradeTierKit = isUpgradeKit == Toggle.ON ? Toggle.ON : Toggle.OFF;
             this.target = or(target, AugmentTarget.ALL);
             setParallelMultiplier(parallel);
             setDurationMultiplier(durationMultiplier);
@@ -254,14 +254,14 @@ public class CompatThermal implements CoreMods.Adapter {
 
         @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
-            tag.putBoolean("isUpgradeKit", isUpgradeKit);
+            tag.putBoolean("isUpgradeKit", isUpgradeKit == Toggle.ON);
             tag.putString("augmentTarget", target.name());
             return tag;
         }
 
         @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
-            isUpgradeKit = tag.getBoolean("isUpgradeKit");
+            isUpgradeKit = tag.getBoolean("isUpgradeKit") ? Toggle.ON : Toggle.OFF;
             if (tag.contains("augmentTarget")) {
                 try { this.target = AugmentTarget.valueOf(tag.getString("augmentTarget")); } catch (Throwable ignored) {}
             }
@@ -355,7 +355,7 @@ public class CompatThermal implements CoreMods.Adapter {
             if (parallel <= 1 && eutMult == 1.0 && durMult == 1.0) return null;
             boolean isKit = parallel > 1;
             String addonId = id.toString() + (isKit ? "_scale_" + parallel : "");
-            AugmentAddon addon = new AugmentAddon(addonId, name == null || name.isEmpty() ? id.getPath() : name, formatAugmentDescription(isKit, parallel, eutMult, durMult), id, parallel, durMult, eutMult, isKit, resolveAugmentTarget(augTag, id, isKit));
+            AugmentAddon addon = new AugmentAddon(addonId, name == null || name.isEmpty() ? id.getPath() : name, formatAugmentDescription(isKit, parallel, eutMult, durMult), id, parallel, durMult, eutMult, isKit ? Toggle.ON : Toggle.OFF, resolveAugmentTarget(augTag, id, isKit));
             addon.discoverySource = "AugmentData NBT Tag [" + id + "]";
             return addon;
         }
@@ -511,7 +511,7 @@ public class CompatThermal implements CoreMods.Adapter {
 
         private static boolean isThermalUpgradeKit(CoreCatalogAddon addon) {
             if (addon == null) return false;
-            if ((addon instanceof AugmentAddon ta && ta.isUpgradeKit) || addon.upgradeTierKit == Toggle.ON) return true;
+            if ((addon instanceof AugmentAddon ta && ta.isUpgradeKit == Toggle.ON) || addon.upgradeTierKit == Toggle.ON) return true;
             return addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && addon.parallelMultiplier > 1;
         }
 

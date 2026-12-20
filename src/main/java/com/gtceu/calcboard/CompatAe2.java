@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import appeng.api.crafting.*;
 import appeng.api.stacks.*;
 import appeng.menu.me.items.PatternEncodingTermMenu;

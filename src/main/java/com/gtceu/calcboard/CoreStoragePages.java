@@ -321,7 +321,7 @@ public class CoreStoragePages {
         public String name;
         public String folderPath = "";
         public ItemStack representativeIcon = ItemStack.EMPTY;
-        private boolean isFolderCollapsed = false;
+        private Toggle isFolderCollapsed = Toggle.OFF;
         private CoreStorage.PageType pageType = CoreStorage.PageType.STANDARD;
         public String parentPageId = "";
         public String parentModuleNodeId = "";
@@ -385,7 +385,7 @@ public class CoreStoragePages {
             tag.putString("id", id);
             tag.putString("name", name);
             tag.putString("folderPath", folderPath);
-            tag.putBoolean("isFolderCollapsed", isFolderCollapsed);
+            tag.putBoolean("isFolderCollapsed", isFolderCollapsed == Toggle.ON);
             tag.putString("pageType", pageType.name());
             if (isModuleSubPage()) {
                 tag.putString("parentPageId", parentPageId);
@@ -410,7 +410,7 @@ public class CoreStoragePages {
             page.parentPageId = tag.getString("parentPageId");
             page.parentModuleNodeId = tag.getString("parentModuleNodeId");
             page.folderPath = tag.getString("folderPath");
-            page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed");
+            page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed") ? Toggle.ON : Toggle.OFF;
             if (tag.contains("icon", Tag.TAG_COMPOUND)) page.representativeIcon = ItemStack.of(tag.getCompound("icon"));
             if (tag.contains("defaultVoltageTier")) {
                 try { page.defaultVoltageTier = CoreModelTypes.Voltage.valueOf(tag.getString("defaultVoltageTier")); } catch (Throwable ignored) {}

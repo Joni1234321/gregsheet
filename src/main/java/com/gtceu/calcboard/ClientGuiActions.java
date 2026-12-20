@@ -63,7 +63,7 @@ public class ClientGuiActions {
         if (!CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) return false;
         var hatches = new ArrayList<CompatGregtechAddons.EnergyHatch>();
         for (CoreCatalogAddon a : node.getAddons()) { if (a instanceof CompatGregtechAddons.EnergyHatch h) hatches.add(h); }
-        if (hatches.stream().anyMatch(h -> h.isLaser || h.isSubstation || h.amperage > 2)) return false;
+        if (hatches.stream().anyMatch(h -> h.isLaser == Toggle.ON || h.isSubstation == Toggle.ON || h.amperage > 2)) return false;
         return hatches.size() != 1 || hatches.get(0).tier != effectiveTier;
     }
 
@@ -724,7 +724,7 @@ public class ClientGuiActions {
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
         public void performDefaultBalance() {
             // Tutorial steps wait for the whole-number version.
-            performBalance(CoreStorage.getInstance().isBalanceFractionalDefault() && !ClientTutorial.INSTANCE.active ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL);
+            performBalance(CoreStorage.getInstance().isBalanceFractionalDefault() && ClientTutorial.INSTANCE.active == Toggle.OFF ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL);
         }
 
         public void performBalance(CoreSolverBalance.Mode mode) {

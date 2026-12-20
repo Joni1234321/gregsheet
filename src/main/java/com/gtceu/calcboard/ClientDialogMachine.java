@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -31,7 +32,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private static final int DIALOG_HEIGHT = 295;
     public final ClientGuiScreen parent;
     private CoreModelNode node;
-    private boolean visible = false;
+    private Toggle visible = Toggle.OFF;
     private final Kit kit = new Kit();
     /** The mouse button of the click being handled: a right click steps back, removes, or opens the machine picker. */
     int button;
@@ -52,8 +53,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private ChipRow pressedRow;
     private Runnable pressedChip;
     private double dragged;
-    private boolean wasReady = false;
-    private boolean wasExhaustiveComplete = false;
+    private Toggle wasReady = Toggle.OFF;
+    private Toggle wasExhaustiveComplete = Toggle.OFF;
     private long lastObservedCatalogVersion = -1;
     public List<Component> deferredTooltip = null;
     private Runnable onCloseCallback = null;
@@ -84,7 +85,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         record Chip(String label, boolean selected, boolean problem, Runnable pick, Supplier<List<Component>> tooltip) {}
         private double scroll, max;
         /** Scroll to the selected chip at the next draw. */
-        private boolean reveal;
+        private Toggle reveal = Toggle.OFF;
         void scrollBy(double by) { scroll = Math.max(0, Math.min(max, scroll + by)); }
 
         void draw(ClientDialogMachine d, Kit k, List<Chip> chips, int x, int y, int w, int h, int minW) {
@@ -93,13 +94,13 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             boolean arrows = total > w;
             int left = x + (arrows ? 14 : 0), areaW = w - (arrows ? 28 : 0);
             max = Math.max(0, total - areaW);
-            if (reveal) {
+            if (reveal == Toggle.ON) {
                 int at = 0;
                 for (int i = 0; i < widths.length; i++) {
                     if (chips.get(i).selected()) scroll = Math.max(at + widths[i] - areaW, Math.min(scroll, at));
                     at += widths[i] + 4;
                 }
-                reveal = false;
+                reveal = Toggle.OFF;
             }
             scrollBy(0);
             if (arrows) {
@@ -134,18 +135,18 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     public void setSelectedCategory(CoreCatalogAddon.Category category) {
         this.selectedCategory = category;
         addonCatalogView.invalidateCache();
-        categoryChips.reveal = true;
+        categoryChips.reveal = Toggle.ON;
     }
 
     public void open(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback) {
         this.onCloseCallback = onCloseCallback;
-        this.visible = true;
+        this.visible = Toggle.ON;
         this.selectedCategory = initialCategory != null ? initialCategory : getDefaultCategoryForNode(node);
         this.pressedRow = null;
         this.pressedChip = null;
         CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
         this.lastObservedCatalogVersion = catalog.catalogVersion;
-        this.wasReady = catalog.isFastLoaded && CoreCatalogCapabilities.INSTANCE.isBaked();
+        this.wasReady = catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked() ? Toggle.ON : Toggle.OFF;
         this.wasExhaustiveComplete = catalog.isExhaustiveScanComplete;
         rebind(node);
     }
@@ -165,8 +166,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         addonCatalogView.init();
         customAddonBuilderView.init();
         recipeOverrideView.init(node);
-        categoryChips.reveal = true;
-        for (ChipRow row : headerChips) row.reveal = true;
+        categoryChips.reveal = Toggle.ON;
+        for (ChipRow row : headerChips) row.reveal = Toggle.ON;
         CompatStarTech.syncThreadingAddons(node);
     }
 
@@ -189,7 +190,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     public void close() {
         syncCompoundIfApplicable();
-        this.visible = false;
+        this.visible = Toggle.OFF;
         if (onCloseCallback != null) {
             onCloseCallback.run();
             this.onCloseCallback = null;
@@ -198,7 +199,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         parent.rebuildWidgets();
     }
 
-    public boolean isVisible() { return visible; }
+    public boolean isVisible() { return visible == Toggle.ON; }
 
     private static Frame frame(double mouseX, double mouseY, int screenWidth, int screenHeight) {
         float scale = currentFontScale.scale;
@@ -222,16 +223,16 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     /** Rebuilds the add-on lists once the catalog changes or finishes loading. */
     private void watchCatalog() {
         CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
-        boolean ready = !wasReady && catalog.isFastLoaded && CoreCatalogCapabilities.INSTANCE.isBaked();
-        boolean exhaustive = !wasExhaustiveComplete && catalog.isExhaustiveScanComplete;
+        boolean ready = wasReady == Toggle.OFF && catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked();
+        boolean exhaustive = wasExhaustiveComplete == Toggle.OFF && catalog.isExhaustiveScanComplete == Toggle.ON;
         if (catalog.catalogVersion != lastObservedCatalogVersion || ready || exhaustive) addonCatalogView.invalidateCache();
         lastObservedCatalogVersion = catalog.catalogVersion;
-        wasReady |= ready;
-        wasExhaustiveComplete |= exhaustive;
+        if (ready) wasReady = Toggle.ON;
+        if (exhaustive) wasExhaustiveComplete = Toggle.ON;
     }
 
     @Override public void renderModal(ClientDialog.ModalContext context) {
-        if (!visible || node == null) return;
+        if (visible == Toggle.OFF || node == null) return;
         GuiGraphics g = context.graphics();
         int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
         deferredTooltip = null;
@@ -390,7 +391,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     /** Any mouse button reaches the parts drawn; their actions read {@link #button}. */
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (!visible || node == null) return false;
+        if (visible == Toggle.OFF || node == null) return false;
         this.button = button;
         Frame f = frame(mouseX, mouseY, screenWidth, screenHeight);
         for (EditBox box : boxes) box.setFocused(box.mouseClicked(f.mX(), f.mY(), button));
@@ -516,7 +517,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         public void open(CoreModelNode node) {
             if (node == null) return;
             this.node = node;
-            this.visible = true;
+            this.visible = Toggle.ON;
             searchBox.setValue("");
             searchBox.setFocused(false);
             this.scrollY = 0.0;
@@ -668,20 +669,20 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
 
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible) return false;
+            if (visible == Toggle.OFF) return false;
             boolean inSearch = searchBox.isMouseOver(mouseX, mouseY);
             if (inSearch || button == 0) searchBox.setFocused(inSearch);
             return (inSearch && searchBox.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button);
         }
 
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!visible || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
+            if (visible == Toggle.OFF || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
             scrollY = Math.max(0, Math.min(scrollY - delta * ROW_HEIGHT, maxScrollY));
             return true;
         }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
+            if (visible == Toggle.OFF) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
                 return true;
@@ -695,7 +696,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             return searchBox.keyPressed(keyCode, scanCode, modifiers);
         }
 
-        @Override public boolean charTyped(char codePoint, int modifiers) { return visible && searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers); }
+        @Override public boolean charTyped(char codePoint, int modifiers) { return visible == Toggle.ON && searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers); }
         @Override public GuiEventListener getFocusedWidget() { return searchBox.isFocused() ? searchBox : null; }
         @Override public void tick() { searchBox.tick(); }
     }

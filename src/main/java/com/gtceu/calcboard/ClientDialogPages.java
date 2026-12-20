@@ -44,7 +44,7 @@ public final class ClientDialogPages {
 
         public void open() {
             fitSize(fullW, 220);
-            visible = true;
+            visible = Toggle.ON;
             scroll.toTop();
             searchBox.setValue("");
         }
@@ -196,7 +196,7 @@ public final class ClientDialogPages {
 
         public void open(CoreStoragePages.Page page) {
             targetPage = page;
-            visible = true;
+            visible = Toggle.ON;
         }
 
         private void changed() {
@@ -251,7 +251,7 @@ public final class ClientDialogPages {
         public void open(CoreStoragePages.Page page) {
             targetPage = page;
             w = Math.min(280, parent.width - 24);
-            visible = true;
+            visible = Toggle.ON;
         }
 
         @Override protected void draw(Kit k, int x, int y) {

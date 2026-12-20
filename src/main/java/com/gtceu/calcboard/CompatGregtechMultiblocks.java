@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition;
 import com.gregtechceu.gtceu.api.pattern.*;
@@ -57,7 +58,7 @@ public final class CompatGregtechMultiblocks {
             if (caps.supportsBulkProcessing()) CoreCatalogMultiblocks.registerBulkProcessingMultiblock(id);
             if (caps.supportsOverpressure()) CoreCatalogMultiblocks.registerOverpressureMultiblock(id);
             if (caps.supportsLaserHatch()) CoreCatalogMultiblocks.registerLaserHatchMultiblock(id);
-            if (caps.hasNativePerfectOverclock()) CoreCatalogMultiblocks.registerPerfectOverclockMachine(id);
+            if (caps.hasNativePerfectOverclock() == Toggle.ON) CoreCatalogMultiblocks.registerPerfectOverclockMachine(id);
             // Register the machine for each of its recipe types, and for the related category of each.
             for (Object rt : CompatGregtechReflection.getRecipeTypes(def)) {
                 ResourceLocation rl = CoreCatalogMultiblocks.extractRecipeTypeId(rt);
@@ -272,7 +273,7 @@ public final class CompatGregtechMultiblocks {
         private Patterns() {}
         /** GTCEu's PartAbility constants (the hatch kinds) with their names. */
         private static final Map<Object, String> KNOWN_PART_ABILITIES = new IdentityHashMap<>();
-        private static final boolean STAR_T_THREADING_PRESENT = Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null;
+        private static final Toggle STAR_T_THREADING_PRESENT = Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null ? Toggle.ON : Toggle.OFF;
         /** Recipe modifier name -> abilities it gives the multiblock. */
         private static final Map<String, List<String>> MODIFIER_ABILITIES = new HashMap<>();
 
@@ -425,7 +426,7 @@ public final class CompatGregtechMultiblocks {
                     abilities.add(multiDef.isGenerator() ? "OUTPUT_ENERGY" : "INPUT_ENERGY");
                 }
             }
-            if (STAR_T_THREADING_PRESENT && multiDef.getClass().getName().toLowerCase(Locale.ROOT).contains("threading")) { abilities.add("THREADING"); }
+            if (STAR_T_THREADING_PRESENT == Toggle.ON && multiDef.getClass().getName().toLowerCase(Locale.ROOT).contains("threading")) { abilities.add("THREADING"); }
             if (CompatStarTech.Reflection.isBulkingMachineClass(mCls)) abilities.add("BULK_PROCESSING");
         }
     }
@@ -500,12 +501,12 @@ public final class CompatGregtechMultiblocks {
         /** One docked module slot of the Modular Combustion Frame. */
         public static class Slot {
             private final int slotIndex;
-            public boolean enabled;
+            public Toggle enabled = Toggle.OFF;
             public ModuleType moduleType;
             public Fuel fuel;
-            public boolean oxidizerBoosted;
+            public Toggle oxidizerBoosted = Toggle.OFF;
 
-            Slot(int slotIndex, boolean enabled, ModuleType moduleType, Fuel fuel, boolean oxidizerBoosted) {
+            Slot(int slotIndex, Toggle enabled, ModuleType moduleType, Fuel fuel, Toggle oxidizerBoosted) {
                 this.slotIndex = slotIndex;
                 this.enabled = enabled;
                 this.moduleType = moduleType;
@@ -523,16 +524,16 @@ public final class CompatGregtechMultiblocks {
             JsonObject toJson() {
                 JsonObject json = new JsonObject();
                 json.addProperty("slot", slotIndex);
-                json.addProperty("enabled", enabled);
+                json.addProperty("enabled", enabled == Toggle.ON);
                 json.addProperty("type", moduleType.name());
                 json.addProperty("fuel", fuel.name());
-                json.addProperty("oxBoost", oxidizerBoosted);
+                json.addProperty("oxBoost", oxidizerBoosted == Toggle.ON);
                 return json;
             }
 
             static Slot fromJson(JsonObject json) {
                 ModuleType type = ModuleType.fromNameOrDefault(json.has("type") ? json.get("type").getAsString() : "UCM");
-                return new Slot(json.has("slot") ? json.get("slot").getAsInt() : 0, json.has("enabled") && json.get("enabled").getAsBoolean(), type, Fuel.fromIdOrDefault(json.has("fuel") ? json.get("fuel").getAsString() : "CETANE_DIESEL", type), !json.has("oxBoost") || json.get("oxBoost").getAsBoolean());
+                return new Slot(json.has("slot") ? json.get("slot").getAsInt() : 0, json.has("enabled") && json.get("enabled").getAsBoolean() ? Toggle.ON : Toggle.OFF, type, Fuel.fromIdOrDefault(json.has("fuel") ? json.get("fuel").getAsString() : "CETANE_DIESEL", type), !json.has("oxBoost") || json.get("oxBoost").getAsBoolean() ? Toggle.ON : Toggle.OFF);
             }
         }
 
@@ -590,26 +591,26 @@ public final class CompatGregtechMultiblocks {
         public static class SlotConfig {
             public static final int MAX_SLOTS = 8;
             private final Slot[] slots = new Slot[MAX_SLOTS];
-            public SlotConfig() { for (int i = 0; i < MAX_SLOTS; i++) slots[i] = new Slot(i, false, ModuleType.UCM, Fuel.CETANE_DIESEL, true); }
+            public SlotConfig() { for (int i = 0; i < MAX_SLOTS; i++) slots[i] = new Slot(i, Toggle.OFF, ModuleType.UCM, Fuel.CETANE_DIESEL, Toggle.ON); }
             public Slot getSlot(int index) { return slots[index]; }
             public int getActiveSlotCount() { return getActiveSlots().size(); }
 
             public List<Slot> getActiveSlots() {
                 List<Slot> list = new ArrayList<>();
-                for (Slot slot : slots) if (slot.enabled) list.add(slot);
+                for (Slot slot : slots) if (slot.enabled == Toggle.ON) list.add(slot);
                 return Collections.unmodifiableList(list);
             }
 
             public void fillAll(ModuleType type) {
                 for (Slot slot : slots) {
-                    slot.enabled = true;
+                    slot.enabled = Toggle.ON;
                     slot.setModuleType(type);
                     slot.setFuel(Fuel.CETANE_DIESEL);
-                    slot.oxidizerBoosted = true;
+                    slot.oxidizerBoosted = Toggle.ON;
                 }
             }
 
-            public void clearAll() { for (Slot slot : slots) slot.enabled = false; }
+            public void clearAll() { for (Slot slot : slots) slot.enabled = Toggle.OFF; }
 
             public static SlotConfig readFromNode(CoreModelNode node) {
                 try {

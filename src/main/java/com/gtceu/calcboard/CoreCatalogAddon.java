@@ -342,15 +342,15 @@ public class CoreCatalogAddon {
         private static Catalog instance;
         private final List<CoreCatalogAddon> allAddons = Collections.synchronizedList(new ArrayList<>());
         private final List<CoreCatalogAddon> customAddons = Collections.synchronizedList(new ArrayList<>());
-        private volatile boolean isDirty = true;
-        public volatile boolean isFastLoaded = false;
-        public volatile boolean isExhaustiveScanRunning = false;
-        public volatile boolean isExhaustiveScanComplete = false;
+        private volatile Toggle isDirty = Toggle.ON;
+        public volatile Toggle isFastLoaded = Toggle.OFF;
+        public volatile Toggle isExhaustiveScanRunning = Toggle.OFF;
+        public volatile Toggle isExhaustiveScanComplete = Toggle.OFF;
         public volatile double exhaustiveProgress = 0.0;
         private volatile CompletableFuture<Void> exhaustiveFuture = null;
         public volatile long catalogVersion = 0;
         private String lastLanguageCode = "";
-        private boolean wasRecipeReady = false;
+        private Toggle wasRecipeReady = Toggle.OFF;
         private Catalog() {}
 
         public static synchronized Catalog getInstance() {
@@ -358,18 +358,18 @@ public class CoreCatalogAddon {
             return instance;
         }
 
-        public boolean isLoading() { return !isFastLoaded || isExhaustiveScanRunning; }
-        public void markDirty() { isDirty = true; }
+        public boolean isLoading() { return isFastLoaded == Toggle.OFF || isExhaustiveScanRunning == Toggle.ON; }
+        public void markDirty() { isDirty = Toggle.ON; }
 
         public synchronized void reset() {
             synchronized (allAddons) {
                 allAddons.clear();
                 customAddons.clear();
-                isFastLoaded = false;
-                isExhaustiveScanRunning = false;
-                isExhaustiveScanComplete = false;
+                isFastLoaded = Toggle.OFF;
+                isExhaustiveScanRunning = Toggle.OFF;
+                isExhaustiveScanComplete = Toggle.OFF;
                 exhaustiveProgress = 0.0;
-                isDirty = true;
+                isDirty = Toggle.ON;
             }
         }
 
@@ -385,41 +385,41 @@ public class CoreCatalogAddon {
 
         /** Fast pass: the addons the registries know about. */
         public synchronized void ensureFastLoaded() {
-            if (isFastLoaded && !isDirty) return;
+            if (isFastLoaded == Toggle.ON && isDirty == Toggle.OFF) return;
             String currentLang = currentLanguage();
             if (currentLang != null && !currentLang.isEmpty()) lastLanguageCode = currentLang;
             var fastList = CoreCatalog.Crawler.crawlFastRegistries();
             synchronized (allAddons) {
                 replaceAll(fastList);
-                isFastLoaded = true;
-                isDirty = false;
+                isFastLoaded = Toggle.ON;
+                isDirty = Toggle.OFF;
             }
         }
 
         public CompletableFuture<Void> ensureFastLoadedAsync() {
-            if (isFastLoaded && !isDirty) return CompletableFuture.completedFuture(null);
+            if (isFastLoaded == Toggle.ON && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null);
             return CompletableFuture.runAsync(this::ensureFastLoaded, Util.backgroundExecutor());
         }
 
         /** Slow pass in the background: every recipe output that could be an addon. */
         public synchronized CompletableFuture<Void> startExhaustiveScanAsync() {
-            if (isExhaustiveScanRunning && exhaustiveFuture != null && !exhaustiveFuture.isDone()) return exhaustiveFuture;
-            if (isExhaustiveScanComplete && !isDirty) return CompletableFuture.completedFuture(null);
-            isExhaustiveScanRunning = true;
+            if (isExhaustiveScanRunning == Toggle.ON && exhaustiveFuture != null && !exhaustiveFuture.isDone()) return exhaustiveFuture;
+            if (isExhaustiveScanComplete == Toggle.ON && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null);
+            isExhaustiveScanRunning = Toggle.ON;
             exhaustiveProgress = 0.0;
             exhaustiveFuture = CompletableFuture.supplyAsync(
                     () -> CoreCatalog.Crawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()).thenAccept(extraList -> {
                 if (!extraList.isEmpty()) {
                     synchronized (allAddons) { replaceAll(extraList); }
                 }
-                isExhaustiveScanRunning = false;
-                isExhaustiveScanComplete = true;
+                isExhaustiveScanRunning = Toggle.OFF;
+                isExhaustiveScanComplete = Toggle.ON;
                 exhaustiveProgress = 1.0;
                 catalogVersion++;
                 CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size());
                 net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size()));
             }).exceptionally(ex -> {
-                isExhaustiveScanRunning = false;
+                isExhaustiveScanRunning = Toggle.OFF;
                 return null;
             });
             return exhaustiveFuture;
@@ -428,29 +428,29 @@ public class CoreCatalogAddon {
         /** Runs the fast pass now and starts the slow one. Once recipes are loaded, both run again. */
         public synchronized CompletableFuture<Void> preloadAsync() {
             try {
-                if (CoreCatalog.Crawler.isRecipeBakingComplete() && !wasRecipeReady) {
-                    wasRecipeReady = true;
-                    isDirty = true;
-                    isExhaustiveScanComplete = false;
+                if (CoreCatalog.Crawler.isRecipeBakingComplete() && wasRecipeReady == Toggle.OFF) {
+                    wasRecipeReady = Toggle.ON;
+                    isDirty = Toggle.ON;
+                    isExhaustiveScanComplete = Toggle.OFF;
                 }
             } catch (Throwable ignored) {}
             ensureFastLoaded();
-            if (!isExhaustiveScanComplete && !isExhaustiveScanRunning) startExhaustiveScanAsync();
+            if (isExhaustiveScanComplete == Toggle.OFF && isExhaustiveScanRunning == Toggle.OFF) startExhaustiveScanAsync();
             return exhaustiveFuture != null ? exhaustiveFuture : CompletableFuture.completedFuture(null);
         }
 
         public synchronized void refresh() {
-            isDirty = true;
+            isDirty = Toggle.ON;
             ensureFastLoaded();
         }
 
         public List<CoreCatalogAddon> getAllAddons() {
             String currentLang = currentLanguage();
             if (currentLang != null && !currentLang.isEmpty() && !currentLang.equals(lastLanguageCode)) {
-                if (!lastLanguageCode.isEmpty()) isDirty = true;
+                if (!lastLanguageCode.isEmpty()) isDirty = Toggle.ON;
                 lastLanguageCode = currentLang;
             }
-            if (isDirty || !isFastLoaded) ensureFastLoaded();
+            if (isDirty == Toggle.ON || isFastLoaded == Toggle.OFF) ensureFastLoaded();
             synchronized (allAddons) {
                 if (allAddons.isEmpty()) {
                     allAddons.addAll(CoreCatalog.Crawler.getBuiltinTraits());

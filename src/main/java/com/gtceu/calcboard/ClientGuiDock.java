@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.ClientGui.Theme;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
@@ -26,24 +27,24 @@ public class ClientGuiDock {
     private final ClientGuiScreen screen;
     private final ClientDialog.Kit kit = new ClientDialog.Kit();
     private Tab tab;
-    private boolean folded;
+    private Toggle folded = Toggle.OFF;
     /** Folded only to make room for the Details panel on a narrow window: unfolds again when it closes. */
-    private boolean foldedForDetails;
+    private Toggle foldedForDetails = Toggle.OFF;
     private Tab hoveredTab;
 
     public ClientGuiDock(ClientGuiScreen screen) {
         this.screen = screen;
         CoreStorage storage = CoreStorage.getInstance();
-        this.folded = storage.isSummaryOverlayCollapsed();
+        this.folded = storage.isSummaryOverlayCollapsed() ? Toggle.ON : Toggle.OFF;
         this.tab = Tab.OVERVIEW;
         for (Tab t : tabs()) if (t.name().equals(storage.getDockTab())) tab = t;
     }
 
     // ---------------------------------------------------------------- state
     public Tab tab() { return tab; }
-    public boolean isFolded() { return folded; }
+    public boolean isFolded() { return folded == Toggle.ON; }
     /** Open on this tab. */
-    public boolean shows(Tab t) { return !folded && tab == t; }
+    public boolean shows(Tab t) { return folded == Toggle.OFF && tab == t; }
 
     private List<Tab> tabs() {
         List<Tab> list = new ArrayList<>(List.of(Tab.OVERVIEW, Tab.PAGES));
@@ -51,23 +52,23 @@ public class ClientGuiDock {
         return list;
     }
 
-    public void setFolded(boolean folded) {
+    public void setFolded(Toggle folded) {
         if (this.folded == folded) return;
-        if (folded) leave(tab);
+        if (folded == Toggle.ON) leave(tab);
         this.folded = folded;
-        CoreStorage.getInstance().setSummaryOverlayCollapsed(folded);
-        if (!folded) enter(tab);
+        CoreStorage.getInstance().setSummaryOverlayCollapsed(folded == Toggle.ON);
+        if (folded == Toggle.OFF) enter(tab);
     }
 
     /** Unfolds the dock on this tab. */
     public void show(Tab t) {
-        foldedForDetails = false;
-        if (t != tab && !folded) leave(tab);
-        boolean changed = t != tab || folded;
+        foldedForDetails = Toggle.OFF;
+        if (t != tab && folded == Toggle.OFF) leave(tab);
+        boolean changed = t != tab || folded == Toggle.ON;
         tab = t;
         CoreStorage.getInstance().setDockTab(t.name());
-        if (folded) {
-            folded = false;
+        if (folded == Toggle.ON) {
+            folded = Toggle.OFF;
             CoreStorage.getInstance().setSummaryOverlayCollapsed(false);
         }
         if (changed) enter(t);
@@ -79,8 +80,8 @@ public class ClientGuiDock {
     /** A click on the open tab folds the dock; a click on another one switches to it. */
     private void clickTab(Tab t) {
         if (tab == t) {
-            foldedForDetails = false;
-            setFolded(true);
+            foldedForDetails = Toggle.OFF;
+            setFolded(Toggle.ON);
         }
         else { show(t); }
     }
@@ -94,15 +95,15 @@ public class ClientGuiDock {
     }
 
     public void onDetailsOpened() {
-        if (screen.width < 760 && !folded) {
-            setFolded(true);
-            foldedForDetails = true;
+        if (screen.width < 760 && folded == Toggle.OFF) {
+            setFolded(Toggle.ON);
+            foldedForDetails = Toggle.ON;
         }
     }
 
     public void onDetailsClosed() {
-        if (foldedForDetails) setFolded(false);
-        foldedForDetails = false;
+        if (foldedForDetails == Toggle.ON) setFolded(Toggle.OFF);
+        foldedForDetails = Toggle.OFF;
     }
 
     // ---------------------------------------------------------------- geometry
@@ -111,7 +112,7 @@ public class ClientGuiDock {
     /** Width when open. */
     public int width() { return Math.min(MAX_W, Math.max(160, screen.width / 3)); }
     /** How much of the left edge the dock covers, open or folded. */
-    public int reservedWidth() { return folded ? STRIP_W : width(); }
+    public int reservedWidth() { return folded == Toggle.ON ? STRIP_W : width(); }
     /** Where the open tab's content starts, under the tab buttons. */
     public int contentTop() { return top() + HEADER_H; }
     public boolean isMouseOver(double mouseX, double mouseY) { return mouseX >= 0 && mouseX <= reservedWidth() && mouseY >= top() && mouseY <= bottom(); }
@@ -124,9 +125,9 @@ public class ClientGuiDock {
         RenderSystem.disableDepthTest();
         int top = top();
         int bottom = bottom();
-        if (folded) {
+        if (folded == Toggle.ON) {
             screen.summaryOverlay.clearHover();
-            boolean hover = kit.hit(0, top, STRIP_W, bottom - top, () -> setFolded(false));
+            boolean hover = kit.hit(0, top, STRIP_W, bottom - top, () -> setFolded(Toggle.OFF));
             graphics.fill(0, top, STRIP_W, bottom, hover ? Theme.ROW_HOVER : Theme.PANEL);
             graphics.fill(STRIP_W - 1, top, STRIP_W, bottom, Theme.LINE);
             graphics.drawString(kit.font, "»", 4, top + 8, hover ? Theme.TEXT : Theme.MUTED, false);
@@ -175,7 +176,7 @@ public class ClientGuiDock {
     public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, font, mouseX, mouseY)) return true;
         if (!isMouseOver(mouseX, mouseY)) return false;
-        if (folded) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY); }
+        if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY); }
         else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.fold_hint"), mouseX, mouseY); }
         else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY); }
         else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, font, mouseX, mouseY); }

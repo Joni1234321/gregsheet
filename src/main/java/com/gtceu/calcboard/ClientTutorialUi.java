@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -47,9 +48,9 @@ public final class ClientTutorialUi {
 
         public static void render(GuiGraphics graphics, Font font, ClientGuiScreen screen, int screenW, int screenH, int mouseX, int mouseY) {
             ClientTutorial mgr = ClientTutorial.INSTANCE;
-            if (!mgr.active) return;
+            if (mgr.active == Toggle.OFF) return;
             Kit k = KIT.begin(graphics, mouseX, mouseY);
-            boolean done = mgr.stepActionCompleted;
+            boolean done = mgr.stepActionCompleted == Toggle.ON;
             boolean hasPrev = mgr.currentStep != ClientTutorial.Step.COMPLETED && mgr.hasPreviousStep();
             String nextText = text(mgr.currentStep == ClientTutorial.Step.COMPLETED ? "gui.gtcalcboard.tutorial.finish" : done ? "gui.gtcalcboard.tutorial.continue_btn" : "gui.gtcalcboard.tutorial.next");
             String skipText = text("gui.gtcalcboard.tutorial.skip");
@@ -72,7 +73,7 @@ public final class ClientTutorialUi {
             if (hasPrev) k.button(prevText, skipX - prevW - 6, btnY, prevW, 18, mgr::previousStep);
         }
 
-        public static boolean mouseClicked(ClientGuiScreen screen, int screenW, int screenH, double mouseX, double mouseY, int button) { return ClientTutorial.INSTANCE.active && button == 0 && KIT.click(mouseX, mouseY); }
+        public static boolean mouseClicked(ClientGuiScreen screen, int screenW, int screenH, double mouseX, double mouseY, int button) { return ClientTutorial.INSTANCE.active == Toggle.ON && button == 0 && KIT.click(mouseX, mouseY); }
 
         /** The card's title, with progress such as "Fast Track 2/4", "Chapter - 1/4" or "Step 3/13", and its text. */
         private static String[] titleAndText(ClientTutorial mgr) {
@@ -107,7 +108,7 @@ public final class ClientTutorialUi {
                 desc = text(step.getDescKey());
                 result = text(step.getResultKey());
             }
-            if (!mgr.stepActionCompleted) return new String[]{"▶ [" + progress + "] " + title, desc};
+            if (mgr.stepActionCompleted == Toggle.OFF) return new String[]{"▶ [" + progress + "] " + title, desc};
             return new String[]{text("gui.gtcalcboard.tutorial.action_completed_tag") + " [" + progress + "] " + title, mgr.stepResultDescKey != null ? text(mgr.stepResultDescKey) : result};
         }
     }
@@ -115,8 +116,8 @@ public final class ClientTutorialUi {
     /** Shown the first time the board is opened: start the fast track or skip. */
     public static class Welcome extends Fitted {
         public Welcome() { super(null, 380, 180); }
-        public void show() { visible = true; }
-        public void hide() { visible = false; }
+        public void show() { visible = Toggle.ON; }
+        public void hide() { visible = Toggle.OFF; }
 
         @Override protected void draw(Kit k, int x, int y) {
             k.g.fill(0, 0, k.g.guiWidth(), k.g.guiHeight(), 0xAA000000);
@@ -141,7 +142,7 @@ public final class ClientTutorialUi {
 
         public void openForSwitch(int targetPageIndex) {
             this.targetPageIndex = targetPageIndex;
-            visible = true;
+            visible = Toggle.ON;
         }
 
         public void openForCreateNewPage() { openForSwitch(-1); }
@@ -177,7 +178,7 @@ public final class ClientTutorialUi {
     /** Picks the fast track or one of the academy chapters. */
     public static class Launcher extends Fitted {
         public Launcher() { super(null, 500, 320); }
-        public void open() { visible = true; }
+        public void open() { visible = Toggle.ON; }
 
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.launcher.title"));
@@ -211,7 +212,7 @@ public final class ClientTutorialUi {
             // Footer: hint toggle and hotkey list button
             int fy = y + h - 28;
             ClientTutorial.Nudges nudges = ClientTutorial.Nudges.INSTANCE;
-            k.checkbox(text("gui.gtcalcboard.tutorial.launcher.enable_nudges"), cx - 4, fy, 164, 16, nudges.nudgesEnabled, () -> nudges.setNudgesEnabled(!nudges.nudgesEnabled));
+            k.checkbox(text("gui.gtcalcboard.tutorial.launcher.enable_nudges"), cx - 4, fy, 164, 16, nudges.nudgesEnabled == Toggle.ON, () -> nudges.setNudgesEnabled(nudges.nudgesEnabled == Toggle.OFF));
             k.button(text("gui.gtcalcboard.tutorial.launcher.view_hotkeys"), cx + cw - 124, fy, 124, 16, screen.hotkeyHudWidget::toggle);
         }
     }
@@ -231,7 +232,7 @@ public final class ClientTutorialUi {
         public Guide(ClientGuiScreen parent) { super(parent, 500, 280); }
 
         public void open() {
-            visible = true;
+            visible = Toggle.ON;
             scrollOffset = 0;
         }
 

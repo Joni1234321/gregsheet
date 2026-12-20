@@ -43,7 +43,7 @@ public class ClientGuiCard {
     }
 
     public ClientGuiLayout.Bounds getLayoutBounds() {
-        boolean targetBatchEditing = targetBatchEditor.editor.isEditing;
+        boolean targetBatchEditing = targetBatchEditor.editor.isEditing == Toggle.ON;
         String countText = countEditor.getDisplayText();
         LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(), node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
         if (layoutBounds == null || !key.equals(layoutKey)) {
@@ -184,18 +184,18 @@ public class ClientGuiCard {
         if (button != 0) return false;
         Font font = Minecraft.getInstance().font;
         int x = (int) node.posX;
-        if (nameEditor.editor.isEditing) {
+        if (nameEditor.editor.isEditing == Toggle.ON) {
             int textX = x + (node.getMachineIcon() != null ? 22 : 6) + 2;
             nameEditor.onDrag(font, canvasMouseX, textX);
         }
-        else if (countEditor.editor.isEditing) { countEditor.onDrag(font, canvasMouseX, x + 54); }
-        else if (parallelEditor.editor.isEditing) { parallelEditor.onDrag(font, canvasMouseX, x + 6); }
-        else if (targetBatchEditor.editor.isEditing) { targetBatchEditor.onDrag(font, canvasMouseX, x - 10); }
+        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(font, canvasMouseX, x + 54); }
+        else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(font, canvasMouseX, x + 6); }
+        else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(font, canvasMouseX, x - 10); }
         else { return false; }
         return true;
     }
 
-    public boolean isAnyEditorActive() { return nameEditor.editor.isEditing || countEditor.editor.isEditing || parallelEditor.editor.isEditing || targetBatchEditor.editor.isEditing; }
+    public boolean isAnyEditorActive() { return nameEditor.editor.isEditing == Toggle.ON || countEditor.editor.isEditing == Toggle.ON || parallelEditor.editor.isEditing == Toggle.ON || targetBatchEditor.editor.isEditing == Toggle.ON; }
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) { return nameEditor.keyPressed(keyCode, scanCode, modifiers) || countEditor.keyPressed(keyCode, scanCode, modifiers) || parallelEditor.keyPressed(keyCode, scanCode, modifiers) || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers); }
     public boolean charTyped(char codePoint, int modifiers) { return nameEditor.charTyped(codePoint, modifiers) || countEditor.charTyped(codePoint, modifiers) || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers); }
     private static void playClickSound(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch)); }
@@ -335,14 +335,14 @@ public class ClientGuiCard {
             var bounds = widget.getLayoutBounds();
             Font font = Minecraft.getInstance().font;
             if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, -1, ClientGui.Safety.isShiftDown()); }
-            if (button == 0 && widget.nameEditor.editor.isEditing) {
+            if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON) {
                 if (widget.getLayoutBounds().isHeaderHovered(mouseX, mouseY)) {
                     widget.nameEditor.onClick(font, mouseX, (int) node.posX + 5, Screen.hasShiftDown());
                     return true;
                 }
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
-                if (!widget.countEditor.editor.isEditing) { widget.countEditor.startEditing(); }
+                if (widget.countEditor.editor.isEditing == Toggle.OFF) { widget.countEditor.startEditing(); }
                 else { widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, ClientGui.Safety.isShiftDown()); }
                 return true;
             }

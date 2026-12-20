@@ -74,7 +74,7 @@ public final class CompatGregtechPower {
         Voltage targetTier = node.getTargetTier();
         if (isCoilParallelNode(node)) {
             long voltage = CompatGregtechHatches.EnergyCalculator.getOverclockVoltage(node);
-            return multiSmelterOverclock(CompatGregtechHardware.Coils.getInstalledCoilStats(node).smelterEUt(), voltage == Long.MAX_VALUE && targetTier != null ? targetTier.voltage : voltage, SUBTICK_SMELTER);
+            return multiSmelterOverclock(CompatGregtechHardware.Coils.getInstalledCoilStats(node).smelterEUt(), voltage == Long.MAX_VALUE && targetTier != null ? targetTier.voltage : voltage, SUBTICK_SMELTER == Toggle.ON);
         }
         Voltage reqTier = node.getRecipeTier();
         if (reqTier == null && node.getBaseEUt() > 0) { reqTier = Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt())); }
@@ -119,7 +119,7 @@ public final class CompatGregtechPower {
     }
 
     /** Star Technology's GregTech (the one with GTParallelTypes) overclocks the multi smelter again below 1 tick, each step doubling the batches. */
-    private static final boolean SUBTICK_SMELTER = CoreUtil.Reflect.cls("com.gregtechceu.gtceu.common.data.GTParallelTypes") != null;
+    private static final Toggle SUBTICK_SMELTER = CoreUtil.Reflect.cls("com.gregtechceu.gtceu.common.data.GTParallelTypes") != null ? Toggle.ON : Toggle.OFF;
 
     /**
      * GTRecipeModifiers.multiSmelterParallel: whatever the recipe says, a full batch of 32 x coil level items takes 256 ticks at

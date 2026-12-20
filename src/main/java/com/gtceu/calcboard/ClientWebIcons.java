@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.*;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -157,12 +158,12 @@ public final class ClientWebIcons {
         private Prewarmer() {}
 
         public void enqueue(CoreModelGraph graph) {
-            if (graph == null || !ClientWeb.INSTANCE.running) return;
+            if (graph == null || ClientWeb.INSTANCE.running == Toggle.OFF) return;
             for (CoreModelNode node : graph.getNodes()) enqueue(node);
         }
 
         public void enqueue(CoreModelNode node) {
-            if (node == null || !ClientWeb.INSTANCE.running) return;
+            if (node == null || ClientWeb.INSTANCE.running == Toggle.OFF) return;
             enqueue(ClientWebJson.machineId(node), false);
             for (CoreModelRecipe.Stack stack : node.inputs) enqueue(stack);
             for (CoreModelRecipe.Stack stack : node.outputs) enqueue(stack);
@@ -179,7 +180,7 @@ public final class ClientWebIcons {
         }
 
         public void tick() {
-            if (!ClientWeb.INSTANCE.running) {
+            if (ClientWeb.INSTANCE.running == Toggle.OFF) {
                 if (!queue.isEmpty()) clear();
                 return;
             }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -66,7 +67,7 @@ public final class ClientDialogTools {
 
         public void openTab(SettingsTab tab) {
             if (tab != null) activeTab = tab;
-            visible = true;
+            visible = Toggle.ON;
             maxScaleInput.setValue(String.valueOf(bm().getMaxHarmonizeScale()));
             maxScaleInput.setFocused(false);
         }
@@ -250,7 +251,7 @@ public final class ClientDialogTools {
         }
 
         public void open(CoreModelRecipe.Stack preselected, Side side) {
-            visible = true;
+            visible = Toggle.ON;
             modeSide = side;
             resetScroll();
             var candidates = getCandidates(getEffectiveSummary());
@@ -445,7 +446,7 @@ public final class ClientDialogTools {
         private static class ResourceEntry {
             final CoreModelRecipe.Stack stack;
             int wires;
-            boolean selected = true;
+            Toggle selected = Toggle.ON;
             ResourceEntry(CoreModelRecipe.Stack stack) { this.stack = stack; }
         }
 
@@ -460,7 +461,7 @@ public final class ClientDialogTools {
             }
             entries = candidates;
             scroll.toTop();
-            visible = true;
+            visible = Toggle.ON;
         }
 
         private static List<ResourceEntry> scanCandidates(CoreModelGraph graph) {
@@ -542,8 +543,8 @@ public final class ClientDialogTools {
         }
 
         private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.dialog.auto_connect." + key, args); }
-        private int getSelectedWireCount() { return entries.stream().filter(e -> e.selected).mapToInt(e -> e.wires).sum(); }
-        private void selectAll(boolean selected) { for (ResourceEntry e : entries) e.selected = selected; }
+        private int getSelectedWireCount() { return entries.stream().filter(e -> e.selected == Toggle.ON).mapToInt(e -> e.wires).sum(); }
+        private void selectAll(boolean selected) { for (ResourceEntry e : entries) e.selected = selected ? Toggle.ON : Toggle.OFF; }
 
         @Override public void renderModal(ClientDialog.ModalContext ctx) {
             fitSize(360, 280);
@@ -557,10 +558,10 @@ public final class ClientDialogTools {
             k.button(tr("deselect_all"), x + w - 92, y + 26, 82, 16, () -> selectAll(false));
             k.list(scroll, entries, x + 10, y + 46, w - 20, h - 80, ROW_H, (entry, i, rx, ry, rw) -> {
                 k.row(rx, ry, rw, ROW_H, false, null);
-                k.checkbox("", rx, ry, rw, ROW_H, entry.selected, () -> entry.selected ^= true);
+                k.checkbox("", rx, ry, rw, ROW_H, entry.selected == Toggle.ON, () -> entry.selected = entry.selected.other());
                 ClientRender.Ingredients.render(k.g, entry.stack, rx + 22, ry + 2);
-                int wiresX = k.textRight(tr("wire_count", entry.wires), rx + rw - 6, ry + 6, entry.selected ? Theme.MUTED : Theme.FAINT);
-                k.text(k.fit(entry.stack.getDisplayName(), wiresX - rx - 50), rx + 42, ry + 6, entry.selected ? Theme.TEXT : Theme.FAINT);
+                int wiresX = k.textRight(tr("wire_count", entry.wires), rx + rw - 6, ry + 6, entry.selected == Toggle.ON ? Theme.MUTED : Theme.FAINT);
+                k.text(k.fit(entry.stack.getDisplayName(), wiresX - rx - 50), rx + 42, ry + 6, entry.selected == Toggle.ON ? Theme.TEXT : Theme.FAINT);
             });
             int wires = getSelectedWireCount();
             k.button(ClientDialog.text("gui.gtcalcboard.cancel"), x + 10, y + h - 28, 80, 20, this::close);
@@ -572,7 +573,7 @@ public final class ClientDialogTools {
 
         private void executeConnect() {
             var allowedIds = new HashSet<ResourceLocation>();
-            for (ResourceEntry e : entries) { if (e.selected && e.stack.id != null) allowedIds.add(e.stack.id); }
+            for (ResourceEntry e : entries) { if (e.selected == Toggle.ON && e.stack.id != null) allowedIds.add(e.stack.id); }
             close();
             ClientGuiActions.Toolbar.performAutoConnectWithFilter(parent, allowedIds);
         }

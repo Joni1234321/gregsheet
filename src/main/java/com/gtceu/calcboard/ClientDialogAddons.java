@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -442,8 +443,8 @@ public final class ClientDialogAddons {
         /** How far the background scan for add-ons is. */
         private void renderScanStatus(Kit k, int right, int y) {
             var catalog = CoreCatalogAddon.Catalog.getInstance();
-            boolean running = catalog.isExhaustiveScanRunning;
-            if (!running && !catalog.isExhaustiveScanComplete) return;
+            boolean running = catalog.isExhaustiveScanRunning == Toggle.ON;
+            if (!running && catalog.isExhaustiveScanComplete == Toggle.OFF) return;
             int pct = (int) Math.round(catalog.exhaustiveProgress * 100.0);
             String label = running ? text("gui.gtcalcboard.catalog.deep_scan_running", pct) : text("gui.gtcalcboard.catalog.deep_scan_complete");
             k.textRight(label, right, y + 3, running ? Theme.TEXT : Theme.FAINT);
@@ -454,7 +455,7 @@ public final class ClientDialogAddons {
         private void renderEmptyCatalog(Kit k, CoreModelNode node, int startX, int width, int centerY, int gridStartY) {
             var catalog = CoreCatalogAddon.Catalog.getInstance();
             int midX = startX + width / 2;
-            if (catalog.getAllAddons().isEmpty() && !catalog.isFastLoaded) {
+            if (catalog.getAllAddons().isEmpty() && catalog.isFastLoaded == Toggle.OFF) {
                 if (!catalog.isLoading()) catalog.preloadAsync();
                 double prog = catalog.exhaustiveProgress;
                 k.textCenter(text("gui.gtcalcboard.loading_addons") + " (" + (int) (prog * 100.0) + "%)", midX, centerY - 14, Theme.TEXT);

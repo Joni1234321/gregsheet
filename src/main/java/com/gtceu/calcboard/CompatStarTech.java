@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.google.gson.*;
 import com.gtceu.calcboard.CompatGregtechTurbines.Plasma;
@@ -417,13 +418,13 @@ public class CompatStarTech extends CompatGregtech {
         private static final Set<String> BULKING_CLASSES = Set.of("com.startechnology.start_core.machine.bulking.BulkingMachine", "com.startechnology.start_core.machine.bulking.BulkingCoiledMachine", "com.startechnology.start_core.machine.bulking.BulkingThreadedMachine");
         private static final Map<Object, String> START_RECIPE_MODIFIER_NAMES = new IdentityHashMap<>();
         private static final Set<ResourceLocation> START_RECIPE_TYPE_IDS = new HashSet<>(Ids.of("gtceu:hellforge", "gtceu:hellforge_heating", "start_core:hellforge", "start_core:hellforge_heating", "gtceu:bacterial_hydrocarbon_harvester", "gtceu:large_rotor_machine", "gtceu:gate_construction", "gtceu:stargate_component_assembly", "gtceu:reflector_fusion_reactor", "gtceu:bacterial_breeding_vat", "gtceu:bacterial_runic_mutator", "gtceu:abyssal_containment", "gtceu:gcrop_mutator", "gtceu:gcrop_breeder", "gtceu:gcrop_harvester", "gtceu:void_mesh", "gtceu:void_gas_collector", "gtceu:genome_gathering", "gtceu:genome_mixing", "gtceu:genome_separating", "gtceu:genome_insertion", "gtceu:vacuum_chemical_reaction_chamber"));
-        public static final boolean STAR_T_LOADED;
+        public static final Toggle STAR_T_LOADED;
         private static final Class<?> I_BULKING_CLASS = Reflect.cls("com.startechnology.start_core.machine.bulking.IBulking");
 
         static {
             // StarTRecipeModifiers' public static fields are the modifiers; their field names are the display names.
             Class<?> modifiers = Reflect.cls("com.startechnology.start_core.recipe.StarTRecipeModifiers");
-            STAR_T_LOADED = modifiers != null;
+            STAR_T_LOADED = modifiers != null ? Toggle.ON : Toggle.OFF;
             for (String name : staticFieldNames(modifiers)) {
                 Object mod = Reflect.getStatic(modifiers, name);
                 if (mod != null) START_RECIPE_MODIFIER_NAMES.put(mod, name.toUpperCase(Locale.ROOT));
@@ -587,7 +588,7 @@ public class CompatStarTech extends CompatGregtech {
         /** Turning on switches to a threading controller; turning off clears helixes and switches back. */
         public static void setThreadingActive(CoreModelNode node, boolean active) {
             if (active) {
-                getThreadingConfig(node).setActive(true);
+                getThreadingConfig(node).setActive(Toggle.ON);
                 node.getAvailableWorkstations().stream().filter(CoreCatalogMultiblocks::isThreadingMultiblock).findFirst().ifPresent(node::setMachineIcon);
                 return;
             }
@@ -607,7 +608,7 @@ public class CompatStarTech extends CompatGregtech {
         public int assignedEfficiency = 0;
         public int assignedParallels = 0;
         public int assignedThreading = 0;
-        private boolean active = false;
+        private Toggle active = Toggle.OFF;
         public void setMaxHelixCapacity(int maxHelixCapacity) { this.maxHelixCapacity = Math.max(0, maxHelixCapacity); }
         public int getTotalHelixCount() { return helixCounts.values().stream().mapToInt(Integer::intValue).sum(); }
         public int getHelixCount(CoreModelTypes.ThreadingHelix helix) { return helixCounts.getOrDefault(helix, 0); }
@@ -689,8 +690,8 @@ public class CompatStarTech extends CompatGregtech {
         public int getEffectiveParallels() { return 1 + (getBaseParallels() + assignedParallels) / 20; }
         public int getEffectiveThreads() { return 1 + (getBaseThreading() + assignedThreading) / 5; }
         public double getFinalDurationMultiplier() { return calculateDurationMultiplier() * Math.sqrt(getEffectiveParallels()); }
-        public boolean isActive() { return active || !helixCounts.isEmpty() || getTotalAssignedGeneral() > 0; }
-        public void setActive(boolean active) { this.active = active; }
+        public boolean isActive() { return active == Toggle.ON || !helixCounts.isEmpty() || getTotalAssignedGeneral() > 0; }
+        public void setActive(Toggle active) { this.active = active; }
 
         public void reset() {
             helixCounts.clear();
@@ -698,12 +699,12 @@ public class CompatStarTech extends CompatGregtech {
             assignedEfficiency = 0;
             assignedParallels = 0;
             assignedThreading = 0;
-            active = false;
+            active = Toggle.OFF;
         }
 
         public JsonObject toJson() {
             JsonObject json = new JsonObject();
-            if (active) json.addProperty("active", true);
+            if (active == Toggle.ON) json.addProperty("active", true);
             if (!helixCounts.isEmpty()) {
                 JsonObject counts = new JsonObject();
                 helixCounts.forEach((helix, count) -> counts.addProperty(helix.name(), count));
@@ -718,7 +719,7 @@ public class CompatStarTech extends CompatGregtech {
 
         public void fromJson(JsonObject json) {
             reset();
-            if (json.has("active")) active = json.get("active").getAsBoolean();
+            if (json.has("active")) active = json.get("active").getAsBoolean() ? Toggle.ON : Toggle.OFF;
             if (json.has("helixes") && json.get("helixes").isJsonObject()) {
                 JsonObject counts = json.getAsJsonObject("helixes");
                 for (String key : counts.keySet()) {

@@ -366,7 +366,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 ModuleType type = slot.moduleType;
                 auxRates.merge(type.lubricantFluid, type.lubricantMbPerPeriod / 3.6, Double::sum);
-                if (slot.oxidizerBoosted) auxRates.merge(type.oxidizerFluid, type.oxidizerMbPerPeriod / 3.6, Double::sum);
+                if (slot.oxidizerBoosted == Toggle.ON) auxRates.merge(type.oxidizerFluid, type.oxidizerMbPerPeriod / 3.6, Double::sum);
             }
             auxRates.forEach((fluid, rate) -> addAux(ports, fluid, rate, durSec, parallel, "start_core:mcf_auxiliary"));
         }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
@@ -153,13 +154,13 @@ public final class ClientDialogMachineViews {
                 int rowY = clipTop + i * 14 - (int) scrollY;
                 if (rowY + 13 < clipTop || rowY > clipBottom) continue;
                 int idx = i;
-                boolean boosted = slot.oxidizerBoosted;
-                k.g.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, slot.enabled ? Theme.CARD : Theme.PANEL);
-                k.checkbox("#" + (i + 1), rightX + 2, rowY, 34, 13, slot.enabled, () -> edit(node, c -> c.getSlot(idx).enabled = !c.getSlot(idx).enabled));
+                boolean boosted = slot.oxidizerBoosted == Toggle.ON;
+                k.g.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, slot.enabled == Toggle.ON ? Theme.CARD : Theme.PANEL);
+                k.checkbox("#" + (i + 1), rightX + 2, rowY, 34, 13, slot.enabled == Toggle.ON, () -> edit(node, c -> c.getSlot(idx).enabled = c.getSlot(idx).enabled == Toggle.OFF ? Toggle.ON : Toggle.OFF));
                 k.button(k.font.plainSubstrByWidth(slot.moduleType.displayName, 66), typeX, rowY + 1, 68, 11, () -> editSlot(node, idx, s -> s.setModuleType(dialog.button == 1 ? previous(s.moduleType) : s.moduleType.next())));
                 boolean fuelHover = k.button(k.font.plainSubstrByWidth(slot.fuel.displayName, 92), fuelX, rowY + 1, 94, 11, () -> editSlot(node, idx, s -> s.setFuel(s.moduleType.stepFuel(s.fuel, dialog.button == 1 ? -1 : 1))));
-                k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, oxW, 11, boosted, () -> editSlot(node, idx, s -> s.oxidizerBoosted = !s.oxidizerBoosted));
-                if (slot.enabled && fuelHover) {
+                k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, oxW, 11, boosted, () -> editSlot(node, idx, s -> s.oxidizerBoosted = s.oxidizerBoosted == Toggle.OFF ? Toggle.ON : Toggle.OFF));
+                if (slot.enabled == Toggle.ON && fuelHover) {
                     double demandPerTick = ((double) slot.moduleType.tier.voltage * (boosted ? 2.0 : 1.0)) / slot.fuel.energyPerMb;
                     dialog.deferredTooltip = List.of(line(Theme.TEXT, slot.fuel.displayName), line(Theme.MUTED, text("gui.gtcalcboard.mcf.coolant_demand", String.format(Locale.ROOT, "%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * TICKS_PER_SECOND))));
                 }
@@ -178,7 +179,7 @@ public final class ClientDialogMachineViews {
         private static void editSlot(CoreModelNode node, int i, Consumer<CompatGregtechMultiblocks.Mcf.Slot> change) {
             edit(node, c -> {
                 change.accept(c.getSlot(i));
-                c.getSlot(i).enabled = true;
+                c.getSlot(i).enabled = Toggle.ON;
             });
         }
 
@@ -206,7 +207,7 @@ public final class ClientDialogMachineViews {
         private int selectedIngredientIndex = 0;
         private int inputScroll = 0;
         private int outputScroll = 0;
-        private boolean isSyncing = false;
+        private Toggle isSyncing = Toggle.OFF;
 
         private final Btn[] durationButtons = {
                 new Btn("-20t", 24, () -> setDuration(Math.max(1.0, node.getBaseDurationTicks() - 20.0))),
@@ -242,7 +243,7 @@ public final class ClientDialogMachineViews {
             EditBox box = new EditBox(font, 0, 0, w, 14, Component.translatable(key));
             box.setMaxLength(maxLength);
             box.setResponder(typed -> {
-                if (isSyncing) return;
+                if (isSyncing == Toggle.ON) return;
                 try {
                     double val = Double.parseDouble(typed.trim());
                     if (!(val > 0.0 || (allowZero && val == 0.0))) return;
@@ -279,9 +280,9 @@ public final class ClientDialogMachineViews {
 
         /** Sets a box without firing its responder. */
         private void setQuietly(EditBox box, String value) {
-            isSyncing = true;
+            isSyncing = Toggle.ON;
             box.setValue(value);
-            isSyncing = false;
+            isSyncing = Toggle.OFF;
         }
 
         private CoreModelRecipe.Stack getSelectedStack() {

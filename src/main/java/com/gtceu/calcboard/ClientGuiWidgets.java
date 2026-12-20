@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -27,7 +28,7 @@ public final class ClientGuiWidgets {
         public static final int BAR_HEIGHT = 20;
         private final ClientGuiScreen screen;
         private final Kit kit = new Kit();
-        private boolean pauseHovered = false;
+        private Toggle pauseHovered = Toggle.OFF;
         public StatusBar(ClientGuiScreen screen) { this.screen = screen; }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
@@ -42,12 +43,12 @@ public final class ClientGuiWidgets {
             k.text(selectedCount > 0 ? text("gui.gtcalcboard.statusbar.selected_nodes", selectedCount) : text("gui.gtcalcboard.statusbar.total_nodes", screen.getGraph().getNodes().size(), screen.getGraph().getConnections().size()), 8, y + 6, Theme.MUTED);
             if (width >= 520) k.textCenter(text("gui.gtcalcboard.statusbar.hint_shortcuts"), width / 2, y + 6, Theme.FAINT);
             // Pause toggle, only in single player
-            pauseHovered = false;
+            pauseHovered = Toggle.OFF;
             if (Minecraft.getInstance().hasSingleplayerServer()) {
                 boolean on = CoreStorage.getInstance().isPauseGameInSingleplayer();
                 String label = text(on ? "gui.gtcalcboard.statusbar.pause_on" : "gui.gtcalcboard.statusbar.pause_off");
                 int w = k.font.width(label) + 12;
-                pauseHovered = k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, on, this::togglePause);
+                pauseHovered = k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, on, this::togglePause) ? Toggle.ON : Toggle.OFF;
             }
             graphics.pose().popPose();
         }
@@ -60,7 +61,7 @@ public final class ClientGuiWidgets {
             Notice.show(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", on ? "ON" : "OFF"));
         }
 
-        public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) { if (pauseHovered) renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tooltip.btn_pause_toggle"), mouseX, mouseY); }
+        public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) { if (pauseHovered == Toggle.ON) renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tooltip.btn_pause_toggle"), mouseX, mouseY); }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (mouseY < screen.height - BAR_HEIGHT || mouseY > screen.height || button != 0) return false;
@@ -173,11 +174,11 @@ public final class ClientGuiWidgets {
         private static final int WIDTH = 170;
         private final ClientGuiCard widget;
         private final Kit kit = new Kit();
-        public boolean visible = false;
+        public Toggle visible = Toggle.OFF;
         public HiddenPortsPopup(ClientGuiCard widget) { this.widget = widget; }
-        public void toggle() { this.visible = !this.visible; }
-        public void close() { this.visible = false; }
-        public boolean isPointInside(double mouseX, double mouseY) { return visible && inside(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size())); }
+        public void toggle() { this.visible = this.visible.other(); }
+        public void close() { this.visible = Toggle.OFF; }
+        public boolean isPointInside(double mouseX, double mouseY) { return visible == Toggle.ON && inside(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size())); }
 
         private List<HiddenPortEntry> hiddenPorts() {
             var list = new ArrayList<HiddenPortEntry>();
@@ -192,10 +193,10 @@ public final class ClientGuiWidgets {
         private int popupY() { return (int) widget.node.posY + widget.getHeight() + 2; }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY) {
-            if (!visible) return;
+            if (visible == Toggle.OFF) return;
             var ports = hiddenPorts();
             if (ports.isEmpty()) {
-                visible = false;
+                visible = Toggle.OFF;
                 return;
             }
             int px = popupX();
@@ -219,13 +220,13 @@ public final class ClientGuiWidgets {
             else { node.portVisibility.unhideOutputPort(entry.portIndex); }
             widget.invalidateCache();
             if (widget.parent != null) widget.parent.markSummaryDirty();
-            if (node.portVisibility.getTotalHiddenCount() <= 0) visible = false;
+            if (node.portVisibility.getTotalHiddenCount() <= 0) visible = Toggle.OFF;
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible || button != 0) return false;
+            if (visible == Toggle.OFF || button != 0) return false;
             if (!isPointInside(mouseX, mouseY)) {
-                visible = false;
+                visible = Toggle.OFF;
                 return false;
             }
             kit.click(mouseX, mouseY);
@@ -267,17 +268,17 @@ public final class ClientGuiWidgets {
 
         private final ClientGuiScreen screen;
         private final Kit kit = new Kit();
-        public boolean expanded;
+        public Toggle expanded = Toggle.OFF;
         private double scrollY = 0;
         public HotkeyHud(ClientGuiScreen screen) { this.screen = screen; }
-        public void toggle() { expanded = !expanded; }
+        public void toggle() { expanded = expanded == Toggle.OFF ? Toggle.ON : Toggle.OFF; }
         private int panelX() { return screen.getCanvasLeft() + 4; }
         private int panelHeight() { return Math.min(HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6, screen.height - BOTTOM_OFFSET - 16); }
         private int panelY() { return screen.height - panelHeight() - BOTTOM_OFFSET; }
         private int maxScroll() { return HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6 - panelHeight(); }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            if (!expanded) return;
+            if (expanded == Toggle.OFF) return;
             int x = panelX(), y = panelY(), h = panelHeight();
             Kit k = kit.begin(graphics, mouseX, mouseY);
             k.panel(x, y, WIDTH, h);
@@ -287,7 +288,7 @@ public final class ClientGuiWidgets {
             String tutorial = text("gui.gtcalcboard.tutorial_btn");
             int tutW = k.font.width(tutorial) + 10;
             k.button(tutorial, x + WIDTH - 20 - tutW, y + 2, tutW, 14, () -> {
-                expanded = false;
+                expanded = Toggle.OFF;
                 ClientTutorial.INSTANCE.startTutorial(screen);
             });
             scrollY = Math.min(maxScroll(), scrollY);
@@ -301,7 +302,7 @@ public final class ClientGuiWidgets {
             graphics.disableScissor();
         }
 
-        private boolean isMouseOver(double mouseX, double mouseY) { return expanded && inside(mouseX, mouseY, panelX(), panelY(), WIDTH, panelHeight()); }
+        private boolean isMouseOver(double mouseX, double mouseY) { return expanded == Toggle.ON && inside(mouseX, mouseY, panelX(), panelY(), WIDTH, panelHeight()); }
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!isMouseOver(mouseX, mouseY) || maxScroll() == 0) return false;
@@ -319,7 +320,7 @@ public final class ClientGuiWidgets {
     /** Popup from All-Page Totals: how much each page makes and uses of one item or fluid. */
     public static class ContributionPopup {
         private final Kit kit = new Kit();
-        public boolean visible = false;
+        public Toggle visible = Toggle.OFF;
         private CoreModelRecipe.Stack targetStack = null;
         private List<CoreSolverSummary.GlobalSummary.PageContribution> contributions = null;
         private double netRate = 0.0;
@@ -334,17 +335,17 @@ public final class ClientGuiWidgets {
             this.contributions = contributions;
             this.netRate = netRate;
             this.scrollY = 0;
-            this.visible = true;
+            this.visible = Toggle.ON;
         }
 
         public void close() {
-            this.visible = false;
+            this.visible = Toggle.OFF;
             this.targetStack = null;
             this.contributions = null;
         }
 
         public void render(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY) {
-            if (!visible || targetStack == null) return;
+            if (visible == Toggle.OFF || targetStack == null) return;
             int px = (screenWidth - POPUP_WIDTH) / 2;
             int py = (screenHeight - POPUP_HEIGHT) / 2;
             int right = px + POPUP_WIDTH;
@@ -390,21 +391,21 @@ public final class ClientGuiWidgets {
 
         /** Swallows every click while open; the close button or a click outside closes it. */
         public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-            if (!visible) return false;
+            if (visible == Toggle.OFF) return false;
             if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close(); }
             else if (button == 0) { kit.click(mouseX, mouseY); }
             return true;
         }
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
-            if (!visible || maxScrollY <= 0) return false;
+            if (visible == Toggle.OFF || maxScrollY <= 0) return false;
             if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) return false;
             scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 16.0));
             return true;
         }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
+            if (visible == Toggle.OFF) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
             return true;
         }
@@ -419,7 +420,7 @@ public final class ClientGuiWidgets {
         private final Kit kit = new Kit();
         private final List<BarAction> actions;
         private int barX, barY, barWidth;
-        private boolean visible = false;
+        private Toggle visible = Toggle.OFF;
         private BarAction hovered = null;
 
         public SelectionBar(ClientGuiScreen screen) {
@@ -431,10 +432,10 @@ public final class ClientGuiWidgets {
 
         public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             hovered = null;
-            visible = !screen.dialogManager.isAnyModalOpen() && selectedTotal() >= 2 && !screen.canvasHandler.ctx.selection.isBoxSelecting;
-            double[] bounds = visible ? selectionBounds() : null;
-            visible = bounds != null;
-            if (!visible) return;
+            visible = !screen.dialogManager.isAnyModalOpen() && selectedTotal() >= 2 && screen.canvasHandler.ctx.selection.isBoxSelecting == Toggle.OFF ? Toggle.ON : Toggle.OFF;
+            double[] bounds = visible == Toggle.ON ? selectionBounds() : null;
+            visible = bounds != null ? Toggle.ON : Toggle.OFF;
+            if (visible == Toggle.OFF) return;
             var shown = actions.stream().filter(a -> a.available().getAsBoolean()).toList();
             String count = text("gui.gtcalcboard.floating_bar.count", selectedTotal());
             int buttonsX = font.width(count) + 19;
@@ -488,7 +489,7 @@ public final class ClientGuiWidgets {
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible || !inside(mouseX, mouseY, barX, barY, barWidth, BAR_HEIGHT)) return false;
+            if (visible == Toggle.OFF || !inside(mouseX, mouseY, barX, barY, barWidth, BAR_HEIGHT)) return false;
             if (button == 0) kit.click(mouseX, mouseY);
             return true;
         }
@@ -501,8 +502,8 @@ public final class ClientGuiWidgets {
         public static final int PANEL_WIDTH = 195;
         private final ClientGuiScreen screen;
         public ClientGuiCard targetWidget = null;
-        private boolean visible = false;
-        private boolean pageSettingsMode = false;
+        private Toggle visible = Toggle.OFF;
+        private Toggle pageSettingsMode = Toggle.OFF;
         private Component pendingTooltip = null;
         private final ClientDialogDetails.Machine machineSection;
         private final ClientDialogDetails.Junction junctionSection;
@@ -517,29 +518,29 @@ public final class ClientGuiWidgets {
 
         /** Visible, and its machine is still on the page. */
         public boolean isVisible() {
-            if (pageSettingsMode) return visible;
-            if (!visible || targetWidget == null) return false;
+            if (pageSettingsMode == Toggle.ON) return visible == Toggle.ON;
+            if (visible == Toggle.OFF || targetWidget == null) return false;
             return screen.getGraph() == null || screen.getGraph().findNodeById(targetWidget.node.id) != null;
         }
 
-        public boolean isPageSettingsMode() { return pageSettingsMode && visible; }
+        public boolean isPageSettingsMode() { return pageSettingsMode == Toggle.ON && visible == Toggle.ON; }
 
         public void openPageSettings() {
-            boolean wasVisible = this.visible;
+            boolean wasVisible = this.visible == Toggle.ON;
             unbindAllSections();
             this.targetWidget = null;
-            this.pageSettingsMode = true;
-            this.visible = true;
+            this.pageSettingsMode = Toggle.ON;
+            this.visible = Toggle.ON;
             pageSettingsSection.bind(null);
             if (!wasVisible) screen.onDetailsOpened();
         }
 
         public void setTargetWidget(ClientGuiCard widget) {
-            boolean wasVisible = this.visible;
+            boolean wasVisible = this.visible == Toggle.ON;
             this.targetWidget = widget;
-            this.pageSettingsMode = false;
-            this.visible = widget != null;
-            if (visible) {
+            this.pageSettingsMode = Toggle.OFF;
+            this.visible = widget != null ? Toggle.ON : Toggle.OFF;
+            if (visible == Toggle.ON) {
                 ClientDialogDetails.Section active = getActiveSection();
                 if (active != null) active.bind(widget);
                 if (!wasVisible) screen.onDetailsOpened();
@@ -550,10 +551,10 @@ public final class ClientGuiWidgets {
         }
 
         public void close() {
-            if (!visible) return;
-            this.visible = false;
+            if (visible == Toggle.OFF) return;
+            this.visible = Toggle.OFF;
             this.targetWidget = null;
-            this.pageSettingsMode = false;
+            this.pageSettingsMode = Toggle.OFF;
             this.pendingTooltip = null;
             unbindAllSections();
             screen.onDetailsClosed();
@@ -574,7 +575,7 @@ public final class ClientGuiWidgets {
 
         private int getPanelHeight() {
             int minH = Math.max(160, screen.height - panelY() - 32);
-            if (pageSettingsMode) return Math.max(pageSettingsSection.getContentHeight(), Math.min(250, minH));
+            if (pageSettingsMode == Toggle.ON) return Math.max(pageSettingsSection.getContentHeight(), Math.min(250, minH));
             if (targetWidget == null) return minH;
             CoreModelNode node = targetWidget.node;
             if (node.isJunction()) return Math.max(minH, getActiveSection().getContentHeight());
@@ -582,7 +583,7 @@ public final class ClientGuiWidgets {
         }
 
         private ClientDialogDetails.Section getActiveSection() {
-            if (pageSettingsMode) return pageSettingsSection;
+            if (pageSettingsMode == Toggle.ON) return pageSettingsSection;
             if (targetWidget == null) return null;
             CoreModelNode node = targetWidget.node;
             if (node.isJunction()) return junctionSection;

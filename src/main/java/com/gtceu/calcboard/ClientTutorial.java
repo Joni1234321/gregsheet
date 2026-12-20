@@ -27,35 +27,35 @@ public class ClientTutorial {
     static {
         // Each event also looks up the tutorial page, which stops the tutorial if that page was deleted.
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener((CoreModelTypes.Events.Graph.WireConnected e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onWireConnected(e.shiftDown); });
+        bus.addListener((CoreModelTypes.Events.Graph.WireConnected e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onWireConnected(e.shiftDown == Toggle.ON); });
         bus.addListener((CoreModelTypes.Events.Graph.WireDisconnected e) -> { if (INSTANCE.isTutorialGraph(e.graph) && INSTANCE.currentScreen != null) INSTANCE.currentScreen.rebuildWidgets(); });
         bus.addListener((CoreModelTypes.Events.Graph.JunctionInserted e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onJunctionInserted(); });
         bus.addListener((CoreModelTypes.Events.Graph.JunctionConfigured e) -> INSTANCE.isTutorialGraph(e.graph));
         bus.addListener((CoreModelTypes.Events.Graph.PostSolve e) -> INSTANCE.isTutorialGraph(e.graph));
     }
 
-    public boolean active = false;
+    public Toggle active = Toggle.OFF;
     public Step currentStep = Step.STEP_1_ADD_RECIPE;
     private ClientGuiScreen currentScreen = null;
     private String tutorialPageId = null;
-    private boolean fastTrackActive = false;
+    private Toggle fastTrackActive = Toggle.OFF;
     public int fastTrackStepIndex = 0;
     public String activeChapterId = null;
     public int activeChapterStepIndex = 0;
     public String boilerNodeId = null;
     public String turbineNodeId = null;
     private String selectorNodeId = null;
-    public boolean stepActionCompleted = false;
+    public Toggle stepActionCompleted = Toggle.OFF;
     public String stepResultDescKey = null;
 
     /** The user did what the step asks: show its result text, or move on when no board is open. */
     private void markStepActionCompleted(String resultDescKey) {
-        if (!active || stepActionCompleted) return;
+        if (active == Toggle.OFF || stepActionCompleted == Toggle.ON) return;
         if (currentScreen == null) {
             nextStep();
             return;
         }
-        stepActionCompleted = true;
+        stepActionCompleted = Toggle.ON;
         stepResultDescKey = resultDescKey;
         playUiSound(UiSound.STEP_DONE, 1.2f);
         currentScreen.rebuildWidgets();
@@ -78,23 +78,23 @@ public class ClientTutorial {
     }
 
     private boolean completeFastTrack(int index) {
-        if (!fastTrackActive || fastTrackStepIndex != index) return false;
+        if (fastTrackActive == Toggle.OFF || fastTrackStepIndex != index) return false;
         markStepActionCompleted(ClientTutorial.Tracks.INSTANCE.fastTrackSteps.get(index).resultDescKey());
         return true;
     }
 
-    public boolean isTutorialPage(String pageId) { return active && tutorialPageId != null && tutorialPageId.equals(pageId); }
+    public boolean isTutorialPage(String pageId) { return active == Toggle.ON && tutorialPageId != null && tutorialPageId.equals(pageId); }
 
     /** The tutorial's page. If it was deleted, the tutorial stops and this returns null. */
     private CoreStoragePages.Page getTutorialPage() {
-        if (!active || tutorialPageId == null) return null;
+        if (active == Toggle.OFF || tutorialPageId == null) return null;
         for (CoreStoragePages.Page p : CoreStorage.getInstance().pageManager.getPages()) { if (tutorialPageId.equals(p.id)) return p; }
         stopTutorial();
         return null;
     }
 
     private boolean isTutorialGraph(CoreModelGraph graph) {
-        if (!active || graph == null) return false;
+        if (active == Toggle.OFF || graph == null) return false;
         CoreStoragePages.Page page = getTutorialPage();
         return page != null && page.graph == graph;
     }
@@ -118,17 +118,17 @@ public class ClientTutorial {
     /** Resets progress and makes a new page for the tutorial, so the user's own pages are never touched. */
     private void begin(ClientGuiScreen screen, boolean fastTrack, String chapterId, String pageName) {
         currentScreen = screen;
-        active = true;
-        fastTrackActive = fastTrack;
+        active = Toggle.ON;
+        fastTrackActive = fastTrack ? Toggle.ON : Toggle.OFF;
         fastTrackStepIndex = 0;
         activeChapterId = chapterId;
         activeChapterStepIndex = 0;
         currentStep = Step.STEP_1_ADD_RECIPE;
-        stepActionCompleted = false;
+        stepActionCompleted = Toggle.OFF;
         stepResultDescKey = null;
         tutorialPageId = CoreStorage.getInstance().pageManager.addPage(pageName).id;
         if (screen != null) {
-            screen.dock.setFolded(true);
+            screen.dock.setFolded(Toggle.ON);
             screen.setPanX(screen.width / 2.0);
             screen.setPanY(screen.height / 2.0);
             screen.setZoom(1.0);
@@ -138,8 +138,8 @@ public class ClientTutorial {
     }
 
     public void stopTutorial() {
-        active = false;
-        fastTrackActive = false;
+        active = Toggle.OFF;
+        fastTrackActive = Toggle.OFF;
         fastTrackStepIndex = 0;
         activeChapterId = null;
         activeChapterStepIndex = 0;
@@ -148,16 +148,16 @@ public class ClientTutorial {
         turbineNodeId = null;
         selectorNodeId = null;
         tutorialPageId = null;
-        stepActionCompleted = false;
+        stepActionCompleted = Toggle.OFF;
         stepResultDescKey = null;
     }
 
     public void nextStep() {
-        stepActionCompleted = false;
+        stepActionCompleted = Toggle.OFF;
         stepResultDescKey = null;
-        if (fastTrackActive || activeChapterId != null) {
+        if (fastTrackActive == Toggle.ON || activeChapterId != null) {
             var steps = trackSteps();
-            int index = fastTrackActive ? ++fastTrackStepIndex : ++activeChapterStepIndex;
+            int index = fastTrackActive == Toggle.ON ? ++fastTrackStepIndex : ++activeChapterStepIndex;
             if (index >= steps.size()) { completeTutorial(); }
             else {
                 playUiSound(UiSound.STEP_DONE, 1.2f);
@@ -175,21 +175,21 @@ public class ClientTutorial {
         onStepEnter(currentStep);
     }
 
-    private List<StepDef> trackSteps() { return fastTrackActive ? ClientTutorial.Tracks.INSTANCE.fastTrackSteps : ClientTutorial.Tracks.INSTANCE.getChapterSteps(activeChapterId); }
+    private List<StepDef> trackSteps() { return fastTrackActive == Toggle.ON ? ClientTutorial.Tracks.INSTANCE.fastTrackSteps : ClientTutorial.Tracks.INSTANCE.getChapterSteps(activeChapterId); }
 
     public boolean hasPreviousStep() {
-        if (!active || currentStep == Step.COMPLETED) return false;
-        if (fastTrackActive) return fastTrackStepIndex > 0;
+        if (active == Toggle.OFF || currentStep == Step.COMPLETED) return false;
+        if (fastTrackActive == Toggle.ON) return fastTrackStepIndex > 0;
         if (activeChapterId != null) return activeChapterStepIndex > 0;
         return currentStep.ordinal() > Step.STEP_1_ADD_RECIPE.ordinal();
     }
 
     public void previousStep() {
         if (!hasPreviousStep()) return;
-        stepActionCompleted = false;
+        stepActionCompleted = Toggle.OFF;
         stepResultDescKey = null;
         playUiSound(UiSound.STEP_DONE, 0.9f);
-        if (fastTrackActive || activeChapterId != null) { setupTrackStep(trackSteps(), fastTrackActive ? --fastTrackStepIndex : --activeChapterStepIndex); }
+        if (fastTrackActive == Toggle.ON || activeChapterId != null) { setupTrackStep(trackSteps(), fastTrackActive == Toggle.ON ? --fastTrackStepIndex : --activeChapterStepIndex); }
         else {
             currentStep = Step.values()[currentStep.ordinal() - 1];
             onStepEnter(currentStep);
@@ -197,7 +197,7 @@ public class ClientTutorial {
     }
 
     private void completeTutorial() {
-        stepActionCompleted = false;
+        stepActionCompleted = Toggle.OFF;
         stepResultDescKey = null;
         currentStep = Step.COMPLETED;
         playUiSound(UiSound.ALL_DONE, 1.0f);
@@ -336,7 +336,7 @@ public class ClientTutorial {
     public void onRedo() {}
 
     public void onNodeAdded(CoreModelNode node) {
-        if (!active || stepActionCompleted || completeFastTrack(0)) return;
+        if (active == Toggle.OFF || stepActionCompleted == Toggle.ON || completeFastTrack(0)) return;
         if (currentStep == Step.STEP_1_ADD_RECIPE) { complete(Step.STEP_1_ADD_RECIPE); }
         else if (currentStep == Step.STEP_2_DRAG_TO_SEARCH) {
             // The card added next to the boiler becomes the turbine.
@@ -368,11 +368,11 @@ public class ClientTutorial {
     public void onShared() { completeChapter("ch3_packaging", 0); }
     public void onBOMOpened() { completeChapter("ch3_packaging", 3); }
     public void onPagesTabOpened() { if (!completeChapter("ch4_workspace", 1)) complete(Step.STEP_13_FOLDER_BROWSER); }
-    public boolean isFastTrackActive() { return active && fastTrackActive; }
-    public boolean isChapterActive() { return active && activeChapterId != null; }
+    public boolean isFastTrackActive() { return active == Toggle.ON && fastTrackActive == Toggle.ON; }
+    public boolean isChapterActive() { return active == Toggle.ON && activeChapterId != null; }
     public Chapter getActiveChapter() { return activeChapterId != null ? ClientTutorial.Tracks.INSTANCE.chapters.get(activeChapterId) : null; }
     // --- Highlights ---
-    private boolean waiting() { return active && !stepActionCompleted; }
+    private boolean waiting() { return active == Toggle.ON && stepActionCompleted == Toggle.OFF; }
     public boolean isNodeCloseButtonGlowing(String nodeId) { return false; }
 
     public boolean isNodeBaseTargetButtonGlowing(String nodeId) {
@@ -391,7 +391,7 @@ public class ClientTutorial {
 
     public boolean isWireGlowing(String fromNodeId, String toNodeId) {
         if (!waiting()) return false;
-        if (fastTrackActive && (fastTrackStepIndex == 2 || fastTrackStepIndex == 3)) return true;
+        if (fastTrackActive == Toggle.ON && (fastTrackStepIndex == 2 || fastTrackStepIndex == 3)) return true;
         if (inChapter("ch2_wiring", 0) || inChapter("ch2_wiring", 1)) return true;
         boolean toTurbine = turbineNodeId != null && turbineNodeId.equals(toNodeId);
         if (currentStep == Step.STEP_3_JUNCTION) return toTurbine || (boilerNodeId != null && boilerNodeId.equals(fromNodeId));
@@ -402,7 +402,7 @@ public class ClientTutorial {
         if (!waiting() || nodeId == null) return false;
         boolean firstOutput = side == Side.OUTPUT && portIdx == 0;
         boolean firstInput = side == Side.INPUT && portIdx == 0;
-        if (fastTrackActive && fastTrackStepIndex == 1 && firstOutput && nodeId.equals(boilerNodeId)) return true;
+        if (fastTrackActive == Toggle.ON && fastTrackStepIndex == 1 && firstOutput && nodeId.equals(boilerNodeId)) return true;
         if (inChapter("ch1_solver", 3)) {
             CoreStoragePages.Page tutPage = getTutorialPage();
             if (tutPage != null) {
@@ -482,13 +482,13 @@ public class ClientTutorial {
         private static final long NUDGE_DISPLAY_DURATION_MS = 5000L;
         private final List<Nudge> nudges = List.of(new Nudge("nudge_auto_connect", Component.translatable("gui.gtcalcboard.nudge.auto_connect"), "Shift+C", "ch2_wiring", g -> g.getNodes().stream().filter(n -> !n.isJunction()).count() >= 2 && g.getConnections().isEmpty()), new Nudge("nudge_wire_reroute", Component.translatable("gui.gtcalcboard.nudge.wire_reroute"), "Double-Click", "ch2_wiring", Nudges::hasLongWire), new Nudge("nudge_loop_damped", Component.translatable("gui.gtcalcboard.nudge.loop_damped"), "Shift+RClick", "ch1_solver", Nudges::hasDampedLoop), new Nudge("nudge_byproduct_void", Component.translatable("gui.gtcalcboard.nudge.byproduct_void"), "Shift+RClick", "ch2_wiring", Nudges::hasUnusedByproduct), new Nudge("nudge_module_subpage", Component.translatable("gui.gtcalcboard.nudge.module_subpage"), "Double-Click", "ch3_packaging", g -> g.getNodes().stream().anyMatch(CoreModelNode::isModule)));
         private final Set<String> seenNudges = new HashSet<>();
-        public boolean nudgesEnabled = true;
+        public Toggle nudgesEnabled = Toggle.ON;
         private Nudge activeNudge = null;
         private long activeNudgeTimestamp = 0L;
         private Nudges() {}
 
         public void setNudgesEnabled(boolean enabled) {
-            nudgesEnabled = enabled;
+            nudgesEnabled = enabled ? Toggle.ON : Toggle.OFF;
             if (!enabled) dismissActiveNudge();
         }
 
@@ -504,8 +504,8 @@ public class ClientTutorial {
 
         /** Shows the first tip not seen yet whose situation is on the page. */
         public void checkTriggers(CoreStoragePages.Page page) {
-            if (!nudgesEnabled || page == null || page.graph == null) return;
-            if (ClientTutorial.INSTANCE.active || getActiveNudge() != null) return;
+            if (nudgesEnabled == Toggle.OFF || page == null || page.graph == null) return;
+            if (ClientTutorial.INSTANCE.active == Toggle.ON || getActiveNudge() != null) return;
             for (Nudge nudge : nudges) {
                 if (!seenNudges.contains(nudge.id()) && nudge.trigger().test(page.graph)) {
                     seenNudges.add(nudge.id());
