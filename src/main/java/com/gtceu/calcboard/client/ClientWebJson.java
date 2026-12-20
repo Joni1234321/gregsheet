@@ -98,12 +98,6 @@ public final class ClientWebJson {
         return list;
     }
 
-    /** A card's {width, height} on the board. */
-    public static double[] cardSize(CoreModelNode node) {
-        if (node.isJunction()) return new double[]{32, 32};
-        return new double[]{node.getCardWidth(), node.getDisplayHeight()};
-    }
-
     private static JsonObject node(CoreModelNode node, CoreModelGraph graph, Set<String> wired) {
         JsonObject o = new JsonObject();
         o.addProperty("id", node.id);
@@ -113,7 +107,7 @@ public final class ClientWebJson {
         o.addProperty("tier", node.getTargetTier() != null ? node.getTargetTier().name() : "LV");
         o.addProperty("posX", node.posX);
         o.addProperty("posY", node.posY);
-        double[] size = cardSize(node);
+        double[] size = CoreLayout.savedSize(node);
         o.addProperty("width", size[0]);
         o.addProperty("height", size[1]);
         o.addProperty("isFlipped", node.facing == Facing.FLIPPED);
@@ -178,7 +172,12 @@ public final class ClientWebJson {
             o.add("reason", r);
         }
         if (node.isJunction()) {
-            o.addProperty("supplyMode", node.getSupplyMode() != null ? node.getSupplyMode().name() : "NONE");
+            o.addProperty("supplyMode", node.getSupplyMode().name());
+            // A source or sink tile: the rate over its one slot, and the fixed supply or drain it is set to.
+            if (node.isSupplyTile()) {
+                o.addProperty("tileRate", round3(CoreSolver.tileFlow(graph, node)));
+                o.addProperty("setRate", round3(node.isFixedDrain() ? node.getExternalDrainRate() : node.getExternalSupplyRate()));
+            }
             o.addProperty("allocatedInputRate", round3(node.getAllocatedInputRate()));
             o.addProperty("allocatedExportRate", round3(node.getAllocatedExportRate()));
             if (node.isLinkedJunction()) o.add("linkedSource", linkedSource(node, graph));

@@ -1,9 +1,9 @@
 power 399.911 510.000 0 0 tier LV machines 17 {M0=2, M1=2, M2=3, M3=1, M4=1, M5=2, M6=3, M7=3}
-rawInputs {FLUID:test:f=1408.89, ITEM:test:b=1.92513}
-netOutputs {FLUID:test:e=283.498, ITEM:test:d=1.70958}
-balanced {ITEM:test:a=0.0806287, ITEM:test:c=1.19931}
-produced {FLUID:test:e=301.887, FLUID:test:f=52.1739, ITEM:test:a=0.0806287, ITEM:test:c=1.19931, ITEM:test:d=6.24396}
-consumed {FLUID:test:e=18.3889, FLUID:test:f=1461.07, ITEM:test:b=1.92513, ITEM:test:c=1.19931, ITEM:test:d=4.48729}
+rawInputs {FLUID:test:f=1408.89, ITEM:test:b=1.92513, ITEM:test:c=0.524827}
+netOutputs {FLUID:test:e=287.998, ITEM:test:d=1.70958}
+balanced {ITEM:test:a=0.0806287}
+produced {FLUID:test:e=301.887, FLUID:test:f=52.1739, ITEM:test:a=0.0806287, ITEM:test:c=0.674483, ITEM:test:d=6.24396}
+consumed {FLUID:test:e=13.8889, FLUID:test:f=1461.07, ITEM:test:b=1.92513, ITEM:test:c=1.19931, ITEM:test:d=4.48729}
 voided {ITEM:test:a=0.0806287, ITEM:test:d=0.0470928}
 n0 machine eff 1.00000 count 2.00000
   out0 3.01887 2.50653 1 3.01887 batch 4.00000 3.32115 1 4.00000
@@ -71,7 +71,7 @@ balance whole anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {FLUID:test:f=1571.25, ITEM:test:b=1.92513, ITEM:test:d=3.50709}
-  out {FLUID:test:e=89.0535, ITEM:test:c=0.457243}
+  out {FLUID:test:e=93.5535, ITEM:test:c=0.196374}
 balance exact anchor n0 divergent false
   n0 count 2.00000
   n1 count 1.36520
@@ -86,7 +86,7 @@ balance exact anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {FLUID:test:f=1169.70, ITEM:test:b=1.92513, ITEM:test:d=2.52089}
-  out {ITEM:test:c=0.447067}
+  out {FLUID:test:e=4.50000, ITEM:test:c=0.186198}
 balance noWaste anchor n0 divergent false
   n0 count 13.0000
   n1 count 9.00000
@@ -101,4 +101,4 @@ balance noWaste anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {FLUID:test:f=6104.19, ITEM:test:b=1.92513, ITEM:test:d=20.5205}
-  out {FLUID:test:e=131.768, ITEM:test:c=0.441213}
+  out {FLUID:test:e=136.268, ITEM:test:c=0.180343}

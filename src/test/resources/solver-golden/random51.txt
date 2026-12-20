@@ -1,9 +1,9 @@
 power 222.946 255.000 0 0 tier LV machines 9 {M0=1, M1=3, M2=1, M3=1, M4=3}
-rawInputs {FLUID:test:e=393.606}
-netOutputs {FLUID:test:f=73.1416, ITEM:test:a=0.298464, ITEM:test:c=0.271493, ITEM:test:d=8.86298}
+rawInputs {FLUID:test:e=393.606, ITEM:test:d=1.13702}
+netOutputs {FLUID:test:f=74.6416, ITEM:test:a=0.298464, ITEM:test:c=0.271493}
 balanced {ITEM:test:b=0.588235}
-produced {FLUID:test:f=220.925, ITEM:test:a=0.886700, ITEM:test:b=0.588235, ITEM:test:c=1.64404, ITEM:test:d=13.5452}
-consumed {FLUID:test:e=393.606, FLUID:test:f=147.783, ITEM:test:a=0.588235, ITEM:test:d=4.68227}
+produced {FLUID:test:f=220.925, ITEM:test:a=0.886700, ITEM:test:b=0.588235, ITEM:test:c=1.64404, ITEM:test:d=0.0452489}
+consumed {FLUID:test:e=393.606, FLUID:test:f=146.283, ITEM:test:a=0.588235, ITEM:test:d=1.18227}
 voided {ITEM:test:b=0.588235, ITEM:test:c=1.37255}
 n0 machine eff 1.00000 count 1.00000
   out0 0.0452489 3.77918 2 0.0452489 batch 0.500000 41.7599 2 0.500000
@@ -56,7 +56,7 @@ balance whole anchor n3 divergent false
   n7 count 1.00000
   n8 count 1.00000
   in {FLUID:test:e=492.128}
-  out {FLUID:test:f=110.799, ITEM:test:a=0.662674, ITEM:test:c=26.8778, ITEM:test:d=13.1779}
+  out {FLUID:test:f=112.299, ITEM:test:a=0.662674, ITEM:test:c=26.8778, ITEM:test:d=3.17786}
 balance exact anchor n3 divergent false
   n0 count 98.5482
   n1 count 3.00000
@@ -68,7 +68,7 @@ balance exact anchor n3 divergent false
   n7 count 1.00000
   n8 count 1.00000
   in {FLUID:test:e=440.020}
-  out {FLUID:test:f=84.7451, ITEM:test:a=0.529449, ITEM:test:c=26.7552, ITEM:test:d=13.4582}
+  out {FLUID:test:f=86.2451, ITEM:test:a=0.529449, ITEM:test:c=26.7552, ITEM:test:d=3.45825}
 balance noWaste anchor n3 divergent false
   n0 count 114.000
   n1 count 3.00000
@@ -80,4 +80,4 @@ balance noWaste anchor n3 divergent false
   n7 count 1.00000
   n8 count 1.00000
   in {FLUID:test:e=787.694}
-  out {FLUID:test:f=173.836, ITEM:test:a=1.57247, ITEM:test:c=30.9502, ITEM:test:d=12.7667}
+  out {FLUID:test:f=175.336, ITEM:test:a=1.57247, ITEM:test:c=30.9502, ITEM:test:d=2.76672}

@@ -1,10 +1,10 @@
 power 448.618 615.000 0 0 tier LV machines 21 {M0=1, M1=3, M2=2, M3=2, M4=1, M5=3, M6=3, M7=3, M8=3}
 rawInputs {FLUID:test:f=1199.87, ITEM:test:a=1.40546, ITEM:test:c=0.454545}
-netOutputs {FLUID:test:e=7.88889, ITEM:test:b=5.23293, ITEM:test:d=3.46229}
-balanced {}
-produced {FLUID:test:e=1218.39, FLUID:test:f=10.8044, ITEM:test:a=0.0945386, ITEM:test:b=6.88697, ITEM:test:d=27.0315}
+netOutputs {FLUID:test:e=3.38889}
+balanced {ITEM:test:b=1.38697, ITEM:test:d=14.5315}
+produced {FLUID:test:e=1213.89, FLUID:test:f=10.8044, ITEM:test:a=0.0945386, ITEM:test:b=1.38697, ITEM:test:d=14.5315}
 consumed {FLUID:test:e=135.500, FLUID:test:f=1210.67, ITEM:test:a=1.50000, ITEM:test:b=0.681818, ITEM:test:c=0.454545, ITEM:test:d=10.0208}
-voided {FLUID:test:e=1075.00, ITEM:test:b=0.972222, ITEM:test:d=13.5484}
+voided {FLUID:test:e=1075.00, ITEM:test:b=0.705155, ITEM:test:d=4.51068}
 n0 machine eff 1.00000 count 0.500000
   out0 0.0668896 0.0899121 2 0.0668896 batch 2.00000 2.68837 2 2.00000
 n1 machine eff 1.00000 count 3.00000
@@ -100,8 +100,8 @@ balance whole anchor n0 divergent false
   n14 count 1.00000
   n15 count 1.00000
   n16 count 1.00000
-  in {FLUID:test:f=1050.56, ITEM:test:a=0.405451, ITEM:test:c=2.42424}
-  out {FLUID:test:e=0.944444, ITEM:test:b=2.20894, ITEM:test:d=5.22365}
+  in {FLUID:test:f=1050.56, ITEM:test:a=0.405451, ITEM:test:b=2.80495, ITEM:test:c=2.42424}
+  out {}
 balance exact anchor n0 divergent false
   n0 count 0.500000
   n1 count 0.135000
@@ -120,8 +120,8 @@ balance exact anchor n0 divergent false
   n14 count 1.00000
   n15 count 1.00000
   n16 count 1.00000
-  in {FLUID:test:f=1011.35, ITEM:test:c=2.41935}
-  out {ITEM:test:a=0.0278407, ITEM:test:b=2.19282, ITEM:test:d=5.14779}
+  in {FLUID:test:e=4.50000, FLUID:test:f=1011.35, ITEM:test:b=2.88718, ITEM:test:c=2.41935}
+  out {ITEM:test:a=0.0278407}
 balance noWaste anchor n0 divergent false
   n0 count 1.00000
   n1 count 1.00000
@@ -140,5 +140,5 @@ balance noWaste anchor n0 divergent false
   n14 count 1.00000
   n15 count 1.00000
   n16 count 1.00000
-  in {FLUID:test:f=1053.26, ITEM:test:a=0.310983, ITEM:test:c=2.42424}
-  out {FLUID:test:e=0.944444, ITEM:test:b=2.20894, ITEM:test:d=5.22306}
+  in {FLUID:test:f=1053.26, ITEM:test:a=0.310983, ITEM:test:b=2.80495, ITEM:test:c=2.42424}
+  out {}

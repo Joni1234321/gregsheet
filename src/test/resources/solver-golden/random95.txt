@@ -1,8 +1,8 @@
 power 341.916 390.000 0 0 tier LV machines 13 {M0=3, M1=1, M2=2, M3=3, M4=1, M5=1, M6=2}
-rawInputs {FLUID:test:e=40.6091, ITEM:test:c=3.11596, ITEM:test:d=0.611021}
-netOutputs {FLUID:test:f=1197.73, ITEM:test:a=12.9494, ITEM:test:b=13.0466}
+rawInputs {FLUID:test:e=40.6091, ITEM:test:b=1.45340, ITEM:test:c=3.11596, ITEM:test:d=0.611021}
+netOutputs {FLUID:test:f=1197.73, ITEM:test:a=12.9494}
 balanced {}
-produced {FLUID:test:f=1428.50, ITEM:test:a=27.7928, ITEM:test:b=15.8253, ITEM:test:c=1.25904, ITEM:test:d=0.406091}
+produced {FLUID:test:f=1428.50, ITEM:test:a=27.7928, ITEM:test:b=1.32530, ITEM:test:c=1.25904, ITEM:test:d=0.406091}
 consumed {FLUID:test:e=40.6091, ITEM:test:a=4.00887, ITEM:test:b=2.77870, ITEM:test:c=4.37500, ITEM:test:d=1.01711}
 voided {FLUID:test:f=230.769, ITEM:test:a=10.8345}
 n0 machine eff 1.00000 count 3.00000
@@ -86,7 +86,7 @@ balance whole anchor n0 divergent false
   n11 count 1.00000
   n12 count 1.00000
   in {FLUID:test:e=40.6091, ITEM:test:a=195.460, ITEM:test:d=167.711}
-  out {FLUID:test:f=14600.0, ITEM:test:b=84.3554, ITEM:test:c=49.0000}
+  out {FLUID:test:f=14600.0, ITEM:test:b=69.8554, ITEM:test:c=49.0000}
 balance exact anchor n0 divergent false
   n0 count 3.00000
   n1 count 231.084
@@ -102,7 +102,7 @@ balance exact anchor n0 divergent false
   n11 count 1.00000
   n12 count 1.00000
   in {FLUID:test:e=40.6091, ITEM:test:a=194.687, ITEM:test:d=167.048}
-  out {FLUID:test:f=14531.2, ITEM:test:b=84.0242, ITEM:test:c=49.0312}
+  out {FLUID:test:f=14531.2, ITEM:test:b=69.5242, ITEM:test:c=49.0312}
 balance noWaste anchor n0 divergent false
   n0 count 2.00000
   n1 count 12.0000
@@ -117,5 +117,5 @@ balance noWaste anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   n12 count 1.00000
-  in {FLUID:test:e=40.6091, ITEM:test:a=9.91744, ITEM:test:d=8.67470}
-  out {FLUID:test:f=1830.56, ITEM:test:b=7.75340, ITEM:test:c=6.20833}
+  in {FLUID:test:e=40.6091, ITEM:test:a=9.91744, ITEM:test:b=6.74660, ITEM:test:d=8.67470}
+  out {FLUID:test:f=1830.56, ITEM:test:c=6.20833}

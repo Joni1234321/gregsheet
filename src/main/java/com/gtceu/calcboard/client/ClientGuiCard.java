@@ -29,7 +29,7 @@ public class ClientGuiCard {
     public final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
-    private record LayoutKey(double x, double y, int cardW, int cardH, int autoH, Facing facing, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, CoreModelTypes.Voltage tier, Toggle targetBatch, Toggle module, int circuit, Toggle targetBatchEditing, String countText, String title) {}
+    private record LayoutKey(double x, double y, int cardW, int cardH, int autoH, Facing facing, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, CoreModelTypes.Voltage tier, Toggle targetBatch, Toggle module, int circuit, Toggle targetBatchEditing, String countText, String title, CoreModelTypes.Supply supply) {}
     private ClientGuiLayout.Bounds layoutBounds;
     private LayoutKey layoutKey;
 
@@ -48,7 +48,7 @@ public class ClientGuiCard {
         boolean targetBatchEditing = targetBatchEditor.editor.isEditing == Toggle.ON;
         String countText = countEditor.getDisplayText();
         String title = node.isJunction() ? "" : textCache.title(this, ClientRenderCard.graphOf(this), node);
-        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.getAutoCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.getTargetTier(), node.hasTargetBatch() ? Toggle.ON : Toggle.OFF, node.isModule() ? Toggle.ON : Toggle.OFF, node.getCircuitNumber(), targetBatchEditing ? Toggle.ON : Toggle.OFF, countText, title);
+        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.getAutoCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.getTargetTier(), node.hasTargetBatch() ? Toggle.ON : Toggle.OFF, node.isModule() ? Toggle.ON : Toggle.OFF, node.getCircuitNumber(), targetBatchEditing ? Toggle.ON : Toggle.OFF, countText, title, node.getSupplyMode());
         if (layoutBounds == null || !key.equals(layoutKey)) {
             Font font = Minecraft.getInstance().font;
             layoutBounds = ClientGuiLayout.compute(node, font.width(countText), font.width(title), targetBatchEditing ? Toggle.ON : Toggle.OFF);

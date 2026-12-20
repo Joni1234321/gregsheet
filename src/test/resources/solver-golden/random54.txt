@@ -3,8 +3,8 @@ rawInputs {ITEM:test:c=1.55844}
 netOutputs {FLUID:test:e=97.5610, ITEM:test:b=0.194805}
 balanced {FLUID:test:f=141.432, ITEM:test:d=0.0974026}
 produced {FLUID:test:e=103.127, FLUID:test:f=141.432, ITEM:test:b=0.681818, ITEM:test:d=0.0974026}
-consumed {FLUID:test:f=40.4610, ITEM:test:b=0.487013, ITEM:test:c=1.55844, ITEM:test:d=0.0974026}
-voided {FLUID:test:e=5.56586, FLUID:test:f=100.971}
+consumed {FLUID:test:f=38.9610, ITEM:test:b=0.487013, ITEM:test:c=1.55844, ITEM:test:d=0.0974026}
+voided {FLUID:test:e=5.56586, FLUID:test:f=102.471}
 n0 machine eff 1.00000 count 1.00000
   out0 121.951 0 0 121.951 batch 1000.00 0 0 1000.00
   out1 97.5610 0 0 97.5610 batch 800.000 0 0 800.000

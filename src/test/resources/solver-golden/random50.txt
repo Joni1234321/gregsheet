@@ -1,10 +1,10 @@
 power 100.909 195.000 0 0 tier LV machines 8 {M0=1, M1=2, M2=1, M3=3, M4=1}
 rawInputs {ITEM:test:c=0.126050}
-netOutputs {FLUID:test:f=35.3151, ITEM:test:b=0.0582040}
-balanced {FLUID:test:e=187.500, ITEM:test:a=0.284091, ITEM:test:d=0.416667}
-produced {FLUID:test:e=187.500, FLUID:test:f=37.8151, ITEM:test:a=0.284091, ITEM:test:b=1.81957, ITEM:test:c=0, ITEM:test:d=0.416667}
-consumed {FLUID:test:e=125.000, FLUID:test:f=2.50000, ITEM:test:a=0.284091, ITEM:test:b=0.795455, ITEM:test:c=0.126050, ITEM:test:d=0.126050}
-voided {FLUID:test:e=62.5000, ITEM:test:b=0.965909, ITEM:test:d=0.290616}
+netOutputs {FLUID:test:f=37.8151}
+balanced {FLUID:test:e=187.500, ITEM:test:a=0.284091, ITEM:test:b=0.965909, ITEM:test:d=0.416667}
+produced {FLUID:test:e=187.500, FLUID:test:f=37.8151, ITEM:test:a=0.284091, ITEM:test:b=0.965909, ITEM:test:c=0, ITEM:test:d=0.416667}
+consumed {FLUID:test:e=125.000, FLUID:test:f=0, ITEM:test:a=0.284091, ITEM:test:b=0.795455, ITEM:test:c=0.126050, ITEM:test:d=0.126050}
+voided {FLUID:test:e=62.5000, ITEM:test:b=0.170455, ITEM:test:d=0.290616}
 n0 machine eff 1.00000 count 0.500000
   out0 0.284091 0.284091 1 0.284091 batch 5.00000 5.00000 1 5.00000
   out1 0.170455 0 0 0.170455 batch 3.00000 0 0 3.00000
@@ -67,7 +67,7 @@ balance whole anchor n3 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {ITEM:test:c=0.126050}
-  out {FLUID:test:f=35.3151, ITEM:test:b=0.0582040}
+  out {FLUID:test:f=37.8151}
 balance exact anchor n3 divergent false
   n0 count 0.500000
   n1 count 2.00000
@@ -82,7 +82,7 @@ balance exact anchor n3 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {ITEM:test:c=0.126050}
-  out {FLUID:test:f=35.3151, ITEM:test:b=0.0582040}
+  out {FLUID:test:f=37.8151}
 balance noWaste anchor n3 divergent false
   n0 count 0.500000
   n1 count 2.00000
@@ -97,4 +97,4 @@ balance noWaste anchor n3 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {ITEM:test:c=0.126050}
-  out {FLUID:test:f=35.3151, ITEM:test:b=0.0582040}
+  out {FLUID:test:f=37.8151}

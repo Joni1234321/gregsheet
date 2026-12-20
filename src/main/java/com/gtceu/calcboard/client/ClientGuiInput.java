@@ -4,7 +4,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.core.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraftforge.common.MinecraftForge;
 import static com.gtceu.calcboard.core.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.core.CoreUtil.clamp;
 /** High-level canvas interaction coordinator delegating events to the StateMachine. */
@@ -369,12 +368,8 @@ public class ClientGuiInput {
             boolean inSub1 = canvasY >= markerY - 34 && canvasY <= markerY - 14;
             boolean inSub2 = canvasY >= markerY - 58 && canvasY <= markerY - 38;
             if (!inSub1 && !inSub2) return false;
-            CoreModelNode srcNode = marker.quickAddWireSourceNode;
-            int portIdx = marker.quickAddWirePortIdx;
             Side side = marker.quickAddWireSide;
-            CoreModelGraph graph = ctx.screen.getGraph();
-            CoreSolver.PortFlowStats stats = graph == null || srcNode == null ? null : side == Side.INPUT ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx);
-            double missing = stats != null ? Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) : 0.0;
+            double missing = ClientGuiActions.missingRate(ctx.screen.getGraph(), marker.quickAddWireSourceNode, side, marker.quickAddWirePortIdx);
             CoreModelTypes.Supply fixed = side == Side.INPUT ? CoreModelTypes.Supply.FIXED_RATE : CoreModelTypes.Supply.FIXED_DRAIN;
             CoreModelTypes.Supply endless = side == Side.INPUT ? CoreModelTypes.Supply.INFINITE : CoreModelTypes.Supply.VOID_SINK;
             if (missing > EPS) {
@@ -387,28 +382,10 @@ public class ClientGuiInput {
             return true;
         }
 
-        /** Adds a junction at the marker wired to the marker's port; mode null keeps the junction's default supply. */
+        /** Adds a junction at the marker wired to the marker's slot; mode null keeps a plain junction. */
         private void addWiredJunction(Context ctx, double markerX, double markerY, CoreModelTypes.Supply mode, double rate) {
-            ClientGuiScreen screen = ctx.screen;
             ClientGuiCanvas.QuickAdd marker = ctx.quickAdd;
-            CoreModelNode junction = CoreModelNode.createJunction(markerX - 16, markerY - 16);
-            if (marker.quickAddWireStack != null) junction.bindJunctionIngredient(marker.quickAddWireStack);
-            if (mode != null) {
-                junction.setSupplyMode(mode);
-                if (mode == CoreModelTypes.Supply.FIXED_RATE) junction.setExternalSupplyRate(rate);
-                else if (mode == CoreModelTypes.Supply.FIXED_DRAIN) junction.setExternalDrainRate(rate);
-            }
-            CoreModelGraph graph = screen.getGraph();
-            graph.addNode(junction);
-            String srcId = marker.quickAddWireSourceNode.id;
-            int portIdx = marker.quickAddWirePortIdx;
-            if (marker.quickAddWireSide == Side.INPUT) { graph.addConnection(junction.id, 0, srcId, portIdx); }
-            else { graph.addConnection(srcId, portIdx, junction.id, 0); }
-            String label = mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node";
-            screen.recordCommand(new CoreHistory.AddNodes(List.of(junction), List.of(), label));
-            screen.rebuildWidgets();
-            screen.markSummaryDirty();
-            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, null, junction));
+            ctx.screen.actionHandler.addWiredJunction(marker.quickAddWireSourceNode, marker.quickAddWireSide, marker.quickAddWirePortIdx, marker.quickAddWireStack, markerX, markerY, mode, rate);
             marker.clearQuickAddMarker();
         }
     }

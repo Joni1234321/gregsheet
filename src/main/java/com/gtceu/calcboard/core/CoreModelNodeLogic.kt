@@ -216,7 +216,7 @@ object CoreModelNodeLogic {
         fun unbindJunctionIngredient(node: CoreModelNode) {
             node.inputs.clear()
             node.outputs.clear()
-            if (node.naming == Naming.AUTO) node.setName("Reroute")
+            if (node.naming == Naming.AUTO) node.setName("Junction")
             node.setBaseSpecOnly(null)
         }
 

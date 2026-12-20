@@ -398,20 +398,21 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         return totalAvailable;
     }
 
+    /** Saves the settings as one undo step: name, supply, rates, buffer, Balance target and the wires' limits, priorities and weights. */
     private void applyChanges() {
         CoreModelGraph graph = parent.getGraph();
+        var before = CoreHistory.SetNodes.save(List.of(targetNode));
+        var edgesBefore = new ArrayList<>(graph.getConnections());
         targetNode.setSupplyMode(selectedMode);
         targetNode.setJunctionSplitMode(splitMode);
         String entered = nameEditBox.getValue().trim();
-        String oldName = targetNode.name;
         if (entered.isEmpty()) {
             targetNode.naming = Naming.AUTO;
             CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
-            targetNode.setName(bound != null ? bound.getDisplayName() : "Reroute");
-        } else if (!entered.equals(oldName)) {
+            targetNode.setName(bound != null ? bound.getDisplayName() : "Junction");
+        } else if (!entered.equals(targetNode.name)) {
             targetNode.setName(entered);
             targetNode.naming = Naming.CUSTOM;
-            parent.recordCommand(CoreHistory.ModifyProperty.customName(targetNode.id, oldName, entered));
         }
         if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) { targetNode.setExternalSupplyRate(parseRateInput()); }
         else if (selectedMode == CoreModelTypes.Supply.FIXED_DRAIN) { targetNode.setExternalDrainRate(parseRateInput()); }
@@ -439,6 +440,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             graph.setConnectionProperties(e.fromNodeId(), e.outputIndex(), e.toNodeId(), e.inputIndex(), cap, priority, weight);
         }
         targetNode.asJunction().setExportTargets(targets);
+        parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"));
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionConfigured(graph, targetNode, selectedMode));
         CoreSolverWorkspace.coordinate(CoreStorage.getInstance().pageManager.getPages());
         parent.markSummaryDirty();

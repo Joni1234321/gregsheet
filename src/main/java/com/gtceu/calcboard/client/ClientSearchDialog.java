@@ -58,14 +58,17 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private static final int TOP_BTN_H = 16;
     private static final int TAB_H = 14;
     private static final int TAB_ARROW_W = 12;
+    /** The Take from Outside / Send Out row above the results when the search came from a wire. */
+    private static final int OUTSIDE_H = 24;
 
-    /** Where the dialog goes on the screen; the machine tab row only takes room when shown. */
-    private record Layout(int x, int y, int w, int h, Toggle hasTabs, int helpW, int filterW) {
+    /** Where the dialog goes on the screen; the machine tab row and the outside row only take room when shown. */
+    private record Layout(int x, int y, int w, int h, Toggle hasTabs, Toggle hasOutside, int helpW, int filterW) {
         int tabY() { return y + 51; }
         int listX() { return x + 12; }
-        int listY() { return y + (hasTabs == Toggle.ON ? 70 : 52); }
+        int outsideY() { return y + (hasTabs == Toggle.ON ? 70 : 52); }
+        int listY() { return outsideY() + (hasOutside == Toggle.ON ? OUTSIDE_H + 2 : 0); }
         int listW() { return w - 24; }
-        int listH() { return h - (hasTabs == Toggle.ON ? 90 : 72); }
+        int listH() { return h - 20 - listY() + y; }
         int filterBtnX() { return x + w - 12 - filterW; }
         int favBtnX() { return filterBtnX() - TOP_BTN_W - 3; }
         int helpBtnX() { return favBtnX() - helpW - 3; }
@@ -75,7 +78,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private Layout layout() {
         Font font = Minecraft.getInstance().font;
         int w = Math.min(460, parent.width - 24), h = Math.min(300, parent.height - 24);
-        return new Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, tabs.size() >= 2 ? Toggle.ON : Toggle.OFF, font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12);
+        return new Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, tabs.size() >= 2 ? Toggle.ON : Toggle.OFF, outsideRow() ? Toggle.ON : Toggle.OFF, font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12);
     }
 
     public ClientSearchDialog(ClientGuiScreen parent) {
@@ -159,15 +162,27 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         mouseCursor = Toggle.OFF;
     }
 
-    /** The lit row, kept inside the results. Only call with results present. */
-    private int cursorIndex() { return clamp(cursor, 0, filteredRecipes.size() - 1); }
+    /** Whether the search came from a wire's slot, so the Take from Outside / Send Out row shows above the results. */
+    private boolean outsideRow() { return contextualWireTarget != null && contextualWireTarget.sourceStack() != null; }
+    /** The lit row, kept inside the results; -1 is the outside row. Only call with a row present. */
+    private int cursorIndex() { return clamp(cursor, outsideRow() ? -1 : 0, filteredRecipes.size() - 1); }
 
     /** Up/Down: moves the lit row, scrolls it into view and shows its preview (its place is taken when drawn). */
     private void moveCursor(int step) {
-        cursor = clamp(cursorIndex() + step, 0, filteredRecipes.size() - 1);
+        cursor = clamp(cursorIndex() + step, outsideRow() ? -1 : 0, filteredRecipes.size() - 1);
         mouseCursor = Toggle.OFF;
-        scroll.show(cursor);
-        stickyHoverRecipe = filteredRecipes.get(cursor);
+        if (cursor < 0) { stickyHoverRecipe = null; }
+        else {
+            scroll.show(cursor);
+            stickyHoverRecipe = filteredRecipes.get(cursor);
+        }
+    }
+
+    /** Take from Outside / Send Out: a source or drain tile where the wire was dropped, wired to its slot. */
+    private void addOutside() {
+        ContextualWireTarget target = contextualWireTarget;
+        parent.actionHandler.addOutsideTile(target.sourceNode(), target.sourceSide(), target.sourcePortIdx(), target.sourceStack(), target.canvasX(), target.canvasY());
+        hide();
     }
 
     @Override public GuiEventListener getFocusedWidget() {
@@ -256,10 +271,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (visible == Toggle.OFF) return false;
         if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(keyCode, scanCode, modifiers);
-        boolean any = !filteredRecipes.isEmpty();
+        boolean any = !filteredRecipes.isEmpty() || outsideRow();
         // Enter does what a click on the lit row does; Up/Down move the light
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) hide();
-        else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && any) pick(filteredRecipes.get(cursorIndex()));
+        else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && any) {
+            if (cursorIndex() < 0) { addOutside(); }
+            else { pick(filteredRecipes.get(cursorIndex())); }
+        }
         else if ((keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) && any) moveCursor(keyCode == GLFW.GLFW_KEY_DOWN ? 1 : -1);
         else if (!lookUpPreviewIngredient(keyCode)) searchBox.keyPressed(keyCode, scanCode, modifiers);
         return true;
@@ -341,6 +359,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             filterDialog.setVisible(Toggle.ON);
         });
         if (l.hasTabs() == Toggle.ON) renderTabs(k, l);
+        if (l.hasOutside() == Toggle.ON) renderOutsideRow(k, l);
         k.list(scroll, filteredRecipes, l.listX(), l.listY(), l.listW(), l.listH(), ROW_HEIGHT, (sr, i, x, y, w) -> {
             // Once the mouse moves, the row under it takes the light and shows its preview
             if (mouseCursor == Toggle.ON && k.hover(x, y, w, ROW_HEIGHT)) {
@@ -377,6 +396,25 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (target == null) return text("gui.gtcalcboard.hotkey_hud.add");
         String stackName = target.sourceStack() != null ? target.sourceStack().getDisplayName() : "Item";
         return text(target.sourceSide() == Side.INPUT ? "gui.gtcalcboard.search.producers_for" : "gui.gtcalcboard.search.consumers_for", stackName);
+    }
+
+    /** The first row when the search came from a wire: Take from Outside for an input, Send Out for an output, with the item and the rate it would be set to. */
+    private void renderOutsideRow(ClientDialog.Kit k, Layout l) {
+        ContextualWireTarget target = contextualWireTarget;
+        int x = l.listX(), y = l.outsideY(), w = l.listW();
+        if (mouseCursor == Toggle.ON && k.hover(x, y, w, OUTSIDE_H)) {
+            cursor = -1;
+            stickyHoverRecipe = null;
+        }
+        k.hit(x, y, w, OUTSIDE_H, this::addOutside);
+        boolean lit = cursorIndex() < 0;
+        k.box(x, y, w, OUTSIDE_H, lit ? Theme.ROW_HOVER : Theme.CARD, lit ? Theme.HOVER_LINE : Theme.CARD_LINE);
+        Side side = target.sourceSide();
+        ClientRender.Ingredients.render(k.g, target.sourceStack(), x + 4, y + 4);
+        double rate = ClientGuiActions.missingRate(parent.getGraph(), target.sourceNode(), side, target.sourcePortIdx());
+        int end = k.text(text(side == Side.INPUT ? "gui.gtcalcboard.menu.take_from_outside" : "gui.gtcalcboard.menu.send_out"), x + 26, y + 8, side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT);
+        String what = rate > CoreUtil.Numbers.EPS ? ClientGuiFormat.formatRate(rate, target.sourceStack()) : text(side == Side.INPUT ? "gui.gtcalcboard.search.outside_endless" : "gui.gtcalcboard.search.outside_void");
+        k.text(k.fit(target.sourceStack().getDisplayName() + " · " + what, x + w - end - 12), end + 8, y + 8, Theme.MUTED);
     }
 
     /** No results: the loading bar while recipes are still being read, else "no matching recipes". */

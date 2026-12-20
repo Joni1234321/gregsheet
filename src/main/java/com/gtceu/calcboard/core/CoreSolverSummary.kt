@@ -105,6 +105,10 @@ object CoreSolverSummary {
         return taken
     }
 
+    /**
+     * A source's supply is not made here, so what it feeds counts as an Input; a fixed drain does not use, so what it takes counts as an Output.
+     * Void sinks add what they swallow to Voided. A page link makes and uses on its two pages, so the item is used inside on both.
+     */
     fun addJunction(graph: CoreModelGraph, n: CoreModelNode, made: MutableMap<Stack, Double>, used: MutableMap<Stack, Double>, voided: MutableMap<Stack, Double>) {
         val item = n.junctionIngredient
         if (n.isVoidSink) {
@@ -118,12 +122,7 @@ object CoreSolverSummary {
             return
         }
         if (item == null) { return }
-        if (n.isInfiniteSupply) {
-            val asked = CoreSolver.portDemand(graph, n, 0, RateBasis.NOMINAL)
-            if (asked > 0.0) { merge(made, item, asked) }
-        }
-        else if (n.isExternalSupply && n.externalSupplyRate > 0.0) { merge(made, item, n.externalSupplyRate) }
-        if (n.isFixedDrain && n.externalDrainRate > 0.0) { merge(used, item, n.externalDrainRate) }
+        if (n.isLinkedJunction && n.externalSupplyRate > 0.0) { merge(made, item, n.externalSupplyRate) }
         if (n.allocatedExportRate > 0.0) { merge(used, item, n.allocatedExportRate) }
     }
 

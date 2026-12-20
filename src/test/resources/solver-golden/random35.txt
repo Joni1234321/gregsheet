@@ -1,10 +1,10 @@
 power 304.387 315.000 0 0 tier LV machines 11 {M0=2, M1=3, M2=1, M3=2, M4=2, M5=1}
-rawInputs {FLUID:test:e=48.9130, FLUID:test:f=34.6821, ITEM:test:a=0.0301583}
-netOutputs {ITEM:test:b=12.3495, ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
+rawInputs {FLUID:test:e=48.9130, FLUID:test:f=34.6821, ITEM:test:a=0.0301583, ITEM:test:b=2.12903}
+netOutputs {ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
 balanced {}
-produced {FLUID:test:e=10.7527, ITEM:test:a=0.404624, ITEM:test:b=14.5215, ITEM:test:c=5.50538, ITEM:test:d=1.02996}
+produced {FLUID:test:e=10.7527, ITEM:test:a=0.404624, ITEM:test:b=0.0215054, ITEM:test:c=5.50538, ITEM:test:d=1.02996}
 consumed {FLUID:test:e=59.6657, FLUID:test:f=34.6821, ITEM:test:a=0.434783, ITEM:test:b=2.15054, ITEM:test:c=2.58065}
-voided {ITEM:test:b=0.0215054, ITEM:test:c=0.989247, ITEM:test:d=0.975610}
+voided {ITEM:test:c=0.989247, ITEM:test:d=0.975610}
 n0 machine eff 1.00000 count 2.00000
   out0 0.975610 0 0 0.975610 batch 4.00000 0 0 4.00000
 n1 machine eff 1.00000 count 3.00000
@@ -54,8 +54,8 @@ balance whole anchor n3 divergent false
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
-  in {FLUID:test:e=48.9130, FLUID:test:f=34.6821, ITEM:test:a=0.0301583}
-  out {ITEM:test:b=12.3495, ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
+  in {FLUID:test:e=48.9130, FLUID:test:f=34.6821, ITEM:test:a=0.0301583, ITEM:test:b=2.12903}
+  out {ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
 balance exact anchor n3 divergent false
   n0 count 2.00000
   n1 count 3.00000
@@ -67,8 +67,8 @@ balance exact anchor n3 divergent false
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
-  in {FLUID:test:e=48.9104, FLUID:test:f=34.6821, ITEM:test:a=0.0301583}
-  out {ITEM:test:b=12.3495, ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
+  in {FLUID:test:e=48.9104, FLUID:test:f=34.6821, ITEM:test:a=0.0301583, ITEM:test:b=2.12904}
+  out {ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
 balance noWaste anchor n3 divergent false
   n0 count 2.00000
   n1 count 3.00000
@@ -80,5 +80,5 @@ balance noWaste anchor n3 divergent false
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
-  in {FLUID:test:e=48.9130, FLUID:test:f=34.6821, ITEM:test:a=0.0301583}
-  out {ITEM:test:b=12.4570, ITEM:test:c=1.93548, ITEM:test:d=0.0543478}
+  in {FLUID:test:e=48.9130, FLUID:test:f=34.6821, ITEM:test:a=0.0301583, ITEM:test:b=2.03226}
+  out {ITEM:test:c=1.93548, ITEM:test:d=0.0543478}

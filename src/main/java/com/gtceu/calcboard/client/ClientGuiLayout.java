@@ -36,11 +36,33 @@ public final class ClientGuiLayout {
         int x = (int) node.posX;
         int y = (int) node.posY;
         Facing facing = node.facing;
+        if (node.isSupplyTile()) { return supplyTile(node, x, y, targetBatchEditing); }
         Bounds b = smallSquare(x, y, JUNCTION_SIZE);
         if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
         b.inputPorts = sidePort(Side.INPUT, x, y, facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF);
         b.outputPorts = sidePort(Side.OUTPUT, x, y, facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF);
         if (node.isLinkedJunction()) { b.linkedBadgeBounds = new RectBounds(x - 12, y - 13, 56, 12); }
+        return b;
+    }
+
+    /**
+     * A source or sink junction as one slot tile: only its one slot, on the card's outer edge level with the middle. A source's wire leaves
+     * on the right and a sink's comes in on the left (swapped when flipped); a wire on the other slot, from an old board, meets the edge there.
+     */
+    private static Bounds supplyTile(CoreModelNode node, int x, int y, Toggle targetBatchEditing) {
+        int w = node.getCardWidth(), h = node.getDisplayHeight();
+        Bounds b = new Bounds();
+        b.cardBounds = new RectBounds(x, y, w, h);
+        b.headerBounds = b.cardBounds;
+        b.autoHeight = h;
+        b.cardHeight = h;
+        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = new RectBounds(x + w / 2 - 32, y + h + 1, 64, 12); }
+        Side side = node.getSupplyMode().getTile();
+        int edge = (side == Side.OUTPUT) == (node.facing == Facing.NORMAL) ? x + w : x;
+        RectBounds box = new RectBounds(edge - 7, y, 14, h);
+        var port = List.of(new PortBounds(0, side, box, box, edge, y + h / 2f));
+        if (side == Side.INPUT) { b.inputPorts = port; }
+        else { b.outputPorts = port; }
         return b;
     }
 

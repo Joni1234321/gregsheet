@@ -76,6 +76,8 @@ object CoreSolver {
     }
 
     @JvmStatic fun edgeFlow(g: CoreModelGraph, e: ConnectionEdge): Double = flow(g).flow.getOrDefault(e, 0.0)
+    /** What flows through a source or sink tile's one slot: out of a source, into a sink. */
+    @JvmStatic fun tileFlow(g: CoreModelGraph, n: CoreModelNode) = g.connections.filter { if (n.supplyMode.tile == Side.OUTPUT) it.fromNodeId == n.id else it.toNodeId == n.id }.sumOf { edgeFlow(g, it) }
     /** What a producer slot sends out (a junction: what passes through it). */
     @JvmStatic fun output(g: CoreModelGraph, n: CoreModelNode?, out: Int) = flow(g).output(n, out)
     /** What one consumer slot takes at its current speed; through a junction, what the machines after it take. */

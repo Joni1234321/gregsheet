@@ -124,7 +124,7 @@ function updateTooltip(sx, sy) {
         const bound = (n.outputs && n.outputs[0]) || (n.inputs && n.inputs[0]);
         let html = `
             <div class="tooltip-header">
-                <span class="tooltip-title">${escapeHtml(n.title || "Reroute Junction")}</span>
+                <span class="tooltip-title">${escapeHtml(n.title || "Junction")}</span>
                 <span class="tooltip-tier" style="color:var(--input); border-color:var(--input)">${n.type}</span>
             </div>
         `;

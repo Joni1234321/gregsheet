@@ -32,7 +32,8 @@ final class ClientCheck {
             case "routing" -> routing(out);
             case "tasks" -> tasks(out);
             case "tiles" -> tiles(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles";
+            case "nonrecipe" -> nonrecipe(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe";
         };
     }
 
@@ -341,6 +342,50 @@ final class ClientCheck {
             pictures.add(picture(out, "tiles-far"));
         }, report);
     }
+
+    /** A fixed supply of Raw Iron into two Macerators whose Crushed Iron goes to a fixed drain, with the Overview open: the tiles' sizes, their wires and the Overview's rows. */
+    private static String nonrecipe(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
+        double tileY = CoreModelNode.CARD_HEAD + CoreModelNode.TILE_H / 2.0 - CoreModelNode.SUPPLY_TILE_H / 2.0;
+        CoreModelNode source = supplyTile(g, mac.inputs.get(0), CoreModelTypes.Supply.FIXED_RATE, -CoreModelNode.SUPPLY_TILE_W - 80, tileY);
+        CoreModelNode drain = supplyTile(g, mac.outputs.get(0), CoreModelTypes.Supply.FIXED_DRAIN, W + 80, tileY);
+        g.addConnection(source.id, 0, mac.id, 0);
+        g.addConnection(mac.id, 0, drain.id, 0);
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: non-recipe tiles", g, board -> {
+            board.dock.show(ClientGuiDock.Tab.OVERVIEW);
+            board.actionHandler.fitToView();
+        }, board -> {
+            for (CoreModelNode n : List.of(source, drain)) {
+                var b = board.findWidgetForNode(n).getLayoutBounds();
+                report.append(n.getSupplyMode()).append(" tile: ").append(b.cardBounds.width()).append('x').append(b.cardBounds.height()).append(", slots in ").append(b.ports(CoreModelTypes.Side.INPUT).size()).append(", out ").append(b.ports(CoreModelTypes.Side.OUTPUT).size()).append(", flow ").append(fmt("%.2f/s", CoreSolver.tileFlow(g, n))).append('\n');
+            }
+            report.append("Expected: both 112x30; the source has 1 output slot, the drain 1 input slot; both 0.40/s\n");
+            var in = ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.getConnections().get(0));
+            var outWire = ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.getConnections().get(1));
+            report.append("Wires on the tile edges: ").append(in.x1() == source.posX + CoreModelNode.SUPPLY_TILE_W && outWire.x2() == drain.posX).append(" (expected true)\n");
+            var summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(g);
+            report.append("Inputs: ").append(rows(summary.rawInputs())).append(" (expected Raw Iron 0.40/s)\n");
+            report.append("Outputs: ").append(rows(summary.netOutputs())).append(" (expected Crushed Iron Ore 0.40/s)\n");
+            report.append("Used inside: ").append(rows(summary.usedInside())).append(" (expected none)\n");
+        }, (board, pictures) -> pictures.add(picture(out, "nonrecipe")), report);
+    }
+
+    /** A source or drain junction of one item at a fixed 0.4/s. */
+    private static CoreModelNode supplyTile(CoreModelGraph g, CoreModelRecipe.Stack item, CoreModelTypes.Supply mode, double x, double y) {
+        CoreModelNode n = CoreModelNode.createJunction(x, y);
+        n.bindJunctionIngredient(item);
+        n.setTargetBatchAmount(0.0);
+        n.setSupplyMode(mode);
+        if (mode == CoreModelTypes.Supply.FIXED_RATE) { n.setExternalSupplyRate(0.4); }
+        else { n.setExternalDrainRate(0.4); }
+        g.addNode(n);
+        return n;
+    }
+
+    /** Overview rows as "Raw Iron 0.40/s". */
+    private static List<String> rows(Map<CoreModelRecipe.Stack, Double> rates) { return rates.entrySet().stream().map(e -> e.getKey().getDisplayName() + " " + fmt("%.2f/s", e.getValue())).toList(); }
 
     // ---- Helpers ----
     /** Zooms the board to 0.25 round the window's middle, where cards show only their machine and count. */

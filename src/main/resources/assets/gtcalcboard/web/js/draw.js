@@ -861,7 +861,33 @@ function drawSharedTag(n, x, y) {
     drawText(text, x + 8, y + 6.5, C.muted, 9.5);
 }
 
+/**
+ * A source or sink junction as one slot tile, like ClientRenderCard.renderSupplyTile: the item at its wire's edge, the rate over it, its mark
+ * at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") and the item's name. Sources are blue like unwired inputs, drains amber, voids purple.
+ */
+function drawSupplyTile(n) {
+    const x = n.posX, y = n.posY, w = n.width, h = n.height, isInput = !(n.outputs && n.outputs.length);
+    const port = isInput ? n.inputs[0] : n.outputs[0], pin = portPos(n, 0, isInput), iconLeft = pin.x <= x, iy = y + (h - 24) / 2;
+    const tint = n.supplyMode === "VOID_SINK" ? C.voided : n.supplyMode === "FIXED_DRAIN" ? C.output : C.input;
+    ctx.fillStyle = C.card;
+    ctx.fillRect(x, y, w, h);
+    tileBox(x, y, w, h, tint);
+    if (isSelected(n.id) || isHoveredNode(n)) cardOutline(n, x, y, w, h);
+    const isFluid = port.type === "FLUID", ix = iconLeft ? x + 4 : x + w - 20;
+    if (!drawIcon(isFluid ? "fluid" : "item", port.id, ix, iy + 4, 16)) {
+        ctx.fillStyle = isFluid ? C.wireFluid : C.faint;
+        ctx.fillRect(ix + 5, iy + 9, 6, 6);
+    }
+    const mark = { INFINITE: "∞", FIXED_RATE: "= " + formatRate(n.setRate, port.type), VOID_SINK: "Void" }[n.supplyMode] || "Drain " + formatRate(n.setRate, port.type);
+    ctx.font = font(8);
+    const markW = ctx.measureText(mark).width + 4;
+    drawText(mark, iconLeft ? x + w - 4 : x + 4, iy + 8, tint, 8, 400, iconLeft ? "right" : "left");
+    tileText(iconLeft ? x : x + markW, iy, w - markW, iconLeft, formatRate(n.tileRate || 0, port.type), C.text, stripFormatting(port.displayName || port.id || ""), C.muted);
+    drawPortPin(pin.x, pin.y, tint);
+}
+
 function drawJunctionNode(n) {
+    if (n.tileRate !== undefined) return drawSupplyTile(n);
     const w = n.width, h = n.height;
     ctx.fillStyle = C.card;
     roundRect(ctx, n.posX, n.posY, w, h, 2);

@@ -1,9 +1,9 @@
 power 168.163 255.000 0 0 tier LV machines 9 {M0=1, M1=3, M2=1, M3=2, M4=1, M5=1}
-rawInputs {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=3.20588}
+rawInputs {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=0.705882}
 netOutputs {FLUID:test:f=37.6133, ITEM:test:a=0.352941, ITEM:test:d=0.102041}
 balanced {}
 produced {FLUID:test:f=113.636, ITEM:test:a=0.407289, ITEM:test:b=0.0543478, ITEM:test:c=0, ITEM:test:d=0.102041}
-consumed {FLUID:test:e=21.1462, FLUID:test:f=76.0230, ITEM:test:a=0.0543478, ITEM:test:b=0.227273, ITEM:test:c=3.20588}
+consumed {FLUID:test:e=21.1462, FLUID:test:f=76.0230, ITEM:test:a=0.0543478, ITEM:test:b=0.227273, ITEM:test:c=0.705882}
 voided {}
 n0 machine eff 1.00000 count 0.500000
   out0 0.102041 0 0 0.102041 batch 1.00000 0 0 1.00000
@@ -55,7 +55,7 @@ balance whole anchor n0 divergent false
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
-  in {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=3.20588}
+  in {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=0.705882}
   out {FLUID:test:f=37.6133, ITEM:test:a=0.352941, ITEM:test:d=0.102041}
 balance exact anchor n0 divergent false
   n0 count 0.500000
@@ -68,7 +68,7 @@ balance exact anchor n0 divergent false
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
-  in {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=3.20588}
+  in {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=0.705882}
   out {FLUID:test:f=37.6133, ITEM:test:a=0.352941, ITEM:test:d=0.102041}
 balance noWaste anchor n0 divergent false
   n0 count 1.00000
@@ -81,5 +81,5 @@ balance noWaste anchor n0 divergent false
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
-  in {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=3.20588}
+  in {FLUID:test:e=21.1462, ITEM:test:b=0.172925, ITEM:test:c=0.705882}
   out {FLUID:test:f=37.6133, ITEM:test:a=0.352941, ITEM:test:d=0.204082}

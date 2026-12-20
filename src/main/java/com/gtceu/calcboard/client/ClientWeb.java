@@ -512,7 +512,7 @@ public final class ClientWeb {
             if (graph.getNodes().isEmpty()) throw new EditException("Nothing to arrange.");
             CoreStorage storage = CoreStorage.getInstance();
             int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
-            return CoreLayout.arrange(graph, node -> ClientWebJson.cardSize(node), grid);
+            return CoreLayout.arrange(graph, CoreLayout::savedSize, grid);
         }
 
         /**

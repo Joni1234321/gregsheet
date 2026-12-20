@@ -194,7 +194,7 @@ class CoreModelNode {
     /** The card's own height: the head row, one tile per shown slot down each side (the power tile last on the input side) or the machine and its count if taller, the hidden-slots badge and the reason bar. */
     val autoCardHeight: Int
         get() {
-            if (isJunction) return 32
+            if (isJunction) return role.defaultCardHeight
             val rows = max(visibleInputIndices.size - (if (powerSlot() in visibleInputIndices) 1 else 0) + (if (hasPowerTile()) 1 else 0), visibleOutputIndices.size)
             return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + (if (portVisibility.totalHiddenCount > 0) 12 else 0) + (if (hasReasonBar()) 11 else 0)
         }
@@ -229,6 +229,8 @@ class CoreModelNode {
     val isInfiniteSupply: Boolean get() = (role as? Junction)?.isInfiniteSupply == true
     val isVoidSink: Boolean get() = (role as? Junction)?.isVoidSink == true
     val isFixedDrain: Boolean get() = (role as? Junction)?.isFixedDrain == true
+    /** A junction that takes from or gives to outside, with its item: drawn as one slot tile like GTNH Planner's non-recipe nodes. */
+    fun isSupplyTile() = supplyMode.tile != null && junctionIngredient != null
 
     var externalSupplyRate: Double
         get() = (role as? Junction)?.getExternalSupplyRate() ?: 0.0
@@ -713,6 +715,9 @@ class CoreModelNode {
         const val TILE_W = 100
         const val TILE_H = 24
         const val TILE_PITCH = 26
+        /** A source or sink junction drawn as one slot tile. */
+        const val SUPPLY_TILE_W = 112
+        const val SUPPLY_TILE_H = 30
         /** The machine and its count in the middle column. */
         const val MIDDLE_HEIGHT = 56
 
@@ -730,7 +735,7 @@ class CoreModelNode {
         @JvmStatic fun create(name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) = create(CoreModelNodeLogic.Workstations.resolveLocationFromName(name), name, baseDurationTicks, baseEUt, recipeTier)
 
         @JvmStatic fun createJunction(posX: Double, posY: Double): CoreModelNode {
-            val node = CoreModelNode(UUID.randomUUID().toString(), "Reroute", 0.0, 0.0, Voltage.ULV)
+            val node = CoreModelNode(UUID.randomUUID().toString(), "Junction", 0.0, 0.0, Voltage.ULV)
             node.setRole(Junction())
             node.setPos(posX, posY)
             return node

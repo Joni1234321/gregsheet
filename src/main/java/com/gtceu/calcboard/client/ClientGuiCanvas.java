@@ -161,6 +161,8 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             items.clear();
             add(side == Side.INPUT ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", null, () -> openSearchFromSlot(widget, side, portIndex));
+            List<CoreModelRecipe.Stack> stacks = side == Side.INPUT ? node.inputs : node.outputs;
+            if (portIndex >= 0 && portIndex < stacks.size()) { add(side == Side.INPUT ? "gui.gtcalcboard.menu.take_from_outside" : "gui.gtcalcboard.menu.send_out", null, () -> screen.actionHandler.addOutsideTile(node, side, portIndex, stacks.get(portIndex), besideX(node, side), widget.portY(side, portIndex))); }
             addSeparator();
             CoreSolver.PortFlowStats portStats = side == Side.INPUT && graph != null ? graph.getInputPortStats(node, portIndex) : null;
             if (portStats != null && portStats.recirculating() == Toggle.ON) { addSteadyState(node.id); }
@@ -183,10 +185,11 @@ public final class ClientGuiCanvas {
             CoreModelNode node = widget.node;
             List<CoreModelRecipe.Stack> stacks = side == Side.INPUT ? node.inputs : node.outputs;
             if (portIndex < 0 || portIndex >= stacks.size()) return;
-            double x = side == Side.INPUT ? node.posX - CoreLayout.COLUMN_GAP : node.posX + node.getCardWidth() + CoreLayout.COLUMN_GAP;
-            double y = widget.portY(side, portIndex);
-            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, side, stacks.get(portIndex), x, y, Toggle.OFF);
+            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, side, stacks.get(portIndex), besideX(node, side), widget.portY(side, portIndex), Toggle.OFF);
         }
+
+        /** Where something wired to a slot goes: a column gap left of the card for an input, right of it for an output. */
+        private static double besideX(CoreModelNode node, Side side) { return side == Side.INPUT ? node.posX - CoreLayout.COLUMN_GAP : node.posX + node.getCardWidth() + CoreLayout.COLUMN_GAP; }
 
         public void openForBox(double screenX, double screenY, CoreModelBox box) {
             items.clear();

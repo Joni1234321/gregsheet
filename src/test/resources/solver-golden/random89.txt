@@ -1,8 +1,8 @@
 power 597.644 630.000 0 0 tier LV machines 21 {M0=3, M1=3, M2=3, M3=3, M4=2, M5=1, M6=2, M7=1, M8=3}
 rawInputs {FLUID:test:f=656.478, ITEM:test:a=0.138842}
-netOutputs {FLUID:test:e=1901.97, ITEM:test:c=5.21739, ITEM:test:d=3.25373}
+netOutputs {FLUID:test:e=1806.68, ITEM:test:c=5.21739, ITEM:test:d=3.25373}
 balanced {}
-produced {FLUID:test:e=2197.55, FLUID:test:f=15.2284, ITEM:test:a=2.90030, ITEM:test:c=5.76120, ITEM:test:d=3.52614}
+produced {FLUID:test:e=2102.26, FLUID:test:f=15.2284, ITEM:test:a=2.90030, ITEM:test:c=5.76120, ITEM:test:d=3.52614}
 consumed {FLUID:test:e=233.492, FLUID:test:f=671.706, ITEM:test:a=3.03914, ITEM:test:c=0.543807, ITEM:test:d=0.152284}
 voided {FLUID:test:e=62.0895, ITEM:test:d=0.120120}
 n0 machine eff 1.00000 count 3.00000
@@ -90,8 +90,8 @@ balance whole anchor n0 divergent false
   n13 count 1.00000
   n14 count 1.00000
   n15 count 1.00000
-  in {FLUID:test:f=1886.29, ITEM:test:a=1.18199}
-  out {FLUID:test:e=667.476, ITEM:test:c=5.47818, ITEM:test:d=54.6823}
+  in {FLUID:test:e=559.818, FLUID:test:f=1886.29, ITEM:test:a=1.18199}
+  out {ITEM:test:c=5.47818, ITEM:test:d=54.6823}
 balance exact anchor n0 divergent false
   n0 count 3.00000
   n1 count 3.00000
@@ -109,8 +109,8 @@ balance exact anchor n0 divergent false
   n13 count 1.00000
   n14 count 1.00000
   n15 count 1.00000
-  in {FLUID:test:f=1829.75, ITEM:test:a=2.05719}
-  out {FLUID:test:e=667.483, ITEM:test:c=5.59584, ITEM:test:d=53.7569}
+  in {FLUID:test:e=506.929, FLUID:test:f=1829.75, ITEM:test:a=2.05719}
+  out {ITEM:test:c=5.59584, ITEM:test:d=53.7569}
 balance noWaste anchor n0 divergent false
   n0 count 2.00000
   n1 count 3.00000
@@ -128,5 +128,5 @@ balance noWaste anchor n0 divergent false
   n13 count 1.00000
   n14 count 1.00000
   n15 count 1.00000
-  in {FLUID:test:f=1327.29, ITEM:test:a=1.18199}
-  out {FLUID:test:e=667.476, ITEM:test:c=3.73905, ITEM:test:d=36.4680}
+  in {FLUID:test:e=171.619, FLUID:test:f=1327.29, ITEM:test:a=1.18199}
+  out {ITEM:test:c=3.73905, ITEM:test:d=36.4680}

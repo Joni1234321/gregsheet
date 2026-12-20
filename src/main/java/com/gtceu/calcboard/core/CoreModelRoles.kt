@@ -14,7 +14,7 @@ import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 object CoreModelRoles {
-    /** The behaviour a [CoreModelNode] takes on: machine, module, junction or boundary pin. */
+    /** The behaviour a [CoreModelNode] takes on: machine, module or junction. */
     interface Role {
         val roleType: Type
         fun attach(owner: CoreModelNode)
@@ -34,7 +34,7 @@ object CoreModelRoles {
         fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Role
     }
 
-    /** Owner handling plus the defaults of a small fixed-size card that does no work (pins, junctions). */
+    /** Owner handling plus the defaults of a small fixed-size card that does no work (junctions). */
     abstract class Base : Role {
         var owner: CoreModelNode? = null
         override fun attach(owner: CoreModelNode) { this.owner = owner }
@@ -75,6 +75,9 @@ object CoreModelRoles {
         @JvmField var allocatedInputRate = 0.0
         @JvmField var allocatedExportRate = 0.0
         override val roleType get() = Type.JUNCTION
+        /** A source or sink with an item is one slot tile ([CoreModelNode.isSupplyTile]); other junctions are 32 square. */
+        override val defaultCardWidth get() = if (owner?.isSupplyTile() == true) CoreModelNode.SUPPLY_TILE_W else 32
+        override val defaultCardHeight get() = if (owner?.isSupplyTile() == true) CoreModelNode.SUPPLY_TILE_H else 32
 
         override fun attach(owner: CoreModelNode) {
             this.owner = owner
@@ -490,7 +493,7 @@ object CoreModelRoles {
         }
     }
 
-    /** A module: a card that stands for a whole sub-page, with summed power and boundary pins as its slots. */
+    /** A module: a card that stands for a whole sub-page, with summed power and slots worked out from its page. */
     class SubPage() : Base() {
         @JvmField var subPageId = ""
         @JvmField var subGraph: CoreModelGraph? = null

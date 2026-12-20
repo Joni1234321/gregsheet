@@ -430,6 +430,10 @@ public class ClientRenderCard {
 
     private static void renderJunction(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
         CoreModelNode node = widget.node;
+        if (node.isSupplyTile()) {
+            renderSupplyTile(widget, graphics, font, x, y, mouseX, mouseY);
+            return;
+        }
         boolean isSelected = isNodeSelected(node);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
         Facing facing = node.facing;
@@ -462,18 +466,64 @@ public class ClientRenderCard {
         renderSmallDot(graphics, facing == Facing.FLIPPED ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0 ? Toggle.ON : Toggle.OFF);
         if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); }
         else { graphics.drawString(font, facing == Facing.FLIPPED ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
-        // Target amount: the inline editor, or the amount (shrunk when wide).
+        renderTargetAmount(widget, graphics, font, x + 16, y + 19, mouseX, mouseY);
+        if (node.isLinkedJunction()) { renderLinkedJunctionBadge(widget, graphics, font, x, y, mouseX, mouseY); }
+    }
+
+    /**
+     * A source or sink junction as one slot tile, like GTNH Planner's non-recipe nodes: the item at its wire's edge, the rate that flows over it,
+     * its mark at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") and the item's name. Sources are tinted blue like unwired inputs, drains amber, voids purple.
+     */
+    private static void renderSupplyTile(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+        CoreModelNode node = widget.node;
+        var bounds = widget.getLayoutBounds();
+        var t = bounds.cardBounds;
+        var port = bounds.ports(node.getSupplyMode().getTile()).get(0);
+        boolean selected = isNodeSelected(node);
+        int tint = node.isVoidSink() ? Theme.VOIDED : node.isFixedDrain() ? Theme.OUTPUT : Theme.INPUT;
+        int edge = ClientTutorial.INSTANCE.isJunctionGlowing(node.id) ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : selected || node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : !ClientRender.ExportScope.isActive() && t.contains(mouseX, mouseY) ? Theme.HOVER_LINE : Theme.alpha(tint, 0x88);
+        if (selected) graphics.renderOutline(x - 1, y - 1, t.width() + 2, t.height() + 2, Theme.alpha(Theme.SELECTED, 0x88));
+        graphics.fill(x + 1, y + 1, x + t.width() - 1, y + t.height() - 1, Theme.CARD);
+        tileBox(graphics, t, tint, edge);
+        CoreModelRecipe.Stack stack = node.getJunctionIngredient();
+        CoreModelGraph graph = graphOf(widget);
+        Toggle iconLeft = port.anchorX() <= x ? Toggle.ON : Toggle.OFF;
+        int iy = y + (t.height() - 24) / 2;
+        ClientRender.Ingredients.render(graphics, stack, iconLeft == Toggle.ON ? x + 4 : x + t.width() - 20, iy + 4);
+        String mark = switch (node.getSupplyMode()) {
+            case INFINITE -> "∞";
+            case FIXED_RATE -> "= " + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), stack);
+            case VOID_SINK -> text("gui.gtcalcboard.junction.tile_void");
+            default -> text("gui.gtcalcboard.junction.tile_drain", ClientGuiFormat.formatRate(node.getExternalDrainRate(), stack));
+        };
+        int markW = font.width(mark) * 3 / 4 + 4;
+        graphics.pose().pushPose();
+        graphics.pose().translate(iconLeft == Toggle.ON ? x + t.width() - markW : x + 4, iy + 4, 0);
+        graphics.pose().scale(0.75f, 0.75f, 1.0f);
+        graphics.drawString(font, mark, 0, 0, tint, false);
+        graphics.pose().popPose();
+        tileText(graphics, font, new ClientGuiLayout.Bounds.RectBounds(iconLeft == Toggle.ON ? x : x + markW, iy, t.width() - markW, 24), iconLeft, ClientGuiFormat.formatRate(graph == null ? 0.0 : CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.getDisplayName(), Theme.MUTED);
+        int ax = Math.round(port.anchorX()), ay = Math.round(port.anchorY());
+        graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS);
+        graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, port.hitBox().contains(mouseX, mouseY) ? Theme.TEXT : tint);
+        renderTargetAmount(widget, graphics, font, x + t.width() / 2, y + t.height() + 1, mouseX, mouseY);
+    }
+
+    /** A junction's target amount centred on cx from by down: the inline editor, or the amount (shrunk when wide), and under it the time to fill or drain it. */
+    private static void renderTargetAmount(ClientGuiCard widget, GuiGraphics graphics, Font font, int cx, int by, int mouseX, int mouseY) {
+        CoreModelNode node = widget.node;
+        boolean isFluid = !node.inputs.isEmpty() && node.inputs.get(0).isFluid();
         ClientGuiEditors.TargetBatch batchEditor = widget.targetBatchEditor;
         if (batchEditor.editor.isEditing == Toggle.ON) {
             String editStr = batchEditor.getDisplayText();
             int textW = font.width(editStr);
             int boxW = Math.max(28, textW + 6);
-            int boxX = x + 16 - boxW / 2;
+            int boxX = cx - boxW / 2;
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
-            graphics.fill(boxX, y + 19, boxX + boxW, y + 29, Theme.BAR);
-            graphics.renderOutline(boxX, y + 19, boxW, 10, Theme.SELECTED);
-            graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, y + 20, Theme.TEXT, false);
+            graphics.fill(boxX, by, boxX + boxW, by + 10, Theme.BAR);
+            graphics.renderOutline(boxX, by, boxW, 10, Theme.SELECTED);
+            graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, by + 1, Theme.TEXT, false);
             graphics.pose().popPose();
         } else if (node.hasTargetBatch()) {
             String amountStr = ClientGuiFormat.formatBatchAmount(node.getTargetBatchAmount(), isFluid ? Toggle.ON : Toggle.OFF);
@@ -482,17 +532,16 @@ public class ClientRenderCard {
             graphics.pose().translate(0, 0, 200);
             if (widget.getLayoutBounds().targetBatchBadgeBounds.contains(mouseX, mouseY)) {
                 int shownW = textW > 26 ? (int) (textW * 0.8f) : textW;
-                Theme.hoverBox(graphics, x + 16 - shownW / 2 - 3, y + 19, shownW + 6, 12);
+                Theme.hoverBox(graphics, cx - shownW / 2 - 3, by, shownW + 6, 12);
             }
             if (textW > 26) {
                 graphics.pose().scale(0.8f, 0.8f, 1.0f);
-                graphics.drawString(font, amountStr, (int) ((x + 16) / 0.8f - textW / 2), (int) ((y + 21) / 0.8f), Theme.TEXT, true);
+                graphics.drawString(font, amountStr, (int) (cx / 0.8f - textW / 2), (int) ((by + 2) / 0.8f), Theme.TEXT, true);
             }
-            else { graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true); }
+            else { graphics.drawString(font, amountStr, cx - textW / 2, by + 2, Theme.TEXT, true); }
             graphics.pose().popPose();
         }
-        if (node.hasTargetBatch() || batchEditor.editor.isEditing == Toggle.ON) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y); }
-        if (node.isLinkedJunction()) { renderLinkedJunctionBadge(widget, graphics, font, x, y, mouseX, mouseY); }
+        if (node.hasTargetBatch() || batchEditor.editor.isEditing == Toggle.ON) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, cx, by + 14); }
     }
 
     /** Badge above a junction linked to another page: link, broken link, loop, or short supply. */
@@ -529,7 +578,7 @@ public class ClientRenderCard {
     }
 
     /** Below a junction with a target amount: time to drain it (source junction) or to fill it. */
-    private static void renderJunctionTimeBadge(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelNode node, int x, int y) {
+    private static void renderJunctionTimeBadge(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelNode node, int cx, int badgeY) {
         double targetAmount = node.getTargetBatchAmount();
         String badgeStr;
         int color;
@@ -546,8 +595,7 @@ public class ClientRenderCard {
         }
         int textW = font.width(badgeStr);
         int badgeW = Math.max(32, textW + 6);
-        int badgeX = x + 16 - badgeW / 2;
-        int badgeY = y + 33;
+        int badgeX = cx - badgeW / 2;
         graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, Theme.BAR);
         graphics.renderOutline(badgeX, badgeY, badgeW, 11, Theme.CARD_LINE);
         graphics.drawString(font, badgeStr, badgeX + (badgeW - textW) / 2, badgeY + 2, color, false);

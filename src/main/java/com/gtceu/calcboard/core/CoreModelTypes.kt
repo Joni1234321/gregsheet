@@ -275,7 +275,9 @@ object CoreModelTypes {
 
     /** Where a junction gets its supply from, or whether it drains. */
     enum class Supply(@JvmField val translationKey: String, @JvmField val external: Toggle) {
-        NONE("gui.gtcalcboard.junction.supply_mode.none", Toggle.OFF), INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", Toggle.ON), FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", Toggle.ON), VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", Toggle.OFF), FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", Toggle.OFF), LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", Toggle.ON)
+        NONE("gui.gtcalcboard.junction.supply_mode.none", Toggle.OFF), INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", Toggle.ON), FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", Toggle.ON), VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", Toggle.OFF), FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", Toggle.OFF), LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", Toggle.ON);
+        /** The one slot a source or sink is drawn with as a tile: a source's output, a sink's input; null for a plain or linked junction. */
+        val tile: Side? get() = when (this) { INFINITE, FIXED_RATE -> Side.OUTPUT; VOID_SINK, FIXED_DRAIN -> Side.INPUT; else -> null }
     }
 
     /** Toolbar layout; saved in the settings by name. */

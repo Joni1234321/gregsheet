@@ -325,6 +325,39 @@ public class ClientGuiActions {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
     }
 
+    /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. */
+    public static double missingRate(CoreModelGraph graph, CoreModelNode node, Side side, int port) {
+        CoreSolver.PortFlowStats stats = side == Side.INPUT ? graph.getInputPortStats(node, port) : graph.getOutputPortStats(node, port);
+        return Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate());
+    }
+
+    /** Take from Outside (an input) or Send Out (an output): a source or drain tile wired to the slot at what it lacks or has left over, endless or a void when nothing. */
+    public void addOutsideTile(CoreModelNode node, Side side, int port, CoreModelRecipe.Stack stack, double x, double y) {
+        double rate = missingRate(screen.getGraph(), node, side, port);
+        addWiredJunction(node, side, port, stack, x, y, side == Side.INPUT ? (rate > EPS ? CoreModelTypes.Supply.FIXED_RATE : CoreModelTypes.Supply.INFINITE) : (rate > EPS ? CoreModelTypes.Supply.FIXED_DRAIN : CoreModelTypes.Supply.VOID_SINK), rate);
+    }
+
+    /** A junction wired to a slot, the end of its wire at (x, y), as one undo step. Mode null keeps it a plain junction; rate is a fixed supply's or drain's. */
+    public void addWiredJunction(CoreModelNode node, Side side, int port, CoreModelRecipe.Stack stack, double x, double y, CoreModelTypes.Supply mode, double rate) {
+        CoreModelGraph graph = screen.getGraph();
+        CoreModelNode junction = CoreModelNode.createJunction(x, y);
+        junction.bindJunctionIngredient(stack);
+        junction.setTargetBatchAmount(0.0);
+        if (mode != null) junction.setSupplyMode(mode);
+        if (mode == CoreModelTypes.Supply.FIXED_RATE) { junction.setExternalSupplyRate(rate); }
+        else if (mode == CoreModelTypes.Supply.FIXED_DRAIN) { junction.setExternalDrainRate(rate); }
+        // The junction's slot meets the wire: its output on the right edge for an input, its input on the left for an output.
+        junction.setPos(side == Side.INPUT ? x - junction.getCardWidth() : x, y - junction.getDisplayHeight() / 2.0);
+        graph.addNode(junction);
+        CoreModelGraph.ConnectionEdge edge = side == Side.INPUT ? new CoreModelGraph.ConnectionEdge(junction.id, 0, node.id, port) : new CoreModelGraph.ConnectionEdge(node.id, port, junction.id, 0);
+        graph.addConnection(edge);
+        screen.recordCommand(new CoreHistory.AddNodes(List.of(junction), List.of(edge), mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node"));
+        screen.rebuildWidgets();
+        screen.markSummaryDirty();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, null, junction));
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
+    }
+
     public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryBox) {
         if (blank(targetNodeIds)) return;
         CoreModelGraph graph = screen.getGraph();

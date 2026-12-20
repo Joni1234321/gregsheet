@@ -1,9 +1,9 @@
 power 195.000 255.000 0 0 tier LV machines 9 {M0=3, M1=3, M2=1, M3=2}
-rawInputs {ITEM:test:b=0.243902, ITEM:test:c=4.50000}
-netOutputs {FLUID:test:e=54.8780, FLUID:test:f=206.162, ITEM:test:a=4.36303, ITEM:test:d=0.487805}
-balanced {}
-produced {FLUID:test:e=54.8780, FLUID:test:f=1059.89, ITEM:test:a=4.70588, ITEM:test:c=0, ITEM:test:d=0.487805}
-consumed {FLUID:test:f=68.1237, ITEM:test:a=0.342857, ITEM:test:b=0.243902, ITEM:test:c=4.50000}
+rawInputs {ITEM:test:b=0.243902}
+netOutputs {FLUID:test:e=54.8780, FLUID:test:f=197.162, ITEM:test:a=4.36303, ITEM:test:d=0.487805}
+balanced {ITEM:test:c=0}
+produced {FLUID:test:e=54.8780, FLUID:test:f=1046.39, ITEM:test:a=4.70588, ITEM:test:c=0, ITEM:test:d=0.487805}
+consumed {FLUID:test:f=63.6237, ITEM:test:a=0.342857, ITEM:test:b=0.243902, ITEM:test:c=0}
 voided {FLUID:test:f=785.601}
 n0 machine eff 1.00000 count 3.00000
   out0 4.70588 0.342857 1 4.70588 batch 4.00000 0.291429 1 4.00000
@@ -57,8 +57,8 @@ balance whole anchor n0 divergent false
   n6 count 1.00000
   n7 count 1.00000
   n8 count 1.00000
-  in {ITEM:test:b=14.0876, ITEM:test:c=4.50000}
-  out {FLUID:test:e=3169.72, FLUID:test:f=2349.94, ITEM:test:d=28.1753}
+  in {ITEM:test:b=14.0876}
+  out {FLUID:test:e=3169.72, FLUID:test:f=2340.94, ITEM:test:d=28.1753}
 balance exact anchor n0 divergent false
   n0 count 3.00000
   n1 count 41.1765
@@ -69,8 +69,8 @@ balance exact anchor n0 divergent false
   n6 count 1.00000
   n7 count 1.00000
   n8 count 1.00000
-  in {ITEM:test:b=14.0876, ITEM:test:c=4.50000}
-  out {FLUID:test:e=3169.72, FLUID:test:f=2349.94, ITEM:test:d=28.1753}
+  in {ITEM:test:b=14.0876}
+  out {FLUID:test:e=3169.72, FLUID:test:f=2340.94, ITEM:test:d=28.1753}
 balance noWaste anchor n0 divergent false
   n0 count 2.00000
   n1 count 28.0000
@@ -81,5 +81,5 @@ balance noWaste anchor n0 divergent false
   n6 count 1.00000
   n7 count 1.00000
   n8 count 1.00000
-  in {ITEM:test:b=9.38176, ITEM:test:c=4.50000}
-  out {FLUID:test:e=2110.90, FLUID:test:f=1565.63, ITEM:test:d=18.7635}
+  in {ITEM:test:b=9.38176}
+  out {FLUID:test:e=2110.90, FLUID:test:f=1556.63, ITEM:test:d=18.7635}

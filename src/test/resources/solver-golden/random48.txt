@@ -1,9 +1,9 @@
 power 300.000 360.000 0 0 tier LV machines 12 {M0=1, M1=2, M2=2, M3=3, M4=1, M5=3}
-rawInputs {FLUID:test:e=600.500, ITEM:test:b=0.778906}
-netOutputs {FLUID:test:f=113.065, ITEM:test:a=0.825959, ITEM:test:c=12.7312, ITEM:test:d=8.00000}
+rawInputs {FLUID:test:e=600.000, ITEM:test:a=0.878587, ITEM:test:b=0.778906}
+netOutputs {FLUID:test:f=113.065, ITEM:test:c=6.23124, ITEM:test:d=8.00000}
 balanced {}
-produced {FLUID:test:f=163.065, ITEM:test:a=2.53050, ITEM:test:c=14.7312, ITEM:test:d=11.4091}
-consumed {FLUID:test:e=600.500, FLUID:test:f=50.0000, ITEM:test:a=1.70455, ITEM:test:b=0.778906, ITEM:test:c=1.65192}
+produced {FLUID:test:f=163.065, ITEM:test:a=0.825959, ITEM:test:c=8.23124, ITEM:test:d=11.4091}
+consumed {FLUID:test:e=600.000, FLUID:test:f=50.0000, ITEM:test:a=1.70455, ITEM:test:b=0.778906, ITEM:test:c=1.65192}
 voided {ITEM:test:c=0.348083, ITEM:test:d=3.40909}
 n0 machine eff 1.00000 count 1.00000
   out0 68.6695 50.0000 1 68.6695 batch 800.000 582.500 1 800.000
@@ -68,8 +68,8 @@ balance whole anchor n3 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {FLUID:test:e=400.500, ITEM:test:b=0.778906}
-  out {FLUID:test:f=129.731, ITEM:test:a=0.825959, ITEM:test:c=12.4127, ITEM:test:d=5.33333}
+  in {FLUID:test:e=400.000, ITEM:test:a=0.878587, ITEM:test:b=0.778906}
+  out {FLUID:test:f=129.731, ITEM:test:c=5.91266, ITEM:test:d=5.33333}
 balance exact anchor n3 divergent false
   n0 count 0.250600
   n1 count 2.00000
@@ -82,8 +82,8 @@ balance exact anchor n3 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {FLUID:test:e=206.980, ITEM:test:b=0.778906}
-  out {FLUID:test:f=94.3972, ITEM:test:a=0.825959, ITEM:test:c=11.7676, ITEM:test:d=2.75307}
+  in {FLUID:test:e=206.480, ITEM:test:a=0.878587, ITEM:test:b=0.778906}
+  out {FLUID:test:f=94.3972, ITEM:test:c=5.26759, ITEM:test:d=2.75307}
 balance noWaste anchor n3 divergent false
   n0 count 1.00000
   n1 count 2.00000
@@ -96,5 +96,5 @@ balance noWaste anchor n3 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {FLUID:test:e=400.500, ITEM:test:b=1.00618}
-  out {FLUID:test:f=129.731, ITEM:test:a=0.825959, ITEM:test:c=14.2308, ITEM:test:d=5.33333}
+  in {FLUID:test:e=400.000, ITEM:test:a=1.44677, ITEM:test:b=1.00618}
+  out {FLUID:test:f=129.731, ITEM:test:c=7.73084, ITEM:test:d=5.33333}

@@ -1,8 +1,8 @@
 power 282.985 300.000 0 0 tier LV machines 11 {M0=1, M1=1, M2=2, M3=2, M4=2, M5=1, M6=1, M7=1}
 rawInputs {}
-netOutputs {FLUID:test:e=16.3934, ITEM:test:a=0.0865801, ITEM:test:b=14.3769, ITEM:test:c=1.09048, ITEM:test:d=0.783710}
+netOutputs {FLUID:test:e=16.3934, ITEM:test:a=0.0865801, ITEM:test:b=1.43974, ITEM:test:c=1.09048, ITEM:test:d=0.783710}
 balanced {}
-produced {FLUID:test:e=71.6421, ITEM:test:a=0.827321, ITEM:test:b=16.4523, ITEM:test:c=1.31148, ITEM:test:d=1.10891}
+produced {FLUID:test:e=71.6421, ITEM:test:a=0.827321, ITEM:test:b=3.51516, ITEM:test:c=1.31148, ITEM:test:d=1.10891}
 consumed {ITEM:test:a=0.740741, ITEM:test:b=2.07542, ITEM:test:c=0.220994, ITEM:test:d=0.325203}
 voided {FLUID:test:e=55.2486}
 n0 machine eff 1.00000 count 1.00000
@@ -65,8 +65,8 @@ balance whole anchor n0 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {}
-  out {FLUID:test:e=295.082, ITEM:test:a=0.273686, ITEM:test:b=0.476938, ITEM:test:c=23.3856, ITEM:test:d=0.657782}
+  in {ITEM:test:b=20.7376}
+  out {FLUID:test:e=295.082, ITEM:test:a=0.273686, ITEM:test:c=23.3856, ITEM:test:d=0.657782}
 balance exact anchor n0 divergent false
   n0 count 1.00000
   n1 count 0.383000
@@ -79,8 +79,8 @@ balance exact anchor n0 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {}
-  out {FLUID:test:e=281.048, ITEM:test:a=0.222597, ITEM:test:b=0.362976, ITEM:test:c=22.2628, ITEM:test:d=0.771684}
+  in {ITEM:test:b=19.6316}
+  out {FLUID:test:e=281.048, ITEM:test:a=0.222597, ITEM:test:c=22.2628, ITEM:test:d=0.771684}
 balance noWaste anchor n0 divergent false
   n0 count 3.00000
   n1 count 2.00000
@@ -93,5 +93,5 @@ balance noWaste anchor n0 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {}
-  out {FLUID:test:e=377.049, ITEM:test:a=0.638600, ITEM:test:b=1.11281, ITEM:test:c=29.9429, ITEM:test:d=0.487623}
+  in {ITEM:test:b=21.7623}
+  out {FLUID:test:e=377.049, ITEM:test:a=0.638600, ITEM:test:c=29.9429, ITEM:test:d=0.487623}
