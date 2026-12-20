@@ -1,4 +1,5 @@
 package com.gtceu.calcboard.core
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.listTag
 import java.util.UUID
 import kotlin.math.max
@@ -7,8 +8,10 @@ import net.minecraft.nbt.*
 /** A box on the board around machines: a plain group or a compound machine. */
 class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color: Int, @JvmField var posX: Double, @JvmField var posY: Double, width: Double, height: Double) {
     @JvmField var color = if (color != 0) color else COLOR_BLUE
-    @JvmField var width = max(MIN_WIDTH, width)
-    @JvmField var height = max(MIN_HEIGHT, height)
+    var width = max(MIN_WIDTH, width)
+        set(value) { field = max(MIN_WIDTH, value) }
+    var height = max(MIN_HEIGHT, height)
+        set(value) { field = max(MIN_HEIGHT, value) }
     @JvmField var note = ""
     val containedNodeIds: MutableSet<String> = LinkedHashSet()
     /** A normal Box, or a compound one that moves as one piece. */
@@ -16,19 +19,19 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
     @JvmField var boxKind = BoxKind.NORMAL
     @JvmField var compoundGroupId = ""
     /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
-    @Transient var legacySharedMachine = false
+    @Transient var legacySharedMachine = Toggle.OFF
 
     fun fitAround(b: DoubleArray, padding: Double) {
         if (b[0] == Double.MAX_VALUE) return
         posX = b[0] - padding
         posY = b[1] - padding - HEADER_HEIGHT
-        width = max(MIN_WIDTH, (b[2] - b[0]) + padding * 2)
-        height = max(MIN_HEIGHT, (b[3] - b[1]) + padding * 2 + HEADER_HEIGHT)
+        width = (b[2] - b[0]) + padding * 2
+        height = (b[3] - b[1]) + padding * 2 + HEADER_HEIGHT
     }
 
     fun getEnclosedNodes(nodes: Collection<CoreModelNode>): MutableList<CoreModelNode> {
         val result = ArrayList<CoreModelNode>()
-        for (n in nodes) { if (isPointInside(n.posX + n.getCardWidth() / 2.0, n.posY + n.displayHeight / 2.0)) result.add(n) }
+        for (n in nodes) { if (isPointInside(n.posX + n.cardWidth / 2.0, n.posY + n.displayHeight / 2.0)) result.add(n) }
         return result
     }
 
@@ -43,7 +46,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
 
     fun recomputeBounds(nodes: Collection<CoreModelNode>, padding: Double) {
         val bounds = emptyBounds()
-        for (n in nodes) grow(bounds, n.posX, n.posY, n.getCardWidth().toDouble(), n.displayHeight.toDouble())
+        for (n in nodes) grow(bounds, n.posX, n.posY, n.cardWidth.toDouble(), n.displayHeight.toDouble())
         fitAround(bounds, padding)
     }
 
@@ -55,7 +58,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
         }
         for (n in graph.nodes) {
             if (targets.contains(n)) continue
-            val w = n.getCardWidth()
+            val w = n.cardWidth
             val h = n.displayHeight
             // Its centre is inside, or it overlaps the box at all.
             if (isPointInside(n.posX + w / 2.0, n.posY + h / 2.0) || (n.posX < posX + width && n.posX + w > posX && n.posY < posY + height && n.posY + h > posY)) { targets.add(n) }
@@ -98,24 +101,15 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
     }
 
     fun copy() = deserializeNBT(serializeNBT())
-    // ---------------------------------------------------------------- getters and setters
-    fun setTitle(title: String) { this.title = title }
-
-    fun setPos(posX: Double, posY: Double) {
-        this.posX = posX
-        this.posY = posY
-    }
-
-    fun setWidth(width: Double) { this.width = max(MIN_WIDTH, width) }
-    fun setHeight(height: Double) { this.height = max(MIN_HEIGHT, height) }
-    fun setNote(note: String) { this.note = note }
-    fun setCompoundGroupId(compoundGroupId: String) { this.compoundGroupId = compoundGroupId }
+    fun setPos(posX: Double, posY: Double) { this.posX = posX; this.posY = posY }
 
     /** A sticky note on the board. */
     class Note(@JvmField val id: String, @JvmField var title: String, @JvmField var content: String, color: Int, @JvmField var posX: Double, @JvmField var posY: Double, width: Double, height: Double) {
         @JvmField var color = if (color != 0) color else COLOR_AMBER
-        @JvmField var width = max(MIN_WIDTH, width)
-        @JvmField var height = max(MIN_HEIGHT, height)
+        var width = max(MIN_WIDTH, width)
+            set(value) { field = max(MIN_WIDTH, value) }
+        var height = max(MIN_HEIGHT, height)
+            set(value) { field = max(MIN_HEIGHT, value) }
 
         fun moveBy(dx: Double, dy: Double) {
             posX += dx
@@ -140,11 +134,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
         }
 
         fun copy() = deserializeNBT(serializeNBT())
-        fun setTitle(title: String) { this.title = title }
-        fun setContent(content: String) { this.content = content }
         fun setPos(posX: Double, posY: Double) { this.posX = posX; this.posY = posY }
-        fun setWidth(width: Double) { this.width = max(MIN_WIDTH, width) }
-        fun setHeight(height: Double) { this.height = max(MIN_HEIGHT, height) }
 
         companion object {
             const val COLOR_AMBER = 0xFFF59E0B.toInt()
@@ -182,7 +172,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
             val bounds = emptyBounds()
             for (n in nodes) {
                 box.addNode(n.id)
-                grow(bounds, n.posX, n.posY, n.getCardWidth().toDouble(), n.displayHeight.toDouble())
+                grow(bounds, n.posX, n.posY, n.cardWidth.toDouble(), n.displayHeight.toDouble())
             }
             for (note in notes) grow(bounds, note.posX, note.posY, note.width, note.height)
             box.fitAround(bounds, DEFAULT_PADDING)
@@ -201,12 +191,12 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
 
         @JvmStatic fun deserializeNBT(tag: CompoundTag): CoreModelBox {
             val box = CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"))
-            box.setNote(tag.getString("note"))
+            box.note = tag.getString("note")
             if (tag.getBoolean("isCompoundFrame")) {
                 box.boxKind = BoxKind.COMPOUND
-                box.setCompoundGroupId(tag.getString("compoundGroupId"))
+                box.compoundGroupId = tag.getString("compoundGroupId")
             }
-            box.legacySharedMachine = tag.getBoolean("isSharedMachineFrame")
+            box.legacySharedMachine = if (tag.getBoolean("isSharedMachineFrame")) Toggle.ON else Toggle.OFF
             if (tag.contains("nodes", Tag.TAG_LIST.toInt())) {
                 val list = tag.getList("nodes", Tag.TAG_STRING.toInt())
                 for (i in 0 until list.size) box.addNode(list.getString(i))

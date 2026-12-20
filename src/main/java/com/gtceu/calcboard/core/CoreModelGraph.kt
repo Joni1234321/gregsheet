@@ -129,7 +129,7 @@ class CoreModelGraph {
 
     fun addNode(node: CoreModelNode?) {
         if (node == null) { return }
-        node.setParentGraph(this)
+        node.parentGraph = this
         nodeList.add(node)
         nodeMap[node.id] = node
         if (node.isCompoundNode) { findCompoundSiblingNodes(node.compoundGroupId).forEach { it.markOverclockDirty() } }
@@ -158,7 +158,7 @@ class CoreModelGraph {
         }
         nodeList.remove(node)
         nodeMap.remove(node.id)
-        node.setParentGraph(null)
+        node.parentGraph = null
         edgeList.removeIf { it.fromNodeId == node.id || it.toNodeId == node.id }
         for (f in boxList) { f.removeNode(node.id) }
         invalidatePortStatsCache()
@@ -192,7 +192,7 @@ class CoreModelGraph {
             siblingIds.add(n.id)
             nodeList.remove(n)
             nodeMap.remove(n.id)
-            n.setParentGraph(null)
+            n.parentGraph = null
         }
         edgeList.removeIf { siblingIds.contains(it.fromNodeId) || siblingIds.contains(it.toNodeId) }
         boxList.removeIf { it.boxKind == BoxKind.COMPOUND && compoundGroupId == it.compoundGroupId }
@@ -235,7 +235,7 @@ class CoreModelGraph {
     fun setBaseNode(target: CoreModelNode?) { for (n in nodeList) { n.anchoring = if (n === target) Anchoring.ANCHOR else Anchoring.FREE } }
 
     fun clear() {
-        for (n in nodeList) { n.setParentGraph(null) }
+        for (n in nodeList) { n.parentGraph = null }
         nodeList.clear()
         edgeList.clear()
         boxList.clear()
@@ -350,15 +350,15 @@ class CoreModelGraph {
 
     /** An old shared machine box becomes a shared group of its recipes, with normal cards and no box. */
     fun readBox(box: CoreModelBox) {
-        if (!box.legacySharedMachine) {
+        if (box.legacySharedMachine == Toggle.OFF) {
             boxList.add(box)
             return
         }
         for (n in box.containedNodeIds.mapNotNull { findNodeById(it) }.ifEmpty { box.getEnclosedNodes(nodeList) }) {
             if (n.isJunction) { continue }
             n.properties.set(CoreModelProps.SHARED_GROUP, box.id)
-            n.setCardWidth(CoreModelNode.DEFAULT_CARD_WIDTH)
-            n.setCardHeight(0)
+            n.cardWidth = CoreModelNode.DEFAULT_CARD_WIDTH
+            n.cardHeight = 0
         }
     }
 
@@ -379,13 +379,13 @@ class CoreModelGraph {
         val oldEdges = edgesBefore.filter(touches)
         val oldInputs = ArrayList(targetNode.inputs)
         val oldOutputs = ArrayList(targetNode.outputs)
-        targetNode.setName(newRecipeTemplate.rawName)
+        targetNode.name = newRecipeTemplate.rawName
         targetNode.baseDurationTicks = newRecipeTemplate.baseDurationTicks
         targetNode.baseEUt = newRecipeTemplate.baseEUt
         targetNode.recipeTier = newRecipeTemplate.recipeTier
         targetNode.recipeCategoryId = newRecipeTemplate.recipeCategoryId
-        var incomingSpec = newRecipeTemplate.getBaseSpec()
-        if (incomingSpec.baseInputs.isEmpty() && incomingSpec.baseOutputs.isEmpty()) { incomingSpec = CoreModelRecipe.Spec.of(targetNode.id, newRecipeTemplate.recipeCategoryId, newRecipeTemplate.baseDurationTicks, newRecipeTemplate.baseEUt, newRecipeTemplate.inputs, newRecipeTemplate.outputs) }
+        var incomingSpec = newRecipeTemplate.baseSpec
+        if (incomingSpec.baseInputs.isEmpty() && incomingSpec.baseOutputs.isEmpty()) { incomingSpec = CoreModelRecipe.Spec(targetNode.id, newRecipeTemplate.recipeCategoryId, newRecipeTemplate.baseDurationTicks, newRecipeTemplate.baseEUt, newRecipeTemplate.inputs, newRecipeTemplate.outputs) }
         targetNode.setBaseSpec(incomingSpec)
         CoreModelNodeLogic.HardwareSync.reconcileForRecipe(targetNode, newRecipeTemplate)
         targetNode.syncProjectedPorts()

@@ -58,7 +58,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
             for (stack in stacks) {
                 k.box(ix - 1, y - 1, 18, 18, Theme.PANEL, Theme.SLOT_LINE)
                 ClientRender.Ingredients.render(k.g, stack, ix, y)
-                if (k.hover(ix, y, 16, 16)) k.tooltip = mutableListOf<Component>(ClientDialog.line(stack.getDisplayName(), ClientGuiFormat.formatRate(stack.amount, stack), Theme.TEXT))
+                if (k.hover(ix, y, 16, 16)) k.tooltip = mutableListOf<Component>(ClientDialog.line(stack.displayName, ClientGuiFormat.formatRate(stack.amount, stack), Theme.TEXT))
                 ix += 20
             }
         }

@@ -91,7 +91,7 @@ object ClientCheck {
             for (n in g.nodes) {
                 if (!n.isModule) continue
                 report.append("Module name: ${n.name} (expected Raw Iron → Purified Iron Ore or similar)\n")
-                report.append("Slots in: ${n.inputs.map { it.getDisplayName() }}, out: ${n.outputs.map { it.getDisplayName() }}\n")
+                report.append("Slots in: ${n.inputs.map { it.displayName }}, out: ${n.outputs.map { it.displayName }}\n")
                 report.append("Page: ${n.dedicatedSubPage?.name ?: "none"}\n")
             }
         }) { _, pictures -> pictures.add(picture(out, "module")) }
@@ -168,7 +168,7 @@ object ClientCheck {
     /** The first wire's point count on the board, and whether it runs through the card. */
     fun wireAgainst(board: ClientGuiScreen, card: CoreModelNode): String {
         val wire = board.wireRenderer.wires[0]
-        return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.getCardWidth().toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
+        return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.cardWidth.toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
     }
 
     /** A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power rows. */
@@ -270,7 +270,7 @@ object ClientCheck {
             onGame { input.mouseReleased(board.toScreenX(hx + mac.posX + 30 - startX), board.toScreenY(hy + mac.posY + 10 - startY), 0) }
             Thread.sleep(300)
             pictures.add(picture(out, "drag-dropped"))
-            report.append("Dragged card moved: ${asm.posX != startX || asm.posY != startY}, lands on the Macerator: ${asm.posX < mac.posX + mac.getCardWidth() && mac.posX < asm.posX + asm.getCardWidth() && asm.posY < mac.posY + mac.displayHeight && mac.posY < asm.posY + asm.displayHeight} (expected true, false)\n")
+            report.append("Dragged card moved: ${asm.posX != startX || asm.posY != startY}, lands on the Macerator: ${asm.posX < mac.posX + mac.cardWidth && mac.posX < asm.posX + asm.cardWidth && asm.posY < mac.posY + mac.displayHeight && mac.posY < asm.posY + asm.displayHeight} (expected true, false)\n")
             onGame { CoreStorage.getInstance().pageManager.activePage.historyManager.undo(g) }
             report.append("One undo puts it back: ${asm.posX == startX && asm.posY == startY} (expected true)\n")
             onGame { board.actionHandler.fitToView() }
@@ -439,7 +439,7 @@ object ClientCheck {
     }
 
     /** Overview rows as "Raw Iron 0.40/s". */
-    fun rows(rates: Map<CoreModelRecipe.Stack, Double>) = rates.map { (stack, rate) -> "${stack.getDisplayName()} ${fmt("%.2f/s", rate)}" }
+    fun rows(rates: Map<CoreModelRecipe.Stack, Double>) = rates.map { (stack, rate) -> "${stack.displayName} ${fmt("%.2f/s", rate)}" }
 
     // ---- Helpers ----
     /** Zooms the board to 0.25 round the window's middle, where cards show only their machine and count. */

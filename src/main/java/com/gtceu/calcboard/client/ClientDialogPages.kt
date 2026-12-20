@@ -111,7 +111,7 @@ object ClientDialogPages {
         override fun fillResults(query: String) {
             for (c in allCandidates) {
                 if (target != null && query.isEmpty() && c.matchesTargetResource == Toggle.OFF) continue
-                if (query.isEmpty() || contains(c.page.name, query) || contains(c.page.folderPath, query) || contains(c.junctionNode.name, query) || c.resource?.let { contains(it.getDisplayName(), query) } == true) { results.add(c) }
+                if (query.isEmpty() || contains(c.page.name, query) || contains(c.page.folderPath, query) || contains(c.junctionNode.name, query) || c.resource?.let { contains(it.displayName, query) } == true) { results.add(c) }
             }
             // Candidates carrying the wanted resource come first; the sort keeps the order otherwise.
             results.sortBy { it.matchesTargetResource == Toggle.OFF }
@@ -123,7 +123,7 @@ object ClientDialogPages {
             val hasSurplus = item.surplus > EPS
             val rateX = k.textRight((if (hasSurplus) "+" else "") + ClientGuiFormat.formatRate(if (hasSurplus) item.surplus else 0.0, resource), x + w - 6, y + 6, if (hasSurplus) Theme.POWER else Theme.FAINT)
             val current = item.page.id == selectedPageId && item.junctionNode.id == selectedNodeId
-            drawName(k, resource?.getDisplayName() ?: text("gui.gtcalcboard.cross_page_search.any_resource"), if (current) Theme.POWER else Theme.TEXT, item.page.name + " > " + (item.junctionNode.name ?: item.junctionNode.id), x + 26, y + 6, rateX - 8)
+            drawName(k, resource?.displayName ?: text("gui.gtcalcboard.cross_page_search.any_resource"), if (current) Theme.POWER else Theme.TEXT, item.page.name + " > " + (item.junctionNode.name ?: item.junctionNode.id), x + 26, y + 6, rateX - 8)
         }
 
         override fun onPick(item: SourceCandidate) { onSelect?.accept(item.page.id, item.junctionNode.id) }

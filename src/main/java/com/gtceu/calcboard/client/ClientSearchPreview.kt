@@ -159,13 +159,13 @@ object ClientSearchPreview {
         val amountLabel = text("gui.gtcalcboard.amount")
         if (stack.isFluid) {
             val fluid = ForgeRegistries.FLUIDS.getValue(id)
-            lines.add(if (fluid != null && fluid !== Fluids.EMPTY) FluidStack(fluid, 1000).displayName else Component.literal(stack.getDisplayName()))
+            lines.add(if (fluid != null && fluid !== Fluids.EMPTY) FluidStack(fluid, 1000).displayName else Component.literal(stack.displayName))
             lines.add(muted(fmt("%s %.0f mB", amountLabel, stack.amount)))
         }
         else {
             val item = ForgeRegistries.ITEMS.getValue(id)
             if (item != null && item !== Items.AIR) { lines.addAll(ItemStack(item).getTooltipLines(mc.player, if (mc.options.advancedItemTooltips) TooltipFlag.ADVANCED else TooltipFlag.NORMAL)) }
-            else { lines.add(Component.literal(stack.getDisplayName())) }
+            else { lines.add(Component.literal(stack.displayName)) }
             if (stack.amount > 0) { lines.add(muted(fmt("%s %.0f", amountLabel, stack.amount))) }
         }
         if (stack.chance < 0.999) { lines.add(muted(Component.translatable("gui.gtcalcboard.chance", fmt("%.1f", stack.chance * 100.0)).string)) }

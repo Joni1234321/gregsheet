@@ -203,7 +203,7 @@ object CompatGregtechRecipes {
                 (res as? Array<*>)?.takeIf { it.isNotEmpty() }?.let { return convertFluidDescriptorArray(it, chance) }
                 return null
             }
-            return if (inner is Stack) inner.copy().apply { setChance(chance) } else null
+            return if (inner is Stack) inner.copy().apply { this.chance = chance } else null
         }
 
         fun convertFluidStackArray(fArray: Array<FluidStack?>, chance: Double): Stack {
@@ -310,7 +310,7 @@ object CompatGregtechRecipes {
             CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.machineIcon)
             if (preferredWorkstation == null) CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node)
             node.targetTier = CompatGregtechMachines.Workstations.sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
-            node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, node.inputs, node.outputs))
+            node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, node.inputs, node.outputs))
         }
 
         fun resolveLayeredWorkstations(categoryId: ResourceLocation?, recipeObj: Any?, initialIcon: ResourceLocation?): List<ResourceLocation> {

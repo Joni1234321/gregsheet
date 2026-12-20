@@ -93,7 +93,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun openForContextualWire(sourceNode: CoreModelNode, sourcePortIdx: Int, sourceSide: Side, sourceStack: CoreModelRecipe.Stack?, canvasX: Double, canvasY: Double, shiftBalance: Toggle) {
         contextualWireTarget = ContextualWireTarget(sourceNode, sourcePortIdx, sourceSide, sourceStack, canvasX, canvasY, shiftBalance)
-        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack?.getDisplayName() ?: "null", sourceSide)
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack?.displayName ?: "null", sourceSide)
         showAt(canvasX, canvasY)
     }
 
@@ -373,7 +373,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun headerTitle(): String {
         switchTargetNode?.let { return text("gui.gtcalcboard.switch_recipe.title", it.name) }
         val target = contextualWireTarget ?: return text("gui.gtcalcboard.hotkey_hud.add")
-        return text(if (target.sourceSide == Side.INPUT) "gui.gtcalcboard.search.producers_for" else "gui.gtcalcboard.search.consumers_for", target.sourceStack?.getDisplayName() ?: "Item")
+        return text(if (target.sourceSide == Side.INPUT) "gui.gtcalcboard.search.producers_for" else "gui.gtcalcboard.search.consumers_for", target.sourceStack?.displayName ?: "Item")
     }
 
     /** The first row when the search came from a wire: Take from Outside for an input, Send Out for an output, with the item and the rate it would be set to. */
@@ -392,7 +392,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val rate = ClientGuiActions.missingRate(parent.graph, target.sourceNode, side, target.sourcePortIdx)
         val end = k.text(text(if (side == Side.INPUT) "gui.gtcalcboard.menu.take_from_outside" else "gui.gtcalcboard.menu.send_out"), l.listX + 26, l.outsideY + 8, if (side == Side.INPUT) Theme.INPUT else Theme.OUTPUT)
         val what = if (rate > CoreUtil.Numbers.EPS) ClientGuiFormat.formatRate(rate, stack) else text(if (side == Side.INPUT) "gui.gtcalcboard.search.outside_endless" else "gui.gtcalcboard.search.outside_void")
-        k.text(k.fit(stack.getDisplayName() + " · " + what, l.listX + l.listW - end - 12), end + 8, l.outsideY + 8, Theme.MUTED)
+        k.text(k.fit(stack.displayName + " · " + what, l.listX + l.listW - end - 12), end + 8, l.outsideY + 8, Theme.MUTED)
     }
 
     /** A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. */
@@ -408,7 +408,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         /** The recipe EMI would pick gets an amber bar on its left edge. */
         if (isDefault) k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.SELECTED)
-        val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.sourceStack?.id, target?.sourceStack?.getDisplayName())
+        val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.sourceStack?.id, target?.sourceStack?.displayName)
         val iconW = Viewer.getActiveAdapter().renderRowIcon(k.g, k.font, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
         /** Name first. Second line: recipe type (unless its tab is open), time and power, matched output. */
         val name = sr.displayName

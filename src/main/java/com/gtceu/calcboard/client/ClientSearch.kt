@@ -425,7 +425,7 @@ object ClientSearch {
             val target = contextualWireTarget?.sourceStack
             val wantProducers = if (target != null && contextualWireTarget?.sourceSide == CoreModelTypes.Side.INPUT) Toggle.ON else Toggle.OFF
             val targetIdPath = target?.id?.path?.lowercase()
-            val targetName = target?.getDisplayName()?.lowercase()
+            val targetName = target?.displayName?.lowercase()
             val filterConfig = ClientSearchFilter.Config.getInstance()
             val excludeCategories = filterConfig.excludedCategories.isNotEmpty()
             val favoriteIds = Cache.favoriteRecipeIds
@@ -506,8 +506,8 @@ object ClientSearch {
         /** Ids, names (null when empty) and search text of one side of a tutorial recipe. */
         class SideIndex(stacks: List<CoreModelRecipe.Stack>) {
             val ids = stacks.mapNotNull { it.id }.ifEmpty { null }?.toTypedArray()
-            val names = stacks.map { it.getDisplayName() }.ifEmpty { null }?.toTypedArray()
-            val index = stacks.joinToString("") { s -> s.getDisplayName().lowercase() + " " + (s.id?.let { "${it.toString().lowercase()} ${it.path.lowercase()} " } ?: "") }.trim()
+            val names = stacks.map { it.displayName }.ifEmpty { null }?.toTypedArray()
+            val index = stacks.joinToString("") { s -> s.displayName.lowercase() + " " + (s.id?.let { "${it.toString().lowercase()} ${it.path.lowercase()} " } ?: "") }.trim()
         }
     }
 

@@ -281,7 +281,7 @@ public class GraphSerializationTest {
         Assertions.assertEquals(100 + 160 * 2.5, lb.posX, 1e-9);
         Assertions.assertEquals(50 + 100 * 1.4, lb.posY, 1e-9);
         CoreModelBox box = loaded.findBoxById("box");
-        Assertions.assertTrue(box.posX < lb.posX && box.posX + box.width > lb.posX + lb.getCardWidth() && box.posY < lb.posY && box.posY + box.height > lb.posY + lb.getDisplayHeight());
+        Assertions.assertTrue(box.posX < lb.posX && box.posX + box.getWidth() > lb.posX + lb.getCardWidth() && box.posY < lb.posY && box.posY + box.getHeight() > lb.posY + lb.getDisplayHeight());
         Assertions.assertFalse(box.posX < la.posX + la.getCardWidth() && box.posY < la.posY + la.getDisplayHeight());
         CoreModelGraph again = CoreModelGraph.deserializeNBT(loaded.serializeNBT());
         Assertions.assertEquals(lb.posX, again.findNodeById(b.id).posX, 1e-9);

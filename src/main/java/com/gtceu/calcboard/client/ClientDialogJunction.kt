@@ -90,7 +90,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         linkedSourceNodeId = node.linkedSourceNodeId
     }
 
-    fun updateNameHint() { nameEditBox.setHint(line(Theme.FAINT, targetNode.junctionIngredient?.getDisplayName() ?: tr("tooltip.reroute_junction"))) }
+    fun updateNameHint() { nameEditBox.setHint(line(Theme.FAINT, targetNode.junctionIngredient?.displayName ?: tr("tooltip.reroute_junction"))) }
 
     /** Positions and draws an edit box, and lets it take clicks and keys this frame. */
     fun place(k: Kit, box: EditBox, bx: Int, by: Int, bw: Int) {
@@ -375,9 +375,9 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val entered = nameEditBox.value.trim()
         if (entered.isEmpty()) {
             targetNode.naming = Naming.AUTO
-            targetNode.setName(targetNode.junctionIngredient?.getDisplayName() ?: "Junction")
+            targetNode.name = targetNode.junctionIngredient?.displayName ?: "Junction"
         } else if (entered != targetNode.name) {
-            targetNode.setName(entered)
+            targetNode.name = entered
             targetNode.naming = Naming.CUSTOM
         }
         when (selectedMode) {

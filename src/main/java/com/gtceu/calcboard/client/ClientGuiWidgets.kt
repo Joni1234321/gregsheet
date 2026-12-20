@@ -168,10 +168,10 @@ object ClientGuiWidgets {
 
         fun hiddenPorts(): List<HiddenPortEntry> {
             val node = widget.node
-            return node.portVisibility.getHiddenInputIndices().filter { it in node.inputs.indices }.map { HiddenPortEntry(Side.INPUT, it, node.inputs[it]) } + node.portVisibility.getHiddenOutputIndices().filter { it in node.outputs.indices }.map { HiddenPortEntry(Side.OUTPUT, it, node.outputs[it]) }
+            return node.portVisibility.hiddenInputIndices.filter { it in node.inputs.indices }.map { HiddenPortEntry(Side.INPUT, it, node.inputs[it]) } + node.portVisibility.hiddenOutputIndices.filter { it in node.outputs.indices }.map { HiddenPortEntry(Side.OUTPUT, it, node.outputs[it]) }
         }
 
-        fun popupX() = widget.node.posX.toInt() + widget.node.getCardWidth() - WIDTH - 4
+        fun popupX() = widget.node.posX.toInt() + widget.node.cardWidth - WIDTH - 4
         fun popupY() = widget.node.posY.toInt() + widget.height + 2
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
@@ -191,7 +191,7 @@ object ClientGuiWidgets {
                 if (k.hit(px + 3, rowY, WIDTH - 6, 18) { unhide(entry) }) Theme.hoverBox(graphics, px + 3, rowY, WIDTH - 6, 18)
                 k.text(text(if (entry.side == Side.INPUT) "gui.gtcalcboard.input" else "gui.gtcalcboard.output"), px + 6, rowY + 5, if (entry.side == Side.INPUT) Theme.INPUT else Theme.OUTPUT)
                 ClientRender.Ingredients.render(graphics, entry.stack, px + 44, rowY + 1)
-                k.text(k.font.plainSubstrByWidth(entry.stack.getDisplayName(), WIDTH - 70), px + 64, rowY + 5, Theme.TEXT)
+                k.text(k.font.plainSubstrByWidth(entry.stack.displayName, WIDTH - 70), px + 64, rowY + 5, Theme.TEXT)
                 rowY += 20
             }
         }
@@ -331,7 +331,7 @@ object ClientGuiWidgets {
             graphics.pose().translate(0f, 0f, 750.0f)
             k.frame(px, py, POPUP_WIDTH, POPUP_HEIGHT, "")
             ClientRender.Ingredients.render(graphics, stack, px + 6, py + 2)
-            k.text(k.font.plainSubstrByWidth(stack.getDisplayName(), POPUP_WIDTH - 52), px + 26, py + 6, Theme.TEXT)
+            k.text(k.font.plainSubstrByWidth(stack.displayName, POPUP_WIDTH - 52), px + 26, py + 6, Theme.TEXT)
             k.closeBox(right - 18, py + 3, this::close)
             k.text(text("gui.gtcalcboard.global_balance.breakdown_header"), px + 8, py + 27, Theme.MUTED)
             val listY = py + 40
@@ -424,7 +424,7 @@ object ClientGuiWidgets {
         fun selectionBounds(): DoubleArray? {
             val sel = screen.selectionModel
             val b = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
-            for (nw in screen.nodeWidgets) { if (sel.selectedNodeIds.contains(nw.node.id)) CoreModelBox.grow(b, nw.node.posX, nw.node.posY, nw.node.getCardWidth().toDouble(), nw.height.toDouble()) }
+            for (nw in screen.nodeWidgets) { if (sel.selectedNodeIds.contains(nw.node.id)) CoreModelBox.grow(b, nw.node.posX, nw.node.posY, nw.node.cardWidth.toDouble(), nw.height.toDouble()) }
             for (f in screen.graph.boxes) { if (sel.selectedBoxIds.contains(f.id)) CoreModelBox.grow(b, f.posX, f.posY, f.width, f.height) }
             for (note in screen.graph.stickyNotes) { if (sel.selectedNoteIds.contains(note.id)) CoreModelBox.grow(b, note.posX, note.posY, note.width, note.height) }
             return if (b[0] == Double.MAX_VALUE) null else b

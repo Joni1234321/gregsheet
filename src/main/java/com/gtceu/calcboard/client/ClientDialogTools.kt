@@ -293,9 +293,9 @@ class ClientDialogTools {
                 val c = candidates[i]
                 val cx = startX + (i - candidateOffset) * (CHIP_W + 4)
                 val selected = if (c == selectedIngredient) Toggle.ON else Toggle.OFF
-                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected) { selectCandidate(c) }) { k.tooltip = listOf(Component.literal(c.getDisplayName()), ClientDialog.line(text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)) }
+                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected) { selectCandidate(c) }) { k.tooltip = listOf(Component.literal(c.displayName), ClientDialog.line(text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)) }
                 ClientRender.Ingredients.render(k.g, c, cx + 4, stripY + 7)
-                k.text(k.font.plainSubstrByWidth(c.getDisplayName(), CHIP_W - 24), cx + 22, stripY + 5, if (selected == Toggle.ON) Theme.SELECTED else Theme.TEXT)
+                k.text(k.font.plainSubstrByWidth(c.displayName, CHIP_W - 24), cx + 22, stripY + 5, if (selected == Toggle.ON) Theme.SELECTED else Theme.TEXT)
                 k.text(k.font.plainSubstrByWidth(ClientGuiFormat.formatRate(rateOf(summary, c), c), CHIP_W - 24), cx + 22, stripY + 16, Theme.MUTED)
             }
         }
@@ -333,10 +333,10 @@ class ClientDialogTools {
                 val stack = row.stack
                 val sel = selectedIngredient
                 val isRef = if (row.kind != RowKind.VOIDED && sel != null && (stack.matchesOrAlternative(sel) || sel.matchesOrAlternative(stack))) Toggle.ON else Toggle.OFF
-                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.getDisplayName()), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, if (stack.isFluid) Toggle.ON else Toggle.OFF), Theme.MUTED)) }
+                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.displayName), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, if (stack.isFluid) Toggle.ON else Toggle.OFF), Theme.MUTED)) }
                 ClientRender.Ingredients.render(k.g, stack, rx + 4, ry + 1)
                 val amountX = k.textRight(row.kind.sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount, stack), rx + rw - 5, ry + 5, row.kind.color)
-                k.text(k.fit(stack.getDisplayName(), amountX - rx - 30), rx + 24, ry + 5, if (row.kind == RowKind.VOIDED) Theme.MUTED else if (isRef == Toggle.ON) Theme.SELECTED else Theme.TEXT)
+                k.text(k.fit(stack.displayName, amountX - rx - 30), rx + 24, ry + 5, if (row.kind == RowKind.VOIDED) Theme.MUTED else if (isRef == Toggle.ON) Theme.SELECTED else Theme.TEXT)
             }
             if (rows.isEmpty()) k.text(tr(if (currentResult.isInfinite) "duration_infinite" else if (col == 0) "no_inputs" else "no_outputs"), cx + 8, cy + 8, Theme.FAINT)
         }
@@ -414,7 +414,7 @@ class ClientDialogTools {
                 k.checkbox("", rx, ry, rw, ROW_H, entry.selected) { entry.selected = entry.selected.other() }
                 ClientRender.Ingredients.render(k.g, entry.stack, rx + 22, ry + 2)
                 val wiresX = k.textRight(tr("wire_count", entry.wires), rx + rw - 6, ry + 6, if (entry.selected == Toggle.ON) Theme.MUTED else Theme.FAINT)
-                k.text(k.fit(entry.stack.getDisplayName(), wiresX - rx - 50), rx + 42, ry + 6, if (entry.selected == Toggle.ON) Theme.TEXT else Theme.FAINT)
+                k.text(k.fit(entry.stack.displayName, wiresX - rx - 50), rx + 42, ry + 6, if (entry.selected == Toggle.ON) Theme.TEXT else Theme.FAINT)
             }
             val wires = selectedWireCount
             k.button(text("gui.gtcalcboard.cancel"), x + 10, y + h - 28, 80, 20, ::close)
@@ -453,7 +453,7 @@ class ClientDialogTools {
                         }
                     }
                 }
-                return byId.values.sortedWith(compareBy<ResourceEntry> { -it.wires }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.stack.getDisplayName() })
+                return byId.values.sortedWith(compareBy<ResourceEntry> { -it.wires }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.stack.displayName })
             }
 
             /** True if the output already reaches that input, directly or through junctions. */

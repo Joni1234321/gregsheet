@@ -162,13 +162,13 @@ class ViewerJei : IModPlugin {
             if (inputs.isEmpty() || outputs.isEmpty()) Converter.extractVanillaRecipeContents(recipe, inputs, outputs)
             val ins = Viewer.IndexSide()
             val outs = Viewer.IndexSide()
-            for (out in outputs) { out?.id?.let { outs.add(it, STACK_DATA_CACHE) { out.getDisplayName() } } }
-            for (input in inputs) { input?.id?.let { ins.add(it, STACK_DATA_CACHE) { input.getDisplayName() } } }
+            for (out in outputs) { out?.id?.let { outs.add(it, STACK_DATA_CACHE) { out.displayName } } }
+            for (input in inputs) { input?.id?.let { ins.add(it, STACK_DATA_CACHE) { input.displayName } } }
             val wsText = if (catResId != null) catalystText(cat, catResId, jeiRuntime) else ""
             ins.text.append(wsText)
             if (catResId != null && CoreUtil.ModCompat.isCreateFamilyNamespace(catResId.namespace)) ins.addStressUnits()
             val modId = (recipeId ?: catResId)?.let { lower(it.namespace).intern() } ?: ""
-            return Viewer.searchable(Wrapper(cat, recipe), recipeId, outputs.firstOrNull()?.getDisplayName() ?: categoryName.ifEmpty { "Recipe" }, modId, catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
+            return Viewer.searchable(Wrapper(cat, recipe), recipeId, outputs.firstOrNull()?.displayName ?: categoryName.ifEmpty { "Recipe" }, modId, catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
         }
 
         /** Search text for the machines that run a category: its known workstations plus JEI's catalysts. */
@@ -353,7 +353,7 @@ class ViewerJei : IModPlugin {
                 outputs.addAll(details.customOutputs)
             }
             inputs.addAll(details.extraInputs)
-            val inputItemName = (inputs.firstOrNull() ?: outputs.firstOrNull())?.getDisplayName()
+            val inputItemName = (inputs.firstOrNull() ?: outputs.firstOrNull())?.displayName
             val node = CoreModelNode.create(catId, if (catName.isEmpty()) (if (inputItemName != null) "$inputItemName Recipe" else "Recipe") else if (inputItemName != null) "$catName ($inputItemName)" else catName, details.durationTicks, details.eut, details.tier)
             node.setGenerator(details.powerFlow)
             if (details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) node.energyType = details.energyType

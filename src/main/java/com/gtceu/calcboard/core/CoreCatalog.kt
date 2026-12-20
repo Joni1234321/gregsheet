@@ -52,7 +52,7 @@ object CoreCatalog {
             for (stack in stacks) {
                 if (stack == null) continue
                 stack.id?.let { ids.add(it) }
-                if (!stack.getDisplayName().isEmpty()) { names.add(stack.getDisplayName().lowercase()) }
+                if (!stack.displayName.isEmpty()) { names.add(stack.displayName.lowercase()) }
                 if (stack.isStressUnit) names.addAll(listOf("su", "stress", "units", "kinetic"))
             }
         }

@@ -26,7 +26,7 @@ public class CalculationTest {
 
         Assertions.assertEquals(6.25, res.durationTicks(), 0.001);
         Assertions.assertEquals(480.0, res.eut(), 0.001);
-        Assertions.assertEquals(20.0 / 6.25, res.getCyclesPerSecond(), 0.001); // 3.2 cycles/s
+        Assertions.assertEquals(20.0 / 6.25, res.cyclesPerSecond(), 0.001); // 3.2 cycles/s
     }
 
     @Test

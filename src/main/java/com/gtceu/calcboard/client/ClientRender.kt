@@ -140,7 +140,7 @@ object ClientRender {
             return topZ
         }
 
-        fun isWithinViewport(widget: ClientGuiCard, left: Double, right: Double, top: Double, bottom: Double) = widget.node.posX + widget.node.getCardWidth() >= left && widget.node.posX <= right && widget.node.posY + widget.height >= top && widget.node.posY <= bottom
+        fun isWithinViewport(widget: ClientGuiCard, left: Double, right: Double, top: Double, bottom: Double) = widget.node.posX + widget.node.cardWidth >= left && widget.node.posX <= right && widget.node.posY + widget.height >= top && widget.node.posY <= bottom
 
         fun renderSingleNode(graphics: GuiGraphics, widget: ClientGuiCard, zOffset: Float, mouseX: Double, mouseY: Double, partialTicks: Float) {
             RenderSystem.enableDepthTest()
@@ -564,7 +564,7 @@ object ClientRender {
         fun update(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?) {
             val storage = CoreStorage.getInstance()
             var cards = 0
-            for (node in graph.nodes) { widgets(node)?.let { cards = 31 * cards + doubleArrayOf(node.posX, node.posY, node.getCardWidth().toDouble(), it.height.toDouble()).contentHashCode() } }
+            for (node in graph.nodes) { widgets(node)?.let { cards = 31 * cards + doubleArrayOf(node.posX, node.posY, node.cardWidth.toDouble(), it.height.toDouble()).contentHashCode() } }
             val now = Stamp(graph, CoreSolver.flow(graph), storage.wireStyle, storage.pipeMod, ClientGuiFormat.activeTimeUnit, ClientGuiFormat.activeFluidUnitMode, cards)
             var same = dirty == Toggle.OFF && now == stamp
             var i = 0
@@ -656,7 +656,7 @@ object ClientRender {
         fun shapes(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, all: List<Resolved>, laneOf: FloatArray): Array<FloatArray> {
             val style = CoreStorage.getInstance().wireStyle
             val cards = ArrayList<FloatArray>()
-            for (node in graph.nodes) { widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.getCardWidth().toFloat(), it.height.toFloat())) } }
+            for (node in graph.nodes) { widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) } }
             val shapes = arrayOfNulls<FloatArray>(all.size)
             val keys = arrayOfNulls<FloatArray>(all.size)
             val taken = HashMap<Long, String>()

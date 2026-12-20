@@ -203,7 +203,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         totals.rawInputs.forEach { (stack, rate) -> rows.add(TotalsRow(stack, -rate, rateOf(totals.totalProduction, stack), rateOf(totals.totalConsumption, stack), Status.DEFICIT)) }
         totals.netOutputs.forEach { (stack, rate) -> rows.add(TotalsRow(stack, rate, rateOf(totals.totalProduction, stack), rateOf(totals.totalConsumption, stack), Status.SURPLUS)) }
         totals.fullyBalanced.forEach { (stack, rate) -> rows.add(TotalsRow(stack, 0.0, rate, rate, Status.BALANCED)) }
-        rows.removeIf { (filter != 0 && filter != it.status.ordinal + 1) || !searchMatches(it.stack.getDisplayName()) }
+        rows.removeIf { (filter != 0 && filter != it.status.ordinal + 1) || !searchMatches(it.stack.displayName) }
         return rows
     }
 
@@ -219,9 +219,9 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         }
         val netX = k.textRight((if (row.net > 0) "+" else "") + ClientGuiFormat.formatRate(row.net, stack), x + w - 6, y + 6, color)
         val flowX = k.textRight("(" + ClientGuiFormat.formatFlow(row.made, row.used, stack) + ")", min(netX - 8, x + w - 80), y + 6, Theme.FAINT)
-        k.text(k.fit(stack.getDisplayName(), flowX - x - 32), x + 24, y + 6, Theme.TEXT)
+        k.text(k.fit(stack.displayName, flowX - x - 32), x + 24, y + 6, Theme.TEXT)
         if (!hov) return
-        k.tooltip = mutableListOf<Component>(Component.literal(stack.getDisplayName()), line(tr("global_balance.net_rate"), (if (row.net > 0) "+" else "") + ClientGuiFormat.formatExactRate(row.net, stack), color)).also { addRecirculation(it, stack) }
+        k.tooltip = mutableListOf<Component>(Component.literal(stack.displayName), line(tr("global_balance.net_rate"), (if (row.net > 0) "+" else "") + ClientGuiFormat.formatExactRate(row.net, stack), color)).also { addRecirculation(it, stack) }
     }
 
     /** How much of the item goes round inside loops, if any. */

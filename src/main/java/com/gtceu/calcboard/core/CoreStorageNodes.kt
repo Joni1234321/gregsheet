@@ -22,18 +22,18 @@ object CoreStorageNodes {
         if (node.naming == Naming.CUSTOM) tag.putBoolean("hasCustomName", true)
         tag.putDouble("posX", node.posX)
         tag.putDouble("posY", node.posY)
-        if (node.getCardWidth() != CoreModelNode.DEFAULT_CARD_WIDTH) tag.putInt("cardWidth", node.getCardWidth())
-        if (node.getCardHeight() > 0) tag.putInt("cardHeight", node.getCardHeight())
+        if (node.cardWidth != CoreModelNode.DEFAULT_CARD_WIDTH) tag.putInt("cardWidth", node.cardWidth)
+        if (node.cardHeight > 0) tag.putInt("cardHeight", node.cardHeight)
         if (node.facing == Facing.FLIPPED) tag.putBoolean("isFlipped", true)
         if (node.anchoring == Anchoring.ANCHOR) tag.putBoolean("isBaseNode", true)
         val propTag = node.properties.serializeNBT()
         if (!propTag.isEmpty()) tag.put("properties", propTag)
-        if (!node.isJunction) node.getBaseSpec()?.let { tag.put("baseSpec", it.serializeNBT()) }
+        if (!node.isJunction) tag.put("baseSpec", node.baseSpec.serializeNBT())
         if (!node.inputs.isEmpty()) tag.put("inputs", listTag(node.inputs) { it.serializeNBT() })
         if (!node.outputs.isEmpty()) tag.put("outputs", listTag(node.outputs) { it.serializeNBT() })
-        putIndices(tag, "hiddenInputs", node.portVisibility.getHiddenInputIndices())
-        putIndices(tag, "hiddenOutputs", node.portVisibility.getHiddenOutputIndices())
-        putIndices(tag, "voidedOutputs", node.portVisibility.getVoidedOutputIndices())
+        putIndices(tag, "hiddenInputs", node.portVisibility.hiddenInputIndices)
+        putIndices(tag, "hiddenOutputs", node.portVisibility.hiddenOutputIndices)
+        putIndices(tag, "voidedOutputs", node.portVisibility.voidedOutputIndices)
         val role = node.role
         if (role != null) {
             tag.putString("roleType", role.roleType.name)
@@ -67,8 +67,8 @@ object CoreStorageNodes {
             else if (tag.contains("euToStart")) { node.euToStart = tag.getLong("euToStart") }
         }
         node.anchoring = if (tag.getBoolean("isBaseNode")) Anchoring.ANCHOR else Anchoring.FREE
-        if (tag.contains("cardWidth")) node.setCardWidth(tag.getInt("cardWidth"))
-        if (tag.contains("cardHeight")) node.setCardHeight(tag.getInt("cardHeight"))
+        if (tag.contains("cardWidth")) node.cardWidth = tag.getInt("cardWidth")
+        if (tag.contains("cardHeight")) node.cardHeight = tag.getInt("cardHeight")
         node.facing = if (tag.getBoolean("isFlipped")) Facing.FLIPPED else Facing.NORMAL
         node.posX = tag.getDouble("posX")
         node.posY = tag.getDouble("posY")
@@ -107,8 +107,8 @@ object CoreStorageNodes {
         return when (type) {
             null -> CoreModelNode(id, name, baseDuration, baseEUt, recipeTier).also { if (it.isMachine) it.asMachine()?.deserializeRoleNBT(tag) }
             CoreModelRoles.Type.JUNCTION -> withRole(CoreModelNode(id, name, 0.0, 0.0, CoreModelTypes.Voltage.ULV), CoreModelRoles.Junction(), tag, roleData).also {
-                it.setCardWidth(32)
-                it.setCardHeight(32)
+                it.cardWidth = 32
+                it.cardHeight = 32
             }
             CoreModelRoles.Type.MODULE -> withRole(CoreModelNode(id, name, baseDuration, baseEUt, recipeTier), CoreModelRoles.SubPage(), tag, roleData)
             CoreModelRoles.Type.MACHINE -> withRole(CoreModelNode(id, name, baseDuration, baseEUt, recipeTier), CoreModelRoles.Machine(baseDuration, baseEUt, recipeTier), tag, roleData)
@@ -221,10 +221,10 @@ object CoreStorageNodes {
             for (i in boxList.indices) {
                 val orig = CoreModelBox.deserializeNBT(boxList.getCompound(i))
                 val newBox = CoreModelBox(UUID.randomUUID().toString(), orig.title, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height)
-                newBox.setNote(orig.note)
+                newBox.note = orig.note
                 if (orig.boxKind == BoxKind.COMPOUND) {
                     newBox.boxKind = BoxKind.COMPOUND
-                    newBox.setCompoundGroupId(compoundGroupRemap[orig.compoundGroupId] ?: orig.compoundGroupId)
+                    newBox.compoundGroupId = compoundGroupRemap[orig.compoundGroupId] ?: orig.compoundGroupId
                 }
                 for (oldNid in orig.containedNodeIds) { idMap[oldNid]?.let { newBox.addNode(it.id) } }
                 newBoxes.add(newBox)

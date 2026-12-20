@@ -73,7 +73,7 @@ object ClientGui {
         fun update(mc: Minecraft?) {
             val window = mc?.window ?: return
             val gameGuiScale = max(1, Math.round(window.guiScale).toInt())
-            val boardScale = CoreStorage.getInstance().boardGuiScale.resolveEffectiveScale(gameGuiScale, window.width, window.height)
+            val boardScale = CoreStorage.getInstance().boardGuiScale.resolveEffectiveScale(gameGuiScale)
             scaleRatio = boardScale.toDouble() / gameGuiScale
             virtualWidth = max(320, window.width / boardScale)
             virtualHeight = max(240, window.height / boardScale)
@@ -495,7 +495,7 @@ object ClientGui {
                 val nodes = graph.nodes.map { ClientGuiCard(it, screen) }
                 val widgets = nodes.associateBy { it.node.id }
                 val bounds = ImageBounds()
-                for (card in nodes) { bounds.include(card.node.posX, card.node.posY, card.node.getCardWidth().toDouble(), card.height.toDouble()) }
+                for (card in nodes) { bounds.include(card.node.posX, card.node.posY, card.node.cardWidth.toDouble(), card.height.toDouble()) }
                 for (box in graph.boxes) { bounds.include(box.posX, box.posY, box.width, box.height) }
                 for (note in graph.stickyNotes) { bounds.include(note.posX, note.posY, note.width, note.height) }
                 val path = FloatArray(ClientRender.Connections.PATH_SIZE)

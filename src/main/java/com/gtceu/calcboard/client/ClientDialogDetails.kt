@@ -62,7 +62,7 @@ object ClientDialogDetails {
         override fun draw(k: Kit, px: Int, py: Int): Component? {
             val node = node() ?: return null
             val boundStack = node.junctionIngredient
-            panelHeader(k, px, py, PW, boundStack?.getDisplayName() ?: tr("inspector.junction_title"), if (boundStack == null) null else Runnable { ClientRender.Ingredients.render(k.g, boundStack, px + 4, py + 3) })
+            panelHeader(k, px, py, PW, boundStack?.displayName ?: tr("inspector.junction_title"), if (boundStack == null) null else Runnable { ClientRender.Ingredients.render(k.g, boundStack, px + 4, py + 3) })
             val x = px + 8
             var y = py + 28
             val isFluid = if (boundStack != null && boundStack.isFluid) Toggle.ON else Toggle.OFF

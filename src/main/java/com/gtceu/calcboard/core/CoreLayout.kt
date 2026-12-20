@@ -22,7 +22,7 @@ object CoreLayout {
     const val LOOSE_ROW_WIDTH = 1400.0
     const val SWEEPS = 8
     /** A card's saved size, for when the screen has not measured it. */
-    fun savedSize(node: CoreModelNode) = doubleArrayOf(node.getCardWidth().toDouble(), node.displayHeight.toDouble())
+    fun savedSize(node: CoreModelNode) = doubleArrayOf(node.cardWidth.toDouble(), node.displayHeight.toDouble())
     /** Pages saved before the slot tiles were laid out for 120-wide cards with 18px rows. */
     const val OLD_CARD_WIDTH = 120.0
     const val SPREAD_X = 2.5
@@ -40,8 +40,8 @@ object CoreLayout {
         for (n in notes) n.setPos(left + (n.posX - left) * SPREAD_X, top + (n.posY - top) * SPREAD_Y)
         for (b in boxes) {
             b.setPos(left + (b.posX - left) * SPREAD_X, top + (b.posY - top) * SPREAD_Y)
-            b.setWidth(b.width * SPREAD_X)
-            b.setHeight(b.height * SPREAD_Y)
+            b.width = b.width * SPREAD_X
+            b.height = b.height * SPREAD_Y
             val inside = members.getValue(b)
             if (inside.isEmpty()) continue
             b.recomputeBounds(inside, CoreModelBox.DEFAULT_PADDING)
@@ -73,8 +73,8 @@ object CoreLayout {
             for (b in graph.boxes) {
                 val v = boxes[b.id] ?: continue
                 b.setPos(v[0], v[1])
-                b.setWidth(v[2])
-                b.setHeight(v[3])
+                b.width = v[2]
+                b.height = v[3]
             }
         }
 
@@ -256,8 +256,8 @@ object CoreLayout {
             if (children.isEmpty()) { return RigidBox(box).also { it.boxes.add(box) } }
             val pad = CoreModelBox.DEFAULT_PADDING
             val size = place(children, box.posX + pad, box.posY + pad + CoreModelBox.HEADER_HEIGHT)
-            box.setWidth(size[0] + pad * 2)
-            box.setHeight(size[1] + pad * 2 + CoreModelBox.HEADER_HEIGHT)
+            box.width = size[0] + pad * 2
+            box.height = size[1] + pad * 2 + CoreModelBox.HEADER_HEIGHT
             return LayoutBox(box, children)
         }
 

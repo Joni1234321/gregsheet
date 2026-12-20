@@ -218,9 +218,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                     ctx.resizingNode = widget
                     ctx.resizeStartX = canvasX
                     ctx.resizeStartY = canvasY
-                    ctx.origNodeWidth = widget.node.getCardWidth()
+                    ctx.origNodeWidth = widget.node.cardWidth
                     ctx.origNodeHeight = widget.height
-                    ctx.origCardHeight = widget.node.getCardHeight()
+                    ctx.origCardHeight = widget.node.cardHeight
                     ctx.stateMachine.transitionTo(NodeResizing())
                     return true
                 }
@@ -471,8 +471,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         override fun cancel(ctx: Context) {
             ctx.resizingNode?.let {
-                it.node.setCardWidth(ctx.origNodeWidth)
-                it.node.setCardHeight(ctx.origCardHeight)
+                it.node.cardWidth = ctx.origNodeWidth
+                it.node.cardHeight = ctx.origCardHeight
                 it.textCache.markDirty()
                 ctx.screen.wireRenderer.markDirty()
             }
@@ -494,8 +494,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 newWidth = Math.round((origX + ctx.origNodeWidth + rawDeltaX) / gridSize) * gridSize - origX
                 newHeight = Math.round((origY + ctx.origNodeHeight + rawDeltaY) / gridSize) * gridSize - origY
             }
-            resizingNode.node.setCardWidth(min(500.0, newWidth).toInt())
-            resizingNode.node.setCardHeight(clamp(newHeight, resizingNode.calculateAutoHeight().toDouble(), 600.0).toInt())
+            resizingNode.node.cardWidth = min(500.0, newWidth).toInt()
+            resizingNode.node.cardHeight = clamp(newHeight, resizingNode.calculateAutoHeight().toDouble(), 600.0).toInt()
             return true
         }
 
@@ -544,7 +544,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         fun isInsideSelectionBounds(screen: ClientGuiScreen, canvasX: Double, canvasY: Double): Boolean {
             val cards = screen.nodeWidgets.filter { screen.selectionModel.isSelected(it.node.id) }
-            return cards.isNotEmpty() && canvasX >= cards.minOf { it.node.posX } && canvasX <= cards.maxOf { it.node.posX + it.node.getCardWidth() } && canvasY >= cards.minOf { it.node.posY } && canvasY <= cards.maxOf { it.node.posY + it.height }
+            return cards.isNotEmpty() && canvasX >= cards.minOf { it.node.posX } && canvasX <= cards.maxOf { it.node.posX + it.node.cardWidth } && canvasY >= cards.minOf { it.node.posY } && canvasY <= cards.maxOf { it.node.posY + it.height }
         }
     }
 

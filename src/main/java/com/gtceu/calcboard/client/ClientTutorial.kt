@@ -257,7 +257,7 @@ object ClientTutorial {
 
     /** A junction right of the maker, carrying its first output and wired from it. */
     fun addJunctionAfter(graph: CoreModelGraph, maker: CoreModelNode): CoreModelNode {
-        val junction = CoreModelNode.createJunction(maker.posX + maker.getCardWidth() + CoreLayout.COLUMN_GAP, maker.posY + 20)
+        val junction = CoreModelNode.createJunction(maker.posX + maker.cardWidth + CoreLayout.COLUMN_GAP, maker.posY + 20)
         maker.outputs.firstOrNull()?.let { junction.bindJunctionIngredient(it.copy()) }
         graph.addNode(junction)
         graph.addConnection(maker.id, 0, junction.id, 0)

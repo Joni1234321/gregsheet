@@ -223,7 +223,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             val oldName = node.name
             if (text.isEmpty() || text == oldName) return
             if (node.isModule) CoreSolverModules.rename(node, text)
-            else node.setName(text)
+            else node.name = text
             node.naming = Naming.CUSTOM
             widget.parent?.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text))
             ClientTutorial.onNodeRenamed()

@@ -53,15 +53,18 @@ object CoreModelRecipe {
         }
     }
 
-    class Stack(@JvmField val type: Type, @JvmField var id: ResourceLocation?, @JvmField val displayName: String?, @JvmField val amount: Double, chance: Double) {
+    /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */
+    class Stack(@JvmField val type: Type, @JvmField var id: ResourceLocation?, @JvmField val savedName: String?, @JvmField val amount: Double, chance: Double) {
         enum class Type { ITEM, FLUID }
-        @JvmField var chance = 0.0 // 0.0 ~ 1.0 (1.0 = 100%)
+        /** 0 to 1, where 1 is always. */
+        var chance = 0.0
+            set(value) { field = value.coerceIn(0.0, 1.0) }
         @JvmField var tierChanceBoost = 0.0
         val alternatives: MutableList<ResourceLocation> = ArrayList()
         var selectedAltIndex = 0
 
         init {
-            setChance(chance)
+            this.chance = chance
             id?.let { alternatives.add(it) }
         }
 
@@ -85,7 +88,7 @@ object CoreModelRecipe {
         fun withAmount(newAmount: Double) = copyWith(max(0.0, newAmount))
 
         fun copyWith(newAmount: Double): Stack {
-            val c = Stack(type, id, displayName, newAmount, chance)
+            val c = Stack(type, id, savedName, newAmount, chance)
             c.setAlternatives(alternatives)
             c.selectedAltIndex = selectedAltIndex
             c.tierChanceBoost = tierChanceBoost
@@ -110,7 +113,7 @@ object CoreModelRecipe {
 
         fun matches(other: Stack?) = other != null && type == other.type && id == other.id
         fun matchesOrAlternative(other: Stack?) = matches(other) || other != null && other.type == type && other.id != null && alternatives.contains(other.id)
-        fun getDisplayName(): String = (if (id == null) null else resolveRegistryDisplayName()) ?: displayName ?: ""
+        val displayName: String get() = (if (id == null) null else resolveRegistryDisplayName()) ?: savedName ?: ""
 
         /** The name from the item or fluid registry, or null when there is no usable one. */
         fun resolveRegistryDisplayName(): String? {
@@ -130,8 +133,6 @@ object CoreModelRecipe {
             } catch (ignored: Throwable) { return null }
         }
 
-        fun setChance(chance: Double) { this.chance = chance.coerceIn(0.0, 1.0) }
-
         fun getEffectiveChance(tierDelta: Int): Double {
             if (chance >= 1.0 && tierChanceBoost >= 0.0) return 1.0
             if (tierChanceBoost == 0.0 || tierDelta <= 0) return chance
@@ -145,7 +146,7 @@ object CoreModelRecipe {
             val tag = CompoundTag()
             tag.putString("type", type.name)
             if (id != null) tag.putString("id", id.toString())
-            if (!displayName.isNullOrEmpty()) tag.putString("name", displayName)
+            if (!savedName.isNullOrEmpty()) tag.putString("name", savedName)
             tag.putDouble("amount", amount)
             if (abs(chance - 1.0) > EPS) tag.putDouble("chance", chance)
             if (abs(tierChanceBoost) > 0.00001) tag.putDouble("tierChanceBoost", tierChanceBoost)
@@ -157,8 +158,8 @@ object CoreModelRecipe {
         override fun hashCode() = Objects.hash(type, id)
 
         companion object {
-            @JvmStatic @JvmOverloads fun item(id: ResourceLocation?, displayName: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, displayName, amount, chance)
-            @JvmStatic @JvmOverloads fun fluid(id: ResourceLocation?, displayName: String?, amountMilliBuckets: Double, chance: Double = 1.0) = Stack(Type.FLUID, id, displayName, amountMilliBuckets, chance)
+            @JvmStatic @JvmOverloads fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
+            @JvmStatic @JvmOverloads fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) = Stack(Type.FLUID, id, name, amountMilliBuckets, chance)
             fun stressUnit(amount: Double) = item(CoreUtil.id("create:stress_units"), "Stress Units", amount)
 
             @JvmStatic fun deserializeNBT(tag: CompoundTag): Stack {
@@ -220,10 +221,10 @@ object CoreModelRecipe {
         companion object { val EMPTY = Fingerprint("", 0, 0L) }
     }
 
-    /** The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. A plain class, not a record, so the constructor can copy the stacks; it keeps the record's accessors. */
-    class Spec(@get:JvmName("recipeId") val recipeId: String?, @get:JvmName("categoryId") val categoryId: ResourceLocation?, @get:JvmName("baseDurationTicks") val baseDurationTicks: Double, @get:JvmName("baseEUt") val baseEUt: Double, baseInputs: List<Stack?>?, baseOutputs: List<Stack?>?) {
-        @get:JvmName("baseInputs") val baseInputs = copyStacks(baseInputs)
-        @get:JvmName("baseOutputs") val baseOutputs = copyStacks(baseOutputs)
+    /** The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. The constructor keeps its own copies of the stacks. */
+    class Spec(val recipeId: String?, val categoryId: ResourceLocation?, val baseDurationTicks: Double, val baseEUt: Double, baseInputs: List<Stack?>?, baseOutputs: List<Stack?>?) {
+        val baseInputs = copyStacks(baseInputs)
+        val baseOutputs = copyStacks(baseOutputs)
 
         fun serializeNBT(): CompoundTag {
             val tag = CompoundTag()
@@ -238,7 +239,6 @@ object CoreModelRecipe {
 
         companion object {
             fun copyStacks(stacks: List<Stack?>?): List<Stack> = stacks?.filterNotNull()?.map { it.copy() }?.let { Collections.unmodifiableList(it) } ?: listOf()
-            fun of(recipeId: String?, categoryId: ResourceLocation?, durationTicks: Double, eut: Double, inputs: List<Stack?>?, outputs: List<Stack?>?) = Spec(recipeId, categoryId, durationTicks, eut, inputs, outputs)
 
             fun readStacks(tag: CompoundTag, key: String): List<Stack> {
                 val list = tag.getList(key, Tag.TAG_COMPOUND.toInt())
@@ -286,7 +286,7 @@ object CoreModelRecipe {
             }
             val box = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE)
             box.boxKind = BoxKind.COMPOUND
-            box.setCompoundGroupId(groupId)
+            box.compoundGroupId = groupId
             return CompoundCluster(createdNodes, box, ArrayList())
         }
 

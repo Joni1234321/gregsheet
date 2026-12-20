@@ -378,7 +378,7 @@ object CoreModelRoles {
             val owner = owner ?: return true
             if (cachedOperational == false) return false
             if (cachedOperational == true && (graph == null || cachedOperationalGraph === graph)) return true
-            if (!CoreModelNodeLogic.Reflector.hasValidReflector(owner.properties, addons)) {
+            if (!owner.hasValidReflector()) {
                 cachedOperational = false
                 cachedOperationalGraph = null
                 return false

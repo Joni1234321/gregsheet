@@ -61,7 +61,7 @@ object ClientDialogMachineViews {
                 val stack = p.stack
                 rowY += 11
                 val amount = fmt("%,.0f%s", stack.amount, if (stack.isFluid) " mB" else "x")
-                k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), w - 14 - k.font.width(amount)), x + 6, rowY, Theme.TEXT)
+                k.text(ClientDialogAddons.ellipsize(k.font, stack.displayName, w - 14 - k.font.width(amount)), x + 6, rowY, Theme.TEXT)
                 k.textRight(amount, x + w, rowY, Theme.MUTED)
             }
             return rowY + 11
@@ -269,7 +269,7 @@ object ClientDialogMachineViews {
                 val hover = k.row(rx, ry, rw, 19, if (selectedSide == side && selectedIngredientIndex == idx) Toggle.ON else Toggle.OFF) { select(side, idx) }
                 ClientRender.Ingredients.render(k.g, stack, rx + 1, ry + 1)
                 val amount = if (stack.isFluid) fmt("%.0f mB", stack.amount) else formatNumber(stack.amount) + "x"
-                k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), rw - 66 - k.font.width(amount)), rx + 20, ry + 6, Theme.TEXT)
+                k.text(ClientDialogAddons.ellipsize(k.font, stack.displayName, rw - 66 - k.font.width(amount)), rx + 20, ry + 6, Theme.TEXT)
                 k.textRight(amount, rx + rw - 40, ry + 6, Theme.MUTED)
                 if (isAux) {
                     k.box(rx + rw - 36, ry + 2, 32, 15, Theme.SLOT, Theme.SLOT_LINE)
@@ -279,7 +279,7 @@ object ClientDialogMachineViews {
                     k.button("+", rx + rw - 18, ry + 2, 14, 15) { stepAmount(side, idx, 1.0) }
                 }
                 if (hover && k.mouseX <= rx + rw - 40) {
-                    val tooltip = arrayListOf<Component>(line(Theme.TEXT, stack.getDisplayName()), line(Theme.FAINT, stack.id.toString()), line(Theme.MUTED, amount))
+                    val tooltip = arrayListOf<Component>(line(Theme.TEXT, stack.displayName), line(Theme.FAINT, stack.id.toString()), line(Theme.MUTED, amount))
                     if (isAux) tooltip.add(line(Theme.MUTED, text("gui.gtcalcboard.config.override.auxiliary_tooltip")))
                     dialog.deferredTooltip = tooltip
                 }

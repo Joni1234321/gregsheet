@@ -112,7 +112,7 @@ object ClientWebJson {
         return node.recipeCategoryId?.toString() ?: ""
     }
 
-    fun stack(stack: CoreModelRecipe.Stack, rate: Double) = obj("type" to if (stack.isFluid) "FLUID" else if (stack.isStressUnit) "STRESS" else "ITEM", "id" to (stack.id?.toString() ?: ""), "displayName" to stack.getDisplayName(), "amount" to stack.amount, "ratePerSec" to round3(rate))
+    fun stack(stack: CoreModelRecipe.Stack, rate: Double) = obj("type" to if (stack.isFluid) "FLUID" else if (stack.isStressUnit) "STRESS" else "ITEM", "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "amount" to stack.amount, "ratePerSec" to round3(rate))
 
     fun connection(edge: CoreModelGraph.ConnectionEdge, graph: CoreModelGraph): JsonObject {
         val out = graph.findNodeById(edge.fromNodeId)?.outputs?.getOrNull(edge.outputIndex)

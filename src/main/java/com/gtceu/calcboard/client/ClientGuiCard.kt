@@ -38,7 +38,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val editing = targetBatchEditor.editor.isEditing
         val countText = countEditor.displayText
         val title = if (node.isJunction) "" else textCache.title(this, ClientRenderCard.graphOf(this), node)
-        val key = LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size, node.portVisibility.getHiddenInputIndices().size, node.portVisibility.getHiddenOutputIndices().size, node.addons.size, node.energyType, node.targetTier, if (node.hasTargetBatch()) Toggle.ON else Toggle.OFF, if (node.isModule) Toggle.ON else Toggle.OFF, node.circuitNumber, editing, countText, title, node.supplyMode)
+        val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size, node.portVisibility.hiddenInputIndices.size, node.portVisibility.hiddenOutputIndices.size, node.addons.size, node.energyType, node.targetTier, if (node.hasTargetBatch()) Toggle.ON else Toggle.OFF, if (node.isModule) Toggle.ON else Toggle.OFF, node.circuitNumber, editing, countText, title, node.supplyMode)
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
         val font = Minecraft.getInstance().font
@@ -273,7 +273,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return CoreHistory.Compound(listOf(CoreHistory.ModifyProperty.baseAnchor(previousBase.id, Anchoring.ANCHOR, Anchoring.FREE), toggle), "Balance around " + getBaseDisplayName(node))
         }
 
-        fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.getDisplayName() ?: node.name
+        fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.displayName ?: node.name
 
         fun handleCountButtonsAndEditors(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, mouseX: Double, mouseY: Double, button: Int): Boolean {
             val bounds = widget.getLayoutBounds()

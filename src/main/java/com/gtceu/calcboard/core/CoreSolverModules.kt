@@ -85,7 +85,7 @@ object CoreSolverModules {
         val boxes = listOfNotNull(outer) + candidates.filter { outer != null && it != outer && inside(it, outer, 5.0) }
         val minX = nodes.minOf { it.posX }
         val minY = nodes.minOf { it.posY }
-        val maxX = nodes.maxOf { it.posX + it.getCardWidth() }
+        val maxX = nodes.maxOf { it.posX + it.cardWidth }
         val maxY = nodes.maxOf { it.posY + it.displayHeight }
         val notes = HashSet<CoreModelBox.Note>()
         for (b in boxes) { notes.addAll(b.getEnclosedNotes(graph)) }
@@ -168,14 +168,14 @@ object CoreSolverModules {
     fun applyAutoName(module: CoreModelNode, page: Page?) {
         val name = autoName(module)
         if (module.naming == Naming.CUSTOM || name.isEmpty()) { return }
-        module.setName(name)
+        module.name = name
         page?.setName(name)
     }
 
     /** "Raw Iron → Iron Dust": main input and output, items first, then biggest rate. */
     fun autoName(module: CoreModelNode): String {
-        val i = main(module.inputs).orElse(null)?.getDisplayName() ?: ""
-        val o = main(module.outputs).orElse(null)?.getDisplayName() ?: ""
+        val i = main(module.inputs).orElse(null)?.displayName ?: ""
+        val o = main(module.outputs).orElse(null)?.displayName ?: ""
         return if (i.isEmpty() || o.isEmpty()) i + o else "$i → $o"
     }
 
@@ -184,14 +184,14 @@ object CoreSolverModules {
 
     /** A name typed for a module or for its page goes to both, and stays when the module changes. */
     fun rename(module: CoreModelNode, name: String) {
-        module.setName(name)
+        module.name = name
         module.naming = Naming.CUSTOM
         module.dedicatedSubPage?.setName(name)
     }
 
     /** Items already on the card first, then new ones in the order the page's machines list them. */
     fun slotOrder(current: List<Stack>, rates: Map<Stack, Double>, subGraph: CoreModelGraph, side: Side) = ((current + subGraph.nodes.flatMap { if (side == Side.INPUT) it.inputs else it.outputs }).filter { it in rates } + rates.keys).distinct()
-    fun slot(stack: Stack, ratePerSecond: Double) = stack.withAmount(ratePerSecond).apply { setChance(1.0); tierChanceBoost = 0.0 }
+    fun slot(stack: Stack, ratePerSecond: Double) = stack.withAmount(ratePerSecond).apply { chance = 1.0; tierChanceBoost = 0.0 }
 
     /** The machine slots behind a module slot, so Unpack can rewire them. */
     fun origins(subGraph: CoreModelGraph, stack: Stack, side: Side) = subGraph.nodes.filter { !it.isJunction }.flatMapTo(ArrayList()) { n ->

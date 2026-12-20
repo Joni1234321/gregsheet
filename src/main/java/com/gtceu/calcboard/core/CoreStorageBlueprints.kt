@@ -275,7 +275,7 @@ object CoreStorageBlueprints {
 
             /** The six largest amounts, as stacks carrying that amount. */
             fun addTopSix(amounts: Map<CoreModelRecipe.Stack, Double>, into: MutableList<CoreModelRecipe.Stack>) {
-                amounts.entries.sortedByDescending { it.value }.take(6).forEach { (base, amount) -> into.add(if (base.isFluid) CoreModelRecipe.Stack.fluid(base.id, base.getDisplayName(), amount) else CoreModelRecipe.Stack.item(base.id, base.getDisplayName(), amount)) }
+                amounts.entries.sortedByDescending { it.value }.take(6).forEach { (base, amount) -> into.add(if (base.isFluid) CoreModelRecipe.Stack.fluid(base.id, base.displayName, amount) else CoreModelRecipe.Stack.item(base.id, base.displayName, amount)) }
             }
 
             @JvmStatic fun deserializeNBT(tag: CompoundTag): Metadata {

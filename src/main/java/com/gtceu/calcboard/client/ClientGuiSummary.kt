@@ -161,7 +161,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val rateW = font.width(rateStr)
         val padRight = if (hasActionButton == Toggle.ON) 18 else 0
         graphics.drawString(font, rateStr, x + panelW - 10 - rateW - padRight, y + 4, rateColor, false)
-        graphics.drawString(font, font.plainSubstrByWidth(stack.getDisplayName(), Math.max(20, panelW - rateW - 56 - padRight)), x + 38, y + 4, Theme.TEXT, false)
+        graphics.drawString(font, font.plainSubstrByWidth(stack.displayName, Math.max(20, panelW - rateW - 56 - padRight)), x + 38, y + 4, Theme.TEXT, false)
         var onButton = false
         if (hasActionButton == Toggle.ON) {
             val btnX = x + panelW - 22
@@ -217,7 +217,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             val row = h.row
             tip.line(row.node.machineDisplayName)
             if (row.steam != null) {
-                tip.value(row.steam.getDisplayName(), Theme.WIRE_POWER, (if (row.flow == CoreModelTypes.PowerFlow.GENERATOR) "+" else "-") + ClientGuiFormat.formatExactRate(row.steamRate, row.steam), "")
+                tip.value(row.steam.displayName, Theme.WIRE_POWER, (if (row.flow == CoreModelTypes.PowerFlow.GENERATOR) "+" else "-") + ClientGuiFormat.formatExactRate(row.steamRate, row.steam), "")
                 tip.line(text("gui.gtcalcboard.summary.power_steam_worth", fmt("%,.1f", row.eut)))
             }
             else {
@@ -229,7 +229,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         }
         else if (h is Machine) { tip.line(h.name).hint(text("gui.gtcalcboard.summary.click_select")) }
         else if (h is Row) {
-            tip.line(h.stack.getDisplayName())
+            tip.line(h.stack.displayName)
             tip.line(text("gui.gtcalcboard.summary.rate", (if (h.rate > 0) "+" else "") + ClientGuiFormat.formatExactRate(h.rate, h.stack)))
             tip.hint(text("gui.gtcalcboard.summary.click_show"))
             if (h.noBatchRun == Toggle.OFF) tip.hint(text("gui.gtcalcboard.dialog.batch_run.summary_hint"))

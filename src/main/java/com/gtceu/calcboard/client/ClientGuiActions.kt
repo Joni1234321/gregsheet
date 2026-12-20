@@ -92,11 +92,11 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val machineDisplayName = if (!newMachineDisplayName.isNullOrBlank()) newMachineDisplayName else CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs)
         val graph = screen.graph
         if (node.naming == Naming.AUTO) {
-            node.setName(computeSwitchedNodeName(node.name, machineDisplayName))
+            node.name = computeSwitchedNodeName(node.name, machineDisplayName)
             if (node.isCompoundNode) {
                 graph.syncCompoundParameters(node)
                 for (sibling in graph.findCompoundSiblingNodes(node.compoundGroupId)) {
-                    if (sibling.id != node.id && sibling.naming == Naming.AUTO) sibling.setName(computeSwitchedNodeName(sibling.name, machineDisplayName))
+                    if (sibling.id != node.id && sibling.naming == Naming.AUTO) sibling.name = computeSwitchedNodeName(sibling.name, machineDisplayName)
                 }
             }
         }
@@ -245,7 +245,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (mode == CoreModelTypes.Supply.FIXED_RATE) { junction.externalSupplyRate = rate }
         else if (mode == CoreModelTypes.Supply.FIXED_DRAIN) { junction.externalDrainRate = rate }
         // The junction's slot meets the wire: its output on the right edge for an input, its input on the left for an output.
-        junction.setPos(if (side == Side.INPUT) x - junction.getCardWidth() else x, y - junction.displayHeight / 2.0)
+        junction.setPos(if (side == Side.INPUT) x - junction.cardWidth else x, y - junction.displayHeight / 2.0)
         graph.addNode(junction)
         val edge = if (side == Side.INPUT) ConnectionEdge(junction.id, 0, node.id, port) else ConnectionEdge(node.id, port, junction.id, 0)
         graph.addConnection(edge)
@@ -303,7 +303,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val graph = screen.graph
         if (graph.nodes.isEmpty()) return
         val storage = CoreStorage.getInstance()
-        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.getCardWidth().toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (storage.isGridSnapEnabled) Math.max(16, storage.gridSnapSize) else 0))
+        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (storage.isGridSnapEnabled) Math.max(16, storage.gridSnapSize) else 0))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         fitToView()
@@ -385,7 +385,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         fun notice(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.show(Component.translatable(key, *args)) }
         fun problem(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.problem(Component.translatable(key, *args)) }
         fun isTierCandidate(node: CoreModelNode) = node.energyType == CoreModelTypes.Energy.ELECTRIC_EU && !node.isModule
-        fun grow(b: DoubleArray, n: CoreModelNode) { CoreModelBox.grow(b, n.posX, n.posY, n.getCardWidth().toDouble(), n.displayHeight.toDouble()) }
+        fun grow(b: DoubleArray, n: CoreModelNode) { CoreModelBox.grow(b, n.posX, n.posY, n.cardWidth.toDouble(), n.displayHeight.toDouble()) }
 
         /** The page tier, raised to the recipe's own tier, then checked by the machine's mod for single blocks. */
         fun resolveEffectiveTier(node: CoreModelNode, targetTier: Voltage): Voltage? {

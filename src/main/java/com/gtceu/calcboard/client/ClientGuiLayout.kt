@@ -50,7 +50,7 @@ object ClientGuiLayout {
      * on the right and a sink's comes in on the left (swapped when flipped); a wire on the other slot, from an old board, meets the edge there.
      */
     fun supplyTile(node: CoreModelNode, x: Int, y: Int, targetBatchEditing: Toggle): Bounds {
-        val w = node.getCardWidth()
+        val w = node.cardWidth
         val h = node.displayHeight
         val b = plainCard(x, y, w, h)
         if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = RectBounds(x + w / 2 - 32, y + h + 1, 64, 12) }
@@ -74,7 +74,7 @@ object ClientGuiLayout {
     fun computeStandardLayout(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int): Bounds {
         val x = node.posX.toInt()
         val y = node.posY.toInt()
-        val cardW = node.getCardWidth()
+        val cardW = node.cardWidth
         val b = Bounds()
         b.autoHeight = node.autoCardHeight
         b.cardHeight = node.displayHeight

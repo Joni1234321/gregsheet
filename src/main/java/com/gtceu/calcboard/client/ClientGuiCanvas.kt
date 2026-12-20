@@ -234,7 +234,7 @@ object ClientGuiCanvas {
         }
 
         /** Where something wired to a slot goes: a column gap left of the card for an input, right of it for an output. */
-        fun besideX(node: CoreModelNode, side: Side) = if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP else node.posX + node.getCardWidth() + CoreLayout.COLUMN_GAP
+        fun besideX(node: CoreModelNode, side: Side) = if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP else node.posX + node.cardWidth + CoreLayout.COLUMN_GAP
 
         fun openForBox(screenX: Double, screenY: Double, box: CoreModelBox) {
             items.clear()
@@ -500,18 +500,18 @@ object ClientGuiCanvas {
                 targetTopY = snap(targetTopY, gridSize())
             }
             when (resizeBoxDir) {
-                ResizeDirection.EAST, ResizeDirection.NORTH_EAST, ResizeDirection.SOUTH_EAST -> box.setWidth(max(minWidth, targetRightX - origBoxX))
+                ResizeDirection.EAST, ResizeDirection.NORTH_EAST, ResizeDirection.SOUTH_EAST -> box.width = max(minWidth, targetRightX - origBoxX)
                 ResizeDirection.WEST, ResizeDirection.NORTH_WEST, ResizeDirection.SOUTH_WEST -> {
                     box.posX = min(targetLeftX, origBoxX + origBoxWidth - minWidth)
-                    box.setWidth(origBoxX + origBoxWidth - box.posX)
+                    box.width = origBoxX + origBoxWidth - box.posX
                 }
                 else -> {}
             }
             when (resizeBoxDir) {
-                ResizeDirection.SOUTH, ResizeDirection.SOUTH_WEST, ResizeDirection.SOUTH_EAST -> box.setHeight(max(minHeight, targetBottomY - origBoxY))
+                ResizeDirection.SOUTH, ResizeDirection.SOUTH_WEST, ResizeDirection.SOUTH_EAST -> box.height = max(minHeight, targetBottomY - origBoxY)
                 ResizeDirection.NORTH, ResizeDirection.NORTH_WEST, ResizeDirection.NORTH_EAST -> {
                     box.posY = min(targetTopY, origBoxY + origBoxHeight - minHeight)
-                    box.setHeight(origBoxY + origBoxHeight - box.posY)
+                    box.height = origBoxY + origBoxHeight - box.posY
                 }
                 else -> {}
             }
@@ -604,8 +604,8 @@ object ClientGuiCanvas {
                 targetRightX = snap(targetRightX, gridSize())
                 targetBottomY = snap(targetBottomY, gridSize())
             }
-            note.setWidth(max(100.0, targetRightX - note.posX))
-            note.setHeight(max(60.0, targetBottomY - note.posY))
+            note.width = max(100.0, targetRightX - note.posX)
+            note.height = max(60.0, targetBottomY - note.posY)
             return true
         }
 
@@ -731,7 +731,7 @@ object ClientGuiCanvas {
             // A machine is selected when the box covers enough of it; otherwise only the slots inside the box are.
             for (w in screen.nodeWidgets) {
                 val n = w.node
-                val nw = n.getCardWidth().toDouble()
+                val nw = n.cardWidth.toDouble()
                 val nh = w.height.toDouble()
                 val interW = min(maxX, n.posX + nw) - max(minX, n.posX)
                 val interH = min(maxY, n.posY + nh) - max(minY, n.posY)
@@ -756,7 +756,7 @@ object ClientGuiCanvas {
             // Highlight the machines the box touches.
             for (w in screen.nodeWidgets) {
                 val n = w.node
-                val nw = n.getCardWidth()
+                val nw = n.cardWidth
                 val nh = w.height
                 if (n.posX < maxX && n.posX + nw > minX && n.posY < maxY && n.posY + nh > minY) {
                     val x = n.posX.toInt()

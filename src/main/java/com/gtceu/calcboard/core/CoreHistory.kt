@@ -240,7 +240,7 @@ class CoreHistory {
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             val box = graph.findBoxById(boxId) ?: return
-            box.setTitle(replay.pick(oldTitle, newTitle))
+            box.title = replay.pick(oldTitle, newTitle)
             box.color = replay.pick(oldColor, newColor)
         }
     }
@@ -250,8 +250,8 @@ class CoreHistory {
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             val note = graph.findStickyNoteById(noteId) ?: return
-            note.setTitle(replay.pick(oldTitle, newTitle))
-            note.setContent(replay.pick(oldContent, newContent))
+            note.title = replay.pick(oldTitle, newTitle)
+            note.content = replay.pick(oldContent, newContent)
             note.color = replay.pick(oldColor, newColor)
         }
     }
@@ -275,7 +275,7 @@ class CoreHistory {
             fun targetTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
             fun overclockMode(nodeId: String, oldVal: CoreModelTypes.Overclock?, newVal: CoreModelTypes.Overclock?) = ModifyProperty<CoreModelTypes.Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
             fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
-            fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.setName(v) }
+            fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }
 
             /** Turning the anchor on takes it off every other node. */
             fun baseAnchor(nodeId: String, oldVal: Anchoring?, newVal: Anchoring?) = ModifyProperty<Anchoring>(nodeId, "base anchor", oldVal, newVal) { g, n, v ->
@@ -315,16 +315,16 @@ class CoreHistory {
             val box = graph.findBoxById(boxId) ?: return
             box.posX = replay.pick(oldX, newX)
             box.posY = replay.pick(oldY, newY)
-            box.setWidth(replay.pick(oldW, newW))
-            box.setHeight(replay.pick(oldH, newH))
+            box.width = replay.pick(oldW, newW)
+            box.height = replay.pick(oldH, newH)
         }
     }
 
     class ResizeNote(val noteId: String, val oldW: Double, val oldH: Double, val newW: Double, val newH: Double, override val description: String) : TwoWay {
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             val note = graph.findStickyNoteById(noteId) ?: return
-            note.setWidth(replay.pick(oldW, newW))
-            note.setHeight(replay.pick(oldH, newH))
+            note.width = replay.pick(oldW, newW)
+            note.height = replay.pick(oldH, newH)
         }
     }
 

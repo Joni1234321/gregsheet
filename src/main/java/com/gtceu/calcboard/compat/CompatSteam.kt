@@ -245,7 +245,7 @@ class CompatSteam : CoreMods.Adapter {
             node.clearOutputs()
             node.addOutput(Stack.fluid(boiled.outputFluidId, boiled.outputName, totalBoiledFluid))
             node.baseDurationTicks = durationTicks
-            node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.recipeCategoryId, durationTicks, node.baseEUt, node.inputs, node.outputs))
+            node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, durationTicks, node.baseEUt, node.inputs, node.outputs))
         }
 
         /** "stirling_fuel", "dynamo_stirling", "stirling_boiler" and so on all become "stirling". */

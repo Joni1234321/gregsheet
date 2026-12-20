@@ -235,7 +235,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         node.circuitNumber = recipe.circuitNumber
         node.recipeTemperature = recipe.recipeTemperature
         graph.switchNodeRecipe(node, withSelected(recipe, newId))
-        if (node.naming == Naming.CUSTOM) { node.setName(name) }
+        if (node.naming == Naming.CUSTOM) { node.name = name }
         val inputs = matchSlots(oldInputs, node.inputs, material)
         inputs[change.inputIndex] = indexOf(node.inputs, newId)
         val outputs = matchSlots(oldOutputs, node.outputs, material)
@@ -408,7 +408,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
 
         /** The picked item has to be part of the recipe itself, because ports are rebuilt from it. */
         fun withSelected(recipe: CoreModelNode, inputId: ResourceLocation): CoreModelNode {
-            val spec = recipe.getBaseSpec()
+            val spec = recipe.baseSpec
             val inputs = copyOf(spec.baseInputs)
             val index = indexOf(inputs, inputId)
             if (index >= 0) { inputs[index].selectAlternative(inputId) }

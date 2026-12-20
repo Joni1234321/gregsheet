@@ -136,7 +136,7 @@ object CompatAe2 {
         fun evaluate(page: CoreStoragePages.Page): ProcessingSpec {
             if (page.graph.nodes.isEmpty()) return ProcessingSpec(20.0, 1, "", "Standard Crafting", "Item")
             val criticalNode = page.graph.nodes.filter { !it.isJunction }.maxByOrNull { unitTicks(it) / parallel(it) } ?: return ProcessingSpec(20.0, 1, page.id, page.name, page.name)
-            return ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.id, page.name, criticalNode.outputs.firstOrNull()?.getDisplayName() ?: criticalNode.machineDisplayName)
+            return ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.id, page.name, criticalNode.outputs.firstOrNull()?.displayName ?: criticalNode.machineDisplayName)
         }
 
         fun unitTicks(node: CoreModelNode) = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node).let { if (it > 0.0) it else Math.max(1.0, node.baseDurationTicks) }
@@ -169,13 +169,13 @@ object CompatAe2 {
                 readProcessingSlots(menu.processingOutputSlots, outputs)
                 menu.processingOutputSlots?.firstOrNull { it != null && it.hasItem() }?.let { representative = it.item.copy() }
             }
-            return TerminalPattern(PatternId.ofIngredients(inputs, outputs, outputs.firstOrNull()?.getDisplayName() ?: "Pattern", representative), inputs, outputs)
+            return TerminalPattern(PatternId.ofIngredients(inputs, outputs, outputs.firstOrNull()?.displayName ?: "Pattern", representative), inputs, outputs)
         }
 
         fun readProcessingSlots(slots: Array<out Slot?>?, targetList: MutableList<Stack>) { slots?.forEach { if (it != null && it.hasItem()) convertGenericStack(GenericStack.fromItemStack(it.item))?.let { s -> targetList.add(s) } } }
 
         fun buildAndRegisterPage(patternId: PatternId, inputs: List<Stack>, outputs: List<Stack>): CoreStoragePages.Page {
-            val name = patternId.displayName.let { if (it.isEmpty() || it == "AE2 Pattern") outputs.firstOrNull()?.getDisplayName() ?: "Pattern" else it }
+            val name = patternId.displayName.let { if (it.isEmpty() || it == "AE2 Pattern") outputs.firstOrNull()?.displayName ?: "Pattern" else it }
             val page = CoreStoragePages.Page.createDefault("[AE2] $name")
             page.setFolderPath("ae2")
             if (!patternId.storedIcon.isEmpty) page.setRepresentativeIcon(patternId.outputIcon)

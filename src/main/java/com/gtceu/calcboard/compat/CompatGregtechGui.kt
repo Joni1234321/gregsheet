@@ -398,6 +398,6 @@ class CompatGregtechGui : CompatGui.Handler {
         node.addons.filter { it.category === Category.ROTOR }.forEach { adapter.handleUninstallAddon(node, it) }
         node.rotorEfficiency = 100
         node.rotorPower = 100
-        CoreModelNodeLogic.HardwareProps.setRotorName(node.properties, null)
+        node.rotorName = CoreModelNode.STANDARD_ROTOR
     }
 }

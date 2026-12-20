@@ -67,7 +67,7 @@ object Viewer {
     }
 
     /** Search row icon for a recipe already turned into a board node: inputs, arrow, outputs. */
-    fun renderNodeRowIcon(graphics: GuiGraphics, font: Font, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics, font, listX, rowY, rn.inputs, if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs, { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.getDisplayName(), ignoreCase = true)) }, { s, x -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8) })
+    fun renderNodeRowIcon(graphics: GuiGraphics, font: Font, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics, font, listX, rowY, rn.inputs, if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs, { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) }, { s, x -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8) })
 
     /** Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs for generators, which get a ⚡), the matched output first, with a "+n" badge for the rest. */
     fun <T> renderRowIcon(graphics: GuiGraphics, font: Font, listX: Int, rowY: Int, inputs: List<T>, powerFlow: PowerFlow, outputs: List<T>?, matched: (T) -> Boolean, draw: (T, Int) -> Unit): Int {
@@ -119,7 +119,7 @@ object Viewer {
         CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node)
         node.targetTier = CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
         val pureInputs = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null)?.sanitizeLegacyCoreInputs(node, node.inputs) ?: node.inputs
-        node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
+        node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
         CompatGregtechCombustion.ensureCombustionInputs(node)
     }
 
@@ -128,7 +128,7 @@ object Viewer {
         val id = stack?.id ?: return
         val match = if (index < chances.size && !used[index] && id == chances[index]?.id) index else chances.indices.firstOrNull { !used[it] && id == chances[it]?.id } ?: return
         chances[match]?.let {
-            stack.setChance(it.chance)
+            stack.chance = it.chance
             stack.tierChanceBoost = it.tierChanceBoost
         }
         used[match] = true
@@ -158,8 +158,8 @@ object Viewer {
         fun addBoard(stack: CoreModelRecipe.Stack?) {
             val id = stack?.id ?: return
             ids.add(id)
-            names.add(stack.getDisplayName())
-            text.append(' ').append(lower(stack.getDisplayName())).append(idText(id))
+            names.add(stack.displayName)
+            text.append(' ').append(lower(stack.displayName)).append(idText(id))
         }
 
         /** Create recipes run on stress units. */
@@ -191,7 +191,7 @@ object Viewer {
 
         /** Clicking an ingredient in the search preview: put its name in the search box. */
         fun handleHoveredIngredientClick(hoveredIngredient: Any?, searchBox: EditBox?): Boolean {
-            val name = (hoveredIngredient as? CoreModelRecipe.Stack)?.getDisplayName()
+            val name = (hoveredIngredient as? CoreModelRecipe.Stack)?.displayName
             if (searchBox == null || blank(name)) return false
             searchBox.value = ClientSearch.stripFormatting(name).trim()
             searchBox.isFocused = true

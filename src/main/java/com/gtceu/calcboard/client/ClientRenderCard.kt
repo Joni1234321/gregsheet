@@ -39,7 +39,7 @@ object ClientRenderCard {
         val font = Minecraft.getInstance().font
         val x = node.posX.toInt()
         val y = node.posY.toInt()
-        val cardW = node.getCardWidth()
+        val cardW = node.cardWidth
         val height = widget.height
         if (node.isJunction) {
             renderJunction(widget, graphics, font, x, y, mouseX, mouseY)
@@ -498,7 +498,7 @@ object ClientRenderCard {
         graphics.pose().scale(0.75f, 0.75f, 1.0f)
         graphics.drawString(font, mark, 0, 0, tint, false)
         graphics.pose().popPose()
-        tileText(graphics, font, RectBounds(if (iconLeft == Toggle.ON) x else x + markW, iy, t.width - markW, 24), iconLeft, ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.getDisplayName(), Theme.MUTED)
+        tileText(graphics, font, RectBounds(if (iconLeft == Toggle.ON) x else x + markW, iy, t.width - markW, 24), iconLeft, ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.displayName, Theme.MUTED)
         val ax = Math.round(port.anchorX)
         val ay = Math.round(port.anchorY)
         graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS)
@@ -642,7 +642,7 @@ object ClientRenderCard {
             if (slot >= 0) {
                 val steam = ClientGuiFormat.formatRate(widget.getInputRate(slot), node.inputs[slot]) + (CompatPipes.fit(node.inputs[slot], widget.getInputRate(slot))?.tag?.let { " $it" } ?: "")
                 power = if (node.isGenerator) eu else steam
-                powerNote = (if (node.isGenerator) "$steam " else "") + node.inputs[slot].getDisplayName()
+                powerNote = (if (node.isGenerator) "$steam " else "") + node.inputs[slot].displayName
             } else if (node.hasPowerTile()) {
                 power = eu
                 powerNote = text("gui.gtcalcboard.summary.power") + " · " + CoreUtil.Numbers.formatAmps(eut / (node.targetTier ?: Voltage.LV).voltage, null)
@@ -661,7 +661,7 @@ object ClientRenderCard {
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && amount > 1e-9) Theme.INPUT else 0
             val pin = if (isOperational == Toggle.OFF) Theme.PROBLEM else if (wiring == Wiring.UNWIRED) Theme.INPUT else if (stats!!.isBalanced) Theme.POWER else if (stats.recirculating == Toggle.ON) Theme.WIRE_FLUID else if (stats.isInputDeficit) (if (!batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null) Theme.CAUTION else Theme.OUTPUT) else Theme.WIRE_FLUID
-            return PortView(ClientGuiFormat.formatRate(amount, inp), if (tint != 0) tint else Theme.TEXT, inp.getDisplayName(), Theme.MUTED, tint, pin)
+            return PortView(ClientGuiFormat.formatRate(amount, inp), if (tint != 0) tint else Theme.TEXT, inp.displayName, Theme.MUTED, tint, pin)
         }
 
         /** Amber tint: what an unwired output makes that nothing uses. A voided output is purple and says "Voided". */
@@ -670,13 +670,13 @@ object ClientRenderCard {
             val batch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
             val amount = if (batch) out.amount * out.chance else widget.getOutputRate(idx)
             val rate = ClientGuiFormat.formatRate(amount, out)
-            if (node.isPowerOutput(idx)) { return PortView("+" + rate + (if (batch) "" else CompatPipes.fit(out, amount)?.tag?.let { " $it" } ?: ""), Theme.POWER, out.getDisplayName(), Theme.MUTED, 0, 0) }
+            if (node.isPowerOutput(idx)) { return PortView("+" + rate + (if (batch) "" else CompatPipes.fit(out, amount)?.tag?.let { " $it" } ?: ""), Theme.POWER, out.displayName, Theme.MUTED, 0, 0) }
             if (node.portVisibility.isOutputPortVoided(idx)) { return PortView(rate, Theme.VOIDED, text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED, Theme.VOIDED, if (isOperational == Toggle.OFF) Theme.PROBLEM else Theme.VOIDED) }
             val stats = if (graph == null) null else if (batch) graph.getBatchOutputPortStats(node, idx) else graph.getOutputPortStats(node, idx)
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && (batch || amount > 1e-9)) Theme.OUTPUT else 0
             val pin = if (isOperational == Toggle.OFF) Theme.PROBLEM else if (wiring == Wiring.UNWIRED) (if (tint != 0) Theme.OUTPUT else Theme.FAINT) else if (stats!!.isBalanced) Theme.POWER else if (stats.isOutputDeficit) Theme.OUTPUT else Theme.WIRE_FLUID
-            return PortView(rate, if (tint != 0) tint else if (wiring == Wiring.UNWIRED) Theme.FAINT else Theme.TEXT, out.getDisplayName(), Theme.MUTED, tint, pin)
+            return PortView(rate, if (tint != 0) tint else if (wiring == Wiring.UNWIRED) Theme.FAINT else Theme.TEXT, out.displayName, Theme.MUTED, tint, pin)
         }
     }
 }

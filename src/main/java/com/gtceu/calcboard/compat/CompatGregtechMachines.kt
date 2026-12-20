@@ -64,7 +64,7 @@ object CompatGregtechMachines {
             if (graph != null && CompatGregtechTurbines.isTurbine(node)) {
                 for (inIdx in node.inputs.indices) {
                     val stats = graph.getInputPortStats(node, inIdx)
-                    if (stats.wiring == Wiring.WIRED && stats.isNominalDeficit) warn("gui.gtcalcboard.turbine_flow_deficit_warning", node.inputs[inIdx].getDisplayName(), Math.round(stats.percent).toInt())
+                    if (stats.wiring == Wiring.WIRED && stats.isNominalDeficit) warn("gui.gtcalcboard.turbine_flow_deficit_warning", node.inputs[inIdx].displayName, Math.round(stats.percent).toInt())
                 }
             }
             // Hatches and buses the player equipped must offer enough slots for the recipe; a kind is checked only when the player added a hatch of it.
@@ -88,7 +88,7 @@ object CompatGregtechMachines {
                 for (out in node.outputs) {
                     if (!out.isFluid) continue
                     val batchMB = out.amount * node.totalParallel
-                    if (batchMB > maxOutputTankCapacityMB) warn("gui.gtcalcboard.node_warning.tank_capacity_overflow", out.getDisplayName(), Math.round(batchMB).toInt(), maxOutputTankCapacityMB)
+                    if (batchMB > maxOutputTankCapacityMB) warn("gui.gtcalcboard.node_warning.tank_capacity_overflow", out.displayName, Math.round(batchMB).toInt(), maxOutputTankCapacityMB)
                 }
             }
             // A distillation tower: one single-slot output hatch per layer, no more hatches than outputs.
@@ -238,7 +238,7 @@ object CompatGregtechMachines {
                 node.addons.removeIf { it.category === Category.ROTOR }
                 node.rotorEfficiency = 100
                 node.rotorPower = 100
-                CoreModelNodeLogic.HardwareProps.setRotorName(node.properties, null)
+                node.rotorName = CoreModelNode.STANDARD_ROTOR
             }
             if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) node.addons.removeIf { it is CompatGregtechAddons.EnergyHatch && it.kind == CompatGregtechAddons.EnergyHatch.Kind.LASER }
             if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) { CompatStarTech.Threading.setThreadingConfig(node, null) }

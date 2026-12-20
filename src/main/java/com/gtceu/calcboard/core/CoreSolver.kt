@@ -56,7 +56,7 @@ object CoreSolver {
 
         /** "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop". */
         fun text(n: CoreModelNode): String {
-            val item = if (port >= 0) n.inputs[port].getDisplayName() else null
+            val item = if (port >= 0) n.inputs[port].displayName else null
             return when (kind) {
                 Kind.SHORT -> if (item == null) CoreUtil.text("gui.gtcalcboard.reason.slow", percent()) else CoreUtil.text("gui.gtcalcboard.reason.short", percent(), item)
                 Kind.STARVED -> if (item == null) CoreUtil.text("gui.gtcalcboard.reason.stopped") else CoreUtil.text("gui.gtcalcboard.reason.starved", item)

@@ -128,7 +128,7 @@ object CompatGregtechCombustion {
         node.machineIcon = targetMachine
         node.setMultiblock(if (targetTier.ordinal >= EV.ordinal) Build.MULTIBLOCK else Build.SINGLEBLOCK)
         node.setGenerator(PowerFlow.GENERATOR)
-        CoreCatalogParts.Names.resolve(targetMachine, null).let { if (!it.isBlank()) node.setName(it) }
+        CoreCatalogParts.Names.resolve(targetMachine, null).let { if (!it.isBlank()) node.name = it }
         CoreMods.getAdapterForNode(node).onMachineIconChanged(node, oldIcon, targetMachine)
         syncCombustionInputs(node)
         return true

@@ -2,7 +2,6 @@ package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.text
-import java.util.Objects
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.function.Function
@@ -53,9 +52,7 @@ object CoreModelProps {
     enum class Divergence { NONE, POSITIVE_FEEDBACK, RECIRCULATION_LOOP, ANCHOR_CONFLICT, MICRO_YIELD_CLAMP, SAFETY_CLAMP }
 
     /** A typed property: its id (also the NBT key), default value, and how it is written and read. */
-    class Key<T> constructor(id: String, type: Class<T>, val defaultValue: T, serializer: BiConsumer<CompoundTag, T>?, deserializer: Function<CompoundTag, T>?, presenceChecker: Predicate<CompoundTag>? = null) {
-        @JvmField val id: String = Objects.requireNonNull(id, "Property key ID must not be null")
-        val type: Class<T> = Objects.requireNonNull(type, "Property key type must not be null")
+    class Key<T>(@JvmField val id: String, val type: Class<T>, val defaultValue: T, serializer: BiConsumer<CompoundTag, T>?, deserializer: Function<CompoundTag, T>?, presenceChecker: Predicate<CompoundTag>? = null) {
         val serializer: BiConsumer<CompoundTag, T> = serializer ?: BiConsumer { _, _ -> }
         val deserializer: Function<CompoundTag, T> = deserializer ?: Function { defaultValue }
         val presenceChecker: Predicate<CompoundTag> = presenceChecker ?: Predicate { it.contains(id) }
@@ -162,7 +159,7 @@ object CoreModelProps {
     }
 
     /** A label on a machine card; `warning` marks a failed requirement, `onClick` is optional. */
-    data class Badge constructor(val text: String, val textColor: Int, val bgColor: Int, val outlineColor: Int, val tooltipLines: List<Component>, val warning: Toggle = Toggle.OFF, val onClick: Runnable? = null)
+    data class Badge(val text: String, val textColor: Int, val bgColor: Int, val outlineColor: Int, val tooltipLines: List<Component>, val warning: Toggle = Toggle.OFF, val onClick: Runnable? = null)
 
     object Badges {
         const val KEY = "gui.gtcalcboard.node_badge."

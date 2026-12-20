@@ -19,7 +19,6 @@ import net.minecraft.ChatFormatting
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
-import net.minecraft.util.Mth
 import net.minecraft.world.item.Items
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.registries.ForgeRegistries
@@ -67,39 +66,6 @@ object CoreModelNodeLogic {
         fun getPowerConsumingParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).filter { it.powerConstant == Toggle.OFF }.fold(1) { a, b -> a * b.parallelMultiplier }
         fun getPowerConstantParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).filter { it.powerConstant == Toggle.ON && it.parallelMultiplier > 1 }.fold(1) { a, b -> a * b.parallelMultiplier }
         fun hasPowerConstantAddon(addons: List<CoreCatalogAddon>) = addons.any { it.powerConstant == Toggle.ON }
-    }
-
-    /** Typed access to rotor, boiler, fusion and kinetic settings. */
-    object HardwareProps {
-        fun getRpm(properties: CoreModelProps.Store): Int {
-            val cur = properties.getById("kinetic_rpm", 32)
-            return if (cur > 0) cur else 32
-        }
-
-        fun setRpm(node: CoreModelNode, properties: CoreModelProps.Store, rpm: Int) {
-            val v = Mth.clamp(rpm, 1, 256)
-            if (properties.getById("kinetic_rpm", 32) != v) {
-                properties.setById("kinetic_rpm", v)
-                node.markOverclockDirty()
-            }
-        }
-
-        fun getRotorEfficiency(properties: CoreModelProps.Store) = properties.getById("rotor_efficiency", 100)
-        fun setRotorEfficiency(properties: CoreModelProps.Store, rotorEfficiency: Int) { properties.setById("rotor_efficiency", Mth.clamp(rotorEfficiency, 1, 100000)) }
-        fun getRotorPower(properties: CoreModelProps.Store) = properties.getById("rotor_power", 100)
-        fun setRotorPower(properties: CoreModelProps.Store, rotorPower: Int) { properties.setById("rotor_power", Mth.clamp(rotorPower, 1, 1000000)) }
-        fun getRotorName(properties: CoreModelProps.Store) = properties.getById("rotor_name", "Standard (100%)")
-        fun setRotorName(properties: CoreModelProps.Store, rotorName: String?) { properties.setById("rotor_name", rotorName ?: "Standard (100%)") }
-        fun getRecipeTemperature(properties: CoreModelProps.Store) = properties.getById("ebf_temperature", 0)
-        fun setRecipeTemperature(properties: CoreModelProps.Store, recipeTemperature: Int) { properties.setById("ebf_temperature", max(0, recipeTemperature)) }
-        fun getBoilerThrottle(properties: CoreModelProps.Store) = Mth.clamp(properties.getById("boiler_throttle", 100), 25, 100)
-        fun setBoilerThrottle(properties: CoreModelProps.Store, throttle: Int) { properties.setById("boiler_throttle", Mth.clamp(throttle, 25, 100)) }
-        fun getEuToStart(properties: CoreModelProps.Store) = properties.getById("fusion_start_eu", 0L)
-
-        fun setEuToStart(node: CoreModelNode, properties: CoreModelProps.Store, euToStart: Long) {
-            properties.setById("fusion_start_eu", max(0L, euToStart))
-            node.targetTier = CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, node.targetTier)
-        }
     }
 
     /** Brings addons, voltage tier and parallels back in line after the machine or recipe changes. */
@@ -166,7 +132,7 @@ object CoreModelNodeLogic {
                 if (addon.category == CoreCatalogAddon.Category.ROTOR) {
                     node.rotorEfficiency = 100
                     node.rotorPower = 100
-                    HardwareProps.setRotorName(node.properties, null)
+                    node.rotorName = CoreModelNode.STANDARD_ROTOR
                 }
             }
         }
@@ -207,7 +173,7 @@ object CoreModelNodeLogic {
             node.outputs.clear()
             node.inputs.add(stack.copy())
             node.outputs.add(stack.copy())
-            if (node.naming == Naming.AUTO) node.setName(stack.getDisplayName())
+            if (node.naming == Naming.AUTO) node.name = stack.displayName
             if (stack.amount > 0.0) node.targetBatchAmount = stack.amount
             // Spec copies the stacks itself.
             node.setBaseSpecOnly(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, 0.0, 0.0, listOf(stack), listOf(stack)))
@@ -216,7 +182,7 @@ object CoreModelNodeLogic {
         fun unbindJunctionIngredient(node: CoreModelNode) {
             node.inputs.clear()
             node.outputs.clear()
-            if (node.naming == Naming.AUTO) node.setName("Junction")
+            if (node.naming == Naming.AUTO) node.name = "Junction"
             node.setBaseSpecOnly(null)
         }
 
@@ -403,9 +369,6 @@ object CoreModelNodeLogic {
         }
 
         fun clearVoidedOutputPorts() { voidedOutputIndices.clear() }
-        fun getVoidedOutputIndices(): Set<Int> = Collections.unmodifiableSet(voidedOutputIndices)
-        fun getHiddenInputIndices(): Set<Int> = Collections.unmodifiableSet(hiddenInputIndices)
-        fun getHiddenOutputIndices(): Set<Int> = Collections.unmodifiableSet(hiddenOutputIndices)
         val totalHiddenCount: Int get() = hiddenInputIndices.size + hiddenOutputIndices.size
         fun getVisibleInputIndices(totalInputs: Int) = visible(hiddenInputIndices, totalInputs)
         fun getVisibleOutputIndices(totalOutputs: Int) = visible(hiddenOutputIndices, totalOutputs)
@@ -632,43 +595,6 @@ object CoreModelNodeLogic {
             if (component == null) return null
             val str = ChatFormatting.stripFormatting(component.string)?.trim() ?: return null
             return if (str.isEmpty() || str.startsWith("item.") || str.startsWith("block.")) null else str
-        }
-    }
-
-    /** Compound (multi-layer) recipe data in a node's properties. */
-    object Compound {
-        fun isCompoundNode(properties: CoreModelProps.Store) = properties.get(CoreModelProps.COMPOUND_GROUP_ID).isNotEmpty()
-        fun isCompoundMaster(properties: CoreModelProps.Store) = isCompoundNode(properties) && getCompoundLayerIndex(properties) == 0
-        fun getCompoundGroupId(properties: CoreModelProps.Store): String = properties.get(CoreModelProps.COMPOUND_GROUP_ID)
-        fun getCompoundLayerIndex(properties: CoreModelProps.Store): Int = properties.get(CoreModelProps.COMPOUND_LAYER_INDEX)
-        fun getCompoundTotalLayers(properties: CoreModelProps.Store): Int = properties.get(CoreModelProps.COMPOUND_TOTAL_LAYERS)
-        fun getCompoundMasterNodeId(properties: CoreModelProps.Store): String = properties.get(CoreModelProps.COMPOUND_MASTER_NODE_ID)
-
-        fun setCompoundMetadata(properties: CoreModelProps.Store, groupId: String?, layerIndex: Int, totalLayers: Int, masterId: String?) {
-            if (groupId.isNullOrEmpty()) {
-                properties.remove(CoreModelProps.COMPOUND_GROUP_ID)
-                properties.remove(CoreModelProps.COMPOUND_LAYER_INDEX)
-                properties.remove(CoreModelProps.COMPOUND_TOTAL_LAYERS)
-                properties.remove(CoreModelProps.COMPOUND_MASTER_NODE_ID)
-            } else {
-                properties.set(CoreModelProps.COMPOUND_GROUP_ID, groupId)
-                properties.set(CoreModelProps.COMPOUND_LAYER_INDEX, max(0, layerIndex))
-                properties.set(CoreModelProps.COMPOUND_TOTAL_LAYERS, max(1, totalLayers))
-                properties.set(CoreModelProps.COMPOUND_MASTER_NODE_ID, masterId)
-            }
-        }
-    }
-
-    /** Neutron reflector tier needed and installed. */
-    object Reflector {
-        const val REQUIRED_REFLECTOR_TIER_KEY = "required_reflector_tier"
-        fun getRequiredReflectorTier(properties: CoreModelProps.Store) = properties.getById(REQUIRED_REFLECTOR_TIER_KEY, 0)
-        fun setRequiredReflectorTier(properties: CoreModelProps.Store, tier: Int) { properties.setById(REQUIRED_REFLECTOR_TIER_KEY, max(0, tier)) }
-        fun getInstalledReflectorTier(addons: List<CoreCatalogAddon>) = addons.firstOrNull { it.category == CoreCatalogAddon.Category.REFLECTOR }?.reflectorTier ?: 0
-
-        fun hasValidReflector(properties: CoreModelProps.Store, addons: List<CoreCatalogAddon>): Boolean {
-            val required = getRequiredReflectorTier(properties)
-            return required <= 0 || getInstalledReflectorTier(addons) >= required
         }
     }
 }

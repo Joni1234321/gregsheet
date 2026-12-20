@@ -31,7 +31,7 @@ object CoreModelTypes {
         val displayName: String get() = text(translationKey)
         fun next() = nextOf(this)
         /** Auto uses the game's own GUI scale, so the board is the same size as the rest of Minecraft. */
-        fun resolveEffectiveScale(gameGuiScale: Int, windowPhysW: Int = 1920, windowPhysH: Int = 1080) = if (scaleFactor > 0) scaleFactor else max(1, gameGuiScale)
+        fun resolveEffectiveScale(gameGuiScale: Int) = if (scaleFactor > 0) scaleFactor else max(1, gameGuiScale)
     }
 
     /** What drives a recipe. */
@@ -186,7 +186,7 @@ object CoreModelTypes {
         }
 
         @JvmRecord data class OverclockResult(val durationTicks: Double, val eut: Double, val batchesPerTick: Double, val overclocks: Int) {
-            @get:JvmName("getCyclesPerSecond") val cyclesPerSecond: Double get() = if (durationTicks <= 0.0) TICKS_PER_SECOND * batchesPerTick else (TICKS_PER_SECOND / durationTicks) * batchesPerTick
+            val cyclesPerSecond: Double get() = if (durationTicks <= 0.0) TICKS_PER_SECOND * batchesPerTick else (TICKS_PER_SECOND / durationTicks) * batchesPerTick
         }
     }
 
@@ -308,7 +308,6 @@ object CoreModelTypes {
         const val STEAM_MODE = "gtceu:steam_mode"
         /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
         data class Projected(val stack: CoreModelRecipe.Stack, val role: Role, val coreIndex: Int, val sourceAddonId: String?) {
-            init { Objects.requireNonNull(stack, "stack cannot be null") }
             val isCore: Boolean get() = role == Role.CORE_RECIPE
             val isAuxiliary: Boolean get() = role != Role.CORE_RECIPE
 
@@ -318,13 +317,12 @@ object CoreModelTypes {
             }
         }
 
-        /** Where a junction exports to on another page, with a priority (0-99) and an optional flow cap. A plain class, not a record, so the constructor can clamp; it keeps the record's accessors and equality. */
+        /** Where a junction exports to on another page, with a priority (0-99) and an optional flow cap; the constructor clamps both. */
         class CrossPageTarget(targetPageId: String?, priority: Int, fixedLimit: Double) {
-            @get:JvmName("targetPageId") val targetPageId: String = if (targetPageId.isNullOrBlank()) throw IllegalArgumentException("targetPageId cannot be blank") else targetPageId
-            @get:JvmName("priority") val priority = priority.coerceIn(0, 99)
-            @get:JvmName("fixedLimit") val fixedLimit = if (fixedLimit.isFinite()) max(0.0, fixedLimit) else 0.0
+            val targetPageId: String = if (targetPageId.isNullOrBlank()) throw IllegalArgumentException("targetPageId cannot be blank") else targetPageId
+            val priority = priority.coerceIn(0, 99)
+            val fixedLimit = if (fixedLimit.isFinite()) max(0.0, fixedLimit) else 0.0
             fun hasFixedLimit() = fixedLimit > EPS
-            fun hasLimit() = hasFixedLimit()
             override fun equals(other: Any?) = other is CrossPageTarget && targetPageId == other.targetPageId && priority == other.priority && fixedLimit.compareTo(other.fixedLimit) == 0
             override fun hashCode() = Objects.hash(targetPageId, priority, fixedLimit)
         }
@@ -346,13 +344,13 @@ object CoreModelTypes {
             }
 
             /** Fired when machine hardware addons (hatches, coils, rotors, augments) are crawled and cached. */
-            class AddonsReady constructor(val addonCount: Int = 0) : CatalogLifecycle() {
+            class AddonsReady(val addonCount: Int = 0) : CatalogLifecycle() {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
             }
 
             /** Fired when GTCEu 3D multiblock structures and EMI fallback blueprints are fully indexed. */
-            class MultiblocksReady constructor(val structureCount: Int = 0) : CatalogLifecycle() {
+            class MultiblocksReady(val structureCount: Int = 0) : CatalogLifecycle() {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
             }
@@ -365,37 +363,37 @@ object CoreModelTypes {
             override fun getListenerList() = LISTENER_LIST
 
             /** Fired before flow graph solving starts (Balance, bottleneck solving). */
-            class PreSolve constructor(graph: CoreModelGraph? = null) : Graph(graph) {
+            class PreSolve(graph: CoreModelGraph? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired after flow graph solving completes. */
-            class PostSolve constructor(graph: CoreModelGraph? = null) : Graph(graph) {
+            class PostSolve(graph: CoreModelGraph? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired when a connection wire is created between two nodes. */
-            class WireConnected constructor(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null, val shiftDown: Toggle = Toggle.OFF) : Graph(graph) {
+            class WireConnected(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null, val shiftDown: Toggle = Toggle.OFF) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired when a connection wire is cut or removed. */
-            class WireDisconnected constructor(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null) : Graph(graph) {
+            class WireDisconnected(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired when a wire is split by inserting a junction. */
-            class JunctionInserted constructor(graph: CoreModelGraph? = null, val originalEdge: CoreModelGraph.ConnectionEdge? = null, val junction: CoreModelNode? = null) : Graph(graph) {
+            class JunctionInserted(graph: CoreModelGraph? = null, val originalEdge: CoreModelGraph.ConnectionEdge? = null, val junction: CoreModelNode? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
 
             /** Fired when a junction node's external supply mode, drain, or buffer configuration is modified. */
-            class JunctionConfigured constructor(graph: CoreModelGraph? = null, val junction: CoreModelNode? = null, val mode: Supply? = null) : Graph(graph) {
+            class JunctionConfigured(graph: CoreModelGraph? = null, val junction: CoreModelNode? = null, val mode: Supply? = null) : Graph(graph) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
             }
@@ -426,23 +424,23 @@ object CoreModelTypes {
         }
 
         /** Base Forge event for lifecycle hooks and calculation events of CoreModelNode instances. */
-        abstract class Node constructor(val node: CoreModelNode? = null) : Event() {
+        abstract class Node(val node: CoreModelNode? = null) : Event() {
             override fun getListenerList() = LISTENER_LIST
 
             /** Fired when a CoreModelNode is created or initialized from EMI/Search. */
-            class Created constructor(node: CoreModelNode? = null) : Node(node) {
+            class Created(node: CoreModelNode? = null) : Node(node) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
             }
 
             /** Fired before overclocking, duration, and energy calculations are computed. */
-            class PreCalculation constructor(node: CoreModelNode? = null) : Node(node) {
+            class PreCalculation(node: CoreModelNode? = null) : Node(node) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
             }
 
             /** Fired after effective input/output rates are calculated. Listeners can read and modify the effective rate mappings. */
-            class PostCalculation constructor(node: CoreModelNode? = null, val inputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap(), val outputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap()) : Node(node) {
+            class PostCalculation(node: CoreModelNode? = null, val inputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap(), val outputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap()) : Node(node) {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
             }
@@ -484,8 +482,7 @@ object CoreModelTypes {
         }
 
         /** One category's defaults: machine, multiblock, tier, parallel, overclock, steam mode, addons and extra properties. */
-        class Preset(categoryId: ResourceLocation) {
-            val categoryId: ResourceLocation = Objects.requireNonNull(categoryId, "categoryId cannot be null")
+        class Preset(val categoryId: ResourceLocation) {
             var machineIcon: ResourceLocation? = null
             var build = Build.SINGLEBLOCK
             var targetTier = Voltage.ULV

@@ -164,7 +164,7 @@ object ClientRenderTooltips {
             val tip = Tip().line(fromNode.machineDisplayName + " → " + toNode.machineDisplayName)
             // The junction's ingredient, else the wire's output slot, else its input slot.
             val stack = (if (fromNode.isJunction) fromNode.junctionIngredient else null) ?: fromNode.outputs.getOrNull(edge.outputIndex) ?: toNode.inputs.getOrNull(edge.inputIndex)
-            if (stack != null) { tip.line(stack.getDisplayName()) }
+            if (stack != null) { tip.line(stack.displayName) }
             val flow = CoreSolver.edgeFlow(graph, edge)
             val demand = if (!toNode.isVoidSink) CoreSolver.demand(graph, toNode, edge.inputIndex) else 0.0
             val flowLabel = text("gui.gtcalcboard.tooltip.allocated_flow")
@@ -224,7 +224,7 @@ object ClientRenderTooltips {
                 kind = text(if (side == Side.INPUT) "gui.gtcalcboard.port.auxiliary_input" else "gui.gtcalcboard.port.auxiliary_output")
                 if (proj != null && !blank(proj.sourceAddonId)) { kind += " - " + proj.sourceAddonId }
             }
-            val tip = Tip().line(stack.getDisplayName()).line(if (side == Side.INPUT) Theme.INPUT else Theme.OUTPUT, kind)
+            val tip = Tip().line(stack.displayName).line(if (side == Side.INPUT) Theme.INPUT else Theme.OUTPUT, kind)
             if (side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(idx)) { tip.line(Theme.VOIDED, text("gui.gtcalcboard.tooltip.voided_port")) }
             tip.value(text(if (side == Side.INPUT) "gui.gtcalcboard.tooltip.demand" else "gui.gtcalcboard.tooltip.production"), rates.of(stats.requiredOrProducedRate))
             if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx) }
@@ -363,7 +363,7 @@ object ClientRenderTooltips {
             val portIdx = markerHandler.quickAddWirePortIdx
             val side = markerHandler.quickAddWireSide
             val stack = markerHandler.quickAddWireStack
-            val stackName = stack?.getDisplayName() ?: "Ingredient"
+            val stackName = stack?.displayName ?: "Ingredient"
             val stats = if (srcNode != null) (if (side == Side.INPUT) screen.graph.getInputPortStats(srcNode, portIdx) else screen.graph.getOutputPortStats(srcNode, portIdx)) else null
             val missing = if (stats != null) Math.max(0.0, stats.requiredOrProducedRate - stats.connectedRate) else 0.0
             val twoButtons = missing > EPS
@@ -392,8 +392,8 @@ object ClientRenderTooltips {
             }
             val hasSupply = hasIncoming || rNode.isExternalSupply || rNode.isInfiniteSupply
             val isInputSource = if (!hasSupply && !rNode.isVoidSink && !rNode.isFixedDrain && downstreamDemand > EPS) Toggle.ON else Toggle.OFF
-            val tip = Tip().line(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else rStack.getDisplayName())
-            if (rNode.naming == Naming.CUSTOM) { tip.line(rStack.getDisplayName()) }
+            val tip = Tip().line(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else rStack.displayName)
+            if (rNode.naming == Naming.CUSTOM) { tip.line(rStack.displayName) }
             if (rNode.hasTargetBatch()) { tip.line(text(if (isInputSource == Toggle.ON) "gui.gtcalcboard.dt.tooltip.title" else "gui.gtcalcboard.eta.tooltip.title")) }
             else if (rNode.naming == Naming.AUTO) { tip.line(text("gui.gtcalcboard.tooltip.reroute_junction")) }
             if (rNode.isJunctionBuffer) {

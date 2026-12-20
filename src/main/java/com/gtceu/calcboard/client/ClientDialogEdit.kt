@@ -115,7 +115,7 @@ object ClientDialogEdit {
         fun commitSave() {
             val newTitle = titleInput.value.trim().ifEmpty { initialTitle }
             if (initialTitle != newTitle || initialColor != selectedColor) {
-                targetBox.setTitle(newTitle)
+                targetBox.title = newTitle
                 targetBox.color = selectedColor
                 parent.recordCommand(CoreHistory.ModifyBox(targetBox.id, initialTitle, newTitle, initialColor, selectedColor))
                 parent.markSummaryDirty()
@@ -203,8 +203,8 @@ object ClientDialogEdit {
             val newTitle = titleInput.value.trim().ifEmpty { initialTitle }
             val newContent = contentInput.value
             if (initialTitle != newTitle || initialContent != newContent || initialColor != selectedColor) {
-                targetNote.setTitle(newTitle)
-                targetNote.setContent(newContent)
+                targetNote.title = newTitle
+                targetNote.content = newContent
                 targetNote.color = selectedColor
                 parent.recordCommand(CoreHistory.ModifyNote(targetNote.id, initialTitle, newTitle, initialContent, newContent, initialColor, selectedColor))
                 parent.markSummaryDirty()
@@ -310,7 +310,7 @@ object ClientDialogEdit {
                     break
                 }
                 ClientRender.Ingredients.render(k.g, out.key, ix, rowY + 1)
-                if (k.hover(ix, rowY + 1, 16, 16)) { k.tooltip = listOf(line(Theme.TEXT, out.key.getDisplayName()), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.value, out.key))) }
+                if (k.hover(ix, rowY + 1, 16, 16)) { k.tooltip = listOf(line(Theme.TEXT, out.key.displayName), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.value, out.key))) }
                 ix += 18
             }
         }
@@ -399,7 +399,7 @@ object ClientDialogEdit {
             k.frame(x, y, w, h, text("gui.gtcalcboard.editor.target_rate_title"))
             val stack = targetNode.outputs[outputIndex]
             ClientRender.Ingredients.render(k.g, stack, x + 16, y + 26)
-            k.text(stack.getDisplayName(), x + 38, y + 30, Theme.TEXT)
+            k.text(stack.displayName, x + 38, y + 30, Theme.TEXT)
             k.text(text("gui.gtcalcboard.editor.target_rate_single", ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack)), x + 16, y + 48, Theme.MUTED)
             k.text(text("gui.gtcalcboard.editor.target_rate_current", fmt("%.4f", targetNode.machineCount)), x + 16, y + 60, Theme.MUTED)
             field(rateEditBox, k, x + 16, y + 80, w - 32)
