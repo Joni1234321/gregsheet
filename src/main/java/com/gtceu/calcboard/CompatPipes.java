@@ -3,7 +3,7 @@ import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.*;
 /**
  * Which pipe a wire needs for its flow, in the mod picked under Board Settings > Pipes: GregTech pipes (sizes and materials read from the game),
  * Pipez upgrades or AE2 acceleration cards. The numbers were read from the mods in Monifactory; Pipez uses the pack's own config.
@@ -48,7 +48,7 @@ public final class CompatPipes {
         loadGregtech();
         boolean fluid = stack.isFluid();
         var usable = new ArrayList<Material>();
-        Object gtFluid = fluid ? ForgeRegistries.FLUIDS.getValue(stack.id) : null;
+        Object gtFluid = fluid ? fluid(stack.id) : null;
         Object state = Reflect.call(gtFluid, "getState");
         boolean gas = state != null ? !"LIQUID".equals(state.toString()) : gtFluid instanceof net.minecraft.world.level.material.Fluid f && f.getFluidType().isLighterThanAir();
         int temp = gtFluid instanceof net.minecraft.world.level.material.Fluid f ? f.getFluidType().getTemperature() : 300;
@@ -100,5 +100,5 @@ public final class CompatPipes {
         itemPipes = items;
     }
 
-    private static String tr(String key, Object... args) { return Component.translatable("gui.gtcalcboard.pipes." + key, args).getString(); }
+    private static String tr(String key, Object... args) { return text("gui.gtcalcboard.pipes." + key, args); }
 }

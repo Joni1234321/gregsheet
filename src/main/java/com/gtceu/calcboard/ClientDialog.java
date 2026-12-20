@@ -9,9 +9,9 @@ import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Manages modal dialogs, their lifecycles, rendering order, and input event routing for ClientGuiScreen. */
 public class ClientDialog {
     private final ClientGuiScreen screen;
@@ -267,9 +267,7 @@ public class ClientDialog {
     private static final int OFF_SCREEN = -10_000;
     /** True if the point is inside the box, edges included. */
     static boolean inside(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
-    static void clickSound(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch)); }
-    /** The translated text of a full lang key. */
-    static String text(String key, Object... args) { return Component.translatable(key, args).getString(); }
+    static String tr(String key, Object... args) { return text("gui.gtcalcboard." + key, args); }
     /** A tooltip line in a Theme colour. */
     static Component line(String s, int color) { return Component.literal(s).withStyle(style -> style.withColor(color & 0xFFFFFF)); }
     /** A tooltip line like "Amount: 12": a grey label and a coloured value. */
@@ -515,11 +513,11 @@ public class ClientDialog {
         private int max() { return Math.max(0, rows * rowH - h); }
         private int thumbH() { return Math.max(14, h * h / (rows * rowH)); }
         private int thumbY() { return y + (h - thumbH()) * offset / max(); }
-        private void moveTo(int offset) { this.offset = Math.max(0, Math.min(max(), offset)); }
+        private void moveTo(int offset) { this.offset = clamp(offset, 0, max()); }
         private boolean overBar(double mx, double my) { return max() > 0 && inside(mx, my, x + w - BAR_W, y, BAR_W, h); }
         void toTop() { offset = 0; }
         /** Scrolls just far enough to show that row. */
-        void show(int row) { moveTo(Math.max((row + 1) * rowH - h, Math.min(offset, row * rowH))); }
+        void show(int row) { moveTo(clamp(row * rowH, (row + 1) * rowH - h, offset)); }
     }
 
     /**
@@ -672,7 +670,7 @@ public class ClientDialog {
             Font font = Minecraft.getInstance().font;
             w = 100;
             for (Item it : items) w = Math.max(w, font.width(it.label()) + 16);
-            x = Math.max(left, Math.min((int) mouseX, right - w));
+            x = clamp(right - w, left, (int) mouseX);
             y = Math.min((int) mouseY, bottom - height());
             open = items.isEmpty() ? Toggle.OFF : Toggle.ON;
         }

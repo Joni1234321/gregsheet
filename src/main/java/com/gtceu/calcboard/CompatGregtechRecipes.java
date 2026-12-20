@@ -14,9 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.registries.ForgeRegistries;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CompatGregtechRecipes {
     private CompatGregtechRecipes() {}
 
@@ -45,7 +43,7 @@ public final class CompatGregtechRecipes {
         };
 
         public static boolean isGTCategoryNamespace(String namespace) {
-            String ns = namespace.toLowerCase(Locale.ROOT);
+            String ns = lower(namespace);
             return ns.equals("gtceu") || ns.equals("start_core") || ns.equals("gtceu_start") || ns.equals("start") || ns.equals("star_technology");
         }
 
@@ -187,7 +185,7 @@ public final class CompatGregtechRecipes {
                 if (dataObj != null && dataObj != unwrapped) mapObj = findMapOnObject(dataObj, fieldName);
             }
             if (mapObj instanceof Map<?, ?> map) {
-                Side side = fieldName.toLowerCase(Locale.ROOT).contains("input") ? Side.INPUT : Side.OUTPUT;
+                Side side = lower(fieldName).contains("input") ? Side.INPUT : Side.OUTPUT;
                 for (Object contentList : map.values()) {
                     if (!(contentList instanceof List<?> list)) continue;
                     for (Object contentObj : list) {
@@ -223,7 +221,7 @@ public final class CompatGregtechRecipes {
             Object inner = or(res, contentObj);
             // GregTech's Content gives the chance and its per-tier boost out of maxChance (usually 10000).
             double maxChance = Math.max(1.0, readNumber(contentObj, "maxChance", 10000.0, "maxChance", "getMaxChance"));
-            double chance = Math.max(0.0, Math.min(1.0, readNumber(contentObj, "chance", maxChance, "chance", "getChance") / maxChance));
+            double chance = clamp(readNumber(contentObj, "chance", maxChance, "chance", "getChance") / maxChance, 0.0, 1.0);
             double tierChanceBoost = readNumber(contentObj, "tierChanceBoost", 0.0, "tierChanceBoost", "getTierChanceBoost", "tierBoost") / maxChance;
             CoreModelRecipe.Stack is = convertToIngredientStack(inner, chance);
             if (is != null && Math.abs(tierChanceBoost) > 0.00001) is.tierChanceBoost = tierChanceBoost;
@@ -241,19 +239,19 @@ public final class CompatGregtechRecipes {
         private static CoreModelRecipe.Stack convertToIngredientStack(Object inner, double chance) {
             if (inner instanceof ItemStack stack) {
                 if (stack.isEmpty()) return null;
-                return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getHoverName().getString(), stack.getCount(), (float) chance);
+                return CoreModelRecipe.Stack.item(keyOf(stack.getItem()), stack.getHoverName().getString(), stack.getCount(), (float) chance);
             }
             if (inner instanceof FluidStack fStack) {
                 if (fStack.isEmpty()) return null;
-                return CoreModelRecipe.Stack.fluid(ForgeRegistries.FLUIDS.getKey(fStack.getFluid()), fStack.getDisplayName().getString(), fStack.getAmount(), (float) chance);
+                return CoreModelRecipe.Stack.fluid(keyOf(fStack.getFluid()), fStack.getDisplayName().getString(), fStack.getAmount(), (float) chance);
             }
             if (inner instanceof net.minecraft.world.item.crafting.Ingredient ing) {
                 ItemStack[] items = ing.getItems();
                 if (items == null || items.length == 0 || items[0].isEmpty()) return null;
                 ItemStack first = items[0];
                 long amount = Reflect.call(inner, "getAmount") instanceof Number n ? n.longValue() : 1;
-                CoreModelRecipe.Stack is = CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(first.getItem()), first.getHoverName().getString(), amount, (float) chance);
-                for (int i = 1; i < items.length; i++) { if (items[i] != null && !items[i].isEmpty()) addAlternative(is, ForgeRegistries.ITEMS.getKey(items[i].getItem())); }
+                CoreModelRecipe.Stack is = CoreModelRecipe.Stack.item(keyOf(first.getItem()), first.getHoverName().getString(), amount, (float) chance);
+                for (int i = 1; i < items.length; i++) { if (items[i] != null && !items[i].isEmpty()) addAlternative(is, keyOf(items[i].getItem())); }
                 return is;
             }
             if (inner.getClass().getName().contains("FluidIngredient")) {
@@ -272,12 +270,12 @@ public final class CompatGregtechRecipes {
 
         private static CoreModelRecipe.Stack convertFluidStackArray(FluidStack[] fArray, double chance) {
             FluidStack first = fArray[0];
-            ResourceLocation id = ForgeRegistries.FLUIDS.getKey(first.getFluid());
+            ResourceLocation id = keyOf(first.getFluid());
             String name = "";
             try { name = first.getDisplayName().getString(); } catch (Throwable ignored) {}
             if (name.isEmpty() && id != null) name = formatFallbackName(id);
             CoreModelRecipe.Stack is = CoreModelRecipe.Stack.fluid(id, name, first.getAmount(), (float) chance);
-            for (int i = 1; i < fArray.length; i++) { if (fArray[i] != null && !fArray[i].isEmpty()) addAlternative(is, ForgeRegistries.FLUIDS.getKey(fArray[i].getFluid())); }
+            for (int i = 1; i < fArray.length; i++) { if (fArray[i] != null && !fArray[i].isEmpty()) addAlternative(is, keyOf(fArray[i].getFluid())); }
             return is;
         }
 
@@ -294,7 +292,7 @@ public final class CompatGregtechRecipes {
             return is;
         }
 
-        private static ResourceLocation descriptorFluidId(Object descriptor) { return Reflect.call(descriptor, "getFluid") instanceof Fluid fluid ? ForgeRegistries.FLUIDS.getKey(fluid) : null; }
+        private static ResourceLocation descriptorFluidId(Object descriptor) { return Reflect.call(descriptor, "getFluid") instanceof Fluid fluid ? keyOf(fluid) : null; }
 
         private static String formatFallbackName(ResourceLocation id) {
             String path = id.getPath();
@@ -531,8 +529,8 @@ public final class CompatGregtechRecipes {
         private static double energyEntryAmount(Map.Entry<?, ?> entry) {
             Object key = entry.getKey();
             if (key == null) return 0.0;
-            String keyStr = key.toString().toLowerCase(Locale.ROOT);
-            String keyCls = key.getClass().getName().toLowerCase(Locale.ROOT);
+            String keyStr = lower(key.toString());
+            String keyCls = lower(key.getClass().getName());
             if (!has(keyStr, "eu", "energy") && !has(keyCls, "eu", "energy")) return 0.0;
             if (!(entry.getValue() instanceof List<?> list)) return 0.0;
             double total = 0.0;

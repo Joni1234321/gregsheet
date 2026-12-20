@@ -5,13 +5,10 @@ import java.util.concurrent.*;
 import java.util.stream.Collectors;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
-import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** A machine addon: coil, hatch, rotor, augment, trait or custom multiplier. The compat files subclass it per mod. */
 public class CoreCatalogAddon {
     public final String id;
@@ -81,9 +78,9 @@ public class CoreCatalogAddon {
     }
 
     private String translatedName() {
-        if (name == null || name.isEmpty() || name.contains("%s")) return null;
+        if (blank(name) || name.contains("%s")) return null;
         if (name.contains(".")) {
-            String trans = Component.translatable(name).getString();
+            String trans = text(name);
             if (!trans.contains("%s")) return trans;
         }
         return name;
@@ -91,16 +88,16 @@ public class CoreCatalogAddon {
 
     /** The sample stack's name, with "Nx " in front for stacks of more than one. */
     private String nameFromStack() {
-        if (itemStackSample == null || itemStackSample.isEmpty()) return null;
+        if (blank(itemStackSample)) return null;
         String stackName = itemStackSample.getHoverName().getString();
-        if (stackName == null || stackName.isEmpty() || stackName.contains("%s")) return null;
+        if (blank(stackName) || stackName.contains("%s")) return null;
         int count = itemStackSample.getCount();
         return count > 1 && !stackName.startsWith(count + "x") && !stackName.startsWith(count + " ") ? count + "x " + stackName : stackName;
     }
 
     private String nameFromItemIcon() {
         if (itemIcon == null) return null;
-        var item = ForgeRegistries.ITEMS.getValue(itemIcon);
+        var item = item(itemIcon);
         if (item != null && item != Items.AIR) {
             String itemDesc = item.getDescription().getString();
             if (!itemDesc.contains("%s")) return itemDesc;
@@ -116,13 +113,13 @@ public class CoreCatalogAddon {
     /** The given description (translated if it is a lang key), else the item tooltip. */
     private String resolveDescription() {
         if (!description.trim().isEmpty()) {
-            if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) { return Component.translatable(description).getString(); }
+            if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) { return text(description); }
             return description;
         }
         String fromStack = tooltipDescription(itemStackSample);
         if (fromStack != null) return fromStack;
         if (itemIcon == null || category == Category.ROTOR) return "";
-        var item = ForgeRegistries.ITEMS.getValue(itemIcon);
+        var item = item(itemIcon);
         if (item != null && item != Items.AIR) {
             String desc = tooltipDescription(new ItemStack(item));
             return or(desc, "");
@@ -132,7 +129,7 @@ public class CoreCatalogAddon {
 
     /** The tooltip lines under the name, joined with " | ". */
     private static String tooltipDescription(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
+        if (blank(stack)) return null;
         try {
             var lines = stack.getTooltipLines(null, TooltipFlag.Default.NORMAL);
             if (lines == null || lines.size() <= 1) return null;
@@ -144,9 +141,9 @@ public class CoreCatalogAddon {
     public ItemStack getItemStackSample() { return itemStackSample; }
 
     public ItemStack getRenderItemStack() {
-        if (itemStackSample != null && !itemStackSample.isEmpty()) return itemStackSample;
+        if (!blank(itemStackSample)) return itemStackSample;
         if (itemIcon != null) {
-            Item item = ForgeRegistries.ITEMS.getValue(itemIcon);
+            Item item = item(itemIcon);
             if (item != null && item != Items.AIR) {
                 itemStackSample = new ItemStack(item);
                 return itemStackSample;
@@ -200,7 +197,7 @@ public class CoreCatalogAddon {
     public CompoundTag serializeNBT() {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
-        if (name != null && !name.isEmpty()) tag.putString("name", name);
+        if (!blank(name)) tag.putString("name", name);
         if (!getModId().isEmpty()) tag.putString("modId", getModId());
         if (category != Category.CUSTOM) tag.putString("category", category.id);
         if (!description.isEmpty()) tag.putString("description", description);
@@ -221,8 +218,8 @@ public class CoreCatalogAddon {
         putNonZero(tag, "rotorPower", rotorPower);
         if (rotorMaxEUt != 0.0) tag.putDouble("rotorMaxEUt", rotorMaxEUt);
         putNonZero(tag, "reflectorTier", reflectorTier);
-        if (discoverySource != null && !discoverySource.isEmpty()) tag.putString("discoverySource", discoverySource);
-        if (itemStackSample != null && !itemStackSample.isEmpty()) tag.put("itemStackSample", itemStackSample.serializeNBT());
+        if (!blank(discoverySource)) tag.putString("discoverySource", discoverySource);
+        if (!blank(itemStackSample)) tag.put("itemStackSample", itemStackSample.serializeNBT());
         return tag;
     }
 
@@ -302,12 +299,12 @@ public class CoreCatalogAddon {
         }
 
         public static synchronized Category register(String id, String englishName, String translatableKey, int priority) {
-            Category cat = new Category(id.toLowerCase(Locale.ROOT), englishName, translatableKey, priority);
+            Category cat = new Category(lower(id), englishName, translatableKey, priority);
             REGISTRY.put(cat.id, cat);
             return cat;
         }
 
-        public static Category get(String id) { return REGISTRY.getOrDefault(id.toLowerCase(Locale.ROOT), CUSTOM); }
+        public static Category get(String id) { return REGISTRY.getOrDefault(lower(id), CUSTOM); }
 
         public static Collection<Category> values() {
             var list = new ArrayList<Category>(REGISTRY.values());
@@ -387,7 +384,7 @@ public class CoreCatalogAddon {
         public synchronized void ensureFastLoaded() {
             if (isFastLoaded == Toggle.ON && isDirty == Toggle.OFF) return;
             String currentLang = currentLanguage();
-            if (currentLang != null && !currentLang.isEmpty()) lastLanguageCode = currentLang;
+            if (!blank(currentLang)) lastLanguageCode = currentLang;
             var fastList = CoreCatalog.Crawler.crawlFastRegistries();
             synchronized (allAddons) {
                 replaceAll(fastList);
@@ -446,7 +443,7 @@ public class CoreCatalogAddon {
 
         public List<CoreCatalogAddon> getAllAddons() {
             String currentLang = currentLanguage();
-            if (currentLang != null && !currentLang.isEmpty() && !currentLang.equals(lastLanguageCode)) {
+            if (!blank(currentLang) && !currentLang.equals(lastLanguageCode)) {
                 if (!lastLanguageCode.isEmpty()) isDirty = Toggle.ON;
                 lastLanguageCode = currentLang;
             }

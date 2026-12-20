@@ -10,13 +10,12 @@ import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
+import static com.gtceu.calcboard.CoreUtil.blank;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** The calculator screen: holds the board, pop-ups and actions. */
 public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public static double lastPanX = 0, lastPanY = 0;
@@ -272,7 +271,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (summaryDirty == Toggle.ON || cachedSummary == null) {
             getGraph().cleanupInvalidConnections();
             var pages = CoreStorage.getInstance().pageManager.getPages();
-            if (pages != null && !pages.isEmpty()) { CoreSolverWorkspace.coordinate(pages); }
+            if (!blank(pages)) { CoreSolverWorkspace.coordinate(pages); }
             cachedSummary = CoreSolverSummary.computeSummary(getGraph());
             summaryDirty = Toggle.OFF;
             ClientTutorial.Nudges.INSTANCE.checkTriggers(CoreStorage.getInstance().pageManager.getActivePage());
@@ -505,7 +504,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     public void openPage(String pageId) {
-        if (pageId == null || pageId.isEmpty()) return;
+        if (blank(pageId)) return;
         stopCanvasInteraction();
         CoreStorage bm = CoreStorage.getInstance();
         if (bm.pageManager.getActivePage() != null) saveViewTo(bm.pageManager.getActivePage());
@@ -519,9 +518,9 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     public void openPageAndFocusNode(String pageId, String nodeId) {
-        if (pageId == null || pageId.isEmpty()) return;
+        if (blank(pageId)) return;
         openPage(pageId);
-        if (nodeId == null || nodeId.isEmpty() || getGraph() == null) return;
+        if (blank(nodeId) || getGraph() == null) return;
         CoreModelNode node = getGraph().findNodeById(nodeId);
         if (node != null) {
             setPanX((this.width / 2.0) - ((node.posX + 16.0) * this.zoom));
@@ -532,7 +531,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void openModuleSubPage(CoreModelNode moduleNode) {
         if (moduleNode == null || !moduleNode.isModule()) return;
         String subPageId = moduleNode.getSubPageId();
-        if (subPageId == null || subPageId.isEmpty()) return;
+        if (blank(subPageId)) return;
         stopCanvasInteraction();
         CoreStoragePages.Page current = CoreStorage.getInstance().pageManager.getActivePage();
         if (current != null) saveViewTo(current);
@@ -541,7 +540,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             if (sub != null) loadViewFrom(sub);
             rebuildWidgets();
             ClientTutorial.INSTANCE.onSubpageEntered();
-            ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+            clickSound(1.1F);
         }
     }
 
@@ -552,7 +551,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         saveViewTo(current);
         String parentPageId = current.parentPageId;
         String parentModuleNodeId = current.parentModuleNodeId;
-        if (parentPageId == null || parentPageId.isEmpty() || !CoreStorage.getInstance().pageManager.openPage(parentPageId)) {
+        if (blank(parentPageId) || !CoreStorage.getInstance().pageManager.openPage(parentPageId)) {
             CoreStorage.getInstance().pageManager.cleanupOrphanSubpages();
             rebuildWidgets();
             return;
@@ -569,7 +568,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
         rebuildWidgets();
         ClientTutorial.INSTANCE.onSubpageExited();
-        ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+        clickSound(0.9F);
     }
 
     public void setPanX(double panX) {

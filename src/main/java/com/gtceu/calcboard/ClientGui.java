@@ -16,16 +16,18 @@ import net.minecraft.Util;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.*;
-import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.commands.*;
 import net.minecraft.world.level.storage.LevelResource;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.*;
 import com.google.gson.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
+import net.minecraft.sounds.*;
 public final class ClientGui {
     private ClientGui() {}
 
@@ -94,7 +96,7 @@ public final class ClientGui {
 
         public static OptionalDouble parseRate(String input, Toggle isFluid, CoreModelTypes.RateUnit defaultUnit) {
             if (input == null) return OptionalDouble.empty();
-            String trimmed = input.trim().toLowerCase(Locale.ROOT);
+            String trimmed = lower(input.trim());
             if (trimmed.isEmpty()) return OptionalDouble.empty();
             Matcher fraction = FRACTION_PATTERN.matcher(trimmed);
             if (fraction.matches()) {
@@ -111,7 +113,7 @@ public final class ClientGui {
         }
 
         private static double resolveTimeFactor(String timeUnitStr, CoreModelTypes.RateUnit defaultUnit) {
-            if (timeUnitStr == null || timeUnitStr.isEmpty()) {
+            if (blank(timeUnitStr)) {
                 if (defaultUnit == null || defaultUnit.isRecipeBatchMode()) { return 1.0; }
                 return defaultUnit.factor;
             }
@@ -424,7 +426,7 @@ public final class ClientGui {
             graphics.fill(x, y, x + panelW, y + panelH, Theme.PANEL);
             graphics.fill(x, y, x + panelW, y + 15, Theme.BAR);
             graphics.renderOutline(x, y, panelW, panelH, Theme.LINE);
-            String title = Component.translatable("gui.gtcalcboard.debug.profiler_title").getString();
+            String title = text("gui.gtcalcboard.debug.profiler_title");
             // The game's Max Framerate (260 means unlimited); at the cap, Rest of Game is mostly waiting.
             int maxFps = Minecraft.getInstance().options.framerateLimit().get();
             String fpsStr = fps + (maxFps < 260 ? " / " + maxFps : "") + " FPS";
@@ -436,15 +438,15 @@ public final class ClientGui {
                 curY += rowH;
             }
             graphics.fill(x + 4, curY + 1, x + panelW - 4, curY + 2, Theme.LINE);
-            renderMetricRow(graphics, font, x, curY + 3, panelW, Component.translatable("gui.gtcalcboard.debug.total_frame").getString(), totalFrameTimeMs, 8.0, 16.0);
-            renderMetricRow(graphics, font, x, curY + 3 + rowH, panelW, Component.translatable("gui.gtcalcboard.debug.rest_of_game").getString(), restOfGameMs, 8.0, 16.0);
-            renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, Component.translatable("gui.gtcalcboard.debug.slowest_frame").getString(), slowestMs, 8.0, 16.0);
+            renderMetricRow(graphics, font, x, curY + 3, panelW, text("gui.gtcalcboard.debug.total_frame"), totalFrameTimeMs, 8.0, 16.0);
+            renderMetricRow(graphics, font, x, curY + 3 + rowH, panelW, text("gui.gtcalcboard.debug.rest_of_game"), restOfGameMs, 8.0, 16.0);
+            renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, text("gui.gtcalcboard.debug.slowest_frame"), slowestMs, 8.0, 16.0);
         }
 
         /** Green below greenMs, yellow below yellowMs, red above. Whole frames are judged against 60 FPS. */
         private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms, double greenMs, double yellowMs) {
             int color = ms < greenMs ? Theme.POWER : ms < yellowMs ? Theme.CAUTION : Theme.PROBLEM;
-            String valStr = String.format(Locale.ROOT, "%.2f ms", ms);
+            String valStr = fmt("%.2f ms", ms);
             graphics.drawString(font, label, x + 6, y, Theme.MUTED, false);
             graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, color, false);
         }
@@ -1005,7 +1007,7 @@ public final class ClientGui {
                 try { return boardFile(new File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard")); } catch (Throwable ignored) {}
             }
             var current = mc.getCurrentServer();
-            if (current != null && current.ip != null && !current.ip.isEmpty()) { return boardFile(new File(defaultSaveDir, "servers/" + current.ip.replaceAll("[^a-zA-Z0-9.-]", "_"))); }
+            if (current != null && !blank(current.ip)) { return boardFile(new File(defaultSaveDir, "servers/" + current.ip.replaceAll("[^a-zA-Z0-9.-]", "_"))); }
             return null;
         }
 
@@ -1021,9 +1023,10 @@ public final class ClientGui {
         public static boolean isControlDown() { return Screen.hasControlDown(); }
         public static long getWindowHandleSafely() { return Minecraft.getInstance().getWindow().getWindow(); }
 
-        public static void playSoundSafely(SoundInstance sound) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null) mc.getSoundManager().play(sound);
-        }
+        public static void playSound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
+
+        public static void clickSound(float pitch) { playSound(SoundEvents.UI_BUTTON_CLICK.get(), pitch); }
+
+        public static void clickSound() { clickSound(1.0F); }
     }
 }

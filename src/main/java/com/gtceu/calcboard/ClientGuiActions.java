@@ -5,20 +5,18 @@ import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Board edits: adding and removing elements, Boxes, modules, tiers, undo/redo and the view. */
 public class ClientGuiActions {
     private final ClientGuiScreen screen;
     public ClientGuiActions(ClientGuiScreen screen) { this.screen = screen; }
-    private static void playSound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
     private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
     private static void problem(String key, Object... args) { ClientGuiWidgets.Notice.problem(Component.translatable(key, args)); }
 
@@ -226,7 +224,7 @@ public class ClientGuiActions {
     public void createBoxFromSelection() {
         var selectedNodes = getSelectedNodesList();
         var selectedNotes = getSelectedNotesList();
-        String defaultTitle = Component.translatable("gui.gtcalcboard.default_frame_name").getString();
+        String defaultTitle = text("gui.gtcalcboard.default_frame_name");
         addGroupBox(selectedNodes.isEmpty() && selectedNotes.isEmpty() ? boxAtScreenCenter(defaultTitle, CoreModelBox.COLOR_BLUE) : CoreModelBox.createFromElements(defaultTitle, selectedNodes, selectedNotes, CoreModelBox.COLOR_BLUE), Toggle.ON);
     }
 
@@ -235,7 +233,7 @@ public class ClientGuiActions {
             createBoxFromSelection();
             return;
         }
-        String defaultTitle = Component.translatable("gui.gtcalcboard.default_frame_name").getString();
+        String defaultTitle = text("gui.gtcalcboard.default_frame_name");
         addGroupBox(new CoreModelBox(UUID.randomUUID().toString(), defaultTitle, CoreModelBox.COLOR_BLUE, canvasX - 100, canvasY - 60, 200, 120), Toggle.OFF);
     }
 
@@ -305,7 +303,7 @@ public class ClientGuiActions {
     }
 
     public void createNoteAt(double canvasX, double canvasY) {
-        String defaultTitle = Component.translatable("gui.gtcalcboard.default_note_name").getString();
+        String defaultTitle = text("gui.gtcalcboard.default_note_name");
         CoreModelBox.Note note = CoreModelBox.Note.create(defaultTitle, "", CoreModelBox.Note.COLOR_AMBER, canvasX - 80, canvasY - 50);
         screen.getGraph().addStickyNote(note);
         screen.recordCommand(new CoreHistory.AddNotes(note, "Create Sticky Note"));
@@ -326,11 +324,11 @@ public class ClientGuiActions {
     }
 
     public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryBox) {
-        if (targetNodeIds == null || targetNodeIds.isEmpty()) return;
+        if (blank(targetNodeIds)) return;
         CoreModelGraph graph = screen.getGraph();
         var origNodes = new ArrayList<CoreModelNode>(graph.getNodes());
         var origEdges = new ArrayList<CoreModelGraph.ConnectionEdge>(graph.getConnections());
-        String name = moduleName != null && !moduleName.trim().isEmpty() ? moduleName.trim() : Component.translatable("gui.gtcalcboard.default_compound_name").getString();
+        String name = moduleName != null && !moduleName.trim().isEmpty() ? moduleName.trim() : text("gui.gtcalcboard.default_compound_name");
         CoreModelNode moduleNode = graph.groupIntoModule(targetNodeIds, name, primaryBox);
         if (moduleNode != null) recordModuleGrouping(screen, graph, origNodes, origEdges, moduleNode, screen::rebuildWidgets);
     }
@@ -426,10 +424,10 @@ public class ClientGuiActions {
         Set<String> selNotes = screen.selectionModel.selectedNoteIds;
         boolean hasSelection = !selNodes.isEmpty() || !selBoxes.isEmpty() || !selNotes.isEmpty();
         double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-        for (CoreModelNode n : nodes) { if (!hasSelection || selNodes.contains(n.id)) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
-        for (CoreModelBox f : boxes) { if (!hasSelection || selBoxes.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height); }
-        for (CoreModelBox.Note note : notes) { if (!hasSelection || selNotes.contains(note.id)) grow(b, note.posX, note.posY, note.width, note.height); }
-        if (b[0] == Double.MAX_VALUE) { for (CoreModelNode n : nodes) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
+        for (CoreModelNode n : nodes) { if (!hasSelection || selNodes.contains(n.id)) CoreModelBox.grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
+        for (CoreModelBox f : boxes) { if (!hasSelection || selBoxes.contains(f.id)) CoreModelBox.grow(b, f.posX, f.posY, f.width, f.height); }
+        for (CoreModelBox.Note note : notes) { if (!hasSelection || selNotes.contains(note.id)) CoreModelBox.grow(b, note.posX, note.posY, note.width, note.height); }
+        if (b[0] == Double.MAX_VALUE) { for (CoreModelNode n : nodes) CoreModelBox.grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
         if (b[0] == Double.MAX_VALUE) return;
         fitBounds(b, 1.5);
         notice("gui.gtcalcboard.toast.fit_view");
@@ -439,7 +437,7 @@ public class ClientGuiActions {
     /** Moves the view so these machines are on screen. Used by the Overview rows. */
     public void showNodes(java.util.Collection<String> nodeIds) {
         double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-        for (CoreModelNode n : screen.getGraph().getNodes()) { if (nodeIds.contains(n.id)) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
+        for (CoreModelNode n : screen.getGraph().getNodes()) { if (nodeIds.contains(n.id)) CoreModelBox.grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
         if (b[0] != Double.MAX_VALUE) fitBounds(b, 1.0);
     }
 
@@ -454,17 +452,9 @@ public class ClientGuiActions {
         double padding = 60.0;
         double availableW = Math.max(150.0, right - left - padding * 2);
         double availableH = Math.max(150.0, bottom - top - padding * 2);
-        double zoom = Math.max(0.25, Math.min(maxZoom, Math.min(availableW / contentW, availableH / contentH)));
+        double zoom = clamp(Math.min(availableW / contentW, availableH / contentH), 0.25, maxZoom);
         setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom);
     }
-
-    private static void grow(double[] b, double x, double y, double w, double h) {
-        b[0] = Math.min(b[0], x);
-        b[1] = Math.min(b[1], y);
-        b[2] = Math.max(b[2], x + w);
-        b[3] = Math.max(b[3], y + h);
-    }
-
     private void setView(double panX, double panY, double zoom) {
         screen.setPanX(panX);
         screen.setPanY(panY);
@@ -482,13 +472,13 @@ public class ClientGuiActions {
 
     private List<CoreModelNode> getSelectedNodesList() {
         Set<String> ids = screen.selectionModel.selectedNodeIds;
-        if (ids == null || ids.isEmpty()) return Collections.emptyList();
+        if (blank(ids)) return Collections.emptyList();
         return screen.getGraph().getNodes().stream().filter(n -> ids.contains(n.id)).toList();
     }
 
     private List<CoreModelBox.Note> getSelectedNotesList() {
         Set<String> ids = screen.selectionModel.selectedNoteIds;
-        if (ids == null || ids.isEmpty()) return Collections.emptyList();
+        if (blank(ids)) return Collections.emptyList();
         return screen.getGraph().getStickyNotes().stream().filter(n -> ids.contains(n.id)).toList();
     }
 
@@ -827,7 +817,7 @@ public class ClientGuiActions {
             }
             var origNodes = new ArrayList<CoreModelNode>(graph.getNodes());
             var origEdges = new ArrayList<CoreModelGraph.ConnectionEdge>(graph.getConnections());
-            String defaultModuleName = Component.translatable("gui.gtcalcboard.default_compound_name").getString();
+            String defaultModuleName = text("gui.gtcalcboard.default_compound_name");
             CoreModelNode moduleNode = hasSpecificSelection ? graph.groupIntoModule(selectedIds, defaultModuleName) : graph.groupIntoModule(defaultModuleName);
             if (moduleNode != null) recordModuleGrouping(screen, graph, origNodes, origEdges, moduleNode, screen::rebuildWidgets);
         }

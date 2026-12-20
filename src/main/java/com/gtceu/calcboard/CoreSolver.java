@@ -622,18 +622,17 @@ public final class CoreSolver {
             if (summary == null || ref == null) return 0.0;
             Map<CoreModelRecipe.Stack, Double> pool = refSide == Side.INPUT ? summary.rawInputs() : summary.netOutputs();
             if (pool.containsKey(ref)) return pool.get(ref);
-            for (var e : pool.entrySet()) if (matches(e.getKey(), ref)) return e.getValue();
+            for (var e : pool.entrySet()) if (CoreSolverSummary.Global.same(e.getKey(), ref)) return e.getValue();
             return 0.0;
         }
 
-        private static boolean matches(CoreModelRecipe.Stack a, CoreModelRecipe.Stack b) { return a.equals(b) || a.matchesOrAlternative(b) || b.matchesOrAlternative(a); }
         private static CoreModelTypes.Voltage tier(CoreSolverSummary.Balance s) { return s != null && s.highestVoltageTier() != null ? s.highestVoltageTier() : CoreModelTypes.Voltage.ULV; }
 
         private static Map<CoreModelRecipe.Stack, Double> scale(Map<CoreModelRecipe.Stack, Double> rates, double seconds, CoreModelRecipe.Stack exact, double exactAmount) {
             var out = new LinkedHashMap<CoreModelRecipe.Stack, Double>();
             boolean replaced = false;
             for (var e : rates.entrySet()) {
-                boolean isRef = !replaced && exact != null && matches(e.getKey(), exact);
+                boolean isRef = !replaced && exact != null && CoreSolverSummary.Global.same(e.getKey(), exact);
                 replaced |= isRef;
                 out.put(e.getKey(), isRef ? exactAmount : e.getValue() * seconds);
             }

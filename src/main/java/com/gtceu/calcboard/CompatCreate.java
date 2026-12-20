@@ -17,8 +17,7 @@ import com.gtceu.calcboard.CoreUtil.Reflect;
 import net.minecraft.core.*;
 import net.minecraft.resources.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Create and Create Crafts & Additions: generators, machines, boilers and sequenced assembly. */
 public class CompatCreate extends Compat.KineticAdapter implements CoreMods.HardwareAddons, CoreMods.PartsProvider {
     public static final String MOD_ID = "create";
@@ -101,7 +100,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
         CoreModelNode node = Recipes.createKineticGeneratorNode(stack);
         if (node == null) node = CompatNewAge.Recipes.createKineticGeneratorNode(stack);
-        if (node == null && stack != null && !stack.isEmpty()) { node = CompatCreate.Diesel.Recipes.createKineticGeneratorNode(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getHoverName().getString()); }
+        if (node == null && !blank(stack)) { node = CompatCreate.Diesel.Recipes.createKineticGeneratorNode(keyOf(stack.getItem()), stack.getHoverName().getString()); }
         return node;
     }
 
@@ -155,8 +154,8 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return Boolean.TRUE.equals(node.properties.get(IS_CREATE_BOILER)) || Stress.isSteamEngine(Stress.findBlock(node.getMachineIcon()));
         }
 
-        public static int getSizeLevel(int sizeBlocks) { return Math.max(0, Math.min(18, sizeBlocks / 4)); }
-        private static int getWaterLevel(int waterMbTick) { return Math.max(0, Math.min(18, waterMbTick / 10)); }
+        public static int getSizeLevel(int sizeBlocks) { return clamp(sizeBlocks / 4, 0, 18); }
+        private static int getWaterLevel(int waterMbTick) { return clamp(waterMbTick / 10, 0, 18); }
 
         /** The boiler level: -1 when too small or dry, 0 when unheated (passive). */
         public static int calculateEffectiveLevel(int sizeBlocks, int heatLevel, int waterMbTick) {
@@ -199,7 +198,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
 
         public static void applyBoilerLevel(CoreModelNode node, int level) {
             if (node == null) return;
-            int clamped = Math.max(0, Math.min(18, level));
+            int clamped = clamp(level, 0, 18);
             node.properties.set(BOILER_SIZE_BLOCKS, Math.max(1, clamped) * 4);
             node.properties.set(BOILER_HEAT_LEVEL, clamped);
             node.properties.set(BOILER_WATER_MB_TICK, Math.max(1, clamped) * 10);
@@ -207,17 +206,17 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         }
 
         public static void setBoilerSize(CoreModelNode node, int sizeBlocks) {
-            node.properties.set(BOILER_SIZE_BLOCKS, Math.max(4, Math.min(72, sizeBlocks)));
+            node.properties.set(BOILER_SIZE_BLOCKS, clamp(sizeBlocks, 4, 72));
             recalculateAndApplyBoiler(node);
         }
 
         public static void setBoilerHeat(CoreModelNode node, int heatLevel) {
-            node.properties.set(BOILER_HEAT_LEVEL, Math.max(0, Math.min(18, heatLevel)));
+            node.properties.set(BOILER_HEAT_LEVEL, clamp(heatLevel, 0, 18));
             recalculateAndApplyBoiler(node);
         }
 
         public static void setBoilerWater(CoreModelNode node, int waterMbTick) {
-            node.properties.set(BOILER_WATER_MB_TICK, Math.max(10, Math.min(180, waterMbTick)));
+            node.properties.set(BOILER_WATER_MB_TICK, clamp(waterMbTick, 10, 180));
             recalculateAndApplyBoiler(node);
         }
 
@@ -250,7 +249,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         }
 
         public static void applyWindmillSails(CoreModelNode node, int sails) {
-            int clamped = Math.max(8, Math.min(128, sails));
+            int clamped = clamp(sails, 8, 128);
             node.properties.set(WINDMILL_SAILS, clamped);
             Stress.KineticStats stats = Stress.calculateWindmillStats(clamped);
             node.setRpm(stats.rpm());
@@ -403,8 +402,8 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private static boolean isSteamEngine(Block block) { return block != null && STEAM_ENGINE_CLASSES.stream().anyMatch(cls -> cls.isInstance(block)); }
 
         private static KineticStats calculateWindmillStats(int sails) {
-            int clampedSails = Math.max(8, Math.min(128, sails));
-            int rpm = Math.max(1, Math.min(16, clampedSails / 8));
+            int clampedSails = clamp(sails, 8, 128);
+            int rpm = clamp(clampedSails / 8, 1, 16);
             double totalSu = clampedSails * 64.0;
             return new KineticStats(totalSu / rpm, rpm, totalSu);
         }
@@ -435,7 +434,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             details.energyType = CoreModelTypes.Energy.KINETIC_SU;
             details.tier = CoreModelTypes.Voltage.ULV;
             int duration = backingRecipe == null ? 0 : reflectInt(backingRecipe, "getProcessingDuration", "getProcessingTime", "getDuration");
-            String path = catId.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(catId.getPath());
             KineticCategorySpec spec = CATEGORY_SPEC_MAP.entrySet().stream().filter(e -> path.contains(e.getKey())).map(Map.Entry::getValue).findFirst().orElse(DEFAULT_SPEC);
             details.durationTicks = duration > 0 ? duration : spec.defaultDurationTicks();
             details.eut = spec.baseStressAt32Rpm();
@@ -450,8 +449,8 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         }
 
         public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
-            if (stack == null || stack.isEmpty()) return null;
-            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            if (blank(stack)) return null;
+            ResourceLocation itemId = keyOf(stack.getItem());
             return itemId == null ? null : createKineticGeneratorNode(itemId, stack.getHoverName().getString());
         }
 
@@ -459,7 +458,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         public static String getItemDisplayName(ResourceLocation itemId, String fallback) {
             if (itemId != null) {
                 try {
-                    var item = ForgeRegistries.ITEMS.getValue(itemId);
+                    var item = item(itemId);
                     if (item != null && item != Items.AIR) {
                         String name = new ItemStack(item).getHoverName().getString();
                         if (!name.isEmpty()) return name;
@@ -561,7 +560,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             ResourceLocation itemId = id(modId + ":" + path);
             String name = defaultName;
             if (isRealModLoaded(modId)) {
-                var item = ForgeRegistries.ITEMS.getValue(itemId);
+                var item = item(itemId);
                 if (item == null || item == Items.AIR || CoreCatalog.Crawler.isItemDisabledOrHidden(item, null)) return;
                 String hover = new ItemStack(item).getHoverName().getString();
                 if (!hover.isEmpty()) name = hover;
@@ -569,7 +568,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             String finalName = name;
             CoreModelNode templateNode = factory.apply(itemId, finalName);
             if (templateNode == null) return;
-            collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.categoryId.toString(), Component.translatable(category.langKey).getString(), () -> factory.apply(itemId, finalName)));
+            collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.categoryId.toString(), text(category.langKey), () -> factory.apply(itemId, finalName)));
         }
 
         public static boolean isRealModLoaded(String modId) {
@@ -588,7 +587,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private static final ResourceLocation DEFAULT_STEP_MACHINE = id("create:deployer");
         private Sequenced() {}
         private static Object call(Object target, String method) throws ReflectiveOperationException { return target.getClass().getMethod(method).invoke(target); }
-        private static CoreModelRecipe.Stack itemStack(ItemStack st) { return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(st.getItem()), st.getHoverName().getString(), st.getCount() > 0 ? st.getCount() : 1); }
+        private static CoreModelRecipe.Stack itemStack(ItemStack st) { return CoreModelRecipe.Stack.item(keyOf(st.getItem()), st.getHoverName().getString(), st.getCount() > 0 ? st.getCount() : 1); }
 
         public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(Object backingRecipe, String defaultMachineName, ResourceLocation defaultMachineIcon, CoreModelTypes.Voltage tier, double startX, double startY) {
             if (backingRecipe == null) return null;
@@ -598,7 +597,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 if (!(call(backingRecipe, "getSequence") instanceof List<?> rawSteps) || rawSteps.isEmpty()) return null;
                 Ingredient baseIngredient = Reflect.call(backingRecipe, "getIngredient") instanceof Ingredient ing ? ing : null;
                 var finalOutputs = new ArrayList<CoreModelRecipe.Stack>();
-                if (Reflect.call(backingRecipe, "getResultItem") instanceof ItemStack resStack && !resStack.isEmpty()) { finalOutputs.add(CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(resStack.getItem()), resStack.getHoverName().getString(), resStack.getCount())); }
+                if (Reflect.call(backingRecipe, "getResultItem") instanceof ItemStack resStack && !resStack.isEmpty()) { finalOutputs.add(CoreModelRecipe.Stack.item(keyOf(resStack.getItem()), resStack.getHoverName().getString(), resStack.getCount())); }
                 var layers = new ArrayList<CoreModelRecipe.CompoundBuilder.LayerSpec>();
                 double totalDurationTicks = 0.0;
                 double baseSU = 128.0;
@@ -646,7 +645,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private static ResourceLocation extractFluidId(Object fIng) {
             if (!(Reflect.call(fIng, "getMatchingFluidStacks") instanceof List<?> fStacks) || fStacks.isEmpty()) return null;
             Object fStack = fStacks.get(0);
-            if (fStack != null && Reflect.call(fStack, "getFluid") instanceof net.minecraft.world.level.material.Fluid fluid) { return ForgeRegistries.FLUIDS.getKey(fluid); }
+            if (fStack != null && Reflect.call(fStack, "getFluid") instanceof net.minecraft.world.level.material.Fluid fluid) { return keyOf(fluid); }
             return null;
         }
 
@@ -686,12 +685,12 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         }
 
         @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
-            if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) { return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString(); }
+            if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) { return text("gui.gtcalcboard.energy_passive_stat"); }
             return super.formatEnergyStats(node, displayMode);
         }
 
         @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
-            if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) { return new ArrayList<>(List.of(Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()), Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())))); }
+            if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) { return new ArrayList<>(List.of(Component.literal("§a~ " + text("gui.gtcalcboard.energy_passive_stat")), Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())))); }
             return super.buildEnergyTooltip(node);
         }
 
@@ -713,7 +712,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 details.tier = CoreModelTypes.Voltage.ULV;
                 details.energyType = CoreModelTypes.Energy.NONE;
                 details.eut = 0.0;
-                switch (catId.getPath().toLowerCase(Locale.ROOT)) {
+                switch (lower(catId.getPath())) {
                     case "basin_fermenting", "bulk_fermenting" -> details.durationTicks = duration > 0 ? duration : 200;
                     case "hammering", "wire_cutting" -> details.durationTicks = duration > 0 ? duration : 20;
                     case "compression_molding" -> {
@@ -772,7 +771,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
 
             private static CoreModelNode buildEngineNode(ResourceLocation itemId, String displayName, String fallbackName, EngineSpec spec) {
-                String name = displayName != null && !displayName.isEmpty() ? displayName : CompatCreate.Recipes.getItemDisplayName(itemId, fallbackName);
+                String name = !blank(displayName) ? displayName : CompatCreate.Recipes.getItemDisplayName(itemId, fallbackName);
                 CoreModelNode node = CoreModelNode.create(name, 20.0, spec.totalSu(), CoreModelTypes.Voltage.LV);
                 node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
                 node.setGenerator(PowerFlow.GENERATOR);

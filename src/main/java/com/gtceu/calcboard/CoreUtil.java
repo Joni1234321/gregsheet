@@ -4,13 +4,50 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 public final class CoreUtil {
     private CoreUtil() {}
     public static ResourceLocation id(String text) { return ResourceLocation.tryParse(text); }
     public static <T> T or(T value, T fallback) { return value != null ? value : fallback; }
+    public static String text(String key, Object... args) { return Component.translatable(key, args).getString(); }
+    /** The saved enum under this key, or the current value when it is missing or unknown. */
+    public static <E extends Enum<E>> E readEnum(CompoundTag tag, String key, Class<E> type, E current) {
+        try { return Enum.valueOf(type, tag.getString(key)); } catch (IllegalArgumentException ignored) { return current; }
+    }
+
+    public static <T> ListTag listTag(Collection<T> items, Function<? super T, ? extends Tag> save) {
+        ListTag list = new ListTag();
+        for (T item : items) list.add(save.apply(item));
+        return list;
+    }
+
+    public static String lower(String text) { return text.toLowerCase(Locale.ROOT); }
+    public static String fmt(String pattern, Object... args) { return String.format(Locale.ROOT, pattern, args); }
+    public static int clamp(int value, int low, int high) { return Math.max(low, Math.min(high, value)); }
+    public static long clamp(long value, long low, long high) { return Math.max(low, Math.min(high, value)); }
+    public static float clamp(float value, float low, float high) { return Math.max(low, Math.min(high, value)); }
+    public static double clamp(double value, double low, double high) { return Math.max(low, Math.min(high, value)); }
+    public static boolean blank(String text) { return text == null || text.isEmpty(); }
+    public static boolean blank(Collection<?> items) { return items == null || items.isEmpty(); }
+    public static boolean blank(Map<?, ?> map) { return map == null || map.isEmpty(); }
+    public static boolean blank(ItemStack stack) { return stack == null || stack.isEmpty(); }
+    public static Item item(ResourceLocation id) { return ForgeRegistries.ITEMS.getValue(id); }
+    public static Fluid fluid(ResourceLocation id) { return ForgeRegistries.FLUIDS.getValue(id); }
+    public static Block block(ResourceLocation id) { return ForgeRegistries.BLOCKS.getValue(id); }
+    public static ResourceLocation keyOf(Item item) { return ForgeRegistries.ITEMS.getKey(item); }
+    public static ResourceLocation keyOf(Fluid fluid) { return ForgeRegistries.FLUIDS.getKey(fluid); }
+    public static ResourceLocation keyOf(Block block) { return ForgeRegistries.BLOCKS.getKey(block); }
+    /** True when the word stands in the text between underscores or at an end, like a tier name in an item id. */
+    public static boolean hasWord(String text, String word) { return text.startsWith(word + "_") || text.contains("_" + word + "_") || text.endsWith("_" + word); }
+    public static <T> void addUnique(List<T> list, T item) { if (item != null && !list.contains(item)) list.add(item); }
     /** True when the text holds any of the parts. */
     public static boolean has(String text, String... parts) {
         for (String part : parts) { if (text.contains(part)) return true; }
@@ -43,7 +80,7 @@ public final class CoreUtil {
 
         public static boolean isCreateFamilyNamespace(String namespace) {
             if (namespace == null) return false;
-            String lower = namespace.toLowerCase(Locale.ROOT);
+            String lower = lower(namespace);
             return CREATE_NAMESPACES.contains(lower) || lower.startsWith("create_") || lower.startsWith("create-");
         }
 
@@ -52,7 +89,7 @@ public final class CoreUtil {
             if (node.getEnergyTypeOverride() == CoreModelTypes.Energy.KINETIC_SU) return true;
             for (ResourceLocation id : new ResourceLocation[] {node.getMachineIcon(), node.getRecipeCategoryId()}) {
                 if (id == null) continue;
-                String ns = id.getNamespace().toLowerCase(Locale.ROOT);
+                String ns = lower(id.getNamespace());
                 if (NOT_CREATE.contains(ns)) return false;
                 if (isCreateFamilyNamespace(ns)) return true;
             }
@@ -93,32 +130,32 @@ public final class CoreUtil {
             if (val == 0.0) return "0";
             double abs = Math.abs(val);
             int exponent = (int) Math.floor(Math.log10(abs) / 3.0);
-            if (abs < 1e-4 || exponent >= SI_PREFIXES.length) { return eNotation(String.format(Locale.ROOT, "%.2e", val)).replaceAll("\\.?0+E", "E"); }
+            if (abs < 1e-4 || exponent >= SI_PREFIXES.length) { return eNotation(fmt("%.2e", val)).replaceAll("\\.?0+E", "E"); }
             if (exponent <= 0) {
                 int decimals = abs >= 100.0 ? 1 : abs >= 1.0 ? 2 : abs >= 0.01 ? 3 : 4;
-                return String.format(Locale.ROOT, "%." + decimals + "f", val).replaceAll("\\.?0+$", "");
+                return fmt("%." + decimals + "f", val).replaceAll("\\.?0+$", "");
             }
             double scaled = val / Math.pow(10, exponent * 3);
             String prefix = SI_PREFIXES[exponent];
-            return String.format(Locale.ROOT, Math.abs(scaled) >= 100.0 ? "%.1f%s" : "%.2f%s", scaled, prefix).replaceAll("\\.?0+" + prefix + "$", prefix);
+            return fmt(Math.abs(scaled) >= 100.0 ? "%.1f%s" : "%.2f%s", scaled, prefix).replaceAll("\\.?0+" + prefix + "$", prefix);
         }
 
-        public static String formatEUt(double eut) { return Math.abs(eut) >= 10_000.0 ? formatCompactNumber(eut) + " EU/t" : String.format(Locale.ROOT, "%.1f EU/t", eut); }
+        public static String formatEUt(double eut) { return Math.abs(eut) >= 10_000.0 ? formatCompactNumber(eut) + " EU/t" : fmt("%.1f EU/t", eut); }
 
         public static String formatAmps(double amps, CoreModelTypes.Voltage tier) {
             String tierName = tier != null ? tier.name : "";
             double abs = Math.abs(amps);
             if (abs >= 10_000.0) { return (formatCompactNumber(amps) + "A " + tierName).trim(); }
-            else if (abs < 0.0001 && abs > 0.0) { return eNotation(String.format(Locale.ROOT, "%.2eA %s", amps, tierName)).replaceAll("\\.?0+A", "A").trim(); }
-            else if (abs < 0.01 && abs > 0.0) { return String.format(Locale.ROOT, "%.4fA %s", amps, tierName).replaceAll("\\.?0+A ", "A ").trim(); }
+            else if (abs < 0.0001 && abs > 0.0) { return eNotation(fmt("%.2eA %s", amps, tierName)).replaceAll("\\.?0+A", "A").trim(); }
+            else if (abs < 0.01 && abs > 0.0) { return fmt("%.4fA %s", amps, tierName).replaceAll("\\.?0+A ", "A ").trim(); }
             String pattern = Math.abs(amps - Math.round(amps)) < 0.001 ? "%.0fA %s" : Math.abs(amps * 10 - Math.round(amps * 10)) < 0.01 ? "%.1fA %s" : "%.2fA %s";
-            return String.format(Locale.ROOT, pattern, amps, tierName).trim();
+            return fmt(pattern, amps, tierName).trim();
         }
 
         /** Up to 2 decimals, one trailing zero dropped. */
         public static String formatMultiplier(double val) {
             if (Math.abs(val - Math.round(val)) < 1e-6) return String.valueOf(Math.round(val));
-            String formatted = String.format(Locale.ROOT, "%.2f", val);
+            String formatted = fmt("%.2f", val);
             return formatted.endsWith("0") ? formatted.substring(0, formatted.length() - 1) : formatted;
         }
     }
@@ -130,7 +167,7 @@ public final class CoreUtil {
         private RecipeConversion() {}
 
         public static String formatName(String raw) {
-            if (raw == null || raw.isEmpty()) return "Unknown Machine";
+            if (blank(raw)) return "Unknown Machine";
             StringBuilder sb = new StringBuilder();
             for (String part : raw.split("[_\\-.]")) { if (!part.isEmpty()) sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1)).append(" "); }
             return sb.toString().trim();
@@ -140,20 +177,20 @@ public final class CoreUtil {
 
         public static boolean isProgrammedCircuit(ResourceLocation id) {
             if (id == null) return false;
-            String path = id.getPath().toLowerCase(Locale.ROOT);
-            String ns = id.getNamespace().toLowerCase(Locale.ROOT);
+            String path = lower(id.getPath());
+            String ns = lower(id.getNamespace());
             return ("gtceu".equals(ns) || "gtce".equals(ns) || "gregtech".equals(ns)) && (path.equals("programmed_circuit") || path.equals("integrated_circuit") || path.startsWith("circuit_config"));
         }
 
         public static boolean isDummyConditionMarker(ResourceLocation id) {
             if (id == null) return false;
-            String path = id.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(id.getPath());
             return path.endsWith("_marker") || path.endsWith("_marker_item") || path.endsWith("_marker_block") || path.startsWith("dimension_marker") || path.startsWith("biome_marker") || path.startsWith("planet_marker") || path.startsWith("environmental_marker") || path.startsWith("altitude_marker") || path.startsWith("temperature_marker");
         }
 
         public static boolean isIgnoredWorkstation(ResourceLocation id) {
             if (id == null || isDummyConditionMarker(id)) return true;
-            if (ForgeRegistries.ITEMS.getValue(id) instanceof net.minecraft.world.item.BlockItem bi) {
+            if (item(id) instanceof net.minecraft.world.item.BlockItem bi) {
                 var block = bi.getBlock();
                 return (CREATE_BASIN_BLOCK_CLASS != null && CREATE_BASIN_BLOCK_CLASS.isInstance(block)) || (CREATE_BLAZE_BURNER_BLOCK_CLASS != null && CREATE_BLAZE_BURNER_BLOCK_CLASS.isInstance(block));
             }

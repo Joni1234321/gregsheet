@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 import java.util.*;
 import net.minecraft.nbt.*;
+import static com.gtceu.calcboard.CoreUtil.listTag;
 /** A box on the board around machines: a plain group or a compound machine. */
 public class CoreModelBox {
     public static final int COLOR_BLUE = 0xFF3B82F6;
@@ -65,7 +66,7 @@ public class CoreModelBox {
         return new double[]{Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
     }
 
-    private static void grow(double[] b, double x, double y, double w, double h) {
+    static void grow(double[] b, double x, double y, double w, double h) {
         b[0] = Math.min(b[0], x);
         b[1] = Math.min(b[1], y);
         b[2] = Math.max(b[2], x + w);
@@ -147,9 +148,7 @@ public class CoreModelBox {
             tag.putBoolean("isCompoundFrame", true);
             if (!compoundGroupId.isEmpty()) tag.putString("compoundGroupId", compoundGroupId);
         }
-        ListTag nodesTag = new ListTag();
-        for (String nid : containedNodeIds) nodesTag.add(StringTag.valueOf(nid));
-        tag.put("nodes", nodesTag);
+        tag.put("nodes", listTag(containedNodeIds, StringTag::valueOf));
         return tag;
     }
 

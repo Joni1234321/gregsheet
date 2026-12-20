@@ -21,7 +21,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.lwjgl.glfw.GLFW;
 import java.lang.reflect.Method;
 import java.util.*;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 @Mod(CalcBoardMod.MOD_ID)
 public class CalcBoardMod {
     public static final String MOD_ID = "gtcalcboard";
@@ -258,7 +258,7 @@ public class CalcBoardMod {
 
         private static final ClassValue<Boolean> TYPING_CLASS_NAME = new ClassValue<>() {
             @Override protected Boolean computeValue(Class<?> type) {
-                String name = type.getSimpleName().toLowerCase(Locale.ROOT);
+                String name = lower(type.getSimpleName());
                 return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox") || has(name, "search", "filter");
             }
         };

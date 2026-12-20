@@ -4,11 +4,10 @@ import dev.emi.emi.api.recipe.*;
 import dev.emi.emi.api.stack.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
-import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** EMI catalog scans for CoreMods.ViewerBridge. Loaded by name: touch EMI only when loaded. */
 public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
     private static final ViewerEmiBridge INSTANCE = new ViewerEmiBridge();
@@ -27,7 +26,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             EmiRecipeManager rm = EmiApi.getRecipeManager();
             if (rm == null || rm.getCategories() == null) return;
             for (EmiRecipeCategory cat : rm.getCategories()) {
-                if (cat == null || cat.getId() == null || !cat.getId().getPath().toLowerCase(Locale.ROOT).contains("multiblock")) continue;
+                if (cat == null || cat.getId() == null || !lower(cat.getId().getPath()).contains("multiblock")) continue;
                 var recipes = rm.getRecipes(cat);
                 if (recipes == null) continue;
                 for (EmiRecipe r : recipes) { if (r != null) action.accept(cat.getId(), r); }
@@ -62,7 +61,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 if (stack == null || stack.getItemStack() == null) continue;
                 ItemStack is = stack.getItemStack();
                 if (is.isEmpty()) continue;
-                ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(is.getItem());
+                ResourceLocation itemId = keyOf(is.getItem());
                 if (itemId == null) continue;
                 int amount = Math.max(1, (int) stack.getAmount());
                 String name = ITEM_NAME_CACHE.computeIfAbsent(is.getItem(), itm -> is.getHoverName().getString());
@@ -78,7 +77,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         for (CoreCatalogParts.StructurePart p : parts) {
             if (p == null || p.itemId() == null) continue;
             candidateBlocks.add(p.itemId());
-            String path = p.itemId().getPath().toLowerCase(Locale.ROOT);
+            String path = lower(p.itemId().getPath());
             if (path.startsWith("steam_import_") || path.startsWith("steam_export_") || path.startsWith("steam_input_") || path.startsWith("steam_output_") || path.equals("steam_bus") || path.equals("steam_hatch")) { isSteam = true; }
         }
         // Coils only count on machines that take coils; elsewhere they are plain casings.
@@ -119,8 +118,8 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         if (!recipe.getOutputs().isEmpty()) {
             EmiStack out = recipe.getOutputs().get(0);
             ItemStack stack = out != null ? out.getItemStack() : null;
-            if (stack != null && !stack.isEmpty()) {
-                id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            if (!blank(stack)) {
+                id = keyOf(stack.getItem());
                 name = ITEM_NAME_CACHE.computeIfAbsent(stack.getItem(), itm -> itm.getDescription().getString());
             }
         }
@@ -185,7 +184,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         for (EmiStack es : stacks) {
             if (es == null || es.isEmpty()) continue;
             ItemStack is = es.getItemStack();
-            if (is == null || is.isEmpty()) continue;
+            if (blank(is)) continue;
             if (!is.hasTag() && es.getNbt() != null) {
                 is = is.copy();
                 is.setTag(es.getNbt().copy());

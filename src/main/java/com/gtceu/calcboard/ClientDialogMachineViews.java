@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
-import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -13,6 +12,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Special lower-body views of the machine settings dialog, drawn with the dialog's Kit. */
 public final class ClientDialogMachineViews {
     private ClientDialogMachineViews() {}
@@ -37,10 +37,10 @@ public final class ClientDialogMachineViews {
             int meta = CompatStarTech.Bacteria.getMetabolism(node);
             k.text(text("gui.gtcalcboard.bacteria_stats.title"), x, startY + 6, Theme.TEXT);
             statControl(k, "gui.gtcalcboard.bacteria_stats.production", prod, Toggle.ON, x, startY + 20, v -> setStats(node, v, meta));
-            k.text(text("gui.gtcalcboard.bacteria_stats.production_desc", String.format(Locale.ROOT, "%,dx", prod)), x, startY + 37, Theme.MUTED);
+            k.text(text("gui.gtcalcboard.bacteria_stats.production_desc", fmt("%,dx", prod)), x, startY + 37, Theme.MUTED);
             statControl(k, "gui.gtcalcboard.bacteria_stats.metabolism", meta, Toggle.OFF, x, startY + 50, v -> setStats(node, prod, v));
-            String saving = meta == 5 ? "" : String.format(Locale.ROOT, " (-%.1f%%)", 100.0 - 100.0 / (1 << (5 - meta)));
-            k.text(String.format(Locale.ROOT, "%s: %d, %s: %,d mB%s", text("gui.gtcalcboard.bacteria_stats.sugar"), 1 << meta, text("gui.gtcalcboard.bacteria_stats.biomass"), 100L << meta, saving), x, startY + 67, Theme.MUTED);
+            String saving = meta == 5 ? "" : fmt(" (-%.1f%%)", 100.0 - 100.0 / (1 << (5 - meta)));
+            k.text(fmt("%s: %d, %s: %,d mB%s", text("gui.gtcalcboard.bacteria_stats.sugar"), 1 << meta, text("gui.gtcalcboard.bacteria_stats.biomass"), 100L << meta, saving), x, startY + 67, Theme.MUTED);
             k.text(text("gui.gtcalcboard.bacteria_stats.presets"), x, startY + 82, Theme.TEXT);
             for (int i = 0; i < PRESETS.length; i++) {
                 Preset p = PRESETS[i];
@@ -71,7 +71,7 @@ public final class ClientDialogMachineViews {
             for (CoreModelTypes.Ports.Projected p : list) {
                 CoreModelRecipe.Stack stack = p.stack();
                 y += 11;
-                String amount = String.format(Locale.ROOT, "%,.0f%s", stack.amount, stack.isFluid() ? " mB" : "x");
+                String amount = fmt("%,.0f%s", stack.amount, stack.isFluid() ? " mB" : "x");
                 k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), w - 14 - k.font.width(amount)), x + 6, y, Theme.TEXT);
                 k.textRight(amount, x + w, y, Theme.MUTED);
             }
@@ -114,7 +114,7 @@ public final class ClientDialogMachineViews {
             k.g.fill(rightX + 4, startY + 18, rightX + rightW - 4, startY + 19, Theme.LINE);
             if (k.hover(rightX, startY, rightW, height)) {
                 double maxScroll = Math.max(0, CompatGregtechMultiblocks.Mcf.SlotConfig.MAX_SLOTS * 14 - (height - 22));
-                dialog.wheel = delta -> scrollY = Math.max(0, Math.min(maxScroll, scrollY - delta * 14));
+                dialog.wheel = delta -> scrollY = clamp(scrollY - delta * 14, 0, maxScroll);
             }
         }
 
@@ -125,17 +125,17 @@ public final class ClientDialogMachineViews {
             k.text(text("gui.gtcalcboard.mcf.cooling_boost"), x, startY + 4, Theme.TEXT);
             CompatGregtechCombustion.Coolant currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node);
             for (CompatGregtechCombustion.Coolant coolant : CompatGregtechCombustion.Coolant.values()) { k.tab(text(coolant.key), x, startY + 16 + coolant.ordinal() * 15, w, 13, coolant == currentCoolant ? Toggle.ON : Toggle.OFF, () -> CompatGregtechCombustion.setMCFCoolantType(node, coolant)); }
-            String demandText = currentCoolant == CompatGregtechCombustion.Coolant.NONE ? "0 B/hr" : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
+            String demandText = currentCoolant == CompatGregtechCombustion.Coolant.NONE ? "0 B/hr" : fmt("%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
             k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.coolant_demand", demandText), w), x, startY + 62, Theme.MUTED);
             k.g.fill(x, startY + 75, startX + LEFT_W - 4, startY + 76, Theme.LINE);
             double totalPower = CompatGregtechCombustion.computeMCFTotalPower(node);
-            k.text(text("gui.gtcalcboard.mcf.net_generation", String.format(Locale.ROOT, "%,d EU/t", (long) totalPower)), x, startY + 79, Theme.POWER);
+            k.text(text("gui.gtcalcboard.mcf.net_generation", fmt("%,d EU/t", (long) totalPower)), x, startY + 79, Theme.POWER);
             k.text(CompatGregtechCombustion.getLaserHatchRecommendation(totalPower).label(), x, startY + 91, Theme.MUTED);
             k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.bom_summary", activeModules), w), x, startY + 103, Theme.MUTED);
             int fy = startY + 115;
             for (var entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 if (fy + 10 > startY + height) break;
-                String fuelStr = String.format(Locale.ROOT, "%s: %.1f mB/t", entry.getKey().displayName, entry.getValue() / 20.0);
+                String fuelStr = fmt("%s: %.1f mB/t", entry.getKey().displayName, entry.getValue() / 20.0);
                 k.text(k.font.plainSubstrByWidth(fuelStr, w), x, fy, Theme.INPUT);
                 fy += 11;
             }
@@ -162,7 +162,7 @@ public final class ClientDialogMachineViews {
                 k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, oxW, 11, boosted ? Toggle.ON : Toggle.OFF, () -> editSlot(node, idx, s -> s.oxidizerBoosted = s.oxidizerBoosted.other()));
                 if (slot.enabled == Toggle.ON && fuelHover) {
                     double demandPerTick = ((double) slot.moduleType.tier.voltage * (boosted ? 2.0 : 1.0)) / slot.fuel.energyPerMb;
-                    dialog.deferredTooltip = List.of(line(Theme.TEXT, slot.fuel.displayName), line(Theme.MUTED, text("gui.gtcalcboard.mcf.coolant_demand", String.format(Locale.ROOT, "%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * TICKS_PER_SECOND))));
+                    dialog.deferredTooltip = List.of(line(Theme.TEXT, slot.fuel.displayName), line(Theme.MUTED, text("gui.gtcalcboard.mcf.coolant_demand", fmt("%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * TICKS_PER_SECOND))));
                 }
             }
             k.g.disableScissor();
@@ -317,7 +317,7 @@ public final class ClientDialogMachineViews {
             int by = startY + 2;
             int ty = startY + 4;
             String durLabel = text("gui.gtcalcboard.config.override.duration");
-            String secStr = String.format(Locale.ROOT, "%.2fs", node.getBaseDurationTicks() / TICKS_PER_SECOND);
+            String secStr = fmt("%.2fs", node.getBaseDurationTicks() / TICKS_PER_SECOND);
             k.text(durLabel, startX + 4, ty, Theme.TEXT);
             int durBoxX = startX + 8 + k.font.width(durLabel);
             dialog.place(durationBox, durBoxX, by, DUR_BOX_W);
@@ -348,7 +348,7 @@ public final class ClientDialogMachineViews {
             int scroll = Math.min(maxScroll, side == Side.INPUT ? inputScroll : outputScroll);
             if (k.hover(x, y, width, height)) {
                 dialog.wheel = delta -> {
-                    int to = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(delta)));
+                    int to = clamp(scroll - (int) Math.signum(delta), 0, maxScroll);
                     if (side == Side.INPUT) inputScroll = to;
                     else outputScroll = to;
                 };
@@ -362,7 +362,7 @@ public final class ClientDialogMachineViews {
                 boolean hover = k.row(x, ry, width, 18, selectedSide == side && selectedIngredientIndex == idx ? Toggle.ON : Toggle.OFF, () -> select(side, index));
                 k.g.renderOutline(x, ry, width, 18, Theme.CARD_LINE);
                 ClientRender.Ingredients.render(k.g, stack, x + 1, ry + 1);
-                String amount = stack.isFluid() ? String.format(Locale.ROOT, "%.0f mB", stack.amount) : formatNumber(stack.amount) + "x";
+                String amount = stack.isFluid() ? fmt("%.0f mB", stack.amount) : formatNumber(stack.amount) + "x";
                 k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), width - 66 - k.font.width(amount)), x + 20, ry + 5, Theme.TEXT);
                 k.textRight(amount, x + width - 40, ry + 5, Theme.MUTED);
                 if (isAux) {
@@ -436,7 +436,7 @@ public final class ClientDialogMachineViews {
             syncAmountBox();
         }
 
-        private static String formatNumber(double val) { return String.format(Locale.ROOT, val == Math.floor(val) ? "%.0f" : "%.2f", val); }
+        private static String formatNumber(double val) { return fmt(val == Math.floor(val) ? "%.0f" : "%.2f", val); }
     }
 
     /** Star Technology threading helixes: helix counts on the left, stat allocation on the right. */
@@ -482,7 +482,7 @@ public final class ClientDialogMachineViews {
         private final ClientDialogMachine dialog;
         private CoreModelTypes.ThreadingHelix.Category selectedTab = TABS[0];
         public ThreadingHelix(ClientDialogMachine dialog) { this.dialog = dialog; }
-        private static String number(String format, double value) { return String.format(Locale.ROOT, format, value); }
+        private static String number(String format, double value) { return fmt(format, value); }
 
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
             Font font = k.font;
@@ -493,7 +493,7 @@ public final class ClientDialogMachineViews {
             int tabW = LEFT_W / 4;
             for (int i = 0; i < 4; i++) {
                 CoreModelTypes.ThreadingHelix.Category tab = TABS[i];
-                String name = tab.name().toLowerCase(Locale.ROOT);
+                String name = lower(tab.name());
                 if (k.tab(text("gui.gtcalcboard.threading.tab." + name), startX + i * tabW, startY, i == 3 ? LEFT_W - 3 * tabW : tabW, 14, selectedTab == tab ? Toggle.ON : Toggle.OFF, () -> selectedTab = tab)) { dialog.deferredTooltip = List.of(line(Theme.TEXT, text("gui.gtcalcboard.threading.cat." + name))); }
             }
             int totalInstalled = cfg.getTotalHelixCount();

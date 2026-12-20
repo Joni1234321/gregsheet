@@ -11,10 +11,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.registries.ForgeRegistries;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Created by {@link Viewer} only when JEI is loaded. */
 public class ViewerJeiAdapter implements Viewer.Adapter {
     public static volatile IJeiRuntime jeiRuntime = null;
@@ -115,12 +115,12 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         try {
             var focusFactory = runtime.getJeiHelpers().getFocusFactory();
             if (ingredient.isFluid()) {
-                var fluid = ForgeRegistries.FLUIDS.getValue(ingredient.id);
+                var fluid = fluid(ingredient.id);
                 if (fluid == null || fluid == Fluids.EMPTY) return false;
                 FluidStack fs = new FluidStack(fluid, (int) Math.max(1, ingredient.amount));
                 runtime.getRecipesGui().show(List.of(focusFactory.createFocus(role, ForgeTypes.FLUID_STACK, fs)));
             } else {
-                var item = ForgeRegistries.ITEMS.getValue(ingredient.id);
+                var item = item(ingredient.id);
                 if (item == null || item == Items.AIR) return false;
                 ItemStack is = new ItemStack(item, (int) Math.max(1, Math.round(ingredient.amount)));
                 runtime.getRecipesGui().show(List.of(focusFactory.createFocus(role, VanillaTypes.ITEM_STACK, is)));

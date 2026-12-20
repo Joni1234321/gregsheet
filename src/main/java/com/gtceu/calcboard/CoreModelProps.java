@@ -7,7 +7,7 @@ import java.util.stream.IntStream;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /**
  * Registry of node property keys. Mod-specific keys live in their compat files and are added with {@link #register(Key)};
  * loading a node reads every registered key, so a key's id is its save name.
@@ -84,7 +84,7 @@ public final class CoreModelProps {
         public static Key<String> ofString(String id, String defaultValue) { return new Key<>(id, String.class, defaultValue, (tag, val) -> tag.putString(id, val), tag -> tag.contains(id, Tag.TAG_STRING) ? tag.getString(id) : defaultValue); }
         /** An unknown saved name reads as the default (the read's catch-all). */
         /** Like ofEnum, for values that were saved as lower-case text before they became an enum. */
-        public static <E extends Enum<E>> Key<E> ofEnumLowerCase(String id, Class<E> enumClass, E defaultValue) { return new Key<>(id, enumClass, defaultValue, (tag, val) -> tag.putString(id, val.name().toLowerCase(Locale.ROOT)), tag -> Enum.valueOf(enumClass, tag.getString(id).toUpperCase(Locale.ROOT))); }
+        public static <E extends Enum<E>> Key<E> ofEnumLowerCase(String id, Class<E> enumClass, E defaultValue) { return new Key<>(id, enumClass, defaultValue, (tag, val) -> tag.putString(id, lower(val.name())), tag -> Enum.valueOf(enumClass, tag.getString(id).toUpperCase(Locale.ROOT))); }
 
         public static <E extends Enum<E>> Key<E> ofEnum(String id, Class<E> enumClass, E defaultValue) { return new Key<>(id, enumClass, defaultValue, (tag, val) -> tag.putString(id, val.name()), tag -> tag.contains(id, Tag.TAG_STRING) ? Enum.valueOf(enumClass, tag.getString(id)) : defaultValue); }
 
@@ -228,7 +228,7 @@ public final class CoreModelProps {
         }
 
         private Badges() {}
-        private static String tr(String key, Object... args) { return Component.translatable(KEY + key, args).getString(); }
+        private static String tr(String key, Object... args) { return text(KEY + key, args); }
         private static Component line(String prefix, String key, Object... args) { return Component.literal(prefix + tr(key, args)); }
 
         private static boolean hasUnfedDampedLoop(CoreModelGraph graph, CoreModelNode node) {

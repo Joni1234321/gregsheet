@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.blank;
 /** Text editing: cursor, selection, word jumps, and the usual Ctrl keys. */
 public class ClientGuiEditors {
     private final StringBuilder text = new StringBuilder();
@@ -43,7 +44,7 @@ public class ClientGuiEditors {
     }
 
     public void insertText(String str) {
-        if (str == null || str.isEmpty()) return;
+        if (blank(str)) return;
         deleteSelection();
         for (char c : str.toCharArray()) {
             if (charFilter.test(c) && text.length() < maxLength) { text.insert(cursorPos++, c); }

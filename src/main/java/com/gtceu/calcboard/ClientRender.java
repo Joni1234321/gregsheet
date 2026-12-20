@@ -17,12 +17,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.material.*;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import com.gtceu.calcboard.ClientGui.Theme;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class ClientRender {
     private ClientRender() {}
 
@@ -93,7 +92,7 @@ public final class ClientRender {
         }
 
         private float renderNodeWidgets(GuiGraphics graphics, ClientGuiScreen screen, List<ClientGuiCard> nodeWidgets, double canvasMouseX, double canvasMouseY, double screenLeft, double screenRight, double screenTop, double screenBottom, float partialTicks) {
-            if (nodeWidgets == null || nodeWidgets.isEmpty()) return 1.0f;
+            if (blank(nodeWidgets)) return 1.0f;
             CoreModelGraph graph = screen.getGraph();
             var deferredSelected = new ArrayList<ClientGuiCard>();
             for (int i = 0; i < nodeWidgets.size(); i++) {
@@ -162,7 +161,7 @@ public final class ClientRender {
         }
 
         static float computeDeratedTravelPeriodMs(float machineEfficiency) {
-            float eff = Math.max(0.05f, Math.min(1.0f, machineEfficiency));
+            float eff = clamp(machineEfficiency, 0.05f, 1.0f);
             return (float) (BASE_TRAVEL_PERIOD_MS / eff);
         }
     }
@@ -223,7 +222,7 @@ public final class ClientRender {
                         if (INT_CIRCUIT_STACK_METHOD.invoke(null, (int) c) instanceof ItemStack is && !is.isEmpty()) { return is; }
                     } catch (Throwable ignored) {}
                 }
-                var item = ForgeRegistries.ITEMS.getValue(id("gtceu:programmed_circuit"));
+                var item = item(id("gtceu:programmed_circuit"));
                 if (item == null || item == Items.AIR) { item = Items.REPEATER; }
                 ItemStack stack = new ItemStack(item);
                 stack.getOrCreateTag().putInt("Configuration", c);
@@ -256,9 +255,9 @@ public final class ClientRender {
         }
 
         public static boolean renderItemStack(GuiGraphics graphics, ItemStack stack, int x, int y) {
-            if (stack == null || stack.isEmpty()) return false;
+            if (blank(stack)) return false;
             if (!stack.hasTag()) {
-                ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                ResourceLocation id = keyOf(stack.getItem());
                 if (id != null) { return renderItem(graphics, id, x, y); }
             }
             graphics.renderItem(stack, x, y);
@@ -268,9 +267,9 @@ public final class ClientRender {
         /** Flat single-layer items are drawn as a tinted sprite, which is much cheaper than a full item render. */
         private static CachedItem computeItem(ResourceLocation id) {
             try {
-                var item = ForgeRegistries.ITEMS.getValue(id);
+                var item = item(id);
                 if (item == null || item == Items.AIR) {
-                    var block = ForgeRegistries.BLOCKS.getValue(id);
+                    var block = block(id);
                     if (block != null && block.asItem() != Items.AIR) { item = block.asItem(); }
                 }
                 if (item == null || item == Items.AIR) return null;
@@ -302,10 +301,10 @@ public final class ClientRender {
         }
 
         private static Fluid resolveFluid(ResourceLocation id) {
-            var fluid = ForgeRegistries.FLUIDS.getValue(id);
+            var fluid = fluid(id);
             if (fluid != null && fluid != Fluids.EMPTY) { return fluid; }
             for (String ns : new String[]{"gtceu", "start_core", "gtceu_start"}) {
-                var alt = ForgeRegistries.FLUIDS.getValue(id(ns + ":" + id.getPath()));
+                var alt = fluid(id(ns + ":" + id.getPath()));
                 if (alt != null && alt != Fluids.EMPTY) { return alt; }
             }
             return null;
@@ -360,7 +359,7 @@ public final class ClientRender {
 
         /** Header buttons: 0 = delete, 1 = colour. */
         private static int buttonX(CoreModelBox.Note note, int i) { return (int) note.posX + (int) note.width - BTN_SIZE - 3 - i * (BTN_SIZE + 2); }
-        private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) { return ClientRenderBox.isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE); }
+        private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) { return ClientDialog.inside(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE); }
 
         private static void renderSingleNote(GuiGraphics graphics, Font font, CoreModelBox.Note note, double mouseX, double mouseY, Toggle selected) {
             int x = (int) note.posX;
@@ -381,7 +380,7 @@ public final class ClientRender {
             graphics.drawString(font, note.title, x + 4, y + 5, Theme.TEXT, true);
             ClientRenderBox.drawBtn(graphics, font, "✕", buttonX(note, 0), y + 2, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, Theme.PROBLEM);
             ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, overButton(note, 1, mouseX, mouseY) ? Toggle.ON : Toggle.OFF, color);
-            if (note.content != null && !note.content.isEmpty()) {
+            if (!blank(note.content)) {
                 int textY = y + headerH + 5;
                 for (FormattedCharSequence line : font.split(FormattedText.of(note.content), w - 12)) {
                     if (textY + 9 > y + h - 4) break;
@@ -489,7 +488,7 @@ public final class ClientRender {
             int w = emptyStartWidth(font);
             int x = (canvasLeft + width - w) / 2;
             int y = height / 2;
-            String title = Component.translatable("gui.gtcalcboard.empty.title").getString();
+            String title = text("gui.gtcalcboard.empty.title");
             graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, Theme.MUTED, false);
             StartRow hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX, mouseY);
             for (StartRow row : StartRow.values()) {
@@ -530,19 +529,19 @@ public final class ClientRender {
         public static void renderCentralLoadingCard(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, Toggle anyModalOpen, ClientGuiWidgets.FavoritesDock favoritesDockWidget) {
             if (anyModalOpen == Toggle.ON) return;
             var tasks = new ArrayList<LoadingTask>();
-            String recipesTitle = Component.translatable("gui.gtcalcboard.status.task_recipes").getString();
-            String inProgress = Component.translatable("gui.gtcalcboard.status.in_progress").getString();
+            String recipesTitle = text("gui.gtcalcboard.status.task_recipes");
+            String inProgress = text("gui.gtcalcboard.status.in_progress");
             if (ClientSearch.Cache.IS_CACHING == Toggle.ON) {
                 var prog = ClientSearch.Cache.CACHING_PROGRESS;
                 int pct = prog.phase().number() * 100 / ClientSearch.Cache.LoadPhase.values().length;
                 tasks.add(new LoadingTask(recipesTitle, pct, Toggle.OFF, pct + "%", Component.translatable(prog.phase().key()).getString()));
             }
-            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
+            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, text("gui.gtcalcboard.favorites_dock.loading_emi"))); }
             if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning == Toggle.ON) {
                 int pct = (int) Math.round(CoreCatalogAddon.Catalog.getInstance().exhaustiveProgress * 100.0);
-                tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, Toggle.OFF, pct + "%", Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
+                tasks.add(new LoadingTask(text("gui.gtcalcboard.status.task_addons"), pct, Toggle.OFF, pct + "%", text("gui.gtcalcboard.status.indexing_addons", pct)));
             }
-            if (CoreCatalogParts.Structures.initialized == Toggle.OFF) { tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, Toggle.ON, inProgress, Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString())); }
+            if (CoreCatalogParts.Structures.initialized == Toggle.OFF) { tasks.add(new LoadingTask(text("gui.gtcalcboard.status.task_multiblocks"), 50, Toggle.ON, inProgress, text("gui.gtcalcboard.status.indexing_multiblocks"))); }
             if (tasks.isEmpty()) return;
             int cardW = 340;
             int rowH = 34;
@@ -566,7 +565,7 @@ public final class ClientRender {
                 int barY = curY + 22;
                 graphics.fill(barX, barY, barX + barW, barY + 3, Theme.CARD_LINE);
                 int fillX = barX;
-                int fillW = (int) (barW * Math.max(0.05f, Math.min(1.0f, task.percent / 100.0f)));
+                int fillW = (int) (barW * clamp(task.percent / 100.0f, 0.05f, 1.0f));
                 if (task.indeterminate == Toggle.ON) {
                     fillW = 45;
                     fillX += (int) ((System.currentTimeMillis() % 1500) / 1500.0f * (barW - fillW));
@@ -843,7 +842,7 @@ public final class ClientRender {
             float cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X;
             // Rough length: the average of the chord and the control polygon.
             float length = (float) (Math.hypot(x2 - x1, y2 - y1) + Math.abs(cx1 - x1) + Math.hypot(cx2 - cx1, y2 - y1) + Math.abs(x2 - cx2)) * 0.5f;
-            int pieces = Math.max(16, Math.min(32, (int) (length / 16.0f)));
+            int pieces = clamp((int) (length / 16.0f), 16, 32);
             for (int i = 0; i <= pieces; i++) {
                 float t = (float) i / pieces, it = 1.0f - t;
                 float a = it * it * it, b = 3 * it * it * t, c = 3 * it * t * t, d = t * t * t;
@@ -1120,7 +1119,7 @@ public final class ClientRender {
 
         /** TEXT, or from PROBLEM to POWER as the wire gets fully fed. */
         private static void computePulseRgb(float ratio, CoreModelTypes.WireAnimation mode, float[] outRgb) {
-            float t = mode == CoreModelTypes.WireAnimation.RATE_MODULATED ? Math.max(0.0f, Math.min(1.0f, ratio)) : 1.0f;
+            float t = mode == CoreModelTypes.WireAnimation.RATE_MODULATED ? clamp(ratio, 0.0f, 1.0f) : 1.0f;
             int full = mode == CoreModelTypes.WireAnimation.RATE_MODULATED ? Theme.POWER : Theme.TEXT;
             for (int i = 0; i < 3; i++) {
                 int shift = 16 - 8 * i;
@@ -1137,7 +1136,7 @@ public final class ClientRender {
             double segDx = x2 - x1;
             double segDy = y2 - y1;
             double l2 = segDx * segDx + segDy * segDy;
-            double t = l2 == 0.0 ? 0.0 : Math.max(0.0, Math.min(1.0, ((px - x1) * segDx + (py - y1) * segDy) / l2));
+            double t = l2 == 0.0 ? 0.0 : clamp(((px - x1) * segDx + (py - y1) * segDy) / l2, 0.0, 1.0);
             double dx = px - (x1 + t * segDx);
             double dy = py - (y1 + t * segDy);
             return dx * dx + dy * dy;

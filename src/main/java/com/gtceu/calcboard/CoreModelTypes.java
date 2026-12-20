@@ -7,9 +7,7 @@ import net.minecraftforge.eventbus.api.Event;
 import net.minecraft.nbt.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CoreModelTypes {
     private CoreModelTypes() {}
 
@@ -31,7 +29,7 @@ public final class CoreModelTypes {
             this.translationKey = translationKey;
         }
 
-        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
+        public String getDisplayName() { return text(translationKey); }
         public GuiScale next() { return nextOf(this); }
         public int resolveEffectiveScale(int gameGuiScale) { return resolveEffectiveScale(gameGuiScale, 1920, 1080); }
         /** Auto uses the game's own GUI scale, so the board is the same size as the rest of Minecraft. */
@@ -246,7 +244,7 @@ public final class CoreModelTypes {
         public static Voltage getByIndex(int index) { return index < 0 ? ULV : index >= values().length ? MAX : values()[index]; }
 
         public static Voltage fromName(String name) {
-            if (name == null || name.isEmpty()) return null;
+            if (blank(name)) return null;
             for (Voltage t : values()) { if (t.name().equalsIgnoreCase(name) || t.name.equalsIgnoreCase(name)) return t; }
             return null;
         }
@@ -296,13 +294,13 @@ public final class CoreModelTypes {
             this.translatableKey = translatableKey;
         }
 
-        public String getDisplayName() { return Component.translatable(translatableKey).getString(); }
+        public String getDisplayName() { return text(translatableKey); }
         public PowerDisplay next() { return nextOf(this); }
 
         /** The power line of a machine card. */
         public String formatNodePower(CoreModelNode node) {
             if (node == null) return "0 EU/t";
-            if (node.getEnergyType() == Energy.NONE) return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
+            if (node.getEnergyType() == Energy.NONE) return text("gui.gtcalcboard.energy_passive_stat");
             if (node.getEnergyType() == Energy.HEAT_OR_SELF) return "§6♨";
             if (node.getSteamMode() != null && node.getSteamMode().isSteam()) {
                 double steamPerSec = node.getBaseEUt() * 2.0 * TICKS_PER_SECOND * node.getMachineCount();
@@ -338,7 +336,7 @@ public final class CoreModelTypes {
             String eut = CoreUtil.Numbers.formatEUt(shown);
             String amps = CoreUtil.Numbers.formatAmps(shown / (double) tier.voltage, tier);
             if (generates) {
-                String genTag = Component.translatable("gui.gtcalcboard.gen_tag").getString();
+                String genTag = text("gui.gtcalcboard.gen_tag");
                 return this == AMPS ? "§a+" + amps + " §2(" + genTag + ")" : "§a+" + eut + " §7(" + amps + ") §2(" + genTag + ")";
             }
             return this == AMPS ? "§e" + amps : "§e" + eut + " §7(" + amps + ")";
@@ -423,7 +421,7 @@ public final class CoreModelTypes {
         RATE_MODULATED("gui.gtcalcboard.wire_anim.rate_modulated"), UNIFORM_LEGACY("gui.gtcalcboard.wire_anim.uniform"), DISABLED("gui.gtcalcboard.wire_anim.disabled");
         private final String translationKey;
         WireAnimation(String translationKey) { this.translationKey = translationKey; }
-        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
+        public String getDisplayName() { return text(translationKey); }
         public WireAnimation next() { return nextOf(this); }
     }
 
@@ -432,7 +430,7 @@ public final class CoreModelTypes {
         CURVED("gui.gtcalcboard.wire_style.curved"), RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"), CIRCUIT("gui.gtcalcboard.wire_style.circuit");
         private final String translationKey;
         WireStyle(String translationKey) { this.translationKey = translationKey; }
-        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
+        public String getDisplayName() { return text(translationKey); }
         public WireStyle next() { return nextOf(this); }
     }
 
@@ -441,7 +439,7 @@ public final class CoreModelTypes {
         OFF("gui.gtcalcboard.pipes.off"), GT("gui.gtcalcboard.pipes.gt"), PIPEZ("gui.gtcalcboard.pipes.pipez"), AE2("gui.gtcalcboard.pipes.ae2");
         private final String translationKey;
         PipeMod(String translationKey) { this.translationKey = translationKey; }
-        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
+        public String getDisplayName() { return text(translationKey); }
     }
 
     public static final class Ports {
@@ -464,7 +462,7 @@ public final class CoreModelTypes {
         public record CrossPageTarget(String targetPageId, int priority, double fixedLimit) {
             public CrossPageTarget {
                 if (targetPageId == null || targetPageId.isBlank()) { throw new IllegalArgumentException("targetPageId cannot be blank"); }
-                priority = Math.max(0, Math.min(99, priority));
+                priority = clamp(priority, 0, 99);
                 fixedLimit = Double.isFinite(fixedLimit) ? Math.max(0.0, fixedLimit) : 0.0;
             }
 
@@ -769,9 +767,7 @@ public final class CoreModelTypes {
                 tag.putString("overclockMode", overclockMode.name());
                 if (steamMode.isSteam()) tag.putString("steamMode", steamMode.name());
                 if (!addons.isEmpty()) {
-                    ListTag addonList = new ListTag();
-                    for (CoreCatalogAddon a : addons) addonList.add(a.serializeNBT());
-                    tag.put("addons", addonList);
+                    tag.put("addons", listTag(addons, a -> a.serializeNBT()));
                 }
                 CompoundTag propTag = properties.serializeNBT();
                 if (!propTag.isEmpty()) tag.put("properties", propTag);
@@ -805,11 +801,6 @@ public final class CoreModelTypes {
                 return preset;
             }
 
-            /** A missing or unknown name keeps {@code current}. */
-            private static <E extends Enum<E>> E readEnum(CompoundTag tag, String key, Class<E> type, E current) {
-                if (!tag.contains(key)) return current;
-                try { return Enum.valueOf(type, tag.getString(key)); } catch (IllegalArgumentException ignored) { return current; }
-            }
         }
     }
 }

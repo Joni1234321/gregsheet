@@ -30,8 +30,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 @JeiPlugin
 public class ViewerJei implements IModPlugin {
     public static final ResourceLocation PLUGIN_UID = id("gtcalcboard:jei_plugin");
@@ -181,8 +180,8 @@ public class ViewerJei implements IModPlugin {
         public static <T> CoreModelRecipe.Searchable buildIndex(IRecipeCategory<T> category, T recipe, IJeiRuntime jeiRuntime) {
             if (category == null || recipe == null) return null;
             ResourceLocation catResId = ViewerJei.Converter.categoryId(category);
-            String modId = catResId != null ? catResId.getNamespace().toLowerCase(Locale.ROOT).intern() : "";
-            String categoryId = catResId != null ? catResId.getPath().toLowerCase(Locale.ROOT).intern() : "";
+            String modId = catResId != null ? lower(catResId.getNamespace()).intern() : "";
+            String categoryId = catResId != null ? lower(catResId.getPath()).intern() : "";
             String categoryName = "";
             try {
                 Component title = category.getTitle();
@@ -190,7 +189,7 @@ public class ViewerJei implements IModPlugin {
             } catch (Throwable ignored) {}
             ResourceLocation recipeId = null;
             try { recipeId = category.getRegistryName(recipe); } catch (Throwable ignored) {}
-            if (recipeId != null) modId = recipeId.getNamespace().toLowerCase(Locale.ROOT).intern();
+            if (recipeId != null) modId = lower(recipeId.getNamespace()).intern();
             Layouts collector = Layouts.of(category, recipe);
             var inputs = new ArrayList<CoreModelRecipe.Stack>();
             var outputs = new ArrayList<CoreModelRecipe.Stack>();
@@ -234,18 +233,18 @@ public class ViewerJei implements IModPlugin {
                 }
                 if (jeiRuntime != null) {
                     for (ItemStack is : ViewerJei.Converter.catalystItems(jeiRuntime, category)) {
-                        ResourceLocation iId = ForgeRegistries.ITEMS.getKey(is.getItem());
+                        ResourceLocation iId = keyOf(is.getItem());
                         if (iId == null) continue;
                         appendId(sb, iId);
                         String name = is.getHoverName().getString();
-                        if (!name.isEmpty()) sb.append(' ').append(name.toLowerCase(Locale.ROOT));
+                        if (!name.isEmpty()) sb.append(' ').append(lower(name));
                     }
                 }
                 return sb.toString();
             });
         }
 
-        private static void appendId(StringBuilder sb, ResourceLocation id) { sb.append(' ').append(id.toString().toLowerCase(Locale.ROOT)).append(' ').append(id.getPath().toLowerCase(Locale.ROOT)); }
+        private static void appendId(StringBuilder sb, ResourceLocation id) { sb.append(' ').append(lower(id.toString())).append(' ').append(lower(id.getPath())); }
 
         private static void indexIngredientStack(CoreModelRecipe.Stack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {
             if (stack == null || stack.id == null) return;
@@ -256,7 +255,7 @@ public class ViewerJei implements IModPlugin {
                 StringBuilder ssb = new StringBuilder();
                 appendId(ssb, id);
                 if (Compat.Categories.isKineticUnitOrGear(id)) ssb.append(" su stress units kinetic 스트레스");
-                if (!n.isEmpty()) ssb.append(' ').append(n.toLowerCase(Locale.ROOT));
+                if (!n.isEmpty()) ssb.append(' ').append(lower(n));
                 return new StackSearchData(n, ssb.toString());
             });
             sb.append(data.searchText());
@@ -371,11 +370,11 @@ public class ViewerJei implements IModPlugin {
                 CoreModelRecipe.Stack stack = null;
                 if (!slot.fluidStacks.isEmpty()) {
                     FluidStack fs = slot.fluidStacks.get(0);
-                    ResourceLocation id = ForgeRegistries.FLUIDS.getKey(fs.getFluid());
+                    ResourceLocation id = keyOf(fs.getFluid());
                     if (id != null) {
                         stack = CoreModelRecipe.Stack.fluid(id, ViewerJei.Converter.displayName(fs::getDisplayName, id), fs.getAmount());
                         for (int i = 1; i < slot.fluidStacks.size(); i++) {
-                            ResourceLocation altId = ForgeRegistries.FLUIDS.getKey(slot.fluidStacks.get(i).getFluid());
+                            ResourceLocation altId = keyOf(slot.fluidStacks.get(i).getFluid());
                             if (altId != null && !stack.alternatives.contains(altId)) stack.alternatives.add(altId);
                         }
                     }
@@ -512,11 +511,11 @@ public class ViewerJei implements IModPlugin {
                 }
             }
             IJeiRuntime runtime = ViewerJeiAdapter.jeiRuntime;
-            if (runtime != null && category.getRecipeType() != null) { for (ItemStack is : catalystItems(runtime, category)) addIfMissing(workstations, ForgeRegistries.ITEMS.getKey(is.getItem())); }
+            if (runtime != null && category.getRecipeType() != null) { for (ItemStack is : catalystItems(runtime, category)) addUnique(workstations, keyOf(is.getItem())); }
             if (recipe instanceof Recipe<?> vanillaRecipe) {
                 try {
                     ItemStack toast = vanillaRecipe.getToastSymbol();
-                    if (toast != null && !toast.isEmpty()) addIfMissing(workstations, ForgeRegistries.ITEMS.getKey(toast.getItem()));
+                    if (!blank(toast)) addUnique(workstations, keyOf(toast.getItem()));
                 } catch (Throwable ignored) {}
             }
             ResourceLocation icon = null;
@@ -535,10 +534,10 @@ public class ViewerJei implements IModPlugin {
             boolean onlyMultiblocks = !workstations.isEmpty() && workstations.stream().allMatch(ws -> CoreCatalogMultiblocks.isMultiblock(ws));
             if (onlyMultiblocks) {
                 node.setMultiblock(Build.MULTIBLOCK);
-                usePreferredMultiblockIcon(node);
+                Viewer.usePreferredMultiblockIcon(node);
             }
             CoreModelProps.Extractors.extractAll(recipe, CompatGregtechRecipes.Details.extractRecipeDataTag(recipe), catId, node.properties);
-            String modId = ns != null ? ns.toLowerCase(Locale.ROOT) : "";
+            String modId = ns != null ? lower(ns) : "";
             boolean isSupported = CoreMods.isCategorySupported(catId) || (!modId.isEmpty() && CoreMods.isRecipeSupported(modId, catId));
             if (!isSupported) node.properties.set(CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
             if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
@@ -546,7 +545,7 @@ public class ViewerJei implements IModPlugin {
             if (node.isFusion()) {
                 node.setMultiblock(Build.MULTIBLOCK);
                 node.setTargetTier(node.getMinFusionVoltageTier());
-                usePreferredMultiblockIcon(node);
+                Viewer.usePreferredMultiblockIcon(node);
             }
             for (CoreModelRecipe.Stack in : inputs) { if (in != null && in.id != null && !CoreUtil.RecipeConversion.isIgnoredInput(in.id, in.chance)) node.addInput(in); }
             for (CoreModelRecipe.Stack out : outputs) { if (out != null && out.id != null && !CoreUtil.RecipeConversion.isDummyConditionMarker(out.id)) node.addOutput(out); }
@@ -571,15 +570,6 @@ public class ViewerJei implements IModPlugin {
             CompatGregtechCombustion.ensureCombustionInputs(node);
             return node;
         }
-
-        private static void usePreferredMultiblockIcon(CoreModelNode node) {
-            var adapter = CoreMods.getAdapterForNode(node);
-            if (adapter == null) return;
-            var preferredWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
-            if (preferredWs != null) node.setMachineIcon(preferredWs);
-        }
-
-        private static void addIfMissing(List<ResourceLocation> list, ResourceLocation id) { if (id != null && !list.contains(id)) list.add(id); }
 
         /** Fills whichever of the lists is empty from a plain Minecraft recipe (smelting, crafting, stonecutting...). */
         public static void extractVanillaRecipeContents(Object recipe, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs) {
@@ -620,10 +610,10 @@ public class ViewerJei implements IModPlugin {
         /** A stack for the first item, with the others as alternatives; null if the item has no id. */
         static CoreModelRecipe.Stack itemStack(List<ItemStack> items, double amount) {
             ItemStack primary = items.get(0);
-            ResourceLocation id = ForgeRegistries.ITEMS.getKey(primary.getItem());
+            ResourceLocation id = keyOf(primary.getItem());
             if (id == null) return null;
             var stack = CoreModelRecipe.Stack.item(id, displayName(primary::getHoverName, id), amount);
-            for (int i = 1; i < items.size(); i++) addIfMissing(stack.alternatives, ForgeRegistries.ITEMS.getKey(items.get(i).getItem()));
+            for (int i = 1; i < items.size(); i++) addUnique(stack.alternatives, keyOf(items.get(i).getItem()));
             return stack;
         }
 
@@ -658,7 +648,7 @@ public class ViewerJei implements IModPlugin {
 
         /** Copies GregTech chances onto matching stacks: same slot first, else the first unused stack with the same id. */
         private static void syncSlotChances(List<CoreModelRecipe.Stack> targetList, List<CoreModelRecipe.Stack> gtList) {
-            if (gtList == null || gtList.isEmpty()) return;
+            if (blank(gtList)) return;
             boolean[] used = new boolean[gtList.size()];
             for (int i = 0; i < targetList.size(); i++) {
                 CoreModelRecipe.Stack stack = targetList.get(i);

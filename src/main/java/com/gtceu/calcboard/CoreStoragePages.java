@@ -6,7 +6,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.ItemStack;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Manages pages, open tabs, folders, and page lifecycle events for the Calculator Board. */
 public class CoreStoragePages {
     /** Where deleted pages go. Deleting a page in here removes it for good. */
@@ -153,7 +153,7 @@ public class CoreStoragePages {
     public void setFolderPath(int index, String folderPath) { if (index >= 0 && index < pages.size()) pages.get(index).setFolderPath(folderPath); }
 
     public Optional<Page> getPage(String pageId) {
-        if (pageId == null || pageId.isEmpty()) return Optional.empty();
+        if (blank(pageId)) return Optional.empty();
         return pages.stream().filter(p -> p.id.equals(pageId)).findFirst();
     }
 
@@ -245,9 +245,7 @@ public class CoreStoragePages {
     }
 
     public void serializeNBT(CompoundTag rootTag) {
-        ListTag pageList = new ListTag();
-        for (Page page : pages) pageList.add(page.serializeNBT());
-        rootTag.put("pages", pageList);
+        rootTag.put("pages", listTag(pages, page -> page.serializeNBT()));
         rootTag.putInt("activePageIndex", getActivePageIndex());
         if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
         ListTag openTabsList = new ListTag();
@@ -265,7 +263,7 @@ public class CoreStoragePages {
             pages.clear();
             for (int i = 0; i < pageList.size(); i++) pages.add(Page.deserializeNBT(pageList.getCompound(i)));
             if (pages.isEmpty()) pages.add(Page.createDefault("Page 1"));
-            activePageIndex = Math.max(0, Math.min(pages.size() - 1, rootTag.getInt("activePageIndex")));
+            activePageIndex = clamp(rootTag.getInt("activePageIndex"), 0, pages.size() - 1);
         } else {
             // Old single-board save: the graph sits in the root tag.
             CoreModelGraph loaded = CoreModelGraph.deserializeNBT(rootTag);
@@ -347,14 +345,14 @@ public class CoreStoragePages {
             return page;
         }
 
-        public void setName(String name) { this.name = name != null && !name.isEmpty() ? name : "Page"; }
+        public void setName(String name) { this.name = !blank(name) ? name : "Page"; }
         public void setFolderPath(String folderPath) { this.folderPath = folderPath != null ? folderPath.trim() : ""; }
         public void setRepresentativeIcon(ItemStack icon) { this.representativeIcon = or(icon, ItemStack.EMPTY); }
         public void setPageType(CoreStorage.PageType pageType) { this.pageType = or(pageType, CoreStorage.PageType.STANDARD); }
         public boolean isModuleSubPage() { return pageType == CoreStorage.PageType.MODULE; }
         public void setParentPageId(String parentPageId) { this.parentPageId = or(parentPageId, ""); }
         public void setParentModuleNodeId(String id) { this.parentModuleNodeId = or(id, ""); }
-        public void setZoom(double zoom) { this.zoom = Math.max(0.2, Math.min(3.0, zoom)); }
+        public void setZoom(double zoom) { this.zoom = clamp(zoom, 0.2, 3.0); }
 
         /** The chosen icon, else the first output of the base machine, else of the first machine. */
         public ItemStack getEffectiveRepresentativeIcon() {
@@ -405,7 +403,7 @@ public class CoreStoragePages {
             CoreModelGraph graph = tag.contains("graph") ? CoreModelGraph.deserializeNBT(tag.getCompound("graph")) : new CoreModelGraph();
             Page page = new Page(tag.getString("id"), tag.getString("name"), graph);
             if (tag.contains("pageType")) {
-                try { page.pageType = CoreStorage.PageType.valueOf(tag.getString("pageType")); } catch (Throwable ignored) {}
+                page.pageType = readEnum(tag, "pageType", CoreStorage.PageType.class, page.pageType);
             }
             page.parentPageId = tag.getString("parentPageId");
             page.parentModuleNodeId = tag.getString("parentModuleNodeId");
@@ -413,7 +411,7 @@ public class CoreStoragePages {
             page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed") ? Toggle.ON : Toggle.OFF;
             if (tag.contains("icon", Tag.TAG_COMPOUND)) page.representativeIcon = ItemStack.of(tag.getCompound("icon"));
             if (tag.contains("defaultVoltageTier")) {
-                try { page.defaultVoltageTier = CoreModelTypes.Voltage.valueOf(tag.getString("defaultVoltageTier")); } catch (Throwable ignored) {}
+                page.defaultVoltageTier = readEnum(tag, "defaultVoltageTier", CoreModelTypes.Voltage.class, page.defaultVoltageTier);
             }
             if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = tag.getBoolean("autoEquipEnergyHatches") ? Toggle.ON : Toggle.OFF;
             if (tag.contains("panX")) page.panX = tag.getDouble("panX");

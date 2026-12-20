@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 public class CoreModelNode {
     public String id;
     public String name;
@@ -150,7 +150,7 @@ public class CoreModelNode {
     public String getMachineDisplayName() {
         ResourceLocation icon = getMachineIcon();
         if (icon != null) return CoreModelNodeLogic.Workstations.getWorkstationDisplayName(icon);
-        return name != null && !name.isEmpty() ? name : "Unknown Machine";
+        return !blank(name) ? name : "Unknown Machine";
     }
 
     public ResourceLocation getMachineIcon() { return role instanceof Machine m ? m.machineIcon : null; }
@@ -219,8 +219,8 @@ public class CoreModelNode {
     }
 
     public void setPos(double posX, double posY) { this.posX = posX; this.posY = posY; }
-    public int getCardWidth() { return role.isFixedSize() ? role.getDefaultCardWidth() : Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth)); }
-    public void setCardWidth(int cardWidth) { this.cardWidth = role.isFixedSize() ? role.getDefaultCardWidth() : Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth)); }
+    public int getCardWidth() { return role.isFixedSize() ? role.getDefaultCardWidth() : clamp(cardWidth, DEFAULT_CARD_WIDTH, 500); }
+    public void setCardWidth(int cardWidth) { this.cardWidth = role.isFixedSize() ? role.getDefaultCardWidth() : clamp(cardWidth, DEFAULT_CARD_WIDTH, 500); }
 
     /** The compact card's own height: a name strip, one 18px row per shown slot, and room for the machine and count. */
     public int getAutoCardHeight() {
@@ -231,8 +231,8 @@ public class CoreModelNode {
 
     /** How tall the card is drawn: its own height, or taller if it was stretched. */
     public int getDisplayHeight() { return Math.max(getAutoCardHeight(), getCardHeight()); }
-    public int getCardHeight() { return role.isFixedSize() ? role.getDefaultCardHeight() : Math.max(0, Math.min(600, cardHeight)); }
-    public void setCardHeight(int cardHeight) { this.cardHeight = role.isFixedSize() ? role.getDefaultCardHeight() : Math.max(0, Math.min(600, cardHeight)); }
+    public int getCardHeight() { return role.isFixedSize() ? role.getDefaultCardHeight() : clamp(cardHeight, 0, 600); }
+    public void setCardHeight(int cardHeight) { this.cardHeight = role.isFixedSize() ? role.getDefaultCardHeight() : clamp(cardHeight, 0, 600); }
     public double getEfficiency() { return role instanceof Machine m ? m.efficiency : role instanceof SubPage s ? s.efficiency : 1.0; }
 
     public void setEfficiency(double efficiency) {
@@ -569,6 +569,7 @@ public class CoreModelNode {
     }
 
     public List<CoreCatalogAddon> getAddons() { return role instanceof Machine m ? m.addons : Collections.emptyList(); }
+    public int countOf(CoreCatalogAddon addon) { return (int) getAddons().stream().filter(a -> a.id.equals(addon.id)).count(); }
 
     public void addAddon(CoreCatalogAddon addon) {
         if (role instanceof Machine m) {

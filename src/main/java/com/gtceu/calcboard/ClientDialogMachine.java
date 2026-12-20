@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
-import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.ChatFormatting;
@@ -9,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -20,6 +18,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.IntStream;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /**
  * Machine settings dialog. Top to bottom: title bar buttons, the machine's own header controls (from {@link CompatGui}),
  * the installed add-ons tray, the category chips, and a lower body that shows the add-on catalog or a special view
@@ -64,8 +64,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         MINI(0.75f), COMPACT(0.85f), NORMAL(1.0f), LARGE(1.15f), HUGE(1.30f);
         private final float scale;
         FontScale(float scale) { this.scale = scale; }
-        String label() { return String.format(Locale.ROOT, "%.2fx", scale); }
-        String key() { return "gui.gtcalcboard.font_scale." + name().toLowerCase(Locale.ROOT); }
+        String label() { return fmt("%.2fx", scale); }
+        String key() { return "gui.gtcalcboard.font_scale." + lower(name()); }
 
         FontScale step(int by) {
             FontScale[] vals = values();
@@ -86,7 +86,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         private double scroll, max;
         /** Scroll to the selected chip at the next draw. */
         private Toggle reveal = Toggle.OFF;
-        void scrollBy(double by) { scroll = Math.max(0, Math.min(max, scroll + by)); }
+        void scrollBy(double by) { scroll = clamp(scroll + by, 0, max); }
 
         void draw(ClientDialogMachine d, Kit k, List<Chip> chips, int x, int y, int w, int h, int minW) {
             int[] widths = chips.stream().mapToInt(c -> Math.max(minW, k.font.width(c.label()) + 12)).toArray();
@@ -97,7 +97,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             if (reveal == Toggle.ON) {
                 int at = 0;
                 for (int i = 0; i < widths.length; i++) {
-                    if (chips.get(i).selected() == Toggle.ON) scroll = Math.max(at + widths[i] - areaW, Math.min(scroll, at));
+                    if (chips.get(i).selected() == Toggle.ON) scroll = clamp(at, at + widths[i] - areaW, scroll);
                     at += widths[i] + 4;
                 }
                 reveal = Toggle.OFF;
@@ -272,7 +272,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             case CATALOG -> addonCatalogView.draw(k, node, innerX, bodyY, innerW, bodyH);
         }
         g.pose().popPose();
-        if (deferredTooltip != null && !deferredTooltip.isEmpty()) {
+        if (!blank(deferredTooltip)) {
             g.pose().pushPose();
             g.pose().translate(0, 0, 1000);
             ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, deferredTooltip, context.mouseX(), context.mouseY(), screenWidth, screenHeight);
@@ -358,7 +358,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     static String addonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
         String sub = CoreMods.getAdapterForNode(node).formatAddonSubtitle(node, addon);
-        if (sub.isEmpty()) sub = addon.getDescription() != null && !addon.getDescription().isEmpty() ? addon.getDescription() : addon.getName();
+        if (sub.isEmpty()) sub = !blank(addon.getDescription()) ? addon.getDescription() : addon.getName();
         return ChatFormatting.stripFormatting(sub);
     }
 
@@ -367,9 +367,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         tooltip.add(line(Theme.FAINT, "ID: " + addon.id));
         if (addon.itemIcon != null) tooltip.add(line(Theme.FAINT, "Icon: " + addon.itemIcon));
         if (addon.category != null) tooltip.add(line(Theme.FAINT, "Category: " + addon.category.name()));
-        if (addon.discoverySource != null && !addon.discoverySource.isEmpty()) tooltip.add(line(Theme.FAINT, "Found by: " + addon.discoverySource));
+        if (!blank(addon.discoverySource)) tooltip.add(line(Theme.FAINT, "Found by: " + addon.discoverySource));
         ItemStack sample = addon.getRenderItemStack();
-        if (sample != null && !sample.isEmpty() && sample.hasTag()) tooltip.add(line(Theme.FAINT, "NBT: " + sample.getTag()));
+        if (!blank(sample) && sample.hasTag()) tooltip.add(line(Theme.FAINT, "NBT: " + sample.getTag()));
     }
 
     private void syncCompoundIfApplicable() {
@@ -478,7 +478,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             CoreStorage.getInstance().saveForCurrentContext();
             ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.preset_saved", catDisplayName)));
         }
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
     }
 
     /** Dialog for switching the machine (or multiblock controller) of a node. Machine presets are applied on selection. */
@@ -510,7 +510,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             this.searchBox.setMaxLength(30);
             this.searchBox.setResponder(s -> {
                 this.scrollY = 0.0;
-                updateFilteredList(s.trim().toLowerCase(Locale.ROOT));
+                updateFilteredList(lower(s.trim()));
             });
         }
 
@@ -542,10 +542,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             boolean isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty();
             for (ResourceLocation ws : wsSet) {
                 if (ws == null || (multiblockOnly && !CoreCatalogMultiblocks.isMultiblock(ws))) continue;
-                var item = ForgeRegistries.ITEMS.getValue(ws);
+                var item = item(ws);
                 ItemStack stack = (item != null && item != Items.AIR) ? new ItemStack(item) : ItemStack.EMPTY;
                 if (stack.isEmpty()) {
-                    var block = ForgeRegistries.BLOCKS.getValue(ws);
+                    var block = block(ws);
                     if (block != null && block.asItem() != Items.AIR) stack = new ItemStack(block.asItem());
                 }
                 // In the live game, skip IDs with no registered item or block (unmapped placeholders)
@@ -562,15 +562,15 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         private void updateFilteredList(String query) {
             filteredEntries.clear();
             for (MachineEntry entry : allEntries) {
-                if (query.isEmpty() || entry.displayName().toLowerCase(Locale.ROOT).contains(query) || entry.id().getPath().toLowerCase(Locale.ROOT).contains(query)) { filteredEntries.add(entry); }
+                if (query.isEmpty() || lower(entry.displayName()).contains(query) || lower(entry.id().getPath()).contains(query)) { filteredEntries.add(entry); }
             }
         }
 
         private static CoreModelTypes.Voltage extractTier(ResourceLocation ws) {
-            String path = ws.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(ws.getPath());
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
-                String name = tier.name().toLowerCase(Locale.ROOT);
-                if (path.startsWith(name + "_") || path.contains("_" + name + "_") || path.endsWith("_" + name)) return tier;
+                String name = lower(tier.name());
+                if (hasWord(path, name)) return tier;
             }
             return null;
         }
@@ -618,7 +618,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             k.box(listX, listY, listW, listH, Theme.SLOT, Theme.SLOT_LINE);
             int totalH = filteredEntries.size() * ROW_HEIGHT;
             maxScrollY = Math.max(0, totalH - listH);
-            scrollY = Math.max(0, Math.min(scrollY, maxScrollY));
+            scrollY = clamp(scrollY, 0, maxScrollY);
             MachineEntry hovered = null;
             ClientGui.Scissor.enableScissor(k.g, listX, listY + 1, listX + listW, listY + listH - 1);
             for (int i = 0; i < filteredEntries.size(); i++) {
@@ -677,7 +677,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (visible == Toggle.OFF || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
-            scrollY = Math.max(0, Math.min(scrollY - delta * ROW_HEIGHT, maxScrollY));
+            scrollY = clamp(maxScrollY, 0, scrollY - delta * ROW_HEIGHT);
             return true;
         }
 
@@ -689,7 +689,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             }
             if (!searchBox.isFocused()) return false;
             if (keyCode == GLFW.GLFW_KEY_ENTER && !filteredEntries.isEmpty()) {
-                ClientDialog.clickSound(1.1F);
+                clickSound(1.1F);
                 select(filteredEntries.get(0));
                 return true;
             }

@@ -12,9 +12,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.resources.ResourceLocation;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 /**
  * Recipe search. Query syntax:
  * - AND (spaces or '&'): 'pyrolyse oil'
@@ -37,10 +35,10 @@ public class ClientSearch {
         var names = new HashMap<String, String>();
         for (CoreModelRecipe.Searchable sr : allRecipes) {
             String catId = sr.categoryId();
-            if (catId == null || catId.isEmpty()) continue;
+            if (blank(catId)) continue;
             counts.merge(catId, 1, Integer::sum);
             String dName = sr.categoryName();
-            names.putIfAbsent(catId, dName == null || dName.isEmpty() ? catId : dName);
+            names.putIfAbsent(catId, blank(dName) ? catId : dName);
         }
         var map = new LinkedHashMap<String, CategoryInfo>();
         counts.forEach((id, n) -> map.put(id, new CategoryInfo(names.get(id), n)));
@@ -82,8 +80,8 @@ public class ClientSearch {
         if (templateNode.getAvailableWorkstations() != null) keyIds.addAll(templateNode.getAvailableWorkstations());
         for (ResourceLocation id : keyIds) {
             if (id == null) continue;
-            targetKeys.add(id.toString().toLowerCase(Locale.ROOT));
-            targetKeys.add(id.getPath().toLowerCase(Locale.ROOT));
+            targetKeys.add(lower(id.toString()));
+            targetKeys.add(lower(id.getPath()));
         }
         var templateInputIds = new HashSet<ResourceLocation>();
         for (CoreModelRecipe.Stack in : templateNode.inputs) { if (in != null && in.id != null) templateInputIds.add(in.id); }
@@ -91,7 +89,7 @@ public class ClientSearch {
         if (best != null) return best;
         String nodeName = templateNode.name == null ? "" : templateNode.name;
         int paren = nodeName.indexOf(" (");
-        String baseName = (paren >= 0 ? nodeName.substring(0, paren) : nodeName).toLowerCase(Locale.ROOT).trim();
+        String baseName = lower(paren >= 0 ? nodeName.substring(0, paren) : nodeName).trim();
         if (baseName.isEmpty()) return null;
         return bestBySharedInputs(allRecipes, inputId, templateInputIds, sr -> sr.categoryLower().contains(baseName));
     }
@@ -115,8 +113,8 @@ public class ClientSearch {
     }
 
     private static boolean matchesCategoryOrWorkstation(String srCat, Set<String> targetKeys) {
-        if (srCat == null || srCat.isEmpty()) return false;
-        String lowerCat = srCat.toLowerCase(Locale.ROOT);
+        if (blank(srCat)) return false;
+        String lowerCat = lower(srCat);
         if (targetKeys.contains(lowerCat)) return true;
         return lowerCat.contains(":") && targetKeys.contains(lowerCat.substring(lowerCat.indexOf(':') + 1));
     }
@@ -148,7 +146,7 @@ public class ClientSearch {
         if (quoted != null) {
             token = quoted.trim();
             if (prefix != null) {
-                String p = prefix.toLowerCase(Locale.ROOT);
+                String p = lower(prefix);
                 negated = p.startsWith("!");
                 if (negated) p = p.substring(1);
                 for (var list : List.of(SCOPE_PREFIXES, TYPE_PREFIXES)) {
@@ -172,7 +170,7 @@ public class ClientSearch {
             }
             // Machine prefixes are checked against the text before the scope prefix was cut off,
             // so 'in:m:x' stays a plain search for "m:x".
-            String lower = token.toLowerCase(Locale.ROOT);
+            String lower = lower(token);
             for (Prefix p : SCOPE_PREFIXES) {
                 if (lower.startsWith(p.text()) && (p.needsMore() == Toggle.OFF || token.length() > p.text().length())) {
                     scope = p.scope();
@@ -190,7 +188,7 @@ public class ClientSearch {
             }
             if (token.endsWith("]")) token = token.substring(0, token.length() - 1);
         }
-        token = token.toLowerCase(Locale.ROOT).trim();
+        token = lower(token).trim();
         return token.isEmpty() ? null : new QueryTerm(token, type, scope, negated ? Toggle.ON : Toggle.OFF);
     }
 
@@ -245,7 +243,7 @@ public class ClientSearch {
         var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
         if (cap == null) return false;
         for (ResourceLocation wsId : cap.availableWorkstations()) {
-            if (wsId != null && (containsAny(wsId.getPath().toLowerCase(Locale.ROOT), t, sp, un, "") || wsId.toString().toLowerCase(Locale.ROOT).contains(t))) { return true; }
+            if (wsId != null && (containsAny(lower(wsId.getPath()), t, sp, un, "") || lower(wsId.toString()).contains(t))) { return true; }
         }
         return false;
     }
@@ -262,7 +260,7 @@ public class ClientSearch {
                 if (outId != null && (outId.equals(contextId) || outId.getPath().equalsIgnoreCase(contextId.getPath()))) { return new MatchedOutputResult(outId, outputName(recipe, i), i); }
             }
         }
-        if (contextName != null && !contextName.isEmpty() && recipe.outputNames() != null) {
+        if (!blank(contextName) && recipe.outputNames() != null) {
             for (int i = 0; i < recipe.outputNames().length; i++) {
                 String outName = recipe.outputNames()[i];
                 if (outName != null && outName.equalsIgnoreCase(contextName)) { return new MatchedOutputResult(outputId(recipe, i), outName, i); }
@@ -291,11 +289,11 @@ public class ClientSearch {
 
     private static boolean matchesOutputNameOrPath(String outName, ResourceLocation outId, String t, String tSpaced, String tUnder, Toggle exactOnly) {
         if (outName != null) {
-            String n = outName.toLowerCase(Locale.ROOT);
+            String n = lower(outName);
             if (exactOnly == Toggle.ON ? n.startsWith(t) || n.startsWith(tSpaced) : n.contains(t) || (!tSpaced.isEmpty() && n.contains(tSpaced))) return true;
         }
         if (outId == null) return false;
-        String p = outId.getPath().toLowerCase(Locale.ROOT);
+        String p = lower(outId.getPath());
         return exactOnly == Toggle.ON ? p.startsWith(t) || p.startsWith(tUnder) : p.contains(t) || (!tUnder.isEmpty() && p.contains(tUnder));
     }
 
@@ -569,8 +567,8 @@ public class ClientSearch {
             boolean hasContext = contextualWireTarget != null && contextualWireTarget.sourceStack() != null;
             CoreModelRecipe.Stack target = hasContext ? contextualWireTarget.sourceStack() : null;
             boolean wantProducers = hasContext && contextualWireTarget.sourceSide() == CoreModelTypes.Side.INPUT;
-            String targetIdPath = hasContext && target.id != null ? target.id.getPath().toLowerCase(Locale.ROOT) : null;
-            String targetName = hasContext && target.getDisplayName() != null ? target.getDisplayName().toLowerCase(Locale.ROOT) : null;
+            String targetIdPath = hasContext && target.id != null ? lower(target.id.getPath()) : null;
+            String targetName = hasContext && target.getDisplayName() != null ? lower(target.getDisplayName()) : null;
             ClientSearchFilter.Config filterConfig = ClientSearchFilter.Config.getInstance();
             boolean excludeCategories = !filterConfig.getExcludedCategories().isEmpty();
             boolean supportedOnly = filterConfig.includeUnsupported == Toggle.OFF;
@@ -651,11 +649,11 @@ public class ClientSearch {
                 for (CoreModelRecipe.Stack s : stacks) {
                     if (s.getDisplayName() != null) {
                         names.add(s.getDisplayName());
-                        sb.append(s.getDisplayName().toLowerCase(Locale.ROOT)).append(' ');
+                        sb.append(lower(s.getDisplayName())).append(' ');
                     }
                     if (s.id != null) {
                         ids.add(s.id);
-                        sb.append(s.id.toString().toLowerCase(Locale.ROOT)).append(' ').append(s.id.getPath().toLowerCase(Locale.ROOT)).append(' ');
+                        sb.append(lower(s.id.toString())).append(' ').append(lower(s.id.getPath())).append(' ');
                     }
                 }
                 return new Side(ids.isEmpty() ? null : ids.toArray(new ResourceLocation[0]), names.isEmpty() ? null : names.toArray(new String[0]), sb.toString().trim());
@@ -685,7 +683,7 @@ public class ClientSearch {
                     List<ItemStack> outputs = new ArrayList<>();
                     CoreCatalog.Crawler.extractRecipeOutputs(r, outputs);
                     if (outputs.isEmpty()) outputs.add(r.getResultItem(access));
-                    for (ItemStack is : outputs) { if (is != null && !is.isEmpty()) collector.accept(is); }
+                    for (ItemStack is : outputs) { if (!blank(is)) collector.accept(is); }
                 } catch (Throwable ignored) {}
             }
         }

@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CoreModelRoles {
     private CoreModelRoles() {}
 
@@ -77,17 +77,9 @@ public final class CoreModelRoles {
         }
     }
 
-    /** Reads an enum saved by name; a missing or unknown name keeps {@code current}. */
-    private static <E extends Enum<E>> E readEnum(CompoundTag tag, String key, Class<E> type, E current) {
-        if (!tag.contains(key)) return current;
-        try { return Enum.valueOf(type, tag.getString(key)); } catch (IllegalArgumentException ignored) { return current; }
-    }
-
     private static void writeStrings(CompoundTag tag, String key, List<String> values) {
         if (values.isEmpty()) return;
-        ListTag list = new ListTag();
-        for (String v : values) list.add(StringTag.valueOf(v));
-        tag.put(key, list);
+        tag.put(key, listTag(values, StringTag::valueOf));
     }
 
     private static void readStrings(CompoundTag tag, String key, List<String> into) {
@@ -385,7 +377,7 @@ public final class CoreModelRoles {
 
         public boolean isGenerator() { return powerFlow == PowerFlow.GENERATOR && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(recipeCategoryId); }
         public void setGenerator(PowerFlow powerFlow) { this.powerFlow = powerFlow; markDirty(); }
-        public void setEfficiency(double efficiency) { this.efficiency = Math.max(0.0, Math.min(1.0, efficiency)); }
+        public void setEfficiency(double efficiency) { this.efficiency = clamp(efficiency, 0.0, 1.0); }
 
         public CoreModelTypes.Energy getEnergyType() {
             if (energyType != null) return energyType;
@@ -494,9 +486,7 @@ public final class CoreModelRoles {
             if (energyType != null) tag.putString("energyType", energyType.name());
             if (recipeCategoryId != null) tag.putString("recipeCategoryId", recipeCategoryId.toString());
             if (!addons.isEmpty()) {
-                ListTag addonList = new ListTag();
-                for (CoreCatalogAddon a : addons) addonList.add(a.serializeNBT());
-                tag.put("addons", addonList);
+                tag.put("addons", listTag(addons, a -> a.serializeNBT()));
             }
             // Workstations are only saved when they differ from what the recipe category already gives.
             if (!availableWorkstations.isEmpty() && !availableWorkstations.equals(capabilityWorkstations())) { writeStrings(tag, "workstations", availableWorkstations.stream().map(ResourceLocation::toString).toList()); }
@@ -600,7 +590,7 @@ public final class CoreModelRoles {
         public void setScaleMultiplier(double scale) { scaleMultiplier = Math.max(0.01, scale); }
         public void setBaseEUt(double baseEUt) { this.baseEUt = Math.max(0.0, baseEUt); }
         public void setBaseDurationTicks(double baseDurationTicks) { this.baseDurationTicks = Math.max(1.0, baseDurationTicks); }
-        public void setEfficiency(double efficiency) { this.efficiency = Math.max(0.0, Math.min(1.0, efficiency)); }
+        public void setEfficiency(double efficiency) { this.efficiency = clamp(efficiency, 0.0, 1.0); }
         public void setTargetTier(CoreModelTypes.Voltage tier) { targetTier = Objects.requireNonNullElse(tier, CoreModelTypes.Voltage.LV); }
         public void setEnergyType(CoreModelTypes.Energy energyType) { this.energyType = Objects.requireNonNullElse(energyType, CoreModelTypes.Energy.ELECTRIC_EU); }
 

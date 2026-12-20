@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
 import net.minecraft.nbt.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Singleton Coordinator managing Board persistence, active session state, display settings, and pages. */
 public class CoreStorage {
     private static final CoreStorage INSTANCE = new CoreStorage();
@@ -23,13 +23,13 @@ public class CoreStorage {
         pageManager.addFolderChangeListener(event -> {
             if (event.action() != FolderListener.FolderAction.RENAMED && event.action() != FolderListener.FolderAction.DELETED) return;
             String old = event.oldPath();
-            if (old == null || old.isEmpty()) return;
+            if (blank(old)) return;
             Set<String> collapsed = settings.collapsedFolders;
             Set<String> hit = new HashSet<>();
             for (String f : collapsed) if (f.equals(old) || f.startsWith(old + "/")) hit.add(f);
             collapsed.removeAll(hit);
             String newPath = event.newPath();
-            if (event.action() == FolderListener.FolderAction.RENAMED && newPath != null && !newPath.isEmpty()) { for (String f : hit) collapsed.add(newPath + f.substring(old.length())); }
+            if (event.action() == FolderListener.FolderAction.RENAMED && !blank(newPath)) { for (String f : hit) collapsed.add(newPath + f.substring(old.length())); }
         });
     }
 
@@ -89,9 +89,9 @@ public class CoreStorage {
     public void cycleWireAnimationMode() { settings.wireAnimationMode = settings.wireAnimationMode.next(); }
     public boolean isShowWirePulseAnimation() { return settings.wireAnimationMode != CoreModelTypes.WireAnimation.DISABLED; }
     public int getMaxHarmonizeScale() { return settings.maxHarmonizeScale; }
-    public void setMaxHarmonizeScale(int scale) { settings.maxHarmonizeScale = Math.max(1, Math.min(256, scale)); }
+    public void setMaxHarmonizeScale(int scale) { settings.maxHarmonizeScale = clamp(scale, 1, 256); }
     public double getHarmonizeSurplusTolerance() { return settings.harmonizeSurplusTolerance; }
-    public void setHarmonizeSurplusTolerance(double tolerance) { settings.harmonizeSurplusTolerance = Math.max(0.0, Math.min(0.5, tolerance)); }
+    public void setHarmonizeSurplusTolerance(double tolerance) { settings.harmonizeSurplusTolerance = clamp(tolerance, 0.0, 0.5); }
 
     public double cycleHarmonizeSurplusTolerance() {
         double[] steps = {0.0, 0.01, 0.02, 0.05, 0.10, 0.20};
@@ -330,9 +330,7 @@ public class CoreStorage {
             tag.putBoolean("autoRatioFractionalDefault", balanceFractionalDefault == Toggle.ON);
             tag.putBoolean("preserveFractionalAnchor", preserveFractionalAnchor == Toggle.ON);
             if (!collapsedFolders.isEmpty()) {
-                ListTag collapsedList = new ListTag();
-                for (String folder : collapsedFolders) collapsedList.add(StringTag.valueOf(folder));
-                tag.put("collapsedFolders", collapsedList);
+                tag.put("collapsedFolders", listTag(collapsedFolders, StringTag::valueOf));
             }
         }
 

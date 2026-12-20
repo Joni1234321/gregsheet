@@ -4,14 +4,14 @@ import com.gtceu.calcboard.CoreModelTypes.Side;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 import java.util.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import com.gtceu.calcboard.ClientRenderTooltips.Tip;
-import static com.gtceu.calcboard.ClientDialog.text;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** The Overview tab: the page's power, inputs, outputs, used inside, voided, and machines. */
 public class ClientGuiSummary {
     private final ClientGuiScreen screen;
@@ -96,7 +96,6 @@ public class ClientGuiSummary {
     }
 
     private boolean inArea(double mouseX, double mouseY) { return mouseX >= areaX && mouseX <= areaX + areaW && mouseY >= areaY && mouseY <= areaBottom; }
-    private static void click(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch)); }
 
     /** Draws the tab in the dock's content area: x, y and width w, down to bottom. */
     public void render(GuiGraphics graphics, int x, int y, int w, int bottom, CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
@@ -123,10 +122,10 @@ public class ClientGuiSummary {
         int powerH = Math.max(13, curY - powerY);
         boolean showSU = Math.abs(summary.totalSU()) > 0.001;
         int stressY = curY;
-        if (showSU) { curY = renderLabelValue(graphics, font, x, w, curY, Component.translatable("gui.gtcalcboard.total_stress").getString(), String.format(Locale.ROOT, "%,.0f SU", summary.totalSU())); }
+        if (showSU) { curY = renderLabelValue(graphics, font, x, w, curY, text("gui.gtcalcboard.total_stress"), fmt("%,.0f SU", summary.totalSU())); }
         boolean showFusion = summary.totalFusionStartupEU() > 0;
         int fusionY = curY;
-        if (showFusion) { curY = renderLabelValue(graphics, font, x, w, curY, Component.translatable("gui.gtcalcboard.fusion_start_buffer").getString(), CoreUtil.Numbers.formatCompactNumber(summary.totalFusionStartupEU()) + " EU"); }
+        if (showFusion) { curY = renderLabelValue(graphics, font, x, w, curY, text("gui.gtcalcboard.fusion_start_buffer"), CoreUtil.Numbers.formatCompactNumber(summary.totalFusionStartupEU()) + " EU"); }
         boolean inX = mouseX >= x + 8 && mouseX <= x + w - 8;
         hoveredPower = showEU && inX && mouseY >= powerY - 2 && mouseY <= powerY + powerH ? Toggle.ON : Toggle.OFF;
         hoveredStress = showSU && inX && mouseY >= stressY - 2 && mouseY <= stressY + 12 ? Toggle.ON : Toggle.OFF;
@@ -136,7 +135,7 @@ public class ClientGuiSummary {
         graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, Theme.LINE);
         // Scrolling sections. Their height is measured while drawing, so scrolling uses last frame's height.
         Area area = new Area(graphics, font, x, w, headerBottom + 4, (y + height) - headerBottom - 8, mouseX, mouseY);
-        scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
+        scrollY = clamp(scrollY, 0, maxScrollY);
         ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + w - 1, area.top + area.height);
         curY = area.top - (int) scrollY;
         if (!problems.isEmpty()) curY = renderProblemsSection(area, curY);
@@ -228,12 +227,12 @@ public class ClientGuiSummary {
             if (tier == null) tier = CoreModelTypes.Voltage.LV;
             for (boolean peak : new boolean[]{false, true}) {
                 double eut = peak ? lastSummary.peakEUt() : lastSummary.totalEUt();
-                tip.value(powerLabel(eut, peak ? Toggle.ON : Toggle.OFF), Theme.TEXT, String.format(Locale.ROOT, "%,.2f EU/t", eut), String.format(Locale.ROOT, " (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name));
+                tip.value(powerLabel(eut, peak ? Toggle.ON : Toggle.OFF), Theme.TEXT, fmt("%,.2f EU/t", eut), fmt(" (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name));
             }
             tip.hint(text("gui.gtcalcboard.tooltip.power_mode_hint"));
         } else if (hoveredStress == Toggle.ON && lastSummary != null) {
             double totSU = lastSummary.totalSU();
-            String amount = String.format(Locale.ROOT, "%,.0f", Math.abs(totSU));
+            String amount = fmt("%,.0f", Math.abs(totSU));
             tip.line(text("gui.gtcalcboard.total_stress"));
             if (totSU >= 0) { tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount)); }
             else {
@@ -242,7 +241,7 @@ public class ClientGuiSummary {
             }
         } else if (hoveredFusion == Toggle.ON && lastSummary != null) {
             tip.line(text("gui.gtcalcboard.fusion_start_buffer_title"));
-            tip.line(text("gui.gtcalcboard.badge.required_ignition_energy", String.format(Locale.ROOT, "%,d", lastSummary.totalFusionStartupEU())));
+            tip.line(text("gui.gtcalcboard.badge.required_ignition_energy", fmt("%,d", lastSummary.totalFusionStartupEU())));
             tip.line(Theme.TEXT, text("gui.gtcalcboard.fusion_breakdown_title"));
             lastSummary.fusionTierCounts().forEach((fTier, count) -> tip.value("Fusion Mk" + fTier, Theme.TEXT, "×" + count, " (" + CoreUtil.Numbers.formatCompactNumber(lastSummary.fusionTierStartupEU().getOrDefault(fTier, 0L)) + " EU)"));
             tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"));
@@ -269,46 +268,46 @@ public class ClientGuiSummary {
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!inArea(mouseX, mouseY)) return false;
-        scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 18.0));
+        scrollY = clamp(scrollY - delta * 18.0, 0, maxScrollY);
         return true;
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (hoveredSection != null && button == 0) {
             if (!foldedSections.remove(hoveredSection)) foldedSections.add(hoveredSection);
-            click(1.1F);
+            clickSound(1.1F);
             return true;
         }
         if (hoveredActionStack != null && button == 0) {
             CoreModelGraph graph = screen.getGraph();
             if (graph != null && setVoided(graph, hoveredActionStack, hoveredActionIsRestore.other())) {
                 screen.markSummaryDirty();
-                click(hoveredActionIsRestore == Toggle.ON ? 1.4F : 0.9F);
+                clickSound(hoveredActionIsRestore == Toggle.ON ? 1.4F : 0.9F);
             }
             return true;
         }
         // Power line click cycles the power display mode (EU/t, Amps, both)
         if (hoveredPower == Toggle.ON && button == 0) {
             var newMode = CoreStorage.getInstance().cyclePowerDisplayMode();
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.power_mode_changed", newMode.getDisplayName()));
             return true;
         }
         if (hoveredMachineName != null && button == 0 && !highlightIds.isEmpty()) {
             screen.selectionModel.clear();
             screen.selectionModel.selectedNodeIds.addAll(highlightIds);
-            click(1.0F);
+            clickSound(1.0F);
             return true;
         }
         // A row click shows its machines on the board; right-click opens the batch run calculator.
         if ((hoveredProblem != null || hoveredStack != null) && button == 0) {
             screen.actionHandler.showNodes(highlightIds);
-            click(1.0F);
+            clickSound(1.0F);
             return true;
         }
         if (hoveredStack != null && hoveredStackIsVoid == Toggle.OFF && button == 1) {
             screen.dialogManager.openBatchRunCalculator(hoveredStack, hoveredStackSide);
-            click(1.0F);
+            clickSound(1.0F);
             return true;
         }
         return inArea(mouseX, mouseY);
@@ -365,7 +364,7 @@ public class ClientGuiSummary {
             Theme.hoverBox(g, area.x() + 1, curY - 2, area.width() - 3, 13);
         }
         g.drawString(font, foldedSections.contains(key) ? "▶" : "▼", x, curY, Theme.FAINT, false);
-        String name = Component.translatable(labelKey).getString().toUpperCase(Locale.ROOT);
+        String name = text(labelKey).toUpperCase(Locale.ROOT);
         g.drawString(font, name, x + 10, curY, hover ? Theme.TEXT : color, false);
         g.drawString(font, String.valueOf(count), x + 14 + font.width(name), curY, Theme.FAINT, false);
         g.drawString(font, right, area.x() + area.width() - 10 - font.width(right), curY, Theme.FAINT, false);
@@ -376,7 +375,7 @@ public class ClientGuiSummary {
         curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().suffix);
         if (foldedSections.contains(key)) return curY;
         if (stacks.isEmpty() && emptyKey != null) {
-            area.graphics().drawString(area.font(), Component.translatable(emptyKey).getString(), area.x() + 18, curY + 2, Theme.FAINT, false);
+            area.graphics().drawString(area.font(), text(emptyKey), area.x() + 18, curY + 2, Theme.FAINT, false);
             curY += 14;
         }
         for (var entry : stacks.entrySet()) {

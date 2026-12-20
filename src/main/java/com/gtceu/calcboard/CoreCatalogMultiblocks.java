@@ -6,8 +6,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
 import net.minecraft.resources.ResourceLocation;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 /**
  * What is known about multiblock controllers: coils, turbines, parallel and laser hatches, batch mode, steam,
  * threading and more. Mod adapters fill it in; the multiblock shapes fill in the rest when asked.
@@ -281,7 +280,7 @@ public class CoreCatalogMultiblocks {
         if (THREADING_MAX_HELIX_CAPACITY.containsKey(workstationId)) return true;
         if (CoreCatalogParts.Structures.getStructure(workstationId) != null) return true;
         if (CoreMods.getAdapterForModId(workstationId.getNamespace()).isMultiblock(workstationId)) return true;
-        String path = workstationId.getPath().toLowerCase(Locale.ROOT);
+        String path = lower(workstationId.getPath());
         return path.endsWith("fusion_reactor") || path.startsWith("auxiliary_fusion") || path.startsWith("auxiliary_booster");
     }
 
@@ -399,10 +398,10 @@ public class CoreCatalogMultiblocks {
     }
 
     private static boolean isMultiblockDefinition(Class<?> cls, Object def, Class<?> mCls, ResourceLocation id) {
-        if (cls.getSimpleName().toLowerCase(Locale.ROOT).contains("multiblock") || cls.getName().toLowerCase(Locale.ROOT).contains("multiblock")) return true;
+        if (lower(cls.getSimpleName()).contains("multiblock") || lower(cls.getName()).contains("multiblock")) return true;
         if (Reflect.call(def, "isMultiblock") instanceof Boolean b && b) return true;
         if (mCls != null) {
-            String mClsName = mCls.getName().toLowerCase(Locale.ROOT);
+            String mClsName = lower(mCls.getName());
             if (has(mClsName, "multiblock", "controller")) return true;
         }
         return CoreCatalogParts.Structures.getStructure(id) != null;

@@ -10,8 +10,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CoreModelRecipe {
     private CoreModelRecipe() {}
     /** An indexed recipe for search and filtering. */
@@ -35,7 +34,7 @@ public final class CoreModelRecipe {
             String categoryLower
     ) {
         public Searchable(Object recipe, ResourceLocation recipeId, String displayName, String modId, String categoryId, String categoryName, String inputIndex, String outputIndex, ResourceLocation[] inputIds, ResourceLocation[] outputIds, String[] inputNames, String[] outputNames, Toggle isSupported) { this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, ""); }
-        public Searchable(Object recipe, ResourceLocation recipeId, String displayName, String modId, String categoryId, String categoryName, String inputIndex, String outputIndex, ResourceLocation[] inputIds, ResourceLocation[] outputIds, String[] inputNames, String[] outputNames, Toggle isSupported, String workstationIndex) { this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, workstationIndex, displayName.toLowerCase(Locale.ROOT), categoryName.toLowerCase(Locale.ROOT)); }
+        public Searchable(Object recipe, ResourceLocation recipeId, String displayName, String modId, String categoryId, String categoryName, String inputIndex, String outputIndex, ResourceLocation[] inputIds, ResourceLocation[] outputIds, String[] inputNames, String[] outputNames, Toggle isSupported, String workstationIndex) { this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, workstationIndex, lower(displayName), lower(categoryName)); }
         private static <T> boolean any(T[] values, Object key, Predicate<T> test) { return key != null && values != null && Arrays.stream(values).anyMatch(test); }
         public boolean hasExactInput(ResourceLocation id) { return any(inputIds, id, r -> id.equals(r)); }
         public boolean hasExactOutput(ResourceLocation id) { return any(outputIds, id, r -> id.equals(r)); }
@@ -143,11 +142,11 @@ public final class CoreModelRecipe {
                     if (item == null || item == Items.AIR) return null;
                     name = item.getDescription().getString();
                 }
-                return name == null || name.isEmpty() || name.equalsIgnoreCase("air") ? null : name;
+                return blank(name) || name.equalsIgnoreCase("air") ? null : name;
             } catch (Throwable ignored) { return null; }
         }
 
-        public void setChance(double chance) { this.chance = Math.max(0.0, Math.min(1.0, chance)); }
+        public void setChance(double chance) { this.chance = clamp(chance, 0.0, 1.0); }
 
         public double getEffectiveChance(int tierDelta) {
             if (chance >= 1.0 && tierChanceBoost >= 0.0) return 1.0;
@@ -162,14 +161,12 @@ public final class CoreModelRecipe {
             CompoundTag tag = new CompoundTag();
             tag.putString("type", type.name());
             if (id != null) tag.putString("id", id.toString());
-            if (displayName != null && !displayName.isEmpty()) tag.putString("name", displayName);
+            if (!blank(displayName)) tag.putString("name", displayName);
             tag.putDouble("amount", amount);
             if (Math.abs(chance - 1.0) > EPS) tag.putDouble("chance", chance);
             if (Math.abs(tierChanceBoost) > 0.00001) tag.putDouble("tierChanceBoost", tierChanceBoost);
             if (!alternatives.isEmpty()) {
-                ListTag altList = new ListTag();
-                for (ResourceLocation alt : alternatives) altList.add(StringTag.valueOf(alt.toString()));
-                tag.put("alternatives", altList);
+                tag.put("alternatives", listTag(alternatives, alt -> StringTag.valueOf(alt.toString())));
             }
             return tag;
         }
@@ -231,7 +228,7 @@ public final class CoreModelRecipe {
     /** Fingerprint of the loaded recipe set, so indexing can be skipped when nothing changed. */
     public record Fingerprint(String viewerId, int recipeCount, long contentHash) {
         public static final Fingerprint EMPTY = new Fingerprint("", 0, 0L);
-        public boolean isEmpty() { return recipeCount <= 0 || viewerId == null || viewerId.isEmpty(); }
+        public boolean isEmpty() { return recipeCount <= 0 || blank(viewerId); }
         public boolean matches(Fingerprint other) { return other != null && !isEmpty() && !other.isEmpty() && equals(other); }
     }
 
@@ -247,19 +244,13 @@ public final class CoreModelRecipe {
 
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
-            if (recipeId != null && !recipeId.isEmpty()) tag.putString("recipeId", recipeId);
+            if (!blank(recipeId)) tag.putString("recipeId", recipeId);
             if (categoryId != null) tag.putString("categoryId", categoryId.toString());
             tag.putDouble("duration", baseDurationTicks);
             tag.putDouble("eut", baseEUt);
-            tag.put("baseInputs", writeStacks(baseInputs));
-            tag.put("baseOutputs", writeStacks(baseOutputs));
+            tag.put("baseInputs", listTag(baseInputs, Stack::serializeNBT));
+            tag.put("baseOutputs", listTag(baseOutputs, Stack::serializeNBT));
             return tag;
-        }
-
-        private static ListTag writeStacks(List<Stack> stacks) {
-            ListTag list = new ListTag();
-            for (Stack s : stacks) list.add(s.serializeNBT());
-            return list;
         }
 
         private static List<Stack> readStacks(CompoundTag tag, String key) {
@@ -291,7 +282,7 @@ public final class CoreModelRecipe {
         private static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI"};
 
         public static CompoundCluster build(String baseMachineName, ResourceLocation machineIcon, double baseDurationTicks, double baseEUt, CoreModelTypes.Voltage recipeTier, List<LayerSpec> layers, double startX, double startY) {
-            if (layers == null || layers.isEmpty()) return new CompoundCluster(List.of(), null, List.of());
+            if (blank(layers)) return new CompoundCluster(List.of(), null, List.of());
             String groupId = UUID.randomUUID().toString();
             int totalLayers = layers.size();
             var createdNodes = new ArrayList<CoreModelNode>();

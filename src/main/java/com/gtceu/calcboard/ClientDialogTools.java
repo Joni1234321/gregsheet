@@ -10,9 +10,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** The smaller tool pop-ups: Settings, Batch Run and the Auto Connect filter. */
 public final class ClientDialogTools {
     /** Settings dialog: a sidebar of tabs for HUD, units, Balance, presets and the web dashboard. */
@@ -38,7 +38,7 @@ public final class ClientDialogTools {
         private final List<Check> hudChecks = List.of(check("addon_catalog_list_view", CoreStorage::isAddonCatalogListView, CoreStorage::setAddonCatalogListView), new Check(() -> tr("show_pulse_anim") + ": " + bm().getWireAnimationMode().getDisplayName(), () -> bm().isShowWirePulseAnimation(), () -> bm().cycleWireAnimationMode()), check("collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed), new Check(() -> tr("wire_style") + ": " + bm().getWireStyle().getDisplayName(), () -> bm().getWireStyle() != CoreModelTypes.WireStyle.CURVED, () -> bm().cycleWireStyle()), check("grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled), check("show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo));
 
         private final Cycle[] cycles = {
-                new Cycle("time_unit_label", () -> bm().getTimeUnit().suffix + " (" + ClientDialog.text(bm().getTimeUnit().translationKey) + ")", () -> ClientGuiFormat.setActiveTimeUnit(bm().cycleTimeUnit())), new Cycle("fluid_unit_label", () -> bm().getFluidUnitMode().label + " (" + ClientDialog.text(bm().getFluidUnitMode().translationKey) + ")", () -> ClientGuiFormat.setActiveFluidUnitMode(bm().cycleFluidUnitMode())), new Cycle("power_unit_label", () -> bm().getPowerDisplayMode().label, () -> bm().cyclePowerDisplayMode())
+                new Cycle("time_unit_label", () -> bm().getTimeUnit().suffix + " (" + text(bm().getTimeUnit().translationKey) + ")", () -> ClientGuiFormat.setActiveTimeUnit(bm().cycleTimeUnit())), new Cycle("fluid_unit_label", () -> bm().getFluidUnitMode().label + " (" + text(bm().getFluidUnitMode().translationKey) + ")", () -> ClientGuiFormat.setActiveFluidUnitMode(bm().cycleFluidUnitMode())), new Cycle("power_unit_label", () -> bm().getPowerDisplayMode().label, () -> bm().cyclePowerDisplayMode())
         };
 
         private final Check preserveUnits = new Check(() -> tr("preserve_units"),
@@ -73,7 +73,7 @@ public final class ClientDialogTools {
         }
 
         private static CoreStorage bm() { return CoreStorage.getInstance(); }
-        private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.settings." + key, args); }
+        private static String tr(String key, Object... args) { return text("gui.gtcalcboard.settings." + key, args); }
         private static Check check(String key, Predicate<CoreStorage> get, BiConsumer<CoreStorage, Toggle> set) { return new Check(() -> tr(key), () -> get.test(bm()), () -> set.accept(bm(), get.test(bm()) ? Toggle.OFF : Toggle.ON)); }
 
         private void changed() {
@@ -157,7 +157,7 @@ public final class ClientDialogTools {
             }
             k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT);
             double tol = bm.getHarmonizeSurplusTolerance();
-            String tolText = String.format(Locale.ROOT, "%.0f%% (%s)", tol * 100.0, tr(tol <= EPS ? "exact_match_only" : "tolerance_allowed"));
+            String tolText = fmt("%.0f%% (%s)", tol * 100.0, tr(tol <= EPS ? "exact_match_only" : "tolerance_allowed"));
             k.button(tolText, btnX, y + 96, 150, 18, changes(bm::cycleHarmonizeSurplusTolerance));
             int hintY = y + 118;
             k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE);
@@ -186,13 +186,13 @@ public final class ClientDialogTools {
 
         private void drawPresetRow(Kit k, int x, int y, int w, ResourceLocation catId, CoreModelTypes.Presets.Preset preset) {
             k.row(x, y, w, 24, Toggle.OFF, null);
-            var item = preset.machineIcon == null ? null : ForgeRegistries.ITEMS.getValue(preset.machineIcon);
+            var item = preset.machineIcon == null ? null : item(preset.machineIcon);
             if (item != null) k.g.renderItem(new ItemStack(item), x + 4, y + 4);
             k.text(k.fit(catId.toString(), 124), x + 26, y + 8, Theme.TEXT);
             var parts = new ArrayList<String>();
-            if (preset.build == Build.MULTIBLOCK) parts.add(ClientDialog.text("gui.gtcalcboard.multiblock_badge"));
+            if (preset.build == Build.MULTIBLOCK) parts.add(text("gui.gtcalcboard.multiblock_badge"));
             if (preset.targetTier != null) parts.add(preset.targetTier.name);
-            if (preset.parallel > 1) parts.add(ClientDialog.text("gui.gtcalcboard.parallel", preset.parallel));
+            if (preset.parallel > 1) parts.add(text("gui.gtcalcboard.parallel", preset.parallel));
             if (!preset.addons.isEmpty()) parts.add(tr("preset_addons", preset.addons.size()));
             k.text(k.fit(String.join(", ", parts), w - 186), x + 156, y + 8, Theme.MUTED);
             k.button("✕", x + w - 24, y + 3, 20, 18, Kit.Style.DANGER, changes(() -> CoreModelTypes.Presets.INSTANCE.removePreset(catId)));
@@ -264,7 +264,7 @@ public final class ClientDialogTools {
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
-        private static String tr(String key) { return ClientDialog.text("gui.gtcalcboard.dialog.batch_run." + key); }
+        private static String tr(String key) { return text("gui.gtcalcboard.dialog.batch_run." + key); }
 
         private void resetScroll() {
             candidateOffset = 0;
@@ -340,7 +340,7 @@ public final class ClientDialogTools {
                 CoreModelRecipe.Stack c = candidates.get(i);
                 int cx = startX + (i - candidateOffset) * (CHIP_W + 4);
                 boolean selected = c.equals(selectedIngredient);
-                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected ? Toggle.ON : Toggle.OFF, () -> selectCandidate(c))) { k.tooltip = List.of(Component.literal(c.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)); }
+                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected ? Toggle.ON : Toggle.OFF, () -> selectCandidate(c))) { k.tooltip = List.of(Component.literal(c.getDisplayName()), ClientDialog.line(text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)); }
                 ClientRender.Ingredients.render(k.g, c, cx + 4, stripY + 7);
                 k.text(k.font.plainSubstrByWidth(c.getDisplayName(), CHIP_W - 24), cx + 22, stripY + 5, selected ? Theme.SELECTED : Theme.TEXT);
                 k.text(k.font.plainSubstrByWidth(ClientGuiFormat.formatRate(rateOf(summary, c), c), CHIP_W - 24), cx + 22, stripY + 16, Theme.MUTED);
@@ -356,13 +356,13 @@ public final class ClientDialogTools {
             else if (currentResult.isInfinite()) { k.text(tr("duration_infinite"), end, y, Theme.PROBLEM); }
             else {
                 end = k.text(ClientGuiFormat.formatETA(seconds), end, y, Theme.TEXT);
-                k.text(String.format(Locale.ROOT, "(%.1fs / %,dt)", seconds, currentResult.durationTicks()), end + 6, y, Theme.FAINT);
+                k.text(fmt("(%.1fs / %,dt)", seconds, currentResult.durationTicks()), end + 6, y, Theme.FAINT);
             }
         }
 
         /** Machine count and energy, from the right. A positive EU value is a drain; FE and SU are the other way round. */
         private void drawEnergy(Kit k, int right, int y) {
-            String machines = ClientDialog.text("gui.gtcalcboard.summary.machines") + ": " + currentResult.totalMachineCount();
+            String machines = text("gui.gtcalcboard.summary.machines") + ": " + currentResult.totalMachineCount();
             right = k.textRight(machines, right, y, Theme.MUTED);
             right = drawEnergy(k, currentResult.totalEnergySU(), " SU·s", right, y);
             right = drawEnergy(k, currentResult.totalEnergyFE(), " FE", right, y);
@@ -393,7 +393,7 @@ public final class ClientDialogTools {
         private void drawRow(Kit k, int x, int y, int w, Row row) {
             CoreModelRecipe.Stack stack = row.stack();
             boolean isRef = row.kind() != RowKind.VOIDED && selectedIngredient != null && (stack.matchesOrAlternative(selectedIngredient) || selectedIngredient.matchesOrAlternative(stack));
-            if (k.row(x, y, w, ROW_HEIGHT, isRef ? Toggle.ON : Toggle.OFF, null)) { k.tooltip = List.of(Component.literal(stack.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount(), stack.isFluid() ? Toggle.ON : Toggle.OFF), Theme.MUTED)); }
+            if (k.row(x, y, w, ROW_HEIGHT, isRef ? Toggle.ON : Toggle.OFF, null)) { k.tooltip = List.of(Component.literal(stack.getDisplayName()), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount(), stack.isFluid() ? Toggle.ON : Toggle.OFF), Theme.MUTED)); }
             ClientRender.Ingredients.render(k.g, stack, x + 4, y + 1);
             int amountX = k.textRight(row.kind().sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount(), stack), x + w - 5, y + 5, row.kind().color);
             k.text(k.fit(stack.getDisplayName(), amountX - x - 30), x + 24, y + 5, row.kind() == RowKind.VOIDED ? Theme.MUTED : isRef ? Theme.SELECTED : Theme.TEXT);
@@ -403,7 +403,7 @@ public final class ClientDialogTools {
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (ClientDialog.inside(mouseX, mouseY, x() + 12, y() + 62, 306, 30)) {
                 int maxOffset = Math.max(0, getCandidates(getEffectiveSummary()).size() - VISIBLE_CANDIDATE_COUNT);
-                candidateOffset = Math.max(0, Math.min(maxOffset, candidateOffset - (int) Math.signum(delta)));
+                candidateOffset = clamp(candidateOffset - (int) Math.signum(delta), 0, maxOffset);
             }
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
@@ -542,7 +542,7 @@ public final class ClientDialogTools {
             return !inputFed && in.matchesOrAlternative(out) && !isReachable(graph, to.id, from.id);
         }
 
-        private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.dialog.auto_connect." + key, args); }
+        private static String tr(String key, Object... args) { return text("gui.gtcalcboard.dialog.auto_connect." + key, args); }
         private int getSelectedWireCount() { return entries.stream().filter(e -> e.selected == Toggle.ON).mapToInt(e -> e.wires).sum(); }
         private void selectAll(Toggle selected) { for (ResourceEntry e : entries) e.selected = selected; }
 
@@ -564,7 +564,7 @@ public final class ClientDialogTools {
                 k.text(k.fit(entry.stack.getDisplayName(), wiresX - rx - 50), rx + 42, ry + 6, entry.selected == Toggle.ON ? Theme.TEXT : Theme.FAINT);
             });
             int wires = getSelectedWireCount();
-            k.button(ClientDialog.text("gui.gtcalcboard.cancel"), x + 10, y + h - 28, 80, 20, this::close);
+            k.button(text("gui.gtcalcboard.cancel"), x + 10, y + h - 28, 80, 20, this::close);
             k.button(tr("connect_count", wires), x + 96, y + h - 28, w - 106, 20, Kit.Style.PRIMARY, wires > 0 ? this::executeConnect : null);
         }
 

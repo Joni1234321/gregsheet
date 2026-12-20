@@ -2,11 +2,10 @@ package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import net.minecraft.client.gui.*;
-import net.minecraft.network.chat.Component;
 import java.util.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import com.gtceu.calcboard.ClientRenderTooltips.Tip;
-import static com.gtceu.calcboard.ClientDialog.text;
+import static com.gtceu.calcboard.CoreUtil.text;
 /** Draws Boxes, their headers, action buttons and resize handles on the canvas. */
 public class ClientRenderBox {
     public enum BoxAction {
@@ -47,7 +46,7 @@ public class ClientRenderBox {
         int y = (int) box.posY;
         int w = (int) box.width;
         int count = BUTTONS.length;
-        for (int i = 0; i < count; i++) { if (isMouseOver(mx, my, buttonX(x, w, i), y + 4, BTN_SIZE, BTN_SIZE)) return i; }
+        for (int i = 0; i < count; i++) { if (ClientDialog.inside(mx, my, buttonX(x, w, i), y + 4, BTN_SIZE, BTN_SIZE)) return i; }
         return -1;
     }
 
@@ -57,7 +56,7 @@ public class ClientRenderBox {
         for (int i = 0; i < BUTTONS.length; i++) {
             int bx = buttonX(x, w, i);
             if (BUTTONS[i] == BoxAction.COLOR) {
-                drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, isMouseOver(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE) ? Toggle.ON : Toggle.OFF, color);
+                drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, ClientDialog.inside(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE) ? Toggle.ON : Toggle.OFF, color);
                 continue;
             }
             drawBtn(graphics, font, BUTTONS[i].icon, bx, by, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, BUTTONS[i] == BoxAction.DELETE ? Theme.PROBLEM : Theme.TEXT);
@@ -83,7 +82,7 @@ public class ClientRenderBox {
         if (isSelected == Toggle.ON) { graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88)); }
         graphics.fill(x + 1, y + 1, x + w - 1, y + (int) CoreModelBox.HEADER_HEIGHT, Theme.alpha(color, 0x26));
         String title = box.title;
-        if (title == null || title.isBlank()) { title = Component.translatable("gui.gtcalcboard.default_frame_name").getString(); }
+        if (title == null || title.isBlank()) { title = text("gui.gtcalcboard.default_frame_name"); }
         String displayTitle = (box.boxKind == BoxKind.COMPOUND ? "▦ " : "") + title;
         int btnCount = BUTTONS.length;
         int rightButtonsBoundary = x + w - (BTN_SIZE * btnCount + BTN_SPACING * (btnCount - 1) + 8);
@@ -179,8 +178,6 @@ public class ClientRenderBox {
         }
     }
 
-    static boolean isMouseOver(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
-
     public static ResizeDirection getResizeDirection(CoreModelBox box, double mouseX, double mouseY) {
         if (box == null) return ResizeDirection.NONE;
         double x = box.posX;
@@ -225,7 +222,7 @@ public class ClientRenderBox {
 
     /** A small button on a box or note: its symbol is color, and hoverCol under the mouse. */
     static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, double mouseX, double mouseY, int color, int hoverCol) {
-        boolean hover = isMouseOver(mouseX, mouseY, bx, by, bw, bh);
+        boolean hover = ClientDialog.inside(mouseX, mouseY, bx, by, bw, bh);
         if (hover) { Theme.hoverBox(graphics, bx, by, bw, bh); }
         else {
             graphics.fill(bx, by, bx + bw, by + bh, Theme.CARD);

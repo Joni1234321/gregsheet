@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import net.minecraft.nbt.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.clamp;
+import static com.gtceu.calcboard.CoreUtil.listTag;
 /** One board: nodes, wires, boxes and notes, and their saving. The maths is in CoreSolver and CoreSolverModules. */
 public class CoreModelGraph {
     private final List<CoreModelNode> nodes = new ArrayList<>();
@@ -59,7 +61,7 @@ public class CoreModelGraph {
         public ConnectionEdge {
             weight = sanitizeWeight(weight);
             fixedFlowLimit = Double.isFinite(fixedFlowLimit) ? Math.max(0.0, fixedFlowLimit) : 0.0;
-            priority = Math.max(0, Math.min(99, priority));
+            priority = clamp(priority, 0, 99);
         }
 
         public static double sanitizeWeight(double w) { return Double.isFinite(w) && w >= 0.0 ? w : 1.0; }
@@ -463,12 +465,6 @@ public class CoreModelGraph {
         if (!boxes.isEmpty()) tag.put("frames", listTag(boxes, CoreModelBox::serializeNBT));
         if (!stickyNotes.isEmpty()) tag.put("stickyNotes", listTag(stickyNotes, CoreModelBox.Note::serializeNBT));
         return tag;
-    }
-
-    private static <T> ListTag listTag(List<T> items, Function<T, CompoundTag> save) {
-        ListTag list = new ListTag();
-        for (T item : items) list.add(save.apply(item));
-        return list;
     }
 
     private static void readList(CompoundTag tag, String key, Consumer<CompoundTag> read) {

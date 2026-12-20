@@ -13,9 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** GregTech turbines: rotor holders, dynamo tier and amps, rotor wear, flow deficits. */
 public final class CompatGregtechTurbines {
     private CompatGregtechTurbines() {}
@@ -261,7 +259,7 @@ public final class CompatGregtechTurbines {
             RotorStats stats = behaviourStats(stack, Toggle.ON);
             if (stats != null) return stats;
             String mat = materialOf(stack);
-            return mat == null || mat.isEmpty() ? null : getRotorStats(mat);
+            return blank(mat) ? null : getRotorStats(mat);
         }
 
         private static String materialOf(ItemStack stack) { return stack.hasTag() && stack.getTag().contains("GT.PartStats") ? stack.getTag().getCompound("GT.PartStats").getString("Material") : null; }
@@ -284,7 +282,7 @@ public final class CompatGregtechTurbines {
         }
 
         private static RotorStats computeRotorStats(String matName) {
-            Item rotorItem = ForgeRegistries.ITEMS.getValue(id("gtceu:turbine_rotor"));
+            Item rotorItem = item(id("gtceu:turbine_rotor"));
             if (rotorItem != null) {
                 ItemStack stack = new ItemStack(rotorItem);
                 tagMaterial(stack, matName);
@@ -328,7 +326,7 @@ public final class CompatGregtechTurbines {
             String cleanMatName = mat != null && mat.contains(":") ? mat.substring(mat.indexOf(':') + 1) : mat;
             RotorStats stats = getRotorStats(stack);
             if (stats == null) return null;
-            String addonId = cleanMatName != null && !cleanMatName.isEmpty() ? "gtceu:rotor_" + cleanMatName : id.toString();
+            String addonId = !blank(cleanMatName) ? "gtceu:rotor_" + cleanMatName : id.toString();
             int eff = stats.efficiency();
             String name = stack.getHoverName().getString();
             if ((name.isEmpty() || has(name, "%s", "item.")) && cleanMatName != null) { name = formatMatName(cleanMatName) + " Turbine Rotor"; }
@@ -345,8 +343,8 @@ public final class CompatGregtechTurbines {
                 var items = tab.getDisplayItems();
                 if (items == null) continue;
                 for (ItemStack s : items) {
-                    if (s == null || s.isEmpty()) continue;
-                    ResourceLocation id = ForgeRegistries.ITEMS.getKey(s.getItem());
+                    if (blank(s)) continue;
+                    ResourceLocation id = keyOf(s.getItem());
                     if (id == null || !id.getPath().equals("turbine_rotor")) continue;
                     CompatGregtechAddons.Rotor rotor = parseTurbineRotor(s, id);
                     if (rotor != null && list.stream().noneMatch(a -> a.id.equals(rotor.id))) list.add(rotor);
@@ -357,11 +355,11 @@ public final class CompatGregtechTurbines {
         private static void discoverRotorsFromMaterials(List<CoreCatalogAddon> list) {
             Object rotorKey = rotorKey();
             if (rotorKey == null) return;
-            Item rotorItem = ForgeRegistries.ITEMS.getValue(id("gtceu:turbine_rotor"));
+            Item rotorItem = item(id("gtceu:turbine_rotor"));
             Set<Object> materials = new LinkedHashSet<>();
             Iterable<?> all = CoreCatalogMultiblocks.getRegistryIterable(materialRegistry());
             if (all != null) { for (Object mat : all) if (Reflect.is(MATERIAL_CLS, mat)) materials.add(mat); }
-            String pattern = Component.translatable("item.gtceu.turbine_rotor").getString();
+            String pattern = text("item.gtceu.turbine_rotor");
             if (pattern.isEmpty() || pattern.contains("item.")) pattern = "%s Turbine Rotor";
             else if (!pattern.contains("%s")) pattern = "%s " + pattern;
             for (Object mat : materials) addMaterialRotor(mat, rotorItem, rotorKey, pattern, list);
@@ -439,7 +437,7 @@ public final class CompatGregtechTurbines {
         ResourceLocation def = defaultWorkstation(node);
         if (def == null) return;
         String baseName = def.getPath().replace("large_", "").replace("_large", "");
-        ResourceLocation synthId = id("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_" + baseName);
+        ResourceLocation synthId = id("gtceu:" + lower(tier.name()) + "_" + baseName);
         node.setMachineIcon(ForgeRegistries.ITEMS.containsKey(synthId) ? synthId : def);
     }
 }

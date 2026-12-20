@@ -6,15 +6,14 @@ import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.*;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
 import com.gtceu.calcboard.ClientGui.Theme;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /**
  * The tutorial: the step-by-step basic tutorial, the fast track and the academy chapters
  * ({@link ClientTutorial.Tracks}). Board actions report in through the on... methods, and the board asks
@@ -100,12 +99,12 @@ public class ClientTutorial {
     }
 
     public void startTutorial(ClientGuiScreen screen) {
-        begin(screen, Toggle.OFF, null, Component.translatable("gui.gtcalcboard.tutorial.page_name").getString());
+        begin(screen, Toggle.OFF, null, text("gui.gtcalcboard.tutorial.page_name"));
         onStepEnter(currentStep);
     }
 
     public void startFastTrack(ClientGuiScreen screen) {
-        begin(screen, Toggle.ON, null, Component.translatable("gui.gtcalcboard.tutorial.fast_track.page_name").getString());
+        begin(screen, Toggle.ON, null, text("gui.gtcalcboard.tutorial.fast_track.page_name"));
         setupTrackStep(ClientTutorial.Tracks.INSTANCE.fastTrackSteps, 0);
     }
 
@@ -269,7 +268,7 @@ public class ClientTutorial {
                 case STEP_7_MACHINE_CONFIG -> turbine.setMachineCount(5.0);
                 case STEP_8_GROUP_BOX -> graph.clearBoxes();
                 case STEP_9_COMPOUND_MODULE -> {
-                    if (graph.getBoxes().isEmpty()) { graph.addBox(CoreModelBox.createFromNodes(Component.translatable("gui.gtcalcboard.default_frame_name").getString(), List.of(boiler, turbine), CoreModelBox.COLOR_BLUE)); }
+                    if (graph.getBoxes().isEmpty()) { graph.addBox(CoreModelBox.createFromNodes(text("gui.gtcalcboard.default_frame_name"), List.of(boiler, turbine), CoreModelBox.COLOR_BLUE)); }
                     if (currentScreen != null) currentScreen.dock.show(ClientGuiDock.Tab.OVERVIEW);
                 }
                 default -> { }
@@ -455,7 +454,7 @@ public class ClientTutorial {
             case STEP_DONE -> SoundEvents.EXPERIENCE_ORB_PICKUP;
             case ALL_DONE -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
         };
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+        playSound(sound, pitch);
     }
 
     /** Tutorial steps. It ends after STEP_9; the rest are from an old tutorial but count in "Step n/13". */
@@ -565,7 +564,7 @@ public class ClientTutorial {
                 ClientTutorial.INSTANCE.startChapter(screen, nudge.chapterId());
             });
             k.box(x, y, TOAST_WIDTH, TOAST_HEIGHT, Theme.PANEL, hover ? Theme.HOVER_LINE : Theme.CARD_LINE);
-            k.text(ClientDialog.text("gui.gtcalcboard.nudge.tip_tag"), x + 8, y + 6, Theme.TEXT);
+            k.text(text("gui.gtcalcboard.nudge.tip_tag"), x + 8, y + 6, Theme.TEXT);
             k.textRight(nudge.shortcut(), x + TOAST_WIDTH - 22, y + 6, Theme.FAINT);
             k.closeBox(x + TOAST_WIDTH - 18, y + 3, Nudges.INSTANCE::dismissActiveNudge);
             var lines = k.font.split(nudge.message(), TOAST_WIDTH - 16);

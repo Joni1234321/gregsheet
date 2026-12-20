@@ -23,7 +23,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -41,8 +40,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** EMI plugin entry, plus the EMI-only helpers. Only loaded when EMI is present. */
 @EmiEntrypoint
 public class ViewerEmi implements EmiPlugin {
@@ -64,14 +63,14 @@ public class ViewerEmi implements EmiPlugin {
         Viewer.announceRecipeAdded(name.substring(name.lastIndexOf('/') + 1));
     }
 
-    private static void playPickupSound() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
+    private static void playPickupSound() { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F); }
 
     /** Dropping a Create kinetic source from EMI onto the board adds it as a generator. */
     public static class DragDrop implements EmiDragDropHandler<ClientGuiScreen> {
         @Override public boolean dropStack(ClientGuiScreen screen, EmiIngredient ingredient, int x, int y) {
             if (ingredient == null || ingredient.getEmiStacks().isEmpty() || screen == null) return false;
             ItemStack itemStack = ingredient.getEmiStacks().get(0).getItemStack();
-            if (itemStack == null || itemStack.isEmpty()) return false;
+            if (blank(itemStack)) return false;
             CoreModelNode node = CompatCreate.createKineticGeneratorNode(itemStack);
             if (node == null) return false;
             node.posX = screen.toCanvasX(x);
@@ -122,7 +121,7 @@ public class ViewerEmi implements EmiPlugin {
             try {
                 if (!EmiReloadManager.isLoaded()) return false;
                 EmiRecipeManager rm = EmiApi.getRecipeManager();
-                return rm != null && rm.getRecipes() != null && !rm.getRecipes().isEmpty();
+                return rm != null && !blank(rm.getRecipes());
             } catch (Throwable ignored) { return false; }
         }
 
@@ -184,11 +183,11 @@ public class ViewerEmi implements EmiPlugin {
                 if (id == null) return null;
                 EmiStack stack;
                 if (targetIsFluid == Toggle.ON) {
-                    var fluid = ForgeRegistries.FLUIDS.getValue(id);
+                    var fluid = fluid(id);
                     if (fluid == null) return null;
                     stack = EmiStack.of(fluid);
                 } else {
-                    var item = ForgeRegistries.ITEMS.getValue(id);
+                    var item = item(id);
                     if (item == null) return null;
                     stack = EmiStack.of(item);
                 }
@@ -202,7 +201,7 @@ public class ViewerEmi implements EmiPlugin {
 
         /** Default for an output matching the search box text. */
         public static boolean isDefaultRecipe(Object recipeObj, Toggle hasContext, ResourceLocation finalContextualDefaultId, Toggle hasQuery, String searchBoxValue) {
-            String q = searchBoxValue != null ? searchBoxValue.trim().toLowerCase(Locale.ROOT) : "";
+            String q = searchBoxValue != null ? lower(searchBoxValue.trim()) : "";
             return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> q.isEmpty() || matches(out, q));
         }
 
@@ -221,8 +220,8 @@ public class ViewerEmi implements EmiPlugin {
 
         /** Name or ID contains the (lower-case) text. */
         private static boolean matches(EmiStack out, String text) {
-            String name = out.getName() != null ? out.getName().getString().toLowerCase(Locale.ROOT) : "";
-            String id = out.getId() != null ? out.getId().toString().toLowerCase(Locale.ROOT) : "";
+            String name = out.getName() != null ? lower(out.getName().getString()) : "";
+            String id = out.getId() != null ? lower(out.getId().toString()) : "";
             return name.contains(text) || id.contains(text);
         }
     }
@@ -239,10 +238,10 @@ public class ViewerEmi implements EmiPlugin {
                 EmiStack cached = FLUID_EMI_CACHE.get(id);
                 if (cached != null) return cached;
                 // GregTech fluids may live under another namespace in some packs.
-                Fluid fluid = ForgeRegistries.FLUIDS.getValue(id);
+                Fluid fluid = fluid(id);
                 for (String ns : new String[]{"gtceu", "start_core", "gtceu_start"}) {
                     if (fluid != null && fluid != Fluids.EMPTY) break;
-                    fluid = ForgeRegistries.FLUIDS.getValue(id(ns + ":" + id.getPath()));
+                    fluid = fluid(id(ns + ":" + id.getPath()));
                 }
                 if (fluid == null || fluid == Fluids.EMPTY) return EmiStack.EMPTY;
                 EmiStack stack = EmiStack.of(fluid, Math.max(1, (long) ingredient.amount));
@@ -251,12 +250,12 @@ public class ViewerEmi implements EmiPlugin {
             }
             try {
                 if (ingredient.isStressUnit()) {
-                    var cogItem = ForgeRegistries.ITEMS.getValue(id("create:cogwheel"));
+                    var cogItem = item(id("create:cogwheel"));
                     if (cogItem != null && cogItem != Items.AIR) return EmiStack.of(cogItem, 1);
                 }
                 EmiStack cached = ITEM_EMI_CACHE.get(id);
                 if (cached != null) return cached;
-                var item = ForgeRegistries.ITEMS.getValue(id);
+                var item = item(id);
                 if (item != null && item != Items.AIR) {
                     EmiStack stack = EmiStack.of(item, Math.max(1, (long) Math.round(ingredient.amount)));
                     ITEM_EMI_CACHE.put(id, stack);
@@ -348,12 +347,12 @@ public class ViewerEmi implements EmiPlugin {
             if (ing == null || ing.isEmpty() || ing.getEmiStacks() == null || ing.getEmiStacks().isEmpty()) return List.of();
             EmiStack stack = ing.getEmiStacks().get(0);
             ItemStack itemStack = stack.getItemStack();
-            if (itemStack != null && !itemStack.isEmpty()) {
+            if (!blank(itemStack)) {
                 var lines = itemStack.getTooltipLines(Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
-                if (lines != null && !lines.isEmpty()) return lines;
+                if (!blank(lines)) return lines;
             }
             var text = stack.getTooltipText();
-            if (text != null && !text.isEmpty()) return text;
+            if (!blank(text)) return text;
             var fallback = new ArrayList<Component>();
             if (stack.getName() != null) fallback.add(stack.getName());
             if (stack.getAmount() > 0) fallback.add(Component.literal("§7" + stack.getAmount() + " mB"));
@@ -431,7 +430,7 @@ public class ViewerEmi implements EmiPlugin {
                         }
                     } catch (Throwable ignored) {}
                     var outRecipes = rm.getRecipesByOutput(stack);
-                    if (outRecipes != null && !outRecipes.isEmpty()) {
+                    if (!blank(outRecipes)) {
                         CoreModelNode node = ViewerEmi.Converter.convert(outRecipes.get(0));
                         if (node != null) return node;
                     }
@@ -441,8 +440,8 @@ public class ViewerEmi implements EmiPlugin {
             CoreModelNode fallback = new CoreModelNode(UUID.randomUUID().toString(), name, 20.0, 100.0, CoreModelTypes.Voltage.ULV);
             if (!fav.getEmiStacks().isEmpty()) {
                 ItemStack is = fav.getEmiStacks().get(0).getItemStack();
-                if (is != null && !is.isEmpty()) {
-                    var id = ForgeRegistries.ITEMS.getKey(is.getItem());
+                if (!blank(is)) {
+                    var id = keyOf(is.getItem());
                     if (id != null) fallback.outputs.add(CoreModelRecipe.Stack.item(id, name, 1.0));
                 }
             }
@@ -613,8 +612,8 @@ public class ViewerEmi implements EmiPlugin {
             if (side == Side.OUTPUT && Reflect.call(backing, "getRollableResults") instanceof List<?> rollables) {
                 for (Object po : rollables) {
                     if (Reflect.call(po, "getStack") instanceof ItemStack is && Reflect.call(po, "getChance") instanceof Number n) {
-                        ResourceLocation id = ForgeRegistries.ITEMS.getKey(is.getItem());
-                        if (id != null) list.add(new SlotChance(id, Math.max(0.0, Math.min(1.0, n.doubleValue())), 0.0));
+                        ResourceLocation id = keyOf(is.getItem());
+                        if (id != null) list.add(new SlotChance(id, clamp(n.doubleValue(), 0.0, 1.0), 0.0));
                     }
                 }
                 if (!list.isEmpty()) return list;
@@ -630,7 +629,7 @@ public class ViewerEmi implements EmiPlugin {
                         double boost = readNumber(content, "tierChanceBoost", 0.0);
                         if (Math.abs(boost) > 1.0) boost /= 10000.0;
                         ResourceLocation resId = contentResourceId(content);
-                        if (resId != null) list.add(new SlotChance(resId, Math.max(0.0, Math.min(1.0, chance)), boost));
+                        if (resId != null) list.add(new SlotChance(resId, clamp(chance, 0.0, 1.0), boost));
                     }
                 }
             }
@@ -665,15 +664,15 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         private static ResourceLocation directResourceId(Object inner) {
-            if (inner instanceof ItemStack is) return is.isEmpty() ? null : ForgeRegistries.ITEMS.getKey(is.getItem());
-            if (inner instanceof Item it) return ForgeRegistries.ITEMS.getKey(it);
+            if (inner instanceof ItemStack is) return is.isEmpty() ? null : keyOf(is.getItem());
+            if (inner instanceof Item it) return keyOf(it);
             if (inner instanceof Ingredient ing) {
                 ItemStack[] items = ing.getItems();
-                if (items != null && items.length > 0 && !items[0].isEmpty()) return ForgeRegistries.ITEMS.getKey(items[0].getItem());
+                if (items != null && items.length > 0 && !items[0].isEmpty()) return keyOf(items[0].getItem());
             }
-            if (inner instanceof Fluid fl) return ForgeRegistries.FLUIDS.getKey(fl);
-            if (inner instanceof ItemStack[] arr && arr.length > 0 && !arr[0].isEmpty()) return ForgeRegistries.ITEMS.getKey(arr[0].getItem());
-            if (inner.getClass().getName().contains("FluidStack") && Reflect.call(inner, "getFluid") instanceof Fluid fl) { return ForgeRegistries.FLUIDS.getKey(fl); }
+            if (inner instanceof Fluid fl) return keyOf(fl);
+            if (inner instanceof ItemStack[] arr && arr.length > 0 && !arr[0].isEmpty()) return keyOf(arr[0].getItem());
+            if (inner.getClass().getName().contains("FluidStack") && Reflect.call(inner, "getFluid") instanceof Fluid fl) { return keyOf(fl); }
             return null;
         }
 
@@ -701,15 +700,15 @@ public class ViewerEmi implements EmiPlugin {
         public static CoreModelRecipe.Searchable buildIndex(Object recipe) {
             if (!(recipe instanceof EmiRecipe er)) return null;
             ResourceLocation recipeId = er.getId();
-            String modId = recipeId != null ? recipeId.getNamespace().toLowerCase(Locale.ROOT).intern() : "";
+            String modId = recipeId != null ? lower(recipeId.getNamespace()).intern() : "";
             String categoryId = "";
             String categoryName = "";
             EmiRecipeCategory cat = er.getCategory();
             ResourceLocation catResId = cat != null ? cat.getId() : null;
             if (cat != null) {
                 if (catResId != null) {
-                    categoryId = catResId.getPath().toLowerCase(Locale.ROOT).intern();
-                    if (modId.isEmpty()) modId = catResId.getNamespace().toLowerCase(Locale.ROOT).intern();
+                    categoryId = lower(catResId.getPath()).intern();
+                    if (modId.isEmpty()) modId = lower(catResId.getNamespace()).intern();
                 }
                 categoryName = CATEGORY_NAME_CACHE.computeIfAbsent(cat, c -> {
                     try {
@@ -780,10 +779,10 @@ public class ViewerEmi implements EmiPlugin {
                         for (EmiStack wsStack : wsIng.getEmiStacks()) {
                             if (wsStack == null) continue;
                             if (wsStack.getId() != null) {
-                                sb.append(' ').append(wsStack.getId().toString().toLowerCase(Locale.ROOT));
-                                sb.append(' ').append(wsStack.getId().getPath().toLowerCase(Locale.ROOT));
+                                sb.append(' ').append(lower(wsStack.getId().toString()));
+                                sb.append(' ').append(lower(wsStack.getId().getPath()));
                             }
-                            try { if (wsStack.getName() != null) sb.append(' ').append(wsStack.getName().getString().toLowerCase(Locale.ROOT)); } catch (Throwable ignored) {}
+                            try { if (wsStack.getName() != null) sb.append(' ').append(lower(wsStack.getName().getString())); } catch (Throwable ignored) {}
                         }
                     }
                 } catch (Throwable ignored) {}
@@ -796,10 +795,10 @@ public class ViewerEmi implements EmiPlugin {
             ids.add(stack.id);
             if (stack.getDisplayName() != null) {
                 names.add(stack.getDisplayName());
-                sb.append(' ').append(stack.getDisplayName().toLowerCase(Locale.ROOT));
+                sb.append(' ').append(lower(stack.getDisplayName()));
             }
-            sb.append(' ').append(stack.id.toString().toLowerCase(Locale.ROOT));
-            sb.append(' ').append(stack.id.getPath().toLowerCase(Locale.ROOT));
+            sb.append(' ').append(lower(stack.id.toString()));
+            sb.append(' ').append(lower(stack.id.getPath()));
         }
 
         private static String stackName(EmiStack stack) {
@@ -821,10 +820,10 @@ public class ViewerEmi implements EmiPlugin {
             StackSearchData data = STACK_DATA_CACHE.computeIfAbsent(id, k -> {
                 String n = stackName(stack);
                 StringBuilder ssb = new StringBuilder();
-                ssb.append(' ').append(id.toString().toLowerCase(Locale.ROOT));
-                ssb.append(' ').append(id.getPath().toLowerCase(Locale.ROOT));
+                ssb.append(' ').append(lower(id.toString()));
+                ssb.append(' ').append(lower(id.getPath()));
                 if (Compat.Categories.isKineticUnitOrGear(id)) ssb.append(" su stress units kinetic 스트레스");
-                if (!n.isEmpty()) ssb.append(' ').append(n.toLowerCase(Locale.ROOT));
+                if (!n.isEmpty()) ssb.append(' ').append(lower(n));
                 return new StackSearchData(n, ssb.toString());
             });
             sb.append(data.searchText());
@@ -833,7 +832,7 @@ public class ViewerEmi implements EmiPlugin {
 
         private static String displayName(EmiRecipe recipe) {
             try {
-                if (recipe.getOutputs() != null && !recipe.getOutputs().isEmpty()) {
+                if (!blank(recipe.getOutputs())) {
                     String n = stackName(recipe.getOutputs().get(0));
                     if (!n.isEmpty()) return n;
                 }
@@ -876,8 +875,8 @@ public class ViewerEmi implements EmiPlugin {
             }
             String inputName = null;
             if (!recipe.getInputs().isEmpty() && !recipe.getInputs().get(0).getEmiStacks().isEmpty()) { inputName = recipe.getInputs().get(0).getEmiStacks().get(0).getName().getString(); }
-            boolean hasInputName = inputName != null && !inputName.isEmpty();
-            if (catName != null && !catName.isEmpty()) return hasInputName ? catName + " (" + inputName + ")" : catName;
+            boolean hasInputName = !blank(inputName);
+            if (!blank(catName)) return hasInputName ? catName + " (" + inputName + ")" : catName;
             String idPath = recipe.getId() != null ? recipe.getId().getPath() : "";
             idPath = idPath.substring(idPath.lastIndexOf('/') + 1);
             boolean isHash = idPath.length() > 16 && !idPath.contains("_") && idPath.matches("^[a-zA-Z0-9]+$");
@@ -992,7 +991,7 @@ public class ViewerEmi implements EmiPlugin {
                 var tagKey = TagKey.create(Registries.FLUID, primary.id);
                 if (ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) {
                     for (Fluid fluid : ForgeRegistries.FLUIDS.tags().getTag(tagKey)) {
-                        ResourceLocation fId = ForgeRegistries.FLUIDS.getKey(fluid);
+                        ResourceLocation fId = keyOf(fluid);
                         if (fId != null && !altIds.contains(fId)) altIds.add(fId);
                     }
                 }
@@ -1032,20 +1031,13 @@ public class ViewerEmi implements EmiPlugin {
             }
             if (hasAnyMulti && !hasAnySingle) {
                 node.setMultiblock(Build.MULTIBLOCK);
-                usePreferredMultiblockIcon(node);
+                Viewer.usePreferredMultiblockIcon(node);
             }
             if (node.isFusion()) {
                 node.setMultiblock(Build.MULTIBLOCK);
                 node.setTargetTier(node.getMinFusionVoltageTier());
-                usePreferredMultiblockIcon(node);
+                Viewer.usePreferredMultiblockIcon(node);
             }
-        }
-
-        private static void usePreferredMultiblockIcon(CoreModelNode node) {
-            var adapter = CoreMods.getAdapterForNode(node);
-            if (adapter == null) return;
-            var preferredWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
-            if (preferredWs != null) node.setMachineIcon(preferredWs);
         }
 
         /** Installs the coil, reflector, turbine parallel, default traits and saved preset the recipe needs. */
@@ -1123,12 +1115,12 @@ public class ViewerEmi implements EmiPlugin {
             String displayName = stack.getName().getString();
             Object key = stack.getKey();
             if (key instanceof Fluid fluid && fluid != Fluids.EMPTY) {
-                ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
+                ResourceLocation fluidId = keyOf(fluid);
                 return CoreModelRecipe.Stack.fluid(or(fluidId, id), displayName, amount, chance);
             }
             if (key != null && key.getClass().getName().contains("FluidStack")) {
                 if (Reflect.call(key, "getFluid") instanceof Fluid fluid && fluid != Fluids.EMPTY) {
-                    ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
+                    ResourceLocation fluidId = keyOf(fluid);
                     return CoreModelRecipe.Stack.fluid(or(fluidId, id), displayName, amount, chance);
                 }
                 return CoreModelRecipe.Stack.fluid(id, displayName, amount, chance);
@@ -1147,11 +1139,11 @@ public class ViewerEmi implements EmiPlugin {
             var it = ForgeRegistries.FLUIDS.tags().getTag(tagKey).iterator();
             if (!it.hasNext()) return null;
             Fluid firstFluid = it.next();
-            return firstFluid != null && firstFluid != Fluids.EMPTY ? ForgeRegistries.FLUIDS.getKey(firstFluid) : tagId;
+            return firstFluid != null && firstFluid != Fluids.EMPTY ? keyOf(firstFluid) : tagId;
         }
 
         private static CoreModelRecipe.Stack scaleToTickIngredient(CoreModelRecipe.Stack stack, List<CoreModelRecipe.Stack> tickList) {
-            if (tickList == null || tickList.isEmpty()) return stack;
+            if (blank(tickList)) return stack;
             CoreModelRecipe.Stack matchingTick = Handler.findMatchingTickIngredient(tickList, stack);
             if (matchingTick == null) return stack;
             CoreModelRecipe.Stack scaled = stack.withAmount(matchingTick.amount);

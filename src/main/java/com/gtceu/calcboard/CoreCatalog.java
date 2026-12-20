@@ -16,8 +16,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CoreCatalog {
     private CoreCatalog() {}
 
@@ -42,7 +41,7 @@ public final class CoreCatalog {
             var outputIds = new ArrayList<ResourceLocation>();
             populateStackMetadata(templateNode.outputs, outputNames, outputIds);
             outputIds.add(itemId);
-            outputNames.add(displayName.toLowerCase(Locale.ROOT));
+            outputNames.add(lower(displayName));
             StringBuilder ws = new StringBuilder();
             if (templateNode.getMachineIcon() != null) appendId(ws, templateNode.getMachineIcon());
             for (ResourceLocation id : templateNode.getAvailableWorkstations()) { if (id != null) appendId(ws, id); }
@@ -64,13 +63,13 @@ public final class CoreCatalog {
             );
         }
 
-        private static void appendId(StringBuilder sb, ResourceLocation id) { sb.append(id.toString().toLowerCase(Locale.ROOT)).append(' ').append(id.getPath().toLowerCase(Locale.ROOT)).append(' '); }
+        private static void appendId(StringBuilder sb, ResourceLocation id) { sb.append(lower(id.toString())).append(' ').append(lower(id.getPath())).append(' '); }
 
         private static void populateStackMetadata(List<CoreModelRecipe.Stack> stacks, List<String> names, List<ResourceLocation> ids) {
             for (CoreModelRecipe.Stack stack : stacks) {
                 if (stack == null) continue;
                 if (stack.id != null) ids.add(stack.id);
-                if (stack.getDisplayName() != null && !stack.getDisplayName().isEmpty()) { names.add(stack.getDisplayName().toLowerCase(Locale.ROOT)); }
+                if (!blank(stack.getDisplayName())) { names.add(lower(stack.getDisplayName())); }
                 if (stack.isStressUnit()) names.addAll(List.of("su", "stress", "units", "kinetic"));
             }
         }
@@ -79,9 +78,9 @@ public final class CoreCatalog {
             StringBuilder sb = new StringBuilder();
             for (String name : names) sb.append(name).append(' ');
             for (ResourceLocation id : ids) appendId(sb, id);
-            sb.append(displayName.toLowerCase(Locale.ROOT)).append(' ');
+            sb.append(lower(displayName)).append(' ');
             if (node.isGenerator()) sb.append("generator generator_node ");
-            if (node.getEnergyType() != null) sb.append(node.getEnergyType().name().toLowerCase(Locale.ROOT)).append(' ');
+            if (node.getEnergyType() != null) sb.append(lower(node.getEnergyType().name())).append(' ');
             return sb.toString().trim();
         }
     }
@@ -293,11 +292,11 @@ public final class CoreCatalog {
             var stacks = new ArrayList<ItemStack>();
             Set<String> seenItemKeys = new HashSet<>();
             Consumer<ItemStack> collector = is -> {
-                if (is == null || is.isEmpty()) return;
-                ResourceLocation key = ForgeRegistries.ITEMS.getKey(is.getItem());
+                if (blank(is)) return;
+                ResourceLocation key = keyOf(is.getItem());
                 if (key == null) return;
-                String path = key.getPath().toLowerCase(Locale.ROOT);
-                if (!ADDON_NAMESPACES.contains(key.getNamespace().toLowerCase(Locale.ROOT)) && ADDON_KEYWORDS.stream().noneMatch(path::contains)) return;
+                String path = lower(key.getPath());
+                if (!ADDON_NAMESPACES.contains(lower(key.getNamespace())) && ADDON_KEYWORDS.stream().noneMatch(path::contains)) return;
                 if (seenItemKeys.add(key + (is.hasTag() ? "@" + is.getTag() : ""))) stacks.add(is);
             };
             CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverRecipeOutputs(collector));
@@ -327,8 +326,8 @@ public final class CoreCatalog {
                 extractItemStacks(outs != null ? outs : Reflect.call(recipe, "outputs"), outputStacks);
             } else if (recipe instanceof Recipe<?> r) {
                 ItemStack res = levelRecipeProvider.getRecipeResultItem(r);
-                if (res == null || res.isEmpty()) res = r.getResultItem(RegistryAccess.EMPTY);
-                if (res != null && !res.isEmpty()) outputStacks.add(res);
+                if (blank(res)) res = r.getResultItem(RegistryAccess.EMPTY);
+                if (!blank(res)) outputStacks.add(res);
             } else {
                 extractItemStacks(Reflect.call(recipe, "getOutputs"), outputStacks);
                 if (Reflect.call(recipe, "getResultItem") instanceof ItemStack is && !is.isEmpty()) outputStacks.add(is);
@@ -383,7 +382,7 @@ public final class CoreCatalog {
                 return;
             }
             if (obj instanceof Ingredient ing) {
-                for (ItemStack is : ing.getItems()) { if (is != null && !is.isEmpty()) outputStacks.add(is); }
+                for (ItemStack is : ing.getItems()) { if (!blank(is)) outputStacks.add(is); }
                 return;
             }
             for (CoreMods.ViewerBridge bridge : CoreMods.ViewerBridges.getActiveBridges()) { if (bridge.extractRecipeOutputs(obj, outputStacks)) return; }

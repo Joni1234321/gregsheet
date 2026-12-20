@@ -9,7 +9,7 @@ import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Combustion generators and engines up to Star Technology's Modular Combustion Frame, and their boosts. */
 public final class CompatGregtechCombustion {
     public static final ResourceLocation LV_COMBUSTION = id("gtceu:lv_combustion");
@@ -176,7 +176,7 @@ public final class CompatGregtechCombustion {
 
     private static boolean isStarTModuleBoosted(CoreModelNode node) {
         String oxidizer = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE);
-        return oxidizer != null && !oxidizer.isEmpty() && !"none".equalsIgnoreCase(oxidizer);
+        return !blank(oxidizer) && !"none".equalsIgnoreCase(oxidizer);
     }
 
     /** What cools a Modular Combustion Frame; saved by its lower-case name. */
@@ -184,14 +184,14 @@ public final class CompatGregtechCombustion {
         NONE("None", "gui.gtcalcboard.mcf.coolant_none"), DISTILLED_WATER("Distilled (+20%)", "gui.gtcalcboard.mcf.coolant_distilled"), DEIONIZED_WATER("Deionized (+40%)", "gui.gtcalcboard.mcf.coolant_deionized");
         public final String label;
         public final String key;
-        public final ResourceLocation fluid = ResourceLocation.tryParse("gtceu:" + name().toLowerCase(Locale.ROOT));
+        public final ResourceLocation fluid = ResourceLocation.tryParse("gtceu:" + lower(name()));
 
         Coolant(String label, String key) {
             this.label = label;
             this.key = key;
         }
 
-        public String addonId() { return "start_core:" + name().toLowerCase(Locale.ROOT) + "_coolant"; }
+        public String addonId() { return "start_core:" + lower(name()) + "_coolant"; }
         public Coolant next() { return values()[(ordinal() + 1) % values().length]; }
     }
 
@@ -242,7 +242,7 @@ public final class CompatGregtechCombustion {
             }
         }
         double amps = totalPowerEUt / (double) chosenTier.voltage;
-        return new LaserHatchRecommendation(chosenTier, amps, String.format(Locale.ROOT, "%s Laser Hatch, %.1fA", chosenTier.name(), amps));
+        return new LaserHatchRecommendation(chosenTier, amps, fmt("%s Laser Hatch, %.1fA", chosenTier.name(), amps));
     }
 
     public static double getCentralCoolantDemandMbPerSec(CoreModelNode node) {
@@ -268,7 +268,7 @@ public final class CompatGregtechCombustion {
 
     public static String getOxidizerDisplayName(String oxidizer) {
         if (oxidizer == null || "none".equalsIgnoreCase(oxidizer)) return "None";
-        return switch (oxidizer.toLowerCase(Locale.ROOT)) {
+        return switch (lower(oxidizer)) {
             case "white_fuming_nitric_acid" -> "WFNA";
             case "red_fuming_nitric_acid" -> "RFNA";
             case "dioxygen_difluoride" -> "O₂F₂";

@@ -10,10 +10,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Applied Energistics 2: pattern pages, pattern-to-page links, and the crafting time estimate. */
 public final class CompatAe2 {
     private CompatAe2() {}
@@ -36,7 +34,7 @@ public final class CompatAe2 {
         }
 
         public static PlanResult evaluatePatternCounts(Map<PatternId, Long> patternCounts, int coProcessors) {
-            if (patternCounts == null || patternCounts.isEmpty()) return PlanResult.EMPTY;
+            if (blank(patternCounts)) return PlanResult.EMPTY;
             Patterns registry = Patterns.getInstance();
             var demandMap = new LinkedHashMap<String, PagePlanDemand>();
             // Outputs that a directly linked page makes besides its main one; those patterns are planned last.
@@ -153,12 +151,12 @@ public final class CompatAe2 {
 
         public static String formatEtaDuration(double seconds) {
             if (seconds <= 0.05) return "< 1s";
-            if (seconds < 60.0) return String.format(Locale.ROOT, "~%.1fs", seconds);
+            if (seconds < 60.0) return fmt("~%.1fs", seconds);
             long totalSec = Math.round(seconds);
             long hours = totalSec / 3600;
             long mins = (totalSec % 3600) / 60;
             long secs = totalSec % 60;
-            return hours > 0 ? String.format(Locale.ROOT, "~%dh %dm %ds", hours, mins, secs) : String.format(Locale.ROOT, "~%dm %ds", mins, secs);
+            return hours > 0 ? fmt("~%dh %dm %ds", hours, mins, secs) : fmt("~%dm %ds", mins, secs);
         }
 
         private static boolean demandProducesInput(PagePlanDemand demand, ResourceLocation reqIn) { return demand.page != null ? Patterns.pageProducesOutput(demand.page, reqIn) : Objects.equals(demand.patternId.primaryOutputId(), reqIn); }
@@ -198,7 +196,7 @@ public final class CompatAe2 {
         private PageGenerator() {}
 
         public static CoreStoragePages.Page createPageFromPatternStack(ItemStack stack, Level level) {
-            if (stack == null || stack.isEmpty()) return null;
+            if (blank(stack)) return null;
             IPatternDetails decoded = PatternDetailsHelper.decodePattern(stack, level);
             if (decoded != null) {
                 var inputs = new ArrayList<CoreModelRecipe.Stack>();
@@ -212,7 +210,7 @@ public final class CompatAe2 {
                 if (decoded.getOutputs() != null) { for (var out : decoded.getOutputs()) addIfPresent(outputs, convertGenericStack(out)); }
                 return buildAndRegisterPage(PatternId.of(decoded), inputs, outputs);
             }
-            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            ResourceLocation itemId = keyOf(stack.getItem());
             CoreModelRecipe.Stack output = CoreModelRecipe.Stack.item(itemId, stack.getHoverName().getString(), 1.0, 1.0);
             return buildAndRegisterPage(PatternId.of(stack, level), List.of(), List.of(output));
         }
@@ -229,11 +227,11 @@ public final class CompatAe2 {
                 for (Slot slot : menu.getCraftingGridSlots()) {
                     if (slot == null || !slot.hasItem()) continue;
                     ItemStack is = slot.getItem();
-                    inputs.add(CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(is.getItem()), is.getHoverName().getString(), 1.0, 1.0));
+                    inputs.add(CoreModelRecipe.Stack.item(keyOf(is.getItem()), is.getHoverName().getString(), 1.0, 1.0));
                 }
                 int outSlotIdx = menu.getCraftingGridSlots().length;
                 representative = outSlotIdx < menu.slots.size() ? menu.getSlot(outSlotIdx).getItem() : ItemStack.EMPTY;
-                if (!representative.isEmpty()) { outputs.add(CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(representative.getItem()), representative.getHoverName().getString(), representative.getCount(), 1.0)); }
+                if (!representative.isEmpty()) { outputs.add(CoreModelRecipe.Stack.item(keyOf(representative.getItem()), representative.getHoverName().getString(), representative.getCount(), 1.0)); }
             } else {
                 readProcessingSlots(menu.getProcessingInputSlots(), inputs);
                 readProcessingSlots(menu.getProcessingOutputSlots(), outputs);
@@ -281,8 +279,8 @@ public final class CompatAe2 {
 
         private static CoreModelRecipe.Stack convertGenericStack(GenericStack gs) {
             if (gs == null) return null;
-            if (gs.what() instanceof AEItemKey ak) { return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(ak.getItem()), ak.getItem().getDescription().getString(), gs.amount(), 1.0); }
-            if (gs.what() instanceof AEFluidKey fk) { return CoreModelRecipe.Stack.fluid(ForgeRegistries.FLUIDS.getKey(fk.getFluid()), fk.getDisplayName().getString(), (int) gs.amount(), 1.0); }
+            if (gs.what() instanceof AEItemKey ak) { return CoreModelRecipe.Stack.item(keyOf(ak.getItem()), ak.getItem().getDescription().getString(), gs.amount(), 1.0); }
+            if (gs.what() instanceof AEFluidKey fk) { return CoreModelRecipe.Stack.fluid(keyOf(fk.getFluid()), fk.getDisplayName().getString(), (int) gs.amount(), 1.0); }
             return null;
         }
     }
@@ -345,8 +343,8 @@ public final class CompatAe2 {
 
         public static PatternId ofKey(String key, String displayName, ItemStack outputIcon) {
             ResourceLocation outputId = null;
-            if (outputIcon != null && !outputIcon.isEmpty()) { outputId = ForgeRegistries.ITEMS.getKey(outputIcon.getItem()); }
-            if (outputId == null && key != null && !key.isEmpty()) { outputId = id(key); }
+            if (!blank(outputIcon)) { outputId = keyOf(outputIcon.getItem()); }
+            if (outputId == null && !blank(key)) { outputId = id(key); }
             return new PatternId(key, displayName, outputIcon, outputId);
         }
 
@@ -359,10 +357,10 @@ public final class CompatAe2 {
                 if (primaryOut.what() instanceof AEItemKey ak) {
                     icon = ak.toStack((int) Math.max(1, primaryOut.amount()));
                     name = icon.getHoverName().getString();
-                    outputId = ForgeRegistries.ITEMS.getKey(icon.getItem());
+                    outputId = keyOf(icon.getItem());
                 } else if (primaryOut.what() instanceof AEFluidKey fk) {
                     name = fk.getDisplayName().getString();
-                    outputId = ForgeRegistries.FLUIDS.getKey(fk.getFluid());
+                    outputId = keyOf(fk.getFluid());
                 }
             }
             return new PatternId(computePatternSignature(pattern), name, icon, outputId);
@@ -371,10 +369,10 @@ public final class CompatAe2 {
         public static PatternId of(ItemStack patternStack) { return of(patternStack, resolveClientLevel()); }
 
         public static PatternId of(ItemStack patternStack, Level level) {
-            if (patternStack == null || patternStack.isEmpty()) { return ofKey("empty", "Empty Pattern", ItemStack.EMPTY); }
+            if (blank(patternStack)) { return ofKey("empty", "Empty Pattern", ItemStack.EMPTY); }
             var decoded = PatternDetailsHelper.decodePattern(patternStack, level != null ? level : resolveClientLevel());
             if (decoded != null) return of(decoded);
-            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(patternStack.getItem());
+            ResourceLocation itemId = keyOf(patternStack.getItem());
             CompoundTag tag = patternStack.getTag();
             String key = tag != null ? "tag:" + tag.toString().hashCode() : "item:" + itemId;
             return new PatternId(key, patternStack.getHoverName().getString(), patternStack, itemId);
@@ -450,9 +448,7 @@ public final class CompatAe2 {
 
                 @Override public CompoundTag serialize() {
                     CompoundTag tag = new CompoundTag();
-                    ListTag list = new ListTag();
-                    for (Binding entry : bindingsByPatternKey.values()) list.add(entry.serializeNBT());
-                    tag.put("bindings", list);
+                    tag.put("bindings", listTag(bindingsByPatternKey.values(), entry -> entry.serializeNBT()));
                     return tag;
                 }
 
@@ -473,7 +469,7 @@ public final class CompatAe2 {
 
         /** Links the pattern to the page, dropping any older link of either. */
         public void bind(PatternId patternId, CoreStoragePages.Page page) {
-            if (patternId == null || page == null || page.id == null || page.id.isEmpty()) return;
+            if (patternId == null || page == null || blank(page.id)) return;
             String pageId = page.id;
             Binding existingForPattern = bindingsByPatternKey.get(patternId.key());
             if (existingForPattern != null) pageIdToPatternKey.remove(existingForPattern.pageId());
@@ -484,7 +480,7 @@ public final class CompatAe2 {
         }
 
         public void unbindPage(String pageId) {
-            if (pageId == null || pageId.isEmpty()) return;
+            if (blank(pageId)) return;
             String patternKey = pageIdToPatternKey.remove(pageId);
             if (patternKey != null) bindingsByPatternKey.remove(patternKey);
         }
@@ -514,17 +510,17 @@ public final class CompatAe2 {
         }
 
         public Optional<CoreStoragePages.Page> getBoundPage(ItemStack patternStack) {
-            if (patternStack == null || patternStack.isEmpty()) return Optional.empty();
+            if (blank(patternStack)) return Optional.empty();
             return getBoundPage(PatternId.of(patternStack));
         }
 
         public Optional<Binding> getBindingForPage(String pageId) {
-            if (pageId == null || pageId.isEmpty()) return Optional.empty();
+            if (blank(pageId)) return Optional.empty();
             String patternKey = pageIdToPatternKey.get(pageId);
             return patternKey == null ? Optional.empty() : Optional.ofNullable(bindingsByPatternKey.get(patternKey));
         }
 
-        public boolean isPageBound(String pageId) { return pageId != null && !pageId.isEmpty() && pageIdToPatternKey.containsKey(pageId); }
+        public boolean isPageBound(String pageId) { return !blank(pageId) && pageIdToPatternKey.containsKey(pageId); }
 
         public void clear() {
             bindingsByPatternKey.clear();

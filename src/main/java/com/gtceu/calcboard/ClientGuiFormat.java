@@ -1,7 +1,7 @@
 package com.gtceu.calcboard;
-import java.util.Locale;
 import java.util.regex.*;
 import com.gtceu.calcboard.CoreModelTypes.*;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Numbers, rates and amounts in the chosen time unit and fluid unit. */
 public final class ClientGuiFormat {
     private static final Pattern BATCH_AMOUNT_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$");
@@ -40,7 +40,7 @@ public final class ClientGuiFormat {
         if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(scaled / 1000.0, " B", suffix, Toggle.ON);
         double abs = Math.abs(scaled);
         if (abs >= 1000.0) { return CoreUtil.Numbers.formatCompactNumber(scaled / 1000.0) + " B" + suffix; }
-        else if (abs >= 10.0) { return String.format(Locale.ROOT, "%.0f mB%s", scaled, suffix); }
+        else if (abs >= 10.0) { return fmt("%.0f mB%s", scaled, suffix); }
         else if (abs >= 1.0) { return formatWithTrimmedZeros(scaled, 1, " mB", suffix); }
         else if (abs >= 0.01) { return formatWithTrimmedZeros(scaled, 3, " mB", suffix); }
         else if (abs >= 0.0001) { return formatWithTrimmedZeros(scaled, 4, " mB", suffix); }
@@ -54,7 +54,7 @@ public final class ClientGuiFormat {
         return formatWithTrimmedZeros(value, selectBatchDecimals(abs), unit, suffix);
     }
 
-    private static String formatWithTrimmedZeros(double value, int decimals, String unit, String suffix) { return String.format(Locale.ROOT, "%." + decimals + "f", value).replaceAll("\\.?0+$", "") + unit + suffix; }
+    private static String formatWithTrimmedZeros(double value, int decimals, String unit, String suffix) { return fmt("%." + decimals + "f", value).replaceAll("\\.?0+$", "") + unit + suffix; }
 
     private static int selectBatchDecimals(double abs) {
         if (abs >= 100.0) return 1;
@@ -98,7 +98,7 @@ public final class ClientGuiFormat {
         double abs = Math.abs(rawAmount);
         if (isFluid == Toggle.OFF) {
             if (abs >= 10_000.0) return CoreUtil.Numbers.formatCompactNumber(rawAmount);
-            if (isWhole(rawAmount)) return String.format(Locale.ROOT, "%.0f", rawAmount);
+            if (isWhole(rawAmount)) return fmt("%.0f", rawAmount);
             return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), "", "");
         }
         FluidUnit fluidMode = getActiveFluidUnitMode();
@@ -106,9 +106,9 @@ public final class ClientGuiFormat {
         if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(rawAmount / 1000.0, " B", "", Toggle.OFF);
         if (abs >= 1000.0) {
             double bVal = rawAmount / 1000.0;
-            return isWhole(bVal) ? String.format(Locale.ROOT, "%.0f B", bVal) : formatWithTrimmedZeros(bVal, 2, " B", "");
+            return isWhole(bVal) ? fmt("%.0f B", bVal) : formatWithTrimmedZeros(bVal, 2, " B", "");
         }
-        if (isWhole(rawAmount)) return String.format(Locale.ROOT, "%.0f mB", rawAmount);
+        if (isWhole(rawAmount)) return fmt("%.0f mB", rawAmount);
         return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), " mB", "");
     }
 
@@ -118,8 +118,8 @@ public final class ClientGuiFormat {
     }
 
     public static String formatExactStress(double rate) {
-        if (isWhole(rate)) { return String.format(Locale.ROOT, "%,.0f SU", rate); }
-        return String.format(Locale.ROOT, "%,.2f SU", rate).replaceAll("\\.?0+ SU", " SU");
+        if (isWhole(rate)) { return fmt("%,.0f SU", rate); }
+        return fmt("%,.2f SU", rate).replaceAll("\\.?0+ SU", " SU");
     }
 
     /** Exact rate with thousand separators, e.g. "1,080,000.00 B/s" or "3,200,000/s". */
@@ -129,38 +129,38 @@ public final class ClientGuiFormat {
         double scaled = rate * timeUnit.factor;
         String suffix = timeUnit.suffix;
         FluidUnit fluidMode = getActiveFluidUnitMode();
-        if (isFluid == Toggle.OFF) { return String.format(Locale.ROOT, "%,.4f%s", scaled, suffix).replaceAll("\\.?0+" + suffix, suffix); }
+        if (isFluid == Toggle.OFF) { return fmt("%,.4f%s", scaled, suffix).replaceAll("\\.?0+" + suffix, suffix); }
         double abs = Math.abs(scaled);
-        if (fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && abs >= 1000.0)) { return String.format(Locale.ROOT, "%,.4f B%s", scaled / 1000.0, suffix).replaceAll("\\.?0+ B" + suffix, " B" + suffix); }
-        if (fluidMode != FluidUnit.ALWAYS_MB && abs < 1.0) { return String.format(Locale.ROOT, "%,.4f mB%s", scaled, suffix).replaceAll("\\.?0+ mB" + suffix, " mB" + suffix); }
-        return String.format(Locale.ROOT, "%,.2f mB%s", scaled, suffix);
+        if (fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && abs >= 1000.0)) { return fmt("%,.4f B%s", scaled / 1000.0, suffix).replaceAll("\\.?0+ B" + suffix, " B" + suffix); }
+        if (fluidMode != FluidUnit.ALWAYS_MB && abs < 1.0) { return fmt("%,.4f mB%s", scaled, suffix).replaceAll("\\.?0+ mB" + suffix, " mB" + suffix); }
+        return fmt("%,.2f mB%s", scaled, suffix);
     }
 
     public static String formatExactBatchAmount(double rawAmount, Toggle isFluid) {
         if (rawAmount == 0.0) return zeroAmount(isFluid);
-        if (isFluid == Toggle.OFF) { return isWhole(rawAmount) ? String.format(Locale.ROOT, "%,.0f", rawAmount) : formatWithTrimmedZeros(rawAmount, 4, "", ""); }
+        if (isFluid == Toggle.OFF) { return isWhole(rawAmount) ? fmt("%,.0f", rawAmount) : formatWithTrimmedZeros(rawAmount, 4, "", ""); }
         FluidUnit fluidMode = getActiveFluidUnitMode();
-        if (fluidMode == FluidUnit.ALWAYS_MB) { return String.format(Locale.ROOT, isWhole(rawAmount) ? "%,.0f mB" : "%,.2f mB", rawAmount); }
+        if (fluidMode == FluidUnit.ALWAYS_MB) { return fmt(isWhole(rawAmount) ? "%,.0f mB" : "%,.2f mB", rawAmount); }
         double bVal = rawAmount / 1000.0;
         if (fluidMode == FluidUnit.ALWAYS_B) {
-            if (isWhole(bVal)) return String.format(Locale.ROOT, "%,.0f B", bVal);
-            return String.format(Locale.ROOT, "%,.4f B", bVal).replaceAll("\\.?0+ B", " B");
+            if (isWhole(bVal)) return fmt("%,.0f B", bVal);
+            return fmt("%,.4f B", bVal).replaceAll("\\.?0+ B", " B");
         }
-        if (Math.abs(rawAmount) >= 1000.0) { return isWhole(bVal) ? String.format(Locale.ROOT, "%,.0f B", bVal) : formatWithTrimmedZeros(bVal, 4, " B", ""); }
-        return isWhole(rawAmount) ? String.format(Locale.ROOT, "%,.0f mB", rawAmount) : formatWithTrimmedZeros(rawAmount, 4, " mB", "");
+        if (Math.abs(rawAmount) >= 1000.0) { return isWhole(bVal) ? fmt("%,.0f B", bVal) : formatWithTrimmedZeros(bVal, 4, " B", ""); }
+        return isWhole(rawAmount) ? fmt("%,.0f mB", rawAmount) : formatWithTrimmedZeros(rawAmount, 4, " mB", "");
     }
 
     /** Exact number with thousand separators, e.g. "18,186,905,076,480". */
     public static String formatExactNumber(double val) {
-        if (val == (long) val) { return String.format(Locale.ROOT, "%,d", (long) val); }
-        return String.format(Locale.ROOT, "%,.4f", val).replaceAll("\\.?0+$", "");
+        if (val == (long) val) { return fmt("%,d", (long) val); }
+        return fmt("%,.4f", val).replaceAll("\\.?0+$", "");
     }
 
     /** Duration like "< 1s", "24.5s", "24m 52s", "1h 30m", "2d 14h" or "∞". */
     public static String formatETA(double seconds) {
         if (Double.isNaN(seconds) || Double.isInfinite(seconds) || seconds <= 0.0) { return "∞"; }
         if (seconds < 1.0) { return "< 1s"; }
-        if (seconds < 60.0) { return String.format(Locale.ROOT, "%.1fs", seconds).replaceAll("\\.0s$", "s"); }
+        if (seconds < 60.0) { return fmt("%.1fs", seconds).replaceAll("\\.0s$", "s"); }
         if (seconds < 3600.0) { return twoPart(seconds, 60.0, 1.0, 60, "m", "s"); }
         if (seconds < 86400.0) { return twoPart(seconds, 3600.0, 60.0, 60, "h", "m"); }
         return twoPart(seconds, 86400.0, 3600.0, 24, "d", "h");
@@ -203,7 +203,7 @@ public final class ClientGuiFormat {
         if (unit == null) return value;
         if (unit.equals("MB")) return value * 1_000_000_000.0;
         if (unit.equals("m")) return isFluid == Toggle.ON ? value : value * 1_000_000.0;
-        return value * switch (unit.toLowerCase(Locale.ROOT)) {
+        return value * switch (lower(unit)) {
             case "st", "stack", "stacks", "stk" -> 64.0;
             case "megabucket", "megabuckets", "g" -> 1_000_000_000.0;
             case "b", "bucket", "buckets" -> isFluid == Toggle.ON ? 1000.0 : 1.0;
@@ -226,6 +226,6 @@ public final class ClientGuiFormat {
 
     public static String formatCleanNumber(double val) {
         if (val == (long) val) { return String.valueOf((long) val); }
-        return String.format(Locale.ROOT, "%.4f", val).replaceAll("\\.?0+$", "");
+        return fmt("%.4f", val).replaceAll("\\.?0+$", "");
     }
 }

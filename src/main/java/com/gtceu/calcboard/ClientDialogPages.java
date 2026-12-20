@@ -1,21 +1,20 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.*;
 import java.util.function.BiConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 public final class ClientDialogPages {
     private ClientDialogPages() {}
-    private static boolean contains(String text, String query) { return text != null && text.toLowerCase(Locale.ROOT).contains(query); }
+    private static boolean contains(String text, String query) { return text != null && lower(text).contains(query); }
 
     /** A list pop-up that filters as you type; arrows move, Enter or a click picks. Lang keys share the prefix. */
     abstract static class PickList<T> extends ClientDialog.Popup {
@@ -51,7 +50,7 @@ public final class ClientDialogPages {
 
         private void updateSearchResults() {
             results.clear();
-            fillResults(searchBox.getValue().trim().toLowerCase(Locale.ROOT));
+            fillResults(lower(searchBox.getValue().trim()));
             selectedIndex = 0;
         }
 
@@ -183,7 +182,7 @@ public final class ClientDialogPages {
         screen.setZoom(active.zoom);
         screen.pageBrowserDrawer.onPagesDeleted(pageIds);
         screen.rebuildWidgets();
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
+        playSound(SoundEvents.ITEM_BREAK, 1.0F);
     }
 
     /** Page settings: target voltage tier, energy hatch auto-provisioning, and applying the tier to existing machines. */
@@ -224,7 +223,7 @@ public final class ClientDialogPages {
                     changed();
                 });
                 ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier ? Toggle.ON : Toggle.OFF, hov ? Toggle.ON : Toggle.OFF, Toggle.OFF);
-                if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name, String.format(Locale.ROOT, "%,d EU/t", tier.voltage), Theme.TEXT)); }
+                if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name, fmt("%,d EU/t", tier.voltage), Theme.TEXT)); }
             }
             if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches, () -> {
                 targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other();

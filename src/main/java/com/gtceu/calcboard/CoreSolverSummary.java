@@ -6,7 +6,7 @@ import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** The Overview: inputs, outputs, power and machines; per-cycle slot amounts; time estimates; all-page totals. */
 public final class CoreSolverSummary {
     private CoreSolverSummary() {}
@@ -19,7 +19,7 @@ public final class CoreSolverSummary {
     public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) { return computeSummary(graph, Toggle.OFF); }
 
     public static Balance computeSubsetSummary(CoreModelGraph graph, Set<String> ids) {
-        if (ids == null || ids.isEmpty() || ids.size() == graph.getNodes().size()) return computeSummaryPreservingEfficiencies(graph);
+        if (blank(ids) || ids.size() == graph.getNodes().size()) return computeSummaryPreservingEfficiencies(graph);
         CoreModelGraph sub = graph.subset(ids);
         return computeSummaryPreservingEfficiencies(sub.getNodes().isEmpty() ? graph : sub);
     }
@@ -291,7 +291,7 @@ public final class CoreSolverSummary {
         private Global() {}
 
         public static GlobalSummary compute(Collection<CoreStoragePages.Page> pages) {
-            if (pages == null || pages.isEmpty()) return GlobalSummary.empty();
+            if (blank(pages)) return GlobalSummary.empty();
             double madeEUt = 0, usedEUt = 0;
             CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.ULV;
             int machines = 0;

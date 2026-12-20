@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
-import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import static com.gtceu.calcboard.CompatGui.*;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -15,8 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.api.distmarker.*;
-import net.minecraftforge.registries.ForgeRegistries;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** GTCEu (and Star Technology) machine header in the machine settings dialog. */
 @OnlyIn(Dist.CLIENT)
 public class CompatGregtechGui implements CompatGui.Handler {
@@ -68,7 +66,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             String locked = lock.apply(id);
             boolean current = id.equals(node.getMachineIcon());
             return new Chip(shortLabel(id), current ? Toggle.ON : Toggle.OFF, locked != null ? Toggle.ON : Toggle.OFF, () -> pick.accept(id), () -> {
-                var item = ForgeRegistries.ITEMS.getValue(id);
+                var item = item(id);
                 return List.of(line(Theme.TEXT, item != null && item != Items.AIR ? item.getDescription().getString() : id.getPath()), line(Theme.FAINT, id.toString()), chipState(locked, current ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.config.active_controller"), "gui.gtcalcboard.action.click_to_select"));
             });
         }).toList();
@@ -112,7 +110,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
 
     private static String shortLabel(ResourceLocation id) {
         if (id == null) return "Multi";
-        String path = id.getPath().toLowerCase(Locale.ROOT);
+        String path = lower(id.getPath());
         if (has(path, "auxiliary_booster_fusion", "auxiliary_fusion", "aux_booster")) {
             if (has(path, "mk2", "mk_2", "ii", "aux2", "aux_2", "uiv")) return "Aux Mk2";
             if (has(path, "mk3", "mk_3", "iii", "aux3", "aux_3", "opv")) return "Aux Mk3";
@@ -120,7 +118,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         if (path.contains("reflector_fusion")) return "Reflector";
         String[] fusionTiers = {"luv", "zpm", "uv", "uev", "uxv", "max"};
-        for (int mk = 1; mk <= 6; mk++) { if (has(path, fusionTiers[mk - 1] + "_fusion", "mk_" + mk, "mk" + mk, "mk" + ROMAN[mk].toLowerCase(Locale.ROOT))) return "Fusion Mk" + mk; }
+        for (int mk = 1; mk <= 6; mk++) { if (has(path, fusionTiers[mk - 1] + "_fusion", "mk_" + mk, "mk" + mk, "mk" + lower(ROMAN[mk]))) return "Fusion Mk" + mk; }
         if (path.contains("extreme_chemical_reactor") || path.equals("ecr")) return "ECR";
         if (path.contains("incomprehensible_chemical_reactor") || path.equals("icr")) return "ICR";
         if (path.contains("large_chemical_reactor") || path.equals("lcr")) return "LCR";
@@ -131,7 +129,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         if (has(path, "large_fluid_distillation", "large_distillation")) return "Large DT";
         if (path.contains("distillation_tower")) return "Distillation";
         if (has(path, "yielding_exhaustor", "yeast")) return "Yeast";
-        var item = ForgeRegistries.ITEMS.getValue(id);
+        var item = item(id);
         if (item == null || item == Items.AIR) return id.getPath();
         String name = item.getDescription().getString().replaceAll("\\[.*?\\]", "").trim();
         if (name.contains("Fusion Reactor")) {
@@ -205,8 +203,8 @@ public class CompatGregtechGui implements CompatGui.Handler {
         d.headerChips[1].draw(d, k, HellForge.ALL_FLUIDS.stream().map(fluid -> {
             int temp = fluid.maxTempMK;
             boolean weak = required > 0 && temp < required;
-            return new Chip(String.format(Locale.ROOT, "%,d MK", temp), temp == current ? Toggle.ON : Toggle.OFF, weak ? Toggle.ON : Toggle.OFF, () -> HellForge.setOperatingTemperature(node, temp), () -> {
-                var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, fluid.getDisplayName()), line(Theme.MUTED, text("gui.gtcalcboard.hellforge.fluid_max_temp", String.format(Locale.ROOT, "%,d", temp), fluid.heatPerBucketMK))));
+            return new Chip(fmt("%,d MK", temp), temp == current ? Toggle.ON : Toggle.OFF, weak ? Toggle.ON : Toggle.OFF, () -> HellForge.setOperatingTemperature(node, temp), () -> {
+                var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, fluid.getDisplayName()), line(Theme.MUTED, text("gui.gtcalcboard.hellforge.fluid_max_temp", fmt("%,d", temp), fluid.heatPerBucketMK))));
                 if (required > 0 && !weak) { tt.add(line(Theme.MUTED, text("gui.gtcalcboard.hellforge.infernal_parallel_tooltip", HellForge.computeInfernalParallelForTemp(required, temp), HellForge.computeExcessTiers(required, temp)))); }
                 tt.add(chipState(weak ? text("gui.gtcalcboard.node_warning.hellforge_temp_deficit", temp, required) : null, temp == current ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.hellforge.active_fluid"), "gui.gtcalcboard.action.click_to_select"));
                 return tt;
@@ -219,7 +217,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         double total = node.getEffectiveTotalEUt();
         CoreModelTypes.Voltage tier = or(node.getTargetTier(), CoreModelTypes.Voltage.EV);
         int resetX = resetButton(k, x + w, y + 2, () -> clearCombustionBoosts(node));
-        String power = String.format(Locale.ROOT, "+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name);
+        String power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name);
         k.textRight(power, resetX - 8, y + 5, Theme.POWER);
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, resetX - 16 - k.font.width(power) - x), x, y + 5, Theme.TEXT);
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, CompatGregtechCombustion.isOxygenBoosted(node) ? Toggle.ON : Toggle.OFF, x, y + 20); }
@@ -260,7 +258,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         return right - w;
     }
 
-    private static boolean isSet(String s) { return s != null && !s.isEmpty() && !"none".equalsIgnoreCase(s); }
+    private static boolean isSet(String s) { return !blank(s) && !"none".equalsIgnoreCase(s); }
 
     private static void toggleStarTOxidizer(CoreModelNode node) {
         if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
@@ -327,7 +325,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             if (k.hover(bx, y + 18, next - 4 - bx, 16)) {
                 double mult = tier.build == Build.MULTIBLOCK ? throttle / 100.0 : 1.0;
                 double steam = tier.getSteamRatePerSec(liquid ? Toggle.ON : Toggle.OFF) * mult;
-                d.deferredTooltip = List.of(line(Theme.TEXT, tier.displayName), line(Theme.MUTED, text("gui.gtcalcboard.summary.fuel_burn_speed", String.format(Locale.ROOT, "%.2f", tier.getSpeedMultiplier(liquid ? Toggle.ON : Toggle.OFF) * mult), mult < 1 ? " (" + text("gui.gtcalcboard.boiler_throttle") + " " + throttle + "%)" : "")), line(Theme.MUTED, text("gui.gtcalcboard.summary.steam_output", String.format(Locale.ROOT, "%,.0f", steam), String.format(Locale.ROOT, "%,.0f", steam / 20.0))));
+                d.deferredTooltip = List.of(line(Theme.TEXT, tier.displayName), line(Theme.MUTED, text("gui.gtcalcboard.summary.fuel_burn_speed", fmt("%.2f", tier.getSpeedMultiplier(liquid ? Toggle.ON : Toggle.OFF) * mult), mult < 1 ? " (" + text("gui.gtcalcboard.boiler_throttle") + " " + throttle + "%)" : "")), line(Theme.MUTED, text("gui.gtcalcboard.summary.steam_output", fmt("%,.0f", steam), fmt("%,.0f", steam / 20.0))));
             }
             bx = next;
         }
@@ -341,7 +339,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         k.text(text("gui.gtcalcboard.config.steam_mode_title"), x, y + 4, Theme.TEXT);
         int bx = x;
         for (CoreModelTypes.SteamMode mode : List.of(CoreModelTypes.SteamMode.LOW_PRESSURE, CoreModelTypes.SteamMode.HIGH_PRESSURE, CoreModelTypes.SteamMode.NONE)) {
-            String speed = mode.isSteam() ? String.format(Locale.ROOT, " (%.1fx)", 1 / mode.durationMultiplier) : "";
+            String speed = mode.isSteam() ? fmt(" (%.1fx)", 1 / mode.durationMultiplier) : "";
             bx = option(k, mode.displayName + speed, bx, y, 90, node.getSteamMode() == mode ? Toggle.ON : Toggle.OFF, () -> node.setSteamMode(mode));
         }
     }
@@ -374,22 +372,22 @@ public class CompatGregtechGui implements CompatGui.Handler {
     /** Rotor name, efficiency, power and lifespan on one line, with the full story in the tooltip. */
     private static void rotorSummary(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         String rotor = node.getRotorName();
-        if (rotor == null || rotor.isEmpty() || rotor.startsWith("Standard")) rotor = text("gui.gtcalcboard.rotor.standard");
+        if (blank(rotor) || rotor.startsWith("Standard")) rotor = text("gui.gtcalcboard.rotor.standard");
         String eff = node.getRotorEfficiency() + "%", power = node.getRotorPower() + "%";
         int bonus = CompatGregtechTurbines.getTurbineHolderEfficiencyBonus(node);
         boolean hasRotor = CompatGregtechTurbines.hasRotorAddon(node);
         double hours = hasRotor ? CompatGregtechTurbines.calculateRotorLifespanHours(node) : 0;
         boolean wears = hours > 0 && !Double.isInfinite(hours);
-        String info = text("gui.gtcalcboard.config.rotor_summary", rotor, eff + (bonus > 0 ? " +" + bonus + "%" : ""), power) + (wears ? String.format(Locale.ROOT, ", %.1f h", hours) : "");
+        String info = text("gui.gtcalcboard.config.rotor_summary", rotor, eff + (bonus > 0 ? " +" + bonus + "%" : ""), power) + (wears ? fmt(", %.1f h", hours) : "");
         k.text(ClientDialogAddons.ellipsize(k.font, info, w), x, y + 3, Theme.TEXT);
         if (!k.hover(x, y, w, 14)) return;
         var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, rotor), line(Theme.MUTED, text("gui.gtcalcboard.addon.rotor.efficiency", eff)), line(Theme.MUTED, text("gui.gtcalcboard.addon.rotor.power", power))));
         if (bonus > 0) tt.add(line(Theme.POWER, text("gui.gtcalcboard.config.holder_bonus_tooltip", bonus + "%", CompatGregtechTurbines.getTotalTurbineEfficiency(node) + "%")));
-        if (hasRotor) { tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_wear_rate") + String.format(Locale.ROOT, ": %,.2f dmg/s", CompatGregtechTurbines.calculateRotorWearPerSecond(node)))); }
+        if (hasRotor) { tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_wear_rate") + fmt(": %,.2f dmg/s", CompatGregtechTurbines.calculateRotorWearPerSecond(node)))); }
         if (wears) {
-            tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_lifespan") + String.format(Locale.ROOT, ": %,.2f h", hours)));
+            tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_lifespan") + fmt(": %,.2f h", hours)));
             double replaced = CompatGregtechTurbines.calculateRotorReplacementRatePerHour(node);
-            if (replaced > 0) tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_replacement_rate") + String.format(Locale.ROOT, ": %,.4f /h", replaced)));
+            if (replaced > 0) tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_replacement_rate") + fmt(": %,.4f /h", replaced)));
         }
         d.deferredTooltip = tt;
     }

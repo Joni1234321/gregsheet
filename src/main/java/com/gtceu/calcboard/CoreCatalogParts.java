@@ -6,9 +6,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Parts list (bill of materials) for the multiblocks on a board. Each mod adapter says which parts its machines need. */
 public class CoreCatalogParts {
     private static final Summary EMPTY = new Summary(List.of(), List.of(), 0, 0);
@@ -41,7 +40,7 @@ public class CoreCatalogParts {
             ResourceLocation machineId = firstMachineId(node);
             String machineName = node.name != null && !node.name.isBlank() ? node.name : machineId != null ? Names.resolve(machineId, "") : "Machine";
             machineContributions.add(new Summary.MachineBOMContribution(node, machineName, machineCount, resolvedParts));
-            String machineUsage = String.format(Locale.ROOT, "%s (x%d)", machineName, machineCount);
+            String machineUsage = fmt("%s (x%d)", machineName, machineCount);
             for (StructurePart part : resolvedParts) {
                 if (part.itemId() == null || part.itemId().getPath().equals("air")) continue;
                 itemMap.computeIfAbsent(part.itemId(), k -> new ItemTotal(part.itemId(), part.displayName(), part.category())).add(part.amount() * machineCount, List.of(machineUsage));
@@ -122,7 +121,7 @@ public class CoreCatalogParts {
         @SuppressWarnings("deprecation")
         public static ItemStack resolveItemStack(ResourceLocation itemId) {
             if (itemId == null) return ItemStack.EMPTY;
-            var item = ForgeRegistries.ITEMS.getValue(itemId);
+            var item = item(itemId);
             return item != null ? new ItemStack(item) : ItemStack.EMPTY;
         }
 
@@ -134,7 +133,7 @@ public class CoreCatalogParts {
                 if (isValidDisplayName(hoverName)) return hoverName;
             }
             if (itemId != null) {
-                var blk = ForgeRegistries.BLOCKS.getValue(itemId);
+                var blk = block(itemId);
                 if (blk != null && blk != Blocks.AIR) {
                     String bName = blk.getName().getString();
                     if (isValidDisplayName(bName)) return bName;
@@ -204,9 +203,9 @@ public class CoreCatalogParts {
 
             public String formatStackCount() {
                 if (totalAmount <= 0) return "0";
-                if (stackCount > 0 && remainder > 0) return String.format(Locale.ROOT, "%d stacks + %d (%d)", stackCount, remainder, totalAmount);
-                if (stackCount > 0) return String.format(Locale.ROOT, "%d stacks (%d)", stackCount, totalAmount);
-                return String.format(Locale.ROOT, "%d items", totalAmount);
+                if (stackCount > 0 && remainder > 0) return fmt("%d stacks + %d (%d)", stackCount, remainder, totalAmount);
+                if (stackCount > 0) return fmt("%d stacks (%d)", stackCount, totalAmount);
+                return fmt("%d items", totalAmount);
             }
 
             public ItemStack resolveItemStack() { return Names.resolveItemStack(itemId); }
@@ -358,7 +357,6 @@ public class CoreCatalogParts {
             public int outputHatchSlots = 0;
             public int maintenanceSlots = 0;
         }
-
 
         /** "large_chemical_reactor" becomes "Large Chemical Reactor". */
         public static String formatMachineName(String raw) {

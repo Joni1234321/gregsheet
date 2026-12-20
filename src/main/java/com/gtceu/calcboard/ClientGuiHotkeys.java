@@ -1,13 +1,11 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.mojang.blaze3d.platform.InputConstants;
-import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.text;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Keyboard: Esc for pop-ups, board shortcuts, and EMI recipe lookups. */
 public final class ClientGuiHotkeys {
     private ClientGuiHotkeys() {}
@@ -49,7 +47,7 @@ public final class ClientGuiHotkeys {
                 CoreStorage.getInstance().setGridSnapEnabled(snap ? Toggle.ON : Toggle.OFF);
                 CoreStorage.getInstance().saveForCurrentContext();
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (snap ? "ON" : "OFF")));
-                playClick();
+                clickSound();
                 return true;
             }
             case GLFW.GLFW_KEY_TAB -> {
@@ -95,7 +93,7 @@ public final class ClientGuiHotkeys {
             case GLFW.GLFW_KEY_T -> {
                 if (ctrlBit) break;
                 cycleUnit(shiftBit ? Toggle.ON : Toggle.OFF);
-                playClick();
+                clickSound();
                 screen.markSummaryDirty();
                 return true;
             }
@@ -140,12 +138,12 @@ public final class ClientGuiHotkeys {
             CoreModelTypes.FluidUnit next = ClientGuiFormat.getActiveFluidUnitMode().next();
             ClientGuiFormat.setActiveFluidUnitMode(next);
             storage.setFluidUnitMode(next);
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.fluid_unit_changed", Component.translatable(next.translationKey).getString()));
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.fluid_unit_changed", text(next.translationKey)));
         } else {
             CoreModelTypes.RateUnit next = ClientGuiFormat.getActiveTimeUnit().next();
             ClientGuiFormat.setActiveTimeUnit(next);
             storage.setTimeUnit(next);
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.time_unit_changed", next.suffix, Component.translatable(next.translationKey).getString()));
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.time_unit_changed", next.suffix, text(next.translationKey)));
             ClientTutorial.INSTANCE.onRateUnitToggled();
         }
         storage.saveForCurrentContext();
@@ -195,7 +193,7 @@ public final class ClientGuiHotkeys {
                 CoreStorage.getInstance().saveForCurrentContext();
                 boolean enabled = CoreStorage.getInstance().isShowDebugInfo();
                 ClientGuiWidgets.Notice.show(Component.translatable(enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled"));
-                playClick();
+                clickSound();
             }
             default -> { return false; }
         }
@@ -221,8 +219,6 @@ public final class ClientGuiHotkeys {
         screen.toolbarWidget.closeDropdown();
         if (screen.canvasHandler.ctx.contextMenu.open == Toggle.ON) { screen.canvasHandler.ctx.contextMenu.close(); }
     }
-
-    private static void playClick() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
 
     private static boolean handleHoveredRecipeLookup(ClientGuiCard widget, double canvasX, double canvasY, int keyCode) {
         if (!widget.isPointInside(canvasX, canvasY)) return false;

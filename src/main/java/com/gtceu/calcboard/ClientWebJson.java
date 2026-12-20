@@ -4,7 +4,7 @@ import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.google.gson.*;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -157,10 +157,10 @@ public final class ClientWebJson {
         String srcNodeId = node.getLinkedSourceNodeId();
         link.addProperty("pageId", srcPageId);
         link.addProperty("nodeId", srcNodeId);
-        CoreStoragePages.Page srcPage = srcPageId != null && !srcPageId.isEmpty() ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
+        CoreStoragePages.Page srcPage = !blank(srcPageId) ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
         CoreModelNode srcNode = srcPage != null && srcNodeId != null ? srcPage.graph.findNodeById(srcNodeId) : null;
         link.addProperty("pageName", pageName(srcPage, srcPageId));
-        link.addProperty("nodeName", srcNode != null && srcNode.name != null && !srcNode.name.isEmpty() ? srcNode.name : srcNodeId != null ? srcNodeId : "");
+        link.addProperty("nodeName", srcNode != null && !blank(srcNode.name) ? srcNode.name : srcNodeId != null ? srcNodeId : "");
         link.addProperty("isBroken", srcPage == null || srcNode == null);
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
         link.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.id));
@@ -180,14 +180,14 @@ public final class ClientWebJson {
     }
 
     private static String pageName(CoreStoragePages.Page page, String fallbackId) {
-        if (page != null && page.name != null && !page.name.isEmpty()) return page.name;
+        if (page != null && !blank(page.name)) return page.name;
         return or(fallbackId, "");
     }
 
     static String machineId(CoreModelNode node) {
         if (node.isModule()) return CoreSolverModules.main(node.outputs).filter(s -> !s.isFluid() && s.id != null).map(s -> s.id.toString()).orElse("");
         if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
-        if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) { return node.getAvailableWorkstations().get(0).toString(); }
+        if (!blank(node.getAvailableWorkstations())) { return node.getAvailableWorkstations().get(0).toString(); }
         return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId().toString() : "";
     }
 

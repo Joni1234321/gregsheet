@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Dialog for choosing which recipe categories the search shows, with a category search box. */
 public class ClientSearchFilter {
     private record CategoryEntry(String id, String displayName, int count) {}
@@ -64,9 +65,9 @@ public class ClientSearchFilter {
 
     private void applyFilter(String query) {
         filteredCategories.clear();
-        String lower = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        String lower = query == null ? "" : lower(query.trim());
         for (CategoryEntry entry : allCategories) {
-            if (entry.displayName().toLowerCase(Locale.ROOT).contains(lower) || entry.id().toLowerCase(Locale.ROOT).contains(lower)) { filteredCategories.add(entry); }
+            if (lower(entry.displayName()).contains(lower) || lower(entry.id()).contains(lower)) { filteredCategories.add(entry); }
         }
         scrollOffset = 0;
     }
@@ -86,7 +87,6 @@ public class ClientSearchFilter {
         return new Layout(x, y, w, h, btnX, btnW, x + 8, y + 44, w - 16, h - 90);
     }
 
-    private static boolean in(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
     private int visibleRows(Layout l) { return Math.max(1, l.listH() / ROW_HEIGHT); }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, int screenW, int screenH) {
@@ -97,7 +97,7 @@ public class ClientSearchFilter {
         int x = l.x(), y = l.y(), w = l.w();
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 1000);
-        k.frame(x, y, w, l.h(), Component.translatable("gui.gtcalcboard.filter.title").getString());
+        k.frame(x, y, w, l.h(), text("gui.gtcalcboard.filter.title"));
         k.closeBox(x + w - 18, y + 3, this::close);
         // All / None / Defaults, then the category search box
         int btnY = y + 26;
@@ -117,9 +117,9 @@ public class ClientSearchFilter {
         k.box(listX, listY, listW, listH, Theme.BAR, Theme.LINE);
         int rows = visibleRows(l);
         int maxScroll = Math.max(0, filteredCategories.size() - rows);
-        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+        scrollOffset = clamp(scrollOffset, 0, maxScroll);
         Config config = Config.getInstance();
-        if (filteredCategories.isEmpty()) { graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.no_matching_recipes").getString(), listX + listW / 2, listY + listH / 2 - 4, Theme.MUTED); }
+        if (filteredCategories.isEmpty()) { graphics.drawCenteredString(font, text("gui.gtcalcboard.no_matching_recipes"), listX + listW / 2, listY + listH / 2 - 4, Theme.MUTED); }
         for (int i = 0; i < rows && scrollOffset + i < filteredCategories.size(); i++) {
             CategoryEntry entry = filteredCategories.get(scrollOffset + i);
             int rowY = listY + i * ROW_HEIGHT;
@@ -140,12 +140,12 @@ public class ClientSearchFilter {
             graphics.fill(barX, barY, barX + 3, barY + barH, Theme.HOVER_LINE);
         }
         boolean incUnsupp = config.includeUnsupported == Toggle.ON;
-        boolean unsuppHover = k.checkbox(Component.translatable("gui.gtcalcboard.filter.include_unsupported").getString(),
+        boolean unsuppHover = k.checkbox(text("gui.gtcalcboard.filter.include_unsupported"),
                 listX, l.unsuppY(), listW, 14, incUnsupp ? Toggle.ON : Toggle.OFF, () -> {
                     config.setIncludeUnsupported(incUnsupp ? Toggle.OFF : Toggle.ON);
                     changed();
                 });
-        k.button(Component.translatable("gui.gtcalcboard.filter.done").getString(), l.doneX(), l.doneY(), 60, 16, ClientDialog.Kit.Style.PRIMARY, this::close);
+        k.button(text("gui.gtcalcboard.filter.done"), l.doneX(), l.doneY(), 60, 16, ClientDialog.Kit.Style.PRIMARY, this::close);
         if (unsuppHover) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.include_unsupported.desc"), mouseX, mouseY, screenW, screenH); }
         graphics.pose().popPose();
     }
@@ -172,7 +172,7 @@ public class ClientSearchFilter {
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenW, int screenH) {
         if (visible == Toggle.OFF) return false;
         Layout l = layout(Minecraft.getInstance().font, screenW, screenH);
-        if (!in(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) return close();
+        if (!ClientDialog.inside(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) return close();
         if (button == 0 && kit.click(mouseX, mouseY)) return true;
         searchBox.mouseClicked(mouseX, mouseY, button);
         searchBox.setFocused(true);
@@ -182,9 +182,9 @@ public class ClientSearchFilter {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenW, int screenH) {
         if (visible == Toggle.OFF) return false;
         Layout l = layout(Minecraft.getInstance().font, screenW, screenH);
-        if (in(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) {
+        if (ClientDialog.inside(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) {
             int maxScroll = Math.max(0, filteredCategories.size() - visibleRows(l));
-            scrollOffset = Math.max(0, Math.min(maxScroll, (int) (scrollOffset - delta * 2)));
+            scrollOffset = clamp((int) (scrollOffset - delta * 2), 0, maxScroll);
         }
         return true;
     }
@@ -231,8 +231,8 @@ public class ClientSearchFilter {
         }
 
         public boolean isCategoryExcluded(String categoryId) {
-            if (categoryId == null || categoryId.isEmpty()) return false;
-            String lower = categoryId.toLowerCase(Locale.ROOT);
+            if (blank(categoryId)) return false;
+            String lower = lower(categoryId);
             if (excludedCategories.contains(lower)) return true;
             if (lower.contains(":")) return excludedCategories.contains(lower.substring(lower.indexOf(':') + 1));
             String suffix = ":" + lower;
@@ -240,8 +240,8 @@ public class ClientSearchFilter {
         }
 
         void setCategoryExcluded(String categoryId, Toggle excluded) {
-            if (categoryId == null || categoryId.isEmpty()) return;
-            String lower = categoryId.toLowerCase(Locale.ROOT);
+            if (blank(categoryId)) return;
+            String lower = lower(categoryId);
             if (excluded == Toggle.ON) { exclude(lower); }
             else {
                 excludedCategories.remove(lower);
@@ -272,7 +272,7 @@ public class ClientSearchFilter {
         }
 
         void deselectAll(Collection<String> categories) {
-            for (String cat : categories) { if (cat != null) exclude(cat.toLowerCase(Locale.ROOT)); }
+            for (String cat : categories) { if (cat != null) exclude(lower(cat)); }
             changed();
         }
 
@@ -306,7 +306,7 @@ public class ClientSearchFilter {
 
                 if (loaded != null) {
                     excludedCategories.clear();
-                    for (String s : loaded) { if (s != null) excludedCategories.add(s.toLowerCase(Locale.ROOT)); }
+                    for (String s : loaded) { if (s != null) excludedCategories.add(lower(s)); }
                 }
             } catch (Throwable t) { t.printStackTrace(); }
         }

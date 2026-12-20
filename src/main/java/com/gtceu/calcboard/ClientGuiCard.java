@@ -10,11 +10,11 @@ import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Interactive card widget representing a single GregTech recipe machine node on the canvas. */
 public class ClientGuiCard {
     public final CoreModelNode node;
@@ -107,7 +107,7 @@ public class ClientGuiCard {
             else { node.hideOutputPort(portIndex); }
         }
         invalidateCache();
-        playClickSound(0.9F);
+        clickSound(0.9F);
     }
 
     public boolean isPortWired(Side side, int portIndex) { return parent != null && parent.getGraph() != null && !findPortWires(parent.getGraph(), side, portIndex).isEmpty(); }
@@ -143,7 +143,7 @@ public class ClientGuiCard {
         node.setOutputPortVoided(portIndex, currentlyVoided ? Toggle.OFF : Toggle.ON);
         invalidateCache();
         if (!currentlyVoided) { ClientTutorial.INSTANCE.onPortVoidConfigured(); }
-        playClickSound(currentlyVoided ? 0.8F : 1.3F);
+        clickSound(currentlyVoided ? 0.8F : 1.3F);
     }
 
     public static boolean isVoidToggleModifier() { return Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown(); }
@@ -174,7 +174,7 @@ public class ClientGuiCard {
         if (node.isModule() && !node.getSubPageId().isEmpty() && parent != null) { parent.openModuleSubPage(node); }
         else if (node.isJunction()) {
             targetBatchEditor.startEditing();
-            playClickSound(1.1F);
+            clickSound(1.1F);
         }
         else { nameEditor.startEditing(); }
         return true;
@@ -198,7 +198,6 @@ public class ClientGuiCard {
     public boolean isAnyEditorActive() { return nameEditor.editor.isEditing == Toggle.ON || countEditor.editor.isEditing == Toggle.ON || parallelEditor.editor.isEditing == Toggle.ON || targetBatchEditor.editor.isEditing == Toggle.ON; }
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) { return nameEditor.keyPressed(keyCode, scanCode, modifiers) || countEditor.keyPressed(keyCode, scanCode, modifiers) || parallelEditor.keyPressed(keyCode, scanCode, modifiers) || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers); }
     public boolean charTyped(char codePoint, int modifiers) { return nameEditor.charTyped(codePoint, modifiers) || countEditor.charTyped(codePoint, modifiers) || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers); }
-    private static void playClickSound(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch)); }
 
     public static final class Interaction {
         private Interaction() {}
@@ -214,7 +213,7 @@ public class ClientGuiCard {
             if (button == 1 && handlePortRightClick(widget, mouseX, mouseY)) { return true; }
             if (button == 0 && widget.getLayoutBounds().hiddenPortsBadgeBounds.contains(mouseX, mouseY)) {
                 widget.hiddenPortsPopup.toggle();
-                playClickSound(1.1F);
+                clickSound(1.1F);
                 return true;
             }
             if (node.isJunction()) { return handleJunctionClick(widget, mouseX, mouseY, button); }
@@ -222,13 +221,13 @@ public class ClientGuiCard {
             if (button == 0 && parent != null && widget.getLayoutBounds().machineIconBounds.contains(mouseX, mouseY)) {
                 parent.selectNode(node.id, Toggle.OFF);
                 parent.dialogManager.openMachineSelectorDialog(node);
-                playClickSound(1.1F);
+                clickSound(1.1F);
                 return true;
             }
             if (widget.getLayoutBounds().switchBtnBounds.contains(mouseX, mouseY)) {
                 if (parent != null) {
                     parent.dialogManager.openRecipeSwitchDialog(node);
-                    playClickSound(1.1F);
+                    clickSound(1.1F);
                 }
                 return true;
             }
@@ -242,7 +241,7 @@ public class ClientGuiCard {
                 node.facing = oldFacing.other();
                 if (parent != null) { parent.recordCommand(new CoreHistory.FlipNodes(node, oldFacing, oldFacing.other())); }
                 widget.invalidateCache();
-                playClickSound(1.1F);
+                clickSound(1.1F);
                 return true;
             }
             if (widget.getLayoutBounds().targetBtnBounds.contains(mouseX, mouseY)) { return handleTargetBaseToggle(parent, node); }
@@ -297,7 +296,7 @@ public class ClientGuiCard {
                 parent.rebuildWidgets();
                 parent.markSummaryDirty();
                 ClientTutorial.INSTANCE.onModuleExpanded();
-                ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2F));
+                playSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2F);
             }
             return true;
         }
@@ -312,7 +311,7 @@ public class ClientGuiCard {
             if (now == Anchoring.ANCHOR) {
                 ClientTutorial.INSTANCE.onAnchorConfigured();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node)));
-                ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             }
             else { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_cleared")); }
             return true;
@@ -348,7 +347,7 @@ public class ClientGuiCard {
             }
             if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, 1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF); }
             if (bounds.circuitIconBounds.contains(mouseX, mouseY)) {
-                playClickSound(1.1F);
+                clickSound(1.1F);
                 return true;
             }
             return false;
@@ -391,20 +390,20 @@ public class ClientGuiCard {
             if (button == 0 && widget.getLayoutBounds().targetBatchBadgeBounds.contains(mouseX, mouseY)) {
                 widget.commitCountEdit();
                 widget.targetBatchEditor.startEditing();
-                playClickSound(1.1F);
+                clickSound(1.1F);
                 return true;
             }
             if (button == 0 && widget.getLayoutBounds().linkedBadgeBounds.contains(mouseX, mouseY) && node.isLinkedJunction() && parent != null) {
                 String srcPageId = node.getLinkedSourcePageId();
-                if (srcPageId != null && !srcPageId.isEmpty()) {
+                if (!blank(srcPageId)) {
                     parent.openPageAndFocusNode(srcPageId, node.getLinkedSourceNodeId());
-                    playClickSound(1.1F);
+                    clickSound(1.1F);
                     return true;
                 }
             }
             if (button == 1 && Screen.hasShiftDown() && parent != null) {
                 parent.dialogManager.openJunctionSupplyDialog(node);
-                playClickSound(1.1F);
+                clickSound(1.1F);
                 return true;
             }
             return false;
@@ -440,7 +439,7 @@ public class ClientGuiCard {
                 parent.markSummaryDirty();
             }
             ClientTutorial.INSTANCE.onPortTagCycled();
-            playClickSound(1.4F);
+            clickSound(1.4F);
             return true;
         }
     }

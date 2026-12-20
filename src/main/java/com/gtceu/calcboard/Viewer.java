@@ -6,10 +6,11 @@ import java.util.function.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import static com.gtceu.calcboard.CoreUtil.blank;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Picks EMI, then JEI, then vanilla. EMI and JEI adapters load by name, so a missing mod is never touched. */
 public final class Viewer {
     private static final Adapter FALLBACK_ADAPTER = new Vanilla();
@@ -85,7 +86,7 @@ public final class Viewer {
     static void announceRecipeAdded(String name) {
         Minecraft mc = Minecraft.getInstance();
         ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.recipe_added", name));
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         if (mc.screen instanceof ClientGuiScreen boardScreen) {
             boardScreen.rebuildWidgets();
             boardScreen.markSummaryDirty();
@@ -118,7 +119,7 @@ public final class Viewer {
             graphics.drawString(font, "⚡", x + 2, rowY + 12, 0xFFFFD700, false);
             x += 16;
         }
-        if (outputs == null || outputs.isEmpty()) return x - listX;
+        if (blank(outputs)) return x - listX;
         List<T> sorted = new ArrayList<>(outputs);
         for (int i = 0; i < sorted.size(); i++) {
             if (sorted.get(i) != null && matched.test(sorted.get(i))) {
@@ -158,7 +159,7 @@ public final class Viewer {
         default boolean handleHoveredIngredientClick(Object hoveredIngredient, EditBox searchBox) {
             if (hoveredIngredient instanceof CoreModelRecipe.Stack is) {
                 String name = is.getDisplayName();
-                if (searchBox != null && name != null && !name.isEmpty()) {
+                if (searchBox != null && !blank(name)) {
                     searchBox.setValue(ClientSearch.stripFormatting(name).trim());
                     searchBox.setFocused(true);
                     return true;
@@ -212,5 +213,10 @@ public final class Viewer {
         @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) { return viewerRecipe instanceof CoreModelNode rn ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58; }
         @Override public boolean isBoMGoalRegistrationSupported() { return false; }
         @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {}
+    }
+
+    static void usePreferredMultiblockIcon(CoreModelNode node) {
+        var preferredWs = CoreMods.getAdapterForNode(node).getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
+        if (preferredWs != null) node.setMachineIcon(preferredWs);
     }
 }

@@ -17,9 +17,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.google.gson.*;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CompatGregtechMultiblocks {
     private CompatGregtechMultiblocks() {}
 
@@ -114,8 +112,8 @@ public final class CompatGregtechMultiblocks {
                     for (var es : ei.getEmiStacks()) {
                         if (es == null) continue;
                         ItemStack stack = es.getItemStack();
-                        if (stack == null || stack.isEmpty()) continue;
-                        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                        if (blank(stack)) continue;
+                        ResourceLocation itemId = keyOf(stack.getItem());
                         if (itemId != null && (CoreModelTypes.ThreadingHelix.fromId(itemId) != null || CoreModelTypes.ThreadingHelix.fromId(itemId.toString()) != null)) { helixCount = Math.max(helixCount, (int) es.getAmount()); }
                     }
                 }
@@ -351,7 +349,7 @@ public final class CompatGregtechMultiblocks {
                 }
                 Set<String> blockAbilities = new HashSet<>();
                 for (Block b : collectPredicateBlocks(sp)) {
-                    ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+                    ResourceLocation id = keyOf(b);
                     if (id != null && !id.getPath().equals("air")) ctx.candidateBlocks.add(id);
                     if (b instanceof CoilBlock) ctx.coilBlocks.add(b);
                     blockAbilities.addAll(partAbilitiesOf(b));
@@ -426,7 +424,7 @@ public final class CompatGregtechMultiblocks {
                     abilities.add(multiDef.isGenerator() ? "OUTPUT_ENERGY" : "INPUT_ENERGY");
                 }
             }
-            if (STAR_T_THREADING_PRESENT == Toggle.ON && multiDef.getClass().getName().toLowerCase(Locale.ROOT).contains("threading")) { abilities.add("THREADING"); }
+            if (STAR_T_THREADING_PRESENT == Toggle.ON && lower(multiDef.getClass().getName()).contains("threading")) { abilities.add("THREADING"); }
             if (CompatStarTech.Reflection.isBulkingMachineClass(mCls)) abilities.add("BULK_PROCESSING");
         }
     }
@@ -443,9 +441,9 @@ public final class CompatGregtechMultiblocks {
         public static Category classifyBOMPart(ResourceLocation itemId) {
             if (itemId == null) return null;
             if (CompatGregtechHardware.Coils.isHeatingCoil(itemId)) return Category.COIL;
-            String ns = itemId.getNamespace().toLowerCase(Locale.ROOT);
+            String ns = lower(itemId.getNamespace());
             if (!ns.equals("gtceu") && !ns.equals("gtcalcboard") && !ns.contains("start")) return null;
-            String path = itemId.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(itemId.getPath());
             if (containsAny(path, "maintenance", "parallel", "hatch", "bus", "target", "source", "import", "export", "augment", "upgrade")) { return Category.HATCH_BUS; }
             return containsAny(path, "casing", "pipe", "glass", "wall", "grate", "frame", "coil", "magnet") ? Category.CASING : null;
         }
@@ -461,7 +459,7 @@ public final class CompatGregtechMultiblocks {
                 slots.coilSlots = Math.max(slots.coilSlots, amount);
                 return;
             }
-            String path = itemId.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(itemId.getPath());
             if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target", "laser_source")) { slots.energyHatchSlots = Math.max(slots.energyHatchSlots, amount); }
             else if (has(path, "input_bus", "import_bus")) { slots.inputBusSlots = Math.max(slots.inputBusSlots, amount); }
             else if (has(path, "output_bus", "export_bus")) { slots.outputBusSlots = Math.max(slots.outputBusSlots, amount); }

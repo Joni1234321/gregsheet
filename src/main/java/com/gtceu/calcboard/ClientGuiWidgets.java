@@ -12,17 +12,10 @@ import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import static com.gtceu.calcboard.ClientDialog.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class ClientGuiWidgets {
     private ClientGuiWidgets() {}
     private static void renderTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, Component text, int mouseX, int mouseY) { ClientRenderTooltips.Board.renderTooltip(graphics, font, text, mouseX, mouseY, screen.width, screen.height); }
-
-    /** Grows the bounds {minX, minY, maxX, maxY} to hold the rectangle. */
-    private static void grow(double[] b, double x, double y, double w, double h) {
-        b[0] = Math.min(b[0], x);
-        b[1] = Math.min(b[1], y);
-        b[2] = Math.max(b[2], x + w);
-        b[3] = Math.max(b[3], y + h);
-    }
 
     public static class StatusBar {
         public static final int BAR_HEIGHT = 20;
@@ -117,7 +110,7 @@ public final class ClientGuiWidgets {
             float alpha = 1.0f;
             if (elapsed < FADE_MS) { alpha = (float) elapsed / FADE_MS; }
             else if (elapsed > DURATION_MS - FADE_MS) { alpha = (float) (DURATION_MS - elapsed) / FADE_MS; }
-            alpha = Math.max(0.0f, Math.min(1.0f, alpha));
+            alpha = clamp(alpha, 0.0f, 1.0f);
             int alphaInt = (int) (alpha * 255);
             if (alphaInt <= 4) return;
             int boxW = font.width(currentMessage) + 28;
@@ -306,7 +299,7 @@ public final class ClientGuiWidgets {
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!isMouseOver(mouseX, mouseY) || maxScroll() == 0) return false;
-            scrollY = Math.max(0, Math.min(maxScroll(), scrollY - delta * LINE_HEIGHT));
+            scrollY = clamp(scrollY - delta * LINE_HEIGHT, 0, maxScroll());
             return true;
         }
 
@@ -400,7 +393,7 @@ public final class ClientGuiWidgets {
         public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
             if (visible == Toggle.OFF || maxScrollY <= 0) return false;
             if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) return false;
-            scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 16.0));
+            scrollY = clamp(scrollY - delta * 16.0, 0, maxScrollY);
             return true;
         }
 
@@ -464,9 +457,9 @@ public final class ClientGuiWidgets {
             int minAllowedY = screen.getHeaderBottomY() + 6;
             int maxAllowedY = screen.height - StatusBar.BAR_HEIGHT - BAR_HEIGHT - 6;
             if (targetY < minAllowedY) targetY = (int) Math.round(screen.toScreenY(b[3]) + 8);
-            barY = Math.max(minAllowedY, Math.min(maxAllowedY, targetY));
+            barY = clamp(targetY, minAllowedY, maxAllowedY);
             int maxAllowedX = screen.width - barWidth - screen.getSummaryRightOffset() - 6;
-            barX = Math.max(screen.getCanvasLeft() + 6, Math.min(maxAllowedX, targetX));
+            barX = clamp(targetX, screen.getCanvasLeft() + 6, maxAllowedX);
         }
 
         private int selectedTotal() { return screen.selectionModel.selectedNodeIds.size() + screen.selectionModel.selectedBoxIds.size() + screen.selectionModel.selectedNoteIds.size(); }
@@ -479,11 +472,11 @@ public final class ClientGuiWidgets {
             double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
             for (ClientGuiCard nw : screen.nodeWidgets) {
                 CoreModelNode n = nw.node;
-                if (selNodes.contains(n.id)) grow(b, n.posX, n.posY, nw.node.getCardWidth(), nw.getHeight());
+                if (selNodes.contains(n.id)) CoreModelBox.grow(b, n.posX, n.posY, nw.node.getCardWidth(), nw.getHeight());
             }
             if (screen.getGraph() != null) {
-                for (CoreModelBox f : screen.getGraph().getBoxes()) { if (selBoxes.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height); }
-                for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) { if (selNotes.contains(note.id)) grow(b, note.posX, note.posY, note.width, note.height); }
+                for (CoreModelBox f : screen.getGraph().getBoxes()) { if (selBoxes.contains(f.id)) CoreModelBox.grow(b, f.posX, f.posY, f.width, f.height); }
+                for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) { if (selNotes.contains(note.id)) CoreModelBox.grow(b, note.posX, note.posY, note.width, note.height); }
             }
             return b[0] == Double.MAX_VALUE ? null : b;
         }
@@ -575,7 +568,7 @@ public final class ClientGuiWidgets {
 
         private int getPanelHeight() {
             int minH = Math.max(160, screen.height - panelY() - 32);
-            if (pageSettingsMode == Toggle.ON) return Math.max(pageSettingsSection.getContentHeight(), Math.min(250, minH));
+            if (pageSettingsMode == Toggle.ON) return clamp(minH, pageSettingsSection.getContentHeight(), 250);
             if (targetWidget == null) return minH;
             CoreModelNode node = targetWidget.node;
             if (node.isJunction()) return Math.max(minH, getActiveSection().getContentHeight());

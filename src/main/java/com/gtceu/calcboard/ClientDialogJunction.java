@@ -11,6 +11,8 @@ import org.lwjgl.glfw.GLFW;
 import java.util.*;
 import java.util.function.IntConsumer;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientDialog.tr;
 /** Junction pop-up: supply mode on one tab; buffer, split mode and per-output priority, weight and cap on the other. */
 public class ClientDialogJunction extends ClientDialog.Popup {
     private static final CoreModelTypes.SplitMode[] SPLIT_MODES = {
@@ -46,7 +48,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             this.pageId = pageId;
             this.priority = newBox(6, "priority_label", String.valueOf(priority));
             this.weight = newBox(8, "weight_label", formatWeight(weight));
-            this.limit = newBox(16, "fixed_limit", limit > EPS ? String.format(Locale.ROOT, "%.2f", limit) : "0.0");
+            this.limit = newBox(16, "fixed_limit", limit > EPS ? fmt("%.2f", limit) : "0.0");
         }
     }
 
@@ -58,8 +60,6 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         box.setValue(value);
         return box;
     }
-
-    private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
     private static void tip(ClientDialog.Kit k, String key, Object... args) { k.g.renderTooltip(k.font, Component.translatable("gui.gtcalcboard." + key, args), k.mouseX, k.mouseY); }
     private static boolean isRateMode(CoreModelTypes.Supply mode) { return mode == CoreModelTypes.Supply.FIXED_RATE || mode == CoreModelTypes.Supply.FIXED_DRAIN; }
 
@@ -89,7 +89,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         double rate = storedRate(selectedMode);
         rateEditBox = newBox(16, "supply_rate", rate > 0 ? formatRate(rate * timeFactor()) : "100.0");
         double bufSize = node.getJunctionBufferSize();
-        bufferSizeEditBox = newBox(16, "buffer_size", bufSize > 0.0 ? String.format(Locale.ROOT, "%.2f", bufSize) : "500.0");
+        bufferSizeEditBox = newBox(16, "buffer_size", bufSize > 0.0 ? fmt("%.2f", bufSize) : "500.0");
         rows.clear();
         for (CoreModelGraph.ConnectionEdge edge : parent.getGraph().getConnections()) { if (edge.fromNodeId().equals(node.id)) rows.add(new Row(edge, null, edge.priority(), edge.weight(), edge.fixedFlowLimit())); }
         for (CoreModelTypes.Ports.CrossPageTarget t : node.getExportTargets()) { rows.add(new Row(null, t.targetPageId(), t.priority(), 1, t.fixedLimit())); }
@@ -132,7 +132,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         for (int i = 0; i < modes.length; i++) {
             CoreModelTypes.Supply mode = modes[i];
             int optY = y + 68 + i * 17;
-            k.checkbox(ClientDialog.text(mode.translationKey), x + 10, optY, w - 20, 14, selectedMode == mode ? Toggle.ON : Toggle.OFF, () -> selectMode(mode));
+            k.checkbox(text(mode.translationKey), x + 10, optY, w - 20, 14, selectedMode == mode ? Toggle.ON : Toggle.OFF, () -> selectMode(mode));
             if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY);
         }
         if (isRateMode(selectedMode)) {
@@ -279,7 +279,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         if (buffering == Toggle.ON) {
             place(k, bufferSizeEditBox, x + w - 90, y + 83, 75);
             double size = num(bufferSizeEditBox);
-            String duration = String.format(Locale.ROOT, "%.2fs", inflow > EPS && size > 0.0 ? size / inflow : 0.0);
+            String duration = fmt("%.2fs", inflow > EPS && size > 0.0 ? size / inflow : 0.0);
             k.text(tr("junction.charge_duration", duration), x + 175, y + 68, Theme.MUTED);
         }
         int modeY = y + 102;
@@ -353,7 +353,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (activeTab != Tab.ALLOCATION || maxScroll() <= 0 || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
         int old = scroll;
-        scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(delta)));
+        scroll = clamp(scroll - (int) Math.signum(delta), 0, maxScroll());
         return scroll != old;
     }
 
@@ -438,7 +438,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         else if (targetNode.anchoring == Anchoring.ANCHOR) { graph.setBaseNode(null); }
         var targets = new ArrayList<CoreModelTypes.Ports.CrossPageTarget>();
         for (Row row : rows) {
-            int priority = Math.max(0, Math.min(99, (int) num(row.priority)));
+            int priority = clamp((int) num(row.priority), 0, 99);
             double cap = Math.max(0.0, num(row.limit));
             CoreModelGraph.ConnectionEdge e = row.edge;
             if (e == null) {
@@ -466,13 +466,13 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private static String formatWeight(double weight) {
         if (!Double.isFinite(weight) || weight < 0.0) return "1";
         if (weight == Math.floor(weight)) return String.valueOf((long) weight);
-        return String.format(Locale.ROOT, "%.2f", weight).replaceAll("\\.?0+$", "");
+        return fmt("%.2f", weight).replaceAll("\\.?0+$", "");
     }
 
     private static String formatRate(double rate) {
         if (rate <= 0.0) return "0.0";
         String pattern = rate >= 100.0 ? "%.2f" : (rate >= 1.0 ? "%.3f" : "%.4f");
-        return String.format(Locale.ROOT, pattern, rate).replaceAll("\\.?0+$", "");
+        return fmt(pattern, rate).replaceAll("\\.?0+$", "");
     }
 
     /** The number in a box, or 0 when it is not one. */

@@ -4,7 +4,7 @@ import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Registers the built-in mod adapters. Loaded by name at run time. */
 public final class Compat {
     private Compat() {}
@@ -84,12 +84,12 @@ public final class Compat {
 
         @Override public boolean handlesCategory(ResourceLocation categoryId) {
             if (categoryId == null) return false;
-            return categoryId.getNamespace().toLowerCase(Locale.ROOT).equals("minecraft") || VANILLA_CATEGORIES.contains(categoryId.getPath().toLowerCase(Locale.ROOT));
+            return lower(categoryId.getNamespace()).equals("minecraft") || VANILLA_CATEGORIES.contains(lower(categoryId.getPath()));
         }
 
         @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
-        @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) { return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString(); }
-        @Override public List<Component> buildEnergyTooltip(CoreModelNode node) { return List.of(Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()), Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))); }
+        @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) { return text("gui.gtcalcboard.energy_passive_stat"); }
+        @Override public List<Component> buildEnergyTooltip(CoreModelNode node) { return List.of(Component.literal("§a~ " + text("gui.gtcalcboard.energy_passive_stat")), Component.literal(fmt("§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))); }
     }
 
     /** Base adapter for Create-style kinetic (SU) machines: RPM-based speed, SU formatting and tooltips. */
@@ -102,7 +102,7 @@ public final class Compat {
             if (node == null) return false;
             ResourceLocation catId = node.getRecipeCategoryId();
             ResourceLocation icon = node.getMachineIcon();
-            return (catId != null && FAN_PROCESSING_PATHS.contains(catId.getPath().toLowerCase(Locale.ROOT))) || (icon != null && FAN_ICON_PATHS.contains(icon.getPath().toLowerCase(Locale.ROOT)));
+            return (catId != null && FAN_PROCESSING_PATHS.contains(lower(catId.getPath()))) || (icon != null && FAN_ICON_PATHS.contains(lower(icon.getPath())));
         }
 
         @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.KINETIC_SU; }
@@ -132,7 +132,7 @@ public final class Compat {
 
         @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
             if (node == null) return "";
-            return String.format(Locale.ROOT, node.isGenerator() ? "§6+%,.0f SU" : "§e%,.0f SU", node.getEffectiveTotalEUt());
+            return fmt(node.isGenerator() ? "§6+%,.0f SU" : "§e%,.0f SU", node.getEffectiveTotalEUt());
         }
 
         @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
@@ -140,14 +140,14 @@ public final class Compat {
             if (node == null) return lines;
             double totSU = node.getEffectiveTotalEUt();
             if (node.isGenerator()) {
-                lines.add(Component.literal("§6⚙ " + Component.translatable("gui.gtcalcboard.total_gen").getString()));
-                lines.add(Component.literal(String.format(Locale.ROOT, "§7Total Capacity: §6+%,.0f SU", totSU)));
+                lines.add(Component.literal("§6⚙ " + text("gui.gtcalcboard.total_gen")));
+                lines.add(Component.literal(fmt("§7Total Capacity: §6+%,.0f SU", totSU)));
             } else {
-                lines.add(Component.literal("§e⚙ " + Component.translatable("gui.gtcalcboard.total_power").getString()));
-                lines.add(Component.literal(String.format(Locale.ROOT, "§7Total Stress Impact: §e%,.0f SU", totSU)));
+                lines.add(Component.literal("§e⚙ " + text("gui.gtcalcboard.total_power")));
+                lines.add(Component.literal(fmt("§7Total Stress Impact: §e%,.0f SU", totSU)));
             }
-            lines.add(Component.literal(String.format(Locale.ROOT, "§7Rotation Speed: §6%d RPM", node.getRpm())));
-            lines.add(Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
+            lines.add(Component.literal(fmt("§7Rotation Speed: §6%d RPM", node.getRpm())));
+            lines.add(Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
             if (isFanProcessingRecipe(node)) { lines.add(Component.translatable("gui.gtcalcboard.tooltip.fan_fixed_duration_hint")); }
             return lines;
         }

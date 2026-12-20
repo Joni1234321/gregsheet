@@ -9,6 +9,7 @@ import java.util.function.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** The registry of mod adapters; the adapters themselves are found at run time so this file needs no optional mod. */
 public class CoreMods {
     private static final List<Adapter> ADAPTERS = new CopyOnWriteArrayList<>();
@@ -50,7 +51,6 @@ public class CoreMods {
         init();
         return ADAPTER_MAP.getOrDefault(modId, fallbackAdapter);
     }
-
 
     public static boolean isCategorySupported(ResourceLocation categoryId) {
         init();
@@ -233,11 +233,11 @@ public class CoreMods {
 
         default String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
             if (node == null) return "";
-            if (node.getEnergyType() == CoreModelTypes.Energy.NONE) return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
+            if (node.getEnergyType() == CoreModelTypes.Energy.NONE) return text("gui.gtcalcboard.energy_passive_stat");
             boolean reduced = node.getEfficiency() < 0.999;
-            if (node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF) { return reduced ? String.format(Locale.ROOT, "§e♨%.0f%%", node.getEfficiency() * 100.0) : "§6♨"; }
+            if (node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF) { return reduced ? fmt("§e♨%.0f%%", node.getEfficiency() * 100.0) : "§6♨"; }
             String eutStr = displayMode != null ? displayMode.formatNodePower(node) : "";
-            return reduced ? String.format(Locale.ROOT, "§e⚡%.0f%% %s", node.getEfficiency() * 100.0, eutStr) : eutStr;
+            return reduced ? fmt("§e⚡%.0f%% %s", node.getEfficiency() * 100.0, eutStr) : eutStr;
         }
 
         default List<Component> buildEnergyTooltip(CoreModelNode node) { return List.of(); }
@@ -357,14 +357,14 @@ public class CoreMods {
 
         default boolean isLikelyMachineOrStructure(CoreModelNode node, ResourceLocation machineId) {
             if (machineId == null) return false;
-            String path = machineId.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(machineId.getPath());
             if (path.equals("air") || path.equals("barrier") || path.equals("structure_void")) return false;
             if (node != null && (node.isMultiblock() || node.isGenerator() || node.getEnergyType() != CoreModelTypes.Energy.NONE || !node.getAddons().isEmpty() || (node.getSteamMode() != null && node.getSteamMode().isSteam()))) return true;
             return CoreCatalogMultiblocks.isMultiblock(machineId) || CoreCatalogParts.Structures.getStructure(machineId) != null;
         }
 
         default List<ResourceLocation> getMultiblockWorkstations(CoreModelNode node) { return List.of(); }
-        default ResourceLocation getPreferredMultiblockWorkstation(CoreModelNode node, List<ResourceLocation> availableWorkstations) { return availableWorkstations == null || availableWorkstations.isEmpty() ? null : availableWorkstations.get(0); }
+        default ResourceLocation getPreferredMultiblockWorkstation(CoreModelNode node, List<ResourceLocation> availableWorkstations) { return blank(availableWorkstations) ? null : availableWorkstations.get(0); }
         default int getMultiblockCount(CoreModelNode node, int baseMachineCount) { return baseMachineCount; }
     }
 

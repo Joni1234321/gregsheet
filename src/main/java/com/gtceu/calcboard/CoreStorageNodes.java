@@ -5,8 +5,10 @@ import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import java.util.*;
-import java.util.function.Function;
 import net.minecraft.nbt.*;
+import static com.gtceu.calcboard.CoreUtil.blank;
+import static com.gtceu.calcboard.CoreUtil.readEnum;
+import static com.gtceu.calcboard.CoreUtil.listTag;
 public final class CoreStorageNodes {
     private CoreStorageNodes() {}
     public static CompoundTag serialize(CoreModelNode node) { return serialize(node, Collections.newSetFromMap(new IdentityHashMap<>()), 0); }
@@ -15,7 +17,7 @@ public final class CoreStorageNodes {
         CompoundTag tag = new CompoundTag();
         if (node == null) return tag;
         tag.putString("id", node.id);
-        if (node.name != null && !node.name.isEmpty()) tag.putString("name", node.name);
+        if (!blank(node.name)) tag.putString("name", node.name);
         if (node.naming == Naming.CUSTOM) tag.putBoolean("hasCustomName", true);
         tag.putDouble("posX", node.posX);
         tag.putDouble("posY", node.posY);
@@ -26,8 +28,8 @@ public final class CoreStorageNodes {
         CompoundTag propTag = node.properties.serializeNBT();
         if (!propTag.isEmpty()) tag.put("properties", propTag);
         if (!node.isJunction() && node.getBaseSpec() != null) tag.put("baseSpec", node.getBaseSpec().serializeNBT());
-        if (!node.inputs.isEmpty()) tag.put("inputs", listOf(node.inputs, CoreModelRecipe.Stack::serializeNBT));
-        if (!node.outputs.isEmpty()) tag.put("outputs", listOf(node.outputs, CoreModelRecipe.Stack::serializeNBT));
+        if (!node.inputs.isEmpty()) tag.put("inputs", listTag(node.inputs, CoreModelRecipe.Stack::serializeNBT));
+        if (!node.outputs.isEmpty()) tag.put("outputs", listTag(node.outputs, CoreModelRecipe.Stack::serializeNBT));
         putIndices(tag, "hiddenInputs", node.portVisibility.getHiddenInputIndices());
         putIndices(tag, "hiddenOutputs", node.portVisibility.getHiddenOutputIndices());
         putIndices(tag, "voidedOutputs", node.portVisibility.getVoidedOutputIndices());
@@ -43,12 +45,6 @@ public final class CoreStorageNodes {
 
     private static void putIndices(CompoundTag tag, String key, Set<Integer> indices) { if (!indices.isEmpty()) tag.putIntArray(key, indices.stream().mapToInt(Integer::intValue).toArray()); }
 
-    static <T> ListTag listOf(Collection<T> items, Function<T, Tag> toTag) {
-        ListTag list = new ListTag();
-        for (T item : items) list.add(toTag.apply(item));
-        return list;
-    }
-
     public static CoreModelNode deserialize(CompoundTag tag) {
         if (tag == null) return null;
         String id = tag.getString("id");
@@ -57,7 +53,7 @@ public final class CoreStorageNodes {
         double baseEUt = tag.getDouble("baseEUt");
         CoreModelTypes.Voltage recipeTier = null;
         if (tag.contains("recipeTier")) {
-            try { recipeTier = CoreModelTypes.Voltage.valueOf(tag.getString("recipeTier")); } catch (Throwable ignored) {}
+            recipeTier = readEnum(tag, "recipeTier", CoreModelTypes.Voltage.class, recipeTier);
         }
         if (recipeTier == null) recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) baseEUt);
         CoreModelNode node = createNode(id, name, baseDuration, baseEUt, recipeTier, tag);
@@ -102,7 +98,7 @@ public final class CoreStorageNodes {
         // Modules used to have pin cards on their page; their slots are worked out now, so old pins are dropped.
         if (tag.contains("pinType") || "BOUNDARY_PIN".equals(tag.getString("roleType"))) return null;
         if (tag.contains("roleType")) {
-            try { type = CoreModelRoles.Type.valueOf(tag.getString("roleType")); } catch (Throwable ignored) {}
+            type = readEnum(tag, "roleType", CoreModelRoles.Type.class, type);
         }
         CompoundTag roleData = type != null && tag.contains("roleData", Tag.TAG_COMPOUND) ? tag.getCompound("roleData") : null;
         if (type == null) {
@@ -211,10 +207,10 @@ public final class CoreStorageNodes {
             CompoundTag tag = new CompoundTag();
             tag.putDouble("centerX", sumX / count);
             tag.putDouble("centerY", sumY / count);
-            tag.put("nodes", listOf(nodes, CoreModelNode::serializeNBT));
-            tag.put("notes", listOf(notes, CoreModelBox.Note::serializeNBT));
-            tag.put("frames", listOf(boxes, CoreModelBox::serializeNBT));
-            tag.put("connections", listOf(graph.getConnections().stream().filter(e -> nodeIds.contains(e.fromNodeId()) && nodeIds.contains(e.toNodeId())).toList(), CoreModelGraph.ConnectionEdge::serializeNBT));
+            tag.put("nodes", listTag(nodes, CoreModelNode::serializeNBT));
+            tag.put("notes", listTag(notes, CoreModelBox.Note::serializeNBT));
+            tag.put("frames", listTag(boxes, CoreModelBox::serializeNBT));
+            tag.put("connections", listTag(graph.getConnections().stream().filter(e -> nodeIds.contains(e.fromNodeId()) && nodeIds.contains(e.toNodeId())).toList(), CoreModelGraph.ConnectionEdge::serializeNBT));
             clipboardData = tag;
         }
 

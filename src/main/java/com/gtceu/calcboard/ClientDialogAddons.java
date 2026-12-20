@@ -1,6 +1,5 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -13,8 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** The add-on parts of the machine settings dialog: installed add-ons tray, add-on catalog, custom add-on builder. */
 public final class ClientDialogAddons {
     private ClientDialogAddons() {}
@@ -37,7 +35,7 @@ public final class ClientDialogAddons {
         return tooltip;
     }
 
-    private static void renderItem(Kit k, ItemStack stack, int x, int y) { if (stack != null && !stack.isEmpty()) k.g.renderItem(stack, x, y); }
+    private static void renderItem(Kit k, ItemStack stack, int x, int y) { if (!blank(stack)) k.g.renderItem(stack, x, y); }
 
     // ---- Installed add-ons tray ----
     public static class ActiveAddons {
@@ -51,7 +49,7 @@ public final class ClientDialogAddons {
             var active = node.getAddons();
             int visible = w / PITCH;
             int maxScroll = Math.max(0, active.size() - visible);
-            scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+            scrollOffset = clamp(scrollOffset, 0, maxScroll);
             if (k.hover(x, y, w, 54)) dialog.wheel = delta -> scrollOffset -= (int) Math.signum(delta);
             k.text(text("gui.gtcalcboard.config.active_addons", active.size()), x, y + 4, Theme.TEXT);
             if (active.isEmpty()) {
@@ -288,7 +286,7 @@ public final class ClientDialogAddons {
         if (addon instanceof CompatGregtechAddons.Hatch gh) return gh.hatchType;
         var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon);
         if (stats != null) return stats.hatchType();
-        String path = addon.id.toLowerCase(Locale.ROOT);
+        String path = lower(addon.id);
         if (has(path, "input_hatch", "fluid_import")) return CompatGregtechAddons.Hatch.HatchType.FLUID_INPUT;
         if (has(path, "output_bus", "export_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT;
         if (has(path, "input_bus", "import_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_INPUT;
@@ -390,7 +388,7 @@ public final class ClientDialogAddons {
             Grid gr = grid(width, height, filtered.size());
             catalogScroll = Math.min(catalogScroll, gr.maxScroll());
             int currentPage = Math.min(gr.totalPages(), (int) Math.ceil((double) (catalogScroll + gr.visibleRows()) / gr.visibleRows()));
-            if (k.hover(startX, startY, width, height)) { dialog.wheel = delta -> catalogScroll = Math.max(0, Math.min(gr.maxScroll(), catalogScroll - (int) Math.signum(delta))); }
+            if (k.hover(startX, startY, width, height)) { dialog.wheel = delta -> catalogScroll = clamp(catalogScroll - (int) Math.signum(delta), 0, gr.maxScroll()); }
             dialog.place(searchBox, startX + 2, startY, gr.searchW());
             // setValue runs the responder, which scrolls back to the top
             if (!searchBox.getValue().isEmpty()) k.closeBox(startX + gr.searchW() - 13, startY, () -> searchBox.setValue(""));
@@ -424,7 +422,7 @@ public final class ClientDialogAddons {
             // After the cards, so the bar wins where a list card runs under it
             if (gr.maxScroll() > 0) {
                 int sbH = gr.visibleRows() * gr.rowSpacing() - 4;
-                k.hit(startX + width - 8, gridStartY, 8, sbH, () -> catalogScroll = Math.max(0, Math.min(gr.maxScroll(), Math.round((float) (k.mouseY - gridStartY) / sbH * gr.maxScroll()))));
+                k.hit(startX + width - 8, gridStartY, 8, sbH, () -> catalogScroll = clamp(Math.round((float) (k.mouseY - gridStartY) / sbH * gr.maxScroll()), 0, gr.maxScroll()));
                 int sbX = startX + width - 5;
                 k.box(sbX, gridStartY, 4, sbH, Theme.SLOT, Theme.LINE);
                 int thumbH = Math.max(14, (int) (sbH * ((float) gr.visibleRows() / gr.maxRows())));
@@ -519,7 +517,7 @@ public final class ClientDialogAddons {
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width) {
             dialog.place(customNameBox, startX + 4, startY + 4, 180);
             String[] labels = {
-                    text("gui.gtcalcboard.config.time_mult", String.format(Locale.ROOT, "%.2fx", customDurationMult)), text("gui.gtcalcboard.config.eut_mult", String.format(Locale.ROOT, "%.2fx", customEutMult)), text("gui.gtcalcboard.config.parallel_mult", String.valueOf(customParallelMult))
+                    text("gui.gtcalcboard.config.time_mult", fmt("%.2fx", customDurationMult)), text("gui.gtcalcboard.config.eut_mult", fmt("%.2fx", customEutMult)), text("gui.gtcalcboard.config.parallel_mult", String.valueOf(customParallelMult))
             };
             for (int row = 0; row < labels.length; row++) k.text(labels[row], startX + 6, startY + 27 + row * 20, Theme.TEXT);
             for (MiniButton b : buttons) k.button(b.label(), startX + b.dx(), startY + 24 + b.row() * 20, b.w(), 14, b.action());

@@ -18,8 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 // CoreMods.getAdapterForNode never returns null (it falls back to the default adapter).
 public final class CoreModelNodeLogic {
     private CoreModelNodeLogic() {}
@@ -291,7 +290,7 @@ public final class CoreModelNodeLogic {
             CoreMods.getAdapterForNode(node).validateNode(node, graph, warnings);
             if (!node.hasValidReflector() && warnings.isEmpty()) {
                 int inst = node.getInstalledReflectorTier();
-                String instStr = inst > 0 ? ("Tier " + inst) : Component.translatable("gui.gtcalcboard.none_plain").getString();
+                String instStr = inst > 0 ? ("Tier " + inst) : text("gui.gtcalcboard.none_plain");
                 warnings.add(Component.translatable("gui.gtcalcboard.node_warning.reflector_detail", String.valueOf(node.getRequiredReflectorTier()), instStr));
             }
             return warnings;
@@ -583,12 +582,12 @@ public final class CoreModelNodeLogic {
 
         public static ResourceLocation getWorkstationForTierFromList(CoreModelNode node, CoreModelTypes.Voltage tier) {
             if (tier == null || isMultiblockOnly(node)) return null;
-            String prefix = tier.name().toLowerCase(Locale.ROOT) + "_";
-            String catName = node.getRecipeCategoryId() != null ? node.getRecipeCategoryId().getPath().toLowerCase(Locale.ROOT) : null;
+            String prefix = lower(tier.name()) + "_";
+            String catName = node.getRecipeCategoryId() != null ? lower(node.getRecipeCategoryId().getPath()) : null;
             ResourceLocation bestMatch = null;
             for (ResourceLocation ws : node.getAvailableWorkstations()) {
                 if (!isSingleblock(ws)) continue;
-                String path = ws.getPath().toLowerCase(Locale.ROOT);
+                String path = lower(ws.getPath());
                 if (!path.startsWith(prefix) && !path.contains("_" + prefix)) continue;
                 if (catName != null && path.endsWith(catName)) return ws;
                 if (bestMatch == null) bestMatch = ws;
@@ -619,7 +618,7 @@ public final class CoreModelNodeLogic {
 
         public static ResourceLocation getSingleblockWorkstation(CoreModelNode node) {
             ResourceLocation catId = node.getRecipeCategoryId();
-            String catName = catId != null ? catId.getPath().toLowerCase(Locale.ROOT) : null;
+            String catName = catId != null ? lower(catId.getPath()) : null;
             ResourceLocation bestMatch = null;
             for (ResourceLocation ws : node.getAvailableWorkstations()) {
                 if (!isSingleblock(ws)) continue;
@@ -645,10 +644,10 @@ public final class CoreModelNodeLogic {
         }
 
         public static ResourceLocation resolveLocationFromName(String name) {
-            if (name == null || name.isEmpty()) return null;
+            if (blank(name)) return null;
             if (name.contains(":")) return id(name.trim());
             String base = name.contains(" (") ? name.substring(0, name.indexOf(" (")) : name;
-            return id("gtceu:" + base.toLowerCase(Locale.ROOT).trim().replace(" ", "_"));
+            return id("gtceu:" + lower(base).trim().replace(" ", "_"));
         }
 
         public static String formatId(ResourceLocation id) { return Arrays.stream(id.getPath().split("_")).filter(part -> !part.isEmpty()).map(part -> Character.toUpperCase(part.charAt(0)) + part.substring(1)).collect(Collectors.joining(" ")); }
@@ -656,12 +655,12 @@ public final class CoreModelNodeLogic {
         public static String getWorkstationDisplayName(ResourceLocation id) {
             try {
                 if (!ForgeRegistries.ITEMS.isEmpty()) {
-                    var item = ForgeRegistries.ITEMS.getValue(id);
+                    var item = item(id);
                     String name = item == null || item == Items.AIR ? null : usableName(item.getDescription());
                     if (name != null) return name;
                 }
                 if (!ForgeRegistries.BLOCKS.isEmpty()) {
-                    var block = ForgeRegistries.BLOCKS.getValue(id);
+                    var block = block(id);
                     String name = block == null || block.asItem() == Items.AIR ? null : usableName(block.getName());
                     if (name != null) return name;
                 }
@@ -688,7 +687,7 @@ public final class CoreModelNodeLogic {
         public static String getCompoundMasterNodeId(CoreModelProps.Store properties) { return properties.get(CoreModelProps.COMPOUND_MASTER_NODE_ID); }
 
         public static void setCompoundMetadata(CoreModelProps.Store properties, String groupId, int layerIndex, int totalLayers, String masterId) {
-            if (groupId == null || groupId.isEmpty()) {
+            if (blank(groupId)) {
                 properties.remove(CoreModelProps.COMPOUND_GROUP_ID);
                 properties.remove(CoreModelProps.COMPOUND_LAYER_INDEX);
                 properties.remove(CoreModelProps.COMPOUND_TOTAL_LAYERS);

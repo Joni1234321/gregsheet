@@ -6,7 +6,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import java.lang.reflect.*;
 import java.util.*;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CompatGregtechReflection {
     private static final String GT = "com.gregtechceu.gtceu.";
     private static final String BASE_PRODUCTION_KEY = "gtceu.universal.tooltip.base_production_eut";
@@ -108,7 +108,7 @@ public final class CompatGregtechReflection {
             }
         }
         if (tier == null) {
-            String path = id != null ? id.getPath().toLowerCase(Locale.ROOT) : "";
+            String path = id != null ? lower(id.getPath()) : "";
             tier = has(path, "gas_turbine", "gas_large", "large_gas") ? Voltage.EV : path.contains("plasma") ? Voltage.IV : Voltage.HV;
         }
         if (base <= 0.0) base = tier.voltage * 2L;

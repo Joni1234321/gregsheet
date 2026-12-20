@@ -1,12 +1,10 @@
 package com.gtceu.calcboard;
-import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IRecipeManager;
-import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 import java.util.function.BiConsumer;
+import static com.gtceu.calcboard.CoreUtil.keyOf;
 /** JEI recipe viewer bridge; does nothing until the JEI runtime is up. */
 public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
     private static final ViewerJeiBridge INSTANCE = new ViewerJeiBridge();
@@ -31,7 +29,7 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
                     ItemStack is = typedIng.getItemStack().orElse(ItemStack.EMPTY);
                     if (is.isEmpty() && typedIng.getIngredient() instanceof ItemStack s) is = s;
                     if (is.isEmpty()) continue;
-                    ResourceLocation ws = ForgeRegistries.ITEMS.getKey(is.getItem());
+                    ResourceLocation ws = keyOf(is.getItem());
                     if (ws != null) workstationConsumer.accept(catId, ws);
                 }
             }

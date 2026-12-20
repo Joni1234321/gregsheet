@@ -13,7 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientDialog.tr;
 /** "All Pages": pages to tick, with Totals (what they make and use) and Parts (blocks to build their multiblocks). */
 public class ClientDialogAllPages extends ClientDialog.Popup {
     public enum Tab {
@@ -75,7 +76,6 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     }
 
     public void markDirty() { dirty = Toggle.ON; }
-    private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
     private static List<CoreStoragePages.Page> pages() { return CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> !p.isModuleSubPage()).toList(); }
 
     private Set<String> includedPages() {
@@ -151,7 +151,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         if (searchW > 30) k.input(searchBox, x + w - searchW, y, searchW, 14);
     }
 
-    private boolean searchMatches(String name) { return name.toLowerCase(Locale.ROOT).contains(searchBox.getValue().trim().toLowerCase(Locale.ROOT)); }
+    private boolean searchMatches(String name) { return lower(name).contains(lower(searchBox.getValue().trim())); }
 
     // ---------------------------------------------------------------- Totals
     private void drawTotals(Kit k, int x, int y, int w, int h) {
@@ -163,9 +163,9 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         k.text("+" + CoreUtil.Numbers.formatCompactNumber(gen) + " -" + CoreUtil.Numbers.formatCompactNumber(drain), end + 8, y + 2, Theme.FAINT);
         if (k.hover(x + 2, y, end - x, 12)) {
             CoreModelTypes.Voltage tier = or(totals.highestVoltageTier(), CoreModelTypes.Voltage.LV);
-            k.tooltip = List.of(line(tr("global_balance.power_made"), String.format(Locale.ROOT, "%,.2f EU/t", gen), Theme.POWER), line(tr("global_balance.power_used"), String.format(Locale.ROOT, "%,.2f EU/t", drain), Theme.PROBLEM), line(tr("global_balance.power_net"), String.format(Locale.ROOT, "%,.2f EU/t (%,.2fA %s)", net, Math.abs(net) / tier.voltage, tier.name), Theme.TEXT));
+            k.tooltip = List.of(line(tr("global_balance.power_made"), fmt("%,.2f EU/t", gen), Theme.POWER), line(tr("global_balance.power_used"), fmt("%,.2f EU/t", drain), Theme.PROBLEM), line(tr("global_balance.power_net"), fmt("%,.2f EU/t (%,.2fA %s)", net, Math.abs(net) / tier.voltage, tier.name), Theme.TEXT));
         }
-        String machines = tr("summary.machines") + ": " + String.format(Locale.ROOT, "%,d", totals.totalMachineCount());
+        String machines = tr("summary.machines") + ": " + fmt("%,d", totals.totalMachineCount());
         int machinesX = k.textRight(machines, x + w - 2, y + 2, Theme.MUTED);
         if (k.hover(machinesX, y, x + w - machinesX, 12) && !totals.machineBreakdown().isEmpty()) {
             k.tooltip = new ArrayList<>(List.of(line(tr("total_machines_breakdown"), Theme.TEXT)));
@@ -235,10 +235,10 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
             dualLowerTierEnergyHatches = dualLowerTierEnergyHatches.other();
             dirty = Toggle.ON;
         });
-        String mode = "bom.hatch_tier." + hatchTierMode.name().toLowerCase(Locale.ROOT);
+        String mode = "bom.hatch_tier." + lower(hatchTierMode.name());
         int modeW = k.font.width(tr(mode)) + 8, modeX = dualX - modeW - 2;
         k.rightHit(modeX, y - 1, modeW, 14, () -> setHatchTierMode(hatchTierMode.previous()));
-        if (k.tab(tr(mode), modeX, y - 1, modeW, 14, hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE ? Toggle.ON : Toggle.OFF, () -> setHatchTierMode(hatchTierMode.next()))) { k.tooltip = List.of(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED), line(tr("bom.hatch_tier.desc." + hatchTierMode.name().toLowerCase(Locale.ROOT)), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT)); }
+        if (k.tab(tr(mode), modeX, y - 1, modeW, 14, hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE ? Toggle.ON : Toggle.OFF, () -> setHatchTierMode(hatchTierMode.next()))) { k.tooltip = List.of(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED), line(tr("bom.hatch_tier.desc." + lower(hatchTierMode.name())), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT)); }
         int total = parts.totalUniqueItemTypes(), done = parts.getPreparedItems(prepared).size();
         String count = tr("bom.total_multiblocks", parts.totalMultiblockCount()) + ", " + (done > 0 ? tr("bom.unique_blocks_remaining", total - done, total) : tr("bom.total_unique_blocks", total));
         k.text(k.fit(count, modeX - x - 8), x + 2, y + 2, Theme.MUTED);
@@ -287,7 +287,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         k.checkbox("", x - 2, y, 16, ROW_H, done ? Toggle.ON : Toggle.OFF, null);
         ItemStack item = entry.resolveItemStack();
         if (!item.isEmpty()) k.g.renderItem(item, x + 17, y + 2);
-        String amount = String.format(Locale.ROOT, "%,d", entry.totalAmount());
+        String amount = fmt("%,d", entry.totalAmount());
         int amountX = k.textRight(amount, amountRight, y + 6, done ? Theme.FAINT : Theme.TEXT);
         int nameEnd = k.text(k.fit(entry.displayName(), amountX - x - 45), x + 37, y + 6, done ? Theme.FAINT : Theme.TEXT);
         if (done) k.g.fill(x + 37, y + 9, nameEnd, y + 10, Theme.FAINT);
@@ -312,8 +312,8 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         CoreCatalogParts.Summary remaining = all.filterPrepared(preparedIds);
         var done = all.getPreparedItems(preparedIds);
         StringBuilder sb = new StringBuilder("# Multiblock Parts List\n");
-        sb.append(String.format(Locale.ROOT, "Multiblocks: %d | Block types: %d", all.totalMultiblockCount(), all.totalUniqueItemTypes()));
-        if (!done.isEmpty()) sb.append(String.format(Locale.ROOT, " (Remaining: %d, Prepared: %d)", remaining.totalUniqueItemTypes(), done.size()));
+        sb.append(fmt("Multiblocks: %d | Block types: %d", all.totalMultiblockCount(), all.totalUniqueItemTypes()));
+        if (!done.isEmpty()) sb.append(fmt(" (Remaining: %d, Prepared: %d)", remaining.totalUniqueItemTypes(), done.size()));
         sb.append("\n\n");
         if (!done.isEmpty()) sb.append("### Remaining\n");
         appendTable(sb, remaining.aggregatedItems());
@@ -326,7 +326,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     private static void appendTable(StringBuilder sb, List<BOMItemEntry> items) {
         sb.append("| Block Name | Amount | Stacks | Used In |\n| :--- | :--- | :--- | :--- |\n");
-        for (BOMItemEntry item : items) { sb.append(String.format(Locale.ROOT, "| %s | %d | %s | %s |\n", item.displayName(), item.totalAmount(), item.formatStackCount(), String.join(", ", item.usedByMachines()))); }
+        for (BOMItemEntry item : items) { sb.append(fmt("| %s | %d | %s | %s |\n", item.displayName(), item.totalAmount(), item.formatStackCount(), String.join(", ", item.usedByMachines()))); }
     }
 
     private void registerGoal() {

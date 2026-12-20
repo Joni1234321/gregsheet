@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import static com.gtceu.calcboard.CoreUtil.text;
 /**
  * The folding panel on the left edge, under the top bar, with the tabs Overview, Pages and Favorites.
  * Folded it is a thin strip. {@link ClientGuiScreen#getCanvasLeft()} starts the board right of it.
@@ -167,7 +168,7 @@ public class ClientGuiDock {
     }
 
     private String label(Tab t) {
-        String text = Component.translatable(t.key).getString();
+        String text = text(t.key);
         int selected = screen.selectionModel.selectedNodeIds.size();
         return t == Tab.OVERVIEW && selected > 0 ? text + " (" + selected + ")" : text;
     }

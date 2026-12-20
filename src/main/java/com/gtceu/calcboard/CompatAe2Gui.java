@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.*;
@@ -20,8 +19,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** AE2 screens: the crafting time banner, pattern tooltips, Shift+A pattern pages, and parts list to pattern. */
 public final class CompatAe2Gui {
     private CompatAe2Gui() {}
@@ -96,7 +95,7 @@ public final class CompatAe2Gui {
                 if (planSummary == null) return null;
                 int coProcessors = getCpuCoProcessorsMethod != null ? (int) getCpuCoProcessorsMethod.invoke(menu) : 0;
                 List<?> entries = (List<?>) getEntriesMethod.invoke(planSummary);
-                if (entries == null || entries.isEmpty()) return null;
+                if (blank(entries)) return null;
                 var patternCounts = new HashMap<CompatAe2.PatternId, Long>();
                 for (Object entry : entries) { if (entry != null) addEntry(entry, patternCounts); }
                 cachedPlanResult = CompatAe2.PlanEvaluator.evaluatePatternCounts(patternCounts, coProcessors);
@@ -112,11 +111,11 @@ public final class CompatAe2Gui {
                 if (craftAmount <= 0) return;
                 Object aeKey = whatMethod.invoke(entry);
                 if (aeKey instanceof AEItemKey ak) {
-                    ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(ak.getItem());
+                    ResourceLocation itemId = keyOf(ak.getItem());
                     ItemStack icon = ak.toStack(1);
                     map.put(new CompatAe2.PatternId(itemId.toString(), icon.getHoverName().getString(), icon, itemId), craftAmount);
                 } else if (aeKey instanceof AEFluidKey fk) {
-                    ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fk.getFluid());
+                    ResourceLocation fluidId = keyOf(fk.getFluid());
                     map.put(new CompatAe2.PatternId(fluidId.toString(), fk.getDisplayName().getString(), ItemStack.EMPTY, fluidId), craftAmount);
                 }
                 else if (aeKey != null) { map.put(CompatAe2.PatternId.ofKey(aeKey.toString(), aeKey.toString(), null), craftAmount); }

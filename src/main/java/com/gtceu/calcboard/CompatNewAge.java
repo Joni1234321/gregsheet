@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Create: New Age: generator coils with magnets, electric motors, the stirling engine and energising. */
 public class CompatNewAge implements CoreMods.Adapter {
     public static final String MOD_ID = "create_new_age";
@@ -44,7 +44,6 @@ public class CompatNewAge implements CoreMods.Adapter {
     /** A magnet by category, or any addon that has a magnetic force. */
     static boolean isMagnet(CoreCatalogAddon addon) { return isMagnetCategory(addon) || addon.magneticForce > 0; }
     private static long magnetCount(CoreModelNode node) { return node.getAddons().stream().filter(CompatNewAge::isMagnetCategory).count(); }
-    private static int countOf(CoreModelNode node, CoreCatalogAddon addon) { return (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count(); }
 
     @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (!isAddonCompatible(node, addon)) return false;
@@ -63,7 +62,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         if (node == null || addon == null) return;
         if (!isMagnetCategory(addon)) { node.addAddon(addon.copy()); }
         else {
-            int targetCount = countOf(node, addon);
+            int targetCount = node.countOf(addon);
             long totalMagnets = magnetCount(node);
             if (shiftClick == Toggle.ON) {
                 if (totalMagnets < MAX_MAGNETS) { addCopies(node, addon, (int) (MAX_MAGNETS - totalMagnets)); }
@@ -110,7 +109,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         if (addon == null || tooltip == null) return;
         tooltip.add(Component.literal("§6⚡ ").append(Component.translatable("gui.gtcalcboard.addon.magnetic_force", addon.magneticForce)));
         long totalMagnets = magnetCount(node);
-        int targetCount = countOf(node, addon);
+        int targetCount = node.countOf(addon);
         if (isActiveAddon == Toggle.ON) {
             tooltip.add(line("§7", "ring_slot", totalMagnets));
             tooltip.add(line("§c", "remove_magnet_simple"));
@@ -181,11 +180,11 @@ public class CompatNewAge implements CoreMods.Adapter {
         String sign = node.isGenerator() ? "+" : "-";
         if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double effectivePower = node.role.getSingleMachinePower() * node.getMachineCount() * node.getEfficiency();
-            return String.format(Locale.ROOT, "%s%,.2f FE/t", sign, effectivePower);
+            return fmt("%s%,.2f FE/t", sign, effectivePower);
         }
         double speedFactor = node.isGenerator() ? 1.0 : Math.max(0.01, node.getRpm() / 32.0);
         double effectiveSu = node.getBaseEUt() * speedFactor * node.getMachineCount() * node.getEfficiency();
-        return String.format(Locale.ROOT, "%s%,.0f SU", sign, effectiveSu);
+        return fmt("%s%,.0f SU", sign, effectiveSu);
     }
 
     @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
@@ -195,14 +194,14 @@ public class CompatNewAge implements CoreMods.Adapter {
         if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double singlePower = node.role.getSingleMachinePower();
             lines.add(Component.literal("§e⚡ ").append(Component.translatable(gen ? "gui.gtcalcboard.single_gen" : "gui.gtcalcboard.single_power")));
-            lines.add(line("§7", gen ? "generation" : "consumption", String.format(Locale.ROOT, "%,.2f", singlePower), String.format(Locale.ROOT, "%,.2f", singlePower / 4.0)));
+            lines.add(line("§7", gen ? "generation" : "consumption", fmt("%,.2f", singlePower), fmt("%,.2f", singlePower / 4.0)));
         } else {
-            String totSU = String.format(Locale.ROOT, "%,.0f", node.getEffectiveTotalEUt());
+            String totSU = fmt("%,.0f", node.getEffectiveTotalEUt());
             lines.add(Component.literal(gen ? "§6⚙ " : "§e⚙ ").append(Component.translatable(gen ? "gui.gtcalcboard.total_gen" : "gui.gtcalcboard.total_power")));
             lines.add(line("§7", gen ? "total_capacity" : "total_stress_impact", totSU));
             lines.add(line("§7", "rotation_speed", node.getRpm()));
         }
-        lines.add(Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
+        lines.add(Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
         return lines;
     }
 
@@ -226,7 +225,7 @@ public class CompatNewAge implements CoreMods.Adapter {
                 var magnetTag = TagKey.create(Registries.ITEM, id("create_new_age:magnet"));
                 var customMagnetTag = TagKey.create(Registries.BLOCK, id("create_new_age:custom_magnet"));
                 for (Item item : ForgeRegistries.ITEMS) {
-                    ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
+                    ResourceLocation id = keyOf(item);
                     if (id == null || seenIds.contains(id.toString())) continue;
                     ItemStack stack = new ItemStack(item);
                     Block block = item instanceof BlockItem bi ? bi.getBlock() : null;
@@ -302,7 +301,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = CoreUtil.ModCompat.isEmiLoaded() ? Compat.EmiCategory.of(emiRecipe) : null;
             if (catId == null || !catId.getNamespace().equals(MOD_ID)) return false;
-            String path = catId.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(catId.getPath());
             if ("energising".equals(path) || "energizing".equals(path)) {
                 details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
                 double energy = number(backingRecipe, "getEnergy", "energy", 5000.0);
@@ -328,8 +327,8 @@ public class CompatNewAge implements CoreMods.Adapter {
         }
 
         public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
-            if (stack == null || stack.isEmpty()) return null;
-            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            if (blank(stack)) return null;
+            ResourceLocation itemId = keyOf(stack.getItem());
             return itemId == null ? null : createKineticGeneratorNode(itemId, stack.getHoverName().getString());
         }
 

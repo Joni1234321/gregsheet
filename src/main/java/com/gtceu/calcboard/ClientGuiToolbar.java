@@ -4,14 +4,12 @@ import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.*;
-import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Top horizontal toolbar widget managing quick access buttons, layout modes, tools, and dropdown menus. */
 public class ClientGuiToolbar {
     private final ClientGuiScreen screen;
@@ -68,8 +66,6 @@ public class ClientGuiToolbar {
         graphics.pose().popPose();
     }
 
-    private static String text(String key) { return Component.translatable(key).getString(); }
-
     /** Lays out the bar. On a narrow window Fit View moves into More. */
     private void layoutButtons(Font font) {
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
@@ -120,7 +116,7 @@ public class ClientGuiToolbar {
                 case AE2 -> new String[] {"ae2:import_bus"};
             };
             for (String id : ids) {
-                Item item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(id));
+                Item item = item(ResourceLocation.tryParse(id));
                 if (item != null && item != Items.AIR) return new ItemStack(item);
             }
             return ItemStack.EMPTY;
@@ -197,7 +193,7 @@ public class ClientGuiToolbar {
             case PIPES -> {
                 CoreStorage storage = CoreStorage.getInstance();
                 for (CoreModelTypes.PipeMod mod : CoreModelTypes.PipeMod.values()) {
-                    menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + mod.name().toLowerCase(Locale.ROOT), () -> {
+                    menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + lower(mod.name()), () -> {
                         storage.setPipeMod(mod);
                         storage.saveForCurrentContext();
                     }, Toggle.OFF, mod == storage.getPipeMod() ? Toggle.ON : Toggle.OFF, pipeIcon(mod)));
@@ -212,8 +208,8 @@ public class ClientGuiToolbar {
         }
         int contentH = contentHeight();
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
-        menuX = Math.max(tbX, Math.min(anchorX(), screen.width - menuW - 8));
-        menuScroll = Math.max(0, Math.min(menuScroll, contentH - menuH));
+        menuX = clamp(anchorX(), tbX, screen.width - menuW - 8);
+        menuScroll = clamp(contentH - menuH, 0, menuScroll);
     }
 
     private void buildMoreMenu() {
@@ -331,7 +327,7 @@ public class ClientGuiToolbar {
             int row = rowAt(mouseX, mouseY);
             if (row >= 0) {
                 MenuItem it = menuItems.get(row);
-                playClickSound();
+                clickSound();
                 if (it.keepOpen() == Toggle.OFF) menuOpen = Toggle.OFF;
                 it.action().run();
                 if (menuOpen == Toggle.ON) buildMenu();
@@ -342,21 +338,19 @@ public class ClientGuiToolbar {
         }
         for (Button b : buttons) {
             if (isHovered(mouseX, mouseY, b.x(), b.w())) {
-                playClickSound();
+                clickSound();
                 b.action().run();
                 return true;
             }
         }
         return mouseX >= tbX && mouseX <= tbX + tbW && mouseY >= tbY && mouseY <= tbY + tbH;
     }
-
-    private void playClickSound() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
     public boolean mouseReleased(double mouseX, double mouseY, int button) { return false; }
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return false; }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (menuOpen == Toggle.OFF || !overMenu(mouseX, mouseY)) return false;
-        menuScroll = Math.max(0, Math.min(contentHeight() - menuH, menuScroll - (int) Math.signum(delta) * ROW_H * 2));
+        menuScroll = clamp(menuScroll - (int) Math.signum(delta) * ROW_H * 2, 0, contentHeight() - menuH);
         return true;
     }
 }

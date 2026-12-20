@@ -17,11 +17,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.*;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Item and fluid icons for the web dashboard, as 32x32 PNGs. */
 public final class ClientWebIcons {
     private ClientWebIcons() {}
@@ -50,14 +48,14 @@ public final class ClientWebIcons {
         }
 
         private static boolean isPng(byte[] data) { return data != null && data.length >= 4 && data[0] == (byte) 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47; }
-        static String itemKey(String itemId, String nbt) { return "item:" + or(itemId, "unknown") + (nbt != null && !nbt.isEmpty() ? ":" + nbt : ""); }
+        static String itemKey(String itemId, String nbt) { return "item:" + or(itemId, "unknown") + (!blank(nbt) ? ":" + nbt : ""); }
         static String itemFile(String itemId, String nbt) { return fileName("item", itemId, nbt != null ? Integer.toHexString(nbt.hashCode()) : null); }
         static String fluidKey(String fluidId, Integer tint) { return "fluid:" + or(fluidId, "unknown") + (tint != null ? ":" + tint : ""); }
         static String fluidFile(String fluidId, Integer tint) { return fileName("fluid", fluidId, tint != null ? Integer.toHexString(tint) : null); }
 
         private static String fileName(String prefix, String id, String extra) {
             String sanitizedId = id != null ? id.replaceAll("[^a-zA-Z0-9._-]", "_") : "unknown";
-            String extraPart = extra != null && !extra.isEmpty() ? "_" + extra.replaceAll("[^a-zA-Z0-9._-]", "_") : "";
+            String extraPart = !blank(extra) ? "_" + extra.replaceAll("[^a-zA-Z0-9._-]", "_") : "";
             return prefix + "_" + sanitizedId + extraPart + ".png";
         }
 
@@ -136,7 +134,7 @@ public final class ClientWebIcons {
         }
 
         private static String initials(String id) {
-            if (id == null || id.isEmpty()) return "?";
+            if (blank(id)) return "?";
             String name = id.substring(id.indexOf(':') + 1);
             String[] words = name.split("_");
             if (words.length >= 2) return (words[0].substring(0, 1) + words[1].substring(0, 1)).toUpperCase();
@@ -276,7 +274,7 @@ public final class ClientWebIcons {
         public static NativeImage renderItemImageDirect(Minecraft mc, String itemId, String nbt) {
             try {
                 ItemStack stack = resolveItemStack(itemId, nbt);
-                if (stack == null || stack.isEmpty()) {
+                if (blank(stack)) {
                     CalcBoardMod.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: " + itemId);
                     return null;
                 }
@@ -369,19 +367,19 @@ public final class ClientWebIcons {
         private static ItemStack resolveItemStack(String itemId, String nbt) {
             if (itemId == null || itemId.isBlank()) return null;
             if ("create:stress_units".equals(itemId) || "create:stress".equals(itemId)) {
-                var cogItem = ForgeRegistries.ITEMS.getValue(id("create:cogwheel"));
+                var cogItem = item(id("create:cogwheel"));
                 if (cogItem != null && cogItem != Items.AIR) return new ItemStack(cogItem);
             }
             ResourceLocation id = id(itemId);
             if (id == null) return null;
-            var item = ForgeRegistries.ITEMS.getValue(id);
+            var item = item(id);
             if (item == null || item == Items.AIR) {
-                var block = ForgeRegistries.BLOCKS.getValue(id);
+                var block = block(id);
                 if (block != null && block.asItem() != Items.AIR) item = block.asItem();
             }
             if (item == null || item == Items.AIR) return null;
             ItemStack stack = new ItemStack(item);
-            if (nbt != null && !nbt.isEmpty()) {
+            if (!blank(nbt)) {
                 try { stack.setTag(net.minecraft.nbt.TagParser.parseTag(nbt)); } catch (Throwable ignored) {}
             }
             return stack;

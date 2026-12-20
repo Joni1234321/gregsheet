@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
-import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -11,17 +10,15 @@ import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.round4;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 public final class ClientDialogEdit {
     private ClientDialogEdit() {}
 
@@ -261,7 +258,7 @@ public final class ClientDialogEdit {
                 loading = Toggle.OFF;
                 CoreModelGraph graph = module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph();
                 for (OreChoice choice : new CoreSolverOres(graph, new ClientSearch.Source()).listOres(slot)) {
-                    var item = ForgeRegistries.ITEMS.getValue(choice.itemId());
+                    var item = item(choice.itemId());
                     ItemStack icon = item != null && item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
                     String name = icon.isEmpty() ? choice.material().replace('_', ' ') : icon.getHoverName().getString();
                     ores.add(new Row(choice, icon, name));
@@ -272,9 +269,9 @@ public final class ClientDialogEdit {
         }
 
         private void updateResults() {
-            String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+            String query = lower(searchBox.getValue().trim());
             results.clear();
-            for (Row row : ores) { if (row.name().toLowerCase(Locale.ROOT).contains(query)) results.add(row); }
+            for (Row row : ores) { if (lower(row.name()).contains(query)) results.add(row); }
             selectedIndex = 0;
             scroll = 0;
         }
@@ -363,7 +360,7 @@ public final class ClientDialogEdit {
             return true;
         }
 
-        private void scrollTo(int row) { scroll = Math.max(0, Math.min(Math.max(0, results.size() - VISIBLE_ROWS), row)); }
+        private void scrollTo(int row) { scroll = clamp(row, 0, Math.max(0, results.size() - VISIBLE_ROWS)); }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             switch (keyCode) {
@@ -445,10 +442,10 @@ public final class ClientDialogEdit {
             k.text(stack.getDisplayName(), x + 38, y + 30, Theme.TEXT);
             String singleStr = ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack);
             k.text(text("gui.gtcalcboard.editor.target_rate_single", singleStr), x + 16, y + 48, Theme.MUTED);
-            k.text(text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
+            k.text(text("gui.gtcalcboard.editor.target_rate_current", fmt("%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
             field(rateEditBox, k, x + 16, y + 80, w - 32);
             OptionalDouble count = requiredCount(stack);
-            if (count.isPresent()) { k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER); }
+            if (count.isPresent()) { k.text(text("gui.gtcalcboard.editor.target_rate_preview", fmt("%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER); }
             else { k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT); }
             k.button(text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, this::apply);
             k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
@@ -481,8 +478,8 @@ public final class ClientDialogEdit {
             if (targetNode.isCompoundNode() && parent.getGraph() != null) { parent.getGraph().syncCompoundParameters(targetNode); }
             parent.recordCommand(CoreHistory.ModifyProperty.machineCount(targetNode.id, oldC, finalCount));
             parent.markSummaryDirty();
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("gui.gtcalcboard.editor.target_rate_applied", targetNode.name, String.format(Locale.ROOT, "%.4f", finalCount))));
+            playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
+            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("gui.gtcalcboard.editor.target_rate_applied", targetNode.name, fmt("%.4f", finalCount))));
             close();
         }
     }

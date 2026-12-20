@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import java.lang.reflect.Field;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.blank;
 /** Created by {@link Viewer} only when EMI is loaded. */
 public class ViewerEmiAdapter implements Viewer.Adapter {
     private static final Field SEARCH_IS_FOCUSED_FIELD = CoreUtil.Reflect.field(CoreUtil.Reflect.cls("dev.emi.emi.screen.widget.EmiSearchWidget"), "isFocused");
@@ -164,7 +165,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
                     EmiRecipe rec = BoM.getRecipe(stack);
                     if (rec == null && recipeManager != null) {
                         var recs = recipeManager.getRecipesByOutput(stack);
-                        if (recs != null && !recs.isEmpty()) rec = recs.get(0);
+                        if (!blank(recs)) rec = recs.get(0);
                     }
                     if (rec != null) BoM.tree.addResolution(stack, rec);
                 }

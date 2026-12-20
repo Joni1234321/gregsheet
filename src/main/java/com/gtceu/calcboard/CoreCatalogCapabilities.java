@@ -4,10 +4,7 @@ import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 public class CoreCatalogCapabilities {
     public static final CoreCatalogCapabilities INSTANCE = new CoreCatalogCapabilities();
     /** GTRegistries.MACHINES and its get(ResourceLocation), found by reflection because GregTech is optional. */
@@ -98,7 +95,7 @@ public class CoreCatalogCapabilities {
     }
 
     private static boolean isThermalNamespace(ResourceLocation id) {
-        String ns = id != null ? id.getNamespace().toLowerCase(Locale.ROOT) : "";
+        String ns = id != null ? lower(id.getNamespace()) : "";
         return ns.equals("thermal") || ns.equals("thermal_expansion") || ns.equals("systeams") || ns.equals("cofh_core");
     }
 
@@ -220,7 +217,7 @@ public class CoreCatalogCapabilities {
         }
 
         private static boolean isAdvanced(ResourceLocation id) {
-            String path = id.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(id.getPath());
             return path.startsWith("large_") || path.startsWith("mega_") || path.startsWith("advanced_") || path.startsWith("yielding_");
         }
     }

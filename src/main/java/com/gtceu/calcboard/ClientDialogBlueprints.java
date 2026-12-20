@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
-import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import com.gtceu.calcboard.CoreStorageBlueprints.*;
@@ -11,11 +10,11 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.*;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** The Blueprints pop-up: Files, Import and Export, for one page or a whole folder. */
 public class ClientDialogBlueprints extends ClientDialog.Popup {
     public enum Tab { FILES, IMPORT, EXPORT }
@@ -105,7 +104,6 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     private static String author() { return Minecraft.getInstance().player.getScoreboardName(); }
     private static String dlg(String key, Object... args) { return text("gui.gtcalcboard.dialog." + key, args); }
     private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard." + key, args)); }
-    private static void sound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
 
     // ---------------------------------------------------------------- drawing
     @Override public void renderModal(ClientDialog.ModalContext context) {
@@ -115,21 +113,21 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, dlg("blueprints_title"));
-        for (Tab t : Tab.values()) { k.tab(dlg("bp_tab_" + t.name().toLowerCase(Locale.ROOT)), x + 10 + t.ordinal() * 68, y + 24, 64, 16, t == tab ? Toggle.ON : Toggle.OFF, () -> showTab(t)); }
+        for (Tab t : Tab.values()) { k.tab(dlg("bp_tab_" + lower(t.name())), x + 10 + t.ordinal() * 68, y + 24, 64, 16, t == tab ? Toggle.ON : Toggle.OFF, () -> showTab(t)); }
         switch (tab) {
             case FILES -> drawFiles(k, x + 10, y + 46, w - 20);
             case IMPORT -> drawImport(k, x + 10, y + 46, w - 20);
             case EXPORT -> drawExport(k, x + 10, y + 46, w - 20);
         }
-        hint(k, dlg("bp_hint_" + tab.name().toLowerCase(Locale.ROOT)));
+        hint(k, dlg("bp_hint_" + lower(tab.name())));
     }
 
     /** Where the row of main buttons starts, above the hint line. */
     private int buttonY() { return y() + h - 40; }
 
     private void drawFiles(Kit k, int x, int y, int w) {
-        String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
-        var rows = files.stream().filter(f -> titleOf(f).toLowerCase(Locale.ROOT).contains(query) || f.fileName().toLowerCase(Locale.ROOT).contains(query)).toList();
+        String query = lower(searchBox.getValue().trim());
+        var rows = files.stream().filter(f -> lower(titleOf(f)).contains(query) || lower(f.fileName()).contains(query)).toList();
         k.input(searchBox, x, y, w, 16);
         int listY = y + 20, listH = buttonY() - 6 - listY;
         k.list(scroll, rows, x, listY, w, listH, ROW_H, (file, i, rx, ry, rw) -> {
@@ -160,7 +158,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                             Disk.deleteBlueprint(file.file());
                             files = Disk.listSavedBlueprints();
                             notice("blueprint_deleted", file.fileName());
-                            sound(SoundEvents.ITEM_BREAK, 1.0F);
+                            playSound(SoundEvents.ITEM_BREAK, 1.0F);
                         })));
     }
 
@@ -239,7 +237,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         boolean eu = Math.abs(meta.netEuPerTick) > 0.01, fe = Math.abs(meta.netFePerTick) > 0.01, su = Math.abs(meta.netSuPerTick) > 0.01;
         double made = eu ? -meta.netEuPerTick : fe ? meta.netFePerTick : su ? meta.netSuPerTick : 0;
         String unit = eu || (!fe && !su) ? "EU/t" : fe ? "FE/t" : "SU";
-        k.text(String.format(Locale.ROOT, "%s%,.1f %s", made > 0 ? "+" : "", made, unit), x, y, made > 0 ? Theme.POWER : made < 0 ? Theme.OUTPUT : Theme.MUTED);
+        k.text(fmt("%s%,.1f %s", made > 0 ? "+" : "", made, unit), x, y, made > 0 ? Theme.POWER : made < 0 ? Theme.OUTPUT : Theme.MUTED);
     }
 
     /** A label and up to six item icons, with the rate in a tooltip. */
@@ -276,7 +274,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     private static void copy(Subject subject) {
         Minecraft.getInstance().keyboardHandler.setClipboard(subject.code());
         notice("copy_success");
-        sound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F);
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F);
     }
 
     private void applyTitle() {
@@ -292,7 +290,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             return;
         }
         notice("disk_save_success", saved.getName());
-        sound(SoundEvents.PLAYER_LEVELUP, 1.2F);
+        playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
         close();
     }
 
@@ -331,7 +329,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         parent.rebuildWidgets();
         parent.markSummaryDirty();
         notice("import_success", pkg.graph.getNodes().size());
-        sound(SoundEvents.PLAYER_LEVELUP, 1.1F);
+        playSound(SoundEvents.PLAYER_LEVELUP, 1.1F);
         close();
     }
 
@@ -375,8 +373,8 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         private void updateRecipeSearch() {
             searchResults.clear();
             scroll.toTop();
-            String query = recipeSearchBox.getValue().trim().toLowerCase(Locale.ROOT);
-            ClientSearch.Cache.getGlobalRecipes().stream().filter(r -> query.isEmpty() || r.displayName().toLowerCase(Locale.ROOT).contains(query) || (r.categoryName() != null && r.categoryName().toLowerCase(Locale.ROOT).contains(query)) || r.modId().toLowerCase(Locale.ROOT).contains(query)).limit(100).forEach(searchResults::add);
+            String query = lower(recipeSearchBox.getValue().trim());
+            ClientSearch.Cache.getGlobalRecipes().stream().filter(r -> query.isEmpty() || lower(r.displayName()).contains(query) || (r.categoryName() != null && lower(r.categoryName()).contains(query)) || lower(r.modId()).contains(query)).limit(100).forEach(searchResults::add);
         }
 
         private boolean canCreate() { return selectedRecipe != null && !pageNameBox.getValue().trim().isEmpty(); }
@@ -395,7 +393,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16);
             k.list(scroll, searchResults, x + 14, y + 72, w - 28, 112, 20, (r, i, rx, ry, rw) -> {
                 k.row(rx, ry, rw, 20, r == selectedRecipe ? Toggle.ON : Toggle.OFF, () -> select(r));
-                if (r.outputIds() != null && r.outputIds().length > 0 && r.outputIds()[0] != null) { k.g.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(r.outputIds()[0])), rx + 5, ry + 2); }
+                if (r.outputIds() != null && r.outputIds().length > 0 && r.outputIds()[0] != null) { k.g.renderItem(new ItemStack(item(r.outputIds()[0])), rx + 5, ry + 2); }
                 int catX = k.textRight(r.categoryName() != null ? r.categoryName() : r.modId(), rx + rw - 6, ry + 6, Theme.FAINT);
                 k.text(k.fit(r.displayName(), catX - rx - 34), rx + 26, ry + 6, r == selectedRecipe ? Theme.SELECTED : Theme.TEXT);
             });
@@ -433,7 +431,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                 ClientGuiScreen.lastZoom = newPage.zoom;
             }
             parent.rebuildWidgets();
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+            playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.template_cloned", pageName));
             close();
         }

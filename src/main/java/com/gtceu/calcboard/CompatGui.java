@@ -1,6 +1,5 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.nio.file.*;
@@ -10,7 +9,7 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
 import static com.gtceu.calcboard.CompatGui.*;
 import com.gtceu.calcboard.CompatCreate.Properties;
-import java.util.Locale;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Picks the client {@link Handler} that draws a machine's header in the machine settings dialog. */
 @OnlyIn(Dist.CLIENT)
 public final class CompatGui {
@@ -164,7 +163,7 @@ public final class CompatGui {
             };
         }
 
-        private static String stress(double su) { return String.format(Locale.ROOT, "+%,.0f SU", su); }
+        private static String stress(double su) { return fmt("+%,.0f SU", su); }
 
         @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (CompatCreate.isFanProcessingRecipe(node)) {
@@ -219,10 +218,10 @@ public final class CompatGui {
                 bx = button(k, "+", bx, by, Toggle.OFF, () -> Properties.setBoilerHeat(node, heat + 1));
                 for (int p : BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, heat == p ? Toggle.ON : Toggle.OFF, () -> Properties.setBoilerHeat(node, p));
                 by += 30;
-                bx = row(k, text("gui.gtcalcboard.create.boiler_water_supply") + String.format(Locale.ROOT, ": %d mB/t (%,d mB/s)", water, water * 20), x, by, w);
+                bx = row(k, text("gui.gtcalcboard.create.boiler_water_supply") + fmt(": %d mB/t (%,d mB/s)", water, water * 20), x, by, w);
                 bx = button(k, "-", bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, water - 10));
                 bx = button(k, "+", bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, water + 10));
-                button(k, text("gui.gtcalcboard.create.boiler_auto_match"), bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, Math.max(1, Math.min(Properties.getSizeLevel(size), heat > 0 ? heat : 1)) * 10));
+                button(k, text("gui.gtcalcboard.create.boiler_auto_match"), bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, clamp(heat > 0 ? heat : 1, 1, Properties.getSizeLevel(size)) * 10));
                 by += 30;
                 long heated = burners(node, Toggle.OFF), superheated = burners(node, Toggle.ON);
                 boolean room = heated + superheated < 9, any = heated + superheated > 0;
@@ -276,7 +275,7 @@ public final class CompatGui {
 
             private static void bar(Kit k, String label, int current, int max, int x, int y, int w, int color) {
                 k.box(x, y, w, 12, Theme.SLOT, Theme.SLOT_LINE);
-                int fill = Math.max(0, Math.min(w - 2, (w - 2) * current / max));
+                int fill = clamp(w - 2, 0, (w - 2) * current / max);
                 k.g.fill(x + 1, y + 1, x + 1 + fill, y + 11, Theme.alpha(color, 90));
                 k.textCenter(label + ": " + current + "/" + max, x + w / 2, y + 2, Theme.TEXT);
             }

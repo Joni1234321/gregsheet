@@ -7,7 +7,6 @@ import java.util.concurrent.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.id;
 /**

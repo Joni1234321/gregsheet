@@ -6,15 +6,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 public final class ClientGuiPages {
     private ClientGuiPages() {}
     private static boolean hit(double mouseX, double mouseY, int x, int y, int w, int h) { return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h; }
-    private static void click() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
 
     /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
     private static void drawTierBadge(GuiGraphics graphics, CoreModelTypes.Voltage tier, int x, int y, int w, Toggle hover) {
@@ -137,7 +136,7 @@ public final class ClientGuiPages {
         private int listTop() { return top + 24; }
         private boolean inList(double mouseX, double mouseY) { return hit(mouseX, mouseY, x, listTop(), w, bottom - listTop()); }
         private int searchW() { return w - 12 - 3 * 17; }
-        private String searchQuery() { return searchBox.getValue().trim().toLowerCase(Locale.ROOT); }
+        private String searchQuery() { return lower(searchBox.getValue().trim()); }
         private static CoreStoragePages pages() { return CoreStorage.getInstance().pageManager; }
         private int badgeX(Font font, CoreStoragePages.Page page) { return x + w - 8 - ClientGui.TierLabel.width(page.defaultVoltageTier); }
 
@@ -145,7 +144,7 @@ public final class ClientGuiPages {
         /** By name, with "Page 10" after "Page 9". */
         private static List<CoreStoragePages.Page> byName(List<CoreStoragePages.Page> list) {
             var keys = new HashMap<CoreStoragePages.Page, String>();
-            for (CoreStoragePages.Page p : list) keys.put(p, NUMBER.matcher(p.name.toLowerCase(Locale.ROOT)).replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group()));
+            for (CoreStoragePages.Page p : list) keys.put(p, NUMBER.matcher(lower(p.name)).replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group()));
             var sorted = new ArrayList<CoreStoragePages.Page>(list);
             sorted.sort(Comparator.comparing(keys::get));
             return sorted;
@@ -160,7 +159,7 @@ public final class ClientGuiPages {
 
         /** A page matches a search by its name, its folder, or the name of a module inside it. */
         private static boolean matches(CoreStoragePages.Page p, String query, Map<String, List<CoreStoragePages.Page>> modules) {
-            if (p.name.toLowerCase(Locale.ROOT).contains(query) || p.folderPath.toLowerCase(Locale.ROOT).contains(query)) return true;
+            if (lower(p.name).contains(query) || lower(p.folderPath).contains(query)) return true;
             return modules.getOrDefault(p.id, List.of()).stream().anyMatch(m -> matches(m, query, modules));
         }
 
@@ -272,7 +271,7 @@ public final class ClientGuiPages {
             for (Section s : sections()) {
                 int y = s.rows().stream().map(Row::ref).toList().indexOf(ref) * ROW_H;
                 if (y < 0) continue;
-                double scroll = Math.max(y + ROW_H - (s.bottom() - s.top()), Math.min(s.scroll(this), y));
+                double scroll = clamp(y, y + ROW_H - (s.bottom() - s.top()), s.scroll(this));
                 if (s.archive() == Toggle.ON) archiveScrollY = scroll; else scrollY = scroll;
             }
         }
@@ -310,8 +309,6 @@ public final class ClientGuiPages {
             renderDragGhost(graphics, font, mouseX, mouseY);
             menu.render(graphics, font, mouseX, mouseY);
         }
-
-        private static String text(String key) { return Component.translatable(key).getString(); }
 
         /** One 16x16 button beside the search box. Returns the colour for its icon. */
         private int headerButton(int bx, String key, Runnable action) {
@@ -373,8 +370,8 @@ public final class ClientGuiPages {
             for (Section sec : sections) {
                 if (sec.archive() == Toggle.ON) graphics.fill(x, sec.top() - 1, x + w, sec.top(), ClientGui.Theme.LINE);
                 int max = sec.maxScroll();
-                if (sec.archive() == Toggle.ON) archiveScrollY = Math.max(0, Math.min(max, archiveScrollY)); else maxScrollY = max;
-                if (sec.archive() == Toggle.OFF) scrollY = Math.max(0, Math.min(max, scrollY));
+                if (sec.archive() == Toggle.ON) archiveScrollY = clamp(archiveScrollY, 0, max); else maxScrollY = max;
+                if (sec.archive() == Toggle.OFF) scrollY = clamp(scrollY, 0, max);
                 int scroll = sec.scroll(this);
                 ClientGui.Scissor.enableScissor(graphics, x, sec.top(), x + w, sec.bottom());
                 if ("".equals(dropFolder) && sec.archive() == Toggle.OFF) graphics.fill(x, sec.top(), x + w, sec.bottom(), ClientGui.Theme.ROW_HOVER);
@@ -382,7 +379,7 @@ public final class ClientGuiPages {
                     int y = sec.top() - scroll + i * ROW_H;
                     if (y > sec.bottom()) break;
                     Row row = sec.rows().get(i);
-                    boolean drop = dropFolder != null && !dropFolder.isEmpty() && (row.node().folderPath + "/").startsWith(dropFolder + "/");
+                    boolean drop = !blank(dropFolder) && (row.node().folderPath + "/").startsWith(dropFolder + "/");
                     renderRow(graphics, font, row, y, row.page() != null && row.page() == active ? Toggle.ON : Toggle.OFF, drop ? Toggle.ON : Toggle.OFF, dragging == null && row == under ? Toggle.ON : Toggle.OFF, mouseX, mouseY, partialTicks);
                 }
                 if (max > 0) {
@@ -451,7 +448,7 @@ public final class ClientGuiPages {
             if (isDragging == Toggle.OFF) return;
             int total = selectedCount();
             String name = nameOf(dragging);
-            String ghost = total > 1 && isSelected(dragging) ? Component.translatable("gui.gtcalcboard.browser.drag_multiple_ghost", name, total - 1, total).getString() : name;
+            String ghost = total > 1 && isSelected(dragging) ? text("gui.gtcalcboard.browser.drag_multiple_ghost", name, total - 1, total) : name;
             int gw = font.width(ghost) + 12;
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 420.0f);
@@ -604,11 +601,11 @@ public final class ClientGuiPages {
             CoreStoragePages.Page page = row.page();
             if (page != null && button == 0 && mouseX >= chevronX(row) - 1 && mouseX < chevronX(row) + 7 && hasModules(page)) {
                 flip(collapsedFolders, page.id);
-                click();
+                clickSound();
             } else if (page != null && !row.isModule() && button <= 1 && mouseX >= badgeX(Minecraft.getInstance().font, page) && mouseX <= x + w - 8) {
                 if (button == 0) cycleTier(screen, page, Toggle.ON);
                 else screen.dialogManager.openPageSettingsDialog(page);
-                click();
+                clickSound();
             } else if (button == 1) {
                 if (!isSelected(ref)) selectOnly(ref);
                 openRowMenu(mouseX, mouseY, row);
@@ -626,7 +623,7 @@ public final class ClientGuiPages {
                     dragStartX = mouseX;
                     dragStartY = mouseY;
                 }
-                click();
+                clickSound();
             }
         }
 
@@ -651,7 +648,7 @@ public final class ClientGuiPages {
                 if (target.equals(CoreStoragePages.ARCHIVE)) pages().archive(selectedPageIds);
                 else if (!target.isEmpty()) pages().getPages().stream().filter(p -> selectedPageIds.contains(p.id) && !p.isModuleSubPage()).forEach(p -> p.setFolderPath(target));
                 selectedFolderPaths.clear();
-                click();
+                clickSound();
             }
             dragging = null;
             isDragging = Toggle.OFF;
@@ -661,12 +658,12 @@ public final class ClientGuiPages {
         public void mouseScrolled(double mouseX, double mouseY, double delta) {
             if (hoveredBadgePage != null) {
                 cycleTier(screen, hoveredBadgePage, delta > 0 ? Toggle.ON : Toggle.OFF);
-                click();
+                clickSound();
                 return;
             }
             Section sec = sectionAt(mouseY);
-            if (sec != null && sec.archive() == Toggle.ON) archiveScrollY = Math.max(0, Math.min(sec.maxScroll(), archiveScrollY - delta * 2 * ROW_H));
-            else scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 2 * ROW_H));
+            if (sec != null && sec.archive() == Toggle.ON) archiveScrollY = clamp(archiveScrollY - delta * 2 * ROW_H, 0, sec.maxScroll());
+            else scrollY = clamp(scrollY - delta * 2 * ROW_H, 0, maxScrollY);
         }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -797,7 +794,7 @@ public final class ClientGuiPages {
 
         private void updateScroll(List<Tab> tabs) {
             maxScrollX = Math.max(0, endX(tabs) + 16 - screen.width);
-            scrollX = Math.max(0, Math.min(maxScrollX, scrollX));
+            scrollX = clamp(scrollX, 0, maxScrollX);
         }
 
         /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
@@ -913,7 +910,7 @@ public final class ClientGuiPages {
                 if (left || right) {
                     commitRename();
                     scrollX = left ? Math.max(0, scrollX - 80) : Math.min(maxScrollX, scrollX + 80);
-                    click();
+                    clickSound();
                     return true;
                 }
             }
@@ -951,7 +948,7 @@ public final class ClientGuiPages {
                     performTabSwitch(index);
                     screen.dialogManager.openPageSettingsDialog(page);
                 }
-                click();
+                clickSound();
                 return true;
             }
             if (button == 1 && page != null) {
@@ -961,7 +958,7 @@ public final class ClientGuiPages {
                 }
                 performTabSwitch(index);
                 screen.dialogManager.openPageSettingsDialog(page);
-                click();
+                clickSound();
                 return true;
             }
             if (button != 0) return true;
@@ -1001,7 +998,7 @@ public final class ClientGuiPages {
             bm.pageManager.closeTab(target.id);
             applyView(bm.pageManager.getActivePage());
             screen.rebuildWidgets();
-            click();
+            clickSound();
             return true;
         }
 
@@ -1029,7 +1026,7 @@ public final class ClientGuiPages {
                 CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
                 if (active == null || !target.id.equals(active.id)) {
                     screen.openPage(target.id);
-                    click();
+                    clickSound();
                 }
             }
             return true;
@@ -1055,7 +1052,7 @@ public final class ClientGuiPages {
             bm.pageManager.addPage("Page " + (bm.pageManager.getPages().size() + 1), folder);
             applyView(bm.pageManager.getActivePage());
             screen.rebuildWidgets();
-            click();
+            clickSound();
         }
 
         public boolean mouseReleased(double mouseX, double mouseY, int button) {
@@ -1066,7 +1063,7 @@ public final class ClientGuiPages {
 
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
             if (isDraggingTabBar == Toggle.OFF || maxScrollX <= 0) return false;
-            scrollX = Math.max(0, Math.min(maxScrollX, initialScrollX + dragStartX - mouseX));
+            scrollX = clamp(initialScrollX + dragStartX - mouseX, 0, maxScrollX);
             return true;
         }
 
@@ -1076,12 +1073,12 @@ public final class ClientGuiPages {
             CoreStoragePages.Page page = hoveredBadgePage(mouseX, mouseY);
             if (page != null) {
                 cycleTier(screen, page, delta > 0 ? Toggle.ON : Toggle.OFF);
-                click();
+                clickSound();
                 return true;
             }
             if (maxScrollX > 0) {
                 commitRename();
-                scrollX = Math.max(0, Math.min(maxScrollX, scrollX - delta * 30));
+                scrollX = clamp(scrollX - delta * 30, 0, maxScrollX);
                 return true;
             }
             return false;
@@ -1128,7 +1125,7 @@ public final class ClientGuiPages {
         }
 
         // ---------------------------------------------------------------- module page bar
-        private static String backLabel() { return Component.translatable("gui.gtcalcboard.subpage.back").getString(); }
+        private static String backLabel() { return text("gui.gtcalcboard.subpage.back"); }
 
         private static String parentText(CoreStoragePages.Page activePage) {
             String name = "";

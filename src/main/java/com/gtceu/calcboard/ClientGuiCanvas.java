@@ -4,14 +4,14 @@ import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 public final class ClientGuiCanvas {
     private ClientGuiCanvas() {}
 
@@ -233,7 +233,7 @@ public final class ClientGuiCanvas {
                         it.action().run();
                     });
                     if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17);
-                    k.text(ClientDialog.text(it.labelKey()), mx + 8, curY + 5, it.danger() == Toggle.ON ? Theme.PROBLEM : Theme.TEXT);
+                    k.text(text(it.labelKey()), mx + 8, curY + 5, it.danger() == Toggle.ON ? Theme.PROBLEM : Theme.TEXT);
                     if (it.shortcut() != null) k.textRight(it.shortcut(), mx + menuW - 8, curY + 5, Theme.FAINT);
                 }
                 curY += it.height();
@@ -522,8 +522,6 @@ public final class ClientGuiCanvas {
         }
     }
 
-    private static void playSound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
-
     private static int gridSize() {
         int gridSize = CoreStorage.getInstance().getGridSnapSize();
         return gridSize <= 0 ? 16 : gridSize;
@@ -750,7 +748,7 @@ public final class ClientGuiCanvas {
         /** Zooms around the mouse pointer. */
         public boolean handleMouseScrolled(double mouseX, double mouseY, double delta, ClientGuiScreen screen) {
             double oldZoom = screen.zoom;
-            double newZoom = Math.max(0.25, Math.min(3.0, oldZoom * (delta > 0 ? 1.15 : 1.0 / 1.15)));
+            double newZoom = clamp(oldZoom * (delta > 0 ? 1.15 : 1.0 / 1.15), 0.25, 3.0);
             if (Math.abs(newZoom - oldZoom) < EPS) return false;
             double pivotCanvasX = screen.toCanvasX(mouseX);
             double pivotCanvasY = screen.toCanvasY(mouseY);

@@ -8,13 +8,12 @@ import dev.emi.emi.runtime.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /**
  * The left dock's Favorites tab when EMI is loaded: EMI's favourites in a list, a flyout right of the dock with the
  * recipes of a hovered stack favourite, and a recipe preview card beside them. Rows can be clicked or dragged onto the board.
@@ -108,7 +107,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private List<EmiFavorite> getFavorites() {
         List<EmiFavorite> raw = List.of();
         try {
-            if (EmiFavorites.favoriteSidebar != null && !EmiFavorites.favoriteSidebar.isEmpty()) raw = EmiFavorites.favoriteSidebar;
+            if (!blank(EmiFavorites.favoriteSidebar)) raw = EmiFavorites.favoriteSidebar;
             else if (EmiFavorites.favorites != null) raw = EmiFavorites.favorites;
         } catch (Throwable ignored) {}
         var filtered = new ArrayList<EmiFavorite>(raw.size());
@@ -183,8 +182,6 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         ViewerEmi.FavoritesSpawner.spawnRecipeNode(screen, recipe, pos[0], pos[1]);
     }
 
-    private static void playClick(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), pitch)); }
-
     // ---- Input ----
     /** Over the preview card: R / U look up the hovered ingredient, Space / Enter add the recipe. */
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -249,7 +246,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             EmiFavorites.removeFavorite(fav);
             clearCache();
             closeFlyout();
-            playClick(0.8F);
+            clickSound(0.8F);
         }
         else { startDrag(fav, null, mouseX, mouseY); }
         return true;
@@ -434,7 +431,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         boolean barDragging = scroll.dragging == Toggle.ON || subScroll.dragging == Toggle.ON;
         ClientGui.Scissor.enableScissor(graphics, subX, listY, subX + subW, listY + listH);
         ResourceLocation preferredWs = null;
-        if (!activeFlyoutFavorite.getEmiStacks().isEmpty() && activeFlyoutFavorite.getEmiStacks().get(0).getItemStack() != null) { preferredWs = ForgeRegistries.ITEMS.getKey(activeFlyoutFavorite.getEmiStacks().get(0).getItemStack().getItem()); }
+        if (!activeFlyoutFavorite.getEmiStacks().isEmpty() && activeFlyoutFavorite.getEmiStacks().get(0).getItemStack() != null) { preferredWs = keyOf(activeFlyoutFavorite.getEmiStacks().get(0).getItemStack().getItem()); }
         for (int i = 0; i < activeFlyoutRecipes.size(); i++) {
             EmiRecipe recipe = activeFlyoutRecipes.get(i);
             int rowY = rowTop(listY, i, SUB_ROW_HEIGHT, subScroll.y);
@@ -458,7 +455,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             boolean addHover = !barDragging && mouseX >= addBtnX && mouseX <= addBtnX + ADD_W && mouseY >= addBtnY && mouseY <= addBtnY + 16;
             graphics.fill(addBtnX, addBtnY, addBtnX + ADD_W, addBtnY + 16, addHover ? ClientGui.Theme.CARD_LINE : ClientGui.Theme.CARD);
             graphics.renderOutline(addBtnX, addBtnY, ADD_W, 16, addHover ? ClientGui.Theme.HOVER_LINE : ClientGui.Theme.CARD_LINE);
-            graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.favorites_dock.add").getString(), addBtnX + ADD_W / 2, addBtnY + 4, ClientGui.Theme.TEXT);
+            graphics.drawCenteredString(font, text("gui.gtcalcboard.favorites_dock.add"), addBtnX + ADD_W / 2, addBtnY + 4, ClientGui.Theme.TEXT);
         }
         graphics.disableScissor();
         int right = subX + subW;
@@ -480,7 +477,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             ClientSearchPreview.renderEmiPreviewDirect(graphics, hoveredFavorite.getRecipe(), dockW() + 6, hoveredFavRowY, mouseX, mouseY, 0, screenW, screenH);
             return true;
         }
-        var tooltip = new ClientRenderTooltips.Tip().line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite)).line(ClientDialog.text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size())).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.hover_flyout_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.click_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.remove_hint"));
+        var tooltip = new ClientRenderTooltips.Tip().line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite)).line(text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size())).hint(text("gui.gtcalcboard.favorites_dock.hover_flyout_hint")).hint(text("gui.gtcalcboard.favorites_dock.click_hint")).hint(text("gui.gtcalcboard.favorites_dock.remove_hint"));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenW, screenH);
         return true;
     }
@@ -501,13 +498,13 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             recipe.getInputs().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON);
             return;
         }
-        var item = preferredWs != null ? ForgeRegistries.ITEMS.getValue(preferredWs) : null;
+        var item = preferredWs != null ? item(preferredWs) : null;
         if (item != null) {
             EmiStack.of(item).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON);
             return;
         }
         var workstations = EmiApi.getRecipeManager().getWorkstations(recipe.getCategory());
-        if (workstations != null && !workstations.isEmpty() && !workstations.get(0).getEmiStacks().isEmpty()) {
+        if (!blank(workstations) && !workstations.get(0).getEmiStacks().isEmpty()) {
             workstations.get(0).getEmiStacks().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON);
             return;
         }

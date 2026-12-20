@@ -9,9 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.registries.ForgeRegistries;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Thermal Systeams: boilers that turn dynamo fuel into steam, and the steam dynamo. */
 public class CompatSteam implements CoreMods.Adapter {
     @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class); }
@@ -77,7 +75,7 @@ public class CompatSteam implements CoreMods.Adapter {
     @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
         if (isDynamoMode(node)) return CompatThermal.rfStats(node);
-        if (node.getEfficiency() < 0.999) { return String.format(Locale.ROOT, "§e♨%.0f%%", node.getEfficiency() * 100.0); }
+        if (node.getEfficiency() < 0.999) { return fmt("§e♨%.0f%%", node.getEfficiency() * 100.0); }
         double steamRate = steamRate(node);
         if (steamRate <= 0) return "§6♨";
         String rate = steamRate >= 1000.0 ? CoreUtil.Numbers.formatCompactNumber(steamRate / 1000.0) + " B/s" : CoreUtil.Numbers.formatCompactNumber(steamRate) + " mB/s";
@@ -89,12 +87,12 @@ public class CompatSteam implements CoreMods.Adapter {
         if (node == null) return lines;
         if (isDynamoMode(node)) {
             double totPower = node.getEffectiveTotalEUt();
-            lines.add(Component.literal("§a⚡ " + Component.translatable("gui.gtcalcboard.dynamo_badge").getString()));
-            lines.add(Component.literal(String.format(Locale.ROOT, "§7Total Generation: §a+%,.2f RF/t §7(§a+%,.2f EU/t eq§7)", totPower, totPower / 4.0)));
+            lines.add(Component.literal("§a⚡ " + text("gui.gtcalcboard.dynamo_badge")));
+            lines.add(Component.literal(fmt("§7Total Generation: §a+%,.2f RF/t §7(§a+%,.2f EU/t eq§7)", totPower, totPower / 4.0)));
         } else {
-            lines.add(Component.literal("§6♨ " + Component.translatable("gui.gtcalcboard.boiler_badge").getString()));
+            lines.add(Component.literal("§6♨ " + text("gui.gtcalcboard.boiler_badge")));
             double steamRate = steamRate(node);
-            if (steamRate > 0) { lines.add(Component.literal(String.format(Locale.ROOT, "§7Total Steam: §b+%,.2f mB/s §7(§b+%,.2f mB/t§7)", steamRate, steamRate / 20.0))); }
+            if (steamRate > 0) { lines.add(Component.literal(fmt("§7Total Steam: §b+%,.2f mB/s §7(§b+%,.2f mB/t§7)", steamRate, steamRate / 20.0))); }
         }
         lines.add(CompatThermal.durationLine(node));
         return lines;
@@ -211,7 +209,7 @@ public class CompatSteam implements CoreMods.Adapter {
 
         private static BoiledFluidResult extractBoiledResultFromMod(ResourceLocation inputFluidId) {
             if (BOILING_RECIPES == null) return null;
-            var fluid = ForgeRegistries.FLUIDS.getValue(inputFluidId);
+            var fluid = fluid(inputFluidId);
             if (fluid == null || fluid == Fluids.EMPTY) return null;
             FluidStack in = new FluidStack(fluid, 1000);
             Object boiled = Reflect.call(BOILING_RECIPES, "boil", in);
@@ -219,11 +217,11 @@ public class CompatSteam implements CoreMods.Adapter {
             if (!(Reflect.call(boiled, "inToOutRatio") instanceof Number ratio)) return null;
             Object out = Reflect.call(boiled, "fluidOut");
             if (out == null) out = Reflect.call(boiled, "fluid");
-            return out instanceof FluidStack fs && !fs.isEmpty() ? new BoiledFluidResult(ForgeRegistries.FLUIDS.getKey(fs.getFluid()), fs.getDisplayName().getString(), ratio.doubleValue()) : null;
+            return out instanceof FluidStack fs && !fs.isEmpty() ? new BoiledFluidResult(keyOf(fs.getFluid()), fs.getDisplayName().getString(), ratio.doubleValue()) : null;
         }
 
         private static String getFluidDisplayName(ResourceLocation fluidId) {
-            var fluid = ForgeRegistries.FLUIDS.getValue(fluidId);
+            var fluid = fluid(fluidId);
             if (fluid != null && fluid != Fluids.EMPTY) {
                 String name = fluid.getFluidType().getDescription().getString();
                 if (!name.isEmpty()) return name;
@@ -341,7 +339,7 @@ public class CompatSteam implements CoreMods.Adapter {
         }
 
         /** "stirling_fuel", "dynamo_stirling", "stirling_boiler" and so on all become "stirling". */
-        private static String boilerType(ResourceLocation catId) { return catId.getPath().toLowerCase(Locale.ROOT).replace("_fuel", "").replace("dynamo_", "").replace("_boiler", "").replace("boiler_", "").replace("dynamo", ""); }
+        private static String boilerType(ResourceLocation catId) { return lower(catId.getPath()).replace("_fuel", "").replace("dynamo_", "").replace("_boiler", "").replace("boiler_", "").replace("dynamo", ""); }
 
         private static double getSteamRatio(ResourceLocation catId) {
             if (catId == null) return DEFAULT_STEAM_RATIO;

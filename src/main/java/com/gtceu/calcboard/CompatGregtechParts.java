@@ -5,9 +5,7 @@ import com.gtceu.calcboard.CoreCatalogParts.*;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** GTCEu multiblock parts lists (BOM): structure parts, hatch sizing, coils, helixes and casing reduction. */
 public final class CompatGregtechParts {
     private static final ResourceLocation STEAM_INPUT_HATCH_ID = id("gtceu:steam_input_hatch");
@@ -213,7 +211,7 @@ public final class CompatGregtechParts {
                 if (addon == null) continue;
                 if (addon.category == CoreCatalogAddon.Category.COIL && equippedCoil == null) equippedCoil = addon;
                 if (addon.category == CoreCatalogAddon.Category.MAINTENANCE) {
-                    if (addon.id != null && addon.id.toLowerCase(Locale.ROOT).contains("muffler")) { equippedMuffler = addon; }
+                    if (addon.id != null && lower(addon.id).contains("muffler")) { equippedMuffler = addon; }
                     else if (equippedMaint == null) { equippedMaint = addon; }
                 }
                 if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) equippedEnergyHatches.add(addon);
@@ -264,7 +262,7 @@ public final class CompatGregtechParts {
 
         /** Adds one slot of the structure, swapped for what the player equipped where that applies. */
         void placeStructurePart(StructurePart part) {
-            String path = part.itemId() != null ? part.itemId().getPath().toLowerCase(Locale.ROOT) : "";
+            String path = part.itemId() != null ? lower(part.itemId().getPath()) : "";
             if (path.contains("parallel")) {
                 if (equippedParallel != null && equippedParallel.itemIcon != null) {
                     handledParallel = Toggle.ON;
@@ -338,7 +336,7 @@ public final class CompatGregtechParts {
         }
 
         private void appendHelixParts(StructurePart part) {
-            if (equippedHelixes == null || equippedHelixes.isEmpty()) {
+            if (blank(equippedHelixes)) {
                 list.add(part);
                 return;
             }
@@ -419,7 +417,7 @@ public final class CompatGregtechParts {
     }
 
     /** The GTCEu item {@code <tier><suffix>}, e.g. {@code gtceu:hv_input_bus}; no tier means LV. */
-    private static ResourceLocation tieredId(Voltage tier, String suffix) { return id("gtceu:" + or(tier, Voltage.LV).name.toLowerCase(Locale.ROOT) + suffix); }
+    private static ResourceLocation tieredId(Voltage tier, String suffix) { return id("gtceu:" + lower(or(tier, Voltage.LV).name) + suffix); }
 
     private static ResourceLocation resolveEnergyHatchId(Voltage tier, Toggle dualLowerTier) {
         Voltage target = or(tier, Voltage.LV);
@@ -429,7 +427,7 @@ public final class CompatGregtechParts {
 
     private static boolean isReplaceableCasing(ResourceLocation itemId) {
         if (itemId == null) return false;
-        String path = itemId.getPath().toLowerCase(Locale.ROOT);
+        String path = lower(itemId.getPath());
         for (String notCasing : new String[]{"pipe", "frame", "glass", "gearbox", "firebox", "coil", "filter", "grate", "muffler", "rotor", "turbine"}) { if (path.contains(notCasing)) return false; }
         return has(path, "casing", "wall", "plating", "hull");
     }

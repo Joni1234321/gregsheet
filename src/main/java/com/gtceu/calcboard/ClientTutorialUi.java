@@ -1,16 +1,14 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 public final class ClientTutorialUi {
     private ClientTutorialUi() {}
 
@@ -165,7 +163,7 @@ public final class ClientTutorialUi {
             }
             else if (targetPageIndex < pages.getOpenPages().size()) { screen.openPage(pages.getOpenPages().get(targetPageIndex).id); }
             close();
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_OUT, 1.0F));
+            playSound(SoundEvents.UI_TOAST_OUT, 1.0F);
         }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -226,7 +224,7 @@ public final class ClientTutorialUi {
         /** Lang keys are gui.gtcalcboard.guide.cat_NAME, NAME_title and NAME_desc. */
         public enum GuideCategory {
             BASICS, SEARCH, WIRING, MASTER, MODULE, PAGES, SHORTCUTS;
-            private String lang(String prefix, String suffix) { return ClientDialog.text("gui.gtcalcboard.guide." + prefix + name().toLowerCase(java.util.Locale.ROOT) + suffix); }
+            private String lang(String prefix, String suffix) { return text("gui.gtcalcboard.guide." + prefix + name().toLowerCase(java.util.Locale.ROOT) + suffix); }
         }
 
         public Guide(ClientGuiScreen parent) { super(parent, 500, 280); }
@@ -302,7 +300,7 @@ public final class ClientTutorialUi {
 
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!ClientDialog.inside(mouseX, mouseY, x() + SIDEBAR_WIDTH + 18, y() + 32, w - SIDEBAR_WIDTH - 28, h - 40)) return false;
-            scrollOffset = Math.max(0, Math.min(300, scrollOffset - (int) (delta * 20)));
+            scrollOffset = clamp(scrollOffset - (int) (delta * 20), 0, 300);
             return true;
         }
 

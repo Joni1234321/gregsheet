@@ -6,6 +6,7 @@ import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.blank;
 /**
  * Compound modules: packing machines into one card, keeping its slots in step with its page, and unpacking it.
  * A module's slots are its page's Overview: what the page needs from outside comes in, what is left over goes out.
@@ -19,7 +20,7 @@ public final class CoreSolverModules {
         Set<String> visited = new HashSet<>();
         visited.add(page.id);
         String curParentId = page.parentPageId;
-        while (curParentId != null && !curParentId.isEmpty() && !visited.contains(curParentId)) {
+        while (!blank(curParentId) && !visited.contains(curParentId)) {
             visited.add(curParentId);
             depth++;
             CoreStoragePages.Page parent = CoreStorage.PageRegistry.resolvePage(curParentId);
@@ -32,7 +33,7 @@ public final class CoreSolverModules {
     public static CoreStoragePages.Page findPageForGraph(CoreModelGraph graph) { return graph == null ? null : CoreStorage.PageRegistry.findPageForGraph(graph); }
 
     public static void removeModuleSubPageSafely(String subPageId) {
-        if (subPageId == null || subPageId.isEmpty()) return;
+        if (blank(subPageId)) return;
         CoreStorage.PageRegistry.removeModuleSubPage(subPageId);
     }
 
@@ -43,7 +44,7 @@ public final class CoreSolverModules {
         if (graph == null) return null;
         CoreStoragePages.Page parentPage = findPageForGraph(graph);
         if (parentPage != null && calculateNestingDepth(parentPage) >= 3) return null;
-        Set<String> ids = targetNodeIds != null && !targetNodeIds.isEmpty() ? targetNodeIds : null;
+        Set<String> ids = !blank(targetNodeIds) ? targetNodeIds : null;
         var selectedNodes = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : graph.getNodes()) { if (ids == null || ids.contains(n.id)) selectedNodes.add(n); }
         CoreModelNode moduleNode = pack(graph, selectedNodes, moduleName, primaryBox, Toggle.ON);
@@ -56,7 +57,7 @@ public final class CoreSolverModules {
 
     /** A module that only lives for one calculation, used by Balance on a Box. It gets no page of its own. */
     public static CoreModelNode compressToVirtualModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName) {
-        if (graph == null || targetNodeIds == null || targetNodeIds.isEmpty()) return null;
+        if (graph == null || blank(targetNodeIds)) return null;
         var selectedNodes = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : graph.getNodes()) { if (targetNodeIds.contains(n.id)) selectedNodes.add(n); }
         return pack(graph, selectedNodes, moduleName, null, Toggle.OFF);
@@ -348,7 +349,7 @@ public final class CoreSolverModules {
         CoreModelGraph subGraph = moduleNode.getSubGraph();
         if (subGraph.getNodes().isEmpty()) return false;
         String subPageId = moduleNode.getSubPageId();
-        if (subPageId != null && !subPageId.isEmpty()) { removeModuleSubPageSafely(subPageId); }
+        if (!blank(subPageId)) { removeModuleSubPageSafely(subPageId); }
         double sumX = 0, sumY = 0;
         for (CoreModelNode n : subGraph.getNodes()) {
             sumX += n.posX;

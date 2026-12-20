@@ -2,13 +2,10 @@ package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.clamp;
 /** High-level canvas interaction coordinator delegating events to the StateMachine. */
 public class ClientGuiInput {
     private final ClientGuiScreen screen;
@@ -510,7 +507,7 @@ public class ClientGuiInput {
                 newHeight = Math.round((origY + ctx.origNodeHeight + rawDeltaY) / (double) gridSize) * (double) gridSize - origY;
             }
             resizingNode.node.setCardWidth((int) Math.min(500, newWidth));
-            resizingNode.node.setCardHeight((int) Math.max(resizingNode.calculateAutoHeight(), Math.min(600, newHeight)));
+            resizingNode.node.setCardHeight((int) clamp(newHeight, resizingNode.calculateAutoHeight(), 600));
             return true;
         }
 

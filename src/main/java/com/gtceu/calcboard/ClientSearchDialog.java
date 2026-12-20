@@ -8,12 +8,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 /** Recipe search: search box, help/favourites/filter buttons, machine tabs and results. */
 public class ClientSearchDialog implements ClientDialog.Modal {
     private final ClientGuiScreen parent;
@@ -71,7 +72,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private Layout layout() {
         Font font = Minecraft.getInstance().font;
         int w = Math.min(460, parent.width - 24), h = Math.min(300, parent.height - 24);
-        return new Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, tabs.size() >= 2 ? Toggle.ON : Toggle.OFF, font.width(ClientDialog.text("gui.gtcalcboard.search.help_btn")) + 12, font.width(ClientDialog.text("gui.gtcalcboard.filter.btn")) + 12);
+        return new Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, tabs.size() >= 2 ? Toggle.ON : Toggle.OFF, font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12);
     }
 
     public ClientSearchDialog(ClientGuiScreen parent) {
@@ -156,11 +157,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     /** The lit row, kept inside the results. Only call with results present. */
-    private int cursorIndex() { return Math.max(0, Math.min(cursor, filteredRecipes.size() - 1)); }
+    private int cursorIndex() { return clamp(cursor, 0, filteredRecipes.size() - 1); }
 
     /** Up/Down: moves the lit row, scrolls it into view and shows its preview (its place is taken when drawn). */
     private void moveCursor(int step) {
-        cursor = Math.max(0, Math.min(filteredRecipes.size() - 1, cursorIndex() + step));
+        cursor = clamp(cursorIndex() + step, 0, filteredRecipes.size() - 1);
         mouseCursor = Toggle.OFF;
         scroll.show(cursor);
         stickyHoverRecipe = filteredRecipes.get(cursor);
@@ -287,7 +288,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             if (node == null) return "";
             var parts = new ArrayList<String>();
             double seconds = node.getBaseDurationTicks() / TICKS_PER_SECOND;
-            if (seconds > 0) { parts.add((seconds == Math.rint(seconds) ? String.valueOf((long) seconds) : String.format(Locale.ROOT, "%.2f", seconds)) + " s"); }
+            if (seconds > 0) { parts.add((seconds == Math.rint(seconds) ? String.valueOf((long) seconds) : fmt("%.2f", seconds)) + " s"); }
             double power = Math.abs(node.getBaseEUt());
             if (power > 0) {
                 String unit = node.getEnergyType() != null ? node.getEnergyType().unitLabel : "EU/t";
@@ -323,7 +324,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         // Search box and the help, favorites and filter buttons
         int btnY = l.y() + 30;
         k.input(searchBox, l.listX(), btnY, l.searchW(), TOP_BTN_H);
-        topButton(k, ClientDialog.text("gui.gtcalcboard.search.help_btn"), l.helpBtnX(), btnY, l.helpW(), Toggle.OFF, "gui.gtcalcboard.search.help_tooltip", () -> {
+        topButton(k, text("gui.gtcalcboard.search.help_btn"), l.helpBtnX(), btnY, l.helpW(), Toggle.OFF, "gui.gtcalcboard.search.help_tooltip", () -> {
             hide();
             if (parent.dialogManager.guideDialog != null) parent.dialogManager.guideDialog.openCategory(ClientTutorialUi.Guide.GuideCategory.SEARCH);
         });
@@ -331,7 +332,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             showFavoritesOnly = showFavoritesOnly.other();
             updateSearchResultsSynchronously(searchBox.getValue());
         });
-        topButton(k, ClientDialog.text("gui.gtcalcboard.filter.btn"), l.filterBtnX(), btnY, l.filterW(),
+        topButton(k, text("gui.gtcalcboard.filter.btn"), l.filterBtnX(), btnY, l.filterW(),
                 ClientSearchFilter.Config.getInstance().getExcludedCategories().isEmpty() ? Toggle.OFF : Toggle.ON, "gui.gtcalcboard.filter.btn_tooltip", () -> {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.getGlobalRecipes()));
             filterDialog.setVisible(Toggle.ON);
@@ -347,7 +348,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             renderRow(k, sr, x, y, w, i == cursorIndex() ? Toggle.ON : Toggle.OFF);
         });
         if (filteredRecipes.isEmpty()) renderEmptyList(k, l);
-        k.hint(ClientDialog.text(switchTargetNode != null ? "gui.gtcalcboard.search.hint_switch" : "gui.gtcalcboard.search.hint"), l.listX(), l.y() + l.h() - 14, l.listW());
+        k.hint(text(switchTargetNode != null ? "gui.gtcalcboard.search.hint_switch" : "gui.gtcalcboard.search.hint"), l.listX(), l.y() + l.h() - 14, l.listW());
         renderPreview(g, l, mouseX, mouseY, sw, sh);
         if (k.tooltip != null) ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, k.tooltip, mouseX, mouseY);
         g.pose().popPose();
@@ -356,7 +357,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     /** One of the small buttons beside the search box, with its tooltip (split into lines on "\n"). */
     private static void topButton(ClientDialog.Kit k, String label, int x, int y, int w, Toggle on, String tooltipKey, Runnable action) {
-        if (k.tab(label, x, y, w, TOP_BTN_H, on, action)) { k.tooltip = Arrays.stream(ClientDialog.text(tooltipKey).split("\n")).<Component>map(Component::literal).toList(); }
+        if (k.tab(label, x, y, w, TOP_BTN_H, on, action)) { k.tooltip = Arrays.stream(text(tooltipKey).split("\n")).<Component>map(Component::literal).toList(); }
     }
 
     /** The preview card stays while the mouse is near the dialog or the card. */
@@ -368,29 +369,29 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     private String headerTitle() {
-        if (switchTargetNode != null) return ClientDialog.text("gui.gtcalcboard.switch_recipe.title", switchTargetNode.name);
+        if (switchTargetNode != null) return text("gui.gtcalcboard.switch_recipe.title", switchTargetNode.name);
         ContextualWireTarget target = contextualWireTarget;
-        if (target == null) return ClientDialog.text("gui.gtcalcboard.hotkey_hud.add");
+        if (target == null) return text("gui.gtcalcboard.hotkey_hud.add");
         String stackName = target.sourceStack() != null ? target.sourceStack().getDisplayName() : "Item";
-        return ClientDialog.text(target.sourceSide() == Side.INPUT ? "gui.gtcalcboard.search.producers_for" : "gui.gtcalcboard.search.consumers_for", stackName);
+        return text(target.sourceSide() == Side.INPUT ? "gui.gtcalcboard.search.producers_for" : "gui.gtcalcboard.search.consumers_for", stackName);
     }
 
     /** No results: the loading bar while recipes are still being read, else "no matching recipes". */
     private static void renderEmptyList(ClientDialog.Kit k, Layout l) {
         int centerX = l.listX() + l.listW() / 2, centerY = l.listY() + l.listH() / 2;
         if (ClientSearch.Cache.getCachedRecipeCount() > 0 && ClientSearch.Cache.GLOBAL_CACHED == Toggle.ON) {
-            k.textCenter(ClientDialog.text("gui.gtcalcboard.no_matching_recipes"), centerX, centerY - 4, Theme.MUTED);
+            k.textCenter(text("gui.gtcalcboard.no_matching_recipes"), centerX, centerY - 4, Theme.MUTED);
             return;
         }
         var progress = ClientSearch.Cache.CACHING_PROGRESS;
         String dots = ".".repeat((int) ((System.currentTimeMillis() / 400L) % 4));
-        k.textCenter(ClientDialog.text("gui.gtcalcboard.loading_recipes_phase", progress.phase().number(), ClientSearch.Cache.LoadPhase.values().length, ClientDialog.text(progress.phase().key())) + dots, centerX, centerY - 20, Theme.SELECTED);
+        k.textCenter(text("gui.gtcalcboard.loading_recipes_phase", progress.phase().number(), ClientSearch.Cache.LoadPhase.values().length, text(progress.phase().key())) + dots, centerX, centerY - 20, Theme.SELECTED);
         int barW = Math.min(220, l.listW() - 40), barX = centerX - barW / 2, barY = centerY - 4;
         k.box(barX, barY, barW, 6, Theme.PANEL, Theme.CARD_LINE);
         float fillRatio = Math.max(0.15f, (float) progress.phase().number() / ClientSearch.Cache.LoadPhase.values().length);
         k.g.fill(barX + 1, barY + 1, barX + (int) (barW * fillRatio) - 1, barY + 5, Theme.SELECTED);
-        if (progress.detail() != null && !progress.detail().isEmpty()) k.textCenter(progress.detail(), centerX, centerY + 8, Theme.MUTED);
-        k.textCenter(ClientDialog.text("gui.gtcalcboard.loading_recipe_phase_hint"), centerX, centerY + 20, Theme.FAINT);
+        if (!blank(progress.detail())) k.textCenter(progress.detail(), centerX, centerY + 8, Theme.MUTED);
+        k.textCenter(text("gui.gtcalcboard.loading_recipe_phase_hint"), centerX, centerY + 20, Theme.FAINT);
     }
 
     /** A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. */
@@ -418,8 +419,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (selectedTab == null && !cat.isEmpty()) second.add(cat);
         String info = rowInfo(sr);
         if (!info.isEmpty()) second.add(info);
-        if (matchedName != null && !matchedName.isEmpty() && !matchedName.equalsIgnoreCase(name)) second.add(matchedName);
-        String line1 = (sr.isSupported() == Toggle.ON ? "" : "[" + ClientDialog.text("gui.gtcalcboard.search.badge.unsupported") + "] ") + name;
+        if (!blank(matchedName) && !matchedName.equalsIgnoreCase(name)) second.add(matchedName);
+        String line1 = (sr.isSupported() == Toggle.ON ? "" : "[" + text("gui.gtcalcboard.search.badge.unsupported") + "] ") + name;
         int starX = x + w - 20, starY = y + 7;
         int textX = x - 1 + Math.max(58, iconW + 4), maxTextW = starX - 4 - textX;
         if (maxTextW > 20) {
@@ -438,7 +439,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         int rowX = l.listX(), rowW = l.listW(), y = l.tabY();
         List<String> ids = new ArrayList<>(), names = new ArrayList<>(), counts = new ArrayList<>();
         ids.add(null);
-        names.add(ClientDialog.text("gui.gtcalcboard.search.tab_all"));
+        names.add(text("gui.gtcalcboard.search.tab_all"));
         counts.add(String.valueOf(tabs.stream().mapToInt(ClientSearch.Query.Tab::count).sum()));
         for (ClientSearch.Query.Tab t : tabs) {
             ids.add(t.categoryId());
@@ -500,13 +501,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 double matched = forward ? CoreSolverBalance.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx(), node, idx) : CoreSolverBalance.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx());
                 newMachineCount = matched;
                 node.setMachineCount(matched);
-                ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("⚡ ").withStyle(s -> s.withColor(Theme.POWER))).append(Component.translatable("message.gtcalcboard.shift_connect_matched", node.name, String.format(Locale.ROOT, "%.0f", matched))));
-                ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("⚡ ").withStyle(s -> s.withColor(Theme.POWER))).append(Component.translatable("message.gtcalcboard.shift_connect_matched", node.name, fmt("%.0f", matched))));
+                playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             } else {
                 CoreModelNode from = forward ? sourceNode : node;
                 CoreModelNode to = forward ? node : sourceNode;
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("✔ ").withStyle(s -> s.withColor(Theme.POWER))).append(Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.name, to.name)));
-                ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+                playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
             parent.recordCommand(new CoreHistory.ConnectWire(newEdge, target.shiftBalance() == Toggle.ON ? node.id : null, oldMachineCount, newMachineCount));
             ClientTutorial.INSTANCE.onWireConnected(target.shiftBalance());

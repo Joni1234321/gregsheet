@@ -12,9 +12,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CompatGregtechHardware {
     private CompatGregtechHardware() {}
 
@@ -55,7 +53,7 @@ public final class CompatGregtechHardware {
         private static CoilStats getCoilStats(Block block) {
             CoilStats stats = extractStatsFromBlockObject(block);
             if (stats != null) return stats;
-            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
+            ResourceLocation id = keyOf(block);
             return id != null ? getCoilStats(id.toString()) : null;
         }
 
@@ -74,12 +72,12 @@ public final class CompatGregtechHardware {
         private static CoilStats computeCoilStatsFromRegistry(String key) {
             ResourceLocation id = id(key.contains(":") ? key : "gtceu:" + key);
             if (id == null) return null;
-            Block block = ForgeRegistries.BLOCKS.getValue(id);
+            Block block = block(id);
             if (block != null && block != Blocks.AIR) {
                 CoilStats stats = extractStatsFromBlockObject(block);
                 if (stats != null) return stats;
             }
-            return ForgeRegistries.ITEMS.getValue(id) instanceof BlockItem bi ? extractStatsFromBlockObject(bi.getBlock()) : null;
+            return item(id) instanceof BlockItem bi ? extractStatsFromBlockObject(bi.getBlock()) : null;
         }
 
         /** Reads a GTCEu ICoilType (temperature, tier, level and energy discount). */
@@ -136,8 +134,8 @@ public final class CompatGregtechHardware {
         }
 
         private static String formatCoilDescription(CoilStats stats) {
-            String desc = String.format(Locale.ROOT, "Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature(), stats.smelterParallel(), stats.pyrolyseSpeedPercent(), stats.crackingEnergyPercent());
-            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) { desc += String.format(Locale.ROOT, "\nChemical Reactor: %d%% Spd, %d%% Energy", stats.chemicalSpeedPercent(), stats.chemicalEnergyPercent()); }
+            String desc = fmt("Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature(), stats.smelterParallel(), stats.pyrolyseSpeedPercent(), stats.crackingEnergyPercent());
+            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) { desc += fmt("\nChemical Reactor: %d%% Spd, %d%% Energy", stats.chemicalSpeedPercent(), stats.chemicalEnergyPercent()); }
             return desc;
         }
 
@@ -145,7 +143,7 @@ public final class CompatGregtechHardware {
             if (ForgeRegistries.BLOCKS == null) return;
             for (var entry : ForgeRegistries.BLOCKS.getEntries()) {
                 ResourceLocation id = entry.getKey().location();
-                if (!id.getPath().toLowerCase(Locale.ROOT).contains("coil")) continue;
+                if (!lower(id.getPath()).contains("coil")) continue;
                 Block block = entry.getValue();
                 CoilStats stats = extractStatsFromBlockObject(block);
                 if (stats == null) continue;
@@ -202,7 +200,7 @@ public final class CompatGregtechHardware {
                 if (name.contains(":")) name = name.substring(name.indexOf(':') + 1);
             }
             name = name.replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "").replace(" Block", "").trim();
-            name = switch (name.toLowerCase(Locale.ROOT)) {
+            name = switch (lower(name)) {
                 case "cupronickel" -> "Cupro";
                 case "kanthal" -> "Kanth";
                 case "nichrome" -> "Nich";
@@ -213,7 +211,7 @@ public final class CompatGregtechHardware {
                 case "tritanium" -> "Trit";
                 default -> name;
             };
-            return name + " " + String.format(Locale.ROOT, "%.1fk", temp / 1000.0);
+            return name + " " + fmt("%.1fk", temp / 1000.0);
         }
 
         private static CoreCatalogAddon getInstalledCoil(CoreModelNode node) {
@@ -333,12 +331,12 @@ public final class CompatGregtechHardware {
         private static CoilMachineKind classifyModifierObject(Object modifier) {
             String modId = CompatGregtechReflection.getRecipeModifierName(modifier);
             if (modId != null && !modId.isBlank()) {
-                CoilMachineKind directKind = matchModifierDescriptor(modId.toLowerCase(Locale.ROOT));
+                CoilMachineKind directKind = matchModifierDescriptor(lower(modId));
                 if (directKind != null) return directKind;
             }
             StringBuilder sb = new StringBuilder();
             collectDescriptor(modifier, sb, 0);
-            return matchModifierDescriptor(sb.toString().toLowerCase(Locale.ROOT));
+            return matchModifierDescriptor(lower(sb.toString()));
         }
 
         private static void collectDescriptor(Object obj, StringBuilder sb, int depth) {
@@ -383,7 +381,7 @@ public final class CompatGregtechHardware {
 
         private static CoilMachineKind classifyByMachineClass(Class<?> machineClass) {
             if (!CompatGregtechReflection.isCoilWorkableClass(machineClass)) return CoilMachineKind.GENERIC;
-            String name = machineClass.getSimpleName().toLowerCase(Locale.ROOT);
+            String name = lower(machineClass.getSimpleName());
             if (has(name, "blastfurnace", "ebf")) return CoilMachineKind.BLAST_FURNACE;
             if (name.contains("pyrolyse")) return CoilMachineKind.PYROLYSE_OVEN;
             if (has(name, "cracking", "cracker")) return CoilMachineKind.CRACKING_UNIT;
@@ -400,7 +398,7 @@ public final class CompatGregtechHardware {
             int basePar = 1;
             try {
                 for (Field f : machineClass.getDeclaredFields()) {
-                    String fName = f.getName().toLowerCase(Locale.ROOT);
+                    String fName = lower(f.getName());
                     f.setAccessible(true);
                     if (has(fName, "durationmultiplier", "speedmultiplier")) durationMult = f.getDouble(null);
                     else if (has(fName, "energymultiplier", "eutmultiplier")) energyMult = f.getDouble(null);
@@ -513,7 +511,7 @@ public final class CompatGregtechHardware {
             }
             // Fields are matched by part of their name, so they are listed by hand.
             for (Field f : obj.getClass().getFields()) {
-                String name = f.getName().toLowerCase(Locale.ROOT);
+                String name = lower(f.getName());
                 boolean direct = name.equals("reflectortier") || name.equals("tier") || name.equals("fusionreflectortier");
                 boolean nested = depth < 2 && has(name, "reflector", "type");
                 if (!direct && !nested) continue;
@@ -539,7 +537,7 @@ public final class CompatGregtechHardware {
             int tier = getReflectorTier(stack);
             if (tier <= 0) return null;
             String name = stack.getHoverName().getString();
-            String desc = Component.translatable("gui.gtcalcboard.addon.reflector_desc", tier).getString();
+            String desc = text("gui.gtcalcboard.addon.reflector_desc", tier);
             CompatGregtechAddons.Reflector addon = new CompatGregtechAddons.Reflector(id.toString(), name.isEmpty() ? id.toString() : name, desc, id, tier);
             addon.setItemStackSample(stack);
             addon.discoverySource = "GTCEu / Star Technology Reflector Item [" + id + "]";
@@ -551,7 +549,7 @@ public final class CompatGregtechHardware {
             var discoveredTiers = new HashSet<Integer>();
             if (ForgeRegistries.ITEMS != null) {
                 for (Item item : ForgeRegistries.ITEMS) {
-                    ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
+                    ResourceLocation id = keyOf(item);
                     CompatGregtechAddons.Reflector addon = id != null ? parseReflectorItem(new ItemStack(item), id) : null;
                     if (addon != null && !CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) {
                         collector.add(addon);
@@ -567,8 +565,8 @@ public final class CompatGregtechHardware {
         }
 
         private static CompatGregtechAddons.Reflector standardReflector(int tier, String source) {
-            String name = Component.translatable("gui.gtcalcboard.addon.reflector_tier_name", tier).getString();
-            String desc = Component.translatable("gui.gtcalcboard.addon.reflector_desc", tier).getString();
+            String name = text("gui.gtcalcboard.addon.reflector_tier_name", tier);
+            String desc = text("gui.gtcalcboard.addon.reflector_desc", tier);
             CompatGregtechAddons.Reflector addon = new CompatGregtechAddons.Reflector(SYNTHETIC_PREFIX + tier, name, desc, id("gtceu:fusion_reflector_t" + tier), tier);
             addon.discoverySource = source;
             return addon;
@@ -637,10 +635,10 @@ public final class CompatGregtechHardware {
                     ParallelStats s = def != null ? extractStatsFromMachineDef(def) : null;
                     if (s != null) return s;
                 }
-                ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
+                ResourceLocation id = keyOf(block);
                 return id != null ? getParallelStats(id.toString()) : null;
             }
-            ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            ResourceLocation id = keyOf(stack.getItem());
             return id != null ? getParallelStats(id.toString()) : null;
         }
 
@@ -684,7 +682,7 @@ public final class CompatGregtechHardware {
         private static Object scanFields(Object machine, Set<String> names, Predicate<Object> accept) {
             for (Class<?> curr = machine.getClass(); curr != null && curr != Object.class; curr = curr.getSuperclass()) {
                 for (Field f : curr.getDeclaredFields()) {
-                    if (!names.contains(f.getName().toLowerCase(Locale.ROOT))) continue;
+                    if (!names.contains(lower(f.getName()))) continue;
                     try {
                         f.setAccessible(true);
                         Object v = f.get(machine);
@@ -711,12 +709,12 @@ public final class CompatGregtechHardware {
 
         private static boolean processParallelMachineDefinition(Object machineDef, List<CoreCatalogAddon> collector) {
             ResourceLocation id = CompatGregtechReflection.getMachineId(machineDef);
-            if (id == null || !id.getPath().toLowerCase(Locale.ROOT).contains("parallel")) return false;
+            if (id == null || !lower(id.getPath()).contains("parallel")) return false;
             ParallelStats stats = extractStatsFromMachineDef(machineDef);
             if (stats == null) stats = getParallelStats(id.toString());
             if (stats == null || stats.maxParallel() <= 1) return false;
             ItemStack stack = getItemStackForDef(machineDef, id);
-            String name = stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : CompatGregtechHatches.formatDisplayName(id);
+            String name = !blank(stack) ? stack.getHoverName().getString() : CompatGregtechHatches.formatDisplayName(id);
             CompatGregtechAddons.ParallelHatch addon = parallelAddon(id, name, stats, stack, "GTCEu Machine Registry [" + id + "]");
             if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
             return true;
@@ -727,7 +725,7 @@ public final class CompatGregtechHardware {
             String[] tiers = {"EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UXV", "OpV", "MAX"};
             int[] parallels = {4, CoreUtil.ModCompat.isStarTLoaded() ? 8 : 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576, 4194304};
             for (int i = 0; i < tiers.length; i++) {
-                ResourceLocation id = id("gtceu:" + tiers[i].toLowerCase(Locale.ROOT) + "_parallel_hatch");
+                ResourceLocation id = id("gtceu:" + lower(tiers[i]) + "_parallel_hatch");
                 String desc = Component.translatable("gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(parallels[i])).getString();
                 CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), tiers[i] + " Parallel Control Hatch", desc, id, parallels[i], Toggle.OFF);
                 if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
@@ -737,7 +735,7 @@ public final class CompatGregtechHardware {
         private static ItemStack getItemStackForDef(Object machineDef, ResourceLocation id) {
             if (Reflect.call(machineDef, "asItem") instanceof Item item) return new ItemStack(item);
             if (ForgeRegistries.ITEMS != null) {
-                Item item = ForgeRegistries.ITEMS.getValue(id);
+                Item item = item(id);
                 if (item != null && item != net.minecraft.world.item.Items.AIR) return new ItemStack(item);
             }
             return null;

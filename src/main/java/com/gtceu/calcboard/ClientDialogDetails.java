@@ -1,12 +1,10 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
-import com.gtceu.calcboard.CoreModelTypes.Side;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.field;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.panelHeader;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.statRow;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.tierGrid;
-import static com.gtceu.calcboard.ClientDialogDetails.Sections.tr;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.wideButton;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -15,10 +13,10 @@ import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import java.util.function.*;
 import net.minecraft.world.item.*;
-import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
+import static com.gtceu.calcboard.ClientDialog.tr;
 public final class ClientDialogDetails {
     private static final int PW = ClientGuiWidgets.DetailsPanel.PANEL_WIDTH;
     private static final int CONTENT_W = PW - 16;
@@ -75,7 +73,7 @@ public final class ClientDialogDetails {
             int y = py + 28;
             boolean isFluid = boundStack != null && boundStack.isFluid();
             var mode = node.getSupplyMode();
-            String supply = ClientDialog.text(mode.translationKey);
+            String supply = text(mode.translationKey);
             int supplyCol = switch (mode) {
                 case INFINITE -> Theme.INPUT;
                 case FIXED_RATE -> {
@@ -169,7 +167,7 @@ public final class ClientDialogDetails {
             });
             if (hovered >= 0) {
                 CoreModelTypes.Voltage tier = tiers.get(hovered);
-                tooltip = tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : Component.literal(String.format(Locale.ROOT, "%s (%,d EU/t)", tier.name, tier.voltage));
+                tooltip = tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : Component.literal(fmt("%s (%,d EU/t)", tier.name, tier.voltage));
             }
             y += 80;
             String autoHatch = k.font.plainSubstrByWidth(tr("page_settings.autohatch_toggle"), CONTENT_W - 24);
@@ -189,7 +187,6 @@ public final class ClientDialogDetails {
     public static final class Sections {
         private Sections() {}
         // ---- Drawing helpers shared by the sections and ClientDialogDetails ----
-        static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
 
         /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */
         static void tierChip(GuiGraphics g, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, int h, Toggle cur, Toggle hov, Toggle locked) {
@@ -364,9 +361,9 @@ public final class ClientDialogDetails {
             // ---- The parts ----
             private Item iconItem() {
                 if (node.getMachineIcon() == null) return null;
-                Item item = ForgeRegistries.ITEMS.getValue(node.getMachineIcon());
+                Item item = item(node.getMachineIcon());
                 if (item == null || item == Items.AIR) {
-                    var block = ForgeRegistries.BLOCKS.getValue(node.getMachineIcon());
+                    var block = block(node.getMachineIcon());
                     if (block != null && block.asItem() != Items.AIR) item = block.asItem();
                 }
                 return item != null && item != Items.AIR ? item : null;
@@ -478,7 +475,7 @@ public final class ClientDialogDetails {
                 if (hatch != null) {
                     long capacity = CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node);
                     long count = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.EnergyHatch).count();
-                    banner = String.format(Locale.ROOT, "%s%s %dA (%,d EU/t)", count > 1 ? count + "x " : "", hatch.tier.name, hatch.amperage, capacity);
+                    banner = fmt("%s%s %dA (%,d EU/t)", count > 1 ? count + "x " : "", hatch.tier.name, hatch.amperage, capacity);
                 }
                 int color = hatch != null ? Theme.POWER : Theme.PROBLEM;
                 k.box(x, y + 12, w, 20, Theme.CARD, color);
@@ -494,7 +491,7 @@ public final class ClientDialogDetails {
                 });
                 if (i < 0) return null;
                 CoreModelTypes.Voltage t = tiers.get(i);
-                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name, 2, String.format(Locale.ROOT, "%,d", t.voltage * 2L));
+                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name, 2, fmt("%,d", t.voltage * 2L));
             }
 
             private static CompatGregtechAddons.EnergyHatch primaryEnergyHatch(CoreModelNode node) {
@@ -530,7 +527,7 @@ public final class ClientDialogDetails {
                 }
                 field(k, x, y + 34, w, 18, null);
                 double ratePerTick = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), curMode) : (node.getBaseEUt() > 0 ? node.getBaseEUt() : 4.0) * 2.0;
-                String flowText = tr("inspector.steam_flow", String.format(Locale.ROOT, "%.1f", ratePerTick), String.format(Locale.ROOT, "%,.0f", ratePerTick * TICKS_PER_SECOND));
+                String flowText = tr("inspector.steam_flow", fmt("%.1f", ratePerTick), fmt("%,.0f", ratePerTick * TICKS_PER_SECOND));
                 k.g.drawCenteredString(k.font, flowText, x + w / 2, y + 39, Theme.TEXT);
                 return null;
             }
@@ -592,9 +589,9 @@ public final class ClientDialogDetails {
                 // Clicking the temperature resets it to the minimum the recipe needs.
                 boolean hov = k.hit(x + 19, rowY, 68, 14, edit(() -> CompatStarTech.HellForge.setOperatingTemperature(node, CompatStarTech.HellForge.getFluidForTemperature(CompatStarTech.HellForge.getRequiredTemperature(node)).maxTempMK)));
                 k.box(x + 19, rowY, 68, 14, hov ? Theme.CARD_LINE : Theme.CARD, deficit ? Theme.PROBLEM : hov ? Theme.HOVER_LINE : Theme.CARD_LINE);
-                k.g.drawCenteredString(k.font, String.format(Locale.ROOT, "%,d MK", curTemp), x + 53, rowY + 3, deficit ? Theme.PROBLEM : Theme.TEXT);
+                k.g.drawCenteredString(k.font, fmt("%,d MK", curTemp), x + 53, rowY + 3, deficit ? Theme.PROBLEM : Theme.TEXT);
                 k.button("+", x + 90, rowY, 16, 14, edit(() -> CompatStarTech.HellForge.cycleTemperature(node, 1)));
-                if (deficit) k.text(String.format(Locale.ROOT, "⚠ <%,d", reqTemp), x + 110, rowY + 3, Theme.PROBLEM);
+                if (deficit) k.text(fmt("⚠ <%,d", reqTemp), x + 110, rowY + 3, Theme.PROBLEM);
                 else k.text(CompatStarTech.HellForge.computeInfernalParallel(node) + "x", x + 110, rowY + 3, Theme.POWER);
                 k.text(k.font.plainSubstrByWidth(fluid.getDisplayName(), w), x, y + 30, Theme.MUTED);
                 return null;
@@ -627,7 +624,7 @@ public final class ClientDialogDetails {
                 var group = graph.sharedGroup(node);
                 double busy = graph.sharedBusy(group);
                 k.text(tr("inspector.shared", group.size()), x, y, Theme.TEXT);
-                k.text(tr("inspector.shared_busy", CoreModelGraph.machinesToBuild(busy), String.format(Locale.ROOT, "%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)), x, y + 11, Theme.MUTED);
+                k.text(tr("inspector.shared_busy", CoreModelGraph.machinesToBuild(busy), fmt("%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)), x, y + 11, Theme.MUTED);
                 k.button(tr("menu.unshare"), x, y + 24, w, 16, () -> screen.actionHandler.unshare(List.of(node)));
                 return null;
             }
@@ -640,7 +637,7 @@ public final class ClientDialogDetails {
                 statRow(k, x, y + 6, w, tr("inspector.single_power"), formatPower(power), powerColor(power));
                 double totalPower = sign * Math.abs(node.role.getTotalPower());
                 statRow(k, x, y + 20, w, tr("inspector.total_power"), formatPower(totalPower), powerColor(totalPower));
-                statRow(k, x, y + 34, w, tr("inspector.duration"), String.format(Locale.ROOT, "%.2f s", node.role.getEffectiveDurationSeconds()), Theme.TEXT);
+                statRow(k, x, y + 34, w, tr("inspector.duration"), fmt("%.2f s", node.role.getEffectiveDurationSeconds()), Theme.TEXT);
                 return null;
             }
 
@@ -654,7 +651,7 @@ public final class ClientDialogDetails {
                     case ELECTRIC_FE -> "FE/t";
                     default -> "EU/t";
                 };
-                return String.format(Locale.ROOT, power > 0 ? "+%,.0f %s" : "%,.0f %s", power, unit);
+                return fmt(power > 0 ? "+%,.0f %s" : "%,.0f %s", power, unit);
             }
         }
     }

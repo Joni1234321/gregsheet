@@ -7,6 +7,7 @@ import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+import static com.gtceu.calcboard.CoreUtil.*;
 /**
  * Recipe preview card shown when hovering a search result: EMI's own recipe layout when EMI is present,
  * otherwise a simple card. EMI classes are only touched inside {@link EmiPreviewRendererImpl}, so the game
@@ -55,7 +56,7 @@ public class ClientSearchPreview {
         else if (leftSpace >= cardW) { cardX = dialogX - cardW - 6; }
         else if (rightSpace >= leftSpace) { cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6); }
         else { cardX = Math.max(4, dialogX - cardW - 6); }
-        int cardY = Math.max(4, Math.min(hoveredRowY - 10, screenH - cardH - 4));
+        int cardY = clamp(screenH - cardH - 4, 4, hoveredRowY - 10);
         return new int[]{cardX, cardY, cardW, cardH};
     }
 
@@ -125,8 +126,8 @@ public class ClientSearchPreview {
         int warnY = bottom - 24;
         graphics.fill(cardX + 2, warnY, cardX + cardW - 2, bottom - 2, Theme.CARD);
         graphics.renderOutline(cardX + 2, warnY, cardW - 4, 22, Theme.SELECTED);
-        String wTitle = "⚠ " + Component.translatable("gui.gtcalcboard.search.preview.unsupported_title").getString();
-        String wDesc = Component.translatable("gui.gtcalcboard.search.preview.unsupported_desc").getString();
+        String wTitle = "⚠ " + text("gui.gtcalcboard.search.preview.unsupported_title");
+        String wDesc = text("gui.gtcalcboard.search.preview.unsupported_desc");
         graphics.drawString(font, font.plainSubstrByWidth(wTitle, cardW - 12), cardX + 6, warnY + 3, Theme.SELECTED, false);
         graphics.drawString(font, font.plainSubstrByWidth(wDesc, cardW - 12), cardX + 6, warnY + 12, Theme.MUTED, false);
     }
@@ -137,8 +138,8 @@ public class ClientSearchPreview {
     }
 
     private static String amount(CoreModelRecipe.Stack stack, Toggle withChance) {
-        String text = String.format(Locale.ROOT, stack.isFluid() ? "%.0f mB" : "%.0f", stack.amount);
-        if (withChance == Toggle.ON && stack.chance < 0.999) text += String.format(Locale.ROOT, " (%.0f%%)", stack.chance * 100.0);
+        String text = fmt(stack.isFluid() ? "%.0f mB" : "%.0f", stack.amount);
+        if (withChance == Toggle.ON && stack.chance < 0.999) text += fmt(" (%.0f%%)", stack.chance * 100.0);
         return text;
     }
 
@@ -150,7 +151,7 @@ public class ClientSearchPreview {
         if (!twoColumns(rn)) {
             boolean outputs = ins.isEmpty();
             List<CoreModelRecipe.Stack> list = outputs ? outs : ins;
-            String side = Component.translatable(outputs ? "gui.gtcalcboard.output" : "gui.gtcalcboard.input").getString();
+            String side = text(outputs ? "gui.gtcalcboard.output" : "gui.gtcalcboard.input");
             for (int i = 0; i < list.size(); i++) {
                 String text = amount(list.get(i), outputs ? Toggle.ON : Toggle.OFF) + "  " + side;
                 slots.add(new Slot(list.get(i), cardX + 10, contentY + i * 18, text, cardX + 30, cardW - 36, outputs ? Theme.OUTPUT : Theme.INPUT));
@@ -186,7 +187,7 @@ public class ClientSearchPreview {
         int footerY = cardY + cardH - 16 - (sr.isSupported() == Toggle.ON ? 0 : 24);
         graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, Theme.LINE);
         String energy = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.getInstance().getPowerDisplayMode()));
-        String stats = String.format(Locale.ROOT, "%.2f s", rn.getBaseDurationTicks() / TICKS_PER_SECOND) + (energy.isEmpty() ? "" : " · " + energy);
+        String stats = fmt("%.2f s", rn.getBaseDurationTicks() / TICKS_PER_SECOND) + (energy.isEmpty() ? "" : " · " + energy);
         graphics.drawString(font, font.plainSubstrByWidth(stats, cardW - 8), cardX + 6, footerY + 2, Theme.MUTED, false);
         if (sr.isSupported() == Toggle.OFF) drawUnsupportedWarning(graphics, font, b);
         graphics.pose().popPose();
@@ -197,11 +198,11 @@ public class ClientSearchPreview {
         if (stack.id == null) return;
         Minecraft mc = Minecraft.getInstance();
         var lines = new ArrayList<Component>();
-        String amountLabel = Component.translatable("gui.gtcalcboard.amount").getString();
+        String amountLabel = text("gui.gtcalcboard.amount");
         if (stack.isFluid()) {
             var fluid = net.minecraftforge.registries.ForgeRegistries.FLUIDS.getValue(stack.id);
             lines.add(fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY ? new net.minecraftforge.fluids.FluidStack(fluid, 1000).getDisplayName() : Component.literal(stack.getDisplayName()));
-            lines.add(muted(String.format(Locale.ROOT, "%s %.0f mB", amountLabel, stack.amount)));
+            lines.add(muted(fmt("%s %.0f mB", amountLabel, stack.amount)));
         } else {
             var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(stack.id);
             if (item != null && item != net.minecraft.world.item.Items.AIR) {
@@ -209,9 +210,9 @@ public class ClientSearchPreview {
                 lines.addAll(new net.minecraft.world.item.ItemStack(item).getTooltipLines(mc.player, flag));
             }
             else { lines.add(Component.literal(stack.getDisplayName())); }
-            if (stack.amount > 0) { lines.add(muted(String.format(Locale.ROOT, "%s %.0f", amountLabel, stack.amount))); }
+            if (stack.amount > 0) { lines.add(muted(fmt("%s %.0f", amountLabel, stack.amount))); }
         }
-        if (stack.chance < 0.999) { lines.add(muted(Component.translatable("gui.gtcalcboard.chance", String.format(Locale.ROOT, "%.1f", stack.chance * 100.0)).getString())); }
+        if (stack.chance < 0.999) { lines.add(muted(Component.translatable("gui.gtcalcboard.chance", fmt("%.1f", stack.chance * 100.0)).getString())); }
         if (mc.options.advancedItemTooltips && stack.isFluid()) { lines.add(Component.literal(stack.id.toString()).withStyle(s -> s.withColor(Theme.FAINT))); }
         lines.add(Component.translatable("gui.gtcalcboard.tooltip.recipes_uses").withStyle(s -> s.withColor(Theme.FAINT)));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, screenW, screenH);
@@ -258,7 +259,7 @@ public class ClientSearchPreview {
             int cardX = anchorX + 16;
             if (cardX + cardW > screenW - 4) cardX = anchorX - cardW - 6;
             if (cardX < 4) cardX = 4;
-            int cardY = Math.max(4, Math.min(anchorY - 10, screenH - cardH - 4));
+            int cardY = clamp(screenH - cardH - 4, 4, anchorY - 10);
             return new int[]{cardX, cardY, cardW, cardH};
         }
 
@@ -281,7 +282,7 @@ public class ClientSearchPreview {
             String catName = cat != null && cat.getName() != null ? cat.getName().getString() : "";
             String name = "Recipe";
             var stacks = recipe.getOutputs().isEmpty() ? null : recipe.getOutputs().get(0).getEmiStacks();
-            if (stacks != null && !stacks.isEmpty()) { name = stacks.get(0).getName().getString(); }
+            if (!blank(stacks)) { name = stacks.get(0).getName().getString(); }
             else if (recipe.getId() != null) {
                 name = recipe.getId().getPath();
                 if (name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);

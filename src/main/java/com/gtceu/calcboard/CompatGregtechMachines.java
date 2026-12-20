@@ -15,13 +15,10 @@ import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CompatGregtechMachines {
     private CompatGregtechMachines() {}
     private static boolean isSteamMode(CoreModelNode node) { return node.getSteamMode().isSteam(); }
-    private static void addUnique(List<ResourceLocation> list, ResourceLocation id) { if (id != null && !list.contains(id)) list.add(id); }
 
     /** Checks GregTech limits: reflector tier, turbine deficit, hatch slots, fusion tier. */
     public static final class Validator {
@@ -215,7 +212,7 @@ public final class CompatGregtechMachines {
             return null;
         }
 
-        private static String lowerPath(ResourceLocation id) { return id.getPath().toLowerCase(Locale.ROOT); }
+        private static String lowerPath(ResourceLocation id) { return lower(id.getPath()); }
         private static boolean isBaseMultiblockWithoutUpgradeTraits(ResourceLocation ws) { return CoreCatalogMultiblocks.isMultiblock(ws) && !CoreCatalogMultiblocks.supportsThroughputBoosting(ws) && !CoreCatalogMultiblocks.supportsBulkProcessing(ws) && !CoreCatalogMultiblocks.isThreadingMultiblock(ws); }
 
         private static boolean isUpgradeVariantPrefix(String path) {
@@ -243,7 +240,7 @@ public final class CompatGregtechMachines {
     public static final class Muffler {
         private Muffler() {}
         private static final Map<ResourceLocation, Boolean> MUFFLER_SUPPORT_CACHE = new ConcurrentHashMap<>();
-        private static final Set<String> MUFFLER_ADDON_IDS = Arrays.stream(Voltage.values()).map(tier -> "gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_muffler_hatch").collect(Collectors.toCollection(() -> new HashSet<>(Set.of("gtceu:muffler_hatch"))));
+        private static final Set<String> MUFFLER_ADDON_IDS = Arrays.stream(Voltage.values()).map(tier -> "gtceu:" + lower(tier.name()) + "_muffler_hatch").collect(Collectors.toCollection(() -> new HashSet<>(Set.of("gtceu:muffler_hatch"))));
         public static boolean isMufflerAddon(CoreCatalogAddon addon) { return MUFFLER_ADDON_IDS.contains(addon.id) || (addon.itemIcon != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, addon.itemIcon)); }
         private static boolean supportsMuffler(CoreCatalogParts.StructureDef def, ResourceLocation mbId) { return MUFFLER_SUPPORT_CACHE.computeIfAbsent(mbId, k -> def.supportsAbility("MUFFLER") || def.parts().stream().anyMatch(p -> p != null && p.itemId() != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, p.itemId()))); }
 
@@ -312,7 +309,7 @@ public final class CompatGregtechMachines {
             if (isSteam) return CompatGregtech.Archetype.STEAM_MACHINE;
             if (isMb == Toggle.ON) {
                 if (CompatGregtechReflection.isCoilWorkableClass(mCls) || abilities.contains("HEATING_COILS") || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC || CoreCatalogMultiblocks.isCoilMultiblock(id)) { return CompatGregtech.Archetype.COIL_HEATED; }
-                String path = id.getPath().toLowerCase(Locale.ROOT);
+                String path = lower(id.getPath());
                 if (abilities.contains("REFLECTOR") || path.endsWith("fusion_reactor") || path.contains("auxiliary_fusion")) { return CompatGregtech.Archetype.FUSION_REACTOR; }
                 if (abilities.contains("THREADING") || abilities.contains("HELIX") || CoreCatalogMultiblocks.isThreadingMultiblock(id)) { return CompatGregtech.Archetype.THREADED_SYNTHESIS; }
             }
@@ -434,7 +431,7 @@ public final class CompatGregtechMachines {
             }
             // Vanilla cooking recipes run as a GregTech LV electric machine or as a plain unpowered furnace.
             if (node.getRecipeCategoryId() != null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(node.getRecipeCategoryId())) {
-                String newNs = newIcon.getNamespace().toLowerCase(Locale.ROOT);
+                String newNs = lower(newIcon.getNamespace());
                 if (newNs.equals("gtceu") || newNs.contains("start")) {
                     node.setBaseEUt(4.0);
                     node.setRecipeTier(Voltage.LV);
@@ -542,15 +539,15 @@ public final class CompatGregtechMachines {
                 Voltage tier = CompatGregtechReflection.getMachineTier(def);
                 if (tier != null) return tier;
             }
-            String path = icon.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(icon.getPath());
             if (has(path, "auxiliary", "aux_booster", "aux_fusion")) {
                 if (has(path, "mk3", "mk_3", "iii", "aux3", "aux_3", "opv")) return Voltage.OpV;
                 if (has(path, "mk2", "mk_2", "ii", "aux2", "aux_2", "uiv")) return Voltage.UIV;
                 return Voltage.UHV;
             }
             for (Voltage tier : TIERS_LONGEST_NAME_FIRST) {
-                String nameLower = tier.name().toLowerCase(Locale.ROOT);
-                if (path.startsWith(nameLower + "_") || path.contains("_" + nameLower + "_") || path.endsWith("_" + nameLower)) return tier;
+                String nameLower = lower(tier.name());
+                if (hasWord(path, nameLower)) return tier;
             }
             for (var entry : FUSION_TIER_TOKEN_MAP.entrySet()) { if (path.contains(entry.getKey())) return entry.getValue(); }
             return CompatGregtechCombustion.START_MCF.equals(icon) ? Voltage.LuV : null;
@@ -572,7 +569,7 @@ public final class CompatGregtechMachines {
             // Machines named after the recipe category first, then by tier, then by id.
             result.sort((a, b) -> {
                 if (catId != null) {
-                    String catPath = catId.getPath().toLowerCase(Locale.ROOT);
+                    String catPath = lower(catId.getPath());
                     boolean aMatch = a.equals(catId) || a.getPath().endsWith("_" + catPath);
                     boolean bMatch = b.equals(catId) || b.getPath().endsWith("_" + catPath);
                     if (aMatch != bMatch) return aMatch ? -1 : 1;
@@ -618,17 +615,17 @@ public final class CompatGregtechMachines {
                 tierMap.put(tier, deducted);
                 return deducted;
             }
-            String tierName = tier.name().toLowerCase(Locale.ROOT);
+            String tierName = lower(tier.name());
             for (ResourceLocation ws : cap.availableWorkstations()) {
                 if (CoreCatalogMultiblocks.isMultiblock(ws)) continue;
-                String path = ws.getPath().toLowerCase(Locale.ROOT);
+                String path = lower(ws.getPath());
                 if (path.startsWith(tierName + "_") || path.contains("_" + tierName + "_")) return ws;
             }
             // GTCEu names its single-block machines "<tier>_<recipe type>", e.g. gtceu:hv_macerator.
             if ("gtceu".equals(catId.getNamespace()) && tier != Voltage.ULV) {
                 String cPath = catId.getPath();
                 for (Voltage t : Voltage.values()) {
-                    String prefix = t.name().toLowerCase(Locale.ROOT) + "_";
+                    String prefix = lower(t.name()) + "_";
                     if (cPath.startsWith(prefix)) {
                         cPath = cPath.substring(prefix.length());
                         break;
@@ -751,7 +748,7 @@ public final class CompatGregtechMachines {
         }
 
         public static ResourceLocation getRelatedRecipeCategory(ResourceLocation catId) {
-            String path = catId.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(catId.getPath());
             String ns = catId.getNamespace();
             if (path.equals("large_chemical_reactor") || path.equals("extreme_chemical_reactor") || path.equals("incomprehensible_chemical_reactor")) { return id(ns + ":chemical_reactor"); }
             if (path.startsWith("large_")) return id(ns + ":" + path.substring(6));
@@ -760,14 +757,14 @@ public final class CompatGregtechMachines {
 
         public static boolean isSteamDefinition(Object def, ResourceLocation id) {
             if (CoreCatalogMultiblocks.isSteamMultiblock(id) || Reflect.is(Reflect.cls("com.gregtechceu.gtceu.api.machine.SteamMachineDefinition"), def) || Reflect.is(Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.SteamMultiblockMachineDefinition"), def)) { return true; }
-            String path = id.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(id.getPath());
             return path.startsWith("lp_steam_") || path.startsWith("hp_steam_") || path.startsWith("steam_");
         }
 
         private static boolean isHighPressureDefinition(Object def, ResourceLocation id) {
             if (CoreCatalogMultiblocks.isSteamMultiblock(id)) return true;
             if (Reflect.call(def, "isHighPressure") instanceof Boolean b) return b;
-            String path = id.getPath().toLowerCase(Locale.ROOT);
+            String path = lower(id.getPath());
             if (path.startsWith("hp_steam_") || has(path, "_hp_", "high_pressure") || path.startsWith("steam_")) return true;
             return !(path.startsWith("lp_steam_") || has(path, "_lp_", "low_pressure"));
         }
@@ -792,7 +789,7 @@ public final class CompatGregtechMachines {
         }
 
         private static boolean saysPerfectOverclock(String text, String extraMarker) {
-            String lower = text.toLowerCase(Locale.ROOT);
+            String lower = lower(text);
             if (has(lower, "non_perfect", "nonperfect", "not_perfect", "imperfect", "ebf")) { return false; }
             return has(lower, "perfect_overclock", "oc_perfect") || lower.contains(extraMarker);
         }

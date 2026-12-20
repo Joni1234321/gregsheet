@@ -3,16 +3,15 @@ import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.*;
 import net.minecraftforge.common.MinecraftForge;
+import static com.gtceu.calcboard.CoreUtil.clamp;
+import static com.gtceu.calcboard.ClientGui.Safety.*;
 public final class ClientGuiWires {
     private ClientGuiWires() {}
-    private static void playSound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
 
     /** The stack in a slot, or null when the slot does not exist. */
     private static CoreModelRecipe.Stack stackAt(CoreModelNode node, Side side, int idx) {
@@ -301,9 +300,9 @@ public final class ClientGuiWires {
                 targetWidget.invalidateCache();
                 targetWidget.invalidateCache();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount)));
-                ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             }
-            else { ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
+            else { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F); }
             screen.recordCommand(new CoreHistory.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
             screen.markSummaryDirty();
             MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireConnected(graph, newEdge, shiftDown ? Toggle.ON : Toggle.OFF));
@@ -491,7 +490,7 @@ public final class ClientGuiWires {
             screen.rebuildWidgets();
             screen.markSummaryDirty();
             MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, clickedEdge, junction));
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            clickSound();
         }
 
         /** Scrolling over a wire changes its priority (0 to 99). */
@@ -501,13 +500,13 @@ public final class ClientGuiWires {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return true;
             int currentPri = hoveredEdge.priority();
-            int newPri = Math.max(0, Math.min(99, currentPri + (delta > 0 ? 1 : -1)));
+            int newPri = clamp(currentPri + (delta > 0 ? 1 : -1), 0, 99);
             if (newPri != currentPri) {
                 graph.setConnectionPriority(hoveredEdge.fromNodeId(), hoveredEdge.outputIndex(), hoveredEdge.toNodeId(), hoveredEdge.inputIndex(), newPri);
                 screen.markSummaryDirty();
                 screen.wireRenderer.markDirty();
                 ClientTutorial.INSTANCE.onWirePriorityChanged(hoveredEdge, newPri);
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, (float) Math.min(2.0, 1.0 + (newPri * 0.05))));
+                clickSound((float) Math.min(2.0, 1.0 + (newPri * 0.05)));
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.priority_changed", String.valueOf(newPri)));
             }
             return true;

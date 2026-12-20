@@ -10,9 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
 import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
-import static com.gtceu.calcboard.CoreUtil.id;
-import static com.gtceu.calcboard.CoreUtil.or;
-import static com.gtceu.calcboard.CoreUtil.has;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** GregTech CEu Modern: addons, overclocks, parts lists, recipes; most work is in other CompatGregtech* files. */
 public class CompatGregtech implements CoreMods.Adapter {
     static {
@@ -44,7 +42,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         if (node.getRecipeCategoryId() != null && VANILLA_COOKING_RECIPE_TYPES.contains(node.getRecipeCategoryId())) return true;
         for (ResourceLocation id : new ResourceLocation[] {node.getMachineIcon(), node.getRecipeCategoryId()}) {
             if (id == null) continue;
-            String ns = id.getNamespace().toLowerCase(Locale.ROOT);
+            String ns = lower(id.getNamespace());
             if (ns.equals("minecraft") || ns.equals("emi")) return false;
             if (CompatGregtechRecipes.Handler.isGTCategoryNamespace(ns)) return true;
         }
@@ -89,8 +87,8 @@ public class CompatGregtech implements CoreMods.Adapter {
             tooltip.add(Badges.line("§6♨ ", "gui.gtcalcboard.addon.stat.coil_temp", addon.coilTemperature));
             CoreCatalogAddon tailored = addon.forMachine(node);
             if (tailored.parallelMultiplier > 1) { tooltip.add(Badges.line("§b⚡ ", "gui.gtcalcboard.addon.stat.parallel", tailored.parallelMultiplier)); }
-            if (tailored.durationMultiplier != 1.0) { tooltip.add(Badges.line("§a⏳ ", "gui.gtcalcboard.addon.stat.speed_mult", String.format(Locale.ROOT, "%.2fx", 1.0 / tailored.durationMultiplier))); }
-            if (tailored.eutMultiplier != 1.0) { tooltip.add(Badges.line("§e⚡ ", "gui.gtcalcboard.addon.stat.eut_mult", String.format(Locale.ROOT, "%.2fx", tailored.eutMultiplier))); }
+            if (tailored.durationMultiplier != 1.0) { tooltip.add(Badges.line("§a⏳ ", "gui.gtcalcboard.addon.stat.speed_mult", fmt("%.2fx", 1.0 / tailored.durationMultiplier))); }
+            if (tailored.eutMultiplier != 1.0) { tooltip.add(Badges.line("§e⚡ ", "gui.gtcalcboard.addon.stat.eut_mult", fmt("%.2fx", tailored.eutMultiplier))); }
         }
         else if (addon.category == CoreCatalogAddon.Category.REFLECTOR) { tooltip.add(Badges.line("§b✦ ", "gui.gtcalcboard.addon.reflector.tier", addon.reflectorTier)); }
     }
@@ -98,12 +96,12 @@ public class CompatGregtech implements CoreMods.Adapter {
     @Override public List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) {
         var list = new ArrayList<CoreCatalogAddon>();
         if (node.isTurbine() && node.isMultiblock()) {
-            CompatGregtechAddons.Rotor stdRotor = new CompatGregtechAddons.Rotor("gtceu:rotor_standard", Component.translatable("gui.gtcalcboard.rotor.standard").getString(), Component.translatable("gui.gtcalcboard.addon.turbine_efficiency_desc", "100").getString(), id("gtceu:turbine_rotor"), 100, 100, 1600.0);
+            CompatGregtechAddons.Rotor stdRotor = new CompatGregtechAddons.Rotor("gtceu:rotor_standard", text("gui.gtcalcboard.rotor.standard"), text("gui.gtcalcboard.addon.turbine_efficiency_desc", "100"), id("gtceu:turbine_rotor"), 100, 100, 1600.0);
             stdRotor.discoverySource = "Standard Default Rotor";
             list.add(stdRotor);
         }
         if (CompatGregtechHardware.Fusion.isFusion(node)) {
-            CompatGregtechAddons.Reflector noRefl = new CompatGregtechAddons.Reflector("gtceu:reflector_none", Component.translatable("gui.gtcalcboard.reflector.none").getString(), Component.translatable("gui.gtcalcboard.reflector.none_desc").getString(), null, 0);
+            CompatGregtechAddons.Reflector noRefl = new CompatGregtechAddons.Reflector("gtceu:reflector_none", text("gui.gtcalcboard.reflector.none"), text("gui.gtcalcboard.reflector.none_desc"), null, 0);
             noRefl.discoverySource = "No Reflector Default";
             list.add(noRefl);
         }
@@ -408,8 +406,6 @@ public class CompatGregtech implements CoreMods.Adapter {
             return List.of(new CoreModelProps.Badge(text, 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.copyOf(tooltip), Toggle.ON));
         }
 
-        private static String tr(String key) { return Component.translatable(key).getString(); }
-
         /** Fusion reactor Mk level and the energy needed to start it. */
         private static List<CoreModelProps.Badge> fusionBadges(CoreModelNode node, CoreModelProps.Store store) {
             long startEU = store.get(Properties.FUSION_START_EU);
@@ -432,14 +428,14 @@ public class CompatGregtech implements CoreMods.Adapter {
             CoreModelProps.Badge tierBadge = new CoreModelProps.Badge("⚛ " + mkLabel, 0xFFFFFFFF, 0xEE3D1B5E, 0xFFCC44FF, List.of(line("§d⚛ ", "gui.gtcalcboard.badge.fusion_reactor_title", mkLabel), line("§7", "gui.gtcalcboard.badge.operating_voltage_tier", "§f" + node.getTargetTier().name)));
             if (startEU <= 0) return List.of(tierBadge);
             String compact = CoreUtil.Numbers.formatCompactNumber(startEU);
-            return List.of(tierBadge, new CoreModelProps.Badge("⚡ " + compact + " EU", 0xFFFFAA00, 0xEE3D2B1E, 0xFFFFAA00, List.of(line("§e⚡ ", "gui.gtcalcboard.fusion_start_buffer_title"), line("§7", "gui.gtcalcboard.badge.required_ignition_energy", String.format(Locale.ROOT, "§e%,d", startEU)), Component.literal(String.format(Locale.ROOT, "§7Formatted: §f%s EU", compact)))));
+            return List.of(tierBadge, new CoreModelProps.Badge("⚡ " + compact + " EU", 0xFFFFAA00, 0xEE3D2B1E, 0xFFFFAA00, List.of(line("§e⚡ ", "gui.gtcalcboard.fusion_start_buffer_title"), line("§7", "gui.gtcalcboard.badge.required_ignition_energy", fmt("§e%,d", startEU)), Component.literal(fmt("§7Formatted: §f%s EU", compact)))));
         }
 
         /** Cleanroom or sterile room needed by the recipe. */
         private static List<CoreModelProps.Badge> cleanroomBadges(CoreModelNode node, CoreModelProps.Store store) {
             String cleanroom = store.get(Properties.CLEANROOM_TYPE);
             if (cleanroom.isEmpty()) return List.of();
-            String label = cleanroom.toLowerCase(Locale.ROOT).startsWith("sterile") ? "☣ Sterile" : "★ Cleanroom";
+            String label = lower(cleanroom).startsWith("sterile") ? "☣ Sterile" : "★ Cleanroom";
             return List.of(new CoreModelProps.Badge(label, 0xFF55FFFF, 0xEE1E2D3D, 0xFF55FFFF, List.of(line("§b★ ", "gui.gtcalcboard.badge.cleanroom_required"), line("§7", "gui.gtcalcboard.badge.cleanroom_type", "§f" + cleanroom))));
         }
 
@@ -451,7 +447,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 if (instTier <= 0) return List.of();
                 return List.of(new CoreModelProps.Badge("✦ T" + instTier, 0xFF55FFFF, 0xEE1E3D3D, 0xFF55FFFF, List.of(line("§b✦ ", "gui.gtcalcboard.reflector_installed_title"), line("§7", "gui.gtcalcboard.badge.installed_reflector", "§bTier " + instTier))));
             }
-            if (instTier < reqTier) { return List.of(new CoreModelProps.Badge(Component.translatable("gui.gtcalcboard.node_badge.reflector_required", reqTier).getString(), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.reflector_missing_title"), line("§7", "gui.gtcalcboard.badge.required_reflector", reqTier), line("§7", "gui.gtcalcboard.badge.installed_reflector", instTier > 0 ? ("§eTier " + instTier) : tr("gui.gtcalcboard.reflector.none")), line("§c❌ ", "gui.gtcalcboard.reflector_missing_desc", reqTier)), Toggle.ON)); }
+            if (instTier < reqTier) { return List.of(new CoreModelProps.Badge(text("gui.gtcalcboard.node_badge.reflector_required", reqTier), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.reflector_missing_title"), line("§7", "gui.gtcalcboard.badge.required_reflector", reqTier), line("§7", "gui.gtcalcboard.badge.installed_reflector", instTier > 0 ? ("§eTier " + instTier) : text("gui.gtcalcboard.reflector.none")), line("§c❌ ", "gui.gtcalcboard.reflector_missing_desc", reqTier)), Toggle.ON)); }
             var tooltip = new ArrayList<Component>();
             tooltip.add(line("§b✦ ", "gui.gtcalcboard.reflector_valid_title"));
             tooltip.add(line("§7", "gui.gtcalcboard.badge.installed_reflector", "§aTier " + instTier));
@@ -467,13 +463,13 @@ public class CompatGregtech implements CoreMods.Adapter {
             if (node == null || !CompatGregtechTurbines.isTurbine(node)) return List.of();
             CoreModelGraph graph = CoreStorage.getInstance().pageManager.getActiveGraph();
             if (graph == null || !CompatGregtechTurbines.hasTurbineFlowDeficit(node, graph)) return List.of();
-            return warning(tr("gui.gtcalcboard.node_badge.turbine_deficit"), "§c⚠ " + tr("gui.gtcalcboard.turbine_deficit_title"), "§7" + tr("gui.gtcalcboard.turbine_deficit_desc"), "§c❌ " + tr("gui.gtcalcboard.node_warning.inactive"));
+            return warning(text("gui.gtcalcboard.node_badge.turbine_deficit"), "§c⚠ " + text("gui.gtcalcboard.turbine_deficit_title"), "§7" + text("gui.gtcalcboard.turbine_deficit_desc"), "§c❌ " + text("gui.gtcalcboard.node_warning.inactive"));
         }
 
         /** A multiblock that needs an energy hatch but has none. */
         private static List<CoreModelProps.Badge> missingEnergyHatchBadges(CoreModelNode node, CoreModelProps.Store store) {
             if (!CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node) || CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) return List.of();
-            return warning("⚡ ⚠ " + tr("gui.gtcalcboard.node_badge.energy_hatch_missing"), "§c⚠ " + tr("gui.gtcalcboard.node_warning.inactive"), "§c❌ " + tr("gui.gtcalcboard.node_warning.energy_hatch_missing"));
+            return warning("⚡ ⚠ " + text("gui.gtcalcboard.node_badge.energy_hatch_missing"), "§c⚠ " + text("gui.gtcalcboard.node_warning.inactive"), "§c❌ " + text("gui.gtcalcboard.node_warning.energy_hatch_missing"));
         }
 
         /** Heating coil temperature against the recipe's required temperature. */
@@ -485,10 +481,10 @@ public class CompatGregtech implements CoreMods.Adapter {
             int instTemp = CompatGregtechHardware.Coils.getInstalledCoilTemperature(node);
             if (reqTemp <= 0) {
                 if (instTemp <= 0 || !isCoilMb) return List.of();
-                return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ %,dK", instTemp), 0xFFFFAA00, 0xEE3D2E1E, 0xFFFFAA00, List.of(line("§6♨ ", "gui.gtcalcboard.coil_installed_title"), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§e%,d", instTemp)))));
+                return List.of(new CoreModelProps.Badge(fmt("♨ %,dK", instTemp), 0xFFFFAA00, 0xEE3D2E1E, 0xFFFFAA00, List.of(line("§6♨ ", "gui.gtcalcboard.coil_installed_title"), line("§7", "gui.gtcalcboard.badge.installed_coil", fmt("§e%,d", instTemp)))));
             }
-            if (instTemp >= reqTemp) { return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ %,dK", instTemp), 0xFFFFAA00, 0xEE3D2E1E, 0xFFFFAA00, List.of(line("§6♨ ", "gui.gtcalcboard.coil_valid_title"), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§a%,d", instTemp)), line("§7", "gui.gtcalcboard.badge.required_temp", String.format(Locale.ROOT, "§f%,d", reqTemp)), line("§a✔ ", "gui.gtcalcboard.coil_met")))); }
-            return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ ⚠ %,dK", instTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.coil_missing_title"), line("§7", "gui.gtcalcboard.badge.required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§e%,d", instTemp)), line("§c❌ ", "gui.gtcalcboard.coil_missing_desc", reqTemp)), Toggle.ON));
+            if (instTemp >= reqTemp) { return List.of(new CoreModelProps.Badge(fmt("♨ %,dK", instTemp), 0xFFFFAA00, 0xEE3D2E1E, 0xFFFFAA00, List.of(line("§6♨ ", "gui.gtcalcboard.coil_valid_title"), line("§7", "gui.gtcalcboard.badge.installed_coil", fmt("§a%,d", instTemp)), line("§7", "gui.gtcalcboard.badge.required_temp", fmt("§f%,d", reqTemp)), line("§a✔ ", "gui.gtcalcboard.coil_met")))); }
+            return List.of(new CoreModelProps.Badge(fmt("♨ ⚠ %,dK", instTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.coil_missing_title"), line("§7", "gui.gtcalcboard.badge.required_temp", fmt("§c%,d", reqTemp)), line("§7", "gui.gtcalcboard.badge.installed_coil", fmt("§e%,d", instTemp)), line("§c❌ ", "gui.gtcalcboard.coil_missing_desc", reqTemp)), Toggle.ON));
         }
 
         /** Oxygen, oxidizer and coolant boosts on combustion engines. */
@@ -518,20 +514,20 @@ public class CompatGregtech implements CoreMods.Adapter {
             int curTemp = CompatStarTech.HellForge.getOperatingTemperature(node);
             var fluid = CompatStarTech.HellForge.getSelectedFluid(node);
             Runnable cycleAction = () -> CompatStarTech.HellForge.cycleTemperature(node, 1);
-            Component fluidLine = line("§7", "gui.gtcalcboard.badge.hellforge_fluid", "§e" + fluid.getDisplayName(), String.format(Locale.ROOT, "%,d", curTemp));
+            Component fluidLine = line("§7", "gui.gtcalcboard.badge.hellforge_fluid", "§e" + fluid.getDisplayName(), fmt("%,d", curTemp));
             Component cycleLine = line("§8", "gui.gtcalcboard.hellforge.click_to_cycle_fluid");
-            if (reqTemp > 0 && curTemp < reqTemp) { return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 ⚠ %,dMK", curTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.hellforge.temp_deficit_title"), line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), fluidLine, line("§c❌ ", "gui.gtcalcboard.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine), Toggle.ON, cycleAction)); }
+            if (reqTemp > 0 && curTemp < reqTemp) { return List.of(new CoreModelProps.Badge(fmt("🔥 ⚠ %,dMK", curTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.hellforge.temp_deficit_title"), line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", fmt("§c%,d", reqTemp)), fluidLine, line("§c❌ ", "gui.gtcalcboard.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine), Toggle.ON, cycleAction)); }
             var tooltip = new ArrayList<Component>();
             tooltip.add(line("§6🔥 ", "gui.gtcalcboard.hellforge.crucible_heat"));
             tooltip.add(fluidLine);
             if (reqTemp > 0) {
                 int infPar = CompatStarTech.HellForge.computeInfernalParallel(node);
                 int tiersAbove = CompatStarTech.HellForge.computeExcessTiers(reqTemp, curTemp);
-                tooltip.add(line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", String.format(Locale.ROOT, "§f%,d", reqTemp)));
+                tooltip.add(line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", fmt("§f%,d", reqTemp)));
                 tooltip.add(line("§a⚡ ", "gui.gtcalcboard.hellforge.infernal_parallel_tooltip", infPar, tiersAbove));
             }
             tooltip.add(cycleLine);
-            return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 %,dMK", curTemp), 0xFFFF8833, 0xEE3D2418, 0xFFFF8833, tooltip, Toggle.OFF, cycleAction));
+            return List.of(new CoreModelProps.Badge(fmt("🔥 %,dMK", curTemp), 0xFFFF8833, 0xEE3D2418, 0xFFFF8833, tooltip, Toggle.OFF, cycleAction));
         }
     }
 
@@ -574,8 +570,8 @@ public class CompatGregtech implements CoreMods.Adapter {
     private static class FusionEnergyExtractor extends GtExtractor {
         @Override public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
             if (categoryId != null) {
-                String ns = categoryId.getNamespace().toLowerCase(Locale.ROOT);
-                String path = categoryId.getPath().toLowerCase(Locale.ROOT);
+                String ns = lower(categoryId.getNamespace());
+                String path = lower(categoryId.getPath());
                 if (Set.of("gtceu", "start_core", "gtceu_start", "star_technology", "start").contains(ns) || has(path, "fusion", "reflector")) { return true; }
             }
             return backingRecipe != null && backingRecipe.getClass().getName().contains("GTRecipe");
@@ -586,14 +582,14 @@ public class CompatGregtech implements CoreMods.Adapter {
             int minReflectorTier = 0;
             if (recipeDataTag != null) {
                 for (String key : recipeDataTag.getAllKeys()) {
-                    String k = key.toLowerCase(Locale.ROOT);
+                    String k = lower(key);
                     if (k.contains("start") && has(k, "eu", "energy")) {
                         euToStart = recipeDataTag.getLong(key);
                         break;
                     }
                 }
                 for (String key : recipeDataTag.getAllKeys()) {
-                    if (key.toLowerCase(Locale.ROOT).contains("reflector")) {
+                    if (lower(key).contains("reflector")) {
                         minReflectorTier = recipeDataTag.getInt(key);
                         break;
                     }
@@ -611,7 +607,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 }
             }
             if (minReflectorTier <= 0 && categoryId != null) {
-                String path = categoryId.getPath().toLowerCase(Locale.ROOT);
+                String path = lower(categoryId.getPath());
                 if (path.contains("reflector")) {
                     if (path.contains("iii") || path.endsWith("_3")) minReflectorTier = 3;
                     else if (path.contains("ii") || path.endsWith("_2")) minReflectorTier = 2;

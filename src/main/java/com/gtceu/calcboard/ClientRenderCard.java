@@ -12,8 +12,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import com.gtceu.calcboard.ClientGui.Theme;
-import net.minecraftforge.registries.ForgeRegistries;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.*;
 /** Draws recipe cards, junctions and module pins on the board. */
 public class ClientRenderCard {
     private static final Map<ResourceLocation, ItemStack> MACHINE_ICON_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
@@ -21,9 +21,9 @@ public class ClientRenderCard {
     public static ItemStack getOrCreateMachineIcon(ResourceLocation iconId) {
         if (iconId == null) return ItemStack.EMPTY;
         return MACHINE_ICON_CACHE.computeIfAbsent(iconId, id -> {
-            var item = ForgeRegistries.ITEMS.getValue(id);
+            var item = item(id);
             if (item == null || item == Items.AIR) {
-                var block = ForgeRegistries.BLOCKS.getValue(id);
+                var block = block(id);
                 if (block != null && block.asItem() != Items.AIR) { item = block.asItem(); }
             }
             return item != null && item != Items.AIR ? item.getDefaultInstance() : ItemStack.EMPTY;
@@ -445,13 +445,13 @@ public class ClientRenderCard {
         CoreModelNode node = widget.node;
         String srcPageId = node.getLinkedSourcePageId();
         String srcNodeId = node.getLinkedSourceNodeId();
-        CoreStoragePages.Page srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
+        CoreStoragePages.Page srcPage = (!blank(srcPageId)) ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
         CoreModelNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.graph.findNodeById(srcNodeId) : null;
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
         String text;
         int color = Theme.PROBLEM;
-        if (srcPage == null || srcNode == null) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_broken_link").getString(); }
-        else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString(); }
+        if (srcPage == null || srcNode == null) { text = "\u26A0 " + text("gui.gtcalcboard.junction.badge_broken_link"); }
+        else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + text("gui.gtcalcboard.junction.badge_circular_loop"); }
         else {
             CoreModelGraph graph = graphOf(widget);
             double demand = graph != null ? CoreSolver.portDemand(graph, node, 0, RateBasis.NOMINAL) : 0.0;
@@ -461,7 +461,7 @@ public class ClientRenderCard {
                 CoreModelRecipe.Stack rStack = node.getJunctionIngredient();
                 text = "\u26A0 " + ClientGuiFormat.formatRate(alloc, rStack) + " / " + ClientGuiFormat.formatRate(effectiveDemand, rStack);
             } else {
-                text = (srcPage.name != null && !srcPage.name.isEmpty()) ? srcPage.name : "Page";
+                text = (!blank(srcPage.name)) ? srcPage.name : "Page";
                 color = Theme.MUTED;
             }
         }
@@ -559,7 +559,7 @@ public class ClientRenderCard {
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
             Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
             if (isOperational == Toggle.OFF) return new PortView(null, Theme.PROBLEM);
-            if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(Component.translatable("gui.gtcalcboard.voided_outputs").getString(), Theme.VOIDED); }
+            if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED); }
             if (wiring == Wiring.UNWIRED) {
                 boolean makesSome = batch || amount > 1e-9;
                 return new PortView(makesSome ? "+" + ClientGuiFormat.formatRate(amount, out) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);

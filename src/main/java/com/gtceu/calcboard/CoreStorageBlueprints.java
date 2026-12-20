@@ -6,7 +6,7 @@ import java.util.function.*;
 import net.minecraft.Util;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.ItemStack;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 public final class CoreStorageBlueprints {
     private CoreStorageBlueprints() {}
 
@@ -75,7 +75,7 @@ public final class CoreStorageBlueprints {
             return decode(body, (tag, prefixTitle) -> {
                 Bundle pkg = Bundle.deserializeNBT(tag);
                 String t = pkg.metadata.title;
-                if (prefixTitle != null && !prefixTitle.isEmpty() && (t == null || t.isEmpty() || "Imported Factory".equals(t))) { pkg.metadata.title = prefixTitle; }
+                if (!blank(prefixTitle) && (blank(t) || "Imported Factory".equals(t))) { pkg.metadata.title = prefixTitle; }
                 return pkg;
             });
         }
@@ -160,7 +160,7 @@ public final class CoreStorageBlueprints {
                     } else {
                         Bundle pkg = loadBlueprint(file);
                         meta = pkg != null ? pkg.metadata : new Metadata();
-                        if (meta.title == null || meta.title.isEmpty() || "Factory Blueprint".equals(meta.title)) {
+                        if (blank(meta.title) || "Factory Blueprint".equals(meta.title)) {
                             String baseName = file.getName();
                             int dot = baseName.lastIndexOf('.');
                             meta.title = dot > 0 ? baseName.substring(0, dot) : baseName;
@@ -241,8 +241,8 @@ public final class CoreStorageBlueprints {
             tag.putDouble("netEuPerTick", netEuPerTick);
             tag.putDouble("netFePerTick", netFePerTick);
             tag.putDouble("netSuPerTick", netSuPerTick);
-            if (!primaryInputs.isEmpty()) tag.put("primaryInputs", CoreStorageNodes.listOf(primaryInputs, CoreModelRecipe.Stack::serializeNBT));
-            if (!primaryOutputs.isEmpty()) tag.put("primaryOutputs", CoreStorageNodes.listOf(primaryOutputs, CoreModelRecipe.Stack::serializeNBT));
+            if (!primaryInputs.isEmpty()) tag.put("primaryInputs", listTag(primaryInputs, CoreModelRecipe.Stack::serializeNBT));
+            if (!primaryOutputs.isEmpty()) tag.put("primaryOutputs", listTag(primaryOutputs, CoreModelRecipe.Stack::serializeNBT));
             return tag;
         }
 
@@ -341,7 +341,7 @@ public final class CoreStorageBlueprints {
             if (!body.startsWith(PREFIX)) return null;
             return decode(body.substring(PREFIX.length()).trim(), (tag, prefixTitle) -> {
                 FolderBundle pkg = FolderBundle.deserializeNBT(tag);
-                if (pkg != null && prefixTitle != null && !prefixTitle.isEmpty() && (pkg.rootFolderName.isEmpty() || "Folder".equals(pkg.rootFolderName))) { pkg.setRootFolderName(prefixTitle); }
+                if (pkg != null && !blank(prefixTitle) && (pkg.rootFolderName.isEmpty() || "Folder".equals(pkg.rootFolderName))) { pkg.setRootFolderName(prefixTitle); }
                 return pkg;
             });
         }
@@ -402,7 +402,7 @@ public final class CoreStorageBlueprints {
             tag.putString("desc", description);
             tag.putString("author", author);
             tag.putLong("created", createdAt);
-            tag.put("pages", CoreStorageNodes.listOf(pages, page -> {
+            tag.put("pages", listTag(pages, page -> {
                 CompoundTag pTag = new CompoundTag();
                 pTag.putString("name", page.name());
                 pTag.putString("relPath", page.relativeFolderPath());
@@ -413,7 +413,7 @@ public final class CoreStorageBlueprints {
                 pTag.put("graph", page.graph().serializeNBT(page.panX(), page.panY(), page.zoom()));
                 return pTag;
             }));
-            tag.put("subFolders", CoreStorageNodes.listOf(subFolders, sub -> {
+            tag.put("subFolders", listTag(subFolders, sub -> {
                 CompoundTag sTag = new CompoundTag();
                 sTag.putString("path", sub);
                 return sTag;

@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.resources.ResourceLocation;
-import static com.gtceu.calcboard.CoreUtil.or;
+import static com.gtceu.calcboard.CoreUtil.*;
 /**
  * Small web server on 127.0.0.1 for the board web dashboard.
  * <p>
@@ -127,7 +127,7 @@ public final class ClientWeb {
 
     static boolean isLocalHost(String host) {
         if (host == null) return false;
-        String name = host.trim().toLowerCase(Locale.ROOT);
+        String name = lower(host.trim());
         if (name.startsWith("[")) {
             int end = name.indexOf(']');
             if (end < 0) return false;
@@ -140,7 +140,7 @@ public final class ClientWeb {
     /** Browsers name the page that sent a request. Only our own page may edit. */
     static boolean isOwnPage(String origin) {
         if (origin == null) return true;
-        String lower = origin.toLowerCase(Locale.ROOT);
+        String lower = lower(origin);
         if (!lower.startsWith("http://")) return false;
         String host = lower.substring("http://".length());
         return !host.contains("/") && isLocalHost(host);
@@ -435,7 +435,7 @@ public final class ClientWeb {
             UNDO, REDO, MOVE, CONNECT, DISCONNECT, DELETE, COUNT, ARRANGE, ADD;
 
             static Action fromId(String id) throws EditException {
-                for (Action action : values()) { if (action.name().toLowerCase(Locale.ROOT).equals(id)) return action; }
+                for (Action action : values()) { if (lower(action.name()).equals(id)) return action; }
                 throw new EditException("Unknown action: " + id);
             }
         }
