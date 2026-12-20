@@ -21,8 +21,8 @@ const CARD = { width: 120, top: 18, row: 18 };
 
 function resolveNodeDimensions(n) {
     if (n.type === "JUNCTION") return { w: n.width || 32, h: n.height || 32 };
-    const rows = Math.max((n.inputs || []).length, (n.outputs || []).length);
-    return { w: n.width || CARD.width, h: n.height || Math.max(74, CARD.top + rows * CARD.row + 6) };
+    const rows = Math.max((n.inputs || []).length - (n.powerRow && n.powerRow.port >= 0 ? 1 : 0), (n.outputs || []).length);
+    return { w: n.width || CARD.width, h: n.height || Math.max(74, CARD.top + rows * CARD.row + 6) + (n.powerRow ? 20 : 0) };
 }
 
 /** Where a wire meets a slot. Inputs sit on the left edge and outputs on the right, swapped when flipped. */
@@ -31,7 +31,10 @@ function portPos(node, portIdx, isInput) {
     const onLeft = isInput !== !!node.isFlipped;
     const x = onLeft ? node.posX : node.posX + dims.w;
     if (node.type === "JUNCTION") return { x, y: node.posY + dims.h / 2 };
-    return { x, y: node.posY + CARD.top + portIdx * CARD.row + 8 };
+    // A steam machine's steam slot sits in the power row at the bottom; the slots after it move up one.
+    const steam = isInput && node.powerRow ? node.powerRow.port : -1;
+    if (portIdx === steam) return { x, y: node.posY + dims.h - 10 };
+    return { x, y: node.posY + CARD.top + (portIdx - (steam >= 0 && portIdx > steam ? 1 : 0)) * CARD.row + 8 };
 }
 
 function getNodeInputPortPos(node, portIdx) {

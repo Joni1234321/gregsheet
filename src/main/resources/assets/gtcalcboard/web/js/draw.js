@@ -304,7 +304,6 @@ function assignRails(conns) {
         for (const c of r.wires) {
             c._rail = y;
             c._railFlow = r.flow;
-            c._railTaps = r.wires.length;
         }
     }
 }
@@ -441,10 +440,9 @@ function drawConnections() {
                 drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, kind) + extra, w.selected);
                 continue;
             }
-            // The rate sits on the tap that comes down to the taker, near the taker when the tap is long; the rail's total above its start.
+            // The card's power row has the number, so a power wire shows its rate only when selected: on the tap that comes down to the taker.
             const tap = w.pts[4], end = w.pts[5], reach = end.y - w.c._rail;
-            drawWireLabel(tap.x, Math.abs(reach) > 40 ? end.y - Math.sign(reach) * 20 : w.c._rail + reach / 2, formatRate(w.c.flowRate, kind) + extra, w.selected);
-            if (w.c._railTaps > 1 && drawn.find(d => d.src === w.src && d.type === "POWER") === w) drawText(formatRate(w.c._railFlow, kind), w.pts[1].x + 4, w.c._rail - 8, C.wirePower, 10, 600, "left");
+            if (w.selected) drawWireLabel(tap.x, Math.abs(reach) > 40 ? end.y - Math.sign(reach) * 20 : w.c._rail + reach / 2, formatRate(w.c.flowRate, kind) + extra, w.selected);
         }
     }
 }
@@ -582,7 +580,7 @@ function drawNodeCard(n) {
 
     // Middle: the machine and how many.
     const middleTop = y + CARD.top;
-    const iconY = middleTop + Math.max(1, (h - CARD.top - 56) / 2);
+    const iconY = middleTop + Math.max(1, (h - (n.powerRow ? 20 : 0) - CARD.top - 56) / 2);
     drawMachineIcon(n, x + (w - 32) / 2, iconY, 32);
     drawText(formatCount(count), x + w / 2, iconY + 44, C.text, 18, 700, "center");
 
@@ -594,10 +592,30 @@ function drawNodeCard(n) {
             const onLeft = pin.x === x;
             drawSlot(port, onLeft ? x + 3 : x + w - 19, pin.y - 8);
             drawPortPin(pin.x, pin.y, portColor(port));
-            if (!port.wired) drawSlotTag(port, isInput, pin.x, pin.y, onLeft ? -1 : 1);
+            if (!port.wired && !(isInput && n.powerRow && n.powerRow.port === i)) drawSlotTag(port, isInput, pin.x, pin.y, onLeft ? -1 : 1);
         });
     }
+    if (n.powerRow) drawPowerRow(n, x, y + h - 20, w);
     if (n.shared) drawSharedTag(n, x, y + h);
+}
+
+/** The bottom row, like GTNH Planner's: a yellow bolt and what the card takes or makes, or the steam it burns. Like ClientRenderCard.renderPowerRow. */
+function drawPowerRow(n, x, y, w) {
+    const p = n.powerRow, left = !n.isFlipped, sx = left ? x + 3 : x + w - 19, sy = y + 2;
+    const maker = n.metrics && n.metrics.isGenerator;
+    ctx.fillStyle = C.cardLine;
+    ctx.fillRect(x + 1, y, w - 2, 1);
+    ctx.fillStyle = C.slot;
+    ctx.fillRect(sx, sy, 16, 16);
+    ctx.strokeStyle = C.wirePower;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx + 0.5, sy + 0.5, 15, 15);
+    ctx.fillStyle = C.wirePower;
+    ctx.beginPath();
+    for (const [i, [px, py]] of [[10, 3], [5, 9], [8, 9], [6, 14], [11, 7], [8, 7]].entries()) ctx[i ? "lineTo" : "moveTo"](sx + px, sy + py);
+    ctx.fill();
+    const text = p.port >= 0 ? shortRate(n.inputs[p.port].ratePerSec, "FLUID") : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t · " + trimZeros(p.amps.toFixed(2)) + "A";
+    drawText(text, left ? sx + 21 : sx - 5, sy + 8.5, maker ? C.power : C.wirePower, 10, 500, left ? "left" : "right");
 }
 
 /** "Shared 1/3 · 45%" under a card whose recipe takes turns in one machine with others. */

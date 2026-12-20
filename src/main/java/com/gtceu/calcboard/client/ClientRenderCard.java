@@ -72,6 +72,7 @@ public class ClientRenderCard {
         renderCount(widget, graphics, font, bounds, isCardHovered ? Toggle.ON : Toggle.OFF, activeMouseX, activeMouseY, isOperational ? Toggle.ON : Toggle.OFF);
         if (!bounds.circuitIconBounds.isEmpty()) { renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY); }
         renderSlots(widget, graphics, font, node, bounds, textCache, activeMouseX, activeMouseY);
+        if (!bounds.powerRowBounds.isEmpty()) renderPowerRow(graphics, font, node, bounds.powerRowBounds, textCache);
         if (node.portVisibility.getTotalHiddenCount() > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY); }
         renderSharedTag(widget, graphics, font, mouseX, mouseY);
         widget.hiddenPortsPopup.render(graphics, mouseX, mouseY);
@@ -309,6 +310,21 @@ public class ClientRenderCard {
         }
     }
 
+    private static final String[] BOLT = {"....XX", "...XX.", "..XX..", ".XXXXX", "XXXXX.", "..XX..", ".XX...", "XX...."};
+
+    /** The bottom row, like GTNH Planner's: a yellow bolt on the input edge and what the card takes or makes, "128 EU/t · 4A" or the steam it burns. */
+    private static void renderPowerRow(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.RectBounds row, TextCache textCache) {
+        graphics.fill(row.x() + 1, row.y(), row.x() + row.width() - 1, row.y() + 1, Theme.LINE);
+        boolean left = node.facing == Facing.NORMAL;
+        int sx = left ? row.x() + 3 : row.x() + row.width() - 19, sy = row.y() + 2;
+        graphics.fill(sx, sy, sx + 16, sy + 16, Theme.alpha(Theme.WIRE_POWER, 0x30));
+        graphics.fill(sx + 1, sy + 1, sx + 15, sy + 15, Theme.SLOT);
+        graphics.renderOutline(sx, sy, 16, 16, Theme.WIRE_POWER);
+        for (int r = 0; r < BOLT.length; r++) { for (int c = 0; c < 6; c++) if (BOLT[r].charAt(c) == 'X') graphics.fill(sx + 5 + c, sy + 4 + r, sx + 6 + c, sy + 5 + r, Theme.WIRE_POWER); }
+        String text = font.width(textCache.power) <= row.width() - 28 ? textCache.power : textCache.powerShort;
+        graphics.drawString(font, text, left ? sx + 21 : sx - 5 - font.width(text), sy + 4, textCache.powerColor, false);
+    }
+
     /** "+2" under the slots when some are hidden. Click it to show them. */
     private static void renderHiddenPortsBadge(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my) {
         var badge = widget.getLayoutBounds().hiddenPortsBadgeBounds;
@@ -520,6 +536,9 @@ public class ClientRenderCard {
         private String title = "";
         private int titleColor = Theme.MUTED;
         private String shared;
+        /** The power row: with amps, and without for when that does not fit. */
+        private String power = "", powerShort = "";
+        private int powerColor = Theme.WIRE_POWER;
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
         public void markDirty() { this.dirty = Toggle.ON; }
@@ -534,6 +553,19 @@ public class ClientRenderCard {
             inputs.clear();
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
+            int steam = node.steamSlot();
+            if (steam >= 0) {
+                // The power row says what the steam slot burns, so it needs no tag of its own.
+                if (inputs.get(steam) != null) inputs.put(steam, new PortView(null, inputs.get(steam).pinColor()));
+                power = powerShort = ClientGuiFormat.formatRate(widget.getInputRate(steam), node.inputs.get(steam));
+                powerColor = Theme.WIRE_POWER;
+            } else if (node.hasPowerRow()) {
+                double eut = Math.abs(node.getEffectiveTotalEUt());
+                var tier = or(node.getTargetTier(), CoreModelTypes.Voltage.LV);
+                powerShort = (node.isGenerator() ? "+" : "") + CoreUtil.Numbers.formatCompactNumber(eut) + " EU/t";
+                power = powerShort + " · " + CoreUtil.Numbers.formatAmps(eut / tier.voltage, null);
+                powerColor = node.isGenerator() ? Theme.POWER : Theme.WIRE_POWER;
+            }
             for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
             this.dirty = Toggle.OFF;
         }

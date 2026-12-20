@@ -147,6 +147,13 @@ public final class ClientWebJson {
         }
         o.add("inputs", inputs);
         o.add("outputs", outputs);
+        if (node.hasPowerRow()) {
+            JsonObject power = new JsonObject();
+            power.addProperty("port", node.steamSlot());
+            power.addProperty("eut", round3(Math.abs(node.getEffectiveTotalEUt())));
+            power.addProperty("amps", round3(Math.abs(node.getEffectiveTotalEUt()) / or(node.getTargetTier(), CoreModelTypes.Voltage.LV).voltage));
+            o.add("powerRow", power);
+        }
         if (node.isJunction()) {
             o.addProperty("supplyMode", node.getSupplyMode() != null ? node.getSupplyMode().name() : "NONE");
             o.addProperty("allocatedInputRate", round3(node.getAllocatedInputRate()));

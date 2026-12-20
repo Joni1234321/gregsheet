@@ -222,12 +222,22 @@ public class CoreModelNode {
     public int getCardWidth() { return role.isFixedSize() ? role.getDefaultCardWidth() : clamp(cardWidth, DEFAULT_CARD_WIDTH, 500); }
     public void setCardWidth(int cardWidth) { this.cardWidth = role.isFixedSize() ? role.getDefaultCardWidth() : clamp(cardWidth, DEFAULT_CARD_WIDTH, 500); }
 
-    /** The compact card's own height: a name strip, one 18px row per shown slot, and room for the machine and count. */
+    /** The compact card's own height: a name strip, one 18px row per shown slot, room for the machine and count, and the power row. */
     public int getAutoCardHeight() {
         if (isJunction()) return 32;
-        int rows = Math.max(getVisibleInputIndices().size(), getVisibleOutputIndices().size());
-        return Math.max(74, 18 + rows * 18 + 6 + (portVisibility.getTotalHiddenCount() > 0 ? 12 : 0));
+        int rows = Math.max(getVisibleInputIndices().size() - (getVisibleInputIndices().contains(steamSlot()) ? 1 : 0), getVisibleOutputIndices().size());
+        return Math.max(74, 18 + rows * 18 + 6 + (portVisibility.getTotalHiddenCount() > 0 ? 12 : 0)) + (hasPowerRow() ? 20 : 0);
     }
+
+    /** The steam slot of a machine in steam mode, which sits in the card's power row; -1 when there is none. */
+    public int steamSlot() {
+        var in = getProjectedInputs();
+        for (int i = 0; i < in.size() && i < inputs.size(); i++) { if (CoreModelTypes.Ports.STEAM_MODE.equals(in.get(i).sourceAddonId())) return i; }
+        return -1;
+    }
+
+    /** Whether the card ends in a power row, like GTNH Planner's: it burns steam, or makes or takes EU. */
+    public boolean hasPowerRow() { return !isJunction() && (steamSlot() >= 0 || getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && getBaseEUt() > 0); }
 
     /** How tall the card is drawn: its own height, or taller if it was stretched. */
     public int getDisplayHeight() { return Math.max(getAutoCardHeight(), getCardHeight()); }

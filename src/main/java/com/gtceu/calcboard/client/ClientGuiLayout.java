@@ -71,7 +71,10 @@ public final class ClientGuiLayout {
         b.flipBtnBounds = new RectBounds(x + cardW - 40, y - 14, 12, 12);
         b.targetBtnBounds = new RectBounds(x + cardW - 27, y - 14, 12, 12);
         b.closeBtnBounds = new RectBounds(x + cardW - 14, y - 14, 12, 12);
-        int iconY = y + STRIP_HEIGHT + Math.max(1, (h - STRIP_HEIGHT - 4 - 52) / 2);
+        // The power row takes the bottom 20px: a line, then one slot row.
+        int bodyH = node.hasPowerRow() ? h - 20 : h;
+        if (node.hasPowerRow()) b.powerRowBounds = new RectBounds(x, y + bodyH, cardW, 20);
+        int iconY = y + STRIP_HEIGHT + Math.max(1, (bodyH - STRIP_HEIGHT - 4 - 52) / 2);
         if (!node.isModule() && node.getMachineIcon() != null) { b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32); }
         int countBoxW = (int) ((fontCountBoxW + 6) * COUNT_SCALE) + 6;
         int countBoxX = x + (cardW - countBoxW) / 2;
@@ -82,9 +85,12 @@ public final class ClientGuiLayout {
         if (node.getCircuitNumber() >= 0) { b.circuitIconBounds = new RectBounds(x + cardW - 38, y + STRIP_HEIGHT + 1, 16, 16); }
         b.separatorY = y + STRIP_HEIGHT - 2;
         b.contentStartY = y + STRIP_HEIGHT;
-        var visInputs = node.getVisibleInputIndices();
+        int steam = node.steamSlot();
+        var visInputs = node.getVisibleInputIndices().stream().filter(i -> i != steam).toList();
         var visOutputs = node.getVisibleOutputIndices();
         b.inputPorts = cardPorts(visInputs, Side.INPUT, node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF, x, cardW, b.contentStartY);
+        // The steam slot of a steam machine sits in the power row.
+        if (node.getVisibleInputIndices().contains(steam)) { b.inputPorts.addAll(cardPorts(List.of(steam), Side.INPUT, node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF, x, cardW, y + bodyH + 2)); }
         b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, node.facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF, x, cardW, b.contentStartY);
         b.cardBounds = new RectBounds(x, y, cardW, h);
         b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
@@ -123,7 +129,7 @@ public final class ClientGuiLayout {
                 float anchorX,
                 float anchorY
         ) {}
-        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY, machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY, countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY, switchBtnBounds = RectBounds.EMPTY, expandBtnBounds = RectBounds.EMPTY, flipBtnBounds = RectBounds.EMPTY, targetBtnBounds = RectBounds.EMPTY, closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY, circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY, hiddenPortsBadgeBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY, buttonTabBounds = RectBounds.EMPTY;
+        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY, machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY, countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY, switchBtnBounds = RectBounds.EMPTY, expandBtnBounds = RectBounds.EMPTY, flipBtnBounds = RectBounds.EMPTY, targetBtnBounds = RectBounds.EMPTY, closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY, circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY, hiddenPortsBadgeBounds = RectBounds.EMPTY, powerRowBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY, buttonTabBounds = RectBounds.EMPTY;
         public int separatorY, contentStartY, autoHeight, cardHeight;
         private List<PortBounds> inputPorts = List.of(), outputPorts = List.of();
         private Bounds() {}

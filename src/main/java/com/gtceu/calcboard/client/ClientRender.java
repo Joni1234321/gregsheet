@@ -583,20 +583,17 @@ public final class ClientRender {
     /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     public static class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
-        record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, Toggle showPriority, String label, float labelX) {}
+        record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, Toggle showPriority, Toggle onRail, String label, float labelX) {}
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         record Gap(int over, int under, float[] overPiece, float[] underPiece) {}
         /** A dot where wires p and q from one output part ways. */
         record Dot(int p, int q, float x, float y) {}
-        /** The total a power rail carries, written above its start. */
-        record RailLabel(float x, float y, String text) {}
         /** What the wires were worked out with, besides their ends. Flow is new after every change to the board. */
         private record Stamp(CoreModelGraph graph, CoreSolver.Flow flow, CoreModelTypes.WireStyle style, CoreModelTypes.PipeMod pipes, CoreModelTypes.RateUnit unit, CoreModelTypes.FluidUnit fluids) {}
         public final WireIndex wireSpatialIndex = new WireIndex();
         private List<Wire> wires = List.of();
         private final List<Gap> gaps = new ArrayList<>();
         private final List<Dot> dots = new ArrayList<>();
-        private final List<RailLabel> railLabels = new ArrayList<>();
         private final List<Wire> visible = new ArrayList<>();
         private int[] colors = new int[0];
         private float[] thick = new float[0];
@@ -667,11 +664,10 @@ public final class ClientRender {
             var all = new ArrayList<Resolved>();
             var wiresPerOutput = new HashMap<String, Integer>();
             double maxItem = 0, maxFluid = 0;
-            // Power wires share a rail per output: its top taker's card top (turbines only count when nothing else takes it), its total flow, and its wire count.
+            // Power wires share a rail per output: its top taker's card top (turbines only count when nothing else takes it) and its total flow.
             var railTop = new LinkedHashMap<String, Float>();
             var turbineTop = new LinkedHashMap<String, Float>();
             var railFlow = new HashMap<String, Double>();
-            var railTaps = new HashMap<String, Integer>();
             var power = new HashSet<CoreModelGraph.ConnectionEdge>();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
@@ -686,7 +682,6 @@ public final class ClientRender {
                     power.add(edge);
                     (all.get(all.size() - 1).to().isGenerator() ? turbineTop : railTop).merge(source, (float) all.get(all.size() - 1).to().posY, Math::min);
                     railFlow.merge(source, rate, Double::sum);
-                    railTaps.merge(source, 1, Integer::sum);
                     continue;
                 }
                 // An endless supply would make every other wire thin.
@@ -699,7 +694,6 @@ public final class ClientRender {
             int railCount = 0;
             for (var rail : railTop.entrySet()) rail.setValue(rail.getValue() - 20 - 8 * railCount++);
             double maxPower = railFlow.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
-            railLabels.clear();
             float[] laneOf = Connections.lanes(all.stream().map(Resolved::pts).toList(), all.stream().map(Resolved::source).toList(), all.stream().map(r -> power.contains(r.edge()) ? Toggle.ON : Toggle.OFF).toList());
             Font font = Minecraft.getInstance().font;
             float[] path = new float[Connections.PATH_SIZE];
@@ -729,12 +723,11 @@ public final class ClientRender {
                 // With a priority badge at the midpoint, the rate sits just right of it.
                 float labelX = showPriority && label != null ? mid[0] + 9 + font.width(label) / 2.0f : mid[0];
                 if (rail) {
-                    // The rate sits left of the tap that comes down to the taker, near the taker when the tap is long.
+                    // The card's power row has the number, so the rate shows on hover only: left of the tap that comes down to the taker.
                     float tapX = path[2 * n - 4], railY = path[2 * n - 5], reach = pts.y2() - railY;
                     mid[0] = tapX;
                     mid[1] = Math.abs(reach) > 40 ? pts.y2() - Math.signum(reach) * 20 : railY + reach * 0.5f;
                     labelX = label == null ? tapX : tapX - 5 - font.width(label) / 2.0f - (showPriority ? 9 : 0);
-                    if (or(railTaps.remove(wire.source()), 0) > 1) { railLabels.add(new RailLabel(path[2], railTop.get(wire.source()) - 12, ClientGuiFormat.formatRate(railFlow.get(wire.source()), carried))); }
                 }
                 // Pulse speed: a buffer's charge time (badge -1), or the source's speed with its batch size as the badge.
                 float fromEff = 1.0f, badgeCode = 1.0f;
@@ -746,7 +739,7 @@ public final class ClientRender {
                     int mult = Particles.getBatchMultiplier(fromNode);
                     if (mult > 1) badgeCode = mult;
                 }
-                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, label, labelX));
+                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, rail ? Toggle.ON : Toggle.OFF, label, labelX));
             }
             wires = built;
             colors = new int[built.size()];
@@ -790,14 +783,13 @@ public final class ClientRender {
             boolean showRates = !exporting && zoom >= 0.6;
             for (Wire w : visible) {
                 boolean hovered = w.edge().equals(hoveredEdge);
-                if (w.label() == null || !(showRates || hovered)) continue;
+                if (w.label() == null || !(showRates && w.onRail() == Toggle.OFF || hovered)) continue;
                 int tw = font.width(w.label());
                 int lx = Math.round(w.labelX() - tw / 2.0f);
                 int ly = Math.round(w.mid()[1] - 4);
                 graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, Theme.CANVAS);
                 graphics.drawString(font, w.label(), lx, ly, hovered ? Theme.TEXT : Theme.MUTED, false);
             }
-            for (RailLabel l : railLabels) { if (showRates) graphics.drawString(font, l.text(), Math.round(l.x() + 4), Math.round(l.y()), Theme.WIRE_POWER, false); }
             if (zoom < 0.28) return;
             for (Wire w : visible) {
                 if (w.showPriority() == Toggle.OFF) continue;
