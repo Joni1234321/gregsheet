@@ -567,17 +567,17 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         }
 
         /** Saves the world before a live push (dev/hotpush), so a crash loses nothing. Found by name: keep it here. */
-        fun beforeHotPush(): String {
+        @JvmStatic fun beforeHotPush(): String {
             val server = Minecraft.getInstance().singleplayerServer ?: return ""
             server.submit(Supplier { server.saveEverything(true, true, true) }).get(60, TimeUnit.SECONDS)
             return " World saved first."
         }
 
         /** Runs a ClientCheck for dev/check.ps1 and returns its report. Found by name: keep it here. */
-        fun runCheck(name: String, outDir: String): String = ClientCheck.run(name, Path.of(outDir))
+        @JvmStatic fun runCheck(name: String, outDir: String): String = ClientCheck.run(name, Path.of(outDir))
 
         /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
-        fun afterHotPush(textChanged: Toggle) {
+        @JvmStatic fun afterHotPush(textChanged: Toggle) {
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
