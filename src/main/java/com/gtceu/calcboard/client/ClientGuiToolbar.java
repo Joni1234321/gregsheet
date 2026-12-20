@@ -80,7 +80,7 @@ public class ClientGuiToolbar {
             if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
             x = addMenu(font, x, Menu.RATE, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit");
             CoreModelTypes.PipeMod pipes = CoreStorage.getInstance().getPipeMod();
-            x = addMenu(font, x, Menu.PIPES, text("gui.gtcalcboard.settings.pipes") + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", pipes == CoreModelTypes.PipeMod.OFF ? ItemStack.EMPTY : pipeIcon(pipes));
+            x = addMenu(font, x, Menu.PIPES, (pipes == CoreModelTypes.PipeMod.OFF ? text("gui.gtcalcboard.settings.pipes") : pipes.getDisplayName()) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", pipes == CoreModelTypes.PipeMod.OFF ? ItemStack.EMPTY : pipeIcon(pipes));
             x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog);
             x = addMenu(font, x, Menu.MORE, more, "gui.gtcalcboard.toolbar.more_tooltip");
             if (x <= rightStart) break;
