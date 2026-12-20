@@ -44,6 +44,8 @@ public class ClientGuiInput {
     }
 
     public void renderMarquee(GuiGraphics graphics) { ctx.selection.renderMarquee(graphics, screen); }
+    /** Every frame: carried cards keep gliding to their spot while the mouse rests. */
+    public void tick() { if (stateMachine.currentState instanceof NodeDragging dragging) { dragging.glide(ctx); } }
 
     /** The node, box or note with this id, or null. */
     private static Object findMovable(CoreModelGraph graph, String id) {
@@ -90,6 +92,9 @@ public class ClientGuiInput {
             this.screen = screen;
             this.contextMenu = new ClientGuiCanvas.ContextMenu(screen);
         }
+
+        /** Whether the mouse at this board point has gone {@link ClientGui#DRAG_SLOP} from where it was pressed. */
+        boolean pastSlop(double canvasX, double canvasY) { return ClientGui.pastSlop(screen.toScreenX(dragStartMouseX), screen.toScreenY(dragStartMouseY), screen.toScreenX(canvasX), screen.toScreenY(canvasY)); }
     }
 
     /** A user interaction state on the board canvas. */
@@ -148,8 +153,8 @@ public class ClientGuiInput {
             ClientGuiCanvas.Selection handler = ctx.selection;
             ctx.quickAdd.clearQuickAddMarker();
             // A click without a real drag only ends the box; onExit stops it.
-            if (Math.abs(handler.boxSelectCurX - handler.boxSelectStartX) <= 6 && Math.abs(handler.boxSelectCurY - handler.boxSelectStartY) <= 6) return;
             ClientGuiScreen screen = ctx.screen;
+            if (!ClientGui.pastSlop(screen.toScreenX(handler.boxSelectStartX), screen.toScreenY(handler.boxSelectStartY), screen.toScreenX(handler.boxSelectCurX), screen.toScreenY(handler.boxSelectCurY))) return;
             handler.finishBoxSelection(screen, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF);
             boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedBoxIds.isEmpty();
             if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), Toggle.OFF); }
@@ -157,13 +162,16 @@ public class ClientGuiInput {
         }
     }
 
-    /** Dragging a Box or a note; its own handler does the work. */
+    /** Dragging or resizing a Box or a note, once past {@link ClientGui#DRAG_SLOP}; its own handler does the work. */
     public static final class ItemInteracting implements State {
         private final Toggle note;
+        private Toggle moving = Toggle.OFF;
         ItemInteracting(Toggle note) { this.note = note; }
         @Override public void onExit(Context ctx) { ctx.dragStartPositions.clear(); }
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
+            if (moving == Toggle.OFF && !ctx.pastSlop(canvasX, canvasY)) return true;
+            moving = Toggle.ON;
             boolean handled = note == Toggle.ON ? ctx.notes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions) : ctx.boxes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions);
             if (handled) {
                 ctx.lastDragX = canvasX;
@@ -202,8 +210,8 @@ public class ClientGuiInput {
             if (!isPointInsideAnyNode(screen, canvasX, canvasY) && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true; }
             boolean onBox = ctx.boxes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions);
             if (onBox || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
-                ctx.lastDragX = canvasX;
-                ctx.lastDragY = canvasY;
+                ctx.lastDragX = ctx.dragStartMouseX = canvasX;
+                ctx.lastDragY = ctx.dragStartMouseY = canvasY;
                 ctx.stateMachine.transitionTo(new ItemInteracting(onBox ? Toggle.OFF : Toggle.ON));
                 return true;
             }
@@ -256,6 +264,8 @@ public class ClientGuiInput {
                 if (!widget.isPointInside(canvasX, canvasY)) continue;
                 if (button == 0) screen.actionHandler.bringNodeToFront(widget.node);
                 if (ctx.wires.handlePortClick(widget, canvasX, canvasY, button, screen)) {
+                    ctx.dragStartMouseX = canvasX;
+                    ctx.dragStartMouseY = canvasY;
                     if (ctx.wires.isDraggingWire()) ctx.stateMachine.transitionTo(new WireConnecting());
                     return true;
                 }
@@ -405,8 +415,31 @@ public class ClientGuiInput {
         }
     }
 
-    /** Dragging one or more machines, boxes and notes across the canvas. */
+    /**
+     * Dragging one or more machines, boxes and notes across the canvas, as one block. Nothing moves until the mouse is
+     * past {@link ClientGui#DRAG_SLOP}. The cards never land on another card: each move takes them to the clear spot
+     * nearest the mouse, so they hug what is in the way and come out the far side once the mouse is past its middle,
+     * gliding there instead of jumping. Notes pass over cards, and a card already on another when the drag began may
+     * leave it.
+     */
     public static final class NodeDragging implements State {
+        /** The gap kept between a carried card and the cards it must not land on. */
+        private static final int MARGIN = 6;
+        /** The search step without the grid, in board pixels. */
+        private static final int STEP = 8;
+        /** How many rings of steps round the mouse are searched before the cards are let overlap. */
+        private static final int RINGS = 40;
+        /** How quickly the glide closes in on its spot: there in about 120 ms. */
+        private static final double EASE_SECONDS = 0.035;
+        /** When the spot jumps this far (board pixels) away from where the mouse wants it, it glides; otherwise it follows the mouse at once. */
+        private static final double JUMP = 12;
+        private static final Map<Integer, List<int[]>> RING_CACHE = new HashMap<>();
+        private Toggle moving = Toggle.OFF, gliding = Toggle.OFF;
+        /** The carried cards, the cards in the way and those of them near the mouse, as {x, y, w, h} when the drag began; block is the carried cards' bounds, the same way. */
+        private final List<double[]> carried = new ArrayList<>(), obstacles = new ArrayList<>(), near = new ArrayList<>();
+        private final double[] block = new double[4];
+        private double targetDx, targetDy, glideDx, glideDy, offDx, offDy;
+        private long glideNanos;
         @Override public void onExit(Context ctx) { ctx.draggingNode = null; }
 
         @Override public void cancel(Context ctx) {
@@ -422,35 +455,118 @@ public class ClientGuiInput {
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             if (ctx.draggingNode == null || button != 0) return false;
-            if (ClientGui.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
-                // Snap the grabbed machine to the grid and move everything else by the same amount from where it started.
-                int gridSize = Math.max(16, CoreStorage.getInstance().getGridSnapSize());
-                CoreModelNode primary = ctx.draggingNode.node;
-                double[] start = ctx.dragStartPositions.computeIfAbsent(primary.id, k -> posOf(primary));
-                double snappedX = Math.round((start[0] + (canvasX - ctx.dragStartMouseX)) / (double) gridSize) * (double) gridSize;
-                double snappedY = Math.round((start[1] + (canvasY - ctx.dragStartMouseY)) / (double) gridSize) * (double) gridSize;
-                moveAll(ctx, snappedX - start[0], snappedY - start[1], Toggle.ON);
+            if (moving == Toggle.OFF) {
+                if (!ctx.pastSlop(canvasX, canvasY)) return true;
+                moving = Toggle.ON;
+                glideNanos = System.nanoTime();
+                collectRects(ctx);
             }
-            else { moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, Toggle.OFF); }
-            ctx.lastDragX = canvasX;
-            ctx.lastDragY = canvasY;
-            ctx.screen.wireRenderer.markDirty();
+            double wantDx = canvasX - ctx.dragStartMouseX, wantDy = canvasY - ctx.dragStartMouseY;
+            int step = STEP;
+            Toggle grid = ClientGui.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled() ? Toggle.ON : Toggle.OFF;
+            if (grid == Toggle.ON) {
+                // The grabbed machine snaps to the grid; everything else moves by the same amount.
+                step = Math.max(16, CoreStorage.getInstance().getGridSnapSize());
+                double[] start = ctx.dragStartPositions.get(ctx.draggingNode.node.id);
+                wantDx = Math.round((start[0] + wantDx) / step) * (double) step - start[0];
+                wantDy = Math.round((start[1] + wantDy) / step) * (double) step - start[1];
+            }
+            double[] to = nearestClear(wantDx, wantDy, step);
+            // With the grid every new spot glides; without it only a jump away from the mouse does, like coming out the far side of a card.
+            if ((grid == Toggle.ON && (to[0] != targetDx || to[1] != targetDy)) || Math.hypot(to[0] - wantDx - offDx, to[1] - wantDy - offDy) > JUMP) gliding = Toggle.ON;
+            targetDx = to[0];
+            targetDy = to[1];
+            offDx = to[0] - wantDx;
+            offDy = to[1] - wantDy;
+            glide(ctx);
             return true;
         }
 
-        /** Moves every dragged item by the delta, from its start position or from where it is now. */
-        private void moveAll(Context ctx, double deltaX, double deltaY, Toggle fromStart) {
+        /** The carried cards, and every other card as something in the way unless a carried card already sits on it. */
+        private void collectRects(Context ctx) {
+            block[0] = block[1] = Double.MAX_VALUE;
+            block[2] = block[3] = -Double.MAX_VALUE;
+            for (ClientGuiCard w : ctx.screen.nodeWidgets) {
+                var b = w.getLayoutBounds().cardBounds;
+                double[] r = {b.x(), b.y(), b.width(), b.height()};
+                if (!ctx.dragStartPositions.containsKey(w.node.id)) { obstacles.add(r); }
+                else {
+                    carried.add(r);
+                    block[0] = Math.min(block[0], r[0]);
+                    block[1] = Math.min(block[1], r[1]);
+                    block[2] = Math.max(block[2], r[0] + r[2]);
+                    block[3] = Math.max(block[3], r[1] + r[3]);
+                }
+            }
+            block[2] -= block[0];
+            block[3] -= block[1];
+            obstacles.removeIf(o -> carried.stream().anyMatch(c -> overlaps(c, 0, 0, o, 0)));
+        }
+
+        /** The move nearest (wantDx, wantDy) that puts no carried card on another: itself if clear, else the first clear spot on rings of steps round it, else itself. */
+        private double[] nearestClear(double wantDx, double wantDy, int step) {
+            if (carried.isEmpty()) return new double[]{wantDx, wantDy};
+            double reach = RINGS * step + MARGIN;
+            near.clear();
+            double[] area = {block[0] + wantDx - reach, block[1] + wantDy - reach, block[2] + 2 * reach, block[3] + 2 * reach};
+            for (double[] o : obstacles) { if (overlaps(area, 0, 0, o, 0)) near.add(o); }
+            if (clearAt(wantDx, wantDy)) return new double[]{wantDx, wantDy};
+            for (int r = 1; r <= RINGS; r++) {
+                for (int[] o : ring(r)) { if (clearAt(wantDx + o[0] * step, wantDy + o[1] * step)) return new double[]{wantDx + o[0] * step, wantDy + o[1] * step}; }
+            }
+            return new double[]{wantDx, wantDy};
+        }
+
+        private boolean clearAt(double dx, double dy) {
+            for (double[] o : near) {
+                if (!overlaps(block, dx, dy, o, MARGIN)) continue;
+                for (double[] c : carried) { if (overlaps(c, dx, dy, o, MARGIN)) return false; }
+            }
+            return true;
+        }
+
+        /** Whether rectangle a, moved by (dx, dy), comes closer than margin to rectangle b. */
+        private static boolean overlaps(double[] a, double dx, double dy, double[] b, double margin) { return a[0] + dx - margin < b[0] + b[2] && b[0] < a[0] + dx + a[2] + margin && a[1] + dy - margin < b[1] + b[3] && b[1] < a[1] + dy + a[3] + margin; }
+
+        /** The steps {dx, dy} at ring r (the larger of |dx| and |dy| is r), nearest first. */
+        private static List<int[]> ring(int r) {
+            return RING_CACHE.computeIfAbsent(r, k -> {
+                var out = new ArrayList<int[]>();
+                for (int y = -k; y <= k; y++) { for (int x = -k; x <= k; x++) if (Math.max(Math.abs(x), Math.abs(y)) == k) out.add(new int[]{x, y}); }
+                out.sort(Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
+                return out;
+            });
+        }
+
+        /** Moves the carried things a step of their glide toward the target spot; called on every move and every frame. */
+        void glide(Context ctx) {
+            if (moving == Toggle.OFF) return;
+            long now = System.nanoTime();
+            double k = 1 - Math.exp(-Math.min(0.05, (now - glideNanos) / 1e9) / EASE_SECONDS);
+            glideNanos = now;
+            if (gliding == Toggle.ON) {
+                glideDx += (targetDx - glideDx) * k;
+                glideDy += (targetDy - glideDy) * k;
+                if (Math.abs(targetDx - glideDx) < 0.5 && Math.abs(targetDy - glideDy) < 0.5) { gliding = Toggle.OFF; }
+            }
+            if (gliding == Toggle.OFF) {
+                glideDx = targetDx;
+                glideDy = targetDy;
+            }
+            double[] start = ctx.dragStartPositions.get(ctx.draggingNode.node.id);
+            if (start == null || (ctx.draggingNode.node.posX == start[0] + glideDx && ctx.draggingNode.node.posY == start[1] + glideDy)) return;
             CoreModelGraph graph = ctx.screen.getGraph();
             for (var entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
-                if (item == null) continue;
-                double[] base = fromStart == Toggle.ON ? entry.getValue() : posOf(item);
-                setPosOf(item, base[0] + deltaX, base[1] + deltaY);
+                if (item != null) setPosOf(item, entry.getValue()[0] + glideDx, entry.getValue()[1] + glideDy);
             }
+            ctx.screen.wireRenderer.markDirty();
         }
 
         @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0 || ctx.draggingNode == null) return false;
+            gliding = Toggle.OFF;
+            glide(ctx);
             recordDragMoveCommand(ctx);
             ctx.stateMachine.returnToIdle();
             return true;
@@ -546,7 +662,7 @@ public class ClientGuiInput {
                 ctx.potentialRightClick = Toggle.OFF;
                 double screenX = ctx.screen.toScreenX(canvasX);
                 double screenY = ctx.screen.toScreenY(canvasY);
-                if (Math.hypot(screenX - ctx.rightClickStartMouseX, screenY - ctx.rightClickStartMouseY) < 4.5) { openAppropriateContextMenu(ctx, screenX, screenY, ctx.rightClickStartCanvasX, ctx.rightClickStartCanvasY); }
+                if (!ClientGui.pastSlop(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY, screenX, screenY)) { openAppropriateContextMenu(ctx, screenX, screenY, ctx.rightClickStartCanvasX, ctx.rightClickStartCanvasY); }
             }
             ctx.stateMachine.returnToIdle();
             return true;
@@ -599,9 +715,11 @@ public class ClientGuiInput {
         @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0) return false;
             ClientGuiScreen screen = ctx.screen;
-            boolean handled = ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen, ctx.quickAdd);
+            // A click on a slot, or a wire put back on its own card, wires nothing.
+            if (ctx.pastSlop(canvasX, canvasY) && !ctx.wires.wireStartNode.isPointInside(canvasX, canvasY)) { ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen, ctx.quickAdd); }
+            else { screen.selectionModel.clearPorts(); }
             ctx.stateMachine.returnToIdle();
-            return handled;
+            return true;
         }
     }
 }

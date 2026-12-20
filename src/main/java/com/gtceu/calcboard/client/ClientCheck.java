@@ -26,7 +26,8 @@ final class ClientCheck {
             case "wires" -> wires(out);
             case "power" -> power(out);
             case "reasons" -> reasons(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons";
+            case "drag" -> drag(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag";
         };
     }
 
@@ -188,6 +189,60 @@ final class ClientCheck {
             });
             Thread.sleep(400);
             pictures.add(picture(out, "reasons-far"));
+        }, report);
+    }
+
+    /** A 3-pixel press moves nothing; an Assembler dragged onto a Macerator stops beside it (one undo step); a wire held from the Macerator lights the Ore Washer and snaps to its slot. */
+    private static String drag(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 380, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode asm = machine(g, "gtceu:lv_assembler", "Circuit Board", 1, 190, 160, "gtceu:copper_plate", "gtceu:resistor");
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: drag", g, board -> board.actionHandler.fitToView(), board -> {}, (board, pictures) -> {
+            ClientGuiInput input = board.canvasHandler;
+            double startX = asm.posX, startY = asm.posY, hx = asm.posX + 60, hy = asm.posY + 6;
+            onGame(() -> {
+                input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0);
+                input.mouseDragged(board.toScreenX(hx) + 3, board.toScreenY(hy), 0, 3, 0);
+                input.mouseReleased(board.toScreenX(hx) + 3, board.toScreenY(hy), 0);
+            });
+            report.append("3-pixel press moved the card: ").append(asm.posX != startX || asm.posY != startY).append(" (expected false)\n");
+            onGame(() -> input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0));
+            for (int i = 1; i <= 12; i++) {
+                double t = i / 12.0, mx = hx + (mac.posX + 30 - startX) * t, my = hy + (mac.posY + 10 - startY) * t;
+                onGame(() -> input.mouseDragged(board.toScreenX(mx), board.toScreenY(my), 0, 0, 0));
+                Thread.sleep(40);
+            }
+            Thread.sleep(300);
+            pictures.add(picture(out, "drag-held"));
+            onGame(() -> input.mouseReleased(board.toScreenX(hx + mac.posX + 30 - startX), board.toScreenY(hy + mac.posY + 10 - startY), 0));
+            Thread.sleep(300);
+            pictures.add(picture(out, "drag-dropped"));
+            report.append("Dragged card moved: ").append(asm.posX != startX || asm.posY != startY).append(", lands on the Macerator: ").append(asm.posX < mac.posX + mac.getCardWidth() && mac.posX < asm.posX + asm.getCardWidth() && asm.posY < mac.posY + mac.getDisplayHeight() && mac.posY < asm.posY + asm.getDisplayHeight()).append(" (expected true, false)\n");
+            onGame(() -> CoreStorage.getInstance().pageManager.getActivePage().historyManager.undo(g));
+            report.append("One undo puts it back: ").append(asm.posX == startX && asm.posY == startY).append(" (expected true)\n");
+            onGame(() -> board.actionHandler.fitToView());
+            Thread.sleep(200);
+            var slot = get(() -> board.findWidgetForNode(mac).getLayoutBounds().findPort(CoreModelTypes.Side.OUTPUT, 0).slotBounds());
+            var into = get(() -> board.findWidgetForNode(wash).getLayoutBounds().findPort(CoreModelTypes.Side.INPUT, 0).slotBounds());
+            double sx = slot.x() + 9, sy = slot.y() + 9, ex = into.x() - 6, ey = into.y() + 12;
+            onGame(() -> input.mouseClicked(board.toScreenX(sx), board.toScreenY(sy), 0));
+            for (int i = 1; i <= 8; i++) {
+                double t = i / 8.0, mx = sx + (ex - sx) * t, my = sy + (ey - sy) * t;
+                onGame(() -> input.mouseDragged(board.toScreenX(mx), board.toScreenY(my), 0, 0, 0));
+                Thread.sleep(30);
+            }
+            pointAt(board, ex, ey);
+            Thread.sleep(500);
+            pictures.add(picture(out, "wire-held"));
+            var wires = input.ctx.wires;
+            report.append("Cards that take the wire: ").append(get(() -> wires.takerCards.stream().map(c -> c.node.name).toList())).append(" (expected [Purified Iron])\n");
+            report.append("Snaps to: ").append(get(() -> { var t = wires.target(ex, ey); return t == null ? "nothing" : t.card().node.name + " slot " + t.index(); })).append(" (expected Purified Iron slot 0)\n");
+            onGame(() -> input.mouseReleased(board.toScreenX(ex), board.toScreenY(ey), 0));
+            Thread.sleep(300);
+            pictures.add(picture(out, "wire-dropped"));
+            report.append("Wires after the drop: ").append(g.getConnections().size()).append(" (expected 1, Macerator to Ore Washer)\n");
         }, report);
     }
 

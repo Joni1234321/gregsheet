@@ -631,7 +631,7 @@ public final class ClientGuiPages {
 
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
             if (dragging == null) return false;
-            if (Math.abs(mouseX - dragStartX) > 3 || Math.abs(mouseY - dragStartY) > 3) isDragging = Toggle.ON;
+            if (ClientGui.pastSlop(dragStartX, dragStartY, mouseX, mouseY)) isDragging = Toggle.ON;
             return true;
         }
 

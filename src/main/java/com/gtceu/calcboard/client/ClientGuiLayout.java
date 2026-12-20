@@ -153,6 +153,8 @@ public final class ClientGuiLayout {
             return port != null ? port.portIndex() : -1;
         }
 
+        public List<PortBounds> ports(Side side) { return side == Side.INPUT ? inputPorts : outputPorts; }
+
         public PortBounds findPort(Side side, int index) {
             for (PortBounds port : side == Side.INPUT ? inputPorts : outputPorts) { if (port.portIndex() == index) return port; }
             return null;

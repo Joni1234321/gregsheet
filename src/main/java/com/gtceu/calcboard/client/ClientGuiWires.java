@@ -260,21 +260,13 @@ public final class ClientGuiWires {
     public static final class Single {
         private Single() {}
 
-        static void handleSingleWireDrop(ClientGuiCard wireStartNode, int wireStartPortIdx, Side wireStartSide, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, CoreModelGraph graph, ClientGuiCanvas.QuickAdd quickAddMarkerHandler) {
-            boolean connected = false;
-            for (ClientGuiCard targetWidget : screen.nodeWidgets) {
-                if (targetWidget == wireStartNode || !targetWidget.isPointInside(canvasMouseX, canvasMouseY)) continue;
-                if (wireStartPortIdx >= 0) {
-                    int idx = wireStartSide == Side.INPUT ? targetWidget.getHoveredOutputPortIndex(canvasMouseX, canvasMouseY) : targetWidget.getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
-                    if (idx >= 0) {
-                        connectWire(wireStartNode, wireStartPortIdx, wireStartSide, targetWidget, idx, graph, screen);
-                        connected = true;
-                        break;
-                    }
-                }
-            }
-            if (!connected && graph != null) { connected = tryDropWireOnBox(wireStartNode, wireStartPortIdx, wireStartSide, canvasMouseX, canvasMouseY, graph, screen); }
-            if (!connected && screen.dialogManager.searchDialog != null) { handleContextualWireDrag(wireStartNode, wireStartPortIdx, wireStartSide, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler); }
+        /** Wires to the slot the wire snapped to, else into the Box under the mouse, else opens recipe search when let go off every card. */
+        static void handleSingleWireDrop(Interaction wire, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, CoreModelGraph graph, ClientGuiCanvas.QuickAdd quickAddMarkerHandler) {
+            Interaction.Taker target = wire.target(canvasMouseX, canvasMouseY);
+            boolean connected = target != null;
+            if (connected) { connectWire(wire.wireStartNode, wire.wireStartPortIdx, wire.wireStartSide, target.card(), target.index(), graph, screen); }
+            if (!connected && graph != null) { connected = tryDropWireOnBox(wire.wireStartNode, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, graph, screen); }
+            if (!connected && screen.dialogManager.searchDialog != null && screen.nodeWidgets.stream().noneMatch(w -> w.isPointInside(canvasMouseX, canvasMouseY))) { handleContextualWireDrag(wire.wireStartNode, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler); }
             screen.selectionModel.clearPorts();
         }
 
@@ -333,9 +325,6 @@ public final class ClientGuiWires {
         /** Dropped on nothing: opens recipe search for the slot, or with Ctrl the small junction / drain / void popup. */
         private static void handleContextualWireDrag(ClientGuiCard wireStartNode, int wireStartPortIdx, Side wireStartSide, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, ClientGuiCanvas.QuickAdd quickAddMarkerHandler) {
             CoreModelNode srcNode = wireStartNode.node;
-            CoreModelGraph graph = srcNode != null ? srcNode.parentGraph : null;
-            double[] startPort = {wireStartNode.portX(wireStartSide, wireStartPortIdx), wireStartNode.portY(wireStartSide, wireStartPortIdx)};
-            if (Math.hypot(canvasMouseX - startPort[0], canvasMouseY - startPort[1]) < 15.0) return;
             boolean shiftDown = ClientGui.Safety.isShiftDown();
             CoreModelRecipe.Stack stack = stackAt(srcNode, wireStartSide, wireStartPortIdx);
             if (ClientGui.Safety.isControlDown()) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown ? Toggle.ON : Toggle.OFF); }
@@ -384,14 +373,44 @@ public final class ClientGuiWires {
             return false;
         }
 
+        /**
+         * Whether a wire dropped from this output onto this input is made and kept: not wired yet, and the same ingredient
+         * (or an alternative, both stress, or any boiling fluid into a boiler-capable dynamo). A junction end is rebound to
+         * the other end's ingredient when the wire is made, so an unwired junction takes anything. The glow while a wire is
+         * held and the drop both use this.
+         */
+        public static boolean canWire(CoreModelGraph graph, CoreModelNode from, int outIdx, CoreModelNode to, int inIdx) {
+            if (from == to || isAlreadyConnected(graph, from.id, outIdx, to.id, inIdx)) return false;
+            CoreModelRecipe.Stack out = stackAt(from, Side.OUTPUT, outIdx), in = stackAt(to, Side.INPUT, inIdx);
+            // The same order as Single.bindJunctionStacks: the output end rebinds first.
+            if (from.isJunction() && in != null) return unwired(graph, from) || out == null || fits(out, in, to);
+            if (to.isJunction() && out != null) return unwired(graph, to) || in == null || fits(out, in, to);
+            return out == null || in == null ? from.isJunction() && to.isJunction() : fits(out, in, to);
+        }
+
+        private static boolean unwired(CoreModelGraph graph, CoreModelNode node) { return graph.getConnections().stream().noneMatch(e -> e.fromNodeId().equals(node.id) || e.toNodeId().equals(node.id)); }
+
+        /** matchesIngredient without picking the alternative, plus stress and the boiler case. */
+        private static boolean fits(CoreModelRecipe.Stack out, CoreModelRecipe.Stack in, CoreModelNode to) {
+            if (out.isFluid() != in.isFluid()) return false;
+            if (Objects.equals(out.id, in.id) || (out.isStressUnit() && in.isStressUnit()) || in.alternatives.contains(out.id) || out.alternatives.contains(in.id) || in.alternatives.stream().anyMatch(out.alternatives::contains)) return true;
+            return in.isFluid() && CompatSteam.Recipes.isDynamoToBoilerConvertible(to) && CompatSteam.Recipes.getAllBoilingFluidInputs().contains(out.id);
+        }
+
         public static boolean isAlreadyConnected(CoreModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) { return graph.getConnections().stream().anyMatch(e -> e.fromNodeId().equals(fromNodeId) && e.outputIndex() == outIdx && e.toNodeId().equals(toNodeId) && e.inputIndex() == inIdx); }
     }
 
     /** Mouse handling for slots and wires: starting and dropping drags, junctions, cutting, and priority. */
     public static class Interaction {
+        /** How near (board pixels) the mouse must come to a slot's middle for the wire to snap to it from off its card. */
+        private static final double SNAP_RADIUS = 18;
         public ClientGuiCard wireStartNode = null;
         public int wireStartPortIdx = -1;
         public Side wireStartSide = Side.OUTPUT;
+        /** A slot that takes the wire in hand, and the cards they are on; worked out once when the drag starts. */
+        public record Taker(ClientGuiCard card, int index) {}
+        public final List<Taker> takers = new ArrayList<>();
+        public final Set<ClientGuiCard> takerCards = new HashSet<>();
         private long lastWireClickTime = 0;
         private CoreModelGraph.ConnectionEdge lastClickedEdge = null;
         public boolean isDraggingWire() { return wireStartNode != null; }
@@ -401,6 +420,42 @@ public final class ClientGuiWires {
             this.wireStartNode = widget;
             this.wireStartPortIdx = portIdx;
             this.wireStartSide = side;
+            takers.clear();
+            takerCards.clear();
+        }
+
+        /** The side the wire in hand plugs into. */
+        public Side targetSide() { return wireStartSide == Side.INPUT ? Side.OUTPUT : Side.INPUT; }
+
+        /** Every visible slot on another card that a single wire from the start slot could go to (bundles drop their own way). */
+        private void findTakers(ClientGuiScreen screen) {
+            CoreModelGraph graph = screen.getGraph();
+            if (graph == null || screen.selectionModel.selectedPorts.size() > 1) return;
+            CoreModelNode start = wireStartNode.node;
+            for (ClientGuiCard w : screen.nodeWidgets) {
+                if (w == wireStartNode) continue;
+                for (ClientGuiLayout.Bounds.PortBounds p : w.getLayoutBounds().ports(targetSide())) {
+                    if (!(wireStartSide == Side.OUTPUT ? Connection.canWire(graph, start, wireStartPortIdx, w.node, p.portIndex()) : Connection.canWire(graph, w.node, p.portIndex(), start, wireStartPortIdx))) continue;
+                    takers.add(new Taker(w, p.portIndex()));
+                    takerCards.add(w);
+                }
+            }
+        }
+
+        /** The slot the wire goes to if let go here: the nearest taker within SNAP_RADIUS, else the nearest taker on the card under the mouse, else null. */
+        public Taker target(double canvasX, double canvasY) {
+            Taker best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (Taker t : takers) {
+                var p = t.card().getLayoutBounds().findPort(targetSide(), t.index());
+                if (p == null) continue;
+                double dist = Math.hypot(p.slotBounds().x() + p.slotBounds().width() / 2.0 - canvasX, p.slotBounds().y() + p.slotBounds().height() / 2.0 - canvasY);
+                if ((dist <= SNAP_RADIUS || t.card().isPointInside(canvasX, canvasY)) && dist < bestDist) {
+                    best = t;
+                    bestDist = dist;
+                }
+            }
+            return best;
         }
 
         public boolean handlePortClick(ClientGuiCard widget, double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen) {
@@ -445,6 +500,7 @@ public final class ClientGuiWires {
                 screen.selectionModel.selectPort(nodeId, side, idx, Toggle.OFF);
             }
             startWire(widget, idx, side);
+            findTakers(screen);
             return true;
         }
 
@@ -521,7 +577,7 @@ public final class ClientGuiWires {
             double canvasMouseY = screen.toCanvasY(mouseY);
             boolean isBundle = screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(wireStartNode.node.id, wireStartSide, wireStartPortIdx) && screen.selectionModel.selectedPorts.size() > 1;
             if (isBundle) { Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, wireStartNode, screen); }
-            else { Single.handleSingleWireDrop(wireStartNode, wireStartPortIdx, wireStartSide, canvasMouseX, canvasMouseY, screen, screen.getGraph(), quickAddMarkerHandler); }
+            else { Single.handleSingleWireDrop(this, canvasMouseX, canvasMouseY, screen, screen.getGraph(), quickAddMarkerHandler); }
             cancelWireDrag();
             return true;
         }

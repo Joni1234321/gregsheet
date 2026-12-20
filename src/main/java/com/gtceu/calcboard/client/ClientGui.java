@@ -32,6 +32,10 @@ import static com.gtceu.calcboard.client.ClientGui.Safety.*;
 import net.minecraft.sounds.*;
 public final class ClientGui {
     private ClientGui() {}
+    /** How far, in GUI pixels, a press must move before it drags instead of clicking: cards, Boxes, notes, the marquee, right-click panning, wires and page rows. */
+    public static final int DRAG_SLOP = 6;
+    /** Whether the mouse has gone {@link #DRAG_SLOP} GUI pixels from where it was pressed. */
+    public static boolean pastSlop(double startX, double startY, double x, double y) { return Math.max(Math.abs(x - startX), Math.abs(y - startY)) >= DRAG_SLOP; }
 
     public static final class Scissor {
         private Scissor() {}

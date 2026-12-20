@@ -85,6 +85,7 @@ public final class ClientRender {
                 if (canvasHandler.ctx.quickAdd.hasQuickAddMarker()) { Hud.renderQuickAddMarker(graphics, Minecraft.getInstance().font, canvasHandler.ctx.quickAdd.quickAddMarkerCanvasX, canvasHandler.ctx.quickAdd.quickAddMarkerCanvasY, canvasMouseX, canvasMouseY, canvasHandler.ctx.quickAdd, graph); }
                 graphics.pose().pushPose();
                 graphics.pose().translate(0.0f, 0.0f, topZ + 20.0f);
+                renderTakers(graphics, canvasHandler.ctx.wires, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom);
                 canvasHandler.renderMarquee(graphics);
                 graphics.pose().popPose();
             }
@@ -92,6 +93,30 @@ public final class ClientRender {
             graphics.flush();
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
             RenderSystem.disableDepthTest();
+        }
+
+        /** While a wire is held: a soft breathing outline round every card that takes it and round each slot that does; the slot it would go to now is steady and brighter. */
+        private static void renderTakers(GuiGraphics graphics, ClientGuiWires.Interaction wires, double canvasMouseX, double canvasMouseY, double left, double right, double top, double bottom) {
+            if (wires.wireStartNode == null || wires.takers.isEmpty()) return;
+            float breath = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 1000.0 * Math.PI * 1.4);
+            ClientGuiWires.Interaction.Taker target = wires.target(canvasMouseX, canvasMouseY);
+            for (ClientGuiCard card : wires.takerCards) {
+                var b = card.getLayoutBounds().cardBounds;
+                if (b.x() + b.width() >= left && b.x() <= right && b.y() + b.height() >= top && b.y() <= bottom) { glow(graphics, b.x() - 1, b.y() - 1, b.width() + 2, b.height() + 2, 0.55f * breath, 0); }
+            }
+            for (ClientGuiWires.Interaction.Taker t : wires.takers) {
+                var p = t.card().getLayoutBounds().findPort(wires.targetSide(), t.index());
+                if (p == null || p.slotBounds().x() > right || p.slotBounds().x() + p.slotBounds().width() < left || p.slotBounds().y() > bottom || p.slotBounds().y() + p.slotBounds().height() < top) continue;
+                boolean there = t.equals(target);
+                glow(graphics, p.slotBounds().x(), p.slotBounds().y(), p.slotBounds().width(), p.slotBounds().height(), there ? 1.0f : breath, there ? 70 : 30);
+            }
+        }
+
+        /** An outline in the accept colour with three fading rings outside it, and a fill when fillAlpha is above 0. */
+        private static void glow(GuiGraphics graphics, int x, int y, int w, int h, float strength, int fillAlpha) {
+            if (fillAlpha > 0) graphics.fill(x, y, x + w, y + h, Theme.alpha(Theme.POWER, (int) (fillAlpha * strength)));
+            graphics.renderOutline(x, y, w, h, Theme.alpha(Theme.POWER, (int) (230 * strength)));
+            for (int i = 1; i <= 3; i++) graphics.renderOutline(x - i, y - i, w + 2 * i, h + 2 * i, Theme.alpha(Theme.POWER, (int) (90 * strength * (4 - i) / 4)));
         }
 
         private float renderNodeWidgets(GuiGraphics graphics, ClientGuiScreen screen, List<ClientGuiCard> nodeWidgets, double canvasMouseX, double canvasMouseY, double screenLeft, double screenRight, double screenTop, double screenBottom, float partialTicks) {
@@ -815,28 +840,30 @@ public final class ClientRender {
             return (float) Math.min(1.0, stats.connectedRate() / targetReq);
         }
 
-        /** Wire(s) following the mouse while dragging from a slot; all selected slots drag together. */
+        /** Wire(s) following the mouse while dragging from a slot; all selected slots drag together. A single wire snaps onto the slot it would be wired to. */
         private static void renderActiveWireDragging(ClientGuiScreen screen, CoreModelGraph graph, ClientGuiCard wireStart, double canvasMouseX, double canvasMouseY) {
-            var canvasHandler = screen.canvasHandler;
-            Side side = canvasHandler.ctx.wires.wireStartSide;
-            int portIdx = canvasHandler.ctx.wires.wireStartPortIdx;
+            var wires = screen.canvasHandler.ctx.wires;
+            Side side = wires.wireStartSide;
+            int portIdx = wires.wireStartPortIdx;
+            float mx = (float) canvasMouseX, my = (float) canvasMouseY;
             if (screen.selectionModel.isPortSelected(wireStart.node.id, side, portIdx) && screen.selectionModel.selectedPorts.size() > 1) {
                 for (ClientGui.PortRef p : screen.selectionModel.selectedPorts) {
                     CoreModelNode pNode = graph.findNodeById(p.nodeId());
-                    if (pNode != null) { addDragWire(screen, graph, pNode, p.portIndex(), p.side(), canvasMouseX, canvasMouseY, Theme.SELECTED, 2.5f); }
+                    if (pNode != null) { addDragWire(screen, graph, pNode, p.portIndex(), p.side(), mx, my, p.side() == Side.INPUT ? 1.0f : -1.0f, Theme.SELECTED, 2.5f); }
                 }
                 return;
             }
             int color = Screen.hasShiftDown() ? Theme.POWER : Theme.SELECTED;
-            addDragWire(screen, graph, wireStart.node, portIdx, side, canvasMouseX, canvasMouseY, color, 3.0f);
+            ClientGuiWires.Interaction.Taker target = wires.target(canvasMouseX, canvasMouseY);
+            PortAnchor end = target != null ? resolvePortAnchor(graph, screen::findWidgetForNode, target.card().node, target.index(), wires.targetSide()) : new PortAnchor(mx, my, side == Side.INPUT ? 1.0f : -1.0f);
+            addDragWire(screen, graph, wireStart.node, portIdx, side, end.x(), end.y(), end.dirX(), color, 3.0f);
         }
 
-        private static void addDragWire(ClientGuiScreen screen, CoreModelGraph graph, CoreModelNode node, int portIdx, Side side, double canvasMouseX, double canvasMouseY, int color, float thickness) {
+        /** A wire from a slot to (endX, endY), whose end faces endDir. */
+        private static void addDragWire(ClientGuiScreen screen, CoreModelGraph graph, CoreModelNode node, int portIdx, Side side, float endX, float endY, float endDir, int color, float thickness) {
             PortAnchor anchor = resolvePortAnchor(graph, screen::findWidgetForNode, node, portIdx, side);
-            float mx = (float) canvasMouseX;
-            float my = (float) canvasMouseY;
-            if (side == Side.INPUT) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); }
-            else { Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness); }
+            if (side == Side.INPUT) { Connections.addWireToBatch(endX, endY, anchor.x(), anchor.y(), endDir, anchor.dirX(), color, thickness); }
+            else { Connections.addWireToBatch(anchor.x(), anchor.y(), endX, endY, anchor.dirX(), endDir, color, thickness); }
         }
     }
 

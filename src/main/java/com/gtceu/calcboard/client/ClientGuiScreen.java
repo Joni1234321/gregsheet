@@ -220,6 +220,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         graphics.fill(0, 0, width, height, ClientGui.Theme.CANVAS);
         ClientRender.Hud.renderGridBackground(graphics, width, height, panX, panY, zoom);
         if (getGraph().getNodes().isEmpty()) ClientRender.Hud.renderEmptyStart(graphics, font, getCanvasLeft(), width, height, localMouseX, localMouseY);
+        canvasHandler.tick();
         canvasRenderer.renderCanvasScene(graphics, this, getGraph(), nodeWidgets, wireRenderer, canvasHandler, panX, panY, zoom, width, height, localMouseX, localMouseY, partialTicks);
         if (showDebug) profiler.startSection("UI Widgets");
         renderWidgetLayer(graphics, localMouseX, localMouseY, partialTicks);
