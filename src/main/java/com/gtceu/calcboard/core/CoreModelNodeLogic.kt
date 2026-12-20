@@ -15,6 +15,7 @@ import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
 import java.util.Collections
 import kotlin.math.max
+import net.minecraft.ChatFormatting
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -629,7 +630,7 @@ object CoreModelNodeLogic {
         /** The text, or null when it is empty or an untranslated key. */
         fun usableName(component: Component?): String? {
             if (component == null) return null
-            val str = component.string
+            val str = ChatFormatting.stripFormatting(component.string)?.trim() ?: return null
             return if (str.isEmpty() || str.startsWith("item.") || str.startsWith("block.")) null else str
         }
     }
