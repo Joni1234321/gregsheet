@@ -265,13 +265,12 @@ public final class ClientGuiWidgets {
         private final ClientGuiScreen screen;
         private final Kit kit = new Kit();
         public Toggle expanded = Toggle.OFF;
-        private double scrollY = 0;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
         public HotkeyHud(ClientGuiScreen screen) { this.screen = screen; }
         public void toggle() { expanded = expanded.other(); }
         private int panelX() { return screen.getCanvasLeft() + 4; }
         private int panelHeight() { return Math.min(HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6, screen.height - BOTTOM_OFFSET - 16); }
         private int panelY() { return screen.height - panelHeight() - BOTTOM_OFFSET; }
-        private int maxScroll() { return HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6 - panelHeight(); }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             if (expanded == Toggle.OFF) return;
@@ -287,50 +286,42 @@ public final class ClientGuiWidgets {
                 expanded = Toggle.OFF;
                 ClientTutorial.INSTANCE.startTutorial(screen);
             });
-            scrollY = Math.min(maxScroll(), scrollY);
-            ClientGui.Scissor.enableScissor(graphics, x + 1, y + HEADER_HEIGHT, x + WIDTH - 1, y + h - 1);
-            int curY = y + HEADER_HEIGHT + 4 - (int) scrollY;
-            for (String[] line : KEYS) {
-                k.text(line[0], x + 6, curY, Theme.TEXT);
-                k.textRight(text(line[1]), x + WIDTH - 6, curY, Theme.MUTED);
-                curY += LINE_HEIGHT;
-            }
-            graphics.disableScissor();
+            k.list(scroll, List.of(KEYS), x, y + HEADER_HEIGHT, WIDTH, h - HEADER_HEIGHT, LINE_HEIGHT, (line, i, rx, ry, rw) -> {
+                k.text(line[0], rx + 5, ry + 2, Theme.TEXT);
+                k.textRight(text(line[1]), rx + rw - 5, ry + 2, Theme.MUTED);
+            });
         }
 
         private boolean isMouseOver(double mouseX, double mouseY) { return expanded == Toggle.ON && inside(mouseX, mouseY, panelX(), panelY(), WIDTH, panelHeight()); }
 
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!isMouseOver(mouseX, mouseY) || maxScroll() == 0) return false;
-            scrollY = clamp(scrollY - delta * LINE_HEIGHT, 0, maxScroll());
-            return true;
-        }
+        public boolean mouseScrolled(double mouseX, double mouseY, double delta) { return isMouseOver(mouseX, mouseY) && kit.scroll(mouseX, mouseY, delta); }
+        public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return kit.drag(mouseY); }
+        public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (!isMouseOver(mouseX, mouseY)) return false;
-            kit.click(mouseX, mouseY);
+            kit.click(mouseX, mouseY, button);
             return true;
         }
     }
 
     /** Popup from All-Page Totals: how much each page makes and uses of one item or fluid. */
     public static class ContributionPopup {
-        private final Kit kit = new Kit();
+        final Kit kit = new Kit();
         public Toggle visible = Toggle.OFF;
         private CoreModelRecipe.Stack targetStack = null;
         private List<CoreSolverSummary.GlobalSummary.PageContribution> contributions = null;
         private double netRate = 0.0;
-        private double scrollY = 0;
-        private double maxScrollY = 0;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
         private static final int POPUP_WIDTH = 280;
         private static final int POPUP_HEIGHT = 200;
-        private static final int ROW_HEIGHT = 22;
+        private static final int ROW_HEIGHT = 20;
 
         public void open(CoreModelRecipe.Stack stack, List<CoreSolverSummary.GlobalSummary.PageContribution> contributions, double netRate) {
             this.targetStack = stack;
             this.contributions = contributions;
             this.netRate = netRate;
-            this.scrollY = 0;
+            scroll.toTop();
             this.visible = Toggle.ON;
         }
 
@@ -356,16 +347,8 @@ public final class ClientGuiWidgets {
             int listY = py + 40;
             int footerY = py + POPUP_HEIGHT - 26;
             int listH = footerY - listY - 2;
-            maxScrollY = Math.max(0, contributions.size() * ROW_HEIGHT - listH);
-            scrollY = Math.min(maxScrollY, scrollY);
-            ClientGui.Scissor.enableScissor(graphics, px + 4, listY, right - 4, listY + listH);
-            int curY = listY - (int) scrollY;
-            if (contributions.isEmpty()) k.text(text("gui.gtcalcboard.none"), px + 10, curY + 6, Theme.FAINT);
-            for (CoreSolverSummary.GlobalSummary.PageContribution contrib : contributions) {
-                if (curY >= listY - ROW_HEIGHT && curY <= listY + listH) renderContributionRow(k, px, curY, contrib);
-                curY += ROW_HEIGHT;
-            }
-            graphics.disableScissor();
+            k.list(scroll, contributions, px + 6, listY, POPUP_WIDTH - 12, listH, ROW_HEIGHT, (contrib, i, rx, ry, rw) -> renderContributionRow(k, rx, ry, rw, contrib));
+            if (contributions.isEmpty()) k.text(text("gui.gtcalcboard.none"), px + 10, listY + 6, Theme.FAINT);
             graphics.fill(px + 6, footerY, right - 6, footerY + 1, Theme.LINE);
             k.text(text("gui.gtcalcboard.global_balance.net_total"), px + 8, footerY + 9, Theme.MUTED);
             k.textRight((netRate > EPS ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack), right - 8, footerY + 9, netRate < -EPS ? Theme.PROBLEM : Theme.POWER);
@@ -373,10 +356,9 @@ public final class ClientGuiWidgets {
         }
 
         /** The page's name, with what it makes and uses on the right. */
-        private void renderContributionRow(Kit k, int px, int y, CoreSolverSummary.GlobalSummary.PageContribution contrib) {
-            k.box(px + 6, y, POPUP_WIDTH - 12, 20, Theme.CARD, Theme.CARD_LINE);
-            k.text(k.font.plainSubstrByWidth(contrib.pageName(), 110), px + 10, y + 6, Theme.TEXT);
-            int right = px + POPUP_WIDTH - 12;
+        private void renderContributionRow(Kit k, int x, int y, int w, CoreSolverSummary.GlobalSummary.PageContribution contrib) {
+            k.text(k.font.plainSubstrByWidth(contrib.pageName(), 110), x + 3, y + 6, Theme.TEXT);
+            int right = x + w - 5;
             if (contrib.hasConsumption()) {
                 String used = "-" + ClientGuiFormat.formatRate(contrib.consumedRate(), targetStack);
                 k.textRight(used, right, y + 6, Theme.INPUT);
@@ -390,13 +372,6 @@ public final class ClientGuiWidgets {
             if (visible == Toggle.OFF) return false;
             if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close(); }
             else if (button == 0) { kit.click(mouseX, mouseY); }
-            return true;
-        }
-
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
-            if (visible == Toggle.OFF || maxScrollY <= 0) return false;
-            if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) return false;
-            scrollY = clamp(scrollY - delta * 16.0, 0, maxScrollY);
             return true;
         }
 
@@ -428,7 +403,7 @@ public final class ClientGuiWidgets {
 
         public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             hovered = null;
-            visible = !screen.dialogManager.isAnyModalOpen() && selectedTotal() >= 2 && screen.canvasHandler.ctx.selection.isBoxSelecting == Toggle.OFF ? Toggle.ON : Toggle.OFF;
+            visible = !screen.dialogManager.isAnyModalOpen() && selectedTotal() >= 2 && !screen.canvasHandler.isBoxSelecting() ? Toggle.ON : Toggle.OFF;
             double[] bounds = visible == Toggle.ON ? selectionBounds() : null;
             visible = bounds != null ? Toggle.ON : Toggle.OFF;
             if (visible == Toggle.OFF) return;

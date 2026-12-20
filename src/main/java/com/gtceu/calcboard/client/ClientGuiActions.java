@@ -63,7 +63,7 @@ public class ClientGuiActions {
         if (!CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) return false;
         var hatches = new ArrayList<CompatGregtechAddons.EnergyHatch>();
         for (CoreCatalogAddon a : node.getAddons()) { if (a instanceof CompatGregtechAddons.EnergyHatch h) hatches.add(h); }
-        if (hatches.stream().anyMatch(h -> h.isLaser == Toggle.ON || h.isSubstation == Toggle.ON || h.amperage > 2)) return false;
+        if (hatches.stream().anyMatch(h -> h.kind != CompatGregtechAddons.EnergyHatch.Kind.NORMAL || h.amperage > 2)) return false;
         return hatches.size() != 1 || hatches.get(0).tier != effectiveTier;
     }
 

@@ -20,6 +20,7 @@ public class ClientGuiInput {
     }
 
     public boolean isDraggingWire() { return stateMachine.currentState instanceof WireConnecting || ctx.wires.isDraggingWire(); }
+    public boolean isBoxSelecting() { return stateMachine.currentState instanceof BoxSelecting; }
 
     public void cancelWireDrag() {
         stateMachine.cancelCurrentInteraction();
@@ -43,7 +44,7 @@ public class ClientGuiInput {
         return handled;
     }
 
-    public void renderMarquee(GuiGraphics graphics) { ctx.selection.renderMarquee(graphics, screen); }
+    public void renderMarquee(GuiGraphics graphics) { if (isBoxSelecting()) ctx.selection.renderMarquee(graphics, screen); }
     /** Every frame: carried cards keep gliding to their spot while the mouse rests. */
     public void tick() { if (stateMachine.currentState instanceof NodeDragging dragging) { dragging.glide(ctx); } }
 
@@ -134,10 +135,8 @@ public class ClientGuiInput {
 
     /** Dragging a marquee selection box across the canvas. */
     public static final class BoxSelecting implements State {
-        @Override public void onExit(Context ctx) { ctx.selection.stopBoxSelection(); }
-
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            if (button != 0 || ctx.selection.isBoxSelecting == Toggle.OFF) return false;
+            if (button != 0) return false;
             ctx.selection.updateBoxSelection(canvasX, canvasY);
             return true;
         }
@@ -191,9 +190,7 @@ public class ClientGuiInput {
     /** Default state, listening for clicks that start the other states. */
     public static final class Idle implements State {
         @Override public void cancel(Context ctx) {
-            ctx.selection.stopBoxSelection();
             ctx.wires.cancelWireDrag();
-            ctx.panZoom.stopPan();
             ctx.dragStartPositions.clear();
             ctx.draggingNode = null;
             ctx.resizingNode = null;
@@ -636,21 +633,11 @@ public class ClientGuiInput {
 
     /** Dragging with the right or middle button to pan; a right click without moving opens the menu. */
     public static final class Panning implements State {
-        @Override public void onExit(Context ctx) {
-            ctx.panZoom.stopPan();
-            ctx.potentialRightClick = Toggle.OFF;
-        }
+        @Override public void onExit(Context ctx) { ctx.potentialRightClick = Toggle.OFF; }
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            ClientGuiScreen screen = ctx.screen;
-            if (ctx.panZoom.handleMouseDragged(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)) return true;
-            if (ctx.panZoom.isPanning == Toggle.ON && (button == 1 || button == 2)) {
-                screen.setPanX(screen.panX + dx);
-                screen.setPanY(screen.panY + dy);
-                ClientTutorial.INSTANCE.onPanOrZoom();
-                return true;
-            }
-            return false;
+            ctx.panZoom.panTo(ctx.screen.toScreenX(canvasX), ctx.screen.toScreenY(canvasY), ctx.screen);
+            return true;
         }
 
         @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {

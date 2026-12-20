@@ -264,15 +264,41 @@ public final class ClientGuiCanvas {
         }
     }
 
-    public static class Boxes {
-        private CoreModelBox draggingBox = null;
+    /** A Box or note carried by the mouse, with everything listed in the start positions moving along. */
+    abstract static class Carrying {
+        /** The id of the item under the mouse, or null when nothing is carried. */
+        private String carriedId;
+        private double carryStartX, carryStartY;
+
+        void carry(String id, double canvasMouseX, double canvasMouseY, Map<String, double[]> dragStartPositions) {
+            carriedId = id;
+            carryStartX = canvasMouseX;
+            carryStartY = canvasMouseY;
+            dragStartPositions.clear();
+        }
+
+        boolean dragCarried(ClientGuiScreen screen, double canvasMouseX, double canvasMouseY, double lastDragCanvasX, double lastDragCanvasY, Map<String, double[]> dragStartPositions) {
+            if (carriedId == null) return false;
+            if (screen.getGraph() != null) dragAll(screen.getGraph(), dragStartPositions, carriedId, canvasMouseX - carryStartX, canvasMouseY - carryStartY, canvasMouseX - lastDragCanvasX, canvasMouseY - lastDragCanvasY);
+            return true;
+        }
+
+        /** One undo step for the move. */
+        boolean dropCarried(ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
+            if (carriedId == null) return false;
+            recordMove(screen, dragStartPositions);
+            carriedId = null;
+            return true;
+        }
+    }
+
+    public static class Boxes extends Carrying {
         private CoreModelBox resizingBox = null;
         private ClientRenderBox.ResizeDirection resizeBoxDir = ClientRenderBox.ResizeDirection.NONE;
         private double resizeBoxStartX, resizeBoxStartY;
         private double origBoxX, origBoxY;
         private double origBoxWidth, origBoxHeight;
         private long lastBoxHeaderClickTime = 0;
-        private double dragStartMouseCanvasX, dragStartMouseCanvasY;
         private CoreModelBox lastClickedBox = null;
 
         public boolean handleMouseClicked(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
@@ -410,10 +436,7 @@ public final class ClientGuiCanvas {
             lastClickedBox = box;
             if (Screen.hasShiftDown() || Screen.hasControlDown()) { screen.selectionModel.toggleBox(box.id); }
             else if (!screen.selectionModel.isBoxSelected(box.id)) { screen.selectionModel.selectBox(box.id, Toggle.OFF); }
-            draggingBox = box;
-            dragStartPositions.clear();
-            dragStartMouseCanvasX = canvasMouseX;
-            dragStartMouseCanvasY = canvasMouseY;
+            carry(box.id, canvasMouseX, canvasMouseY, dragStartPositions);
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return true;
             if (screen.selectionModel.selectedBoxIds.contains(box.id)) { captureSelectionPositions(graph, screen, dragStartPositions); }
@@ -461,11 +484,7 @@ public final class ClientGuiCanvas {
                 applyBoxResize(canvasMouseX, canvasMouseY, screen);
                 return true;
             }
-            if (draggingBox != null) {
-                applyBoxDrag(canvasMouseX, canvasMouseY, lastDragCanvasX, lastDragCanvasY, screen, dragStartPositions);
-                return true;
-            }
-            return false;
+            return dragCarried(screen, canvasMouseX, canvasMouseY, lastDragCanvasX, lastDragCanvasY, dragStartPositions);
         }
 
         private void applyBoxResize(double canvasMouseX, double canvasMouseY, ClientGuiScreen screen) {
@@ -505,12 +524,6 @@ public final class ClientGuiCanvas {
             }
         }
 
-        private void applyBoxDrag(double curCanvasX, double curCanvasY, double lastDragCanvasX, double lastDragCanvasY, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
-            CoreModelGraph graph = screen.getGraph();
-            if (graph == null) return;
-            dragAll(graph, dragStartPositions, draggingBox.id, draggingBox.posX, draggingBox.posY, curCanvasX - dragStartMouseCanvasX, curCanvasY - dragStartMouseCanvasY, curCanvasX - lastDragCanvasX, curCanvasY - lastDragCanvasY);
-        }
-
         public boolean handleMouseReleased(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             if (button != 0) return false;
             if (resizingBox != null) {
@@ -522,12 +535,7 @@ public final class ClientGuiCanvas {
                 resizeBoxDir = ClientRenderBox.ResizeDirection.NONE;
                 return true;
             }
-            if (draggingBox != null) {
-                recordMove(screen, dragStartPositions);
-                draggingBox = null;
-                return true;
-            }
-            return false;
+            return dropCarried(screen, dragStartPositions);
         }
     }
 
@@ -542,10 +550,10 @@ public final class ClientGuiCanvas {
      * Moves every box, machine and note in {@code starts} with the mouse. With grid snap, the item under the mouse
      * (primaryId) snaps to the grid and the rest move by the same amount; otherwise each moves by the last mouse step.
      */
-    private static void dragAll(CoreModelGraph graph, Map<String, double[]> starts, String primaryId, double primaryX, double primaryY, double totalDx, double totalDy, double stepDx, double stepDy) {
+    private static void dragAll(CoreModelGraph graph, Map<String, double[]> starts, String primaryId, double totalDx, double totalDy, double stepDx, double stepDy) {
         if (Screen.hasControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
             int gridSize = gridSize();
-            double[] primaryStart = starts.getOrDefault(primaryId, new double[]{primaryX, primaryY});
+            double[] primaryStart = starts.get(primaryId);
             double dx = snap(primaryStart[0] + totalDx, gridSize) - primaryStart[0];
             double dy = snap(primaryStart[1] + totalDy, gridSize) - primaryStart[1];
             starts.forEach((id, start) -> moveTo(graph, id, start[0] + dx, start[1] + dy, Toggle.OFF));
@@ -605,12 +613,10 @@ public final class ClientGuiCanvas {
         starts.clear();
     }
 
-    public static class Notes {
-        private CoreModelBox.Note draggingNote = null;
+    public static class Notes extends Carrying {
         private CoreModelBox.Note resizingNote = null;
         private double resizeNoteStartX, resizeNoteStartY;
         private double origNoteWidth, origNoteHeight;
-        private double dragStartMouseCanvasX, dragStartMouseCanvasY;
         private long lastNoteHeaderClickTime = 0;
         private CoreModelBox.Note lastClickedNote = null;
 
@@ -666,10 +672,7 @@ public final class ClientGuiCanvas {
             if (Screen.hasShiftDown()) { screen.selectionModel.toggleNote(note.id); }
             else if (!screen.selectionModel.isNoteSelected(note.id)) { screen.selectionModel.selectNote(note.id, Toggle.OFF); }
             if (note.isPointInHeader(canvasMouseX, canvasMouseY)) {
-                draggingNote = note;
-                dragStartPositions.clear();
-                dragStartMouseCanvasX = canvasMouseX;
-                dragStartMouseCanvasY = canvasMouseY;
+                carry(note.id, canvasMouseX, canvasMouseY, dragStartPositions);
                 CoreModelGraph graph = screen.getGraph();
                 if (graph == null) return true;
                 if (screen.selectionModel.isNoteSelected(note.id)) {
@@ -704,12 +707,7 @@ public final class ClientGuiCanvas {
                 resizingNote.setHeight(Math.max(60, targetBottomY - resizingNote.posY));
                 return true;
             }
-            if (draggingNote != null) {
-                CoreModelGraph graph = screen.getGraph();
-                if (graph != null) { dragAll(graph, dragStartPositions, draggingNote.id, draggingNote.posX, draggingNote.posY, canvasMouseX - dragStartMouseCanvasX, canvasMouseY - dragStartMouseCanvasY, canvasMouseX - lastDragCanvasX, canvasMouseY - lastDragCanvasY); }
-                return true;
-            }
-            return false;
+            return dragCarried(screen, canvasMouseX, canvasMouseY, lastDragCanvasX, lastDragCanvasY, dragStartPositions);
         }
 
         public boolean handleMouseReleased(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
@@ -722,36 +720,26 @@ public final class ClientGuiCanvas {
                 screen.wireRenderer.markDirty();
                 return true;
             }
-            if (draggingNote != null) {
-                recordMove(screen, dragStartPositions);
-                draggingNote = null;
-                return true;
-            }
-            return false;
+            return dropCarried(screen, dragStartPositions);
         }
     }
 
     /** Handles canvas panning (middle/right-click dragging) and smooth cursor-anchored zooming. */
     public static class PanZoom {
-        public Toggle isPanning = Toggle.OFF;
         private double panStartX = 0;
         private double panStartY = 0;
 
         public void startPan(double mouseX, double mouseY) {
-            isPanning = Toggle.ON;
             panStartX = mouseX;
             panStartY = mouseY;
         }
 
-        public void stopPan() { isPanning = Toggle.OFF; }
-
-        public boolean handleMouseDragged(double mouseX, double mouseY, int button, ClientGuiScreen screen) {
-            if (isPanning == Toggle.OFF) return false;
+        /** Moves the board with the mouse while the input is {@link ClientGuiInput.Panning}. */
+        public void panTo(double mouseX, double mouseY, ClientGuiScreen screen) {
             screen.setPanX(screen.panX + (mouseX - panStartX));
             screen.setPanY(screen.panY + (mouseY - panStartY));
             panStartX = mouseX;
             panStartY = mouseY;
-            return true;
         }
 
         /** Zooms around the mouse pointer. */
@@ -823,30 +811,22 @@ public final class ClientGuiCanvas {
         }
     }
 
-    /** Handles marquee / box selection of multiple canvas entities (nodes, Boxes, notes). */
+    /** Marquee selection of machines, Boxes and notes, while the input is {@link ClientGuiInput.BoxSelecting}. */
     public static class Selection {
-        public Toggle isBoxSelecting = Toggle.OFF;
         public double boxSelectStartX, boxSelectStartY;
         public double boxSelectCurX, boxSelectCurY;
 
         public void startBoxSelection(double canvasX, double canvasY) {
-            isBoxSelecting = Toggle.ON;
             boxSelectStartX = boxSelectCurX = canvasX;
             boxSelectStartY = boxSelectCurY = canvasY;
         }
 
         public void updateBoxSelection(double canvasX, double canvasY) {
-            if (isBoxSelecting == Toggle.ON) {
-                boxSelectCurX = canvasX;
-                boxSelectCurY = canvasY;
-            }
+            boxSelectCurX = canvasX;
+            boxSelectCurY = canvasY;
         }
 
-        public void stopBoxSelection() { isBoxSelecting = Toggle.OFF; }
-
         public void finishBoxSelection(ClientGuiScreen screen, Toggle shiftOrCtrlDown) {
-            if (isBoxSelecting == Toggle.OFF) return;
-            isBoxSelecting = Toggle.OFF;
             double minX = Math.min(boxSelectStartX, boxSelectCurX);
             double maxX = Math.max(boxSelectStartX, boxSelectCurX);
             double minY = Math.min(boxSelectStartY, boxSelectCurY);
@@ -878,7 +858,6 @@ public final class ClientGuiCanvas {
         }
 
         public void renderMarquee(GuiGraphics graphics, ClientGuiScreen screen) {
-            if (isBoxSelecting == Toggle.OFF) return;
             int minX = (int) Math.floor(Math.min(boxSelectStartX, boxSelectCurX));
             int maxX = (int) Math.ceil(Math.max(boxSelectStartX, boxSelectCurX));
             int minY = (int) Math.floor(Math.min(boxSelectStartY, boxSelectCurY));

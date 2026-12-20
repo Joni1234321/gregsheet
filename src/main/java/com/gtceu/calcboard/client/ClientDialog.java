@@ -296,6 +296,8 @@ public class ClientDialog {
         private double grab;
         /** Tooltip for what is under the mouse; a Popup draws it last. */
         List<Component> tooltip;
+        /** How lists clip their rows; the machine settings, drawn scaled, set their own. */
+        public Clipper scissor = ClientGui.Scissor::enableScissor;
         public GuiGraphics g;
         public Font font;
         public int mouseX, mouseY;
@@ -359,7 +361,7 @@ public class ClientDialog {
         boolean scroll(double mx, double my, double delta) {
             for (Scroll s : scrolls) {
                 if (!inside(mx, my, s.x, s.y, s.w, s.h)) continue;
-                s.moveTo(s.offset - (int) Math.round(delta * s.rowH));
+                s.moveTo(s.offset - (int) Math.round(delta * s.step));
                 return true;
             }
             return false;
@@ -381,9 +383,9 @@ public class ClientDialog {
         /** A scrolling list with striped rows, wheel and draggable bar. Keep one Scroll per list. */
         <T> void list(Scroll s, List<T> items, int x, int y, int w, int h, int rowH, RowDrawer<T> rows) {
             box(x, y, w, h, Theme.SLOT, Theme.SLOT_LINE);
-            s.place(x + 1, y + 1, w - 2, h - 2, rowH, items.size());
+            s.place(x + 1, y + 1, w - 2, h - 2, rowH, items.size() * rowH);
             int rowW = s.max() > 0 ? s.w - Scroll.BAR_W : s.w;
-            ClientGui.Scissor.enableScissor(g, s.x, s.y, s.x + s.w, s.y + s.h);
+            scissor.enable(g, s.x, s.y, s.x + s.w, s.y + s.h);
             clip = s;
             for (int i = s.offset / rowH; i < items.size() && i * rowH < s.offset + s.h; i++) {
                 int rowY = s.y + i * rowH - s.offset;
@@ -392,10 +394,28 @@ public class ClientDialog {
             }
             clip = null;
             g.disableScissor();
+            bar(s);
+        }
+
+        /** Content of any height that scrolls, with no frame or stripes: draw gets the y to start at and returns where it ended. That height counts from the next frame on. */
+        void area(Scroll s, int x, int y, int w, int h, int step, IntUnaryOperator draw) {
+            s.place(x, y, w, h, step, s.total);
+            scissor.enable(g, x, y, x + w, y + h);
+            clip = s;
+            s.total = draw.applyAsInt(y - s.offset) - y + s.offset;
+            clip = null;
+            g.disableScissor();
+            s.moveTo(s.offset);
+            bar(s);
+        }
+
+        /** The scroll bar along the right edge, when there is more than fits. */
+        private void bar(Scroll s) {
             if (s.max() > 0) {
+                int barX = s.x + s.w - Scroll.BAR_W;
                 boolean hov = dragged == s || s.overBar(mouseX, mouseY);
-                g.fill(s.x + rowW + 1, s.y, s.x + s.w, s.y + s.h, Theme.BAR);
-                g.fill(s.x + rowW + 2, s.thumbY(), s.x + s.w - 1, s.thumbY() + s.thumbH(), hov ? Theme.MUTED : Theme.HOVER_LINE);
+                g.fill(barX + 1, s.y, s.x + s.w, s.y + s.h, Theme.BAR);
+                g.fill(barX + 2, s.thumbY(), s.x + s.w - 1, s.thumbY() + s.thumbH(), hov ? Theme.MUTED : Theme.HOVER_LINE);
             }
             scrolls.add(s);
         }
@@ -499,29 +519,37 @@ public class ClientDialog {
     @FunctionalInterface
     interface RowDrawer<T> { void draw(T item, int index, int x, int y, int w); }
 
-    /** Where a {@link Kit#list} is and how far it is scrolled, in pixels. */
+    /** How a Kit clips a list to its box. */
+    @FunctionalInterface
+    interface Clipper { void enable(GuiGraphics g, int x1, int y1, int x2, int y2); }
+
+    /** Where a {@link Kit#list} or {@link Kit#area} is, how high its content is and how far it is scrolled, in pixels. A wheel notch moves it one step. */
     static final class Scroll {
         private static final int BAR_W = 6;
-        private int x, y, w, h, rowH, rows, offset;
+        private int x, y, w, h, step, total, offset;
 
-        private void place(int x, int y, int w, int h, int rowH, int rows) {
+        private void place(int x, int y, int w, int h, int step, int total) {
             this.x = x;
             this.y = y;
             this.w = w;
             this.h = h;
-            this.rowH = rowH;
-            this.rows = rows;
+            this.step = step;
+            this.total = total;
             moveTo(offset);
         }
 
-        private int max() { return Math.max(0, rows * rowH - h); }
-        private int thumbH() { return Math.max(14, h * h / (rows * rowH)); }
+        private int max() { return Math.max(0, total - h); }
+        private int thumbH() { return Math.max(14, h * h / total); }
         private int thumbY() { return y + (h - thumbH()) * offset / max(); }
         private void moveTo(int offset) { this.offset = clamp(offset, 0, max()); }
         private boolean overBar(double mx, double my) { return max() > 0 && inside(mx, my, x + w - BAR_W, y, BAR_W, h); }
         void toTop() { offset = 0; }
-        /** Scrolls just far enough to show that row. */
-        void show(int row) { moveTo(clamp(row * rowH, (row + 1) * rowH - h, offset)); }
+        int offset() { return offset; }
+        void by(int pixels) { moveTo(offset + pixels); }
+        /** Scrolls just far enough to show that row of a list. */
+        void show(int row) { show(row * step, step); }
+        /** Scrolls just far enough to show the part from top down, that high. */
+        void show(int top, int height) { moveTo(clamp(top, top + height - h, offset)); }
     }
 
     /**

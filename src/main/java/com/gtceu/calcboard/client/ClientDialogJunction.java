@@ -32,7 +32,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private Toggle isAnchor = Toggle.OFF;
     private Toggle buffering = Toggle.OFF;
     private EditBox nameEditBox, rateEditBox, bufferSizeEditBox;
-    private int scroll;
+    private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
     private final List<Row> rows = new ArrayList<>();
     /** The edit boxes drawn last frame: only these take clicks and keys. */
     private final List<EditBox> shown = new ArrayList<>();
@@ -81,7 +81,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         buffering = node.isJunctionBuffer() ? Toggle.ON : Toggle.OFF;
         isAnchor = node.anchoring == Anchoring.ANCHOR ? Toggle.ON : Toggle.OFF;
         activeTab = Tab.SUPPLY;
-        scroll = 0;
+        scroll.toTop();
         visible = Toggle.ON;
         nameEditBox = new EditBox(Minecraft.getInstance().font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
         nameEditBox.setMaxLength(48);
@@ -292,39 +292,35 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         drawRows(k, x, y + 120);
     }
 
-    private int maxScroll() { return Math.max(0, rows.size() - 3); }
-
+    /** The outgoing wires and other-page targets, three rows high. */
     private void drawRows(ClientDialog.Kit k, int x, int headerY) {
         k.text(tr("junction.port_allocation"), x + 14, headerY, Theme.TEXT);
         k.button(tr("junction.add_export_target"), x + 160, headerY - 3, 80, 14, this::addExportTarget);
-        scroll = Math.min(scroll, maxScroll());
-        if (maxScroll() > 0) k.text("(" + (scroll + 1) + "/" + (maxScroll() + 1) + ")", x + w - 55, headerY, Theme.MUTED);
         if (rows.isEmpty()) {
             k.text(tr("junction.no_outgoing"), x + 14, headerY + 19, Theme.FAINT);
             return;
         }
-        for (int i = 0; i < Math.min(3, rows.size() - scroll); i++) {
-            Row row = rows.get(scroll + i);
-            int rowY = headerY + 15 + i * 22;
+        k.list(scroll, rows, x + 10, headerY + 12, w - 20, 3 * 22 + 2, 22, (row, i, rx, ry, rw) -> {
+            int rowY = ry + 4, right = rx + rw;
             if (row.edge == null) {
                 CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(row.pageId);
                 String pageName = page != null ? nameOr(page.name, row.pageId) : row.pageId;
-                if (k.button(ClientDialogAddons.ellipsize(k.font, pageName, 80), x + 14, rowY, 88, 14, () -> cycleTargetPage(row))) { k.g.renderComponentTooltip(k.font, List.of(line(Theme.TEXT, pageName), line(Theme.MUTED, tr("junction.next_page"))), k.mouseX, k.mouseY); }
-                cell(k, "P:", "priority_label", row.priority, x + 106, rowY, 12, 24);
-                cell(k, "Cap:", "fixed_limit", row.limit, x + 146, rowY, 24, w - 202);
-                k.closeBox(x + w - 26, rowY, () -> rows.remove(row));
-                continue;
+                if (k.button(ClientDialogAddons.ellipsize(k.font, pageName, 80), rx + 3, rowY, 88, 14, () -> cycleTargetPage(row))) { k.g.renderComponentTooltip(k.font, List.of(line(Theme.TEXT, pageName), line(Theme.MUTED, tr("junction.next_page"))), k.mouseX, k.mouseY); }
+                cell(k, "P:", "priority_label", row.priority, rx + 95, rowY, 12, 24);
+                cell(k, "Cap:", "fixed_limit", row.limit, rx + 135, rowY, 24, right - 21 - (rx + 159));
+                k.closeBox(right - 16, rowY, () -> rows.remove(row));
+                return;
             }
             CoreModelNode to = parent.getGraph().findNodeById(row.edge.toNodeId());
             String label = "#" + (row.edge.outputIndex() + 1) + " → " + (to != null ? nameOr(to.name, row.edge.toNodeId()) : row.edge.toNodeId());
             int labelW = splitMode == CoreModelTypes.SplitMode.WEIGHTED ? 88 : 137;
-            k.text(ClientDialogAddons.ellipsize(k.font, label, labelW), x + 14, rowY + 3, Theme.TEXT);
-            if (k.font.width(label) > labelW && k.hover(x + 14, rowY, labelW, 14)) k.g.renderTooltip(k.font, line(Theme.TEXT, label), k.mouseX, k.mouseY);
-            cell(k, "P:", "priority_label", row.priority, x + 18 + labelW, rowY, 12, 26);
-            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) cell(k, "W:", "weight_label", row.weight, x + 148, rowY, 14, 32);
-            int capX = splitMode == CoreModelTypes.SplitMode.WEIGHTED ? x + 198 : x + 202;
-            cell(k, "Cap:", "fixed_limit", row.limit, capX, rowY, 24, x + w - 38 - capX);
-        }
+            k.text(ClientDialogAddons.ellipsize(k.font, label, labelW), rx + 3, rowY + 3, Theme.TEXT);
+            if (k.font.width(label) > labelW && k.hover(rx + 3, rowY, labelW, 14)) k.g.renderTooltip(k.font, line(Theme.TEXT, label), k.mouseX, k.mouseY);
+            cell(k, "P:", "priority_label", row.priority, rx + 7 + labelW, rowY, 12, 26);
+            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) cell(k, "W:", "weight_label", row.weight, rx + 137, rowY, 14, 32);
+            int capX = splitMode == CoreModelTypes.SplitMode.WEIGHTED ? rx + 187 : rx + 191;
+            cell(k, "Cap:", "fixed_limit", row.limit, capX, rowY, 24, right - 3 - (capX + 24));
+        });
     }
 
     /** A short caption, explained by its tooltip, and its number box. */
@@ -349,13 +345,6 @@ public class ClientDialogJunction extends ClientDialog.Popup {
                 return;
             }
         }
-    }
-
-    @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (activeTab != Tab.ALLOCATION || maxScroll() <= 0 || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
-        int old = scroll;
-        scroll = clamp(scroll - (int) Math.signum(delta), 0, maxScroll());
-        return scroll != old;
     }
 
     /** A click focuses the edit box under it and unfocuses the others; anything else goes to the parts drawn. */

@@ -43,6 +43,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | One copy of each repeated method, more short helpers | `CoreUtil` gained `lower` (194 places), `fmt` (182), `blank` (157), `clamp` (83), `text` (the one translate helper; 84 long forms and 6 private copies went), `item`/`fluid`/`block`/`keyOf` (119), `readEnum`, `listTag`, `hasWord` and `addUnique`. One copy now instead of several: UI sounds (11 private methods and 19 long calls became `playSound` / `clickSound` in `ClientGui.Safety`), `grow` (3), `readEnum` (2), the list-saving helper (3), the prefixed `tr` (3), point-in-box (3), same-stack check (2), `usePreferredMultiblockIcon` (2), `countOf` (2, now `node.countOf(addon)`). Each file has one `CoreUtil.*` import, and 75 unused imports went. Left alone: adapter methods that are the same in two mod files (`CompatSteam` and `CompatThermal`) but differ from the default, and the add-on `copy()` in `CompatCreate` and `CompatNewAge`. Code lines after this: about 45,300 with comments |
 
+| Scrolling on the kit, flags into one state | The machine picker, Swap Ore, the recipe filter, the hotkey list, the per-page breakdown, the junction rows, the MCF slots and both recipe override lists use `Kit.list`; the Overview, the guide and both parts of the Pages tab use `Kit.area`, which scrolls content of any height. Five hand-drawn scroll bars and the "3/9" counters went, and every bar can be dragged. The guide's scrolling no longer stops at 300 pixels. The Overview keeps one `hover` value instead of 14 fields; the add-on scan is `Catalog.Scan`; the multiblock and shape scans share `CoreUtil.Once` (`Load`); `EnergyHatch` has `Kind` and `Direction` (saved as the same true / false tags; the unused `IsDualLowerTier` went); panning and the marquee are read from the input state; Boxes and notes share one carry (`ClientGuiCanvas.Carrying`); `CoreUtil.stackOf` turns an id into a stack |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
@@ -66,7 +68,7 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 
 ### Pop-ups: done, not tried in the game yet
 Every pop-up, recipe search and the Details panel are drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
-The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages`, `ClientDialogBlueprints` and `ClientDialogPages`. The machine, addon and edit pop-ups and `ClientGuiWidgets.ContributionPopup` still scroll by themselves.
+The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages`, `ClientDialogBlueprints` and `ClientDialogPages`. `Kit.area` scrolls content of any height (Overview, guide, Pages tab). Only the add-on tray and catalog grid in `ClientDialogAddons` still scroll by themselves.
 All-Page Totals and the Parts List became one pop-up, and so did the five blueprint pop-ups.
 The board's plain-key shortcuts in `ClientGuiHotkeys.handleKeyPressed` are one `switch`.
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
@@ -86,6 +88,5 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 ## Enums instead of booleans
 
 The rule is in `CLAUDE.md`. Done 2026-12-20: fields, parameters and record parts. Left:
-- Flags that are really one state could be merged into one enum: the Overview's `hovered...` fields (`ClientGuiSummary`), the addon catalog's loading flags (`CoreCatalogAddon`), `initialized` / `initializing` pairs, the canvas drag flags, `EnergyHatch`'s `isLaser` / `isSubstation` / `isDynamo`.
 - Many call sites read `x ? Toggle.ON : Toggle.OFF` because the value comes from a question method. Where a real pair exists (`isFluid`: item or fluid, `isSteam`, `isMb`), a named enum with a method on the model (`stack.matter()`) would read better than `Toggle`.
 - `ViewerJei.CollectedSlot.setFluidRenderer` keeps its boolean: JEI's interface asks for it.

@@ -203,15 +203,13 @@ object CoreCatalogParts {
         val STRUCTURES: MutableMap<ResourceLocation, StructureDef> = ConcurrentHashMap()
         val STRUCTURE_VARIANTS: MutableMap<ResourceLocation, List<StructureDef>> = ConcurrentHashMap()
         val NEGATIVE_CACHE: MutableSet<ResourceLocation> = ConcurrentHashMap.newKeySet()
-        @Volatile @JvmField var initialized = Toggle.OFF
-        @Volatile var initializing = Toggle.OFF
+        @JvmField val load = CoreUtil.Once()
 
         fun clear() {
             STRUCTURES.clear()
             STRUCTURE_VARIANTS.clear()
             NEGATIVE_CACHE.clear()
-            initialized = Toggle.OFF
-            initializing = Toggle.OFF
+            load.state = CoreUtil.Load.NOT_STARTED
         }
 
         @JvmStatic fun invalidateTextCaches() {
@@ -219,30 +217,20 @@ object CoreCatalogParts {
             for (adapter in CoreMods.getAllLoadedAdapters()) adapter.invalidateTextCaches()
         }
 
-        fun initialize() {
-            if (initialized == Toggle.ON) return
-            synchronized(this) {
-                if (initialized == Toggle.ON || initializing == Toggle.ON) return
-                initializing = Toggle.ON
-                try {
-                    for (adapter in CoreMods.getAllLoadedAdapters()) {
-                        try { adapter.scanMultiblockStructures() } catch (t: Throwable) {
-                            CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.modId, t.message)
-                        }
-                    }
-                    CoreMods.ViewerBridges.getActiveBridges().forEach { b -> b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) } }
-                } catch (ignored: Throwable) {
-                } finally {
-                    initialized = Toggle.ON
-                    initializing = Toggle.OFF
-                    try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size)) } catch (ignored: Throwable) {}
-                }
-            }
-        }
+        /** Scans once, unless that is running or done. */
+        fun initialize() = load.run(::scan)
+        @JvmStatic fun initializeAsync(): CompletableFuture<Void> = load.runAsync(::scan)
 
-        @JvmStatic fun initializeAsync(): CompletableFuture<Void> {
-            if (initialized == Toggle.ON || initializing == Toggle.ON) return CompletableFuture.completedFuture(null)
-            return CompletableFuture.runAsync({ initialize() }, net.minecraft.Util.backgroundExecutor())
+        fun scan() {
+            try {
+                for (adapter in CoreMods.getAllLoadedAdapters()) {
+                    try { adapter.scanMultiblockStructures() } catch (t: Throwable) {
+                        CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.modId, t.message)
+                    }
+                }
+                CoreMods.ViewerBridges.getActiveBridges().forEach { b -> b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) } }
+            } catch (ignored: Throwable) {}
+            try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size)) } catch (ignored: Throwable) {}
         }
 
         /** Registers under the controller id and under its "multiblock_info/" alias. */
@@ -265,7 +253,7 @@ object CoreCatalogParts {
 
         /** Asks the adapters for shapes not seen yet, and remembers misses. */
         @JvmStatic fun getStructure(machineId: ResourceLocation?): StructureDef? {
-            if (initialized == Toggle.OFF && initializing == Toggle.OFF) initializeAsync()
+            initializeAsync()
             if (machineId == null) return null
             getStructureCached(machineId)?.let { return it }
             if (NEGATIVE_CACHE.contains(machineId)) return null
@@ -284,7 +272,7 @@ object CoreCatalogParts {
 
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
         @JvmStatic fun getMatchingStructure(machineId: ResourceLocation, requiredFluidOut: Int, requiredItemOut: Int, requiredFluidIn: Int, requiredItemIn: Int): StructureDef? {
-            if (initialized == Toggle.OFF && initializing == Toggle.OFF) initializeAsync()
+            initializeAsync()
             val variants = STRUCTURE_VARIANTS[machineId] ?: withoutFolder(machineId)?.let { STRUCTURE_VARIANTS[it] } ?: return getStructure(machineId)
             for (def in variants) {
                 if (def.outputHatchSlotCount >= requiredFluidOut && def.outputBusSlotCount >= requiredItemOut && def.inputHatchSlotCount >= requiredFluidIn && def.inputBusSlotCount >= requiredItemIn) { return def }

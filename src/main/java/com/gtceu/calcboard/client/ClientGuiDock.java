@@ -143,7 +143,7 @@ public class ClientGuiDock {
         graphics.fill(0, top + HEADER_H - 1, w - 1, top + HEADER_H, Theme.LINE);
         int contentTop = contentTop();
         switch (tab) {
-            case OVERVIEW -> screen.summaryOverlay.render(graphics, 0, contentTop, w - 1, bottom, screen.getActiveSummary(), mouseX, mouseY);
+            case OVERVIEW -> screen.summaryOverlay.render(kit, 0, contentTop, w - 1, bottom, screen.getActiveSummary());
             case PAGES -> screen.pageBrowserDrawer.render(graphics, 0, contentTop, w - 1, bottom, mouseX, mouseY, partialTicks);
             case FAVORITES -> screen.favoritesDockWidget.render(graphics, mouseX, mouseY, partialTicks);
         }
@@ -195,14 +195,14 @@ public class ClientGuiDock {
         return true; // the rest of the dock swallows clicks, so they don't reach the board
     }
 
-    public boolean mouseReleased(double mouseX, double mouseY, int button) { return (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button)); }
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY)); }
+    public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release() || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button)); }
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return kit.drag(mouseY) || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY)); }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseScrolled(mouseX, mouseY, delta)) return true;
         if (!isMouseOver(mouseX, mouseY)) return false;
         if (shows(Tab.PAGES)) screen.pageBrowserDrawer.mouseScrolled(mouseX, mouseY, delta);
-        if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseScrolled(mouseX, mouseY, delta);
+        if (shows(Tab.OVERVIEW)) kit.scroll(mouseX, mouseY, delta);
         return true;
     }
 

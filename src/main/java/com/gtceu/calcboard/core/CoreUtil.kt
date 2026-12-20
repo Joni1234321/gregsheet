@@ -4,6 +4,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.Locale
 import java.util.Optional
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Function
 import net.minecraft.nbt.*
@@ -34,6 +35,8 @@ object CoreUtil {
     @JvmStatic fun item(id: ResourceLocation?) = ForgeRegistries.ITEMS.getValue(id)
     @JvmStatic fun fluid(id: ResourceLocation?) = ForgeRegistries.FLUIDS.getValue(id)
     @JvmStatic fun block(id: ResourceLocation?) = ForgeRegistries.BLOCKS.getValue(id)
+    /** The item with this id, or else the block's item, as a stack; empty when neither exists. */
+    @JvmStatic fun stackOf(id: ResourceLocation?): ItemStack = (item(id)?.takeIf { it !== Items.AIR } ?: block(id)?.asItem()?.takeIf { it !== Items.AIR })?.let { ItemStack(it) } ?: ItemStack.EMPTY
     @JvmStatic fun keyOf(item: Item?) = ForgeRegistries.ITEMS.getKey(item)
     @JvmStatic fun keyOf(fluid: Fluid?) = ForgeRegistries.FLUIDS.getKey(fluid)
     @JvmStatic fun keyOf(block: Block?) = ForgeRegistries.BLOCKS.getKey(block)
@@ -42,6 +45,25 @@ object CoreUtil {
     fun <T> addUnique(list: MutableList<T>, item: T?) { if (item != null && !list.contains(item)) list.add(item) }
     /** True when the text holds any of the parts. */
     @JvmStatic fun has(text: String, vararg parts: String) = parts.any { text.contains(it) }
+
+    /** Where a one-time scan is: not started, running, or done. */
+    enum class Load { NOT_STARTED, RUNNING, DONE }
+
+    /** Work that runs once, often on a background thread. A caller that finds it running or done goes on without waiting; it counts as done even when it fails. */
+    class Once {
+        @Volatile @JvmField var state = Load.NOT_STARTED
+
+        fun run(work: () -> Unit) {
+            if (state != Load.NOT_STARTED) return
+            synchronized(this) {
+                if (state != Load.NOT_STARTED) return
+                state = Load.RUNNING
+                try { work() } finally { state = Load.DONE }
+            }
+        }
+
+        fun runAsync(work: () -> Unit): CompletableFuture<Void> = if (state != Load.NOT_STARTED) CompletableFuture.completedFuture(null) else CompletableFuture.runAsync({ run(work) }, net.minecraft.Util.backgroundExecutor())
+    }
 
     /** Soft dependency checks, so optional mod code only runs when that mod is present. */
     object ModCompat {

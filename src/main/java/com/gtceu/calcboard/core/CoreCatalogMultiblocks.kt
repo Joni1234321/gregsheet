@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.CalcBoardMod
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Reflect
 import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.id
@@ -34,8 +33,7 @@ object CoreCatalogMultiblocks {
     val DEFAULT_MULTIBLOCK_PARALLELS: MutableMap<ResourceLocation, Int> = ConcurrentHashMap()
     val COMBUSTION_GENERATOR = id("gtceu:combustion_generator")
     val STEAM_ORE_FACTORIES = setOfNotNull(id("gtceu:steam_ore_factory"), id("gtceu:bronze_steam_ore_factory"), id("gtceu:steel_steam_ore_factory"))
-    @Volatile var initialized = Toggle.OFF
-    @Volatile var initializing = Toggle.OFF
+    val load = CoreUtil.Once()
 
     /** Adds the controller to the set and marks it as a multiblock. */
     fun addController(set: MutableSet<ResourceLocation>, controllerId: ResourceLocation) {
@@ -46,7 +44,7 @@ object CoreCatalogMultiblocks {
     /** Known from the registry, or learned from the multiblock's shape (and then remembered through `register`). */
     fun knownOrShapeHas(machineId: ResourceLocation?, known: Set<ResourceLocation>, ability: String, register: (ResourceLocation) -> Unit): Boolean {
         if (machineId == null) return false
-        ensureInitialized()
+        initialize()
         if (known.contains(machineId)) return true
         val def = CoreCatalogParts.Structures.getStructure(machineId)
         if (def == null || !def.supportsAbility(ability)) return false
@@ -115,7 +113,7 @@ object CoreCatalogMultiblocks {
 
     fun isPerfectOverclockMachine(machineId: ResourceLocation?): Boolean {
         if (machineId == null) return false
-        ensureInitialized()
+        initialize()
         return PERFECT_OVERCLOCK_MACHINES.contains(machineId) || CoreMods.getAdapterForModId(machineId.namespace).hasNativePerfectOverclock(machineId)
     }
 
@@ -143,38 +141,27 @@ object CoreCatalogMultiblocks {
         return if (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) 32.0 else 64.0
     }
 
-    @JvmStatic fun initializeAsync(): CompletableFuture<Void> {
-        if (initialized == Toggle.ON || initializing == Toggle.ON) return CompletableFuture.completedFuture(null)
-        return CompletableFuture.runAsync({ initialize(null) }, net.minecraft.Util.backgroundExecutor())
-    }
+    @JvmStatic fun initializeAsync(): CompletableFuture<Void> = load.runAsync { scan(null) }
+    /** Scans once, unless that is running or done. */
+    fun initialize(rmObj: Any? = null) = load.run { scan(rmObj) }
 
-    fun initialize(rmObj: Any?) {
-        if (initialized == Toggle.ON || initializing == Toggle.ON) return
-        synchronized(this) {
-            if (initialized == Toggle.ON || initializing == Toggle.ON) return
-            initializing = Toggle.ON
-            try {
-                CoreCatalog.Turbines.registerBaselineTurbines()
-                val lcr = id("gtceu:large_chemical_reactor")!!
-                if (CoreMods.getAdapterForModId("gtceu").hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr)
-                registerBaselineSteamMultiblocks()
-                CoreCatalogParts.Structures.initialize()
-                CoreMods.ViewerBridges.getActiveBridges().forEach { b -> b.discoverMultiblockControllers { MULTIBLOCK_RECIPE_CONTROLLERS.add(it) } }
-                for (adapter in CoreMods.getAllLoadedAdapters()) {
-                    try { adapter.scanMultiblocks(rmObj) } catch (t: Throwable) {
-                        CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.modId, t.message)
-                    }
-                }
-            } finally {
-                initialized = Toggle.ON
-                initializing = Toggle.OFF
+    fun scan(rmObj: Any?) {
+        CoreCatalog.Turbines.registerBaselineTurbines()
+        val lcr = id("gtceu:large_chemical_reactor")!!
+        if (CoreMods.getAdapterForModId("gtceu").hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr)
+        registerBaselineSteamMultiblocks()
+        CoreCatalogParts.Structures.initialize()
+        CoreMods.ViewerBridges.getActiveBridges().forEach { b -> b.discoverMultiblockControllers { MULTIBLOCK_RECIPE_CONTROLLERS.add(it) } }
+        for (adapter in CoreMods.getAllLoadedAdapters()) {
+            try { adapter.scanMultiblocks(rmObj) } catch (t: Throwable) {
+                CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.modId, t.message)
             }
         }
     }
 
     /** Forgets everything and scans again; rmObj is the recipe viewer's recipe manager, if any. */
     @JvmStatic @JvmOverloads fun reinitialize(rmObj: Any? = null) {
-        initialized = Toggle.OFF
+        load.state = CoreUtil.Load.NOT_STARTED
         for (c in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, COIL_RECIPE_CATEGORIES, TURBINE_CONTROLLERS, TURBINE_RECIPE_CATEGORIES, BATCH_MODE_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BULK_PROCESSING_CONTROLLERS, OVERPRESSURE_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, LASER_HATCH_CONTROLLERS, PERFECT_OVERCLOCK_MACHINES, STEAM_MULTIBLOCKS)) { c.clear() }
         CoreCatalog.Turbines.clear()
         DEFAULT_MULTIBLOCK_PARALLELS.clear()
@@ -183,12 +170,8 @@ object CoreCatalogMultiblocks {
         initialize(rmObj)
     }
 
-    fun ensureInitialized() { if (initialized == Toggle.OFF || MULTIBLOCK_RECIPE_CONTROLLERS.isEmpty()) initialize(null) }
-    /** Starts the scan unless it is done or running. */
-    fun initIfNeeded() { if (initialized == Toggle.OFF && initializing == Toggle.OFF) initialize(null) }
-
     @JvmStatic fun supportsLaserHatch(machineIcon: ResourceLocation?, availableWorkstations: List<ResourceLocation?>?): Boolean {
-        ensureInitialized()
+        initialize()
         return anyMachine(machineIcon, availableWorkstations) { LASER_HATCH_CONTROLLERS.contains(it) }
     }
 
@@ -200,7 +183,7 @@ object CoreCatalogMultiblocks {
 
     /** Checks the machine icon alone if there is one, else the workstations, then the recipe type. Turbines never do. */
     @JvmStatic @JvmOverloads fun supportsParallelHatch(machineIcon: ResourceLocation?, availableWorkstations: List<ResourceLocation?>? = null, categoryId: ResourceLocation? = null): Boolean {
-        ensureInitialized()
+        initialize()
         val check = { rl: ResourceLocation? -> rl != null && !isTurbineMachine(rl) && knownOrShapeHas(rl, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH") { registerParallelHatchMultiblock(it) } }
         if (machineIcon != null) return check(machineIcon)
         if (availableWorkstations != null && availableWorkstations.any(check)) return true
@@ -209,7 +192,7 @@ object CoreCatalogMultiblocks {
 
     /** Checks the machine icon alone if there is one, else the workstations. */
     @JvmStatic @JvmOverloads fun supportsBatchMode(machineIcon: ResourceLocation?, availableWorkstations: List<ResourceLocation?>? = null): Boolean {
-        ensureInitialized()
+        initialize()
         val check = { rl: ResourceLocation? -> knownOrShapeHas(rl, BATCH_MODE_CONTROLLERS, "BATCH_MODE") { registerBatchModeMultiblock(it) } }
         if (machineIcon != null) return check(machineIcon)
         return availableWorkstations != null && availableWorkstations.any(check)
@@ -217,7 +200,7 @@ object CoreCatalogMultiblocks {
 
     @JvmStatic fun getDefaultParallel(machineId: ResourceLocation?): Int {
         if (machineId == null) return 1
-        initIfNeeded()
+        initialize()
         return DEFAULT_MULTIBLOCK_PARALLELS.getOrDefault(machineId, 1)
     }
 
@@ -232,18 +215,18 @@ object CoreCatalogMultiblocks {
     fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = CoreCatalog.Turbines.requiresMinimumBaseTier(turbineId)
 
     @JvmStatic fun getTurbineBaseTier(machineId: ResourceLocation?): CoreModelTypes.Voltage? {
-        ensureInitialized()
+        initialize()
         return CoreCatalog.Turbines.getTurbineBaseTier(machineId)
     }
 
     fun getTurbineBaseProduction(machineId: ResourceLocation?): Double? {
-        ensureInitialized()
+        initialize()
         return CoreCatalog.Turbines.getTurbineBaseProduction(machineId)
     }
 
     @JvmStatic fun isMultiblock(workstationId: ResourceLocation?): Boolean {
         if (workstationId == null) return false
-        initIfNeeded()
+        initialize()
         for (set in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BATCH_MODE_CONTROLLERS, STEAM_MULTIBLOCKS)) { if (set.contains(workstationId)) return true }
         if (THREADING_MAX_HELIX_CAPACITY.containsKey(workstationId)) return true
         if (CoreCatalogParts.Structures.getStructure(workstationId) != null) return true
@@ -254,7 +237,7 @@ object CoreCatalogMultiblocks {
 
     @JvmStatic fun isCoilMultiblock(workstationId: ResourceLocation?): Boolean {
         if (workstationId == null) return false
-        initIfNeeded()
+        initialize()
         if (COIL_MULTIBLOCK_CONTROLLERS.contains(workstationId)) return true
         if (hasCoilsInShape(workstationId) || CoreMods.getAdapterForModId(workstationId.namespace).isCoilMultiblock(workstationId)) {
             COIL_MULTIBLOCK_CONTROLLERS.add(workstationId)
@@ -272,7 +255,7 @@ object CoreCatalogMultiblocks {
 
     fun isCoilRecipeCategory(categoryId: ResourceLocation?): Boolean {
         if (categoryId == null) return false
-        initIfNeeded()
+        initialize()
         return COIL_RECIPE_CATEGORIES.contains(categoryId)
     }
 
@@ -281,7 +264,7 @@ object CoreCatalogMultiblocks {
         if (workstationId == null) return false
         val adapter = CoreMods.getAdapterForModId(workstationId.namespace)
         if (adapter.isCombustionEngine(workstationId)) return false
-        initIfNeeded()
+        initialize()
         if (TURBINE_CONTROLLERS.contains(workstationId)) return true
         val alias = CoreCatalog.Turbines.getTurbineAlias(workstationId)
         if (alias != null && TURBINE_CONTROLLERS.contains(alias)) {
@@ -298,7 +281,7 @@ object CoreCatalogMultiblocks {
 
     fun isTurbineRecipeCategory(categoryId: ResourceLocation?): Boolean {
         if (categoryId == null || COMBUSTION_GENERATOR == categoryId) return false
-        initIfNeeded()
+        initialize()
         return TURBINE_RECIPE_CATEGORIES.contains(categoryId)
     }
 
@@ -308,12 +291,12 @@ object CoreCatalogMultiblocks {
 
     @JvmStatic fun getMaxHelixCount(machineId: ResourceLocation?): Int {
         if (machineId == null) return 0
-        initIfNeeded()
+        initialize()
         return THREADING_MAX_HELIX_CAPACITY.getOrDefault(machineId, 0)
     }
 
     @JvmStatic fun getMaxHelixCount(node: CoreModelNode): Int {
-        initIfNeeded()
+        initialize()
         return node.machineIcon?.let { THREADING_MAX_HELIX_CAPACITY.getOrDefault(it, 0) } ?: 0
     }
 

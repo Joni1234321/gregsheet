@@ -220,7 +220,7 @@ public final class ClientTutorialUi {
     public static class Guide extends Fitted {
         private static final int SIDEBAR_WIDTH = 145;
         private int activeCategoryIndex = 0;
-        private int scrollOffset = 0;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
 
         /** Lang keys are gui.gtcalcboard.guide.cat_NAME, NAME_title and NAME_desc. */
         public enum GuideCategory {
@@ -232,7 +232,7 @@ public final class ClientTutorialUi {
 
         public void open() {
             visible = Toggle.ON;
-            scrollOffset = 0;
+            scroll.toTop();
         }
 
         public void openCategory(GuideCategory category) {
@@ -242,7 +242,7 @@ public final class ClientTutorialUi {
 
         private void select(int index) {
             activeCategoryIndex = index;
-            scrollOffset = 0;
+            scroll.toTop();
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
@@ -269,48 +269,43 @@ public final class ClientTutorialUi {
             int contentX = x + SIDEBAR_WIDTH + 18, contentY = y + 32;
             int contentW = w - SIDEBAR_WIDTH - 28, contentH = h - 40;
             k.box(contentX - 4, contentY - 4, contentW + 8, contentH + 8, Theme.SLOT, Theme.SLOT_LINE);
-            ClientGui.Scissor.enableScissor(k.g, contentX - 2, contentY - 2, contentX + contentW + 2, contentY + contentH + 2);
             GuideCategory active = categories[activeCategoryIndex];
-            int renderY = contentY - scrollOffset;
-            k.text(active.lang("", "_title"), contentX, renderY, Theme.SELECTED);
-            k.g.fill(contentX, renderY + 12, contentX + contentW - 10, renderY + 13, Theme.LINE);
-            renderY += 20;
-            // "###" starts a heading, ">" a green tip box, a blank line adds a gap
-            for (String rawLine : active.lang("", "_desc").split("\n")) {
-                String line = rawLine.trim();
-                if (line.isEmpty()) { renderY += 6; }
-                else if (line.startsWith("###")) {
-                    k.text(line.substring(3).trim(), contentX, renderY + 4, Theme.INPUT);
-                    renderY += 16;
-                } else if (line.startsWith(">")) {
-                    var tipLines = k.font.split(Component.literal(line.substring(1).trim()), contentW - 20);
-                    int boxH = tipLines.size() * 10 + 8;
-                    k.box(contentX, renderY, contentW - 8, boxH, Theme.CARD, Theme.CARD_LINE);
-                    k.g.fill(contentX, renderY, contentX + 3, renderY + boxH, Theme.POWER);
-                    for (int i = 0; i < tipLines.size(); i++) { k.g.drawString(k.font, tipLines.get(i), contentX + 8, renderY + 4 + i * 10, Theme.POWER, false); }
-                    renderY += boxH + 6;
-                } else {
-                    for (var wrapped : k.font.split(Component.literal(line), contentW - 10)) {
-                        k.g.drawString(k.font, wrapped, contentX, renderY, Theme.TEXT, false);
-                        renderY += 11;
+            k.area(scroll, contentX - 2, contentY - 2, contentW + 4, contentH + 4, 20, top -> {
+                int renderY = top + 2;
+                k.text(active.lang("", "_title"), contentX, renderY, Theme.SELECTED);
+                k.g.fill(contentX, renderY + 12, contentX + contentW - 10, renderY + 13, Theme.LINE);
+                renderY += 20;
+                // "###" starts a heading, ">" a green tip box, a blank line adds a gap
+                for (String rawLine : active.lang("", "_desc").split("\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) { renderY += 6; }
+                    else if (line.startsWith("###")) {
+                        k.text(line.substring(3).trim(), contentX, renderY + 4, Theme.INPUT);
+                        renderY += 16;
+                    } else if (line.startsWith(">")) {
+                        var tipLines = k.font.split(Component.literal(line.substring(1).trim()), contentW - 20);
+                        int boxH = tipLines.size() * 10 + 8;
+                        k.box(contentX, renderY, contentW - 8, boxH, Theme.CARD, Theme.CARD_LINE);
+                        k.g.fill(contentX, renderY, contentX + 3, renderY + boxH, Theme.POWER);
+                        for (int i = 0; i < tipLines.size(); i++) { k.g.drawString(k.font, tipLines.get(i), contentX + 8, renderY + 4 + i * 10, Theme.POWER, false); }
+                        renderY += boxH + 6;
+                    } else {
+                        for (var wrapped : k.font.split(Component.literal(line), contentW - 10)) {
+                            k.g.drawString(k.font, wrapped, contentX, renderY, Theme.TEXT, false);
+                            renderY += 11;
+                        }
                     }
                 }
-            }
-            k.g.disableScissor();
-        }
-
-        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!ClientDialog.inside(mouseX, mouseY, x() + SIDEBAR_WIDTH + 18, y() + 32, w - SIDEBAR_WIDTH - 28, h - 40)) return false;
-            scrollOffset = clamp(scrollOffset - (int) (delta * 20), 0, 300);
-            return true;
+                return renderY + 4;
+            });
         }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             int count = GuideCategory.values().length;
             switch (keyCode) {
                 case GLFW.GLFW_KEY_ESCAPE -> close();
-                case GLFW.GLFW_KEY_UP -> scrollOffset = Math.max(0, scrollOffset - 20);
-                case GLFW.GLFW_KEY_DOWN -> scrollOffset = Math.min(300, scrollOffset + 20);
+                case GLFW.GLFW_KEY_UP -> scroll.by(-20);
+                case GLFW.GLFW_KEY_DOWN -> scroll.by(20);
                 case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT -> select((activeCategoryIndex + (keyCode == GLFW.GLFW_KEY_LEFT ? count - 1 : 1)) % count);
                 default -> { }
             }

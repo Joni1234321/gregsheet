@@ -21,14 +21,7 @@ public class ClientRenderCard {
 
     public static ItemStack getOrCreateMachineIcon(ResourceLocation iconId) {
         if (iconId == null) return ItemStack.EMPTY;
-        return MACHINE_ICON_CACHE.computeIfAbsent(iconId, id -> {
-            var item = item(id);
-            if (item == null || item == Items.AIR) {
-                var block = block(id);
-                if (block != null && block.asItem() != Items.AIR) { item = block.asItem(); }
-            }
-            return item != null && item != Items.AIR ? item.getDefaultInstance() : ItemStack.EMPTY;
-        });
+        return MACHINE_ICON_CACHE.computeIfAbsent(iconId, CoreUtil::stackOf);
     }
 
     private static CoreModelGraph graphOf(ClientGuiCard widget) {

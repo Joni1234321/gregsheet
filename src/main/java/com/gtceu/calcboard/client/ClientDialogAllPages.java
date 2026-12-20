@@ -354,9 +354,12 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (contributions.visible == Toggle.OFF) return super.mouseScrolled(mouseX, mouseY, delta);
-        contributions.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
+        contributions.kit.scroll(mouseX, mouseY, delta);
         return true;
     }
+
+    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return contributions.kit.drag(mouseY) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY, screenWidth, screenHeight); }
+    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return contributions.kit.release() || super.mouseReleased(mouseX, mouseY, button); }
 
     /** The key of the open tab closes the pop-up; the other tab's key switches to it. */
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {

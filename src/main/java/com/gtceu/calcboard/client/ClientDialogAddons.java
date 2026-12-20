@@ -443,8 +443,8 @@ public final class ClientDialogAddons {
         /** How far the background scan for add-ons is. */
         private void renderScanStatus(Kit k, int right, int y) {
             var catalog = CoreCatalogAddon.Catalog.getInstance();
-            boolean running = catalog.isExhaustiveScanRunning == Toggle.ON;
-            if (!running && catalog.isExhaustiveScanComplete == Toggle.OFF) return;
+            if (catalog.scan == CoreCatalogAddon.Catalog.Scan.NONE) return;
+            boolean running = catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING;
             int pct = (int) Math.round(catalog.exhaustiveProgress * 100.0);
             String label = running ? text("gui.gtcalcboard.catalog.deep_scan_running", pct) : text("gui.gtcalcboard.catalog.deep_scan_complete");
             k.textRight(label, right, y + 3, running ? Theme.TEXT : Theme.FAINT);

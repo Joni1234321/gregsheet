@@ -56,7 +56,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private Runnable pressedChip;
     private double dragged;
     private Toggle wasReady = Toggle.OFF;
-    private Toggle wasExhaustiveComplete = Toggle.OFF;
+    private CoreCatalogAddon.Catalog.Scan seenScan = CoreCatalogAddon.Catalog.Scan.NONE;
     private long lastObservedCatalogVersion = -1;
     public List<Component> deferredTooltip = null;
     private Runnable onCloseCallback = null;
@@ -130,7 +130,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
     }
 
-    public ClientDialogMachine(ClientGuiScreen parent) { this.parent = parent; }
+    public ClientDialogMachine(ClientGuiScreen parent) {
+        this.parent = parent;
+        kit.scissor = this::enableScaledScissor;
+    }
     /** One tooltip or message line in a Theme colour. */
     public static MutableComponent line(int color, String text) { return Component.literal(text).withStyle(s -> s.withColor(color)); }
 
@@ -149,7 +152,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
         this.lastObservedCatalogVersion = catalog.catalogVersion;
         this.wasReady = catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked() ? Toggle.ON : Toggle.OFF;
-        this.wasExhaustiveComplete = catalog.isExhaustiveScanComplete;
+        this.seenScan = catalog.scan;
         rebind(node);
     }
 
@@ -226,11 +229,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private void watchCatalog() {
         CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
         boolean ready = wasReady == Toggle.OFF && catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked();
-        boolean exhaustive = wasExhaustiveComplete == Toggle.OFF && catalog.isExhaustiveScanComplete == Toggle.ON;
-        if (catalog.catalogVersion != lastObservedCatalogVersion || ready || exhaustive) addonCatalogView.invalidateCache();
+        if (catalog.catalogVersion != lastObservedCatalogVersion || ready || (seenScan != catalog.scan && catalog.scan == CoreCatalogAddon.Catalog.Scan.DONE)) addonCatalogView.invalidateCache();
         lastObservedCatalogVersion = catalog.catalogVersion;
         if (ready) wasReady = Toggle.ON;
-        if (exhaustive) wasExhaustiveComplete = Toggle.ON;
+        seenScan = catalog.scan;
     }
 
     @Override public void renderModal(ClientDialog.ModalContext context) {
@@ -421,8 +423,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         rebind(node);
     }
 
+    /** A list drawn with the kit scrolls itself; elsewhere the wheel does what the part under the mouse set. */
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (wheel != null) wheel.accept(delta);
+        Frame f = frame(mouseX, mouseY, parent.width, parent.height);
+        if (!kit.scroll(f.mX(), f.mY(), delta) && wheel != null) wheel.accept(delta);
         return true;
     }
 
@@ -439,6 +443,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     }
 
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
+        if (kit.drag(frame(mouseX, mouseY, screenWidth, screenHeight).mY())) return true;
         if (pressedRow != null && pressedRow.max > 0) {
             double by = dragX / currentFontScale.scale;
             dragged += Math.abs(by);
@@ -449,6 +454,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     }
 
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (kit.release()) return true;
         Runnable pick = pressedChip;
         pressedRow = null;
         pressedChip = null;
@@ -502,8 +508,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         private final EditBox searchBox;
         private final List<MachineEntry> allEntries = new ArrayList<>();
         private final List<MachineEntry> filteredEntries = new ArrayList<>();
-        private double scrollY = 0.0;
-        private double maxScrollY = 0.0;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
 
         public Picker(ClientGuiScreen parent) {
             super(parent, 540, 280);
@@ -511,7 +516,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             this.searchBox.setHint(Component.translatable("gui.gtcalcboard.search.placeholder"));
             this.searchBox.setMaxLength(30);
             this.searchBox.setResponder(s -> {
-                this.scrollY = 0.0;
+                scroll.toTop();
                 updateFilteredList(lower(s.trim()));
             });
         }
@@ -522,7 +527,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             this.visible = Toggle.ON;
             searchBox.setValue("");
             searchBox.setFocused(false);
-            this.scrollY = 0.0;
+            scroll.toTop();
             populateEntries();
             updateFilteredList("");
         }
@@ -544,12 +549,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             boolean isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty();
             for (ResourceLocation ws : wsSet) {
                 if (ws == null || (multiblockOnly && !CoreCatalogMultiblocks.isMultiblock(ws))) continue;
-                var item = item(ws);
-                ItemStack stack = (item != null && item != Items.AIR) ? new ItemStack(item) : ItemStack.EMPTY;
-                if (stack.isEmpty()) {
-                    var block = block(ws);
-                    if (block != null && block.asItem() != Items.AIR) stack = new ItemStack(block.asItem());
-                }
+                ItemStack stack = stackOf(ws);
                 // In the live game, skip IDs with no registered item or block (unmapped placeholders)
                 if (isLiveRegistry && stack.isEmpty()) continue;
                 allEntries.add(entry(ws, stack, !stack.isEmpty() ? stack.getHoverName().getString() : CoreModelNodeLogic.Workstations.formatId(ws), currentIcon));
@@ -616,53 +616,28 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             k.closeBox(x + w - 18, y + 3, this::close);
             k.text(text("gui.gtcalcboard.machine_selector.for_node", node.name), x + 12, y + 28, Theme.MUTED);
             ClientGuiDock.field(k.g, searchBox, x + w - 10 - SEARCH_W, y + 24, SEARCH_W, searchBox.getHeight(), k.mouseX, k.mouseY, 0);
-            int listX = x + 10, listY = y + LIST_Y, listW = w - 20, listH = h - LIST_Y - 10;
-            k.box(listX, listY, listW, listH, Theme.SLOT, Theme.SLOT_LINE);
-            int totalH = filteredEntries.size() * ROW_HEIGHT;
-            maxScrollY = Math.max(0, totalH - listH);
-            scrollY = clamp(scrollY, 0, maxScrollY);
-            MachineEntry hovered = null;
-            ClientGui.Scissor.enableScissor(k.g, listX, listY + 1, listX + listW, listY + listH - 1);
-            for (int i = 0; i < filteredEntries.size(); i++) {
-                int rowY = listY + 2 + i * ROW_HEIGHT - (int) scrollY;
-                int top = Math.max(rowY, listY + 1), bottom = Math.min(rowY + ROW_HEIGHT - 2, listY + listH - 1);
-                if (bottom > top && drawRow(k, filteredEntries.get(i), listX, rowY, listW, top, bottom)) hovered = filteredEntries.get(i);
-            }
-            k.g.disableScissor();
-            if (maxScrollY > 0) {
-                int barX = listX + listW - 6, barH = listH - 2;
-                k.g.fill(barX, listY + 1, barX + 4, listY + 1 + barH, Theme.PANEL);
-                int thumbH = Math.max(16, (int) ((double) listH / totalH * barH));
-                int thumbY = listY + 1 + (int) (scrollY / maxScrollY * (barH - thumbH));
-                k.g.fill(barX, thumbY, barX + 4, thumbY + thumbH, Theme.HOVER_LINE);
-            }
-            if (hovered != null) ClientRenderTooltips.Board.renderComponentTooltip(k.g, k.font, hovered.tooltip(), k.mouseX, k.mouseY);
+            k.list(scroll, filteredEntries, x + 10, y + LIST_Y, w - 20, h - LIST_Y - 10, ROW_HEIGHT, (e, i, rx, ry, rw) -> drawRow(k, e, rx, ry, rw));
         }
 
-        /** One machine row; top and bottom are the part inside the list. Returns whether it is hovered. */
-        private boolean drawRow(Kit k, MachineEntry e, int listX, int rowY, int listW, int top, int bottom) {
-            boolean hov = k.row(listX + 2, top, listW - 10, bottom - top, e.isCurrent(), () -> select(e));
-            if (ClientTutorial.INSTANCE.isMachineSelectorRowGlowing(e.id())) {
-                int border = ClientTutorial.getGlowBorderColor(Theme.SELECTED);
-                k.box(listX + 2, rowY, listW - 10, ROW_HEIGHT - 2, ClientTutorial.getGlowBgColor(Theme.CARD), border);
-                k.g.renderOutline(listX + 1, rowY - 1, listW - 8, ROW_HEIGHT, Theme.alpha(border, 119));
-            }
-            if (!e.itemStack().isEmpty()) k.g.renderItem(e.itemStack(), listX + 6, rowY + 3);
+        private void drawRow(Kit k, MachineEntry e, int rx, int ry, int rw) {
+            boolean hov = k.row(rx, ry, rw, ROW_HEIGHT, e.isCurrent(), () -> select(e));
+            if (hov) k.tooltip = e.tooltip();
+            if (ClientTutorial.INSTANCE.isMachineSelectorRowGlowing(e.id())) k.box(rx, ry, rw, ROW_HEIGHT, ClientTutorial.getGlowBgColor(Theme.CARD), ClientTutorial.getGlowBorderColor(Theme.SELECTED));
+            if (!e.itemStack().isEmpty()) k.g.renderItem(e.itemStack(), rx + 5, ry + 4);
             var badges = e.badges();
             int badgesW = 0;
             for (MachineBadge b : badges) badgesW += b.width() + 3;
-            k.text(ClientDialogAddons.ellipsize(k.font, e.displayName(), listW - 46 - badgesW), listX + 26, rowY + 7, e.isCurrent() == Toggle.ON ? Theme.POWER : hov ? Theme.TEXT : Theme.MUTED);
-            int badgeRight = listX + listW - 14;
+            k.text(ClientDialogAddons.ellipsize(k.font, e.displayName(), rw - 36 - badgesW), rx + 25, ry + 8, e.isCurrent() == Toggle.ON ? Theme.POWER : hov ? Theme.TEXT : Theme.MUTED);
+            int badgeRight = rx + rw - 4;
             for (int i = badges.size() - 1; i >= 0; i--) {
                 MachineBadge b = badges.get(i);
                 badgeRight -= b.width() + 3;
-                if (b.tier() != null) { ClientGui.TierLabel.draw(k.g, b.tier(), badgeRight, rowY + 6); }
+                if (b.tier() != null) { ClientGui.TierLabel.draw(k.g, b.tier(), badgeRight, ry + 7); }
                 else {
-                    k.box(badgeRight, rowY + 4, b.width(), 14, Theme.CARD, Theme.CARD_LINE);
-                    k.text(b.text(), badgeRight + 3, rowY + 7, b.color());
+                    k.box(badgeRight, ry + 5, b.width(), 14, Theme.CARD, Theme.CARD_LINE);
+                    k.text(b.text(), badgeRight + 3, ry + 8, b.color());
                 }
             }
-            return hov;
         }
 
         private void select(MachineEntry selected) {
@@ -675,12 +650,6 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             boolean inSearch = searchBox.isMouseOver(mouseX, mouseY);
             if (inSearch || button == 0) searchBox.setFocused(inSearch);
             return (inSearch && searchBox.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button);
-        }
-
-        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (visible == Toggle.OFF || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
-            scrollY = clamp(maxScrollY, 0, scrollY - delta * ROW_HEIGHT);
-            return true;
         }
 
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {

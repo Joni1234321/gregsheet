@@ -28,10 +28,10 @@ public class ClientSearchFilter {
     public static Map<String, ClientSearch.CategoryInfo> LAST_DISCOVERED = null;
     public Toggle visible = Toggle.OFF;
     public final EditBox searchBox;
-    private final ClientDialog.Kit kit = new ClientDialog.Kit();
+    final ClientDialog.Kit kit = new ClientDialog.Kit();
     private final List<CategoryEntry> allCategories = new ArrayList<>();
     private final List<CategoryEntry> filteredCategories = new ArrayList<>();
-    private int scrollOffset = 0;
+    private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
     public Runnable onFilterChanged;
 
     public ClientSearchFilter() {
@@ -46,7 +46,7 @@ public class ClientSearchFilter {
     public void setVisible(Toggle visible) {
         this.visible = visible;
         if (visible == Toggle.ON) {
-            scrollOffset = 0;
+            scroll.toTop();
             searchBox.setValue("");
             searchBox.setFocused(true);
             if (LAST_DISCOVERED != null) updateCategories(LAST_DISCOVERED);
@@ -70,7 +70,7 @@ public class ClientSearchFilter {
         for (CategoryEntry entry : allCategories) {
             if (lower(entry.displayName()).contains(lower) || lower(entry.id()).contains(lower)) { filteredCategories.add(entry); }
         }
-        scrollOffset = 0;
+        scroll.toTop();
     }
 
     private Layout layout(Font font, int screenW, int screenH) {
@@ -87,8 +87,6 @@ public class ClientSearchFilter {
         }
         return new Layout(x, y, w, h, btnX, btnW, x + 8, y + 44, w - 16, h - 90);
     }
-
-    private int visibleRows(Layout l) { return Math.max(1, l.listH() / ROW_HEIGHT); }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, int screenW, int screenH) {
         if (visible == Toggle.OFF) return;
@@ -115,31 +113,17 @@ public class ClientSearchFilter {
         searchBox.render(graphics, mouseX, mouseY, 0);
         // The categories, each a checkbox row with its recipe count
         int listX = l.listX(), listY = l.listY(), listW = l.listW(), listH = l.listH();
-        k.box(listX, listY, listW, listH, Theme.BAR, Theme.LINE);
-        int rows = visibleRows(l);
-        int maxScroll = Math.max(0, filteredCategories.size() - rows);
-        scrollOffset = clamp(scrollOffset, 0, maxScroll);
         Config config = Config.getInstance();
-        if (filteredCategories.isEmpty()) { graphics.drawCenteredString(font, text("gui.gtcalcboard.no_matching_recipes"), listX + listW / 2, listY + listH / 2 - 4, Theme.MUTED); }
-        for (int i = 0; i < rows && scrollOffset + i < filteredCategories.size(); i++) {
-            CategoryEntry entry = filteredCategories.get(scrollOffset + i);
-            int rowY = listY + i * ROW_HEIGHT;
+        k.list(scroll, filteredCategories, listX, listY, listW, listH, ROW_HEIGHT, (entry, i, rx, ry, rw) -> {
             boolean included = !config.isCategoryExcluded(entry.id());
-            k.row(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 1, Toggle.OFF, null);
-            k.checkbox(font.plainSubstrByWidth(entry.displayName(), listW - 70), listX, rowY, listW, ROW_HEIGHT, included ? Toggle.ON : Toggle.OFF, () -> {
+            k.row(rx, ry, rw, ROW_HEIGHT, Toggle.OFF, null);
+            k.checkbox(font.plainSubstrByWidth(entry.displayName(), rw - 70), rx - 1, ry, rw, ROW_HEIGHT, included ? Toggle.ON : Toggle.OFF, () -> {
                 config.setCategoryExcluded(entry.id(), included ? Toggle.ON : Toggle.OFF);
                 changed();
             });
-            k.textRight(String.valueOf(entry.count()), listX + listW - 8, rowY + 5, Theme.FAINT);
-        }
-        if (maxScroll > 0) {
-            int trackH = listH - 4;
-            int barH = Math.max(12, rows * trackH / filteredCategories.size());
-            int barY = listY + 2 + scrollOffset * (trackH - barH) / maxScroll;
-            int barX = listX + listW - 4;
-            graphics.fill(barX, listY + 2, barX + 3, listY + 2 + trackH, Theme.LINE);
-            graphics.fill(barX, barY, barX + 3, barY + barH, Theme.HOVER_LINE);
-        }
+            k.textRight(String.valueOf(entry.count()), rx + rw - 6, ry + 5, Theme.FAINT);
+        });
+        if (filteredCategories.isEmpty()) { graphics.drawCenteredString(font, text("gui.gtcalcboard.no_matching_recipes"), listX + listW / 2, listY + listH / 2 - 4, Theme.MUTED); }
         boolean incUnsupp = config.includeUnsupported == Toggle.ON;
         boolean unsuppHover = k.checkbox(text("gui.gtcalcboard.filter.include_unsupported"),
                 listX, l.unsuppY(), listW, 14, incUnsupp ? Toggle.ON : Toggle.OFF, () -> {
@@ -183,10 +167,7 @@ public class ClientSearchFilter {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenW, int screenH) {
         if (visible == Toggle.OFF) return false;
         Layout l = layout(Minecraft.getInstance().font, screenW, screenH);
-        if (ClientDialog.inside(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) {
-            int maxScroll = Math.max(0, filteredCategories.size() - visibleRows(l));
-            scrollOffset = clamp((int) (scrollOffset - delta * 2), 0, maxScroll);
-        }
+        if (ClientDialog.inside(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) kit.scroll(mouseX, mouseY, delta * 2);
         return true;
     }
 

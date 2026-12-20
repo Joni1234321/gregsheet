@@ -200,18 +200,19 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
 
     /** All known addons. A fast pass reads the registries; a slower background pass then scans every recipe output. */
     class Catalog {
+        /** The slow background scan: not run, running, or done. */
+        enum class Scan { NONE, RUNNING, DONE }
         @JvmField val allAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         val customAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         @Volatile var isDirty = Toggle.ON
         @Volatile @JvmField var isFastLoaded = Toggle.OFF
-        @Volatile @JvmField var isExhaustiveScanRunning = Toggle.OFF
-        @Volatile @JvmField var isExhaustiveScanComplete = Toggle.OFF
+        @Volatile @JvmField var scan = Scan.NONE
         @Volatile @JvmField var exhaustiveProgress = 0.0
         @Volatile var exhaustiveFuture: CompletableFuture<Void>? = null
         @Volatile @JvmField var catalogVersion = 0L
         var lastLanguageCode = ""
         var wasRecipeReady = Toggle.OFF
-        val isLoading get() = isFastLoaded == Toggle.OFF || isExhaustiveScanRunning == Toggle.ON
+        val isLoading get() = isFastLoaded == Toggle.OFF || scan == Scan.RUNNING
         fun markDirty() { isDirty = Toggle.ON }
 
         @Synchronized fun reset() {
@@ -219,8 +220,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
                 allAddons.clear()
                 customAddons.clear()
                 isFastLoaded = Toggle.OFF
-                isExhaustiveScanRunning = Toggle.OFF
-                isExhaustiveScanComplete = Toggle.OFF
+                scan = Scan.NONE
                 exhaustiveProgress = 0.0
                 isDirty = Toggle.ON
             }
@@ -253,22 +253,21 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
 
         /** Slow pass in the background: every recipe output that could be an addon. */
         @Synchronized fun startExhaustiveScanAsync(): CompletableFuture<Void> {
-            exhaustiveFuture?.let { if (isExhaustiveScanRunning == Toggle.ON && !it.isDone) return it }
-            if (isExhaustiveScanComplete == Toggle.ON && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null)
-            isExhaustiveScanRunning = Toggle.ON
+            exhaustiveFuture?.let { if (scan == Scan.RUNNING && !it.isDone) return it }
+            if (scan == Scan.DONE && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null)
+            scan = Scan.RUNNING
             exhaustiveProgress = 0.0
             return CompletableFuture.supplyAsync({ CoreCatalog.Crawler.crawlExhaustiveRecipesParallel { p -> exhaustiveProgress = p } }, Util.backgroundExecutor()).thenAccept { extraList ->
                 if (!extraList.isEmpty()) {
                     synchronized(allAddons) { replaceAll(extraList) }
                 }
-                isExhaustiveScanRunning = Toggle.OFF
-                isExhaustiveScanComplete = Toggle.ON
+                scan = Scan.DONE
                 exhaustiveProgress = 1.0
                 catalogVersion++
                 CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size)
                 net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size))
             }.exceptionally {
-                isExhaustiveScanRunning = Toggle.OFF
+                scan = Scan.NONE
                 null
             }.also { exhaustiveFuture = it }
         }
@@ -279,11 +278,11 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
                 if (CoreCatalog.Crawler.isRecipeBakingComplete() && wasRecipeReady == Toggle.OFF) {
                     wasRecipeReady = Toggle.ON
                     isDirty = Toggle.ON
-                    isExhaustiveScanComplete = Toggle.OFF
+                    if (scan == Scan.DONE) scan = Scan.NONE
                 }
             } catch (ignored: Throwable) {}
             ensureFastLoaded()
-            if (isExhaustiveScanComplete == Toggle.OFF && isExhaustiveScanRunning == Toggle.OFF) startExhaustiveScanAsync()
+            if (scan == Scan.NONE) startExhaustiveScanAsync()
             return exhaustiveFuture ?: CompletableFuture.completedFuture(null)
         }
 

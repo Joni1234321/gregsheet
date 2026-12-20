@@ -279,8 +279,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return searchBox.charTyped(codePoint, modifiers);
     }
 
-    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return visible == Toggle.ON && kit.drag(mouseY); }
-    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
+    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return visible == Toggle.ON && (filterDialog.kit.drag(mouseY) || kit.drag(mouseY)); }
+    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return filterDialog.kit.release() || kit.release(); }
     public void destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible); }
 
     /** "20 s · 2 EU/t" for a result row; empty when the recipe has neither. */

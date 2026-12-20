@@ -99,7 +99,7 @@ public final class ClientDialogMachineViews {
         private static final int LEFT_W = 168;
 
         private final ClientDialogMachine dialog;
-        private double scrollY = 0;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
         public Mcf(ClientDialogMachine dialog) { this.dialog = dialog; }
 
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
@@ -109,15 +109,9 @@ public final class ClientDialogMachineViews {
             int rightW = width - LEFT_W - 4;
             k.panel(rightX, startY, rightW, height);
             renderSlotRows(k, node, cfg, rightX, startY, rightW, height);
-            // After the rows, so a half-hidden row under them cannot take their clicks
             k.button(text("gui.gtcalcboard.mcf.preset_8x_ucm"), rightX + 4, startY + 3, 86, 13, () -> edit(node, c -> c.fillAll(CompatGregtechMultiblocks.Mcf.ModuleType.UCM)));
             k.button(text("gui.gtcalcboard.mcf.preset_8x_scm"), rightX + 94, startY + 3, 86, 13, () -> edit(node, c -> c.fillAll(CompatGregtechMultiblocks.Mcf.ModuleType.SCM)));
             k.button(text("gui.gtcalcboard.mcf.preset_clear"), rightX + 184, startY + 3, 64, 13, () -> edit(node, CompatGregtechMultiblocks.Mcf.SlotConfig::clearAll));
-            k.g.fill(rightX + 4, startY + 18, rightX + rightW - 4, startY + 19, Theme.LINE);
-            if (k.hover(rightX, startY, rightW, height)) {
-                double maxScroll = Math.max(0, CompatGregtechMultiblocks.Mcf.SlotConfig.MAX_SLOTS * 14 - (height - 22));
-                dialog.wheel = delta -> scrollY = clamp(scrollY - delta * 14, 0, maxScroll);
-            }
         }
 
         private static void renderLeftPanel(Kit k, CoreModelNode node, int activeModules, int startX, int startY, int height) {
@@ -144,30 +138,19 @@ public final class ClientDialogMachineViews {
         }
 
         private void renderSlotRows(Kit k, CoreModelNode node, CompatGregtechMultiblocks.Mcf.SlotConfig cfg, int rightX, int startY, int rightW, int height) {
-            int clipTop = startY + 20;
-            int clipBottom = startY + height - 2;
-            dialog.enableScaledScissor(k.g, rightX + 2, clipTop, rightX + rightW - 2, clipBottom);
-            int typeX = rightX + 38;
-            int fuelX = typeX + 71;
-            int oxX = fuelX + 97;
-            int oxW = rightW - (oxX - rightX) - 6;
-            for (int i = 0; i < CompatGregtechMultiblocks.Mcf.SlotConfig.MAX_SLOTS; i++) {
-                CompatGregtechMultiblocks.Mcf.Slot slot = cfg.getSlot(i);
-                int rowY = clipTop + i * 14 - (int) scrollY;
-                if (rowY + 13 < clipTop || rowY > clipBottom) continue;
-                int idx = i;
+            k.list(scroll, List.of(cfg.getSlots()), rightX + 2, startY + 19, rightW - 4, height - 21, 14, (slot, idx, rx, rowY, rw) -> {
+                int typeX = rx + 36, fuelX = typeX + 71, oxX = fuelX + 97;
                 boolean boosted = slot.oxidizerBoosted == Toggle.ON;
-                k.g.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, slot.enabled == Toggle.ON ? Theme.CARD : Theme.PANEL);
-                k.checkbox("#" + (i + 1), rightX + 2, rowY, 34, 13, slot.enabled, () -> edit(node, c -> c.getSlot(idx).enabled = c.getSlot(idx).enabled.other()));
+                k.g.fill(rx + 2, rowY, rx + rw - 2, rowY + 13, slot.enabled == Toggle.ON ? Theme.CARD : Theme.PANEL);
+                k.checkbox("#" + (idx + 1), rx, rowY, 34, 13, slot.enabled, () -> edit(node, c -> c.getSlot(idx).enabled = c.getSlot(idx).enabled.other()));
                 k.button(k.font.plainSubstrByWidth(slot.moduleType.displayName, 66), typeX, rowY + 1, 68, 11, () -> editSlot(node, idx, s -> s.setModuleType(dialog.button == 1 ? previous(s.moduleType) : s.moduleType.next())));
                 boolean fuelHover = k.button(k.font.plainSubstrByWidth(slot.fuel.displayName, 92), fuelX, rowY + 1, 94, 11, () -> editSlot(node, idx, s -> s.setFuel(s.moduleType.stepFuel(s.fuel, dialog.button == 1 ? -1 : 1))));
-                k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, oxW, 11, boosted ? Toggle.ON : Toggle.OFF, () -> editSlot(node, idx, s -> s.oxidizerBoosted = s.oxidizerBoosted.other()));
+                k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, rx + rw - 4 - oxX, 11, boosted ? Toggle.ON : Toggle.OFF, () -> editSlot(node, idx, s -> s.oxidizerBoosted = s.oxidizerBoosted.other()));
                 if (slot.enabled == Toggle.ON && fuelHover) {
                     double demandPerTick = ((double) slot.moduleType.tier.voltage * (boosted ? 2.0 : 1.0)) / slot.fuel.energyPerMb;
                     dialog.deferredTooltip = List.of(line(Theme.TEXT, slot.fuel.displayName), line(Theme.MUTED, text("gui.gtcalcboard.mcf.coolant_demand", fmt("%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * TICKS_PER_SECOND))));
                 }
-            }
-            k.g.disableScissor();
+            });
         }
 
         private static void edit(CoreModelNode node, Consumer<CompatGregtechMultiblocks.Mcf.SlotConfig> change) {
@@ -207,8 +190,7 @@ public final class ClientDialogMachineViews {
         private final EditBox amountBox;
         private Side selectedSide = Side.INPUT;
         private int selectedIngredientIndex = 0;
-        private int inputScroll = 0;
-        private int outputScroll = 0;
+        private final ClientDialog.Scroll inputScroll = new ClientDialog.Scroll(), outputScroll = new ClientDialog.Scroll();
         private Toggle isSyncing = Toggle.OFF;
 
         private final Btn[] durationButtons = {
@@ -258,7 +240,8 @@ public final class ClientDialogMachineViews {
 
         void init(CoreModelNode node) {
             this.node = node;
-            inputScroll = outputScroll = 0;
+            inputScroll.toTop();
+            outputScroll.toTop();
             for (EditBox box : List.of(durationBox, powerBox, amountBox)) box.setFocused(false);
             selectDefaultIngredient();
             syncBoxesFromNode();
@@ -345,41 +328,26 @@ public final class ClientDialogMachineViews {
                 k.text(text(side == Side.INPUT ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs"), x + 4, y + 18, Theme.FAINT);
                 return;
             }
-            int visible = (height - 14) / 19;
-            int maxScroll = Math.max(0, list.size() - visible);
-            int scroll = Math.min(maxScroll, side == Side.INPUT ? inputScroll : outputScroll);
-            if (k.hover(x, y, width, height)) {
-                dialog.wheel = delta -> {
-                    int to = clamp(scroll - (int) Math.signum(delta), 0, maxScroll);
-                    if (side == Side.INPUT) inputScroll = to;
-                    else outputScroll = to;
-                };
-            }
-            if (maxScroll > 0) k.textRight((scroll + 1) + "-" + (scroll + visible) + " / " + list.size(), x + width, y + 2, Theme.FAINT);
-            for (int idx = scroll; idx < Math.min(list.size(), scroll + visible); idx++) {
-                int index = idx;
-                int ry = y + 14 + (idx - scroll) * 19;
-                CoreModelRecipe.Stack stack = list.get(idx);
+            k.list(side == Side.INPUT ? inputScroll : outputScroll, list, x, y + 12, width, height - 12, 19, (stack, idx, rx, ry, rw) -> {
                 boolean isAux = isAux(side, idx);
-                boolean hover = k.row(x, ry, width, 18, selectedSide == side && selectedIngredientIndex == idx ? Toggle.ON : Toggle.OFF, () -> select(side, index));
-                k.g.renderOutline(x, ry, width, 18, Theme.CARD_LINE);
-                ClientRender.Ingredients.render(k.g, stack, x + 1, ry + 1);
+                boolean hover = k.row(rx, ry, rw, 19, selectedSide == side && selectedIngredientIndex == idx ? Toggle.ON : Toggle.OFF, () -> select(side, idx));
+                ClientRender.Ingredients.render(k.g, stack, rx + 1, ry + 1);
                 String amount = stack.isFluid() ? fmt("%.0f mB", stack.amount) : formatNumber(stack.amount) + "x";
-                k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), width - 66 - k.font.width(amount)), x + 20, ry + 5, Theme.TEXT);
-                k.textRight(amount, x + width - 40, ry + 5, Theme.MUTED);
+                k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), rw - 66 - k.font.width(amount)), rx + 20, ry + 6, Theme.TEXT);
+                k.textRight(amount, rx + rw - 40, ry + 6, Theme.MUTED);
                 if (isAux) {
-                    k.box(x + width - 36, ry + 2, 32, 14, Theme.SLOT, Theme.SLOT_LINE);
-                    k.textCenter(text("gui.gtcalcboard.config.override.auto"), x + width - 20, ry + 5, Theme.FAINT);
+                    k.box(rx + rw - 36, ry + 2, 32, 15, Theme.SLOT, Theme.SLOT_LINE);
+                    k.textCenter(text("gui.gtcalcboard.config.override.auto"), rx + rw - 20, ry + 6, Theme.FAINT);
                 } else {
-                    k.button("-", x + width - 36, ry + 2, 14, 14, () -> stepAmount(side, index, -1.0));
-                    k.button("+", x + width - 18, ry + 2, 14, 14, () -> stepAmount(side, index, 1.0));
+                    k.button("-", rx + rw - 36, ry + 2, 14, 15, () -> stepAmount(side, idx, -1.0));
+                    k.button("+", rx + rw - 18, ry + 2, 14, 15, () -> stepAmount(side, idx, 1.0));
                 }
-                if (hover && k.mouseX <= x + width - 40) {
+                if (hover && k.mouseX <= rx + rw - 40) {
                     var tooltip = new ArrayList<Component>(List.of(line(Theme.TEXT, stack.getDisplayName()), line(Theme.FAINT, String.valueOf(stack.id)), line(Theme.MUTED, amount)));
                     if (isAux) tooltip.add(line(Theme.MUTED, text("gui.gtcalcboard.config.override.auxiliary_tooltip")));
                     dialog.deferredTooltip = tooltip;
                 }
-            }
+            });
         }
 
         private void renderBottomBar(Kit k, int startX, int y, int width) {

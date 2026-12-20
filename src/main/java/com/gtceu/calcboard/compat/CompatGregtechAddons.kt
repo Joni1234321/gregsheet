@@ -62,42 +62,40 @@ object CompatGregtechAddons {
 
     /** GTCEu energy input hatch, laser target hatch, substation hatch or dynamo hatch. */
     class EnergyHatch(id: String, name: String?, description: String?, itemIcon: ResourceLocation?) : CoreCatalogAddon(id, name, Category.ENERGY_HATCH, description, itemIcon) {
+        /** Energy in, or out of a generator (dynamo and laser source hatches). */
+        enum class Direction { INPUT, OUTPUT }
+        /** A laser hatch that also takes a substation's amps counts as a laser. */
+        enum class Kind { NORMAL, SUBSTATION, LASER }
         @JvmField var tier = Voltage.LV
         @JvmField var amperage = 1
-        @JvmField var isLaser = Toggle.OFF
-        @JvmField var isSubstation = Toggle.OFF
-        var isDualLowerTier = Toggle.OFF
-        var isDynamo = Toggle.OFF
+        @JvmField var kind = Kind.NORMAL
+        var direction = Direction.INPUT
         init { modId = "gtceu" }
 
-        @JvmOverloads constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, tier: Voltage?, amperage: Int, isLaser: Toggle = Toggle.OFF, isSubstation: Toggle = Toggle.OFF, isDualLowerTier: Toggle = Toggle.OFF, isDynamo: Toggle = Toggle.OFF) : this(id, name, description, itemIcon) {
+        @JvmOverloads constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, tier: Voltage?, amperage: Int, kind: Kind = Kind.NORMAL, direction: Direction = Direction.INPUT) : this(id, name, description, itemIcon) {
             this.tier = tier ?: Voltage.LV
             this.amperage = maxOf(1, amperage)
-            this.isLaser = isLaser
-            this.isSubstation = isSubstation
-            this.isDualLowerTier = isDualLowerTier
-            this.isDynamo = isDynamo
+            this.kind = kind
+            this.direction = direction
         }
 
-        override fun copy(): CoreCatalogAddon = copyCommon(this, EnergyHatch(id, getName(), getDescription(), itemIcon, tier, amperage, isLaser, isSubstation, isDualLowerTier, isDynamo), Toggle.OFF)
+        override fun copy(): CoreCatalogAddon = copyCommon(this, EnergyHatch(id, getName(), getDescription(), itemIcon, tier, amperage, kind, direction), Toggle.OFF)
 
+        /** Saved as the true / false flags boards always had. */
         override fun serializeNBT(): CompoundTag = super.serializeNBT().apply {
             putString("Tier", tier.name)
             putInt("Amperage", amperage)
-            putBoolean("IsLaser", isLaser == Toggle.ON)
-            putBoolean("IsSubstation", isSubstation == Toggle.ON)
-            putBoolean("IsDualLowerTier", isDualLowerTier == Toggle.ON)
-            putBoolean("IsDynamo", isDynamo == Toggle.ON)
+            putBoolean("IsLaser", kind == Kind.LASER)
+            putBoolean("IsSubstation", kind == Kind.SUBSTATION)
+            putBoolean("IsDynamo", direction == Direction.OUTPUT)
         }
 
         override fun deserializeAdditionalNBT(tag: CompoundTag) {
             super.deserializeAdditionalNBT(tag)
             tier = readEnum(tag, "Tier", Voltage::class.java, Voltage.LV)
             if (tag.contains("Amperage")) amperage = tag.getInt("Amperage")
-            isLaser = toggle(tag.getBoolean("IsLaser"))
-            isSubstation = toggle(tag.getBoolean("IsSubstation"))
-            isDualLowerTier = toggle(tag.getBoolean("IsDualLowerTier"))
-            isDynamo = toggle(tag.getBoolean("IsDynamo"))
+            kind = if (tag.getBoolean("IsLaser")) Kind.LASER else if (tag.getBoolean("IsSubstation")) Kind.SUBSTATION else Kind.NORMAL
+            direction = if (tag.getBoolean("IsDynamo")) Direction.OUTPUT else Direction.INPUT
         }
     }
 
@@ -447,7 +445,7 @@ object CompatGregtechAddons {
         fun isEnergyHatchCompatible(node: CoreModelNode, addon: CoreCatalogAddon, isGen: Toggle, isFusion: Toggle): Boolean {
             if (!node.isMultiblock && isFusion == Toggle.OFF) return false
             if (isGen == Toggle.ON && (node.isTurbine || CompatGregtechCombustion.isCombustionFamily(node))) return false
-            if (addon is EnergyHatch && (addon.isDynamo != isGen || (isFusion == Toggle.ON && addon.tier != node.targetTier))) return false
+            if (addon is EnergyHatch && ((addon.direction == EnergyHatch.Direction.OUTPUT) != (isGen == Toggle.ON) || (isFusion == Toggle.ON && addon.tier != node.targetTier))) return false
             val mbId = mbId(node) ?: return true
             val def = CoreCatalogParts.Structures.getStructure(mbId) ?: return true
             if (!matchesEnergyHatchAbilities(def, addon, node, mbId, isGen)) return false
@@ -457,12 +455,14 @@ object CompatGregtechAddons {
         fun matchesEnergyHatchAbilities(def: StructureDef, addon: CoreCatalogAddon, node: CoreModelNode, mbId: ResourceLocation, isGen: Toggle): Boolean {
             if (addon is EnergyHatch) {
                 if (isGen == Toggle.ON) {
-                    if (addon.isLaser == Toggle.ON) return def.supportsAbility("OUTPUT_LASER") || def.supportsAbility("LASER_SOURCE_HATCH") || def.allowedAbilities.isEmpty()
-                    if (addon.isSubstation == Toggle.ON) return def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.allowedAbilities.isEmpty()
-                    return def.supportsAbility("OUTPUT_ENERGY") || def.energyHatchSlotCount > 0 || def.allowedAbilities.isEmpty()
+                    return when (addon.kind) {
+                        EnergyHatch.Kind.LASER -> def.supportsAbility("OUTPUT_LASER") || def.supportsAbility("LASER_SOURCE_HATCH") || def.allowedAbilities.isEmpty()
+                        EnergyHatch.Kind.SUBSTATION -> def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.allowedAbilities.isEmpty()
+                        EnergyHatch.Kind.NORMAL -> def.supportsAbility("OUTPUT_ENERGY") || def.energyHatchSlotCount > 0 || def.allowedAbilities.isEmpty()
+                    }
                 }
-                if (addon.isLaser == Toggle.ON) return def.supportsAbility("INPUT_LASER") || def.allowedAbilities.isEmpty()
-                if (addon.isSubstation == Toggle.ON) return def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.allowedAbilities.isEmpty()
+                if (addon.kind == EnergyHatch.Kind.LASER) return def.supportsAbility("INPUT_LASER") || def.allowedAbilities.isEmpty()
+                if (addon.kind == EnergyHatch.Kind.SUBSTATION) return def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.allowedAbilities.isEmpty()
                 if (def.supportsAbility("INPUT_ENERGY") || def.energyHatchSlotCount > 0 || def.allowedAbilities.isEmpty()) return true
                 val isSteam = node.steamMode?.isSteam == true || CoreCatalogMultiblocks.isSteamMultiblock(mbId)
                 return !isSteam && node.energyType != Energy.NONE && node.energyType != Energy.KINETIC_SU

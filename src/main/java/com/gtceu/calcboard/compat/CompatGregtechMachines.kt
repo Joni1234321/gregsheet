@@ -240,7 +240,7 @@ object CompatGregtechMachines {
                 node.rotorPower = 100
                 CoreModelNodeLogic.HardwareProps.setRotorName(node.properties, null)
             }
-            if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) node.addons.removeIf { it is CompatGregtechAddons.EnergyHatch && it.isLaser == Toggle.ON }
+            if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) node.addons.removeIf { it is CompatGregtechAddons.EnergyHatch && it.kind == CompatGregtechAddons.EnergyHatch.Kind.LASER }
             if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) { CompatStarTech.Threading.setThreadingConfig(node, null) }
             else { node.properties.get(CompatStarTech.Properties.THREADING_CONFIG)?.maxHelixCapacity = CoreCatalogMultiblocks.getMaxHelixCount(newIcon) }
             if (!node.isFusion && node.requiredReflectorTier <= 0) node.addons.removeIf { it.category === Category.REFLECTOR }

@@ -15,7 +15,6 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 import static com.gtceu.calcboard.core.CoreUtil.Numbers.EPS;
 import static com.gtceu.calcboard.core.CoreUtil.Numbers.round4;
@@ -223,7 +222,6 @@ public final class ClientDialogEdit {
         private static final int ROW_HEIGHT = 20;
         private static final int LIST_TOP = 50;
         private static final int LIST_HEIGHT = 182;
-        private static final int VISIBLE_ROWS = (LIST_HEIGHT - 4) / ROW_HEIGHT;
         private static final int NAME_W = 130;
         private record Row(OreChoice choice, ItemStack icon, String name) {}
         /** What the line makes after swapping to an ore, biggest first; failed when the line can't take it. */
@@ -236,7 +234,7 @@ public final class ClientDialogEdit {
         private CoreModelNode module;
         private EditBox searchBox;
         private int selectedIndex;
-        private int scroll;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
         public SwapOre(ClientGuiScreen parent) { super(parent, 440, 250); }
 
         public void open(OreSlot slot, CoreModelNode module) {
@@ -260,8 +258,7 @@ public final class ClientDialogEdit {
                 loading = Toggle.OFF;
                 CoreModelGraph graph = module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph();
                 for (OreChoice choice : new CoreSolverOres(graph, new ClientSearch.Source()).listOres(slot)) {
-                    var item = item(choice.itemId());
-                    ItemStack icon = item != null && item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
+                    ItemStack icon = stackOf(choice.itemId());
                     String name = icon.isEmpty() ? choice.material().replace('_', ' ') : icon.getHoverName().getString();
                     ores.add(new Row(choice, icon, name));
                 }
@@ -275,7 +272,7 @@ public final class ClientDialogEdit {
             results.clear();
             for (Row row : ores) { if (lower(row.name()).contains(query)) results.add(row); }
             selectedIndex = 0;
-            scroll = 0;
+            scroll.toTop();
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
@@ -284,37 +281,24 @@ public final class ClientDialogEdit {
             k.frame(x, y, w, h, text("gui.gtcalcboard.swap_ore.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
             field(searchBox, k, x + 12, y + 28, w - 24);
-            int listX = x + 10, listY = y + LIST_TOP, listW = w - 20;
-            k.box(listX, listY, listW, LIST_HEIGHT, Theme.SLOT, Theme.LINE);
-            if (results.isEmpty()) {
-                String key = loading == Toggle.ON ? "gui.gtcalcboard.swap_ore.loading" : "gui.gtcalcboard.swap_ore.no_results";
-                k.g.drawCenteredString(k.font, text(key), listX + listW / 2, listY + LIST_HEIGHT / 2 - 4, Theme.MUTED);
-            }
-            boolean worked = false;
-            for (int i = 0; i < VISIBLE_ROWS && scroll + i < results.size(); i++) {
-                int index = scroll + i, rowY = listY + 2 + i * ROW_HEIGHT;
-                Row row = results.get(index);
-                k.row(listX + 2, rowY, listW - 4, ROW_HEIGHT - 1, index == selectedIndex ? Toggle.ON : Toggle.OFF, () -> {
+            boolean[] worked = {false};
+            k.list(scroll, results, x + 10, y + LIST_TOP, w - 20, LIST_HEIGHT, ROW_HEIGHT, (row, index, rx, ry, rw) -> {
+                k.row(rx, ry, rw, ROW_HEIGHT, index == selectedIndex ? Toggle.ON : Toggle.OFF, () -> {
                     selectedIndex = index;
                     confirm();
                 });
-                if (!row.icon().isEmpty()) k.g.renderItem(row.icon(), listX + 5, rowY + 1);
-                k.text(k.font.plainSubstrByWidth(row.name(), NAME_W - 26), listX + 26, rowY + 6, Theme.TEXT);
+                if (!row.icon().isEmpty()) k.g.renderItem(row.icon(), rx + 3, ry + 2);
+                k.text(k.font.plainSubstrByWidth(row.name(), NAME_W - 26), rx + 24, ry + 6, Theme.TEXT);
                 // One preview is worked out per frame, so the list stays smooth while the rest fill in.
                 Preview preview = previews.get(row.choice().material());
-                if (preview == null && !worked) {
+                if (preview == null && !worked[0]) {
                     preview = preview(row.choice());
                     previews.put(row.choice().material(), preview);
-                    worked = true;
+                    worked[0] = true;
                 }
-                drawOutputs(k, preview, listX + NAME_W, rowY, listX + listW - 8);
-            }
-            if (results.size() > VISIBLE_ROWS) {
-                int track = LIST_HEIGHT - 4;
-                int bar = Math.max(12, track * VISIBLE_ROWS / results.size());
-                int barY = listY + 2 + (track - bar) * scroll / (results.size() - VISIBLE_ROWS);
-                k.g.fill(listX + listW - 4, barY, listX + listW - 2, barY + bar, Theme.CARD_LINE);
-            }
+                drawOutputs(k, preview, rx + NAME_W - 1, ry, rx + rw - 6);
+            });
+            if (results.isEmpty()) { k.g.drawCenteredString(k.font, text(loading == Toggle.ON ? "gui.gtcalcboard.swap_ore.loading" : "gui.gtcalcboard.swap_ore.no_results"), x + w / 2, y + LIST_TOP + LIST_HEIGHT / 2 - 4, Theme.MUTED); }
             k.text(text("gui.gtcalcboard.swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT);
         }
 
@@ -357,13 +341,6 @@ public final class ClientDialogEdit {
             }
         }
 
-        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            scrollTo(scroll - (int) Math.signum(delta));
-            return true;
-        }
-
-        private void scrollTo(int row) { scroll = clamp(row, 0, Math.max(0, results.size() - VISIBLE_ROWS)); }
-
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             switch (keyCode) {
                 case GLFW.GLFW_KEY_ESCAPE -> close();
@@ -387,8 +364,7 @@ public final class ClientDialogEdit {
         private void moveSelection(int step) {
             if (results.isEmpty()) return;
             selectedIndex = Math.floorMod(selectedIndex + step, results.size());
-            if (selectedIndex < scroll) scrollTo(selectedIndex);
-            else if (selectedIndex >= scroll + VISIBLE_ROWS) scrollTo(selectedIndex - VISIBLE_ROWS + 1);
+            scroll.show(selectedIndex);
         }
 
         private void confirm() {

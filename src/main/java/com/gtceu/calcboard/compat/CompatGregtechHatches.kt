@@ -1,4 +1,6 @@
 package com.gtceu.calcboard.compat
+import com.gtceu.calcboard.compat.CompatGregtechAddons.EnergyHatch.Direction
+import com.gtceu.calcboard.compat.CompatGregtechAddons.EnergyHatch.Kind
 import com.gtceu.calcboard.compat.CompatGregtechAddons.Hatch.HatchType
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
@@ -64,28 +66,28 @@ object CompatGregtechHatches {
     object EnergyHatches {
         val STATS_CACHE = ConcurrentHashMap<ResourceLocation, EnergyHatchStats>()
         /** Cached for ids that are not energy hatches. */
-        val NULL_STATS = EnergyHatchStats(Voltage.ULV, 0, Toggle.OFF, Toggle.OFF, Toggle.OFF)
+        val NULL_STATS = EnergyHatchStats(Voltage.ULV, 0, Kind.NORMAL, Direction.INPUT)
 
         /** Every GTCEu and Star Technology energy hatch id with its tier, amps and kind, for when GTCEu can't be asked. */
         val KNOWN_HATCH_SPECS = HashMap<ResourceLocation, EnergyHatchStats>().apply {
             fun add(key: String, stats: EnergyHatchStats) { this[id(key)!!] = stats }
             for (tier in Voltage.entries) {
                 val t = "gtceu:" + lower(tier.name)
-                for (out in Toggle.entries) {
-                    val dir = if (out == Toggle.ON) "output" else "input"
-                    val laser = if (out == Toggle.ON) "source" else "target"
-                    add("${t}_energy_${dir}_hatch", EnergyHatchStats(tier, 2, Toggle.OFF, Toggle.OFF, out))
-                    for (amp in intArrayOf(4, 16)) add("${t}_energy_${dir}_hatch_${amp}a", EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, out))
-                    add("${t}_substation_${dir}_hatch_64a", EnergyHatchStats(tier, 64, Toggle.OFF, Toggle.ON, out))
-                    add("${t}_laser_${laser}_hatch", EnergyHatchStats(tier, 256, Toggle.ON, Toggle.OFF, out))
+                for (out in Direction.entries) {
+                    val dir = if (out == Direction.OUTPUT) "output" else "input"
+                    val laser = if (out == Direction.OUTPUT) "source" else "target"
+                    add("${t}_energy_${dir}_hatch", EnergyHatchStats(tier, 2, Kind.NORMAL, out))
+                    for (amp in intArrayOf(4, 16)) add("${t}_energy_${dir}_hatch_${amp}a", EnergyHatchStats(tier, amp, Kind.NORMAL, out))
+                    add("${t}_substation_${dir}_hatch_64a", EnergyHatchStats(tier, 64, Kind.SUBSTATION, out))
+                    add("${t}_laser_${laser}_hatch", EnergyHatchStats(tier, 256, Kind.LASER, out))
                     for (amp in intArrayOf(256, 1024, 4096)) {
-                        val stats = EnergyHatchStats(tier, amp, Toggle.ON, Toggle.OFF, out)
+                        val stats = EnergyHatchStats(tier, amp, Kind.LASER, out)
                         add("${t}_laser_${laser}_hatch_${amp}a", stats)
                         add("${t}_${amp}a_laser_${laser}_hatch", stats)
                     }
                 }
                 for (amp in intArrayOf(64, 256, 1024, 4096, 16384)) {
-                    val dream = EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, Toggle.OFF)
+                    val dream = EnergyHatchStats(tier, amp, Kind.NORMAL, Direction.INPUT)
                     val prefix = "start_core:" + lower(tier.name) + "_" + amp + "a_dream_link"
                     add(prefix + "_energy_hatch", dream)
                     add(prefix + "_hatch", dream)
@@ -103,17 +105,14 @@ object CompatGregtechHatches {
         val ABILITY_OUTPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "OUTPUT_ENERGY")
         val ABILITY_SUBSTATION_OUTPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "SUBSTATION_OUTPUT_ENERGY")
         val ABILITY_OUTPUT_LASER = Reflect.getStatic(PART_ABILITY_CLS, "OUTPUT_LASER")
-        @JvmRecord data class EnergyHatchStats(val tier: Voltage, val amperage: Int, val isLaser: Toggle, val isSubstation: Toggle, val isDynamo: Toggle)
-        fun hatchAddon(id: ResourceLocation, name: String, stats: EnergyHatchStats) = CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier, stats.amperage, stats.isLaser, stats.isSubstation, Toggle.OFF, stats.isDynamo)
+        @JvmRecord data class EnergyHatchStats(val tier: Voltage, val amperage: Int, val kind: Kind, val direction: Direction)
+        fun hatchAddon(id: ResourceLocation, name: String, stats: EnergyHatchStats) = CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier, stats.amperage, stats.kind, stats.direction)
         fun addIfAbsent(collector: MutableList<CoreCatalogAddon>, addon: CoreCatalogAddon) { if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon) }
 
         /** From GTCEu's machine registry and the item registry; the default set fills in when inputs or dynamos are missing. */
         fun discoverGTCEuEnergyHatches(collector: MutableList<CoreCatalogAddon>) {
             val registrySuccess = scanMachineRegistry { processMachineDefHatch(it, collector) } or scanHatchesFromItemRegistry(collector)
-            if (!registrySuccess || collector.none { it is CompatGregtechAddons.EnergyHatch && it.isDynamo == Toggle.OFF } || collector.none { it is CompatGregtechAddons.EnergyHatch && it.isDynamo == Toggle.ON }) {
-                registerDefaultHatches(collector, Toggle.OFF)
-                registerDefaultHatches(collector, Toggle.ON)
-            }
+            if (!registrySuccess || Direction.entries.any { d -> collector.none { it is CompatGregtechAddons.EnergyHatch && it.direction == d } }) { for (d in Direction.entries) registerDefaultHatches(collector, d) }
         }
 
         fun processMachineDefHatch(machineDef: Any, collector: MutableList<CoreCatalogAddon>): Boolean {
@@ -154,7 +153,7 @@ object CompatGregtechHatches {
             return getEnergyHatchStats(id)
         }
 
-        fun formatHatchDescription(stats: EnergyHatchStats) = fmt("%s (%s, %,dA)", if (stats.isDynamo == Toggle.ON) (if (stats.isLaser == Toggle.ON) "Laser Source Output" else "Dynamo Output Hatch") else (if (stats.isLaser == Toggle.ON) "Laser Target Input" else "Energy Input Hatch"), stats.tier.name, stats.amperage)
+        fun formatHatchDescription(stats: EnergyHatchStats) = fmt("%s (%s, %,dA)", if (stats.direction == Direction.OUTPUT) (if (stats.kind == Kind.LASER) "Laser Source Output" else "Dynamo Output Hatch") else (if (stats.kind == Kind.LASER) "Laser Target Input" else "Energy Input Hatch"), stats.tier.name, stats.amperage)
 
         /** Puts in the tier's plain 2A energy input (or, on a generator, dynamo) hatch in place of the current ones. */
         @JvmStatic fun installDefaultEnergyHatch(node: CoreModelNode?, targetTier: Voltage?): Boolean {
@@ -164,30 +163,30 @@ object CompatGregtechHatches {
             val isDynamo = node.isGenerator
             val hatchId = id("gtceu:" + lower(targetTier.name) + (if (isDynamo) "_energy_output_hatch" else "_energy_input_hatch")) ?: return false
             val amp = getEnergyHatchStats(hatchId)?.amperage ?: 2
-            CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, targetTier.name + (if (isDynamo) " Dynamo Hatch (" else " Energy Input Hatch (") + amp + "A)", EnergyHatchStats(targetTier, amp, Toggle.OFF, Toggle.OFF, if (isDynamo) Toggle.ON else Toggle.OFF)))
+            CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, targetTier.name + (if (isDynamo) " Dynamo Hatch (" else " Energy Input Hatch (") + amp + "A)", EnergyHatchStats(targetTier, amp, Kind.NORMAL, if (isDynamo) Direction.OUTPUT else Direction.INPUT)))
             node.targetTier = targetTier
             node.markOverclockDirty()
             return true
         }
 
         /** GTCEu's energy, substation and laser hatches for every tier they exist at. */
-        fun registerDefaultHatches(collector: MutableList<CoreCatalogAddon>, isDynamo: Toggle) {
-            val dir = if (isDynamo == Toggle.ON) "output" else "input"
-            val labelBase = if (isDynamo == Toggle.ON) "Dynamo Hatch" else "Energy Input Hatch"
-            for (tier in Voltage.entries) addIfAbsent(collector, hatchAddon(id("gtceu:" + lower(tier.name) + "_energy_" + dir + "_hatch")!!, tier.name + " " + labelBase + " (2A)", EnergyHatchStats(tier, 2, Toggle.OFF, Toggle.OFF, isDynamo)))
+        fun registerDefaultHatches(collector: MutableList<CoreCatalogAddon>, direction: Direction) {
+            val dir = if (direction == Direction.OUTPUT) "output" else "input"
+            val labelBase = if (direction == Direction.OUTPUT) "Dynamo Hatch" else "Energy Input Hatch"
+            for (tier in Voltage.entries) addIfAbsent(collector, hatchAddon(id("gtceu:" + lower(tier.name) + "_energy_" + dir + "_hatch")!!, tier.name + " " + labelBase + " (2A)", EnergyHatchStats(tier, 2, Kind.NORMAL, direction)))
             for (amp in intArrayOf(4, 16)) {
-                for (tier in Voltage.entries) { if (tier >= Voltage.EV) addIfAbsent(collector, hatchAddon(id("gtceu:" + lower(tier.name) + "_energy_" + dir + "_hatch_" + amp + "a")!!, tier.name + " " + amp + "A " + labelBase, EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, isDynamo))) }
+                for (tier in Voltage.entries) { if (tier >= Voltage.EV) addIfAbsent(collector, hatchAddon(id("gtceu:" + lower(tier.name) + "_energy_" + dir + "_hatch_" + amp + "a")!!, tier.name + " " + amp + "A " + labelBase, EnergyHatchStats(tier, amp, Kind.NORMAL, direction))) }
             }
-            val subLabel = if (isDynamo == Toggle.ON) "64A Substation Dynamo Hatch" else "64A Substation Input Hatch"
-            for (tier in Voltage.entries) { if (tier >= Voltage.IV) addIfAbsent(collector, hatchAddon(id("gtceu:" + lower(tier.name) + "_substation_" + dir + "_hatch_64a")!!, tier.name + " " + subLabel, EnergyHatchStats(tier, 64, Toggle.OFF, Toggle.ON, isDynamo))) }
-            val kind = if (isDynamo == Toggle.ON) "source" else "target"
-            val label = if (isDynamo == Toggle.ON) "Laser Source Hatch" else "Laser Target Hatch"
+            val subLabel = if (direction == Direction.OUTPUT) "64A Substation Dynamo Hatch" else "64A Substation Input Hatch"
+            for (tier in Voltage.entries) { if (tier >= Voltage.IV) addIfAbsent(collector, hatchAddon(id("gtceu:" + lower(tier.name) + "_substation_" + dir + "_hatch_64a")!!, tier.name + " " + subLabel, EnergyHatchStats(tier, 64, Kind.SUBSTATION, direction))) }
+            val kind = if (direction == Direction.OUTPUT) "source" else "target"
+            val label = if (direction == Direction.OUTPUT) "Laser Source Hatch" else "Laser Target Hatch"
             for (tier in Voltage.entries) {
                 if (tier < Voltage.IV) continue
                 val tierLower = lower(tier.name)
                 for (amp in intArrayOf(256, 1024, 4096)) {
                     val name = fmt("%s %,dA %s", tier.name, amp, label)
-                    val stats = EnergyHatchStats(tier, amp, Toggle.ON, Toggle.OFF, isDynamo)
+                    val stats = EnergyHatchStats(tier, amp, Kind.LASER, direction)
                     addIfAbsent(collector, hatchAddon(id("gtceu:" + tierLower + "_laser_" + kind + "_hatch_" + amp + "a")!!, name, stats))
                     addIfAbsent(collector, hatchAddon(id("gtceu:" + tierLower + "_" + amp + "a_laser_" + kind + "_hatch")!!, name, stats))
                 }
@@ -214,14 +213,14 @@ object CompatGregtechHatches {
             val knownSpec = id?.let { KNOWN_HATCH_SPECS[it] }
             if (!matchedAbility && !isEnergyPartClass && knownSpec == null) return null
             // The part's IO direction, from getIo() or its io field, before the isExport-like methods.
-            val isDynamo = if (matchedAbility) outEnergy || outSub || outLaser else simpleName == "LaserSourceHatchPartMachine" || (((Reflect.call(machine, "getIo") as? Enum<*>) ?: (Reflect.get(machine, "io") as? Enum<*>))?.let { it.name == "OUT" } ?: ((machine != null && extractBoolean(machine, "isExport", "isOutput", "isDynamo")) || knownSpec?.isDynamo == Toggle.ON))
-            val isLaser = inLaser || outLaser || isLaserClass || knownSpec?.isLaser == Toggle.ON
-            val isSubstation = inSub || outSub || simpleName == "SubstationLaserTargetPartMachine" || simpleName == "SubstationLaserTarget" || knownSpec?.isSubstation == Toggle.ON
+            val isDynamo = if (matchedAbility) outEnergy || outSub || outLaser else simpleName == "LaserSourceHatchPartMachine" || (((Reflect.call(machine, "getIo") as? Enum<*>) ?: (Reflect.get(machine, "io") as? Enum<*>))?.let { it.name == "OUT" } ?: ((machine != null && extractBoolean(machine, "isExport", "isOutput", "isDynamo")) || knownSpec?.direction == Direction.OUTPUT))
+            val isLaser = inLaser || outLaser || isLaserClass || knownSpec?.kind == Kind.LASER
+            val isSubstation = inSub || outSub || simpleName == "SubstationLaserTargetPartMachine" || simpleName == "SubstationLaserTarget" || knownSpec?.kind == Kind.SUBSTATION
             var tierInt = extractTierIndex(def)
             if (tierInt < 0 && machine != null) tierInt = extractTierIndex(machine)
             // Amperage from the machine, its definition or the known list, else 256A laser / 64A substation / 2A.
             val amp = machine?.let { m -> extractInt(m, "getAmperage", "getMaxAmperage", "getAmps", "getInAmperage", "getOutAmperage").takeIf { it > 0 } ?: extractAmperageFromFields(m) }?.takeIf { it > 0 } ?: extractInt(def, "getAmperage", "getMaxAmperage", "getAmps").takeIf { it > 0 } ?: knownSpec?.amperage?.takeIf { it > 0 } ?: if (isLaser) 256 else if (isSubstation) 64 else 2
-            return EnergyHatchStats(Voltage.entries.getOrNull(tierInt) ?: knownSpec?.tier ?: Voltage.LV, amp, if (isLaser) Toggle.ON else Toggle.OFF, if (isSubstation) Toggle.ON else Toggle.OFF, if (isDynamo) Toggle.ON else Toggle.OFF)
+            return EnergyHatchStats(Voltage.entries.getOrNull(tierInt) ?: knownSpec?.tier ?: Voltage.LV, amp, if (isLaser) Kind.LASER else if (isSubstation) Kind.SUBSTATION else Kind.NORMAL, if (isDynamo) Direction.OUTPUT else Direction.INPUT)
         }
 
         fun extractTierIndex(target: Any) = (Reflect.call(target, "getTier") as? Number)?.toInt() ?: -1

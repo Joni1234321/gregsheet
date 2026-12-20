@@ -38,7 +38,7 @@ class GregtechPartSizesTest {
         node.setMultiblock(Build.MULTIBLOCK);
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:multi_smelter"));
         node.setTargetTier(Voltage.LuV);
-        node.getAddons().add(new CompatGregtechAddons.EnergyHatch("gtceu:luv_energy_input_hatch", "LuV Energy Hatch", "", null, Voltage.LuV, 2, Toggle.OFF, Toggle.OFF, Toggle.OFF));
+        node.getAddons().add(new CompatGregtechAddons.EnergyHatch("gtceu:luv_energy_input_hatch", "LuV Energy Hatch", "", null, Voltage.LuV, 2));
         new CompatGregtech().onAddonInstalled(node, new CompatGregtechAddons.Coil("gtceu:naquadah_coil_block", "Naquadah Coil", "", null, CompatGregtechHardware.Coils.getCoilStats("gtceu:naquadah_coil_block")));
         assertEquals(List.of(8.0, 32768.0, 256), List.of(node.getOverclockResult().durationTicks(), CompatGregtechPower.computeSingleMachinePower(node), node.getTotalParallel()));
     }

@@ -319,7 +319,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
-        if (dialogManager.handleMouseReleased(vx, vy, button) || dock.mouseReleased(vx, vy, button) || pageTabBar.mouseReleased(vx, vy, button) || toolbarWidget.mouseReleased(vx, vy, button) || canvasHandler.mouseReleased(vx, vy, button)) { return true; }
+        if (dialogManager.handleMouseReleased(vx, vy, button) || dock.mouseReleased(vx, vy, button) || hotkeyHudWidget.mouseReleased(vx, vy, button) || pageTabBar.mouseReleased(vx, vy, button) || toolbarWidget.mouseReleased(vx, vy, button) || canvasHandler.mouseReleased(vx, vy, button)) { return true; }
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
@@ -328,7 +328,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         double vy = viewportTransform.toVirtualY(mouseY);
         double vdx = viewportTransform.toVirtualX(dragX);
         double vdy = viewportTransform.toVirtualY(dragY);
-        if (dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy) || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy) || canvasHandler.mouseDragged(vx, vy, button, vdx, vdy)) { return true; }
+        if (dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy) || hotkeyHudWidget.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy) || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy) || canvasHandler.mouseDragged(vx, vy, button, vdx, vdy)) { return true; }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 

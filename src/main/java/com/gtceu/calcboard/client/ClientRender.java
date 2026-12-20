@@ -565,11 +565,11 @@ public final class ClientRender {
                 tasks.add(new LoadingTask(recipesTitle, pct, Toggle.OFF, pct + "%", Component.translatable(prog.phase().key()).getString()));
             }
             else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, text("gui.gtcalcboard.favorites_dock.loading_emi"))); }
-            if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning == Toggle.ON) {
+            if (CoreCatalogAddon.Catalog.getInstance().scan == CoreCatalogAddon.Catalog.Scan.RUNNING) {
                 int pct = (int) Math.round(CoreCatalogAddon.Catalog.getInstance().exhaustiveProgress * 100.0);
                 tasks.add(new LoadingTask(text("gui.gtcalcboard.status.task_addons"), pct, Toggle.OFF, pct + "%", text("gui.gtcalcboard.status.indexing_addons", pct)));
             }
-            if (CoreCatalogParts.Structures.initialized == Toggle.OFF) { tasks.add(new LoadingTask(text("gui.gtcalcboard.status.task_multiblocks"), 50, Toggle.ON, inProgress, text("gui.gtcalcboard.status.indexing_multiblocks"))); }
+            if (CoreCatalogParts.Structures.load.state != CoreUtil.Load.DONE) { tasks.add(new LoadingTask(text("gui.gtcalcboard.status.task_multiblocks"), 50, Toggle.ON, inProgress, text("gui.gtcalcboard.status.indexing_multiblocks"))); }
             if (tasks.isEmpty()) return;
             int cardW = 340;
             int rowH = 34;
