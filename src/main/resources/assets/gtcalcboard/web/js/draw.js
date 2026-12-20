@@ -462,9 +462,9 @@ function drawConnections() {
                 drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, kind) + extra, w.selected);
                 continue;
             }
-            // The card's power row has the number, so a power wire shows its rate only when selected: on the tap that comes down to the taker.
+            // On the tap that comes down to the taker. The card's power row has the number, so only when selected, unless Pipes is on in the game.
             const tap = w.pts[4], end = w.pts[5], reach = end.y - w.c._rail;
-            if (w.selected) drawWireLabel(tap.x, Math.abs(reach) > 40 ? end.y - Math.sign(reach) * 20 : w.c._rail + reach / 2, formatRate(w.c.flowRate, kind) + extra, w.selected);
+            if (w.selected || pipe) drawWireLabel(tap.x, Math.abs(reach) > 40 ? end.y - Math.sign(reach) * 20 : w.c._rail + reach / 2, formatRate(w.c.flowRate, kind) + extra, w.selected);
         }
     }
 }

@@ -583,7 +583,7 @@ public final class ClientRender {
     /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     public static class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
-        record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, Toggle showPriority, Toggle onRail, String label, float labelX) {}
+        record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, Toggle showPriority, Toggle hoverOnly, String label, float labelX) {}
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         record Gap(int over, int under, float[] overPiece, float[] underPiece) {}
         /** A dot where wires p and q from one output part ways. */
@@ -723,7 +723,7 @@ public final class ClientRender {
                 // With a priority badge at the midpoint, the rate sits just right of it.
                 float labelX = showPriority && label != null ? mid[0] + 9 + font.width(label) / 2.0f : mid[0];
                 if (rail) {
-                    // The card's power row has the number, so the rate shows on hover only: left of the tap that comes down to the taker.
+                    // Left of the tap that comes down to the taker. The card's power row has the number, so it shows on hover only, unless Pipes is on.
                     float tapX = path[2 * n - 4], railY = path[2 * n - 5], reach = pts.y2() - railY;
                     mid[0] = tapX;
                     mid[1] = Math.abs(reach) > 40 ? pts.y2() - Math.signum(reach) * 20 : railY + reach * 0.5f;
@@ -739,7 +739,7 @@ public final class ClientRender {
                     int mult = Particles.getBatchMultiplier(fromNode);
                     if (mult > 1) badgeCode = mult;
                 }
-                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, rail ? Toggle.ON : Toggle.OFF, label, labelX));
+                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, rail && pipe == null ? Toggle.ON : Toggle.OFF, label, labelX));
             }
             wires = built;
             colors = new int[built.size()];
@@ -783,7 +783,7 @@ public final class ClientRender {
             boolean showRates = !exporting && zoom >= 0.6;
             for (Wire w : visible) {
                 boolean hovered = w.edge().equals(hoveredEdge);
-                if (w.label() == null || !(showRates && w.onRail() == Toggle.OFF || hovered)) continue;
+                if (w.label() == null || !(showRates && w.hoverOnly() == Toggle.OFF || hovered)) continue;
                 int tw = font.width(w.label());
                 int lx = Math.round(w.labelX() - tw / 2.0f);
                 int ly = Math.round(w.mid()[1] - 4);
