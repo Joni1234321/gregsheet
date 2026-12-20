@@ -380,7 +380,14 @@ public class ClientSearch {
 
     /** The global recipe cache, its background indexing, and recipe favorites. */
     public static final class Cache {
-        public record RecipeLoadingProgress(int currentPhase, int totalPhases, String phaseKey, String detail) {}
+        public record RecipeLoadingProgress(LoadPhase phase, String detail) {}
+
+        /** The steps of reading the viewer's recipes; the loading bar shows how far along it is. */
+        public enum LoadPhase {
+            CONNECTING, READING, BAKING, DONE;
+            public int number() { return ordinal() + 1; }
+            public String key() { return "gui.gtcalcboard.loading_recipe_phase." + Math.min(number(), 3); }
+        }
 
         private static final ExecutorService INDEX_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "GTCalcBoard-RecipeIndexer");
@@ -396,9 +403,8 @@ public class ClientSearch {
         public static volatile boolean IS_CACHING = false;
         public static volatile long GLOBAL_VERSION = 0;
         private static volatile CoreModelRecipe.Fingerprint CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY;
-        public static volatile RecipeLoadingProgress CACHING_PROGRESS = progress(1, "");
+        public static volatile RecipeLoadingProgress CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.CONNECTING, "");
         private Cache() {}
-        private static RecipeLoadingProgress progress(int phase, String detail) { return new RecipeLoadingProgress(phase, 4, "gui.gtcalcboard.loading_recipe_phase." + Math.min(phase, 3), detail); }
         public static void registerFavoritesListener(Runnable listener) { if (listener != null) FAVORITES_LISTENERS.add(listener); }
         public static void unregisterFavoritesListener(Runnable listener) { FAVORITES_LISTENERS.remove(listener); }
 
@@ -443,7 +449,7 @@ public class ClientSearch {
             if (!adapter.isRecipeBakingComplete()) {
                 if (IS_CACHING) return;
                 IS_CACHING = true;
-                CACHING_PROGRESS = progress(1, "Waiting for " + viewer + " recipes to bake...");
+                CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.CONNECTING, "Waiting for " + viewer + " recipes to bake...");
                 adapter.runWhenReady(() -> {
                     IS_CACHING = false;
                     ensureGlobalRecipesCachedAsync(null);
@@ -471,12 +477,12 @@ public class ClientSearch {
 
         private static void startIndexingAsync(Viewer.Adapter adapter, CoreModelRecipe.Fingerprint fingerprint, String viewer) {
             IS_CACHING = true;
-            CACHING_PROGRESS = progress(1, "Connecting to " + viewer + " Recipe Manager");
+            CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.CONNECTING, "Connecting to " + viewer + " Recipe Manager");
             CompletableFuture.runAsync(() -> {
                 try {
                     long startNanos = System.nanoTime();
                     var tempList = new ArrayList<CoreModelRecipe.Searchable>(adapter.collectSearchableRecipes());
-                    CACHING_PROGRESS = progress(2, tempList.size() + " Recipes");
+                    CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.READING, tempList.size() + " Recipes");
                     for (CoreMods.Adapter modAdapter : CoreMods.getAllLoadedAdapters()) {
                         try { modAdapter.collectNativeCatalogRecipes(tempList); } catch (Throwable ignored) {}
                     }
@@ -487,10 +493,10 @@ public class ClientSearch {
                         CACHED_FINGERPRINT = fingerprint.isEmpty() ? adapter.computeFingerprint() : fingerprint;
                         GLOBAL_VERSION++;
                     }
-                    CACHING_PROGRESS = progress(3, "Baking Machine Capabilities Matrix");
+                    CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.BAKING, "Baking Machine Capabilities Matrix");
                     ClientSearchFilter.LAST_DISCOVERED = discoverCategories(tempList);
                     try { CoreCatalogCapabilities.INSTANCE.bake(null); } catch (Throwable ignored) {}
-                    CACHING_PROGRESS = progress(4, "Completed");
+                    CACHING_PROGRESS = new RecipeLoadingProgress(LoadPhase.DONE, "Completed");
                     long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
                     CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size(), viewer, elapsedMs);
                     try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs)); } catch (Throwable ignored) {}

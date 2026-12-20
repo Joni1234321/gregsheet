@@ -20,8 +20,7 @@ public class CoreStorage {
     private CoreStorage() {
         // Keep the collapsed-folder list in step when folders are renamed or deleted.
         pageManager.addFolderChangeListener(event -> {
-            boolean renamed = event.action() == FolderListener.FolderAction.RENAMED;
-            if (!renamed && event.action() != FolderListener.FolderAction.DELETED) return;
+            if (event.action() != FolderListener.FolderAction.RENAMED && event.action() != FolderListener.FolderAction.DELETED) return;
             String old = event.oldPath();
             if (old == null || old.isEmpty()) return;
             Set<String> collapsed = settings.collapsedFolders;
@@ -29,7 +28,7 @@ public class CoreStorage {
             for (String f : collapsed) if (f.equals(old) || f.startsWith(old + "/")) hit.add(f);
             collapsed.removeAll(hit);
             String newPath = event.newPath();
-            if (renamed && newPath != null && !newPath.isEmpty()) { for (String f : hit) collapsed.add(newPath + f.substring(old.length())); }
+            if (event.action() == FolderListener.FolderAction.RENAMED && newPath != null && !newPath.isEmpty()) { for (String f : hit) collapsed.add(newPath + f.substring(old.length())); }
         });
     }
 

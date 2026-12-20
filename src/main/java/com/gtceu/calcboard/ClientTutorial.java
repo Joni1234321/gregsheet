@@ -52,7 +52,7 @@ public class ClientTutorial {
         }
         stepActionCompleted = true;
         stepResultDescKey = resultDescKey;
-        playUiSound(1, 1.2f);
+        playUiSound(UiSound.STEP_DONE, 1.2f);
         currentScreen.rebuildWidgets();
     }
 
@@ -129,7 +129,7 @@ public class ClientTutorial {
             screen.setZoom(1.0);
             screen.rebuildWidgets();
         }
-        playUiSound(0, 1.0f);
+        playUiSound(UiSound.STEP_SHOWN, 1.0f);
     }
 
     public void stopTutorial() {
@@ -155,7 +155,7 @@ public class ClientTutorial {
             int index = fastTrackActive ? ++fastTrackStepIndex : ++activeChapterStepIndex;
             if (index >= steps.size()) { completeTutorial(); }
             else {
-                playUiSound(1, 1.2f);
+                playUiSound(UiSound.STEP_DONE, 1.2f);
                 setupTrackStep(steps, index);
             }
             return;
@@ -166,7 +166,7 @@ public class ClientTutorial {
             return;
         }
         currentStep = Step.values()[currentStep.ordinal() + 1];
-        playUiSound(1, 1.2f);
+        playUiSound(UiSound.STEP_DONE, 1.2f);
         onStepEnter(currentStep);
     }
 
@@ -183,7 +183,7 @@ public class ClientTutorial {
         if (!hasPreviousStep()) return;
         stepActionCompleted = false;
         stepResultDescKey = null;
-        playUiSound(1, 0.9f);
+        playUiSound(UiSound.STEP_DONE, 0.9f);
         if (fastTrackActive || activeChapterId != null) { setupTrackStep(trackSteps(), fastTrackActive ? --fastTrackStepIndex : --activeChapterStepIndex); }
         else {
             currentStep = Step.values()[currentStep.ordinal() - 1];
@@ -195,7 +195,7 @@ public class ClientTutorial {
         stepActionCompleted = false;
         stepResultDescKey = null;
         currentStep = Step.COMPLETED;
-        playUiSound(2, 1.0f);
+        playUiSound(UiSound.ALL_DONE, 1.0f);
     }
 
     private void setupTrackStep(List<StepDef> steps, int index) {
@@ -442,11 +442,13 @@ public class ClientTutorial {
 
     private static int lerp(int a, int b, float f) { return (int) (a * (1 - f) + b * f); }
 
-    private void playUiSound(int soundType, float pitch) {
-        var sound = switch (soundType) {
-            case 1 -> SoundEvents.EXPERIENCE_ORB_PICKUP;
-            case 2 -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
-            default -> SoundEvents.UI_TOAST_IN;
+    private enum UiSound { STEP_SHOWN, STEP_DONE, ALL_DONE }
+
+    private void playUiSound(UiSound uiSound, float pitch) {
+        var sound = switch (uiSound) {
+            case STEP_SHOWN -> SoundEvents.UI_TOAST_IN;
+            case STEP_DONE -> SoundEvents.EXPERIENCE_ORB_PICKUP;
+            case ALL_DONE -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
         };
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
     }

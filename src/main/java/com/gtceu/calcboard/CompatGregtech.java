@@ -260,9 +260,9 @@ public class CompatGregtech implements CoreMods.Adapter {
         public static final CoreModelProps.Key<Integer> EBF_PERFECT_OC_COUNT = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_perfect_oc_count", 0));
         public static final CoreModelProps.Key<Boolean> OXYGEN_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", false));
         public static final CoreModelProps.Key<Boolean> LIQUID_OXYGEN_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", false));
-        public static final CoreModelProps.Key<String> COMBUSTION_COOLANT_TYPE = CoreModelProps.register(CoreModelProps.Key.ofString("combustion_coolant_type", "none"));
+        public static final CoreModelProps.Key<CompatGregtechCombustion.Coolant> COMBUSTION_COOLANT_TYPE = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("combustion_coolant_type", CompatGregtechCombustion.Coolant.class, CompatGregtechCombustion.Coolant.NONE));
         public static final CoreModelProps.Key<String> COMBUSTION_OXIDIZER_TYPE = CoreModelProps.register(CoreModelProps.Key.ofString("combustion_oxidizer_type", "none"));
-        public static final CoreModelProps.Key<String> MCF_COOLANT_TYPE = CoreModelProps.register(CoreModelProps.Key.ofString("mcf_coolant_type", "none"));
+        public static final CoreModelProps.Key<CompatGregtechCombustion.Coolant> MCF_COOLANT_TYPE = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("mcf_coolant_type", CompatGregtechCombustion.Coolant.class, CompatGregtechCombustion.Coolant.NONE));
         public static final CoreModelProps.Key<String> MCF_SLOTS_DATA = CoreModelProps.register(CoreModelProps.Key.ofString("mcf_slots_data", "[]"));
         private Properties() {}
         /** Loads the class, which registers the keys above. */
@@ -358,11 +358,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 ports.add(new CoreModelTypes.Ports.Projected(CoreModelRecipe.Stack.fluid(fuel.fluidId, fuel.displayName, batch), CoreModelTypes.Ports.Role.CORE_RECIPE, coreIdx++, null));
             }
             double coolantRate = CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node);
-            if (coolantRate > 0.0) {
-                String coolant = CompatGregtechCombustion.getMCFCoolantType(node);
-                if ("distilled_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DISTILLED_WATER, coolantRate, durSec, parallel, "start_core:distilled_water_coolant"); }
-                else if ("deionized_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DEIONIZED_WATER, coolantRate, durSec, parallel, "start_core:deionized_water_coolant"); }
-            }
+            if (coolantRate > 0.0) addAux(ports, CompatGregtechCombustion.getMCFCoolantType(node).fluid, coolantRate, durSec, parallel, CompatGregtechCombustion.getMCFCoolantType(node).addonId());
             var auxRates = new LinkedHashMap<ResourceLocation, Double>();
             for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 ModuleType type = slot.moduleType;
@@ -503,7 +499,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 badges.add(new CoreModelProps.Badge("💨 " + oxName, 0xFF55FFAA, 0xEE1E3D2D, 0xFF55FFAA, List.of(line("§b💨 ", "gui.gtcalcboard.tooltip.oxidizer_boost"), line("§7", "gui.gtcalcboard.badge.oxidizer_label", "§f" + oxName), line("§a✔ ", "gui.gtcalcboard.badge.oxidizer_boost_active"))));
             }
             if (CompatGregtechCombustion.isCoolantBoosted(node)) {
-                String clName = CompatGregtechCombustion.getCoolantDisplayName(store.get(Properties.COMBUSTION_COOLANT_TYPE));
+                String clName = store.get(Properties.COMBUSTION_COOLANT_TYPE).label;
                 badges.add(new CoreModelProps.Badge("❄ " + clName, 0xFF58D3FF, 0xEE1E2E3D, 0xFF58D3FF, List.of(line("§b❄ ", "gui.gtcalcboard.tooltip.coolant_boost"), line("§7", "gui.gtcalcboard.badge.coolant_label", "§f" + clName))));
             }
             return badges;

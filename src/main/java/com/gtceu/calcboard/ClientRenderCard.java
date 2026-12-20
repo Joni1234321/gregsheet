@@ -520,8 +520,7 @@ public class ClientRenderCard {
         void update(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
             if (!dirty) return;
             CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.id) : CoreModelRoles.CalcSnapshot.EMPTY;
-            boolean hasSnapshot = snapshot != CoreModelRoles.CalcSnapshot.EMPTY;
-            boolean isOperational = hasSnapshot ? snapshot.isOperational() : node.role.isOperational(graph);
+            boolean isOperational = snapshot != CoreModelRoles.CalcSnapshot.EMPTY ? snapshot.isOperational() : node.role.isOperational(graph);
             title = (!isOperational ? "⚠ " : "") + (node.isBaseNode ? "★ " : "") + node.name;
             titleColor = !isOperational ? Theme.PROBLEM : node.isBaseNode ? Theme.SELECTED : Theme.MUTED;
             shared = graph != null && graph.isShared(node) ? sharedTagText(graph, node) : null;

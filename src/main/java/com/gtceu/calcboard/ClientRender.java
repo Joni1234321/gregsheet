@@ -458,21 +458,26 @@ public final class ClientRender {
             endQuads();
         }
 
-        private static final String[] EMPTY_START_KEYS = {"gui.gtcalcboard.empty.search", "gui.gtcalcboard.empty.import", "gui.gtcalcboard.empty.tutorial"};
+        /** The three ways to start on an empty page. */
+        public enum StartRow {
+            SEARCH("gui.gtcalcboard.empty.search"), IMPORT("gui.gtcalcboard.empty.import"), TUTORIAL("gui.gtcalcboard.empty.tutorial");
+            final String key;
+            StartRow(String key) { this.key = key; }
+        }
         private static final int EMPTY_ROW_H = 18;
 
         private static int emptyStartWidth(Font font) {
             int w = 150;
-            for (String key : EMPTY_START_KEYS) w = Math.max(w, font.width(Component.translatable(key)) + 20);
+            for (StartRow row : StartRow.values()) w = Math.max(w, font.width(Component.translatable(row.key)) + 20);
             return w;
         }
 
-        /** Which start row of an empty page is under the mouse, or -1. */
-        public static int emptyStartRowAt(Font font, int canvasLeft, int width, int height, double mouseX, double mouseY) {
+        /** Which start row of an empty page is under the mouse, or null. */
+        public static StartRow emptyStartRowAt(Font font, int canvasLeft, int width, int height, double mouseX, double mouseY) {
             int w = emptyStartWidth(font);
             int x = (canvasLeft + width - w) / 2;
             int row = (int) Math.floor((mouseY - height / 2.0) / EMPTY_ROW_H);
-            return mouseX >= x && mouseX <= x + w && row >= 0 && row < EMPTY_START_KEYS.length ? row : -1;
+            return mouseX >= x && mouseX <= x + w && row >= 0 && row < StartRow.values().length ? StartRow.values()[row] : null;
         }
 
         /** An empty page shows three ways to start instead of a blank board. */
@@ -482,12 +487,12 @@ public final class ClientRender {
             int y = height / 2;
             String title = Component.translatable("gui.gtcalcboard.empty.title").getString();
             graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, Theme.MUTED, false);
-            int hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX, mouseY);
-            for (int i = 0; i < EMPTY_START_KEYS.length; i++) {
-                int rowY = y + i * EMPTY_ROW_H;
-                graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, i == hovered ? Theme.ROW_HOVER : Theme.PANEL);
-                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, i == hovered ? Theme.HOVER_LINE : Theme.LINE);
-                graphics.drawString(font, Component.translatable(EMPTY_START_KEYS[i]), x + 10, rowY + 4, i == hovered ? Theme.TEXT : Theme.MUTED, false);
+            StartRow hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX, mouseY);
+            for (StartRow row : StartRow.values()) {
+                int rowY = y + row.ordinal() * EMPTY_ROW_H;
+                graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, row == hovered ? Theme.ROW_HOVER : Theme.PANEL);
+                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, row == hovered ? Theme.HOVER_LINE : Theme.LINE);
+                graphics.drawString(font, Component.translatable(row.key), x + 10, rowY + 4, row == hovered ? Theme.TEXT : Theme.MUTED, false);
             }
         }
 
@@ -525,9 +530,8 @@ public final class ClientRender {
             String inProgress = Component.translatable("gui.gtcalcboard.status.in_progress").getString();
             if (ClientSearch.Cache.IS_CACHING) {
                 var prog = ClientSearch.Cache.CACHING_PROGRESS;
-                int pct = (prog != null && prog.totalPhases() > 0) ? (int) (prog.currentPhase() * 100.0 / prog.totalPhases()) : 0;
-                String sub = (prog != null && prog.phaseKey() != null) ? Component.translatable(prog.phaseKey()).getString() : "";
-                tasks.add(new LoadingTask(recipesTitle, pct, false, pct + "%", sub));
+                int pct = prog.phase().number() * 100 / ClientSearch.Cache.LoadPhase.values().length;
+                tasks.add(new LoadingTask(recipesTitle, pct, false, pct + "%", Component.translatable(prog.phase().key()).getString()));
             }
             else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
             if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning) {
@@ -1112,9 +1116,8 @@ public final class ClientRender {
 
         /** TEXT, or from PROBLEM to POWER as the wire gets fully fed. */
         private static void computePulseRgb(float ratio, CoreModelTypes.WireAnimation mode, float[] outRgb) {
-            boolean byRate = mode == CoreModelTypes.WireAnimation.RATE_MODULATED;
-            float t = byRate ? Math.max(0.0f, Math.min(1.0f, ratio)) : 1.0f;
-            int full = byRate ? Theme.POWER : Theme.TEXT;
+            float t = mode == CoreModelTypes.WireAnimation.RATE_MODULATED ? Math.max(0.0f, Math.min(1.0f, ratio)) : 1.0f;
+            int full = mode == CoreModelTypes.WireAnimation.RATE_MODULATED ? Theme.POWER : Theme.TEXT;
             for (int i = 0; i < 3; i++) {
                 int shift = 16 - 8 * i;
                 outRgb[i] = (((Theme.PROBLEM >> shift) & 0xFF) * (1.0f - t) + ((full >> shift) & 0xFF) * t) / 255.0f;

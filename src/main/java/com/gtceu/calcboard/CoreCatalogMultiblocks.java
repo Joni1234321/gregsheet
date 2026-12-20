@@ -158,11 +158,10 @@ public class CoreCatalogMultiblocks {
 
     /** Steam use per tick; low pressure uses half. */
     public static double getSteamMultiblockConsumption(ResourceLocation id, CoreModelTypes.SteamMode mode) {
-        boolean low = mode == CoreModelTypes.SteamMode.LOW_PRESSURE;
         if (id == null) return 32.0;
         Double customRate = STEAM_MULTIBLOCK_CONSUMPTIONS.get(id);
-        if (customRate != null) return low ? customRate / 2.0 : customRate;
-        return low ? 32.0 : 64.0;
+        if (customRate != null) return mode == CoreModelTypes.SteamMode.LOW_PRESSURE ? customRate / 2.0 : customRate;
+        return mode == CoreModelTypes.SteamMode.LOW_PRESSURE ? 32.0 : 64.0;
     }
 
     public static java.util.concurrent.CompletableFuture<Void> initializeAsync() {

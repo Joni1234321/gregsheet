@@ -158,28 +158,25 @@ public final class ClientDialogAddons {
     private static void renderStatusMark(Kit k, CardData card, int right, int y, boolean hover) {
         int count = card.count();
         CoreCatalogAddon.Category cat = card.addon().category;
-        boolean energy = cat == CoreCatalogAddon.Category.ENERGY_HATCH;
-        boolean hatch = cat == CoreCatalogAddon.Category.HATCH_BUS;
         boolean thermal = cat == CoreCatalogAddon.Category.THERMAL_AUGMENT && !card.addon().isThermalUpgradeKit();
-        if (!energy && !hatch && !thermal) { if (card.installed()) k.textRight(hover ? "✕" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER); }
+        if (cat != CoreCatalogAddon.Category.ENERGY_HATCH && cat != CoreCatalogAddon.Category.HATCH_BUS && !thermal) { if (card.installed()) k.textRight(hover ? "✕" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER); }
         else if (count > 1) { k.textRight(count + "x", right, y, Theme.POWER); }
         else if (count == 1) {
-            boolean canAddMore = !energy || card.sameTypeTotal() < card.maxSlots();
+            boolean canAddMore = cat != CoreCatalogAddon.Category.ENERGY_HATCH || card.sameTypeTotal() < card.maxSlots();
             k.textRight(!hover ? "✔" : canAddMore ? "+" : "✕", right, y, hover && !canAddMore ? Theme.PROBLEM : Theme.POWER);
         }
-        else if (hatch && card.sameTypeTotal() >= card.maxSlots()) { k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT); }
+        else if (cat == CoreCatalogAddon.Category.HATCH_BUS && card.sameTypeTotal() >= card.maxSlots()) { k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT); }
         else if (thermal && card.thermalFull()) { k.textRight("3/3", right, y, Theme.FAINT); }
     }
 
     private static List<Component> catalogTooltip(CoreModelNode node, CoreCatalogAddon addon) {
         var tooltip = baseTooltip(node, addon, false);
-        boolean hatch = addon.category == CoreCatalogAddon.Category.HATCH_BUS;
-        if (hatch || addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) {
-            int maxSlots = hatch ? maxHatchSlots(node, addon) : CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
-            int used = hatch ? installedHatchesOfType(node, addon) : countAddons(node, addon.category);
+        if (addon.category == CoreCatalogAddon.Category.HATCH_BUS || addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) {
+            int maxSlots = addon.category == CoreCatalogAddon.Category.HATCH_BUS ? maxHatchSlots(node, addon) : CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
+            int used = addon.category == CoreCatalogAddon.Category.HATCH_BUS ? installedHatchesOfType(node, addon) : countAddons(node, addon.category);
             tooltip.add(line(Theme.MUTED, text("gui.gtcalcboard.addon.slots", used, maxSlots)));
             if (used < maxSlots) tooltip.add(line(Theme.POWER, text("gui.gtcalcboard.addon.click_add_one")));
-            if (hatch && used < maxSlots) tooltip.add(line(Theme.POWER, text("gui.gtcalcboard.addon.shift_click_fill", maxSlots)));
+            if (addon.category == CoreCatalogAddon.Category.HATCH_BUS && used < maxSlots) tooltip.add(line(Theme.POWER, text("gui.gtcalcboard.addon.shift_click_fill", maxSlots)));
             tooltip.add(line(Theme.PROBLEM, text("gui.gtcalcboard.addon.right_click_remove_one")));
         } else if (!addon.isThermalUpgradeKit()) {
             boolean installed = !isResetCard(addon) && CoreMods.getAdapterForNode(node).isAddonInstalled(node, addon);

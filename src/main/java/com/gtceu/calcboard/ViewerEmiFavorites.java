@@ -385,7 +385,6 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             EmiFavorite fav = favorites.get(i);
             int rowY = rowTop(listY, i, ROW_HEIGHT, scroll.y);
             if (rowY + ROW_HEIGHT < listY || rowY > listY + listH) continue;
-            boolean isFlyoutActive = activeFlyoutFavorite == fav;
             boolean mouseOverScrollBar = scroll.max > 0 && mouseX >= dockW - SCROLLBAR_HIT_WIDTH;
             boolean rowHover = !barDragging && !mouseOverScrollBar && mouseX >= 2 && mouseX <= dockW - 2 && mouseY >= rowY && mouseY <= rowY + ROW_HEIGHT;
             // Hovering a row opens its flyout, unless the mouse is on its way into the preview card.
@@ -399,12 +398,12 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                 }
             }
             if (rowHover) ClientGui.Theme.hoverBox(graphics, 2, rowY, dockW - 4, ROW_HEIGHT - 1);
-            else if (isFlyoutActive) graphics.fill(2, rowY, dockW - 2, rowY + ROW_HEIGHT - 1, ClientGui.Theme.CARD_LINE);
+            else if (activeFlyoutFavorite == fav) graphics.fill(2, rowY, dockW - 2, rowY + ROW_HEIGHT - 1, ClientGui.Theme.CARD_LINE);
             renderFavoriteIcon(graphics, fav, 6, rowY + 3);
             String name = ViewerEmi.FavoritesSpawner.extractFavoriteName(fav);
-            int nameW = dockW - 26 - (rowHover || isFlyoutActive ? 20 : 6);
+            int nameW = dockW - 26 - (rowHover || activeFlyoutFavorite == fav ? 20 : 6);
             graphics.drawString(font, font.plainSubstrByWidth(name, nameW), 26, rowY + 7, ClientGui.Theme.TEXT, false);
-            if (rowHover || isFlyoutActive) {
+            if (rowHover || activeFlyoutFavorite == fav) {
                 int removeBtnX = dockW - 17;
                 boolean removeHover = !barDragging && mouseX >= removeBtnX && mouseX <= removeBtnX + 10 && mouseY >= rowY + 5 && mouseY <= rowY + 17;
                 graphics.drawString(font, "✕", removeBtnX, rowY + 6, removeHover ? ClientGui.Theme.PROBLEM : ClientGui.Theme.FAINT, false);

@@ -288,15 +288,15 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
 
     /** The three start rows in the middle of an empty page. */
     private boolean emptyStartClicked(double vx, double vy, int button) {
-        if (button != 0 || !getGraph().getNodes().isEmpty()) return false;
-        switch (ClientRender.Hud.emptyStartRowAt(font, getCanvasLeft(), width, height, vx, vy)) {
-            case 0 -> {
+        ClientRender.Hud.StartRow row = button != 0 || !getGraph().getNodes().isEmpty() ? null : ClientRender.Hud.emptyStartRowAt(font, getCanvasLeft(), width, height, vx, vy);
+        if (row == null) return false;
+        switch (row) {
+            case SEARCH -> {
                 double[] center = getScreenCenterCanvasPosition();
                 dialogManager.searchDialog.openAt(center[0], center[1]);
             }
-            case 1 -> dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT);
-            case 2 -> dialogManager.openTutorialLauncher();
-            default -> { return false; }
+            case IMPORT -> dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT);
+            case TUTORIAL -> dialogManager.openTutorialLauncher();
         }
         return true;
     }

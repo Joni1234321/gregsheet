@@ -14,9 +14,13 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             CoreModelTypes.SplitMode.PROPORTIONAL, CoreModelTypes.SplitMode.EQUAL, CoreModelTypes.SplitMode.WEIGHTED};
 
     private static final String[] SPLIT_KEYS = {"proportional", "equal", "weighted"};
-    private static final String[] TAB_KEYS = {"junction.tab_supply_mode", "junction.tab_flow_allocation"};
+    private enum Tab {
+        SUPPLY("junction.tab_supply_mode"), ALLOCATION("junction.tab_flow_allocation");
+        final String key;
+        Tab(String key) { this.key = key; }
+    }
     private CoreModelNode targetNode;
-    private int activeTab;
+    private Tab activeTab;
     private CoreModelTypes.Supply selectedMode;
     private CoreModelTypes.SplitMode splitMode;
     private boolean isAnchor, isBuffer;
@@ -71,7 +75,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         splitMode = node.getJunctionSplitMode();
         isBuffer = node.isJunctionBuffer();
         isAnchor = node.isBaseNode;
-        activeTab = 0;
+        activeTab = Tab.SUPPLY;
         scroll = 0;
         visible = true;
         nameEditBox = new EditBox(Minecraft.getInstance().font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
@@ -110,12 +114,11 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         int nameX = bound != null ? 32 : 10;
         place(k, nameEditBox, x + nameX, y + 24, w - 10 - nameX);
         int tabW = (w - 24) / 2;
-        for (int i = 0; i < 2; i++) {
-            int tab = i;
-            k.tab(tr(TAB_KEYS[i]), x + 10 + i * (tabW + 4), y + 46, tabW, 16, activeTab == i, () -> activeTab = tab);
+        for (Tab tab : Tab.values()) { k.tab(tr(tab.key), x + 10 + tab.ordinal() * (tabW + 4), y + 46, tabW, 16, activeTab == tab, () -> activeTab = tab); }
+        switch (activeTab) {
+            case SUPPLY -> drawSupplyTab(k, x, y);
+            case ALLOCATION -> drawAllocationTab(k, x, y);
         }
-        if (activeTab == 0) drawSupplyTab(k, x, y);
-        else drawAllocationTab(k, x, y);
         k.button(tr("cancel_btn"), x + w - 164, y + h - 24, 75, 18, this::close);
         k.button(tr("apply_btn"), x + w - 83, y + h - 24, 75, 18, ClientDialog.Kit.Style.PRIMARY, this::applyChanges);
     }
@@ -295,7 +298,6 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             k.text(tr("junction.no_outgoing"), x + 14, headerY + 19, Theme.FAINT);
             return;
         }
-        boolean weighted = splitMode == CoreModelTypes.SplitMode.WEIGHTED;
         for (int i = 0; i < Math.min(3, rows.size() - scroll); i++) {
             Row row = rows.get(scroll + i);
             int rowY = headerY + 15 + i * 22;
@@ -310,12 +312,12 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             }
             CoreModelNode to = parent.getGraph().findNodeById(row.edge.toNodeId());
             String label = "#" + (row.edge.outputIndex() + 1) + " → " + (to != null ? nameOr(to.name, row.edge.toNodeId()) : row.edge.toNodeId());
-            int labelW = weighted ? 88 : 137;
+            int labelW = splitMode == CoreModelTypes.SplitMode.WEIGHTED ? 88 : 137;
             k.text(ClientDialogAddons.ellipsize(k.font, label, labelW), x + 14, rowY + 3, Theme.TEXT);
             if (k.font.width(label) > labelW && k.hover(x + 14, rowY, labelW, 14)) k.g.renderTooltip(k.font, line(Theme.TEXT, label), k.mouseX, k.mouseY);
             cell(k, "P:", "priority_label", row.priority, x + 18 + labelW, rowY, 12, 26);
-            if (weighted) cell(k, "W:", "weight_label", row.weight, x + 148, rowY, 14, 32);
-            int capX = weighted ? x + 198 : x + 202;
+            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) cell(k, "W:", "weight_label", row.weight, x + 148, rowY, 14, 32);
+            int capX = splitMode == CoreModelTypes.SplitMode.WEIGHTED ? x + 198 : x + 202;
             cell(k, "Cap:", "fixed_limit", row.limit, capX, rowY, 24, x + w - 38 - capX);
         }
     }
@@ -345,7 +347,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (activeTab != 1 || maxScroll() <= 0 || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
+        if (activeTab != Tab.ALLOCATION || maxScroll() <= 0 || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
         int old = scroll;
         scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(delta)));
         return scroll != old;

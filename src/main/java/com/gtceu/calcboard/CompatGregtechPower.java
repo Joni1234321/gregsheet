@@ -437,8 +437,7 @@ public final class CompatGregtechPower {
                     lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.tooltip.oxidizer_boost") + ": §e" + CompatGregtechCombustion.getOxidizerDisplayName(ox) + " §a(2x Fuel, Amp Boost)"));
                 }
                 if (CompatGregtechCombustion.isCoolantBoosted(node)) {
-                    String cl = node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE);
-                    lines.add(Component.literal("§b❄ " + tr("gui.gtcalcboard.tooltip.coolant_boost") + ": §e" + CompatGregtechCombustion.getCoolantDisplayName(cl)));
+                    lines.add(Component.literal("§b❄ " + tr("gui.gtcalcboard.tooltip.coolant_boost") + ": §e" + node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE).label));
                 }
             }
             return lines;

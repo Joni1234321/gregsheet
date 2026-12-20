@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CompatGregtechParts.IoKind;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.Field;
@@ -20,9 +21,6 @@ public final class CompatGregtechMachines {
     /** Checks GregTech limits: reflector tier, turbine deficit, hatch slots, fusion tier. */
     public static final class Validator {
         private Validator() {}
-        // Slot kinds, in the order their deficit warnings are shown.
-        private static final int ITEM_OUT = 0, ITEM_IN = 1, FLUID_OUT = 2, FLUID_IN = 3;
-        private static final String[] SLOT_DEFICIT_KEYS = {"item_slot_deficit", "item_input_slot_deficit", "fluid_slot_deficit", "fluid_input_slot_deficit"};
 
         public static boolean validateNode(CoreModelNode node, CoreModelGraph graph, List<Component> warnings) {
             boolean valid = true;
@@ -48,59 +46,52 @@ public final class CompatGregtechMachines {
             }
             if (!validateTurbineFlow(node, graph, warnings)) valid = false;
             // Hatches and buses the player equipped must offer enough slots for the recipe.
-            int[] equipped = new int[4];
-            boolean[] custom = new boolean[4];
+            Map<IoKind, Integer> equipped = new EnumMap<>(IoKind.class);
             long maxOutputTankCapacityMB = 0;
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (!(addon instanceof CompatGregtechAddons.Hatch h)) continue;
                 int cap = h.slotCapacity;
                 long tankPerSlot = h.tankCapacityMB / Math.max(1, cap);
                 switch (h.hatchType) {
-                    case ITEM_INPUT -> equip(equipped, custom, cap, ITEM_IN);
-                    case ITEM_OUTPUT -> equip(equipped, custom, cap, ITEM_OUT);
-                    case FLUID_INPUT -> equip(equipped, custom, cap, FLUID_IN);
+                    case ITEM_INPUT -> equip(equipped, cap, IoKind.ITEM_IN);
+                    case ITEM_OUTPUT -> equip(equipped, cap, IoKind.ITEM_OUT);
+                    case FLUID_INPUT -> equip(equipped, cap, IoKind.FLUID_IN);
                     case FLUID_OUTPUT -> {
-                        equip(equipped, custom, cap, FLUID_OUT);
+                        equip(equipped, cap, IoKind.FLUID_OUT);
                         maxOutputTankCapacityMB = Math.max(maxOutputTankCapacityMB, tankPerSlot);
                     }
-                    case DUAL_INPUT -> equip(equipped, custom, cap, ITEM_IN, FLUID_IN);
+                    case DUAL_INPUT -> equip(equipped, cap, IoKind.ITEM_IN, IoKind.FLUID_IN);
                     case DUAL_OUTPUT -> {
-                        equip(equipped, custom, cap, ITEM_OUT, FLUID_OUT);
+                        equip(equipped, cap, IoKind.ITEM_OUT, IoKind.FLUID_OUT);
                         maxOutputTankCapacityMB = Math.max(maxOutputTankCapacityMB, tankPerSlot);
                     }
-                    case ME_PATTERN_PROVIDER -> equip(equipped, custom, 36, ITEM_IN, FLUID_IN);
+                    case ME_PATTERN_PROVIDER -> equip(equipped, 36, IoKind.ITEM_IN, IoKind.FLUID_IN);
                     default -> {}
                 }
             }
-            int[] required = new int[4];
+            Map<IoKind, Integer> required = new EnumMap<>(IoKind.class);
+            for (IoKind kind : IoKind.values()) required.put(kind, 0);
+            required.put(IoKind.ITEM_IN, IoKind.ITEM_IN.recipeSlots(node));
+            required.put(IoKind.FLUID_IN, IoKind.FLUID_IN.recipeSlots(node));
             for (int i = 0; i < node.outputs.size(); i++) {
-                CoreModelRecipe.Stack out = node.outputs.get(i);
-                if (out.isItem() && node.getEffectiveOutputChance(i) > 0.0) required[ITEM_OUT]++;
+                if (node.getEffectiveOutputChance(i) <= 0.0) continue;
+                if (node.outputs.get(i).isItem()) { required.merge(IoKind.ITEM_OUT, 1, Integer::sum); }
+                else if (node.outputs.get(i).isFluid()) { required.merge(IoKind.FLUID_OUT, 1, Integer::sum); }
             }
-            required[ITEM_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
-            for (int i = 0; i < node.outputs.size(); i++) {
-                CoreModelRecipe.Stack out = node.outputs.get(i);
-                if (out.isFluid() && node.getEffectiveOutputChance(i) > 0.0) required[FLUID_OUT]++;
-            }
-            required[FLUID_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
-            for (int kind = 0; kind < 4; kind++) {
-                if (custom[kind] && required[kind] > equipped[kind]) {
-                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning." + SLOT_DEFICIT_KEYS[kind], required[kind], equipped[kind]));
+            // A kind is in "equipped" only when the player added a hatch of it.
+            for (IoKind kind : equipped.keySet()) {
+                if (required.get(kind) > equipped.get(kind)) {
+                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning." + kind.deficitKey, required.get(kind), equipped.get(kind)));
                     valid = false;
                 }
             }
-            if (custom[FLUID_OUT] && maxOutputTankCapacityMB > 0 && !validateTankCapacityOverflow(node, maxOutputTankCapacityMB, warnings)) valid = false;
+            if (equipped.containsKey(IoKind.FLUID_OUT) && maxOutputTankCapacityMB > 0 && !validateTankCapacityOverflow(node, maxOutputTankCapacityMB, warnings)) valid = false;
             if (!validateDistillationTower(node, warnings)) valid = false;
             if (!validateFusionEnergyHatches(node, warnings)) valid = false;
             return valid;
         }
 
-        private static void equip(int[] equipped, boolean[] custom, int cap, int... kinds) {
-            for (int kind : kinds) {
-                custom[kind] = true;
-                equipped[kind] += cap;
-            }
-        }
+        private static void equip(Map<IoKind, Integer> equipped, int cap, IoKind... kinds) { for (IoKind kind : kinds) equipped.merge(kind, cap, Integer::sum); }
 
         private static boolean validateTurbineFlow(CoreModelNode node, CoreModelGraph graph, List<Component> warnings) {
             if (graph == null || !CompatGregtechTurbines.isTurbine(node)) return true;
@@ -300,11 +291,10 @@ public final class CompatGregtechMachines {
                 turbineTier = specs.tier();
                 baseEnergy = specs.baseEnergy();
             }
-            boolean isSteam = archetype == CompatGregtech.Archetype.STEAM_MACHINE;
             int innatePar = CompatGregtechReflection.getDefaultParallel(def);
-            if (isSteam && innatePar <= 1) innatePar = 8;
+            if (archetype == CompatGregtech.Archetype.STEAM_MACHINE && innatePar <= 1) innatePar = 8;
             if (abilities.contains("COIL_PARALLEL") || CoreCatalogMultiblocks.isCoilParallelMultiblock(id)) { CoreCatalogMultiblocks.registerCoilParallelMultiblock(id); }
-            return new MachineCapabilities(id, archetype, isMb, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), isSteam ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def));
+            return new MachineCapabilities(id, archetype, isMb, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def));
         }
 
         private static CompatGregtech.Archetype deductArchetype(ResourceLocation id, Object def, Class<?> mCls, Set<String> abilities, boolean isMb) {
@@ -407,8 +397,8 @@ public final class CompatGregtechMachines {
                 removeAddons(node, CompatGregtechCombustion.Addon::isOxidizerAddon);
             }
             if (!CompatGregtechCombustion.isModularCombustionFrame(newIcon)) {
-                node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, "none");
-                node.properties.set(CompatGregtech.Properties.MCF_COOLANT_TYPE, "none");
+                node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, CompatGregtechCombustion.Coolant.NONE);
+                node.properties.set(CompatGregtech.Properties.MCF_COOLANT_TYPE, CompatGregtechCombustion.Coolant.NONE);
                 node.properties.set(CompatGregtech.Properties.MCF_SLOTS_DATA, "[]");
                 removeAddons(node, CompatGregtechCombustion.Addon::isCoolantAddon);
             }
@@ -487,9 +477,8 @@ public final class CompatGregtechMachines {
                 if (!node.isMultiblock() && !CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) && node.getRecipeCategoryId() != null) {
                     ResourceLocation catId = node.getRecipeCategoryId();
                     CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
-                    boolean low = newMode == CoreModelTypes.SteamMode.LOW_PRESSURE;
-                    ResourceLocation icon = low ? cap.lowPressureWorkstation() : cap.highPressureWorkstation();
-                    if (icon == null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(catId)) { icon = id(low ? "gtceu:lp_steam_furnace" : "gtceu:hp_steam_furnace"); }
+                    ResourceLocation icon = newMode == CoreModelTypes.SteamMode.LOW_PRESSURE ? cap.lowPressureWorkstation() : cap.highPressureWorkstation();
+                    if (icon == null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(catId)) { icon = id(newMode == CoreModelTypes.SteamMode.LOW_PRESSURE ? "gtceu:lp_steam_furnace" : "gtceu:hp_steam_furnace"); }
                     if (icon != null) node.setMachineIcon(icon);
                 }
             } else if (oldMode.isSteam() && !node.isMultiblock() && !CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon())) {

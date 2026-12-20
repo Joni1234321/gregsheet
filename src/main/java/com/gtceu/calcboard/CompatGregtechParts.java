@@ -13,10 +13,32 @@ public final class CompatGregtechParts {
     private static final ResourceLocation STEAM_INPUT_BUS_ID = id("gtceu:steam_input_bus");
     private static final ResourceLocation STEAM_OUTPUT_BUS_ID = id("gtceu:steam_output_bus");
     private static final ResourceLocation MAINTENANCE_HATCH_ID = id("gtceu:maintenance_hatch");
-    /** Item/fluid input/output slot kinds, as indexes into the per-kind arrays below. */
-    private static final int ITEM_IN = 0, ITEM_OUT = 1, FLUID_IN = 2, FLUID_OUT = 3;
-    private static final String[] STEAM_ABILITIES = {"STEAM_IMPORT_ITEMS", "STEAM_EXPORT_ITEMS", "STEAM_IMPORT_FLUIDS", "STEAM_EXPORT_FLUIDS"};
-    private static final String[] ID_SUFFIXES = {"_input_bus", "_output_bus", "_input_hatch", "_output_hatch"};
+
+    /** The four kinds of bus and hatch slot a multiblock has. */
+    enum IoKind {
+        ITEM_IN("_input_bus", "STEAM_IMPORT_ITEMS", "item_input_slot_deficit"), ITEM_OUT("_output_bus", "STEAM_EXPORT_ITEMS", "item_slot_deficit"), FLUID_IN("_input_hatch", "STEAM_IMPORT_FLUIDS", "fluid_input_slot_deficit"), FLUID_OUT("_output_hatch", "STEAM_EXPORT_FLUIDS", "fluid_slot_deficit");
+        final String idSuffix;
+        final String steamAbility;
+        final String deficitKey;
+
+        IoKind(String idSuffix, String steamAbility, String deficitKey) {
+            this.idSuffix = idSuffix;
+            this.steamAbility = steamAbility;
+            this.deficitKey = deficitKey;
+        }
+
+        boolean isBus() { return this == ITEM_IN || this == ITEM_OUT; }
+
+        /** How many slots of this kind the node's recipe has. */
+        int recipeSlots(CoreModelNode node) {
+            return (int) switch (this) {
+                case ITEM_IN -> node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
+                case ITEM_OUT -> node.outputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
+                case FLUID_IN -> node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
+                case FLUID_OUT -> node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            };
+        }
+    }
     private CompatGregtechParts() {}
     private static boolean isSteamInputHatchId(ResourceLocation id) { return id != null && (STEAM_INPUT_HATCH_ID.equals(id) || STEAM_HATCH_ID.equals(id)); }
     private static boolean isSteamBusId(ResourceLocation id) { return id != null && (STEAM_INPUT_BUS_ID.equals(id) || STEAM_OUTPUT_BUS_ID.equals(id)); }
@@ -33,7 +55,7 @@ public final class CompatGregtechParts {
         if (node.getMachineIcon() != null && CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon())) return true;
         if (node.getMultiblockWorkstation() != null && CoreCatalogMultiblocks.isSteamMultiblock(node.getMultiblockWorkstation())) return true;
         if (def == null) return false;
-        if (CoreCatalogMultiblocks.isSteamMultiblock(def.controllerId()) || def.supportsAbility("STEAM") || Arrays.stream(STEAM_ABILITIES).anyMatch(def::supportsAbility)) { return true; }
+        if (CoreCatalogMultiblocks.isSteamMultiblock(def.controllerId()) || def.supportsAbility("STEAM") || Arrays.stream(IoKind.values()).anyMatch(kind -> def.supportsAbility(kind.steamAbility))) { return true; }
         return def.parts().stream().anyMatch(p -> p != null && (isSteamInputHatchId(p.itemId()) || isSteamBusId(p.itemId())));
     }
 
@@ -43,42 +65,42 @@ public final class CompatGregtechParts {
         if (machineId == null && !node.getAvailableWorkstations().isEmpty()) { machineId = node.getAvailableWorkstations().get(0); }
         if (machineId == null) return List.of();
         // Hatches the player equipped lower how many slots the matching structure must offer.
-        int[] req = {
-                (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count(), (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isItem).count(), (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count(), (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count()};
+        Map<IoKind, Integer> req = new EnumMap<>(IoKind.class);
+        for (IoKind kind : IoKind.values()) req.put(kind, kind.recipeSlots(node));
         boolean isDT = CompatGregtechAddons.Compatibility.DISTILLATION_TOWER_ID.equals(machineId);
         for (CoreCatalogAddon addon : node.getAddons()) {
             if (!(addon instanceof CompatGregtechAddons.Hatch gh)) continue;
             int cap = gh.slotCapacity;
             switch (gh.hatchType) {
-                case FLUID_OUTPUT -> reduceRequirement(req, 0, cap, isDT);
-                case ITEM_OUTPUT -> reduceRequirement(req, 1, cap, false);
-                case FLUID_INPUT -> reduceRequirement(req, 2, cap, false);
-                case ITEM_INPUT -> reduceRequirement(req, 3, cap, false);
+                case FLUID_OUTPUT -> reduceRequirement(req, IoKind.FLUID_OUT, cap, isDT);
+                case ITEM_OUTPUT -> reduceRequirement(req, IoKind.ITEM_OUT, cap, false);
+                case FLUID_INPUT -> reduceRequirement(req, IoKind.FLUID_IN, cap, false);
+                case ITEM_INPUT -> reduceRequirement(req, IoKind.ITEM_IN, cap, false);
                 case DUAL_OUTPUT -> {
-                    reduceRequirement(req, 0, cap, isDT);
-                    reduceRequirement(req, 1, cap, false);
+                    reduceRequirement(req, IoKind.FLUID_OUT, cap, isDT);
+                    reduceRequirement(req, IoKind.ITEM_OUT, cap, false);
                 }
                 case DUAL_INPUT -> {
-                    reduceRequirement(req, 2, cap, false);
-                    reduceRequirement(req, 3, cap, false);
+                    reduceRequirement(req, IoKind.FLUID_IN, cap, false);
+                    reduceRequirement(req, IoKind.ITEM_IN, cap, false);
                 }
                 case ME_PATTERN_PROVIDER -> {
-                    req[2] = 1;
-                    req[3] = 1;
+                    req.put(IoKind.FLUID_IN, 1);
+                    req.put(IoKind.ITEM_IN, 1);
                 }
                 default -> {}
             }
         }
-        StructureDef def = CoreCatalogParts.Structures.getMatchingStructure(machineId, req[0], req[1], req[2], req[3]);
+        StructureDef def = CoreCatalogParts.Structures.getMatchingStructure(machineId, req.get(IoKind.FLUID_OUT), req.get(IoKind.ITEM_OUT), req.get(IoKind.FLUID_IN), req.get(IoKind.ITEM_IN));
         for (ResourceLocation ws : node.getAvailableWorkstations()) {
             if (def != null) break;
-            if (ws != null) def = CoreCatalogParts.Structures.getMatchingStructure(ws, req[0], req[1], req[2], req[3]);
+            if (ws != null) def = CoreCatalogParts.Structures.getMatchingStructure(ws, req.get(IoKind.FLUID_OUT), req.get(IoKind.ITEM_OUT), req.get(IoKind.FLUID_IN), req.get(IoKind.ITEM_IN));
         }
         var list = resolveMachineParts(node, def, dualLowerTierEnergyHatches, tierMode);
         return CompatGregtechCombustion.isModularCombustionFrame(node) ? appendMCFModuleParts(node, list) : list;
     }
 
-    private static void reduceRequirement(int[] req, int i, int cap, boolean skip) { if (!skip) req[i] = Math.max(1, 1 + Math.max(0, req[i] - cap)); }
+    private static void reduceRequirement(Map<IoKind, Integer> req, IoKind kind, int cap, boolean skip) { if (!skip) req.put(kind, Math.max(1, 1 + Math.max(0, req.get(kind) - cap))); }
 
     private static Voltage determineBusTier(Voltage machineTier, int itemCount, HatchTierMode tierMode) {
         if (tierMode == HatchTierMode.AUTO_MINIMUM) return itemCount <= 4 ? Voltage.LV : itemCount <= 9 ? Voltage.MV : Voltage.HV;
@@ -159,12 +181,12 @@ public final class CompatGregtechParts {
         private final boolean isSteam;
         private final boolean dualLowerTierEnergyHatches;
         private final HatchTierMode tierMode;
-        /** Per slot kind (ITEM_IN...FLUID_OUT): slots the recipe uses, slots still needed after the player's own hatches,
+        /** Per slot kind: slots the recipe uses, slots still needed after the player's own hatches,
          *  whether the player added a hatch of that kind, and whether the structure already had a slot for it. */
-        private final int[] recipeCount = new int[4];
-        private final int[] needed = new int[4];
-        private final boolean[] custom = new boolean[4];
-        private final boolean[] handled = new boolean[4];
+        private final Map<IoKind, Integer> recipeCount = new EnumMap<>(IoKind.class);
+        private final Map<IoKind, Integer> needed = new EnumMap<>(IoKind.class);
+        private final Set<IoKind> custom = EnumSet.noneOf(IoKind.class);
+        private final Set<IoKind> handled = EnumSet.noneOf(IoKind.class);
         private CoreCatalogAddon equippedCoil;
         private CoreCatalogAddon equippedMaint;
         private CoreCatalogAddon equippedMuffler;
@@ -183,11 +205,8 @@ public final class CompatGregtechParts {
             this.isSteam = isSteam;
             this.dualLowerTierEnergyHatches = dualLowerTierEnergyHatches;
             this.tierMode = tierMode;
-            recipeCount[ITEM_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
-            recipeCount[ITEM_OUT] = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
-            recipeCount[FLUID_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
-            recipeCount[FLUID_OUT] = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
-            System.arraycopy(recipeCount, 0, needed, 0, 4);
+            for (IoKind kind : IoKind.values()) recipeCount.put(kind, kind.recipeSlots(node));
+            needed.putAll(recipeCount);
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon == null) continue;
                 if (addon.category == CoreCatalogAddon.Category.COIL && equippedCoil == null) equippedCoil = addon;
@@ -216,29 +235,29 @@ public final class CompatGregtechParts {
             customHatches.add(h);
             int cap = h.slotCapacity;
             switch (h.hatchType) {
-                case ITEM_INPUT -> useCustom(ITEM_IN, cap);
-                case ITEM_OUTPUT -> useCustom(ITEM_OUT, cap);
-                case FLUID_INPUT -> useCustom(FLUID_IN, cap);
-                case FLUID_OUTPUT -> useCustom(FLUID_OUT, cap);
+                case ITEM_INPUT -> useCustom(IoKind.ITEM_IN, cap);
+                case ITEM_OUTPUT -> useCustom(IoKind.ITEM_OUT, cap);
+                case FLUID_INPUT -> useCustom(IoKind.FLUID_IN, cap);
+                case FLUID_OUTPUT -> useCustom(IoKind.FLUID_OUT, cap);
                 case DUAL_INPUT -> {
-                    useCustom(ITEM_IN, cap);
-                    useCustom(FLUID_IN, cap);
+                    useCustom(IoKind.ITEM_IN, cap);
+                    useCustom(IoKind.FLUID_IN, cap);
                 }
                 case DUAL_OUTPUT -> {
-                    useCustom(ITEM_OUT, cap);
-                    useCustom(FLUID_OUT, cap);
+                    useCustom(IoKind.ITEM_OUT, cap);
+                    useCustom(IoKind.FLUID_OUT, cap);
                 }
                 case ME_PATTERN_PROVIDER -> {
-                    useCustom(ITEM_IN, Integer.MAX_VALUE);
-                    useCustom(FLUID_IN, Integer.MAX_VALUE);
+                    useCustom(IoKind.ITEM_IN, Integer.MAX_VALUE);
+                    useCustom(IoKind.FLUID_IN, Integer.MAX_VALUE);
                 }
                 default -> {}
             }
         }
 
-        private void useCustom(int kind, int cap) {
-            custom[kind] = true;
-            needed[kind] = Math.max(0, needed[kind] - cap);
+        private void useCustom(IoKind kind, int cap) {
+            custom.add(kind);
+            needed.put(kind, Math.max(0, needed.get(kind) - cap));
         }
 
         /** Adds one slot of the structure, swapped for what the player equipped where that applies. */
@@ -266,10 +285,10 @@ public final class CompatGregtechParts {
                     list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), count));
                 }
             }
-            else if (has(path, "input_bus", "import_bus", "item_import")) { addIoPart(ITEM_IN, part); }
-            else if (has(path, "output_bus", "export_bus", "item_export")) { addIoPart(ITEM_OUT, part); }
-            else if (has(path, "input_hatch", "fluid_import")) { addIoPart(FLUID_IN, part); }
-            else if (has(path, "output_hatch", "fluid_export")) { addIoPart(FLUID_OUT, part); }
+            else if (has(path, "input_bus", "import_bus", "item_import")) { addIoPart(IoKind.ITEM_IN, part); }
+            else if (has(path, "output_bus", "export_bus", "item_export")) { addIoPart(IoKind.ITEM_OUT, part); }
+            else if (has(path, "input_hatch", "fluid_import")) { addIoPart(IoKind.FLUID_IN, part); }
+            else if (has(path, "output_hatch", "fluid_export")) { addIoPart(IoKind.FLUID_OUT, part); }
             else if (path.contains("maintenance")) {
                 handledMaint = true;
                 if (!isSteam) list.add(maintenancePart(equippedMaint, part.amount()));
@@ -295,23 +314,22 @@ public final class CompatGregtechParts {
          * Adds a bus or hatch of one slot kind: in place of the structure's {@code part}, or, with no part, one the structure
          * lacks. With the player's own hatches of that kind (or no part) it covers only the slots still needed.
          */
-        private void addIoPart(int kind, StructurePart part) {
-            boolean bus = kind == ITEM_IN || kind == ITEM_OUT;
+        private void addIoPart(IoKind kind, StructurePart part) {
             ResourceLocation partId = part != null ? part.itemId() : null;
-            if (part != null) handled[kind] = true;
-            boolean steam = isSteam || def.supportsAbility(STEAM_ABILITIES[kind]) || (kind == FLUID_IN && def.supportsAbility("STEAM")) || (bus ? isSteamBusId(partId) : kind == FLUID_IN && isSteamInputHatchId(partId));
-            boolean exact = part == null || custom[kind];
-            int count = exact ? needed[kind] : recipeCount[kind];
+            if (part != null) handled.add(kind);
+            boolean steam = isSteam || def.supportsAbility(kind.steamAbility) || (kind == IoKind.FLUID_IN && def.supportsAbility("STEAM")) || (kind.isBus() ? isSteamBusId(partId) : kind == IoKind.FLUID_IN && isSteamInputHatchId(partId));
+            boolean exact = part == null || custom.contains(kind);
+            int count = exact ? needed.get(kind) : recipeCount.get(kind);
             ResourceLocation id;
             int amount;
-            if (bus) {
+            if (kind.isBus()) {
                 Voltage busTier = determineBusTier(tier, count, tierMode);
                 int slotsPerBus = steam ? 4 : Math.max(1, CompatGregtechHatches.Hatches.getBusSlotCount(busTier));
-                id = steam ? (kind == ITEM_IN ? STEAM_INPUT_BUS_ID : STEAM_OUTPUT_BUS_ID) : tieredId(busTier, ID_SUFFIXES[kind]);
+                id = steam ? (kind == IoKind.ITEM_IN ? STEAM_INPUT_BUS_ID : STEAM_OUTPUT_BUS_ID) : tieredId(busTier, kind.idSuffix);
                 int buses = (int) Math.ceil((double) count / (double) slotsPerBus);
                 amount = exact || count > 0 ? buses : part.amount();
             } else {
-                id = steam ? (isSteamInputHatchId(partId) ? partId : STEAM_INPUT_HATCH_ID) : tieredId(determineHatchTier(tier, tierMode), ID_SUFFIXES[kind]);
+                id = steam ? (isSteamInputHatchId(partId) ? partId : STEAM_INPUT_HATCH_ID) : tieredId(determineHatchTier(tier, tierMode), kind.idSuffix);
                 amount = exact ? count : Math.max(part.amount(), count);
             }
             if (!exact || amount > 0) list.add(named(id, amount));
@@ -346,7 +364,7 @@ public final class CompatGregtechParts {
         /** Adds the hatches and buses the recipe needs that the structure did not list. */
         void addMissingParts(int baseHatchCount) {
             if (!handledEnergyHatch && !placeSteamOrEquippedEnergy() && baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) { list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches ? 2 : 1)); }
-            for (int kind = ITEM_IN; kind <= FLUID_OUT; kind++) { if (!handled[kind] && needed[kind] > 0 && !custom[kind]) addIoPart(kind, null); }
+            for (IoKind kind : IoKind.values()) { if (!handled.contains(kind) && needed.get(kind) > 0 && !custom.contains(kind)) addIoPart(kind, null); }
             if (!handledMaint && !isSteam) {
                 if (equippedMaint != null && equippedMaint.itemIcon != null) { list.add(addonPart(equippedMaint, 1)); }
                 else if (baseHatchCount == 0 && node.getEnergyType() != CoreModelTypes.Energy.NONE) { list.add(maintenancePart(null, 1)); }

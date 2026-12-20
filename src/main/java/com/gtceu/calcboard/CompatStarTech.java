@@ -133,11 +133,11 @@ public class CompatStarTech extends CompatGregtech {
 
     @Override public Component getBoosterDisplayComponent(CoreModelNode node) {
         if (!Turbines.supportsBoost(node)) return null;
-        boolean npt = Plasma.getModel(node) == Plasma.NPT;
-        return switch (Turbines.boostLevel(node)) {
-            case 2 -> Component.translatable("gui.gtcalcboard.config.turbine_boost_full", npt ? "Og" : "He3", npt ? "3.0x" : "2.0x");
-            case 1 -> Component.translatable("gui.gtcalcboard.config.turbine_boost_passive", npt ? "+50%" : "+25%");
-            default -> Component.translatable("gui.gtcalcboard.config.turbine_boost_none", npt ? "0.8x" : "0.9x");
+        Plasma model = Plasma.getModel(node);
+        return switch (Turbines.Boost.of(node)) {
+            case FULL -> Component.translatable("gui.gtcalcboard.config.turbine_boost_full", model == Plasma.NPT ? "Og" : "He3", model == Plasma.NPT ? "3.0x" : "2.0x");
+            case PASSIVE -> Component.translatable("gui.gtcalcboard.config.turbine_boost_passive", model == Plasma.NPT ? "+50%" : "+25%");
+            case NONE -> Component.translatable("gui.gtcalcboard.config.turbine_boost_none", model == Plasma.NPT ? "0.8x" : "0.9x");
         };
     }
 
@@ -146,22 +146,22 @@ public class CompatStarTech extends CompatGregtech {
 
     @Override public void buildBoosterTooltip(CoreModelNode node, List<Component> tt) {
         if (!Turbines.supportsBoost(node)) return;
-        boolean npt = Plasma.getModel(node) == Plasma.NPT;
-        String activeFluid = npt ? "BEC-Og" : "SS-He3";
-        String fullMult = npt ? "3.0x" : "2.0x";
-        String ws2 = "WS₂ (" + (npt ? "2,500" : "1,000") + " B/hr)";
-        switch (Turbines.boostLevel(node)) {
-            case 2 -> {
+        Plasma model = Plasma.getModel(node);
+        String activeFluid = model == Plasma.NPT ? "BEC-Og" : "SS-He3";
+        String fullMult = model == Plasma.NPT ? "3.0x" : "2.0x";
+        String ws2 = "WS₂ (" + (model == Plasma.NPT ? "2,500" : "1,000") + " B/hr)";
+        switch (Turbines.Boost.of(node)) {
+            case FULL -> {
                 tt.add(Component.literal("§b" + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_full_desc", activeFluid, fullMult).getString()));
-                tt.add(Component.literal("§7• " + (npt ? "BEC-Og (800 B/hr)" : "SS-He3 (2,500 B/hr)") + " + " + ws2));
+                tt.add(Component.literal("§7• " + (model == Plasma.NPT ? "BEC-Og (800 B/hr)" : "SS-He3 (2,500 B/hr)") + " + " + ws2));
             }
-            case 1 -> {
-                tt.add(Component.literal("§e" + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_passive_desc", npt ? "+50%" : "+25%").getString()));
+            case PASSIVE -> {
+                tt.add(Component.literal("§e" + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_passive_desc", model == Plasma.NPT ? "+50%" : "+25%").getString()));
                 tt.add(Component.literal("§7• " + ws2));
                 tt.add(Component.literal("§a★ " + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_hint_full", activeFluid, fullMult).getString()));
             }
-            default -> {
-                tt.add(Component.literal("§c" + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_none_desc", npt ? "0.8x" : "0.9x").getString()));
+            case NONE -> {
+                tt.add(Component.literal("§c" + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_none_desc", model == Plasma.NPT ? "0.8x" : "0.9x").getString()));
                 tt.add(Component.literal("§7• " + Component.translatable("gui.gtcalcboard.tooltip.turbine_boost_none_warn").getString()));
             }
         }
@@ -494,23 +494,27 @@ public class CompatStarTech extends CompatGregtech {
 
         static boolean supportsBoost(CoreModelNode node) { return node.isTurbine() && Plasma.isPlasmaTurbine(node) && isStarTTurbine(node); }
 
-        static int boostLevel(CoreModelNode node) {
-            boolean lub = node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST);
-            boolean cool = node.properties.get(CompatGregtech.Properties.COOLANT_BOOST);
-            return lub && cool ? 2 : lub ? 1 : 0;
+        /** Booster fluids fed to a plasma turbine: none, tungsten disulfide only, or that plus the active fluid. */
+        enum Boost {
+            NONE, PASSIVE, FULL;
+            static Boost of(CoreModelNode node) { return !node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST) ? NONE : node.properties.get(CompatGregtech.Properties.COOLANT_BOOST) ? FULL : PASSIVE; }
+            Boost step(int direction) { return values()[Math.floorMod(ordinal() + direction, values().length)]; }
         }
 
         public static double getTurbineBoostMultiplier(CoreModelNode node) {
             if (!supportsBoost(node)) return 1.0;
-            int level = boostLevel(node);
-            return Plasma.getModel(node) == Plasma.NPT ? new double[]{0.8, 1.50, 3.0}[level] : new double[]{0.9, 1.25, 2.0}[level];
+            return switch (Boost.of(node)) {
+                case NONE -> Plasma.getModel(node) == Plasma.NPT ? 0.8 : 0.9;
+                case PASSIVE -> Plasma.getModel(node) == Plasma.NPT ? 1.50 : 1.25;
+                case FULL -> Plasma.getModel(node) == Plasma.NPT ? 3.0 : 2.0;
+            };
         }
 
         static void cycleTurbineBoost(CoreModelNode node, int direction) {
             if (!supportsBoost(node)) return;
-            int next = Math.floorMod(boostLevel(node) + direction, 3);
-            node.properties.set(CompatGregtech.Properties.LUBRICANT_BOOST, next >= 1);
-            node.properties.set(CompatGregtech.Properties.COOLANT_BOOST, next == 2);
+            Boost next = Boost.of(node).step(direction);
+            node.properties.set(CompatGregtech.Properties.LUBRICANT_BOOST, next != Boost.NONE);
+            node.properties.set(CompatGregtech.Properties.COOLANT_BOOST, next == Boost.FULL);
             syncBoosterInputs(node);
         }
 
@@ -519,10 +523,10 @@ public class CompatStarTech extends CompatGregtech {
         /** mB per second: tungsten disulfide from level 1, the active fluid only at level 2. */
         static double getBoosterRatePerSec(CoreModelNode node, ResourceLocation fluidId) {
             if (!supportsBoost(node)) return 0.0;
-            boolean npt = Plasma.getModel(node) == Plasma.NPT;
-            int level = boostLevel(node);
-            if (level >= 1 && TUNGSTEN_DISULFIDE.equals(fluidId)) return (npt ? 2500.0 : 1000.0) / 3.6;
-            if (level == 2 && (npt ? BEC_OG : SUPERSTATE_HELIUM_3).equals(fluidId)) return (npt ? 800.0 : 2500.0) / 3.6;
+            Plasma model = Plasma.getModel(node);
+            Boost boost = Boost.of(node);
+            if (boost != Boost.NONE && TUNGSTEN_DISULFIDE.equals(fluidId)) return (model == Plasma.NPT ? 2500.0 : 1000.0) / 3.6;
+            if (boost == Boost.FULL && (model == Plasma.NPT ? BEC_OG : SUPERSTATE_HELIUM_3).equals(fluidId)) return (model == Plasma.NPT ? 800.0 : 2500.0) / 3.6;
             return 0.0;
         }
 
@@ -532,14 +536,14 @@ public class CompatStarTech extends CompatGregtech {
         static void syncBoosterInputs(CoreModelNode node) {
             if (!supportsBoost(node)) return;
             removeBoosterInputs(node);
-            boolean npt = Plasma.getModel(node) == Plasma.NPT;
-            int level = boostLevel(node);
+            Plasma model = Plasma.getModel(node);
+            Boost boost = Boost.of(node);
             int parallel = Math.max(1, node.getTotalParallel());
             double durationSec = Math.max(0.05, node.role.getEffectiveDurationSeconds());
-            if (level >= 1) { node.inputs.add(CoreModelRecipe.Stack.fluid(TUNGSTEN_DISULFIDE, "Tungsten Disulfide", getBoosterRatePerSec(node, TUNGSTEN_DISULFIDE) * durationSec / parallel, 1.0)); }
-            if (level == 2) {
-                ResourceLocation fluid = npt ? BEC_OG : SUPERSTATE_HELIUM_3;
-                node.inputs.add(CoreModelRecipe.Stack.fluid(fluid, npt ? "Oganesson Stabilized BEC" : "Superstate Helium 3", getBoosterRatePerSec(node, fluid) * durationSec / parallel, 1.0));
+            if (boost != Boost.NONE) { node.inputs.add(CoreModelRecipe.Stack.fluid(TUNGSTEN_DISULFIDE, "Tungsten Disulfide", getBoosterRatePerSec(node, TUNGSTEN_DISULFIDE) * durationSec / parallel, 1.0)); }
+            if (boost == Boost.FULL) {
+                ResourceLocation fluid = model == Plasma.NPT ? BEC_OG : SUPERSTATE_HELIUM_3;
+                node.inputs.add(CoreModelRecipe.Stack.fluid(fluid, model == Plasma.NPT ? "Oganesson Stabilized BEC" : "Superstate Helium 3", getBoosterRatePerSec(node, fluid) * durationSec / parallel, 1.0));
             }
         }
 

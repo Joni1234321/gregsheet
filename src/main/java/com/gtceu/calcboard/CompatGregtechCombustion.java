@@ -37,8 +37,8 @@ public final class CompatGregtechCombustion {
     public static final ResourceLocation RED_FUMING_NITRIC_ACID = id("gtceu:red_fuming_nitric_acid");
     public static final ResourceLocation DIOXYGEN_DIFLUORIDE = id("gtceu:dioxygen_difluoride");
     public static final ResourceLocation FERROCENIUM_SUPEROXIDE = id("gtceu:ferrocenium_superoxide");
-    public static final ResourceLocation DISTILLED_WATER = id("gtceu:distilled_water");
-    public static final ResourceLocation DEIONIZED_WATER = id("gtceu:deionized_water");
+    public static final ResourceLocation DISTILLED_WATER = Coolant.DISTILLED_WATER.fluid;
+    public static final ResourceLocation DEIONIZED_WATER = Coolant.DEIONIZED_WATER.fluid;
     public static final Set<ResourceLocation> COMBUSTION_AUXILIARY_FLUIDS = Set.of(OXYGEN, LIQUID_OXYGEN, LUBRICANT, TUNGSTEN_DISULFIDE, WHITE_FUMING_NITRIC_ACID, RED_FUMING_NITRIC_ACID, DIOXYGEN_DIFLUORIDE, FERROCENIUM_SUPEROXIDE, DISTILLED_WATER, DEIONIZED_WATER);
     private static final Set<ResourceLocation> SINGLEBLOCK_COMBUSTION_GENERATORS = Set.of(LV_COMBUSTION, MV_COMBUSTION, HV_COMBUSTION, LEGACY_LV_COMBUSTION_GENERATOR, LEGACY_MV_COMBUSTION_GENERATOR, LEGACY_HV_COMBUSTION_GENERATOR, COMBUSTION_GENERATOR);
     private static final Set<ResourceLocation> COMBUSTION_ENGINES = Set.of(LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE, START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_ROCKET, START_T4_ROCKET, START_MCF);
@@ -176,30 +176,45 @@ public final class CompatGregtechCombustion {
         return oxidizer != null && !oxidizer.isEmpty() && !"none".equalsIgnoreCase(oxidizer);
     }
 
-    public static String getMCFCoolantType(CoreModelNode node) {
-        if (node == null) return "none";
-        String mcf = node.properties.get(CompatGregtech.Properties.MCF_COOLANT_TYPE);
-        if (mcf != null && !mcf.isEmpty() && !"none".equalsIgnoreCase(mcf)) return mcf;
-        String comb = node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE);
-        return (comb != null && !comb.isEmpty()) ? comb : "none";
+    /** What cools a Modular Combustion Frame; saved by its lower-case name. */
+    public enum Coolant {
+        NONE("None", "gui.gtcalcboard.mcf.coolant_none"), DISTILLED_WATER("Distilled (+20%)", "gui.gtcalcboard.mcf.coolant_distilled"), DEIONIZED_WATER("Deionized (+40%)", "gui.gtcalcboard.mcf.coolant_deionized");
+        public final String label;
+        public final String key;
+        public final ResourceLocation fluid = ResourceLocation.tryParse("gtceu:" + name().toLowerCase(Locale.ROOT));
+
+        Coolant(String label, String key) {
+            this.label = label;
+            this.key = key;
+        }
+
+        public String addonId() { return "start_core:" + name().toLowerCase(Locale.ROOT) + "_coolant"; }
+        public Coolant next() { return values()[(ordinal() + 1) % values().length]; }
     }
 
-    public static void setMCFCoolantType(CoreModelNode node, String coolantType) {
+    public static Coolant getMCFCoolantType(CoreModelNode node) {
+        if (node == null) return Coolant.NONE;
+        Coolant mcf = node.properties.get(CompatGregtech.Properties.MCF_COOLANT_TYPE);
+        return mcf != Coolant.NONE ? mcf : node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE);
+    }
+
+    public static void setMCFCoolantType(CoreModelNode node, Coolant coolant) {
         if (node == null) return;
-        setCoolant(node, (coolantType != null && !coolantType.isBlank()) ? coolantType : "none");
+        setCoolant(node, coolant);
         syncCombustionInputs(node);
     }
 
-    private static void setCoolant(CoreModelNode node, String coolant) {
+    private static void setCoolant(CoreModelNode node, Coolant coolant) {
         node.properties.set(CompatGregtech.Properties.MCF_COOLANT_TYPE, coolant);
         node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, coolant);
     }
 
     public static double getFrameCoolantMultiplier(CoreModelNode node) {
-        String coolant = getMCFCoolantType(node);
-        if ("deionized_water".equalsIgnoreCase(coolant)) return 1.4;
-        if ("distilled_water".equalsIgnoreCase(coolant)) return 1.2;
-        return isModularCombustionFrame(node) ? 0.9 : 1.0;
+        return switch (getMCFCoolantType(node)) {
+            case DEIONIZED_WATER -> 1.4;
+            case DISTILLED_WATER -> 1.2;
+            case NONE -> isModularCombustionFrame(node) ? 0.9 : 1.0;
+        };
     }
 
     public static double computeMCFTotalPower(CoreModelNode node) {
@@ -228,7 +243,7 @@ public final class CompatGregtechCombustion {
     }
 
     public static double getCentralCoolantDemandMbPerSec(CoreModelNode node) {
-        if (!isModularCombustionFrame(node) || "none".equalsIgnoreCase(getMCFCoolantType(node))) return 0.0;
+        if (!isModularCombustionFrame(node) || getMCFCoolantType(node) == Coolant.NONE) return 0.0;
         int activeModules = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlotCount();
         return activeModules <= 0 ? 0.0 : activeModules * (500000.0 / 3600.0);
     }
@@ -246,7 +261,7 @@ public final class CompatGregtechCombustion {
     public static boolean isOxygenBoosted(CoreModelNode node) { return node != null && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.OXYGEN_BOOST)); }
     public static boolean isLiquidOxygenBoosted(CoreModelNode node) { return node != null && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST)); }
     public static boolean isOxidizerBoosted(CoreModelNode node) { return node != null && isStarTModuleBoosted(node); }
-    public static boolean isCoolantBoosted(CoreModelNode node) { return !"none".equalsIgnoreCase(getMCFCoolantType(node)); }
+    public static boolean isCoolantBoosted(CoreModelNode node) { return getMCFCoolantType(node) != Coolant.NONE; }
 
     public static String getOxidizerDisplayName(String oxidizer) {
         if (oxidizer == null || "none".equalsIgnoreCase(oxidizer)) return "None";
@@ -259,26 +274,13 @@ public final class CompatGregtechCombustion {
         };
     }
 
-    public static String getCoolantDisplayName(String coolant) {
-        if (coolant == null || "none".equalsIgnoreCase(coolant)) return "None";
-        return switch (coolant.toLowerCase(Locale.ROOT)) {
-            case "distilled_water" -> "Distilled (+20%)";
-            case "deionized_water" -> "Deionized (+40%)";
-            default -> coolant;
-        };
-    }
-
     public static double getCombustionAuxiliaryRate(CoreModelNode node, ResourceLocation fluidId) {
         if (node == null || fluidId == null || !COMBUSTION_AUXILIARY_FLUIDS.contains(fluidId) || !isCombustionEngine(node)) return 0.0;
         if (isLargeCombustionEngine(node)) return (OXYGEN.equals(fluidId) && isOxygenBoosted(node)) ? 20.0 : 0.0;
         if (isExtremeCombustionEngine(node)) return (LIQUID_OXYGEN.equals(fluidId) && isLiquidOxygenBoosted(node)) ? 80.0 : 0.0;
         if (isStarTCombustionModule(node) || isStarTRocketModule(node)) { return moduleAuxiliaryRate(ModuleType.fromMachineId(node.getMachineIcon()), isStarTModuleBoosted(node), fluidId); }
         if (!isModularCombustionFrame(node)) return 0.0;
-        if (DISTILLED_WATER.equals(fluidId) || DEIONIZED_WATER.equals(fluidId)) {
-            String coolant = getMCFCoolantType(node);
-            boolean match = "distilled_water".equalsIgnoreCase(coolant) && DISTILLED_WATER.equals(fluidId) || "deionized_water".equalsIgnoreCase(coolant) && DEIONIZED_WATER.equals(fluidId);
-            return match ? getCentralCoolantDemandMbPerSec(node) : 0.0;
-        }
+        if (DISTILLED_WATER.equals(fluidId) || DEIONIZED_WATER.equals(fluidId)) return fluidId.equals(getMCFCoolantType(node).fluid) ? getCentralCoolantDemandMbPerSec(node) : 0.0;
         double rate = 0.0;
         for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) { rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted, fluidId); }
         return rate;
@@ -325,11 +327,7 @@ public final class CompatGregtechCombustion {
         if (isModularCombustionFrame(node)) {
             var expected = new HashSet<ResourceLocation>();
             for (CompatGregtechMultiblocks.Mcf.Fuel fuel : getMCFFuelDemandMbPerSec(node).keySet()) expected.add(fuel.fluidId);
-            if (getCentralCoolantDemandMbPerSec(node) > 0.0) {
-                String coolant = getMCFCoolantType(node);
-                if ("distilled_water".equalsIgnoreCase(coolant)) expected.add(DISTILLED_WATER);
-                else if ("deionized_water".equalsIgnoreCase(coolant)) expected.add(DEIONIZED_WATER);
-            }
+            if (getCentralCoolantDemandMbPerSec(node) > 0.0) expected.add(getMCFCoolantType(node).fluid);
             for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 expected.add(slot.moduleType.lubricantFluid);
                 if (slot.oxidizerBoosted) expected.add(slot.moduleType.oxidizerFluid);
@@ -358,7 +356,7 @@ public final class CompatGregtechCombustion {
 
         public static boolean isCoolantAddon(CoreCatalogAddon addon) {
             if (addon == null || addon.id == null) return false;
-            return "start_core:distilled_water_coolant".equals(addon.id) || "start_core:deionized_water_coolant".equals(addon.id);
+            return Coolant.DISTILLED_WATER.addonId().equals(addon.id) || Coolant.DEIONIZED_WATER.addonId().equals(addon.id);
         }
 
         public static boolean isOxidizerAddon(CoreCatalogAddon addon) { return addon != null && addon.id != null && addon.id.matches("start_core:t[1-4]_oxidizer_boost"); }
@@ -379,7 +377,7 @@ public final class CompatGregtechCombustion {
                 node.properties.set("gtceu:oxygen_boost".equals(id) ? CompatGregtech.Properties.OXYGEN_BOOST : CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, true);
             } else if (isCoolantAddon(addon)) {
                 node.getAddons().removeIf(Addon::isCoolantAddon);
-                setCoolant(node, id.substring("start_core:".length(), id.length() - "_coolant".length()));
+                setCoolant(node, Coolant.valueOf(id.substring("start_core:".length(), id.length() - "_coolant".length()).toUpperCase(Locale.ROOT)));
             } else if (isOxidizerAddon(addon)) {
                 node.getAddons().removeIf(Addon::isOxidizerAddon);
                 ModuleType type = ModuleType.values()[id.charAt("start_core:t".length()) - '1'];
@@ -392,7 +390,7 @@ public final class CompatGregtechCombustion {
             String id = addon.id;
             if ("gtceu:oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false); }
             else if ("gtceu:liquid_oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false); }
-            else if (isCoolantAddon(addon)) { setCoolant(node, "none"); }
+            else if (isCoolantAddon(addon)) { setCoolant(node, Coolant.NONE); }
             else if (isOxidizerAddon(addon)) { node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none"); }
             syncCombustionInputs(node);
         }

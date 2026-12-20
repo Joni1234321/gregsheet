@@ -382,10 +382,10 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         }
         var progress = ClientSearch.Cache.CACHING_PROGRESS;
         String dots = ".".repeat((int) ((System.currentTimeMillis() / 400L) % 4));
-        k.textCenter(ClientDialog.text("gui.gtcalcboard.loading_recipes_phase", progress.currentPhase(), progress.totalPhases(), ClientDialog.text(progress.phaseKey())) + dots, centerX, centerY - 20, Theme.SELECTED);
+        k.textCenter(ClientDialog.text("gui.gtcalcboard.loading_recipes_phase", progress.phase().number(), ClientSearch.Cache.LoadPhase.values().length, ClientDialog.text(progress.phase().key())) + dots, centerX, centerY - 20, Theme.SELECTED);
         int barW = Math.min(220, l.listW() - 40), barX = centerX - barW / 2, barY = centerY - 4;
         k.box(barX, barY, barW, 6, Theme.PANEL, Theme.CARD_LINE);
-        float fillRatio = Math.max(0.15f, (float) progress.currentPhase() / progress.totalPhases());
+        float fillRatio = Math.max(0.15f, (float) progress.phase().number() / ClientSearch.Cache.LoadPhase.values().length);
         k.g.fill(barX + 1, barY + 1, barX + (int) (barW * fillRatio) - 1, barY + 5, Theme.SELECTED);
         if (progress.detail() != null && !progress.detail().isEmpty()) k.textCenter(progress.detail(), centerX, centerY + 8, Theme.MUTED);
         k.textCenter(ClientDialog.text("gui.gtcalcboard.loading_recipe_phase_hint"), centerX, centerY + 20, Theme.FAINT);

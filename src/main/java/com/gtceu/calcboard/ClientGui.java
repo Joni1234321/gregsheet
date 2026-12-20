@@ -169,23 +169,23 @@ public final class ClientGui {
 
         /** Tier colours as on the GTNH wiki's tier labels. */
         public static int tier(CoreModelTypes.Voltage tier) {
-            return switch (tier == null ? "" : tier.name()) {
-                case "ULV" -> 0xFFC8C8C8;
-                case "LV" -> 0xFF8C8C8C;
-                case "MV" -> 0xFFFF8C1A;
-                case "HV" -> 0xFFFFD21E;
-                case "EV" -> 0xFF555555;
-                case "IV" -> 0xFF3D5AFE;
-                case "LuV", "LUV" -> 0xFFF02CF0;
-                case "ZPM" -> 0xFF2EC8C8;
-                case "UV" -> 0xFF1E8C1E;
-                case "UHV" -> 0xFF8B1A1A;
-                case "UEV" -> 0xFF7A1F8C;
-                case "UIV" -> 0xFF1A1AB4;
-                case "UXV" -> 0xFFFF5A1F;
-                case "OpV", "OPV" -> 0xFFD22828;
-                case "MAX" -> 0xFFBDB76B;
-                default -> MUTED;
+            if (tier == null) return MUTED;
+            return switch (tier) {
+                case ULV -> 0xFFC8C8C8;
+                case LV -> 0xFF8C8C8C;
+                case MV -> 0xFFFF8C1A;
+                case HV -> 0xFFFFD21E;
+                case EV -> 0xFF555555;
+                case IV -> 0xFF3D5AFE;
+                case LuV -> 0xFFF02CF0;
+                case ZPM -> 0xFF2EC8C8;
+                case UV -> 0xFF1E8C1E;
+                case UHV -> 0xFF8B1A1A;
+                case UEV -> 0xFF7A1F8C;
+                case UIV -> 0xFF1A1AB4;
+                case UXV -> 0xFFFF5A1F;
+                case OpV -> 0xFFD22828;
+                case MAX -> 0xFFBDB76B;
             };
         }
     }

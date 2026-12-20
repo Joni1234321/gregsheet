@@ -221,7 +221,6 @@ public final class ClientDialogTools {
         private static final int CHIP_W = 88;
         private static final int CHIP_H = 30;
         private static final int COL_W = (480 - 30) / 2;
-        private static final int ROW_INPUT = 0, ROW_OUTPUT = 1, ROW_VOIDED = 2;
         private boolean isInputMode = true;
         private CoreModelRecipe.Stack selectedIngredient;
         private final EditBox amountEditBox = ClientGuiDock.newField(Component.empty(), 32);
@@ -229,7 +228,19 @@ public final class ClientDialogTools {
         private int candidateOffset = 0;
         /** The inputs column and the outputs column. */
         private final ClientDialog.Scroll[] scroll = {new ClientDialog.Scroll(), new ClientDialog.Scroll()};
-        private record Row(CoreModelRecipe.Stack stack, double amount, int kind) {}
+        private record Row(CoreModelRecipe.Stack stack, double amount, RowKind kind) {}
+
+        /** A breakdown row: an input used up, an output made, or an output thrown away. */
+        private enum RowKind {
+            INPUT("-", Theme.PROBLEM), OUTPUT("+", Theme.POWER), VOIDED("", Theme.VOIDED);
+            final String sign;
+            final int color;
+
+            RowKind(String sign, int color) {
+                this.sign = sign;
+                this.color = color;
+            }
+        }
 
         public BatchRun(ClientGuiScreen parent) {
             super(parent, 480, 290);
@@ -367,10 +378,10 @@ public final class ClientDialogTools {
             if (currentResult.isInfinite()) {
                 // Nothing to list: the bar above says the rate is zero.
             }
-            else if (col == 0) { currentResult.requiredInputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_INPUT))); }
+            else if (col == 0) { currentResult.requiredInputs().forEach((s, a) -> rows.add(new Row(s, a, RowKind.INPUT))); }
             else {
-                currentResult.producedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_OUTPUT)));
-                currentResult.voidedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_VOIDED)));
+                currentResult.producedOutputs().forEach((s, a) -> rows.add(new Row(s, a, RowKind.OUTPUT)));
+                currentResult.voidedOutputs().forEach((s, a) -> rows.add(new Row(s, a, RowKind.VOIDED)));
             }
             k.list(scroll[col], rows, cx, cy, cw, ch, ROW_HEIGHT, (row, i, rx, ry, rw) -> drawRow(k, rx, ry, rw, row));
             if (rows.isEmpty()) k.text(tr(currentResult.isInfinite() ? "duration_infinite" : col == 0 ? "no_inputs" : "no_outputs"), cx + 8, cy + 8, Theme.FAINT);
@@ -378,13 +389,11 @@ public final class ClientDialogTools {
 
         private void drawRow(Kit k, int x, int y, int w, Row row) {
             CoreModelRecipe.Stack stack = row.stack();
-            boolean voided = row.kind() == ROW_VOIDED;
-            boolean isRef = !voided && selectedIngredient != null && (stack.matchesOrAlternative(selectedIngredient) || selectedIngredient.matchesOrAlternative(stack));
+            boolean isRef = row.kind() != RowKind.VOIDED && selectedIngredient != null && (stack.matchesOrAlternative(selectedIngredient) || selectedIngredient.matchesOrAlternative(stack));
             if (k.row(x, y, w, ROW_HEIGHT, isRef, null)) { k.tooltip = List.of(Component.literal(stack.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount(), stack.isFluid()), Theme.MUTED)); }
             ClientRender.Ingredients.render(k.g, stack, x + 4, y + 1);
-            String amount = (voided ? "" : row.kind() == ROW_INPUT ? "-" : "+") + ClientGuiFormat.formatRecipeBatchAmount(row.amount(), stack);
-            int amountX = k.textRight(amount, x + w - 5, y + 5, voided ? Theme.VOIDED : row.kind() == ROW_INPUT ? Theme.PROBLEM : Theme.POWER);
-            k.text(k.fit(stack.getDisplayName(), amountX - x - 30), x + 24, y + 5, voided ? Theme.MUTED : isRef ? Theme.SELECTED : Theme.TEXT);
+            int amountX = k.textRight(row.kind().sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount(), stack), x + w - 5, y + 5, row.kind().color);
+            k.text(k.fit(stack.getDisplayName(), amountX - x - 30), x + 24, y + 5, row.kind() == RowKind.VOIDED ? Theme.MUTED : isRef ? Theme.SELECTED : Theme.TEXT);
         }
 
         /** The wheel over the item chips pages through them. */

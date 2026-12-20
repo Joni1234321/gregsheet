@@ -32,7 +32,7 @@ public final class CoreModelProps {
     public static final Key<CoreModelTypes.SplitMode> JUNCTION_SPLIT_MODE = register(Key.ofEnum("junction_split_mode", CoreModelTypes.SplitMode.class, CoreModelTypes.SplitMode.PROPORTIONAL));
     // Balance warnings about loops that don't settle
     public static final Key<Boolean> DIVERGENCE_WARNING = register(Key.ofBoolean("divergence_warning", false));
-    public static final Key<String> DIVERGENCE_REASON = register(Key.ofString("divergence_reason", ""));
+    public static final Key<Divergence> DIVERGENCE_REASON = register(Key.ofEnumLowerCase("divergence_reason", Divergence.class, Divergence.NONE));
     public static final Key<String> DIVERGENCE_DETAIL = register(Key.ofString("divergence_detail", ""));
     // Manual recipe overrides
     public static final Key<Boolean> IS_MANUAL_OVERRIDE = register(Key.ofBoolean("is_manual_override", false));
@@ -47,6 +47,9 @@ public final class CoreModelProps {
     public static Key<?> getById(String id) { return REGISTRY.get(id); }
 
     /** A typed property: its id (also the NBT key), default value, and how it is written and read. */
+    /** Why Balance put a warning on a machine; saved by its lower-case name. */
+    public enum Divergence { NONE, POSITIVE_FEEDBACK, RECIRCULATION_LOOP, ANCHOR_CONFLICT, MICRO_YIELD_CLAMP, SAFETY_CLAMP }
+
     public static final class Key<T> {
         public final String id;
         private final Class<T> type;
@@ -78,6 +81,9 @@ public final class CoreModelProps {
         public static Key<Boolean> ofBoolean(String id, boolean defaultValue) { return new Key<>(id, Boolean.class, defaultValue, (tag, val) -> tag.putBoolean(id, val), tag -> tag.contains(id, Tag.TAG_ANY_NUMERIC) ? tag.getBoolean(id) : defaultValue); }
         public static Key<String> ofString(String id, String defaultValue) { return new Key<>(id, String.class, defaultValue, (tag, val) -> tag.putString(id, val), tag -> tag.contains(id, Tag.TAG_STRING) ? tag.getString(id) : defaultValue); }
         /** An unknown saved name reads as the default (the read's catch-all). */
+        /** Like ofEnum, for values that were saved as lower-case text before they became an enum. */
+        public static <E extends Enum<E>> Key<E> ofEnumLowerCase(String id, Class<E> enumClass, E defaultValue) { return new Key<>(id, enumClass, defaultValue, (tag, val) -> tag.putString(id, val.name().toLowerCase(Locale.ROOT)), tag -> Enum.valueOf(enumClass, tag.getString(id).toUpperCase(Locale.ROOT))); }
+
         public static <E extends Enum<E>> Key<E> ofEnum(String id, Class<E> enumClass, E defaultValue) { return new Key<>(id, enumClass, defaultValue, (tag, val) -> tag.putString(id, val.name()), tag -> tag.contains(id, Tag.TAG_STRING) ? Enum.valueOf(enumClass, tag.getString(id)) : defaultValue); }
 
         public static Key<CompoundTag> ofCompoundTag(String id) {
@@ -205,12 +211,10 @@ public final class CoreModelProps {
             register((node, store) -> {
                 if (!store.get(DIVERGENCE_WARNING)) return List.of();
                 return switch (store.get(DIVERGENCE_REASON)) {
-                    case "positive_feedback" -> List.of(divergenceBadge(node, store, "positive_feedback", "§b", 0xFF06B6D4, 0xEE083344, 0xFF0891B2));
-                    case "catalyst_decay" -> List.of(divergenceBadge(node, store, "catalyst_decay", "§6", 0xFFFBBF24, 0xEE451A03, 0xFFD97706));
-                    case "anchor_conflict" -> List.of(anchorConflictBadge(node, store));
-                    case "micro_yield_clamp" -> List.of(divergenceBadge(node, store, "micro_yield", "§6", 0xFFF59E0B, 0xEE451A03, 0xFFD97706));
-                    case "damped_loop" -> List.of();
-                    default -> List.of(divergenceBadge(node, store, "divergence_warning", "§6", 0xFFF59E0B, 0xEE451A03, 0xFFD97706));
+                    case POSITIVE_FEEDBACK -> List.of(divergenceBadge(node, store, "positive_feedback", "§b", 0xFF06B6D4, 0xEE083344, 0xFF0891B2));
+                    case ANCHOR_CONFLICT -> List.of(anchorConflictBadge(node, store));
+                    case MICRO_YIELD_CLAMP -> List.of(divergenceBadge(node, store, "micro_yield", "§6", 0xFFF59E0B, 0xEE451A03, 0xFFD97706));
+                    case NONE, RECIRCULATION_LOOP, SAFETY_CLAMP -> List.of(divergenceBadge(node, store, "divergence_warning", "§6", 0xFFF59E0B, 0xEE451A03, 0xFFD97706));
                 };
             });
             register((GraphBadgeProvider) (node, store, graph) -> {
@@ -250,7 +254,7 @@ public final class CoreModelProps {
         private static void clearWarning(CoreModelNode node, Store store, boolean anchor) {
             node.isBaseNode = anchor;
             store.set(DIVERGENCE_WARNING, false);
-            store.set(DIVERGENCE_REASON, "");
+            store.set(DIVERGENCE_REASON, Divergence.NONE);
         }
 
         private static Badge dampedLoopBadge() {

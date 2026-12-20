@@ -35,7 +35,7 @@ public final class CoreSolverBalance {
             n.properties.remove(CoreModelProps.DIVERGENCE_REASON);
             n.properties.remove(CoreModelProps.DIVERGENCE_DETAIL);
         }
-        var warnings = new LinkedHashMap<String, String>();
+        var warnings = new LinkedHashMap<String, CoreModelProps.Divergence>();
         boolean[] clamped = {false};
         var otherAnchors = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) if (n.isBaseNode && n != anchor) otherAnchors.put(n.id, n.getMachineCount());
@@ -43,7 +43,7 @@ public final class CoreSolverBalance {
         boolean keepFraction = !integerCounts || Math.abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor();
         double target = anchor.isJunction() ? 1.0 : keepFraction ? round4(count) : quantize(graph, anchor, count, true, false);
         setCount(graph, anchor, target);
-        for (String id : otherAnchors.keySet()) if (hasUnmetDemand(graph, graph.findNodeById(id))) warnings.put(id, "anchor_conflict");
+        for (String id : otherAnchors.keySet()) if (hasUnmetDemand(graph, graph.findNodeById(id))) warnings.put(id, CoreModelProps.Divergence.ANCHOR_CONFLICT);
         if (warnings.isEmpty()) {
             var counts = spread(graph, anchor, warnings, clamped);
             for (var e : counts.entrySet()) {
@@ -53,13 +53,13 @@ public final class CoreSolverBalance {
             setCount(graph, anchor, target);
             otherAnchors.forEach((id, before) -> {
                 CoreModelNode n = graph.findNodeById(id);
-                if (Math.abs(n.getMachineCount() - before) > 1e-3 || hasUnmetDemand(graph, n)) warnings.put(id, "anchor_conflict");
+                if (Math.abs(n.getMachineCount() - before) > 1e-3 || hasUnmetDemand(graph, n)) warnings.put(id, CoreModelProps.Divergence.ANCHOR_CONFLICT);
             });
             // A loop that still cannot run at full speed after balancing gets a warning on its machines.
             CoreSolver.solve(graph);
             for (CoreSolver.Loop loop : CoreSolver.loops(graph)) {
                 if (loop.speed() >= 0.95) continue;
-                for (String id : loop.nodeIds()) if (!graph.findNodeById(id).isJunction()) warnings.putIfAbsent(id, loop.gain() > 1.0 + EPS ? "positive_feedback" : "recirculation_loop");
+                for (String id : loop.nodeIds()) if (!graph.findNodeById(id).isJunction()) warnings.putIfAbsent(id, loop.gain() > 1.0 + EPS ? CoreModelProps.Divergence.POSITIVE_FEEDBACK : CoreModelProps.Divergence.RECIRCULATION_LOOP);
             }
         }
         warnings.forEach((id, reason) -> {
@@ -91,7 +91,7 @@ public final class CoreSolverBalance {
      * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again from the
      * counts it started with, with demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
      */
-    static Map<String, Double> spread(CoreModelGraph graph, CoreModelNode anchor, Map<String, String> warnings, boolean[] clamped) {
+    static Map<String, Double> spread(CoreModelGraph graph, CoreModelNode anchor, Map<String, CoreModelProps.Divergence> warnings, boolean[] clamped) {
         var start = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) start.put(n.id, n.getMachineCount());
         Spread s = new Spread(graph, anchor, false, warnings, clamped);
@@ -99,7 +99,7 @@ public final class CoreSolverBalance {
         start.forEach((id, c) -> graph.findNodeById(id).setMachineCount(c));
         Spread again = new Spread(graph, anchor, true, warnings, clamped);
         again.run();
-        for (String id : again.counts.keySet()) if (again.loop.containsKey(id) && !again.anchors.contains(id)) warnings.putIfAbsent(id, "recirculation_loop");
+        for (String id : again.counts.keySet()) if (again.loop.containsKey(id) && !again.anchors.contains(id)) warnings.putIfAbsent(id, CoreModelProps.Divergence.RECIRCULATION_LOOP);
         return again.counts;
     }
 
@@ -111,10 +111,10 @@ public final class CoreSolverBalance {
         final Map<String, Double> counts = new LinkedHashMap<>();
         final Map<String, Set<String>> loop = new HashMap<>();
         final Set<String> anchors, down, up = new LinkedHashSet<>();
-        final Map<String, String> warnings;
+        final Map<String, CoreModelProps.Divergence> warnings;
         final boolean[] clamped;
 
-        Spread(CoreModelGraph g, CoreModelNode anchor, boolean ignoreLoops, Map<String, String> warnings, boolean[] clamped) {
+        Spread(CoreModelGraph g, CoreModelNode anchor, boolean ignoreLoops, Map<String, CoreModelProps.Divergence> warnings, boolean[] clamped) {
             this.g = g;
             this.warnings = warnings;
             this.clamped = clamped;
@@ -225,7 +225,7 @@ public final class CoreSolverBalance {
         /** Sets a count on the board (and its compound layers), at most the safety ceiling; returns how far it moved, relative to its size. */
         double put(CoreModelNode n, double count) {
             if (count >= MAX_BALANCE_COUNT - EPS) {
-                warnings.put(n.id, n.outputs.stream().anyMatch(o -> n.calculateSingleMachineOutputRate(o) < EPS) ? "micro_yield_clamp" : "safety_clamp");
+                warnings.put(n.id, n.outputs.stream().anyMatch(o -> n.calculateSingleMachineOutputRate(o) < EPS) ? CoreModelProps.Divergence.MICRO_YIELD_CLAMP : CoreModelProps.Divergence.SAFETY_CLAMP);
                 clamped[0] = true;
                 count = MAX_BALANCE_COUNT;
             }

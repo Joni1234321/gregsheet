@@ -396,7 +396,6 @@ public final class ClientGuiPages {
 
         private void renderRow(GuiGraphics graphics, Font font, Row row, int y, boolean active, boolean drop, boolean hover, int mouseX, int mouseY, float partialTicks) {
             TreeItemRef ref = row.ref();
-            boolean folder = row.page() == null;
             if (drop || isSelected(ref)) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.CARD_LINE);
             else if (active || hover) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.ROW_HOVER);
             if (active) graphics.fill(x, y, x + 2, y + ROW_H, ClientGui.Theme.SELECTED);
@@ -407,7 +406,7 @@ public final class ClientGuiPages {
             int ix = cx + 8;
             int nameX = ix + 14;
             int right = x + w - 6;
-            if (folder) {
+            if (row.page() == null) {
                 boolean folded = collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty();
                 drawChevron(graphics, cx, y + 4, folded, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 int iconColor = hover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT;
@@ -432,7 +431,7 @@ public final class ClientGuiPages {
                 return;
             }
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
-            if (!folder && !row.isModule() && (row.page().defaultVoltageTier != null || hover)) {
+            if (row.page() != null && !row.isModule() && (row.page().defaultVoltageTier != null || hover)) {
                 int badgeX = badgeX(font, row.page());
                 int badgeW = ClientGui.TierLabel.width(row.page().defaultVoltageTier);
                 boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y, badgeW, ROW_H);
@@ -440,11 +439,11 @@ public final class ClientGuiPages {
                 if (badgeHover) hoveredBadgePage = row.page();
                 right = badgeX - 4;
             }
-            if (!folder && CompatAe2.Patterns.getInstance().isPageBound(row.page().id) && !row.page().name.startsWith("[AE2]")) { nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, ClientGui.Theme.INPUT, false); }
-            String full = folder ? row.node().simpleName : row.page().name;
+            if (row.page() != null && CompatAe2.Patterns.getInstance().isPageBound(row.page().id) && !row.page().name.startsWith("[AE2]")) { nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, ClientGui.Theme.INPUT, false); }
+            String full = row.page() == null ? row.node().simpleName : row.page().name;
             String name = font.width(full) <= right - nameX ? full : font.plainSubstrByWidth(full, right - nameX - font.width("..")) + "..";
             if (hover && !name.equals(full)) tip = Component.literal(full);
-            graphics.drawString(font, name, nameX, y + 3, folder || active || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+            graphics.drawString(font, name, nameX, y + 3, row.page() == null || active || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
         }
 
         private void renderDragGhost(GuiGraphics graphics, Font font, int mouseX, int mouseY) {

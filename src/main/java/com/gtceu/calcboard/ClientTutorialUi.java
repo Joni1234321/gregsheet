@@ -49,17 +49,16 @@ public final class ClientTutorialUi {
             ClientTutorial mgr = ClientTutorial.INSTANCE;
             if (!mgr.active) return;
             Kit k = KIT.begin(graphics, mouseX, mouseY);
-            boolean completed = mgr.currentStep == ClientTutorial.Step.COMPLETED;
             boolean done = mgr.stepActionCompleted;
-            boolean hasPrev = !completed && mgr.hasPreviousStep();
-            String nextText = text(completed ? "gui.gtcalcboard.tutorial.finish" : done ? "gui.gtcalcboard.tutorial.continue_btn" : "gui.gtcalcboard.tutorial.next");
+            boolean hasPrev = mgr.currentStep != ClientTutorial.Step.COMPLETED && mgr.hasPreviousStep();
+            String nextText = text(mgr.currentStep == ClientTutorial.Step.COMPLETED ? "gui.gtcalcboard.tutorial.finish" : done ? "gui.gtcalcboard.tutorial.continue_btn" : "gui.gtcalcboard.tutorial.next");
             String skipText = text("gui.gtcalcboard.tutorial.skip");
             String prevText = text("gui.gtcalcboard.tutorial.prev");
             int nextW = Math.max(64, font.width(nextText) + 16);
             int skipW = Math.max(54, font.width(skipText) + 16);
             int prevW = Math.max(54, font.width(prevText) + 16);
             int w = Math.min(620, screenW - 32);
-            int textW = Math.max(160, w - nextW - (completed ? 0 : skipW + 6) - (hasPrev ? prevW + 6 : 0) - 24);
+            int textW = Math.max(160, w - nextW - (mgr.currentStep == ClientTutorial.Step.COMPLETED ? 0 : skipW + 6) - (hasPrev ? prevW + 6 : 0) - 24);
             String[] card = titleAndText(mgr);
             var lines = font.split(Component.literal(card[1]), textW);
             int h = Math.max(72, 32 + lines.size() * 11);
@@ -68,8 +67,8 @@ public final class ClientTutorialUi {
             k.text(card[0], x + 10, y + 8, Theme.POWER);
             for (int i = 0; i < lines.size(); i++) { graphics.drawString(font, lines.get(i), x + 10, y + 22 + i * 11, done ? Theme.TEXT : Theme.MUTED, false); }
             int btnY = y + h - 26, nextX = x + w - nextW - 10, skipX = nextX - skipW - 6;
-            k.button(nextText, nextX, btnY, nextW, 18, completed || done ? Kit.Style.PRIMARY : Kit.Style.NORMAL, completed ? mgr::stopTutorial : mgr::nextStep);
-            if (!completed) k.button(skipText, skipX, btnY, skipW, 18, mgr::stopTutorial);
+            k.button(nextText, nextX, btnY, nextW, 18, mgr.currentStep == ClientTutorial.Step.COMPLETED || done ? Kit.Style.PRIMARY : Kit.Style.NORMAL, mgr.currentStep == ClientTutorial.Step.COMPLETED ? mgr::stopTutorial : mgr::nextStep);
+            if (mgr.currentStep != ClientTutorial.Step.COMPLETED) k.button(skipText, skipX, btnY, skipW, 18, mgr::stopTutorial);
             if (hasPrev) k.button(prevText, skipX - prevW - 6, btnY, prevW, 18, mgr::previousStep);
         }
 
@@ -260,11 +259,10 @@ public final class ClientTutorialUi {
             GuideCategory[] categories = GuideCategory.values();
             for (int i = 0; i < categories.length; i++) {
                 int tabY = y + 28 + i * 30, index = i;
-                boolean selected = i == activeCategoryIndex;
-                k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, selected, () -> select(index));
+                k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, i == activeCategoryIndex, () -> select(index));
                 // A tab name may have a second line after "|"
                 String[] parts = categories[i].lang("cat_", "").split("\\|", 2);
-                k.text(parts[0], x + 14, tabY + (parts.length > 1 ? 4 : 9), selected ? Theme.SELECTED : Theme.TEXT);
+                k.text(parts[0], x + 14, tabY + (parts.length > 1 ? 4 : 9), i == activeCategoryIndex ? Theme.SELECTED : Theme.TEXT);
                 if (parts.length > 1) k.text(parts[1], x + 14, tabY + 15, Theme.MUTED);
             }
             k.g.fill(x + SIDEBAR_WIDTH + 10, y + 28, x + SIDEBAR_WIDTH + 11, y + h - 6, Theme.LINE);

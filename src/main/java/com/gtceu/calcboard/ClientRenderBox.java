@@ -8,7 +8,9 @@ import static com.gtceu.calcboard.ClientDialog.text;
 /** Draws Boxes, their headers, action buttons and resize handles on the canvas. */
 public class ClientRenderBox {
     public enum BoxAction {
-        NONE, COLOR, COLLAPSE, DELETE, RESIZE, AUTOFIT, BALANCE
+        NONE(""), COLOR(""), COLLAPSE("▦"), DELETE("✕"), RESIZE(""), AUTOFIT("⛶"), BALANCE("⚖");
+        final String icon;
+        BoxAction(String icon) { this.icon = icon; }
     }
 
     public enum ResizeDirection {
@@ -49,22 +51,15 @@ public class ClientRenderBox {
 
     /** Draws the header buttons right to left. */
     private static void drawHeaderButtons(GuiGraphics graphics, Font font, CoreModelBox box, int x, int y, int w, int color, double mouseX, double mouseY) {
-        BoxAction[] buttons = BUTTONS;
         int by = y + 4;
-        for (int i = 0; i < buttons.length; i++) {
+        for (int i = 0; i < BUTTONS.length; i++) {
             int bx = buttonX(x, w, i);
-            if (buttons[i] == BoxAction.COLOR) {
+            if (BUTTONS[i] == BoxAction.COLOR) {
                 drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, isMouseOver(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE), color);
                 continue;
             }
-            String icon = switch (buttons[i]) {
-                case DELETE -> "✕";
-                case COLLAPSE -> "▦";
-                case AUTOFIT -> "⛶";
-                default -> "⚖";
-            };
-            drawBtn(graphics, font, icon, bx, by, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, buttons[i] == BoxAction.DELETE ? Theme.PROBLEM : Theme.TEXT);
-            if (icon.equals("▦") && !ClientRender.ExportScope.isActive() && ClientTutorial.INSTANCE.isBoxCollapseButtonGlowing(box.id)) { graphics.renderOutline(bx, by, BTN_SIZE, BTN_SIZE, ClientTutorial.getGlowBorderColor(Theme.SELECTED)); }
+            drawBtn(graphics, font, BUTTONS[i].icon, bx, by, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, BUTTONS[i] == BoxAction.DELETE ? Theme.PROBLEM : Theme.TEXT);
+            if (BUTTONS[i] == BoxAction.COLLAPSE && !ClientRender.ExportScope.isActive() && ClientTutorial.INSTANCE.isBoxCollapseButtonGlowing(box.id)) { graphics.renderOutline(bx, by, BTN_SIZE, BTN_SIZE, ClientTutorial.getGlowBorderColor(Theme.SELECTED)); }
         }
     }
 
@@ -121,9 +116,8 @@ public class ClientRenderBox {
     private static boolean renderButtonTooltip(GuiGraphics graphics, Font font, CoreModelBox box, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         int i = hoveredButton(box, canvasMouseX, canvasMouseY);
         if (i < 0) return false;
-        BoxAction[] buttons = BUTTONS;
         Tip tip = new Tip();
-        switch (buttons[i]) {
+        switch (BUTTONS[i]) {
             case DELETE -> tip.line(text("gui.gtcalcboard.frame.tooltip_delete"));
             case COLLAPSE -> tip.line(text("gui.gtcalcboard.frame.tooltip_collapse"));
             case AUTOFIT -> tip.line(text("gui.gtcalcboard.frame.tooltip_autofit"));

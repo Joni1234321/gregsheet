@@ -415,25 +415,37 @@ public final class ClientWeb {
         public static String apply(CoreStoragePages.Page page, JsonObject edit) throws EditException {
             CoreModelGraph graph = page.graph;
             CoreHistory history = page.historyManager;
-            String action = text(edit, "action");
-            if (action.equals("undo") || action.equals("redo")) {
-                boolean undo = action.equals("undo");
-                CoreHistory.Command done = undo ? history.undo(graph) : history.redo(graph);
-                if (done == null) throw new EditException("Nothing to " + action + ".");
-                return (undo ? "Undo: " : "Redo: ") + done.getDescription();
-            }
-            CoreHistory.Command command = switch (action) {
-                case "move" -> move(graph, edit);
-                case "connect" -> connect(graph, edit);
-                case "disconnect" -> disconnect(graph, edit);
-                case "delete" -> delete(graph, edit);
-                case "count" -> setCount(graph, edit);
-                case "arrange" -> arrange(graph);
-                case "add" -> add(page, edit);
-                default -> throw new EditException("Unknown action: " + action);
+            return switch (Action.fromId(text(edit, "action"))) {
+                case UNDO -> "Undo: " + stepped(history.undo(graph), "undo");
+                case REDO -> "Redo: " + stepped(history.redo(graph), "redo");
+                case MOVE -> record(history, move(graph, edit));
+                case CONNECT -> record(history, connect(graph, edit));
+                case DISCONNECT -> record(history, disconnect(graph, edit));
+                case DELETE -> record(history, delete(graph, edit));
+                case COUNT -> record(history, setCount(graph, edit));
+                case ARRANGE -> record(history, arrange(graph));
+                case ADD -> record(history, add(page, edit));
             };
+        }
+
+        /** What the web page can ask for; sent as the lower-case name. */
+        private enum Action {
+            UNDO, REDO, MOVE, CONNECT, DISCONNECT, DELETE, COUNT, ARRANGE, ADD;
+
+            static Action fromId(String id) throws EditException {
+                for (Action action : values()) { if (action.name().toLowerCase(Locale.ROOT).equals(id)) return action; }
+                throw new EditException("Unknown action: " + id);
+            }
+        }
+
+        private static String record(CoreHistory history, CoreHistory.Command command) {
             history.record(command);
             return command.getDescription();
+        }
+
+        private static String stepped(CoreHistory.Command done, String what) throws EditException {
+            if (done == null) throw new EditException("Nothing to " + what + ".");
+            return done.getDescription();
         }
 
         private static CoreHistory.Command move(CoreModelGraph graph, JsonObject edit) throws EditException {

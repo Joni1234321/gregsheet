@@ -94,10 +94,9 @@ public class ClientGuiEditors {
             cursorPos = keyCode == GLFW.GLFW_KEY_HOME ? 0 : len;
             if (!shift) highlightPos = cursorPos;
         } else if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
-            boolean left = keyCode == GLFW.GLFW_KEY_LEFT;
-            if (ctrl) cursorPos = left ? previousWordBreak(cursorPos) : nextWordBreak(cursorPos);
-            else if (!shift && hasSelection()) cursorPos = left ? getSelectionStart() : getSelectionEnd();
-            else cursorPos = left ? Math.max(0, cursorPos - 1) : Math.min(len, cursorPos + 1);
+            if (ctrl) cursorPos = keyCode == GLFW.GLFW_KEY_LEFT ? previousWordBreak(cursorPos) : nextWordBreak(cursorPos);
+            else if (!shift && hasSelection()) cursorPos = keyCode == GLFW.GLFW_KEY_LEFT ? getSelectionStart() : getSelectionEnd();
+            else cursorPos = keyCode == GLFW.GLFW_KEY_LEFT ? Math.max(0, cursorPos - 1) : Math.min(len, cursorPos + 1);
             if (!shift) highlightPos = cursorPos;
         } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
             if (hasSelection()) { deleteSelection(); }

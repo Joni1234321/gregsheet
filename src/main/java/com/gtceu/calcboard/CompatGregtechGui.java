@@ -232,8 +232,8 @@ public class CompatGregtechGui implements CompatGui.Handler {
                 bx += 234;
             }
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
-                String coolant = CompatGregtechCombustion.getMCFCoolantType(node);
-                if (k.tab(text("gui.gtcalcboard.config.coolant", CompatGregtechCombustion.getCoolantDisplayName(coolant)), bx, y + 20, 150, 16, isSet(coolant), () -> cycleStarTCoolant(node))) { d.deferredTooltip = List.of(line(Theme.TEXT, text("gui.gtcalcboard.tooltip.coolant_boost")), line(Theme.MUTED, text("gui.gtcalcboard.tooltip.click_next_coolant"))); }
+                CompatGregtechCombustion.Coolant coolant = CompatGregtechCombustion.getMCFCoolantType(node);
+                if (k.tab(text("gui.gtcalcboard.config.coolant", coolant.label), bx, y + 20, 150, 16, coolant != CompatGregtechCombustion.Coolant.NONE, () -> cycleStarTCoolant(node))) { d.deferredTooltip = List.of(line(Theme.TEXT, text("gui.gtcalcboard.tooltip.coolant_boost")), line(Theme.MUTED, text("gui.gtcalcboard.tooltip.click_next_coolant"))); }
             }
         }
     }
@@ -279,11 +279,10 @@ public class CompatGregtechGui implements CompatGui.Handler {
 
     /** None, then distilled water, then deionized water, then none again. */
     private static void cycleStarTCoolant(CoreModelNode node) {
-        String cur = CompatGregtechCombustion.getMCFCoolantType(node);
+        CompatGregtechCombustion.Coolant next = CompatGregtechCombustion.getMCFCoolantType(node).next();
         node.getAddons().removeIf(CompatGregtechCombustion.Addon::isCoolantAddon);
-        String next = !isSet(cur) ? "distilled_water" : "distilled_water".equalsIgnoreCase(cur) ? "deionized_water" : "none";
-        if (!next.equals("none")) {
-            CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon("start_core:" + next + "_coolant");
+        if (next != CompatGregtechCombustion.Coolant.NONE) {
+            CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon(next.addonId());
             if (addon != null) node.getAddons().add(addon);
         }
         CompatGregtechCombustion.setMCFCoolantType(node, next);
@@ -294,7 +293,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false);
         node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
         node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
-        node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, "none");
+        node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, CompatGregtechCombustion.Coolant.NONE);
         node.setParallel(1);
         node.setCustomParallel(0);
         CompatGregtechCombustion.syncCombustionInputs(node);

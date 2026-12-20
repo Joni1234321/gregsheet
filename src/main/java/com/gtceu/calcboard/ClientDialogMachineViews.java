@@ -94,12 +94,6 @@ public final class ClientDialogMachineViews {
     public static class Mcf {
         private static final int LEFT_W = 168;
 
-        private static final String[][] COOLANTS = {
-                {"none", "gui.gtcalcboard.mcf.coolant_none"},
-                {"distilled_water", "gui.gtcalcboard.mcf.coolant_distilled"},
-                {"deionized_water", "gui.gtcalcboard.mcf.coolant_deionized"},
-        };
-
         private final ClientDialogMachine dialog;
         private double scrollY = 0;
         public Mcf(ClientDialogMachine dialog) { this.dialog = dialog; }
@@ -127,16 +121,9 @@ public final class ClientDialogMachineViews {
             int x = startX + 4;
             int w = LEFT_W - 8;
             k.text(text("gui.gtcalcboard.mcf.cooling_boost"), x, startY + 4, Theme.TEXT);
-            String currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node);
-            for (int i = 0; i < COOLANTS.length; i++) {
-                String id = COOLANTS[i][0];
-                boolean selected = id.equalsIgnoreCase(currentCoolant);
-                k.tab(text(COOLANTS[i][1]), x, startY + 16 + i * 15, w, 13, selected, () -> {
-                    CompatGregtechCombustion.setMCFCoolantType(node, id);
-                    CompatGregtechCombustion.syncCombustionInputs(node);
-                });
-            }
-            String demandText = "none".equalsIgnoreCase(currentCoolant) ? "0 B/hr" : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
+            CompatGregtechCombustion.Coolant currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node);
+            for (CompatGregtechCombustion.Coolant coolant : CompatGregtechCombustion.Coolant.values()) { k.tab(text(coolant.key), x, startY + 16 + coolant.ordinal() * 15, w, 13, coolant == currentCoolant, () -> CompatGregtechCombustion.setMCFCoolantType(node, coolant)); }
+            String demandText = currentCoolant == CompatGregtechCombustion.Coolant.NONE ? "0 B/hr" : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
             k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.coolant_demand", demandText), w), x, startY + 62, Theme.MUTED);
             k.g.fill(x, startY + 75, startX + LEFT_W - 4, startY + 76, Theme.LINE);
             double totalPower = CompatGregtechCombustion.computeMCFTotalPower(node);

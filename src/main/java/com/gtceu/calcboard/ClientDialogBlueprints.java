@@ -392,11 +392,10 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.text(k.fit(template.displayName + " (" + template.getHardwareSummary() + ")", w - 40), x + 20, y + 31, Theme.TEXT);
             k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16);
             k.list(scroll, searchResults, x + 14, y + 72, w - 28, 112, 20, (r, i, rx, ry, rw) -> {
-                boolean selected = r == selectedRecipe;
-                k.row(rx, ry, rw, 20, selected, () -> select(r));
+                k.row(rx, ry, rw, 20, r == selectedRecipe, () -> select(r));
                 if (r.outputIds() != null && r.outputIds().length > 0 && r.outputIds()[0] != null) { k.g.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(r.outputIds()[0])), rx + 5, ry + 2); }
                 int catX = k.textRight(r.categoryName() != null ? r.categoryName() : r.modId(), rx + rw - 6, ry + 6, Theme.FAINT);
-                k.text(k.fit(r.displayName(), catX - rx - 34), rx + 26, ry + 6, selected ? Theme.SELECTED : Theme.TEXT);
+                k.text(k.fit(r.displayName(), catX - rx - 34), rx + 26, ry + 6, r == selectedRecipe ? Theme.SELECTED : Theme.TEXT);
             });
             if (searchResults.isEmpty()) k.textCenter(text("gui.gtcalcboard.template_clone.no_recipes"), x + w / 2, y + 124, Theme.MUTED);
             int half = (w - 36) / 2, rightX = x + 22 + half;
