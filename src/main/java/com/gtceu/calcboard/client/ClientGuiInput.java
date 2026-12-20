@@ -433,7 +433,6 @@ public class ClientGuiInput {
         private static final double EASE_SECONDS = 0.035;
         /** When the spot jumps this far (board pixels) away from where the mouse wants it, it glides; otherwise it follows the mouse at once. */
         private static final double JUMP = 12;
-        private static final Map<Integer, List<int[]>> RING_CACHE = new HashMap<>();
         private Toggle moving = Toggle.OFF, gliding = Toggle.OFF;
         /** The carried cards, the cards in the way and those of them near the mouse, as {x, y, w, h} when the drag began; block is the carried cards' bounds, the same way. */
         private final List<double[]> carried = new ArrayList<>(), obstacles = new ArrayList<>(), near = new ArrayList<>();
@@ -530,12 +529,10 @@ public class ClientGuiInput {
 
         /** The steps {dx, dy} at ring r (the larger of |dx| and |dy| is r), nearest first. */
         private static List<int[]> ring(int r) {
-            return RING_CACHE.computeIfAbsent(r, k -> {
-                var out = new ArrayList<int[]>();
-                for (int y = -k; y <= k; y++) { for (int x = -k; x <= k; x++) if (Math.max(Math.abs(x), Math.abs(y)) == k) out.add(new int[]{x, y}); }
-                out.sort(Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
-                return out;
-            });
+            var out = new ArrayList<int[]>();
+            for (int y = -r; y <= r; y++) { for (int x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) == r) out.add(new int[]{x, y}); }
+            out.sort(Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
+            return out;
         }
 
         /** Moves the carried things a step of their glide toward the target spot; called on every move and every frame. */

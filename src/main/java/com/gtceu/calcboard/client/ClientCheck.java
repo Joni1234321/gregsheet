@@ -208,6 +208,7 @@ final class ClientCheck {
                 input.mouseReleased(board.toScreenX(hx) + 3, board.toScreenY(hy), 0);
             });
             report.append("3-pixel press moved the card: ").append(asm.posX != startX || asm.posY != startY).append(" (expected false)\n");
+            Thread.sleep(700);
             onGame(() -> input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0));
             for (int i = 1; i <= 12; i++) {
                 double t = i / 12.0, mx = hx + (mac.posX + 30 - startX) * t, my = hy + (mac.posY + 10 - startY) * t;
