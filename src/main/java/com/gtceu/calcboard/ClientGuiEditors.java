@@ -177,6 +177,8 @@ public class ClientGuiEditors {
 
     /** Machine count. */
     public static class Count extends Field {
+        private double shownCount = Double.NaN;
+        private String shownText = "";
         public Count(ClientGuiCard widget) { super(widget, new ClientGuiEditors(12, c -> Character.isDigit(c) || c == '.'), true); }
         public void startEditing() { editor.startEditing(formatCount(widget.node.getMachineCount())); }
 
@@ -197,7 +199,15 @@ public class ClientGuiEditors {
             }
         }
 
-        @Override String idleText() { return formatCount(widget.node.getMachineCount()); }
+        /** Formatted again only when the count changes, as the card asks for it many times a frame. */
+        @Override String idleText() {
+            double count = widget.node.getMachineCount();
+            if (count != shownCount) {
+                shownCount = count;
+                shownText = formatCount(count);
+            }
+            return shownText;
+        }
 
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (!editor.isEditing) return false;

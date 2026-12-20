@@ -80,9 +80,15 @@ public class ClientRenderCard {
 
     /** Where the shared machine tag hangs under a card, {x, y, w, h}, or null when the card has a machine of its own. */
     static int[] sharedTagBounds(ClientGuiCard widget, Font font) {
-        CoreModelGraph graph = graphOf(widget);
-        if (graph == null || !graph.isShared(widget.node)) return null;
-        return new int[]{(int) widget.node.posX + 4, (int) widget.node.posY + widget.getHeight(), font.width(sharedTagText(graph, widget.node)) + 6, 11};
+        String text = sharedTag(widget);
+        return text == null ? null : new int[]{(int) widget.node.posX + 4, (int) widget.node.posY + widget.getHeight(), font.width(text) + 6, 11};
+    }
+
+    /** The shared tag's text from the card's text cache, or null when the card has a machine of its own. */
+    private static String sharedTag(ClientGuiCard widget) {
+        if (widget.node.properties.get(CoreModelProps.SHARED_GROUP).isEmpty()) return null;
+        widget.textCache.update(widget, graphOf(widget), widget.node);
+        return widget.textCache.shared;
     }
 
     /** "Shared 1/3 · build 2 · 90% busy": its place in the group, how many machines it needs, and how busy they are unless that is all the time. */
@@ -102,7 +108,7 @@ public class ClientRenderCard {
             graphics.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], Theme.BAR);
             graphics.renderOutline(b[0], b[1], b[2], b[3], Theme.CARD_LINE);
         }
-        graphics.drawString(font, sharedTagText(graphOf(widget), widget.node), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
+        graphics.drawString(font, sharedTag(widget), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
     }
 
     /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. Short supply shows on the slot dots, not the edge. */
@@ -486,13 +492,14 @@ public class ClientRenderCard {
         return !hasIncoming && hasOutgoing;
     }
 
-    /** What the card shows that takes work to find: its title, and each slot's dot colour and tag. Rebuilt when marked dirty. */
+    /** What the card shows that takes work to find: its title, shared tag, and each slot's dot colour and tag. Rebuilt when marked dirty. */
     public static class TextCache {
         /** A slot's dot colour, and the rate tag shown beside it when nothing is wired to it (null for none). */
         public record PortView(String tag, int pinColor) {}
         private boolean dirty = true;
         private String title = "";
         private int titleColor = Theme.MUTED;
+        private String shared;
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
         public void markDirty() { this.dirty = true; }
@@ -504,6 +511,7 @@ public class ClientRenderCard {
             boolean isOperational = hasSnapshot ? snapshot.isOperational() : node.role.isOperational(graph);
             title = (!isOperational ? "⚠ " : "") + (node.isBaseNode ? "★ " : "") + node.name;
             titleColor = !isOperational ? Theme.PROBLEM : node.isBaseNode ? Theme.SELECTED : Theme.MUTED;
+            shared = graph != null && graph.isShared(node) ? sharedTagText(graph, node) : null;
             inputs.clear();
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational));

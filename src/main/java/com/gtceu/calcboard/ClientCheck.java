@@ -21,7 +21,8 @@ final class ClientCheck {
             case "screenshot" -> "OK: " + picture(out, "screen");
             case "shared" -> shared(out);
             case "module" -> module(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module";
+            case "wires" -> wires(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires";
         };
     }
 
@@ -72,6 +73,45 @@ final class ClientCheck {
                 report.append("Page: ").append(n.getDedicatedSubPage() != null ? n.getDedicatedSubPage().name : "none").append('\n');
             }
         }, (board, pictures) -> pictures.add(picture(out, "module")), report);
+    }
+
+    /** A Macerator split into two Ore Washers: pictures as drawn, after a card moves (the wires must follow), in Right Angles with GT pipes, and with a wire hovered. */
+    private static String wires(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2, 0, 80, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
+        CoreModelNode a = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 240, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        CoreModelNode b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 240, 160, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        g.addConnection(mac.id, 0, a.id, 0);
+        g.addConnection(mac.id, 0, b.id, 0);
+        CoreStorage storage = CoreStorage.getInstance();
+        CoreModelTypes.WireStyle style = storage.getWireStyle();
+        CoreModelTypes.PipeMod pipes = storage.getPipeMod();
+        StringBuilder report = new StringBuilder();
+        try {
+            return onTempPage("Check: wires", g, board -> board.actionHandler.fitToView(), board -> report.append("Wires: ").append(g.getConnections().size()).append('\n'), (board, pictures) -> {
+                pictures.add(picture(out, "wires"));
+                onGame(() -> b.setPos(b.posX + 40, b.posY + 60));
+                Thread.sleep(300);
+                pictures.add(picture(out, "wires-moved"));
+                onGame(() -> {
+                    while (storage.getWireStyle() != CoreModelTypes.WireStyle.RIGHT_ANGLES) storage.cycleWireStyle();
+                    storage.setPipeMod(CoreModelTypes.PipeMod.GT);
+                });
+                Thread.sleep(300);
+                pictures.add(picture(out, "wires-right-angles-pipes"));
+                var ends = get(() -> ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.getConnections().get(0)));
+                double mx = (ends.x1() + ends.x2()) / 2, my = (ends.y1() + ends.y2()) / 2;
+                pointAt(board, mx, my);
+                Thread.sleep(500);
+                pictures.add(picture(out, "wires-hover"));
+                report.append("Hovered wire found: ").append(get(() -> board.wireRenderer.findHoveredWire(mx, my, 8.0) != null)).append(" (expected true)\n");
+            }, report);
+        } finally {
+            onGame(() -> {
+                while (storage.getWireStyle() != style) storage.cycleWireStyle();
+                storage.setPipeMod(pipes);
+            });
+        }
     }
 
     // ---- Helpers ----

@@ -278,10 +278,6 @@ public final class ClientGui {
     }
 
     public static final class Colors {
-        private static final int LUT_STEPS = 256;
-        private static int cachedDefColor = 0;
-        private static int cachedMatchedColor = 0;
-        private static int[] cachedWireLut = null;
         private Colors() {}
         public record Oklab(float L, float a, float b) {}
 
@@ -298,32 +294,6 @@ public final class ClientGui {
             float a = (1.0f - t) * lab1.a() + t * lab2.a();
             float b = (1.0f - t) * lab1.b() + t * lab2.b();
             return oklabToSRgb(alpha, l, a, b);
-        }
-
-        public static int[] createOklabLut(int colorA, int colorB, int steps) {
-            int safeSteps = Math.max(2, steps);
-            int[] lut = new int[safeSteps];
-            for (int i = 0; i < safeSteps; i++) {
-                float t = (float) i / (float) (safeSteps - 1);
-                lut[i] = interpolateOklab(colorA, colorB, t);
-            }
-            return lut;
-        }
-
-        public static synchronized int[] getWireColorLut(int defColor, int matchedColor) {
-            if (cachedWireLut != null && cachedDefColor == defColor && cachedMatchedColor == matchedColor) { return cachedWireLut; }
-            cachedDefColor = defColor;
-            cachedMatchedColor = matchedColor;
-            cachedWireLut = createOklabLut(defColor, matchedColor, LUT_STEPS);
-            return cachedWireLut;
-        }
-
-        public static int getInterpolatedWireColor(int defColor, int matchedColor, float ratio) {
-            if (ratio <= 0.0f) return defColor;
-            if (ratio >= 1.0f) return matchedColor;
-            int[] lut = getWireColorLut(defColor, matchedColor);
-            int index = Math.min(LUT_STEPS - 1, Math.max(0, (int) (ratio * (LUT_STEPS - 1) + 0.5f)));
-            return lut[index];
         }
 
         public static Oklab sRgbToOklab(int argb) {

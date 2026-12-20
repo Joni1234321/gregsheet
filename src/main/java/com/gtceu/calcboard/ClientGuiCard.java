@@ -20,10 +20,7 @@ public class ClientGuiCard {
     public final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
-    private record LayoutKey(double x, double y, int cardW, int cardH, boolean flipped, int inCount, int outCount,
-                             int visIn, int visOut, int hidden, int addons, CoreModelTypes.Energy energy,
-                             boolean targetBatch, boolean module, int circuit,
-                             boolean targetBatchEditing, String countText) {}
+    private record LayoutKey(double x, double y, int cardW, int cardH, boolean flipped, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, boolean targetBatch, boolean module, int circuit, boolean targetBatchEditing, String countText) {}
     private ClientGuiLayout.Bounds layoutBounds;
     private LayoutKey layoutKey;
 
@@ -41,7 +38,7 @@ public class ClientGuiCard {
     public ClientGuiLayout.Bounds getLayoutBounds() {
         boolean targetBatchEditing = targetBatchEditor.editor.isEditing;
         String countText = countEditor.getDisplayText();
-        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.isFlipped, node.inputs.size(), node.outputs.size(), node.getVisibleInputIndices().size(), node.getVisibleOutputIndices().size(), node.portVisibility.getTotalHiddenCount(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(), node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
+        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.isFlipped, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(), node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
         if (layoutBounds == null || !key.equals(layoutKey)) {
             layoutBounds = ClientGuiLayout.compute(node, Minecraft.getInstance().font.width(countText), targetBatchEditing);
             layoutKey = key;

@@ -321,11 +321,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         double vy = viewportTransform.toVirtualY(mouseY);
         double vdx = viewportTransform.toVirtualX(dragX);
         double vdy = viewportTransform.toVirtualY(dragY);
-        if (dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy) || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy)) { return true; }
-        if (canvasHandler.mouseDragged(vx, vy, button, vdx, vdy)) {
-            wireRenderer.markDirty();
-            return true;
-        }
+        if (dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy) || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy) || canvasHandler.mouseDragged(vx, vy, button, vdx, vdy)) { return true; }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
@@ -378,13 +374,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public double toScreenX(double canvasX) { return canvasX * zoom + panX; }
     public double toScreenY(double canvasY) { return canvasY * zoom + panY; }
 
-    public int getDynamicLeftMargin() {
-        int maxRight = 6;
-        for (var child : children()) {
-            if (child instanceof AbstractWidget widget && !(widget instanceof EditBox) && widget.visible && widget.getY() < 60 && widget.getX() >= 0 && widget.getX() < width / 3) { maxRight = Math.max(maxRight, widget.getX() + widget.getWidth() + 6); }
-        }
-        return maxRight;
-    }
+    /** Where the top bars start. Other mods' buttons are cleared every frame, so nothing sits left of them. */
+    public int getDynamicLeftMargin() { return 6; }
 
     public int getPageTabY() { return 2; }
     public int getToolbarY() { return 22; }

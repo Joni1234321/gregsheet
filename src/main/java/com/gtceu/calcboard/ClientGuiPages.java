@@ -98,6 +98,10 @@ public final class ClientGuiPages {
         private boolean isDragging = false;
         private CoreStoragePages.Page hoveredBadgePage = null;
         private Component tip = null;
+        /** The tree's rows and the module pages by parent, as last worked out, and what they were worked out for. */
+        private List<Row> treeRows = null;
+        private Map<String, List<CoreStoragePages.Page>> treeModules = Map.of();
+        private int treeKey;
 
         public Browser(ClientGuiScreen screen) {
             this.screen = screen;
@@ -139,8 +143,10 @@ public final class ClientGuiPages {
         // ---------------------------------------------------------------- tree
         /** By name, with "Page 10" after "Page 9". */
         private static List<CoreStoragePages.Page> byName(List<CoreStoragePages.Page> list) {
+            Map<CoreStoragePages.Page, String> keys = new HashMap<>();
+            for (CoreStoragePages.Page p : list) keys.put(p, NUMBER.matcher(p.name.toLowerCase(Locale.ROOT)).replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group()));
             List<CoreStoragePages.Page> sorted = new ArrayList<>(list);
-            sorted.sort(Comparator.comparing(p -> NUMBER.matcher(p.name.toLowerCase(Locale.ROOT)).replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group())));
+            sorted.sort(Comparator.comparing(keys::get));
             return sorted;
         }
 
@@ -195,15 +201,20 @@ public final class ClientGuiPages {
             for (CoreStoragePages.Page m : modules.getOrDefault(page.id, List.of())) addPageRows(node, m, sub + 1, searching, modules, rows);
         }
 
+        /** The tree's rows, worked out again only when a page's name, folder or parent, the search or a fold changed. */
         private List<Row> visibleRows() {
             String query = searchQuery();
-            Map<String, List<CoreStoragePages.Page>> modules = modulesByParent();
+            int key = query.hashCode() * 31 + collapsedFolders.hashCode();
+            for (CoreStoragePages.Page p : pages().getPages()) key = key * 31 + Objects.hash(p, p.name, p.folderPath, p.parentPageId, p.isModuleSubPage());
+            if (treeRows != null && key == treeKey) return treeRows;
+            treeModules = modulesByParent();
             List<Row> rows = new ArrayList<>();
-            addRows(buildFolderTree(query, modules), !query.isEmpty(), modules, rows);
-            return rows;
+            addRows(buildFolderTree(query, treeModules), !query.isEmpty(), treeModules, rows);
+            treeKey = key;
+            return treeRows = rows;
         }
 
-        private static boolean hasModules(CoreStoragePages.Page page) { return pages().getPages().stream().anyMatch(p -> p.isModuleSubPage() && p.parentPageId.equals(page.id)); }
+        private boolean hasModules(CoreStoragePages.Page page) { return treeModules.containsKey(page.id); }
         /** Where a page row's fold arrow is drawn. */
         private int chevronX(Row row) { return x + 5 + row.depth() * INDENT; }
         private static boolean inArchive(Row row) { return (row.node().folderPath + "/").startsWith(CoreStoragePages.ARCHIVE + "/"); }
