@@ -191,10 +191,14 @@ public final class ClientDialogEdit {
     public static class SwapOre extends ClientDialog.Popup {
         private static final int ROW_HEIGHT = 20;
         private static final int LIST_TOP = 50;
-        private static final int LIST_HEIGHT = 142;
+        private static final int LIST_HEIGHT = 182;
         private static final int VISIBLE_ROWS = (LIST_HEIGHT - 4) / ROW_HEIGHT;
+        private static final int NAME_W = 130;
         private record Row(OreChoice choice, ItemStack icon, String name) {}
+        /** What the line makes after swapping to an ore, biggest first; failed when the line can't take it. */
+        private record Preview(List<Map.Entry<CoreModelRecipe.Stack, Double>> outputs, boolean failed) {}
         private final List<Row> ores = new ArrayList<>();
+        private final Map<String, Preview> previews = new HashMap<>();
         private final List<Row> results = new ArrayList<>();
         private boolean loading;
         private OreSlot slot;
@@ -202,12 +206,13 @@ public final class ClientDialogEdit {
         private EditBox searchBox;
         private int selectedIndex;
         private int scroll;
-        public SwapOre(ClientGuiScreen parent) { super(parent, 260, 210); }
+        public SwapOre(ClientGuiScreen parent) { super(parent, 440, 250); }
         public void open(OreSlot slot, CoreModelNode module) {
             this.slot = slot;
             this.module = module;
             visible = true;
             ores.clear();
+            previews.clear();
             searchBox = input(w - 24, 16, 64, "");
             searchBox.setHint(Component.translatable("gui.gtcalcboard.swap_ore.hint"));
             searchBox.setFocused(true);
@@ -248,6 +253,7 @@ public final class ClientDialogEdit {
                 String key = loading ? "gui.gtcalcboard.swap_ore.loading" : "gui.gtcalcboard.swap_ore.no_results";
                 k.g.drawCenteredString(k.font, text(key), listX + listW / 2, listY + LIST_HEIGHT / 2 - 4, Theme.MUTED);
             }
+            boolean worked = false;
             for (int i = 0; i < VISIBLE_ROWS && scroll + i < results.size(); i++) {
                 int index = scroll + i, rowY = listY + 2 + i * ROW_HEIGHT;
                 Row row = results.get(index);
@@ -256,7 +262,15 @@ public final class ClientDialogEdit {
                     confirm();
                 });
                 if (!row.icon().isEmpty()) k.g.renderItem(row.icon(), listX + 5, rowY + 1);
-                k.text(row.name(), listX + 26, rowY + 6, Theme.TEXT);
+                k.text(k.font.plainSubstrByWidth(row.name(), NAME_W - 26), listX + 26, rowY + 6, Theme.TEXT);
+                // One preview is worked out per frame, so the list stays smooth while the rest fill in.
+                Preview preview = previews.get(row.choice().material());
+                if (preview == null && !worked) {
+                    preview = preview(row.choice());
+                    previews.put(row.choice().material(), preview);
+                    worked = true;
+                }
+                drawOutputs(k, preview, listX + NAME_W, rowY, listX + listW - 8);
             }
             if (results.size() > VISIBLE_ROWS) {
                 int track = LIST_HEIGHT - 4;
@@ -265,6 +279,47 @@ public final class ClientDialogEdit {
                 k.g.fill(listX + listW - 4, barY, listX + listW - 2, barY + bar, Theme.CARD_LINE);
             }
             k.text(text("gui.gtcalcboard.swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT);
+        }
+        /** The line's outputs after the swap as icons, with their names and rates on hover. */
+        private void drawOutputs(Kit k, Preview preview, int x, int rowY, int right) {
+            if (preview == null) {
+                k.text("...", x, rowY + 6, Theme.FAINT);
+                return;
+            }
+            if (preview.failed()) {
+                k.text(text("gui.gtcalcboard.swap_ore.cannot"), x, rowY + 6, Theme.FAINT);
+                return;
+            }
+            k.text("\u2192", x, rowY + 6, Theme.MUTED);
+            int ix = x + 12;
+            for (int i = 0; i < preview.outputs().size(); i++) {
+                if (ix + 18 > right && i < preview.outputs().size() - 1) {
+                    k.text("+" + (preview.outputs().size() - i), ix + 2, rowY + 6, Theme.MUTED);
+                    break;
+                }
+                var out = preview.outputs().get(i);
+                ClientRender.Ingredients.render(k.g, out.getKey(), ix, rowY + 1);
+                if (k.hover(ix, rowY + 1, 16, 16)) {
+                    k.tooltip = List.of(line(Theme.TEXT, out.getKey().getDisplayName()), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.getValue(), out.getKey())));
+                }
+                ix += 18;
+            }
+        }
+        /** Swaps a copy of the page to the ore and reads what the line makes then; the real page is not touched. */
+        private Preview preview(OreChoice choice) {
+            try {
+                CoreModelGraph copy = (module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph()).copy();
+                CoreModelNode machine = copy.findNodeById(slot.machine().id);
+                if (machine == null || new CoreSolverOres(copy, new ClientSearch.Source()).swap(new OreSlot(machine, slot.inputIndex()), choice.material()) == null) {
+                    return new Preview(List.of(), true);
+                }
+                var outputs = new ArrayList<>(CoreSolverSummary.computeSummary(copy, true).netOutputs().entrySet());
+                outputs.sort(Map.Entry.<CoreModelRecipe.Stack, Double>comparingByValue().reversed());
+                return new Preview(outputs, false);
+            } catch (RuntimeException e) {
+                CalcBoard.LOGGER.warn("[GTCalcBoard] Swap Ore preview failed for {}", choice.material(), e);
+                return new Preview(List.of(), true);
+            }
         }
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             scrollTo(scroll - (int) Math.signum(delta));

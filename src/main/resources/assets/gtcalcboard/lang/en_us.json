@@ -94,6 +94,7 @@
   "gui.gtcalcboard.swap_ore.hint": "Type to search ores...",
   "gui.gtcalcboard.swap_ore.no_results": "No other ores fit here.",
   "gui.gtcalcboard.swap_ore.loading": "Loading recipes...",
+  "gui.gtcalcboard.swap_ore.cannot": "This line can't take it",
   "gui.gtcalcboard.swap_ore.select_hint": "Click or Enter: swap · ↑↓: pick",
   "message.gtcalcboard.ore_swapped": "Swapped to %s. Machines changed: %s",
   "message.gtcalcboard.ore_swapped_partly": "Swapped to %s. Machines changed: %s. Couldn't follow: %s (now selected)",
