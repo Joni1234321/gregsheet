@@ -14,6 +14,10 @@ import net.minecraft.Util;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.*;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.commands.*;
+import net.minecraft.world.level.storage.LevelResource;
+import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
@@ -952,6 +956,80 @@ public final class ClientGui {
         private static void recordAll(ClientGuiScreen screen, List<CoreHistory.Command> commands, String label) {
             if (commands.size() == 1) { screen.recordCommand(commands.get(0)); }
             else if (!commands.isEmpty()) { screen.recordCommand(new CoreHistory.Compound(commands, label)); }
+        }
+    }
+
+    public static final class ChatCommands {
+        public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+            dispatcher.register(Commands.literal("gtcalcboard")
+                    .then(Commands.literal("open").executes(ctx -> {
+                        ClientGui.Prefs.INSTANCE.markWelcomeMessageSeen();
+                        Minecraft mc = Minecraft.getInstance();
+                        mc.tell(() -> ClientGuiScreen.openScreen(mc.screen));
+                        return 1;
+                    }))
+                    .then(Commands.literal("web").executes(ctx -> openWeb())));
+        }
+
+        private static int openWeb() {
+            Minecraft mc = Minecraft.getInstance();
+            if (!CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
+                tell(mc, Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint")));
+                return 0;
+            }
+            var daemon = ClientWeb.INSTANCE;
+            if (!daemon.running) daemon.start();
+            if (!daemon.running) {
+                tell(mc, Component.literal("§c⚠ ").append(Component.translatable("gui.gtcalcboard.web.bind_failed")));
+                return 0;
+            }
+            String url = daemon.getUrl();
+            mc.tell(() -> {
+                try { net.minecraft.Util.getPlatform().openUri(java.net.URI.create(url)); } catch (Throwable ignored) {}
+                mc.keyboardHandler.setClipboard(url);
+                tell(mc, Component.translatable("gui.gtcalcboard.web.opened", url));
+            });
+            return 1;
+        }
+
+        private static void tell(Minecraft mc, Component msg) { if (mc.player != null) mc.player.sendSystemMessage(msg); }
+    }
+
+    public static final class Saves {
+        public static File getClientSaveFile(File defaultSaveDir) {
+            Minecraft mc = Minecraft.getInstance();
+            var server = mc.getSingleplayerServer();
+            if (server != null) {
+                try { return boardFile(new File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard")); } catch (Throwable ignored) {}
+            }
+            var current = mc.getCurrentServer();
+            if (current != null && current.ip != null && !current.ip.isEmpty()) { return boardFile(new File(defaultSaveDir, "servers/" + current.ip.replaceAll("[^a-zA-Z0-9.-]", "_"))); }
+            return null;
+        }
+
+        private static File boardFile(File dir) {
+            if (!dir.exists()) dir.mkdirs();
+            return new File(dir, "personal_board.nbt");
+        }
+    }
+
+    /** Key and sound helpers that stay quiet when there is no game window (tests). */
+    public static final class Safety {
+        public static boolean isShiftDown() {
+            try { return Screen.hasShiftDown(); } catch (Throwable ignored) { return false; }
+        }
+
+        public static boolean isControlDown() {
+            try { return Screen.hasControlDown(); } catch (Throwable ignored) { return false; }
+        }
+
+        public static long getWindowHandleSafely() {
+            try { return Minecraft.getInstance().getWindow().getWindow(); } catch (Throwable ignored) { return 0L; }
+        }
+
+        public static void playSoundSafely(SoundInstance sound) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null) mc.getSoundManager().play(sound);
         }
     }
 }

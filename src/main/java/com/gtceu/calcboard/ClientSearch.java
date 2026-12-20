@@ -6,6 +6,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.*;
 import java.util.regex.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.resources.ResourceLocation;
 /**
  * Recipe search. Query syntax:
@@ -656,6 +659,41 @@ public class ClientSearch {
             Side out = Side.of(template.outputs);
             ResourceLocation recipeId = template.getRecipeCategoryId() != null ? template.getRecipeCategoryId() : template.getMachineIcon();
             return new CoreModelRecipe.Searchable(template, recipeId, template.name, "gtceu", categoryId, categoryName, in.index(), out.index(), in.ids(), out.ids(), in.names(), out.names(), true);
+        }
+    }
+
+    /** Client-only access to the level's recipes and the language. */
+    public static final class LevelRecipes implements CoreCatalog.LevelRecipes {
+        public static final LevelRecipes INSTANCE = new LevelRecipes();
+        private LevelRecipes() {}
+        @Override public boolean isRecipeBakingComplete() { return Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete(); }
+
+        @Override public void collectClientRecipes(Consumer<ItemStack> collector) {
+            var level = Minecraft.getInstance().level;
+            if (level == null) return;
+            RegistryAccess access = level.registryAccess();
+            for (Recipe<?> r : level.getRecipeManager().getRecipes()) {
+                try {
+                    List<ItemStack> outputs = new ArrayList<>();
+                    CoreCatalog.Crawler.extractRecipeOutputs(r, outputs);
+                    if (outputs.isEmpty()) outputs.add(r.getResultItem(access));
+                    for (ItemStack is : outputs) { if (is != null && !is.isEmpty()) collector.accept(is); }
+                } catch (Throwable ignored) {}
+            }
+        }
+
+        @Override public ItemStack getRecipeResultItem(Recipe<?> r) {
+            var level = Minecraft.getInstance().level;
+            try { return r.getResultItem(level != null ? level.registryAccess() : RegistryAccess.EMPTY); } catch (Throwable ignored) {
+                try { return r.getResultItem(RegistryAccess.EMPTY); } catch (Throwable ignored2) { return ItemStack.EMPTY; }
+            }
+        }
+
+        @Override public String getSelectedLanguage() { return Minecraft.getInstance().getLanguageManager().getSelected(); }
+
+        @Override public RegistryAccess getRegistryAccess() {
+            var level = Minecraft.getInstance().level;
+            return level != null ? level.registryAccess() : null;
         }
     }
 }

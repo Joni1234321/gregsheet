@@ -372,12 +372,12 @@ public final class ClientDialogDetails {
                 k.text(tr("inspector.count"), x, y, Theme.MUTED);
                 int cy = y + 12;
                 ClientGuiCard widget = targetWidget;
-                k.button("-", x, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, CalcBoard.Safety.isShiftDown()));
+                k.button("-", x, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, ClientGui.Safety.isShiftDown()));
                 field(k, x + 18, cy, 56, 16, () -> editCount(k, x + 20));
                 ClientGuiEditors.Count editor = widget.countEditor;
                 String countStr = editor != null && editor.editor.isEditing ? editor.getDisplayText() : ClientGuiEditors.Count.formatCount(node.getMachineCount());
                 k.g.drawCenteredString(k.font, countStr, x + 46, cy + 4, Theme.SELECTED);
-                k.button("+", x + 76, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, CalcBoard.Safety.isShiftDown()));
+                k.button("+", x + 76, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, ClientGui.Safety.isShiftDown()));
                 k.button("/2", x + 94, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 0.5));
                 k.button("x2", x + 118, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 2.0));
                 // The same mark as on the card; there is no room for the words.
@@ -389,7 +389,7 @@ public final class ClientDialogDetails {
                 ClientGuiEditors.Count editor = targetWidget.countEditor;
                 if (editor == null) return;
                 if (!editor.editor.isEditing) editor.startEditing();
-                else editor.onClick(k.font, k.mouseX, textX, CalcBoard.Safety.isShiftDown());
+                else editor.onClick(k.font, k.mouseX, textX, ClientGui.Safety.isShiftDown());
             }
 
             static int tierControlsHeight(CoreModelNode node) {
