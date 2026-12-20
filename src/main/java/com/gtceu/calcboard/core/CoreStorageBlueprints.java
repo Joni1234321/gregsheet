@@ -1,8 +1,11 @@
 package com.gtceu.calcboard.core;
 import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.*;
+import java.util.zip.CRC32;
 import net.minecraft.Util;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.ItemStack;
@@ -92,6 +95,45 @@ public final class CoreStorageBlueprints {
         }
     }
 
+    /** A board picture carries its page: the blueprint code in an iTXt chunk (UTF-8, so any page name fits) just before IEND. */
+    public static class Png {
+        private static final byte[] SIGNATURE = { (byte) 137, 'P', 'N', 'G', 13, 10, 26, 10 };
+        /** The keyword, then no compression, no language and no translated keyword. */
+        private static final byte[] HEADER = "gtcalcboard\0\0\0\0\0".getBytes(StandardCharsets.ISO_8859_1);
+
+        /** The picture with the code in it; unchanged when it does not end in IEND. */
+        public static byte[] embed(byte[] png, String code) {
+            int iend = png.length - 12;
+            if (iend < SIGNATURE.length || !"IEND".equals(new String(png, iend + 4, 4, StandardCharsets.ISO_8859_1))) return png;
+            byte[] text = code.getBytes(StandardCharsets.UTF_8);
+            ByteBuffer chunk = ByteBuffer.allocate(4 + HEADER.length + text.length).put("iTXt".getBytes(StandardCharsets.ISO_8859_1)).put(HEADER).put(text);
+            CRC32 crc = new CRC32();
+            crc.update(chunk.array());
+            return ByteBuffer.allocate(png.length + chunk.capacity() + 8).put(png, 0, iend).putInt(chunk.capacity() - 4).put(chunk.array()).putInt((int) crc.getValue()).put(png, iend, 12).array();
+        }
+
+        /** The code a picture carries, or null for junk or a picture without one. Other chunks are skipped, not read, so big pictures are cheap. */
+        public static String read(InputStream stream) {
+            try (DataInputStream in = new DataInputStream(stream)) {
+                if (!Arrays.equals(in.readNBytes(SIGNATURE.length), SIGNATURE)) return null;
+                while (true) {
+                    int length = in.readInt();
+                    String type = new String(in.readNBytes(4), StandardCharsets.ISO_8859_1);
+                    if (length < 0 || "IEND".equals(type)) return null;
+                    if (!"iTXt".equals(type) || length <= HEADER.length) {
+                        in.skipNBytes(length + 4L);
+                        continue;
+                    }
+                    byte[] data = in.readNBytes(length);
+                    if (data.length == length && Arrays.equals(data, 0, HEADER.length, HEADER, 0, HEADER.length)) return new String(data, HEADER.length, length - HEADER.length, StandardCharsets.UTF_8);
+                    in.skipNBytes(4);
+                }
+            } catch (Exception e) { return null; }
+        }
+
+        public static String read(File file) { try { return read(new FileInputStream(file)); } catch (Exception e) { return null; } }
+    }
+
     /** Blueprint files (*.gtcb) in the blueprints folder. */
     public static class Disk {
         public static final String DEFAULT_EXTENSION = ".gtcb";
@@ -102,6 +144,9 @@ public final class CoreStorageBlueprints {
             if (!bpDir.exists()) bpDir.mkdirs();
             return bpDir;
         }
+
+        /** Where board pictures are saved; the Files tab lists the ones that carry a page. */
+        public static File getPicturesDirectory() { return new File(CoreStorage.getInstance().getSaveDirectory().getParentFile(), "screenshots/gtcalcboard"); }
 
         private static String sanitizeFilename(String name) {
             if (name == null) return "blueprint";
@@ -129,23 +174,20 @@ public final class CoreStorageBlueprints {
         public static FolderBundle loadFolderBlueprint(File file) { return load(file, FolderBundle::deserializeNBT, FolderCodec::importPackageFromString); }
         public static Bundle loadBlueprint(File file) { return load(file, Bundle::deserializeNBT, Codec::importPackageFromString); }
 
-        /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text. */
+        /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text, or a picture with the code in its chunk. */
         private static <T> T load(File file, Function<CompoundTag, T> fromTag, Function<String, T> fromText) {
             if (file == null || !file.isFile()) return null;
             try { return fromTag.apply(NbtIo.readCompressed(file)); } catch (Exception notNbt) {
                 try {
-                    String text = Files.readString(file.toPath()).trim();
-                    return text.isEmpty() ? null : fromText.apply(text);
+                    String text = lower(file.getName()).endsWith(".png") ? Png.read(file) : Files.readString(file.toPath());
+                    return blank(text) ? null : fromText.apply(text.trim());
                 } catch (Exception ignored) { return null; }
             }
         }
 
         public static List<SavedBlueprintEntry> listSavedBlueprints() {
-            File[] files = getBlueprintsDirectory().listFiles((d, name) -> {
-                String lower = name.toLowerCase(java.util.Locale.ROOT);
-                return lower.endsWith(".gtcb") || lower.endsWith(".gtboard") || lower.endsWith(".nbt") || lower.endsWith(".txt");
-            });
-            if (files == null) return Collections.emptyList();
+            var files = new ArrayList<>(Arrays.asList(or(getBlueprintsDirectory().listFiles((d, name) -> lower(name).matches(".*\\.(gtcb|gtboard|nbt|txt)")), new File[0])));
+            files.addAll(Arrays.asList(or(getPicturesDirectory().listFiles((d, name) -> lower(name).endsWith(".png")), new File[0])));
             var entries = new ArrayList<SavedBlueprintEntry>();
             for (File file : files) {
                 try {
@@ -159,6 +201,7 @@ public final class CoreStorageBlueprints {
                         meta.nodeCount = meta.machineCount = folderPkg.pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
                     } else {
                         Bundle pkg = loadBlueprint(file);
+                        if (pkg == null && lower(file.getName()).endsWith(".png")) continue;
                         meta = pkg != null ? pkg.metadata : new Metadata();
                         if (blank(meta.title) || "Factory Blueprint".equals(meta.title)) {
                             String baseName = file.getName();

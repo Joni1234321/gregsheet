@@ -103,7 +103,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
     }
 
-    private static String author() { return Minecraft.getInstance().player.getScoreboardName(); }
+    static String author() { return Minecraft.getInstance().player.getScoreboardName(); }
     private static String dlg(String key, Object... args) { return text("gui.gtcalcboard.dialog." + key, args); }
     private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard." + key, args)); }
 
@@ -137,6 +137,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.row(rx, ry, rw, ROW_H, Toggle.OFF, () -> importFile(file));
             int dateX = k.textRight(DATE_FORMAT.format(new Date(file.lastModified())), rx + rw - 6, ry + 6, Theme.FAINT);
             int countX = k.textRight(counts(file.metadata()), dateX - 12, ry + 6, Theme.MUTED);
+            if (lower(file.fileName()).endsWith(".png")) countX = k.textRight(dlg("bp_picture"), countX - 10, ry + 6, Theme.INPUT);
             k.text(k.fit(titleOf(file), countX - rx - 14), rx + 6, ry + 6, Theme.TEXT);
         });
         if (rows.isEmpty()) k.textCenter(dlg("disk_bp_empty"), x + w / 2, listY + listH / 2 - 4, Theme.MUTED);
@@ -176,6 +177,16 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         if (subject == null) return;
         importing = subject;
         showTab(Tab.IMPORT);
+    }
+
+    /** A file dropped on the board comes in as a new page (or folder), as Import does. */
+    public void importDropped(File file) {
+        importing = Subject.fromFile(file);
+        if (importing == null) { notice(lower(file.getName()).endsWith(".png") ? "png_no_board" : "drop_fail"); }
+        else {
+            tab = Tab.IMPORT;
+            enter();
+        }
     }
 
     private void drawImport(Kit k, int x, int y, int w) {

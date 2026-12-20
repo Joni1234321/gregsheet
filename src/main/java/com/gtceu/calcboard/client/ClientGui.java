@@ -572,7 +572,8 @@ public final class ClientGui {
                 }
                 var plan = bounds.plan(RenderSystem.maxSupportedTextureSize());
                 NativeImage image = render(screen, nodes, widgets, plan);
-                CompletableFuture.runAsync(() -> finish(image, plan));
+                String code = CoreStorageBlueprints.Codec.exportToString(graph, CoreStorage.getInstance().pageManager.getActivePage().name, "", ClientDialogBlueprints.author(), screen.panX, screen.panY, screen.zoom);
+                CompletableFuture.runAsync(() -> finish(image, plan, code));
             } catch (IllegalArgumentException e) {
                 busy = Toggle.OFF;
                 if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) { toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large"); }
@@ -669,18 +670,19 @@ public final class ClientGui {
             }
         }
 
-        private static void finish(NativeImage image, ImageBounds.Plan plan) {
+        /** Saves the picture with the page's blueprint code in it, so it opens again as a page, then copies it. */
+        private static void finish(NativeImage image, ImageBounds.Plan plan, String code) {
             try (image) {
-                byte[] png = image.asByteArray();
+                byte[] png = CoreStorageBlueprints.Png.embed(image.asByteArray(), code);
+                Path directory = CoreStorageBlueprints.Disk.getPicturesDirectory().toPath();
+                Files.createDirectories(directory);
+                Path file = Files.createTempFile(directory, "flow-", ".png");
+                Files.write(file, png);
                 try {
                     PngClipboard.copy(png);
                     notifyResult("gui.gtcalcboard.png.copied", plan.width(), plan.height());
                 } catch (Exception | LinkageError e) {
                     // Headless launchers, clipboard ownership, and unsupported desktop backends can fail.
-                    Path directory = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots/gtcalcboard");
-                    Files.createDirectories(directory);
-                    Path file = Files.createTempFile(directory, "flow-", ".png");
-                    Files.write(file, png);
                     CalcBoardMod.LOGGER.warn("Image clipboard unavailable; saved flow to {}", file, e);
                     notifyResult("gui.gtcalcboard.png.saved", file.toAbsolutePath().toString());
                 }

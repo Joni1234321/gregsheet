@@ -7,6 +7,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.core.CoreModelTypes.Side;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.nio.file.Path;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -448,6 +449,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     public void copyFlowAsPng() { ClientGui.PngExporter.request(this); }
+    /** Board pictures and blueprint files dropped on the board open as new pages. */
+    @Override public void onFilesDrop(List<Path> paths) { paths.forEach(p -> dialogManager.blueprintsDialog.importDropped(p.toFile())); }
 
     public void openWebDashboard() {
         if (CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
