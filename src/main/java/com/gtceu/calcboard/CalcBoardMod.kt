@@ -63,7 +63,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         val ADD_RECIPE_TO_BOARD = KeyMapping("key.gtcalcboard.ae2_pattern_page", KeyConflictContext.GUI, KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_A, CATEGORY)
     }
 
-    /** Forge finds the handlers of a subscriber class by their static methods, hence @JvmStatic. */
+    /** Forge finds the handlers of a subscriber class by their static methods, hence . */
     @Mod.EventBusSubscriber(modid = MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = [Dist.CLIENT])
     object Setup {
         @SubscribeEvent @JvmStatic

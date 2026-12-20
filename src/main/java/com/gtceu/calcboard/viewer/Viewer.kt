@@ -32,7 +32,7 @@ object Viewer {
     }
 
     fun getActiveAdapter() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
-    @JvmStatic fun isAnySearchFocused() = adapters.any { try { it.isAvailable && it.isSearchFieldFocused } catch (ignored: Throwable) { false } }
+    fun isAnySearchFocused() = adapters.any { try { it.isAvailable && it.isSearchFieldFocused } catch (ignored: Throwable) { false } }
 
     /** Puts a recipe on the page as one undo step (with its EMI cluster if any). Returns the new machines. */
     fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {

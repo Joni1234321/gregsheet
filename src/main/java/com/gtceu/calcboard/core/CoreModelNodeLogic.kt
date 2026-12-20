@@ -82,7 +82,7 @@ object CoreModelNodeLogic {
             finishTransition(node, oldAdapter, oldIcon)
         }
 
-        @JvmStatic fun reconcileForMachine(node: CoreModelNode, newWs: ResourceLocation?) {
+        fun reconcileForMachine(node: CoreModelNode, newWs: ResourceLocation?) {
             val oldIcon = node.machineIcon
             val oldAdapter = CoreMods.getAdapterForNode(node)
             node.machineIcon = newWs
@@ -337,9 +337,9 @@ object CoreModelNodeLogic {
 
     /** Hidden slots and voided outputs of a node. */
     class PortVisibility {
-        @JvmField val hiddenInputIndices: MutableSet<Int> = LinkedHashSet()
-        @JvmField val hiddenOutputIndices: MutableSet<Int> = LinkedHashSet()
-        @JvmField val voidedOutputIndices: MutableSet<Int> = LinkedHashSet()
+        val hiddenInputIndices: MutableSet<Int> = LinkedHashSet()
+        val hiddenOutputIndices: MutableSet<Int> = LinkedHashSet()
+        val voidedOutputIndices: MutableSet<Int> = LinkedHashSet()
         fun isInputPortHidden(index: Int) = hiddenInputIndices.contains(index)
         fun isOutputPortHidden(index: Int) = hiddenOutputIndices.contains(index)
         fun hideInputPort(index: Int, maxInputs: Int) { if (index >= 0 && index < maxInputs) hiddenInputIndices.add(index) }

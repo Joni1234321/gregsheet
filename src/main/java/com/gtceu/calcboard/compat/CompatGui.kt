@@ -97,7 +97,7 @@ object CompatGui {
         /** Tells Inventory Profiles Next to leave the board's screens alone. */
         const val HINT_JSON = "{\n  \"com.gtceu.calcboard.client.ClientGuiScreen\": {\n    \"ignore\": true\n  },\n  \"com.gtceu.calcboard.viewer.ViewerEmiMenu\": {\n    \"ignore\": true\n  }\n}\n"
 
-        @JvmStatic fun ensureIntegrationHintInstalled() {
+        fun ensureIntegrationHintInstalled() {
             try {
                 val ipnDir = FMLPaths.CONFIGDIR.get().resolve("inventoryprofilesnext")
                 if (!Files.exists(ipnDir) && !ModList.get().isLoaded("inventoryprofilesnext") && !ModList.get().isLoaded("inventoryprofiles")) return

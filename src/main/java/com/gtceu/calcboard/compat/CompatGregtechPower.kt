@@ -32,7 +32,7 @@ object CompatGregtechPower {
     /** How many recipes of [perRecipe] EU/t fit into [capacity], at least 1. */
     fun fit(capacity: Double, perRecipe: Double) = Math.max(1.0, Math.floor(capacity / perRecipe)).toInt()
 
-    @JvmStatic fun computeSingleMachinePower(node: CoreModelNode): Double {
+    fun computeSingleMachinePower(node: CoreModelNode): Double {
         if (!node.role.isOperational(null)) return 0.0
         if (node.isModule) return node.baseEUt
         if (!node.isGenerator) return computeOverclock(node, node.targetTier, PowerFlow.CONSUMER).eut * computePowerEffectiveParallel(node)
@@ -58,7 +58,7 @@ object CompatGregtechPower {
     }
 
     /** targetTier is unused: the node's own tier is read. */
-    @JvmStatic fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow?): OverclockResult {
+    fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow?): OverclockResult {
         if (node.isModule) return OverclockResult(Math.max(1.0, node.baseDurationTicks), node.baseEUt, 1.0, 0)
         if (node.energyType == Energy.NONE) return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
         if (isSteam(node)) return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.steamMode.durationMultiplier * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
@@ -125,7 +125,7 @@ object CompatGregtechPower {
      * GTRecipeModifiers.multiSmelterParallel: whatever the recipe says, a full batch of 32 x coil level items takes 256 ticks at
      * [eut] (the coil's smelter EU/t), then non-perfect overclocks: one per tier from the EU/t's tier up to [voltage]'s.
      */
-    @JvmStatic fun multiSmelterOverclock(eut: Long, voltage: Long, subtick: Toggle): OverclockResult {
+    fun multiSmelterOverclock(eut: Long, voltage: Long, subtick: Toggle): OverclockResult {
         val tier = Voltage.getTierForVoltage(eut).ordinal
         val ocs = Voltage.getTierForVoltage(voltage).ordinal - tier - (if (tier == 0) 1 else 0)
         var stepEUt = eut
@@ -183,7 +183,7 @@ object CompatGregtechPower {
     /** Parallel multipliers that do not add power draw (e.g. Throughput Boosting, the Hell Forge's infernal parallel). */
     fun powerConstantMultiplier(node: CoreModelNode) = CoreModelNodeLogic.Addons.getPowerConstantParallelMultiplier(node.addons) * (if (CompatStarTech.HellForge.isHellForge(node)) CompatStarTech.HellForge.computeInfernalParallel(node) else 1)
 
-    @JvmStatic fun computeEffectiveParallel(node: CoreModelNode): Int {
+    fun computeEffectiveParallel(node: CoreModelNode): Int {
         if (!node.isGenerator) return Math.max(1, computePowerConsumingParallel(node) * powerConstantMultiplier(node)) * computeBatchMultiplier(node)
         if (CompatGregtechTurbines.isLargeTurbine(node)) return CompatGregtechTurbines.getEffectiveTurbineParallel(node) * node.combinedParallelMultiplier
         if (CompatGregtechCombustion.isCombustionEngine(node)) return getEffectiveCombustionParallel(node) * Math.max(CompatGregtechCombustion.getCombustionParallelMultiplier(node), node.combinedParallelMultiplier)
@@ -262,7 +262,7 @@ object CompatGregtechPower {
         return Math.min(rawPar, fit(dynamoCap.toDouble(), singleRecipeEUt))
     }
 
-    @JvmStatic fun getMaxParallelCapacity(node: CoreModelNode?): Int {
+    fun getMaxParallelCapacity(node: CoreModelNode?): Int {
         if (node == null || CompatGregtechCombustion.isCombustionEngine(node)) return 1
         if (node.isGenerator || CompatGregtechTurbines.isTurbine(node)) {
             if (node.isMultiblock && !CompatGregtechTurbines.isTurbine(node) && EnergyCalculator.hasEnergyHatch(node)) {

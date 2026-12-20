@@ -27,7 +27,7 @@ import net.minecraft.nbt.*
 /** Singleton Coordinator managing Board persistence, active session state, display settings, and pages. */
 class CoreStorage {
     val settings = Settings()
-    @JvmField val pageManager = CoreStoragePages()
+    val pageManager = CoreStoragePages()
     val storageExtensions = ConcurrentHashMap<String, Extension>()
     val pendingExtensionTags = ConcurrentHashMap<String, CompoundTag>()
     var autoLoaded = Toggle.OFF
@@ -242,11 +242,11 @@ class CoreStorage {
         }
 
         /** The backups of a board file, newest first. */
-        @JvmStatic fun list(board: File): List<File> = File(board.parentFile, "backups").listFiles { _, name -> Regex("""\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}(_\d+p)?\.nbt""").matches(name) }?.sortedByDescending { it.name } ?: listOf()
+        fun list(board: File): List<File> = File(board.parentFile, "backups").listFiles { _, name -> Regex("""\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}(_\d+p)?\.nbt""").matches(name) }?.sortedByDescending { it.name } ?: listOf()
         /** "2026-12-20 14:03:05" from a backup's name. */
         fun `when`(backup: File) = backup.name.substring(0, 10) + " " + backup.name.substring(11, 19).replace('-', ':')
         /** The page count in a backup's name, or -1 when it was not known. */
-        @JvmStatic fun pages(backup: File) = if (backup.name.length > 27) backup.name.substring(24, backup.name.length - 5).toInt() else -1
+        fun pages(backup: File) = if (backup.name.length > 27) backup.name.substring(24, backup.name.length - 5).toInt() else -1
     }
 
     /** Lets an optional part (AE2) keep its own data in the board save without the core knowing about it. */
@@ -385,7 +385,7 @@ class CoreStorage {
         val INSTANCE = CoreStorage()
         @JvmField @Volatile var customSaveDirectoryProvider: Function<File, File?>? = null
 
-        @JvmStatic fun getInstance(): CoreStorage {
+        fun getInstance(): CoreStorage {
             INSTANCE.ensureLoaded()
             return INSTANCE
         }
@@ -395,9 +395,9 @@ class CoreStorage {
 }
 
 object CoreStorageNodes {
-    @JvmStatic fun serialize(node: CoreModelNode?): CompoundTag = serialize(node, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()), 0)
+    fun serialize(node: CoreModelNode?): CompoundTag = serialize(node, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()), 0)
 
-    @JvmStatic fun serialize(node: CoreModelNode?, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): CompoundTag {
+    fun serialize(node: CoreModelNode?, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): CompoundTag {
         val tag = CompoundTag()
         if (node == null) return tag
         tag.putString("id", node.id)
@@ -429,7 +429,7 @@ object CoreStorageNodes {
 
     fun putIndices(tag: CompoundTag, key: String, indices: Set<Int>) { if (!indices.isEmpty()) tag.putIntArray(key, indices.toIntArray()) }
 
-    @JvmStatic fun deserialize(tag: CompoundTag?): CoreModelNode? {
+    fun deserialize(tag: CompoundTag?): CoreModelNode? {
         if (tag == null) return null
         val baseDuration = tag.getDouble("baseDuration")
         val baseEUt = tag.getDouble("baseEUt")
@@ -513,7 +513,7 @@ object CoreStorageNodes {
     }
 
     object Clipboard {
-        @JvmRecord data class PasteResult(val nodes: List<CoreModelNode>, val notes: List<CoreModelBox.Note>, val boxes: List<CoreModelBox>, val edges: List<CoreModelGraph.ConnectionEdge>) {
+        data class PasteResult(val nodes: List<CoreModelNode>, val notes: List<CoreModelBox.Note>, val boxes: List<CoreModelBox>, val edges: List<CoreModelGraph.ConnectionEdge>) {
             val isEmpty get() = size() == 0
             fun size() = nodes.size + notes.size + boxes.size
         }

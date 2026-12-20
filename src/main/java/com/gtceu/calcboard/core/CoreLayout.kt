@@ -583,9 +583,9 @@ object CoreLayout {
             fun cell(v: Float) = Math.floor((v / CELL).toDouble()).toInt()
             fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
             /** The cards (x, y, w, h) near a wire between these two points: the ones a search between them can meet. */
-            @JvmStatic fun near(x1: Float, y1: Float, x2: Float, y2: Float, cards: List<FloatArray>): List<FloatArray> = cards.filter { r -> r[0] < Math.max(x1, x2) + PAD * CELL && r[0] + r[2] > Math.min(x1, x2) - PAD * CELL && r[1] < Math.max(y1, y2) + PAD * CELL && r[1] + r[3] > Math.min(y1, y2) - PAD * CELL }
+            fun near(x1: Float, y1: Float, x2: Float, y2: Float, cards: List<FloatArray>): List<FloatArray> = cards.filter { r -> r[0] < Math.max(x1, x2) + PAD * CELL && r[0] + r[2] > Math.min(x1, x2) - PAD * CELL && r[1] < Math.max(y1, y2) + PAD * CELL && r[1] + r[3] > Math.min(y1, y2) - PAD * CELL }
             /** Whether the first n points of the path (x, y pairs) run through the inside of any of the cards. Slots on a card's edge do not count. */
-            @JvmStatic fun hits(p: FloatArray, n: Int, cards: List<FloatArray>) = cards.any { r -> (1 until n).any { k -> crosses(p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1], r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1) } }
+            fun hits(p: FloatArray, n: Int, cards: List<FloatArray>) = cards.any { r -> (1 until n).any { k -> crosses(p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1], r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1) } }
 
             /** Whether the piece a-b runs through the box (x0, y0)-(x1, y1), by clipping it to the box. */
             fun crosses(ax: Float, ay: Float, bx: Float, by: Float, x0: Float, y0: Float, x1: Float, y1: Float): Boolean {
@@ -651,7 +651,7 @@ object CoreLayout {
             }
 
             /** Rounds each corner of the path into a short curve, for the Curved style. */
-            @JvmStatic fun smooth(p: FloatArray): FloatArray {
+            fun smooth(p: FloatArray): FloatArray {
                 val n = p.size / 2
                 var m = 1
                 val q = FloatArray(12 * n - 20)

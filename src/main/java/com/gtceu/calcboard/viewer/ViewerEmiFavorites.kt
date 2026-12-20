@@ -403,7 +403,7 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         const val SCROLLBAR_HIT_WIDTH = 6
         const val MIN_SCROLLBAR_HEIGHT = 12
         val FAVORITE_RECIPES_CACHE: MutableMap<EmiFavorite, List<EmiRecipe>> = WeakHashMap()
-        @JvmStatic fun clearCache() { FAVORITE_RECIPES_CACHE.clear() }
+        fun clearCache() { FAVORITE_RECIPES_CACHE.clear() }
 
         /** Whether the point is inside the box, edges included. */
         fun hit(x: Double, y: Double, left: Int, top: Int, width: Int, height: Int) = x >= left && x <= left + width && y >= top && y <= top + height

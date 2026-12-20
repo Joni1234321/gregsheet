@@ -169,7 +169,7 @@ object CompatAe2 {
         }
 
         /** What the pattern terminal is encoding right now. */
-        @JvmRecord data class TerminalPattern(val patternId: PatternId, val inputs: List<Stack>, val outputs: List<Stack>)
+        data class TerminalPattern(val patternId: PatternId, val inputs: List<Stack>, val outputs: List<Stack>)
 
         fun readTerminal(menu: PatternEncodingTermMenu): TerminalPattern {
             val inputs = ArrayList<Stack>()
@@ -234,7 +234,7 @@ object CompatAe2 {
     }
 
     /** A pattern linked to a board page. Saved with the boards. */
-    @JvmRecord data class Binding(val patternId: PatternId, val pageId: String, val pageName: String, val boundTimestamp: Long) {
+    data class Binding(val patternId: PatternId, val pageId: String, val pageName: String, val boundTimestamp: Long) {
         fun serializeNBT(): CompoundTag {
             val tag = CompoundTag()
             tag.put("patternId", patternId.serializeNBT())
@@ -345,7 +345,7 @@ object CompatAe2 {
             })
         }
 
-        @JvmStatic fun getInstance() = this
+        fun getInstance() = this
 
         /** Links the pattern to the page, dropping any older link of either. */
         fun bind(patternId: PatternId, page: CoreStoragePages.Page) {
@@ -563,7 +563,7 @@ object CompatAe2Gui {
     object PatternTerm {
         val patternTermScreenClass = Reflect.cls("appeng.client.gui.me.items.PatternEncodingTermScreen", "appeng.client.gui.me.PatternEncodingTermScreen")
 
-        @JvmStatic fun tryHandlePatternShortcut(screen: Screen?, mouseX: Double, mouseY: Double): Boolean {
+        fun tryHandlePatternShortcut(screen: Screen?, mouseX: Double, mouseY: Double): Boolean {
             if (!ModCompat.isAe2Loaded() || screen !is AbstractContainerScreen<*>) return false
             val hoveredSlot = screen.slotUnderMouse
             if (hoveredSlot != null && hoveredSlot.hasItem() && PatternDetailsHelper.isEncodedPattern(hoveredSlot.item)) {

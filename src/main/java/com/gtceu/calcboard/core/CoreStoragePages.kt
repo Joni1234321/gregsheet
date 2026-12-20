@@ -311,7 +311,7 @@ class CoreStoragePages {
         @JvmField var parentModuleNodeId = ""
         var defaultVoltageTier: CoreModelTypes.Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
-        @JvmField val graph: CoreModelGraph = graph ?: CoreModelGraph()
+        val graph: CoreModelGraph = graph ?: CoreModelGraph()
         @JvmField var panX = 40.0
         @JvmField var panY = 40.0
         @JvmField var zoom = 1.0
@@ -364,7 +364,7 @@ class CoreStoragePages {
         }
 
         companion object {
-            @JvmStatic fun createDefault(name: String?): Page = Page(name).also { it.folderPath = UNSORTED }
+            fun createDefault(name: String?): Page = Page(name).also { it.folderPath = UNSORTED }
 
             fun firstOutputItem(node: CoreModelNode?): ItemStack {
                 if (node == null || node.outputs.isEmpty()) return ItemStack.EMPTY
@@ -374,7 +374,7 @@ class CoreStoragePages {
                 return if (item == null || item === net.minecraft.world.item.Items.AIR) ItemStack.EMPTY else ItemStack(item)
             }
 
-            @JvmStatic fun deserializeNBT(tag: CompoundTag): Page {
+            fun deserializeNBT(tag: CompoundTag): Page {
                 val page = Page(tag.getString("id"), tag.getString("name"), if (tag.contains("graph")) CoreModelGraph.deserializeNBT(tag.getCompound("graph")) else CoreModelGraph())
                 if (tag.contains("pageType")) { page.pageType = readEnum(tag, "pageType", CoreStorage.PageType::class.java, page.pageType) }
                 page.parentPageId = tag.getString("parentPageId")
@@ -409,28 +409,28 @@ object CoreTasks {
     enum class Gone { PAGE, MACHINES }
 
     /** Machines of one kind on one page, ticked once built. machine is the Overview's machine name (machineDisplayName); the count is not kept but read from that page's Overview. */
-    class Thing(@JvmField val pageId: String, @JvmField val machine: String, @JvmField val nodeIds: MutableList<String>, @JvmField var ticked: Toggle)
+    class Thing(val pageId: String, val machine: String, val nodeIds: MutableList<String>, var ticked: Toggle)
 
     /** One card. waitingOn holds the ids of tasks to finish first; made and statusSince are epoch millis. */
-    class Task(@JvmField val id: String, @JvmField var title: String, @JvmField var status: Status, @JvmField var priority: Priority, @JvmField var notes: String, @JvmField val things: MutableList<Thing>, @JvmField val waitingOn: MutableList<String>, @JvmField val made: Long, @JvmField var statusSince: Long)
+    class Task(val id: String, var title: String, var status: Status, var priority: Priority, var notes: String, val things: MutableList<Thing>, val waitingOn: MutableList<String>, val made: Long, var statusSince: Long)
 
     /** In column order: a moved task goes to the end. */
-    @JvmField val tasks = ArrayList<Task>()
-    @JvmStatic fun newTask(status: Status, title: String) = System.currentTimeMillis().let { Task(UUID.randomUUID().toString(), title, status, Priority.MEDIUM, "", ArrayList(), ArrayList(), it, it) }.also { tasks.add(it) }
+    val tasks = ArrayList<Task>()
+    fun newTask(status: Status, title: String) = System.currentTimeMillis().let { Task(UUID.randomUUID().toString(), title, status, Priority.MEDIUM, "", ArrayList(), ArrayList(), it, it) }.also { tasks.add(it) }
     fun find(id: String) = tasks.firstOrNull { it.id == id }
     /** Up to n unfinished tasks, last moved or made first. */
     fun recent(n: Int) = tasks.filter { it.status != Status.DONE }.sortedByDescending { it.statusSince }.take(n)
 
     /** Adds machines of one kind on a page to the task: to its thing for that page and machine, or as a new thing. */
-    @JvmStatic fun addMachines(task: Task, pageId: String, machine: String, nodeIds: Collection<String>) {
+    fun addMachines(task: Task, pageId: String, machine: String, nodeIds: Collection<String>) {
         val thing = task.things.firstOrNull { it.pageId == pageId && it.machine == machine } ?: Thing(pageId, machine, ArrayList(), Toggle.OFF).also { task.things.add(it) }
         for (id in nodeIds) addUnique(thing.nodeIds, id)
     }
 
-    @JvmStatic fun ticked(task: Task) = task.things.count { it.ticked == Toggle.ON }
+    fun ticked(task: Task) = task.things.count { it.ticked == Toggle.ON }
 
     /** Ticking the last thing moves the task to Done. */
-    @JvmStatic fun tick(task: Task, thing: Thing) {
+    fun tick(task: Task, thing: Thing) {
         thing.ticked = thing.ticked.other()
         if (thing.ticked == Toggle.ON && ticked(task) == task.things.size) move(task, Status.DONE)
     }
@@ -453,9 +453,9 @@ object CoreTasks {
     /** Tasks it may wait on: not itself, not one it already waits on, and none that waits on it, so there are no loops. */
     fun candidates(task: Task) = tasks.filter { o -> o !== task && o.id !in task.waitingOn && !waitsOn(o, task, HashSet()) }
     /** Returns false when other may not be waited on (see candidates). */
-    @JvmStatic fun waitOn(task: Task, other: Task) = (other in candidates(task)).also { if (it) task.waitingOn.add(other.id) }
+    fun waitOn(task: Task, other: Task) = (other in candidates(task)).also { if (it) task.waitingOn.add(other.id) }
     /** True when the task waits on a task that is not done yet. */
-    @JvmStatic fun waiting(task: Task) = task.waitingOn.any { find(it)?.let { o -> o.status != Status.DONE } ?: false }
+    fun waiting(task: Task) = task.waitingOn.any { find(it)?.let { o -> o.status != Status.DONE } ?: false }
     /** True when task waits on other, directly or through other tasks; other may then not wait on task. */
     fun waitsOn(task: Task, other: Task, seen: MutableSet<String>): Boolean = task.waitingOn.any { it == other.id || (seen.add(it) && find(it)?.let { o -> waitsOn(o, other, seen) } == true) }
     /** Tasks that wait on this one. */
@@ -468,7 +468,7 @@ object CoreTasks {
     }
 
     /** The Overview's count of the thing's machine on its page (a shared group once), or null when it is gone. */
-    @JvmStatic fun count(thing: Thing): Int? {
+    fun count(thing: Thing): Int? {
         if (gone(thing) != null) return null
         val graph = CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph
         return (graph.cachedSummary ?: graph.computeSummary()).machineBreakdown[thing.machine]
@@ -484,7 +484,7 @@ object CoreTasks {
         load(if (file.exists()) NbtIo.readCompressed(file).getList("tasks", Tag.TAG_COMPOUND.toInt()) else ListTag())
     }
 
-    @JvmStatic fun save(): ListTag {
+    fun save(): ListTag {
         reloadIfOld()
         return listTag(tasks) { t ->
             CompoundTag().apply {

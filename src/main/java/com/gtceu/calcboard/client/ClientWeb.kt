@@ -493,7 +493,7 @@ object ClientWeb {
             for (client in clients) client.queue.offer(msg)
         }
 
-        @JvmStatic fun publishCurrentBoard() {
+        fun publishCurrentBoard() {
             changedAt = 0
             if (ClientWeb.running == Toggle.OFF) return
             val page = CoreStorage.getInstance().pageManager.activePage
@@ -534,7 +534,7 @@ object ClientWeb {
             }
         }
 
-        @JvmStatic fun reset() {
+        fun reset() {
             active = Toggle.OFF
             for (client in clients) {
                 client.queue.offer("__CLOSE__")

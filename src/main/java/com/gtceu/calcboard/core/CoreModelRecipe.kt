@@ -54,12 +54,12 @@ object CoreModelRecipe {
     }
 
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */
-    class Stack(@JvmField val type: Type, @JvmField var id: ResourceLocation?, @JvmField val savedName: String?, @JvmField val amount: Double, chance: Double) {
+    class Stack(val type: Type, var id: ResourceLocation?, val savedName: String?, val amount: Double, chance: Double) {
         enum class Type { ITEM, FLUID }
         /** 0 to 1, where 1 is always. */
         var chance = 0.0
             set(value) { field = value.coerceIn(0.0, 1.0) }
-        @JvmField var tierChanceBoost = 0.0
+        var tierChanceBoost = 0.0
         val alternatives: MutableList<ResourceLocation> = ArrayList()
         var selectedAltIndex = 0
 
@@ -158,11 +158,11 @@ object CoreModelRecipe {
         override fun hashCode() = Objects.hash(type, id)
 
         companion object {
-            @JvmStatic @JvmOverloads fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
-            @JvmStatic @JvmOverloads fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) = Stack(Type.FLUID, id, name, amountMilliBuckets, chance)
+            fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
+            fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) = Stack(Type.FLUID, id, name, amountMilliBuckets, chance)
             fun stressUnit(amount: Double) = item(CoreUtil.id("create:stress_units"), "Stress Units", amount)
 
-            @JvmStatic fun deserializeNBT(tag: CompoundTag): Stack {
+            fun deserializeNBT(tag: CompoundTag): Stack {
                 val type = Type.valueOf(tag.getString("type"))
                 val id = if (tag.getString("id").isEmpty()) null else CoreUtil.id(tag.getString("id"))
                 val name = if (tag.contains("name")) tag.getString("name") else (id?.path ?: "")
@@ -215,7 +215,7 @@ object CoreModelRecipe {
     }
 
     /** Fingerprint of the loaded recipe set, so indexing can be skipped when nothing changed. */
-    @JvmRecord data class Fingerprint(val viewerId: String?, val recipeCount: Int, val contentHash: Long) {
+    data class Fingerprint(val viewerId: String?, val recipeCount: Int, val contentHash: Long) {
         val isEmpty: Boolean get() = recipeCount <= 0 || viewerId.isNullOrEmpty()
         fun matches(other: Fingerprint?) = other != null && !isEmpty && !other.isEmpty && this == other
         companion object { val EMPTY = Fingerprint("", 0, 0L) }
@@ -247,7 +247,7 @@ object CoreModelRecipe {
                 return out
             }
 
-            @JvmStatic fun deserializeNBT(tag: CompoundTag?): Spec? {
+            fun deserializeNBT(tag: CompoundTag?): Spec? {
                 if (tag == null || tag.isEmpty) return null
                 return Spec(if (tag.contains("recipeId")) tag.getString("recipeId") else null, if (tag.contains("categoryId")) CoreUtil.id(tag.getString("categoryId")) else null, tag.getDouble("duration"), tag.getDouble("eut"), readStacks(tag, "baseInputs"), readStacks(tag, "baseOutputs"))
             }
@@ -256,7 +256,7 @@ object CoreModelRecipe {
 
     /** Builds the linked cards and Box for a multi-step (layered) recipe. */
     object CompoundBuilder {
-        @JvmRecord data class LayerSpec(val layerName: String?, val machineIcon: ResourceLocation?, val durationTicks: Double, val eut: Double, val inputs: List<Stack>?, val outputs: List<Stack>?) {
+        data class LayerSpec(val layerName: String?, val machineIcon: ResourceLocation?, val durationTicks: Double, val eut: Double, val inputs: List<Stack>?, val outputs: List<Stack>?) {
             constructor(layerName: String?, durationTicks: Double, eut: Double, inputs: List<Stack>?, outputs: List<Stack>?) : this(layerName, null, durationTicks, eut, inputs, outputs)
         }
 

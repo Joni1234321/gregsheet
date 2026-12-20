@@ -17,7 +17,7 @@ import net.minecraft.world.item.*
  */
 object CompatPipes {
     /** step 0-4 is the size or card count (sets wire thickness); count is how many side by side; tag is the short form on the wire label, or null. */
-    @JvmRecord data class Fit(val step: Int, val count: Int, val text: String, val tag: String?)
+    data class Fit(val step: Int, val count: Int, val text: String, val tag: String?)
     /** Per extracting pipe end, from pipez-server.toml: items every 20 ticks, and fluid mB per tick, times 20. */
     val PIPEZ_ITEMS = doubleArrayOf(16.0, 32.0, 64.0, 128.0, 256.0)
     val PIPEZ_FLUID = doubleArrayOf(1000.0, 2000.0, 5000.0, 10000.0, 20000.0)
@@ -31,7 +31,7 @@ object CompatPipes {
     val GT_FLUID_MULT = intArrayOf(1, 2, 6, 12, 24)
     val GT_ITEM_MULT = doubleArrayOf(0.0, 0.5, 1.0, 2.0, 4.0)
     /** A GregTech pipe material: id like "steel", shown name, and base throughput. */
-    @JvmRecord data class Material(val id: String, val name: String, val base: Double, val gasProof: Toggle, val cryoProof: Toggle, val maxTemp: Int)
+    data class Material(val id: String, val name: String, val base: Double, val gasProof: Toggle, val cryoProof: Toggle, val maxTemp: Int)
     var fluidPipes: List<Material> = listOf()
     var itemPipes: List<Material> = listOf()
     val CACHE = HashMap<String, Fit?>()

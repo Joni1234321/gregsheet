@@ -68,13 +68,13 @@ object CoreStorageBlueprints {
     object Codec {
         const val PREFIX = "GTBOARD:"
 
-        @JvmStatic fun exportToString(graph: CoreModelGraph?, title: String?, description: String?, author: String?, panX: Double, panY: Double, zoom: Double): String {
+        fun exportToString(graph: CoreModelGraph?, title: String?, description: String?, author: String?, panX: Double, panY: Double, zoom: Double): String {
             if (graph == null) return ""
             val cleanTitle = title?.replace("\r", "")?.replace("\n", " ")?.trim() ?: ""
             return CoreStorageBlueprints.encode(PREFIX, cleanTitle) { Bundle(Metadata.fromGraph(graph, if (cleanTitle.isEmpty()) "Factory Blueprint" else cleanTitle, description, author), graph, panX, panY, zoom).serializeNBT() }
         }
 
-        @JvmStatic fun exportToString(graph: CoreModelGraph?, panX: Double, panY: Double, zoom: Double) = exportToString(graph, "Factory Blueprint", "", "", panX, panY, zoom)
+        fun exportToString(graph: CoreModelGraph?, panX: Double, panY: Double, zoom: Double) = exportToString(graph, "Factory Blueprint", "", "", panX, panY, zoom)
 
         /** The "GTBOARD:" prefix is optional. A title in the code fills in a missing or generic title. */
         fun importPackageFromString(code: String?): Bundle? {
@@ -89,7 +89,7 @@ object CoreStorageBlueprints {
             }
         }
 
-        @JvmStatic fun importFromString(code: String?, outViewport: DoubleArray?): CoreModelGraph? {
+        fun importFromString(code: String?, outViewport: DoubleArray?): CoreModelGraph? {
             val pkg = importPackageFromString(code) ?: return null
             if (outViewport != null && outViewport.size >= 3) {
                 outViewport[0] = pkg.panX
@@ -107,7 +107,7 @@ object CoreStorageBlueprints {
         val HEADER = "gtcalcboard\u0000\u0000\u0000\u0000\u0000".toByteArray(StandardCharsets.ISO_8859_1)
 
         /** The picture with the code in it; unchanged when it does not end in IEND. */
-        @JvmStatic fun embed(png: ByteArray, code: String): ByteArray {
+        fun embed(png: ByteArray, code: String): ByteArray {
             val iend = png.size - 12
             if (iend < SIGNATURE.size || "IEND" != String(png, iend + 4, 4, StandardCharsets.ISO_8859_1)) return png
             val text = code.toByteArray(StandardCharsets.UTF_8)
@@ -118,7 +118,7 @@ object CoreStorageBlueprints {
         }
 
         /** The code a picture carries, or null for junk or a picture without one. Other chunks are skipped, not read, so big pictures are cheap. */
-        @JvmStatic fun read(stream: InputStream): String? {
+        fun read(stream: InputStream): String? {
             try {
                 DataInputStream(stream).use { input ->
                     if (!input.readNBytes(SIGNATURE.size).contentEquals(SIGNATURE)) return null
@@ -139,7 +139,7 @@ object CoreStorageBlueprints {
             return null
         }
 
-        @JvmStatic fun read(file: File): String? = try { read(FileInputStream(file)) } catch (e: Exception) { null }
+        fun read(file: File): String? = try { read(FileInputStream(file)) } catch (e: Exception) { null }
     }
 
     /** Blueprint files (*.gtcb) in the blueprints folder. */
@@ -220,13 +220,13 @@ object CoreStorageBlueprints {
 
     /** Title, author and summary numbers shown for a blueprint. */
     class Metadata {
-        @JvmField var title = "Factory Blueprint"
+        var title = "Factory Blueprint"
         var description = ""
         var author = ""
         var createdAt = System.currentTimeMillis()
         @JvmField var nodeCount = 0
         @JvmField var machineCount = 0
-        @JvmField var connectionCount = 0
+        var connectionCount = 0
         var netEuPerTick = 0.0
         var netFePerTick = 0.0
         var netSuPerTick = 0.0
@@ -278,7 +278,7 @@ object CoreStorageBlueprints {
                 amounts.entries.sortedByDescending { it.value }.take(6).forEach { (base, amount) -> into.add(if (base.isFluid) CoreModelRecipe.Stack.fluid(base.id, base.displayName, amount) else CoreModelRecipe.Stack.item(base.id, base.displayName, amount)) }
             }
 
-            @JvmStatic fun deserializeNBT(tag: CompoundTag): Metadata {
+            fun deserializeNBT(tag: CompoundTag): Metadata {
                 val meta = Metadata()
                 if (tag.contains("title")) meta.title = tag.getString("title")
                 meta.description = tag.getString("description")
@@ -301,7 +301,7 @@ object CoreStorageBlueprints {
     /** One blueprint: metadata, graph and view position. */
     class Bundle(metadata: Metadata?, graph: CoreModelGraph?, val panX: Double, val panY: Double, val zoom: Double) {
         val metadata: Metadata = metadata ?: Metadata()
-        @JvmField val graph: CoreModelGraph = graph ?: CoreModelGraph()
+        val graph: CoreModelGraph = graph ?: CoreModelGraph()
 
         fun serializeNBT(): CompoundTag {
             val root = CompoundTag()
@@ -317,7 +317,7 @@ object CoreStorageBlueprints {
         companion object {
             const val CURRENT_VERSION = 2
 
-            @JvmStatic fun deserializeNBT(root: CompoundTag?): Bundle {
+            fun deserializeNBT(root: CompoundTag?): Bundle {
                 if (root == null) return Bundle(Metadata(), CoreModelGraph(), 40.0, 40.0, 1.0)
                 val panX = if (root.contains("panX")) root.getDouble("panX") else 40.0
                 val panY = if (root.contains("panY")) root.getDouble("panY") else 40.0
@@ -354,7 +354,7 @@ object CoreStorageBlueprints {
             return pkg
         }
 
-        @JvmStatic fun exportToString(pkg: FolderBundle?): String = if (pkg == null) "" else CoreStorageBlueprints.encode(PREFIX, pkg.rootFolderName.replace(":", "-").trim()) { pkg.serializeNBT() }
+        fun exportToString(pkg: FolderBundle?): String = if (pkg == null) "" else CoreStorageBlueprints.encode(PREFIX, pkg.rootFolderName.replace(":", "-").trim()) { pkg.serializeNBT() }
 
         /** Needs the "GTFOLDER:" prefix. A title in the code fills in a missing or generic folder name. */
         fun importPackageFromString(code: String?): FolderBundle? {
@@ -400,7 +400,7 @@ object CoreStorageBlueprints {
         @JvmField var description: String = or(description, "")
         val author: String = or(author, "")
         val createdAt = if (createdAt > 0) createdAt else System.currentTimeMillis()
-        @JvmField val pages = ArrayList<FolderPageEntry>()
+        val pages = ArrayList<FolderPageEntry>()
         val subFolders = ArrayList<String>()
         @JvmRecord data class FolderPageEntry(val name: String, val relativeFolderPath: String, val icon: ItemStack, val panX: Double, val panY: Double, val zoom: Double, val graph: CoreModelGraph)
         fun setRootFolderName(name: String?) { this.rootFolderName = or(name, "Folder") }
@@ -435,7 +435,7 @@ object CoreStorageBlueprints {
             const val CURRENT_VERSION = 1
 
             /** @return null unless the tag is a folder blueprint */
-            @JvmStatic fun deserializeNBT(tag: CompoundTag?): FolderBundle? {
+            fun deserializeNBT(tag: CompoundTag?): FolderBundle? {
                 if (tag == null || FORMAT != tag.getString("format")) return null
                 val pkg = FolderBundle(tag.getString("rootFolder"), tag.getString("desc"), tag.getString("author"), tag.getLong("created"))
                 val pagesList = tag.getList("pages", Tag.TAG_COMPOUND.toInt())

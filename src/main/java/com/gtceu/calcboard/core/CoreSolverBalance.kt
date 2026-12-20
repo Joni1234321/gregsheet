@@ -28,7 +28,7 @@ object CoreSolverBalance {
     enum class Rounding { UP, DOWN }
 
     /** divergentNodeIds get a warning badge; clampedBySafetyLimit means a count hit MAX_BALANCE_COUNT. */
-    @JvmRecord data class Result(val totalNodesUpdated: Int, val divergentNodeIds: Set<String>, val clampedBySafetyLimit: Toggle) {
+    data class Result(val totalNodesUpdated: Int, val divergentNodeIds: Set<String>, val clampedBySafetyLimit: Toggle) {
         fun hasDivergence() = divergentNodeIds.isNotEmpty() || clampedBySafetyLimit == Toggle.ON
         companion object { val EMPTY = Result(0, setOf(), Toggle.OFF) }
     }
@@ -36,7 +36,7 @@ object CoreSolverBalance {
     /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
     fun quantize(graph: CoreModelGraph?, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) = if (countMode == Counts.FRACTIONAL || graph != null && graph.isShared(node)) round4(raw) else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
 
-    @JvmStatic fun balanceFromAnchor(graph: CoreModelGraph?, anchor: CoreModelNode?, countMode: Counts): Result {
+    fun balanceFromAnchor(graph: CoreModelGraph?, anchor: CoreModelNode?, countMode: Counts): Result {
         if (graph == null || anchor == null || graph.nodes.isEmpty()) { return Result.EMPTY }
         post(CoreModelTypes.Events.Graph.PreSolve(graph))
         graph.cleanupInvalidConnections()

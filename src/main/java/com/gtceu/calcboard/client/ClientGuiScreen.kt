@@ -559,7 +559,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         var lastZoom = 1.0
         val currentTransform get() = (Minecraft.getInstance().screen as? ClientGuiScreen)?.viewportTransform
 
-        @JvmStatic fun openScreen(previousScreen: Screen?) {
+        fun openScreen(previousScreen: Screen?) {
             val previous = if (previousScreen is ClientGuiScreen) previousScreen.previousScreen else previousScreen
             val newScreen = ClientGuiScreen(previous)
             if (previous != null) { Minecraft.getInstance().screen = null }

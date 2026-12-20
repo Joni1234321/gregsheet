@@ -45,12 +45,12 @@ object CompatGregtechHardware {
         /** The eight GTCEu coils offered when the catalog has none, with their short names. */
         val STANDARD_COILS = listOf("gtceu:cupronickel_coil_block" to "Cupronickel", "gtceu:kanthal_coil_block" to "Kanthal", "gtceu:nichrome_coil_block" to "Nichrome", "gtceu:rtm_alloy_coil_block" to "RTM Alloy", "gtceu:hssg_coil_block" to "HSS-G", "gtceu:naquadah_coil_block" to "Naquadah", "gtceu:trinium_coil_block" to "Trinium", "gtceu:tritanium_coil_block" to "Tritanium")
         fun otherSpelling(key: String) = if (key.endsWith("_block")) key.removeSuffix("_block") else key + "_block"
-        @JvmRecord data class CoilStats(val temperature: Int, val pyrolyseSpeedPercent: Int, val crackingEnergyPercent: Int, val chemicalSpeedPercent: Int, val chemicalEnergyPercent: Int, val smelterParallel: Int, val smelterEUt: Int)
+        data class CoilStats(val temperature: Int, val pyrolyseSpeedPercent: Int, val crackingEnergyPercent: Int, val chemicalSpeedPercent: Int, val chemicalEnergyPercent: Int, val smelterParallel: Int, val smelterEUt: Int)
         fun isHeatingCoil(id: ResourceLocation?) = id != null && getCoilStats(id.toString()) != null
         fun getCoilStats(block: Block): CoilStats? = extractStatsFromBlockObject(block) ?: keyOf(block)?.let { getCoilStats(it.toString()) }
 
         /** What GregTech says about the coil block, else the fallback list. */
-        @JvmStatic fun getCoilStats(coilIdentifier: String): CoilStats? {
+        fun getCoilStats(coilIdentifier: String): CoilStats? {
             val key = coilIdentifier.lowercase().trim()
             STATS_CACHE[key]?.let { return it }
             val stats = computeCoilStatsFromRegistry(key) ?: FALLBACK[key] ?: FALLBACK[otherSpelling(key)]
@@ -199,7 +199,7 @@ object CompatGregtechHardware {
             companion object { val DEFAULT = CustomCoilMultiplier(0.0, 0.0, 0, 1) }
         }
 
-        @JvmRecord data class CoilMachineSpec(val kind: CoilMachineKind, val customMultiplier: CustomCoilMultiplier = CustomCoilMultiplier.DEFAULT) {
+        data class CoilMachineSpec(val kind: CoilMachineKind, val customMultiplier: CustomCoilMultiplier = CustomCoilMultiplier.DEFAULT) {
             companion object { val GENERIC = CoilMachineSpec(CoilMachineKind.GENERIC) }
         }
 
@@ -211,7 +211,7 @@ object CompatGregtechHardware {
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
         fun isStarTCoilReactor() = CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON || Reflect.get(Reflect.get(Reflect.getStatic(CONFIG_HOLDER_CLS, "INSTANCE"), "machines"), "lcrCoilBenefits") == true
         fun getCoilMachineSpec(machineId: ResourceLocation?) = if (machineId == null) CoilMachineSpec.GENERIC else SPEC_CACHE.computeIfAbsent(machineId) { inspectMachineDefinition(it) }
-        @JvmStatic fun clearCache() { SPEC_CACHE.clear() }
+        fun clearCache() { SPEC_CACHE.clear() }
 
         fun inspectMachineDefinition(machineId: ResourceLocation): CoilMachineSpec {
             try {

@@ -25,7 +25,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     }
 
     /** A slot that takes an ore. */
-    @JvmRecord data class OreSlot(val machine: CoreModelNode, val inputIndex: Int) { fun ore() = Items.parse(machine.inputs[inputIndex].id) }
+    data class OreSlot(val machine: CoreModelNode, val inputIndex: Int) { fun ore() = Items.parse(machine.inputs[inputIndex].id) }
     data class OreChoice(val material: String, val itemId: ResourceLocation)
     /** leftBehind: nodes that lost a wire because they could not follow the new ore. */
     data class Result(val command: CoreHistory.SetNodes, val changedMachines: Int, val leftBehind: Set<String>)
@@ -34,7 +34,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     data class Change(val node: CoreModelNode, val inputIndex: Int, val from: Stack, val to: Stack)
     data class Candidate(val recipe: CoreModelNode, val inputMismatch: Int, val sameCircuit: Toggle, val keptOutputs: Int, val distance: Double)
     /** Where each old slot went; -1 when it is gone. */
-    @JvmRecord data class SlotMoves(val inputs: IntArray, val outputs: IntArray)
+    data class SlotMoves(val inputs: IntArray, val outputs: IntArray)
     val before = LinkedHashMap<String, CompoundTag>()
     val changed = LinkedHashMap<String, SlotMoves>()
     val pending = ArrayDeque<Change>()

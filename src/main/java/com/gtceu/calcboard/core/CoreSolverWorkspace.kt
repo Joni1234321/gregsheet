@@ -24,9 +24,9 @@ import kotlin.math.min
  * linked junction then supplies what it was given. Pages are worked out source first; pages that link in a circle get nothing over those links.
  */
 object CoreSolverWorkspace {
-    @JvmRecord data class InterPageLink(val sourcePageId: String, val sourceNodeId: String, val targetPageId: String, val targetNodeId: String, val priority: Int, val fixedLimit: Double)
+    data class InterPageLink(val sourcePageId: String, val sourceNodeId: String, val targetPageId: String, val targetNodeId: String, val priority: Int, val fixedLimit: Double)
 
-    @JvmRecord data class WorkspaceFlowResult(val topologicalOrder: List<String>, val circularPageIds: Set<String>, val circularNodeIds: Set<String>, val brokenLinkNodeIds: Set<String>, val starvedNodeIds: Set<String>, val allocatedRates: Map<String, Double>, val demandRates: Map<String, Double>) {
+    data class WorkspaceFlowResult(val topologicalOrder: List<String>, val circularPageIds: Set<String>, val circularNodeIds: Set<String>, val brokenLinkNodeIds: Set<String>, val starvedNodeIds: Set<String>, val allocatedRates: Map<String, Double>, val demandRates: Map<String, Double>) {
         fun hasCycles() = circularPageIds.isNotEmpty()
         fun isBroken(nodeId: String) = brokenLinkNodeIds.contains(nodeId)
         fun isCircular(nodeId: String) = circularNodeIds.contains(nodeId)
@@ -36,7 +36,7 @@ object CoreSolverWorkspace {
         companion object { val EMPTY = WorkspaceFlowResult(listOf(), setOf(), setOf(), setOf(), setOf(), mapOf(), mapOf()) }
     }
 
-    @JvmRecord data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double, val availableSurplus: Double) { companion object { val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) } }
+    data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double, val availableSurplus: Double) { companion object { val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) } }
 
     @Volatile var lastResult = WorkspaceFlowResult.EMPTY
     @Volatile var lastPageMap: Map<String, Page> = mapOf()
@@ -101,9 +101,9 @@ object CoreSolverWorkspace {
         return out
     }
 
-    @JvmStatic fun coordinate(): WorkspaceFlowResult = coordinate(CoreStorage.getInstance().pageManager.pages)
+    fun coordinate(): WorkspaceFlowResult = coordinate(CoreStorage.getInstance().pageManager.pages)
 
-    @JvmStatic fun coordinate(pages: List<Page?>?): WorkspaceFlowResult {
+    fun coordinate(pages: List<Page?>?): WorkspaceFlowResult {
         val pageMap = LinkedHashMap<String, Page>()
         if (pages != null) { for (p in pages) { if (p != null && p.id != null) { pageMap[p.id] = p } } }
         lastPageMap = Collections.unmodifiableMap(pageMap)
@@ -321,7 +321,7 @@ object CoreSolverModules {
     fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
-    @JvmStatic @JvmOverloads fun groupIntoModule(graph: CoreModelGraph?, targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null): CoreModelNode? {
+    fun groupIntoModule(graph: CoreModelGraph?, targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null): CoreModelNode? {
         if (graph == null) { return null }
         val parentPage = CoreStorage.PageRegistry.findPageForGraph(graph)
         if (nestingDepth(parentPage) >= 3) { return null }
@@ -397,7 +397,7 @@ object CoreSolverModules {
     fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page?) { if (module != null && subPage != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
 
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
-    @JvmStatic fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph?) {
+    fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph?) {
         val inputsBefore = module.inputs.toList()
         val outputsBefore = module.outputs.toList()
         syncModulePortsFromSubGraph(module, subGraph)
@@ -501,7 +501,7 @@ object CoreSolverModules {
     fun pageGraph(module: CoreModelNode): CoreModelGraph? = if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
 
     /** Expands a Compound Module back into its constituent sub-graph nodes, Boxes, and N:N connections. */
-    @JvmStatic fun expandModule(graph: CoreModelGraph?, module: CoreModelNode?): Boolean {
+    fun expandModule(graph: CoreModelGraph?, module: CoreModelNode?): Boolean {
         if (graph == null || module == null || !module.isModule) { return false }
         val subGraph = module.subGraph?.takeIf { it.nodes.isNotEmpty() } ?: return false
         removeModuleSubPageSafely(module.subPageId)

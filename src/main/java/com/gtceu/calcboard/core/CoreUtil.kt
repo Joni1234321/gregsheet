@@ -16,14 +16,14 @@ import net.minecraft.world.level.material.Fluid
 import net.minecraftforge.fml.ModList
 import net.minecraftforge.registries.ForgeRegistries
 object CoreUtil {
-    @JvmStatic fun id(text: String?) = ResourceLocation.tryParse(text)
+    fun id(text: String?) = ResourceLocation.tryParse(text)
     fun <T> or(value: T?, fallback: T): T = value ?: fallback
     fun text(key: String, vararg args: Any?): String = Component.translatable(key, *args).string
     /** The saved enum under this key, or the current value when it is missing or unknown. */
     @Suppress("UNCHECKED_CAST") fun <E : Enum<E>, T : E?> readEnum(tag: CompoundTag, key: String, type: Class<E>, current: T): T = try { java.lang.Enum.valueOf(type, tag.getString(key)) as T } catch (ignored: IllegalArgumentException) { current }
     fun <T> listTag(items: Collection<T>, save: Function<in T, out Tag>) = ListTag().apply { for (item in items) add(save.apply(item)) }
-    @JvmStatic fun lower(text: String) = text.lowercase()
-    @JvmStatic fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)
+    fun lower(text: String) = text.lowercase()
+    fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)
     fun clamp(value: Int, low: Int, high: Int) = Math.max(low, Math.min(high, value))
     fun clamp(value: Long, low: Long, high: Long) = Math.max(low, Math.min(high, value))
     fun clamp(value: Float, low: Float, high: Float) = Math.max(low, Math.min(high, value))
@@ -32,8 +32,8 @@ object CoreUtil {
     fun blank(items: Collection<*>?) = items == null || items.isEmpty()
     fun blank(map: Map<*, *>?) = map == null || map.isEmpty()
     fun blank(stack: ItemStack?) = stack == null || stack.isEmpty()
-    @JvmStatic fun item(id: ResourceLocation?) = ForgeRegistries.ITEMS.getValue(id)
-    @JvmStatic fun fluid(id: ResourceLocation?) = ForgeRegistries.FLUIDS.getValue(id)
+    fun item(id: ResourceLocation?) = ForgeRegistries.ITEMS.getValue(id)
+    fun fluid(id: ResourceLocation?) = ForgeRegistries.FLUIDS.getValue(id)
     fun block(id: ResourceLocation?) = ForgeRegistries.BLOCKS.getValue(id)
     /** The item with this id, or else the block's item, as a stack; empty when neither exists. */
     fun stackOf(id: ResourceLocation?): ItemStack = (item(id)?.takeIf { it !== Items.AIR } ?: block(id)?.asItem()?.takeIf { it !== Items.AIR })?.let { ItemStack(it) } ?: ItemStack.EMPTY
@@ -44,7 +44,7 @@ object CoreUtil {
     fun hasWord(text: String, word: String) = text.startsWith(word + "_") || text.contains("_" + word + "_") || text.endsWith("_" + word)
     fun <T> addUnique(list: MutableList<T>, item: T?) { if (item != null && !list.contains(item)) list.add(item) }
     /** True when the text holds any of the parts. */
-    @JvmStatic fun has(text: String, vararg parts: String) = parts.any { text.contains(it) }
+    fun has(text: String, vararg parts: String) = parts.any { text.contains(it) }
 
     /** Where a one-time scan is: not started, running, or done. */
     enum class Load { NOT_STARTED, RUNNING, DONE }
@@ -70,8 +70,8 @@ object CoreUtil {
         val TEST_OVERRIDES = ConcurrentHashMap<String, Boolean>()
         val CREATE_NAMESPACES = setOf("create", "createaddition", "createdieselgenerators", "vintageimprovements", "vintage_improvements", "vintage", "createbigcannons", "createsifter", "sliceanddice")
         val NOT_CREATE = setOf("minecraft", "emi", "gtceu", "start_core", "gtceu_start")
-        @JvmStatic fun setTestOverride(modId: String, loaded: Toggle) { TEST_OVERRIDES[modId] = loaded == Toggle.ON }
-        @JvmStatic fun clearTestOverrides() { TEST_OVERRIDES.clear() }
+        fun setTestOverride(modId: String, loaded: Toggle) { TEST_OVERRIDES[modId] = loaded == Toggle.ON }
+        fun clearTestOverrides() { TEST_OVERRIDES.clear() }
         fun isGTLoaded() = isModLoaded("gtceu")
         fun isThermalLoaded() = isModLoaded("thermal") || isModLoaded("thermal_expansion") || isModLoaded("thermal_foundation")
         fun isSysteamsLoaded() = isModLoaded("systeams")
@@ -99,10 +99,10 @@ object CoreUtil {
             return false
         }
 
-        @JvmStatic fun isEmiLoaded() = isModLoaded("emi")
+        fun isEmiLoaded() = isModLoaded("emi")
         fun isJeiLoaded() = isModLoaded("jei") || isModLoaded("jei_plus_plus") || isModLoaded("jeiplusplus") || isModLoaded("justenoughcalculation") || isModLoaded("rei")
         fun isBoMSupported() = isEmiLoaded() || isJeiLoaded()
-        @JvmStatic fun isAe2Loaded() = isModLoaded("ae2") || isModLoaded("appliedenergistics2")
+        fun isAe2Loaded() = isModLoaded("ae2") || isModLoaded("appliedenergistics2")
 
         fun isModLoaded(modId: String): Boolean {
             return TEST_OVERRIDES[modId] ?: try {

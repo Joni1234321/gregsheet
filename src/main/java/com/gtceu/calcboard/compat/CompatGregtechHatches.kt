@@ -112,7 +112,7 @@ object CompatGregtechHatches {
         val ABILITY_OUTPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "OUTPUT_ENERGY")
         val ABILITY_SUBSTATION_OUTPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "SUBSTATION_OUTPUT_ENERGY")
         val ABILITY_OUTPUT_LASER = Reflect.getStatic(PART_ABILITY_CLS, "OUTPUT_LASER")
-        @JvmRecord data class EnergyHatchStats(val tier: Voltage, val amperage: Int, val kind: Kind, val direction: Direction)
+        data class EnergyHatchStats(val tier: Voltage, val amperage: Int, val kind: Kind, val direction: Direction)
         fun hatchAddon(id: ResourceLocation, name: String, stats: EnergyHatchStats) = CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier, stats.amperage, stats.kind, stats.direction)
         fun addIfAbsent(collector: MutableList<CoreCatalogAddon>, addon: CoreCatalogAddon) { if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon) }
 
@@ -436,9 +436,9 @@ object CompatGregtechHatches {
         }
 
         /** GTCEu's ItemBusPartMachine.getInventorySize: (1 + tier, at most 9) squared: ULV 1, LV 4 ... UHV+ 100. */
-        @JvmStatic fun getBusSlotCount(tier: Voltage?) = if (tier == null) 1 else (1 + Math.min(9, tier.ordinal)).let { it * it }
+        fun getBusSlotCount(tier: Voltage?) = if (tier == null) 1 else (1 + Math.min(9, tier.ordinal)).let { it * it }
         /** GTCEu's FluidHatchPartMachine.getTankCapacity: a 1x/4x/9x tank is 8000/2000/1000 mB, doubled per tier to UHV. */
-        @JvmStatic fun tankPerSlotMB(tier: Voltage, tanks: Int) = (if (tanks >= 9) 1000L else if (tanks >= 4) 2000L else 8000L) shl Math.min(9, tier.ordinal)
+        fun tankPerSlotMB(tier: Voltage, tanks: Int) = (if (tanks >= 9) 1000L else if (tanks >= 4) 2000L else 8000L) shl Math.min(9, tier.ordinal)
         fun extractMultiHatchSlots(path: String) = if (has(path, "16x", "hexadecatuple")) 16 else if (has(path, "9x", "nonuple")) 9 else if (has(path, "4x", "quad")) 4 else 1
 
         fun formatHatchDescription(stats: GTHatchStats): String {

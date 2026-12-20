@@ -20,8 +20,8 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.common.MinecraftForge
 class CoreModelNode {
-    @JvmField var id: String
-    @JvmField var name: String? = null
+    var id: String
+    var name: String? = null
     /** Whether the card's name follows its recipe or was typed by the player. */
     enum class Naming { AUTO, CUSTOM }
 
@@ -34,8 +34,8 @@ class CoreModelNode {
     /** The anchor is the machine Balance works out all other counts from. */
     enum class Anchoring { FREE, ANCHOR }
     var naming = Naming.AUTO
-    @JvmField var posX = 0.0
-    @JvmField var posY = 0.0
+    var posX = 0.0
+    var posY = 0.0
     /** A fixed-size role (a junction) gives its own size; others keep what was set, clamped. */
     var cardWidth = DEFAULT_CARD_WIDTH
         get() = if (role.isFixedSize) role.defaultCardWidth else field
@@ -44,11 +44,11 @@ class CoreModelNode {
         get() = if (role.isFixedSize) role.defaultCardHeight else field
         set(value) { field = if (role.isFixedSize) role.defaultCardHeight else value.coerceIn(0, 600) }
     var facing = Facing.NORMAL
-    @JvmField var anchoring = Anchoring.FREE
-    @JvmField val inputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
-    @JvmField val outputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
-    @JvmField val portVisibility = CoreModelNodeLogic.PortVisibility()
-    @JvmField val properties = CoreModelProps.Store()
+    var anchoring = Anchoring.FREE
+    val inputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
+    val outputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
+    val portVisibility = CoreModelNodeLogic.PortVisibility()
+    val properties = CoreModelProps.Store()
     @Transient var parentGraph: CoreModelGraph? = null
         set(value) { field = value; markOverclockDirty() }
     /** Set by every constructor and never null afterwards. Java reads the field; change it only with setRole, which keeps the card size and the role's owner right. */
@@ -70,7 +70,7 @@ class CoreModelNode {
             return tag
         }
 
-        companion object { @JvmStatic fun deserializeNBT(tag: CompoundTag) = PortOrigin(tag.getString("nodeId"), tag.getInt("portIdx")) }
+        companion object { fun deserializeNBT(tag: CompoundTag) = PortOrigin(tag.getString("nodeId"), tag.getInt("portIdx")) }
     }
 
     constructor(id: String, name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) {
@@ -691,8 +691,8 @@ class CoreModelNode {
     fun getEffectiveOutputChance(outputIndex: Int) = CoreModelNodeLogic.Rates.getEffectiveOutputChance(this, outputIndex)
     fun getOutputSlotRate(index: Int, basis: RateBasis) = CoreModelNodeLogic.Rates.getOutputSlotRate(this, index, basis)
     fun calculateOutputRates() = CoreModelNodeLogic.Rates.calculateOutputRates(this)
-    @JvmOverloads fun calculateEffectiveInputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveInputRates(this, notify)
-    @JvmOverloads fun calculateEffectiveOutputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveOutputRates(this, notify)
+    fun calculateEffectiveInputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveInputRates(this, notify)
+    fun calculateEffectiveOutputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveOutputRates(this, notify)
     fun calculateSingleMachineOutputRate(out: CoreModelRecipe.Stack?) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
     fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack?) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
     val isCompoundNode: Boolean get() = compoundGroupId.isNotEmpty()
@@ -735,7 +735,7 @@ class CoreModelNode {
         const val MIDDLE_HEIGHT = 56
         const val STANDARD_ROTOR = "Standard (100%)"
 
-        @JvmStatic fun create(machineId: ResourceLocation?, name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?): CoreModelNode {
+        fun create(machineId: ResourceLocation?, name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?): CoreModelNode {
             val node = CoreModelNode(UUID.randomUUID().toString(), name, baseDurationTicks, baseEUt, recipeTier)
             if (machineId != null) {
                 node.machineIcon = machineId
@@ -746,9 +746,9 @@ class CoreModelNode {
             return node
         }
 
-        @JvmStatic fun create(name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) = create(CoreModelNodeLogic.Workstations.resolveLocationFromName(name), name, baseDurationTicks, baseEUt, recipeTier)
+        fun create(name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) = create(CoreModelNodeLogic.Workstations.resolveLocationFromName(name), name, baseDurationTicks, baseEUt, recipeTier)
 
-        @JvmStatic fun createJunction(posX: Double, posY: Double): CoreModelNode {
+        fun createJunction(posX: Double, posY: Double): CoreModelNode {
             val node = CoreModelNode(UUID.randomUUID().toString(), "Junction", 0.0, 0.0, Voltage.ULV)
             node.setRole(Junction())
             node.setPos(posX, posY)
@@ -772,6 +772,6 @@ class CoreModelNode {
             for (i in 0 until min(old.size, ports.size)) ports[i].selectAlternative(old[i].id)
         }
 
-        @JvmStatic fun deserializeNBT(tag: CompoundTag) = CoreStorageNodes.deserialize(tag)
+        fun deserializeNBT(tag: CompoundTag) = CoreStorageNodes.deserialize(tag)
     }
 }

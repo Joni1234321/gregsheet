@@ -154,7 +154,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     override fun hashCode() = Objects.hash(id)
 
     /** Addon categories. Mod adapters can register their own; values() lists them by priority, highest first. */
-    class Category(@JvmField val id: String, @JvmField val englishName: String, @JvmField val translatableKey: String, @JvmField val priority: Int) {
+    class Category(val id: String, val englishName: String, val translatableKey: String, val priority: Int) {
         fun name() = id.uppercase()
         override fun equals(other: Any?) = this === other || (other is Category && id == other.id)
         override fun hashCode() = Objects.hash(id)
@@ -166,7 +166,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             val ENERGY_HATCH = register("energy_hatch", "Energy Hatches", "gui.gtcalcboard.addon_cat.energy_hatch", 98)
             val HATCH_BUS = register("hatch_bus", "Hatches & Buses", "gui.gtcalcboard.addon_cat.hatch_bus", 96)
             val MAINTENANCE = register("maintenance", "Maintenance & Hatches", "gui.gtcalcboard.addon_cat.maintenance", 95)
-            @JvmField val COIL = register("coil", "Heating Coils", "gui.gtcalcboard.addon_cat.coil", 90)
+            val COIL = register("coil", "Heating Coils", "gui.gtcalcboard.addon_cat.coil", 90)
             val HEATER = register("heater", "Heaters & Burners", "gui.gtcalcboard.addon_cat.heater", 85)
             val ROTOR = register("rotor", "Turbine Rotors", "gui.gtcalcboard.addon_cat.rotor", 80)
             val MCF_MODULE = register("mcf_module", "MCF Modules", "gui.gtcalcboard.addon_cat.mcf_module", 75)
@@ -197,7 +197,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         fun register(category: Category, factory: AddonFactory) { FACTORIES[category] = factory }
 
         /** @return null when there is no factory or it fails */
-        @JvmStatic fun create(category: Category, id: String, name: String, description: String, icon: ResourceLocation?, tag: CompoundTag): CoreCatalogAddon? {
+        fun create(category: Category, id: String, name: String, description: String, icon: ResourceLocation?, tag: CompoundTag): CoreCatalogAddon? {
             val factory = FACTORIES[category] ?: return null
             return try { factory.create(id, name, description, icon, tag) } catch (ignored: Throwable) { null }
         }
@@ -357,7 +357,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent, CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent, CoreCatalogAddon::smelterParallel, CoreCatalogAddon::rotorEfficiency, CoreCatalogAddon::rotorPower, CoreCatalogAddon::reflectorTier)
 
         /** Builds the mod's subclass when a factory is registered for the category. */
-        @JvmStatic fun deserializeNBT(tag: CompoundTag): CoreCatalogAddon? {
+        fun deserializeNBT(tag: CompoundTag): CoreCatalogAddon? {
             if (!tag.contains("id")) return null
             val addonId = tag.getString("id")
             val name = tag.getString("name")
@@ -571,14 +571,14 @@ object CoreCatalogParts {
             load.state = CoreUtil.Load.NOT_STARTED
         }
 
-        @JvmStatic fun invalidateTextCaches() {
+        fun invalidateTextCaches() {
             clear()
             for (adapter in CoreMods.getAllLoadedAdapters()) adapter.invalidateTextCaches()
         }
 
         /** Scans once, unless that is running or done. */
         fun initialize() = load.run(::scan)
-        @JvmStatic fun initializeAsync(): CompletableFuture<Void> = load.runAsync(::scan)
+        fun initializeAsync(): CompletableFuture<Void> = load.runAsync(::scan)
 
         fun scan() {
             try {

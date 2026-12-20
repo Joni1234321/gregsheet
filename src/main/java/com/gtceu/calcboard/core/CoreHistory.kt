@@ -388,16 +388,16 @@ class CoreHistory {
 
         companion object {
             /** The nodes' data as it is now, a compound machine's other layers included. */
-            @JvmStatic fun save(nodes: Collection<CoreModelNode>): MutableMap<String, CompoundTag> = LinkedHashMap<String, CompoundTag>().also { saved -> nodes.forEach { save(saved, it) } }
+            fun save(nodes: Collection<CoreModelNode>): MutableMap<String, CompoundTag> = LinkedHashMap<String, CompoundTag>().also { saved -> nodes.forEach { save(saved, it) } }
 
             /** Adds the node, and a compound machine's other layers, unless they are saved already. */
-            @JvmStatic fun save(saved: MutableMap<String, CompoundTag>, node: CoreModelNode) {
+            fun save(saved: MutableMap<String, CompoundTag>, node: CoreModelNode) {
                 val layers = if (node.isCompoundNode && node.parentGraph != null) node.parentGraph!!.findCompoundSiblingNodes(node.compoundGroupId) else listOf(node)
                 for (n in layers) saved.computeIfAbsent(n.id) { n.serializeNBT() }
             }
 
             /** The step from [before] to now. [edgesBefore] is every wire before, or null if wires did not change. */
-            @JvmStatic fun since(graph: CoreModelGraph, before: Map<String, CompoundTag>, edgesBefore: List<ConnectionEdge>?, description: String) = SetNodes(before, before.keys.mapNotNull { id -> graph.findNodeById(id)?.let { id to it.serializeNBT() } }.toMap(), edgesBefore, if (edgesBefore != null) graph.connections else null, description)
+            fun since(graph: CoreModelGraph, before: Map<String, CompoundTag>, edgesBefore: List<ConnectionEdge>?, description: String) = SetNodes(before, before.keys.mapNotNull { id -> graph.findNodeById(id)?.let { id to it.serializeNBT() } }.toMap(), edgesBefore, if (edgesBefore != null) graph.connections else null, description)
 
             fun touching(edges: List<ConnectionEdge>, ids: Set<String>) = edges.filter { ids.contains(it.fromNodeId) || ids.contains(it.toNodeId) }
         }

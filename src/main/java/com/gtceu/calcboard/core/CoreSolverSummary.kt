@@ -29,7 +29,7 @@ object CoreSolverSummary {
     }
 
     /** With recomputeEfficiencies (the default), works out every machine's speed again, then sums up the board. */
-    @JvmStatic @JvmOverloads fun computeSummary(graph: CoreModelGraph?, recomputeEfficiencies: Toggle = Toggle.ON): Balance {
+    fun computeSummary(graph: CoreModelGraph?, recomputeEfficiencies: Toggle = Toggle.ON): Balance {
         val summary = sum(graph, recomputeEfficiencies, 0, Collections.newSetFromMap(IdentityHashMap()))
         if (graph != null) {
             if (recomputeEfficiencies == Toggle.ON) { graph.setCachedSummary(summary) }
@@ -226,7 +226,7 @@ object CoreSolverSummary {
     }
 
     /** One card that makes or takes power. eut is for all its machines; a steam machine has its steam slot and rate too, and eut is what that steam is worth. */
-    @JvmRecord data class PowerRow(val node: CoreModelNode, val flow: CoreModelTypes.PowerFlow, val eut: Double, val steam: Stack?, val steamRate: Double)
+    data class PowerRow(val node: CoreModelNode, val flow: CoreModelTypes.PowerFlow, val eut: Double, val steam: Stack?, val steamRate: Double)
 
     /** Who makes and takes power on the page: makers first, then takers, biggest first. A boiler's row is the steam it makes, a steam machine's the steam it burns. */
     fun powerRows(graph: CoreModelGraph): List<PowerRow> {
@@ -245,7 +245,7 @@ object CoreSolverSummary {
     }
 
     /** The page's steam pool: what its boilers make and its steam machines and turbines burn, per second; null when nothing makes or burns steam. */
-    @JvmRecord data class Steam(val stack: Stack, val made: Double, val burned: Double)
+    data class Steam(val stack: Stack, val made: Double, val burned: Double)
     fun steam(graph: CoreModelGraph): Steam? {
         var stack: Stack? = null
         var made = 0.0
@@ -257,7 +257,7 @@ object CoreSolverSummary {
         return stack?.let { Steam(it, made, burned) }
     }
 
-    @JvmRecord data class Balance(val totalEUt: Double, val totalSU: Double, val totalFE: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val rawInputs: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val voidedOutputs: Map<Stack, Double>, val totalFusionStartupEU: Long, val fusionTierCounts: Map<Int, Int>, val fusionTierStartupEU: Map<Int, Long>, val peakEUt: Double) {
+    data class Balance(val totalEUt: Double, val totalSU: Double, val totalFE: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val rawInputs: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val voidedOutputs: Map<Stack, Double>, val totalFusionStartupEU: Long, val fusionTierCounts: Map<Int, Int>, val fusionTierStartupEU: Map<Int, Long>, val peakEUt: Double) {
         fun hasVoidedOutputs() = voidedOutputs.isNotEmpty()
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         fun usedInside() = totalProduction.mapValues { (s, made) -> min(made, totalConsumption.getOrDefault(s, 0.0)) }.filterValues { it > EPS }
@@ -346,7 +346,7 @@ object CoreSolverSummary {
 
     /** Totals over many pages, and which page makes or uses each item. */
     object Global {
-        @JvmStatic fun compute(pages: Collection<CoreStoragePages.Page>?): GlobalSummary {
+        fun compute(pages: Collection<CoreStoragePages.Page>?): GlobalSummary {
             if (pages.isNullOrEmpty()) { return GlobalSummary.empty() }
             var madeEUt = 0.0
             var usedEUt = 0.0
@@ -401,8 +401,8 @@ object CoreSolverSummary {
         fun rate(map: Map<Stack, Double>, st: Stack) = find(map.keys, st)?.let { map.getValue(it) } ?: 0.0
     }
 
-    @JvmRecord data class GlobalSummary(val selectedPages: List<CoreStoragePages.Page>, val totalGeneratedEUt: Double, val totalConsumedEUt: Double, val netEUt: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val rawInputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val itemContributions: Map<Stack, List<PageContribution>>) {
-        @JvmRecord data class PageContribution(val pageId: String, val pageName: String, val producedRate: Double, val consumedRate: Double) {
+    data class GlobalSummary(val selectedPages: List<CoreStoragePages.Page>, val totalGeneratedEUt: Double, val totalConsumedEUt: Double, val netEUt: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val rawInputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val itemContributions: Map<Stack, List<PageContribution>>) {
+        data class PageContribution(val pageId: String, val pageName: String, val producedRate: Double, val consumedRate: Double) {
             fun netRate() = producedRate - consumedRate
             fun hasProduction() = producedRate > EPS
             fun hasConsumption() = consumedRate > EPS

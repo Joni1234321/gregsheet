@@ -309,7 +309,7 @@ object ClientSearch {
         fun registerFavoritesListener(listener: Runnable?) { if (listener != null) FAVORITES_LISTENERS.add(listener) }
         fun unregisterFavoritesListener(listener: Runnable?) { FAVORITES_LISTENERS.remove(listener) }
 
-        @JvmStatic fun notifyFavoritesChanged() {
+        fun notifyFavoritesChanged() {
             ClientGuiWidgets.FavoritesDock.clearCache()
             for (r in FAVORITES_LISTENERS) { r.run() }
         }
@@ -318,7 +318,7 @@ object ClientSearch {
         fun isRecipeFavorite(recipe: Any?) = recipe != null && try { Viewer.getActiveAdapter().isFavorite(recipe) } catch (t: Throwable) { false }
         fun toggleFavoriteRecipe(recipe: Any?) { if (recipe != null) { try { Viewer.getActiveAdapter().toggleFavorite(recipe) } catch (ignored: Throwable) {} } }
 
-        @JvmStatic fun clearGlobalCache() {
+        fun clearGlobalCache() {
             GLOBAL_RECIPES.clear()
             ON_COMPLETE_CALLBACKS.clear()
             GLOBAL_CACHED = Toggle.OFF
@@ -330,7 +330,7 @@ object ClientSearch {
         val cachedRecipeCount get() = GLOBAL_RECIPES.size
         val globalRecipes: List<CoreModelRecipe.Searchable> get() = synchronized(GLOBAL_RECIPES) { ArrayList(GLOBAL_RECIPES) }
 
-        @JvmStatic fun ensureGlobalRecipesCachedAsync(onComplete: Runnable?) {
+        fun ensureGlobalRecipesCachedAsync(onComplete: Runnable?) {
             if (onComplete != null && !ON_COMPLETE_CALLBACKS.contains(onComplete)) { ON_COMPLETE_CALLBACKS.add(onComplete) }
             val adapter = Viewer.getActiveAdapter()
             val viewer = adapter.viewerId.uppercase()

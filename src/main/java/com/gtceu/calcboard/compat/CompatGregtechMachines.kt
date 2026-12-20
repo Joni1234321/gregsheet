@@ -146,7 +146,7 @@ object CompatGregtechMachines {
 
     /** What a GregTech machine can do, from its class, modifiers and definition. */
     object Analyzer {
-        @JvmRecord data class MachineCapabilities(val id: ResourceLocation, val archetype: Archetype, val build: Build, val turbineTier: Voltage?, val turbineBaseEnergy: Double, val supportsParallelHatch: Toggle, val supportsBatchMode: Toggle, val supportsThroughputBoosting: Toggle, val supportsBulkProcessing: Toggle, val supportsOverpressure: Toggle, val supportsLaserHatch: Toggle, val steamDrainRate: Double, val defaultParallel: Int, val hasNativePerfectOverclock: Toggle) {
+        data class MachineCapabilities(val id: ResourceLocation, val archetype: Archetype, val build: Build, val turbineTier: Voltage?, val turbineBaseEnergy: Double, val supportsParallelHatch: Toggle, val supportsBatchMode: Toggle, val supportsThroughputBoosting: Toggle, val supportsBulkProcessing: Toggle, val supportsOverpressure: Toggle, val supportsLaserHatch: Toggle, val steamDrainRate: Double, val defaultParallel: Int, val hasNativePerfectOverclock: Toggle) {
             val isTurbine get() = archetype == Archetype.TURBINE
             val isCoilWorkable get() = archetype == Archetype.COIL_HEATED
             val isSteam get() = archetype == Archetype.STEAM_MACHINE

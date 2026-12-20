@@ -87,7 +87,7 @@ object CoreMods {
         return ADAPTERS.firstNotNullOfOrNull { if (it.isLoaded) it.getRecipeCategoryIdForMachine(machineId) else null }
     }
 
-    @JvmStatic fun getAdapterForNode(node: CoreModelNode?): Adapter {
+    fun getAdapterForNode(node: CoreModelNode?): Adapter {
         if (node == null) return fallbackAdapter
         node.cachedModAdapter?.let { return it }
         init()
@@ -412,6 +412,6 @@ object CoreMods {
         }
 
         fun getActiveBridge(): ViewerBridge? = getActiveBridges().firstOrNull()
-        @JvmStatic fun invalidateAllTextCaches() { getActiveBridges().forEach { it.invalidateTextCaches() } }
+        fun invalidateAllTextCaches() { getActiveBridges().forEach { it.invalidateTextCaches() } }
     }
 }

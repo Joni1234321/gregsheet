@@ -889,7 +889,7 @@ object ClientGui {
     }
 
     object ChatCommands {
-        @JvmStatic fun register(dispatcher: CommandDispatcher<CommandSourceStack>) {
+        fun register(dispatcher: CommandDispatcher<CommandSourceStack>) {
             dispatcher.register(Commands.literal("gtcalcboard").then(Commands.literal("open").executes {
                 Prefs.markWelcomeMessageSeen()
                 val mc = Minecraft.getInstance()
@@ -922,7 +922,7 @@ object ClientGui {
     }
 
     object Saves {
-        @JvmStatic fun getClientSaveFile(defaultSaveDir: File): File? {
+        fun getClientSaveFile(defaultSaveDir: File): File? {
             val mc = Minecraft.getInstance()
             mc.singleplayerServer?.let { server -> try { return boardFile(File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard")) } catch (ignored: Throwable) {} }
             val current = mc.currentServer

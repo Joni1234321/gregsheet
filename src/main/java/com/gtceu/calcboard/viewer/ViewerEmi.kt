@@ -100,7 +100,7 @@ class ViewerEmi : EmiPlugin {
         fun isEmiRecipeBakingComplete() = try { EmiReloadManager.isLoaded() && !blank(EmiApi.getRecipeManager()?.recipes) } catch (ignored: Throwable) { false }
 
         /** Runs the action on a background thread now if EMI is ready, else once it is (the same action is queued once). */
-        @JvmStatic fun runWhenEmiReady(action: Runnable?) {
+        fun runWhenEmiReady(action: Runnable?) {
             if (action == null) return
             if (isEmiRecipeBakingComplete()) {
                 CompletableFuture.runAsync(action, Util.backgroundExecutor())
@@ -110,7 +110,7 @@ class ViewerEmi : EmiPlugin {
             ensureWatcherRunning()
         }
 
-        @JvmStatic @Synchronized fun reset() {
+        @Synchronized fun reset() {
             CURRENT_POLL_TASK?.cancel(true)
             CURRENT_POLL_TASK = null
             WATCHER_RUNNING.set(false)

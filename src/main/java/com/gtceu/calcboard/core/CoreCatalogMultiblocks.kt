@@ -63,15 +63,15 @@ object CoreCatalogMultiblocks {
     }
 
     fun isCombustionEngine(machineId: ResourceLocation) = CoreMods.getAdapterForModId(machineId.namespace).isCombustionEngine(machineId)
-    @JvmStatic fun registerMultiblock(controllerId: ResourceLocation) { MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId) }
+    fun registerMultiblock(controllerId: ResourceLocation) { MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId) }
 
-    @JvmStatic fun registerCoilMultiblock(controllerId: ResourceLocation, recipeCategoryId: ResourceLocation?) {
+    fun registerCoilMultiblock(controllerId: ResourceLocation, recipeCategoryId: ResourceLocation?) {
         addController(COIL_MULTIBLOCK_CONTROLLERS, controllerId)
         if (recipeCategoryId != null) COIL_RECIPE_CATEGORIES.add(recipeCategoryId)
     }
 
     /** Registers the controller (and its large_/_large alias) and the recipe type. Combustion engines are not turbines. */
-    @JvmStatic fun registerTurbine(controllerId: ResourceLocation?, recipeCategoryId: ResourceLocation?, baseTier: CoreModelTypes.Voltage?, baseProduction: Double) {
+    fun registerTurbine(controllerId: ResourceLocation?, recipeCategoryId: ResourceLocation?, baseTier: CoreModelTypes.Voltage?, baseProduction: Double) {
         if (controllerId != null) {
             if (isCombustionEngine(controllerId)) return
             val alias = CoreCatalog.Turbines.getTurbineAlias(controllerId)
@@ -86,27 +86,27 @@ object CoreCatalogMultiblocks {
         }
     }
 
-    @JvmStatic fun registerBatchModeMultiblock(controllerId: ResourceLocation) { addController(BATCH_MODE_CONTROLLERS, controllerId) }
-    @JvmStatic fun registerThroughputBoostingMultiblock(controllerId: ResourceLocation) { addController(THROUGHPUT_BOOSTING_CONTROLLERS, controllerId) }
+    fun registerBatchModeMultiblock(controllerId: ResourceLocation) { addController(BATCH_MODE_CONTROLLERS, controllerId) }
+    fun registerThroughputBoostingMultiblock(controllerId: ResourceLocation) { addController(THROUGHPUT_BOOSTING_CONTROLLERS, controllerId) }
     fun supportsThroughputBoosting(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, THROUGHPUT_BOOSTING_CONTROLLERS, "THROUGHPUT_BOOSTING") { registerThroughputBoostingMultiblock(it) }
-    @JvmStatic fun registerBulkProcessingMultiblock(controllerId: ResourceLocation) { addController(BULK_PROCESSING_CONTROLLERS, controllerId) }
+    fun registerBulkProcessingMultiblock(controllerId: ResourceLocation) { addController(BULK_PROCESSING_CONTROLLERS, controllerId) }
     fun supportsBulkProcessing(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, BULK_PROCESSING_CONTROLLERS, "BULK_PROCESSING") { registerBulkProcessingMultiblock(it) }
-    @JvmStatic fun registerOverpressureMultiblock(controllerId: ResourceLocation) { OVERPRESSURE_CONTROLLERS.add(controllerId) }
+    fun registerOverpressureMultiblock(controllerId: ResourceLocation) { OVERPRESSURE_CONTROLLERS.add(controllerId) }
     fun supportsOverpressure(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, OVERPRESSURE_CONTROLLERS, "OVERPRESSURE") { registerOverpressureMultiblock(it) }
-    @JvmStatic fun registerCoilParallelMultiblock(controllerId: ResourceLocation) { addController(COIL_PARALLEL_CONTROLLERS, controllerId) }
+    fun registerCoilParallelMultiblock(controllerId: ResourceLocation) { addController(COIL_PARALLEL_CONTROLLERS, controllerId) }
     fun isCoilParallelMultiblock(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, COIL_PARALLEL_CONTROLLERS, "COIL_PARALLEL") { registerCoilParallelMultiblock(it) }
     fun isCoilParallelMultiblock(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { isCoilParallelMultiblock(it) }
     fun isSteamOreFactory(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { STEAM_ORE_FACTORIES.contains(it) }
-    @JvmStatic fun registerParallelHatchMultiblock(controllerId: ResourceLocation) { addController(PARALLEL_HATCH_CONTROLLERS, controllerId) }
-    @JvmStatic fun registerLaserHatchMultiblock(controllerId: ResourceLocation) { addController(LASER_HATCH_CONTROLLERS, controllerId) }
+    fun registerParallelHatchMultiblock(controllerId: ResourceLocation) { addController(PARALLEL_HATCH_CONTROLLERS, controllerId) }
+    fun registerLaserHatchMultiblock(controllerId: ResourceLocation) { addController(LASER_HATCH_CONTROLLERS, controllerId) }
 
-    @JvmStatic @JvmOverloads fun registerSteamMultiblock(controllerId: ResourceLocation, defaultParallel: Int, steamDrainRate: Double = 64.0) {
+    fun registerSteamMultiblock(controllerId: ResourceLocation, defaultParallel: Int, steamDrainRate: Double = 64.0) {
         addController(STEAM_MULTIBLOCKS, controllerId)
         DEFAULT_MULTIBLOCK_PARALLELS[controllerId] = defaultParallel
         if (steamDrainRate > 0) STEAM_MULTIBLOCK_CONSUMPTIONS[controllerId] = steamDrainRate
     }
 
-    @JvmStatic fun registerThreadingMultiblock(controllerId: ResourceLocation, maxHelixCount: Int) {
+    fun registerThreadingMultiblock(controllerId: ResourceLocation, maxHelixCount: Int) {
         THREADING_MAX_HELIX_CAPACITY[controllerId] = maxHelixCount
         MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId)
     }
@@ -124,7 +124,7 @@ object CoreCatalogMultiblocks {
         for (rl in STEAM_ORE_FACTORIES) registerSteamMultiblock(rl, 6)
     }
 
-    @JvmStatic fun registerDefaultParallel(controllerId: ResourceLocation, defaultParallel: Int) { if (defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS[controllerId] = defaultParallel }
+    fun registerDefaultParallel(controllerId: ResourceLocation, defaultParallel: Int) { if (defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS[controllerId] = defaultParallel }
     fun isSteamMultiblock(machineId: ResourceLocation?) = machineId != null && STEAM_MULTIBLOCKS.contains(machineId)
 
     /** A multiblock with an energy hatch added runs on EU, not steam. */
@@ -143,7 +143,7 @@ object CoreCatalogMultiblocks {
         return if (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) 32.0 else 64.0
     }
 
-    @JvmStatic fun initializeAsync(): CompletableFuture<Void> = load.runAsync { scan(null) }
+    fun initializeAsync(): CompletableFuture<Void> = load.runAsync { scan(null) }
     /** Scans once, unless that is running or done. */
     fun initialize(rmObj: Any? = null) = load.run { scan(rmObj) }
 
@@ -162,7 +162,7 @@ object CoreCatalogMultiblocks {
     }
 
     /** Forgets everything and scans again; rmObj is the recipe viewer's recipe manager, if any. */
-    @JvmStatic @JvmOverloads fun reinitialize(rmObj: Any? = null) {
+    fun reinitialize(rmObj: Any? = null) {
         load.state = CoreUtil.Load.NOT_STARTED
         for (c in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, COIL_RECIPE_CATEGORIES, TURBINE_CONTROLLERS, TURBINE_RECIPE_CATEGORIES, BATCH_MODE_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BULK_PROCESSING_CONTROLLERS, OVERPRESSURE_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, LASER_HATCH_CONTROLLERS, PERFECT_OVERCLOCK_MACHINES, STEAM_MULTIBLOCKS)) { c.clear() }
         CoreCatalog.Turbines.clear()

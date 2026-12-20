@@ -133,7 +133,7 @@ object CoreModelTypes {
         UHV_WEAVING("start_core:uhv_weaving_thread_helix", "UHV Weaving", Voltage.UHV, Category.WEAVING, 3, 2, 5, 0, 10), UIV_WEAVING("start_core:uiv_weaving_thread_helix", "UIV Weaving", Voltage.UIV, Category.WEAVING, 6, 4, 5, 0, 15), OPV_WEAVING("start_core:opv_weaving_thread_helix", "OpV Weaving", Voltage.OpV, Category.WEAVING, 9, 6, 10, 0, 25);
 
         enum class Category { SUPREME, OVERDRIVE, COPROCESSOR, WEAVING }
-        @JvmField val id: ResourceLocation? = CoreUtil.id(id)
+        val id: ResourceLocation? = CoreUtil.id(id)
 
         val displayName: Component
             get() {
@@ -152,7 +152,7 @@ object CoreModelTypes {
     }
 
     /** GregTech voltage tiers, ULV to MAX. Each constant's name is also the tier's display name (LuV, OpV). */
-    enum class Voltage(@JvmField val voltage: Long, @JvmField val color: Int, @JvmField val formatCode: String) {
+    enum class Voltage(val voltage: Long, val color: Int, val formatCode: String) {
         ULV(8L, 0xFF8C8C8C.toInt(), "§7"), LV(32L, 0xFFFFFFFF.toInt(), "§f"), MV(128L, 0xFF55FFFF.toInt(), "§b"), HV(512L, 0xFFFFAA00.toInt(), "§6"), EV(2048L, 0xFFAA00AA.toInt(), "§5"), IV(8192L, 0xFF0000AA.toInt(), "§1"), LuV(32768L, 0xFFFF55FF.toInt(), "§d"), ZPM(131072L, 0xFFFF5555.toInt(), "§c"), UV(524288L, 0xFF55FF55.toInt(), "§a"), UHV(2097152L, 0xFF00AA00.toInt(), "§2"), UEV(8388608L, 0xFF00AAAA.toInt(), "§3"), UIV(33554432L, 0xFFAA0000.toInt(), "§4"), UXV(134217728L, 0xFFFFD700.toInt(), "§e"), OpV(536870912L, 0xFF40E0D0.toInt(), "§3"), MAX(2147483647L, 0xFFFF0055.toInt(), "§c");
 
         companion object {
@@ -173,7 +173,7 @@ object CoreModelTypes {
     }
 
     /** How much EU and speed each tier of overclock gives. */
-    enum class Overclock(@JvmField val displayName: String, @JvmField val energyFactor: Double, @JvmField val speedFactor: Double) {
+    enum class Overclock(val displayName: String, val energyFactor: Double, val speedFactor: Double) {
         STANDARD("Standard (4x EU / 2x Speed)", 4.0, 2.0), PERFECT("Perfect (4x EU / 4x Speed)", 4.0, 4.0), LOSSLESS("Lossless (2x EU / 2x Speed)", 2.0, 2.0);
 
         /** Duration and EU/t after overclocking `tierDelta` tiers. */
@@ -191,7 +191,7 @@ object CoreModelTypes {
             return OverclockResult(duration, eut, 1.0, tierDelta)
         }
 
-        @JvmRecord data class OverclockResult(val durationTicks: Double, val eut: Double, val batchesPerTick: Double, val overclocks: Int) {
+        data class OverclockResult(val durationTicks: Double, val eut: Double, val batchesPerTick: Double, val overclocks: Int) {
             val cyclesPerSecond: Double get() = if (durationTicks <= 0.0) TICKS_PER_SECOND * batchesPerTick else (TICKS_PER_SECOND / durationTicks) * batchesPerTick
         }
     }
@@ -344,7 +344,7 @@ object CoreModelTypes {
             override fun getListenerList() = LISTENER_LIST
 
             /** Fired when global recipe search indexing and capability matrices are fully baked. */
-            class RecipesReady @JvmOverloads constructor(@JvmField val recipeCount: Int = 0, @JvmField val elapsedMs: Long = 0) : CatalogLifecycle() {
+            class RecipesReady constructor(val recipeCount: Int = 0, val elapsedMs: Long = 0) : CatalogLifecycle() {
                 override fun getListenerList() = LISTENER_LIST
                 companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
             }
@@ -365,7 +365,7 @@ object CoreModelTypes {
         }
 
         /** Base Forge event for flow graph solver lifecycle hooks. */
-        abstract class Graph @JvmOverloads constructor(@JvmField val graph: CoreModelGraph? = null) : Event() {
+        abstract class Graph constructor(val graph: CoreModelGraph? = null) : Event() {
             override fun getListenerList() = LISTENER_LIST
 
             /** Fired before flow graph solving starts (Balance, bottleneck solving). */
@@ -547,7 +547,7 @@ object CoreModelTypes {
                     return preset
                 }
 
-                @JvmStatic fun deserializeNBT(tag: CompoundTag): Preset? {
+                fun deserializeNBT(tag: CompoundTag): Preset? {
                     if (!tag.contains("categoryId")) return null
                     val preset = Preset(id(tag.getString("categoryId")) ?: return null)
                     if (tag.contains("machineIcon")) preset.machineIcon = id(tag.getString("machineIcon"))
@@ -600,7 +600,7 @@ object CoreModelProps {
     val COMPOUND_TOTAL_LAYERS: Key<Int> = register(Key.ofInt("compound_total_layers", 1))
     val COMPOUND_MASTER_NODE_ID: Key<String> = register(Key.ofString("compound_master_node_id", ""))
     // Recipes that take turns in one machine share this id
-    @JvmField val SHARED_GROUP: Key<String> = register(Key.ofString("shared_group", ""))
+    val SHARED_GROUP: Key<String> = register(Key.ofString("shared_group", ""))
     // Junction split and buffer
     val JUNCTION_IS_BUFFER: Key<Boolean> = register(Key.ofBoolean("junction_is_buffer", Toggle.OFF))
     val JUNCTION_BUFFER_SIZE: Key<Double> = register(Key.ofDouble("junction_buffer_size", 0.0))
@@ -624,7 +624,7 @@ object CoreModelProps {
     enum class Divergence { NONE, POSITIVE_FEEDBACK, RECIRCULATION_LOOP, ANCHOR_CONFLICT, MICRO_YIELD_CLAMP, SAFETY_CLAMP }
 
     /** A typed property: its id (also the NBT key), default value, and how it is written and read. */
-    class Key<T>(@JvmField val id: String, val type: Class<T>, val defaultValue: T, serializer: BiConsumer<CompoundTag, T>?, deserializer: Function<CompoundTag, T>?, presenceChecker: Predicate<CompoundTag>? = null) {
+    class Key<T>(val id: String, val type: Class<T>, val defaultValue: T, serializer: BiConsumer<CompoundTag, T>?, deserializer: Function<CompoundTag, T>?, presenceChecker: Predicate<CompoundTag>? = null) {
         val serializer: BiConsumer<CompoundTag, T> = serializer ?: BiConsumer { _, _ -> }
         val deserializer: Function<CompoundTag, T> = deserializer ?: Function { defaultValue }
         val presenceChecker: Predicate<CompoundTag> = presenceChecker ?: Predicate { it.contains(id) }
@@ -736,7 +736,7 @@ object CoreModelProps {
     object Badges {
         const val KEY = "gui.gtcalcboard.node_badge."
         val PROVIDERS = ArrayList<BadgeProvider>()
-        @JvmField var loopScaledListener: Consumer<CoreModelNode>? = null
+        var loopScaledListener: Consumer<CoreModelNode>? = null
 
         init {
             register { _, store -> if (!store.get(IS_GENERIC_UNSUPPORTED)) listOf() else listOf(Badge(tr("generic_unsupported"), 0xFFFB923C.toInt(), 0xEE3D2C1C.toInt(), 0xFFFB923C.toInt(), listOf(line("§6⚙ ", "generic_unsupported_title"), line("§7", "generic_unsupported_desc"), line("§e★ ", "generic_unsupported_hint")))) }

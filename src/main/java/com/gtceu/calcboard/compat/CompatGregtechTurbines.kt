@@ -380,18 +380,18 @@ object CompatGregtechTurbines {
 
 /** Combustion generators and engines up to Star Technology's Modular Combustion Frame, and their boosts. */
 object CompatGregtechCombustion {
-    @JvmField val LV_COMBUSTION_GENERATOR = id("gtceu:lv_combustion")
-    @JvmField val MV_COMBUSTION_GENERATOR = id("gtceu:mv_combustion")
-    @JvmField val HV_COMBUSTION_GENERATOR = id("gtceu:hv_combustion")
+    val LV_COMBUSTION_GENERATOR = id("gtceu:lv_combustion")
+    val MV_COMBUSTION_GENERATOR = id("gtceu:mv_combustion")
+    val HV_COMBUSTION_GENERATOR = id("gtceu:hv_combustion")
     val COMBUSTION_GENERATOR = id("gtceu:combustion_generator")
     // Ids used by older saved boards.
     val LEGACY_LV_COMBUSTION_GENERATOR = id("gtceu:lv_combustion_generator")
     val LEGACY_MV_COMBUSTION_GENERATOR = id("gtceu:mv_combustion_generator")
     val LEGACY_HV_COMBUSTION_GENERATOR = id("gtceu:hv_combustion_generator")
-    @JvmField val LARGE_COMBUSTION_ENGINE = id("gtceu:large_combustion_engine")
-    @JvmField val EXTREME_COMBUSTION_ENGINE = id("gtceu:extreme_combustion_engine")
-    @JvmField val START_T1_COMBUSTION = id("start_core:luv_combustion_module")
-    @JvmField val START_T2_COMBUSTION = id("start_core:zpm_combustion_module")
+    val LARGE_COMBUSTION_ENGINE = id("gtceu:large_combustion_engine")
+    val EXTREME_COMBUSTION_ENGINE = id("gtceu:extreme_combustion_engine")
+    val START_T1_COMBUSTION = id("start_core:luv_combustion_module")
+    val START_T2_COMBUSTION = id("start_core:zpm_combustion_module")
     /** The T3 and T4 modules are rocket modules. */
     val START_T3_COMBUSTION = id("start_core:uv_combustion_module")
     val START_T4_COMBUSTION = id("start_core:uev_combustion_module")
@@ -416,7 +416,7 @@ object CompatGregtechCombustion {
     val COMBUSTION_CATEGORY_ID = id("gtceu:combustion_generator")
     val ROCKET_CATEGORY_ID = id("start_core:modular_rocket_module")
     fun isStarTRocketMachine(icon: ResourceLocation?) = icon in START_ROCKET_MODULES
-    @JvmStatic fun isCombustionFamily(node: CoreModelNode?) = node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId)
+    fun isCombustionFamily(node: CoreModelNode?) = node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId)
     fun isSingleblockCombustionGenerator(icon: ResourceLocation?) = icon in SINGLEBLOCK_COMBUSTION_GENERATORS
     fun isCombustionMachine(icon: ResourceLocation?) = isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon)
     fun isCombustionEngine(icon: ResourceLocation?) = icon in COMBUSTION_ENGINES
@@ -527,7 +527,7 @@ object CompatGregtechCombustion {
     /** What cools a Modular Combustion Frame; saved by its lower-case name. */
     enum class Coolant(val label: String, val key: String) {
         NONE("None", "gui.gtcalcboard.mcf.coolant_none"), DISTILLED_WATER("Distilled (+20%)", "gui.gtcalcboard.mcf.coolant_distilled"), DEIONIZED_WATER("Deionized (+40%)", "gui.gtcalcboard.mcf.coolant_deionized");
-        @JvmField val fluid: ResourceLocation? = id("gtceu:" + name.lowercase())
+        val fluid: ResourceLocation? = id("gtceu:" + name.lowercase())
         fun addonId() = "start_core:" + name.lowercase() + "_coolant"
         fun next() = entries[(ordinal + 1) % entries.size]
     }

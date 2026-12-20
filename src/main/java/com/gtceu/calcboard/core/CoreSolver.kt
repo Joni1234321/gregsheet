@@ -25,7 +25,7 @@ object CoreSolver {
     enum class Wiring { UNWIRED, WIRED }
 
     /** What one slot needs or makes, and what its wires bring or take. */
-    @JvmRecord data class PortFlowStats(val requiredOrProducedRate: Double, val connectedRate: Double, val connectionCount: Int, val wiring: Wiring, val effectiveRate: Double, val upstreamThrottled: Toggle, val recirculating: Toggle, val externalSupplyRate: Double, val loopSupplyRate: Double, val recirculationRatio: Double, val unfedDampedLoop: Toggle) {
+    data class PortFlowStats(val requiredOrProducedRate: Double, val connectedRate: Double, val connectionCount: Int, val wiring: Wiring, val effectiveRate: Double, val upstreamThrottled: Toggle, val recirculating: Toggle, val externalSupplyRate: Double, val loopSupplyRate: Double, val recirculationRatio: Double, val unfedDampedLoop: Toggle) {
         constructor(requiredOrProducedRate: Double, connectedRate: Double, connectionCount: Int, wiring: Wiring) : this(requiredOrProducedRate, connectedRate, connectionCount, wiring, requiredOrProducedRate, Toggle.OFF, Toggle.OFF, 0.0, 0.0, 0.0, Toggle.OFF)
         @get:JvmName("getRatio") val ratio: Double get() = if (requiredOrProducedRate <= EPS) 1.0 else connectedRate / requiredOrProducedRate
         @get:JvmName("getPercent") val percent: Double get() = ratio * 100.0
@@ -39,7 +39,7 @@ object CoreSolver {
     }
 
     /** A loop on the board: its members, how much comes back round, and its slowest machine's speed. */
-    @JvmRecord data class Loop(val nodeIds: Set<String>, val gain: Double, val speed: Double) {
+    data class Loop(val nodeIds: Set<String>, val gain: Double, val speed: Double) {
         fun contains(n: CoreModelNode?) = n != null && nodeIds.contains(n.id)
         /** Runs below full speed: Fit Loop scales its machines down to that speed. */
         val isDamped: Boolean get() = speed > EPS && speed < 1.0 - EPS
@@ -49,7 +49,7 @@ object CoreSolver {
     const val FULL_SPEED = 0.995
 
     /** Why a machine runs below full speed: its speed, the input that holds it back most (-1 when none does), and the kind. */
-    @JvmRecord data class Reason(val kind: Kind, val speed: Double, val port: Int) {
+    data class Reason(val kind: Kind, val speed: Double, val port: Int) {
         /** Short of an input; stopped because an input gets nothing; stopped in a loop whose machines all wait on each other. */
         enum class Kind { SHORT, STARVED, DEAD_LOOP }
         fun percent() = if (kind == Kind.SHORT) max(1, Math.round(speed * 100).toInt()) else 0
@@ -66,7 +66,7 @@ object CoreSolver {
     }
 
     /** Why a machine runs below full speed, or null when it runs at full speed. */
-    @JvmStatic fun reason(g: CoreModelGraph, n: CoreModelNode?): Reason? = n?.let { flow(g).reasons()[it.id] }
+    fun reason(g: CoreModelGraph, n: CoreModelNode?): Reason? = n?.let { flow(g).reasons()[it.id] }
     fun flow(g: CoreModelGraph): Flow = g.flow ?: Flow(g, Toggle.OFF).settle().also { g.flow = it }
 
     /** Works out every machine's speed from scratch and stores it on the machines. */
@@ -85,12 +85,12 @@ object CoreSolver {
     /** What all consumers on an output slot take, at their current speed or at full speed. */
     fun portDemand(g: CoreModelGraph, n: CoreModelNode, out: Int, basis: RateBasis) = flow(g).portDemand(n, out, basis)
     fun loopOf(g: CoreModelGraph, n: CoreModelNode?) = flow(g).loops.firstOrNull { it.contains(n) }
-    @JvmStatic fun loops(g: CoreModelGraph): List<Loop> = flow(g).loops
+    fun loops(g: CoreModelGraph): List<Loop> = flow(g).loops
     /** How a producer slot's output would be shared over its wires, by the split rules. */
-    @JvmStatic fun share(g: CoreModelGraph, p: CoreModelNode, out: Int, total: Double) = flow(g).allocate(p, flow(g).outs(p.id, out), total, mapOf())
+    fun share(g: CoreModelGraph, p: CoreModelNode, out: Int, total: Double) = flow(g).allocate(p, flow(g).outs(p.id, out), total, mapOf())
 
     /** Fit Loop: slows a loop's machines to the speed it can keep. Returns old and new counts. */
-    @JvmStatic fun fitLoop(g: CoreModelGraph, n: CoreModelNode?): Map<String, DoubleArray> {
+    fun fitLoop(g: CoreModelGraph, n: CoreModelNode?): Map<String, DoubleArray> {
         val changed = LinkedHashMap<String, DoubleArray>()
         val loop = loopOf(g, n)
         if (loop == null || !loop.isDamped) { return changed }
@@ -638,7 +638,7 @@ object CoreSolver {
             return Collections.unmodifiableMap(out)
         }
 
-        @JvmRecord data class Result(val referenceIngredient: CoreModelRecipe.Stack?, val referenceAmount: Double, val referenceSide: Side, val durationSeconds: Double, val durationTicks: Long, val requiredInputs: Map<CoreModelRecipe.Stack, Double>, val producedOutputs: Map<CoreModelRecipe.Stack, Double>, val voidedOutputs: Map<CoreModelRecipe.Stack, Double>, val totalEnergyEU: Double, val totalEnergyFE: Double, val totalEnergySU: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int) {
+        data class Result(val referenceIngredient: CoreModelRecipe.Stack?, val referenceAmount: Double, val referenceSide: Side, val durationSeconds: Double, val durationTicks: Long, val requiredInputs: Map<CoreModelRecipe.Stack, Double>, val producedOutputs: Map<CoreModelRecipe.Stack, Double>, val voidedOutputs: Map<CoreModelRecipe.Stack, Double>, val totalEnergyEU: Double, val totalEnergyFE: Double, val totalEnergySU: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int) {
             val isInfinite: Boolean get() = durationSeconds.isInfinite() || durationSeconds.isNaN()
 
             companion object {

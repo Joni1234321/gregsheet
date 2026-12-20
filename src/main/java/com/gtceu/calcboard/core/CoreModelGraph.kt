@@ -57,7 +57,7 @@ class CoreModelGraph {
     fun setCachedSummary(cachedSummary: CoreSolverSummary.Balance?) { this.cachedSummary = cachedSummary }
 
     /** A wire. A plain class, not a record, because the constructor tidies its numbers; equals, hashCode and toString are a record's. */
-    class ConnectionEdge @JvmOverloads constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
+    class ConnectionEdge constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
         @get:JvmName("fromNodeId") val fromNodeId = fromNodeId
         @get:JvmName("outputIndex") val outputIndex = outputIndex
         @get:JvmName("toNodeId") val toNodeId = toNodeId
@@ -85,7 +85,7 @@ class CoreModelGraph {
         companion object {
             fun sanitizeWeight(w: Double) = if (w.isFinite() && w >= 0.0) w else 1.0
 
-            @JvmStatic fun deserializeNBT(tag: CompoundTag): ConnectionEdge {
+            fun deserializeNBT(tag: CompoundTag): ConnectionEdge {
                 // A missing key reads as 0; a negative weight loads as 0, not as the default 1.
                 val weight = if (tag.contains("weight")) max(0.0, tag.getDouble("weight")) else 1.0
                 return ConnectionEdge(tag.getString("fromNode"), tag.getInt("outIdx"), tag.getString("toNode"), tag.getInt("inIdx"), tag.getDouble("fixedLimit"), tag.getInt("priority"), weight)
@@ -245,7 +245,7 @@ class CoreModelGraph {
         invalidatePortStatsCache()
     }
 
-    @JvmOverloads fun addConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
+    fun addConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
         val wanted = ConnectionEdge(fromNodeId, outIdx, toNodeId, inIdx, fixedFlowLimit, priority, weight)
         if (isPowerWire(wanted)) { return }
         val i = indexOf(fromNodeId, outIdx, toNodeId, inIdx)
@@ -310,7 +310,7 @@ class CoreModelGraph {
     }
 
     // ---------------------------------------------------------------- solver calls
-    @JvmOverloads fun balanceFromAnchor(anchor: CoreModelNode?, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
+    fun balanceFromAnchor(anchor: CoreModelNode?, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
     fun computeNodeEfficiencies() = CoreSolver.solve(this)
     fun balanceHarmonized(anchor: CoreModelNode?) = CoreSolverBalance.balanceHarmonized(this, anchor)
     fun getEdgeFlow(edge: ConnectionEdge) = CoreSolver.edgeFlow(this, edge)
@@ -334,10 +334,10 @@ class CoreModelGraph {
 
     // ---------------------------------------------------------------- modules
     fun groupIntoModule(moduleName: String?) = CoreSolverModules.groupIntoModule(this, null, moduleName)
-    @JvmOverloads fun groupIntoModule(targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox)
+    fun groupIntoModule(targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox)
 
     // ---------------------------------------------------------------- saving
-    @JvmOverloads fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0, visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
+    fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0, visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
         val tag = CompoundTag()
         tag.putDouble("panX", panX)
         tag.putDouble("panY", panY)
@@ -468,7 +468,7 @@ class CoreModelGraph {
             for (i in 0 until list.size) { read(list.getCompound(i)) }
         }
 
-        @JvmStatic fun deserializeNBT(tag: CompoundTag): CoreModelGraph {
+        fun deserializeNBT(tag: CompoundTag): CoreModelGraph {
             val graph = CoreModelGraph()
             readList(tag, "nodes") { graph.addNode(CoreModelNode.deserializeNBT(it)) }
             readList(tag, "connections") { graph.edgeList.add(ConnectionEdge.deserializeNBT(it)) }
@@ -490,18 +490,18 @@ class CoreModelGraph {
 }
 
 /** A box on the board around machines: a plain group or a compound machine. */
-class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color: Int, @JvmField var posX: Double, @JvmField var posY: Double, width: Double, height: Double) {
-    @JvmField var color = if (color != 0) color else COLOR_BLUE
+class CoreModelBox(val id: String, var title: String, color: Int, var posX: Double, var posY: Double, width: Double, height: Double) {
+    var color = if (color != 0) color else COLOR_BLUE
     var width = max(MIN_WIDTH, width)
         set(value) { field = max(MIN_WIDTH, value) }
     var height = max(MIN_HEIGHT, height)
         set(value) { field = max(MIN_HEIGHT, value) }
-    @JvmField var note = ""
+    var note = ""
     val containedNodeIds: MutableSet<String> = LinkedHashSet()
     /** A normal Box, or a compound one that moves as one piece. */
     enum class BoxKind { NORMAL, COMPOUND }
-    @JvmField var boxKind = BoxKind.NORMAL
-    @JvmField var compoundGroupId = ""
+    var boxKind = BoxKind.NORMAL
+    var compoundGroupId = ""
     /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
     @Transient var legacySharedMachine = Toggle.OFF
 
@@ -588,8 +588,8 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
     fun setPos(posX: Double, posY: Double) { this.posX = posX; this.posY = posY }
 
     /** A sticky note on the board. */
-    class Note(@JvmField val id: String, @JvmField var title: String, @JvmField var content: String, color: Int, @JvmField var posX: Double, @JvmField var posY: Double, width: Double, height: Double) {
-        @JvmField var color = if (color != 0) color else COLOR_AMBER
+    class Note(val id: String, var title: String, var content: String, color: Int, var posX: Double, var posY: Double, width: Double, height: Double) {
+        var color = if (color != 0) color else COLOR_AMBER
         var width = max(MIN_WIDTH, width)
             set(value) { field = max(MIN_WIDTH, value) }
         var height = max(MIN_HEIGHT, height)
@@ -627,8 +627,8 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
             const val MIN_WIDTH = 100.0
             const val MIN_HEIGHT = 60.0
             const val HEADER_HEIGHT = 18.0
-            @JvmStatic fun create(title: String, content: String, color: Int, posX: Double, posY: Double) = Note(UUID.randomUUID().toString(), title, content, color, posX, posY, 160.0, 100.0)
-            @JvmStatic fun deserializeNBT(tag: CompoundTag) = Note(tag.getString("id"), tag.getString("title"), tag.getString("content"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"))
+            fun create(title: String, content: String, color: Int, posX: Double, posY: Double) = Note(UUID.randomUUID().toString(), title, content, color, posX, posY, 160.0, 100.0)
+            fun deserializeNBT(tag: CompoundTag) = Note(tag.getString("id"), tag.getString("title"), tag.getString("content"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"))
         }
     }
 
@@ -673,7 +673,7 @@ class CoreModelBox(@JvmField val id: String, @JvmField var title: String, color:
             b[3] = max(b[3], y + h)
         }
 
-        @JvmStatic fun deserializeNBT(tag: CompoundTag): CoreModelBox {
+        fun deserializeNBT(tag: CompoundTag): CoreModelBox {
             val box = CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"))
             box.note = tag.getString("note")
             if (tag.getBoolean("isCompoundFrame")) {

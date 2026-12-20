@@ -68,11 +68,11 @@ object CompatGregtechAddons {
         enum class Kind { NORMAL, SUBSTATION, LASER }
         var tier = Voltage.LV
         var amperage = 1
-        @JvmField var kind = Kind.NORMAL
+        var kind = Kind.NORMAL
         var direction = Direction.INPUT
         init { modId = "gtceu" }
 
-        @JvmOverloads constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, tier: Voltage?, amperage: Int, kind: Kind = Kind.NORMAL, direction: Direction = Direction.INPUT) : this(id, name, description, itemIcon) {
+        constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, tier: Voltage?, amperage: Int, kind: Kind = Kind.NORMAL, direction: Direction = Direction.INPUT) : this(id, name, description, itemIcon) {
             this.tier = tier ?: Voltage.LV
             this.amperage = maxOf(1, amperage)
             this.kind = kind
@@ -101,7 +101,7 @@ object CompatGregtechAddons {
 
     /** GTCEu input/output hatches and buses, multi-fluid hatches, ME dual hatches and AE2 pattern providers. */
     class Hatch(id: String, name: String?, description: String?, itemIcon: ResourceLocation?) : CoreCatalogAddon(id, name, Category.HATCH_BUS, description, itemIcon) {
-        enum class HatchType(@JvmField val id: String, @JvmField val isFluid: Toggle) {
+        enum class HatchType(val id: String, val isFluid: Toggle) {
             ITEM_INPUT("item_input", Toggle.OFF), ITEM_OUTPUT("item_output", Toggle.OFF), FLUID_INPUT("fluid_input", Toggle.ON), FLUID_OUTPUT("fluid_output", Toggle.ON), DUAL_INPUT("dual_input", Toggle.ON), DUAL_OUTPUT("dual_output", Toggle.ON), ME_PATTERN_PROVIDER("me_pattern_provider", Toggle.ON), GENERIC_HATCH("generic_hatch", Toggle.OFF);
 
             companion object {
