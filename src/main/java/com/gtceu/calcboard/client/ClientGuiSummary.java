@@ -280,7 +280,7 @@ public class ClientGuiSummary {
             return true;
         }
         if (hover instanceof Machine m && button == 1) {
-            screen.canvasHandler.ctx.contextMenu.openForMachines(mouseX, mouseY, m.name(), List.copyOf(highlightIds));
+            screen.canvasHandler.ctx.contextMenu.openForTasks(mouseX, mouseY, m.name(), List.copyOf(highlightIds));
             return true;
         }
         // A row click shows its machines on the board; right-click opens the batch run calculator.

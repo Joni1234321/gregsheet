@@ -282,7 +282,7 @@ final class ClientCheck {
         }, report);
     }
 
-    /** Two shared Centrifuges and a Macerator: Add to Tasks on one Centrifuge, then on the other (one task, total 1), and the Macerator; the Task board, then with a tick and a move to Doing. The tasks are removed afterwards. */
+    /** Two shared Centrifuges and a Macerator: a new task for one Centrifuge, the other added to it (one thing), and a new task for the Macerator; the Task board, the Centrifuge task's page, and the page after its thing is ticked (the task moves to Done). The tasks are removed afterwards. */
     private static String tasks(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode a = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 0.4, 0, 0, "gtceu:stone_dust", "gtceu:quartz_sand_dust");
@@ -296,26 +296,34 @@ final class ClientCheck {
                 board.selectNode(b.id, Toggle.ON);
                 board.actionHandler.shareSelection();
                 board.clearSelection();
-                for (CoreModelNode n : List.of(a, b, mac)) ClientDialogTasks.addToTasks(n.getMachineDisplayName(), List.of(n.id));
+                ClientDialogTasks.addToTasks(null, a.getMachineDisplayName(), List.of(a.id));
+                CoreTasks.Task centrifuge = CoreTasks.tasks.get(CoreTasks.tasks.size() - 1);
+                ClientDialogTasks.addToTasks(centrifuge, b.getMachineDisplayName(), List.of(b.id));
+                ClientDialogTasks.addToTasks(null, mac.getMachineDisplayName(), List.of(mac.id));
+                CoreTasks.tasks.get(CoreTasks.tasks.size() - 1).waitingOn.add(centrifuge.id);
                 board.dialogManager.openTasks();
             }, board -> {
-                for (CoreTasks.Task t : CoreTasks.tasks) { if (t.nodeIds.stream().anyMatch(ids::contains)) report.append("Task: ").append(ClientDialogTasks.title(t)).append(", ").append(t.status).append(", ✓ ").append(t.done).append('/').append(t.total).append(", machines ").append(t.nodeIds.size()).append('\n'); }
-                report.append("Expected: Build 1× Centrifuge (2 machines, shared) and Build 3× Macerator, both TODO 0/n\n");
+                for (CoreTasks.Task t : CoreTasks.tasks) {
+                    if (t.things.stream().noneMatch(th -> th.nodeIds.stream().anyMatch(ids::contains))) continue;
+                    report.append("Task: ").append(t.title).append(", ").append(t.status).append(", ✓ ").append(CoreTasks.ticked(t)).append('/').append(t.things.size());
+                    for (CoreTasks.Thing th : t.things) report.append(", ").append(CoreTasks.count(th)).append("× ").append(th.machine).append(" (").append(th.nodeIds.size()).append(" machines)");
+                    report.append(CoreTasks.waiting(t) ? ", waiting" : "").append('\n');
+                }
+                report.append("Expected: Build Centrifuge (1× Centrifuge, 2 machines, shared) and Build Macerator (3× Macerator, waiting), both TODO 0/1\n");
             }, (board, pictures) -> {
                 pictures.add(picture(out, "tasks"));
-                onGame(() -> {
-                    for (CoreTasks.Task t : CoreTasks.tasks) {
-                        if (!t.nodeIds.contains(mac.id)) continue;
-                        CoreTasks.setDone(t, 1);
-                        CoreTasks.move(t, CoreTasks.Status.DOING);
-                    }
-                });
+                CoreTasks.Task centrifuge = get(() -> CoreTasks.tasks.stream().filter(t -> t.things.stream().anyMatch(th -> th.nodeIds.contains(a.id))).findFirst().orElseThrow());
+                onGame(() -> board.dialogManager.tasksDialog.openTask(centrifuge));
                 Thread.sleep(300);
-                pictures.add(picture(out, "tasks-doing"));
+                pictures.add(picture(out, "task-page"));
+                onGame(() -> CoreTasks.tick(centrifuge, centrifuge.things.get(0)));
+                Thread.sleep(300);
+                pictures.add(picture(out, "task-ticked"));
+                report.append("After the tick: ").append(centrifuge.status).append(" (expected DONE)\n");
             }, report);
         } finally {
             onGame(() -> {
-                CoreTasks.tasks.removeIf(t -> t.nodeIds.stream().anyMatch(ids::contains));
+                CoreTasks.tasks.stream().filter(t -> t.things.stream().anyMatch(th -> th.nodeIds.stream().anyMatch(ids::contains))).toList().forEach(CoreTasks::delete);
                 CoreStorage.getInstance().saveForCurrentContext();
             });
         }

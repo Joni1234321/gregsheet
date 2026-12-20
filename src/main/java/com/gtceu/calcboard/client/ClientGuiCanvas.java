@@ -26,13 +26,15 @@ public final class ClientGuiCanvas {
         private final ClientDialog.Kit kit = new ClientDialog.Kit();
         public ContextMenu(ClientGuiScreen screen) { this.screen = screen; }
 
-        /** A menu row. A null labelKey draws a dividing line. */
-        private record Item(String labelKey, String shortcut, Runnable action, Toggle danger) {
-            int height() { return labelKey == null ? 5 : 18; }
+        /** A menu row. A null label draws a dividing line. */
+        private record Item(String label, String shortcut, Runnable action, Toggle danger) {
+            int height() { return label == null ? 5 : 18; }
         }
 
-        private void add(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, Toggle.OFF)); }
-        private void addDanger(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, Toggle.ON)); }
+        private void add(String labelKey, String shortcut, Runnable action) { items.add(new Item(text(labelKey), shortcut, action, Toggle.OFF)); }
+        /** A row whose text is not a lang key, such as a task's name. */
+        private void addText(String label, Runnable action) { items.add(new Item(label, null, action, Toggle.OFF)); }
+        private void addDanger(String labelKey, String shortcut, Runnable action) { items.add(new Item(text(labelKey), shortcut, action, Toggle.ON)); }
         private void addSeparator() { items.add(new Item(null, null, null, Toggle.OFF)); }
 
         private void show(double screenX, double screenY) {
@@ -89,7 +91,7 @@ public final class ClientGuiCanvas {
                 add("gui.gtcalcboard.menu.rename", null, widget.nameEditor::startEditing);
                 addBaseAnchorToggle(node);
                 addInspect(widget);
-                if (!node.isModule()) add("gui.gtcalcboard.menu.add_to_tasks", null, () -> ClientDialogTasks.addToTasks(node.getMachineDisplayName(), List.of(node.id)));
+                if (!node.isModule()) add("gui.gtcalcboard.menu.add_to_tasks", null, () -> openForTasks(menuX, menuY, node.getMachineDisplayName(), List.of(node.id)));
                 addSeparator();
                 if (screen.getGraph() != null && CoreSolver.loopOf(screen.getGraph(), node) != null) { addSteadyState(node.id); }
                 addDuplicate(node);
@@ -134,10 +136,14 @@ public final class ClientGuiCanvas {
             addSeparator();
         }
 
-        /** An Overview Machines row: those machines on the page. */
-        public void openForMachines(double screenX, double screenY, String machine, List<String> nodeIds) {
+        /** Add to Tasks, for a card or an Overview Machines row: a new task, or one of the six last moved unfinished ones. */
+        public void openForTasks(double screenX, double screenY, String machine, List<String> nodeIds) {
+            CoreTasks.reloadIfOld();
             items.clear();
-            add("gui.gtcalcboard.menu.add_to_tasks", null, () -> ClientDialogTasks.addToTasks(machine, nodeIds));
+            add("gui.gtcalcboard.tasks.new_task", null, () -> ClientDialogTasks.addToTasks(null, machine, nodeIds));
+            var recent = CoreTasks.recent(6);
+            if (!recent.isEmpty()) addSeparator();
+            for (CoreTasks.Task t : recent) addText(t.title, () -> ClientDialogTasks.addToTasks(t, machine, nodeIds));
             show(screenX, screenY);
         }
 
@@ -225,8 +231,8 @@ public final class ClientGuiCanvas {
             if (open == Toggle.OFF || items.isEmpty()) return;
             menuW = 160;
             for (Item it : items) {
-                if (it.labelKey() == null) continue;
-                int itemW = 16 + font.width(Component.translatable(it.labelKey()).getString());
+                if (it.label() == null) continue;
+                int itemW = 16 + font.width(it.label());
                 if (it.shortcut() != null) itemW += 16 + font.width(it.shortcut());
                 menuW = Math.max(menuW, itemW);
             }
@@ -239,14 +245,14 @@ public final class ClientGuiCanvas {
             k.panel(mx, my, menuW, menuH);
             int curY = my + 3;
             for (Item it : items) {
-                if (it.labelKey() == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE); }
+                if (it.label() == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE); }
                 else {
                     boolean hovered = k.hit(mx + 2, curY, menuW - 4, 17, () -> {
                         close();
                         it.action().run();
                     });
                     if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17);
-                    k.text(text(it.labelKey()), mx + 8, curY + 5, it.danger() == Toggle.ON ? Theme.PROBLEM : Theme.TEXT);
+                    k.text(it.label(), mx + 8, curY + 5, it.danger() == Toggle.ON ? Theme.PROBLEM : Theme.TEXT);
                     if (it.shortcut() != null) k.textRight(it.shortcut(), mx + menuW - 8, curY + 5, Theme.FAINT);
                 }
                 curY += it.height();

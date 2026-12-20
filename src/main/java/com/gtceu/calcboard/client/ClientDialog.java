@@ -560,7 +560,7 @@ public class ClientDialog {
     abstract static class Popup implements Modal {
         protected final ClientGuiScreen parent;
         protected final Kit kit = new Kit();
-        private final Menu menu = new Menu();
+        final Menu menu = new Menu();
         protected Toggle visible = Toggle.OFF;
         protected int w, h;
 
@@ -606,9 +606,12 @@ public class ClientDialog {
         protected void hint(Kit k, String s) { k.hint(s, x() + 10, y() + h - 12, w - 20); }
 
         /** Opens a right-click menu at the mouse; the filler adds its rows. */
-        protected void openMenu(Consumer<Menu> filler) {
+        protected void openMenu(Consumer<Menu> filler) { openMenu(kit.mouseX, kit.mouseY, filler); }
+
+        /** The same with its top left corner there, as under a dropdown field. */
+        protected void openMenu(int x, int y, Consumer<Menu> filler) {
             filler.accept(menu.clear());
-            menu.openAt(kit.mouseX, kit.mouseY, 4, parent.width - 4, parent.height - 4);
+            menu.openAt(x, y, 4, parent.width - 4, parent.height - 4);
         }
 
         /** What the Enter key does: the main button. */

@@ -1,73 +1,127 @@
 package com.gtceu.calcboard.core
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.addUnique
-import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.listTag
 import com.gtceu.calcboard.core.CoreUtil.readEnum
+import java.util.Objects
 import java.util.UUID
-import kotlin.math.max
 import net.minecraft.nbt.*
 /** The Task board: build jobs made from the board's machines, in four columns. Saved in the board file under "tasks". */
 object CoreTasks {
     enum class Status { BLOCKED, TODO, DOING, DONE }
-    /** Why a task's machines can no longer be shown. */
+    enum class Priority { LOW, MEDIUM, HIGH }
+    /** Why a thing's machines can no longer be shown. */
     enum class Gone { PAGE, MACHINES }
 
-    /** One card. An empty title reads "Build N× machine". machine is the Overview's machine name (machineDisplayName) on that page; both are empty for a task made by hand. */
-    class Task(@JvmField val id: String, @JvmField var title: String, @JvmField var status: Status, @JvmField val pageId: String, @JvmField val machine: String, @JvmField val nodeIds: MutableList<String>, @JvmField var done: Int, @JvmField var total: Int)
+    /** Machines of one kind on one page, ticked once built. machine is the Overview's machine name (machineDisplayName); the count is not kept but read from that page's Overview. */
+    class Thing(@JvmField val pageId: String, @JvmField val machine: String, @JvmField val nodeIds: MutableList<String>, @JvmField var ticked: Toggle)
+
+    /** One card. waitingOn holds the ids of tasks to finish first; made and statusSince are epoch millis. */
+    class Task(@JvmField val id: String, @JvmField var title: String, @JvmField var status: Status, @JvmField var priority: Priority, @JvmField var notes: String, @JvmField val things: MutableList<Thing>, @JvmField val waitingOn: MutableList<String>, @JvmField val made: Long, @JvmField var statusSince: Long)
 
     /** In column order: a moved task goes to the end. */
     @JvmField val tasks = ArrayList<Task>()
-    /** A task made by hand, in that column. */
-    @JvmStatic fun newTask(status: Status, title: String) = Task(UUID.randomUUID().toString(), title, status, "", "", ArrayList(), 0, 1).also { tasks.add(it) }
+    @JvmStatic fun newTask(status: Status, title: String) = System.currentTimeMillis().let { Task(UUID.randomUUID().toString(), title, status, Priority.MEDIUM, "", ArrayList(), ArrayList(), it, it) }.also { tasks.add(it) }
+    @JvmStatic fun find(id: String) = tasks.firstOrNull { it.id == id }
+    /** Up to n unfinished tasks, last moved or made first. */
+    @JvmStatic fun recent(n: Int) = tasks.filter { it.status != Status.DONE }.sortedByDescending { it.statusSince }.take(n)
 
-    /** Adds machines of one kind on a page to that machine's task there, making it first if there is none. Total is the Overview's count of that machine, a shared group counted once. */
-    @JvmStatic fun addMachines(page: CoreStoragePages.Page, machine: String, nodeIds: Collection<String>): Task {
-        val task = tasks.firstOrNull { it.pageId == page.id && it.machine == machine } ?: Task(UUID.randomUUID().toString(), "", Status.TODO, page.id, machine, ArrayList(), 0, 1).also { tasks.add(it) }
-        for (id in nodeIds) addUnique(task.nodeIds, id)
-        task.total = max(1, CoreSolverSummary.computeSummaryPreservingEfficiencies(page.graph).machineBreakdown[machine] ?: 1)
-        task.done = clamp(task.done, 0, task.total)
-        return task
+    /** Adds machines of one kind on a page to the task: to its thing for that page and machine, or as a new thing. */
+    @JvmStatic fun addMachines(task: Task, pageId: String, machine: String, nodeIds: Collection<String>) {
+        val thing = task.things.firstOrNull { it.pageId == pageId && it.machine == machine } ?: Thing(pageId, machine, ArrayList(), Toggle.OFF).also { task.things.add(it) }
+        for (id in nodeIds) addUnique(thing.nodeIds, id)
     }
 
-    /** Done stays within 0..total; reaching total moves the task to Done. */
-    @JvmStatic fun setDone(task: Task, done: Int) {
-        task.done = clamp(done, 0, task.total)
-        if (task.done == task.total) task.status = Status.DONE
+    @JvmStatic fun ticked(task: Task) = task.things.count { it.ticked == Toggle.ON }
+
+    /** Ticking the last thing moves the task to Done. */
+    @JvmStatic fun tick(task: Task, thing: Thing) {
+        thing.ticked = thing.ticked.other()
+        if (thing.ticked == Toggle.ON && ticked(task) == task.things.size) move(task, Status.DONE)
     }
 
+    /** Into that column, at its end. */
     @JvmStatic fun move(task: Task, status: Status) {
+        if (task.status != status) task.statusSince = System.currentTimeMillis()
         task.status = status
         tasks.remove(task)
         tasks.add(task)
     }
 
-    /** Null while the page and at least one of the task's machines are there. A task made by hand is never gone. */
-    @JvmStatic fun gone(task: Task): Gone? {
-        if (task.pageId.isEmpty()) return null
-        val page = CoreStorage.PageRegistry.resolvePage(task.pageId) ?: return Gone.PAGE
-        return if (task.nodeIds.isNotEmpty() && task.nodeIds.none { page.graph.findNodeById(it) != null }) Gone.MACHINES else null
+    @JvmStatic fun delete(task: Task) {
+        tasks.remove(task)
+        for (t in tasks) t.waitingOn.remove(task.id)
     }
 
-    @JvmStatic fun save() = listTag(tasks) { t ->
-        CompoundTag().apply {
-            putString("id", t.id)
-            putString("title", t.title)
-            putString("status", t.status.name)
-            putString("pageId", t.pageId)
-            putString("machine", t.machine)
-            put("nodeIds", listTag(t.nodeIds) { StringTag.valueOf(it) })
-            putInt("done", t.done)
-            putInt("total", t.total)
+    /** True when the task waits on a task that is not done yet. */
+    @JvmStatic fun waiting(task: Task) = task.waitingOn.any { find(it)?.let { o -> o.status != Status.DONE } ?: false }
+    /** True when task waits on other, directly or through other tasks; other may then not wait on task. */
+    @JvmStatic fun waitsOn(task: Task, other: Task, seen: MutableSet<String>): Boolean = task.waitingOn.any { it == other.id || (seen.add(it) && find(it)?.let { o -> waitsOn(o, other, seen) } == true) }
+    /** Tasks that wait on this one. */
+    @JvmStatic fun unblocks(task: Task) = tasks.filter { task.id in it.waitingOn }
+
+    /** Null while the page and at least one of the thing's machines are there. */
+    @JvmStatic fun gone(thing: Thing): Gone? {
+        val page = CoreStorage.PageRegistry.resolvePage(thing.pageId) ?: return Gone.PAGE
+        return if (thing.nodeIds.none { page.graph.findNodeById(it) != null }) Gone.MACHINES else null
+    }
+
+    /** The Overview's count of the thing's machine on its page (a shared group once), or null when it is gone. */
+    @JvmStatic fun count(thing: Thing): Int? {
+        if (gone(thing) != null) return null
+        val graph = CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph
+        return (graph.cachedSummary ?: graph.computeSummary()).machineBreakdown[thing.machine]
+    }
+
+    /** One of the thing's machines still on its page, for its icon. */
+    @JvmStatic fun firstNode(thing: Thing) = CoreStorage.PageRegistry.resolvePage(thing.pageId)?.graph?.let { g -> thing.nodeIds.firstNotNullOfOrNull { g.findNodeById(it) } }
+
+    /** Tasks that live-pushed code finds in the old shape (no things) are read again from the board file, whose load gives them the new one. */
+    @JvmStatic fun reloadIfOld() {
+        if (tasks.none { Objects.isNull(it.things) }) return
+        val file = CoreStorage.getInstance().defaultSaveFile
+        load(if (file.exists()) NbtIo.readCompressed(file).getList("tasks", Tag.TAG_COMPOUND.toInt()) else ListTag())
+    }
+
+    @JvmStatic fun save(): ListTag {
+        reloadIfOld()
+        return listTag(tasks) { t ->
+            CompoundTag().apply {
+                putString("id", t.id)
+                putString("title", t.title)
+                putString("status", t.status.name)
+                putString("priority", t.priority.name)
+                putString("notes", t.notes)
+                put("things", listTag(t.things) { th ->
+                    CompoundTag().apply {
+                        putString("pageId", th.pageId)
+                        putString("machine", th.machine)
+                        put("nodeIds", strings(th.nodeIds))
+                        putBoolean("ticked", th.ticked == Toggle.ON)
+                    }
+                })
+                put("waitingOn", strings(t.waitingOn))
+                putLong("made", t.made)
+                putLong("statusSince", t.statusSince)
+            }
         }
     }
 
-    /** Boards saved before the Task board have no list, and load none. */
+    fun strings(list: List<String>) = listTag(list) { StringTag.valueOf(it) }
+    fun strings(tag: CompoundTag, key: String) = tag.getList(key, Tag.TAG_STRING.toInt()).let { l -> MutableList(l.size) { l.getString(it) } }
+    fun toggle(tag: CompoundTag, key: String) = if (tag.getBoolean(key)) Toggle.ON else Toggle.OFF
+
+    /** Boards saved before the Task board have no list, and load none. A task saved before things (pageId, machine, done, total) gets one thing, ticked if it was all done, and is titled "Build machine" if it had no title. */
     @JvmStatic fun load(list: ListTag) {
         tasks.clear()
+        val now = System.currentTimeMillis()
         for (i in list.indices) {
             val t = list.getCompound(i)
-            val ids = t.getList("nodeIds", Tag.TAG_STRING.toInt())
-            tasks.add(Task(t.getString("id"), t.getString("title"), readEnum(t, "status", Status::class.java, Status.TODO), t.getString("pageId"), t.getString("machine"), MutableList(ids.size) { ids.getString(it) }, t.getInt("done"), max(1, t.getInt("total"))))
+            val things = t.getList("things", Tag.TAG_COMPOUND.toInt()).mapTo(ArrayList()) { (it as CompoundTag).let { th -> Thing(th.getString("pageId"), th.getString("machine"), strings(th, "nodeIds"), toggle(th, "ticked")) } }
+            val machine = t.getString("machine")
+            if (machine.isNotEmpty()) things.add(Thing(t.getString("pageId"), machine, strings(t, "nodeIds"), if (t.getInt("done") >= t.getInt("total")) Toggle.ON else Toggle.OFF))
+            val made = t.getLong("made").takeIf { it > 0 } ?: now
+            tasks.add(Task(t.getString("id"), t.getString("title").ifEmpty { CoreUtil.text("gui.gtcalcboard.tasks.build", machine) }, readEnum(t, "status", Status::class.java, Status.TODO), readEnum(t, "priority", Priority::class.java, Priority.MEDIUM), t.getString("notes"), things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made))
         }
     }
 }
