@@ -93,7 +93,7 @@ object ClientCheck {
         }, {
             for (n in g.nodes) {
                 if (!n.isModule) continue
-                report.append("Module name: ${n.name} (expected Raw Iron → Purified Iron Ore or similar)\n")
+                report.append("Module name: ${n.name} (expected Raw Iron â†’ Purified Iron Ore or similar)\n")
                 report.append("Slots in: ${n.inputs.map { it.displayName }}, out: ${n.outputs.map { it.displayName }}\n")
                 report.append("Page: ${n.dedicatedSubPage?.name ?: "none"}\n")
             }
@@ -328,11 +328,11 @@ object ClientCheck {
             }, {
                 for (t in CoreTasks.tasks) {
                     if (t.things.none { th -> th.nodeIds.any(ids::contains) }) continue
-                    report.append("Task: ${t.title}, ${t.status}, ✓ ${CoreTasks.ticked(t)}/${t.things.size}")
-                    for (th in t.things) report.append(", ${CoreTasks.count(th)}× ${th.machine} (${th.nodeIds.size} machines)")
+                    report.append("Task: ${t.title}, ${t.status}, âœ“ ${CoreTasks.ticked(t)}/${t.things.size}")
+                    for (th in t.things) report.append(", ${CoreTasks.count(th)}Ã— ${th.machine} (${th.nodeIds.size} machines)")
                     report.append(if (CoreTasks.waiting(t)) ", waiting" else "").append('\n')
                 }
-                report.append("Expected: Build Centrifuge (1× Centrifuge, 2 machines, shared) and Build Macerator (3× Macerator, waiting), both TODO 0/1\n")
+                report.append("Expected: Build Centrifuge (1Ã— Centrifuge, 2 machines, shared) and Build Macerator (3Ã— Macerator, waiting), both TODO 0/1\n")
             }) { board, pictures ->
                 pictures.add(picture(out, "tasks"))
                 val centrifuge = get { CoreTasks.tasks.first { t -> t.things.any { th -> th.nodeIds.contains(a.id) } } }
@@ -455,8 +455,31 @@ object ClientCheck {
                 dialog.changed()
                 report.append("After 2x HV: ${stats(node)}Expected: tier EV (two hatches of one tier add one)\n")
             }
+            onGame {
+                val dialog = board.dialogManager.machineConfigDialog!!
+                val hatches = dialog.hatchRow.options(node)
+                dialog.hatchRow.set(node, hatches.filter { it.isME == Toggle.OFF && it.tier == Voltage.HV })
+                dialog.changed()
+                report.append("Hatch tiers: ${hatches.map { it.tier }.distinct().joinToString(" ")}; after HV: ${node.addons.filterIsInstance<CompatGregtechAddons.Hatch>().joinToString { it.getName() }}\n")
+                report.append("Catalog rows: ${dialog.addonCatalogView.getFilteredCatalog(node).size}, tabs: ${dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "ALL" }}\n")
+            }
             Thread.sleep(300)
             pictures.add(picture(out, "after"))
+            onGame {
+                board.dialogManager.machineConfigDialog!!.close()
+                board.dialogManager.searchDialog!!.show("macerator")
+            }
+            Thread.sleep(800)
+            onGame {
+                val search = board.dialogManager.searchDialog!!
+                search.pick(search.rows[0])
+                search.hide()
+                val single = board.graph.nodes.last()
+                board.dialogManager.openMachineConfigDialog(single)
+                report.append("Single: ${single.name}, multiblock ${single.isMultiblock}, tiers with a machine: ${CoreModelTypes.Voltage.entries.filter { single.getWorkstationForTierFromList(it) != null }.joinToString(" ")}\n")
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "single"))
             onGame { board.dialogManager.machineConfigDialog!!.close() }
         }
     }

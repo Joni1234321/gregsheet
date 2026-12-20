@@ -38,7 +38,7 @@ class CompatGregtechGui : CompatGui.Handler {
             CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock -> turbineHeader(dialog, k, node, x, y, w)
             CompatGregtechCombustion.isCombustionEngine(node) -> combustionHeader(dialog, k, node, x, y, w)
             node.isLiquidBoilerRecipe || CoreMods.getAdapterForNode(node).isBoilerRecipe(node) -> boilerHeader(dialog, k, node, x, y, w)
-            !node.isMultiblock -> steamModeHeader(k, node, x, y)
+            !node.isMultiblock -> singleHeader(dialog, k, node, x, y, w)
             node.isFusion || CompatGregtechHardware.Fusion.isFusion(node) -> fusionHeader(dialog, k, node, x, y, w)
             HellForge.isHellForge(node) -> hellForgeHeader(dialog, k, node, x, y, w)
             isCoilMultiblock(node) -> coilHeader(dialog, k, node, x, y, w)
@@ -68,7 +68,7 @@ class CompatGregtechGui : CompatGui.Handler {
     fun supportsParallelHatch(node: CoreModelNode) = CoreCatalogMultiblocks.supportsParallelHatch(node.machineIcon, node.availableWorkstations)
 
     /** One chip per controller. lock tells why a controller is too weak for the recipe, or gives null. */
-    fun controllerChips(node: CoreModelNode, lock: (ResourceLocation) -> String?, pick: (ResourceLocation) -> Unit) = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node).ifEmpty { listOfNotNull(node.machineIcon) }.map { id ->
+    fun controllerChips(node: CoreModelNode, lock: (ResourceLocation) -> String?, pick: (ResourceLocation) -> Unit) = CoreModelNodeLogic.Workstations.getMultiblockWorkstations(node).ifEmpty { if (node.isMultiblock) listOfNotNull(node.machineIcon) else listOf() }.map { id ->
         val locked = lock(id)
         val current = toggle(id == node.machineIcon)
         Chip(shortLabel(id), current, toggle(locked != null), { pick(id) }) {
@@ -81,10 +81,14 @@ class CompatGregtechGui : CompatGui.Handler {
     fun chipState(problem: String?, current: Toggle, currentText: String, clickKey: String): Component = if (problem != null) line(Theme.PROBLEM, problem) else if (current == Toggle.ON) line(Theme.POWER, currentText) else line(Theme.MUTED, text(clickKey))
     fun chipTooltip(name: String, description: String, state: Component) = listOf<Component>(line(Theme.TEXT, name)) + Pattern.compile("\n").split(description).map { line(Theme.MUTED, it) } + state
 
-    /** Controller chips, with the parallel hatch button on the right when the machine takes one. */
+    /** The Machine row: Single block when there is one, then each multiblock; with the parallel hatch button on the right when the machine takes one. */
     fun controllerRow(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
-        val hatch = supportsParallelHatch(node)
-        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.controller"), controllerChips(node, { null }) { selectController(d, node, it) }, "", x, y, if (hatch) w - 128 else w, h, 64)
+        val hatch = node.isMultiblock && supportsParallelHatch(node)
+        val single = if (node.singleblockWorkstation == null || CoreModelNodeLogic.Workstations.isMultiblockOnly(node)) listOf() else listOf(Chip(text("gui.gtcalcboard.config.single_block"), toggle(!node.isMultiblock), Toggle.OFF, { if (node.isMultiblock) d.toggleMultiblock(node) }) { listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.single_block")), line(Theme.MUTED, text("gui.gtcalcboard.config.single_block_tip"))) })
+        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.machine"), single + controllerChips(node, { null }) { id ->
+            if (!node.isMultiblock) d.toggleMultiblock(node)
+            selectController(d, node, id)
+        }, "", x, y, if (hatch) w - 128 else w, h, 64)
         if (!hatch) return
         val bx = x + w - 120
         val equipped = node.addons.firstOrNull { it.category === Category.PARALLEL }
@@ -149,7 +153,7 @@ class CompatGregtechGui : CompatGui.Handler {
     fun fusionHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         val startEU = node.properties.get(CompatGregtech.Properties.FUSION_START_EU)
         val minTier = node.minFusionVoltageTier
-        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.controller"), controllerChips(node, { id -> CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id).let { tier -> if (minTier == null || tier == null || tier >= minTier) null else text("gui.gtcalcboard.config.fusion_req_tooltip", minTier.name) } }) { id ->
+        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.machine"), controllerChips(node, { id -> CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id).let { tier -> if (minTier == null || tier == null || tier >= minTier) null else text("gui.gtcalcboard.config.fusion_req_tooltip", minTier.name) } }) { id ->
             node.machineIcon = id
             CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id)?.let { node.targetTier = it }
         }, "", x, y + 3, w, 15, 68)
@@ -309,14 +313,24 @@ class CompatGregtechGui : CompatGui.Handler {
         }
     }
 
-    fun steamModeHeader(k: Kit, node: CoreModelNode, x: Int, y: Int) {
-        if (!node.supportsSteamMode()) {
-            CompatGui.singleblockNote(k, x, y)
+    /** A single block: the Machine row, then its tier, steam ones first. */
+    fun singleHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
+        val steam = if (node.supportsSteamMode()) listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF, { node.steamMode = m }) { listOf(line(Theme.TEXT, m.displayName), line(Theme.MUTED, text("gui.gtcalcboard.config.steam_speed", fmt("%.1fx", 1 / m.durationMultiplier)))) } } else listOf()
+        val tiers = Voltage.entries.filter { it == node.targetTier || node.getWorkstationForTierFromList(it) != null }.map { t -> Chip(t.name, toggle(!node.steamMode.isSteam && node.targetTier == t), Toggle.OFF, { setTier(node, t) }, null).apply { tier = t } }
+        if (steam.isEmpty() && tiers.size <= 1) {
+            controllerRow(d, k, node, x, y + 12, w, 16)
             return
         }
-        k.text(text("gui.gtcalcboard.config.steam_mode_title"), x, y + 4, Theme.TEXT)
-        var bx = x
-        for (mode in listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE, SteamMode.NONE)) bx = CompatGui.option(k, mode.displayName + (if (mode.isSteam) fmt(" (%.1fx)", 1 / mode.durationMultiplier) else ""), bx, y, 90, toggle(node.steamMode == mode)) { node.steamMode = mode }
+        controllerRow(d, k, node, x, y + 3, w, 15)
+        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.tier"), steam + tiers, "", x, y + 21, w, 15, 26)
+    }
+
+    /** An electric single block at this tier, as the Details panel's tier grid does. */
+    fun setTier(node: CoreModelNode, tier: Voltage) {
+        node.steamMode = SteamMode.NONE
+        node.targetTier = tier
+        CoreModelNodeLogic.Workstations.getWorkstationForTier(node, tier)?.let { node.machineIcon = it }
+        CompatGregtechTurbines.syncTurbineMachineIcon(node)
     }
 
     // ---- large turbines ----

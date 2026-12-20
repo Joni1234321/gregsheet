@@ -141,8 +141,6 @@ class CoreStorage {
         return settings.boardGuiScale
     }
 
-    val isAddonCatalogListView get() = settings.addonCatalogListView == Toggle.ON
-    fun setAddonCatalogListView(listView: Toggle) { settings.addonCatalogListView = listView }
     fun setPageRemovalListener(listener: Consumer<CoreStoragePages.Page>?) { pageManager.pageRemovalListener = listener }
 
     // Saving and loading
@@ -319,7 +317,6 @@ class CoreStorage {
         var dockTab = "OVERVIEW"
         var boardGuiScale = CoreModelTypes.GuiScale.AUTO
         var toolbarDisplayMode = CoreModelTypes.ToolbarMode.AUTO
-        var addonCatalogListView = Toggle.OFF
         var showGuideButton = Toggle.ON
         var showTutorialButton = Toggle.ON
         var showTimeUnitButton = Toggle.ON
@@ -346,7 +343,7 @@ class CoreStorage {
         }
 
         /** Every saved setting, in save order, each under its own name. */
-        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::toolbarDisplayMode, ::addonCatalogListView, ::showGuideButton, ::showTutorialButton, ::showTimeUnitButton, ::showFluidUnitButton, ::showMultiblockBomButton, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
+        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::toolbarDisplayMode, ::showGuideButton, ::showTutorialButton, ::showTimeUnitButton, ::showFluidUnitButton, ::showMultiblockBomButton, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 

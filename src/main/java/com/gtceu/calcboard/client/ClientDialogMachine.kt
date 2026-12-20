@@ -48,6 +48,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val boxes = ArrayList<EditBox>()
     @JvmField var selectedCategory: Category? = null
     val energyRow = ClientDialogAddons.EnergyRow(this)
+    val hatchRow = ClientDialogAddons.HatchRow(this)
     val activeAddonsView = ClientDialogAddons.ActiveAddons(this)
     val addonCatalogView = ClientDialogAddons.CatalogView(this)
     val customAddonBuilderView = ClientDialogAddons.CustomAddon(this)
@@ -242,6 +243,11 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             energyRow.draw(k, node, innerX, top, innerW)
             top += 44
         }
+        if (hatchRow.options(node).isNotEmpty()) {
+            k.box(x + 6, top, w - 12, 22, Theme.CARD, Theme.LINE)
+            hatchRow.draw(k, node, innerX, top, innerW)
+            top += 26
+        }
         k.panel(x + 6, top, w - 12, 26)
         activeAddonsView.draw(k, node, innerX, top, innerW)
         top += 30
@@ -282,7 +288,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (k.hover(x, y, w, 34)) deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.result_title")), line(Theme.MUTED, text("gui.gtcalcboard.config.result_recipe", fmt("%.2f s", node.baseDurationTicks / CoreUtil.Numbers.TICKS_PER_SECOND), fmt("%,.0f EU/t", node.baseEUt), node.recipeTier.name)), line(Theme.MUTED, text("gui.gtcalcboard.config.result_overclocks", oc.overclocks)), line(Theme.MUTED, parallelSummary(node)))
     }
 
-    /** Machine name, then from the right: close, font scale, block mode toggle, switch recipe, category preset. */
+    /** Machine name, then from the right: close, font scale, switch recipe, category preset. */
     fun drawTitleBar(k: Kit, f: Frame, node: CoreModelNode) {
         val x = f.x
         val y = f.y
@@ -290,17 +296,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.closeBox(closeX + 1, y + 4, ::close)
         val fontX = closeX - 48
         if (k.button("Aa " + currentFontScale.label(), fontX, y + 4, 44, 14) { currentFontScale = currentFontScale.step(if (button == 1) -1 else 1) }) { deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.font_scale", text(currentFontScale.key()))), line(Theme.MUTED, text("gui.gtcalcboard.config.font_scale.tooltip"))) }
-        var switchX = fontX - 84
-        if (node.hasMultiblockOption()) {
-            val toggleX = fontX - 76
-            switchX = toggleX - 84
-            val isMb = node.isMultiblock
-            val mode = text(if (isMb) "gui.gtcalcboard.config.multiblock_mode" else "gui.gtcalcboard.config.singleblock_mode")
-            if (k.tab(mode, toggleX, y + 3, 72, 16, if (isMb) Toggle.ON else Toggle.OFF) {
-                if (button == 1) parent.dialogManager.openMachineSelectorDialog(node)
-                else toggleMultiblock(node)
-            }) { deferredTooltip = listOf(line(Theme.TEXT, mode), line(Theme.MUTED, text(if (isMb) "gui.gtcalcboard.config.click_to_singleblock" else "gui.gtcalcboard.config.click_to_multiblock")), line(Theme.MUTED, text("gui.gtcalcboard.config.right_click_pick_machine"))) }
-        }
+        val switchX = fontX - 84
         k.button(text("gui.gtcalcboard.switch_recipe.button"), switchX, y + 3, 80, 16) { parent.dialogManager.openRecipeSwitchDialog(node) }
         val presetX = switchX - 70
         val catId = node.recipeCategoryId ?: node.machineIcon
@@ -647,7 +643,6 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             return if (parts.isEmpty()) text("gui.gtcalcboard.addon.subtitle.default") else parts.joinToString(" ")
         }
 
-        fun addonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(node).formatAddonSubtitle(node, addon).ifEmpty { addon.getDescription().ifEmpty { addon.getName() } }).orEmpty()
 
         fun addDebugInfo(tooltip: MutableList<Component>, addon: CoreCatalogAddon) {
             if (!CoreStorage.getInstance().isShowDebugInfo) return
