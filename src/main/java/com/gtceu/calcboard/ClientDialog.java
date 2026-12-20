@@ -196,12 +196,12 @@ public class ClientDialog {
         var rest = new ArrayList<String>();
         for (String id : pageIds) (CoreStoragePages.isArchived(CoreStorage.PageRegistry.resolvePage(id)) ? archived : rest).add(id);
         if (!rest.isEmpty()) {
-            ClientDialogPages.delete(screen, rest, false);
+            ClientDialogPages.delete(screen, rest, Toggle.OFF);
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.archived", rest.size()));
         }
         if (archived.isEmpty()) return;
         String message = archived.size() == 1 ? text("gui.gtcalcboard.page_delete.desc", CoreStorage.PageRegistry.resolvePage(archived.get(0)).name) : text("gui.gtcalcboard.dialog.delete_multiple_pages_desc", archived.size());
-        openConfirm(text("gui.gtcalcboard.page_delete.title"), message, text("gui.gtcalcboard.page_delete.confirm"), () -> ClientDialogPages.delete(screen, archived, true));
+        openConfirm(text("gui.gtcalcboard.page_delete.title"), message, text("gui.gtcalcboard.page_delete.confirm"), () -> ClientDialogPages.delete(screen, archived, Toggle.ON));
     }
 
     public void openJunctionSupplyDialog(CoreModelNode node) { if (node != null) show(junctionSupplyDialog, d -> d.open(node)); }
@@ -451,10 +451,10 @@ public class ClientDialog {
         }
 
         /** A button that is lit while it is the current choice: tabs, chips and toggles. */
-        boolean tab(String label, int x, int y, int w, int h, boolean selected, Runnable action) {
+        boolean tab(String label, int x, int y, int w, int h, Toggle selected, Runnable action) {
             boolean hov = hit(x, y, w, h, action);
-            box(x, y, w, h, selected || hov ? Theme.CARD_LINE : Theme.CARD, selected ? Theme.SELECTED : hov ? Theme.HOVER_LINE : Theme.CARD_LINE);
-            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, selected ? Theme.SELECTED : hov ? Theme.TEXT : Theme.MUTED);
+            box(x, y, w, h, selected == Toggle.ON || hov ? Theme.CARD_LINE : Theme.CARD, selected == Toggle.ON ? Theme.SELECTED : hov ? Theme.HOVER_LINE : Theme.CARD_LINE);
+            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, selected == Toggle.ON ? Theme.SELECTED : hov ? Theme.TEXT : Theme.MUTED);
             return hov;
         }
 
@@ -465,20 +465,20 @@ public class ClientDialog {
             return hov;
         }
 
-        boolean checkbox(String label, int x, int y, int w, int h, boolean checked, Runnable action) {
+        boolean checkbox(String label, int x, int y, int w, int h, Toggle checked, Runnable action) {
             boolean hov = hit(x, y, w, h, action);
             int by = y + (h - 12) / 2;
-            box(x + 4, by, 12, 12, Theme.SLOT, checked ? Theme.POWER : hov ? Theme.HOVER_LINE : Theme.SLOT_LINE);
-            if (checked) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER);
+            box(x + 4, by, 12, 12, Theme.SLOT, checked == Toggle.ON ? Theme.POWER : hov ? Theme.HOVER_LINE : Theme.SLOT_LINE);
+            if (checked == Toggle.ON) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER);
             g.drawString(font, label, x + 22, y + (h - 8) / 2, hov ? Theme.TEXT : Theme.MUTED, false);
             return hov;
         }
 
         /** A list row background: lit when selected, lighter when hovered. */
-        boolean row(int x, int y, int w, int h, boolean selected, Runnable action) {
+        boolean row(int x, int y, int w, int h, Toggle selected, Runnable action) {
             boolean hov = hit(x, y, w, h, action);
-            if (selected || hov) g.fill(x, y, x + w, y + h, selected ? Theme.CARD_LINE : Theme.ROW_HOVER);
-            if (selected) g.fill(x, y, x + 2, y + h, Theme.SELECTED);
+            if (selected == Toggle.ON || hov) g.fill(x, y, x + w, y + h, selected == Toggle.ON ? Theme.CARD_LINE : Theme.ROW_HOVER);
+            if (selected == Toggle.ON) g.fill(x, y, x + 2, y + h, Theme.SELECTED);
             return hov;
         }
 
@@ -674,7 +674,7 @@ public class ClientDialog {
             for (Item it : items) w = Math.max(w, font.width(it.label()) + 16);
             x = Math.max(left, Math.min((int) mouseX, right - w));
             y = Math.min((int) mouseY, bottom - height());
-            open = !items.isEmpty() ? Toggle.ON : Toggle.OFF;
+            open = items.isEmpty() ? Toggle.OFF : Toggle.ON;
         }
 
         private int height() { return items.size() * ROW_H + 4; }

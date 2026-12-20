@@ -92,7 +92,7 @@ public final class ClientGui {
         private static final Pattern STANDARD_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*(mb|b|su)?\\s*(?:/\\s*([a-zA-Z]+))?$");
         private RateParser() {}
 
-        public static OptionalDouble parseRate(String input, boolean isFluid, CoreModelTypes.RateUnit defaultUnit) {
+        public static OptionalDouble parseRate(String input, Toggle isFluid, CoreModelTypes.RateUnit defaultUnit) {
             if (input == null) return OptionalDouble.empty();
             String trimmed = input.trim().toLowerCase(Locale.ROOT);
             if (trimmed.isEmpty()) return OptionalDouble.empty();
@@ -718,9 +718,9 @@ public final class ClientGui {
             return preserveUnitPreferences == Toggle.ON;
         }
 
-        public synchronized void setPreserveUnitPreferences(boolean preserve) {
+        public synchronized void setPreserveUnitPreferences(Toggle preserve) {
             ensureLoaded();
-            preserveUnitPreferences = preserve ? Toggle.ON : Toggle.OFF;
+            preserveUnitPreferences = preserve;
             save();
         }
 
@@ -796,12 +796,12 @@ public final class ClientGui {
         public boolean hasSelectedPorts() { return !selectedPorts.isEmpty(); }
         public boolean isEmpty() { return selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedBoxIds.isEmpty() && selectedPorts.isEmpty(); }
         public int size() { return selectedNodeIds.size() + selectedNoteIds.size() + selectedBoxIds.size() + selectedPorts.size(); }
-        public void select(String id, boolean multi) { addAfterClear(selectedNodeIds, id, multi); }
-        public void selectNote(String id, boolean multi) { addAfterClear(selectedNoteIds, id, multi); }
-        public void selectBox(String id, boolean multi) { addAfterClear(selectedBoxIds, id, multi); }
+        public void select(String id, Toggle multi) { addAfterClear(selectedNodeIds, id, multi); }
+        public void selectNote(String id, Toggle multi) { addAfterClear(selectedNoteIds, id, multi); }
+        public void selectBox(String id, Toggle multi) { addAfterClear(selectedBoxIds, id, multi); }
 
-        private void addAfterClear(Set<String> set, String id, boolean multi) {
-            if (!multi) clear();
+        private void addAfterClear(Set<String> set, String id, Toggle multi) {
+            if (multi == Toggle.OFF) clear();
             if (id != null) set.add(id);
         }
 
@@ -816,8 +816,8 @@ public final class ClientGui {
         public void toggleBox(String id) { flip(selectedBoxIds, id); }
         private static void flip(Set<String> set, String id) { if (id != null && !set.remove(id)) set.add(id); }
 
-        public void selectPort(String nodeId, Side side, int portIndex, boolean multi) {
-            if (!multi) clear();
+        public void selectPort(String nodeId, Side side, int portIndex, Toggle multi) {
+            if (multi == Toggle.OFF) clear();
             if (nodeId != null) {
                 lastSelectedPort = ClientGui.PortRef.of(nodeId, side, portIndex);
                 selectedPorts.add(lastSelectedPort);
@@ -841,7 +841,7 @@ public final class ClientGui {
                 int end = Math.max(lastSelectedPort.portIndex(), targetPortIndex);
                 for (int i = start; i <= end; i++) { selectedPorts.add(ClientGui.PortRef.of(nodeId, side, i)); }
             }
-            else { selectPort(nodeId, side, targetPortIndex, true); }
+            else { selectPort(nodeId, side, targetPortIndex, Toggle.ON); }
         }
 
         public void clearPorts() {

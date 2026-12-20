@@ -435,7 +435,7 @@ public final class CompatGregtechHardware {
             int parallel = 1;
             switch (spec.kind()) {
                 case BLAST_FURNACE, GENERIC -> {
-                    applyBlastFurnaceModifier(node, coilAddon, reqTemp, coilTemp, spec.kind() == CoilMachineKind.BLAST_FURNACE);
+                    applyBlastFurnaceModifier(node, coilAddon, reqTemp, coilTemp, spec.kind() == CoilMachineKind.BLAST_FURNACE ? Toggle.ON : Toggle.OFF);
                     return;
                 }
                 case PYROLYSE_OVEN -> {
@@ -473,7 +473,7 @@ public final class CompatGregtechHardware {
          * GTCEu blast furnace rule: the machine's heat is the coil plus 100K per voltage tier above MV. Every 900K
          * above the recipe takes 5% off EU/t, and on a real blast furnace every 1800K gives one perfect overclock.
          */
-        private static void applyBlastFurnaceModifier(CoreModelNode node, CoreCatalogAddon coilAddon, int reqTemp, int coilTemp, boolean isBlastFurnace) {
+        private static void applyBlastFurnaceModifier(CoreModelNode node, CoreCatalogAddon coilAddon, int reqTemp, int coilTemp, Toggle isBlastFurnace) {
             int targetTierOrdinal = (node.getTargetTier() != null ? node.getTargetTier() : node.getRecipeTier()).ordinal();
             int totalMachineTemp = coilTemp + 100 * Math.max(0, targetTierOrdinal - 2);
             coilAddon.setDurationMultiplier(1.0);
@@ -485,7 +485,7 @@ public final class CompatGregtechHardware {
             }
             int discountAmount = (totalMachineTemp - reqTemp) / 900;
             coilAddon.setEutMultiplier(Math.pow(0.95, discountAmount));
-            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, isBlastFurnace ? (discountAmount / 2) : 0);
+            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, isBlastFurnace == Toggle.ON ? (discountAmount / 2) : 0);
         }
     }
 

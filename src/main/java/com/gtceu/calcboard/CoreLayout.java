@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import java.util.*;
 import java.util.function.Function;
@@ -418,12 +419,12 @@ public final class CoreLayout {
             }
             // Cards line up by their top edge, so the first slots of a chain sit on one straight line.
             var topOf = new HashMap<Integer, Double>();
-            for (int c = 0; c < columns.size(); c++) { stackColumn(items, columns.get(c), topOf, v -> neighbourTop(v, in.get(v), out.get(v), column, column.get(v), true, topOf)); }
+            for (int c = 0; c < columns.size(); c++) { stackColumn(items, columns.get(c), topOf, v -> neighbourTop(v, in.get(v), out.get(v), column, column.get(v), Toggle.ON, topOf)); }
             for (int c = columns.size() - 2; c >= 0; c--) {
                 final int col = c;
                 stackColumn(items, columns.get(c), topOf, v -> {
                     boolean fed = in.get(v).stream().anyMatch(p -> column.containsKey(p) && column.get(p) < col);
-                    return fed ? topOf.get(v) : neighbourTop(v, in.get(v), out.get(v), column, col, false, topOf);
+                    return fed ? topOf.get(v) : neighbourTop(v, in.get(v), out.get(v), column, col, Toggle.OFF, topOf);
                 });
             }
             double minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
@@ -471,13 +472,13 @@ public final class CoreLayout {
         }
 
         /** Where a card would like its top edge: level with the cards it is wired to on one side. Null if none are placed. */
-        private Double neighbourTop(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, boolean earlier, Map<Integer, Double> topOf) {
+        private Double neighbourTop(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, Toggle earlier, Map<Integer, Double> topOf) {
             double sum = 0;
             int count = 0;
             for (var side : List.of(ins, outs)) {
                 for (int u : side) {
                     Integer uc = column.get(u);
-                    if (uc == null || !topOf.containsKey(u) || (earlier ? uc >= col : uc <= col)) continue;
+                    if (uc == null || !topOf.containsKey(u) || (earlier == Toggle.ON ? uc >= col : uc <= col)) continue;
                     sum += topOf.get(u);
                     count++;
                 }

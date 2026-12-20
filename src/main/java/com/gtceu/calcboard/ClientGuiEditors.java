@@ -68,9 +68,9 @@ public class ClientGuiEditors {
         return text.length();
     }
 
-    public void onClick(Font font, double relativeX, boolean shiftDown) {
+    public void onClick(Font font, double relativeX, Toggle shiftDown) {
         cursorPos = charIndexAt(font, relativeX);
-        if (!shiftDown) highlightPos = cursorPos;
+        if (shiftDown == Toggle.OFF) highlightPos = cursorPos;
     }
 
     public void onDrag(Font font, double relativeX) { cursorPos = charIndexAt(font, relativeX); }
@@ -176,7 +176,7 @@ public class ClientGuiEditors {
             return editor.keyPressed(keyCode, scanCode, modifiers);
         }
 
-        public void onClick(Font font, double mouseX, double textStartX, boolean shiftDown) { editor.onClick(font, mouseX - textStartX, shiftDown); }
+        public void onClick(Font font, double mouseX, double textStartX, Toggle shiftDown) { editor.onClick(font, mouseX - textStartX, shiftDown); }
         public void onDrag(Font font, double mouseX, double textStartX) { editor.onDrag(font, mouseX - textStartX); }
     }
 
@@ -286,11 +286,11 @@ public class ClientGuiEditors {
     /** Target batch amount on junctions and goal nodes. Escape cancels. */
     public static class TargetBatch extends Field {
         public TargetBatch(ClientGuiCard widget) { super(widget, new ClientGuiEditors(24, c -> Character.isDigit(c) || c == '.' || c == ' ' || Character.isLetter(c)), Toggle.OFF); }
-        public void startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid())); }
+        public void startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid() ? Toggle.ON : Toggle.OFF)); }
 
         @Override void apply(String text) {
             CoreModelNode node = widget.node;
-            double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid());
+            double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid() ? Toggle.ON : Toggle.OFF);
             if (parsed < 0 || Math.abs(parsed - node.getTargetBatchAmount()) <= EPS) return;
             node.setTargetBatchAmount(parsed);
             if (widget.parent != null) widget.parent.markSummaryDirty();
@@ -304,7 +304,7 @@ public class ClientGuiEditors {
 
         @Override String idleText() {
             double amount = widget.node.getTargetBatchAmount();
-            return amount <= 0 ? "" : ClientGuiFormat.formatBatchAmount(amount, isFluid());
+            return amount <= 0 ? "" : ClientGuiFormat.formatBatchAmount(amount, isFluid() ? Toggle.ON : Toggle.OFF);
         }
     }
 }

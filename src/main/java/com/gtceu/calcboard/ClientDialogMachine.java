@@ -119,7 +119,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                         k.box(cx, y, widths[i], h, hov ? Theme.CARD_LINE : Theme.CARD, c.selected() ? Theme.SELECTED : Theme.PROBLEM);
                         k.textCenter(c.label(), cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM);
                     }
-                    else { k.tab(c.label(), cx, y, widths[i], h, c.selected(), null); }
+                    else { k.tab(c.label(), cx, y, widths[i], h, c.selected() ? Toggle.ON : Toggle.OFF, null); }
                     if (hov && c.tooltip() != null) d.deferredTooltip = c.tooltip().get();
                 }
                 cx += widths[i] + 4;
@@ -293,7 +293,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             switchX = toggleX - 84;
             boolean isMb = node.isMultiblock();
             String mode = text(isMb ? "gui.gtcalcboard.config.multiblock_mode" : "gui.gtcalcboard.config.singleblock_mode");
-            if (k.tab(mode, toggleX, y + 3, 72, 16, isMb, () -> {
+            if (k.tab(mode, toggleX, y + 3, 72, 16, isMb ? Toggle.ON : Toggle.OFF, () -> {
                 if (button == 1) parent.dialogManager.openMachineSelectorDialog(node);
                 else toggleMultiblock();
             })) { deferredTooltip = List.of(line(Theme.TEXT, mode), line(Theme.MUTED, text(isMb ? "gui.gtcalcboard.config.click_to_singleblock" : "gui.gtcalcboard.config.click_to_multiblock")), line(Theme.MUTED, text("gui.gtcalcboard.config.right_click_pick_machine"))); }
@@ -302,7 +302,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         int presetX = switchX - 70;
         ResourceLocation catId = node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
         boolean hasPreset = catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId);
-        if (k.tab(text(hasPreset ? "gui.gtcalcboard.config.preset.active" : "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, hasPreset, () -> { if (catId != null) handlePresetButtonClick(catId); })) { deferredTooltip = presetTooltip(catId, hasPreset); }
+        if (k.tab(text(hasPreset ? "gui.gtcalcboard.config.preset.active" : "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, hasPreset ? Toggle.ON : Toggle.OFF, () -> { if (catId != null) handlePresetButtonClick(catId); })) { deferredTooltip = presetTooltip(catId, hasPreset ? Toggle.ON : Toggle.OFF); }
         int titleW = presetX - x - 14;
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, titleW), x + 8, y + 7, Theme.TEXT);
         if (k.hover(x + 8, y + 4, titleW, 16)) {
@@ -316,9 +316,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
     }
 
-    private static List<Component> presetTooltip(ResourceLocation catId, boolean hasPreset) {
-        String[] keys = hasPreset ? new String[]{"tooltip_update", "tooltip_reapply", "tooltip_clear"} : new String[]{"tooltip_set_desc", "tooltip_click_save"};
-        var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, text(hasPreset ? "gui.gtcalcboard.config.preset.tooltip_active_title" : "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", String.valueOf(catId)))));
+    private static List<Component> presetTooltip(ResourceLocation catId, Toggle hasPreset) {
+        String[] keys = hasPreset == Toggle.ON ? new String[]{"tooltip_update", "tooltip_reapply", "tooltip_clear"} : new String[]{"tooltip_set_desc", "tooltip_click_save"};
+        var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, text(hasPreset == Toggle.ON ? "gui.gtcalcboard.config.preset.tooltip_active_title" : "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", String.valueOf(catId)))));
         for (String key : keys) tt.add(line(Theme.MUTED, text("gui.gtcalcboard.config.preset." + key)));
         return tt;
     }
@@ -589,22 +589,22 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             else if (steam) b.add(new MachineBadge(text("gui.gtcalcboard.steam_badge"), Theme.MUTED));
             else if (tier != null) b.add(new MachineBadge(tier.name, 0, tier));
             if (multi) t.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.multiblock_structure")));
-            tag(b, t, coil, text("gui.gtcalcboard.coil_badge"), text("gui.gtcalcboard.tooltip.requires_heating_coil"));
-            tag(b, t, boost, text("gui.gtcalcboard.throughput_boosting_badge"), text("gui.gtcalcboard.tooltip.supports_throughput_boosting"));
-            tag(b, t, bulk, text("gui.gtcalcboard.bulk_processing_badge"), text("gui.gtcalcboard.tooltip.supports_bulk_processing"));
-            tag(b, t, batch, text("gui.gtcalcboard.batch_mode_badge"), text("gui.gtcalcboard.tooltip.supports_batch_mode"));
-            tag(b, t, helix > 0, text("gui.gtcalcboard.helix_badge", helix), text("gui.gtcalcboard.tooltip.supports_threading_helix", helix));
-            tag(b, t, rotor, text("gui.gtcalcboard.rotor_badge"), text("gui.gtcalcboard.tooltip.supports_turbine_rotor"));
-            tag(b, t, laser, text("gui.gtcalcboard.laser_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_laser_hatch"));
-            tag(b, t, parallelHatch, text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"));
-            tag(b, t, parallel > 1, text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel));
+            tag(b, t, coil ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.coil_badge"), text("gui.gtcalcboard.tooltip.requires_heating_coil"));
+            tag(b, t, boost ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.throughput_boosting_badge"), text("gui.gtcalcboard.tooltip.supports_throughput_boosting"));
+            tag(b, t, bulk ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.bulk_processing_badge"), text("gui.gtcalcboard.tooltip.supports_bulk_processing"));
+            tag(b, t, batch ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.batch_mode_badge"), text("gui.gtcalcboard.tooltip.supports_batch_mode"));
+            tag(b, t, helix > 0 ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.helix_badge", helix), text("gui.gtcalcboard.tooltip.supports_threading_helix", helix));
+            tag(b, t, rotor ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.rotor_badge"), text("gui.gtcalcboard.tooltip.supports_turbine_rotor"));
+            tag(b, t, laser ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.laser_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_laser_hatch"));
+            tag(b, t, parallelHatch ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"));
+            tag(b, t, parallel > 1 ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel));
             t.add(current ? line(Theme.POWER, text("gui.gtcalcboard.tooltip.currently_selected_machine")) : line(Theme.MUTED, text("gui.gtcalcboard.tooltip.apply_machine_preset")));
             return new MachineEntry(ws, stack, name, multi ? Build.MULTIBLOCK : Build.SINGLEBLOCK, steam, tier, current, b, t);
         }
 
         /** A tag after the name, with what it means as a tooltip line. */
-        private static void tag(List<MachineBadge> badges, List<Component> tooltip, boolean applies, String label, String meaning) {
-            if (!applies) return;
+        private static void tag(List<MachineBadge> badges, List<Component> tooltip, Toggle applies, String label, String meaning) {
+            if (applies == Toggle.OFF) return;
             badges.add(new MachineBadge(label, Theme.MUTED));
             tooltip.add(line(Theme.MUTED, meaning));
         }
@@ -639,7 +639,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         /** One machine row; top and bottom are the part inside the list. Returns whether it is hovered. */
         private boolean drawRow(Kit k, MachineEntry e, int listX, int rowY, int listW, int top, int bottom) {
-            boolean hov = k.row(listX + 2, top, listW - 10, bottom - top, e.isCurrent(), () -> select(e));
+            boolean hov = k.row(listX + 2, top, listW - 10, bottom - top, e.isCurrent() ? Toggle.ON : Toggle.OFF, () -> select(e));
             if (ClientTutorial.INSTANCE.isMachineSelectorRowGlowing(e.id())) {
                 int border = ClientTutorial.getGlowBorderColor(Theme.SELECTED);
                 k.box(listX + 2, rowY, listW - 10, ROW_HEIGHT - 2, ClientTutorial.getGlowBgColor(Theme.CARD), border);

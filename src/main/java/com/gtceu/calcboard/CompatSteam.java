@@ -17,7 +17,7 @@ public class CompatSteam implements CoreMods.Adapter {
     @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class); }
     @Override public String getModId() { return "systeams"; }
     @Override public int getPriority() { return 110; }
-    @Override public boolean isLoaded() { return Compat.anyModLoaded(false, "systeams"); }
+    @Override public boolean isLoaded() { return Compat.anyModLoaded(Toggle.OFF, "systeams"); }
 
     @Override public boolean handlesCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
@@ -40,9 +40,9 @@ public class CompatSteam implements CoreMods.Adapter {
     @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) { return List.of(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM); }
     @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) { return CompatThermal.Augments.canInstallThermalAddon(node, addon, this::isAddonCompatible); }
     @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.onThermalAddonInstalled(node, addon); }
-    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) { CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick); }
+    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, Toggle shiftClick) { CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick); }
     @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved); }
-    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) { CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip); }
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isActiveAddon, List<Component> tooltip) { CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip); }
 
     @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
         ResourceLocation catId = CoreUtil.ModCompat.isEmiLoaded() ? Compat.EmiCategory.of(emiRecipeObj) : null;

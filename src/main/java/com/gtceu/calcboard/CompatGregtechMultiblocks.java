@@ -243,7 +243,7 @@ public final class CompatGregtechMultiblocks {
                 CoreCatalogMultiblocks.registerCoilMultiblock(controllerId, null);
             }
             else { finalAbilities.remove("HEATING_COILS"); }
-            var sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility);
+            var sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility ? Toggle.ON : Toggle.OFF);
             var sanitizedVariants = rawVariants;
             if (!supportsCoilAbility) {
                 // Coil-looking blocks of a machine without coil bonuses are plain casings.
@@ -251,7 +251,7 @@ public final class CompatGregtechMultiblocks {
                 for (StructureDef v : rawVariants) {
                     Set<String> cleanAbilities = new HashSet<>(v.allowedAbilities());
                     cleanAbilities.remove("HEATING_COILS");
-                    sanitizedVariants.add(new StructureDef(v.controllerId(), v.controllerName(), sanitizePartsCoilCategory(v.parts(), false), 0, v.energyHatchSlotCount(), v.inputBusSlotCount(), v.outputBusSlotCount(), v.inputHatchSlotCount(), v.outputHatchSlotCount(), v.maintenanceSlotCount(), Collections.unmodifiableSet(cleanAbilities), v.candidateBlocks()));
+                    sanitizedVariants.add(new StructureDef(v.controllerId(), v.controllerName(), sanitizePartsCoilCategory(v.parts(), Toggle.OFF), 0, v.energyHatchSlotCount(), v.inputBusSlotCount(), v.outputBusSlotCount(), v.inputHatchSlotCount(), v.outputHatchSlotCount(), v.maintenanceSlotCount(), Collections.unmodifiableSet(cleanAbilities), v.candidateBlocks()));
                 }
             }
             var allCandidates = new HashSet<ResourceLocation>(patternRes.candidateBlocks());
@@ -261,8 +261,8 @@ public final class CompatGregtechMultiblocks {
             return canonicalDef;
         }
 
-        private static List<StructurePart> sanitizePartsCoilCategory(List<StructurePart> parts, boolean supportsCoilAbility) {
-            if (supportsCoilAbility) return parts;
+        private static List<StructurePart> sanitizePartsCoilCategory(List<StructurePart> parts, Toggle supportsCoilAbility) {
+            if (supportsCoilAbility == Toggle.ON) return parts;
             var sanitized = new ArrayList<StructurePart>(parts.size());
             for (StructurePart part : parts) { sanitized.add(part != null && part.category() == Category.COIL ? new StructurePart(part.itemId(), part.displayName(), part.amount(), Category.CASING) : part); }
             return sanitized;
@@ -347,7 +347,7 @@ public final class CompatGregtechMultiblocks {
                 if (sp.type != null && !sp.type.isBlank()) {
                     String typeUpper = sp.type.toUpperCase(Locale.ROOT);
                     ctx.abilities.add(typeUpper);
-                    if (maxCount > 0) applyHatchLimits(ctx, maxCount, isEnergyHatchAbility(typeUpper), typeUpper.equals("MAINTENANCE"), typeUpper.equals("PARALLEL_HATCH"));
+                    if (maxCount > 0) applyHatchLimits(ctx, maxCount, isEnergyHatchAbility(typeUpper) ? Toggle.ON : Toggle.OFF, typeUpper.equals("MAINTENANCE") ? Toggle.ON : Toggle.OFF, typeUpper.equals("PARALLEL_HATCH") ? Toggle.ON : Toggle.OFF);
                 }
                 Set<String> blockAbilities = new HashSet<>();
                 for (Block b : collectPredicateBlocks(sp)) {
@@ -357,15 +357,15 @@ public final class CompatGregtechMultiblocks {
                     blockAbilities.addAll(partAbilitiesOf(b));
                 }
                 ctx.abilities.addAll(blockAbilities);
-                if (maxCount > 0) { applyHatchLimits(ctx, maxCount, blockAbilities.stream().anyMatch(Patterns::isEnergyHatchAbility), blockAbilities.contains("MAINTENANCE"), blockAbilities.contains("PARALLEL_HATCH")); }
+                if (maxCount > 0) { applyHatchLimits(ctx, maxCount, blockAbilities.stream().anyMatch(Patterns::isEnergyHatchAbility) ? Toggle.ON : Toggle.OFF, blockAbilities.contains("MAINTENANCE") ? Toggle.ON : Toggle.OFF, blockAbilities.contains("PARALLEL_HATCH") ? Toggle.ON : Toggle.OFF); }
             }
         }
 
         /** Keeps the smallest positive hatch limit seen for each hatch kind. */
-        private static void applyHatchLimits(ScanContext ctx, int maxCount, boolean energy, boolean maintenance, boolean parallel) {
-            if (energy) ctx.maxEnergyHatches = tighter(ctx.maxEnergyHatches, maxCount);
-            if (maintenance) ctx.maxMaintenanceHatches = tighter(ctx.maxMaintenanceHatches, maxCount);
-            if (parallel) ctx.maxParallelHatches = tighter(ctx.maxParallelHatches, maxCount);
+        private static void applyHatchLimits(ScanContext ctx, int maxCount, Toggle energy, Toggle maintenance, Toggle parallel) {
+            if (energy == Toggle.ON) ctx.maxEnergyHatches = tighter(ctx.maxEnergyHatches, maxCount);
+            if (maintenance == Toggle.ON) ctx.maxMaintenanceHatches = tighter(ctx.maxMaintenanceHatches, maxCount);
+            if (parallel == Toggle.ON) ctx.maxParallelHatches = tighter(ctx.maxParallelHatches, maxCount);
         }
 
         private static int tighter(int current, int maxCount) { return current == 0 ? maxCount : Math.min(current, maxCount); }
@@ -450,7 +450,7 @@ public final class CompatGregtechMultiblocks {
             return containsAny(path, "casing", "pipe", "glass", "wall", "grate", "frame", "coil", "magnet") ? Category.CASING : null;
         }
 
-        public static List<StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
+        public static List<StructurePart> resolveStructureParts(CoreModelNode node, Toggle dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
             if (node == null) return Collections.emptyList();
             return CompatGregtechParts.resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, hatchTierMode);
         }

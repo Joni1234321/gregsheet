@@ -190,7 +190,7 @@ public class ClientGuiActions {
             return;
         }
         screen.clearSelection();
-        result.leftBehind().forEach(id -> screen.selectNode(id, true));
+        result.leftBehind().forEach(id -> screen.selectNode(id, Toggle.ON));
         notice("message.gtcalcboard.ore_swapped_partly", oreName, result.changedMachines(), result.leftBehind().size());
     }
 
@@ -212,7 +212,7 @@ public class ClientGuiActions {
             return;
         }
         screen.clearSelection();
-        result.cutOutside().forEach(id -> screen.selectNode(id, true));
+        result.cutOutside().forEach(id -> screen.selectNode(id, Toggle.ON));
         notice("message.gtcalcboard.module_ore_wires_cut", oreName, result.changedMachines(), result.cutOutside().size());
     }
 
@@ -227,7 +227,7 @@ public class ClientGuiActions {
         var selectedNodes = getSelectedNodesList();
         var selectedNotes = getSelectedNotesList();
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_frame_name").getString();
-        addGroupBox(selectedNodes.isEmpty() && selectedNotes.isEmpty() ? boxAtScreenCenter(defaultTitle, CoreModelBox.COLOR_BLUE) : CoreModelBox.createFromElements(defaultTitle, selectedNodes, selectedNotes, CoreModelBox.COLOR_BLUE), true);
+        addGroupBox(selectedNodes.isEmpty() && selectedNotes.isEmpty() ? boxAtScreenCenter(defaultTitle, CoreModelBox.COLOR_BLUE) : CoreModelBox.createFromElements(defaultTitle, selectedNodes, selectedNotes, CoreModelBox.COLOR_BLUE), Toggle.ON);
     }
 
     public void createBoxAt(double canvasX, double canvasY) {
@@ -236,10 +236,10 @@ public class ClientGuiActions {
             return;
         }
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_frame_name").getString();
-        addGroupBox(new CoreModelBox(UUID.randomUUID().toString(), defaultTitle, CoreModelBox.COLOR_BLUE, canvasX - 100, canvasY - 60, 200, 120), false);
+        addGroupBox(new CoreModelBox(UUID.randomUUID().toString(), defaultTitle, CoreModelBox.COLOR_BLUE, canvasX - 100, canvasY - 60, 200, 120), Toggle.OFF);
     }
 
-    private void addGroupBox(CoreModelBox box, boolean showNotice) {
+    private void addGroupBox(CoreModelBox box, Toggle showNotice) {
         screen.getGraph().addBox(box);
         screen.recordCommand(new CoreHistory.AddBoxes(box, "Create Group Frame"));
         screen.clearSelection();
@@ -247,7 +247,7 @@ public class ClientGuiActions {
         screen.markSummaryDirty();
         screen.dialogManager.openBoxEditDialog(box);
         ClientTutorial.INSTANCE.onBoxCreated();
-        if (showNotice) notice("message.gtcalcboard.frame_created");
+        if (showNotice == Toggle.ON) notice("message.gtcalcboard.frame_created");
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
     }
 
@@ -374,17 +374,17 @@ public class ClientGuiActions {
         }
     }
 
-    public void undo() { undoOrRedo(true); }
-    public void redo() { undoOrRedo(false); }
+    public void undo() { undoOrRedo(Toggle.ON); }
+    public void redo() { undoOrRedo(Toggle.OFF); }
 
-    private void undoOrRedo(boolean undo) {
+    private void undoOrRedo(Toggle undo) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
         if (page == null) return;
-        CoreHistory.Command cmd = undo ? page.historyManager.undo(screen.getGraph()) : page.historyManager.redo(screen.getGraph());
+        CoreHistory.Command cmd = undo == Toggle.ON ? page.historyManager.undo(screen.getGraph()) : page.historyManager.redo(screen.getGraph());
         if (cmd == null) return;
         screen.rebuildWidgets();
         screen.markSummaryDirty();
-        if (undo) {
+        if (undo == Toggle.ON) {
             ClientTutorial.INSTANCE.onUndo();
             notice("message.gtcalcboard.undo", cmd.getDescription());
         } else {

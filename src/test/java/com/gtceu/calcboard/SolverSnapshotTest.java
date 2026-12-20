@@ -207,7 +207,7 @@ public class SolverSnapshotTest {
         }
         for (CoreModelNode m : machines) {
             for (int out = 0; out < m.outputs.size(); out++) {
-                if (r.nextInt(6) == 0) m.setOutputPortVoided(out, true);
+                if (r.nextInt(6) == 0) m.setOutputPortVoided(out, Toggle.ON);
                 if (r.nextInt(8) == 0) {
                     CoreModelNode sink = junction(g, r, m.outputs.get(out));
                     sink.setSupplyMode(CoreModelTypes.Supply.VOID_SINK);

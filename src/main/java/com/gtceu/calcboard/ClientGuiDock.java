@@ -56,7 +56,7 @@ public class ClientGuiDock {
         if (this.folded == folded) return;
         if (folded == Toggle.ON) leave(tab);
         this.folded = folded;
-        CoreStorage.getInstance().setSummaryOverlayCollapsed(folded == Toggle.ON);
+        CoreStorage.getInstance().setSummaryOverlayCollapsed(folded);
         if (folded == Toggle.OFF) enter(tab);
     }
 
@@ -69,7 +69,7 @@ public class ClientGuiDock {
         CoreStorage.getInstance().setDockTab(t.name());
         if (folded == Toggle.ON) {
             folded = Toggle.OFF;
-            CoreStorage.getInstance().setSummaryOverlayCollapsed(false);
+            CoreStorage.getInstance().setSummaryOverlayCollapsed(Toggle.OFF);
         }
         if (changed) enter(t);
     }
@@ -161,7 +161,7 @@ public class ClientGuiDock {
         for (int i = 0; i < tabs.size(); i++) {
             Tab t = tabs.get(i);
             int tw = i == tabs.size() - 1 ? w - 4 - x : kit.font.width(label(t)) + extra;
-            if (kit.tab(label(t), x, top + 4, tw, 14, t == tab, () -> clickTab(t))) hoveredTab = t;
+            if (kit.tab(label(t), x, top + 4, tw, 14, t == tab ? Toggle.ON : Toggle.OFF, () -> clickTab(t))) hoveredTab = t;
             x += tw + gap;
         }
     }

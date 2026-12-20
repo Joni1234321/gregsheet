@@ -27,7 +27,7 @@ public class ClientTutorial {
     static {
         // Each event also looks up the tutorial page, which stops the tutorial if that page was deleted.
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener((CoreModelTypes.Events.Graph.WireConnected e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onWireConnected(e.shiftDown == Toggle.ON); });
+        bus.addListener((CoreModelTypes.Events.Graph.WireConnected e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onWireConnected(e.shiftDown); });
         bus.addListener((CoreModelTypes.Events.Graph.WireDisconnected e) -> { if (INSTANCE.isTutorialGraph(e.graph) && INSTANCE.currentScreen != null) INSTANCE.currentScreen.rebuildWidgets(); });
         bus.addListener((CoreModelTypes.Events.Graph.JunctionInserted e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onJunctionInserted(); });
         bus.addListener((CoreModelTypes.Events.Graph.JunctionConfigured e) -> INSTANCE.isTutorialGraph(e.graph));
@@ -100,26 +100,26 @@ public class ClientTutorial {
     }
 
     public void startTutorial(ClientGuiScreen screen) {
-        begin(screen, false, null, Component.translatable("gui.gtcalcboard.tutorial.page_name").getString());
+        begin(screen, Toggle.OFF, null, Component.translatable("gui.gtcalcboard.tutorial.page_name").getString());
         onStepEnter(currentStep);
     }
 
     public void startFastTrack(ClientGuiScreen screen) {
-        begin(screen, true, null, Component.translatable("gui.gtcalcboard.tutorial.fast_track.page_name").getString());
+        begin(screen, Toggle.ON, null, Component.translatable("gui.gtcalcboard.tutorial.fast_track.page_name").getString());
         setupTrackStep(ClientTutorial.Tracks.INSTANCE.fastTrackSteps, 0);
     }
 
     public void startChapter(ClientGuiScreen screen, String chapterId) {
         Chapter chapter = ClientTutorial.Tracks.INSTANCE.chapters.get(chapterId);
-        begin(screen, false, chapterId, chapter != null ? chapter.title().getString() : "Academy Chapter");
+        begin(screen, Toggle.OFF, chapterId, chapter != null ? chapter.title().getString() : "Academy Chapter");
         setupTrackStep(ClientTutorial.Tracks.INSTANCE.getChapterSteps(chapterId), 0);
     }
 
     /** Resets progress and makes a new page for the tutorial, so the user's own pages are never touched. */
-    private void begin(ClientGuiScreen screen, boolean fastTrack, String chapterId, String pageName) {
+    private void begin(ClientGuiScreen screen, Toggle fastTrack, String chapterId, String pageName) {
         currentScreen = screen;
         active = Toggle.ON;
-        fastTrackActive = fastTrack ? Toggle.ON : Toggle.OFF;
+        fastTrackActive = fastTrack;
         fastTrackStepIndex = 0;
         activeChapterId = chapterId;
         activeChapterStepIndex = 0;
@@ -345,7 +345,7 @@ public class ClientTutorial {
         else if (node != null && node.isJunction()) { complete(Step.STEP_3_JUNCTION); }
     }
 
-    public void onWireConnected(boolean shiftDown) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING); }
+    public void onWireConnected(Toggle shiftDown) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING); }
     private void onJunctionInserted() { if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION); }
     public void onBalanceTriggered() { if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING); }
     public void onRateUnitToggled() { completeFastTrack(3); }
@@ -487,9 +487,9 @@ public class ClientTutorial {
         private long activeNudgeTimestamp = 0L;
         private Nudges() {}
 
-        public void setNudgesEnabled(boolean enabled) {
-            nudgesEnabled = enabled ? Toggle.ON : Toggle.OFF;
-            if (!enabled) dismissActiveNudge();
+        public void setNudgesEnabled(Toggle enabled) {
+            nudgesEnabled = enabled;
+            if (enabled == Toggle.OFF) dismissActiveNudge();
         }
 
         private Nudge getActiveNudge() {
@@ -805,7 +805,7 @@ public class ClientTutorial {
             subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
             subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
             CoreModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
-            moduleNode.setModule(true);
+            moduleNode.setModule(Toggle.ON);
             moduleNode.setSubPageId(subPage.id);
             moduleNode.setCardWidth(230);
             subPage.setParentModuleNodeId(moduleNode.id);

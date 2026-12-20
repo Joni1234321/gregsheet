@@ -164,16 +164,16 @@ public final class ClientWebIcons {
 
         public void enqueue(CoreModelNode node) {
             if (node == null || ClientWeb.INSTANCE.running == Toggle.OFF) return;
-            enqueue(ClientWebJson.machineId(node), false);
+            enqueue(ClientWebJson.machineId(node), Toggle.OFF);
             for (CoreModelRecipe.Stack stack : node.inputs) enqueue(stack);
             for (CoreModelRecipe.Stack stack : node.outputs) enqueue(stack);
         }
 
-        private void enqueue(CoreModelRecipe.Stack stack) { if (stack != null && stack.id != null) enqueue(stack.id.toString(), stack.isFluid()); }
+        private void enqueue(CoreModelRecipe.Stack stack) { if (stack != null && stack.id != null) enqueue(stack.id.toString(), stack.isFluid() ? Toggle.ON : Toggle.OFF); }
 
-        private void enqueue(String id, boolean fluid) {
+        private void enqueue(String id, Toggle fluid) {
             if (id.isBlank()) return;
-            Request req = new Request(id, null, fluid);
+            Request req = new Request(id, null, fluid == Toggle.ON);
             String key = req.key();
             if (failedKeys.contains(key) || DiskCache.INSTANCE.isCached(key, req.file())) return;
             if (queuedKeys.add(key)) queue.offer(req);
@@ -280,7 +280,7 @@ public final class ClientWebIcons {
                     CalcBoardMod.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: " + itemId);
                     return null;
                 }
-                return renderOffscreen(mc, "item: " + itemId, true, g -> {
+                return renderOffscreen(mc, "item: " + itemId, Toggle.ON, g -> {
                     ClientRender.Ingredients.renderItemStack(g, stack, 0, 0);
                     return true;
                 });
@@ -294,11 +294,11 @@ public final class ClientWebIcons {
             if (fluidId == null || fluidId.isBlank()) return null;
             ResourceLocation id = id(fluidId);
             if (id == null) return null;
-            return renderOffscreen(mc, "fluid: " + fluidId, false, g -> ClientRender.Ingredients.renderFluid(g, id, 0, 0, 16));
+            return renderOffscreen(mc, "fluid: " + fluidId, Toggle.OFF, g -> ClientRender.Ingredients.renderFluid(g, id, 0, 0, 16));
         }
 
         /** Draws at 2x into the shared 32x32 buffer, then puts every bit of GL state back as it was. */
-        private static NativeImage renderOffscreen(Minecraft mc, String what, boolean itemLighting, Predicate<GuiGraphics> draw) {
+        private static NativeImage renderOffscreen(Minecraft mc, String what, Toggle itemLighting, Predicate<GuiGraphics> draw) {
             int[] viewport = new int[4];
             GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
             int drawTarget = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -336,7 +336,7 @@ public final class ClientWebIcons {
                 RenderSystem.depthMask(true);
                 RenderSystem.enableDepthTest();
                 RenderSystem.depthFunc(GL11.GL_LEQUAL);
-                if (itemLighting) Lighting.setupFor3DItems();
+                if (itemLighting == Toggle.ON) Lighting.setupFor3DItems();
                 graphics = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
                 graphics.pose().scale(2.0f, 2.0f, 1.0f);
                 boolean drawn = draw.test(graphics);
@@ -361,7 +361,7 @@ public final class ClientWebIcons {
                     if (depth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
                     if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
                     else RenderSystem.disableScissor();
-                    if (itemLighting) Lighting.setupForFlatItems();
+                    if (itemLighting == Toggle.ON) Lighting.setupForFlatItems();
                 }
             }
         }

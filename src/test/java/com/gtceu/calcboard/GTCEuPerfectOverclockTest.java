@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -20,8 +21,8 @@ public class GTCEuPerfectOverclockTest {
 
     @BeforeEach
     public void setup() {
-        CoreUtil.ModCompat.setTestOverride("start_core", false);
-        CoreUtil.ModCompat.setTestOverride("start", false);
+        CoreUtil.ModCompat.setTestOverride("start_core", Toggle.OFF);
+        CoreUtil.ModCompat.setTestOverride("start", Toggle.OFF);
         CompatGregtechHardware.CoilModifiers.clearCache();
         CoreCatalogMultiblocks.reinitialize();
         TestMultiblockFixtures.initTestEnvironmentDefaults();

@@ -72,7 +72,7 @@ public final class ClientDialogPages {
             k.input(searchBox, x + 10, y + 26, w - 20, 16);
             int listY = y + 46, listH = h - 64;
             k.list(scroll, results, x + 10, listY, w - 20, listH, ROW_H, (item, i, rx, ry, rw) -> {
-                k.row(rx, ry, rw, ROW_H, i == selectedIndex, () -> pick(item));
+                k.row(rx, ry, rw, ROW_H, i == selectedIndex ? Toggle.ON : Toggle.OFF, () -> pick(item));
                 drawRow(k, item, rx, ry, rw);
             });
             if (results.isEmpty()) k.textCenter(text(keyPrefix + "no_results"), x + w / 2, listY + listH / 2 - 4, Theme.MUTED);
@@ -172,9 +172,9 @@ public final class ClientDialogPages {
     }
 
     /** Moves pages to the Archive, or deletes them for good, and shows the page that is open after it. */
-    static void delete(ClientGuiScreen screen, List<String> pageIds, boolean forGood) {
+    static void delete(ClientGuiScreen screen, List<String> pageIds, Toggle forGood) {
         CoreStoragePages pages = CoreStorage.getInstance().pageManager;
-        if (forGood) pageIds.forEach(pages::removePage);
+        if (forGood == Toggle.ON) pageIds.forEach(pages::removePage);
         else pages.archive(pageIds);
         // These also update the view remembered for when the board reopens.
         CoreStoragePages.Page active = pages.getActivePage();
@@ -223,10 +223,10 @@ public final class ClientDialogPages {
                     parent.rebuildWidgets();
                     changed();
                 });
-                ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier, hov, false);
+                ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier ? Toggle.ON : Toggle.OFF, hov ? Toggle.ON : Toggle.OFF, Toggle.OFF);
                 if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name, String.format(Locale.ROOT, "%,d EU/t", tier.voltage), Theme.TEXT)); }
             }
-            if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches == Toggle.ON, () -> {
+            if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches, () -> {
                 targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other();
                 changed();
             })) { k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip")); }

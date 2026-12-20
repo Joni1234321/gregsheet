@@ -124,9 +124,9 @@ public class ClientSearchFilter {
             CategoryEntry entry = filteredCategories.get(scrollOffset + i);
             int rowY = listY + i * ROW_HEIGHT;
             boolean included = !config.isCategoryExcluded(entry.id());
-            k.row(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 1, false, null);
-            k.checkbox(font.plainSubstrByWidth(entry.displayName(), listW - 70), listX, rowY, listW, ROW_HEIGHT, included, () -> {
-                config.setCategoryExcluded(entry.id(), included);
+            k.row(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 1, Toggle.OFF, null);
+            k.checkbox(font.plainSubstrByWidth(entry.displayName(), listW - 70), listX, rowY, listW, ROW_HEIGHT, included ? Toggle.ON : Toggle.OFF, () -> {
+                config.setCategoryExcluded(entry.id(), included ? Toggle.ON : Toggle.OFF);
                 changed();
             });
             k.textRight(String.valueOf(entry.count()), listX + listW - 8, rowY + 5, Theme.FAINT);
@@ -141,8 +141,8 @@ public class ClientSearchFilter {
         }
         boolean incUnsupp = config.includeUnsupported == Toggle.ON;
         boolean unsuppHover = k.checkbox(Component.translatable("gui.gtcalcboard.filter.include_unsupported").getString(),
-                listX, l.unsuppY(), listW, 14, incUnsupp, () -> {
-                    config.setIncludeUnsupported(!incUnsupp);
+                listX, l.unsuppY(), listW, 14, incUnsupp ? Toggle.ON : Toggle.OFF, () -> {
+                    config.setIncludeUnsupported(incUnsupp ? Toggle.OFF : Toggle.ON);
                     changed();
                 });
         k.button(Component.translatable("gui.gtcalcboard.filter.done").getString(), l.doneX(), l.doneY(), 60, 16, ClientDialog.Kit.Style.PRIMARY, this::close);
@@ -154,7 +154,7 @@ public class ClientSearchFilter {
     private void applyPreset(int i) {
         Config config = Config.getInstance();
         if (i == 2) { config.resetDefaults(); }
-        else if (!searchBox.getValue().trim().isEmpty()) { filteredCategories.forEach(c -> config.setCategoryExcluded(c.id(), i == 1)); }
+        else if (!searchBox.getValue().trim().isEmpty()) { filteredCategories.forEach(c -> config.setCategoryExcluded(c.id(), i == 1 ? Toggle.ON : Toggle.OFF)); }
         else if (i == 0) { config.selectAll(); }
         else { config.deselectAll(allCategories.stream().map(CategoryEntry::id).toList()); }
         changed();
@@ -225,8 +225,8 @@ public class ClientSearchFilter {
             save();
         }
 
-        void setIncludeUnsupported(boolean include) {
-            includeUnsupported = include ? Toggle.ON : Toggle.OFF;
+        void setIncludeUnsupported(Toggle include) {
+            includeUnsupported = include;
             changed();
         }
 
@@ -239,10 +239,10 @@ public class ClientSearchFilter {
             return excludedCategories.stream().anyMatch(exc -> exc.endsWith(suffix));
         }
 
-        void setCategoryExcluded(String categoryId, boolean excluded) {
+        void setCategoryExcluded(String categoryId, Toggle excluded) {
             if (categoryId == null || categoryId.isEmpty()) return;
             String lower = categoryId.toLowerCase(Locale.ROOT);
-            if (excluded) { exclude(lower); }
+            if (excluded == Toggle.ON) { exclude(lower); }
             else {
                 excludedCategories.remove(lower);
                 if (lower.contains(":")) { excludedCategories.remove(lower.substring(lower.indexOf(':') + 1)); }

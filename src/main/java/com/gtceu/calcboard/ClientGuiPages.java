@@ -17,9 +17,9 @@ public final class ClientGuiPages {
     private static void click() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
 
     /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
-    private static void drawTierBadge(GuiGraphics graphics, CoreModelTypes.Voltage tier, int x, int y, int w, boolean hover) {
+    private static void drawTierBadge(GuiGraphics graphics, CoreModelTypes.Voltage tier, int x, int y, int w, Toggle hover) {
         ClientGui.TierLabel.draw(graphics, tier, x, y + 1);
-        if (hover) graphics.renderOutline(x - 1, y, w + 2, 12, ClientGui.Theme.HOVER_LINE);
+        if (hover == Toggle.ON) graphics.renderOutline(x - 1, y, w + 2, 12, ClientGui.Theme.HOVER_LINE);
     }
 
     private static void renderTierTooltip(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int mouseX, int mouseY, ClientGuiScreen screen) {
@@ -28,7 +28,7 @@ public final class ClientGuiPages {
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, List.of(Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_title", tierText), Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_cycle"), Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_settings")), mouseX, mouseY, screen.width, screen.height);
     }
 
-    private static void cycleTier(ClientGuiScreen screen, CoreStoragePages.Page page, boolean forward) {
+    private static void cycleTier(ClientGuiScreen screen, CoreStoragePages.Page page, Toggle forward) {
         page.cycleVoltageTier(forward);
         CoreStorage.getInstance().saveForCurrentContext();
         screen.rebuildWidgets();
@@ -113,7 +113,7 @@ public final class ClientGuiPages {
 
         /** The dock switched to another tab or folded. */
         public void onHidden() {
-            finishRename(true);
+            finishRename(Toggle.ON);
             searchBox.setFocused(false);
             listFocused = Toggle.OFF;
             menu.clear();
@@ -186,19 +186,19 @@ public final class ClientGuiPages {
             return root;
         }
 
-        private void addRows(FolderTreeNode node, boolean searching, Map<String, List<CoreStoragePages.Page>> modules, List<Row> rows) {
+        private void addRows(FolderTreeNode node, Toggle searching, Map<String, List<CoreStoragePages.Page>> modules, List<Row> rows) {
             if (node.depth > 0) {
                 rows.add(new Row(node, null, 0));
-                if (collapsedFolders.contains(node.folderPath) && !searching) return;
+                if (collapsedFolders.contains(node.folderPath) && searching == Toggle.OFF) return;
             }
             for (FolderTreeNode sub : node.subFolders.values()) addRows(sub, searching, modules, rows);
             for (CoreStoragePages.Page page : node.pages) addPageRows(node, page, 0, searching, modules, rows);
         }
 
         /** A page, then the modules inside it unless it is folded. Folding is kept by page id with the folders. */
-        private void addPageRows(FolderTreeNode node, CoreStoragePages.Page page, int sub, boolean searching, Map<String, List<CoreStoragePages.Page>> modules, List<Row> rows) {
+        private void addPageRows(FolderTreeNode node, CoreStoragePages.Page page, int sub, Toggle searching, Map<String, List<CoreStoragePages.Page>> modules, List<Row> rows) {
             rows.add(new Row(node, page, sub));
-            if (collapsedFolders.contains(page.id) && !searching) return;
+            if (collapsedFolders.contains(page.id) && searching == Toggle.OFF) return;
             for (CoreStoragePages.Page m : modules.getOrDefault(page.id, List.of())) addPageRows(node, m, sub + 1, searching, modules, rows);
         }
 
@@ -210,7 +210,7 @@ public final class ClientGuiPages {
             if (treeRows != null && key == treeKey) return treeRows;
             treeModules = modulesByParent();
             List<Row> rows = new ArrayList<>();
-            addRows(buildFolderTree(query, treeModules), !query.isEmpty(), treeModules, rows);
+            addRows(buildFolderTree(query, treeModules), query.isEmpty() ? Toggle.OFF : Toggle.ON, treeModules, rows);
             treeKey = key;
             return treeRows = rows;
         }
@@ -353,10 +353,10 @@ public final class ClientGuiPages {
         }
 
         /** The small arrow before a folder: pointing right when folded, down when open. */
-        private static void drawChevron(GuiGraphics g, int cx, int cy, boolean folded, int color) {
+        private static void drawChevron(GuiGraphics g, int cx, int cy, Toggle folded, int color) {
             for (int i = 0; i < 5; i++) {
                 int d = 2 - Math.abs(i - 2);
-                if (folded) g.fill(cx + 1 + d, cy + i, cx + 2 + d, cy + i + 1, color);
+                if (folded == Toggle.ON) g.fill(cx + 1 + d, cy + i, cx + 2 + d, cy + i + 1, color);
                 else g.fill(cx + i, cy + 1 + d, cx + i + 1, cy + 2 + d, color);
             }
         }
@@ -383,7 +383,7 @@ public final class ClientGuiPages {
                     if (y > sec.bottom()) break;
                     Row row = sec.rows().get(i);
                     boolean drop = dropFolder != null && !dropFolder.isEmpty() && (row.node().folderPath + "/").startsWith(dropFolder + "/");
-                    renderRow(graphics, font, row, y, row.page() != null && row.page() == active, drop, dragging == null && row == under, mouseX, mouseY, partialTicks);
+                    renderRow(graphics, font, row, y, row.page() != null && row.page() == active ? Toggle.ON : Toggle.OFF, drop ? Toggle.ON : Toggle.OFF, dragging == null && row == under ? Toggle.ON : Toggle.OFF, mouseX, mouseY, partialTicks);
                 }
                 if (max > 0) {
                     int view = sec.bottom() - sec.top();
@@ -395,11 +395,11 @@ public final class ClientGuiPages {
             }
         }
 
-        private void renderRow(GuiGraphics graphics, Font font, Row row, int y, boolean active, boolean drop, boolean hover, int mouseX, int mouseY, float partialTicks) {
+        private void renderRow(GuiGraphics graphics, Font font, Row row, int y, Toggle active, Toggle drop, Toggle hover, int mouseX, int mouseY, float partialTicks) {
             TreeItemRef ref = row.ref();
-            if (drop || isSelected(ref)) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.CARD_LINE);
-            else if (active || hover) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.ROW_HOVER);
-            if (active) graphics.fill(x, y, x + 2, y + ROW_H, ClientGui.Theme.SELECTED);
+            if (drop == Toggle.ON || isSelected(ref)) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.CARD_LINE);
+            else if (active == Toggle.ON || hover == Toggle.ON) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.ROW_HOVER);
+            if (active == Toggle.ON) graphics.fill(x, y, x + 2, y + ROW_H, ClientGui.Theme.SELECTED);
             if (listFocused == Toggle.ON && ref.equals(cursor)) graphics.renderOutline(x, y, w, ROW_H, ClientGui.Theme.HOVER_LINE);
             int left = x + 5;
             for (int d = 0; d < row.depth(); d++) { graphics.fill(left + d * INDENT + 2, y, left + d * INDENT + 3, y + ROW_H, ClientGui.Theme.HOVER_LINE); }
@@ -409,14 +409,14 @@ public final class ClientGuiPages {
             int right = x + w - 6;
             if (row.page() == null) {
                 boolean folded = collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty();
-                drawChevron(graphics, cx, y + 4, folded, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
-                int iconColor = hover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT;
+                drawChevron(graphics, cx, y + 4, folded ? Toggle.ON : Toggle.OFF, hover == Toggle.ON ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+                int iconColor = hover == Toggle.ON ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT;
                 if (ref.idOrPath().equals(CoreStoragePages.ARCHIVE)) drawArchiveIcon(graphics, ix, y + 3, iconColor); else drawFolderIcon(graphics, ix, y + 3, iconColor);
             } else if (row.isModule()) {
-                if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
-                drawModuleIcon(graphics, ix + 1, y + 3, active || hover ? ClientGui.Theme.POWER : ClientGui.Theme.FAINT);
+                if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty() ? Toggle.ON : Toggle.OFF, hover == Toggle.ON ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+                drawModuleIcon(graphics, ix + 1, y + 3, active == Toggle.ON || hover == Toggle.ON ? ClientGui.Theme.POWER : ClientGui.Theme.FAINT);
             } else {
-                if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+                if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty() ? Toggle.ON : Toggle.OFF, hover == Toggle.ON ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 ItemStack icon = row.page().getEffectiveRepresentativeIcon();
                 if (icon.isEmpty()) { drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT); }
                 else {
@@ -432,19 +432,19 @@ public final class ClientGuiPages {
                 return;
             }
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
-            if (row.page() != null && !row.isModule() && (row.page().defaultVoltageTier != null || hover)) {
+            if (row.page() != null && !row.isModule() && (row.page().defaultVoltageTier != null || hover == Toggle.ON)) {
                 int badgeX = badgeX(font, row.page());
                 int badgeW = ClientGui.TierLabel.width(row.page().defaultVoltageTier);
-                boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y, badgeW, ROW_H);
-                drawTierBadge(graphics, row.page().defaultVoltageTier, badgeX, y + 1, badgeW, badgeHover);
+                boolean badgeHover = hover == Toggle.ON && hit(mouseX, mouseY, badgeX, y, badgeW, ROW_H);
+                drawTierBadge(graphics, row.page().defaultVoltageTier, badgeX, y + 1, badgeW, badgeHover ? Toggle.ON : Toggle.OFF);
                 if (badgeHover) hoveredBadgePage = row.page();
                 right = badgeX - 4;
             }
             if (row.page() != null && CompatAe2.Patterns.getInstance().isPageBound(row.page().id) && !row.page().name.startsWith("[AE2]")) { nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, ClientGui.Theme.INPUT, false); }
             String full = row.page() == null ? row.node().simpleName : row.page().name;
             String name = font.width(full) <= right - nameX ? full : font.plainSubstrByWidth(full, right - nameX - font.width("..")) + "..";
-            if (hover && !name.equals(full)) tip = Component.literal(full);
-            graphics.drawString(font, name, nameX, y + 3, row.page() == null || active || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+            if (hover == Toggle.ON && !name.equals(full)) tip = Component.literal(full);
+            graphics.drawString(font, name, nameX, y + 3, row.page() == null || active == Toggle.ON || hover == Toggle.ON ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
         }
 
         private void renderDragGhost(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
@@ -550,14 +550,14 @@ public final class ClientGuiPages {
             reveal(ref);
         }
 
-        private void finishRename(boolean keep) {
+        private void finishRename(Toggle keep) {
             if (renaming == null) return;
             String name = renameBox.getValue().trim();
             String id = renaming.idOrPath();
             boolean folder = renaming.isFolder();
             renaming = null;
             renameBox = null;
-            if (!keep || name.isEmpty()) return;
+            if (keep == Toggle.OFF || name.isEmpty()) return;
             if (!folder) {
                 CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(id);
                 CoreModelNode module = page.isModuleSubPage() ? pages().getPage(page.parentPageId).map(p -> p.graph.findNodeById(page.parentModuleNodeId)).orElse(null) : null;
@@ -576,7 +576,7 @@ public final class ClientGuiPages {
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (renameBox != null) {
                 if (renameBox.mouseClicked(mouseX, mouseY, button)) return true;
-                finishRename(true);
+                finishRename(Toggle.ON);
             }
             if (menu.mouseClicked(mouseX, mouseY)) return true;
             searchBox.setFocused(false);
@@ -606,7 +606,7 @@ public final class ClientGuiPages {
                 flip(collapsedFolders, page.id);
                 click();
             } else if (page != null && !row.isModule() && button <= 1 && mouseX >= badgeX(Minecraft.getInstance().font, page) && mouseX <= x + w - 8) {
-                if (button == 0) cycleTier(screen, page, true);
+                if (button == 0) cycleTier(screen, page, Toggle.ON);
                 else screen.dialogManager.openPageSettingsDialog(page);
                 click();
             } else if (button == 1) {
@@ -660,7 +660,7 @@ public final class ClientGuiPages {
 
         public void mouseScrolled(double mouseX, double mouseY, double delta) {
             if (hoveredBadgePage != null) {
-                cycleTier(screen, hoveredBadgePage, delta > 0);
+                cycleTier(screen, hoveredBadgePage, delta > 0 ? Toggle.ON : Toggle.OFF);
                 click();
                 return;
             }
@@ -672,7 +672,7 @@ public final class ClientGuiPages {
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
             if (renameBox != null) {
-                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) finishRename(enter);
+                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) finishRename(enter ? Toggle.ON : Toggle.OFF);
                 else renameBox.keyPressed(keyCode, scanCode, modifiers);
                 return true;
             }
@@ -685,11 +685,11 @@ public final class ClientGuiPages {
                 else searchBox.keyPressed(keyCode, scanCode, modifiers);
                 return true;
             }
-            return listFocused == Toggle.ON && modifiers == 0 && listKey(keyCode, enter);
+            return listFocused == Toggle.ON && modifiers == 0 && listKey(keyCode, enter ? Toggle.ON : Toggle.OFF);
         }
 
         /** Arrows move through the rows and fold folders, Enter opens, F2 renames and Delete deletes. */
-        private boolean listKey(int keyCode, boolean enter) {
+        private boolean listKey(int keyCode, Toggle enter) {
             List<Row> rows = visibleRows();
             int i = rows.stream().map(Row::ref).toList().indexOf(cursor);
             if (i < 0) return false;
@@ -711,7 +711,7 @@ public final class ClientGuiPages {
                     deleteSelected();
                 }
                 default -> {
-                    if (!enter || rows.get(i).page() == pages().getActivePage()) return false;
+                    if (enter == Toggle.OFF || rows.get(i).page() == pages().getActivePage()) return false;
                     if (onFolder) flip(collapsedFolders, folder);
                     else screen.openPage(cursor.idOrPath());
                 }
@@ -877,7 +877,7 @@ public final class ClientGuiPages {
                 ClientGuiDock.field(graphics, renameBox, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, (int) virtualMouseX, mouseY, partialTicks);
                 return;
             }
-            drawTierBadge(graphics, tab.tier(), x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier()), overBadge(font, tab, virtualMouseX, mouseY, tabY));
+            drawTierBadge(graphics, tab.tier(), x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier()), overBadge(font, tab, virtualMouseX, mouseY, tabY) ? Toggle.ON : Toggle.OFF);
             boolean cut = drawName(graphics, font, tab, x + w - (count > 1 ? 15 : 4), tabY + 5, tab.active() || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
             if (cut && hover) tip = tab.name();
             if (count > 1) {
@@ -946,7 +946,7 @@ public final class ClientGuiPages {
             CoreStoragePages.Page page = index < open.size() ? open.get(index) : null;
             if (overBadge(font, tab, virtualMouseX, mouseY, tabY)) {
                 if (page == null || (button != 0 && button != 1)) return false;
-                if (button == 0) { cycleTier(screen, page, true); }
+                if (button == 0) { cycleTier(screen, page, Toggle.ON); }
                 else {
                     performTabSwitch(index);
                     screen.dialogManager.openPageSettingsDialog(page);
@@ -1075,7 +1075,7 @@ public final class ClientGuiPages {
             if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return false;
             CoreStoragePages.Page page = hoveredBadgePage(mouseX, mouseY);
             if (page != null) {
-                cycleTier(screen, page, delta > 0);
+                cycleTier(screen, page, delta > 0 ? Toggle.ON : Toggle.OFF);
                 click();
                 return true;
             }

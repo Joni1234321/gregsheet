@@ -19,7 +19,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     public enum Tab {
         TOTALS, PARTS;
         /** B is Totals; M and Shift+B are Parts. */
-        static Tab forKey(int keyCode, boolean shift) { return keyCode == GLFW.GLFW_KEY_M || shift ? PARTS : TOTALS; }
+        static Tab forKey(int keyCode, Toggle shift) { return keyCode == GLFW.GLFW_KEY_M || shift == Toggle.ON ? PARTS : TOTALS; }
     }
 
     private enum Status { DEFICIT, SURPLUS, BALANCED }
@@ -96,7 +96,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         included = includedPages();
         var shown = pages().stream().filter(p -> included.contains(p.id)).toList();
         if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown); }
-        else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches == Toggle.ON, hatchTierMode)).toList()); }
+        else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches, hatchTierMode)).toList()); }
     }
 
     // ---------------------------------------------------------------- drawing
@@ -110,8 +110,8 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, tr("all_pages.title"));
-        k.tab(tr("all_pages.tab_totals"), x + 8, y + 24, 60, 16, tab == Tab.TOTALS, () -> showTab(Tab.TOTALS));
-        if (CoreUtil.ModCompat.isBoMSupported()) k.tab(tr("all_pages.tab_parts"), x + 72, y + 24, 60, 16, tab == Tab.PARTS, () -> showTab(Tab.PARTS));
+        k.tab(tr("all_pages.tab_totals"), x + 8, y + 24, 60, 16, tab == Tab.TOTALS ? Toggle.ON : Toggle.OFF, () -> showTab(Tab.TOTALS));
+        if (CoreUtil.ModCompat.isBoMSupported()) k.tab(tr("all_pages.tab_parts"), x + 72, y + 24, 60, 16, tab == Tab.PARTS ? Toggle.ON : Toggle.OFF, () -> showTab(Tab.PARTS));
         int top = y + 44, bodyH = h - 60, sideW = Math.min(130, w / 4);
         drawPages(k, x + 8, top, sideW, bodyH);
         int mainX = x + sideW + 14, mainW = w - sideW - 22;
@@ -125,7 +125,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         var pages = pages();
         k.text(k.fit(tr("all_pages.pages", pages.stream().filter(p -> included.contains(p.id)).count(), pages.size()), w), x + 2, y + 2, Theme.MUTED);
         k.list(pageScroll, pages, x, y + 14, w, h - 32, PAGE_ROW_H, (page, i, rx, ry, rw) -> {
-            if (k.checkbox(k.fit(page.name, rw - 26), rx, ry, rw, PAGE_ROW_H, included.contains(page.id), () -> {
+            if (k.checkbox(k.fit(page.name, rw - 26), rx, ry, rw, PAGE_ROW_H, included.contains(page.id) ? Toggle.ON : Toggle.OFF, () -> {
                 Set<String> ids = new HashSet<>(included);
                 if (!ids.remove(page.id)) ids.add(page.id);
                 choose(ids);
@@ -141,7 +141,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         int fx = x;
         for (int i = 0; i < labels.length; i++) {
             int index = i, fw = k.font.width(labels[i]) + 8;
-            k.tab(labels[i], fx, y, fw, 14, filter == i, () -> {
+            k.tab(labels[i], fx, y, fw, 14, filter == i ? Toggle.ON : Toggle.OFF, () -> {
                 filter = index;
                 rowScroll.toTop();
             });
@@ -198,7 +198,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     /** Name, then what is made and used, then the net rate in red, green or blue. */
     private void drawTotalsRow(Kit k, TotalsRow row, int x, int y, int w) {
         CoreModelRecipe.Stack stack = row.stack;
-        boolean hov = k.row(x, y, w, ROW_H, false, () -> contributions.open(stack, totals.getContributionsFor(stack), row.net));
+        boolean hov = k.row(x, y, w, ROW_H, Toggle.OFF, () -> contributions.open(stack, totals.getContributionsFor(stack), row.net));
         ClientRender.Ingredients.render(k.g, stack, x + 4, y + 2);
         int color = switch (row.status) {
             case DEFICIT -> Theme.PROBLEM;
@@ -231,14 +231,14 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         drawPartsButtons(k, x + w, y - 20);
         String dual = tr(dualLowerTierEnergyHatches == Toggle.ON ? "bom.dual_hatch_2x" : "bom.dual_hatch_1x");
         int dualW = k.font.width(dual) + 8, dualX = x + w - dualW;
-        k.tab(dual, dualX, y - 1, dualW, 14, dualLowerTierEnergyHatches == Toggle.ON, () -> {
-            dualLowerTierEnergyHatches = dualLowerTierEnergyHatches == Toggle.OFF ? Toggle.ON : Toggle.OFF;
+        k.tab(dual, dualX, y - 1, dualW, 14, dualLowerTierEnergyHatches, () -> {
+            dualLowerTierEnergyHatches = dualLowerTierEnergyHatches.other();
             dirty = Toggle.ON;
         });
         String mode = "bom.hatch_tier." + hatchTierMode.name().toLowerCase(Locale.ROOT);
         int modeW = k.font.width(tr(mode)) + 8, modeX = dualX - modeW - 2;
         k.rightHit(modeX, y - 1, modeW, 14, () -> setHatchTierMode(hatchTierMode.previous()));
-        if (k.tab(tr(mode), modeX, y - 1, modeW, 14, hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE, () -> setHatchTierMode(hatchTierMode.next()))) { k.tooltip = List.of(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED), line(tr("bom.hatch_tier.desc." + hatchTierMode.name().toLowerCase(Locale.ROOT)), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT)); }
+        if (k.tab(tr(mode), modeX, y - 1, modeW, 14, hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE ? Toggle.ON : Toggle.OFF, () -> setHatchTierMode(hatchTierMode.next()))) { k.tooltip = List.of(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED), line(tr("bom.hatch_tier.desc." + hatchTierMode.name().toLowerCase(Locale.ROOT)), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT)); }
         int total = parts.totalUniqueItemTypes(), done = parts.getPreparedItems(prepared).size();
         String count = tr("bom.total_multiblocks", parts.totalMultiblockCount()) + ", " + (done > 0 ? tr("bom.unique_blocks_remaining", total - done, total) : tr("bom.total_unique_blocks", total));
         k.text(k.fit(count, modeX - x - 8), x + 2, y + 2, Theme.MUTED);
@@ -283,8 +283,8 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     /** Clicking a row ticks the block off as prepared. */
     private void drawPartsRow(Kit k, BOMItemEntry entry, int x, int y, int w, int amountRight, int stacksX, int usedX) {
         boolean done = prepared.contains(entry.itemId());
-        boolean hov = k.row(x, y, w, ROW_H, false, () -> { if (!prepared.remove(entry.itemId())) prepared.add(entry.itemId()); });
-        k.checkbox("", x - 2, y, 16, ROW_H, done, null);
+        boolean hov = k.row(x, y, w, ROW_H, Toggle.OFF, () -> { if (!prepared.remove(entry.itemId())) prepared.add(entry.itemId()); });
+        k.checkbox("", x - 2, y, 16, ROW_H, done ? Toggle.ON : Toggle.OFF, null);
         ItemStack item = entry.resolveItemStack();
         if (!item.isEmpty()) k.g.renderItem(item, x + 17, y + 2);
         String amount = String.format(Locale.ROOT, "%,d", entry.totalAmount());
@@ -360,7 +360,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         if (contributions.visible == Toggle.ON) return contributions.keyPressed(keyCode, scanCode, modifiers);
         boolean tabKey = (keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0;
         if (!tabKey || kit.focused() != null) return super.keyPressed(keyCode, scanCode, modifiers);
-        Tab t = Tab.forKey(keyCode, (modifiers & GLFW.GLFW_MOD_SHIFT) != 0);
+        Tab t = Tab.forKey(keyCode, (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? Toggle.ON : Toggle.OFF);
         if (t == tab) close();
         else if (t == Tab.TOTALS || CoreUtil.ModCompat.isBoMSupported()) showTab(t);
         return true;

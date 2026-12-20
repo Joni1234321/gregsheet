@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +14,7 @@ public class CrossPageJunctionFlowTest {
     private CoreModelNode createJunction(String id, String name) {
         CoreModelNode node = CoreModelNode.create(ResourceLocation.tryParse("gtceu:junction"), name, 20, 0, CoreModelTypes.Voltage.LV);
         node.id = id;
-        node.setJunction(true);
+        node.setJunction(Toggle.ON);
         node.bindJunctionIngredient(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", 1));
         return node;
     }

@@ -64,11 +64,11 @@ public class ClientRenderCard {
         int activeMouseY = isCardHovered ? mouseY : -9999;
         TextCache textCache = widget.textCache;
         textCache.update(widget, graph, node);
-        renderCardBorder(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
+        renderCardBorder(graphics, node, x, y, cardW, height, isOperational ? Toggle.ON : Toggle.OFF, isCardHovered ? Toggle.ON : Toggle.OFF);
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
-        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active == Toggle.ON));
+        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active == Toggle.ON) ? Toggle.ON : Toggle.OFF);
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
-        renderCount(widget, graphics, font, bounds, isCardHovered, activeMouseX, activeMouseY, isOperational);
+        renderCount(widget, graphics, font, bounds, isCardHovered ? Toggle.ON : Toggle.OFF, activeMouseX, activeMouseY, isOperational ? Toggle.ON : Toggle.OFF);
         if (!bounds.circuitIconBounds.isEmpty()) { renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY); }
         renderSlots(widget, graphics, font, node, bounds, textCache, activeMouseX, activeMouseY);
         if (node.portVisibility.getTotalHiddenCount() > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY); }
@@ -120,8 +120,8 @@ public class ClientRenderCard {
     }
 
     /** Flat card with a 1px edge. A top line marks modules, generators, fusion and the Balance target. */
-    private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, boolean isOperational, boolean hovered) {
-        graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : Theme.PROBLEM_FILL);
+    private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, Toggle isOperational, Toggle hovered) {
+        graphics.fill(x, y, x + cardW, y + height, isOperational == Toggle.ON ? Theme.CARD : Theme.PROBLEM_FILL);
         int accent = node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
         int outline;
@@ -133,8 +133,8 @@ public class ClientRenderCard {
             outline = Theme.TEXT;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
         }
-        else if (!isOperational) { outline = Theme.PROBLEM; }
-        else { outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE; }
+        else if (isOperational == Toggle.OFF) { outline = Theme.PROBLEM; }
+        else { outline = hovered == Toggle.ON ? Theme.HOVER_LINE : Theme.CARD_LINE; }
         graphics.renderOutline(x, y, cardW, height, outline);
     }
 
@@ -170,37 +170,37 @@ public class ClientRenderCard {
     }
 
     /** A 12px square button with one symbol. */
-    private static void smallButton(GuiGraphics graphics, Font font, ClientGuiLayout.Bounds.RectBounds b, String symbol, int mx, int my, int color, boolean on) {
+    private static void smallButton(GuiGraphics graphics, Font font, ClientGuiLayout.Bounds.RectBounds b, String symbol, int mx, int my, int color, Toggle on) {
         if (b.isEmpty()) return;
         boolean hover = b.contains(mx, my);
-        graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), on ? Theme.alpha(color, 0x40) : hover ? Theme.ROW_HOVER : Theme.BAR);
-        graphics.renderOutline(b.x(), b.y(), b.width(), b.height(), hover || on ? color : Theme.SLOT_LINE);
-        graphics.drawString(font, symbol, b.x() + (b.width() - font.width(symbol) + 1) / 2, b.y() + 2, hover || on ? color : Theme.MUTED, false);
+        graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), on == Toggle.ON ? Theme.alpha(color, 0x40) : hover ? Theme.ROW_HOVER : Theme.BAR);
+        graphics.renderOutline(b.x(), b.y(), b.width(), b.height(), hover || on == Toggle.ON ? color : Theme.SLOT_LINE);
+        graphics.drawString(font, symbol, b.x() + (b.width() - font.width(symbol) + 1) / 2, b.y() + 2, hover || on == Toggle.ON ? color : Theme.MUTED, false);
     }
 
     /**
      * The buttons, in a tab on top of the card's right corner that opens into the card. They show while the card is hovered;
      * the balance target is marked by its star in the name, and tutorial highlights show their one button.
      */
-    private static void renderHeaderButtons(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my, boolean showAll) {
+    private static void renderHeaderButtons(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my, Toggle showAll) {
         var b = widget.getLayoutBounds();
         ClientTutorial tutorial = ClientTutorial.INSTANCE;
         boolean exporting = ClientRender.ExportScope.isActive();
         boolean targetGlow = !exporting && tutorial.isNodeBaseTargetButtonGlowing(node.id);
         boolean closeGlow = !exporting && tutorial.isNodeCloseButtonGlowing(node.id);
-        if (showAll) {
+        if (showAll == Toggle.ON) {
             var tab = b.buttonTabBounds;
             int left = tab.x(), right = tab.x() + tab.width(), top = tab.y(), bottom = tab.y() + tab.height() + 1;
             graphics.fill(left, top, right, bottom, Theme.CARD);
             graphics.fill(left, top, right, top + 1, Theme.HOVER_LINE);
             graphics.fill(left, top, left + 1, bottom, Theme.HOVER_LINE);
             graphics.fill(right - 1, top, right, bottom, Theme.HOVER_LINE);
-            if (node.isModule()) smallButton(graphics, font, b.expandBtnBounds, "⤢", mx, my, Theme.MODULE, false);
-            else smallButton(graphics, font, b.switchBtnBounds, "⟲", mx, my, Theme.INPUT, false);
-            smallButton(graphics, font, b.flipBtnBounds, "⇄", mx, my, Theme.TEXT, false);
+            if (node.isModule()) smallButton(graphics, font, b.expandBtnBounds, "⤢", mx, my, Theme.MODULE, Toggle.OFF);
+            else smallButton(graphics, font, b.switchBtnBounds, "⟲", mx, my, Theme.INPUT, Toggle.OFF);
+            smallButton(graphics, font, b.flipBtnBounds, "⇄", mx, my, Theme.TEXT, Toggle.OFF);
         }
-        if (showAll || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.anchoring == Anchoring.ANCHOR || targetGlow); }
-        if (showAll || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow); }
+        if (showAll == Toggle.ON || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.anchoring == Anchoring.ANCHOR || targetGlow ? Toggle.ON : Toggle.OFF); }
+        if (showAll == Toggle.ON || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow ? Toggle.ON : Toggle.OFF); }
     }
 
     /** The machine, drawn twice the size of an item. A module shows its main output, or its symbol when it makes nothing. */
@@ -222,7 +222,7 @@ public class ClientRenderCard {
     }
 
     /** The machine count, large, with - and + beside it on hover. Click to type a count, scroll to change it. */
-    private static void renderCount(ClientGuiCard widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds, boolean isCardHovered, int mx, int my, boolean isOperational) {
+    private static void renderCount(ClientGuiCard widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds, Toggle isCardHovered, int mx, int my, Toggle isOperational) {
         ClientGuiEditors.Count countEditor = widget.countEditor;
         var box = bounds.countBoxBounds;
         if (countEditor.editor.isEditing == Toggle.ON) {
@@ -241,11 +241,11 @@ public class ClientRenderCard {
         graphics.pose().pushPose();
         graphics.pose().translate(box.x() + box.width() / 2.0f, box.y() + box.height() / 2.0f, 0);
         graphics.pose().scale(scale, scale, 1.0f);
-        graphics.drawString(font, text, -font.width(text) / 2, -4, isOperational ? Theme.TEXT : Theme.PROBLEM, false);
+        graphics.drawString(font, text, -font.width(text) / 2, -4, isOperational == Toggle.ON ? Theme.TEXT : Theme.PROBLEM, false);
         graphics.pose().popPose();
-        if (isCardHovered) {
-            smallButton(graphics, font, bounds.countMinusBtnBounds, "-", mx, my, Theme.TEXT, false);
-            smallButton(graphics, font, bounds.countPlusBtnBounds, "+", mx, my, Theme.TEXT, false);
+        if (isCardHovered == Toggle.ON) {
+            smallButton(graphics, font, bounds.countMinusBtnBounds, "-", mx, my, Theme.TEXT, Toggle.OFF);
+            smallButton(graphics, font, bounds.countPlusBtnBounds, "+", mx, my, Theme.TEXT, Toggle.OFF);
         }
     }
 
@@ -358,9 +358,9 @@ public class ClientRenderCard {
         graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, Theme.WIRE_ITEM);
     }
 
-    private static void renderSmallDot(GuiGraphics graphics, int dotX, int y, boolean hover) {
+    private static void renderSmallDot(GuiGraphics graphics, int dotX, int y, Toggle hover) {
         graphics.fill(dotX - 1, y + 13, dotX + 5, y + 19, Theme.CANVAS);
-        graphics.fill(dotX, y + 14, dotX + 4, y + 18, hover ? Theme.TEXT : Theme.WIRE_ITEM);
+        graphics.fill(dotX, y + 14, dotX + 4, y + 18, hover == Toggle.ON ? Theme.TEXT : Theme.WIRE_ITEM);
     }
 
     /** Small rate text centred above a junction. */
@@ -396,15 +396,15 @@ public class ClientRenderCard {
             graphics.renderOutline(x + 13, y + 1, 18, 9, Theme.VOIDED);
             graphics.drawString(font, "VOID", x + 15, y + 1, Theme.VOIDED, false);
         }
-        else if (node.isFixedDrain()) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, Theme.OUTPUT); }
-        else if (node.isExternalSupply()) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT); }
+        else if (node.isFixedDrain()) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid ? Toggle.ON : Toggle.OFF), x, y, Theme.OUTPUT); }
+        else if (node.isExternalSupply()) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid ? Toggle.ON : Toggle.OFF), x, y, Theme.INPUT); }
         if (node.anchoring == Anchoring.ANCHOR) {
             graphics.fill(x + 1, y + 21, x + 11, y + 31, Theme.BAR);
             graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED);
             graphics.drawString(font, "⌖", x + 3, y + 22, Theme.SELECTED, false);
         }
-        renderSmallDot(graphics, facing == Facing.FLIPPED ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
-        renderSmallDot(graphics, facing == Facing.FLIPPED ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
+        renderSmallDot(graphics, facing == Facing.FLIPPED ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0 ? Toggle.ON : Toggle.OFF);
+        renderSmallDot(graphics, facing == Facing.FLIPPED ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0 ? Toggle.ON : Toggle.OFF);
         if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); }
         else { graphics.drawString(font, facing == Facing.FLIPPED ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
         // Target amount: the inline editor, or the amount (shrunk when wide).
@@ -421,7 +421,7 @@ public class ClientRenderCard {
             graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, y + 20, Theme.TEXT, false);
             graphics.pose().popPose();
         } else if (node.hasTargetBatch()) {
-            String amountStr = ClientGuiFormat.formatBatchAmount(node.getTargetBatchAmount(), isFluid);
+            String amountStr = ClientGuiFormat.formatBatchAmount(node.getTargetBatchAmount(), isFluid ? Toggle.ON : Toggle.OFF);
             int textW = font.width(amountStr);
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 200);
@@ -532,19 +532,19 @@ public class ClientRenderCard {
             shared = graph != null && graph.isShared(node) ? sharedTagText(graph, node) : null;
             inputs.clear();
             outputs.clear();
-            for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational));
-            for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational));
+            for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
+            for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
             this.dirty = Toggle.OFF;
         }
 
         /** Blue tag: what an unwired input still needs. Dot: green balanced, amber short, cyan looped or throttled. */
-        private PortView inputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
+        private PortView inputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, Toggle isOperational) {
             CoreModelRecipe.Stack in = node.inputs.get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? in.amount : widget.getInputRate(idx);
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
             Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
-            if (!isOperational) return new PortView(null, Theme.PROBLEM);
+            if (isOperational == Toggle.OFF) return new PortView(null, Theme.PROBLEM);
             if (wiring == Wiring.UNWIRED) { return new PortView(amount > 1e-9 ? "-" + ClientGuiFormat.formatRate(amount, in) : null, Theme.INPUT); }
             boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
             int pin = stats.isBalanced() ? Theme.POWER : stats.recirculating() == Toggle.ON ? Theme.WIRE_FLUID : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
@@ -552,13 +552,13 @@ public class ClientRenderCard {
         }
 
         /** Amber tag: what an unwired output makes that nothing uses. Voided outputs are purple and tagged "Voided". */
-        private PortView outputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
+        private PortView outputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, Toggle isOperational) {
             CoreModelRecipe.Stack out = node.outputs.get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? out.amount * out.chance : widget.getOutputRate(idx);
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
             Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
-            if (!isOperational) return new PortView(null, Theme.PROBLEM);
+            if (isOperational == Toggle.OFF) return new PortView(null, Theme.PROBLEM);
             if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(Component.translatable("gui.gtcalcboard.voided_outputs").getString(), Theme.VOIDED); }
             if (wiring == Wiring.UNWIRED) {
                 boolean makesSome = batch || amount > 1e-9;

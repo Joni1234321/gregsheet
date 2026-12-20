@@ -58,8 +58,8 @@ public final class CoreModelRoles {
         }
 
         /** Snapshot of a working card (machine or module); the caller computes the numbers in its own order. */
-        CalcSnapshot workingSnapshot(CoreModelGraph graph, boolean op, double nomCps, double efficiency, double singlePower, double totPower, double durSec, int totPar, CoreModelTypes.Energy et) {
-            double effCps = op ? nomCps * efficiency : 0.0;
+        CalcSnapshot workingSnapshot(CoreModelGraph graph, Toggle op, double nomCps, double efficiency, double singlePower, double totPower, double durSec, int totPar, CoreModelTypes.Energy et) {
+            double effCps = op == Toggle.ON ? nomCps * efficiency : 0.0;
             var warnings = owner.getOperationalWarnings(graph);
             var inRates = new HashMap<Integer, Double>();
             var effInChances = new HashMap<Integer, Double>();
@@ -73,7 +73,7 @@ public final class CoreModelRoles {
                 outRates.put(i, owner.getOutputSlotRate(i, RateBasis.EFFECTIVE));
                 effOutChances.put(i, owner.getEffectiveOutputChance(i));
             }
-            return new CalcSnapshot(owner.id, getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, effCps < nomCps * 0.999 && op, warnings, inRates, outRates, effInChances, effOutChances);
+            return new CalcSnapshot(owner.id, getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op == Toggle.ON, effCps < nomCps * 0.999 && op == Toggle.ON, warnings, inRates, outRates, effInChances, effOutChances);
         }
     }
 
@@ -162,9 +162,9 @@ public final class CoreModelRoles {
         public void setExternalDrainRate(double rate) { externalDrainRate = Math.max(0.0, rate); }
         public boolean isBuffer() { return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_IS_BUFFER) : buffering == Toggle.ON; }
 
-        public void setBuffer(boolean buffer) {
-            buffering = buffer ? Toggle.ON : Toggle.OFF;
-            if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer);
+        public void setBuffer(Toggle buffer) {
+            buffering = buffer;
+            if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer == Toggle.ON);
         }
 
         public double getBufferSize() { return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE) : bufferSize; }
@@ -549,7 +549,7 @@ public final class CoreModelRoles {
             double totPower = op ? getTotalPower() : 0.0;
             double durSec = getEffectiveDurationSeconds();
             int totPar = getTotalParallel();
-            return workingSnapshot(graph, op, nomCps, efficiency, singlePower, totPower, durSec, totPar, getEnergyType());
+            return workingSnapshot(graph, op ? Toggle.ON : Toggle.OFF, nomCps, efficiency, singlePower, totPower, durSec, totPar, getEnergyType());
         }
 
         @Override public Machine copy(Set<CoreModelGraph> visitedGraphs, int depth) {
@@ -641,7 +641,7 @@ public final class CoreModelRoles {
             double cps = getCyclesPerSecond();
             double eff = owner.getEfficiency();
             double totPower = op ? getTotalPower() : 0.0;
-            return workingSnapshot(graph, op, cps, eff, getSingleMachinePower(), totPower, getEffectiveDurationSeconds(), 1, energyType);
+            return workingSnapshot(graph, op ? Toggle.ON : Toggle.OFF, cps, eff, getSingleMachinePower(), totPower, getEffectiveDurationSeconds(), 1, energyType);
         }
 
         @Override public SubPage copy(Set<CoreModelGraph> visitedGraphs, int depth) {

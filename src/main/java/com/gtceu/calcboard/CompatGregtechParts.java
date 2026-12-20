@@ -61,7 +61,7 @@ public final class CompatGregtechParts {
         return def.parts().stream().anyMatch(p -> p != null && (isSteamInputHatchId(p.itemId()) || isSteamBusId(p.itemId())));
     }
 
-    public static List<StructurePart> resolveGTMultiblockParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, HatchTierMode tierMode) {
+    public static List<StructurePart> resolveGTMultiblockParts(CoreModelNode node, Toggle dualLowerTierEnergyHatches, HatchTierMode tierMode) {
         if (node == null) return List.of();
         ResourceLocation machineId = node.getMachineIcon();
         if (machineId == null && !node.getAvailableWorkstations().isEmpty()) { machineId = node.getAvailableWorkstations().get(0); }
@@ -74,17 +74,17 @@ public final class CompatGregtechParts {
             if (!(addon instanceof CompatGregtechAddons.Hatch gh)) continue;
             int cap = gh.slotCapacity;
             switch (gh.hatchType) {
-                case FLUID_OUTPUT -> reduceRequirement(req, IoKind.FLUID_OUT, cap, isDT);
-                case ITEM_OUTPUT -> reduceRequirement(req, IoKind.ITEM_OUT, cap, false);
-                case FLUID_INPUT -> reduceRequirement(req, IoKind.FLUID_IN, cap, false);
-                case ITEM_INPUT -> reduceRequirement(req, IoKind.ITEM_IN, cap, false);
+                case FLUID_OUTPUT -> reduceRequirement(req, IoKind.FLUID_OUT, cap, isDT ? Toggle.ON : Toggle.OFF);
+                case ITEM_OUTPUT -> reduceRequirement(req, IoKind.ITEM_OUT, cap, Toggle.OFF);
+                case FLUID_INPUT -> reduceRequirement(req, IoKind.FLUID_IN, cap, Toggle.OFF);
+                case ITEM_INPUT -> reduceRequirement(req, IoKind.ITEM_IN, cap, Toggle.OFF);
                 case DUAL_OUTPUT -> {
-                    reduceRequirement(req, IoKind.FLUID_OUT, cap, isDT);
-                    reduceRequirement(req, IoKind.ITEM_OUT, cap, false);
+                    reduceRequirement(req, IoKind.FLUID_OUT, cap, isDT ? Toggle.ON : Toggle.OFF);
+                    reduceRequirement(req, IoKind.ITEM_OUT, cap, Toggle.OFF);
                 }
                 case DUAL_INPUT -> {
-                    reduceRequirement(req, IoKind.FLUID_IN, cap, false);
-                    reduceRequirement(req, IoKind.ITEM_IN, cap, false);
+                    reduceRequirement(req, IoKind.FLUID_IN, cap, Toggle.OFF);
+                    reduceRequirement(req, IoKind.ITEM_IN, cap, Toggle.OFF);
                 }
                 case ME_PATTERN_PROVIDER -> {
                     req.put(IoKind.FLUID_IN, 1);
@@ -102,7 +102,7 @@ public final class CompatGregtechParts {
         return CompatGregtechCombustion.isModularCombustionFrame(node) ? appendMCFModuleParts(node, list) : list;
     }
 
-    private static void reduceRequirement(Map<IoKind, Integer> req, IoKind kind, int cap, boolean skip) { if (!skip) req.put(kind, Math.max(1, 1 + Math.max(0, req.get(kind) - cap))); }
+    private static void reduceRequirement(Map<IoKind, Integer> req, IoKind kind, int cap, Toggle skip) { if (skip == Toggle.OFF) req.put(kind, Math.max(1, 1 + Math.max(0, req.get(kind) - cap))); }
 
     private static Voltage determineBusTier(Voltage machineTier, int itemCount, HatchTierMode tierMode) {
         if (tierMode == HatchTierMode.AUTO_MINIMUM) return itemCount <= 4 ? Voltage.LV : itemCount <= 9 ? Voltage.MV : Voltage.HV;
@@ -118,11 +118,11 @@ public final class CompatGregtechParts {
         };
     }
 
-    private static List<StructurePart> resolveMachineParts(CoreModelNode node, StructureDef def, boolean dualLowerTierEnergyHatches, HatchTierMode tierMode) {
+    private static List<StructurePart> resolveMachineParts(CoreModelNode node, StructureDef def, Toggle dualLowerTierEnergyHatches, HatchTierMode tierMode) {
         Voltage tier = or(node.getTargetTier(), Voltage.LV);
         boolean isSteam = isSteamMachine(node, def);
-        if (def == null) return resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches);
-        PartsBuild build = new PartsBuild(node, def, tier, isSteam ? Toggle.ON : Toggle.OFF, dualLowerTierEnergyHatches ? Toggle.ON : Toggle.OFF, tierMode);
+        if (def == null) return resolvePartsWithoutStructure(node, tier, isSteam ? Toggle.ON : Toggle.OFF, dualLowerTierEnergyHatches);
+        PartsBuild build = new PartsBuild(node, def, tier, isSteam ? Toggle.ON : Toggle.OFF, dualLowerTierEnergyHatches, tierMode);
         for (StructurePart part : def.parts()) { if (part != null) build.placeStructurePart(part); }
         appendCounted(build.list, build.customHatches);
         build.addLeftoverHelixesAndParallel();
@@ -133,7 +133,7 @@ public final class CompatGregtechParts {
     }
 
     /** Parts for a machine with no known structure: the controller, its power input and its addons. */
-    private static List<StructurePart> resolvePartsWithoutStructure(CoreModelNode node, Voltage tier, boolean isSteam, boolean dualLowerTierEnergyHatches) {
+    private static List<StructurePart> resolvePartsWithoutStructure(CoreModelNode node, Voltage tier, Toggle isSteam, Toggle dualLowerTierEnergyHatches) {
         var list = new ArrayList<StructurePart>();
         CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
         if (adapter == null) return list;
@@ -144,8 +144,8 @@ public final class CompatGregtechParts {
             String controllerName = CoreCatalogParts.Names.resolve(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.getPath()));
             list.add(new StructurePart(machineId, controllerName, 1, Category.CONTROLLER));
         }
-        if (isSteam) { list.add(steamInputHatch()); }
-        else if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU) { list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches ? 2 : 1)); }
+        if (isSteam == Toggle.ON) { list.add(steamInputHatch()); }
+        else if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU) { list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches == Toggle.ON ? 2 : 1)); }
         for (CoreCatalogAddon addon : node.getAddons()) { if (addon != null && addon.itemIcon != null) list.add(addonPart(addon, 1)); }
         return list;
     }
@@ -284,7 +284,7 @@ public final class CompatGregtechParts {
                 handledEnergyHatch = Toggle.ON;
                 if (!placeSteamOrEquippedEnergy()) {
                     int count = dualLowerTierEnergyHatches == Toggle.ON ? Math.max(2, part.amount() * 2) : part.amount();
-                    list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches == Toggle.ON), count));
+                    list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), count));
                 }
             }
             else if (has(path, "input_bus", "import_bus", "item_import")) { addIoPart(IoKind.ITEM_IN, part); }
@@ -365,7 +365,7 @@ public final class CompatGregtechParts {
 
         /** Adds the hatches and buses the recipe needs that the structure did not list. */
         void addMissingParts(int baseHatchCount) {
-            if (handledEnergyHatch == Toggle.OFF && !placeSteamOrEquippedEnergy() && baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) { list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches == Toggle.ON), dualLowerTierEnergyHatches == Toggle.ON ? 2 : 1)); }
+            if (handledEnergyHatch == Toggle.OFF && !placeSteamOrEquippedEnergy() && baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) { list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches == Toggle.ON ? 2 : 1)); }
             for (IoKind kind : IoKind.values()) { if (!handled.contains(kind) && needed.get(kind) > 0 && !custom.contains(kind)) addIoPart(kind, null); }
             if (handledMaint == Toggle.OFF && isSteam == Toggle.OFF) {
                 if (equippedMaint != null && equippedMaint.itemIcon != null) { list.add(addonPart(equippedMaint, 1)); }
@@ -421,9 +421,9 @@ public final class CompatGregtechParts {
     /** The GTCEu item {@code <tier><suffix>}, e.g. {@code gtceu:hv_input_bus}; no tier means LV. */
     private static ResourceLocation tieredId(Voltage tier, String suffix) { return id("gtceu:" + or(tier, Voltage.LV).name.toLowerCase(Locale.ROOT) + suffix); }
 
-    private static ResourceLocation resolveEnergyHatchId(Voltage tier, boolean dualLowerTier) {
+    private static ResourceLocation resolveEnergyHatchId(Voltage tier, Toggle dualLowerTier) {
         Voltage target = or(tier, Voltage.LV);
-        if (dualLowerTier && target.ordinal() > 0) target = Voltage.getByIndex(target.ordinal() - 1);
+        if (dualLowerTier == Toggle.ON && target.ordinal() > 0) target = Voltage.getByIndex(target.ordinal() - 1);
         return tieredId(target, "_energy_input_hatch");
     }
 

@@ -288,7 +288,7 @@ public final class CompatGregtechMachines {
             Class<?> mCls = CompatGregtechReflection.getMachineClass(def);
             Set<String> abilities = CompatGregtechMultiblocks.Patterns.scanPattern(def).allowedAbilities();
             boolean isMb = CompatGregtechReflection.isMultiblockDefinition(def) || CompatGregtechReflection.isMultiblockClass(mCls) || !abilities.isEmpty();
-            CompatGregtech.Archetype archetype = deductArchetype(id, def, mCls, abilities, isMb);
+            CompatGregtech.Archetype archetype = deductArchetype(id, def, mCls, abilities, isMb ? Toggle.ON : Toggle.OFF);
             Voltage turbineTier = null;
             double baseEnergy = 0.0;
             if (archetype == CompatGregtech.Archetype.TURBINE) {
@@ -302,7 +302,7 @@ public final class CompatGregtechMachines {
             return new MachineCapabilities(id, archetype, isMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def) ? Toggle.ON : Toggle.OFF);
         }
 
-        private static CompatGregtech.Archetype deductArchetype(ResourceLocation id, Object def, Class<?> mCls, Set<String> abilities, boolean isMb) {
+        private static CompatGregtech.Archetype deductArchetype(ResourceLocation id, Object def, Class<?> mCls, Set<String> abilities, Toggle isMb) {
             if (CompatGregtechReflection.isGenerator(def)) {
                 if (CompatGregtechReflection.isLargeTurbineClass(mCls) || CompatGregtechReflection.isITurbineClass(mCls) || (abilities.contains("ROTOR_HOLDER") && CompatGregtechReflection.hasTurbineSignature(def))) { return CompatGregtech.Archetype.TURBINE; }
                 if (CompatGregtechReflection.isCombustionMachineClass(mCls) || CompatGregtechCombustion.isCombustionEngine(id) || CompatGregtechCombustion.isSingleblockCombustionGenerator(id)) { return CompatGregtech.Archetype.COMBUSTION_GENERATOR; }
@@ -310,7 +310,7 @@ public final class CompatGregtechMachines {
             }
             boolean isSteam = CoreCatalogMultiblocks.isSteamMultiblock(id) || abilities.contains("STEAM") || abilities.contains("STEAM_IMPORT_ITEMS") || CompatGregtechReflection.isSteamMachine(def);
             if (isSteam) return CompatGregtech.Archetype.STEAM_MACHINE;
-            if (isMb) {
+            if (isMb == Toggle.ON) {
                 if (CompatGregtechReflection.isCoilWorkableClass(mCls) || abilities.contains("HEATING_COILS") || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC || CoreCatalogMultiblocks.isCoilMultiblock(id)) { return CompatGregtech.Archetype.COIL_HEATED; }
                 String path = id.getPath().toLowerCase(Locale.ROOT);
                 if (abilities.contains("REFLECTOR") || path.endsWith("fusion_reactor") || path.contains("auxiliary_fusion")) { return CompatGregtech.Archetype.FUSION_REACTOR; }
@@ -462,12 +462,12 @@ public final class CompatGregtechMachines {
 
         public static void ensureDefaultMachineTraits(CoreModelNode node, ResourceLocation icon) {
             if (!node.isMultiblock()) return;
-            ensureAddonIfSupported(node, "gtceu:throughput_boosting", CoreCatalogMultiblocks.supportsThroughputBoosting(icon));
-            ensureAddonIfSupported(node, "gtceu:overpressure_autoclave", CoreCatalogMultiblocks.supportsOverpressure(icon));
+            ensureAddonIfSupported(node, "gtceu:throughput_boosting", CoreCatalogMultiblocks.supportsThroughputBoosting(icon) ? Toggle.ON : Toggle.OFF);
+            ensureAddonIfSupported(node, "gtceu:overpressure_autoclave", CoreCatalogMultiblocks.supportsOverpressure(icon) ? Toggle.ON : Toggle.OFF);
         }
 
-        private static void ensureAddonIfSupported(CoreModelNode node, String addonId, boolean isSupported) {
-            if (!isSupported || node.getAddons().stream().anyMatch(a -> addonId.equals(a.id))) return;
+        private static void ensureAddonIfSupported(CoreModelNode node, String addonId, Toggle isSupported) {
+            if (isSupported == Toggle.OFF || node.getAddons().stream().anyMatch(a -> addonId.equals(a.id))) return;
             CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon(addonId);
             if (addon != null) node.addAddon(addon);
         }
@@ -495,19 +495,19 @@ public final class CompatGregtechMachines {
         }
 
         /** Steam and combustion boost fluid input rates, which do not come from the recipe; for all machines or for one. */
-        static double ingredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate, boolean allMachines) {
+        static double ingredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate, Toggle allMachines) {
             if (side == Side.OUTPUT || !stack.isFluid() || stack.id == null) return defaultRate;
             if (isSteamMode(node) && "gtceu:steam".equals(stack.id.toString())) {
                 // GregTech steam machines burn 2 mB of steam per EU.
                 double perMachine = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), node.getSteamMode()) * 20.0 : node.getBaseEUt() * 2.0 * TICKS_PER_SECOND;
-                double steamRate = allMachines ? perMachine * node.getMachineCount() : perMachine;
+                double steamRate = allMachines == Toggle.ON ? perMachine * node.getMachineCount() : perMachine;
                 if (steamRate >= 0.0) return steamRate;
             }
             if (!CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS.contains(stack.id)) return defaultRate;
             double boostRate = CompatGregtechCombustion.getCombustionAuxiliaryRate(node, stack.id);
             if (boostRate <= 0.0) return defaultRate;
             if (!node.role.isOperational(null)) return 0.0;
-            return allMachines ? boostRate * node.getMachineCount() : boostRate;
+            return allMachines == Toggle.ON ? boostRate * node.getMachineCount() : boostRate;
         }
     }
 
@@ -722,7 +722,7 @@ public final class CompatGregtechMachines {
             boolean usesCoils = CoreCatalogMultiblocks.isCoilMultiblock(mId);
             boolean isTurbine = CoreCatalogMultiblocks.isTurbineMachine(mId);
             CoreCatalogCapabilities.CategoryBuilder b = matrix.getOrCreateBuilder(catId);
-            b.addWorkstation(mId, isMb);
+            b.addWorkstation(mId, isMb ? Toggle.ON : Toggle.OFF);
             if (usesCoils) b.canUseCoils = Toggle.ON;
             if (isSteamDefinition(def, mId)) {
                 if (isHighPressureDefinition(def, mId)) {
@@ -745,7 +745,7 @@ public final class CompatGregtechMachines {
             ResourceLocation relatedCatId = isMb ? getRelatedRecipeCategory(catId) : null;
             if (relatedCatId != null && !relatedCatId.equals(catId)) {
                 CoreCatalogCapabilities.CategoryBuilder relB = matrix.getOrCreateBuilder(relatedCatId);
-                relB.addWorkstation(mId, true);
+                relB.addWorkstation(mId, Toggle.ON);
                 if (usesCoils) relB.canUseCoils = Toggle.ON;
             }
         }

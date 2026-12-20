@@ -77,11 +77,11 @@ public class CoreStorage {
     public void setTimeUnit(CoreModelTypes.RateUnit unit) { settings.timeUnit = or(unit, CoreModelTypes.RateUnit.PER_SECOND); }
     public CoreModelTypes.RateUnit cycleTimeUnit() { return settings.timeUnit = settings.timeUnit.next(); }
     public boolean hasSeenWelcomePrompt() { return settings.hasSeenWelcomePrompt == Toggle.ON; }
-    public void setHasSeenWelcomePrompt(boolean seen) { settings.hasSeenWelcomePrompt = seen ? Toggle.ON : Toggle.OFF; }
+    public void setHasSeenWelcomePrompt(Toggle seen) { settings.hasSeenWelcomePrompt = seen; }
     public boolean isPauseGameInSingleplayer() { return settings.pauseGameInSingleplayer == Toggle.ON; }
-    public void setPauseGameInSingleplayer(boolean pause) { settings.pauseGameInSingleplayer = pause ? Toggle.ON : Toggle.OFF; }
+    public void setPauseGameInSingleplayer(Toggle pause) { settings.pauseGameInSingleplayer = pause; }
     public boolean isSummaryOverlayCollapsed() { return settings.summaryOverlayCollapsed == Toggle.ON; }
-    public void setSummaryOverlayCollapsed(boolean collapsed) { settings.summaryOverlayCollapsed = collapsed ? Toggle.ON : Toggle.OFF; }
+    public void setSummaryOverlayCollapsed(Toggle collapsed) { settings.summaryOverlayCollapsed = collapsed; }
     public Set<String> getCollapsedFolders() { return settings.collapsedFolders; }
     public String getDockTab() { return settings.dockTab; }
     public void setDockTab(String tab) { settings.dockTab = tab; }
@@ -111,15 +111,15 @@ public class CoreStorage {
     public CoreModelTypes.PipeMod getPipeMod() { return settings.pipeMod; }
     public void setPipeMod(CoreModelTypes.PipeMod mod) { settings.pipeMod = mod; }
     public boolean isGridSnapEnabled() { return settings.gridSnapEnabled == Toggle.ON; }
-    public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled ? Toggle.ON : Toggle.OFF; }
+    public void setGridSnapEnabled(Toggle enabled) { settings.gridSnapEnabled = enabled; }
     public int getGridSnapSize() { return settings.gridSnapSize; }
     public boolean isShowDebugInfo() { return settings.showDebugInfo == Toggle.ON; }
-    public void setShowDebugInfo(boolean show) { settings.showDebugInfo = show ? Toggle.ON : Toggle.OFF; }
+    public void setShowDebugInfo(Toggle show) { settings.showDebugInfo = show; }
     public void toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other(); }
     public boolean isBalanceFractionalDefault() { return settings.balanceFractionalDefault == Toggle.ON; }
-    public void setBalanceFractionalDefault(boolean fractional) { settings.balanceFractionalDefault = fractional ? Toggle.ON : Toggle.OFF; }
+    public void setBalanceFractionalDefault(Toggle fractional) { settings.balanceFractionalDefault = fractional; }
     public boolean isPreserveFractionalAnchor() { return settings.preserveFractionalAnchor == Toggle.ON; }
-    public void setPreserveFractionalAnchor(boolean preserve) { settings.preserveFractionalAnchor = preserve ? Toggle.ON : Toggle.OFF; }
+    public void setPreserveFractionalAnchor(Toggle preserve) { settings.preserveFractionalAnchor = preserve; }
     public CoreModelTypes.GuiScale getBoardGuiScale() { return settings.boardGuiScale; }
 
     public CoreModelTypes.GuiScale cycleBoardGuiScale() {
@@ -129,7 +129,7 @@ public class CoreStorage {
     }
 
     public boolean isAddonCatalogListView() { return settings.addonCatalogListView == Toggle.ON; }
-    public void setAddonCatalogListView(boolean listView) { settings.addonCatalogListView = listView ? Toggle.ON : Toggle.OFF; }
+    public void setAddonCatalogListView(Toggle listView) { settings.addonCatalogListView = listView; }
     public void setPageRemovalListener(Consumer<CoreStoragePages.Page> listener) { pageManager.pageRemovalListener = listener; }
 
     // Saving and loading

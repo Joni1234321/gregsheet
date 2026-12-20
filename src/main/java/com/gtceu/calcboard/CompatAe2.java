@@ -270,7 +270,7 @@ public final class CompatAe2 {
                 CoreModelRecipe.Stack stack = isOutput ? outputs.get(i - inputs.size()) : inputs.get(i);
                 CoreModelNode junction = CoreModelNode.createJunction(isOutput ? 560.0 : 60.0, 60.0 + (isOutput ? i - inputs.size() : i) * 45.0);
                 junction.bindJunctionIngredient(stack.copy());
-                if (isOutput) junction.setOutputPort(true);
+                if (isOutput) junction.setOutputPort(Toggle.ON);
                 junction.setTargetBatchAmount(stack.amount);
                 graph.addNode(junction);
             }

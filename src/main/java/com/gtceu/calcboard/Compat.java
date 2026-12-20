@@ -23,12 +23,12 @@ public final class Compat {
     }
 
     /** Whether one of the mods is loaded, or with orDev also in a dev run. Tests have no mod list and count as loaded. */
-    static boolean anyModLoaded(boolean orDev, String... modIds) {
+    static boolean anyModLoaded(Toggle orDev, String... modIds) {
         try {
             net.minecraftforge.fml.ModList list = net.minecraftforge.fml.ModList.get();
             if (list == null) return true;
             for (String id : modIds) { if (list.isLoaded(id)) return true; }
-            return orDev && !net.minecraftforge.fml.loading.FMLLoader.isProduction();
+            return orDev == Toggle.ON && !net.minecraftforge.fml.loading.FMLLoader.isProduction();
         } catch (Throwable t) { return true; }
     }
 

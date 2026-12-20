@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreUtil.Reflect;
@@ -257,7 +258,7 @@ public final class CompatGregtechTurbines {
         }
 
         private static RotorStats getRotorStats(ItemStack stack) {
-            RotorStats stats = behaviourStats(stack, true);
+            RotorStats stats = behaviourStats(stack, Toggle.ON);
             if (stats != null) return stats;
             String mat = materialOf(stack);
             return mat == null || mat.isEmpty() ? null : getRotorStats(mat);
@@ -272,13 +273,13 @@ public final class CompatGregtechTurbines {
         }
 
         /** Stats GregTech's rotor behaviour reports for the stack. Without powerRequired a missing power counts as 100. */
-        private static RotorStats behaviourStats(ItemStack stack, boolean powerRequired) {
+        private static RotorStats behaviourStats(ItemStack stack, Toggle powerRequired) {
             Object behaviour = Reflect.callStatic(BEHAVIOUR_CLS, "getBehaviour", stack);
             if (behaviour == null) return null;
             int eff = Reflect.call(behaviour, "getRotorEfficiency", stack) instanceof Number n && n.intValue() > 0 ? n.intValue() : 0;
             int power = Reflect.call(behaviour, "getRotorPower", stack) instanceof Number n && n.intValue() > 0 ? n.intValue() : 0;
             double dur = Reflect.call(behaviour, "getPartMaxDurability", stack) instanceof Number n && n.doubleValue() > 0 ? n.doubleValue() : 1600.0;
-            if (eff <= 0 || (powerRequired && power <= 0)) return null;
+            if (eff <= 0 || (powerRequired == Toggle.ON && power <= 0)) return null;
             return new RotorStats(eff, power > 0 ? power : 100, dur);
         }
 
@@ -287,7 +288,7 @@ public final class CompatGregtechTurbines {
             if (rotorItem != null) {
                 ItemStack stack = new ItemStack(rotorItem);
                 tagMaterial(stack, matName);
-                RotorStats stats = behaviourStats(stack, false);
+                RotorStats stats = behaviourStats(stack, Toggle.OFF);
                 if (stats != null) return stats;
             }
             return queryFromMaterialRegistry(matName);
@@ -374,7 +375,7 @@ public final class CompatGregtechTurbines {
             String clean = matName.contains(":") ? matName.substring(matName.indexOf(':') + 1) : matName;
             if (Stream.of("standard", "none", "dummy").anyMatch(clean::equalsIgnoreCase)) return;
             ItemStack stack = rotorStack(rotorItem, mat, matName);
-            RotorStats stats = stack.isEmpty() ? null : behaviourStats(stack, true);
+            RotorStats stats = stack.isEmpty() ? null : behaviourStats(stack, Toggle.ON);
             if (stats == null) stats = propertyStats(prop);
             if (stats == null) return;
             String matDisplay = Reflect.call(mat, "getLocalizedName") instanceof Component c ? c.getString() : formatMatName(clean);

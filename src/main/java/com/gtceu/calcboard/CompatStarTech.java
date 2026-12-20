@@ -89,7 +89,7 @@ public class CompatStarTech extends CompatGregtech {
         return count > 1 ? count + "x " + helix.tier.name() : helix.tier.name();
     }
 
-    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isInstalled, List<Component> tooltip) {
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isInstalled, List<Component> tooltip) {
         CoreModelTypes.ThreadingHelix helix = helixOf(addon);
         if (helix == null) {
             super.buildAddonTooltip(node, addon, isInstalled, tooltip);
@@ -180,7 +180,7 @@ public class CompatStarTech extends CompatGregtech {
 
     @Override public boolean isThreadingAvailable(CoreModelNode node) { return Threading.isThreadingAvailable(node); }
     @Override public boolean hasThreading(CoreModelNode node) { return Threading.hasThreading(node); }
-    @Override public void setThreadingActive(CoreModelNode node, boolean active) { Threading.setThreadingActive(node, active); }
+    @Override public void setThreadingActive(CoreModelNode node, Toggle active) { Threading.setThreadingActive(node, active); }
     private static boolean isBoosterInput(CoreModelNode node, CoreModelRecipe.Stack stack, Side side) { return side == Side.INPUT && Turbines.isBoosterFluid(stack) && Turbines.supportsBoost(node); }
 
     @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) {
@@ -586,8 +586,8 @@ public class CompatStarTech extends CompatGregtech {
         }
 
         /** Turning on switches to a threading controller; turning off clears helixes and switches back. */
-        public static void setThreadingActive(CoreModelNode node, boolean active) {
-            if (active) {
+        public static void setThreadingActive(CoreModelNode node, Toggle active) {
+            if (active == Toggle.ON) {
                 getThreadingConfig(node).setActive(Toggle.ON);
                 node.getAvailableWorkstations().stream().filter(CoreCatalogMultiblocks::isThreadingMultiblock).findFirst().ifPresent(node::setMachineIcon);
                 return;

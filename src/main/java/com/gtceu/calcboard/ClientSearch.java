@@ -51,7 +51,7 @@ public class ClientSearch {
     public enum MatchType { GENERAL, MOD_ID, TAG, CATEGORY, MACHINE }
     /** A search word with its _ and space variants worked out once. */
     public record QueryTerm(String text, MatchType type, Scope scope, boolean negated, String spaced, String under, String clean) {
-        QueryTerm(String text, MatchType type, Scope scope, boolean negated) { this(text, type, scope, negated, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replaceAll("_+$", "").trim()); }
+        QueryTerm(String text, MatchType type, Scope scope, Toggle negated) { this(text, type, scope, negated == Toggle.ON, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replaceAll("_+$", "").trim()); }
     }
     public record AndGroup(List<QueryTerm> terms) {}
     public record ParsedQuery(List<AndGroup> orGroups, boolean isEmpty) {}
@@ -191,7 +191,7 @@ public class ClientSearch {
             if (token.endsWith("]")) token = token.substring(0, token.length() - 1);
         }
         token = token.toLowerCase(Locale.ROOT).trim();
-        return token.isEmpty() ? null : new QueryTerm(token, type, scope, negated);
+        return token.isEmpty() ? null : new QueryTerm(token, type, scope, negated ? Toggle.ON : Toggle.OFF);
     }
 
     /** True if any OR group has all its terms matching (negated terms must not match). */
@@ -272,15 +272,15 @@ public class ClientSearch {
         for (AndGroup group : query.orGroups()) {
             for (QueryTerm term : group.terms()) {
                 if (term.negated() || term.scope() == Scope.INPUT || term.type() == MatchType.CATEGORY || term.type() == MatchType.MACHINE) continue;
-                MatchedOutputResult match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), true);
-                if (match == null) match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), false);
+                MatchedOutputResult match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), Toggle.ON);
+                if (match == null) match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), Toggle.OFF);
                 if (match != null) return match;
             }
         }
         return null;
     }
 
-    private static MatchedOutputResult matchOutputTerm(CoreModelRecipe.Searchable recipe, String t, String tSpaced, String tUnder, boolean exactOnly) {
+    private static MatchedOutputResult matchOutputTerm(CoreModelRecipe.Searchable recipe, String t, String tSpaced, String tUnder, Toggle exactOnly) {
         for (int i = 0; i < recipe.outputNames().length; i++) {
             String outName = recipe.outputNames()[i];
             ResourceLocation outId = outputId(recipe, i);
@@ -289,14 +289,14 @@ public class ClientSearch {
         return null;
     }
 
-    private static boolean matchesOutputNameOrPath(String outName, ResourceLocation outId, String t, String tSpaced, String tUnder, boolean exactOnly) {
+    private static boolean matchesOutputNameOrPath(String outName, ResourceLocation outId, String t, String tSpaced, String tUnder, Toggle exactOnly) {
         if (outName != null) {
             String n = outName.toLowerCase(Locale.ROOT);
-            if (exactOnly ? n.startsWith(t) || n.startsWith(tSpaced) : n.contains(t) || (!tSpaced.isEmpty() && n.contains(tSpaced))) return true;
+            if (exactOnly == Toggle.ON ? n.startsWith(t) || n.startsWith(tSpaced) : n.contains(t) || (!tSpaced.isEmpty() && n.contains(tSpaced))) return true;
         }
         if (outId == null) return false;
         String p = outId.getPath().toLowerCase(Locale.ROOT);
-        return exactOnly ? p.startsWith(t) || p.startsWith(tUnder) : p.contains(t) || (!tUnder.isEmpty() && p.contains(tUnder));
+        return exactOnly == Toggle.ON ? p.startsWith(t) || p.startsWith(tUnder) : p.contains(t) || (!tUnder.isEmpty() && p.contains(tUnder));
     }
 
     /** Relevance score for sorting search results. */
@@ -528,7 +528,7 @@ public class ClientSearch {
             }
         }
 
-        public void scheduleSearch(String query, ContextualWireTarget contextualTarget, boolean showFavoritesOnly, String onlyCategory, Consumer<Results> onResults) {
+        public void scheduleSearch(String query, ContextualWireTarget contextualTarget, Toggle showFavoritesOnly, String onlyCategory, Consumer<Results> onResults) {
             final int currentVersion = searchVersion.incrementAndGet();
             cancelPendingSearch();
             if (query == null || query.trim().isEmpty()) {
@@ -554,7 +554,7 @@ public class ClientSearch {
         private static final Set<String> VANILLA_CATEGORIES = Set.of("crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing");
 
         /** onlyCategory: the tab's category id, or null for all. */
-        public Results computeSearchResults(String query, ContextualWireTarget contextualWireTarget, boolean showFavoritesOnly, String onlyCategory) {
+        public Results computeSearchResults(String query, ContextualWireTarget contextualWireTarget, Toggle showFavoritesOnly, String onlyCategory) {
             ParsedQuery parsedQuery = parseQuery(query);
             this.currentParsedQuery = parsedQuery;
             List<CoreModelRecipe.Searchable> sourceList;
@@ -577,12 +577,12 @@ public class ClientSearch {
             var fetchedFavorites = Cache.getFavoriteRecipeIds();
             var favoriteIds = or(fetchedFavorites, Collections.emptySet());
             boolean hasQuery = query != null && !query.trim().isEmpty();
-            ResourceLocation contextualDefaultId = hasContext && CoreUtil.ModCompat.isEmiLoaded() ? ViewerEmi.Search.resolveContextualDefaultRecipeId(target, target.isFluid()) : null;
+            ResourceLocation contextualDefaultId = hasContext && CoreUtil.ModCompat.isEmiLoaded() ? ViewerEmi.Search.resolveContextualDefaultRecipeId(target, target.isFluid() ? Toggle.ON : Toggle.OFF) : null;
             this.currentContextualDefaultRecipeId = contextualDefaultId;
             List<ScoredRecipe> candidates = sourceList.parallelStream()
                     .filter(sr -> (!excludeCategories || !filterConfig.isCategoryExcluded(sr.categoryId()))
-                            && (!supportedOnly || sr.isSupported()) && (!showFavoritesOnly || (sr.recipeId() != null && favoriteIds.contains(sr.recipeId()))) && matches(sr, parsedQuery)).map(sr -> {
-                        int contextualScore = hasContext ? contextualScore(sr, target, wantProducers, targetIdPath, targetName) : 0;
+                            && (!supportedOnly || sr.isSupported()) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId() != null && favoriteIds.contains(sr.recipeId()))) && matches(sr, parsedQuery)).map(sr -> {
+                        int contextualScore = hasContext ? contextualScore(sr, target, wantProducers ? Toggle.ON : Toggle.OFF, targetIdPath, targetName) : 0;
                         int totalScore = contextualScore;
                         String cat = sr.categoryId();
                         // Vanilla crafting and furnace recipes come after a machine that does the same job
@@ -607,7 +607,7 @@ public class ClientSearch {
             // Default-recipe lookup is not thread-safe, so it runs here on the top candidates only.
             var resolved = new ArrayList<ScoredRecipe>(candidates.size());
             for (ScoredRecipe sr : candidates) {
-                boolean isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe().recipe(), hasContext, contextualDefaultId, hasQuery, parsedQuery);
+                boolean isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe().recipe(), hasContext ? Toggle.ON : Toggle.OFF, contextualDefaultId, hasQuery ? Toggle.ON : Toggle.OFF, parsedQuery);
                 resolved.add(new ScoredRecipe(sr.recipe(), sr.score(), sr.contextualScore(), isDefault, sr.isFavorite()));
             }
             resolved.sort(Comparator.comparingInt(ScoredRecipe::score).reversed().thenComparing(ScoredRecipe::isDefault, Comparator.reverseOrder()).thenComparing(ScoredRecipe::isFavorite, Comparator.reverseOrder()).thenComparing(sr -> sr.recipe().displayName()));
@@ -615,12 +615,12 @@ public class ClientSearch {
         }
 
         /** How well a recipe fits the wire being dragged: it must consume (or, for producers, make) the target. */
-        private static int contextualScore(CoreModelRecipe.Searchable sr, CoreModelRecipe.Stack target, boolean wantProducers, String targetIdPath, String targetName) {
+        private static int contextualScore(CoreModelRecipe.Searchable sr, CoreModelRecipe.Stack target, Toggle wantProducers, String targetIdPath, String targetName) {
             ResourceLocation targetId = target.id;
-            if (targetId != null && (wantProducers ? sr.hasExactOutput(targetId) : sr.hasExactInput(targetId))) return 100000;
-            if (targetIdPath != null && (wantProducers ? sr.hasOutputPath(targetIdPath) : sr.hasInputPath(targetIdPath))) return 80000;
-            if (targetName != null && (wantProducers ? sr.hasExactOutputName(targetName) : sr.hasExactInputName(targetName))) return 50000;
-            if (target.isStressUnit() && (wantProducers ? sr.outputIndex() : sr.inputIndex()).contains("stress_units")) return 90000;
+            if (targetId != null && (wantProducers == Toggle.ON ? sr.hasExactOutput(targetId) : sr.hasExactInput(targetId))) return 100000;
+            if (targetIdPath != null && (wantProducers == Toggle.ON ? sr.hasOutputPath(targetIdPath) : sr.hasInputPath(targetIdPath))) return 80000;
+            if (targetName != null && (wantProducers == Toggle.ON ? sr.hasExactOutputName(targetName) : sr.hasExactInputName(targetName))) return 50000;
+            if (target.isStressUnit() && (wantProducers == Toggle.ON ? sr.outputIndex() : sr.inputIndex()).contains("stress_units")) return 90000;
             return 0;
         }
 
@@ -666,7 +666,7 @@ public class ClientSearch {
             Side in = Side.of(template.inputs);
             Side out = Side.of(template.outputs);
             ResourceLocation recipeId = template.getRecipeCategoryId() != null ? template.getRecipeCategoryId() : template.getMachineIcon();
-            return new CoreModelRecipe.Searchable(template, recipeId, template.name, "gtceu", categoryId, categoryName, in.index(), out.index(), in.ids(), out.ids(), in.names(), out.names(), true);
+            return new CoreModelRecipe.Searchable(template, recipeId, template.name, "gtceu", categoryId, categoryName, in.index(), out.index(), in.ids(), out.ids(), in.names(), out.names(), Toggle.ON);
         }
     }
 

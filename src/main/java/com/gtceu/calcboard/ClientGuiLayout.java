@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGuiLayout.Bounds.*;
@@ -7,15 +8,15 @@ public final class ClientGuiLayout {
     private static final int JUNCTION_SIZE = 32;
     private ClientGuiLayout() {}
 
-    public static Bounds compute(CoreModelNode node, int fontCountBoxW, boolean targetBatchEditing) {
+    public static Bounds compute(CoreModelNode node, int fontCountBoxW, Toggle targetBatchEditing) {
         if (node.isJunction()) { return computeJunctionLayout(node, targetBatchEditing); }
         return computeStandardLayout(node, fontCountBoxW);
     }
 
     /** The single slot on the left or right edge of a 32x32 junction. */
-    private static List<PortBounds> sidePort(Side side, int x, int y, boolean onRight) {
-        RectBounds box = new RectBounds(onRight ? x + 22 : x - 4, y + 6, 14, 20);
-        return List.of(new PortBounds(0, side, box, box, onRight ? x + 32 : x, y + 16));
+    private static List<PortBounds> sidePort(Side side, int x, int y, Toggle onRight) {
+        RectBounds box = new RectBounds(onRight == Toggle.ON ? x + 22 : x - 4, y + 6, 14, 20);
+        return List.of(new PortBounds(0, side, box, box, onRight == Toggle.ON ? x + 32 : x, y + 16));
     }
 
     private static Bounds smallSquare(int x, int y, int size) {
@@ -29,14 +30,14 @@ public final class ClientGuiLayout {
         return b;
     }
 
-    private static Bounds computeJunctionLayout(CoreModelNode node, boolean targetBatchEditing) {
+    private static Bounds computeJunctionLayout(CoreModelNode node, Toggle targetBatchEditing) {
         int x = (int) node.posX;
         int y = (int) node.posY;
         Facing facing = node.facing;
         Bounds b = smallSquare(x, y, JUNCTION_SIZE);
-        if (node.hasTargetBatch() || targetBatchEditing) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
-        b.inputPorts = sidePort(Side.INPUT, x, y, facing == Facing.FLIPPED);
-        b.outputPorts = sidePort(Side.OUTPUT, x, y, facing == Facing.NORMAL);
+        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
+        b.inputPorts = sidePort(Side.INPUT, x, y, facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF);
+        b.outputPorts = sidePort(Side.OUTPUT, x, y, facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF);
         if (node.isLinkedJunction()) { b.linkedBadgeBounds = new RectBounds(x - 12, y - 13, 56, 12); }
         return b;
     }
@@ -82,8 +83,8 @@ public final class ClientGuiLayout {
         b.contentStartY = y + STRIP_HEIGHT;
         var visInputs = node.getVisibleInputIndices();
         var visOutputs = node.getVisibleOutputIndices();
-        b.inputPorts = cardPorts(visInputs, Side.INPUT, node.facing == Facing.FLIPPED, x, cardW, b.contentStartY);
-        b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, node.facing == Facing.NORMAL, x, cardW, b.contentStartY);
+        b.inputPorts = cardPorts(visInputs, Side.INPUT, node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF, x, cardW, b.contentStartY);
+        b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, node.facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF, x, cardW, b.contentStartY);
         b.cardBounds = new RectBounds(x, y, cardW, h);
         b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
         if (node.portVisibility.getTotalHiddenCount() > 0) {
@@ -94,10 +95,10 @@ public final class ClientGuiLayout {
     }
 
     /** One 16px slot per row on one edge. The wire meets the card edge, level with the slot. */
-    private static List<PortBounds> cardPorts(List<Integer> visible, Side side, boolean onRight, int x, int cardW, int startY) {
-        int slotX = onRight ? x + cardW - 19 : x + 3;
-        int hitX = onRight ? x + cardW - 20 : x - 6;
-        float anchorX = onRight ? x + cardW : x;
+    private static List<PortBounds> cardPorts(List<Integer> visible, Side side, Toggle onRight, int x, int cardW, int startY) {
+        int slotX = onRight == Toggle.ON ? x + cardW - 19 : x + 3;
+        int hitX = onRight == Toggle.ON ? x + cardW - 20 : x - 6;
+        float anchorX = onRight == Toggle.ON ? x + cardW : x;
         var ports = new ArrayList<PortBounds>(visible.size());
         for (int r = 0; r < visible.size(); r++) {
             int rowY = startY + r * ROW_HEIGHT;

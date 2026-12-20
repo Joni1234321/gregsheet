@@ -373,10 +373,10 @@ public class CoreStoragePages {
         }
 
         /** Steps through the tiers, with "none" (null) between the last and the first. */
-        public void cycleVoltageTier(boolean forward) {
+        public void cycleVoltageTier(Toggle forward) {
             CoreModelTypes.Voltage[] tiers = CoreModelTypes.Voltage.values();
-            int from = defaultVoltageTier != null ? defaultVoltageTier.ordinal() : forward ? -1 : tiers.length;
-            int next = from + (forward ? 1 : -1);
+            int from = defaultVoltageTier != null ? defaultVoltageTier.ordinal() : forward == Toggle.ON ? -1 : tiers.length;
+            int next = from + (forward == Toggle.ON ? 1 : -1);
             defaultVoltageTier = next >= 0 && next < tiers.length ? tiers[next] : null;
         }
 

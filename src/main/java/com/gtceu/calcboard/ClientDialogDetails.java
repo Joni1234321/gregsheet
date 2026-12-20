@@ -92,10 +92,10 @@ public final class ClientDialogDetails {
             labeledValue(k, x, y, tr("inspector.supply_mode"), supply, supplyCol);
             y += 36;
             Toggle buffering = node.isJunctionBuffer() ? Toggle.ON : Toggle.OFF;
-            String buffer = buffering == Toggle.ON ? tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.getJunctionBufferSize(), isFluid) + ")" : tr("junction.mode_passthrough");
+            String buffer = buffering == Toggle.ON ? tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.getJunctionBufferSize(), isFluid ? Toggle.ON : Toggle.OFF) + ")" : tr("junction.mode_passthrough");
             labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, buffering == Toggle.ON ? Theme.INPUT : Theme.MUTED);
             y += 36;
-            drawBatch(k, x, y, node, isFluid);
+            drawBatch(k, x, y, node, isFluid ? Toggle.ON : Toggle.OFF);
             y += 40;
             wideButton(k, x, y, CONTENT_W, 36, tr("inspector.configure_junction_btn"), tr("inspector.configure_junction_sub"), "»", () -> screen.dialogManager.openJunctionSupplyDialog(node));
             y += 44;
@@ -111,7 +111,7 @@ public final class ClientDialogDetails {
             return null;
         }
 
-        private void drawBatch(Kit k, int x, int y, CoreModelNode node, boolean isFluid) {
+        private void drawBatch(Kit k, int x, int y, CoreModelNode node, Toggle isFluid) {
             k.text(tr("inspector.target_batch"), x, y, Theme.MUTED);
             field(k, x, y + 12, CONTENT_W, 24, () -> { if (targetWidget.targetBatchEditor != null) targetWidget.targetBatchEditor.startEditing(); });
             double targetAmount = node.getTargetBatchAmount();
@@ -173,7 +173,7 @@ public final class ClientDialogDetails {
             }
             y += 80;
             String autoHatch = k.font.plainSubstrByWidth(tr("page_settings.autohatch_toggle"), CONTENT_W - 24);
-            if (k.checkbox(autoHatch, x, y, CONTENT_W, 16, page.autoEquipEnergyHatches == Toggle.ON, () -> {
+            if (k.checkbox(autoHatch, x, y, CONTENT_W, 16, page.autoEquipEnergyHatches, () -> {
                 page.autoEquipEnergyHatches = page.autoEquipEnergyHatches.other();
                 CoreStorage.getInstance().saveForCurrentContext();
             })) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip"); }
@@ -192,12 +192,12 @@ public final class ClientDialogDetails {
         static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
 
         /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */
-        static void tierChip(GuiGraphics g, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, int h, boolean cur, boolean hov, boolean locked) {
-            boolean lit = hov && !locked;
-            g.fill(x, y, x + w, y + h, cur || lit ? Theme.CARD_LINE : Theme.CARD);
-            g.renderOutline(x, y, w, h, cur ? Theme.SELECTED : lit ? Theme.HOVER_LINE : Theme.CARD_LINE);
+        static void tierChip(GuiGraphics g, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, int h, Toggle cur, Toggle hov, Toggle locked) {
+            boolean lit = hov == Toggle.ON && locked == Toggle.OFF;
+            g.fill(x, y, x + w, y + h, cur == Toggle.ON || lit ? Theme.CARD_LINE : Theme.CARD);
+            g.renderOutline(x, y, w, h, cur == Toggle.ON ? Theme.SELECTED : lit ? Theme.HOVER_LINE : Theme.CARD_LINE);
             ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2);
-            if (locked && !cur) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170));
+            if (locked == Toggle.ON && cur == Toggle.OFF) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170));
         }
 
         /** Four columns of 16-high tier chips, 4 apart. A null pick locks them. Returns the hovered chip's index, or -1. */
@@ -209,7 +209,7 @@ public final class ClientDialogDetails {
                 int cx = x + (i % 4) * (cw + 4);
                 int cy = y + (i / 4) * 20;
                 boolean hov = k.hit(cx, cy, cw, 16, pick == null ? null : () -> pick.accept(t));
-                tierChip(k.g, k.font, t, cx, cy, cw, 16, t == current, hov, pick == null);
+                tierChip(k.g, k.font, t, cx, cy, cw, 16, t == current ? Toggle.ON : Toggle.OFF, hov ? Toggle.ON : Toggle.OFF, pick == null ? Toggle.ON : Toggle.OFF);
                 if (hov) hovered = i;
             }
             return hovered;
@@ -376,16 +376,16 @@ public final class ClientDialogDetails {
                 k.text(tr("inspector.count"), x, y, Theme.MUTED);
                 int cy = y + 12;
                 ClientGuiCard widget = targetWidget;
-                k.button("-", x, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, ClientGui.Safety.isShiftDown()));
+                k.button("-", x, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF));
                 field(k, x + 18, cy, 56, 16, () -> editCount(k, x + 20));
                 ClientGuiEditors.Count editor = widget.countEditor;
                 String countStr = editor != null && editor.editor.isEditing == Toggle.ON ? editor.getDisplayText() : ClientGuiEditors.Count.formatCount(node.getMachineCount());
                 k.g.drawCenteredString(k.font, countStr, x + 46, cy + 4, Theme.SELECTED);
-                k.button("+", x + 76, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, ClientGui.Safety.isShiftDown()));
+                k.button("+", x + 76, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF));
                 k.button("/2", x + 94, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 0.5));
                 k.button("x2", x + 118, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 2.0));
                 // The same mark as on the card; there is no room for the words.
-                boolean hov = k.tab("⌖", x + 142, cy, 18, 16, node.anchoring == Anchoring.ANCHOR, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
+                boolean hov = k.tab("⌖", x + 142, cy, 18, 16, node.anchoring == Anchoring.ANCHOR ? Toggle.ON : Toggle.OFF, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
                 return hov ? Component.translatable("gui.gtcalcboard.tooltip.target_base") : null;
             }
 
@@ -393,7 +393,7 @@ public final class ClientDialogDetails {
                 ClientGuiEditors.Count editor = targetWidget.countEditor;
                 if (editor == null) return;
                 if (editor.editor.isEditing == Toggle.OFF) editor.startEditing();
-                else editor.onClick(k.font, k.mouseX, textX, ClientGui.Safety.isShiftDown());
+                else editor.onClick(k.font, k.mouseX, textX, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF);
             }
 
             static int tierControlsHeight(CoreModelNode node) {
@@ -526,7 +526,7 @@ public final class ClientDialogDetails {
                 CoreModelTypes.SteamMode curMode = node.getSteamMode() != null && node.getSteamMode().isSteam() ? node.getSteamMode() : CoreModelTypes.SteamMode.HIGH_PRESSURE;
                 for (int i = 0; i < STEAM_MODES.length; i++) {
                     CoreModelTypes.SteamMode mode = STEAM_MODES[i];
-                    k.tab(mode.displayName, x + i * (btnW + 4), y + 12, btnW, 18, curMode == mode, edit(() -> node.setSteamMode(mode)));
+                    k.tab(mode.displayName, x + i * (btnW + 4), y + 12, btnW, 18, curMode == mode ? Toggle.ON : Toggle.OFF, edit(() -> node.setSteamMode(mode)));
                 }
                 field(k, x, y + 34, w, 18, null);
                 double ratePerTick = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), curMode) : (node.getBaseEUt() > 0 ? node.getBaseEUt() : 4.0) * 2.0;
@@ -544,7 +544,7 @@ public final class ClientDialogDetails {
                 int cw = (w - 12) / 4;
                 for (int i = 0; i < THROTTLE_PRESETS.length; i++) {
                     int pct = THROTTLE_PRESETS[i];
-                    k.tab(pct + "%", x + i * (cw + 4), y + 48, cw, 16, pct == cur, edit(() -> node.setBoilerThrottle(pct)));
+                    k.tab(pct + "%", x + i * (cw + 4), y + 48, cw, 16, pct == cur ? Toggle.ON : Toggle.OFF, edit(() -> node.setBoilerThrottle(pct)));
                 }
                 return null;
             }
@@ -554,8 +554,8 @@ public final class ClientDialogDetails {
                 k.text(tr("bacteria_stats.title"), x, y, Theme.MUTED);
                 int p = CompatStarTech.Bacteria.getProduction(node);
                 int m = CompatStarTech.Bacteria.getMetabolism(node);
-                stepper(k, "P", p, true, x, y + 12, d -> setBacteria(p + d, m));
-                stepper(k, "M", m, false, x, y + 30, d -> setBacteria(p, m + d));
+                stepper(k, "P", p, Toggle.ON, x, y + 12, d -> setBacteria(p + d, m));
+                stepper(k, "M", m, Toggle.OFF, x, y + 30, d -> setBacteria(p, m + d));
                 int btnW = (w - 6) / 3;
                 for (int i = 0; i < 3; i++) {
                     int[] preset = BACTERIA_PRESETS[i];
@@ -564,7 +564,7 @@ public final class ClientDialogDetails {
                 return null;
             }
 
-            private static void stepper(Kit k, String label, int val, boolean highIsGood, int x, int y, IntConsumer change) {
+            private static void stepper(Kit k, String label, int val, Toggle highIsGood, int x, int y, IntConsumer change) {
                 k.text(label + ":", x, y + 2, Theme.MUTED);
                 k.button("-", x + 16, y, 14, 12, () -> change.accept(-1));
                 k.text(String.valueOf(val), x + 32, y + 2, Theme.TEXT);

@@ -79,7 +79,7 @@ public class CompatGregtech implements CoreMods.Adapter {
     @Override public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) { CompatGregtechAddons.Lifecycle.onAddonRemoved(node, addon); }
     @Override public void onAddonsUpdated(CoreModelNode node) { if (node.isMultiblock()) CompatGregtechHatches.EnergyCalculator.updateNodeTierFromEnergyHatches(node); }
 
-    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isActiveAddon, List<Component> tooltip) {
         if (addon.category == CoreCatalogAddon.Category.ROTOR) {
             int eff = (int) Math.round(addon.durationMultiplier * 100.0);
             int pwr = addon.rotorPower > 0 ? addon.rotorPower : 100;
@@ -170,12 +170,12 @@ public class CompatGregtech implements CoreMods.Adapter {
     @Override public boolean hasNativePerfectOverclock(ResourceLocation machineId) { return CompatGregtechMachines.Overclock.hasNativePerfectOverclock(machineId, null); }
     @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CompatGregtechPower.getEnergyType(node); }
     @Override public void onSteamModeChanged(CoreModelNode node, CoreModelTypes.SteamMode oldMode, CoreModelTypes.SteamMode newMode) { CompatGregtechMachines.Lifecycle.onSteamModeChanged(node, oldMode, newMode); }
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, true); }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, false); }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, Toggle.ON); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, Toggle.OFF); }
     @Override public boolean isBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isBoilerRecipe(node); }
     @Override public boolean isLiquidBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node); }
 
-    @Override public List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
+    @Override public List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, Toggle dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
         if (node.isMultiblock() || CoreCatalogMultiblocks.isMultiblock(node.getMachineIcon())) { return CompatGregtechMultiblocks.PartsResolver.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode); }
         return CoreMods.Adapter.super.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode);
     }
@@ -239,7 +239,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     @Override public boolean isThreadingAvailable(CoreModelNode node) { return CompatStarTech.Threading.isThreadingAvailable(node); }
     @Override public boolean hasThreading(CoreModelNode node) { return CompatStarTech.Threading.hasThreading(node); }
-    @Override public void setThreadingActive(CoreModelNode node, boolean active) { CompatStarTech.Threading.setThreadingActive(node, active); }
+    @Override public void setThreadingActive(CoreModelNode node, Toggle active) { CompatStarTech.Threading.setThreadingActive(node, active); }
     @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) { return Ports.INSTANCE.projectInputPorts(node, baseSpec); }
     @Override public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) { return Ports.INSTANCE.projectOutputPorts(node, baseSpec); }
     @Override public List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) { return Ports.INSTANCE.sanitizeLegacyCoreInputs(node, savedInputs); }
@@ -257,12 +257,12 @@ public class CompatGregtech implements CoreMods.Adapter {
         public static final CoreModelProps.Key<CoreModelTypes.Voltage> ROTOR_HOLDER_TIER = CoreModelProps.register(CoreModelProps.Key.ofEnum("rotor_holder_tier", CoreModelTypes.Voltage.class, null));
         public static final CoreModelProps.Key<CoreModelTypes.Voltage> DYNAMO_HATCH_TIER = CoreModelProps.register(CoreModelProps.Key.ofEnum("dynamo_hatch_tier", CoreModelTypes.Voltage.class, null));
         public static final CoreModelProps.Key<Integer> DYNAMO_AMPERAGE = CoreModelProps.register(CoreModelProps.Key.ofInt("dynamo_amperage", 16));
-        public static final CoreModelProps.Key<Boolean> LUBRICANT_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", false));
-        public static final CoreModelProps.Key<Boolean> COOLANT_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", false));
+        public static final CoreModelProps.Key<Boolean> LUBRICANT_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", Toggle.OFF));
+        public static final CoreModelProps.Key<Boolean> COOLANT_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", Toggle.OFF));
         public static final CoreModelProps.Key<Double> ROTOR_WEAR_PER_SEC = CoreModelProps.register(CoreModelProps.Key.ofDouble("rotor_wear_per_sec", 0.0));
         public static final CoreModelProps.Key<Integer> EBF_PERFECT_OC_COUNT = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_perfect_oc_count", 0));
-        public static final CoreModelProps.Key<Boolean> OXYGEN_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", false));
-        public static final CoreModelProps.Key<Boolean> LIQUID_OXYGEN_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", false));
+        public static final CoreModelProps.Key<Boolean> OXYGEN_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", Toggle.OFF));
+        public static final CoreModelProps.Key<Boolean> LIQUID_OXYGEN_BOOST = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", Toggle.OFF));
         public static final CoreModelProps.Key<CompatGregtechCombustion.Coolant> COMBUSTION_COOLANT_TYPE = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("combustion_coolant_type", CompatGregtechCombustion.Coolant.class, CompatGregtechCombustion.Coolant.NONE));
         public static final CoreModelProps.Key<String> COMBUSTION_OXIDIZER_TYPE = CoreModelProps.register(CoreModelProps.Key.ofString("combustion_oxidizer_type", "none"));
         public static final CoreModelProps.Key<CompatGregtechCombustion.Coolant> MCF_COOLANT_TYPE = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("mcf_coolant_type", CompatGregtechCombustion.Coolant.class, CompatGregtechCombustion.Coolant.NONE));

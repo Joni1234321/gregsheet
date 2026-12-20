@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelNode.Naming;
@@ -45,7 +46,7 @@ public final class CoreSolverModules {
         Set<String> ids = targetNodeIds != null && !targetNodeIds.isEmpty() ? targetNodeIds : null;
         var selectedNodes = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : graph.getNodes()) { if (ids == null || ids.contains(n.id)) selectedNodes.add(n); }
-        CoreModelNode moduleNode = pack(graph, selectedNodes, moduleName, primaryBox, true);
+        CoreModelNode moduleNode = pack(graph, selectedNodes, moduleName, primaryBox, Toggle.ON);
         if (moduleNode == null) return null;
         String subPageId = UUID.randomUUID().toString();
         moduleNode.setSubPageId(subPageId);
@@ -58,11 +59,11 @@ public final class CoreSolverModules {
         if (graph == null || targetNodeIds == null || targetNodeIds.isEmpty()) return null;
         var selectedNodes = new ArrayList<CoreModelNode>();
         for (CoreModelNode n : graph.getNodes()) { if (targetNodeIds.contains(n.id)) selectedNodes.add(n); }
-        return pack(graph, selectedNodes, moduleName, null, false);
+        return pack(graph, selectedNodes, moduleName, null, Toggle.OFF);
     }
 
     /** Replaces the nodes with one module card; crossing wires move to the slot with their item. */
-    private static CoreModelNode pack(CoreModelGraph graph, List<CoreModelNode> selectedNodes, String moduleName, CoreModelBox primaryBox, boolean takeBoxes) {
+    private static CoreModelNode pack(CoreModelGraph graph, List<CoreModelNode> selectedNodes, String moduleName, CoreModelBox primaryBox, Toggle takeBoxes) {
         if (selectedNodes.isEmpty()) return null;
         CoreSolverSummary.computeSummary(graph);
         Set<String> selected = new HashSet<>();
@@ -77,11 +78,11 @@ public final class CoreSolverModules {
         }
         String name = moduleName != null && !moduleName.trim().isEmpty() ? moduleName.trim() : "Compound Module";
         CoreModelNode moduleNode = CoreModelNode.create(name, 20.0, 1.0, CoreModelTypes.Voltage.LV);
-        moduleNode.setModule(true);
+        moduleNode.setModule(Toggle.ON);
         moduleNode.setSubGraph(subGraph);
         moduleNode.setPos(sumX / selectedNodes.size(), sumY / selectedNodes.size());
         syncModulePortsFromSubGraph(moduleNode, subGraph);
-        if (takeBoxes) transferBoxesAndNotes(graph, subGraph, primaryBox, selectedNodes, selected);
+        if (takeBoxes == Toggle.ON) transferBoxesAndNotes(graph, subGraph, primaryBox, selectedNodes, selected);
         var outside = new ArrayList<CoreModelGraph.ConnectionEdge>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             boolean fromInside = selected.contains(edge.fromNodeId());

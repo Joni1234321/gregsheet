@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.nio.file.*;
 import java.util.*;
@@ -35,8 +36,8 @@ final class ClientCheck {
         machine(g, "gtceu:lv_macerator", "Iron Dust", 0.4, 240, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
         StringBuilder report = new StringBuilder();
         return onTempPage("Check: shared machine", g, board -> {
-            board.selectNode(a.id, false);
-            board.selectNode(b.id, true);
+            board.selectNode(a.id, Toggle.OFF);
+            board.selectNode(b.id, Toggle.ON);
             board.actionHandler.shareSelection();
             board.clearSelection();
             board.actionHandler.fitToView();
@@ -61,8 +62,8 @@ final class ClientCheck {
         g.addConnection(mac.id, 0, wash.id, 0);
         StringBuilder report = new StringBuilder();
         return onTempPage("Check: module", g, board -> {
-            board.selectNode(mac.id, false);
-            board.selectNode(wash.id, true);
+            board.selectNode(mac.id, Toggle.OFF);
+            board.selectNode(wash.id, Toggle.ON);
             board.toolbarWidget.actionHandler.performGroupIntoModule();
             board.clearSelection();
             board.actionHandler.fitToView();

@@ -16,9 +16,9 @@ public final class CoreModelProps {
     private static final Map<String, Key<?>> REGISTRY = new HashMap<>();
     public static final Key<Double> TARGET_BATCH_AMOUNT = register(Key.ofDouble("target_batch_amount", 0.0));
     public static final Key<Double> TARGET_BATCH_TIME_SEC = register(Key.ofDouble("target_batch_time_sec", 0.0));
-    public static final Key<Boolean> IS_OUTPUT_PORT = register(Key.ofBoolean("is_output_port", false));
+    public static final Key<Boolean> IS_OUTPUT_PORT = register(Key.ofBoolean("is_output_port", Toggle.OFF));
     /** Marks a recipe the calculator can only show, not compute. */
-    public static final Key<Boolean> IS_GENERIC_UNSUPPORTED = register(Key.ofBoolean("is_generic_unsupported", false));
+    public static final Key<Boolean> IS_GENERIC_UNSUPPORTED = register(Key.ofBoolean("is_generic_unsupported", Toggle.OFF));
     public static final Key<Integer> CIRCUIT_NUMBER = register(Key.ofInt("circuit_number", -1));
     public static final Key<CoreModelTypes.SteamMode> STEAM_MODE = register(Key.ofEnum("steam_mode", CoreModelTypes.SteamMode.class, CoreModelTypes.SteamMode.NONE));
     // Compound (layered) recipes
@@ -29,15 +29,15 @@ public final class CoreModelProps {
     // Recipes that take turns in one machine share this id
     public static final Key<String> SHARED_GROUP = register(Key.ofString("shared_group", ""));
     // Junction split and buffer
-    public static final Key<Boolean> JUNCTION_IS_BUFFER = register(Key.ofBoolean("junction_is_buffer", false));
+    public static final Key<Boolean> JUNCTION_IS_BUFFER = register(Key.ofBoolean("junction_is_buffer", Toggle.OFF));
     public static final Key<Double> JUNCTION_BUFFER_SIZE = register(Key.ofDouble("junction_buffer_size", 0.0));
     public static final Key<CoreModelTypes.SplitMode> JUNCTION_SPLIT_MODE = register(Key.ofEnum("junction_split_mode", CoreModelTypes.SplitMode.class, CoreModelTypes.SplitMode.PROPORTIONAL));
     // Balance warnings about loops that don't settle
-    public static final Key<Boolean> DIVERGENCE_WARNING = register(Key.ofBoolean("divergence_warning", false));
+    public static final Key<Boolean> DIVERGENCE_WARNING = register(Key.ofBoolean("divergence_warning", Toggle.OFF));
     public static final Key<Divergence> DIVERGENCE_REASON = register(Key.ofEnumLowerCase("divergence_reason", Divergence.class, Divergence.NONE));
     public static final Key<String> DIVERGENCE_DETAIL = register(Key.ofString("divergence_detail", ""));
     // Manual recipe overrides
-    public static final Key<Boolean> IS_MANUAL_OVERRIDE = register(Key.ofBoolean("is_manual_override", false));
+    public static final Key<Boolean> IS_MANUAL_OVERRIDE = register(Key.ofBoolean("is_manual_override", Toggle.OFF));
     public static final Key<CompoundTag> ORIGINAL_RECIPE_SPEC = register(Key.ofCompoundTag("original_recipe_spec"));
     private CoreModelProps() {}
 
@@ -80,7 +80,7 @@ public final class CoreModelProps {
         public static Key<Integer> ofInt(String id, int defaultValue) { return new Key<>(id, Integer.class, defaultValue, (tag, val) -> tag.putInt(id, val), tag -> tag.contains(id, Tag.TAG_ANY_NUMERIC) ? tag.getInt(id) : defaultValue); }
         public static Key<Long> ofLong(String id, long defaultValue) { return new Key<>(id, Long.class, defaultValue, (tag, val) -> tag.putLong(id, val), tag -> tag.get(id) instanceof NumericTag num ? num.getAsLong() : defaultValue); }
         public static Key<Double> ofDouble(String id, double defaultValue) { return new Key<>(id, Double.class, defaultValue, (tag, val) -> tag.putDouble(id, val), tag -> tag.contains(id, Tag.TAG_ANY_NUMERIC) ? tag.getDouble(id) : defaultValue); }
-        public static Key<Boolean> ofBoolean(String id, boolean defaultValue) { return new Key<>(id, Boolean.class, defaultValue, (tag, val) -> tag.putBoolean(id, val), tag -> tag.contains(id, Tag.TAG_ANY_NUMERIC) ? tag.getBoolean(id) : defaultValue); }
+        public static Key<Boolean> ofBoolean(String id, Toggle defaultValue) { return new Key<>(id, Boolean.class, defaultValue == Toggle.ON, (tag, val) -> tag.putBoolean(id, val), tag -> tag.contains(id, Tag.TAG_ANY_NUMERIC) ? tag.getBoolean(id) : defaultValue == Toggle.ON); }
         public static Key<String> ofString(String id, String defaultValue) { return new Key<>(id, String.class, defaultValue, (tag, val) -> tag.putString(id, val), tag -> tag.contains(id, Tag.TAG_STRING) ? tag.getString(id) : defaultValue); }
         /** An unknown saved name reads as the default (the read's catch-all). */
         /** Like ofEnum, for values that were saved as lower-case text before they became an enum. */
@@ -248,13 +248,13 @@ public final class CoreModelProps {
         /** The Balance loop warnings; clicking one makes the machine the anchor, unless it already is. */
         private static Badge divergenceBadge(CoreModelNode node, Store store, String name, String color, int text, int bg, int outline) {
             boolean anchored = node.anchoring == Anchoring.ANCHOR;
-            return new Badge(tr(name), text, bg, outline, List.of(Component.literal(color + "§l[⚠ " + tr(name + "_title") + "]"), line("§7", name + "_desc"), line("§e💡 ", name + "_hint_1"), anchored ? line("§e💡 ", "divergence_warning_hint_2_anchored") : line("§e💡 ", name + "_hint_2"), anchored ? line("§e⚓ ", "divergence_warning_already_anchor") : Component.literal("§b§n[" + tr("divergence_warning_action") + "]")), Toggle.ON, anchored ? () -> {} : () -> clearWarning(node, store, true));
+            return new Badge(tr(name), text, bg, outline, List.of(Component.literal(color + "§l[⚠ " + tr(name + "_title") + "]"), line("§7", name + "_desc"), line("§e💡 ", name + "_hint_1"), anchored ? line("§e💡 ", "divergence_warning_hint_2_anchored") : line("§e💡 ", name + "_hint_2"), anchored ? line("§e⚓ ", "divergence_warning_already_anchor") : Component.literal("§b§n[" + tr("divergence_warning_action") + "]")), Toggle.ON, anchored ? () -> {} : () -> clearWarning(node, store, Toggle.ON));
         }
 
-        private static Badge anchorConflictBadge(CoreModelNode node, Store store) { return new Badge(tr("anchor_conflict"), 0xFFEF4444, 0xEE450A0A, 0xFFDC2626, List.of(Component.literal("§c§l[⚠ " + tr("anchor_conflict_title") + "]"), line("§7", "anchor_conflict_desc"), line("§e💡 ", "anchor_conflict_hint_1"), line("§e💡 ", "anchor_conflict_hint_2"), Component.literal("§b§n[" + tr("anchor_conflict_action") + "]")), Toggle.ON, () -> clearWarning(node, store, false)); }
+        private static Badge anchorConflictBadge(CoreModelNode node, Store store) { return new Badge(tr("anchor_conflict"), 0xFFEF4444, 0xEE450A0A, 0xFFDC2626, List.of(Component.literal("§c§l[⚠ " + tr("anchor_conflict_title") + "]"), line("§7", "anchor_conflict_desc"), line("§e💡 ", "anchor_conflict_hint_1"), line("§e💡 ", "anchor_conflict_hint_2"), Component.literal("§b§n[" + tr("anchor_conflict_action") + "]")), Toggle.ON, () -> clearWarning(node, store, Toggle.OFF)); }
 
-        private static void clearWarning(CoreModelNode node, Store store, boolean anchor) {
-            node.anchoring = anchor ? Anchoring.ANCHOR : Anchoring.FREE;
+        private static void clearWarning(CoreModelNode node, Store store, Toggle anchor) {
+            node.anchoring = anchor == Toggle.ON ? Anchoring.ANCHOR : Anchoring.FREE;
             store.set(DIVERGENCE_WARNING, false);
             store.set(DIVERGENCE_REASON, Divergence.NONE);
         }

@@ -281,19 +281,19 @@ public final class CompatGregtechCombustion {
         if (node == null || fluidId == null || !COMBUSTION_AUXILIARY_FLUIDS.contains(fluidId) || !isCombustionEngine(node)) return 0.0;
         if (isLargeCombustionEngine(node)) return (OXYGEN.equals(fluidId) && isOxygenBoosted(node)) ? 20.0 : 0.0;
         if (isExtremeCombustionEngine(node)) return (LIQUID_OXYGEN.equals(fluidId) && isLiquidOxygenBoosted(node)) ? 80.0 : 0.0;
-        if (isStarTCombustionModule(node) || isStarTRocketModule(node)) { return moduleAuxiliaryRate(ModuleType.fromMachineId(node.getMachineIcon()), isStarTModuleBoosted(node), fluidId); }
+        if (isStarTCombustionModule(node) || isStarTRocketModule(node)) { return moduleAuxiliaryRate(ModuleType.fromMachineId(node.getMachineIcon()), isStarTModuleBoosted(node) ? Toggle.ON : Toggle.OFF, fluidId); }
         if (!isModularCombustionFrame(node)) return 0.0;
         if (DISTILLED_WATER.equals(fluidId) || DEIONIZED_WATER.equals(fluidId)) return fluidId.equals(getMCFCoolantType(node).fluid) ? getCentralCoolantDemandMbPerSec(node) : 0.0;
         double rate = 0.0;
-        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) { rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted == Toggle.ON, fluidId); }
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) { rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted, fluidId); }
         return rate;
     }
 
     /** Lubricant always, oxidizer only when boosted. */
-    private static double moduleAuxiliaryRate(ModuleType type, boolean boosted, ResourceLocation fluidId) {
+    private static double moduleAuxiliaryRate(ModuleType type, Toggle boosted, ResourceLocation fluidId) {
         if (type == null) return 0.0;
         if (type.lubricantFluid.equals(fluidId)) return type.lubricantMbPerPeriod / 3.6;
-        return boosted && type.oxidizerFluid.equals(fluidId) ? type.oxidizerMbPerPeriod / 3.6 : 0.0;
+        return boosted == Toggle.ON && type.oxidizerFluid.equals(fluidId) ? type.oxidizerMbPerPeriod / 3.6 : 0.0;
     }
 
     public static String getExpectedOxidizerAddonId(CoreModelNode node) {

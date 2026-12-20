@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import net.minecraft.network.chat.Component;
@@ -56,18 +57,18 @@ public final class CompatPipes {
         int step = -1;
         Material main = null;
         for (Material m : usable) {
-            for (int size = fluid ? 0 : 1; size < GT_SIZES.length && step < 0; size++) { if (capacity(m, size, fluid) >= rate - 1e-6) step = size; }
+            for (int size = fluid ? 0 : 1; size < GT_SIZES.length && step < 0; size++) { if (capacity(m, size, fluid ? Toggle.ON : Toggle.OFF) >= rate - 1e-6) step = size; }
             if (step >= 0) { main = m; break; }
         }
         if (main == null) {
             Material best = usable.get(usable.size() - 1);
-            int count = (int) Math.ceil(rate / capacity(best, 4, fluid) - 1e-6);
+            int count = (int) Math.ceil(rate / capacity(best, 4, fluid ? Toggle.ON : Toggle.OFF) - 1e-6);
             return new Fit(4, count, tr("gt.many", count, pipe(4, best)));
         }
         var options = new ArrayList<String>(List.of(pipe(step, main)));
         for (int size = step - 1; size >= (fluid ? 0 : 1) && options.size() < 3; size--) {
             for (Material m : usable) {
-                if (capacity(m, size, fluid) >= rate - 1e-6) { options.add(pipe(size, m)); break; }
+                if (capacity(m, size, fluid ? Toggle.ON : Toggle.OFF) >= rate - 1e-6) { options.add(pipe(size, m)); break; }
             }
         }
         return new Fit(step, 1, String.join(tr("gt.or"), options));
@@ -75,7 +76,7 @@ public final class CompatPipes {
 
     private static String pipe(int size, Material m) { return tr("gt.pipe", tr("gt." + GT_SIZES[size]), m.name()); }
     /** Per second: mB for fluid pipes, items for item pipes. */
-    private static double capacity(Material m, int size, boolean fluid) { return fluid ? m.base() * GT_FLUID_MULT[size] * 20 : m.base() * GT_ITEM_MULT[size] * 64; }
+    private static double capacity(Material m, int size, Toggle fluid) { return fluid == Toggle.ON ? m.base() * GT_FLUID_MULT[size] * 20 : m.base() * GT_ITEM_MULT[size] * 64; }
 
     /** Every GregTech material with a fluid or item pipe, weakest first. Read once the game has registered them. */
     private static void loadGregtech() {

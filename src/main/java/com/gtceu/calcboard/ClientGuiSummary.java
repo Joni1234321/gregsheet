@@ -117,8 +117,8 @@ public class ClientGuiSummary {
         boolean showEU = Math.abs(summary.totalEUt()) > 0.001 || Math.abs(summary.peakEUt()) > 0.001 || (summary.totalSU() == 0 && summary.totalFE() == 0);
         int powerY = curY;
         if (showEU) {
-            curY = renderPowerLine(graphics, font, x, curY, w, summary.totalEUt(), false, summary);
-            curY = renderPowerLine(graphics, font, x, curY, w, summary.peakEUt(), true, summary);
+            curY = renderPowerLine(graphics, font, x, curY, w, summary.totalEUt(), Toggle.OFF, summary);
+            curY = renderPowerLine(graphics, font, x, curY, w, summary.peakEUt(), Toggle.ON, summary);
         }
         int powerH = Math.max(13, curY - powerY);
         boolean showSU = Math.abs(summary.totalSU()) > 0.001;
@@ -140,11 +140,11 @@ public class ClientGuiSummary {
         ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + w - 1, area.top + area.height);
         curY = area.top - (int) scrollY;
         if (!problems.isEmpty()) curY = renderProblemsSection(area, curY);
-        curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs(), -1, Theme.INPUT, false, false, Side.INPUT);
-        curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs(), 1, Theme.OUTPUT, false, true, Side.OUTPUT);
+        curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs(), -1, Theme.INPUT, Toggle.OFF, Toggle.OFF, Side.INPUT);
+        curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs(), 1, Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT);
         // Rows here can't open the batch calculator: nothing enters or leaves the page.
-        curY = renderStackSection(area, curY, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1, Theme.MUTED, true, false, Side.OUTPUT);
-        if (summary.hasVoidedOutputs()) { curY = renderStackSection(area, curY, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs(), 1, Theme.VOIDED, true, true, Side.OUTPUT); }
+        curY = renderStackSection(area, curY, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1, Theme.MUTED, Toggle.ON, Toggle.OFF, Side.OUTPUT);
+        if (summary.hasVoidedOutputs()) { curY = renderStackSection(area, curY, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs(), 1, Theme.VOIDED, Toggle.ON, Toggle.ON, Side.OUTPUT); }
         curY = renderMachinesSection(area, curY, summary);
         graphics.disableScissor();
         updateHighlight();
@@ -160,7 +160,7 @@ public class ClientGuiSummary {
     }
 
     /** Average or peak power. The value goes on its own line when the panel is too narrow. */
-    private int renderPowerLine(GuiGraphics graphics, Font font, int x, int curY, int w, double eut, boolean peak, CoreSolverSummary.Balance summary) {
+    private int renderPowerLine(GuiGraphics graphics, Font font, int x, int curY, int w, double eut, Toggle peak, CoreSolverSummary.Balance summary) {
         boolean gen = eut < -0.001;
         String label = powerLabel(eut, peak);
         String value = CoreStorage.getInstance().getPowerDisplayMode().formatSummaryPower(eut, summary.highestVoltageTier());
@@ -176,9 +176,9 @@ public class ClientGuiSummary {
         return curY + 24;
     }
 
-    private static String powerLabel(double eut, boolean peak) {
+    private static String powerLabel(double eut, Toggle peak) {
         boolean gen = eut < -0.001;
-        return Component.translatable(peak ? (gen ? "gui.gtcalcboard.peak_gen" : "gui.gtcalcboard.peak_power") : (gen ? "gui.gtcalcboard.avg_gen" : "gui.gtcalcboard.avg_power")).getString();
+        return Component.translatable(peak == Toggle.ON ? (gen ? "gui.gtcalcboard.peak_gen" : "gui.gtcalcboard.peak_power") : (gen ? "gui.gtcalcboard.avg_gen" : "gui.gtcalcboard.avg_power")).getString();
     }
 
     private static int renderLabelValue(GuiGraphics graphics, Font font, int x, int w, int curY, String label, String value) {
@@ -187,7 +187,7 @@ public class ClientGuiSummary {
         return curY + 13;
     }
 
-    private void renderSummaryRow(Area area, String key, int y, CoreModelRecipe.Stack stack, double rate, int rateColor, boolean isVoidSection, boolean hasActionButton, Side side) {
+    private void renderSummaryRow(Area area, String key, int y, CoreModelRecipe.Stack stack, double rate, int rateColor, Toggle isVoidSection, Toggle hasActionButton, Side side) {
         GuiGraphics graphics = area.graphics();
         Font font = area.font();
         int x = area.x(), panelW = area.width(), mouseX = area.mouseX(), mouseY = area.mouseY();
@@ -196,25 +196,25 @@ public class ClientGuiSummary {
         ClientRender.Ingredients.render(graphics, stack, x + 18, y);
         String rateStr = (rate > 0 ? "+" : "") + withoutTimeUnit(ClientGuiFormat.formatRate(rate, stack));
         int rateW = font.width(rateStr);
-        int padRight = hasActionButton ? 18 : 0;
+        int padRight = hasActionButton == Toggle.ON ? 18 : 0;
         graphics.drawString(font, rateStr, x + panelW - 10 - rateW - padRight, y + 4, rateColor, false);
         String name = font.plainSubstrByWidth(stack.getDisplayName(), Math.max(20, panelW - rateW - 56 - padRight));
         graphics.drawString(font, name, x + 38, y + 4, Theme.TEXT, false);
-        if (hasActionButton) {
+        if (hasActionButton == Toggle.ON) {
             int btnX = x + panelW - 22;
             if (inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 15) {
                 Theme.hoverBox(graphics, btnX - 1, y + 1, 15, 14);
                 hoveredActionStack = stack;
-                hoveredActionIsRestore = isVoidSection ? Toggle.ON : Toggle.OFF;
+                hoveredActionIsRestore = isVoidSection;
             }
-            graphics.drawString(font, isVoidSection ? "↩" : "✖", btnX + 2, y + 4, isVoidSection ? Theme.POWER : Theme.VOIDED, false);
+            graphics.drawString(font, isVoidSection == Toggle.ON ? "↩" : "✖", btnX + 2, y + 4, isVoidSection == Toggle.ON ? Theme.POWER : Theme.VOIDED, false);
         }
         if (inContent && mouseX >= x + 1 && mouseX <= x + panelW - 2 && mouseY >= y - 1 && mouseY <= y + 16) {
             hoveredStack = stack;
             hoveredRowSection = key;
             hoveredRate = rate;
             hoveredStackSide = side;
-            hoveredStackIsVoid = isVoidSection ? Toggle.ON : Toggle.OFF;
+            hoveredStackIsVoid = isVoidSection;
         }
     }
 
@@ -228,7 +228,7 @@ public class ClientGuiSummary {
             if (tier == null) tier = CoreModelTypes.Voltage.LV;
             for (boolean peak : new boolean[]{false, true}) {
                 double eut = peak ? lastSummary.peakEUt() : lastSummary.totalEUt();
-                tip.value(powerLabel(eut, peak), Theme.TEXT, String.format(Locale.ROOT, "%,.2f EU/t", eut), String.format(Locale.ROOT, " (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name));
+                tip.value(powerLabel(eut, peak ? Toggle.ON : Toggle.OFF), Theme.TEXT, String.format(Locale.ROOT, "%,.2f EU/t", eut), String.format(Locale.ROOT, " (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name));
             }
             tip.hint(text("gui.gtcalcboard.tooltip.power_mode_hint"));
         } else if (hoveredStress == Toggle.ON && lastSummary != null) {
@@ -281,7 +281,7 @@ public class ClientGuiSummary {
         }
         if (hoveredActionStack != null && button == 0) {
             CoreModelGraph graph = screen.getGraph();
-            if (graph != null && setVoided(graph, hoveredActionStack, hoveredActionIsRestore == Toggle.OFF)) {
+            if (graph != null && setVoided(graph, hoveredActionStack, hoveredActionIsRestore.other())) {
                 screen.markSummaryDirty();
                 click(hoveredActionIsRestore == Toggle.ON ? 1.4F : 0.9F);
             }
@@ -326,13 +326,13 @@ public class ClientGuiSummary {
     }
 
     /** Marks every matching machine output on the page as voided, or not. Returns whether anything changed. */
-    private static boolean setVoided(CoreModelGraph graph, CoreModelRecipe.Stack stack, boolean voided) {
+    private static boolean setVoided(CoreModelGraph graph, CoreModelRecipe.Stack stack, Toggle voided) {
         boolean changed = false;
         for (CoreModelNode node : graph.getNodes()) {
             if (node == null || node.isJunction()) continue;
             for (int i = 0; i < node.outputs.size(); i++) {
                 CoreModelRecipe.Stack out = node.outputs.get(i);
-                if (out != null && out.equals(stack) && node.portVisibility.isOutputPortVoided(i) != voided) {
+                if (out != null && out.equals(stack) && node.portVisibility.isOutputPortVoided(i) != (voided == Toggle.ON)) {
                     node.setOutputPortVoided(i, voided);
                     changed = true;
                 }
@@ -372,7 +372,7 @@ public class ClientGuiSummary {
         return curY + 14;
     }
 
-    private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey, Map<CoreModelRecipe.Stack, Double> stacks, double sign, int rateColor, boolean noBatchRun, boolean hasActionButton, Side side) {
+    private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey, Map<CoreModelRecipe.Stack, Double> stacks, double sign, int rateColor, Toggle noBatchRun, Toggle hasActionButton, Side side) {
         curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().suffix);
         if (foldedSections.contains(key)) return curY;
         if (stacks.isEmpty() && emptyKey != null) {

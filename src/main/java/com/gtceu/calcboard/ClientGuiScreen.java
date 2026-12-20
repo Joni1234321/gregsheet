@@ -94,10 +94,10 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public static String runCheck(String name, String outDir) throws Exception { return ClientCheck.run(name, java.nio.file.Path.of(outDir)); }
 
     /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
-    public static void afterHotPush(boolean textChanged) {
+    public static void afterHotPush(Toggle textChanged) {
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
-            if (textChanged) mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+            if (textChanged == Toggle.ON) mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
             if (mc.screen instanceof ClientGuiScreen board) openScreen(board);
         });
     }
@@ -135,7 +135,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (!storage.hasSeenWelcomePrompt() && getGraph().getNodes().isEmpty()) {
             dialogManager.welcomeDialog.show();
             dock.setFolded(Toggle.ON);
-            storage.setHasSeenWelcomePrompt(true);
+            storage.setHasSeenWelcomePrompt(Toggle.ON);
             storage.saveToFile(storage.getDefaultSaveFile());
         }
         clearForeignWidgets();
@@ -239,7 +239,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         detailsPanel.render(graphics, mouseX, mouseY, partialTicks);
         statusBar.render(graphics, mouseX, mouseY, partialTicks);
         selectionToolbarWidget.render(graphics, font, mouseX, mouseY);
-        ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, dialogManager.isAnyModalOpen(), favoritesDockWidget);
+        ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, dialogManager.isAnyModalOpen() ? Toggle.ON : Toggle.OFF, favoritesDockWidget);
         if (dialogManager.isAnyModalOpen()) return;
         clearDepth(graphics);
         if (!dock.renderTooltips(graphics, font, mouseX, mouseY) && toolbarWidget.menuOpen == Toggle.OFF) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY); }
@@ -410,10 +410,10 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         return result;
     }
 
-    public void selectNode(String id, boolean multi) {
+    public void selectNode(String id, Toggle multi) {
         selectionModel.select(id, multi);
         // Cards are small, so the Details panel is where a machine's settings live: it opens on click.
-        if (!multi && id != null) { detailsPanel.setTargetWidget(widgetByNodeId.get(id)); }
+        if (multi == Toggle.OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId.get(id)); }
     }
 
     public void deselectNode(String id) {
@@ -680,7 +680,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         lastZoom = this.zoom;
         CoreStorage storage = CoreStorage.getInstance();
         if (storage.pageManager.getActivePage() != null) saveViewTo(storage.pageManager.getActivePage());
-        storage.setSummaryOverlayCollapsed(dock.isFolded());
+        storage.setSummaryOverlayCollapsed(dock.isFolded() ? Toggle.ON : Toggle.OFF);
         storage.setDockTab(dock.tab().name());
         storage.saveToFile(storage.getDefaultSaveFile(), this.panX, this.panY, this.zoom);
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.");

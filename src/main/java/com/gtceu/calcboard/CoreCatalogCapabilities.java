@@ -58,7 +58,7 @@ public class CoreCatalogCapabilities {
         currentBuilders = builders;
         CoreMods.ViewerBridges.getActiveBridges().forEach(bridge -> bridge.discoverCategoryWorkstations((catId, ws) -> {
             CategoryBuilder b = builders.computeIfAbsent(catId, CategoryBuilder::new);
-            b.addWorkstation(ws, CoreCatalogMultiblocks.inspectAndRegisterMachine(ws, queryMachineDefinition(ws), catId));
+            b.addWorkstation(ws, CoreCatalogMultiblocks.inspectAndRegisterMachine(ws, queryMachineDefinition(ws), catId) ? Toggle.ON : Toggle.OFF);
             if (CoreCatalogMultiblocks.isCoilMultiblock(ws)) {
                 b.canUseCoils = Toggle.ON;
                 CoreCatalogMultiblocks.registerCoilCategory(catId);
@@ -112,36 +112,36 @@ public class CoreCatalogCapabilities {
 
     /** Built-in categories, used in tests and until the recipe viewers have been read. Plain names are gtceu ids. */
     private void initTestDefaults() {
-        for (String cat : List.of("electric_blast_furnace", "pyrolyse_oven", "cracker", "multi_smelter")) { gt(cat, cat, false, true, true, false, null, 0.0, cat); }
-        gt("large_chemical_reactor", "large_chemical_reactor", false, true, true, false, null, 0.0, "large_chemical_reactor", "extreme_chemical_reactor", "incomprehensible_chemical_reactor");
-        gt("chemical_reactor", "chemical_reactor", true, true, true, false, null, 0.0, "chemical_reactor", "large_chemical_reactor", "extreme_chemical_reactor", "incomprehensible_chemical_reactor");
-        gt("alloy_blast_smelter", "alloy_blast_smelter", false, true, true, false, null, 0.0, "alloy_blast_smelter", "super_abs", "mega_abs", "ultimate_abs");
-        for (String cat : List.of("steam_turbine", "steam_turbine_fuels")) { gt(cat, "steam_large_turbine", true, true, false, true, CoreModelTypes.Voltage.HV, 1024.0, "lv_steam_turbine", "mv_steam_turbine", "hv_steam_turbine", "steam_large_turbine", "large_steam_turbine"); }
-        for (String cat : List.of("gas_turbine", "gas_turbine_fuels")) { gt(cat, "gas_large_turbine", true, true, false, true, CoreModelTypes.Voltage.EV, 4096.0, "lv_gas_turbine", "mv_gas_turbine", "hv_gas_turbine", "gas_large_turbine", "large_gas_turbine"); }
-        for (String cat : List.of("combustion_generator", "combustion_generator_fuels")) { gt(cat, "large_combustion_engine", true, true, false, false, CoreModelTypes.Voltage.EV, 4096.0, "lv_combustion", "mv_combustion", "hv_combustion", "large_combustion_engine", "extreme_combustion_engine"); }
-        for (String cat : List.of("plasma_turbine", "plasma_generator_fuels")) { gt(cat, "plasma_large_turbine", false, true, false, true, CoreModelTypes.Voltage.IV, 16384.0, "plasma_large_turbine", "large_plasma_turbine", "supreme_plasma_turbine", "nyinsane_plasma_turbine"); }
+        for (String cat : List.of("electric_blast_furnace", "pyrolyse_oven", "cracker", "multi_smelter")) { gt(cat, cat, Toggle.OFF, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, cat); }
+        gt("large_chemical_reactor", "large_chemical_reactor", Toggle.OFF, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, "large_chemical_reactor", "extreme_chemical_reactor", "incomprehensible_chemical_reactor");
+        gt("chemical_reactor", "chemical_reactor", Toggle.ON, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, "chemical_reactor", "large_chemical_reactor", "extreme_chemical_reactor", "incomprehensible_chemical_reactor");
+        gt("alloy_blast_smelter", "alloy_blast_smelter", Toggle.OFF, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, "alloy_blast_smelter", "super_abs", "mega_abs", "ultimate_abs");
+        for (String cat : List.of("steam_turbine", "steam_turbine_fuels")) { gt(cat, "steam_large_turbine", Toggle.ON, Toggle.ON, Toggle.OFF, Toggle.ON, CoreModelTypes.Voltage.HV, 1024.0, "lv_steam_turbine", "mv_steam_turbine", "hv_steam_turbine", "steam_large_turbine", "large_steam_turbine"); }
+        for (String cat : List.of("gas_turbine", "gas_turbine_fuels")) { gt(cat, "gas_large_turbine", Toggle.ON, Toggle.ON, Toggle.OFF, Toggle.ON, CoreModelTypes.Voltage.EV, 4096.0, "lv_gas_turbine", "mv_gas_turbine", "hv_gas_turbine", "gas_large_turbine", "large_gas_turbine"); }
+        for (String cat : List.of("combustion_generator", "combustion_generator_fuels")) { gt(cat, "large_combustion_engine", Toggle.ON, Toggle.ON, Toggle.OFF, Toggle.OFF, CoreModelTypes.Voltage.EV, 4096.0, "lv_combustion", "mv_combustion", "hv_combustion", "large_combustion_engine", "extreme_combustion_engine"); }
+        for (String cat : List.of("plasma_turbine", "plasma_generator_fuels")) { gt(cat, "plasma_large_turbine", Toggle.OFF, Toggle.ON, Toggle.OFF, Toggle.ON, CoreModelTypes.Voltage.IV, 16384.0, "plasma_large_turbine", "large_plasma_turbine", "supreme_plasma_turbine", "nyinsane_plasma_turbine"); }
         ResourceLocation lapidary = id("thermal:dynamo_lapidary");
-        registerMockCategory(id("thermal:lapidary_fuel"), List.of(lapidary), lapidary, true, false, false, false, true, false, false, null, null, null, 0.0);
-        gt("rock_filtrator", "rock_filtrator", false, true, false, false, null, 0.0, "rock_filtrator");
-        for (String cat : List.of("macerator", "ore_crushing", "macerator_recycling")) steam(cat, "macerator", true, "large_macerator");
-        steam("compressor", "compressor", false);
-        steam("alloy_smelter", "alloy_smelter", true, "combination_smelter");
-        for (String machine : List.of("extractor", "forge_hammer", "ore_washer", "rock_breaker")) steam(machine, machine, false);
-        gt("thermal_centrifuge", "lv_thermal_centrifuge", true, false, false, false, null, 0.0, "lv_thermal_centrifuge", "mv_thermal_centrifuge", "hv_thermal_centrifuge");
-        gt("centrifuge", "mv_centrifuge", true, false, false, false, null, 0.0, "mv_centrifuge", "hv_centrifuge");
+        registerMockCategory(id("thermal:lapidary_fuel"), List.of(lapidary), lapidary, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.ON, Toggle.OFF, Toggle.OFF, null, null, null, 0.0);
+        gt("rock_filtrator", "rock_filtrator", Toggle.OFF, Toggle.ON, Toggle.OFF, Toggle.OFF, null, 0.0, "rock_filtrator");
+        for (String cat : List.of("macerator", "ore_crushing", "macerator_recycling")) steam(cat, "macerator", Toggle.ON, "large_macerator");
+        steam("compressor", "compressor", Toggle.OFF);
+        steam("alloy_smelter", "alloy_smelter", Toggle.ON, "combination_smelter");
+        for (String machine : List.of("extractor", "forge_hammer", "ore_washer", "rock_breaker")) steam(machine, machine, Toggle.OFF);
+        gt("thermal_centrifuge", "lv_thermal_centrifuge", Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, 0.0, "lv_thermal_centrifuge", "mv_thermal_centrifuge", "hv_thermal_centrifuge");
+        gt("centrifuge", "mv_centrifuge", Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, 0.0, "mv_centrifuge", "hv_centrifuge");
     }
 
     private static ResourceLocation gtId(String path) { return path != null ? id("gtceu:" + path) : null; }
-    private void gt(String cat, String defWs, boolean single, boolean multi, boolean coil, boolean turbine, CoreModelTypes.Voltage tier, double prod, String... ws) { registerMockCategory(gtId(cat), Arrays.stream(ws).map(CoreCatalogCapabilities::gtId).toList(), gtId(defWs), single, multi, coil, turbine, false, false, false, null, null, tier, prod); }
+    private void gt(String cat, String defWs, Toggle single, Toggle multi, Toggle coil, Toggle turbine, CoreModelTypes.Voltage tier, double prod, String... ws) { registerMockCategory(gtId(cat), Arrays.stream(ws).map(CoreCatalogCapabilities::gtId).toList(), gtId(defWs), single, multi, coil, turbine, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, tier, prod); }
 
     /** A machine line with low and high pressure steam versions: lp_steam_X, hp_steam_X, lv_X, then extras. */
-    private void steam(String cat, String machine, boolean multi, String... extra) {
+    private void steam(String cat, String machine, Toggle multi, String... extra) {
         var ws = new ArrayList<ResourceLocation>(List.of(gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), gtId("lv_" + machine)));
         for (String e : extra) ws.add(gtId(e));
-        registerMockCategory(gtId(cat), List.copyOf(ws), gtId("lv_" + machine), true, multi, false, false, false, true, true, gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), null, 0.0);
+        registerMockCategory(gtId(cat), List.copyOf(ws), gtId("lv_" + machine), Toggle.ON, multi, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.ON, Toggle.ON, gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), null, 0.0);
     }
 
-    public void registerMockCategory(ResourceLocation catId, List<ResourceLocation> ws, ResourceLocation defWs, boolean single, boolean multi, boolean coil, boolean turbine, boolean thermal, boolean hasLp, boolean hasHp, ResourceLocation lpWs, ResourceLocation hpWs, CoreModelTypes.Voltage tTier, double tProd) { capabilities.put(catId, new Capability(catId, ws, defWs, single, multi, coil, turbine, thermal, hasLp, hasHp, lpWs, hpWs, tTier, tProd)); }
+    public void registerMockCategory(ResourceLocation catId, List<ResourceLocation> ws, ResourceLocation defWs, Toggle single, Toggle multi, Toggle coil, Toggle turbine, Toggle thermal, Toggle hasLp, Toggle hasHp, ResourceLocation lpWs, ResourceLocation hpWs, CoreModelTypes.Voltage tTier, double tProd) { capabilities.put(catId, new Capability(catId, ws, defWs, single == Toggle.ON, multi == Toggle.ON, coil == Toggle.ON, turbine == Toggle.ON, thermal == Toggle.ON, hasLp == Toggle.ON, hasHp == Toggle.ON, lpWs, hpWs, tTier, tProd)); }
 
     private static Object queryMachineDefinition(ResourceLocation ws) {
         if (MACHINES_FIELD == null || GET_MACHINE_METHOD == null || ws == null) return null;
@@ -178,7 +178,7 @@ public class CoreCatalogCapabilities {
         }
 
         /** A machine named like the category goes first and becomes the default. */
-        public void addWorkstation(ResourceLocation ws, boolean isMb) {
+        public void addWorkstation(ResourceLocation ws, Toggle isMb) {
             if (ws == null) return;
             if (ws.getPath().equalsIgnoreCase(categoryId.getPath())) {
                 workstations.remove(ws);
@@ -186,7 +186,7 @@ public class CoreCatalogCapabilities {
                 defaultWorkstation = ws;
             }
             else if (!workstations.contains(ws)) { workstations.add(ws); }
-            if (isMb) hasMultiblockOption = Toggle.ON;
+            if (isMb == Toggle.ON) hasMultiblockOption = Toggle.ON;
             else hasSingleblockOption = Toggle.ON;
             if (defaultWorkstation == null) defaultWorkstation = ws;
         }

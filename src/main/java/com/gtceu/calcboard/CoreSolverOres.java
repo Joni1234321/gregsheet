@@ -388,7 +388,7 @@ public final class CoreSolverOres {
         for (int i = 0; i < outputs.length; i++) {
             if (outputs[i] < 0) continue;
             if (old.isOutputPortHidden(i)) node.hideOutputPort(outputs[i]);
-            if (old.isOutputPortVoided(i)) node.setOutputPortVoided(outputs[i], true);
+            if (old.isOutputPortVoided(i)) node.setOutputPortVoided(outputs[i], Toggle.ON);
         }
     }
 

@@ -151,7 +151,7 @@ public class CoreMods {
         default boolean hasTurbineSignature(ResourceLocation machineId, ResourceLocation alias) { return false; }
         default boolean isThreadingAvailable(CoreModelNode node) { return false; }
         default boolean hasThreading(CoreModelNode node) { return false; }
-        default void setThreadingActive(CoreModelNode node, boolean active) {}
+        default void setThreadingActive(CoreModelNode node, Toggle active) {}
         default Set<Class<? extends Extension>> getSupportedExtensions() { return Set.of(HardwareAddons.class, PartsProvider.class, EnergySimulation.class, CompoundRecipes.class, Boosters.class, CapabilityMatrixProvider.class, PortProjection.class); }
         @SuppressWarnings("unchecked")
         default <T> Optional<T> getExtension(Class<T> extensionClass) {
@@ -274,7 +274,7 @@ public class CoreMods {
         default void onAddonsUpdated(CoreModelNode node) {}
         default List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) { return List.of(); }
 
-        default void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
+        default void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, Toggle shiftClick) {
             if (node == null || addon == null) return;
             if (!node.isMultiblock() && node.hasMultiblockOption() && addon.category != CoreCatalogAddon.Category.CUSTOM && addon.category != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
                 node.setMultiblock(Build.MULTIBLOCK);
@@ -304,7 +304,7 @@ public class CoreMods {
             return "";
         }
 
-        default void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {}
+        default void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isActiveAddon, List<Component> tooltip) {}
 
         default String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
             if (addon == null) return "";
@@ -331,10 +331,10 @@ public class CoreMods {
         default CoreCatalogParts.Category classifyBOMPart(ResourceLocation itemId) { return null; }
         default void accumulateStructureSlots(ResourceLocation itemId, CoreCatalogParts.Category category, int amount, CoreCatalogParts.Structures.StructureSlotCounts slots) {}
         default void populateExtraBOMParts(CoreModelNode node, List<CoreCatalogParts.StructurePart> parts) {}
-        default List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches) { return resolveStructureParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.MATCH_MACHINE); }
+        default List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, Toggle dualLowerTierEnergyHatches) { return resolveStructureParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.MATCH_MACHINE); }
 
         /** The controller (at the machine's tier) and one line per kind of installed addon. */
-        default List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
+        default List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, Toggle dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
             var list = new ArrayList<CoreCatalogParts.StructurePart>();
             if (node == null) return list;
             ResourceLocation machineId = node.getMachineIcon();

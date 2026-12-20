@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,7 +59,7 @@ public final class CoreCatalog {
                     outputIds.toArray(new ResourceLocation[0]),
                     inputNames.toArray(new String[0]),
                     outputNames.toArray(new String[0]),
-                    true,
+                    Toggle.ON,
                     ws.toString().trim()
             );
         }

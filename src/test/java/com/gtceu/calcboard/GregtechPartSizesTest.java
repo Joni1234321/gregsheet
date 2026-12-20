@@ -42,7 +42,7 @@ class GregtechPartSizesTest {
     }
 
     private static List<Double> smelter(long eut, Voltage hatch, boolean subtick) {
-        var oc = CompatGregtechPower.multiSmelterOverclock(eut, hatch.voltage, subtick);
+        var oc = CompatGregtechPower.multiSmelterOverclock(eut, hatch.voltage, subtick ? Toggle.ON : Toggle.OFF);
         return List.of(oc.durationTicks(), oc.eut(), oc.batchesPerTick());
     }
 

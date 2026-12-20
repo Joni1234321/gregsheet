@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -73,7 +74,7 @@ public class ClientSearchPreview {
         Font font = Minecraft.getInstance().font;
         int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
         if (isEmi(sr.recipe())) {
-            EmiPreviewRendererImpl.renderCard(graphics, font, sr.recipe(), bounds, title(sr, sr.displayName()), !sr.isSupported(), mouseX, mouseY, partialTick, screenW, screenH);
+            EmiPreviewRendererImpl.renderCard(graphics, font, sr.recipe(), bounds, title(sr, sr.displayName()), sr.isSupported() ? Toggle.OFF : Toggle.ON, mouseX, mouseY, partialTick, screenW, screenH);
             return;
         }
         CoreModelNode rn = nodeOf(sr.recipe());
@@ -94,7 +95,7 @@ public class ClientSearchPreview {
     public static void renderEmiPreviewDirect(GuiGraphics graphics, Object emiRecipeObj, int anchorX, int anchorY, int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
         int[] bounds = calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH);
         if (bounds == null) return;
-        EmiPreviewRendererImpl.renderCard(graphics, Minecraft.getInstance().font, emiRecipeObj, bounds, EmiPreviewRendererImpl.title(emiRecipeObj), false, mouseX, mouseY, partialTick, screenW, screenH);
+        EmiPreviewRendererImpl.renderCard(graphics, Minecraft.getInstance().font, emiRecipeObj, bounds, EmiPreviewRendererImpl.title(emiRecipeObj), Toggle.OFF, mouseX, mouseY, partialTick, screenW, screenH);
     }
 
     private static String title(CoreModelRecipe.Searchable sr, String name) {
@@ -135,9 +136,9 @@ public class ClientSearchPreview {
         return !(in == 0 && out > 0) && !(out == 0 && in > 0);
     }
 
-    private static String amount(CoreModelRecipe.Stack stack, boolean withChance) {
+    private static String amount(CoreModelRecipe.Stack stack, Toggle withChance) {
         String text = String.format(Locale.ROOT, stack.isFluid() ? "%.0f mB" : "%.0f", stack.amount);
-        if (withChance && stack.chance < 0.999) text += String.format(Locale.ROOT, " (%.0f%%)", stack.chance * 100.0);
+        if (withChance == Toggle.ON && stack.chance < 0.999) text += String.format(Locale.ROOT, " (%.0f%%)", stack.chance * 100.0);
         return text;
     }
 
@@ -151,7 +152,7 @@ public class ClientSearchPreview {
             List<CoreModelRecipe.Stack> list = outputs ? outs : ins;
             String side = Component.translatable(outputs ? "gui.gtcalcboard.output" : "gui.gtcalcboard.input").getString();
             for (int i = 0; i < list.size(); i++) {
-                String text = amount(list.get(i), outputs) + "  " + side;
+                String text = amount(list.get(i), outputs ? Toggle.ON : Toggle.OFF) + "  " + side;
                 slots.add(new Slot(list.get(i), cardX + 10, contentY + i * 18, text, cardX + 30, cardW - 36, outputs ? Theme.OUTPUT : Theme.INPUT));
             }
             return slots;
@@ -159,8 +160,8 @@ public class ClientSearchPreview {
         int outX = cardX + cardW / 2 - 4 + 12;
         for (int i = 0; i < Math.max(ins.size(), outs.size()); i++) {
             int rowY = contentY + i * 18;
-            if (i < ins.size()) slots.add(new Slot(ins.get(i), cardX + 8, rowY, amount(ins.get(i), false), cardX + 26, 60, Theme.TEXT));
-            if (i < outs.size()) slots.add(new Slot(outs.get(i), outX, rowY, amount(outs.get(i), true), outX + 18, cardW - (outX + 18) - 4, Theme.TEXT));
+            if (i < ins.size()) slots.add(new Slot(ins.get(i), cardX + 8, rowY, amount(ins.get(i), Toggle.OFF), cardX + 26, 60, Theme.TEXT));
+            if (i < outs.size()) slots.add(new Slot(outs.get(i), outX, rowY, amount(outs.get(i), Toggle.ON), outX + 18, cardW - (outX + 18) - 4, Theme.TEXT));
         }
         return slots;
     }
@@ -261,14 +262,14 @@ public class ClientSearchPreview {
             return new int[]{cardX, cardY, cardW, cardH};
         }
 
-        private static void renderCard(GuiGraphics graphics, Font font, Object emiRecipeObj, int[] b, String title, boolean unsupported, int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
+        private static void renderCard(GuiGraphics graphics, Font font, Object emiRecipeObj, int[] b, String title, Toggle unsupported, int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
             if (!(emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return;
             drawCard(graphics, font, b, title);
             int originX = b[0] + 8;
             int originY = b[1] + 22;
             var holder = getOrCreateHolder(er);
             holder.render(graphics, originX, originY, mouseX, mouseY, partialTick);
-            if (unsupported) drawUnsupportedWarning(graphics, font, b);
+            if (unsupported == Toggle.ON) drawUnsupportedWarning(graphics, font, b);
             graphics.pose().popPose();
             holder.renderTooltips(graphics, font, originX, originY, mouseX, mouseY, screenW, screenH);
         }

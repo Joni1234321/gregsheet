@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
@@ -376,9 +377,9 @@ public class CoreHistory {
         public static ModifyProperty<String> customName(String nodeId, String oldVal, String newVal) { return new ModifyProperty<>(nodeId, "custom name", oldVal, newVal, (g, n, v) -> n.setName(v)); }
 
         /** Turning the anchor on takes it off every other node. */
-        public static ModifyProperty<Boolean> baseAnchor(String nodeId, boolean oldVal, boolean newVal) {
+        public static ModifyProperty<Anchoring> baseAnchor(String nodeId, Anchoring oldVal, Anchoring newVal) {
             return new ModifyProperty<>(nodeId, "base anchor", oldVal, newVal, (g, n, v) -> {
-                if (!v) n.anchoring = Anchoring.FREE;
+                if (v == Anchoring.FREE) n.anchoring = Anchoring.FREE;
                 else for (CoreModelNode other : g.getNodes()) other.anchoring = other.id.equals(nodeId) ? Anchoring.ANCHOR : Anchoring.FREE;
             });
         }

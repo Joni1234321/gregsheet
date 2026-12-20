@@ -148,9 +148,9 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         return null;
     }
 
-    @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
+    @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, Toggle isRecipes) {
         if (!(hoveredIngredient instanceof CoreModelRecipe.Stack is)) return false;
-        return isRecipes ? displayRecipes(is) : displayUses(is);
+        return isRecipes == Toggle.ON ? displayRecipes(is) : displayUses(is);
     }
 
     @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {

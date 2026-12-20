@@ -221,7 +221,7 @@ public class ViewerJei implements IModPlugin {
             }
             String displayName = !outputs.isEmpty() ? outputs.get(0).getDisplayName() : (!categoryName.isEmpty() ? categoryName : "Recipe");
             boolean isSupported = CoreMods.isCategorySupported(catResId) || (!modId.isEmpty() && CoreMods.isRecipeSupported(modId, catResId));
-            return new CoreModelRecipe.Searchable(new Wrapper<>(category, recipe), recipeId, displayName, modId, categoryId, categoryName, inSb.toString().trim(), outSb.toString().trim(), inputIds.isEmpty() ? null : inputIds.toArray(new ResourceLocation[0]), outputIds.isEmpty() ? null : outputIds.toArray(new ResourceLocation[0]), inputNames.isEmpty() ? null : inputNames.toArray(new String[0]), outputNames.isEmpty() ? null : outputNames.toArray(new String[0]), isSupported, wsText.trim());
+            return new CoreModelRecipe.Searchable(new Wrapper<>(category, recipe), recipeId, displayName, modId, categoryId, categoryName, inSb.toString().trim(), outSb.toString().trim(), inputIds.isEmpty() ? null : inputIds.toArray(new ResourceLocation[0]), outputIds.isEmpty() ? null : outputIds.toArray(new ResourceLocation[0]), inputNames.isEmpty() ? null : inputNames.toArray(new String[0]), outputNames.isEmpty() ? null : outputNames.toArray(new String[0]), isSupported ? Toggle.ON : Toggle.OFF, wsText.trim());
         }
 
         /** Search text for the machines that run a category: its known workstations plus JEI's catalysts. */

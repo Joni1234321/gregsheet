@@ -81,7 +81,7 @@ public final class ClientGuiWires {
             }
             if (!createdNodes.isEmpty()) {
                 screen.rebuildWidgets();
-                for (CoreModelNode junction : createdNodes) { screen.selectNode(junction.id, true); }
+                for (CoreModelNode junction : createdNodes) { screen.selectNode(junction.id, Toggle.ON); }
                 screen.recordCommand(new CoreHistory.AddNodes(createdNodes, createdEdges, "Create " + count + " Junction Hubs"));
                 screen.markSummaryDirty();
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_junctions_created", count));
@@ -127,10 +127,10 @@ public final class ClientGuiWires {
                 int linked = 0;
                 for (CoreModelNode tn : boxNodes) {
                     if (tn.id.equals(srcNode.id)) continue;
-                    linked = linkFirstMatch(graph, screen, srcNode, pref.portIndex(), pref.side(), tn, null, shiftDown, subCmds);
+                    linked = linkFirstMatch(graph, screen, srcNode, pref.portIndex(), pref.side(), tn, null, shiftDown ? Toggle.ON : Toggle.OFF, subCmds);
                     if (linked > 0) break;
                 }
-                if (linked == 0 && pref.side() == Side.OUTPUT) { linked = spawnAndConnectRecipe(srcNode, pref.portIndex(), srcStacks.get(pref.portIndex()), templateNode, targetPosX, curMaxY, box, boxNodes, graph, shiftDown, subCmds, createdNodes, createdEdges); }
+                if (linked == 0 && pref.side() == Side.OUTPUT) { linked = spawnAndConnectRecipe(srcNode, pref.portIndex(), srcStacks.get(pref.portIndex()), templateNode, targetPosX, curMaxY, box, boxNodes, graph, shiftDown ? Toggle.ON : Toggle.OFF, subCmds, createdNodes, createdEdges); }
                 connectedCount += linked;
             }
             if (!createdNodes.isEmpty()) {
@@ -150,7 +150,7 @@ public final class ClientGuiWires {
         }
 
         /** Wires the slot to tn's first free matching slot. Returns 1 if wired. tnWidget may be null. */
-        private static int linkFirstMatch(CoreModelGraph graph, ClientGuiScreen screen, CoreModelNode src, int portIdx, Side srcSide, CoreModelNode tn, ClientGuiCard tnWidget, boolean shiftDown, List<CoreHistory.Command> subCmds) {
+        private static int linkFirstMatch(CoreModelGraph graph, ClientGuiScreen screen, CoreModelNode src, int portIdx, Side srcSide, CoreModelNode tn, ClientGuiCard tnWidget, Toggle shiftDown, List<CoreHistory.Command> subCmds) {
             CoreModelRecipe.Stack srcStack = (srcSide == Side.INPUT ? src.inputs : src.outputs).get(portIdx);
             List<CoreModelRecipe.Stack> tnStacks = srcSide == Side.INPUT ? tn.outputs : tn.inputs;
             for (int i = 0; i < tnStacks.size(); i++) {
@@ -168,12 +168,12 @@ public final class ClientGuiWires {
         }
 
         /** Adds the wire; with Shift the receiving machine count is set to use exactly what arrives. */
-        private static CoreModelGraph.ConnectionEdge linkWire(CoreModelGraph graph, CoreModelNode from, int outIdx, CoreModelNode to, int inIdx, boolean shiftDown, ClientGuiCard toWidget, List<CoreHistory.Command> subCmds) {
+        private static CoreModelGraph.ConnectionEdge linkWire(CoreModelGraph graph, CoreModelNode from, int outIdx, CoreModelNode to, int inIdx, Toggle shiftDown, ClientGuiCard toWidget, List<CoreHistory.Command> subCmds) {
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(from.id, outIdx, to.id, inIdx);
             graph.addConnection(edge);
-            Double oldMachineCount = shiftDown ? to.getMachineCount() : null;
+            Double oldMachineCount = shiftDown == Toggle.ON ? to.getMachineCount() : null;
             Double newMachineCount = null;
-            if (shiftDown) {
+            if (shiftDown == Toggle.ON) {
                 double matchedCount = CoreSolverBalance.calculateConsumerMatchCount(graph, from, outIdx, to, inIdx);
                 newMachineCount = matchedCount;
                 to.setMachineCount(matchedCount);
@@ -182,11 +182,11 @@ public final class ClientGuiWires {
                     toWidget.invalidateCache();
                 }
             }
-            subCmds.add(new CoreHistory.ConnectWire(edge, shiftDown ? to.id : null, oldMachineCount, newMachineCount));
+            subCmds.add(new CoreHistory.ConnectWire(edge, shiftDown == Toggle.ON ? to.id : null, oldMachineCount, newMachineCount));
             return edge;
         }
 
-        private static int spawnAndConnectRecipe(CoreModelNode srcNode, int srcPortIdx, CoreModelRecipe.Stack srcOut, CoreModelNode templateNode, double targetPosX, double curMaxY, CoreModelBox box, List<CoreModelNode> boxNodes, CoreModelGraph graph, boolean shiftDown, List<CoreHistory.Command> subCmds, List<CoreModelNode> createdNodes, List<CoreModelGraph.ConnectionEdge> createdEdges) {
+        private static int spawnAndConnectRecipe(CoreModelNode srcNode, int srcPortIdx, CoreModelRecipe.Stack srcOut, CoreModelNode templateNode, double targetPosX, double curMaxY, CoreModelBox box, List<CoreModelNode> boxNodes, CoreModelGraph graph, Toggle shiftDown, List<CoreHistory.Command> subCmds, List<CoreModelNode> createdNodes, List<CoreModelGraph.ConnectionEdge> createdEdges) {
             CoreModelRecipe.Searchable sr = ClientSearch.findRecipeForInput(templateNode, srcOut.id);
             if (sr == null || sr.recipe() == null) return 0;
             CoreModelNode newNode = Viewer.getActiveAdapter().convertToNode(sr.recipe());
@@ -241,7 +241,7 @@ public final class ClientGuiWires {
                         connectedCount++;
                     }
                 }
-                else { connectedCount += linkFirstMatch(graph, screen, srcNode, idx, side, tn, targetWidget, shiftDown, subCmds); }
+                else { connectedCount += linkFirstMatch(graph, screen, srcNode, idx, side, tn, targetWidget, shiftDown ? Toggle.ON : Toggle.OFF, subCmds); }
             }
             if (!subCmds.isEmpty()) {
                 screen.recordCommand(new CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + tn.name));
@@ -336,8 +336,8 @@ public final class ClientGuiWires {
             if (Math.hypot(canvasMouseX - startPort[0], canvasMouseY - startPort[1]) < 15.0) return;
             boolean shiftDown = ClientGui.Safety.isShiftDown();
             CoreModelRecipe.Stack stack = stackAt(srcNode, wireStartSide, wireStartPortIdx);
-            if (ClientGui.Safety.isControlDown()) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown); }
-            else { screen.dialogManager.searchDialog.openForContextualWire(srcNode, wireStartPortIdx, wireStartSide, stack, canvasMouseX, canvasMouseY, shiftDown); }
+            if (ClientGui.Safety.isControlDown()) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown ? Toggle.ON : Toggle.OFF); }
+            else { screen.dialogManager.searchDialog.openForContextualWire(srcNode, wireStartPortIdx, wireStartSide, stack, canvasMouseX, canvasMouseY, shiftDown ? Toggle.ON : Toggle.OFF); }
         }
 
         /** Dropped inside a box: wires into it like a bundle. */
@@ -440,7 +440,7 @@ public final class ClientGuiWires {
             }
             if (!screen.selectionModel.isPortSelected(nodeId, side, idx) || screen.selectionModel.selectedPorts.size() <= 1) {
                 screen.selectionModel.clearPorts();
-                screen.selectionModel.selectPort(nodeId, side, idx, false);
+                screen.selectionModel.selectPort(nodeId, side, idx, Toggle.OFF);
             }
             startWire(widget, idx, side);
             return true;

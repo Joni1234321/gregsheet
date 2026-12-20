@@ -404,14 +404,14 @@ public final class CompatGregtechRecipes {
             ResourceLocation categoryId = Handler.extractRecipeCategoryId(recipeObj, resolvedRecipe);
             var workstations = resolveLayeredWorkstations(categoryId, recipeObj, machineIcon);
             boolean multiblockOnly = isMultiblockOnly(categoryId, workstations);
-            for (int i = 0; i < validSteps.size(); i++) { configureLayerNode(cluster.nodes().get(i), validSteps.get(i), categoryId, workstations, multiblockOnly, preferredWorkstation); }
+            for (int i = 0; i < validSteps.size(); i++) { configureLayerNode(cluster.nodes().get(i), validSteps.get(i), categoryId, workstations, multiblockOnly ? Toggle.ON : Toggle.OFF, preferredWorkstation); }
             return cluster;
         }
 
-        private static void configureLayerNode(CoreModelNode node, Object stepObj, ResourceLocation categoryId, List<ResourceLocation> workstations, boolean multiblockOnly, ResourceLocation preferredWorkstation) {
+        private static void configureLayerNode(CoreModelNode node, Object stepObj, ResourceLocation categoryId, List<ResourceLocation> workstations, Toggle multiblockOnly, ResourceLocation preferredWorkstation) {
             if (categoryId != null) node.setRecipeCategoryId(categoryId);
             if (!workstations.isEmpty()) node.setAvailableWorkstations(new ArrayList<>(workstations));
-            if (multiblockOnly) {
+            if (multiblockOnly == Toggle.ON) {
                 node.setMultiblock(Build.MULTIBLOCK);
                 ResourceLocation targetWs = preferredWorkstation != null ? preferredWorkstation : CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
                 if (targetWs != null) node.setMachineIcon(targetWs);

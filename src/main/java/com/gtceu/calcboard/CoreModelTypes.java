@@ -96,24 +96,24 @@ public final class CoreModelTypes {
             this.build = build;
         }
 
-        public double getSpeedMultiplier(boolean isLiquid) { return isLiquid ? speedMultiplierLiquid : speedMultiplierSolid; }
+        public double getSpeedMultiplier(Toggle isLiquid) { return isLiquid == Toggle.ON ? speedMultiplierLiquid : speedMultiplierSolid; }
 
         /** For a large boiler recipe the speed is relative to the bronze large boiler. */
-        public double getSpeedMultiplier(boolean isLiquid, boolean isLargeBoiler) {
-            if (!isLargeBoiler) return getSpeedMultiplier(isLiquid);
+        public double getSpeedMultiplier(Toggle isLiquid, Toggle isLargeBoiler) {
+            if (isLargeBoiler == Toggle.OFF) return getSpeedMultiplier(isLiquid);
             return switch (this) {
                 case LARGE_BRONZE -> 1.0;
                 case LARGE_STEEL -> 1800.0 / 800.0;
                 case LARGE_TITANIUM -> 3200.0 / 800.0;
                 case LARGE_TUNGSTENSTEEL -> 6400.0 / 800.0;
-                case LP_BRONZE -> (isLiquid ? 15.0 : 6.0) / 800.0;
-                case HP_STEEL -> (isLiquid ? 30.0 : 15.0) / 800.0;
+                case LP_BRONZE -> (isLiquid == Toggle.ON ? 15.0 : 6.0) / 800.0;
+                case HP_STEEL -> (isLiquid == Toggle.ON ? 30.0 : 15.0) / 800.0;
             };
         }
 
-        public double getSteamRatePerSec(boolean isLiquid) { return isLiquid ? steamRatePerSecLiquid : steamRatePerSecSolid; }
+        public double getSteamRatePerSec(Toggle isLiquid) { return isLiquid == Toggle.ON ? steamRatePerSecLiquid : steamRatePerSecSolid; }
         public ResourceLocation getDefaultIcon() { return or(defaultSolidIcon, defaultLiquidIcon); }
-        public ResourceLocation getDefaultIcon(boolean isLiquid) { return isLiquid ? defaultLiquidIcon : defaultSolidIcon; }
+        public ResourceLocation getDefaultIcon(Toggle isLiquid) { return isLiquid == Toggle.ON ? defaultLiquidIcon : defaultSolidIcon; }
         private static final java.util.Map<ResourceLocation, BoilerTier> EXACT_MAP = new java.util.HashMap<>();
 
         static {

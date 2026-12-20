@@ -178,12 +178,12 @@ public class ViewerEmi implements EmiPlugin {
 
     /** EMI's default recipes (the ones set in its recipe tree) for the search list. */
     public static final class Search {
-        public static ResourceLocation resolveContextualDefaultRecipeId(CoreModelRecipe.Stack sourceStack, boolean targetIsFluid) {
+        public static ResourceLocation resolveContextualDefaultRecipeId(CoreModelRecipe.Stack sourceStack, Toggle targetIsFluid) {
             try {
                 ResourceLocation id = sourceStack.id;
                 if (id == null) return null;
                 EmiStack stack;
-                if (targetIsFluid) {
+                if (targetIsFluid == Toggle.ON) {
                     var fluid = ForgeRegistries.FLUIDS.getValue(id);
                     if (fluid == null) return null;
                     stack = EmiStack.of(fluid);
@@ -198,17 +198,17 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         /** Default for an output matching any positive term of the query. */
-        public static boolean isDefaultRecipe(Object recipeObj, boolean hasContext, ResourceLocation finalContextualDefaultId, boolean hasQuery, ParsedQuery parsedQuery) { return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> !hasQuery || parsedQuery == null || parsedQuery.orGroups().stream().anyMatch(group -> group.terms().stream().anyMatch(term -> !term.negated() && matches(out, term.text())))); }
+        public static boolean isDefaultRecipe(Object recipeObj, Toggle hasContext, ResourceLocation finalContextualDefaultId, Toggle hasQuery, ParsedQuery parsedQuery) { return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups().stream().anyMatch(group -> group.terms().stream().anyMatch(term -> !term.negated() && matches(out, term.text())))); }
 
         /** Default for an output matching the search box text. */
-        public static boolean isDefaultRecipe(Object recipeObj, boolean hasContext, ResourceLocation finalContextualDefaultId, boolean hasQuery, String searchBoxValue) {
+        public static boolean isDefaultRecipe(Object recipeObj, Toggle hasContext, ResourceLocation finalContextualDefaultId, Toggle hasQuery, String searchBoxValue) {
             String q = searchBoxValue != null ? searchBoxValue.trim().toLowerCase(Locale.ROOT) : "";
             return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> q.isEmpty() || matches(out, q));
         }
 
-        private static boolean isDefault(Object recipeObj, boolean hasContext, ResourceLocation contextualDefaultId, Predicate<EmiStack> queryMatch) {
+        private static boolean isDefault(Object recipeObj, Toggle hasContext, ResourceLocation contextualDefaultId, Predicate<EmiStack> queryMatch) {
             if (!(recipeObj instanceof EmiRecipe er)) return false;
-            if (hasContext && contextualDefaultId != null) return er.getId() != null && er.getId().equals(contextualDefaultId);
+            if (hasContext == Toggle.ON && contextualDefaultId != null) return er.getId() != null && er.getId().equals(contextualDefaultId);
             try {
                 for (EmiStack out : er.getOutputs()) {
                     EmiRecipe def = BoM.getRecipe(out);
@@ -762,7 +762,7 @@ public class ViewerEmi implements EmiPlugin {
                     outputIds.isEmpty() ? null : outputIds.toArray(new ResourceLocation[0]),
                     inputNames.isEmpty() ? null : inputNames.toArray(new String[0]),
                     outputNames.isEmpty() ? null : outputNames.toArray(new String[0]),
-                    isSupported,
+                    isSupported ? Toggle.ON : Toggle.OFF,
                     wsText.trim()
             );
         }

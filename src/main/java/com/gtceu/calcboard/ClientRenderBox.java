@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
@@ -34,7 +35,7 @@ public class ClientRenderBox {
             double fy = box.posY;
             if (fx + box.width < screenLeft || fx > screenRight || fy + box.height < screenTop || fy > screenBottom) { continue; }
             boolean isSelected = selectedBoxIds != null && selectedBoxIds.contains(box.id);
-            renderSingleBox(graphics, font, graph, box, canvasMouseX, canvasMouseY, isSelected);
+            renderSingleBox(graphics, font, graph, box, canvasMouseX, canvasMouseY, isSelected ? Toggle.ON : Toggle.OFF);
         }
     }
 
@@ -56,7 +57,7 @@ public class ClientRenderBox {
         for (int i = 0; i < BUTTONS.length; i++) {
             int bx = buttonX(x, w, i);
             if (BUTTONS[i] == BoxAction.COLOR) {
-                drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, isMouseOver(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE), color);
+                drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, isMouseOver(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE) ? Toggle.ON : Toggle.OFF, color);
                 continue;
             }
             drawBtn(graphics, font, BUTTONS[i].icon, bx, by, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, BUTTONS[i] == BoxAction.DELETE ? Theme.PROBLEM : Theme.TEXT);
@@ -69,17 +70,17 @@ public class ClientRenderBox {
         return text;
     }
 
-    private static void renderSingleBox(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox box, double mouseX, double mouseY, boolean isSelected) {
+    private static void renderSingleBox(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox box, double mouseX, double mouseY, Toggle isSelected) {
         int x = (int) box.posX;
         int y = (int) box.posY;
         int w = (int) box.width;
         int h = (int) box.height;
         int color = box.color;
         // A faint tint of the box colour, a thin edge, and a slightly stronger header strip.
-        graphics.fill(x, y, x + w, y + h, Theme.alpha(color, isSelected ? 0x1E : 0x10));
-        int borderCol = isSelected ? Theme.SELECTED : Theme.alpha(color, 0x77);
+        graphics.fill(x, y, x + w, y + h, Theme.alpha(color, isSelected == Toggle.ON ? 0x1E : 0x10));
+        int borderCol = isSelected == Toggle.ON ? Theme.SELECTED : Theme.alpha(color, 0x77);
         graphics.renderOutline(x, y, w, h, borderCol);
-        if (isSelected) { graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88)); }
+        if (isSelected == Toggle.ON) { graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88)); }
         graphics.fill(x + 1, y + 1, x + w - 1, y + (int) CoreModelBox.HEADER_HEIGHT, Theme.alpha(color, 0x26));
         String title = box.title;
         if (title == null || title.isBlank()) { title = Component.translatable("gui.gtcalcboard.default_frame_name").getString(); }
@@ -92,9 +93,9 @@ public class ClientRenderBox {
     }
 
     private static void renderGripsAndHighlight(GuiGraphics graphics, CoreModelBox box, int x, int y, int w, int h, int color, int borderCol, double mouseX, double mouseY) {
-        drawCornerGrip(graphics, x, y, borderCol, false, false);
-        drawCornerGrip(graphics, x + w, y, borderCol, true, false);
-        drawCornerGrip(graphics, x, y + h, borderCol, false, true);
+        drawCornerGrip(graphics, x, y, borderCol, Toggle.OFF, Toggle.OFF);
+        drawCornerGrip(graphics, x + w, y, borderCol, Toggle.ON, Toggle.OFF);
+        drawCornerGrip(graphics, x, y + h, borderCol, Toggle.OFF, Toggle.ON);
         if (!ClientRender.ExportScope.isActive()) drawResizeGrip(graphics, x + w - 12, y + h - 12, borderCol);
         ResizeDirection hoverDir = getResizeDirection(box, mouseX, mouseY);
         if (hoverDir != ResizeDirection.NONE) { renderResizeHighlight(graphics, x, y, w, h, color, hoverDir); }
@@ -133,10 +134,10 @@ public class ClientRenderBox {
         return true;
     }
 
-    static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, boolean hover, int color) {
+    static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, Toggle hover, int color) {
         graphics.fill(bx, by, bx + bw, by + bh, Theme.CARD);
         graphics.fill(bx + 2, by + 2, bx + bw - 2, by + bh - 2, color);
-        graphics.renderOutline(bx, by, bw, bh, hover ? Theme.TEXT : Theme.CARD_LINE);
+        graphics.renderOutline(bx, by, bw, bh, hover == Toggle.ON ? Theme.TEXT : Theme.CARD_LINE);
     }
 
     private static void drawResizeGrip(GuiGraphics graphics, int gx, int gy, int col) {
@@ -145,9 +146,9 @@ public class ClientRenderBox {
         graphics.fill(gx + 8, gy + 4, gx + 10, gy + 6, col);
     }
 
-    private static void drawCornerGrip(GuiGraphics graphics, int cx, int cy, int col, boolean right, boolean bottom) {
-        int sx = right ? cx - 8 : cx + 2;
-        int sy = bottom ? cy - 8 : cy + 2;
+    private static void drawCornerGrip(GuiGraphics graphics, int cx, int cy, int col, Toggle right, Toggle bottom) {
+        int sx = right == Toggle.ON ? cx - 8 : cx + 2;
+        int sy = bottom == Toggle.ON ? cy - 8 : cy + 2;
         graphics.fill(sx, sy, sx + 6, sy + 6, Theme.alpha(col, 0x44));
     }
 

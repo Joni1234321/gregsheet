@@ -152,9 +152,9 @@ public class ClientGuiInput {
             // A click without a real drag only ends the box; onExit stops it.
             if (Math.abs(handler.boxSelectCurX - handler.boxSelectStartX) <= 6 && Math.abs(handler.boxSelectCurY - handler.boxSelectStartY) <= 6) return;
             ClientGuiScreen screen = ctx.screen;
-            handler.finishBoxSelection(screen, ClientGui.Safety.isShiftDown());
+            handler.finishBoxSelection(screen, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF);
             boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedBoxIds.isEmpty();
-            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false); }
+            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), Toggle.OFF); }
             else if ((!screen.selectionModel.selectedNodeIds.isEmpty() || !onlyNodes) && screen.detailsPanel.isPageSettingsMode()) { screen.detailsPanel.close(); }
         }
     }
@@ -206,7 +206,7 @@ public class ClientGuiInput {
             if (onBox || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
                 ctx.lastDragX = canvasX;
                 ctx.lastDragY = canvasY;
-                ctx.stateMachine.transitionTo(new ItemInteracting(!onBox ? Toggle.ON : Toggle.OFF));
+                ctx.stateMachine.transitionTo(new ItemInteracting(onBox ? Toggle.OFF : Toggle.ON));
                 return true;
             }
             commitActiveNodeWidgetEdits(screen);
@@ -277,7 +277,7 @@ public class ClientGuiInput {
                 if (button == 0) {
                     String id = widget.node.id;
                     if (ClientGui.Safety.isShiftDown()) { screen.selectionModel.toggle(id); }
-                    else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, false); }
+                    else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, Toggle.OFF); }
                     if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY); }
                     return true;
                 }
@@ -340,7 +340,7 @@ public class ClientGuiInput {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true;
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false;
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance == Toggle.ON); }
+                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); }
                 else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
@@ -431,9 +431,9 @@ public class ClientGuiInput {
                 double[] start = ctx.dragStartPositions.computeIfAbsent(primary.id, k -> posOf(primary));
                 double snappedX = Math.round((start[0] + (canvasX - ctx.dragStartMouseX)) / (double) gridSize) * (double) gridSize;
                 double snappedY = Math.round((start[1] + (canvasY - ctx.dragStartMouseY)) / (double) gridSize) * (double) gridSize;
-                moveAll(ctx, snappedX - start[0], snappedY - start[1], true);
+                moveAll(ctx, snappedX - start[0], snappedY - start[1], Toggle.ON);
             }
-            else { moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, false); }
+            else { moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, Toggle.OFF); }
             ctx.lastDragX = canvasX;
             ctx.lastDragY = canvasY;
             ctx.screen.wireRenderer.markDirty();
@@ -441,12 +441,12 @@ public class ClientGuiInput {
         }
 
         /** Moves every dragged item by the delta, from its start position or from where it is now. */
-        private void moveAll(Context ctx, double deltaX, double deltaY, boolean fromStart) {
+        private void moveAll(Context ctx, double deltaX, double deltaY, Toggle fromStart) {
             CoreModelGraph graph = ctx.screen.getGraph();
             for (var entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
                 if (item == null) continue;
-                double[] base = fromStart ? entry.getValue() : posOf(item);
+                double[] base = fromStart == Toggle.ON ? entry.getValue() : posOf(item);
                 setPosOf(item, base[0] + deltaX, base[1] + deltaY);
             }
         }

@@ -74,7 +74,7 @@ public final class CompatGregtechPower {
         Voltage targetTier = node.getTargetTier();
         if (isCoilParallelNode(node)) {
             long voltage = CompatGregtechHatches.EnergyCalculator.getOverclockVoltage(node);
-            return multiSmelterOverclock(CompatGregtechHardware.Coils.getInstalledCoilStats(node).smelterEUt(), voltage == Long.MAX_VALUE && targetTier != null ? targetTier.voltage : voltage, SUBTICK_SMELTER == Toggle.ON);
+            return multiSmelterOverclock(CompatGregtechHardware.Coils.getInstalledCoilStats(node).smelterEUt(), voltage == Long.MAX_VALUE && targetTier != null ? targetTier.voltage : voltage, SUBTICK_SMELTER);
         }
         Voltage reqTier = node.getRecipeTier();
         if (reqTier == null && node.getBaseEUt() > 0) { reqTier = Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt())); }
@@ -125,7 +125,7 @@ public final class CompatGregtechPower {
      * GTRecipeModifiers.multiSmelterParallel: whatever the recipe says, a full batch of 32 x coil level items takes 256 ticks at
      * {@code eut} (the coil's smelter EU/t), then non-perfect overclocks: one per tier from the EU/t's tier up to {@code voltage}'s.
      */
-    static OverclockResult multiSmelterOverclock(long eut, long voltage, boolean subtick) {
+    static OverclockResult multiSmelterOverclock(long eut, long voltage, Toggle subtick) {
         int tier = Voltage.getTierForVoltage(eut).ordinal();
         int ocs = Voltage.getTierForVoltage(voltage).ordinal() - tier - (tier == 0 ? 1 : 0);
         double duration = 256.0;
@@ -133,7 +133,7 @@ public final class CompatGregtechPower {
         int done = 0;
         for (; done < ocs && eut * 4 <= voltage; done++, eut *= 4) {
             if (duration >= 2.0) { duration /= 2.0; }
-            else if (subtick) { batches *= 2.0; }
+            else if (subtick == Toggle.ON) { batches *= 2.0; }
             else { break; }
         }
         return new OverclockResult(duration, eut, batches, done);
@@ -501,7 +501,7 @@ public final class CompatGregtechPower {
         public static double getBoilerSpeedMultiplier(CoreModelNode node) {
             if (node == null) return 1.0;
             CoreModelTypes.BoilerTier bt = CoreModelTypes.BoilerTier.getBoilerTier(node);
-            double speed = bt.getSpeedMultiplier(isLiquidBoilerRecipe(node), isLargeBoilerRecipe(node));
+            double speed = bt.getSpeedMultiplier(isLiquidBoilerRecipe(node) ? Toggle.ON : Toggle.OFF, isLargeBoilerRecipe(node) ? Toggle.ON : Toggle.OFF);
             if (bt.build == Build.MULTIBLOCK) {
                 int throttle = node.properties.get(CompatGregtech.Properties.BOILER_THROTTLE);
                 speed *= Math.max(25, Math.min(100, throttle)) / 100.0;

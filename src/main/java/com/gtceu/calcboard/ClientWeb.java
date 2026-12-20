@@ -269,7 +269,7 @@ public final class ClientWeb {
             sendError(exchange, 503, "The game is busy. Try again.");
             return;
         }
-        var found = new ClientSearch.Query().computeSearchResults(params.getOrDefault("q", ""), context, false, null).recipes();
+        var found = new ClientSearch.Query().computeSearchResults(params.getOrDefault("q", ""), context, Toggle.OFF, null).recipes();
         JsonArray recipes = new JsonArray();
         for (CoreModelRecipe.Searchable sr : found) {
             if (sr.recipeId() == null) continue;
@@ -364,13 +364,13 @@ public final class ClientWeb {
             }
             edit = com.google.gson.JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (RuntimeException e) {
-            sendJson(exchange, 400, editAnswer(false, "That edit could not be read."));
+            sendJson(exchange, 400, editAnswer(Toggle.OFF, "That edit could not be read."));
             return;
         }
         JsonObject answer;
         try { answer = GameThread.call(() -> applyEdit(edit)); } catch (Exception e) {
             CalcBoardMod.LOGGER.warn("[GTCalcBoard] Web edit failed", e);
-            sendJson(exchange, 500, editAnswer(false, "The game could not make this change. See the game log."));
+            sendJson(exchange, 500, editAnswer(Toggle.OFF, "The game could not make this change. See the game log."));
             return;
         }
         sendJson(exchange, answer.get("ok").getAsBoolean() ? 200 : 400, answer);
@@ -379,9 +379,9 @@ public final class ClientWeb {
     private static JsonObject applyEdit(JsonObject edit) {
         String pageId = edit.has("page") && edit.get("page").isJsonPrimitive() ? edit.get("page").getAsString() : "";
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
-        if (page == null) return editAnswer(false, "That page no longer exists. Reload the page.");
+        if (page == null) return editAnswer(Toggle.OFF, "That page no longer exists. Reload the page.");
         String message;
-        try { message = Edits.apply(page, edit); } catch (Edits.EditException e) { return editAnswer(false, e.getMessage()); }
+        try { message = Edits.apply(page, edit); } catch (Edits.EditException e) { return editAnswer(Toggle.OFF, e.getMessage()); }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         Minecraft mc = GameThread.gameOrNull();
         if (mc != null && mc.screen instanceof ClientGuiScreen screen && screen.getGraph() == page.graph) {
@@ -390,14 +390,14 @@ public final class ClientWeb {
         }
         CoreStorage.getInstance().saveForCurrentContext();
         SyncBus.publishPageChanged(page.id);
-        JsonObject answer = editAnswer(true, message);
+        JsonObject answer = editAnswer(Toggle.ON, message);
         answer.add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom));
         return answer;
     }
 
-    private static JsonObject editAnswer(boolean ok, String message) {
+    private static JsonObject editAnswer(Toggle ok, String message) {
         JsonObject answer = new JsonObject();
-        answer.addProperty("ok", ok);
+        answer.addProperty("ok", ok == Toggle.ON);
         answer.addProperty("message", message);
         return answer;
     }

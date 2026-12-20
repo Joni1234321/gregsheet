@@ -357,7 +357,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                 drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.empty_hint"), listY + 30, ClientGui.Theme.FAINT);
             }
         }
-        else { renderFavoritesList(graphics, font, favorites, listY, listH, mouseInPreview, mouseX, mouseY); }
+        else { renderFavoritesList(graphics, font, favorites, listY, listH, mouseInPreview ? Toggle.ON : Toggle.OFF, mouseX, mouseY); }
         if (activeFlyoutFavorite != null && !activeFlyoutRecipes.isEmpty()) { renderFlyout(graphics, font, subX, dockY, subH(), mouseX, mouseY); }
         if (isDragging == Toggle.ON && (draggingFavorite != null || draggingFlyoutRecipe != null)) {
             graphics.pose().pushPose();
@@ -376,7 +376,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
     }
 
-    private void renderFavoritesList(GuiGraphics graphics, Font font, List<EmiFavorite> favorites, int listY, int listH, boolean mouseInPreview, int mouseX, int mouseY) {
+    private void renderFavoritesList(GuiGraphics graphics, Font font, List<EmiFavorite> favorites, int listY, int listH, Toggle mouseInPreview, int mouseX, int mouseY) {
         int dockW = dockW();
         int totalH = favorites.size() * ROW_HEIGHT;
         scroll.fit(totalH, listH);
@@ -392,7 +392,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             if (rowHover) {
                 hoveredFavorite = fav;
                 hoveredFavRowY = rowY;
-                if (activeFlyoutFavorite != fav && !mouseInPreview) {
+                if (activeFlyoutFavorite != fav && mouseInPreview == Toggle.OFF) {
                     activeFlyoutFavorite = fav;
                     activeFlyoutRecipes = findRecipesForFavorite(fav);
                     subScroll.y = 0;
@@ -412,7 +412,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         graphics.disableScissor();
         boolean barHover = mouseX >= dockW - SCROLLBAR_HIT_WIDTH && mouseX <= dockW && mouseY >= listY && mouseY <= listY + listH;
-        scroll.render(graphics, dockW, listY, listH, totalH, barHover);
+        scroll.render(graphics, dockW, listY, listH, totalH, barHover ? Toggle.ON : Toggle.OFF);
     }
 
     /** The recipes of the hovered stack favourite, EMI's default one starred. */
@@ -463,7 +463,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         graphics.disableScissor();
         int right = subX + subW;
         boolean barHover = mouseX >= right - SCROLLBAR_HIT_WIDTH && mouseX <= right && mouseY >= listY && mouseY <= listY + listH;
-        subScroll.render(graphics, right, listY, listH, totalH, barHover);
+        subScroll.render(graphics, right, listY, listH, totalH, barHover ? Toggle.ON : Toggle.OFF);
     }
 
     @Override public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
@@ -577,13 +577,13 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             y = clamp((mouseY - listY - grabOffset) / Math.max(1.0, listH - thumbHeight(listH, totalH)) * max);
         }
 
-        void render(GuiGraphics graphics, int right, int listY, int listH, int totalH, boolean hover) {
+        void render(GuiGraphics graphics, int right, int listY, int listH, int totalH, Toggle hover) {
             if (max <= 0) return;
             int thumbH = thumbHeight(listH, totalH);
             int thumbY = thumbY(listY, listH, thumbH);
             int trackX = right - SCROLLBAR_TRACK_WIDTH - 1;
             graphics.fill(trackX, listY, trackX + SCROLLBAR_TRACK_WIDTH, listY + listH, ClientGui.Theme.BAR);
-            graphics.fill(trackX, thumbY, trackX + SCROLLBAR_TRACK_WIDTH, thumbY + thumbH, (dragging == Toggle.ON || hover) ? ClientGui.Theme.TEXT : ClientGui.Theme.HOVER_LINE);
+            graphics.fill(trackX, thumbY, trackX + SCROLLBAR_TRACK_WIDTH, thumbY + thumbH, (dragging == Toggle.ON || hover == Toggle.ON) ? ClientGui.Theme.TEXT : ClientGui.Theme.HOVER_LINE);
         }
     }
 }

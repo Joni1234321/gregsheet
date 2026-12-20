@@ -60,9 +60,9 @@ public class CompatThermal implements CoreMods.Adapter {
 
     @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) { return Augments.canInstallThermalAddon(node, addon, this::isAddonCompatible); }
     @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { Augments.onThermalAddonInstalled(node, addon); }
-    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) { Augments.handleInstallThermalAddon(node, addon, shiftClick); }
+    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, Toggle shiftClick) { Augments.handleInstallThermalAddon(node, addon, shiftClick); }
     @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) { Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved); }
-    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) { Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip); }
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isActiveAddon, List<Component> tooltip) { Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip); }
 
     @Override public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
         // Thermal needs nothing here; the default would mark the overclock dirty.
@@ -231,7 +231,7 @@ public class CompatThermal implements CoreMods.Adapter {
         public AugmentAddon(String id, String name, String description, ResourceLocation itemIcon, int parallel, double durationMultiplier, double eutMultiplier, Toggle isUpgradeKit, AugmentTarget target) {
             this(id, name, description, itemIcon);
             this.isUpgradeKit = isUpgradeKit;
-            upgradeTierKit = isUpgradeKit == Toggle.ON ? Toggle.ON : Toggle.OFF;
+            upgradeTierKit = isUpgradeKit;
             this.target = or(target, AugmentTarget.ALL);
             setParallelMultiplier(parallel);
             setDurationMultiplier(durationMultiplier);
@@ -355,7 +355,7 @@ public class CompatThermal implements CoreMods.Adapter {
             if (parallel <= 1 && eutMult == 1.0 && durMult == 1.0) return null;
             boolean isKit = parallel > 1;
             String addonId = id.toString() + (isKit ? "_scale_" + parallel : "");
-            AugmentAddon addon = new AugmentAddon(addonId, name == null || name.isEmpty() ? id.getPath() : name, formatAugmentDescription(isKit, parallel, eutMult, durMult), id, parallel, durMult, eutMult, isKit ? Toggle.ON : Toggle.OFF, resolveAugmentTarget(augTag, id, isKit));
+            AugmentAddon addon = new AugmentAddon(addonId, name == null || name.isEmpty() ? id.getPath() : name, formatAugmentDescription(isKit ? Toggle.ON : Toggle.OFF, parallel, eutMult, durMult), id, parallel, durMult, eutMult, isKit ? Toggle.ON : Toggle.OFF, resolveAugmentTarget(augTag, id, isKit ? Toggle.ON : Toggle.OFF));
             addon.discoverySource = "AugmentData NBT Tag [" + id + "]";
             return addon;
         }
@@ -381,8 +381,8 @@ public class CompatThermal implements CoreMods.Adapter {
             return 1.0;
         }
 
-        private static AugmentAddon.AugmentTarget resolveAugmentTarget(CompoundTag augTag, ResourceLocation id, boolean isKit) {
-            if (isKit) return AugmentAddon.AugmentTarget.ALL;
+        private static AugmentAddon.AugmentTarget resolveAugmentTarget(CompoundTag augTag, ResourceLocation id, Toggle isKit) {
+            if (isKit == Toggle.ON) return AugmentAddon.AugmentTarget.ALL;
             String typeStr = augTag.getString("Type").toLowerCase(Locale.ROOT);
             String path = id != null ? id.getPath().toLowerCase(Locale.ROOT) : "";
             boolean hasDynamoKeys = augTag.contains("DynamoPower") || augTag.contains("DynPower") || augTag.contains("DynamoEnergy") || augTag.contains("DynEnergy") || augTag.contains("FuelMod");
@@ -392,8 +392,8 @@ public class CompatThermal implements CoreMods.Adapter {
             return AugmentAddon.AugmentTarget.ALL;
         }
 
-        private static String formatAugmentDescription(boolean isKit, int parallel, double eutMult, double durMult) {
-            if (isKit) return String.format(Locale.ROOT, "⚡ %dx Scale", parallel);
+        private static String formatAugmentDescription(Toggle isKit, int parallel, double eutMult, double durMult) {
+            if (isKit == Toggle.ON) return String.format(Locale.ROOT, "⚡ %dx Scale", parallel);
             if (eutMult != 1.0 && durMult != 1.0) { return String.format(Locale.ROOT, "⚡%+d%% · ⏱%+d%%", (int) Math.round((eutMult - 1.0) * 100), (int) Math.round((durMult - 1.0) * 100)); }
             if (durMult != 1.0) return String.format(Locale.ROOT, "⏱ Fuel: %+d%%", (int) Math.round((durMult - 1.0) * 100));
             if (eutMult != 1.0) return String.format(Locale.ROOT, "⚡ Output: %+d%%", (int) Math.round((eutMult - 1.0) * 100));
@@ -533,14 +533,14 @@ public class CompatThermal implements CoreMods.Adapter {
         }
 
         /** Shift-click fills the free augment slots. */
-        public static void handleInstallThermalAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
+        public static void handleInstallThermalAddon(CoreModelNode node, CoreCatalogAddon addon, Toggle shiftClick) {
             if (node == null || addon == null) return;
             if (isThermalUpgradeKit(addon)) {
                 onThermalAddonInstalled(node, addon.copy());
                 return;
             }
             long free = MAX_AUGMENTS - augmentCount(node);
-            for (long k = 0; k < (shiftClick ? free : Math.min(1, free)); k++) { onThermalAddonInstalled(node, addon.copy()); }
+            for (long k = 0; k < (shiftClick == Toggle.ON ? free : Math.min(1, free)); k++) { onThermalAddonInstalled(node, addon.copy()); }
         }
 
         public static void handleUninstallThermalAddon(CoreModelNode node, CoreCatalogAddon addon, BiConsumer<CoreModelNode, CoreCatalogAddon> onRemovedCallback) {
@@ -554,11 +554,11 @@ public class CompatThermal implements CoreMods.Adapter {
 
         private static Component line(String prefix, String key, Object... args) { return Component.literal(prefix).append(Component.translatable("gui.gtcalcboard.addon.thermal." + key, args)); }
 
-        public static void buildThermalAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+        public static void buildThermalAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isActiveAddon, List<Component> tooltip) {
             if (addon == null || tooltip == null) return;
             if (isThermalUpgradeKit(addon)) {
                 tooltip.add(line("§6", "upgrade_desc", addon.parallelMultiplier));
-                boolean installed = isActiveAddon || (node != null && countOf(node, addon) > 0);
+                boolean installed = isActiveAddon == Toggle.ON || (node != null && countOf(node, addon) > 0);
                 tooltip.add(installed ? line("§c", "remove_kit") : line("§a", "install_kit"));
                 return;
             }
@@ -581,7 +581,7 @@ public class CompatThermal implements CoreMods.Adapter {
             tooltip.add(line("§7", "slots", totalRegAugs));
             if (targetCount > 0) {
                 tooltip.add(line("§a", "installed", targetCount));
-                if (!isActiveAddon) {
+                if (isActiveAddon == Toggle.OFF) {
                     if (totalRegAugs < MAX_AUGMENTS) tooltip.add(line("§a", "add_copy"));
                     tooltip.add(line("§c", "remove_copy"));
                 }

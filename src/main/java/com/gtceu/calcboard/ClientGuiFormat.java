@@ -25,19 +25,19 @@ public final class ClientGuiFormat {
     public static String formatRate(double rate, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) { return CoreUtil.Numbers.formatCompactNumber(rate) + " SU"; }
         if (getActiveTimeUnit().isRecipeBatchMode()) { return formatRecipeBatchAmount(rate, stack); }
-        return formatRate(rate, stack != null && stack.isFluid());
+        return formatRate(rate, stack != null && stack.isFluid() ? Toggle.ON : Toggle.OFF);
     }
 
-    public static String formatRate(double rate, boolean isFluid) {
+    public static String formatRate(double rate, Toggle isFluid) {
         RateUnit timeUnit = getActiveTimeUnit();
         if (timeUnit.isRecipeBatchMode()) { return formatRecipeBatchAmount(rate, isFluid); }
         double scaled = rate * timeUnit.factor;
         String suffix = timeUnit.suffix;
         FluidUnit fluidMode = getActiveFluidUnitMode();
-        if (scaled == 0.0) { return (isFluid ? (fluidMode == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0") + suffix; }
-        if (!isFluid) return formatScaled(scaled, "", suffix, true);
-        if (fluidMode == FluidUnit.ALWAYS_MB) return formatScaled(scaled, " mB", suffix, true);
-        if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(scaled / 1000.0, " B", suffix, true);
+        if (scaled == 0.0) { return (isFluid == Toggle.ON ? (fluidMode == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0") + suffix; }
+        if (isFluid == Toggle.OFF) return formatScaled(scaled, "", suffix, Toggle.ON);
+        if (fluidMode == FluidUnit.ALWAYS_MB) return formatScaled(scaled, " mB", suffix, Toggle.ON);
+        if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(scaled / 1000.0, " B", suffix, Toggle.ON);
         double abs = Math.abs(scaled);
         if (abs >= 1000.0) { return CoreUtil.Numbers.formatCompactNumber(scaled / 1000.0) + " B" + suffix; }
         else if (abs >= 10.0) { return String.format(Locale.ROOT, "%.0f mB%s", scaled, suffix); }
@@ -48,9 +48,9 @@ public final class ClientGuiFormat {
     }
 
     /** Compact above 10k (and below 0.0001 when tinyCompact), otherwise fewer decimals the bigger the value. */
-    private static String formatScaled(double value, String unit, String suffix, boolean tinyCompact) {
+    private static String formatScaled(double value, String unit, String suffix, Toggle tinyCompact) {
         double abs = Math.abs(value);
-        if (abs >= 10_000.0 || (tinyCompact && !(abs >= 0.0001))) { return CoreUtil.Numbers.formatCompactNumber(value) + unit + suffix; }
+        if (abs >= 10_000.0 || (tinyCompact == Toggle.ON && !(abs >= 0.0001))) { return CoreUtil.Numbers.formatCompactNumber(value) + unit + suffix; }
         return formatWithTrimmedZeros(value, selectBatchDecimals(abs), unit, suffix);
     }
 
@@ -66,13 +66,13 @@ public final class ClientGuiFormat {
     private static boolean isWhole(double value) { return Math.abs(value - Math.round(value)) < 0.0001; }
 
     /** {supplied, required, unit} scaled to the time unit, both in the same fluid unit. */
-    private static String[] scaledPair(double a, double b, boolean isFluid) {
+    private static String[] scaledPair(double a, double b, Toggle isFluid) {
         RateUnit timeUnit = getActiveTimeUnit();
         FluidUnit fluidMode = getActiveFluidUnitMode();
         double sa = a * timeUnit.factor;
         double sb = b * timeUnit.factor;
         String suffix = timeUnit.suffix;
-        if (!isFluid) {
+        if (isFluid == Toggle.OFF) {
             return new String[] {CoreUtil.Numbers.formatCompactNumber(sa), CoreUtil.Numbers.formatCompactNumber(sb), suffix};
         }
         boolean buckets = fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && (Math.abs(sa) >= 1000.0 || Math.abs(sb) >= 1000.0));
@@ -82,28 +82,28 @@ public final class ClientGuiFormat {
     /** "+made -used" in the chosen units, both in the same one. */
     public static String formatFlow(double made, double used, CoreModelRecipe.Stack stack) {
         if (stack.isStressUnit() || getActiveTimeUnit().isRecipeBatchMode()) { return "+" + formatRecipeBatchAmount(made, stack) + " -" + formatRecipeBatchAmount(used, stack); }
-        String[] s = scaledPair(made, used, stack.isFluid());
+        String[] s = scaledPair(made, used, stack.isFluid() ? Toggle.ON : Toggle.OFF);
         return "+" + s[0] + " -" + s[1] + s[2];
     }
 
     public static String formatRecipeBatchAmount(double rawAmount, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) { return CoreUtil.Numbers.formatCompactNumber(rawAmount) + " SU"; }
-        return formatRecipeBatchAmount(rawAmount, stack != null && stack.isFluid());
+        return formatRecipeBatchAmount(rawAmount, stack != null && stack.isFluid() ? Toggle.ON : Toggle.OFF);
     }
 
-    private static String zeroAmount(boolean isFluid) { return isFluid ? (getActiveFluidUnitMode() == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0"; }
+    private static String zeroAmount(Toggle isFluid) { return isFluid == Toggle.ON ? (getActiveFluidUnitMode() == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0"; }
 
-    public static String formatRecipeBatchAmount(double rawAmount, boolean isFluid) {
+    public static String formatRecipeBatchAmount(double rawAmount, Toggle isFluid) {
         if (rawAmount == 0.0) return zeroAmount(isFluid);
         double abs = Math.abs(rawAmount);
-        if (!isFluid) {
+        if (isFluid == Toggle.OFF) {
             if (abs >= 10_000.0) return CoreUtil.Numbers.formatCompactNumber(rawAmount);
             if (isWhole(rawAmount)) return String.format(Locale.ROOT, "%.0f", rawAmount);
             return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), "", "");
         }
         FluidUnit fluidMode = getActiveFluidUnitMode();
-        if (fluidMode == FluidUnit.ALWAYS_MB) return formatScaled(rawAmount, " mB", "", false);
-        if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(rawAmount / 1000.0, " B", "", false);
+        if (fluidMode == FluidUnit.ALWAYS_MB) return formatScaled(rawAmount, " mB", "", Toggle.OFF);
+        if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(rawAmount / 1000.0, " B", "", Toggle.OFF);
         if (abs >= 1000.0) {
             double bVal = rawAmount / 1000.0;
             return isWhole(bVal) ? String.format(Locale.ROOT, "%.0f B", bVal) : formatWithTrimmedZeros(bVal, 2, " B", "");
@@ -114,7 +114,7 @@ public final class ClientGuiFormat {
 
     public static String formatExactRate(double rate, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) { return formatExactStress(rate); }
-        return formatExactRate(rate, stack != null && stack.isFluid());
+        return formatExactRate(rate, stack != null && stack.isFluid() ? Toggle.ON : Toggle.OFF);
     }
 
     public static String formatExactStress(double rate) {
@@ -123,22 +123,22 @@ public final class ClientGuiFormat {
     }
 
     /** Exact rate with thousand separators, e.g. "1,080,000.00 B/s" or "3,200,000/s". */
-    public static String formatExactRate(double rate, boolean isFluid) {
+    public static String formatExactRate(double rate, Toggle isFluid) {
         RateUnit timeUnit = getActiveTimeUnit();
         if (timeUnit.isRecipeBatchMode()) { return formatExactBatchAmount(rate, isFluid); }
         double scaled = rate * timeUnit.factor;
         String suffix = timeUnit.suffix;
         FluidUnit fluidMode = getActiveFluidUnitMode();
-        if (!isFluid) { return String.format(Locale.ROOT, "%,.4f%s", scaled, suffix).replaceAll("\\.?0+" + suffix, suffix); }
+        if (isFluid == Toggle.OFF) { return String.format(Locale.ROOT, "%,.4f%s", scaled, suffix).replaceAll("\\.?0+" + suffix, suffix); }
         double abs = Math.abs(scaled);
         if (fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && abs >= 1000.0)) { return String.format(Locale.ROOT, "%,.4f B%s", scaled / 1000.0, suffix).replaceAll("\\.?0+ B" + suffix, " B" + suffix); }
         if (fluidMode != FluidUnit.ALWAYS_MB && abs < 1.0) { return String.format(Locale.ROOT, "%,.4f mB%s", scaled, suffix).replaceAll("\\.?0+ mB" + suffix, " mB" + suffix); }
         return String.format(Locale.ROOT, "%,.2f mB%s", scaled, suffix);
     }
 
-    public static String formatExactBatchAmount(double rawAmount, boolean isFluid) {
+    public static String formatExactBatchAmount(double rawAmount, Toggle isFluid) {
         if (rawAmount == 0.0) return zeroAmount(isFluid);
-        if (!isFluid) { return isWhole(rawAmount) ? String.format(Locale.ROOT, "%,.0f", rawAmount) : formatWithTrimmedZeros(rawAmount, 4, "", ""); }
+        if (isFluid == Toggle.OFF) { return isWhole(rawAmount) ? String.format(Locale.ROOT, "%,.0f", rawAmount) : formatWithTrimmedZeros(rawAmount, 4, "", ""); }
         FluidUnit fluidMode = getActiveFluidUnitMode();
         if (fluidMode == FluidUnit.ALWAYS_MB) { return String.format(Locale.ROOT, isWhole(rawAmount) ? "%,.0f mB" : "%,.2f mB", rawAmount); }
         double bVal = rawAmount / 1000.0;
@@ -177,9 +177,9 @@ public final class ClientGuiFormat {
     }
 
     /** Batch goal amount for cards, e.g. "100x", "1k x", "10 B", "500 mB". */
-    public static String formatBatchAmount(double amount, boolean isFluid) {
+    public static String formatBatchAmount(double amount, Toggle isFluid) {
         if (amount <= 0.0) return "0";
-        if (isFluid) { return usesBuckets(amount) ? CoreUtil.Numbers.formatCompactNumber(amount / 1000.0) + " B" : CoreUtil.Numbers.formatCompactNumber(amount) + " mB"; }
+        if (isFluid == Toggle.ON) { return usesBuckets(amount) ? CoreUtil.Numbers.formatCompactNumber(amount / 1000.0) + " B" : CoreUtil.Numbers.formatCompactNumber(amount) + " mB"; }
         if (amount < 1_000_000.0 && amount == (long) amount) { return formatExactNumber(amount) + "x"; }
         return CoreUtil.Numbers.formatCompactNumber(amount) + "x";
     }
@@ -194,7 +194,7 @@ public final class ClientGuiFormat {
      * Returns mB for fluids and a count for items. "MB" means megabuckets, any other case of "mb" means mB,
      * and "m" means mB for fluids but million for items.
      */
-    public static double parseBatchAmount(String input, boolean isFluid) {
+    public static double parseBatchAmount(String input, Toggle isFluid) {
         if (input == null) return 0.0;
         Matcher matcher = BATCH_AMOUNT_PATTERN.matcher(input.trim().replace(",", ""));
         if (!matcher.matches()) return 0.0;
@@ -202,11 +202,11 @@ public final class ClientGuiFormat {
         String unit = matcher.group(2);
         if (unit == null) return value;
         if (unit.equals("MB")) return value * 1_000_000_000.0;
-        if (unit.equals("m")) return isFluid ? value : value * 1_000_000.0;
+        if (unit.equals("m")) return isFluid == Toggle.ON ? value : value * 1_000_000.0;
         return value * switch (unit.toLowerCase(Locale.ROOT)) {
             case "st", "stack", "stacks", "stk" -> 64.0;
             case "megabucket", "megabuckets", "g" -> 1_000_000_000.0;
-            case "b", "bucket", "buckets" -> isFluid ? 1000.0 : 1.0;
+            case "b", "bucket", "buckets" -> isFluid == Toggle.ON ? 1000.0 : 1.0;
             case "kb", "m" -> 1_000_000.0;
             case "gb", "gigabucket", "gigabuckets", "t" -> 1_000_000_000_000.0;
             case "k" -> 1_000.0;
@@ -215,12 +215,12 @@ public final class ClientGuiFormat {
     }
 
     /** An amount as editable text for input fields. */
-    public static String formatEditAmount(double amount, boolean isFluid) {
+    public static String formatEditAmount(double amount, Toggle isFluid) {
         if (amount <= 0.0) {
-            if (isFluid) { return getActiveFluidUnitMode() == FluidUnit.ALWAYS_MB ? "10000mB" : "10B"; }
+            if (isFluid == Toggle.ON) { return getActiveFluidUnitMode() == FluidUnit.ALWAYS_MB ? "10000mB" : "10B"; }
             return "100";
         }
-        if (!isFluid) return formatCleanNumber(amount);
+        if (isFluid == Toggle.OFF) return formatCleanNumber(amount);
         return usesBuckets(amount) ? formatCleanNumber(amount / 1000.0) + "B" : formatCleanNumber(amount) + "mB";
     }
 

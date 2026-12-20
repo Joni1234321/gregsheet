@@ -48,14 +48,14 @@ public final class ClientGuiWidgets {
                 boolean on = CoreStorage.getInstance().isPauseGameInSingleplayer();
                 String label = text(on ? "gui.gtcalcboard.statusbar.pause_on" : "gui.gtcalcboard.statusbar.pause_off");
                 int w = k.font.width(label) + 12;
-                pauseHovered = k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, on, this::togglePause) ? Toggle.ON : Toggle.OFF;
+                pauseHovered = k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, on ? Toggle.ON : Toggle.OFF, this::togglePause) ? Toggle.ON : Toggle.OFF;
             }
             graphics.pose().popPose();
         }
 
         private void togglePause() {
             boolean on = !CoreStorage.getInstance().isPauseGameInSingleplayer();
-            CoreStorage.getInstance().setPauseGameInSingleplayer(on);
+            CoreStorage.getInstance().setPauseGameInSingleplayer(on ? Toggle.ON : Toggle.OFF);
             screen.rebuildWidgets();
             screen.markSummaryDirty();
             Notice.show(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", on ? "ON" : "OFF"));
@@ -271,7 +271,7 @@ public final class ClientGuiWidgets {
         public Toggle expanded = Toggle.OFF;
         private double scrollY = 0;
         public HotkeyHud(ClientGuiScreen screen) { this.screen = screen; }
-        public void toggle() { expanded = expanded == Toggle.OFF ? Toggle.ON : Toggle.OFF; }
+        public void toggle() { expanded = expanded.other(); }
         private int panelX() { return screen.getCanvasLeft() + 4; }
         private int panelHeight() { return Math.min(HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6, screen.height - BOTTOM_OFFSET - 16); }
         private int panelY() { return screen.height - panelHeight() - BOTTOM_OFFSET; }
@@ -372,7 +372,7 @@ public final class ClientGuiWidgets {
             graphics.disableScissor();
             graphics.fill(px + 6, footerY, right - 6, footerY + 1, Theme.LINE);
             k.text(text("gui.gtcalcboard.global_balance.net_total"), px + 8, footerY + 9, Theme.MUTED);
-            k.textRight((netRate > EPS ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack.isFluid()), right - 8, footerY + 9, netRate < -EPS ? Theme.PROBLEM : Theme.POWER);
+            k.textRight((netRate > EPS ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack), right - 8, footerY + 9, netRate < -EPS ? Theme.PROBLEM : Theme.POWER);
             graphics.pose().popPose();
         }
 
@@ -382,11 +382,11 @@ public final class ClientGuiWidgets {
             k.text(k.font.plainSubstrByWidth(contrib.pageName(), 110), px + 10, y + 6, Theme.TEXT);
             int right = px + POPUP_WIDTH - 12;
             if (contrib.hasConsumption()) {
-                String used = "-" + ClientGuiFormat.formatRate(contrib.consumedRate(), targetStack.isFluid());
+                String used = "-" + ClientGuiFormat.formatRate(contrib.consumedRate(), targetStack);
                 k.textRight(used, right, y + 6, Theme.INPUT);
                 right -= k.font.width(used) + 6;
             }
-            if (contrib.hasProduction()) { k.textRight("+" + ClientGuiFormat.formatRate(contrib.producedRate(), targetStack.isFluid()), right, y + 6, Theme.OUTPUT); }
+            if (contrib.hasProduction()) { k.textRight("+" + ClientGuiFormat.formatRate(contrib.producedRate(), targetStack), right, y + 6, Theme.OUTPUT); }
         }
 
         /** Swallows every click while open; the close button or a click outside closes it. */

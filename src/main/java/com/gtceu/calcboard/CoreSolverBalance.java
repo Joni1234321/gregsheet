@@ -100,10 +100,10 @@ public final class CoreSolverBalance {
     static Map<String, Double> spread(CoreModelGraph graph, CoreModelNode anchor, Map<String, CoreModelProps.Divergence> warnings, boolean[] clamped) {
         var start = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) start.put(n.id, n.getMachineCount());
-        Spread s = new Spread(graph, anchor, false, warnings, clamped);
+        Spread s = new Spread(graph, anchor, Toggle.OFF, warnings, clamped);
         if (s.run()) return s.counts;
         start.forEach((id, c) -> graph.findNodeById(id).setMachineCount(c));
-        Spread again = new Spread(graph, anchor, true, warnings, clamped);
+        Spread again = new Spread(graph, anchor, Toggle.ON, warnings, clamped);
         again.run();
         for (String id : again.counts.keySet()) if (again.loop.containsKey(id) && !again.anchors.contains(id)) warnings.putIfAbsent(id, CoreModelProps.Divergence.RECIRCULATION_LOOP);
         return again.counts;
@@ -120,7 +120,7 @@ public final class CoreSolverBalance {
         final Map<String, CoreModelProps.Divergence> warnings;
         final boolean[] clamped;
 
-        Spread(CoreModelGraph g, CoreModelNode anchor, boolean ignoreLoops, Map<String, CoreModelProps.Divergence> warnings, boolean[] clamped) {
+        Spread(CoreModelGraph g, CoreModelNode anchor, Toggle ignoreLoops, Map<String, CoreModelProps.Divergence> warnings, boolean[] clamped) {
             this.g = g;
             this.warnings = warnings;
             this.clamped = clamped;
@@ -132,13 +132,13 @@ public final class CoreSolverBalance {
             }
             for (var part : CoreSolver.stronglyConnected(g)) { if (part.size() > 1 || outs(part.iterator().next()).stream().anyMatch(e -> part.contains(e.toNodeId()))) for (String id : part) loop.put(id, part); }
             anchors = groupOf(g, anchor);
-            if (ignoreLoops) for (ConnectionEdge e : g.getConnections()) if (loop.containsKey(e.fromNodeId()) && loop.get(e.fromNodeId()).contains(e.toNodeId()) && !anchors.contains(e.toNodeId())) f.skip.add(e);
+            if (ignoreLoops == Toggle.ON) for (ConnectionEdge e : g.getConnections()) if (loop.containsKey(e.fromNodeId()) && loop.get(e.fromNodeId()).contains(e.toNodeId()) && !anchors.contains(e.toNodeId())) f.skip.add(e);
             Set<String> suppliers = new HashSet<>();
-            for (String id : anchors) feeders(id, null, suppliers, false);
-            down = reach(anchors, true, id -> !anchors.contains(id) && !suppliers.contains(id));
+            for (String id : anchors) feeders(id, null, suppliers, Toggle.OFF);
+            down = reach(anchors, Toggle.ON, id -> !anchors.contains(id) && !suppliers.contains(id));
             Set<String> from = new LinkedHashSet<>(anchors);
             from.addAll(down);
-            up.addAll(reach(from, false, id -> !anchors.contains(id) && !down.contains(id)));
+            up.addAll(reach(from, Toggle.OFF, id -> !anchors.contains(id) && !down.contains(id)));
             f.noVoid.addAll(from);
             for (String id : anchors) counts.put(id, g.findNodeById(id).getMachineCount());
         }
@@ -202,7 +202,7 @@ public final class CoreSolverBalance {
                     Set<String> from = new HashSet<>();
                     CoreModelNode p = node(e.fromNodeId());
                     if (p.isJunction()) {
-                        feeders(p.id, 0, from, true);
+                        feeders(p.id, 0, from, Toggle.ON);
                         from.add(p.id);
                     }
                     else { from.addAll(groupOf(g, p)); }
@@ -245,7 +245,7 @@ public final class CoreSolverBalance {
         }
 
         /** Machines feeding a slot (any slot when in is null), looking through junctions; supply junctions count too when asked. */
-        void feeders(String id, Integer in, Set<String> out, boolean junctionSources) {
+        void feeders(String id, Integer in, Set<String> out, Toggle junctionSources) {
             var todo = new ArrayDeque<String>(List.of(in == null ? id : id + ":" + in));
             Set<String> seen = new HashSet<>();
             while (!todo.isEmpty()) {
@@ -255,19 +255,19 @@ public final class CoreSolverBalance {
                         out.addAll(groupOf(g, p));
                         continue;
                     }
-                    if (junctionSources && (p.isExternalSupply() || p.isInfiniteSupply() || p.anchoring == Anchoring.ANCHOR)) out.add(p.id);
+                    if (junctionSources == Toggle.ON && (p.isExternalSupply() || p.isInfiniteSupply() || p.anchoring == Anchoring.ANCHOR)) out.add(p.id);
                     if (seen.add(p.id)) todo.add(p.id + ":0");
                 }
             }
         }
 
         /** Everything reachable along (or against) the wires, with compound layers, passing the filter. */
-        Set<String> reach(Set<String> start, boolean forward, java.util.function.Predicate<String> keep) {
+        Set<String> reach(Set<String> start, Toggle forward, java.util.function.Predicate<String> keep) {
             Set<String> found = new LinkedHashSet<>();
             var todo = new ArrayDeque<String>(start);
             while (!todo.isEmpty()) {
                 String id = todo.poll();
-                for (ConnectionEdge e : forward ? outs(id) : ins(id)) { for (String next : groupOf(g, node(forward ? e.toNodeId() : e.fromNodeId()))) if (keep.test(next) && found.add(next)) todo.add(next); }
+                for (ConnectionEdge e : forward == Toggle.ON ? outs(id) : ins(id)) { for (String next : groupOf(g, node(forward == Toggle.ON ? e.toNodeId() : e.fromNodeId()))) if (keep.test(next) && found.add(next)) todo.add(next); }
             }
             return found;
         }

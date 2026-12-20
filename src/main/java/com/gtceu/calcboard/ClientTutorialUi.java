@@ -212,7 +212,7 @@ public final class ClientTutorialUi {
             // Footer: hint toggle and hotkey list button
             int fy = y + h - 28;
             ClientTutorial.Nudges nudges = ClientTutorial.Nudges.INSTANCE;
-            k.checkbox(text("gui.gtcalcboard.tutorial.launcher.enable_nudges"), cx - 4, fy, 164, 16, nudges.nudgesEnabled == Toggle.ON, () -> nudges.setNudgesEnabled(nudges.nudgesEnabled == Toggle.OFF));
+            k.checkbox(text("gui.gtcalcboard.tutorial.launcher.enable_nudges"), cx - 4, fy, 164, 16, nudges.nudgesEnabled, () -> nudges.setNudgesEnabled(nudges.nudgesEnabled.other()));
             k.button(text("gui.gtcalcboard.tutorial.launcher.view_hotkeys"), cx + cw - 124, fy, 124, 16, screen.hotkeyHudWidget::toggle);
         }
     }
@@ -260,7 +260,7 @@ public final class ClientTutorialUi {
             GuideCategory[] categories = GuideCategory.values();
             for (int i = 0; i < categories.length; i++) {
                 int tabY = y + 28 + i * 30, index = i;
-                k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, i == activeCategoryIndex, () -> select(index));
+                k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, i == activeCategoryIndex ? Toggle.ON : Toggle.OFF, () -> select(index));
                 // A tab name may have a second line after "|"
                 String[] parts = categories[i].lang("cat_", "").split("\\|", 2);
                 k.text(parts[0], x + 14, tabY + (parts.length > 1 ? 4 : 9), i == activeCategoryIndex ? Theme.SELECTED : Theme.TEXT);

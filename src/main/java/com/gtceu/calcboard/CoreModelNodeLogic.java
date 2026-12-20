@@ -420,9 +420,9 @@ public final class CoreModelNodeLogic {
 
         public boolean isOutputPortVoided(int index) { return voidedOutputIndices.contains(index); }
 
-        public void setOutputPortVoided(int index, boolean voided, int maxOutputs) {
+        public void setOutputPortVoided(int index, Toggle voided, int maxOutputs) {
             if (index < 0 || index >= maxOutputs) return;
-            if (voided) voidedOutputIndices.add(index);
+            if (voided == Toggle.ON) voidedOutputIndices.add(index);
             else voidedOutputIndices.remove(index);
         }
 

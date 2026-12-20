@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.*;
@@ -60,15 +61,15 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         return null;
     }
 
-    @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return display(ingredient, true); }
-    @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return display(ingredient, false); }
+    @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return display(ingredient, Toggle.ON); }
+    @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return display(ingredient, Toggle.OFF); }
 
-    private static boolean display(CoreModelRecipe.Stack ingredient, boolean recipes) {
+    private static boolean display(CoreModelRecipe.Stack ingredient, Toggle recipes) {
         if (ingredient == null) return false;
         try {
             EmiStack stack = ViewerEmi.Stacks.toEmiStack(ingredient);
             if (stack.isEmpty()) return false;
-            if (recipes) EmiApi.displayRecipes(stack);
+            if (recipes == Toggle.ON) EmiApi.displayRecipes(stack);
             else EmiApi.displayUses(stack);
             return true;
         } catch (Throwable ignored) { return false; }
@@ -127,9 +128,9 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         return true;
     }
 
-    @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
+    @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, Toggle isRecipes) {
         if (!(hoveredIngredient instanceof EmiIngredient ing) || ing.isEmpty()) return false;
-        if (isRecipes) EmiApi.displayRecipes(ing);
+        if (isRecipes == Toggle.ON) EmiApi.displayRecipes(ing);
         else EmiApi.displayUses(ing);
         return true;
     }

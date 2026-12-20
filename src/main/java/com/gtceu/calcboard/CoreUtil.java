@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
@@ -21,7 +22,7 @@ public final class CoreUtil {
         private static final Map<String, Boolean> TEST_OVERRIDES = new ConcurrentHashMap<>();
         private static final Set<String> CREATE_NAMESPACES = Set.of("create", "createaddition", "createdieselgenerators", "vintageimprovements", "vintage_improvements", "vintage", "createbigcannons", "createsifter", "sliceanddice");
         private static final Set<String> NOT_CREATE = Set.of("minecraft", "emi", "gtceu", "start_core", "gtceu_start");
-        public static void setTestOverride(String modId, boolean loaded) { TEST_OVERRIDES.put(modId, loaded); }
+        public static void setTestOverride(String modId, Toggle loaded) { TEST_OVERRIDES.put(modId, loaded == Toggle.ON); }
         public static void clearTestOverrides() { TEST_OVERRIDES.clear(); }
         public static boolean isGTLoaded() { return isModLoaded("gtceu"); }
         public static boolean isThermalLoaded() { return isModLoaded("thermal") || isModLoaded("thermal_expansion") || isModLoaded("thermal_foundation"); }

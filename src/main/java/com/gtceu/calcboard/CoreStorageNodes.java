@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
@@ -92,7 +93,7 @@ public final class CoreStorageNodes {
         }
         for (int idx : tag.getIntArray("hiddenInputs")) node.hideInputPort(idx);
         for (int idx : tag.getIntArray("hiddenOutputs")) node.hideOutputPort(idx);
-        for (int idx : tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, true);
+        for (int idx : tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, Toggle.ON);
         return node;
     }
 

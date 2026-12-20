@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 
 import net.minecraft.nbt.*;
@@ -60,7 +61,7 @@ public class ModuleSlotsTest {
     @Test
     public void voidedLeftoverIsNotASlot() {
         Line line = Line.build();
-        line.crusher.setOutputPortVoided(1, true);
+        line.crusher.setOutputPortVoided(1, Toggle.ON);
         Assertions.assertEquals(List.of("iron_plate"), names(line.group().outputs));
     }
 

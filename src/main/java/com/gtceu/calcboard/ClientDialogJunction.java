@@ -118,7 +118,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         int nameX = bound != null ? 32 : 10;
         place(k, nameEditBox, x + nameX, y + 24, w - 10 - nameX);
         int tabW = (w - 24) / 2;
-        for (Tab tab : Tab.values()) { k.tab(tr(tab.key), x + 10 + tab.ordinal() * (tabW + 4), y + 46, tabW, 16, activeTab == tab, () -> activeTab = tab); }
+        for (Tab tab : Tab.values()) { k.tab(tr(tab.key), x + 10 + tab.ordinal() * (tabW + 4), y + 46, tabW, 16, activeTab == tab ? Toggle.ON : Toggle.OFF, () -> activeTab = tab); }
         switch (activeTab) {
             case SUPPLY -> drawSupplyTab(k, x, y);
             case ALLOCATION -> drawAllocationTab(k, x, y);
@@ -132,11 +132,11 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         for (int i = 0; i < modes.length; i++) {
             CoreModelTypes.Supply mode = modes[i];
             int optY = y + 68 + i * 17;
-            k.checkbox(ClientDialog.text(mode.translationKey), x + 10, optY, w - 20, 14, selectedMode == mode, () -> selectMode(mode));
+            k.checkbox(ClientDialog.text(mode.translationKey), x + 10, optY, w - 20, 14, selectedMode == mode ? Toggle.ON : Toggle.OFF, () -> selectMode(mode));
             if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY);
         }
         if (isRateMode(selectedMode)) {
-            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor == Toggle.ON, () -> isAnchor = isAnchor == Toggle.OFF ? Toggle.ON : Toggle.OFF)) { tip(k, "junction.anchor_tooltip"); }
+            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = isAnchor.other())) { tip(k, "junction.anchor_tooltip"); }
         }
         else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) { drawLinkedSource(k, x, y + 174); }
     }
@@ -159,7 +159,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         if (k.hover(unitX, optY, unitW, 14)) tip(k, "junction.supply_rate_unit_tooltip");
         if (k.button(tr("junction.match_btn"), matchX, optY, 42, 14, () -> rateEditBox.setValue(formatRate(matchRate() * timeFactor())))) {
             CoreModelRecipe.Stack stack = targetNode.getJunctionIngredient();
-            String formatted = ClientGuiFormat.formatRate(matchRate(), stack != null && stack.isFluid());
+            String formatted = ClientGuiFormat.formatRate(matchRate(), stack);
             tip(k, selectedMode == CoreModelTypes.Supply.FIXED_RATE ? "junction.match_demand_tooltip" : "junction.match_inflow_tooltip", formatted);
         }
     }
@@ -275,7 +275,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private void drawAllocationTab(ClientDialog.Kit k, int x, int y) {
         double inflow = CoreSolver.output(parent.getGraph(), targetNode, 0);
         k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.getJunctionIngredient())), x + 14, y + 68, Theme.MUTED);
-        k.checkbox(tr(buffering == Toggle.ON ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering == Toggle.ON, () -> buffering = buffering.other());
+        k.checkbox(tr(buffering == Toggle.ON ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering, () -> buffering = buffering.other());
         if (buffering == Toggle.ON) {
             place(k, bufferSizeEditBox, x + w - 90, y + 83, 75);
             double size = num(bufferSizeEditBox);
@@ -286,7 +286,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         k.text(tr("junction.split_mode_label"), x + 14, modeY + 3, Theme.MUTED);
         for (int i = 0; i < SPLIT_MODES.length; i++) {
             CoreModelTypes.SplitMode mode = SPLIT_MODES[i];
-            if (k.tab(tr("junction.split_mode." + SPLIT_KEYS[i]), x + 78 + i * 84, modeY, 80, 14, splitMode == mode, () -> splitMode = mode)) { tip(k, "junction." + SPLIT_KEYS[i] + "_tooltip"); }
+            if (k.tab(tr("junction.split_mode." + SPLIT_KEYS[i]), x + 78 + i * 84, modeY, 80, 14, splitMode == mode ? Toggle.ON : Toggle.OFF, () -> splitMode = mode)) { tip(k, "junction." + SPLIT_KEYS[i] + "_tooltip"); }
         }
         drawRows(k, x, y + 120);
     }
@@ -459,7 +459,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     /** The typed rate per second: a rate with its own unit, or a plain number in the unit shown on screen. */
     private double parseRateInput() {
         CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
-        OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), bound != null && bound.isFluid(), ClientGuiFormat.getActiveTimeUnit());
+        OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), bound != null && bound.isFluid() ? Toggle.ON : Toggle.OFF, ClientGuiFormat.getActiveTimeUnit());
         return Math.max(0.0, parsed.isPresent() ? parsed.getAsDouble() : num(rateEditBox) / timeFactor());
     }
 

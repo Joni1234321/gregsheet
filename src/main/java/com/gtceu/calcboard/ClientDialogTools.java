@@ -46,7 +46,7 @@ public final class ClientDialogTools {
                 () -> ClientGui.Prefs.INSTANCE.isPreserveUnitPreferences(), () -> {
                     ClientGui.Prefs prefs = ClientGui.Prefs.INSTANCE;
                     boolean cur = prefs.isPreserveUnitPreferences();
-                    prefs.setPreserveUnitPreferences(!cur);
+                    prefs.setPreserveUnitPreferences(cur ? Toggle.OFF : Toggle.ON);
                     if (!cur) {
                         prefs.onTimeUnitChanged(bm().getTimeUnit());
                         prefs.onFluidUnitModeChanged(bm().getFluidUnitMode());
@@ -74,7 +74,7 @@ public final class ClientDialogTools {
 
         private static CoreStorage bm() { return CoreStorage.getInstance(); }
         private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.settings." + key, args); }
-        private static Check check(String key, Predicate<CoreStorage> get, BiConsumer<CoreStorage, Boolean> set) { return new Check(() -> tr(key), () -> get.test(bm()), () -> set.accept(bm(), !get.test(bm()))); }
+        private static Check check(String key, Predicate<CoreStorage> get, BiConsumer<CoreStorage, Toggle> set) { return new Check(() -> tr(key), () -> get.test(bm()), () -> set.accept(bm(), get.test(bm()) ? Toggle.OFF : Toggle.ON)); }
 
         private void changed() {
             bm().saveForCurrentContext();
@@ -98,7 +98,7 @@ public final class ClientDialogTools {
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.box(x, y + HEADER_H, SIDEBAR_WIDTH, h - HEADER_H, Theme.BAR, Theme.LINE);
-            for (SettingsTab tab : SettingsTab.values()) { k.tab(tr(tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal() * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H, tab == activeTab, () -> activeTab = tab); }
+            for (SettingsTab tab : SettingsTab.values()) { k.tab(tr(tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal() * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H, tab == activeTab ? Toggle.ON : Toggle.OFF, () -> activeTab = tab); }
             int cx = x + SIDEBAR_WIDTH + 8, cy = y + HEADER_H + 8, cw = w - SIDEBAR_WIDTH - 16;
             switch (activeTab) {
                 case HUD -> drawHud(k, cx, cy, cw);
@@ -111,7 +111,7 @@ public final class ClientDialogTools {
 
         private void drawChecks(Kit k, List<Check> checks, int x, int y, int w) {
             for (Check c : checks) {
-                k.checkbox(c.label().get(), x, y, w, 22, c.checked().getAsBoolean(), changes(c.toggle()));
+                k.checkbox(c.label().get(), x, y, w, 22, c.checked().getAsBoolean() ? Toggle.ON : Toggle.OFF, changes(c.toggle()));
                 y += 24;
             }
         }
@@ -145,15 +145,15 @@ public final class ClientDialogTools {
             k.text(tr("ratio_desc"), x, y, Theme.MUTED);
             k.text(tr("auto_ratio_default_mode"), x, y + 18, Theme.TEXT);
             String mode = tr(bm.isBalanceFractionalDefault() ? "auto_ratio_mode_fractional" : "auto_ratio_mode_integer");
-            k.button(mode, btnX, y + 14, 150, 18, changes(() -> bm.setBalanceFractionalDefault(!bm.isBalanceFractionalDefault())));
-            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, bm.isPreserveFractionalAnchor(), changes(() -> bm.setPreserveFractionalAnchor(!bm.isPreserveFractionalAnchor())));
+            k.button(mode, btnX, y + 14, 150, 18, changes(() -> bm.setBalanceFractionalDefault(bm.isBalanceFractionalDefault() ? Toggle.OFF : Toggle.ON)));
+            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, bm.isPreserveFractionalAnchor() ? Toggle.ON : Toggle.OFF, changes(() -> bm.setPreserveFractionalAnchor(bm.isPreserveFractionalAnchor() ? Toggle.OFF : Toggle.ON)));
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT);
             k.button("-", x + w - 84, y + 56, 16, 16, () -> setScale(Math.max(1, bm.getMaxHarmonizeScale() - 1)));
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16);
             k.button("+", x + w - 20, y + 56, 16, 16, () -> setScale(Math.min(256, bm.getMaxHarmonizeScale() + 1)));
             for (int i = 0; i < SCALE_PRESETS.length; i++) {
                 int scale = SCALE_PRESETS[i];
-                k.tab(scale + "x", x + w - 190 + i * 31, y + 76, 28, 14, scale == bm.getMaxHarmonizeScale(), () -> setScale(scale));
+                k.tab(scale + "x", x + w - 190 + i * 31, y + 76, 28, 14, scale == bm.getMaxHarmonizeScale() ? Toggle.ON : Toggle.OFF, () -> setScale(scale));
             }
             k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT);
             double tol = bm.getHarmonizeSurplusTolerance();
@@ -185,7 +185,7 @@ public final class ClientDialogTools {
         }
 
         private void drawPresetRow(Kit k, int x, int y, int w, ResourceLocation catId, CoreModelTypes.Presets.Preset preset) {
-            k.row(x, y, w, 24, false, null);
+            k.row(x, y, w, 24, Toggle.OFF, null);
             var item = preset.machineIcon == null ? null : ForgeRegistries.ITEMS.getValue(preset.machineIcon);
             if (item != null) k.g.renderItem(new ItemStack(item), x + 4, y + 4);
             k.text(k.fit(catId.toString(), 124), x + 26, y + 8, Theme.TEXT);
@@ -201,7 +201,7 @@ public final class ClientDialogTools {
         /** Turns the local web dashboard on and off. */
         private void drawWeb(Kit k, int x, int y, int w) {
             k.text(tr("web_server_section"), x, y, Theme.MUTED);
-            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get(), () -> {
+            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get() ? Toggle.ON : Toggle.OFF, () -> {
                 boolean wasEnabled = CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get();
                 CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled);
                 CalcBoardMod.Config.SPEC.save();
@@ -273,8 +273,8 @@ public final class ClientDialogTools {
 
         private String getDefaultAmountString(CoreModelRecipe.Stack stack) {
             if (stack == null) return "100";
-            if (stack.isFluid()) { return stack.amount >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.amount, true) : "10000mB"; }
-            return stack.amount > 1.0 ? ClientGuiFormat.formatEditAmount(stack.amount, false) : "64";
+            if (stack.isFluid()) { return stack.amount >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.amount, Toggle.ON) : "10000mB"; }
+            return stack.amount > 1.0 ? ClientGuiFormat.formatEditAmount(stack.amount, Toggle.OFF) : "64";
         }
 
         private void recalculate() {
@@ -283,7 +283,7 @@ public final class ClientDialogTools {
                 currentResult = CoreSolver.Batch.Result.empty();
                 return;
             }
-            double parsedAmount = ClientGuiFormat.parseBatchAmount(amountEditBox.getValue(), selectedIngredient.isFluid());
+            double parsedAmount = ClientGuiFormat.parseBatchAmount(amountEditBox.getValue(), selectedIngredient.isFluid() ? Toggle.ON : Toggle.OFF);
             currentResult = CoreSolver.Batch.calculate(summary, selectedIngredient, parsedAmount, modeSide);
         }
 
@@ -309,8 +309,8 @@ public final class ClientDialogTools {
 
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
-            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, modeSide == Side.INPUT, () -> switchMode(Side.INPUT));
-            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, modeSide == Side.OUTPUT, () -> switchMode(Side.OUTPUT));
+            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, modeSide == Side.INPUT ? Toggle.ON : Toggle.OFF, () -> switchMode(Side.INPUT));
+            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, modeSide == Side.OUTPUT ? Toggle.ON : Toggle.OFF, () -> switchMode(Side.OUTPUT));
             CoreSolverSummary.Balance summary = getEffectiveSummary();
             drawCandidates(k, x + 12, y + 62, getCandidates(summary), summary);
             k.text(tr("amount_label"), x + 322, y + 48, Theme.MUTED);
@@ -340,7 +340,7 @@ public final class ClientDialogTools {
                 CoreModelRecipe.Stack c = candidates.get(i);
                 int cx = startX + (i - candidateOffset) * (CHIP_W + 4);
                 boolean selected = c.equals(selectedIngredient);
-                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected, () -> selectCandidate(c))) { k.tooltip = List.of(Component.literal(c.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)); }
+                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected ? Toggle.ON : Toggle.OFF, () -> selectCandidate(c))) { k.tooltip = List.of(Component.literal(c.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)); }
                 ClientRender.Ingredients.render(k.g, c, cx + 4, stripY + 7);
                 k.text(k.font.plainSubstrByWidth(c.getDisplayName(), CHIP_W - 24), cx + 22, stripY + 5, selected ? Theme.SELECTED : Theme.TEXT);
                 k.text(k.font.plainSubstrByWidth(ClientGuiFormat.formatRate(rateOf(summary, c), c), CHIP_W - 24), cx + 22, stripY + 16, Theme.MUTED);
@@ -393,7 +393,7 @@ public final class ClientDialogTools {
         private void drawRow(Kit k, int x, int y, int w, Row row) {
             CoreModelRecipe.Stack stack = row.stack();
             boolean isRef = row.kind() != RowKind.VOIDED && selectedIngredient != null && (stack.matchesOrAlternative(selectedIngredient) || selectedIngredient.matchesOrAlternative(stack));
-            if (k.row(x, y, w, ROW_HEIGHT, isRef, null)) { k.tooltip = List.of(Component.literal(stack.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount(), stack.isFluid()), Theme.MUTED)); }
+            if (k.row(x, y, w, ROW_HEIGHT, isRef ? Toggle.ON : Toggle.OFF, null)) { k.tooltip = List.of(Component.literal(stack.getDisplayName()), ClientDialog.line(ClientDialog.text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount(), stack.isFluid() ? Toggle.ON : Toggle.OFF), Theme.MUTED)); }
             ClientRender.Ingredients.render(k.g, stack, x + 4, y + 1);
             int amountX = k.textRight(row.kind().sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount(), stack), x + w - 5, y + 5, row.kind().color);
             k.text(k.fit(stack.getDisplayName(), amountX - x - 30), x + 24, y + 5, row.kind() == RowKind.VOIDED ? Theme.MUTED : isRef ? Theme.SELECTED : Theme.TEXT);
@@ -544,7 +544,7 @@ public final class ClientDialogTools {
 
         private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.dialog.auto_connect." + key, args); }
         private int getSelectedWireCount() { return entries.stream().filter(e -> e.selected == Toggle.ON).mapToInt(e -> e.wires).sum(); }
-        private void selectAll(boolean selected) { for (ResourceEntry e : entries) e.selected = selected ? Toggle.ON : Toggle.OFF; }
+        private void selectAll(Toggle selected) { for (ResourceEntry e : entries) e.selected = selected; }
 
         @Override public void renderModal(ClientDialog.ModalContext ctx) {
             fitSize(360, 280);
@@ -554,11 +554,11 @@ public final class ClientDialogTools {
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.text(tr("desc"), x + 10, y + 30, Theme.MUTED);
-            k.button(tr("select_all"), x + w - 170, y + 26, 74, 16, () -> selectAll(true));
-            k.button(tr("deselect_all"), x + w - 92, y + 26, 82, 16, () -> selectAll(false));
+            k.button(tr("select_all"), x + w - 170, y + 26, 74, 16, () -> selectAll(Toggle.ON));
+            k.button(tr("deselect_all"), x + w - 92, y + 26, 82, 16, () -> selectAll(Toggle.OFF));
             k.list(scroll, entries, x + 10, y + 46, w - 20, h - 80, ROW_H, (entry, i, rx, ry, rw) -> {
-                k.row(rx, ry, rw, ROW_H, false, null);
-                k.checkbox("", rx, ry, rw, ROW_H, entry.selected == Toggle.ON, () -> entry.selected = entry.selected.other());
+                k.row(rx, ry, rw, ROW_H, Toggle.OFF, null);
+                k.checkbox("", rx, ry, rw, ROW_H, entry.selected, () -> entry.selected = entry.selected.other());
                 ClientRender.Ingredients.render(k.g, entry.stack, rx + 22, ry + 2);
                 int wiresX = k.textRight(tr("wire_count", entry.wires), rx + rw - 6, ry + 6, entry.selected == Toggle.ON ? Theme.MUTED : Theme.FAINT);
                 k.text(k.fit(entry.stack.getDisplayName(), wiresX - rx - 50), rx + 42, ry + 6, entry.selected == Toggle.ON ? Theme.TEXT : Theme.FAINT);

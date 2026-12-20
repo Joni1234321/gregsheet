@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.util.*;
 import java.util.function.*;
@@ -166,7 +167,7 @@ public final class Viewer {
             return false;
         }
 
-        boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes);
+        boolean handleHoveredIngredientLookup(Object hoveredIngredient, Toggle isRecipes);
         int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName);
         boolean isBoMGoalRegistrationSupported();
         void registerBoMGoal(CoreCatalogParts.Summary summary);
@@ -207,7 +208,7 @@ public final class Viewer {
         @Override public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.emptySet(); }
         @Override public boolean isFavorite(Object viewerRecipe) { return false; }
         @Override public void toggleFavorite(Object viewerRecipe) {}
-        @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) { return false; }
+        @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, Toggle isRecipes) { return false; }
         @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) { return viewerRecipe instanceof CoreModelNode rn ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58; }
         @Override public boolean isBoMGoalRegistrationSupported() { return false; }
         @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {}

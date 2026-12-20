@@ -295,7 +295,7 @@ public final class ClientDialogEdit {
             for (int i = 0; i < VISIBLE_ROWS && scroll + i < results.size(); i++) {
                 int index = scroll + i, rowY = listY + 2 + i * ROW_HEIGHT;
                 Row row = results.get(index);
-                k.row(listX + 2, rowY, listW - 4, ROW_HEIGHT - 1, index == selectedIndex, () -> {
+                k.row(listX + 2, rowY, listW - 4, ROW_HEIGHT - 1, index == selectedIndex ? Toggle.ON : Toggle.OFF, () -> {
                     selectedIndex = index;
                     confirm();
                 });
@@ -349,7 +349,7 @@ public final class ClientDialogEdit {
                 CoreModelGraph copy = (module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph()).copy();
                 CoreModelNode machine = copy.findNodeById(slot.machine().id);
                 if (machine == null || new CoreSolverOres(copy, new ClientSearch.Source()).swap(new OreSlot(machine, slot.inputIndex()), choice.material()) == null) { return new Preview(List.of(), true); }
-                var outputs = new ArrayList<>(CoreSolverSummary.computeSummary(copy, true).netOutputs().entrySet());
+                var outputs = new ArrayList<>(CoreSolverSummary.computeSummary(copy, Toggle.ON).netOutputs().entrySet());
                 outputs.sort(Map.Entry.<CoreModelRecipe.Stack, Double>comparingByValue().reversed());
                 return new Preview(outputs, false);
             } catch (RuntimeException e) {
@@ -432,7 +432,7 @@ public final class ClientDialogEdit {
 
         /** Machine count that gives the typed rate, rounded to 4 decimals; empty when the text is not a rate. */
         private OptionalDouble requiredCount(CoreModelRecipe.Stack stack) {
-            OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), stack.isFluid(), ClientGuiFormat.getActiveTimeUnit());
+            OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), stack.isFluid() ? Toggle.ON : Toggle.OFF, ClientGuiFormat.getActiveTimeUnit());
             double singleRate = singleMachineRate(targetNode, stack);
             if (parsed.isEmpty() || singleRate <= 0.00001) return OptionalDouble.empty();
             return OptionalDouble.of(round4(parsed.getAsDouble() / singleRate));

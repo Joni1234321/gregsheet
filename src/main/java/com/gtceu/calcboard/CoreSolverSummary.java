@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.Notify;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
@@ -13,9 +14,9 @@ public final class CoreSolverSummary {
     public static CoreSolver.PortFlowStats getInputPortStats(CoreModelGraph graph, CoreModelNode node, int in) { return CoreSolver.flow(graph).inputStats(node, in); }
     public static CoreSolver.PortFlowStats getOutputPortStats(CoreModelGraph graph, CoreModelNode node, int out) { return CoreSolver.flow(graph).outputStats(node, out); }
     /** Works out every machine's speed again, then sums up the board. */
-    public static Balance computeSummary(CoreModelGraph graph) { return computeSummary(graph, true); }
+    public static Balance computeSummary(CoreModelGraph graph) { return computeSummary(graph, Toggle.ON); }
     /** Sums with the machines' current speeds, for a selection or module page that must not slow itself. */
-    public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) { return computeSummary(graph, false); }
+    public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) { return computeSummary(graph, Toggle.OFF); }
 
     public static Balance computeSubsetSummary(CoreModelGraph graph, Set<String> ids) {
         if (ids == null || ids.isEmpty() || ids.size() == graph.getNodes().size()) return computeSummaryPreservingEfficiencies(graph);
@@ -23,18 +24,18 @@ public final class CoreSolverSummary {
         return computeSummaryPreservingEfficiencies(sub.getNodes().isEmpty() ? graph : sub);
     }
 
-    public static Balance computeSummary(CoreModelGraph graph, boolean recomputeEfficiencies) {
+    public static Balance computeSummary(CoreModelGraph graph, Toggle recomputeEfficiencies) {
         Balance summary = sum(graph, recomputeEfficiencies, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (graph != null) {
-            if (recomputeEfficiencies) graph.setCachedSummary(summary);
+            if (recomputeEfficiencies == Toggle.ON) graph.setCachedSummary(summary);
             graph.captureSnapshot();
         }
         return summary;
     }
 
-    private static Balance sum(CoreModelGraph graph, boolean solve, int depth, Set<CoreModelGraph> visited) {
+    private static Balance sum(CoreModelGraph graph, Toggle solve, int depth, Set<CoreModelGraph> visited) {
         if (graph == null || depth > MAX_MODULE_DEPTH || !visited.add(graph)) return Balance.EMPTY;
-        if (solve) CoreSolver.solve(graph);
+        if (solve == Toggle.ON) CoreSolver.solve(graph);
         Totals t = new Totals();
         Set<String> shared = new HashSet<>();
         for (var group : graph.sharedGroups().values()) {
@@ -52,7 +53,7 @@ public final class CoreSolverSummary {
                 if (!shared.contains(n.id)) {
                     if (!n.isModule()) t.machines(n.getMachineDisplayName(), count);
                     else if (n.getSubGraph() == null) t.machines(n.getMachineDisplayName(), Math.max(1, n.getContainedMachineCount()) * count);
-                    else t.add(sum(n.getSubGraph(), false, depth + 1, visited), count);
+                    else t.add(sum(n.getSubGraph(), Toggle.OFF, depth + 1, visited), count);
                 }
                 t.fusion(n, count);
                 t.power(n);
@@ -235,9 +236,9 @@ public final class CoreSolverSummary {
         }
 
         /** Seconds until the target amount has come in, in whole cycles of the slowest machine feeding it. */
-        public static double calculateETA(CoreModelGraph graph, CoreModelNode node, double amount, double rate) { return wholeCycles(amount, rate, slowestCycle(graph, node, false)); }
+        public static double calculateETA(CoreModelGraph graph, CoreModelNode node, double amount, double rate) { return wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF)); }
         /** Seconds until a stock runs out, in whole cycles of the slowest machine using it. */
-        public static double calculateDepletionTime(CoreModelGraph graph, CoreModelNode node, double amount, double rate) { return wholeCycles(amount, rate, slowestCycle(graph, node, true)); }
+        public static double calculateDepletionTime(CoreModelGraph graph, CoreModelNode node, double amount, double rate) { return wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON)); }
 
         private static double wholeCycles(double amount, double rate, double cycle) {
             if (amount <= 0.0) return 0.0;
@@ -247,7 +248,7 @@ public final class CoreSolverSummary {
         }
 
         /** The longest recipe time among the nearest machines before (or after) a node, looking through junctions. */
-        private static double slowestCycle(CoreModelGraph graph, CoreModelNode start, boolean after) {
+        private static double slowestCycle(CoreModelGraph graph, CoreModelNode start, Toggle after) {
             if (graph == null || start == null) return 0.0;
             double longest = 0;
             Set<String> seen = new HashSet<>(Set.of(start.id));
@@ -255,8 +256,8 @@ public final class CoreSolverSummary {
             while (!todo.isEmpty()) {
                 String id = todo.poll();
                 for (ConnectionEdge e : graph.getConnections()) {
-                    if (!(after ? e.fromNodeId() : e.toNodeId()).equals(id)) continue;
-                    CoreModelNode n = graph.findNodeById(after ? e.toNodeId() : e.fromNodeId());
+                    if (!(after == Toggle.ON ? e.fromNodeId() : e.toNodeId()).equals(id)) continue;
+                    CoreModelNode n = graph.findNodeById(after == Toggle.ON ? e.toNodeId() : e.fromNodeId());
                     if (n == null || !seen.add(n.id)) continue;
                     if (n.isJunction()) todo.add(n.id); else longest = Math.max(longest, n.role.getEffectiveDurationSeconds());
                 }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.lang.reflect.*;
 import java.util.*;
@@ -37,7 +38,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class, CoreMods.CapabilityMatrixProvider.class, CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class); }
     @Override public String getModId() { return MOD_ID; }
     @Override public int getPriority() { return 90; }
-    @Override public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID, MOD_ID_ADDITION); }
+    @Override public boolean isLoaded() { return Compat.anyModLoaded(Toggle.ON, MOD_ID, MOD_ID_ADDITION); }
 
     @Override public boolean handlesCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
@@ -67,14 +68,14 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) { return Properties.isCreateBoiler(node) ? List.of(CoreCatalogAddon.Category.HEATER, CoreCatalogAddon.Category.CUSTOM) : List.of(); }
 
     /** A blaze burner addon for the steam boiler: heated (1 heat) or superheated (2 heat). */
-    static HeaterAddon newHeater(boolean superheated) {
-        String key = superheated ? "create_superheated_heater" : "create_heater";
-        return new HeaterAddon(superheated ? "create:blaze_burner_superheated" : "create:blaze_burner_heated", "gui.gtcalcboard.addon." + key, "gui.gtcalcboard.addon." + key + "_desc", ITEM_BLAZE_BURNER, superheated ? 2 : 1);
+    static HeaterAddon newHeater(Toggle superheated) {
+        String key = superheated == Toggle.ON ? "create_superheated_heater" : "create_heater";
+        return new HeaterAddon(superheated == Toggle.ON ? "create:blaze_burner_superheated" : "create:blaze_burner_heated", "gui.gtcalcboard.addon." + key, "gui.gtcalcboard.addon." + key + "_desc", ITEM_BLAZE_BURNER, superheated == Toggle.ON ? 2 : 1);
     }
 
     @Override public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
-        collector.add(newHeater(false));
-        collector.add(newHeater(true));
+        collector.add(newHeater(Toggle.OFF));
+        collector.add(newHeater(Toggle.ON));
     }
 
     @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
@@ -140,8 +141,8 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         public static final CoreModelProps.Key<Integer> BOILER_HEAT_LEVEL = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_heat_level", 0));
         public static final CoreModelProps.Key<Integer> BOILER_WATER_MB_TICK = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_water_mbt", 180));
         public static final CoreModelProps.Key<Integer> BOILER_LEVEL = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_level", 0));
-        public static final CoreModelProps.Key<Boolean> BOILER_WATER_MODE = CoreModelProps.register(CoreModelProps.Key.ofBoolean("create_boiler_water_mode", true));
-        public static final CoreModelProps.Key<Boolean> IS_CREATE_BOILER = CoreModelProps.register(CoreModelProps.Key.ofBoolean("is_create_boiler", false));
+        public static final CoreModelProps.Key<Boolean> BOILER_WATER_MODE = CoreModelProps.register(CoreModelProps.Key.ofBoolean("create_boiler_water_mode", Toggle.ON));
+        public static final CoreModelProps.Key<Boolean> IS_CREATE_BOILER = CoreModelProps.register(CoreModelProps.Key.ofBoolean("is_create_boiler", Toggle.OFF));
         public static final CoreModelProps.Key<Integer> WINDMILL_SAILS = CoreModelProps.register(CoreModelProps.Key.ofInt("windmill_sails", 8));
         public enum BoilerBottleneck { NONE, SIZE, WATER, HEAT, INACTIVE }
         private static final int[] STANDARD_RPMS = {4, 8, 16, 32, 64, 128, 256};
@@ -470,10 +471,10 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
 
         private static CoreModelNode buildKineticNode(ResourceLocation itemId, String name, double fallbackCap, int fallbackRpm) {
             Stress.KineticStats stats = Stress.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm);
-            return buildDynamicKineticNode(itemId, name, stats.capacityPerRpm(), stats.rpm(), false);
+            return buildDynamicKineticNode(itemId, name, stats.capacityPerRpm(), stats.rpm(), Toggle.OFF);
         }
 
-        private static CoreModelNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, boolean isSteam) {
+        private static CoreModelNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, Toggle isSteam) {
             double totalSu = capPerRpm * rpm;
             CoreModelNode node = CoreModelNode.create(name, 20.0, totalSu, CoreModelTypes.Voltage.LV);
             node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
@@ -481,7 +482,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(id("create:kinetic_generation"));
             node.addOutput(CoreModelRecipe.Stack.stressUnit(totalSu));
-            if (isSteam) {
+            if (isSteam == Toggle.ON) {
                 rpm = 16;
                 node.properties.set(Properties.IS_CREATE_BOILER, true);
                 node.properties.set(Properties.BOILER_LEVEL, 0);
@@ -499,19 +500,19 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             String namespace = itemId.getNamespace();
             String name = getItemDisplayName(itemId, displayName);
             Block block = Stress.findBlock(itemId);
-            if (Stress.isSteamEngine(block)) { return buildDynamicKineticNode(itemId, name, Stress.STEAM_ENGINE_TOTAL_SU / Stress.STEAM_ENGINE_RPM, Stress.STEAM_ENGINE_RPM, true); }
+            if (Stress.isSteamEngine(block)) { return buildDynamicKineticNode(itemId, name, Stress.STEAM_ENGINE_TOTAL_SU / Stress.STEAM_ENGINE_RPM, Stress.STEAM_ENGINE_RPM, Toggle.ON); }
             if ("create".equals(namespace) && "windmill_bearing".equals(path)) {
-                CoreModelNode node = buildDynamicKineticNode(itemId, name, 512.0, 1, false);
+                CoreModelNode node = buildDynamicKineticNode(itemId, name, 512.0, 1, Toggle.OFF);
                 Properties.applyWindmillSails(node, 8);
                 return node;
             }
             double cap = Stress.getCapacity(block, 0.0);
-            if (cap > 0.0) { return buildDynamicKineticNode(itemId, name, cap, Stress.getGeneratedRpm(block, 16), false); }
+            if (cap > 0.0) { return buildDynamicKineticNode(itemId, name, cap, Stress.getGeneratedRpm(block, 16), Toggle.OFF); }
             if (namespace.equals("create")) {
                 return switch (path) {
                     case "large_water_wheel" -> buildKineticNode(itemId, name, 128.0, 4);
                     case "water_wheel" -> buildKineticNode(itemId, name, 32.0, 8);
-                    case "steam_engine" -> buildDynamicKineticNode(itemId, name, 32.0, 64, true);
+                    case "steam_engine" -> buildDynamicKineticNode(itemId, name, 32.0, 64, Toggle.ON);
                     case "hand_crank" -> buildKineticNode(itemId, name, 16.0, 16);
                     case "creative_motor" -> buildKineticNode(itemId, name, 1024.0, 16);
                     default -> null;
@@ -669,7 +670,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private static final Set<String> PASSIVE_PATHS = Set.of("basin_fermenting", "bulk_fermenting", "casting", "distillation", "hammering", "wire_cutting");
         @Override public String getModId() { return MOD_ID; }
         @Override public int getPriority() { return 95; }
-        @Override public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID); }
+        @Override public boolean isLoaded() { return Compat.anyModLoaded(Toggle.ON, MOD_ID); }
         @Override public boolean handlesCategory(ResourceLocation categoryId) { return categoryId != null && MOD_ID.equals(categoryId.getNamespace()); }
 
         @Override public boolean handlesNode(CoreModelNode node) {

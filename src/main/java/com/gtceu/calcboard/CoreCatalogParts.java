@@ -14,7 +14,7 @@ public class CoreCatalogParts {
     private static final Summary EMPTY = new Summary(List.of(), List.of(), 0, 0);
     private static final int MAX_MODULE_DEPTH = 16;
 
-    public static Summary calculateBOM(CoreModelGraph graph, boolean dualLowerTierEnergyHatches, HatchTierMode hatchTierMode) {
+    public static Summary calculateBOM(CoreModelGraph graph, Toggle dualLowerTierEnergyHatches, HatchTierMode hatchTierMode) {
         var nodes = new ArrayList<CoreModelNode>();
         flatten(graph.getNodes(), 1.0, "", nodes, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (nodes.isEmpty()) return EMPTY;

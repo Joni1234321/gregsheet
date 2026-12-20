@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
@@ -24,7 +25,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class, CoreMods.EnergySimulation.class, CoreMods.CapabilityMatrixProvider.class); }
     @Override public String getModId() { return MOD_ID; }
     @Override public int getPriority() { return 105; }
-    @Override public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID); }
+    @Override public boolean isLoaded() { return Compat.anyModLoaded(Toggle.ON, MOD_ID); }
     @Override public boolean handlesCategory(ResourceLocation categoryId) { return categoryId != null && categoryId.getNamespace().equals(MOD_ID); }
 
     @Override public boolean handlesNode(CoreModelNode node) {
@@ -58,13 +59,13 @@ public class CompatNewAge implements CoreMods.Adapter {
      * Click adds one magnet, or swaps out a different one when the ring is full, or removes one when the ring is all this magnet.
      * Shift-click fills the ring, or replaces all magnets with this one, or removes this magnet.
      */
-    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
+    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, Toggle shiftClick) {
         if (node == null || addon == null) return;
         if (!isMagnetCategory(addon)) { node.addAddon(addon.copy()); }
         else {
             int targetCount = countOf(node, addon);
             long totalMagnets = magnetCount(node);
-            if (shiftClick) {
+            if (shiftClick == Toggle.ON) {
                 if (totalMagnets < MAX_MAGNETS) { addCopies(node, addon, (int) (MAX_MAGNETS - totalMagnets)); }
                 else if (targetCount < MAX_MAGNETS) {
                     node.getAddons().removeIf(CompatNewAge::isMagnet);
@@ -105,12 +106,12 @@ public class CompatNewAge implements CoreMods.Adapter {
         return isMagnet(addon) ? String.format("Magnetic Force: %dx", addon.magneticForce) : addon.getName();
     }
 
-    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, Toggle isActiveAddon, List<Component> tooltip) {
         if (addon == null || tooltip == null) return;
         tooltip.add(Component.literal("§6⚡ ").append(Component.translatable("gui.gtcalcboard.addon.magnetic_force", addon.magneticForce)));
         long totalMagnets = magnetCount(node);
         int targetCount = countOf(node, addon);
-        if (isActiveAddon) {
+        if (isActiveAddon == Toggle.ON) {
             tooltip.add(line("§7", "ring_slot", totalMagnets));
             tooltip.add(line("§c", "remove_magnet_simple"));
             return;
@@ -149,15 +150,15 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     /** The SU input of a generator coil follows its magnets and RPM, scaled like the default rate. */
-    private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate, boolean singleMachine) {
+    private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate, Toggle singleMachine) {
         if (node == null || stack == null || side == Side.OUTPUT || !stack.isStressUnit() || !isGeneratorCoil(node)) return defaultRate;
         double baseAmount = stack.amount;
-        double scale = baseAmount > EPS ? defaultRate / baseAmount : singleMachine ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
+        double scale = baseAmount > EPS ? defaultRate / baseAmount : singleMachine == Toggle.ON ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
         return calculateGeneratorCoilSuRequired(node) * scale;
     }
 
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, false); }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, true); }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, Toggle.OFF); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, Toggle.ON); }
 
     @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) {
         int rpm = node.getRpm();

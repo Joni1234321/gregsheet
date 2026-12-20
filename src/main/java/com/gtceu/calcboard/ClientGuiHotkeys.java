@@ -31,8 +31,8 @@ public final class ClientGuiHotkeys {
         // The checks further down read only the event's own modifier bits, not the live key state.
         boolean ctrlBit = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
         boolean shiftBit = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
-        if (isControl && handleControlHotkeys(screen, keyCode, isShift, lastMouseX, lastMouseY)) return true;
-        if (isAlt && !isControl && handleAltHotkeys(screen, keyCode, isShift)) return true;
+        if (isControl && handleControlHotkeys(screen, keyCode, isShift ? Toggle.ON : Toggle.OFF, lastMouseX, lastMouseY)) return true;
+        if (isAlt && !isControl && handleAltHotkeys(screen, keyCode, isShift ? Toggle.ON : Toggle.OFF)) return true;
         double mx = screen.toCanvasX(lastMouseX), my = screen.toCanvasY(lastMouseY);
         ClientSearchDialog search = screen.dialogManager.searchDialog;
         switch (keyCode) {
@@ -46,7 +46,7 @@ public final class ClientGuiHotkeys {
             case GLFW.GLFW_KEY_G -> {
                 if (!noMods) break;
                 boolean snap = !CoreStorage.getInstance().isGridSnapEnabled();
-                CoreStorage.getInstance().setGridSnapEnabled(snap);
+                CoreStorage.getInstance().setGridSnapEnabled(snap ? Toggle.ON : Toggle.OFF);
                 CoreStorage.getInstance().saveForCurrentContext();
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (snap ? "ON" : "OFF")));
                 playClick();
@@ -88,13 +88,13 @@ public final class ClientGuiHotkeys {
             // All Pages: B opens it on Totals, M or Shift+B on Parts. Once open, the pop-up handles these keys itself.
             case GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_M -> {
                 if (ctrlBit) break;
-                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, shiftBit));
+                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, shiftBit ? Toggle.ON : Toggle.OFF));
                 return true;
             }
             // T cycles the time unit, Shift+T the fluid unit
             case GLFW.GLFW_KEY_T -> {
                 if (ctrlBit) break;
-                cycleUnit(shiftBit);
+                cycleUnit(shiftBit ? Toggle.ON : Toggle.OFF);
                 playClick();
                 screen.markSummaryDirty();
                 return true;
@@ -134,9 +134,9 @@ public final class ClientGuiHotkeys {
         return page != null && page.isModuleSubPage();
     }
 
-    private static void cycleUnit(boolean fluid) {
+    private static void cycleUnit(Toggle fluid) {
         CoreStorage storage = CoreStorage.getInstance();
-        if (fluid) {
+        if (fluid == Toggle.ON) {
             CoreModelTypes.FluidUnit next = ClientGuiFormat.getActiveFluidUnitMode().next();
             ClientGuiFormat.setActiveFluidUnitMode(next);
             storage.setFluidUnitMode(next);
@@ -165,14 +165,14 @@ public final class ClientGuiHotkeys {
         };
     }
 
-    private static boolean handleControlHotkeys(ClientGuiScreen screen, int keyCode, boolean shift, double lastMouseX, double lastMouseY) {
+    private static boolean handleControlHotkeys(ClientGuiScreen screen, int keyCode, Toggle shift, double lastMouseX, double lastMouseY) {
         switch (keyCode) {
             case GLFW.GLFW_KEY_K, GLFW.GLFW_KEY_P -> {
                 closePopups(screen);
                 screen.dialogManager.openQuickPageSwitcher();
             }
             case GLFW.GLFW_KEY_Z -> {
-                if (shift) screen.actionHandler.redo();
+                if (shift == Toggle.ON) screen.actionHandler.redo();
                 else screen.actionHandler.undo();
             }
             case GLFW.GLFW_KEY_Y -> screen.actionHandler.redo();
@@ -183,11 +183,11 @@ public final class ClientGuiHotkeys {
             case GLFW.GLFW_KEY_D -> screen.duplicateSelection();
             case GLFW.GLFW_KEY_A -> screen.selectAll();
             case GLFW.GLFW_KEY_G -> {
-                if (shift) screen.toolbarWidget.actionHandler.performGroupIntoModule();
+                if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performGroupIntoModule();
                 else screen.actionHandler.createBoxFromSelection();
             }
             case GLFW.GLFW_KEY_S -> {
-                if (!shift) return false;
+                if (shift == Toggle.OFF) return false;
                 screen.actionHandler.shareSelection();
             }
             case GLFW.GLFW_KEY_F3 -> {
@@ -202,10 +202,10 @@ public final class ClientGuiHotkeys {
         return true;
     }
 
-    private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, boolean isShift) {
+    private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, Toggle isShift) {
         if (keyCode == GLFW.GLFW_KEY_R) {
             closePopups(screen);
-            if (isShift) { screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL); }
+            if (isShift == Toggle.ON) { screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL); }
             else { screen.toolbarWidget.actionHandler.performDefaultBalance(); }
             return true;
         }

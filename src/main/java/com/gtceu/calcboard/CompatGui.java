@@ -54,7 +54,7 @@ public final class CompatGui {
     }
 
     /** A button of the header's second line, as wide as its text needs. Returns where the next one starts. */
-    static int option(Kit k, String label, int x, int y, int minW, boolean selected, Runnable action) {
+    static int option(Kit k, String label, int x, int y, int minW, Toggle selected, Runnable action) {
         int w = Math.max(minW, k.font.width(label) + 10);
         k.tab(label, x, y + 18, w, 16, selected, action);
         return x + w + 4;
@@ -68,7 +68,7 @@ public final class CompatGui {
     private static void parallelRow(Kit k, CoreModelNode node, int x, int y, int w) {
         titleLine(k, text("gui.gtcalcboard.config.base_parallel", node.getParallel()), text("gui.gtcalcboard.config.total_effective", node.getTotalParallel()), x, y, w);
         int bx = x;
-        for (int p : new int[]{1, 4, 16, 64, 256}) bx = option(k, p + "x", bx, y, 34, node.getParallel() == p, () -> node.setParallel(p));
+        for (int p : new int[]{1, 4, 16, 64, 256}) bx = option(k, p + "x", bx, y, 34, node.getParallel() == p ? Toggle.ON : Toggle.OFF, () -> node.setParallel(p));
     }
 
     /** Fallback: base parallel buttons, or a note that a single block can't run in parallel. */
@@ -140,7 +140,7 @@ public final class CompatGui {
             }
             else { titleLine(k, text("gui.gtcalcboard.config.motor_speed"), node.getRpm() + " RPM", x, y, w); }
             int bx = x;
-            for (int rpm : new int[]{16, 32, 64, 128, 256}) bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm, () -> node.setRpm(rpm));
+            for (int rpm : new int[]{16, 32, 64, 128, 256}) bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm ? Toggle.ON : Toggle.OFF, () -> node.setRpm(rpm));
         }
     }
 
@@ -179,20 +179,20 @@ public final class CompatGui {
                 String title = text("gui.gtcalcboard.create.boiler_title") + ": " + boilerLevelName(cur);
                 titleLine(k, title, stress(node.getBaseEUt()), x, y, w);
                 k.text(problem, x + k.font.width(title) + 10, y + 4, Theme.PROBLEM);
-                for (int lvl : BOILER_LEVEL_PRESETS) bx = option(k, boilerLevelName(lvl), bx, y, 32, cur == lvl, () -> Properties.applyBoilerLevel(node, lvl));
-                bx = option(k, "-", bx, y, 20, false, () -> Properties.cycleBoilerLevel(node, -1));
-                option(k, "+", bx, y, 20, false, () -> Properties.cycleBoilerLevel(node, 1));
+                for (int lvl : BOILER_LEVEL_PRESETS) bx = option(k, boilerLevelName(lvl), bx, y, 32, cur == lvl ? Toggle.ON : Toggle.OFF, () -> Properties.applyBoilerLevel(node, lvl));
+                bx = option(k, "-", bx, y, 20, Toggle.OFF, () -> Properties.cycleBoilerLevel(node, -1));
+                option(k, "+", bx, y, 20, Toggle.OFF, () -> Properties.cycleBoilerLevel(node, 1));
             } else if (Properties.isWindmill(node)) {
                 int stored = node.properties.get(Properties.WINDMILL_SAILS);
                 int cur = stored <= 0 ? 8 : stored;
                 titleLine(k, text("gui.gtcalcboard.create.windmill_title") + ": " + text("gui.gtcalcboard.create.sails", cur), stress(node.getBaseEUt()) + ", " + node.getRpm() + " RPM", x, y, w);
-                for (int s : WINDMILL_SAIL_PRESETS) { bx = option(k, text("gui.gtcalcboard.create.sails", s), bx, y, 38, cur == s, () -> Properties.applyWindmillSails(node, s)); }
-                bx = option(k, "-8", bx, y, 24, false, () -> Properties.applyWindmillSails(node, cur - 8));
-                option(k, "+8", bx, y, 24, false, () -> Properties.applyWindmillSails(node, cur + 8));
+                for (int s : WINDMILL_SAIL_PRESETS) { bx = option(k, text("gui.gtcalcboard.create.sails", s), bx, y, 38, cur == s ? Toggle.ON : Toggle.OFF, () -> Properties.applyWindmillSails(node, s)); }
+                bx = option(k, "-8", bx, y, 24, Toggle.OFF, () -> Properties.applyWindmillSails(node, cur - 8));
+                option(k, "+8", bx, y, 24, Toggle.OFF, () -> Properties.applyWindmillSails(node, cur + 8));
             } else {
                 boolean gen = node.isGenerator();
                 titleLine(k, text(gen ? "gui.gtcalcboard.kinetic_generator" : "gui.gtcalcboard.rotation_speed_controller") + ": " + node.getRpm() + " RPM", gen ? stress(node.getEffectiveTotalEUt()) : "", x, y, w);
-                for (int rpm : gen ? GENERATOR_RPM_PRESETS : MACHINE_RPM_PRESETS) { bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm, () -> node.setRpm(rpm)); }
+                for (int rpm : gen ? GENERATOR_RPM_PRESETS : MACHINE_RPM_PRESETS) { bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm ? Toggle.ON : Toggle.OFF, () -> node.setRpm(rpm)); }
             }
         }
 
@@ -210,27 +210,27 @@ public final class CompatGui {
                 drawSummary(k, node, size, heat, water, x, y, w);
                 int by = y + 38;
                 int bx = row(k, text("gui.gtcalcboard.create.boiler_size_value", size, Properties.getSizeLevel(size)), x, by, w);
-                bx = button(k, "-", bx, by, false, () -> Properties.setBoilerSize(node, size - 4));
-                bx = button(k, "+", bx, by, false, () -> Properties.setBoilerSize(node, size + 4));
-                for (int p : SIZE_PRESETS) bx = button(k, String.valueOf(p), bx, by, size == p, () -> Properties.setBoilerSize(node, p));
+                bx = button(k, "-", bx, by, Toggle.OFF, () -> Properties.setBoilerSize(node, size - 4));
+                bx = button(k, "+", bx, by, Toggle.OFF, () -> Properties.setBoilerSize(node, size + 4));
+                for (int p : SIZE_PRESETS) bx = button(k, String.valueOf(p), bx, by, size == p ? Toggle.ON : Toggle.OFF, () -> Properties.setBoilerSize(node, p));
                 by += 30;
                 bx = row(k, text("gui.gtcalcboard.create.boiler_heat") + ": " + boilerLevelName(heat), x, by, w);
-                bx = button(k, "-", bx, by, false, () -> Properties.setBoilerHeat(node, heat - 1));
-                bx = button(k, "+", bx, by, false, () -> Properties.setBoilerHeat(node, heat + 1));
-                for (int p : BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, heat == p, () -> Properties.setBoilerHeat(node, p));
+                bx = button(k, "-", bx, by, Toggle.OFF, () -> Properties.setBoilerHeat(node, heat - 1));
+                bx = button(k, "+", bx, by, Toggle.OFF, () -> Properties.setBoilerHeat(node, heat + 1));
+                for (int p : BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, heat == p ? Toggle.ON : Toggle.OFF, () -> Properties.setBoilerHeat(node, p));
                 by += 30;
                 bx = row(k, text("gui.gtcalcboard.create.boiler_water_supply") + String.format(Locale.ROOT, ": %d mB/t (%,d mB/s)", water, water * 20), x, by, w);
-                bx = button(k, "-", bx, by, false, () -> Properties.setBoilerWater(node, water - 10));
-                bx = button(k, "+", bx, by, false, () -> Properties.setBoilerWater(node, water + 10));
-                button(k, text("gui.gtcalcboard.create.boiler_auto_match"), bx, by, false, () -> Properties.setBoilerWater(node, Math.max(1, Math.min(Properties.getSizeLevel(size), heat > 0 ? heat : 1)) * 10));
+                bx = button(k, "-", bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, water - 10));
+                bx = button(k, "+", bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, water + 10));
+                button(k, text("gui.gtcalcboard.create.boiler_auto_match"), bx, by, Toggle.OFF, () -> Properties.setBoilerWater(node, Math.max(1, Math.min(Properties.getSizeLevel(size), heat > 0 ? heat : 1)) * 10));
                 by += 30;
-                long heated = burners(node, false), superheated = burners(node, true);
+                long heated = burners(node, Toggle.OFF), superheated = burners(node, Toggle.ON);
                 boolean room = heated + superheated < 9, any = heated + superheated > 0;
                 bx = row(k, text("gui.gtcalcboard.create.boiler_burners_value", heated + superheated, heated, superheated), x, by, w);
-                bx = button(k, text("gui.gtcalcboard.create.add_heated"), bx, by, false, room ? () -> installHeater(node, false) : null);
-                bx = button(k, text("gui.gtcalcboard.create.add_superheated"), bx, by, false, room ? () -> installHeater(node, true) : null);
-                bx = button(k, "-1", bx, by, false, any ? () -> adapter(node).onAddonRemoved(node, node.getAddons().remove(node.getAddons().size() - 1)) : null);
-                button(k, text("gui.gtcalcboard.create.clear_burners"), bx, by, false, any ? () -> {
+                bx = button(k, text("gui.gtcalcboard.create.add_heated"), bx, by, Toggle.OFF, room ? () -> installHeater(node, Toggle.OFF) : null);
+                bx = button(k, text("gui.gtcalcboard.create.add_superheated"), bx, by, Toggle.OFF, room ? () -> installHeater(node, Toggle.ON) : null);
+                bx = button(k, "-1", bx, by, Toggle.OFF, any ? () -> adapter(node).onAddonRemoved(node, node.getAddons().remove(node.getAddons().size() - 1)) : null);
+                button(k, text("gui.gtcalcboard.create.clear_burners"), bx, by, Toggle.OFF, any ? () -> {
                     node.getAddons().clear();
                     Properties.setBoilerHeat(node, 0);
                 } : null);
@@ -244,17 +244,17 @@ public final class CompatGui {
             }
 
             /** A button in a settings row; without an action it is switched off. Returns where the next one starts. */
-            private static int button(Kit k, String label, int x, int y, boolean selected, Runnable action) {
+            private static int button(Kit k, String label, int x, int y, Toggle selected, Runnable action) {
                 int w = Math.max(18, k.font.width(label) + 8);
-                if (selected) k.tab(label, x, y + 5, w, 16, true, action);
+                if (selected == Toggle.ON) k.tab(label, x, y + 5, w, 16, Toggle.ON, action);
                 else k.button(label, x, y + 5, w, 16, action);
                 return x + w + 4;
             }
 
-            private static long burners(CoreModelNode node, boolean superheated) { return node.getAddons().stream().filter(a -> a instanceof CompatCreate.HeaterAddon h && h.isSuperheated() == superheated).count(); }
+            private static long burners(CoreModelNode node, Toggle superheated) { return node.getAddons().stream().filter(a -> a instanceof CompatCreate.HeaterAddon h && h.isSuperheated() == (superheated == Toggle.ON)).count(); }
             private static CompatCreate adapter(CoreModelNode node) { return (CompatCreate) CoreMods.getAdapterForNode(node); }
 
-            private static void installHeater(CoreModelNode node, boolean superheated) {
+            private static void installHeater(CoreModelNode node, Toggle superheated) {
                 CoreCatalogAddon heater = CompatCreate.newHeater(superheated);
                 if (adapter(node).canInstallAddon(node, heater)) adapter(node).onAddonInstalled(node, heater);
             }

@@ -115,7 +115,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, dlg("blueprints_title"));
-        for (Tab t : Tab.values()) { k.tab(dlg("bp_tab_" + t.name().toLowerCase(Locale.ROOT)), x + 10 + t.ordinal() * 68, y + 24, 64, 16, t == tab, () -> showTab(t)); }
+        for (Tab t : Tab.values()) { k.tab(dlg("bp_tab_" + t.name().toLowerCase(Locale.ROOT)), x + 10 + t.ordinal() * 68, y + 24, 64, 16, t == tab ? Toggle.ON : Toggle.OFF, () -> showTab(t)); }
         switch (tab) {
             case FILES -> drawFiles(k, x + 10, y + 46, w - 20);
             case IMPORT -> drawImport(k, x + 10, y + 46, w - 20);
@@ -134,7 +134,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         int listY = y + 20, listH = buttonY() - 6 - listY;
         k.list(scroll, rows, x, listY, w, listH, ROW_H, (file, i, rx, ry, rw) -> {
             k.rightHit(rx, ry, rw, ROW_H, () -> openFileMenu(file));
-            k.row(rx, ry, rw, ROW_H, false, () -> importFile(file));
+            k.row(rx, ry, rw, ROW_H, Toggle.OFF, () -> importFile(file));
             int dateX = k.textRight(DATE_FORMAT.format(new Date(file.lastModified())), rx + rw - 6, ry + 6, Theme.FAINT);
             int countX = k.textRight(counts(file.metadata()), dateX - 12, ry + 6, Theme.MUTED);
             k.text(k.fit(titleOf(file), countX - rx - 14), rx + 6, ry + 6, Theme.TEXT);
@@ -214,7 +214,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     private void drawContents(Kit k, Subject subject, int x, int y, int w, int h) {
         if (subject.folder != null) {
             k.list(scroll, subject.folder.pages, x, y, w, h, ROW_H, (page, i, rx, ry, rw) -> {
-                k.row(rx, ry, rw, ROW_H, false, null);
+                k.row(rx, ry, rw, ROW_H, Toggle.OFF, null);
                 if (!page.icon().isEmpty()) k.g.renderItem(page.icon(), rx + 5, ry + 2);
                 int cardsX = k.textRight(count(page.graph().getNodes().size(), "card"), rx + rw - 6, ry + 6, Theme.MUTED);
                 int end = k.text(k.fit(page.name(), cardsX - rx - 34), rx + 26, ry + 6, Theme.TEXT);
@@ -394,7 +394,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.text(k.fit(template.displayName + " (" + template.getHardwareSummary() + ")", w - 40), x + 20, y + 31, Theme.TEXT);
             k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16);
             k.list(scroll, searchResults, x + 14, y + 72, w - 28, 112, 20, (r, i, rx, ry, rw) -> {
-                k.row(rx, ry, rw, 20, r == selectedRecipe, () -> select(r));
+                k.row(rx, ry, rw, 20, r == selectedRecipe ? Toggle.ON : Toggle.OFF, () -> select(r));
                 if (r.outputIds() != null && r.outputIds().length > 0 && r.outputIds()[0] != null) { k.g.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(r.outputIds()[0])), rx + 5, ry + 2); }
                 int catX = k.textRight(r.categoryName() != null ? r.categoryName() : r.modId(), rx + rw - 6, ry + 6, Theme.FAINT);
                 k.text(k.fit(r.displayName(), catX - rx - 34), rx + 26, ry + 6, r == selectedRecipe ? Theme.SELECTED : Theme.TEXT);

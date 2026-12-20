@@ -99,7 +99,7 @@ public final class ClientGuiCanvas {
 
         private void addInspect(ClientGuiCard widget) {
             add("gui.gtcalcboard.menu.inspect_node", null, () -> {
-                screen.selectNode(widget.node.id, false);
+                screen.selectNode(widget.node.id, Toggle.OFF);
                 screen.detailsPanel.setTargetWidget(widget);
             });
         }
@@ -108,7 +108,7 @@ public final class ClientGuiCanvas {
 
         private void addDuplicate(CoreModelNode node) {
             add("gui.gtcalcboard.menu.duplicate_node", "Ctrl+D", () -> {
-                screen.selectNode(node.id, false);
+                screen.selectNode(node.id, Toggle.OFF);
                 screen.duplicateSelection();
             });
         }
@@ -175,7 +175,7 @@ public final class ClientGuiCanvas {
             if (portIndex < 0 || portIndex >= stacks.size()) return;
             double x = side == Side.INPUT ? node.posX - 40 : node.posX + widget.node.getCardWidth() + 40;
             double y = widget.portY(side, portIndex);
-            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, side, stacks.get(portIndex), x, y, false);
+            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, side, stacks.get(portIndex), x, y, Toggle.OFF);
         }
 
         public void openForBox(double screenX, double screenY, CoreModelBox box) {
@@ -400,7 +400,7 @@ public final class ClientGuiCanvas {
             lastBoxHeaderClickTime = now;
             lastClickedBox = box;
             if (Screen.hasShiftDown() || Screen.hasControlDown()) { screen.selectionModel.toggleBox(box.id); }
-            else if (!screen.selectionModel.isBoxSelected(box.id)) { screen.selectionModel.selectBox(box.id, false); }
+            else if (!screen.selectionModel.isBoxSelected(box.id)) { screen.selectionModel.selectBox(box.id, Toggle.OFF); }
             draggingBox = box;
             dragStartPositions.clear();
             dragStartMouseCanvasX = canvasMouseX;
@@ -541,25 +541,25 @@ public final class ClientGuiCanvas {
             double[] primaryStart = starts.getOrDefault(primaryId, new double[]{primaryX, primaryY});
             double dx = snap(primaryStart[0] + totalDx, gridSize) - primaryStart[0];
             double dy = snap(primaryStart[1] + totalDy, gridSize) - primaryStart[1];
-            starts.forEach((id, start) -> moveTo(graph, id, start[0] + dx, start[1] + dy, false));
+            starts.forEach((id, start) -> moveTo(graph, id, start[0] + dx, start[1] + dy, Toggle.OFF));
         }
-        else { for (String id : starts.keySet()) moveTo(graph, id, stepDx, stepDy, true); }
+        else { for (String id : starts.keySet()) moveTo(graph, id, stepDx, stepDy, Toggle.ON); }
     }
 
     /** Moves the box, machine or note with this id: to (x, y), or by (x, y) when {@code relative}. */
-    private static void moveTo(CoreModelGraph graph, String id, double x, double y, boolean relative) {
+    private static void moveTo(CoreModelGraph graph, String id, double x, double y, Toggle relative) {
         CoreModelBox f = graph.findBoxById(id);
         if (f != null) {
-            f.setPos(relative ? f.posX + x : x, relative ? f.posY + y : y);
+            f.setPos(relative == Toggle.ON ? f.posX + x : x, relative == Toggle.ON ? f.posY + y : y);
             return;
         }
         CoreModelNode n = graph.findNodeById(id);
         if (n != null) {
-            n.setPos(relative ? n.posX + x : x, relative ? n.posY + y : y);
+            n.setPos(relative == Toggle.ON ? n.posX + x : x, relative == Toggle.ON ? n.posY + y : y);
             return;
         }
         CoreModelBox.Note note = graph.findStickyNoteById(id);
-        if (note != null) note.setPos(relative ? note.posX + x : x, relative ? note.posY + y : y);
+        if (note != null) note.setPos(relative == Toggle.ON ? note.posX + x : x, relative == Toggle.ON ? note.posY + y : y);
     }
 
     /** Records one undo step for everything that moved since {@code starts} was captured, then clears it. */
@@ -657,7 +657,7 @@ public final class ClientGuiCanvas {
             lastNoteHeaderClickTime = now;
             lastClickedNote = note;
             if (Screen.hasShiftDown()) { screen.selectionModel.toggleNote(note.id); }
-            else if (!screen.selectionModel.isNoteSelected(note.id)) { screen.selectionModel.selectNote(note.id, false); }
+            else if (!screen.selectionModel.isNoteSelected(note.id)) { screen.selectionModel.selectNote(note.id, Toggle.OFF); }
             if (note.isPointInHeader(canvasMouseX, canvasMouseY)) {
                 draggingNote = note;
                 dragStartPositions.clear();
@@ -796,10 +796,10 @@ public final class ClientGuiCanvas {
 
         public void clearQuickAddMarker() {
             hasQuickAddMarker = Toggle.OFF;
-            setWire(null, -1, Side.OUTPUT, null, false);
+            setWire(null, -1, Side.OUTPUT, null, Toggle.OFF);
         }
 
-        public void triggerContextualMarker(double canvasX, double canvasY, CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, boolean shiftBalance) {
+        public void triggerContextualMarker(double canvasX, double canvasY, CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, Toggle shiftBalance) {
             hasQuickAddMarker = Toggle.ON;
             quickAddMarkerCanvasX = canvasX;
             quickAddMarkerCanvasY = canvasY;
@@ -807,12 +807,12 @@ public final class ClientGuiCanvas {
             setWire(srcNode, portIdx, side, stack, shiftBalance);
         }
 
-        private void setWire(CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, boolean shiftBalance) {
+        private void setWire(CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, Toggle shiftBalance) {
             quickAddWireSourceNode = srcNode;
             quickAddWirePortIdx = portIdx;
             quickAddWireSide = side;
             quickAddWireStack = stack;
-            quickAddWireShiftBalance = shiftBalance ? Toggle.ON : Toggle.OFF;
+            quickAddWireShiftBalance = shiftBalance;
         }
     }
 
@@ -837,14 +837,14 @@ public final class ClientGuiCanvas {
 
         public void stopBoxSelection() { isBoxSelecting = Toggle.OFF; }
 
-        public void finishBoxSelection(ClientGuiScreen screen, boolean shiftOrCtrlDown) {
+        public void finishBoxSelection(ClientGuiScreen screen, Toggle shiftOrCtrlDown) {
             if (isBoxSelecting == Toggle.OFF) return;
             isBoxSelecting = Toggle.OFF;
             double minX = Math.min(boxSelectStartX, boxSelectCurX);
             double maxX = Math.max(boxSelectStartX, boxSelectCurX);
             double minY = Math.min(boxSelectStartY, boxSelectCurY);
             double maxY = Math.max(boxSelectStartY, boxSelectCurY);
-            if (!shiftOrCtrlDown) screen.clearSelection();
+            if (shiftOrCtrlDown == Toggle.OFF) screen.clearSelection();
             // A machine is selected when the box covers enough of it; otherwise only the slots inside the box are.
             for (ClientGuiCard w : screen.nodeWidgets) {
                 CoreModelNode n = w.node;
@@ -855,18 +855,18 @@ public final class ClientGuiCanvas {
                 if (interW <= 0 || interH <= 0) continue;
                 double nodeArea = nw * nh;
                 double ratio = nodeArea > 0 ? (interW * interH / nodeArea) : 1.0;
-                if (ratio >= 0.35 || n.isJunction()) { screen.selectNode(n.id, true); }
+                if (ratio >= 0.35 || n.isJunction()) { screen.selectNode(n.id, Toggle.ON); }
                 else {
                     boolean inputMatched = selectPorts(screen, n, w, Side.INPUT, n.getVisibleInputIndices(), minX, minY, maxX, maxY);
                     boolean outputMatched = selectPorts(screen, n, w, Side.OUTPUT, n.getVisibleOutputIndices(), minX, minY, maxX, maxY);
-                    if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, true);
+                    if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, Toggle.ON);
                 }
             }
             for (CoreModelBox f : screen.getGraph().getBoxes()) {
-                if (f.posX < maxX && f.posX + f.width > minX && f.posY < maxY && f.posY + f.height > minY) { screen.selectionModel.selectBox(f.id, true); }
+                if (f.posX < maxX && f.posX + f.width > minX && f.posY < maxY && f.posY + f.height > minY) { screen.selectionModel.selectBox(f.id, Toggle.ON); }
             }
             for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) {
-                if (note.posX < maxX && note.posX + note.width > minX && note.posY < maxY && note.posY + note.height > minY) { screen.selectionModel.selectNote(note.id, true); }
+                if (note.posX < maxX && note.posX + note.width > minX && note.posY < maxY && note.posY + note.height > minY) { screen.selectionModel.selectNote(note.id, Toggle.ON); }
             }
         }
 
@@ -898,7 +898,7 @@ public final class ClientGuiCanvas {
             boolean matched = false;
             for (int idx : indices) {
                 if (w.isPortOverlapping(side, idx, minX, minY, maxX, maxY)) {
-                    screen.selectionModel.selectPort(n.id, side, idx, true);
+                    screen.selectionModel.selectPort(n.id, side, idx, Toggle.ON);
                     matched = true;
                 }
             }

@@ -47,7 +47,7 @@ public class ClientGuiCard {
         String countText = countEditor.getDisplayText();
         LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(), node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
         if (layoutBounds == null || !key.equals(layoutKey)) {
-            layoutBounds = ClientGuiLayout.compute(node, Minecraft.getInstance().font.width(countText), targetBatchEditing);
+            layoutBounds = ClientGuiLayout.compute(node, Minecraft.getInstance().font.width(countText), targetBatchEditing ? Toggle.ON : Toggle.OFF);
             layoutKey = key;
         }
         return layoutBounds;
@@ -140,7 +140,7 @@ public class ClientGuiCard {
     public void toggleOutputPortVoid(int portIndex) {
         if (portIndex < 0 || portIndex >= node.outputs.size()) return;
         boolean currentlyVoided = node.portVisibility.isOutputPortVoided(portIndex);
-        node.setOutputPortVoided(portIndex, !currentlyVoided);
+        node.setOutputPortVoided(portIndex, currentlyVoided ? Toggle.OFF : Toggle.ON);
         invalidateCache();
         if (!currentlyVoided) { ClientTutorial.INSTANCE.onPortVoidConfigured(); }
         playClickSound(currentlyVoided ? 0.8F : 1.3F);
@@ -220,7 +220,7 @@ public class ClientGuiCard {
             if (node.isJunction()) { return handleJunctionClick(widget, mouseX, mouseY, button); }
             // Clicking the machine in the middle of the card picks another machine, as in the author's mod.
             if (button == 0 && parent != null && widget.getLayoutBounds().machineIconBounds.contains(mouseX, mouseY)) {
-                parent.selectNode(node.id, false);
+                parent.selectNode(node.id, Toggle.OFF);
                 parent.dialogManager.openMachineSelectorDialog(node);
                 playClickSound(1.1F);
                 return true;
@@ -304,12 +304,12 @@ public class ClientGuiCard {
 
         public static boolean handleTargetBaseToggle(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return true;
-            boolean nowBase = node.anchoring == Anchoring.FREE;
-            parent.recordCommand(createBaseToggleCommand(parent.getGraph().findBaseNode(), node, nowBase));
-            parent.getGraph().setBaseNode(nowBase ? node : null);
+            Anchoring now = node.anchoring == Anchoring.FREE ? Anchoring.ANCHOR : Anchoring.FREE;
+            parent.recordCommand(createBaseToggleCommand(parent.getGraph().findBaseNode(), node, now));
+            parent.getGraph().setBaseNode(now == Anchoring.ANCHOR ? node : null);
             parent.rebuildWidgets();
             parent.markSummaryDirty();
-            if (nowBase) {
+            if (now == Anchoring.ANCHOR) {
                 ClientTutorial.INSTANCE.onAnchorConfigured();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node)));
                 ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
@@ -319,10 +319,10 @@ public class ClientGuiCard {
         }
 
         /** Also records the machine that loses the marker, so that undo gives it back. */
-        private static CoreHistory.Command createBaseToggleCommand(CoreModelNode previousBase, CoreModelNode node, boolean nowBase) {
-            CoreHistory.Command toggle = CoreHistory.ModifyProperty.baseAnchor(node.id, !nowBase, nowBase);
-            if (!nowBase || previousBase == null) return toggle;
-            CoreHistory.Command clearPrevious = CoreHistory.ModifyProperty.baseAnchor(previousBase.id, true, false);
+        private static CoreHistory.Command createBaseToggleCommand(CoreModelNode previousBase, CoreModelNode node, Anchoring now) {
+            CoreHistory.Command toggle = CoreHistory.ModifyProperty.baseAnchor(node.id, now == Anchoring.ANCHOR ? Anchoring.FREE : Anchoring.ANCHOR, now);
+            if (now == Anchoring.FREE || previousBase == null) return toggle;
+            CoreHistory.Command clearPrevious = CoreHistory.ModifyProperty.baseAnchor(previousBase.id, Anchoring.ANCHOR, Anchoring.FREE);
             return new CoreHistory.Compound(List.of(clearPrevious, toggle), "Balance around " + getBaseDisplayName(node));
         }
 
@@ -334,19 +334,19 @@ public class ClientGuiCard {
         private static boolean handleCountButtonsAndEditors(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, double mouseX, double mouseY, int button) {
             var bounds = widget.getLayoutBounds();
             Font font = Minecraft.getInstance().font;
-            if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, -1, ClientGui.Safety.isShiftDown()); }
+            if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, -1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF); }
             if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON) {
                 if (widget.getLayoutBounds().isHeaderHovered(mouseX, mouseY)) {
-                    widget.nameEditor.onClick(font, mouseX, (int) node.posX + 5, Screen.hasShiftDown());
+                    widget.nameEditor.onClick(font, mouseX, (int) node.posX + 5, Screen.hasShiftDown() ? Toggle.ON : Toggle.OFF);
                     return true;
                 }
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
                 if (widget.countEditor.editor.isEditing == Toggle.OFF) { widget.countEditor.startEditing(); }
-                else { widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, ClientGui.Safety.isShiftDown()); }
+                else { widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF); }
                 return true;
             }
-            if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, 1, ClientGui.Safety.isShiftDown()); }
+            if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, 1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF); }
             if (bounds.circuitIconBounds.contains(mouseX, mouseY)) {
                 playClickSound(1.1F);
                 return true;
@@ -354,10 +354,10 @@ public class ClientGuiCard {
             return false;
         }
 
-        public static boolean adjustMachineCount(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, int sign, boolean shift) {
+        public static boolean adjustMachineCount(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, int sign, Toggle shift) {
             widget.commitCountEdit();
             double oldVal = node.getMachineCount();
-            double step = shift ? 0.1 : (sign > 0 ? (oldVal < 1.0 ? 0.05 : 1.0) : (oldVal <= 1.0 ? 0.05 : 1.0));
+            double step = shift == Toggle.ON ? 0.1 : (sign > 0 ? (oldVal < 1.0 ? 0.05 : 1.0) : (oldVal <= 1.0 ? 0.05 : 1.0));
             double newVal = sign > 0 ? Math.round((oldVal + step) * 1000.0) / 1000.0 : Math.max(0.01, Math.round((oldVal - step) * 1000.0) / 1000.0);
             applyNewCount(widget, parent, node, oldVal, newVal);
             return true;
@@ -415,7 +415,7 @@ public class ClientGuiCard {
             CoreModelNode node = widget.node;
             int inIdx = bounds.getHoveredInputPortIndex(mouseX, mouseY);
             if (inIdx >= 0 && inIdx < node.inputs.size()) { return handleInputPortScroll(widget, inIdx, delta); }
-            if (bounds.countBoxBounds.contains(mouseX, mouseY) && (node.isMachine() || node.isModule())) { return adjustMachineCount(widget, widget.parent, node, delta > 0 ? 1 : -1, ClientGui.Safety.isShiftDown()); }
+            if (bounds.countBoxBounds.contains(mouseX, mouseY) && (node.isMachine() || node.isModule())) { return adjustMachineCount(widget, widget.parent, node, delta > 0 ? 1 : -1, ClientGui.Safety.isShiftDown() ? Toggle.ON : Toggle.OFF); }
             return false;
         }
 
@@ -476,11 +476,11 @@ public class ClientGuiCard {
                 else { maxIdx = CoreModelTypes.Voltage.HV.ordinal(); }
             }
             if (!node.isMultiblock() && node.supportsSteamMode()) {
-                Boolean steamHandled = changeSteamModeTier(widget, node, parent, direction, minIdx, isVanillaCooking);
+                Boolean steamHandled = changeSteamModeTier(widget, node, parent, direction, minIdx, isVanillaCooking ? Toggle.ON : Toggle.OFF);
                 if (steamHandled != null) { return steamHandled; }
             } else if (node.getEnergyType() == CoreModelTypes.Energy.NONE) {
                 if (direction <= 0) return false;
-                setLowestElectric(node, minIdx, isVanillaCooking);
+                setLowestElectric(node, minIdx, isVanillaCooking ? Toggle.ON : Toggle.OFF);
                 return applied(widget, node, parent);
             }
             return changeStandardElectricOrTurbineTier(widget, node, parent, direction, minIdx, maxIdx);
@@ -504,12 +504,12 @@ public class ClientGuiCard {
             return true;
         }
 
-        private static void setLowestElectric(CoreModelNode node, int minIdx, boolean isVanillaCooking) {
-            CoreModelTypes.Voltage lowestElectric = isVanillaCooking ? CoreModelTypes.Voltage.LV : CoreModelTypes.Voltage.getByIndex(minIdx);
+        private static void setLowestElectric(CoreModelNode node, int minIdx, Toggle isVanillaCooking) {
+            CoreModelTypes.Voltage lowestElectric = isVanillaCooking == Toggle.ON ? CoreModelTypes.Voltage.LV : CoreModelTypes.Voltage.getByIndex(minIdx);
             node.setTargetTier(lowestElectric);
             ResourceLocation sbWs = node.getWorkstationForTier(lowestElectric);
             if (sbWs != null) { node.setMachineIcon(sbWs); }
-            else if (isVanillaCooking) { node.setMachineIcon(id("gtceu:lv_electric_furnace")); }
+            else if (isVanillaCooking == Toggle.ON) { node.setMachineIcon(id("gtceu:lv_electric_furnace")); }
         }
 
         private static void setSteam(CoreModelNode node, CoreModelTypes.SteamMode mode) {
@@ -531,11 +531,11 @@ public class ClientGuiCard {
         }
 
         /** Returns null when the change is not a steam one and the electric tier logic should handle it. */
-        private static Boolean changeSteamModeTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction, int minIdx, boolean isVanillaCooking) {
+        private static Boolean changeSteamModeTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction, int minIdx, Toggle isVanillaCooking) {
             CoreModelTypes.SteamMode curSteam = node.getSteamMode();
             if (curSteam == CoreModelTypes.SteamMode.LOW_PRESSURE) {
                 if (direction > 0) { setSteam(node, CoreModelTypes.SteamMode.HIGH_PRESSURE); }
-                else if (direction < 0 && isVanillaCooking) {
+                else if (direction < 0 && isVanillaCooking == Toggle.ON) {
                     node.setSteamMode(CoreModelTypes.SteamMode.NONE);
                     node.setMachineIcon(id("minecraft:furnace"));
                 }
@@ -558,7 +558,7 @@ public class ClientGuiCard {
                 return applied(widget, node, parent);
             }
             int curIdx = node.getTargetTier() != null ? node.getTargetTier().ordinal() : CoreModelTypes.Voltage.LV.ordinal();
-            int lowestAllowedElectric = isVanillaCooking ? CoreModelTypes.Voltage.LV.ordinal() : minIdx;
+            int lowestAllowedElectric = isVanillaCooking == Toggle.ON ? CoreModelTypes.Voltage.LV.ordinal() : minIdx;
             if (direction >= 0 || curIdx > lowestAllowedElectric) { return null; }
             // supportsSteamMode() is always true here, so going below the lowest electric tier means high pressure steam.
             setSteam(node, CoreModelTypes.SteamMode.HIGH_PRESSURE);

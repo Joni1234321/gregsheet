@@ -241,9 +241,9 @@ public class CoreModelNode {
     }
 
     /** Switching role also resets the card size: 32x32 for a junction, the default card for a machine. */
-    public void setJunction(boolean junction) {
-        if (junction && !isJunction()) setRole(new Junction());
-        else if (!junction && isJunction()) setRole(new Machine());
+    public void setJunction(Toggle junction) {
+        if (junction == Toggle.ON && !isJunction()) setRole(new Junction());
+        else if (junction == Toggle.OFF && isJunction()) setRole(new Machine());
     }
 
     public CoreModelTypes.Supply getSupplyMode() { return role instanceof Junction j ? j.supplyMode : CoreModelTypes.Supply.NONE; }
@@ -285,7 +285,7 @@ public class CoreModelNode {
     public boolean isJunctionBuffer() { return role instanceof Junction j ? j.isBuffer() : properties.get(CoreModelProps.JUNCTION_IS_BUFFER); }
 
     public void setJunctionBuffer(Toggle buffering) {
-        if (role instanceof Junction j) j.setBuffer(buffering == Toggle.ON);
+        if (role instanceof Junction j) j.setBuffer(buffering);
         else properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffering == Toggle.ON);
     }
 
@@ -304,12 +304,12 @@ public class CoreModelNode {
         else properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode);
     }
 
-    public void setOutputPort(boolean isOutput) { properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput); }
+    public void setOutputPort(Toggle isOutput) { properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput == Toggle.ON); }
 
     /** Turns a machine into a module or back, carrying over duration, EU/t, tier and the generator flag. */
-    public void setModule(boolean module) {
-        if (module == isModule()) return;
-        if (module) {
+    public void setModule(Toggle module) {
+        if ((module == Toggle.ON) == isModule()) return;
+        if (module == Toggle.ON) {
             Machine m = role instanceof Machine x ? x : null;
             SubPage sub = new SubPage();
             sub.setBaseDurationTicks(m != null ? m.baseDurationTicks : 20.0);
@@ -415,7 +415,7 @@ public class CoreModelNode {
     }
 
     public boolean isManualOverride() { return properties.get(CoreModelProps.IS_MANUAL_OVERRIDE); }
-    public void setManualOverride(boolean manual) { properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual); }
+    public void setManualOverride(Toggle manual) { properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual == Toggle.ON); }
     private boolean hasOriginalRecipeSpec() { return !properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC).isEmpty(); }
 
     /** Saves the recipe as it was before the first manual override, so it can be reset later. */
@@ -431,15 +431,15 @@ public class CoreModelNode {
     public void overrideDurationTicks(double ticks) {
         captureOriginalRecipeSpec();
         setBaseDurationTicks(Math.max(1.0, ticks));
-        setManualOverride(true);
+        setManualOverride(Toggle.ON);
         markOverclockDirty();
     }
 
-    public void overrideBaseEUt(double eut, boolean isGen) {
+    public void overrideBaseEUt(double eut, Toggle isGen) {
         captureOriginalRecipeSpec();
         double absEUt = Math.abs(eut);
         setBaseEUt(absEUt);
-        setGenerator(isGen ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
+        setGenerator(isGen == Toggle.ON ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
         if (absEUt > 0.0) {
             CoreModelTypes.Voltage minTier = CoreModelTypes.Voltage.getTierForVoltage((long) absEUt);
             setRecipeTier(minTier);
@@ -447,7 +447,7 @@ public class CoreModelNode {
             if (getEnergyType() == CoreModelTypes.Energy.NONE) setEnergyType(CoreModelTypes.Energy.ELECTRIC_EU);
         }
         else { setEnergyType(CoreModelTypes.Energy.NONE); }
-        setManualOverride(true);
+        setManualOverride(Toggle.ON);
         markOverclockDirty();
     }
 
@@ -472,7 +472,7 @@ public class CoreModelNode {
         if (target >= changed.size()) return;
         changed.set(target, changed.get(target).withAmount(Math.max(EPS, amount)));
         baseSpec = respec(ins, outs);
-        setManualOverride(true);
+        setManualOverride(Toggle.ON);
         syncProjectedPorts();
     }
 
@@ -556,7 +556,7 @@ public class CoreModelNode {
 
     public void hideInputPort(int index) { portVisibility.hideInputPort(index, inputs.size()); }
     public void hideOutputPort(int index) { portVisibility.hideOutputPort(index, outputs.size()); }
-    public void setOutputPortVoided(int index, boolean voided) { portVisibility.setOutputPortVoided(index, voided, outputs.size()); }
+    public void setOutputPortVoided(int index, Toggle voided) { portVisibility.setOutputPortVoided(index, voided, outputs.size()); }
     public List<Integer> getVisibleInputIndices() { return portVisibility.getVisibleInputIndices(inputs.size()); }
     public List<Integer> getVisibleOutputIndices() { return portVisibility.getVisibleOutputIndices(outputs.size()); }
     public List<ResourceLocation> getAvailableWorkstations() { return role instanceof Machine m ? m.getAvailableWorkstations() : Collections.emptyList(); }
@@ -625,7 +625,7 @@ public class CoreModelNode {
     public CoreModelTypes.Voltage getMinFusionVoltageTier() { return CoreMods.getAdapterForNode(this).getMinFusionVoltageTier(this); }
     public boolean isThreadingAvailable() { return CoreMods.getAdapterForNode(this).isThreadingAvailable(this); }
     public boolean hasThreading() { return CoreMods.getAdapterForNode(this).hasThreading(this); }
-    public void setThreadingActive(boolean active) { CoreMods.getAdapterForNode(this).setThreadingActive(this, active); }
+    public void setThreadingActive(Toggle active) { CoreMods.getAdapterForNode(this).setThreadingActive(this, active); }
     public int getRequiredReflectorTier() { return CoreModelNodeLogic.Reflector.getRequiredReflectorTier(properties); }
     public void setRequiredReflectorTier(int tier) { CoreModelNodeLogic.Reflector.setRequiredReflectorTier(properties, tier); }
     public int getInstalledReflectorTier() { return CoreModelNodeLogic.Reflector.getInstalledReflectorTier(getAddons()); }

@@ -354,7 +354,7 @@ public final class ClientRender {
                 double nx = note.posX;
                 double ny = note.posY;
                 if (nx + note.width < screenLeft || nx > screenRight || ny + note.height < screenTop || ny > screenBottom) { continue; }
-                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, selectedNoteIds != null && selectedNoteIds.contains(note.id));
+                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, selectedNoteIds != null && selectedNoteIds.contains(note.id) ? Toggle.ON : Toggle.OFF);
             }
         }
 
@@ -362,13 +362,13 @@ public final class ClientRender {
         private static int buttonX(CoreModelBox.Note note, int i) { return (int) note.posX + (int) note.width - BTN_SIZE - 3 - i * (BTN_SIZE + 2); }
         private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) { return ClientRenderBox.isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE); }
 
-        private static void renderSingleNote(GuiGraphics graphics, Font font, CoreModelBox.Note note, double mouseX, double mouseY, boolean selected) {
+        private static void renderSingleNote(GuiGraphics graphics, Font font, CoreModelBox.Note note, double mouseX, double mouseY, Toggle selected) {
             int x = (int) note.posX;
             int y = (int) note.posY;
             int w = (int) note.width;
             int h = (int) note.height;
             int color = note.color;
-            if (selected) {
+            if (selected == Toggle.ON) {
                 graphics.renderOutline(x - 2, y - 2, w + 4, h + 4, Theme.alpha(Theme.SELECTED, 0x88));
                 graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.SELECTED);
             }
@@ -380,7 +380,7 @@ public final class ClientRender {
             graphics.fill(x, y + headerH - 1, x + w, y + headerH, borderCol);
             graphics.drawString(font, note.title, x + 4, y + 5, Theme.TEXT, true);
             ClientRenderBox.drawBtn(graphics, font, "✕", buttonX(note, 0), y + 2, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, Theme.PROBLEM);
-            ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, overButton(note, 1, mouseX, mouseY), color);
+            ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, overButton(note, 1, mouseX, mouseY) ? Toggle.ON : Toggle.OFF, color);
             if (note.content != null && !note.content.isEmpty()) {
                 int textY = y + headerH + 5;
                 for (FormattedCharSequence line : font.split(FormattedText.of(note.content), w - 12)) {
@@ -527,8 +527,8 @@ public final class ClientRender {
         private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int color) { ClientRenderBox.drawBtn(graphics, font, icon, (int) bx, (int) by, 20, 20, mx, my, color, color); }
         private record LoadingTask(String title, int percent, boolean indeterminate, String statusText, String subtitle) {}
 
-        public static void renderCentralLoadingCard(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, boolean anyModalOpen, ClientGuiWidgets.FavoritesDock favoritesDockWidget) {
-            if (anyModalOpen) return;
+        public static void renderCentralLoadingCard(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, Toggle anyModalOpen, ClientGuiWidgets.FavoritesDock favoritesDockWidget) {
+            if (anyModalOpen == Toggle.ON) return;
             var tasks = new ArrayList<LoadingTask>();
             String recipesTitle = Component.translatable("gui.gtcalcboard.status.task_recipes").getString();
             String inProgress = Component.translatable("gui.gtcalcboard.status.in_progress").getString();
@@ -838,7 +838,7 @@ public final class ClientRender {
          */
         public static int path(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float lane, float[] out) {
             var style = CoreStorage.getInstance().getWireStyle();
-            if (style != CoreModelTypes.WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, style == CoreModelTypes.WireStyle.CIRCUIT, out); }
+            if (style != CoreModelTypes.WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, style == CoreModelTypes.WireStyle.CIRCUIT ? Toggle.ON : Toggle.OFF, out); }
             float cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X;
             float cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X;
             // Rough length: the average of the chord and the control polygon.
@@ -854,13 +854,13 @@ public final class ClientRender {
         }
 
         /** Straight pieces: across, then up or down at 90 degrees (Right Angles) or 45 (Circuit), then across into the slot. */
-        private static int corners(float x1, float y1, float x2, float y2, float d1, float d2, float lane, boolean circuit, float[] o) {
+        private static int corners(float x1, float y1, float x2, float y2, float d1, float d2, float lane, Toggle circuit, float[] o) {
             float a = x1 + STUB * d1, b = x2 + STUB * d2;
             int n = put(o, 0, x1, y1);
             if (forward(a, b, d1, d2)) {
                 // The input lies ahead of the output: across, up or down at the lane, across.
                 float m = Float.isNaN(lane) ? (x1 + x2) * 0.5f : lane;
-                if (!circuit) {
+                if (circuit == Toggle.OFF) {
                     n = put(o, n, m, y1);
                     n = put(o, n, m, y2);
                 } else {
