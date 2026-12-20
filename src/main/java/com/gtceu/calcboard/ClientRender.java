@@ -647,7 +647,7 @@ public final class ClientRender {
                 if (pts == null) continue;
                 CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
                 CoreModelRecipe.Stack carried = edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size() ? fromNode.outputs.get(edge.outputIndex()) : null;
-                double rate = carried == null ? 0 : ClientWebJson.flowRate(graph, edge, fromNode);
+                double rate = carried == null ? 0 : ClientWebJson.flowRate(graph, edge);
                 String source = edge.fromNodeId() + "#" + edge.outputIndex();
                 wiresPerOutput.merge(source, 1, Integer::sum);
                 all.add(new Resolved(edge, pts, fromNode, graph.findNodeById(edge.toNodeId()), carried, source, rate));

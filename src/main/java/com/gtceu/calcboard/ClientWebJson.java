@@ -211,7 +211,7 @@ public final class ClientWebJson {
             if (out.isFluid()) unit = "L/s";
             else if (out.isStressUnit()) unit = "su";
         }
-        double rate = validOut ? flowRate(graph, edge, from) : 0.0;
+        double rate = validOut ? flowRate(graph, edge) : 0.0;
         o.addProperty("flowRate", round3(rate));
         CompatPipes.Fit pipe = validOut ? CompatPipes.fit(from.outputs.get(edge.outputIndex()), rate) : null;
         if (pipe != null) {
@@ -227,16 +227,11 @@ public final class ClientWebJson {
         return o;
     }
 
-    /** How much goes along one wire, per second: the output's rate, split between its wires by weight, and capped by the wire's limit. */
-    static double flowRate(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode from) {
-        double rate;
-        if (!from.isJunction()) { rate = CoreModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true); } else if (from.isInfiniteSupply()) { rate = 999999.0; } else if (from.isExternalSupply()) { rate = from.getExternalSupplyRate(); } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.id))) { rate = CoreSolverSummary.Eta.calculateNetInflowRate(graph, from, 0); } else { rate = 0.0; }
-        List<CoreModelGraph.ConnectionEdge> siblings = graph.getConnections().stream().filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex()).toList();
-        if (siblings.size() > 1) {
-            double totalWeight = siblings.stream().mapToDouble(CoreModelGraph.ConnectionEdge::weight).sum();
-            rate *= totalWeight > 0.0001 ? edge.weight() / totalWeight : 1.0 / siblings.size();
-        }
-        return edge.fixedFlowLimit() > 0 ? Math.min(rate, edge.fixedFlowLimit()) : rate;
+    /** What a wire carries, as the rate math shares it out; into a machine, no more than the machine uses. */
+    static double flowRate(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge) {
+        double flow = CoreSolver.edgeFlow(graph, edge);
+        CoreModelNode to = graph.findNodeById(edge.toNodeId());
+        return to != null && !to.isJunction() ? Math.min(flow, CoreSolver.demand(graph, to, edge.inputIndex())) : flow;
     }
 
     private static JsonObject frame(CoreModelBox frame) {
