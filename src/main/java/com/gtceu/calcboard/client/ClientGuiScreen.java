@@ -245,7 +245,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, dialogManager.isAnyModalOpen() ? Toggle.ON : Toggle.OFF, favoritesDockWidget);
         if (dialogManager.isAnyModalOpen()) return;
         clearDepth(graphics);
-        if (!dock.renderTooltips(graphics, font, mouseX, mouseY) && toolbarWidget.menuOpen == Toggle.OFF) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY); }
+        if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, font, mouseX, mouseY)) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY); }
         toolbarWidget.renderTooltips(graphics, font, mouseX, mouseY);
         statusBar.renderTooltips(graphics, font, mouseX, mouseY);
         pageTabBar.renderTooltips(graphics, font, mouseX, mouseY);
@@ -309,7 +309,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
-        if (dialogManager.handleMouseClicked(vx, vy, button, width, height) || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button) || pageTabBar.mouseClicked(vx, vy, button) || dock.mouseClicked(vx, vy, button) || hotkeyHudWidget.mouseClicked(vx, vy, button)) { return true; }
+        if (dialogManager.handleMouseClicked(vx, vy, button, width, height) || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(vx, vy, button)) || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button) || pageTabBar.mouseClicked(vx, vy, button) || dock.mouseClicked(vx, vy, button) || hotkeyHudWidget.mouseClicked(vx, vy, button)) { return true; }
         if (detailsPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button) || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button)) { return true; }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -333,8 +333,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
-        if (dialogManager.handleMouseScrolled(vx, vy, delta) || dock.mouseScrolled(vx, vy, delta) || pageTabBar.mouseScrolled(vx, vy, delta)) { return true; }
-        if (detailsPanel.mouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) { return true; }
+        if (dialogManager.handleMouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || dock.mouseScrolled(vx, vy, delta) || pageTabBar.mouseScrolled(vx, vy, delta)) { return true; }
+        if (detailsPanel.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) { return true; }
         double canvasMouseX = toCanvasX(vx);
         double canvasMouseY = toCanvasY(vy);
         for (int i = nodeWidgets.size() - 1; i >= 0; i--) { if (nodeWidgets.get(i).mouseScrolled(canvasMouseX, canvasMouseY, delta)) return true; }
