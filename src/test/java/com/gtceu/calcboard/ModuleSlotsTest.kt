@@ -1,0 +1,101 @@
+package com.gtceu.calcboard
+import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import net.minecraft.nbt.*
+import net.minecraft.resources.ResourceLocation
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+/** A module's slots are its page's Overview: what it needs from outside comes in, what is left over goes out. */
+class ModuleSlotsTest {
+    /** Crusher makes dust and slag from ore; the press turns the dust into plates. */
+    class Line(val graph: CoreModelGraph = CoreModelGraph()) {
+        val crusher = machine(graph, "Crusher", listOf(item("minecraft:iron_ore", "Ore")), listOf(item("gtceu:iron_dust", "Dust"), item("gtceu:slag", "Slag")))
+        val press = machine(graph, "Press", listOf(item("gtceu:iron_dust", "Dust")), listOf(item("gtceu:iron_plate", "Plate")))
+        init { graph.addConnection(crusher.id, 0, press.id, 0) }
+        fun group() = CoreSolverModules.groupIntoModule(graph, setOf(crusher.id, press.id), "Plates")!!
+    }
+
+    @Test
+    fun slotsAreWhatThePageNeedsAndHasLeftOver() {
+        val line = Line()
+        val slagRate = line.crusher.getOutputSlotRate(1, RateBasis.NOMINAL)
+        val oreRate = line.crusher.getInputSlotRate(0, RateBasis.NOMINAL)
+        val module = line.group()
+        assertEquals(listOf("iron_ore"), names(module.inputs))
+        assertEquals(listOf("slag", "iron_plate"), names(module.outputs))
+        assertEquals(oreRate, module.inputs[0].amount, 1e-6)
+        assertEquals(slagRate, module.outputs[0].amount, 1e-6)
+    }
+
+    @Test
+    fun voidedLeftoverIsNotASlot() {
+        val line = Line()
+        line.crusher.setOutputPortVoided(1, Toggle.ON)
+        assertEquals(listOf("iron_plate"), names(line.group().outputs))
+    }
+
+    @Test
+    fun wiresStayOnTheirItemWhenThePageChanges() {
+        val line = Line()
+        val module = line.group()
+        val buyer = machine(line.graph, "Buyer", listOf(item("gtceu:iron_plate", "Plate")), listOf())
+        line.graph.addConnection(module.id, 1, buyer.id, 0)
+        // A new machine inside uses up the slag and makes bricks.
+        val inside = module.subGraph!!
+        val kiln = machine(inside, "Kiln", listOf(item("gtceu:slag", "Slag")), listOf(item("minecraft:brick", "Brick")))
+        inside.addConnection(line.crusher.id, 1, kiln.id, 0)
+        CoreSolverModules.syncModule(line.graph, module, inside)
+        assertEquals(listOf("iron_plate", "brick"), names(module.outputs))
+        val wire = line.graph.connections[0]
+        assertEquals(1, line.graph.connections.size)
+        assertEquals(0, wire.outputIndex)
+        assertEquals(buyer.id, wire.toNodeId)
+    }
+
+    /** After a reload the card and its page are one graph again, so a machine added on the page counts in the parent's Overview. */
+    @Test
+    fun moduleCardSeesItsPageAfterReload() {
+        val pages = CoreStorage.getInstance().pageManager
+        pages.resetToDefault()
+        val parent = pages.activePage
+        val module = Line(parent.graph).group()
+        val saved = CompoundTag()
+        pages.serializeNBT(saved)
+        pages.deserializeNBT(saved)
+        val board = pages.getPage(parent.id).orElseThrow().graph
+        val page = pages.getPage(board.findNodeById(module.id)!!.subPageId).orElseThrow().graph
+        machine(page, "Kiln", listOf(item("gtceu:slag", "Slag")), listOf(item("minecraft:brick", "Brick")))
+        assertEquals(3, CoreSolverSummary.computeSummary(board).totalMachineCount)
+    }
+
+    @Test
+    fun oldPinCardsAreDroppedOnLoad() {
+        val graph = CoreModelGraph()
+        val press = machine(graph, "Press", listOf(item("gtceu:iron_dust", "Dust")), listOf(item("gtceu:iron_plate", "Plate")))
+        val tag = graph.serializeNBT(0.0, 0.0, 1.0)
+        val pin = CompoundTag()
+        pin.putString("id", "old-pin")
+        pin.putString("name", "Dust")
+        pin.putString("roleType", "BOUNDARY_PIN")
+        tag.getList("nodes", Tag.TAG_COMPOUND.toInt()).add(pin)
+        tag.put("connections", ListTag().apply { add(CoreModelGraph.ConnectionEdge("old-pin", 0, press.id, 0).serializeNBT()) })
+        val loaded = CoreModelGraph.deserializeNBT(tag)
+        assertEquals(1, loaded.nodes.size)
+        assertTrue(loaded.connections.isEmpty())
+    }
+
+    companion object {
+        fun item(id: String, name: String) = CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, 1.0)
+
+        fun machine(graph: CoreModelGraph, name: String, ins: List<CoreModelRecipe.Stack>, outs: List<CoreModelRecipe.Stack>): CoreModelNode {
+            val node = CoreModelNode.create(name, 20.0, 30.0, CoreModelTypes.Voltage.LV)
+            ins.forEach { node.addInput(it) }
+            outs.forEach { node.addOutput(it) }
+            graph.addNode(node)
+            return node
+        }
+
+        fun names(stacks: List<CoreModelRecipe.Stack>) = stacks.map { it.id!!.path }
+    }
+}

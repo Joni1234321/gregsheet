@@ -383,14 +383,14 @@ class CoreStorage {
 
     companion object {
         val INSTANCE = CoreStorage()
-        @JvmField @Volatile var customSaveDirectoryProvider: Function<File, File>? = null
+        @JvmField @Volatile var customSaveDirectoryProvider: Function<File, File?>? = null
 
         @JvmStatic fun getInstance(): CoreStorage {
             INSTANCE.ensureLoaded()
             return INSTANCE
         }
 
-        @JvmStatic fun setCustomSaveDirectoryProvider(provider: Function<File, File>?) { customSaveDirectoryProvider = provider }
+        @JvmStatic fun setCustomSaveDirectoryProvider(provider: Function<File, File?>?) { customSaveDirectoryProvider = provider }
     }
 }
 

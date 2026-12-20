@@ -1,0 +1,19 @@
+package com.gtceu.calcboard
+import com.google.gson.JsonParser
+import java.nio.file.*
+import java.util.TreeSet
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+/** Every key the code names exists in en_us.json. */
+class LangKeysTest {
+    @Test
+    fun codeKeysExist() {
+        val patterns = listOf(Regex("(?:translatable|\\btext)\\(\\s*\"((?:gui|message|item|block)\\.gtcalcboard\\.[^\"]+)\""), Regex("\"(gui\\.gtcalcboard\\.hotkey_hud\\.[^\"]+)\""))
+        val keys = TreeSet<String>()
+        Files.walk(Path.of("src/main/java")).use { s -> s.filter { it.toString().endsWith(".java") || it.toString().endsWith(".kt") }.forEach { p -> Files.readString(p).let { src -> patterns.forEach { pt -> pt.findAll(src).forEach { keys.add(it.groupValues[1]) } } } } }
+        val json = JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/gtcalcboard/lang/en_us.json"))).asJsonObject
+        // A key ending in "." ("prefix." + x) or holding a Kotlin "$x" is completed at run time: at least one key must start with the fixed part.
+        val missing = keys.filterNot { k -> if (k.endsWith(".") || k.contains("$")) json.keySet().any { it.startsWith(k.split("$")[0]) } else json.has(k) }
+        assertTrue(missing.isEmpty(), "missing: $missing")
+    }
+}
