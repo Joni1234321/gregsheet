@@ -294,8 +294,9 @@ function wireEnds(c) {
     return { p1: getNodeOutputPortPos(from, parsePortIndex(c.fromPort)), p2: getNodeInputPortPos(to, parsePortIndex(c.toPort)), d1: from.isFlipped ? -1 : 1, d2: to.isFlipped ? 1 : -1 };
 }
 
-/** The wire as a list of points, in the board's Wire Style, on the lane the last drawing gave it. Null if either end is missing. */
+/** The wire as a list of points, in the board's Wire Style, on the lane or round the cards as the last drawing gave it. Null if either end is missing. */
 function wirePath(c) {
+    if (c._route) return c._route;
     const e = wireEnds(c);
     if (!e || c._rail === undefined) return e && wirePoints(e.p1, e.p2, e.d1, e.d2, c._lane);
     // A power wire: out of the slot, to its rail, along it, and down beside the taker. Like ClientRender.Connections.rail.
@@ -399,6 +400,194 @@ function wirePoints(p1, p2, d1, d2, lane) {
     return pts;
 }
 
+// ---- Wires round cards: a wire whose plain shape runs through a card goes round it. Like CoreLayout.Router and ClientRender.Wires.shapes. ----
+
+const CELL = 10, ROUTE_PAD = 12, MARGIN = 5, MAX_CELLS = 40000, MAX_STEPS = 20000;
+/** Headings: east, then clockwise in 45 degree steps. Right Angles and Curved use the even ones. */
+const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+/** Routes kept between frames, by wire: what each was worked out for, and its points (null where no way was found). */
+const routeCache = new Map();
+const cellOf = v => Math.floor(v / CELL);
+
+/** Whether piece a-b runs through the inside of card r (x, y, w, h), by clipping it to the card. Slots on its edge do not count. */
+function crossesCard(a, b, r) {
+    let t0 = 0, t1 = 1;
+    const dir = [a.x - b.x, b.x - a.x, a.y - b.y, b.y - a.y], room = [a.x - r[0] - 1, r[0] + r[2] - 1 - a.x, a.y - r[1] - 1, r[1] + r[3] - 1 - a.y];
+    for (let i = 0; i < 4; i++) {
+        if (dir[i] === 0) {
+            if (room[i] < 0) return false;
+            continue;
+        }
+        const t = room[i] / dir[i];
+        if (dir[i] < 0) t0 = Math.max(t0, t);
+        else t1 = Math.min(t1, t);
+        if (t0 > t1) return false;
+    }
+    return true;
+}
+
+/** Notes the cells a path runs through as taken by its output, where no other output has them yet. */
+function markTaken(pts, src, taken) {
+    for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1], b = pts[k], len = Math.hypot(b.x - a.x, b.y - a.y);
+        for (let t = 0; t < len; t += CELL / 2) {
+            const key = cellOf(a.x + (b.x - a.x) * t / len) + "," + cellOf(a.y + (b.y - a.y) * t / len);
+            if (!taken.has(key)) taken.set(key, src);
+        }
+    }
+}
+
+function heapPush(h, f, s) {
+    h.push([f, s]);
+    for (let i = h.length - 1, p = (i - 1) >> 1; i > 0 && h[p][0] > h[i][0]; i = p, p = (i - 1) >> 1) [h[p], h[i]] = [h[i], h[p]];
+}
+
+function heapPop(h) {
+    const top = h[0], last = h.pop();
+    if (!h.length) return top;
+    h[0] = last;
+    for (let i = 0; ;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && h[l][0] < h[m][0]) m = l;
+        if (r < h.length && h[r][0] < h[m][0]) m = r;
+        if (m === i) return top;
+        [h[m], h[i]] = [h[i], h[m]];
+        i = m;
+    }
+}
+
+/**
+ * Corner points from slot p1 (facing d1: 1 right, -1 left) to slot p2 (facing d2), round the cards and off cells another output's wire runs through,
+ * by A* on a 10-unit grid. Null when there is no way within the caps. Like CoreLayout.Router.route.
+ */
+function routeAround(p1, d1, p2, d2, cards, taken, src, budget, style) {
+    const eight = style === "CIRCUIT", sx = cellOf(p1.x + STUB * d1), sy = cellOf(p1.y), ex = cellOf(p2.x + STUB * d2), ey = cellOf(p2.y);
+    let ox = Math.min(sx, ex) - ROUTE_PAD, oy = Math.min(sy, ey) - ROUTE_PAD, mx = Math.max(sx, ex) + ROUTE_PAD, my = Math.max(sy, ey) + ROUTE_PAD;
+    for (const r of cards) {
+        ox = Math.min(ox, cellOf(r[0]) - 2);
+        oy = Math.min(oy, cellOf(r[1]) - 2);
+        mx = Math.max(mx, cellOf(r[0] + r[2]) + 2);
+        my = Math.max(my, cellOf(r[1] + r[3]) + 2);
+    }
+    const w = mx - ox + 1, h = my - oy + 1;
+    if (w * h > MAX_CELLS) return null;
+    // Per cell: 0 free, 1 another output's wire runs there, 2 inside a card.
+    const kind = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+            const t = taken.get((ox + i) + "," + (oy + j));
+            if (t !== undefined && t !== src) kind[j * w + i] = 1;
+        }
+    }
+    for (const r of cards) {
+        const i0 = Math.max(0, Math.ceil((r[0] - MARGIN) / CELL - 0.5) - ox), i1 = Math.min(w - 1, Math.floor((r[0] + r[2] + MARGIN) / CELL - 0.5) - ox);
+        const j0 = Math.max(0, Math.ceil((r[1] - MARGIN) / CELL - 0.5) - oy), j1 = Math.min(h - 1, Math.floor((r[1] + r[3] + MARGIN) / CELL - 0.5) - oy);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) kind[j * w + i] = 2;
+    }
+    const start = (sy - oy) * w + sx - ox, goal = (ey - oy) * w + ex - ox, first = start * 8 + (d1 > 0 ? 0 : 4), last = d2 > 0 ? 4 : 0;
+    kind[start] = kind[goal] = 0;
+    const g = new Float64Array(w * h * 8).fill(Infinity), from = new Int32Array(w * h * 8), done = new Uint8Array(w * h * 8), open = [];
+    g[first] = 0;
+    heapPush(open, 0, first);
+    for (let left = MAX_STEPS; open.length && left > 0; left--, budget.steps--) {
+        const s = heapPop(open)[1], c = s >> 3, hd = s & 7, cx = c % w, cy = (c - cx) / w;
+        if (c === goal && hd === last) {
+            const cells = [];
+            for (let t = s; t !== first; t = from[t]) cells.push(t >> 3);
+            cells.push(start);
+            cells.reverse();
+            return straighten([p1, ...cells.map(k => ({ x: (k % w + ox + 0.5) * CELL, y: (Math.floor(k / w) + oy + 0.5) * CELL })), p2]);
+        }
+        if (done[s]) continue;
+        done[s] = 1;
+        for (let nh = 0; nh < 8; nh += eight ? 1 : 2) {
+            const turn = Math.min(Math.abs(nh - hd), 8 - Math.abs(nh - hd)), nx = cx + DX[nh], ny = cy + DY[nh];
+            // No sharp turns, no cards, and no slant across a card's corner.
+            if (turn > 2 || nx < 0 || ny < 0 || nx >= w || ny >= h || kind[ny * w + nx] === 2 || nh % 2 && (kind[cy * w + nx] === 2 || kind[ny * w + cx] === 2)) continue;
+            const n = (ny * w + nx) * 8 + nh, dx = Math.abs(nx + ox - ex), dy = Math.abs(ny + oy - ey);
+            const cost = g[s] + (nh % 2 ? 1.4142 : 1) + (kind[ny * w + nx] === 1 ? 3 : 0) + [0, 1.5, 4][turn];
+            if (cost >= g[n]) continue;
+            g[n] = cost;
+            from[n] = s;
+            heapPush(open, cost + (eight ? Math.max(dx, dy) + 0.4142 * Math.min(dx, dy) : dx + dy), n);
+        }
+    }
+    return null;
+}
+
+/** Puts the first and last runs of a path through cell middles on the slots' heights, keeps slants at 45 degrees and keeps only the corners. Null when it is one run. */
+function straighten(p) {
+    const n = p.length, y1 = p[0].y, y2 = p[n - 1].y, y0 = p[1].y, ym = p[n - 2].y;
+    let a = 1, b = n - 2;
+    while (a < n - 1 && p[a].y === y0) a++;
+    while (b > 0 && p[b].y === ym) b--;
+    if (a === n - 1) return null;
+    for (let k = 1; k < a; k++) p[k].y = y1;
+    for (let k = b + 1; k < n - 1; k++) p[k].y = y2;
+    if (p[a].x !== p[a - 1].x) p[a - 1].x = p[a].x - Math.sign(p[a].x - p[a - 1].x) * Math.abs(p[a].y - y1);
+    if (p[b + 1].x !== p[b].x) p[b + 1].x = p[b].x + Math.sign(p[b + 1].x - p[b].x) * Math.abs(p[b].y - y2);
+    const q = [];
+    for (const pt of p) {
+        const m = q.length;
+        if (m && Math.abs(pt.x - q[m - 1].x) < 0.01 && Math.abs(pt.y - q[m - 1].y) < 0.01) continue;
+        // A point in line with the two before it replaces the middle one.
+        if (m > 1 && Math.abs((q[m - 1].x - q[m - 2].x) * (pt.y - q[m - 1].y) - (q[m - 1].y - q[m - 2].y) * (pt.x - q[m - 1].x)) < 0.5) q.pop();
+        q.push(pt);
+    }
+    return q;
+}
+
+/** Rounds each corner into a short curve, for the Curved style. */
+function smoothCorners(p) {
+    const q = [p[0]];
+    for (let k = 1; k < p.length - 1; k++) {
+        const c = p[k], A = p[k - 1], B = p[k + 1], la = Math.hypot(A.x - c.x, A.y - c.y), lb = Math.hypot(B.x - c.x, B.y - c.y), r = Math.min(14, la / 2, lb / 2);
+        const ax = c.x + (A.x - c.x) / la * r, ay = c.y + (A.y - c.y) / la * r, bx = c.x + (B.x - c.x) / lb * r, by = c.y + (B.y - c.y) / lb * r;
+        for (let i = 0; i <= 5; i++) {
+            const t = i / 5, u = 1 - t;
+            q.push({ x: u * u * ax + 2 * u * t * c.x + t * t * bx, y: u * u * ay + 2 * u * t * c.y + t * t * by });
+        }
+    }
+    q.push(p[p.length - 1]);
+    return q;
+}
+
+/**
+ * Gives each wire whose plain shape runs through a card a way round the cards (c._route), kept until its ends or the cards near it change.
+ * When one frame's searching runs out, the rest follow on the next frames. Like ClientRender.Wires.shapes.
+ */
+function assignRoutes(conns) {
+    const style = boardData.wireStyle || "CURVED", pad = ROUTE_PAD * CELL;
+    const cards = (boardData.nodes || []).map(n => { const d = resolveNodeDimensions(n); return [n.posX, n.posY, d.w, d.h]; });
+    const taken = new Map(), todo = [], seen = new Set(), budget = { steps: 4 * MAX_STEPS };
+    for (const c of conns) {
+        c._route = undefined;
+        const e = wireEnds(c), pts = e && wirePath(c);
+        if (!pts) continue;
+        const near = cards.filter(r => r[0] < Math.max(e.p1.x, e.p2.x) + pad && r[0] + r[2] > Math.min(e.p1.x, e.p2.x) - pad && r[1] < Math.max(e.p1.y, e.p2.y) + pad && r[1] + r[3] > Math.min(e.p1.y, e.p2.y) - pad);
+        if (c._rail === undefined && near.some(r => pts.some((p, i) => i > 0 && crossesCard(pts[i - 1], p, r)))) todo.push({ c, e, near, pts, key: JSON.stringify([e, style, near]) });
+        else markTaken(pts, wireSource(c), taken);
+    }
+    for (const t of todo) {
+        const id = wireSource(t.c) + ">" + t.c.toNode + "#" + t.c.toPort;
+        seen.add(id);
+        let kept = routeCache.get(id);
+        if (!kept || kept.key !== t.key) {
+            if (budget.steps < MAX_STEPS) {
+                kept = null;
+                requestRender();
+            } else {
+                const found = routeAround(t.e.p1, t.e.d1, t.e.p2, t.e.d2, t.near, taken, wireSource(t.c), budget, style);
+                routeCache.set(id, kept = { key: t.key, pts: found && style === "CURVED" ? smoothCorners(found) : found });
+            }
+        }
+        if (kept && kept.pts) t.c._route = kept.pts;
+        markTaken(t.c._route || t.pts, wireSource(t.c), taken);
+    }
+    for (const id of routeCache.keys()) if (!seen.has(id)) routeCache.delete(id);
+}
+
 /** The point a fraction f of the way along a list of points. */
 function pointAlong(pts, f) {
     const lengths = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
@@ -426,6 +615,7 @@ function drawConnections() {
     const conns = boardData.connections || [];
     assignRails(conns);
     assignLanes(conns);
+    assignRoutes(conns);
     const max = {};
     // An endless supply would make every other wire thin. A power wire is as thick as its whole rail, so the rail reads as one bar.
     for (const c of conns) {

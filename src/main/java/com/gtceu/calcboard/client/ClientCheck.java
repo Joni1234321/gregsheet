@@ -27,7 +27,8 @@ final class ClientCheck {
             case "power" -> power(out);
             case "reasons" -> reasons(out);
             case "drag" -> drag(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag";
+            case "routing" -> routing(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing";
         };
     }
 
@@ -117,6 +118,41 @@ final class ClientCheck {
                 storage.setPipeMod(pipes);
             });
         }
+    }
+
+    /** A Macerator wired to an Ore Washer with a Centrifuge in the way: the wire goes round it in each Wire Style, and runs straight again once the Centrifuge moves off. */
+    private static String routing(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
+        CoreModelNode middle = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 1, 200, -10, "gtceu:stone_dust", "gtceu:quartz_sand_dust");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 400, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        g.addConnection(mac.id, 0, wash.id, 0);
+        CoreStorage storage = CoreStorage.getInstance();
+        CoreModelTypes.WireStyle style = storage.getWireStyle();
+        StringBuilder report = new StringBuilder();
+        try {
+            return onTempPage("Check: routing", g, board -> board.actionHandler.fitToView(), board -> report.append("Wires: ").append(g.getConnections().size()).append('\n'), (board, pictures) -> {
+                for (CoreModelTypes.WireStyle s : CoreModelTypes.WireStyle.values()) {
+                    onGame(() -> { while (storage.getWireStyle() != s) storage.cycleWireStyle(); });
+                    Thread.sleep(300);
+                    pictures.add(picture(out, "routing-" + lower(s.name())));
+                    report.append(s).append(": ").append(get(() -> wireAgainst(board, middle))).append(" (expected clear of the card, more than 2 points)\n");
+                }
+                onGame(() -> middle.setPos(middle.posX, middle.posY + 220));
+                Thread.sleep(300);
+                pictures.add(picture(out, "routing-moved"));
+                report.append("Centrifuge moved off: ").append(get(() -> wireAgainst(board, middle))).append(" (expected the plain shape again)\n");
+            }, report);
+        } finally {
+            onGame(() -> { while (storage.getWireStyle() != style) storage.cycleWireStyle(); });
+        }
+    }
+
+    /** The first wire's point count on the board, and whether it runs through the card. */
+    private static String wireAgainst(ClientGuiScreen board, CoreModelNode card) {
+        var wire = board.wireRenderer.wires.get(0);
+        var rect = new float[]{(float) card.posX, (float) card.posY, card.getCardWidth(), board.findWidgetForNode(card).getHeight()};
+        return wire.n() + " points, " + (CoreLayout.Router.hits(wire.path(), wire.n(), List.of(rect)) ? "RUNS THROUGH the card" : "clear of the card");
     }
 
     /** A boiler's steam into three steam Macerators in a line and a turbine: the rail as placed, after Arrange, and the Overview's Power rows. */

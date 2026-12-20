@@ -613,10 +613,10 @@ public final class ClientRender {
         record Gap(int over, int under, float[] overPiece, float[] underPiece) {}
         /** A dot where wires p and q from one output part ways. */
         record Dot(int p, int q, float x, float y) {}
-        /** What the wires were worked out with, besides their ends. Flow is new after every change to the board. */
-        private record Stamp(CoreModelGraph graph, CoreSolver.Flow flow, CoreModelTypes.WireStyle style, CoreModelTypes.PipeMod pipes, CoreModelTypes.RateUnit unit, CoreModelTypes.FluidUnit fluids) {}
+        /** What the wires were worked out with, besides their ends. Flow is new after every change to the board; cards is a hash of where the cards are, which routes go round. */
+        private record Stamp(CoreModelGraph graph, CoreSolver.Flow flow, CoreModelTypes.WireStyle style, CoreModelTypes.PipeMod pipes, CoreModelTypes.RateUnit unit, CoreModelTypes.FluidUnit fluids, int cards) {}
         public final WireIndex wireSpatialIndex = new WireIndex();
-        private List<Wire> wires = List.of();
+        List<Wire> wires = List.of();
         private final List<Gap> gaps = new ArrayList<>();
         private final List<Dot> dots = new ArrayList<>();
         private final List<Wire> visible = new ArrayList<>();
@@ -664,7 +664,9 @@ public final class ClientRender {
         /** Works the wires out again after markDirty, a flow or wire setting change, or a moved wire end. */
         private void update(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets) {
             CoreStorage storage = CoreStorage.getInstance();
-            Stamp now = new Stamp(graph, CoreSolver.flow(graph), storage.getWireStyle(), storage.getPipeMod(), ClientGuiFormat.getActiveTimeUnit(), ClientGuiFormat.getActiveFluidUnitMode());
+            int cards = 0;
+            for (CoreModelNode node : graph.getNodes()) { if (widgets.apply(node) != null) cards = 31 * cards + Arrays.hashCode(new double[]{node.posX, node.posY, node.getCardWidth(), widgets.apply(node).getHeight()}); }
+            Stamp now = new Stamp(graph, CoreSolver.flow(graph), storage.getWireStyle(), storage.getPipeMod(), ClientGuiFormat.getActiveTimeUnit(), ClientGuiFormat.getActiveFluidUnitMode(), cards);
             boolean same = dirty == Toggle.OFF && now.equals(stamp);
             int i = 0;
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -675,9 +677,9 @@ public final class ClientRender {
                 i++;
             }
             if (same && i == wires.size()) return;
-            rebuild(graph, widgets);
             stamp = now;
             dirty = Toggle.OFF;
+            rebuild(graph, widgets);
         }
 
         /** One wire before its path: its ends, what it carries, and from where. Wires from the same output share a source. */
@@ -720,8 +722,8 @@ public final class ClientRender {
             for (var rail : railTop.entrySet()) rail.setValue(rail.getValue() - 20 - 8 * railCount++);
             double maxPower = railFlow.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
             float[] laneOf = Connections.lanes(all.stream().map(Resolved::pts).toList(), all.stream().map(Resolved::source).toList(), all.stream().map(r -> power.contains(r.edge()) ? Toggle.ON : Toggle.OFF).toList());
+            float[][] shapes = shapes(graph, widgets, all, power, railTop, laneOf);
             Font font = Minecraft.getInstance().font;
-            float[] path = new float[Connections.PATH_SIZE];
             List<Wire> built = new ArrayList<>();
             for (int w = 0; w < all.size(); w++) {
                 Resolved wire = all.get(w);
@@ -729,7 +731,8 @@ public final class ClientRender {
                 ResolvedWireEndpoints pts = wire.pts();
                 CoreModelNode fromNode = wire.from();
                 boolean rail = power.contains(edge);
-                int n = rail ? Connections.rail(pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX(), railTop.get(wire.source()), path) : Connections.path(pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX(), laneOf[w], path);
+                float[] path = shapes[w];
+                int n = path.length / 2;
                 float[] box = new float[4], mid = new float[2];
                 Connections.bounds(path, n, 16.0f, box);
                 Connections.pointAt(path, n, 0.5f, mid);
@@ -764,7 +767,7 @@ public final class ClientRender {
                     int mult = Particles.getBatchMultiplier(fromNode);
                     if (mult > 1) badgeCode = mult;
                 }
-                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, rail && pipe == null ? Toggle.ON : Toggle.OFF, label, labelX));
+                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), path, n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, rail && pipe == null ? Toggle.ON : Toggle.OFF, label, labelX));
             }
             wires = built;
             colors = new int[built.size()];
@@ -775,6 +778,60 @@ public final class ClientRender {
             Connections.addSplitDots(built, dots);
             wireSpatialIndex.clear();
             for (Wire w : built) wireSpatialIndex.insert(w);
+        }
+
+        /** A route kept from an earlier frame: what it was worked out for (its ends, the Wire Style and the cards near it) and its points, null where no way was found. */
+        private record Route(float[] key, float[] path) {}
+        private final Map<CoreModelGraph.ConnectionEdge, Route> routes = new HashMap<>();
+
+        /**
+         * Every wire's points: power wires on their rail, the rest in the Wire Style's plain shape, or round the cards when that shape runs through one.
+         * A route is kept until its wire's ends or the cards near it change. When a frame's searching runs out, the rest follow on the next frames.
+         */
+        private float[][] shapes(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, List<Resolved> all, Set<CoreModelGraph.ConnectionEdge> power, Map<String, Float> railTop, float[] laneOf) {
+            var style = CoreStorage.getInstance().getWireStyle();
+            var cards = new ArrayList<float[]>();
+            for (CoreModelNode node : graph.getNodes()) {
+                ClientGuiCard card = widgets.apply(node);
+                if (card != null) cards.add(new float[]{(float) node.posX, (float) node.posY, (float) node.getCardWidth(), card.getHeight()});
+            }
+            float[][] shapes = new float[all.size()][], keys = new float[all.size()][];
+            var taken = new HashMap<Long, String>();
+            float[] path = new float[Connections.PATH_SIZE];
+            for (int w = 0; w < all.size(); w++) {
+                Resolved wire = all.get(w);
+                ResolvedWireEndpoints e = wire.pts();
+                int n = power.contains(wire.edge()) ? Connections.rail(e.x1(), e.y1(), e.x2(), e.y2(), e.fromDirX(), e.toDirX(), railTop.get(wire.source()), path) : Connections.path(e.x1(), e.y1(), e.x2(), e.y2(), e.fromDirX(), e.toDirX(), laneOf[w], path);
+                shapes[w] = Arrays.copyOf(path, 2 * n);
+                List<float[]> near = CoreLayout.Router.near(e.x1(), e.y1(), e.x2(), e.y2(), cards);
+                if (power.contains(wire.edge()) || !CoreLayout.Router.hits(shapes[w], n, near)) {
+                    CoreLayout.Router.mark(shapes[w], wire.source(), taken);
+                    continue;
+                }
+                keys[w] = new float[7 + 4 * near.size()];
+                System.arraycopy(new float[]{e.x1(), e.y1(), e.x2(), e.y2(), e.fromDirX(), e.toDirX(), style.ordinal()}, 0, keys[w], 0, 7);
+                for (int k = 0; k < near.size(); k++) System.arraycopy(near.get(k), 0, keys[w], 7 + 4 * k, 4);
+            }
+            var router = new CoreLayout.Router(style);
+            for (int w = 0; w < all.size(); w++) {
+                if (keys[w] == null) continue;
+                Resolved wire = all.get(w);
+                ResolvedWireEndpoints e = wire.pts();
+                Route kept = routes.get(wire.edge());
+                if (kept == null || !Arrays.equals(kept.key(), keys[w])) {
+                    if (router.tired()) {
+                        kept = null;
+                        dirty = Toggle.ON;
+                    } else {
+                        float[] found = router.route(e.x1(), e.y1(), e.fromDirX(), e.x2(), e.y2(), e.toDirX(), Connections.STUB, CoreLayout.Router.near(e.x1(), e.y1(), e.x2(), e.y2(), cards), taken, wire.source());
+                        routes.put(wire.edge(), kept = new Route(keys[w], found != null && style == CoreModelTypes.WireStyle.CURVED ? CoreLayout.Router.smooth(found) : found));
+                    }
+                }
+                if (kept != null && kept.path() != null) shapes[w] = kept.path();
+                CoreLayout.Router.mark(shapes[w], wire.source(), taken);
+            }
+            routes.keySet().retainAll(new HashSet<>(all.stream().map(Resolved::edge).toList()));
+            return shapes;
         }
 
         public void renderWires(GuiGraphics graphics, ClientGuiScreen screen, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, double screenLeft, double screenRight, double screenTop, double screenBottom, double zoom, Function<CoreModelNode, ClientGuiCard> widgets) {
