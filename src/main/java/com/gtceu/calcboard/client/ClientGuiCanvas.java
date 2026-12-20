@@ -88,6 +88,7 @@ public final class ClientGuiCanvas {
                 add("gui.gtcalcboard.menu.switch_recipe", null, () -> screen.dialogManager.openRecipeSwitchDialog(node));
                 addBaseAnchorToggle(node);
                 addInspect(widget);
+                if (!node.isModule()) add("gui.gtcalcboard.menu.add_to_tasks", null, () -> ClientDialogTasks.addToTasks(node.getMachineDisplayName(), List.of(node.id)));
                 addSeparator();
                 if (screen.getGraph() != null && CoreSolver.loopOf(screen.getGraph(), node) != null) { addSteadyState(node.id); }
                 addDuplicate(node);
@@ -130,6 +131,13 @@ public final class ClientGuiCanvas {
         private void addSteadyState(String nodeId) {
             add("gui.gtcalcboard.menu.scale_steady_state", "Shift+R-Click", () -> screen.actionHandler.scaleLoopToSteadyState(nodeId));
             addSeparator();
+        }
+
+        /** An Overview Machines row: those machines on the page. */
+        public void openForMachines(double screenX, double screenY, String machine, List<String> nodeIds) {
+            items.clear();
+            add("gui.gtcalcboard.menu.add_to_tasks", null, () -> ClientDialogTasks.addToTasks(machine, nodeIds));
+            show(screenX, screenY);
         }
 
         public void openForSelection(double screenX, double screenY) {

@@ -56,6 +56,7 @@ class CoreStorage {
         pageManager.resetToDefault()
         settings.resetToDefault()
         CoreModelTypes.Presets.INSTANCE.clearAll()
+        CoreTasks.tasks.clear()
         for (ext in storageExtensions.values) ext.onReset()
         autoLoaded = Toggle.ON
     }
@@ -157,6 +158,7 @@ class CoreStorage {
             settings.serializeNBT(rootTag)
             pageManager.serializeNBT(rootTag)
             rootTag.put("categoryPresets", CoreModelTypes.Presets.INSTANCE.serializeNBT())
+            rootTag.put("tasks", CoreTasks.save())
             for ((key, ext) in storageExtensions) { ext.serialize()?.let { rootTag.put(key, it) } }
             Backups.beforeSave(file, rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size)
             // Write a temp file first, so a crash mid-save never leaves a broken board file.
@@ -178,6 +180,7 @@ class CoreStorage {
             settings.deserializeNBT(rootTag)
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")) }
             else { CoreModelTypes.Presets.INSTANCE.clearAll() }
+            CoreTasks.load(rootTag.getList("tasks", Tag.TAG_COMPOUND.toInt()))
             for ((key, ext) in storageExtensions) {
                 if (rootTag.contains(key, Tag.TAG_COMPOUND.toInt())) { ext.deserialize(rootTag.getCompound(key)) }
                 else { ext.onReset() }

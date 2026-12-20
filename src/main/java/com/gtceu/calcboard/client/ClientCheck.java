@@ -28,7 +28,8 @@ final class ClientCheck {
             case "reasons" -> reasons(out);
             case "drag" -> drag(out);
             case "routing" -> routing(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing";
+            case "tasks" -> tasks(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks";
         };
     }
 
@@ -281,6 +282,45 @@ final class ClientCheck {
             pictures.add(picture(out, "wire-dropped"));
             report.append("Wires after the drop: ").append(g.getConnections().size()).append(" (expected 1, Macerator to Ore Washer)\n");
         }, report);
+    }
+
+    /** Two shared Centrifuges and a Macerator: Add to Tasks on one Centrifuge, then on the other (one task, total 1), and the Macerator; the Task board, then with a tick and a move to Doing. The tasks are removed afterwards. */
+    private static String tasks(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode a = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 0.4, 0, 0, "gtceu:stone_dust", "gtceu:quartz_sand_dust");
+        CoreModelNode b = machine(g, "gtceu:lv_centrifuge", "Glowstone", 0.3, 0, 160, "minecraft:glowstone_dust", "minecraft:redstone");
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Iron Dust", 2.5, 240, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
+        Set<String> ids = Set.of(a.id, b.id, mac.id);
+        StringBuilder report = new StringBuilder();
+        try {
+            return onTempPage("Check: tasks", g, board -> {
+                board.selectNode(a.id, Toggle.OFF);
+                board.selectNode(b.id, Toggle.ON);
+                board.actionHandler.shareSelection();
+                board.clearSelection();
+                for (CoreModelNode n : List.of(a, b, mac)) ClientDialogTasks.addToTasks(n.getMachineDisplayName(), List.of(n.id));
+                board.dialogManager.openTasks();
+            }, board -> {
+                for (CoreTasks.Task t : CoreTasks.tasks) { if (t.nodeIds.stream().anyMatch(ids::contains)) report.append("Task: ").append(ClientDialogTasks.title(t)).append(", ").append(t.status).append(", ✓ ").append(t.done).append('/').append(t.total).append(", machines ").append(t.nodeIds.size()).append('\n'); }
+                report.append("Expected: Build 1× Centrifuge (2 machines, shared) and Build 3× Macerator, both TODO 0/n\n");
+            }, (board, pictures) -> {
+                pictures.add(picture(out, "tasks"));
+                onGame(() -> {
+                    for (CoreTasks.Task t : CoreTasks.tasks) {
+                        if (!t.nodeIds.contains(mac.id)) continue;
+                        CoreTasks.setDone(t, 1);
+                        CoreTasks.move(t, CoreTasks.Status.DOING);
+                    }
+                });
+                Thread.sleep(300);
+                pictures.add(picture(out, "tasks-doing"));
+            }, report);
+        } finally {
+            onGame(() -> {
+                CoreTasks.tasks.removeIf(t -> t.nodeIds.stream().anyMatch(ids::contains));
+                CoreStorage.getInstance().saveForCurrentContext();
+            });
+        }
     }
 
     // ---- Helpers ----

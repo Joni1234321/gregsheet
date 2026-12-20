@@ -321,6 +321,10 @@ public class ClientGuiSummary {
             clickSound(1.0F);
             return true;
         }
+        if (hoveredMachineName != null && button == 1) {
+            screen.canvasHandler.ctx.contextMenu.openForMachines(mouseX, mouseY, hoveredMachineName, List.copyOf(highlightIds));
+            return true;
+        }
         // A row click shows its machines on the board; right-click opens the batch run calculator.
         if ((hoveredProblem != null || hoveredPowerRow != null || hoveredStack != null) && button == 0) {
             screen.actionHandler.showNodes(highlightIds);

@@ -73,7 +73,7 @@ public class ClientGuiToolbar {
         graphics.pose().popPose();
     }
 
-    /** Lays out the bar. On a narrow window Fit View moves into More. */
+    /** Lays out the bar. On a narrow window Fit View and Tasks move into More (Tasks is always there too). */
     private void layoutButtons(Font font) {
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
         int rightStart = tbX + tbW - 70;
@@ -87,6 +87,7 @@ public class ClientGuiToolbar {
             x = addMenu(font, x, Menu.RATE, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit");
             CoreModelTypes.PipeMod pipes = CoreStorage.getInstance().getPipeMod();
             x = addMenu(font, x, Menu.PIPES, (pipes == CoreModelTypes.PipeMod.OFF ? text("gui.gtcalcboard.settings.pipes") : pipes.getDisplayName()) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", pipes == CoreModelTypes.PipeMod.OFF ? ItemStack.EMPTY : pipeIcon(pipes));
+            if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, screen.dialogManager::openTasks);
             x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog);
             x = addMenu(font, x, Menu.MORE, more, "gui.gtcalcboard.toolbar.more_tooltip");
             if (x <= rightStart) break;
@@ -279,6 +280,7 @@ public class ClientGuiToolbar {
             menuItems.add(new MenuItem(text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> { if (screen.dialogManager.patternBindingDialog != null) screen.dialogManager.patternBindingDialog.open(activePage); }, Toggle.OFF));
         }
         menuItems.add(MenuItem.divider());
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.tasks"), "K", "gui.gtcalcboard.tooltip.btn_tasks", screen.dialogManager::openTasks, Toggle.OFF));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.blueprints"), null, "gui.gtcalcboard.tooltip.btn_blueprints", () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.FILES), Toggle.OFF));
         if (CoreUtil.ModCompat.isBoMSupported()) { menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list", () -> screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS), Toggle.OFF)); }
         menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals", () -> screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS), Toggle.OFF));

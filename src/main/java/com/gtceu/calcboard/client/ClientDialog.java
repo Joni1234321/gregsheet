@@ -31,6 +31,7 @@ public class ClientDialog {
     public ClientTutorialUi.ExitConfirm tutorialExitDialog;
     public ClientDialogAllPages allPagesDialog;
     public ClientDialogBlueprints blueprintsDialog;
+    public ClientDialogTasks tasksDialog;
     public ClientDialogEdit.Box boxEditDialog;
     public ClientDialogEdit.Note noteEditDialog;
     public ClientDialogTools.Settings settingsDialog;
@@ -54,6 +55,7 @@ public class ClientDialog {
         if (tutorialExitDialog == null) tutorialExitDialog = new ClientTutorialUi.ExitConfirm(screen);
         if (allPagesDialog == null) allPagesDialog = new ClientDialogAllPages(screen);
         if (blueprintsDialog == null) blueprintsDialog = new ClientDialogBlueprints(screen);
+        if (tasksDialog == null) tasksDialog = new ClientDialogTasks(screen);
         if (boxEditDialog == null) boxEditDialog = new ClientDialogEdit.Box(screen);
         if (noteEditDialog == null) noteEditDialog = new ClientDialogEdit.Note(screen);
         if (settingsDialog == null) settingsDialog = new ClientDialogTools.Settings(screen);
@@ -68,7 +70,7 @@ public class ClientDialog {
         welcomeDialog.screen = screen;
         tutorialLauncherDialog.screen = screen;
         allModals.clear();
-        for (Modal modal : new Modal[] {quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineSelectorDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog}) { trackModal(modal); }
+        for (Modal modal : new Modal[] {quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineSelectorDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, tasksDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog}) { trackModal(modal); }
     }
 
     private void trackModal(Modal modal) { if (modal != null && !allModals.contains(modal)) allModals.add(modal); }
@@ -187,6 +189,7 @@ public class ClientDialog {
     public void openSettingsDialog(ClientDialogTools.Settings.SettingsTab tab) { show(settingsDialog, d -> d.openTab(tab)); }
     public void openAllPages(ClientDialogAllPages.Tab tab) { show(allPagesDialog, d -> d.open(tab)); }
     public void openBlueprints(ClientDialogBlueprints.Tab tab) { show(blueprintsDialog, d -> d.open(tab)); }
+    public void openTasks() { show(tasksDialog, ClientDialogTasks::open); }
     public void openExportFolder(String folderPath) { show(blueprintsDialog, d -> d.openExportFolder(folderPath)); }
     /** Asks before doing something that can't be undone. */
     public void openConfirm(String title, String message, String button, Runnable action) { show(confirmDialog, d -> d.open(title, message, button, action)); }

@@ -242,6 +242,7 @@ public final class ClientGuiWidgets {
                 {"Ctrl + K / P", "gui.gtcalcboard.hotkey_hud.quick_jump"},
                 {"B", "gui.gtcalcboard.hotkey_hud.balance"},
                 {"Shift+B / M", "gui.gtcalcboard.hotkey_hud.bom"},
+                {"K", "gui.gtcalcboard.hotkey_hud.tasks"},
                 {"T", "gui.gtcalcboard.hotkey_hud.time_unit"},
                 {"Shift + T", "gui.gtcalcboard.hotkey_hud.fluid_unit"},
                 {"G", "gui.gtcalcboard.hotkey_hud.grid_snap"},

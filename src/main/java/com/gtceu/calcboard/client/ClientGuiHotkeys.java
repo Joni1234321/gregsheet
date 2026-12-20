@@ -92,6 +92,11 @@ public final class ClientGuiHotkeys {
                 screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, shiftBit ? Toggle.ON : Toggle.OFF));
                 return true;
             }
+            case GLFW.GLFW_KEY_K -> {
+                if (!noMods) break;
+                screen.dialogManager.openTasks();
+                return true;
+            }
             // T cycles the time unit, Shift+T the fluid unit
             case GLFW.GLFW_KEY_T -> {
                 if (ctrlBit) break;
