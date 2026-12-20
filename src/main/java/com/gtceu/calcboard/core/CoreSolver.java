@@ -49,6 +49,29 @@ public final class CoreSolver {
         public boolean isDamped() { return speed > EPS && speed < 1.0 - EPS; }
     }
 
+    /** A machine below this speed says why on its card. */
+    public static final double FULL_SPEED = 0.995;
+
+    /** Why a machine runs below full speed: its speed, the input that holds it back most (-1 when none does), and the kind. */
+    public record Reason(Kind kind, double speed, int port) {
+        /** Short of an input; stopped because an input gets nothing; stopped in a loop whose machines all wait on each other. */
+        public enum Kind { SHORT, STARVED, DEAD_LOOP }
+        public int percent() { return kind == Kind.SHORT ? Math.max(1, (int) Math.round(speed * 100)) : 0; }
+
+        /** "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop". */
+        public String text(CoreModelNode n) {
+            String item = port >= 0 ? n.inputs.get(port).getDisplayName() : null;
+            return switch (kind) {
+                case SHORT -> item == null ? CoreUtil.text("gui.gtcalcboard.reason.slow", percent()) : CoreUtil.text("gui.gtcalcboard.reason.short", percent(), item);
+                case STARVED -> item == null ? CoreUtil.text("gui.gtcalcboard.reason.stopped") : CoreUtil.text("gui.gtcalcboard.reason.starved", item);
+                case DEAD_LOOP -> CoreUtil.text("gui.gtcalcboard.reason.dead_loop");
+            };
+        }
+    }
+
+    /** Why a machine runs below full speed, or null when it runs at full speed. */
+    public static Reason reason(CoreModelGraph g, CoreModelNode n) { return n == null ? null : flow(g).reasons().get(n.id); }
+
     public static Flow flow(CoreModelGraph g) {
         if (g.flow == null) g.flow = new Flow(g, Toggle.OFF).settle();
         return g.flow;
@@ -135,6 +158,8 @@ public final class CoreSolver {
         final Set<ConnectionEdge> skip = new HashSet<>();
         /** Producers whose void sinks get nothing while Balance sizes the machines after them, so those grow to use all of it. */
         final Set<String> noVoid = new HashSet<>();
+        /** Why each machine below full speed runs slow; worked out when first asked. */
+        Map<String, Reason> reasons;
 
         /** Wires by slot; with solving, every machine at full speed until {@link #settle} or Balance moves them. */
         Flow(CoreModelGraph g, Toggle solving) {
@@ -199,14 +224,8 @@ public final class CoreSolver {
                 double speed = 1.0;
                 double[] ratios = new double[n.inputs.size()];
                 for (int in = 0; in < n.inputs.size(); in++) {
-                    var wires = ins(n.id, in);
-                    double nominal = n.getInputSlotRate(in, RateBasis.NOMINAL);
-                    ratios[in] = 1.0;
-                    if (wires.isEmpty() || nominal <= 1e-5) continue;
-                    double ratio = supply(wires) / nominal;
-                    if (n.inputs.get(in).isStressUnit() && ratio < 0.9999) ratio = 0.0;
-                    ratios[in] = Math.min(1.0, ratio);
-                    speed = Math.min(speed, ratio);
+                    ratios[in] = fedRatio(n, in);
+                    speed = Math.min(speed, ratios[in]);
                 }
                 fed.put(n.id, ratios);
                 speed = Math.max(0.0, speed);
@@ -226,6 +245,58 @@ public final class CoreSolver {
                 }
             }
             return changed;
+        }
+
+        /** What one machine input gets as a fraction of its need at full speed, at most 1; 1 when unwired. Stress counts only in full. */
+        double fedRatio(CoreModelNode n, int in) {
+            double nominal = n.getInputSlotRate(in, RateBasis.NOMINAL);
+            if (ins(n.id, in).isEmpty() || nominal <= 1e-5) return 1.0;
+            double ratio = supply(ins(n.id, in)) / nominal;
+            return n.inputs.get(in).isStressUnit() && ratio < 0.9999 ? 0.0 : Math.min(1.0, ratio);
+        }
+
+        Map<String, Reason> reasons() {
+            if (reasons == null) reasons = findReasons();
+            return reasons;
+        }
+
+        /**
+         * Every machine below full speed with its worst-fed input. A stopped machine blames the machines that should feed its empty inputs
+         * (through junctions); stopped machines that blame each other round a ring are a dead loop: nothing from outside starts them.
+         */
+        private Map<String, Reason> findReasons() {
+            var found = new HashMap<String, Reason>();
+            var blame = new HashMap<String, Set<String>>();
+            for (CoreModelNode n : g.getNodes()) {
+                if (n.isJunction() || speed(n) >= FULL_SPEED) continue;
+                int port = -1;
+                double worst = 1.0 - 1e-6;
+                var feeders = new HashSet<String>();
+                for (int in = 0; in < n.inputs.size(); in++) {
+                    double ratio = fedRatio(n, in);
+                    if (ratio < worst) { worst = ratio; port = in; }
+                    if (ratio <= EPS) feeders(ins(n.id, in), feeders, new HashSet<>());
+                }
+                found.put(n.id, new Reason(speed(n) <= EPS ? Reason.Kind.STARVED : Reason.Kind.SHORT, speed(n), port));
+                if (speed(n) <= EPS) blame.put(n.id, feeders);
+            }
+            blame.values().forEach(s -> s.retainAll(blame.keySet()));
+            for (var part : stronglyConnected(blame.keySet(), blame)) {
+                String first = part.iterator().next();
+                if (part.size() < 2 && !blame.get(first).contains(first)) continue;
+                for (String id : part) found.put(id, new Reason(Reason.Kind.DEAD_LOOP, 0.0, found.get(id).port()));
+            }
+            return found;
+        }
+
+        /** The machines behind these wires, looking through junctions. */
+        private void feeders(List<ConnectionEdge> wires, Set<String> out, Set<String> seen) {
+            for (ConnectionEdge e : wires) {
+                CoreModelNode p = node(e.fromNodeId());
+                if (p == null) continue;
+                if (!p.isJunction()) { out.add(p.id); }
+                else if (seen.add(p.id)) { feeders(ins(p.id, 0), out, seen); }
+            }
         }
 
         /**

@@ -52,11 +52,12 @@ public class ClientRenderCard {
         boolean exporting = ClientRender.ExportScope.isActive();
         boolean isModalOpen = Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.dialogManager.isAnyModalOpen();
         double zoom = Minecraft.getInstance().screen instanceof ClientGuiScreen bs ? bs.zoom : ClientGuiScreen.lastZoom;
+        CoreModelGraph graph = graphOf(widget);
+        CoreSolver.Reason reason = graph == null ? null : CoreSolver.reason(graph, node);
         if (!exporting && (isModalOpen || zoom < 0.35)) {
-            renderLOD(graphics, font, widget, x, y, cardW, height, node);
+            renderLOD(graphics, font, widget, x, y, cardW, height, node, reason);
             return;
         }
-        CoreModelGraph graph = graphOf(widget);
         boolean isOperational = node.role.isOperational(graph);
         // Hover effects only follow the mouse while it is over this card or its button tab.
         var bounds = widget.getLayoutBounds();
@@ -65,7 +66,8 @@ public class ClientRenderCard {
         int activeMouseY = isCardHovered ? mouseY : -9999;
         TextCache textCache = widget.textCache;
         textCache.update(widget, graph, node);
-        renderCardBorder(graphics, node, x, y, cardW, height, isOperational ? Toggle.ON : Toggle.OFF, isCardHovered ? Toggle.ON : Toggle.OFF);
+        renderCardBorder(graphics, node, x, y, cardW, height, isOperational ? Toggle.ON : Toggle.OFF, isCardHovered ? Toggle.ON : Toggle.OFF, reason);
+        if (reason != null) renderReason(graphics, font, node, bounds, reason, x, cardW);
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
         renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active == Toggle.ON) ? Toggle.ON : Toggle.OFF);
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
@@ -121,8 +123,8 @@ public class ClientRenderCard {
         graphics.drawString(font, sharedTag(widget), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
     }
 
-    /** Flat card with a 1px edge. A top line marks modules, generators, fusion and the Balance target. */
-    private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, Toggle isOperational, Toggle hovered) {
+    /** Flat card with a 1px edge. A top line marks modules, generators, fusion and the Balance target; a stopped machine's edge is red, and a dead loop's pulses. */
+    private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, Toggle isOperational, Toggle hovered, CoreSolver.Reason reason) {
         graphics.fill(x, y, x + cardW, y + height, isOperational == Toggle.ON ? Theme.CARD : Theme.PROBLEM_FILL);
         int accent = node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
@@ -135,9 +137,34 @@ public class ClientRenderCard {
             outline = Theme.TEXT;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
         }
-        else if (isOperational == Toggle.OFF) { outline = Theme.PROBLEM; }
+        else if (isOperational == Toggle.OFF || reason != null && reason.kind() != CoreSolver.Reason.Kind.SHORT) { outline = Theme.PROBLEM; }
         else { outline = hovered == Toggle.ON ? Theme.HOVER_LINE : Theme.CARD_LINE; }
         graphics.renderOutline(x, y, cardW, height, outline);
+        if (reason != null && reason.kind() == CoreSolver.Reason.Kind.DEAD_LOOP) graphics.renderOutline(x - 2, y - 2, cardW + 4, height + 4, Theme.alpha(Theme.PROBLEM, pulse()));
+    }
+
+    /** A dead loop's outline alpha, rising and falling about every 1.6 s; steady in an image export. */
+    private static int pulse() { return ClientRender.ExportScope.isActive() ? 0xFF : 0x40 + (int) (0xBF * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 250.0))); }
+    /** The reason bar's colour: amber when short, red when stopped. */
+    static int reasonColor(CoreSolver.Reason reason) { return reason.kind() == CoreSolver.Reason.Kind.SHORT ? Theme.OUTPUT : Theme.PROBLEM; }
+
+    /** The bar along the foot, "62% · short Iron Dust", and a tint behind the input row it names (the power row for steam). */
+    private static void renderReason(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, CoreSolver.Reason reason, int x, int cardW) {
+        int color = reasonColor(reason);
+        var port = reason.port() >= 0 ? bounds.findPort(Side.INPUT, reason.port()) : null;
+        if (port != null) {
+            var slot = port.slotBounds();
+            boolean left = port.anchorX() <= x;
+            graphics.fill(left ? x + 1 : x + cardW / 2, slot.y(), left ? x + cardW / 2 : x + cardW - 1, slot.y() + slot.height(), Theme.alpha(color, 0x26));
+            graphics.fill(left ? x + 1 : x + cardW - 3, slot.y(), left ? x + 3 : x + cardW - 1, slot.y() + slot.height(), color);
+        }
+        var bar = bounds.reasonBarBounds;
+        if (bar.isEmpty()) return;
+        graphics.fill(bar.x() + 1, bar.y(), bar.x() + bar.width() - 1, bar.y() + bar.height() - 1, Theme.alpha(color, 0x30));
+        graphics.fill(bar.x() + 1, bar.y(), bar.x() + bar.width() - 1, bar.y() + 1, Theme.alpha(color, 0x99));
+        String text = reason.text(node);
+        if (font.width(text) > bar.width() - 8) text = font.plainSubstrByWidth(text, bar.width() - 8 - font.width("..")) + "..";
+        graphics.drawString(font, text, bar.x() + 4, bar.y() + 2, color, false);
     }
 
     /** The top strip: tier and name, or the name editor. */
@@ -344,10 +371,15 @@ public class ClientRenderCard {
         graphics.pose().popPose();
     }
 
-    /** Zoomed far out or behind a dialog: only the machine and its count, and the wire dots. */
-    private static void renderLOD(GuiGraphics graphics, Font font, ClientGuiCard widget, int x, int y, int cardW, int height, CoreModelNode node) {
+    /** Zoomed far out or behind a dialog: only the machine and its count, the wire dots, and a slow machine's reason as a tint and a solid foot bar. */
+    private static void renderLOD(GuiGraphics graphics, Font font, ClientGuiCard widget, int x, int y, int cardW, int height, CoreModelNode node, CoreSolver.Reason reason) {
         graphics.fill(x, y, x + cardW, y + height, Theme.CARD);
-        graphics.renderOutline(x, y, cardW, height, isNodeSelected(node) ? Theme.SELECTED : Theme.CARD_LINE);
+        if (reason != null) {
+            graphics.fill(x, y, x + cardW, y + height, Theme.alpha(reasonColor(reason), 0x30));
+            graphics.fill(x + 1, y + height - 11, x + cardW - 1, y + height - 1, reasonColor(reason));
+        }
+        graphics.renderOutline(x, y, cardW, height, isNodeSelected(node) ? Theme.SELECTED : reason != null && reason.kind() != CoreSolver.Reason.Kind.SHORT ? Theme.PROBLEM : Theme.CARD_LINE);
+        if (reason != null && reason.kind() == CoreSolver.Reason.Kind.DEAD_LOOP) graphics.renderOutline(x - 2, y - 2, cardW + 4, height + 4, Theme.alpha(Theme.PROBLEM, pulse()));
         ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
         int size = 32;
         int iconY = y + (height - size) / 2 - 8;

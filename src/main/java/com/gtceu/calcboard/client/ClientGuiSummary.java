@@ -41,20 +41,19 @@ public class ClientGuiSummary {
     private CoreSolverSummary.PowerRow hoveredPowerRow = null;
     private List<Problem> problems = List.of();
     private List<CoreSolverSummary.PowerRow> powerRows = List.of();
-    /** A machine that can't run, or an input that gets less than it needs (then stack and percent are set). */
-    private record Problem(CoreModelNode node, CoreModelRecipe.Stack stack, int percent, List<Component> warnings) {}
+    /** A machine that can't run, or runs below full speed (then reason is set, the same as its card's reason bar). */
+    private record Problem(CoreModelNode node, CoreSolver.Reason reason, List<Component> warnings) {}
 
+    /** Machines that can't run first, then dead loops, stopped machines and short ones. */
     private static List<Problem> findProblems(CoreModelGraph graph) {
         var found = new ArrayList<Problem>();
         for (CoreModelNode node : graph.getNodes()) {
             if (node.isJunction()) continue;
             var warnings = node.getOperationalWarnings(graph);
-            if (!warnings.isEmpty() || !node.role.isOperational(graph)) found.add(new Problem(node, null, 0, warnings));
-            for (int i = 0; i < node.inputs.size(); i++) {
-                float got = ClientRender.Wires.calculateSaturationRatio(graph, node, i);
-                if (got < 0.99f) found.add(new Problem(node, node.inputs.get(i), Math.round(got * 100), List.of()));
-            }
+            CoreSolver.Reason reason = CoreSolver.reason(graph, node);
+            if (!warnings.isEmpty() || reason != null || !node.role.isOperational(graph)) found.add(new Problem(node, reason, warnings));
         }
+        found.sort(Comparator.comparingInt(p -> p.reason() == null ? 0 : 3 - p.reason().kind().ordinal()));
         return found;
     }
 
@@ -259,8 +258,9 @@ public class ClientGuiSummary {
         else if (hoveredProblem != null) {
             Problem p = hoveredProblem;
             tip.line(p.node().getMachineDisplayName());
-            if (p.stack() != null) { tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName())); }
-            else if (p.warnings().isEmpty()) { tip.problems(List.of()); }
+            if (p.reason() != null) { tip.line(ClientRenderCard.reasonColor(p.reason()), p.reason().text(p.node())); }
+            if (p.reason() != null && p.reason().kind() == CoreSolver.Reason.Kind.DEAD_LOOP) { tip.line(text("gui.gtcalcboard.reason.dead_loop_desc")); }
+            else if (p.reason() == null && p.warnings().isEmpty()) { tip.problems(List.of()); }
             for (Component w : p.warnings()) tip.line(Theme.PROBLEM, w.getString());
             tip.hint(text("gui.gtcalcboard.summary.click_show"));
         }
@@ -417,16 +417,16 @@ public class ClientGuiSummary {
                     hoveredProblem = p;
                     Theme.hoverBox(area.graphics(), area.x() + 1, curY - 1, area.width() - 3, 18);
                 }
-                String right = p.stack() != null ? p.percent() + "%" : "";
+                String right = p.reason() == null ? "" : p.reason().kind() == CoreSolver.Reason.Kind.DEAD_LOOP ? text("gui.gtcalcboard.reason.loop") : p.reason().percent() + "%";
                 int rightW = font.width(right);
                 int textX = area.x() + 18;
-                if (p.stack() != null) {
-                    ClientRender.Ingredients.render(area.graphics(), p.stack(), textX, curY);
+                if (p.reason() != null && p.reason().port() >= 0) {
+                    ClientRender.Ingredients.render(area.graphics(), p.node().inputs.get(p.reason().port()), textX, curY);
                     textX += 20;
                 }
                 String name = font.plainSubstrByWidth(p.node().getMachineDisplayName(), area.x() + area.width() - 14 - rightW - textX);
                 area.graphics().drawString(font, name, textX, curY + 4, Theme.TEXT, false);
-                area.graphics().drawString(font, right, area.x() + area.width() - 10 - rightW, curY + 4, Theme.PROBLEM, false);
+                area.graphics().drawString(font, right, area.x() + area.width() - 10 - rightW, curY + 4, p.reason() == null ? Theme.PROBLEM : ClientRenderCard.reasonColor(p.reason()), false);
             }
             curY += 18;
         }

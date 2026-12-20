@@ -222,12 +222,15 @@ public class CoreModelNode {
     public int getCardWidth() { return role.isFixedSize() ? role.getDefaultCardWidth() : clamp(cardWidth, DEFAULT_CARD_WIDTH, 500); }
     public void setCardWidth(int cardWidth) { this.cardWidth = role.isFixedSize() ? role.getDefaultCardWidth() : clamp(cardWidth, DEFAULT_CARD_WIDTH, 500); }
 
-    /** The compact card's own height: a name strip, one 18px row per shown slot, room for the machine and count, and the power row. */
+    /** The compact card's own height: a name strip, one 18px row per shown slot, room for the machine and count, the power row and the reason bar. */
     public int getAutoCardHeight() {
         if (isJunction()) return 32;
         int rows = Math.max(getVisibleInputIndices().size() - (getVisibleInputIndices().contains(steamSlot()) ? 1 : 0), getVisibleOutputIndices().size());
-        return Math.max(74, 18 + rows * 18 + 6 + (portVisibility.getTotalHiddenCount() > 0 ? 12 : 0)) + (hasPowerRow() ? 20 : 0);
+        return Math.max(74, 18 + rows * 18 + 6 + (portVisibility.getTotalHiddenCount() > 0 ? 12 : 0)) + (hasPowerRow() ? 20 : 0) + (hasReasonBar() ? 11 : 0);
     }
+
+    /** Whether the card ends in a bar saying why the machine runs below full speed ({@link CoreSolver#reason}). */
+    public boolean hasReasonBar() { return !isJunction() && getEfficiency() < CoreSolver.FULL_SPEED; }
 
     /** The steam slot of a machine in steam mode, which sits in the card's power row; -1 when there is none. */
     public int steamSlot() {

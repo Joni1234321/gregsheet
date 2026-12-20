@@ -25,7 +25,8 @@ final class ClientCheck {
             case "module" -> module(out);
             case "wires" -> wires(out);
             case "power" -> power(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power";
+            case "reasons" -> reasons(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module, wires, power, reasons";
         };
     }
 
@@ -148,6 +149,45 @@ final class ClientCheck {
             onGame(() -> board.actionHandler.arrangeBoard());
             Thread.sleep(600);
             pictures.add(picture(out, "power-arranged"));
+        }, report);
+    }
+
+    /** Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Problems. */
+    private static String reasons(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 3, 200, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        g.addConnection(mac.id, 0, wash.id, 0);
+        CoreModelNode a = machine(g, "gtceu:lv_electrolyzer", "Loop A", 1, 0, 180, "gtceu:iron_dust", "minecraft:iron_ingot");
+        a.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1));
+        CoreModelNode b = machine(g, "gtceu:lv_macerator", "Loop B", 1, 200, 180, "minecraft:iron_ingot", "gtceu:iron_dust");
+        b.inputs.clear();
+        b.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2));
+        CoreModelNode starved = machine(g, "gtceu:lv_centrifuge", "After the loop", 1, 400, 260, "gtceu:tiny_ash_dust", "gtceu:tiny_carbon_dust");
+        g.addConnection(a.id, 0, b.id, 0);
+        g.addConnection(b.id, 0, a.id, 0);
+        g.addConnection(a.id, 1, starved.id, 0);
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: reasons", g, board -> {
+            CoreSolverSummary.computeSummary(g, Toggle.ON);
+            board.actionHandler.fitToView();
+        }, board -> {
+            for (CoreModelNode n : List.of(mac, wash, a, b, starved)) {
+                CoreSolver.Reason r = CoreSolver.reason(g, n);
+                report.append(n.name).append(": ").append(r == null ? "full speed" : r.kind() + " \"" + r.text(n) + "\"").append('\n');
+            }
+            report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n");
+        }, (board, pictures) -> {
+            pictures.add(picture(out, "reasons"));
+            double[] view = get(() -> new double[]{board.panX, board.panY, board.zoom});
+            onGame(() -> {
+                double cx = board.width / 2.0, cy = board.height / 2.0, scale = 0.25 / view[2];
+                board.setZoom(0.25);
+                board.setPanX(cx - (cx - view[0]) * scale);
+                board.setPanY(cy - (cy - view[1]) * scale);
+            });
+            Thread.sleep(400);
+            pictures.add(picture(out, "reasons-far"));
         }, report);
     }
 

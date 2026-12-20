@@ -154,6 +154,14 @@ public final class ClientWebJson {
             power.addProperty("amps", round3(Math.abs(node.getEffectiveTotalEUt()) / or(node.getTargetTier(), CoreModelTypes.Voltage.LV).voltage));
             o.add("powerRow", power);
         }
+        CoreSolver.Reason reason = CoreSolver.reason(graph, node);
+        if (reason != null) {
+            JsonObject r = new JsonObject();
+            r.addProperty("kind", reason.kind().name());
+            r.addProperty("port", reason.port());
+            r.addProperty("text", reason.text(node));
+            o.add("reason", r);
+        }
         if (node.isJunction()) {
             o.addProperty("supplyMode", node.getSupplyMode() != null ? node.getSupplyMode().name() : "NONE");
             o.addProperty("allocatedInputRate", round3(node.getAllocatedInputRate()));

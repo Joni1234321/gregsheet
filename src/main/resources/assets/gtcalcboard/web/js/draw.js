@@ -214,11 +214,33 @@ function isHoveredNode(n) {
 }
 
 function cardOutline(n, x, y, w, h) {
-    const selected = isSelected(n.id);
-    ctx.strokeStyle = selected ? SELECTED_COLOR : (isHoveredNode(n) ? C.hoverLine : C.cardLine);
+    const selected = isSelected(n.id), stopped = n.reason && n.reason.kind !== "SHORT";
+    ctx.strokeStyle = selected ? SELECTED_COLOR : stopped ? C.problem : (isHoveredNode(n) ? C.hoverLine : C.cardLine);
     ctx.lineWidth = selected ? 1.5 : 1;
     roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2);
     ctx.stroke();
+    if (!n.reason || n.reason.kind !== "DEAD_LOOP") return;
+    ctx.strokeStyle = C.problem;
+    roundRect(ctx, x - 1.5, y - 1.5, w + 3, h + 3, 3);
+    ctx.stroke();
+}
+
+/** The reason bar's colour: amber when short, red when stopped. Like ClientRenderCard.reasonColor. */
+function reasonColor(r) {
+    return r.kind === "SHORT" ? C.output : C.problem;
+}
+
+/** The bar along a slow card's foot, "62% · short Iron Dust"; only the colour when zoomed far out. Like ClientRenderCard.renderReason. */
+function drawReasonBar(n, x, y, w, lod) {
+    const color = reasonColor(n.reason);
+    ctx.globalAlpha = lod ? 1 : 0.19;
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 1, y, w - 2, 10);
+    ctx.globalAlpha = 1;
+    if (lod) return;
+    ctx.fillRect(x + 1, y, w - 2, 1);
+    ctx.font = font(9.5);
+    drawText(truncateText(ctx, n.reason.text, w - 8), x + 4, y + 5.5, color, 9.5);
 }
 
 function formatCount(count) {
@@ -565,6 +587,13 @@ function drawNodeCard(n) {
     }
     cardOutline(n, x, y, w, h);
 
+    if (n.reason && zoom < LOD_ZOOM) {
+        ctx.globalAlpha = 0.19;
+        ctx.fillStyle = reasonColor(n.reason);
+        ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = 1;
+    }
+    if (n.reason) drawReasonBar(n, x, y + h - 11, w, zoom < LOD_ZOOM);
     if (zoom < LOD_ZOOM) {
         const size = Math.min(40, h - 26);
         drawMachineIcon(n, x + (w - size) / 2, y + (h - size) / 2 - 8, size);
@@ -580,7 +609,8 @@ function drawNodeCard(n) {
 
     // Middle: the machine and how many.
     const middleTop = y + CARD.top;
-    const iconY = middleTop + Math.max(1, (h - (n.powerRow ? 20 : 0) - CARD.top - 56) / 2);
+    const foot = n.reason ? 11 : 0;
+    const iconY = middleTop + Math.max(1, (h - (n.powerRow ? 20 : 0) - foot - CARD.top - 56) / 2);
     drawMachineIcon(n, x + (w - 32) / 2, iconY, 32);
     drawText(formatCount(count), x + w / 2, iconY + 44, C.text, 18, 700, "center");
 
@@ -590,13 +620,23 @@ function drawNodeCard(n) {
         list.forEach((port, i) => {
             const pin = isInput ? getNodeInputPortPos(n, i) : getNodeOutputPortPos(n, i);
             const onLeft = pin.x === x;
+            if (isInput && n.reason && n.reason.port === i) drawReasonRow(n, onLeft ? x + 1 : x + w / 2, pin.y - 9, w / 2 - 1, onLeft ? x + 1 : x + w - 3);
             drawSlot(port, onLeft ? x + 3 : x + w - 19, pin.y - 8);
             drawPortPin(pin.x, pin.y, portColor(port));
             if (!port.wired && !(isInput && n.powerRow && n.powerRow.port === i)) drawSlotTag(port, isInput, pin.x, pin.y, onLeft ? -1 : 1);
         });
     }
-    if (n.powerRow) drawPowerRow(n, x, y + h - 20, w);
+    if (n.powerRow) drawPowerRow(n, x, y + h - 20 - foot, w);
     if (n.shared) drawSharedTag(n, x, y + h);
+}
+
+/** A tint behind the input row a reason names, and a mark on the card edge. */
+function drawReasonRow(n, x, y, w, edgeX) {
+    ctx.fillStyle = reasonColor(n.reason);
+    ctx.fillRect(edgeX, y, 2, 18);
+    ctx.globalAlpha = 0.15;
+    ctx.fillRect(x, y, w, 18);
+    ctx.globalAlpha = 1;
 }
 
 /** The bottom row, like GTNH Planner's: a yellow bolt and what the card takes or makes, or the steam it burns. Like ClientRenderCard.renderPowerRow. */

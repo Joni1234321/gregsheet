@@ -197,5 +197,25 @@ public class DampedRecirculationLoopTest {
         Assertions.assertTrue(fullTopStats.isBalanced() || fullTopStats.recirculating() == Toggle.ON);
         Assertions.assertFalse(fullTopStats.isInputDeficit());
     }
+    @Test
+    @DisplayName("Card reasons: an unfed loop is a dead loop and starves what follows it; a fed one runs short of acid")
+    public void testReasons() {
+        CoreModelGraph dead = createBromineDampedLoop(0.0);
+        CoreModelNode user = CoreModelNode.create("Bromine User", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        user.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bromine"), "Bromine", 44.5, 1.0));
+        dead.addNode(user);
+        CoreModelNode separator = dead.getNodes().stream().filter(n -> n.name.contains("Separator")).findFirst().orElseThrow();
+        dead.addConnection(separator.id, 1, user.id, 0);
+        dead.computeNodeEfficiencies();
+        for (CoreModelNode n : dead.getNodes()) Assertions.assertEquals(n == user ? CoreSolver.Reason.Kind.STARVED : CoreSolver.Reason.Kind.DEAD_LOOP, CoreSolver.reason(dead, n).kind(), n.name);
+        Assertions.assertEquals(0, CoreSolver.reason(dead, user).port());
+        CoreModelGraph fed = createBromineDampedLoop(10.0);
+        fed.computeNodeEfficiencies();
+        CoreModelNode extractor = fed.getNodes().stream().filter(n -> n.name.contains("Extractor")).findFirst().orElseThrow();
+        CoreSolver.Reason r = CoreSolver.reason(fed, extractor);
+        Assertions.assertEquals(CoreSolver.Reason.Kind.SHORT, r.kind());
+        Assertions.assertEquals(0, r.port());
+        Assertions.assertEquals(22, r.percent());
+        Assertions.assertNull(CoreSolver.reason(fed, fed.getNodes().stream().filter(n -> n.name.contains("External")).findFirst().orElseThrow()));
+    }
 }
-

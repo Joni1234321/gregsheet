@@ -71,9 +71,11 @@ public final class ClientGuiLayout {
         b.flipBtnBounds = new RectBounds(x + cardW - 40, y - 14, 12, 12);
         b.targetBtnBounds = new RectBounds(x + cardW - 27, y - 14, 12, 12);
         b.closeBtnBounds = new RectBounds(x + cardW - 14, y - 14, 12, 12);
-        // The power row takes the bottom 20px: a line, then one slot row.
-        int bodyH = node.hasPowerRow() ? h - 20 : h;
+        // The reason bar takes the bottom 11px when the machine runs slow; the power row the 20px above it: a line, then one slot row.
+        int foot = node.hasReasonBar() ? 11 : 0;
+        int bodyH = h - foot - (node.hasPowerRow() ? 20 : 0);
         if (node.hasPowerRow()) b.powerRowBounds = new RectBounds(x, y + bodyH, cardW, 20);
+        b.reasonBarBounds = new RectBounds(x, y + h - foot, cardW, foot);
         int iconY = y + STRIP_HEIGHT + Math.max(1, (bodyH - STRIP_HEIGHT - 4 - 52) / 2);
         if (!node.isModule() && node.getMachineIcon() != null) { b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32); }
         int countBoxW = (int) ((fontCountBoxW + 6) * COUNT_SCALE) + 6;
@@ -129,7 +131,7 @@ public final class ClientGuiLayout {
                 float anchorX,
                 float anchorY
         ) {}
-        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY, machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY, countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY, switchBtnBounds = RectBounds.EMPTY, expandBtnBounds = RectBounds.EMPTY, flipBtnBounds = RectBounds.EMPTY, targetBtnBounds = RectBounds.EMPTY, closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY, circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY, hiddenPortsBadgeBounds = RectBounds.EMPTY, powerRowBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY, buttonTabBounds = RectBounds.EMPTY;
+        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY, machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY, countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY, switchBtnBounds = RectBounds.EMPTY, expandBtnBounds = RectBounds.EMPTY, flipBtnBounds = RectBounds.EMPTY, targetBtnBounds = RectBounds.EMPTY, closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY, circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY, hiddenPortsBadgeBounds = RectBounds.EMPTY, powerRowBounds = RectBounds.EMPTY, reasonBarBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY, buttonTabBounds = RectBounds.EMPTY;
         public int separatorY, contentStartY, autoHeight, cardHeight;
         private List<PortBounds> inputPorts = List.of(), outputPorts = List.of();
         private Bounds() {}
