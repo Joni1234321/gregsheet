@@ -597,7 +597,9 @@ public class ClientDialog {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 if (menu.open) menu.open = false;
                 else close();
-            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { enter(); } else if (kit.focused() != null) { kit.focused().keyPressed(keyCode, scanCode, modifiers); }
+            }
+            else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { enter(); }
+            else if (kit.focused() != null) { kit.focused().keyPressed(keyCode, scanCode, modifiers); }
             return true;
         }
 

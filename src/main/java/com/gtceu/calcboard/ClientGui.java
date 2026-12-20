@@ -34,7 +34,8 @@ public final class ClientGui {
                 int gx2 = (int) Math.ceil(transform.toGameX(maxX));
                 int gy2 = (int) Math.ceil(transform.toGameY(maxY));
                 graphics.enableScissor(gx1, gy1, Math.max(gx1, gx2), Math.max(gy1, gy2));
-            } else { graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY)); }
+            }
+            else { graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY)); }
         }
     }
 
@@ -562,7 +563,8 @@ public final class ClientGui {
                 CompletableFuture.runAsync(() -> finish(image, plan));
             } catch (IllegalArgumentException e) {
                 busy = false;
-                if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) { toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large"); } else {
+                if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) { toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large"); }
+                else {
                     CalcBoard.LOGGER.error("Invalid flow geometry during PNG capture", e);
                     toast("gui.gtcalcboard.png.failed");
                 }
@@ -819,7 +821,8 @@ public final class ClientGui {
         public void togglePort(String nodeId, boolean isInput, int portIndex) {
             if (nodeId == null) return;
             ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
-            if (selectedPorts.remove(ref)) { if (ref.equals(lastSelectedPort)) lastSelectedPort = null; } else {
+            if (selectedPorts.remove(ref)) { if (ref.equals(lastSelectedPort)) lastSelectedPort = null; }
+            else {
                 selectedPorts.add(ref);
                 lastSelectedPort = ref;
             }
@@ -831,7 +834,8 @@ public final class ClientGui {
                 int start = Math.min(lastSelectedPort.portIndex(), targetPortIndex);
                 int end = Math.max(lastSelectedPort.portIndex(), targetPortIndex);
                 for (int i = start; i <= end; i++) { selectedPorts.add(ClientGui.PortRef.of(nodeId, isInput, i)); }
-            } else { selectPort(nodeId, isInput, targetPortIndex, true); }
+            }
+            else { selectPort(nodeId, isInput, targetPortIndex, true); }
         }
 
         public void clearPorts() {
@@ -946,7 +950,8 @@ public final class ClientGui {
         }
 
         private static void recordAll(ClientGuiScreen screen, List<CoreHistory.Command> commands, String label) {
-            if (commands.size() == 1) { screen.recordCommand(commands.get(0)); } else if (!commands.isEmpty()) { screen.recordCommand(new CoreHistory.Compound(commands, label)); }
+            if (commands.size() == 1) { screen.recordCommand(commands.get(0)); }
+            else if (!commands.isEmpty()) { screen.recordCommand(new CoreHistory.Compound(commands, label)); }
         }
     }
 }

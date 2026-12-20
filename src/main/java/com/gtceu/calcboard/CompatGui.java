@@ -136,7 +136,8 @@ public final class CompatGui {
             if (node.isGenerator()) {
                 titleLine(k, text("gui.gtcalcboard.config.magnet_count", node.getAddons().stream().filter(CompatNewAge::isMagnet).count()), text("gui.gtcalcboard.config.magnet_force", CompatNewAge.calculateTotalMagnetStrength(node)), x, y, w);
                 k.button(text("gui.gtcalcboard.config.clear_magnets"), x + w - 100, y + 18, 100, 16, Kit.Style.DANGER, () -> node.getAddons().removeIf(CompatNewAge::isMagnet));
-            } else { titleLine(k, text("gui.gtcalcboard.config.motor_speed"), node.getRpm() + " RPM", x, y, w); }
+            }
+            else { titleLine(k, text("gui.gtcalcboard.config.motor_speed"), node.getRpm() + " RPM", x, y, w); }
             int bx = x;
             for (int rpm : new int[]{16, 32, 64, 128, 256}) bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm, () -> node.setRpm(rpm));
         }
@@ -260,7 +261,8 @@ public final class CompatGui {
             private static void drawSummary(Kit k, CoreModelNode node, int size, int heat, int water, int x, int y, int w) {
                 k.panel(x, y, w, 34);
                 int level = Properties.calculateEffectiveLevel(size, heat, water);
-                if (level < 0) { k.text(text("gui.gtcalcboard.create.boiler_inactive"), x + 6, y + 5, Theme.PROBLEM); } else {
+                if (level < 0) { k.text(text("gui.gtcalcboard.create.boiler_inactive"), x + 6, y + 5, Theme.PROBLEM); }
+                else {
                     k.text(boilerLevelName(level) + " (" + stress(node.getBaseEUt()) + ")", x + 6, y + 5, Theme.TEXT);
                     String problem = bottleneckText(size, heat, water);
                     k.textRight(problem.isEmpty() ? text("gui.gtcalcboard.create.boiler_bn_balanced") : problem, x + w - 6, y + 5, problem.isEmpty() ? Theme.POWER : Theme.PROBLEM);

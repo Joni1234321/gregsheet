@@ -389,7 +389,10 @@ public final class CompatGregtechCombustion {
 
         public static void applyCombustionBoostRemoval(CoreModelNode node, CoreCatalogAddon addon) {
             String id = addon.id;
-            if ("gtceu:oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false); } else if ("gtceu:liquid_oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false); } else if (isCoolantAddon(addon)) { setCoolant(node, "none"); } else if (isOxidizerAddon(addon)) { node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none"); }
+            if ("gtceu:oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false); }
+            else if ("gtceu:liquid_oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false); }
+            else if (isCoolantAddon(addon)) { setCoolant(node, "none"); }
+            else if (isOxidizerAddon(addon)) { node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none"); }
             syncCombustionInputs(node);
         }
     }

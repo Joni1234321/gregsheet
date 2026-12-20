@@ -329,7 +329,8 @@ public class CompatThermal implements CoreMods.Adapter {
                 if (!mn.contains("augment") && !mn.contains("data")) continue;
                 try {
                     Object res = null;
-                    if (m.getParameterCount() == 1 && m.getParameterTypes()[0].isAssignableFrom(ItemStack.class)) { res = m.invoke(item, stack); } else if (m.getParameterCount() == 0) { res = m.invoke(item); }
+                    if (m.getParameterCount() == 1 && m.getParameterTypes()[0].isAssignableFrom(ItemStack.class)) { res = m.invoke(item, stack); }
+                    else if (m.getParameterCount() == 0) { res = m.invoke(item); }
                     if (res instanceof CompoundTag ct && hasAnyAugmentKey(ct)) return ct;
                 } catch (ReflectiveOperationException ignored) {}
             }
@@ -367,18 +368,23 @@ public class CompatThermal implements CoreMods.Adapter {
         }
 
         private static double calculateEutMultiplier(CompoundTag augTag) {
-            if (augTag.contains("DynamoPower") || augTag.contains("DynPower")) { return 1.0 + tagNumber(augTag, 0.0, "DynamoPower", "DynPower"); } else if (augTag.contains("MachinePower") || augTag.contains("ProcessPower")) { return 1.0 + tagNumber(augTag, 0.0, "MachinePower", "ProcessPower"); } else if (augTag.contains("PowerMod") || augTag.contains("EnergyMod")) { return tagNumber(augTag, 1.0, "PowerMod", "EnergyMod"); }
+            if (augTag.contains("DynamoPower") || augTag.contains("DynPower")) { return 1.0 + tagNumber(augTag, 0.0, "DynamoPower", "DynPower"); }
+            else if (augTag.contains("MachinePower") || augTag.contains("ProcessPower")) { return 1.0 + tagNumber(augTag, 0.0, "MachinePower", "ProcessPower"); }
+            else if (augTag.contains("PowerMod") || augTag.contains("EnergyMod")) { return tagNumber(augTag, 1.0, "PowerMod", "EnergyMod"); }
             return 1.0;
         }
 
         private static double calculateDurationMultiplier(CompoundTag augTag) {
-            if (augTag.contains("DynamoEnergy") || augTag.contains("DynEnergy")) { return tagNumber(augTag, 1.0, "DynamoEnergy", "DynEnergy"); } else if (augTag.contains("MachineSpeed") || augTag.contains("ProcessSpeed")) {
+            if (augTag.contains("DynamoEnergy") || augTag.contains("DynEnergy")) { return tagNumber(augTag, 1.0, "DynamoEnergy", "DynEnergy"); }
+            else if (augTag.contains("MachineSpeed") || augTag.contains("ProcessSpeed")) {
                 double spd = tagNumber(augTag, 0.0, "MachineSpeed", "ProcessSpeed");
                 return spd > 0 ? 1.0 / (1.0 + spd) : 1.0;
             } else if (augTag.contains("SpeedMod")) {
                 double spdMod = tagNumber(augTag, 1.0, "SpeedMod");
                 return spdMod > 0 ? 1.0 / spdMod : 1.0;
-            } else if (augTag.contains("FuelMod")) { return tagNumber(augTag, 1.0, "FuelMod"); } else if (augTag.contains("EfficiencyMod") || augTag.contains("ProcessEnergy") || augTag.contains("MachineEnergy")) { return tagNumber(augTag, 1.0, "EfficiencyMod", "ProcessEnergy", "MachineEnergy"); }
+            }
+            else if (augTag.contains("FuelMod")) { return tagNumber(augTag, 1.0, "FuelMod"); }
+            else if (augTag.contains("EfficiencyMod") || augTag.contains("ProcessEnergy") || augTag.contains("MachineEnergy")) { return tagNumber(augTag, 1.0, "EfficiencyMod", "ProcessEnergy", "MachineEnergy"); }
             return 1.0;
         }
 
@@ -549,7 +555,8 @@ public class CompatThermal implements CoreMods.Adapter {
             if (isThermalUpgradeKit(addon)) {
                 node.getAddons().removeIf(a -> a.id.equals(addon.id) || isThermalUpgradeKit(a));
                 onRemovedCallback.accept(node, addon);
-            } else { node.removeSingleAddon(addon.id); }
+            }
+            else { node.removeSingleAddon(addon.id); }
         }
 
         private static Component line(String prefix, String key, Object... args) { return Component.literal(prefix).append(Component.translatable("gui.gtcalcboard.addon.thermal." + key, args)); }
@@ -585,7 +592,8 @@ public class CompatThermal implements CoreMods.Adapter {
                     if (totalRegAugs < MAX_AUGMENTS) tooltip.add(line("§a", "add_copy"));
                     tooltip.add(line("§c", "remove_copy"));
                 }
-            } else { tooltip.add(totalRegAugs < MAX_AUGMENTS ? line("§a", "install") : line("§e", "slots_full")); }
+            }
+            else { tooltip.add(totalRegAugs < MAX_AUGMENTS ? line("§a", "install") : line("§e", "slots_full")); }
         }
     }
 }

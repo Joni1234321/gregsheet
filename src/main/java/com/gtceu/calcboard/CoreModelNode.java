@@ -426,7 +426,8 @@ public class CoreModelNode {
             setRecipeTier(minTier);
             if (getTargetTier() == null || getTargetTier().voltage < minTier.voltage) setTargetTier(minTier);
             if (getEnergyType() == CoreModelTypes.Energy.NONE) setEnergyType(CoreModelTypes.Energy.ELECTRIC_EU);
-        } else { setEnergyType(CoreModelTypes.Energy.NONE); }
+        }
+        else { setEnergyType(CoreModelTypes.Energy.NONE); }
         setManualOverride(true);
         markOverclockDirty();
     }
@@ -469,7 +470,8 @@ public class CoreModelNode {
         }
         if (origTag.contains("recipeTier")) {
             try { setRecipeTier(CoreModelTypes.Voltage.valueOf(origTag.getString("recipeTier"))); } catch (Throwable ignored) {}
-        } else if (originalSpec.baseEUt() > 0.0) { setRecipeTier(CoreModelTypes.Voltage.getTierForVoltage((long) originalSpec.baseEUt())); }
+        }
+        else if (originalSpec.baseEUt() > 0.0) { setRecipeTier(CoreModelTypes.Voltage.getTierForVoltage((long) originalSpec.baseEUt())); }
         setBaseSpec(originalSpec);
         properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, false);
         properties.set(CoreModelProps.ORIGINAL_RECIPE_SPEC, new CompoundTag());

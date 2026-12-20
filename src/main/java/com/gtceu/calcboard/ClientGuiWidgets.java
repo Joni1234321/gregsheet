@@ -113,7 +113,8 @@ public final class ClientGuiWidgets {
                 return;
             }
             float alpha = 1.0f;
-            if (elapsed < FADE_MS) { alpha = (float) elapsed / FADE_MS; } else if (elapsed > DURATION_MS - FADE_MS) { alpha = (float) (DURATION_MS - elapsed) / FADE_MS; }
+            if (elapsed < FADE_MS) { alpha = (float) elapsed / FADE_MS; }
+            else if (elapsed > DURATION_MS - FADE_MS) { alpha = (float) (DURATION_MS - elapsed) / FADE_MS; }
             alpha = Math.max(0.0f, Math.min(1.0f, alpha));
             int alphaInt = (int) (alpha * 255);
             if (alphaInt <= 4) return;
@@ -213,7 +214,8 @@ public final class ClientGuiWidgets {
 
         private void unhide(HiddenPortEntry entry) {
             CoreModelNode node = widget.node;
-            if (entry.isInput) { node.portVisibility.unhideInputPort(entry.portIndex); } else { node.portVisibility.unhideOutputPort(entry.portIndex); }
+            if (entry.isInput) { node.portVisibility.unhideInputPort(entry.portIndex); }
+            else { node.portVisibility.unhideOutputPort(entry.portIndex); }
             widget.invalidateCache();
             if (widget.parent != null) widget.parent.markSummaryDirty();
             if (node.portVisibility.getTotalHiddenCount() <= 0) visible = false;
@@ -388,7 +390,8 @@ public final class ClientGuiWidgets {
         /** Swallows every click while open; the close button or a click outside closes it. */
         public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
             if (!visible) return false;
-            if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close(); } else if (button == 0) { kit.click(mouseX, mouseY); }
+            if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close(); }
+            else if (button == 0) { kit.click(mouseX, mouseY); }
             return true;
         }
 

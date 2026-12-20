@@ -198,7 +198,8 @@ public final class CoreSolverBalance {
                     if (p.isJunction()) {
                         feeders(p.id, 0, from, true);
                         from.add(p.id);
-                    } else { from.addAll(groupOf(g, p)); }
+                    }
+                    else { from.addAll(groupOf(g, p)); }
                     if (p.isInfiniteSupply() || from.stream().noneMatch(id -> anchors.contains(id) || down.contains(id))) continue;
                     driven++;
                     int out = p.isJunction() ? 0 : e.outputIndex();

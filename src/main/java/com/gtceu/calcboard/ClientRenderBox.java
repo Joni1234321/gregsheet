@@ -230,7 +230,8 @@ public class ClientRenderBox {
     /** A small button on a box or note: its symbol is color, and hoverCol under the mouse. */
     static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, double mouseX, double mouseY, int color, int hoverCol) {
         boolean hover = isMouseOver(mouseX, mouseY, bx, by, bw, bh);
-        if (hover) { Theme.hoverBox(graphics, bx, by, bw, bh); } else {
+        if (hover) { Theme.hoverBox(graphics, bx, by, bw, bh); }
+        else {
             graphics.fill(bx, by, bx + bw, by + bh, Theme.CARD);
             graphics.renderOutline(bx, by, bw, bh, Theme.CARD_LINE);
         }

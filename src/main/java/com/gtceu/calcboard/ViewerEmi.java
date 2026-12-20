@@ -471,7 +471,8 @@ public class ViewerEmi implements EmiPlugin {
                 ResourceLocation catId = recipe.getCategory() != null ? recipe.getCategory().getId() : null;
                 CoreMods.Adapter adapter = CoreMods.getAdapterForCategory(catId);
                 if (!adapter.adaptRecipeDetails(recipe, backing, details) && backing != null) {
-                    if (CompatGregtechRecipes.Handler.isGTRecipe(backing)) { CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details); } else {
+                    if (CompatGregtechRecipes.Handler.isGTRecipe(backing)) { CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details); }
+                    else {
                         boolean handled = false;
                         for (CoreMods.Adapter a : CoreMods.getAllLoadedAdapters()) {
                             if (a != adapter && a.adaptRecipeDetails(recipe, backing, details)) {
@@ -893,7 +894,8 @@ public class ViewerEmi implements EmiPlugin {
             if (icon != null && !RecipeConversion.isIgnoredWorkstation(icon)) {
                 node.setMachineIcon(icon);
                 if (!workstations.contains(icon)) workstations.add(0, icon);
-            } else if (!workstations.isEmpty()) { node.setMachineIcon(workstations.get(0)); }
+            }
+            else if (!workstations.isEmpty()) { node.setMachineIcon(workstations.get(0)); }
         }
 
         /** Recipe properties: mod-specific values, temperature, RF energy and circuit number. */
@@ -904,7 +906,8 @@ public class ViewerEmi implements EmiPlugin {
             if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
             if (details.energyType == CoreModelTypes.Energy.ELECTRIC_FE || (catId != null && (catId.getNamespace().equals("thermal") || catId.getNamespace().equals("systeams")))) {
                 long energyRF = CompatThermal.extractEnergyRF(backing);
-                if (energyRF > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF); } else if (details.durationTicks > 0 && details.eut > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut); }
+                if (energyRF > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF); }
+                else if (details.durationTicks > 0 && details.eut > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut); }
             }
             if (details.circuitNumber >= 0) node.setCircuitNumber(details.circuitNumber);
         }

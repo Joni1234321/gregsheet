@@ -357,7 +357,9 @@ public final class CoreSolverModules {
         List<CoreModelGraph.ConnectionEdge> currentEdges = new ArrayList<>(graph.getConnections());
         List<CoreModelGraph.ConnectionEdge> rewiredEdges = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : currentEdges) {
-            if (edge.toNodeId().equals(moduleNode.id)) { rewireModuleIncomingEdge(edge, moduleNode, rewiredEdges); } else if (edge.fromNodeId().equals(moduleNode.id)) { rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges); } else { rewiredEdges.add(edge); }
+            if (edge.toNodeId().equals(moduleNode.id)) { rewireModuleIncomingEdge(edge, moduleNode, rewiredEdges); }
+            else if (edge.fromNodeId().equals(moduleNode.id)) { rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges); }
+            else { rewiredEdges.add(edge); }
         }
         graph.removeNode(moduleNode);
         for (CoreModelNode n : subGraph.getNodes()) {

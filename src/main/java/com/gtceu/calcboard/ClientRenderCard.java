@@ -105,7 +105,8 @@ public class ClientRenderCard {
         int[] b = sharedTagBounds(widget, font);
         if (b == null) return;
         boolean hover = !ClientRender.ExportScope.isActive() && mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3];
-        if (hover) { Theme.hoverBox(graphics, b[0], b[1], b[2], b[3]); } else {
+        if (hover) { Theme.hoverBox(graphics, b[0], b[1], b[2], b[3]); }
+        else {
             graphics.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], Theme.BAR);
             graphics.renderOutline(b[0], b[1], b[2], b[3], Theme.CARD_LINE);
         }
@@ -125,7 +126,9 @@ public class ClientRenderCard {
             // Lit up by the Overview row or the shared machine tag under the mouse.
             outline = Theme.TEXT;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
-        } else if (!isOperational) { outline = Theme.PROBLEM; } else { outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE; }
+        }
+        else if (!isOperational) { outline = Theme.PROBLEM; }
+        else { outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE; }
         graphics.renderOutline(x, y, cardW, height, outline);
     }
 
@@ -137,7 +140,8 @@ public class ClientRenderCard {
             graphics.fill(x + 3, y + 3, x + 3 + editW, y + 15, Theme.BAR);
             graphics.renderOutline(x + 3, y + 3, editW, 12, Theme.SELECTED);
             var editor = nameEditor.editor;
-            if (editor != null && editor.hasSelection()) { drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), x + 5, y + 4, y + 14, y + 5); } else { graphics.drawString(font, nameEditor.getDisplayText(), x + 5, y + 5, Theme.TEXT, false); }
+            if (editor != null && editor.hasSelection()) { drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), x + 5, y + 4, y + 14, y + 5); }
+            else { graphics.drawString(font, nameEditor.getDisplayText(), x + 5, y + 5, Theme.TEXT, false); }
             return;
         }
         int titleX = x + 4;
@@ -203,7 +207,8 @@ public class ClientRenderCard {
         graphics.pose().pushPose();
         graphics.pose().translate(iconX, iconY, 0);
         graphics.pose().scale(2.0f, 2.0f, 1.0f);
-        if (!stack.isEmpty()) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0); } else {
+        if (!stack.isEmpty()) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0); }
+        else {
             String symbol = node.isModule() ? "▦" : "?";
             graphics.drawString(font, symbol, 8 - font.width(symbol) / 2, 4, node.isModule() ? Theme.MODULE : Theme.FAINT, false);
         }
@@ -220,7 +225,8 @@ public class ClientRenderCard {
             var editor = countEditor.editor;
             String text = countEditor.getDisplayText();
             int textX = box.x() + (box.width() - font.width(text)) / 2;
-            if (editor != null && editor.hasSelection()) { drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), textX, box.y() + 2, box.y() + 12, box.y() + 3); } else { graphics.drawString(font, text, textX, box.y() + 3, Theme.TEXT, false); }
+            if (editor != null && editor.hasSelection()) { drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), textX, box.y() + 2, box.y() + 12, box.y() + 3); }
+            else { graphics.drawString(font, text, textX, box.y() + 3, Theme.TEXT, false); }
             return;
         }
         if (box.contains(mx, my)) Theme.hoverBox(graphics, box.x(), box.y(), box.width(), box.height());
@@ -383,7 +389,9 @@ public class ClientRenderCard {
             graphics.fill(x + 13, y + 1, x + 31, y + 10, Theme.BAR);
             graphics.renderOutline(x + 13, y + 1, 18, 9, Theme.VOIDED);
             graphics.drawString(font, "VOID", x + 15, y + 1, Theme.VOIDED, false);
-        } else if (node.isFixedDrain()) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, Theme.OUTPUT); } else if (node.isExternalSupply()) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT); }
+        }
+        else if (node.isFixedDrain()) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, Theme.OUTPUT); }
+        else if (node.isExternalSupply()) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT); }
         if (node.isBaseNode) {
             graphics.fill(x + 1, y + 21, x + 11, y + 31, Theme.BAR);
             graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED);
@@ -391,7 +399,8 @@ public class ClientRenderCard {
         }
         renderSmallDot(graphics, isFlipped ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
         renderSmallDot(graphics, isFlipped ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
-        if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); } else { graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
+        if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); }
+        else { graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
         // Target amount: the inline editor, or the amount (shrunk when wide).
         ClientGuiEditors.TargetBatch batchEditor = widget.targetBatchEditor;
         if (batchEditor.editor.isEditing) {
@@ -417,7 +426,8 @@ public class ClientRenderCard {
             if (textW > 26) {
                 graphics.pose().scale(0.8f, 0.8f, 1.0f);
                 graphics.drawString(font, amountStr, (int) ((x + 16) / 0.8f - textW / 2), (int) ((y + 21) / 0.8f), Theme.TEXT, true);
-            } else { graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true); }
+            }
+            else { graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true); }
             graphics.pose().popPose();
         }
         if (node.hasTargetBatch() || batchEditor.editor.isEditing) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y); }
@@ -434,7 +444,9 @@ public class ClientRenderCard {
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
         String text;
         int color = Theme.PROBLEM;
-        if (srcPage == null || srcNode == null) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_broken_link").getString(); } else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString(); } else {
+        if (srcPage == null || srcNode == null) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_broken_link").getString(); }
+        else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString(); }
+        else {
             CoreModelGraph graph = graphOf(widget);
             double demand = graph != null ? CoreSolver.portDemand(graph, node, 0, false) : 0.0;
             double effectiveDemand = graph != null ? CoreSolver.portDemand(graph, node, 0, true) : demand;

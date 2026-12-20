@@ -170,9 +170,11 @@ public class CoreStorage {
             if (file == null || !file.exists()) return false;
             CompoundTag rootTag = NbtIo.readCompressed(file);
             settings.deserializeNBT(rootTag);
-            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")); } else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
+            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")); }
+            else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
             for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
-                if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) { entry.getValue().deserialize(rootTag.getCompound(entry.getKey())); } else { entry.getValue().onReset(); }
+                if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) { entry.getValue().deserialize(rootTag.getCompound(entry.getKey())); }
+                else { entry.getValue().onReset(); }
             }
             // The AE2 part registers later; hand it its data when it does.
             if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND) && !storageExtensions.containsKey("ae2Bindings")) { pendingExtensionTags.put("ae2Bindings", rootTag.getCompound("ae2Bindings")); }
@@ -350,7 +352,8 @@ public class CoreStorage {
             showTimeUnitButton = bool(t, "showTimeUnitButton", showTimeUnitButton);
             showFluidUnitButton = bool(t, "showFluidUnitButton", showFluidUnitButton);
             showMultiblockBomButton = bool(t, "showMultiblockBomButton", showMultiblockBomButton);
-            if (t.contains("wireAnimationMode")) { wireAnimationMode = enumOf(t, "wireAnimationMode", wireAnimationMode); } else if (t.contains("showWirePulseAnimation")) { wireAnimationMode = t.getBoolean("showWirePulseAnimation") ? CoreModelTypes.WireAnimation.RATE_MODULATED : CoreModelTypes.WireAnimation.DISABLED; }
+            if (t.contains("wireAnimationMode")) { wireAnimationMode = enumOf(t, "wireAnimationMode", wireAnimationMode); }
+            else if (t.contains("showWirePulseAnimation")) { wireAnimationMode = t.getBoolean("showWirePulseAnimation") ? CoreModelTypes.WireAnimation.RATE_MODULATED : CoreModelTypes.WireAnimation.DISABLED; }
             if (t.contains("maxHarmonizeScale")) maxHarmonizeScale = t.getInt("maxHarmonizeScale");
             if (t.contains("harmonizeSurplusTolerance")) harmonizeSurplusTolerance = t.getDouble("harmonizeSurplusTolerance");
             gridSnapEnabled = bool(t, "gridSnapEnabled", gridSnapEnabled);

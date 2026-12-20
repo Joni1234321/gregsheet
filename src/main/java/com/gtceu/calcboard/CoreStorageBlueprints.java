@@ -318,11 +318,15 @@ public final class CoreStorageBlueprints {
             for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
                 String pFolder = page.folderPath.trim();
                 String relativePath;
-                if (targetFolder.isEmpty()) { relativePath = pFolder; } else if (pFolder.equalsIgnoreCase(targetFolder)) { relativePath = ""; } else if (pFolder.toLowerCase().startsWith(targetFolder.toLowerCase() + "/")) { relativePath = pFolder.substring(targetFolder.length() + 1); } else { continue; }
+                if (targetFolder.isEmpty()) { relativePath = pFolder; }
+                else if (pFolder.equalsIgnoreCase(targetFolder)) { relativePath = ""; }
+                else if (pFolder.toLowerCase().startsWith(targetFolder.toLowerCase() + "/")) { relativePath = pFolder.substring(targetFolder.length() + 1); }
+                else { continue; }
                 pkg.pages.add(new FolderBundle.FolderPageEntry(page.name, relativePath, page.representativeIcon, page.panX, page.panY, page.zoom, page.graph));
             }
             for (String f : CoreStorage.getInstance().pageManager.getAllFolders()) {
-                if (targetFolder.isEmpty()) { pkg.addSubFolder(f); } else if (f.startsWith(targetFolder + "/")) { pkg.addSubFolder(f.substring(targetFolder.length() + 1)); }
+                if (targetFolder.isEmpty()) { pkg.addSubFolder(f); }
+                else if (f.startsWith(targetFolder + "/")) { pkg.addSubFolder(f.substring(targetFolder.length() + 1)); }
             }
             return pkg;
         }

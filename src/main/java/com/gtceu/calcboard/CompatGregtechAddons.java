@@ -187,7 +187,8 @@ public final class CompatGregtechAddons {
             if (tag.contains("Abilities")) { for (String a : tag.getString("Abilities").split(";")) addAbility(a); }
             // Older boards saved GregTech's bus and hatch sizes from a wrong table.
             if (isME || !id.startsWith("gtceu:") || id.contains("steam")) return;
-            if (hatchType == HatchType.ITEM_INPUT || hatchType == HatchType.ITEM_OUTPUT) { slotCapacity = CompatGregtechHatches.Hatches.getBusSlotCount(tier); } else if (hatchType == HatchType.FLUID_INPUT || hatchType == HatchType.FLUID_OUTPUT) { tankCapacityMB = CompatGregtechHatches.Hatches.tankPerSlotMB(tier, slotCapacity) * slotCapacity; }
+            if (hatchType == HatchType.ITEM_INPUT || hatchType == HatchType.ITEM_OUTPUT) { slotCapacity = CompatGregtechHatches.Hatches.getBusSlotCount(tier); }
+            else if (hatchType == HatchType.FLUID_INPUT || hatchType == HatchType.FLUID_OUTPUT) { tankCapacityMB = CompatGregtechHatches.Hatches.tankPerSlotMB(tier, slotCapacity) * slotCapacity; }
         }
     }
 
@@ -761,7 +762,9 @@ public final class CompatGregtechAddons {
                 if (Compatibility.isBulkProcessingAddon(addon)) addons.removeIf(Compatibility::isBulkProcessingAddon);
                 else addons.removeIf(a -> a.id.equals(addon.id));
                 addons.add(addon);
-            } else if (cat == CoreCatalogAddon.Category.HATCH_BUS) { addons.add(addon); } else {
+            }
+            else if (cat == CoreCatalogAddon.Category.HATCH_BUS) { addons.add(addon); }
+            else {
                 addons.removeIf(a -> a.id.equals(addon.id));
                 addons.add(addon);
             }

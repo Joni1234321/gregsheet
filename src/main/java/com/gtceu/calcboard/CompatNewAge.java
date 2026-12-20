@@ -57,15 +57,20 @@ public class CompatNewAge implements CoreMods.Adapter {
      */
     @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
         if (node == null || addon == null) return;
-        if (!isMagnetCategory(addon)) { node.addAddon(addon.copy()); } else {
+        if (!isMagnetCategory(addon)) { node.addAddon(addon.copy()); }
+        else {
             int targetCount = countOf(node, addon);
             long totalMagnets = magnetCount(node);
             if (shiftClick) {
-                if (totalMagnets < MAX_MAGNETS) { addCopies(node, addon, (int) (MAX_MAGNETS - totalMagnets)); } else if (targetCount < MAX_MAGNETS) {
+                if (totalMagnets < MAX_MAGNETS) { addCopies(node, addon, (int) (MAX_MAGNETS - totalMagnets)); }
+                else if (targetCount < MAX_MAGNETS) {
                     node.getAddons().removeIf(CompatNewAge::isMagnet);
                     addCopies(node, addon, MAX_MAGNETS);
-                } else { node.getAddons().removeIf(a -> a.id.equals(addon.id)); }
-            } else if (totalMagnets < MAX_MAGNETS) { node.addAddon(addon.copy()); } else if (targetCount < MAX_MAGNETS) {
+                }
+                else { node.getAddons().removeIf(a -> a.id.equals(addon.id)); }
+            }
+            else if (totalMagnets < MAX_MAGNETS) { node.addAddon(addon.copy()); }
+            else if (targetCount < MAX_MAGNETS) {
                 for (CoreCatalogAddon existing : new ArrayList<>(node.getAddons())) {
                     if (isMagnet(existing) && !existing.id.equals(addon.id)) {
                         node.removeSingleAddon(existing.id);
@@ -73,7 +78,8 @@ public class CompatNewAge implements CoreMods.Adapter {
                         break;
                     }
                 }
-            } else { node.removeSingleAddon(addon.id); }
+            }
+            else { node.removeSingleAddon(addon.id); }
         }
         syncGeneratorCoilInput(node);
     }
@@ -84,7 +90,8 @@ public class CompatNewAge implements CoreMods.Adapter {
 
     @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return;
-        if (isMagnetCategory(addon)) { node.removeSingleAddon(addon.id); } else { node.removeAddon(addon.id); }
+        if (isMagnetCategory(addon)) { node.removeSingleAddon(addon.id); }
+        else { node.removeAddon(addon.id); }
         syncGeneratorCoilInput(node);
     }
 
@@ -110,7 +117,8 @@ public class CompatNewAge implements CoreMods.Adapter {
         if (totalMagnets < MAX_MAGNETS) {
             tooltip.add(line("§a", "add_magnet_action"));
             tooltip.add(line("§d", "fill_all_action"));
-        } else { tooltip.add(line("§e", "ring_full")); }
+        }
+        else { tooltip.add(line("§e", "ring_full")); }
         if (targetCount > 0) tooltip.add(line("§c", "remove_magnet_action"));
     }
 

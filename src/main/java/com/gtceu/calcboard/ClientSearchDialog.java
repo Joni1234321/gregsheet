@@ -106,7 +106,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.contextualWireTarget = null;
         this.hasTargetSpawnPos = false;
         String prefill = "";
-        if (targetNode.getMachineIcon() != null) { prefill = "m:" + targetNode.getMachineIcon().getPath() + " "; } else if (targetNode.getRecipeCategoryId() != null) { prefill = "[" + targetNode.getRecipeCategoryId().getPath() + "] "; }
+        if (targetNode.getMachineIcon() != null) { prefill = "m:" + targetNode.getMachineIcon().getPath() + " "; }
+        else if (targetNode.getRecipeCategoryId() != null) { prefill = "[" + targetNode.getRecipeCategoryId().getPath() + "] "; }
         show(prefill);
     }
 
@@ -207,7 +208,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             CoreModelNode template = Viewer.getActiveAdapter().convertToNode(sr.recipe());
             if (template != null) parent.actionHandler.switchNodeRecipe(switchTargetNode, template);
             hide();
-        } else { addRecipeAt(sr, parent.width, parent.height); }
+        }
+        else { addRecipeAt(sr, parent.width, parent.height); }
     }
 
     private void addRecipeAt(CoreModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
@@ -225,7 +227,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             spawnY = center[1];
         }
         List<CoreModelNode> nodes = Viewer.placeRecipe(sr.recipe(), spawnX, spawnY);
-        if (nodes.isEmpty()) { CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); } else if (target != null) {
+        if (nodes.isEmpty()) { CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); }
+        else if (target != null) {
             Spawner.linkContextualWire(parent, target, target.sourceIsInput() ? nodes.get(nodes.size() - 1) : nodes.get(0));
             contextualWireTarget = null;
         }
@@ -239,7 +242,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         Layout l = layout();
         if (l.hasTabs() && ClientDialog.inside(mouseX, mouseY, l.listX(), l.tabY(), l.listW(), TAB_H)) {
             tabScroll = Math.max(0, tabScroll - (int) Math.signum(delta) * 40); // the upper bound is applied when drawing
-        } else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = true; }
+        }
+        else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = true; }
         return true;
     }
 
@@ -357,7 +361,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private void renderPreview(GuiGraphics g, Layout l, int mouseX, int mouseY, int sw, int sh) {
         if (stickyHoverRecipe == null) return;
         int[] b = ClientSearchPreview.calculatePreviewBounds(stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, sw, sh);
-        if (b == null || mouseX < Math.min(l.x(), b[0]) - 16 || mouseX > Math.max(l.x() + l.w(), b[0] + b[2]) + 16 || mouseY < Math.min(l.y(), b[1]) - 16 || mouseY > Math.max(l.y() + l.h(), b[1] + b[3]) + 16) { stickyHoverRecipe = null; } else if (!filterDialog.visible) { ClientSearchPreview.renderPreview(g, stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, mouseX, mouseY, 0, sw, sh); }
+        if (b == null || mouseX < Math.min(l.x(), b[0]) - 16 || mouseX > Math.max(l.x() + l.w(), b[0] + b[2]) + 16 || mouseY < Math.min(l.y(), b[1]) - 16 || mouseY > Math.max(l.y() + l.h(), b[1] + b[3]) + 16) { stickyHoverRecipe = null; }
+        else if (!filterDialog.visible) { ClientSearchPreview.renderPreview(g, stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, mouseX, mouseY, 0, sw, sh); }
     }
 
     private String headerTitle() {

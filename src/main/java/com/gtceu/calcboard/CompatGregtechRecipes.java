@@ -321,10 +321,12 @@ public final class CompatGregtechRecipes {
                 for (Method m : helperClass != null ? helperClass.getMethods() : new Method[0]) {
                     if (m.getParameterCount() != 1) continue;
                     boolean tagParam = CompoundTag.class.isAssignableFrom(m.getParameterTypes()[0]);
-                    if ("hasLayeredSteps".equals(m.getName()) && !tagParam) { hasSteps = m; } else if ("getLayeredSteps".equals(m.getName())) {
+                    if ("hasLayeredSteps".equals(m.getName()) && !tagParam) { hasSteps = m; }
+                    else if ("getLayeredSteps".equals(m.getName())) {
                         if (tagParam) getStepsTag = m;
                         else getStepsRecipe = m;
-                    } else if ("calculateRecipeSteps".equals(m.getName())) { calcSteps = m; }
+                    }
+                    else if ("calculateRecipeSteps".equals(m.getName())) { calcSteps = m; }
                 }
             } catch (Throwable ignored) {}
             HAS_LAYERED_STEPS = hasSteps;

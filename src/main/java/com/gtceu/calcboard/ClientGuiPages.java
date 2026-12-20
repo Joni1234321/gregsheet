@@ -418,7 +418,8 @@ public final class ClientGuiPages {
             } else {
                 if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 ItemStack icon = row.page().getEffectiveRepresentativeIcon();
-                if (icon.isEmpty()) { drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT); } else {
+                if (icon.isEmpty()) { drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT); }
+                else {
                     graphics.pose().pushPose();
                     graphics.pose().translate(ix, y + 2, 0);
                     graphics.pose().scale(ICON_SCALE, ICON_SCALE, ICON_SCALE);
@@ -470,7 +471,9 @@ public final class ClientGuiPages {
             menu.clear();
             TreeItemRef ref = row.ref();
             String folder = row.node().folderPath;
-            if (selectedCount() > 1) { menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", selectedCount()).getString(), this::deleteSelected); } else if (row.isModule()) { menu.add(text("gui.gtcalcboard.subpage.open_canvas"), () -> screen.openPage(row.page().id)); } else if (row.page() != null) {
+            if (selectedCount() > 1) { menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", selectedCount()).getString(), this::deleteSelected); }
+            else if (row.isModule()) { menu.add(text("gui.gtcalcboard.subpage.open_canvas"), () -> screen.openPage(row.page().id)); }
+            else if (row.page() != null) {
                 CoreStoragePages.Page page = row.page();
                 menu.add(text("gui.gtcalcboard.browser.rename_page"), () -> startRename(ref))
                         .add(text("gui.gtcalcboard.browser.clone_recipe"), () -> screen.dialogManager.openTemplateCloneDialog(page))
@@ -479,7 +482,9 @@ public final class ClientGuiPages {
                             screen.dialogManager.openPageSettingsDialog(page);
                         })
                         .addDanger(text(CoreStoragePages.isArchived(page) ? "gui.gtcalcboard.browser.delete_forever" : "gui.gtcalcboard.browser.delete_page"), this::deleteSelected);
-            } else if (folder.equals(CoreStoragePages.ARCHIVE)) { menu.addDanger(text("gui.gtcalcboard.browser.empty_archive"), this::deleteSelected); } else { menu.add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(folder)).add(text("gui.gtcalcboard.browser.new_subfolder"), () -> newFolder(folder)).add(text("gui.gtcalcboard.browser.export_folder"), () -> screen.dialogManager.openExportFolder(folder)).add(text("gui.gtcalcboard.browser.rename_folder"), () -> startRename(ref)).addDanger(text("gui.gtcalcboard.browser.delete_folder"), this::deleteSelected); }
+            }
+            else if (folder.equals(CoreStoragePages.ARCHIVE)) { menu.addDanger(text("gui.gtcalcboard.browser.empty_archive"), this::deleteSelected); }
+            else { menu.add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(folder)).add(text("gui.gtcalcboard.browser.new_subfolder"), () -> newFolder(folder)).add(text("gui.gtcalcboard.browser.export_folder"), () -> screen.dialogManager.openExportFolder(folder)).add(text("gui.gtcalcboard.browser.rename_folder"), () -> startRename(ref)).addDanger(text("gui.gtcalcboard.browser.delete_folder"), this::deleteSelected); }
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4);
         }
 
@@ -584,7 +589,8 @@ public final class ClientGuiPages {
                 searchBox.setFocused(true);
             } else if (listFocused) {
                 Row row = rowAt(mouseY);
-                if (row != null) { clickRow(row, mouseX, mouseY, button); } else {
+                if (row != null) { clickRow(row, mouseX, mouseY, button); }
+                else {
                     selectedFolderPaths.clear();
                     selectedPageIds.clear();
                     if (button == 1) openListMenu(mouseX, mouseY);
@@ -610,7 +616,9 @@ public final class ClientGuiPages {
                 if (Screen.hasControlDown()) {
                     flip(ref.isFolder() ? selectedFolderPaths : selectedPageIds, ref.idOrPath());
                     cursor = ref;
-                } else if (Screen.hasShiftDown() && cursor != null) { selectRange(ref); } else {
+                }
+                else if (Screen.hasShiftDown() && cursor != null) { selectRange(ref); }
+                else {
                     if (!isSelected(ref)) selectOnly(ref);
                     cursor = ref;
                     if (page != null) screen.openPage(page.id);
@@ -863,7 +871,8 @@ public final class ClientGuiPages {
                 graphics.fill(x, tabY, x + 1, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
                 graphics.fill(x + w - 1, tabY, x + w, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
                 graphics.fill(x, tabY, x + w, tabY + 2, ClientGui.Theme.SELECTED);
-            } else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, ClientGui.Theme.ROW_HOVER); }
+            }
+            else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, ClientGui.Theme.ROW_HOVER); }
             if (editingPageIndex == tab.index() && renameBox != null) {
                 ClientGuiDock.field(graphics, renameBox, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, (int) virtualMouseX, mouseY, partialTicks);
                 return;
@@ -937,7 +946,8 @@ public final class ClientGuiPages {
             CoreStoragePages.Page page = index < open.size() ? open.get(index) : null;
             if (overBadge(font, tab, virtualMouseX, mouseY, tabY)) {
                 if (page == null || (button != 0 && button != 1)) return false;
-                if (button == 0) { cycleTier(screen, page, true); } else {
+                if (button == 0) { cycleTier(screen, page, true); }
+                else {
                     performTabSwitch(index);
                     screen.dialogManager.openPageSettingsDialog(page);
                 }
@@ -1081,10 +1091,12 @@ public final class ClientGuiPages {
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!isEditing()) return false;
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { commitRename(); } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { commitRename(); }
+            else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 editingPageIndex = -1;
                 renameBox = null;
-            } else { renameBox.keyPressed(keyCode, scanCode, modifiers); }
+            }
+            else { renameBox.keyPressed(keyCode, scanCode, modifiers); }
             return true;
         }
 

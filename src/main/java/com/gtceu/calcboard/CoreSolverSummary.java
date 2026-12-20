@@ -103,7 +103,8 @@ public final class CoreSolverSummary {
         if (n.isInfiniteSupply()) {
             double asked = CoreSolver.portDemand(graph, n, 0, false);
             if (asked > 0.0) merge(made, item, asked);
-        } else if (n.isExternalSupply() && n.getExternalSupplyRate() > 0.0) { merge(made, item, n.getExternalSupplyRate()); }
+        }
+        else if (n.isExternalSupply() && n.getExternalSupplyRate() > 0.0) { merge(made, item, n.getExternalSupplyRate()); }
         if (n.isFixedDrain() && n.getExternalDrainRate() > 0.0) merge(used, item, n.getExternalDrainRate());
         if (n.getAllocatedExportRate() > 0.0) merge(used, item, n.getAllocatedExportRate());
     }
@@ -132,10 +133,12 @@ public final class CoreSolverSummary {
             switch (n.getEnergyType()) {
                 case KINETIC_SU -> { if (gen) madeSU += now; else usedSU += now; }
                 case ELECTRIC_FE -> {
-                    if (gen) { madeFE += now; madeEUt += now / 4.0; peakMadeEUt += full / 4.0; } else { usedFE += now; usedEUt += now / 4.0; peakUsedEUt += full / 4.0; }
+                    if (gen) { madeFE += now; madeEUt += now / 4.0; peakMadeEUt += full / 4.0; }
+                    else { usedFE += now; usedEUt += now / 4.0; peakUsedEUt += full / 4.0; }
                 }
                 case ELECTRIC_EU -> {
-                    if (gen) { madeEUt += now; peakMadeEUt += full; } else { usedEUt += now; peakUsedEUt += full; }
+                    if (gen) { madeEUt += now; peakMadeEUt += full; }
+                    else { usedEUt += now; peakUsedEUt += full; }
                     if (n.getTargetTier().ordinal() > tier.ordinal()) tier = n.getTargetTier();
                 }
                 default -> {}

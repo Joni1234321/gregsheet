@@ -129,7 +129,8 @@ public final class ClientWeb {
             int end = name.indexOf(']');
             if (end < 0) return false;
             name = name.substring(0, end + 1);
-        } else if (name.indexOf(':') >= 0) { name = name.substring(0, name.indexOf(':')); }
+        }
+        else if (name.indexOf(':') >= 0) { name = name.substring(0, name.indexOf(':')); }
         return name.equals("127.0.0.1") || name.equals("localhost") || name.equals("[::1]");
     }
 
@@ -171,7 +172,8 @@ public final class ClientWeb {
         if (query == null) return map;
         for (String pair : query.split("&")) {
             int idx = pair.indexOf('=');
-            if (idx > 0) { map.put(URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8), URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8)); } else if (!pair.isEmpty()) { map.put(URLDecoder.decode(pair, StandardCharsets.UTF_8), ""); }
+            if (idx > 0) { map.put(URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8), URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8)); }
+            else if (!pair.isEmpty()) { map.put(URLDecoder.decode(pair, StandardCharsets.UTF_8), ""); }
         }
         return map;
     }
@@ -318,7 +320,8 @@ public final class ClientWeb {
         if (result.isPlaceholder()) {
             headers.set("X-Icon-Placeholder", "true");
             headers.set("Cache-Control", "no-cache");
-        } else { headers.set("Cache-Control", "public, max-age=86400, immutable"); }
+        }
+        else { headers.set("Cache-Control", "public, max-age=86400, immutable"); }
         sendResponse(exchange, 200, "image/png", result.data());
     }
 

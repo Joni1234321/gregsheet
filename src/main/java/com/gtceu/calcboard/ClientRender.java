@@ -94,7 +94,8 @@ public final class ClientRender {
             for (int i = 0; i < nodeWidgets.size(); i++) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 String id = widget.node.id;
-                if (screen.selectionModel.isSelected(id)) { deferredSelected.add(widget); } else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) { renderSingleNode(graphics, widget, (float) (i * 0.5f + 1.0f), canvasMouseX, canvasMouseY, partialTicks); }
+                if (screen.selectionModel.isSelected(id)) { deferredSelected.add(widget); }
+                else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) { renderSingleNode(graphics, widget, (float) (i * 0.5f + 1.0f), canvasMouseX, canvasMouseY, partialTicks); }
             }
             float topZ = (float) (nodeWidgets.size() * 0.5f + 1.0f);
             if (!deferredSelected.isEmpty()) {
@@ -244,7 +245,8 @@ public final class ClientRender {
             if (id == null) return false;
             CachedItem cached = ITEM_RENDER_CACHE.computeIfAbsent(id, Ingredients::computeItem);
             if (cached == null) return false;
-            if (cached.sprite() != null) { graphics.blit(x, y, 0, 16, 16, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a()); } else { graphics.renderItem(cached.itemStack(), x, y); }
+            if (cached.sprite() != null) { graphics.blit(x, y, 0, 16, 16, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a()); }
+            else { graphics.renderItem(cached.itemStack(), x, y); }
             return true;
         }
 
@@ -525,7 +527,8 @@ public final class ClientRender {
                 int pct = (prog != null && prog.totalPhases() > 0) ? (int) (prog.currentPhase() * 100.0 / prog.totalPhases()) : 0;
                 String sub = (prog != null && prog.phaseKey() != null) ? Component.translatable(prog.phaseKey()).getString() : "";
                 tasks.add(new LoadingTask(recipesTitle, pct, false, pct + "%", sub));
-            } else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
+            }
+            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
             if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning) {
                 int pct = (int) Math.round(CoreCatalogAddon.Catalog.getInstance().exhaustiveProgress * 100.0);
                 tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, false, pct + "%", Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
@@ -661,7 +664,8 @@ public final class ClientRender {
                 all.add(new Resolved(edge, pts, fromNode, graph.findNodeById(edge.toNodeId()), carried, source, rate));
                 // An endless supply would make every other wire thin.
                 if (fromNode.isInfiniteSupply()) continue;
-                if (carried != null && carried.isFluid()) { maxFluid = Math.max(maxFluid, rate); } else { maxItem = Math.max(maxItem, rate); }
+                if (carried != null && carried.isFluid()) { maxFluid = Math.max(maxFluid, rate); }
+                else { maxItem = Math.max(maxItem, rate); }
             }
             float[] laneOf = Connections.lanes(all.stream().map(Resolved::pts).toList(), all.stream().map(Resolved::source).toList());
             Font font = Minecraft.getInstance().font;
@@ -795,7 +799,8 @@ public final class ClientRender {
             PortAnchor anchor = resolvePortAnchor(graph, screen::findWidgetForNode, node, portIdx, isInput);
             float mx = (float) canvasMouseX;
             float my = (float) canvasMouseY;
-            if (isInput) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); } else { Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness); }
+            if (isInput) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); }
+            else { Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness); }
         }
     }
 
@@ -1067,7 +1072,9 @@ public final class ClientRender {
                 Wires.Wire wire = wires.get(w);
                 float ratio = wire.sat(), fromEff = wire.fromEff(), badgeCode = wire.badgeCode();
                 float periodMs;
-                if (badgeCode == -1.0f) { periodMs = Particles.computeBufferAnimationPeriodMs(fromEff); } else if (fromEff < 0.999f && fromEff > 0.0f) { periodMs = Particles.computeDeratedTravelPeriodMs(fromEff); } else { periodMs = (float) Particles.BASE_TRAVEL_PERIOD_MS; }
+                if (badgeCode == -1.0f) { periodMs = Particles.computeBufferAnimationPeriodMs(fromEff); }
+                else if (fromEff < 0.999f && fromEff > 0.0f) { periodMs = Particles.computeDeratedTravelPeriodMs(fromEff); }
+                else { periodMs = (float) Particles.BASE_TRAVEL_PERIOD_MS; }
                 float wirePulseTime = (now % (long) periodMs) / periodMs;
                 float pulseTime = computeEffectivePulseTime(wirePulseTime, ratio, mode);
                 if (pulseTime < 0.0f) continue;

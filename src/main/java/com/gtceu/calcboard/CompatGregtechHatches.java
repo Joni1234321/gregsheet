@@ -465,10 +465,13 @@ public final class CompatGregtechHatches {
         private static long calculateEffectiveOverclockVoltage(long totalInputVoltage, long inputAmperage) {
             long voltage = totalInputVoltage;
             long amperage = inputAmperage;
-            if (hasPrimeFactorGreaterThanTwo(amperage) || isPowerOfFour(amperage)) { amperage = 1; } else if (amperage % 4 == 0) {
+            if (hasPrimeFactorGreaterThanTwo(amperage) || isPowerOfFour(amperage)) { amperage = 1; }
+            else if (amperage % 4 == 0) {
                 while (amperage > 4) amperage /= 4;
                 voltage /= amperage;
-            } else if (amperage == 2) { voltage /= amperage; } else { amperage = 1; }
+            }
+            else if (amperage == 2) { voltage /= amperage; }
+            else { amperage = 1; }
             if (amperage == 1) {
                 CoreModelTypes.Voltage floorTier = CoreModelTypes.Voltage.getMaxTierProvided(voltage);
                 return floorTier != null ? floorTier.voltage : voltage;
@@ -483,7 +486,8 @@ public final class CompatGregtechHatches {
                 if (l % i == 0) {
                     if (i > 2) return true;
                     l /= i;
-                } else { i++; }
+                }
+                else { i++; }
             }
             return false;
         }
@@ -668,7 +672,8 @@ public final class CompatGregtechHatches {
             String dir = input ? "Input" : "Output";
             String label = (prefix.isEmpty() ? "" : prefix.substring(0, 2).toUpperCase(Locale.ROOT) + " ") + "Steam " + dir + (bus ? " Bus" : " Hatch");
             String id = "gtceu:" + prefix + "steam_" + dir.toLowerCase(Locale.ROOT) + (bus ? "_bus" : "_hatch");
-            if (bus) { registerDefaultHatch(collector, id, label, "Steam Item Bus (4 Slots)", input ? HatchType.ITEM_INPUT : HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, input ? "STEAM_IMPORT_ITEMS" : "STEAM_EXPORT_ITEMS"); } else {
+            if (bus) { registerDefaultHatch(collector, id, label, "Steam Item Bus (4 Slots)", input ? HatchType.ITEM_INPUT : HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, input ? "STEAM_IMPORT_ITEMS" : "STEAM_EXPORT_ITEMS"); }
+            else {
                 long tank = prefix.equals("lp_") ? 8000L : 16000L;
                 registerDefaultHatch(collector, id, label, String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", tank), input ? HatchType.FLUID_INPUT : HatchType.FLUID_OUTPUT, CoreModelTypes.Voltage.ULV, 1, tank, false, input ? "STEAM_IMPORT_FLUIDS" : "STEAM_EXPORT_FLUIDS");
             }

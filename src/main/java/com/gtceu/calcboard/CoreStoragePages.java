@@ -182,7 +182,8 @@ public class CoreStoragePages {
         if (idx < 0) return;
         openPageIds.remove(idx);
         getPage(pageId).ifPresent(p -> firePage(l -> l.onTabClosed(p, pageId)));
-        if (openPageIds.isEmpty()) { if (!pages.isEmpty()) openPage(pages.stream().filter(p -> !p.isModuleSubPage() && !isArchived(p)).findFirst().orElse(pages.get(0))); } else if (getActivePage().id.equals(pageId)) { openPage(openPageIds.get(Math.min(idx, openPageIds.size() - 1))); }
+        if (openPageIds.isEmpty()) { if (!pages.isEmpty()) openPage(pages.stream().filter(p -> !p.isModuleSubPage() && !isArchived(p)).findFirst().orElse(pages.get(0))); }
+        else if (getActivePage().id.equals(pageId)) { openPage(openPageIds.get(Math.min(idx, openPageIds.size() - 1))); }
     }
 
     public List<String> getAllFolders() { return pages.stream().map(p -> p.folderPath.trim()).filter(s -> !s.isEmpty()).distinct().sorted().collect(Collectors.toCollection(ArrayList::new)); }

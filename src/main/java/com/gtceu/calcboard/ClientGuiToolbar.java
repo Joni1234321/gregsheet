@@ -286,7 +286,8 @@ public class ClientGuiToolbar {
         int y = top + 2 - menuScroll;
         for (int i = 0; i < menuItems.size(); i++) {
             MenuItem it = menuItems.get(i);
-            if (it.label() == null) { graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE); } else {
+            if (it.label() == null) { graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE); }
+            else {
                 if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H);
                 if (!it.icon().isEmpty()) drawIcon(graphics, it.icon(), menuX + 5, y + 2, 0.625f);
                 graphics.drawString(font, it.label(), menuX + 6 + (it.icon().isEmpty() ? 0 : ICON_W), y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);

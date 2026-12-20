@@ -773,7 +773,8 @@ public final class CoreModelTypes {
                         if (a != null) preset.addons.add(a);
                     }
                 }
-                if (tag.contains("properties", Tag.TAG_COMPOUND)) { preset.properties.deserializeNBT(tag.getCompound("properties")); } else if (tag.contains("threadingJson")) {
+                if (tag.contains("properties", Tag.TAG_COMPOUND)) { preset.properties.deserializeNBT(tag.getCompound("properties")); }
+                else if (tag.contains("threadingJson")) {
                     CompoundTag legacyProps = new CompoundTag();
                     legacyProps.putString("threadingJson", tag.getString("threadingJson"));
                     preset.properties.deserializeNBT(legacyProps);

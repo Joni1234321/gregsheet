@@ -375,7 +375,8 @@ public final class CoreLayout {
                             forward.computeIfAbsent(top2[0], k -> new HashSet<>()).add(u);
                             state.put(u, 1);
                             stack.push(new int[]{u, 0});
-                        } else if (s == 2) { forward.computeIfAbsent(top2[0], k -> new HashSet<>()).add(u); }
+                        }
+                        else if (s == 2) { forward.computeIfAbsent(top2[0], k -> new HashSet<>()).add(u); }
                     } else {
                         state.put(top2[0], 2);
                         finished.add(top2[0]);

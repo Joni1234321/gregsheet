@@ -262,7 +262,8 @@ public class CoreMods {
         default void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
             CoreCatalogAddon.Category cat = addon.category;
-            if (cat == CoreCatalogAddon.Category.COIL || cat == CoreCatalogAddon.Category.ROTOR || cat == CoreCatalogAddon.Category.REFLECTOR || cat == CoreCatalogAddon.Category.PARALLEL || cat == CoreCatalogAddon.Category.MAINTENANCE || cat == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.isThermalUpgradeKit()) { node.getAddons().removeIf(a -> a.category == cat || (addon.isThermalUpgradeKit() && a.isThermalUpgradeKit()) || a.id.equals(addon.id)); } else if (cat != CoreCatalogAddon.Category.ENERGY_HATCH && cat != CoreCatalogAddon.Category.THERMAL_AUGMENT && !cat.equals(CoreCatalogAddon.Category.MAGNET)) { node.getAddons().removeIf(a -> a.id.equals(addon.id)); }
+            if (cat == CoreCatalogAddon.Category.COIL || cat == CoreCatalogAddon.Category.ROTOR || cat == CoreCatalogAddon.Category.REFLECTOR || cat == CoreCatalogAddon.Category.PARALLEL || cat == CoreCatalogAddon.Category.MAINTENANCE || cat == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.isThermalUpgradeKit()) { node.getAddons().removeIf(a -> a.category == cat || (addon.isThermalUpgradeKit() && a.isThermalUpgradeKit()) || a.id.equals(addon.id)); }
+            else if (cat != CoreCatalogAddon.Category.ENERGY_HATCH && cat != CoreCatalogAddon.Category.THERMAL_AUGMENT && !cat.equals(CoreCatalogAddon.Category.MAGNET)) { node.getAddons().removeIf(a -> a.id.equals(addon.id)); }
             node.getAddons().add(addon);
             node.markOverclockDirty();
         }

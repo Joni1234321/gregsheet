@@ -190,7 +190,8 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         k.text(k.fit(importing.description(), w), x, y + 14, Theme.FAINT);
         drawContents(k, importing, x, y + 28, w, by - y - 34);
         k.button(dlg("btn_paste_from_clipboard"), x, by, 124, 20, this::paste);
-        if (importing.folder != null) { k.button(dlg("btn_import_folder"), x + w - 140, by, 140, 20, Kit.Style.PRIMARY, this::enter); } else {
+        if (importing.folder != null) { k.button(dlg("btn_import_folder"), x + w - 140, by, 140, 20, Kit.Style.PRIMARY, this::enter); }
+        else {
             k.button(dlg("btn_import_overwrite"), x + w - 270, by, 134, 20, this::importOverPage);
             k.button(dlg("btn_import_new_page"), x + w - 130, by, 130, 20, Kit.Style.PRIMARY, this::enter);
         }

@@ -88,7 +88,8 @@ public class CompatGregtechGui implements CompatGui.Handler {
         if (!hatch) return;
         int bx = x + w - 120;
         CoreCatalogAddon equipped = node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.PARALLEL).findFirst().orElse(null);
-        if (equipped == null) { k.button(text("gui.gtcalcboard.config.install_parallel_hatch"), bx, y, 120, h, () -> d.setSelectedCategory(CoreCatalogAddon.Category.PARALLEL)); } else {
+        if (equipped == null) { k.button(text("gui.gtcalcboard.config.install_parallel_hatch"), bx, y, 120, h, () -> d.setSelectedCategory(CoreCatalogAddon.Category.PARALLEL)); }
+        else {
             boolean hov = k.hover(bx, y, 120, h);
             k.button(hov ? text("gui.gtcalcboard.config.remove") : text("gui.gtcalcboard.config.parallel_hatch", equipped.parallelMultiplier), bx, y, 120, h, hov ? Kit.Style.DANGER : Kit.Style.PRIMARY, () -> CoreMods.getAdapterForNode(node).handleUninstallAddon(node, equipped));
         }
@@ -218,7 +219,9 @@ public class CompatGregtechGui implements CompatGui.Handler {
         String power = String.format(Locale.ROOT, "+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name);
         k.textRight(power, resetX - 8, y + 5, Theme.POWER);
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, resetX - 16 - k.font.width(power) - x), x, y + 5, Theme.TEXT);
-        if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, CompatGregtechCombustion.isOxygenBoosted(node), x, y + 20); } else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.liquid_oxygen_boost", "gtceu:liquid_oxygen_boost", CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, CompatGregtechCombustion.isLiquidOxygenBoosted(node), x, y + 20); } else {
+        if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, CompatGregtechCombustion.isOxygenBoosted(node), x, y + 20); }
+        else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.liquid_oxygen_boost", "gtceu:liquid_oxygen_boost", CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, CompatGregtechCombustion.isLiquidOxygenBoosted(node), x, y + 20); }
+        else {
             int bx = x;
             if (CompatGregtechCombustion.isStarTModule(node)) {
                 String oxidizer = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE);

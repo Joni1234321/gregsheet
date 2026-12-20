@@ -383,12 +383,17 @@ public final class CoreCatalog {
                 return;
             }
             for (CoreMods.ViewerBridge bridge : CoreMods.ViewerBridges.getActiveBridges()) { if (bridge.extractRecipeOutputs(obj, outputStacks)) return; }
-            if (obj instanceof Map<?, ?> map) { for (Object val : map.values()) extractItemStacks(val, outputStacks); } else if (obj instanceof Iterable<?> iter) { for (Object item : iter) extractItemStacks(item, outputStacks); } else if (obj instanceof Object[] arr) { for (Object item : arr) extractItemStacks(item, outputStacks); } else {
+            if (obj instanceof Map<?, ?> map) { for (Object val : map.values()) extractItemStacks(val, outputStacks); }
+            else if (obj instanceof Iterable<?> iter) { for (Object item : iter) extractItemStacks(item, outputStacks); }
+            else if (obj instanceof Object[] arr) { for (Object item : arr) extractItemStacks(item, outputStacks); }
+            else {
                 String clName = obj.getClass().getName();
                 if (clName.contains("SizedIngredient")) {
                     extractUnlessSelf(obj, Reflect.call(obj, "getInner"), outputStacks);
                     extractUnlessSelf(obj, Reflect.call(obj, "getItems"), outputStacks);
-                } else if (clName.contains("Content")) { extractUnlessSelf(obj, Reflect.call(obj, "getContent"), outputStacks); } else {
+                }
+                else if (clName.contains("Content")) { extractUnlessSelf(obj, Reflect.call(obj, "getContent"), outputStacks); }
+                else {
                     for (Field f : obj.getClass().getFields()) { if (STACK_FIELDS.contains(f.getName())) extractUnlessSelf(obj, Reflect.get(obj, f.getName()), outputStacks); }
                     for (Method m : obj.getClass().getMethods()) { if (m.getParameterCount() == 0 && STACK_METHODS.contains(m.getName())) extractUnlessSelf(obj, Reflect.call(obj, m.getName()), outputStacks); }
                 }

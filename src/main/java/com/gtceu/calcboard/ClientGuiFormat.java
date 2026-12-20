@@ -49,7 +49,11 @@ public final class ClientGuiFormat {
         if (fluidMode == FluidUnit.ALWAYS_MB) return formatScaled(scaled, " mB", suffix, true);
         if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(scaled / 1000.0, " B", suffix, true);
         double abs = Math.abs(scaled);
-        if (abs >= 1000.0) { return CoreUtil.Numbers.formatCompactNumber(scaled / 1000.0) + " B" + suffix; } else if (abs >= 10.0) { return String.format(Locale.ROOT, "%.0f mB%s", scaled, suffix); } else if (abs >= 1.0) { return formatWithTrimmedZeros(scaled, 1, " mB", suffix); } else if (abs >= 0.01) { return formatWithTrimmedZeros(scaled, 3, " mB", suffix); } else if (abs >= 0.0001) { return formatWithTrimmedZeros(scaled, 4, " mB", suffix); }
+        if (abs >= 1000.0) { return CoreUtil.Numbers.formatCompactNumber(scaled / 1000.0) + " B" + suffix; }
+        else if (abs >= 10.0) { return String.format(Locale.ROOT, "%.0f mB%s", scaled, suffix); }
+        else if (abs >= 1.0) { return formatWithTrimmedZeros(scaled, 1, " mB", suffix); }
+        else if (abs >= 0.01) { return formatWithTrimmedZeros(scaled, 3, " mB", suffix); }
+        else if (abs >= 0.0001) { return formatWithTrimmedZeros(scaled, 4, " mB", suffix); }
         return CoreUtil.Numbers.formatCompactNumber(scaled) + " mB" + suffix;
     }
 

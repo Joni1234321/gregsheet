@@ -152,7 +152,8 @@ public class ClientGuiInput {
             ClientGuiScreen screen = ctx.screen;
             handler.finishBoxSelection(screen, CalcBoard.Safety.isShiftDown());
             boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedBoxIds.isEmpty();
-            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false); } else if ((!screen.selectionModel.selectedNodeIds.isEmpty() || !onlyNodes) && screen.detailsPanel.isPageSettingsMode()) { screen.detailsPanel.close(); }
+            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false); }
+            else if ((!screen.selectionModel.selectedNodeIds.isEmpty() || !onlyNodes) && screen.detailsPanel.isPageSettingsMode()) { screen.detailsPanel.close(); }
         }
     }
 
@@ -273,7 +274,8 @@ public class ClientGuiInput {
                 if (widget.mouseClicked(canvasX, canvasY, button)) return true;
                 if (button == 0) {
                     String id = widget.node.id;
-                    if (CalcBoard.Safety.isShiftDown()) { screen.selectionModel.toggle(id); } else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, false); }
+                    if (CalcBoard.Safety.isShiftDown()) { screen.selectionModel.toggle(id); }
+                    else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, false); }
                     if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && !widget.nameEditor.editor.isEditing) { startNodeDrag(ctx, widget, canvasX, canvasY); }
                     return true;
                 }
@@ -303,7 +305,8 @@ public class ClientGuiInput {
                     CoreModelBox box = graph.findBoxById(id);
                     if (box != null) ctx.dragStartPositions.put(box.id, posOf(box));
                 }
-            } else { captureNodePositions(ctx, widget.node, graph); }
+            }
+            else { captureNodePositions(ctx, widget.node, graph); }
             ctx.stateMachine.transitionTo(new NodeDragging());
         }
 
@@ -335,14 +338,18 @@ public class ClientGuiInput {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true;
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false;
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); } else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
+                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); }
+                else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
                     addWiredJunction(ctx, markerX, markerY, null, 0.0);
                     return true;
                 }
                 ctx.screen.actionHandler.addJunctionAt(markerX, markerY);
-            } else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) { ctx.screen.actionHandler.createBoxAt(markerX, markerY); } else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) { ctx.screen.actionHandler.createNoteAt(markerX, markerY); } else { return false; }
+            }
+            else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) { ctx.screen.actionHandler.createBoxAt(markerX, markerY); }
+            else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) { ctx.screen.actionHandler.createNoteAt(markerX, markerY); }
+            else { return false; }
             marker.clearQuickAddMarker();
             return true;
         }
@@ -387,7 +394,8 @@ public class ClientGuiInput {
             graph.addNode(junction);
             String srcId = marker.quickAddWireSourceNode.id;
             int portIdx = marker.quickAddWirePortIdx;
-            if (marker.quickAddWireIsInput) { graph.addConnection(junction.id, 0, srcId, portIdx); } else { graph.addConnection(srcId, portIdx, junction.id, 0); }
+            if (marker.quickAddWireIsInput) { graph.addConnection(junction.id, 0, srcId, portIdx); }
+            else { graph.addConnection(srcId, portIdx, junction.id, 0); }
             String label = mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node";
             screen.recordCommand(new CoreHistory.AddNodes(List.of(junction), List.of(), label));
             screen.rebuildWidgets();
@@ -422,7 +430,8 @@ public class ClientGuiInput {
                 double snappedX = Math.round((start[0] + (canvasX - ctx.dragStartMouseX)) / (double) gridSize) * (double) gridSize;
                 double snappedY = Math.round((start[1] + (canvasY - ctx.dragStartMouseY)) / (double) gridSize) * (double) gridSize;
                 moveAll(ctx, snappedX - start[0], snappedY - start[1], true);
-            } else { moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, false); }
+            }
+            else { moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, false); }
             ctx.lastDragX = canvasX;
             ctx.lastDragY = canvasY;
             ctx.screen.wireRenderer.markDirty();
@@ -551,10 +560,12 @@ public class ClientGuiInput {
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard nw = nodeWidgets.get(i);
                 if (!nw.isPointInside(canvasX, canvasY)) continue;
-                if (multi && screen.selectionModel.isSelected(nw.node.id)) { ctx.contextMenu.openForSelection(mouseX, mouseY); } else { ctx.contextMenu.openForNode(mouseX, mouseY, nw); }
+                if (multi && screen.selectionModel.isSelected(nw.node.id)) { ctx.contextMenu.openForSelection(mouseX, mouseY); }
+                else { ctx.contextMenu.openForNode(mouseX, mouseY, nw); }
                 return;
             }
-            if (multi && isInsideSelectionBounds(screen, canvasX, canvasY)) { ctx.contextMenu.openForSelection(mouseX, mouseY); } else { ctx.contextMenu.openForCanvas(mouseX, mouseY, canvasX, canvasY); }
+            if (multi && isInsideSelectionBounds(screen, canvasX, canvasY)) { ctx.contextMenu.openForSelection(mouseX, mouseY); }
+            else { ctx.contextMenu.openForCanvas(mouseX, mouseY, canvasX, canvasY); }
         }
 
         private boolean isInsideSelectionBounds(ClientGuiScreen screen, double canvasX, double canvasY) {

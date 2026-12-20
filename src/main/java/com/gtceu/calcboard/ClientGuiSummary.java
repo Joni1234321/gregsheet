@@ -70,7 +70,8 @@ public class ClientGuiSummary {
         for (CoreModelNode node : graph.getNodes()) {
             if (node.isJunction()) continue;
             boolean match;
-            if (hoveredMachineName != null) { match = !node.isModule() && hoveredMachineName.equals(node.getMachineDisplayName()); } else {
+            if (hoveredMachineName != null) { match = !node.isModule() && hoveredMachineName.equals(node.getMachineDisplayName()); }
+            else {
                 boolean in = "inputs".equals(hoveredRowSection) || "inside".equals(hoveredRowSection);
                 boolean out = !"inputs".equals(hoveredRowSection);
                 match = (in && has(node.inputs, hoveredStack)) || (out && has(node.outputs, hoveredStack));
@@ -232,7 +233,8 @@ public class ClientGuiSummary {
             double totSU = lastSummary.totalSU();
             String amount = String.format(Locale.ROOT, "%,.0f", Math.abs(totSU));
             tip.line(text("gui.gtcalcboard.total_stress"));
-            if (totSU >= 0) { tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount)); } else {
+            if (totSU >= 0) { tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount)); }
+            else {
                 tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.stress_deficit", amount));
                 tip.line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.tooltip.overstressed"));
             }
@@ -242,13 +244,18 @@ public class ClientGuiSummary {
             tip.line(Theme.TEXT, text("gui.gtcalcboard.fusion_breakdown_title"));
             lastSummary.fusionTierCounts().forEach((fTier, count) -> tip.value("Fusion Mk" + fTier, Theme.TEXT, "×" + count, " (" + CoreUtil.Numbers.formatCompactNumber(lastSummary.fusionTierStartupEU().getOrDefault(fTier, 0L)) + " EU)"));
             tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"));
-        } else if (hoveredActionStack != null) { tip.line(text(hoveredActionIsRestore ? "gui.gtcalcboard.tooltip.unmark_void" : "gui.gtcalcboard.tooltip.mark_as_void")); } else if (hoveredProblem != null) {
+        }
+        else if (hoveredActionStack != null) { tip.line(text(hoveredActionIsRestore ? "gui.gtcalcboard.tooltip.unmark_void" : "gui.gtcalcboard.tooltip.mark_as_void")); }
+        else if (hoveredProblem != null) {
             Problem p = hoveredProblem;
             tip.line(p.node().getMachineDisplayName());
-            if (p.stack() != null) { tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName())); } else if (p.warnings().isEmpty()) { tip.problems(List.of()); }
+            if (p.stack() != null) { tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName())); }
+            else if (p.warnings().isEmpty()) { tip.problems(List.of()); }
             for (Component w : p.warnings()) tip.line(Theme.PROBLEM, w.getString());
             tip.hint(text("gui.gtcalcboard.summary.click_show"));
-        } else if (hoveredMachineName != null) { tip.line(hoveredMachineName).hint(text("gui.gtcalcboard.summary.click_select")); } else if (hoveredStack != null) {
+        }
+        else if (hoveredMachineName != null) { tip.line(hoveredMachineName).hint(text("gui.gtcalcboard.summary.click_select")); }
+        else if (hoveredStack != null) {
             tip.line(hoveredStack.getDisplayName());
             tip.line(text("gui.gtcalcboard.summary.rate", (hoveredRate > 0 ? "+" : "") + ClientGuiFormat.formatExactRate(hoveredRate, hoveredStack)));
             tip.hint(text("gui.gtcalcboard.summary.click_show"));

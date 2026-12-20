@@ -93,7 +93,8 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         dirty = false;
         included = includedPages();
         List<CoreStoragePages.Page> shown = pages().stream().filter(p -> included.contains(p.id)).toList();
-        if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown); } else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches, hatchTierMode)).toList()); }
+        if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown); }
+        else { parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty()).map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches, hatchTierMode)).toList()); }
     }
 
     // ---------------------------------------------------------------- drawing

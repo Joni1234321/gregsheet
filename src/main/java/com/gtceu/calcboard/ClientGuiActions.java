@@ -27,7 +27,8 @@ public class ClientGuiActions {
             CoreModelTypes.Voltage effectiveTier = resolveEffectiveTier(node, targetTier);
             if (!needsTierChange(node, effectiveTier)) continue;
             CoreHistory.SetNodes.save(before, node);
-            if (node.isMultiblock()) { CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier); } else { Provisioning.provisionSingleblock(node, effectiveTier); }
+            if (node.isMultiblock()) { CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier); }
+            else { Provisioning.provisionSingleblock(node, effectiveTier); }
             if (node.isCompoundNode() && node.parentGraph != null) { node.parentGraph.syncCompoundParameters(node); }
             changed++;
         }
@@ -75,7 +76,8 @@ public class ClientGuiActions {
             removedNodes.addAll(graph.findCompoundSiblingNodes(targetNode.getCompoundGroupId()));
             CoreModelBox cBox = graph.findCompoundBox(targetNode.getCompoundGroupId());
             if (cBox != null) removedBoxes.add(cBox);
-        } else { removedNodes.add(targetNode); }
+        }
+        else { removedNodes.add(targetNode); }
         Set<String> targetNodeIds = new HashSet<>();
         removedNodes.forEach(n -> targetNodeIds.add(n.id));
         List<CoreModelGraph.ConnectionEdge> removedEdges = new ArrayList<>();
@@ -83,7 +85,8 @@ public class ClientGuiActions {
         graph.removeNode(targetNode);
         for (CoreModelNode rn : removedNodes) { if (rn.isModule() && rn.getSubPageId() != null) CoreSolverModules.removeModuleSubPageSafely(rn.getSubPageId()); }
         CoreHistory.Command removeCmd = new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name);
-        if (removedBoxes.isEmpty()) { screen.recordCommand(removeCmd); } else { screen.recordCommand(new CoreHistory.Compound(List.of(removeCmd, new CoreHistory.RemoveBoxes(removedBoxes, "Delete compound frame")), "Delete compound " + targetNode.name)); }
+        if (removedBoxes.isEmpty()) { screen.recordCommand(removeCmd); }
+        else { screen.recordCommand(new CoreHistory.Compound(List.of(removeCmd, new CoreHistory.RemoveBoxes(removedBoxes, "Delete compound frame")), "Delete compound " + targetNode.name)); }
         screen.selectionModel.selectedNodeIds.removeAll(targetNodeIds);
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -513,7 +516,8 @@ public class ClientGuiActions {
             CoreModelTypes.Voltage recipeTier = node.getRecipeTier();
             if (node.isGenerator() && node.isMultiblock() && node.getBaseEUt() > 0) { recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt() / 2.0)); }
             CoreModelTypes.Voltage effectiveTier = atLeast(targetTier, recipeTier);
-            if (node.isMultiblock()) { provisionMultiblock(node, page, effectiveTier); } else {
+            if (node.isMultiblock()) { provisionMultiblock(node, page, effectiveTier); }
+            else {
                 CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
                 if (adapter != null) effectiveTier = adapter.sanitizeTargetTier(node, effectiveTier);
                 provisionSingleblock(node, effectiveTier);
@@ -546,7 +550,8 @@ public class ClientGuiActions {
         public Toolbar(ClientGuiScreen screen) { this.screen = screen; }
 
         public void performAutoConnect() {
-            if (Screen.hasShiftDown()) { performAutoConnectWithFilter(screen, null); } else { screen.dialogManager.openAutoConnectDialog(); }
+            if (Screen.hasShiftDown()) { performAutoConnectWithFilter(screen, null); }
+            else { screen.dialogManager.openAutoConnectDialog(); }
         }
 
         public static void performAutoConnectWithFilter(ClientGuiScreen screen, Set<ResourceLocation> allowedItemIds) {
@@ -566,7 +571,8 @@ public class ClientGuiActions {
             List<CoreModelGraph.ConnectionEdge> addedEdges = autoConnect(screen.getGraph(), subCommands, allowedItemIds, targetNodeIds);
             int edgeCount = addedEdges.size();
             if (!addedEdges.isEmpty()) { subCommands.add(new CoreHistory.AddNodes(Collections.emptyList(), addedEdges, label + edgeCount + " wires")); }
-            if (subCommands.isEmpty()) { problem(noneKey); } else {
+            if (subCommands.isEmpty()) { problem(noneKey); }
+            else {
                 screen.recordCommand(subCommands.size() == 1 ? subCommands.get(0) : new CoreHistory.Compound(subCommands, label + edgeCount + " wires"));
                 notice(doneKey, String.valueOf(edgeCount));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
@@ -704,7 +710,9 @@ public class ClientGuiActions {
 
         /** Alt: exact, Shift: no waste, otherwise the Default Ratio Mode setting. */
         public void performBalance() {
-            if (Screen.hasAltDown()) { performBalance(false, true); } else if (Screen.hasShiftDown()) { performBalance(true, false); } else { performBalance(false, CoreStorage.getInstance().isBalanceFractionalDefault()); }
+            if (Screen.hasAltDown()) { performBalance(false, true); }
+            else if (Screen.hasShiftDown()) { performBalance(true, false); }
+            else { performBalance(false, CoreStorage.getInstance().isBalanceFractionalDefault()); }
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
@@ -734,7 +742,9 @@ public class ClientGuiActions {
                 }
             }
             refreshCounts();
-            if (harmonized) { ClientTutorial.INSTANCE.onIntegerRatioTriggered(); } else if (fractional) { ClientTutorial.INSTANCE.onFractionalRatioTriggered(); } else { ClientTutorial.INSTANCE.onBalanceTriggered(); }
+            if (harmonized) { ClientTutorial.INSTANCE.onIntegerRatioTriggered(); }
+            else if (fractional) { ClientTutorial.INSTANCE.onFractionalRatioTriggered(); }
+            else { ClientTutorial.INSTANCE.onBalanceTriggered(); }
             String baseName = baseNode != null ? baseNode.name : "Graph";
             if (result != null && result.hasDivergence()) {
                 problem("message.gtcalcboard.auto_ratio_divergence_toast", result.divergentNodeIds().size());

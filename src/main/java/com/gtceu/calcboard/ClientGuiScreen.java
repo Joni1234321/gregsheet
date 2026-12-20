@@ -688,7 +688,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             this.returningToPreviousScreen = true;
             this.previousScreen = null;
             this.minecraft.setScreen(prev);
-        } else if (this.minecraft != null) { super.onClose(); }
+        }
+        else if (this.minecraft != null) { super.onClose(); }
     }
 
     @Override public boolean isPauseScreen() { return CoreStorage.getInstance().isPauseGameInSingleplayer(); }

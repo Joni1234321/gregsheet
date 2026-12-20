@@ -88,7 +88,9 @@ public class ClientGuiEditors {
                 keyboard.setClipboard(getSelectedText());
                 if (keyCode == GLFW.GLFW_KEY_X) deleteSelection();
             }
-        } else if (ctrl && keyCode == GLFW.GLFW_KEY_V) { insertText(keyboard.getClipboard()); } else if (keyCode == GLFW.GLFW_KEY_HOME || keyCode == GLFW.GLFW_KEY_END) {
+        }
+        else if (ctrl && keyCode == GLFW.GLFW_KEY_V) { insertText(keyboard.getClipboard()); }
+        else if (keyCode == GLFW.GLFW_KEY_HOME || keyCode == GLFW.GLFW_KEY_END) {
             cursorPos = keyCode == GLFW.GLFW_KEY_HOME ? 0 : len;
             if (!shift) highlightPos = cursorPos;
         } else if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
@@ -98,7 +100,8 @@ public class ClientGuiEditors {
             else cursorPos = left ? Math.max(0, cursorPos - 1) : Math.min(len, cursorPos + 1);
             if (!shift) highlightPos = cursorPos;
         } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
-            if (hasSelection()) { deleteSelection(); } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && cursorPos > 0) {
+            if (hasSelection()) { deleteSelection(); }
+            else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && cursorPos > 0) {
                 int from = ctrl ? previousWordBreak(cursorPos) : cursorPos - 1;
                 text.delete(from, cursorPos);
                 cursorPos = highlightPos = from;

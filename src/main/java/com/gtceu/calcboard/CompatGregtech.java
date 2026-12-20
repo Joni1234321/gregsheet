@@ -89,7 +89,8 @@ public class CompatGregtech implements CoreMods.Adapter {
             if (tailored.parallelMultiplier > 1) { tooltip.add(Badges.line("§b⚡ ", "gui.gtcalcboard.addon.stat.parallel", tailored.parallelMultiplier)); }
             if (tailored.durationMultiplier != 1.0) { tooltip.add(Badges.line("§a⏳ ", "gui.gtcalcboard.addon.stat.speed_mult", String.format(Locale.ROOT, "%.2fx", 1.0 / tailored.durationMultiplier))); }
             if (tailored.eutMultiplier != 1.0) { tooltip.add(Badges.line("§e⚡ ", "gui.gtcalcboard.addon.stat.eut_mult", String.format(Locale.ROOT, "%.2fx", tailored.eutMultiplier))); }
-        } else if (addon.category == CoreCatalogAddon.Category.REFLECTOR) { tooltip.add(Badges.line("§b✦ ", "gui.gtcalcboard.addon.reflector.tier", addon.reflectorTier)); }
+        }
+        else if (addon.category == CoreCatalogAddon.Category.REFLECTOR) { tooltip.add(Badges.line("§b✦ ", "gui.gtcalcboard.addon.reflector.tier", addon.reflectorTier)); }
     }
 
     @Override public List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) {
@@ -333,7 +334,9 @@ public class CompatGregtech implements CoreMods.Adapter {
         private static void appendCombustionInputs(CoreModelNode node, List<CoreModelTypes.Ports.Projected> ports, double durSec) {
             if (!CompatGregtechCombustion.isCombustionEngine(node)) return;
             int parallel = Math.max(1, CompatGregtechPower.computeEffectiveParallel(node));
-            if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { if (CompatGregtechCombustion.isOxygenBoosted(node)) addAux(ports, CompatGregtechCombustion.OXYGEN, 20.0, durSec, parallel, "gtceu:oxygen_boost"); } else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) { if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) addAux(ports, CompatGregtechCombustion.LIQUID_OXYGEN, 80.0, durSec, parallel, "gtceu:liquid_oxygen_boost"); } else if (CompatGregtechCombustion.isStarTCombustionModule(node) || CompatGregtechCombustion.isStarTRocketModule(node)) {
+            if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { if (CompatGregtechCombustion.isOxygenBoosted(node)) addAux(ports, CompatGregtechCombustion.OXYGEN, 20.0, durSec, parallel, "gtceu:oxygen_boost"); }
+            else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) { if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) addAux(ports, CompatGregtechCombustion.LIQUID_OXYGEN, 80.0, durSec, parallel, "gtceu:liquid_oxygen_boost"); }
+            else if (CompatGregtechCombustion.isStarTCombustionModule(node) || CompatGregtechCombustion.isStarTRocketModule(node)) {
                 ModuleType type = ModuleType.fromMachineId(node.getMachineIcon());
                 if (type == null) return;
                 addAux(ports, type.lubricantFluid, type.lubricantMbPerPeriod / 3.6, durSec, parallel, "start_core:lubricant");
@@ -358,7 +361,8 @@ public class CompatGregtech implements CoreMods.Adapter {
             double coolantRate = CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node);
             if (coolantRate > 0.0) {
                 String coolant = CompatGregtechCombustion.getMCFCoolantType(node);
-                if ("distilled_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DISTILLED_WATER, coolantRate, durSec, parallel, "start_core:distilled_water_coolant"); } else if ("deionized_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DEIONIZED_WATER, coolantRate, durSec, parallel, "start_core:deionized_water_coolant"); }
+                if ("distilled_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DISTILLED_WATER, coolantRate, durSec, parallel, "start_core:distilled_water_coolant"); }
+                else if ("deionized_water".equalsIgnoreCase(coolant)) { addAux(ports, CompatGregtechCombustion.DEIONIZED_WATER, coolantRate, durSec, parallel, "start_core:deionized_water_coolant"); }
             }
             Map<ResourceLocation, Double> auxRates = new LinkedHashMap<>();
             for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
@@ -493,7 +497,8 @@ public class CompatGregtech implements CoreMods.Adapter {
         private static List<CoreModelProps.Badge> combustionBoostBadges(CoreModelNode node, CoreModelProps.Store store) {
             if (!CompatGregtechCombustion.isCombustionEngine(node)) return List.of();
             List<CoreModelProps.Badge> badges = new ArrayList<>();
-            if (CompatGregtechCombustion.isOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (3.0x)", "oxygen_boost")); } else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (4.0x)", "liquid_oxygen_boost")); }
+            if (CompatGregtechCombustion.isOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (3.0x)", "oxygen_boost")); }
+            else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (4.0x)", "liquid_oxygen_boost")); }
             if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
                 String oxName = CompatGregtechCombustion.getOxidizerDisplayName(store.get(Properties.COMBUSTION_OXIDIZER_TYPE));
                 badges.add(new CoreModelProps.Badge("💨 " + oxName, 0xFF55FFAA, 0xEE1E3D2D, 0xFF55FFAA, List.of(line("§b💨 ", "gui.gtcalcboard.tooltip.oxidizer_boost"), line("§7", "gui.gtcalcboard.badge.oxidizer_label", "§f" + oxName), line("§a✔ ", "gui.gtcalcboard.badge.oxidizer_boost_active"))));

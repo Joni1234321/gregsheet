@@ -80,7 +80,8 @@ public class SolverSnapshotTest {
         if (tag instanceof CompoundTag c) {
             if (c.contains("nodes", Tag.TAG_LIST) && c.contains("connections", Tag.TAG_LIST)) out.add(c);
             for (String key : new TreeSet<>(c.getAllKeys())) findGraphs(c.get(key), out);
-        } else if (tag instanceof ListTag list) { for (Tag t : list) findGraphs(t, out); }
+        }
+        else if (tag instanceof ListTag list) { for (Tag t : list) findGraphs(t, out); }
     }
 
     /** Everything the math says about one board: flows as loaded, then after each kind of Balance. */
@@ -194,7 +195,8 @@ public class SolverSnapshotTest {
                             CoreModelNode jn = junction(g, r, p.outputs.get(out));
                             g.addConnection(p.id, out, jn.id, 0, 0, 0);
                             g.addConnection(jn.id, 0, c.id, in, limit, priority);
-                        } else { g.addConnection(p.id, out, c.id, in, limit, priority); }
+                        }
+                        else { g.addConnection(p.id, out, c.id, in, limit, priority); }
                     }
                 }
             }

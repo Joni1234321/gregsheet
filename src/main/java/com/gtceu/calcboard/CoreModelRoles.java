@@ -116,7 +116,8 @@ public final class CoreModelRoles {
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
             }
             if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode); }
-            if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, boundIngredient); } else if (owner.getJunctionIngredient() != null) { boundIngredient = owner.getJunctionIngredient().copy(); }
+            if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, boundIngredient); }
+            else if (owner.getJunctionIngredient() != null) { boundIngredient = owner.getJunctionIngredient().copy(); }
         }
 
         public void setSupplyMode(CoreModelTypes.Supply supplyMode) {
@@ -356,7 +357,8 @@ public final class CoreModelRoles {
                 this.targetTier = CoreMods.getAdapterForNode(owner).sanitizeTargetTier(owner, targetTier);
                 sanitizeTargetTierWorkstation();
                 if (owner.isTurbine()) owner.autoCalculateTurbineParallel();
-            } else { this.targetTier = targetTier; }
+            }
+            else { this.targetTier = targetTier; }
             markDirty();
         }
 
@@ -395,12 +397,14 @@ public final class CoreModelRoles {
         }
 
         public void addAddon(CoreCatalogAddon addon) {
-            if (owner != null) { CoreModelNodeLogic.Addons.addAddon(owner, addon); } else { addons.add(addon); }
+            if (owner != null) { CoreModelNodeLogic.Addons.addAddon(owner, addon); }
+            else { addons.add(addon); }
             markDirty();
         }
 
         public void removeSingleAddon(String addonId) {
-            if (owner != null) { CoreModelNodeLogic.Addons.removeSingleAddon(owner, addons, addonId); } else { removeOneAddon(addonId); }
+            if (owner != null) { CoreModelNodeLogic.Addons.removeSingleAddon(owner, addons, addonId); }
+            else { removeOneAddon(addonId); }
             markDirty();
         }
 
@@ -615,7 +619,8 @@ public final class CoreModelRoles {
         @Override public void deserializeRoleNBT(CompoundTag tag) {
             if (tag.contains("subPageId")) subPageId = tag.getString("subPageId");
             if (tag.contains("containedMachineCount")) containedMachineCount = tag.getInt("containedMachineCount");
-            if (tag.contains("scaleMultiplier")) { scaleMultiplier = tag.getDouble("scaleMultiplier"); } else if (tag.contains("machineCount")) { scaleMultiplier = tag.getDouble("machineCount"); }
+            if (tag.contains("scaleMultiplier")) { scaleMultiplier = tag.getDouble("scaleMultiplier"); }
+            else if (tag.contains("machineCount")) { scaleMultiplier = tag.getDouble("machineCount"); }
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt");
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration");
             if (tag.contains("isGenerator")) isGenerator = tag.getBoolean("isGenerator");

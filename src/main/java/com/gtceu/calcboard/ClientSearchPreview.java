@@ -50,7 +50,10 @@ public class ClientSearchPreview {
         int rightSpace = screenW - (dialogX + dialogW + 6);
         int leftSpace = dialogX - 6;
         int cardX;
-        if (rightSpace >= cardW) { cardX = dialogX + dialogW + 6; } else if (leftSpace >= cardW) { cardX = dialogX - cardW - 6; } else if (rightSpace >= leftSpace) { cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6); } else { cardX = Math.max(4, dialogX - cardW - 6); }
+        if (rightSpace >= cardW) { cardX = dialogX + dialogW + 6; }
+        else if (leftSpace >= cardW) { cardX = dialogX - cardW - 6; }
+        else if (rightSpace >= leftSpace) { cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6); }
+        else { cardX = Math.max(4, dialogX - cardW - 6); }
         int cardY = Math.max(4, Math.min(hoveredRowY - 10, screenH - cardH - 4));
         return new int[]{cardX, cardY, cardW, cardH};
     }
@@ -203,7 +206,8 @@ public class ClientSearchPreview {
             if (item != null && item != net.minecraft.world.item.Items.AIR) {
                 var flag = mc.options.advancedItemTooltips ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED : net.minecraft.world.item.TooltipFlag.Default.NORMAL;
                 lines.addAll(new net.minecraft.world.item.ItemStack(item).getTooltipLines(mc.player, flag));
-            } else { lines.add(Component.literal(stack.getDisplayName())); }
+            }
+            else { lines.add(Component.literal(stack.getDisplayName())); }
             if (stack.amount > 0) { lines.add(muted(String.format(Locale.ROOT, "%s %.0f", amountLabel, stack.amount))); }
         }
         if (stack.chance < 0.999) { lines.add(muted(Component.translatable("gui.gtcalcboard.chance", String.format(Locale.ROOT, "%.1f", stack.chance * 100.0)).getString())); }
@@ -276,7 +280,8 @@ public class ClientSearchPreview {
             String catName = cat != null && cat.getName() != null ? cat.getName().getString() : "";
             String name = "Recipe";
             var stacks = recipe.getOutputs().isEmpty() ? null : recipe.getOutputs().get(0).getEmiStacks();
-            if (stacks != null && !stacks.isEmpty()) { name = stacks.get(0).getName().getString(); } else if (recipe.getId() != null) {
+            if (stacks != null && !stacks.isEmpty()) { name = stacks.get(0).getName().getString(); }
+            else if (recipe.getId() != null) {
                 name = recipe.getId().getPath();
                 if (name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
             }

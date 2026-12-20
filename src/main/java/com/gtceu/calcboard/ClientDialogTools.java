@@ -202,7 +202,8 @@ public final class ClientDialogTools {
                 boolean wasEnabled = CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get();
                 CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled);
                 CalcBoard.Config.SPEC.save();
-                if (wasEnabled) { ClientWeb.INSTANCE.stop(); } else {
+                if (wasEnabled) { ClientWeb.INSTANCE.stop(); }
+                else {
                     ClientWeb.INSTANCE.start();
                     ClientWeb.SyncBus.publishCurrentBoard();
                 }
@@ -337,7 +338,9 @@ public final class ClientDialogTools {
         private void drawDuration(Kit k, int x, int y) {
             double seconds = currentResult.durationSeconds();
             int end = k.text(tr("duration") + ": ", x, y, Theme.MUTED);
-            if (seconds <= 0.0) { k.text("0s", end, y, Theme.MUTED); } else if (currentResult.isInfinite()) { k.text(tr("duration_infinite"), end, y, Theme.PROBLEM); } else {
+            if (seconds <= 0.0) { k.text("0s", end, y, Theme.MUTED); }
+            else if (currentResult.isInfinite()) { k.text(tr("duration_infinite"), end, y, Theme.PROBLEM); }
+            else {
                 end = k.text(ClientGuiFormat.formatETA(seconds), end, y, Theme.TEXT);
                 k.text(String.format(Locale.ROOT, "(%.1fs / %,dt)", seconds, currentResult.durationTicks()), end + 6, y, Theme.FAINT);
             }
@@ -363,7 +366,9 @@ public final class ClientDialogTools {
             List<Row> rows = new ArrayList<>();
             if (currentResult.isInfinite()) {
                 // Nothing to list: the bar above says the rate is zero.
-            } else if (col == 0) { currentResult.requiredInputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_INPUT))); } else {
+            }
+            else if (col == 0) { currentResult.requiredInputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_INPUT))); }
+            else {
                 currentResult.producedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_OUTPUT)));
                 currentResult.voidedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_VOIDED)));
             }
@@ -412,7 +417,8 @@ public final class ClientDialogTools {
             if (selectedIngredient == null) return;
             for (int i = 0; i < candidates.size(); i++) {
                 if (candidates.get(i).equals(selectedIngredient) || candidates.get(i).matchesOrAlternative(selectedIngredient)) {
-                    if (i < candidateOffset) { candidateOffset = i; } else if (i >= candidateOffset + VISIBLE_CANDIDATE_COUNT) { candidateOffset = Math.max(0, i - VISIBLE_CANDIDATE_COUNT + 1); }
+                    if (i < candidateOffset) { candidateOffset = i; }
+                    else if (i >= candidateOffset + VISIBLE_CANDIDATE_COUNT) { candidateOffset = Math.max(0, i - VISIBLE_CANDIDATE_COUNT + 1); }
                     return;
                 }
             }

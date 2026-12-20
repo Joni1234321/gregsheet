@@ -95,7 +95,8 @@ public class CoreModelGraph {
     public void addBox(CoreModelBox box) { if (!boxes.contains(box)) boxes.add(box); }
 
     public void removeBox(CoreModelBox box) {
-        if (box.isCompoundBox && !box.compoundGroupId.isEmpty()) { deleteCompoundGroup(box.compoundGroupId); } else { boxes.remove(box); }
+        if (box.isCompoundBox && !box.compoundGroupId.isEmpty()) { deleteCompoundGroup(box.compoundGroupId); }
+        else { boxes.remove(box); }
     }
 
     public CoreModelBox findBoxById(String id) {
@@ -336,7 +337,8 @@ public class CoreModelGraph {
     public void addConnection(String fromNodeId, int outIdx, String toNodeId, int inIdx, double fixedFlowLimit, int priority, double weight) {
         ConnectionEdge wanted = new ConnectionEdge(fromNodeId, outIdx, toNodeId, inIdx, fixedFlowLimit, priority, weight);
         int i = indexOf(fromNodeId, outIdx, toNodeId, inIdx);
-        if (i < 0) { connections.add(wanted); } else {
+        if (i < 0) { connections.add(wanted); }
+        else {
             ConnectionEdge edge = connections.get(i);
             if (Math.abs(edge.fixedFlowLimit() - fixedFlowLimit) <= EPS && edge.priority() == priority && Math.abs(edge.weight() - wanted.weight()) <= EPS) return;
             connections.set(i, wanted);

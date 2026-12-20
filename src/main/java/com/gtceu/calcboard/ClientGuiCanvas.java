@@ -222,7 +222,8 @@ public final class ClientGuiCanvas {
             k.panel(mx, my, menuW, menuH);
             int curY = my + 3;
             for (Item it : items) {
-                if (it.labelKey() == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE); } else {
+                if (it.labelKey() == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE); }
+                else {
                     boolean hovered = k.hit(mx + 2, curY, menuW - 4, 17, () -> {
                         close();
                         it.action().run();
@@ -305,7 +306,9 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
             CoreSolverBalance.Mode mode;
-            if (Screen.hasAltDown()) { mode = CoreSolverBalance.Mode.FRACTIONAL; } else if (Screen.hasShiftDown()) { mode = CoreSolverBalance.Mode.HARMONIZED; } else { mode = CoreStorage.getInstance().isBalanceFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL; }
+            if (Screen.hasAltDown()) { mode = CoreSolverBalance.Mode.FRACTIONAL; }
+            else if (Screen.hasShiftDown()) { mode = CoreSolverBalance.Mode.HARMONIZED; }
+            else { mode = CoreStorage.getInstance().isBalanceFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL; }
             Map<String, Double> oldCounts = machineCounts(graph.getNodes());
             int changed = CoreSolverBalance.Group.balanceGroup(graph, box, mode);
             if (changed <= 0) {
@@ -392,14 +395,16 @@ public final class ClientGuiCanvas {
             }
             lastBoxHeaderClickTime = now;
             lastClickedBox = box;
-            if (Screen.hasShiftDown() || Screen.hasControlDown()) { screen.selectionModel.toggleBox(box.id); } else if (!screen.selectionModel.isBoxSelected(box.id)) { screen.selectionModel.selectBox(box.id, false); }
+            if (Screen.hasShiftDown() || Screen.hasControlDown()) { screen.selectionModel.toggleBox(box.id); }
+            else if (!screen.selectionModel.isBoxSelected(box.id)) { screen.selectionModel.selectBox(box.id, false); }
             draggingBox = box;
             dragStartPositions.clear();
             dragStartMouseCanvasX = canvasMouseX;
             dragStartMouseCanvasY = canvasMouseY;
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return true;
-            if (screen.selectionModel.selectedBoxIds.contains(box.id)) { captureSelectionPositions(graph, screen, dragStartPositions); } else { captureBoxPositions(box, graph, dragStartPositions); }
+            if (screen.selectionModel.selectedBoxIds.contains(box.id)) { captureSelectionPositions(graph, screen, dragStartPositions); }
+            else { captureBoxPositions(box, graph, dragStartPositions); }
             return true;
         }
 
@@ -533,7 +538,8 @@ public final class ClientGuiCanvas {
             double dx = snap(primaryStart[0] + totalDx, gridSize) - primaryStart[0];
             double dy = snap(primaryStart[1] + totalDy, gridSize) - primaryStart[1];
             starts.forEach((id, start) -> moveTo(graph, id, start[0] + dx, start[1] + dy, false));
-        } else { for (String id : starts.keySet()) moveTo(graph, id, stepDx, stepDy, true); }
+        }
+        else { for (String id : starts.keySet()) moveTo(graph, id, stepDx, stepDy, true); }
     }
 
     /** Moves the box, machine or note with this id: to (x, y), or by (x, y) when {@code relative}. */
@@ -576,12 +582,14 @@ public final class ClientGuiCanvas {
             } else if (note != null) {
                 delta = new double[]{note.posX - orig[0], note.posY - orig[1]};
                 target = noteDeltas;
-            } else { continue; }
+            }
+            else { continue; }
             if (Math.abs(delta[0]) > 0.001 || Math.abs(delta[1]) > 0.001) { target.put(id, delta); }
         }
         if (!nodeDeltas.isEmpty() || !noteDeltas.isEmpty() || !boxDeltas.isEmpty()) {
             screen.recordCommand(new CoreHistory.MoveComponents(nodeDeltas, noteDeltas, boxDeltas));
-            if (!nodeDeltas.isEmpty()) { screen.markSummaryDirty(); } else { screen.wireRenderer.markDirty(); }
+            if (!nodeDeltas.isEmpty()) { screen.markSummaryDirty(); }
+            else { screen.wireRenderer.markDirty(); }
         }
         starts.clear();
     }
@@ -644,7 +652,8 @@ public final class ClientGuiCanvas {
             }
             lastNoteHeaderClickTime = now;
             lastClickedNote = note;
-            if (Screen.hasShiftDown()) { screen.selectionModel.toggleNote(note.id); } else if (!screen.selectionModel.isNoteSelected(note.id)) { screen.selectionModel.selectNote(note.id, false); }
+            if (Screen.hasShiftDown()) { screen.selectionModel.toggleNote(note.id); }
+            else if (!screen.selectionModel.isNoteSelected(note.id)) { screen.selectionModel.selectNote(note.id, false); }
             if (note.isPointInHeader(canvasMouseX, canvasMouseY)) {
                 draggingNote = note;
                 dragStartPositions.clear();
@@ -775,7 +784,8 @@ public final class ClientGuiCanvas {
             double dy = Math.max(0, Math.max(quickAddMarkerCanvasY - 14 - canvasMouseY, canvasMouseY - (quickAddMarkerCanvasY + 14)));
             double dist = Math.hypot(dx, dy);
             long now = System.currentTimeMillis();
-            if (dist <= 15.0) { lastMarkerHoverTime = now; } else if (dist > 60.0 || (dist > 35.0 && now - lastMarkerHoverTime > 350)) { clearQuickAddMarker(); }
+            if (dist <= 15.0) { lastMarkerHoverTime = now; }
+            else if (dist > 60.0 || (dist > 35.0 && now - lastMarkerHoverTime > 350)) { clearQuickAddMarker(); }
         }
 
         public boolean hasQuickAddWireContext() { return quickAddWireSourceNode != null; }
@@ -841,7 +851,8 @@ public final class ClientGuiCanvas {
                 if (interW <= 0 || interH <= 0) continue;
                 double nodeArea = nw * nh;
                 double ratio = nodeArea > 0 ? (interW * interH / nodeArea) : 1.0;
-                if (ratio >= 0.35 || n.isJunction()) { screen.selectNode(n.id, true); } else {
+                if (ratio >= 0.35 || n.isJunction()) { screen.selectNode(n.id, true); }
+                else {
                     boolean inputMatched = selectPorts(screen, n, w, true, n.getVisibleInputIndices(), minX, minY, maxX, maxY);
                     boolean outputMatched = selectPorts(screen, n, w, false, n.getVisibleOutputIndices(), minX, minY, maxX, maxY);
                     if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, true);

@@ -162,7 +162,8 @@ public final class ClientTutorialUi {
             if (targetPageIndex < 0) {
                 pages.addPage("Page " + (pages.getPages().size() + 1));
                 screen.rebuildWidgets();
-            } else if (targetPageIndex < pages.getOpenPages().size()) { screen.openPage(pages.getOpenPages().get(targetPageIndex).id); }
+            }
+            else if (targetPageIndex < pages.getOpenPages().size()) { screen.openPage(pages.getOpenPages().get(targetPageIndex).id); }
             close();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_OUT, 1.0F));
         }
@@ -279,7 +280,8 @@ public final class ClientTutorialUi {
             // "###" starts a heading, ">" a green tip box, a blank line adds a gap
             for (String rawLine : active.lang("", "_desc").split("\n")) {
                 String line = rawLine.trim();
-                if (line.isEmpty()) { renderY += 6; } else if (line.startsWith("###")) {
+                if (line.isEmpty()) { renderY += 6; }
+                else if (line.startsWith("###")) {
                     k.text(line.substring(3).trim(), contentX, renderY + 4, Theme.INPUT);
                     renderY += 16;
                 } else if (line.startsWith(">")) {

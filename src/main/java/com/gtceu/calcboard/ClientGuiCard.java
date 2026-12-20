@@ -96,7 +96,8 @@ public class ClientGuiCard {
     public void hidePortAndDisconnectWires(boolean isInput, int portIndex) {
         if (parent != null && parent.getGraph() != null) { disconnectPortWires(parent.getGraph(), isInput, portIndex); }
         if (!node.isJunction()) {
-            if (isInput) { node.hideInputPort(portIndex); } else { node.hideOutputPort(portIndex); }
+            if (isInput) { node.hideInputPort(portIndex); }
+            else { node.hideOutputPort(portIndex); }
         }
         invalidateCache();
         playClickSound(0.9F);
@@ -163,10 +164,12 @@ public class ClientGuiCard {
             return false;
         }
         commitCountEdit();
-        if (node.isModule() && !node.getSubPageId().isEmpty() && parent != null) { parent.openModuleSubPage(node); } else if (node.isJunction()) {
+        if (node.isModule() && !node.getSubPageId().isEmpty() && parent != null) { parent.openModuleSubPage(node); }
+        else if (node.isJunction()) {
             targetBatchEditor.startEditing();
             playClickSound(1.1F);
-        } else { nameEditor.startEditing(); }
+        }
+        else { nameEditor.startEditing(); }
         return true;
     }
 
@@ -177,7 +180,11 @@ public class ClientGuiCard {
         if (nameEditor.editor.isEditing) {
             int textX = x + (node.getMachineIcon() != null ? 22 : 6) + 2;
             nameEditor.onDrag(font, canvasMouseX, textX);
-        } else if (countEditor.editor.isEditing) { countEditor.onDrag(font, canvasMouseX, x + 54); } else if (parallelEditor.editor.isEditing) { parallelEditor.onDrag(font, canvasMouseX, x + 6); } else if (targetBatchEditor.editor.isEditing) { targetBatchEditor.onDrag(font, canvasMouseX, x - 10); } else { return false; }
+        }
+        else if (countEditor.editor.isEditing) { countEditor.onDrag(font, canvasMouseX, x + 54); }
+        else if (parallelEditor.editor.isEditing) { parallelEditor.onDrag(font, canvasMouseX, x + 6); }
+        else if (targetBatchEditor.editor.isEditing) { targetBatchEditor.onDrag(font, canvasMouseX, x - 10); }
+        else { return false; }
         return true;
     }
 
@@ -239,12 +246,14 @@ public class ClientGuiCard {
         private static boolean handlePortRightClick(ClientGuiCard widget, double mouseX, double mouseY) {
             int inPort = widget.getHoveredInputPortIndex(mouseX, mouseY);
             if (inPort >= 0) {
-                if (Screen.hasShiftDown()) { scaleLoopOnShiftClick(widget, inPort); } else { widget.handlePortRightClick(true, inPort); }
+                if (Screen.hasShiftDown()) { scaleLoopOnShiftClick(widget, inPort); }
+                else { widget.handlePortRightClick(true, inPort); }
                 return true;
             }
             int outPort = widget.getHoveredOutputPortIndex(mouseX, mouseY);
             if (outPort >= 0) {
-                if (isVoidToggleModifier()) { widget.toggleOutputPortVoid(outPort); } else { widget.handlePortRightClick(false, outPort); }
+                if (isVoidToggleModifier()) { widget.toggleOutputPortVoid(outPort); }
+                else { widget.handlePortRightClick(false, outPort); }
                 return true;
             }
             return false;
@@ -297,7 +306,8 @@ public class ClientGuiCard {
                 ClientTutorial.INSTANCE.onAnchorConfigured();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-            } else { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_cleared")); }
+            }
+            else { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_cleared")); }
             return true;
         }
 
@@ -325,7 +335,8 @@ public class ClientGuiCard {
                 }
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
-                if (!widget.countEditor.editor.isEditing) { widget.countEditor.startEditing(); } else { widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, CalcBoard.Safety.isShiftDown()); }
+                if (!widget.countEditor.editor.isEditing) { widget.countEditor.startEditing(); }
+                else { widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, CalcBoard.Safety.isShiftDown()); }
                 return true;
             }
             if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, 1, CalcBoard.Safety.isShiftDown()); }
@@ -454,7 +465,8 @@ public class ClientGuiCard {
                 if (node.isMultiblock()) {
                     CoreModelTypes.Voltage baseTier = CompatGregtechTurbines.getTurbineBaseTier(node);
                     if (baseTier != null) { minIdx = Math.max(minIdx, baseTier.ordinal()); }
-                } else { maxIdx = CoreModelTypes.Voltage.HV.ordinal(); }
+                }
+                else { maxIdx = CoreModelTypes.Voltage.HV.ordinal(); }
             }
             if (!node.isMultiblock() && node.supportsSteamMode()) {
                 Boolean steamHandled = changeSteamModeTier(widget, node, parent, direction, minIdx, isVanillaCooking);
@@ -489,7 +501,8 @@ public class ClientGuiCard {
             CoreModelTypes.Voltage lowestElectric = isVanillaCooking ? CoreModelTypes.Voltage.LV : CoreModelTypes.Voltage.getByIndex(minIdx);
             node.setTargetTier(lowestElectric);
             ResourceLocation sbWs = node.getWorkstationForTier(lowestElectric);
-            if (sbWs != null) { node.setMachineIcon(sbWs); } else if (isVanillaCooking) { node.setMachineIcon(ResourceLocation.tryParse("gtceu:lv_electric_furnace")); }
+            if (sbWs != null) { node.setMachineIcon(sbWs); }
+            else if (isVanillaCooking) { node.setMachineIcon(ResourceLocation.tryParse("gtceu:lv_electric_furnace")); }
         }
 
         private static void setSteam(CoreModelNode node, CoreModelTypes.SteamMode mode) {
@@ -514,17 +527,21 @@ public class ClientGuiCard {
         private static Boolean changeSteamModeTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction, int minIdx, boolean isVanillaCooking) {
             CoreModelTypes.SteamMode curSteam = node.getSteamMode();
             if (curSteam == CoreModelTypes.SteamMode.LOW_PRESSURE) {
-                if (direction > 0) { setSteam(node, CoreModelTypes.SteamMode.HIGH_PRESSURE); } else if (direction < 0 && isVanillaCooking) {
+                if (direction > 0) { setSteam(node, CoreModelTypes.SteamMode.HIGH_PRESSURE); }
+                else if (direction < 0 && isVanillaCooking) {
                     node.setSteamMode(CoreModelTypes.SteamMode.NONE);
                     node.setMachineIcon(ResourceLocation.tryParse("minecraft:furnace"));
-                } else { return false; }
+                }
+                else { return false; }
                 return applied(widget, node, parent);
             }
             if (curSteam == CoreModelTypes.SteamMode.HIGH_PRESSURE) {
                 if (direction > 0) {
                     node.setSteamMode(CoreModelTypes.SteamMode.NONE);
                     setLowestElectric(node, minIdx, isVanillaCooking);
-                } else if (direction < 0) { setSteam(node, CoreModelTypes.SteamMode.LOW_PRESSURE); } else { return false; }
+                }
+                else if (direction < 0) { setSteam(node, CoreModelTypes.SteamMode.LOW_PRESSURE); }
+                else { return false; }
                 return applied(widget, node, parent);
             }
             if (node.getEnergyType() == CoreModelTypes.Energy.NONE) {

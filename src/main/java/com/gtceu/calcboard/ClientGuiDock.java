@@ -81,7 +81,8 @@ public class ClientGuiDock {
         if (tab == t) {
             foldedForDetails = false;
             setFolded(true);
-        } else { show(t); }
+        }
+        else { show(t); }
     }
 
     private void enter(Tab t) { if (t == Tab.PAGES) ClientTutorial.INSTANCE.onPagesTabOpened(); }
@@ -174,7 +175,10 @@ public class ClientGuiDock {
     public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, font, mouseX, mouseY)) return true;
         if (!isMouseOver(mouseX, mouseY)) return false;
-        if (folded) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY); } else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.fold_hint"), mouseX, mouseY); } else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY); } else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, font, mouseX, mouseY); }
+        if (folded) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY); }
+        else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.fold_hint"), mouseX, mouseY); }
+        else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY); }
+        else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, font, mouseX, mouseY); }
         return true;
     }
 

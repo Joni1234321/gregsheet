@@ -66,7 +66,8 @@ public final class CompatAe2 {
                 double netNeeded = netNeeded(entry.getValue(), outId, byproductPool);
                 if (netNeeded <= 0.0) continue;
                 Optional<CoreStoragePages.Page> secondary = registry.getBoundPage(pid);
-                if (secondary.isPresent()) { addDemand(demandMap, secondary.get().id, secondary.get(), pid, netNeeded, Patterns.findPageBatchOutputAmount(secondary.get(), outId)); } else {
+                if (secondary.isPresent()) { addDemand(demandMap, secondary.get().id, secondary.get(), pid, netNeeded, Patterns.findPageBatchOutputAmount(secondary.get(), outId)); }
+                else {
                     // An unlinked pattern: big counts are assumed to run in batches of 1000.
                     long count = (long) Math.ceil(netNeeded);
                     PagePlanDemand demand = demandMap.computeIfAbsent("fallback:" + pid.key(), k -> new PagePlanDemand(null, pid));

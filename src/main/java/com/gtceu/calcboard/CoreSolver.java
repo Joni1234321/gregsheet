@@ -417,7 +417,8 @@ public final class CoreSolver {
                 } else if (total >= sum - EPS) {
                     for (ConnectionEdge e : normal) alloc.put(e, caps.get(e));
                     share(voids, Math.max(0.0, total - sum));
-                } else { fill(normal, caps, total); }
+                }
+                else { fill(normal, caps, total); }
             }
 
             private void byPriority(List<ConnectionEdge> normal, List<ConnectionEdge> voids, double total) {
@@ -449,7 +450,8 @@ public final class CoreSolver {
                         for (ConnectionEdge e : tier) alloc.put(e, caps.get(e));
                         rest = Math.max(0.0, rest - need);
                     } else {
-                        if (mode == CoreModelTypes.SplitMode.PROPORTIONAL) { for (ConnectionEdge e : tier) alloc.put(e, rest * caps.get(e) / need); } else { fill(tier, caps, rest); }
+                        if (mode == CoreModelTypes.SplitMode.PROPORTIONAL) { for (ConnectionEdge e : tier) alloc.put(e, rest * caps.get(e) / need); }
+                        else { fill(tier, caps, rest); }
                         rest = 0.0;
                     }
                 }
@@ -584,7 +586,8 @@ public final class CoreSolver {
             if (!index.containsKey(v)) {
                 connect(v, next, index, low, stack, onStack, parts);
                 low.put(u, Math.min(low.get(u), low.get(v)));
-            } else if (onStack.contains(v)) { low.put(u, Math.min(low.get(u), index.get(v))); }
+            }
+            else if (onStack.contains(v)) { low.put(u, Math.min(low.get(u), index.get(v))); }
         }
         if (!low.get(u).equals(index.get(u))) return;
         Set<String> part = new HashSet<>();

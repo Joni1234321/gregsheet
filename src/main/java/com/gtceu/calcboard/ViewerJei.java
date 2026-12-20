@@ -314,7 +314,9 @@ public class ViewerJei implements IModPlugin {
 
             /** Takes item and fluid stacks, vanilla ingredients and JEI typed ingredients; skips anything empty. */
             private void add(Object ing) {
-                if (ing instanceof ItemStack is) { if (!is.isEmpty()) itemStacks.add(is); } else if (ing instanceof FluidStack fs) { if (!fs.isEmpty()) fluidStacks.add(fs); } else if (ing instanceof Ingredient in) {
+                if (ing instanceof ItemStack is) { if (!is.isEmpty()) itemStacks.add(is); }
+                else if (ing instanceof FluidStack fs) { if (!fs.isEmpty()) fluidStacks.add(fs); }
+                else if (ing instanceof Ingredient in) {
                     if (!in.isEmpty() && in.getItems() != null) { for (ItemStack is : in.getItems()) add(is); }
                 } else if (ing instanceof ITypedIngredient<?> typed) {
                     Object inner = typed.getIngredient();
@@ -403,7 +405,8 @@ public class ViewerJei implements IModPlugin {
                             if (altId != null && !stack.alternatives.contains(altId)) stack.alternatives.add(altId);
                         }
                     }
-                } else if (!slot.itemStacks.isEmpty()) { stack = ViewerJei.Converter.itemStack(slot.itemStacks, slot.itemStacks.get(0).getCount()); }
+                }
+                else if (!slot.itemStacks.isEmpty()) { stack = ViewerJei.Converter.itemStack(slot.itemStacks, slot.itemStacks.get(0).getCount()); }
                 if (stack != null) list.add(stack);
             }
             return list;
@@ -497,7 +500,9 @@ public class ViewerJei implements IModPlugin {
             }
             if (inputs.isEmpty() || outputs.isEmpty()) extractVanillaRecipeContents(recipe, inputs, outputs);
             String ns = catId != null ? catId.getNamespace() : null;
-            if (!isGT && CoreUtil.ModCompat.isThermalLoaded() && "thermal".equals(ns)) { CompatThermal.Recipes.adaptRecipeDetails(null, recipe, details); } else if (!isGT && CoreUtil.ModCompat.isCreateLoaded() && ns != null && !"create_new_age".equals(ns) && CoreUtil.ModCompat.isCreateFamilyNamespace(ns)) { CompatCreate.Recipes.adaptRecipeDetails(null, recipe, details); } else if (!isGT && CoreUtil.ModCompat.isCreateNewAgeLoaded() && CompatNewAge.Recipes.MOD_ID.equals(ns)) { CompatNewAge.Recipes.adaptRecipeDetails(null, recipe, details); }
+            if (!isGT && CoreUtil.ModCompat.isThermalLoaded() && "thermal".equals(ns)) { CompatThermal.Recipes.adaptRecipeDetails(null, recipe, details); }
+            else if (!isGT && CoreUtil.ModCompat.isCreateLoaded() && ns != null && !"create_new_age".equals(ns) && CoreUtil.ModCompat.isCreateFamilyNamespace(ns)) { CompatCreate.Recipes.adaptRecipeDetails(null, recipe, details); }
+            else if (!isGT && CoreUtil.ModCompat.isCreateNewAgeLoaded() && CompatNewAge.Recipes.MOD_ID.equals(ns)) { CompatNewAge.Recipes.adaptRecipeDetails(null, recipe, details); }
             if ("systeams".equals(ns)) {
                 var adapter = CoreMods.getAdapterForModId("systeams");
                 if (adapter != null) adapter.adaptRecipeDetails(null, recipe, details);

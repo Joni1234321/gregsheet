@@ -547,7 +547,8 @@ public class ClientSearch {
             ParsedQuery parsedQuery = parseQuery(query);
             this.currentParsedQuery = parsedQuery;
             List<CoreModelRecipe.Searchable> sourceList;
-            if (ClientTutorial.INSTANCE.active) { sourceList = getTutorialDummyRecipes(); } else {
+            if (ClientTutorial.INSTANCE.active) { sourceList = getTutorialDummyRecipes(); }
+            else {
                 sourceList = Cache.getGlobalRecipes();
                 if (sourceList.isEmpty()) {
                     Cache.ensureGlobalRecipesCachedAsync(null);
@@ -575,7 +576,8 @@ public class ClientSearch {
                         String cat = sr.categoryId();
                         // Vanilla crafting and furnace recipes come after a machine that does the same job
                         if (!VANILLA_CATEGORIES.contains(cat)) totalScore += 100;
-                        if (hasQuery) { totalScore += calculateRelevanceScore(sr, parsedQuery); } else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) { totalScore += 50; }
+                        if (hasQuery) { totalScore += calculateRelevanceScore(sr, parsedQuery); }
+                        else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) { totalScore += 50; }
                         boolean isFav = sr.recipeId() != null && favoriteIds.contains(sr.recipeId());
                         return new ScoredRecipe(sr, totalScore, contextualScore, false, isFav);
                     })

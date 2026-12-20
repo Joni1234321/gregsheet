@@ -34,7 +34,8 @@ public final class CompatGregtechMachines {
                 valid = false;
             }
             if (!validateRequiredTemperature(node, warnings)) valid = false;
-            if (CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) { if (!validateRequiredEnergyOrDynamoHatch(node, warnings)) valid = false; } else if (!node.isMultiblock() && !node.isGenerator() && !node.isModule() && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && !isSteamMode(node)) {
+            if (CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) { if (!validateRequiredEnergyOrDynamoHatch(node, warnings)) valid = false; }
+            else if (!node.isMultiblock() && !node.isGenerator() && !node.isModule() && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && !isSteamMode(node)) {
                 Voltage curTier = node.getTargetTier();
                 Voltage reqTier = node.getRecipeTier();
                 if (curTier != null && curTier.ordinal() < reqTier.ordinal()) {
@@ -357,7 +358,8 @@ public final class CompatGregtechMachines {
             applyMachinePresets(node, oldIcon, newIcon);
             boolean wasCombustion = CompatGregtechCombustion.isCombustionMachine(oldIcon);
             boolean isCombustion = CompatGregtechCombustion.isCombustionFamily(node);
-            if (wasCombustion && !isCombustion) { CompatGregtechCombustion.removeCombustionAuxiliaryInputs(node); } else if (isCombustion) { CompatGregtechCombustion.syncCombustionInputs(node); }
+            if (wasCombustion && !isCombustion) { CompatGregtechCombustion.removeCombustionAuxiliaryInputs(node); }
+            else if (isCombustion) { CompatGregtechCombustion.syncCombustionInputs(node); }
         }
 
         private static void removeAddons(CoreModelNode node, Predicate<CoreCatalogAddon> filter) { node.getAddons().removeIf(filter); }
@@ -380,7 +382,8 @@ public final class CompatGregtechMachines {
                 node.setRotorName(null);
             }
             if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) { removeAddons(node, a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isLaser); }
-            if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) { CompatStarTech.Threading.setThreadingConfig(node, null); } else {
+            if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) { CompatStarTech.Threading.setThreadingConfig(node, null); }
+            else {
                 CompatStarTech.ThreadingConfig cfg = node.properties.get(CompatStarTech.Properties.THREADING_CONFIG);
                 if (cfg != null) cfg.setMaxHelixCapacity(CoreCatalogMultiblocks.getMaxHelixCount(newIcon));
             }
@@ -412,10 +415,12 @@ public final class CompatGregtechMachines {
         private static void applyMachinePresets(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
             boolean isGen = CompatGregtechCombustion.isCombustionMachine(newIcon) || CompatGregtechTurbines.isTurbineMachine(newIcon) || isNodeRecipeGenerator(node);
             boolean wasGen = CompatGregtechCombustion.isCombustionMachine(oldIcon) || CompatGregtechTurbines.isTurbineMachine(oldIcon);
-            if (isGen) { node.setGenerator(true); } else if (wasGen) { node.setGenerator(false); }
+            if (isGen) { node.setGenerator(true); }
+            else if (wasGen) { node.setGenerator(false); }
             boolean isPoc = CoreCatalogMultiblocks.isPerfectOverclockMachine(newIcon);
             boolean wasPoc = CoreCatalogMultiblocks.isPerfectOverclockMachine(oldIcon);
-            if (isPoc && !wasPoc) { node.setOverclockMode(CoreModelTypes.Overclock.PERFECT); } else if (wasPoc && !isPoc && node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT) { node.setOverclockMode(CoreModelTypes.Overclock.STANDARD); }
+            if (isPoc && !wasPoc) { node.setOverclockMode(CoreModelTypes.Overclock.PERFECT); }
+            else if (wasPoc && !isPoc && node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT) { node.setOverclockMode(CoreModelTypes.Overclock.STANDARD); }
             if (CoreCatalogMultiblocks.isTurbineMachine(newIcon)) {
                 node.setGenerator(true);
                 Voltage baseTier = CoreCatalogMultiblocks.getTurbineBaseTier(newIcon);
@@ -451,8 +456,10 @@ public final class CompatGregtechMachines {
         private static void configureTurbineParallel(CoreModelNode node, ResourceLocation oldIcon, int defPar) {
             if (node.properties.has(CompatGregtech.Properties.DYNAMO_AMPERAGE)) { CompatGregtechTurbines.setDynamoAmperage(node, CompatGregtechTurbines.getDynamoAmperage(node)); }
             if (CoreCatalogMultiblocks.isTurbineMachine(oldIcon)) {
-                if (CompatGregtechTurbines.hasRotorAddon(node)) { CompatGregtechTurbines.autoCalculateTurbineParallel(node); } else { node.setParallel(Math.max(1, defPar)); }
-            } else if (defPar > 1) { node.setParallel(defPar); }
+                if (CompatGregtechTurbines.hasRotorAddon(node)) { CompatGregtechTurbines.autoCalculateTurbineParallel(node); }
+                else { node.setParallel(Math.max(1, defPar)); }
+            }
+            else if (defPar > 1) { node.setParallel(defPar); }
         }
 
         public static void ensureDefaultMachineTraits(CoreModelNode node, ResourceLocation icon) {

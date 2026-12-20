@@ -58,7 +58,8 @@ public final class CoreStorageNodes {
         CoreModelNode node = createNode(id, name, baseDuration, baseEUt, recipeTier, tag);
         if (node == null) return null;
         if (tag.contains("hasCustomName")) node.hasCustomName = tag.getBoolean("hasCustomName");
-        if (tag.contains("properties", Tag.TAG_COMPOUND)) { node.properties.deserializeNBT(tag.getCompound("properties")); } else if (tag.contains("threadingJson")) {
+        if (tag.contains("properties", Tag.TAG_COMPOUND)) { node.properties.deserializeNBT(tag.getCompound("properties")); }
+        else if (tag.contains("threadingJson")) {
             CompoundTag legacyProps = new CompoundTag();
             legacyProps.putString("threadingJson", tag.getString("threadingJson"));
             node.properties.deserializeNBT(legacyProps);
@@ -77,9 +78,12 @@ public final class CoreStorageNodes {
         }
         if (node.isJunction()) {
             CoreModelRecipe.Stack bound = node.asJunction() != null ? node.asJunction().boundIngredient : null;
-            if (bound != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(node, bound); } else if (!node.inputs.isEmpty()) { node.bindJunctionIngredient(node.inputs.get(0)); } else if (!node.outputs.isEmpty()) { node.bindJunctionIngredient(node.outputs.get(0)); }
+            if (bound != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(node, bound); }
+            else if (!node.inputs.isEmpty()) { node.bindJunctionIngredient(node.inputs.get(0)); }
+            else if (!node.outputs.isEmpty()) { node.bindJunctionIngredient(node.outputs.get(0)); }
         } else {
-            if (tag.contains("baseSpec", Tag.TAG_COMPOUND)) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))); } else { reconstructLegacyBaseSpec(node); }
+            if (tag.contains("baseSpec", Tag.TAG_COMPOUND)) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))); }
+            else { reconstructLegacyBaseSpec(node); }
             node.syncProjectedPorts();
         }
         for (int idx : tag.getIntArray("hiddenInputs")) node.hideInputPort(idx);
@@ -98,7 +102,9 @@ public final class CoreStorageNodes {
         CompoundTag roleData = type != null && tag.contains("roleData", Tag.TAG_COMPOUND) ? tag.getCompound("roleData") : null;
         if (type == null) {
             // Saves from before roles mark the node kind with flags.
-            if (tag.getBoolean("isReroute")) { type = CoreModelRoles.Type.JUNCTION; } else if (tag.getBoolean("isModule")) { type = CoreModelRoles.Type.MODULE; } else {
+            if (tag.getBoolean("isReroute")) { type = CoreModelRoles.Type.JUNCTION; }
+            else if (tag.getBoolean("isModule")) { type = CoreModelRoles.Type.MODULE; }
+            else {
                 CoreModelNode node = new CoreModelNode(id, name, baseDuration, baseEUt, recipeTier);
                 if (node.isMachine()) node.asMachine().deserializeRoleNBT(tag);
                 return node;

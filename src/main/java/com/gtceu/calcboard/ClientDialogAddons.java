@@ -115,7 +115,8 @@ public final class ClientDialogAddons {
             // A reset card counts as installed while no add-on of its kind is
             CoreCatalogAddon.Category kind = "gtceu:rotor_standard".equals(addon.id) ? CoreCatalogAddon.Category.ROTOR : CoreCatalogAddon.Category.REFLECTOR;
             installed = node.getAddons().stream().noneMatch(a -> a.category == kind);
-        } else { installed = count > 0; }
+        }
+        else { installed = count > 0; }
         boolean thermalFull = addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit() && node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
         String badge = ClientDialogMachine.addonBadge(node, addon);
         String name = list ? ellipsize(font, addon.getName(), cardW - 60 - font.width(badge)) : ellipsize(font, addon.getName().replace("Turbine Rotor", "Rotor").replace("Reflector", "Refl.").replace("Maintenance", "Maint.").replace("Advanced", "Adv.").replace("Borealic", "Boreal.").replace("Complex", "Compl."), cardW - 36);
@@ -140,7 +141,8 @@ public final class ClientDialogAddons {
             renderItem(k, card.sample(), bx + 2, by + 2);
             k.text(card.name(), bx + 22, by + 6, card.installed() ? Theme.POWER : Theme.TEXT);
             k.textRight(card.badge(), right - 28, by + 6, Theme.MUTED);
-            if (card.installed()) { k.textRight(hover ? "✕" : card.count() > 1 ? card.count() + "x" : "✔", right, by + 6, hover ? Theme.PROBLEM : Theme.POWER); } else { k.textRight("+", right, by + 6, hover ? Theme.POWER : Theme.MUTED); }
+            if (card.installed()) { k.textRight(hover ? "✕" : card.count() > 1 ? card.count() + "x" : "✔", right, by + 6, hover ? Theme.PROBLEM : Theme.POWER); }
+            else { k.textRight("+", right, by + 6, hover ? Theme.POWER : Theme.MUTED); }
             return;
         }
         renderItem(k, card.sample(), bx + 4, by + (cardH - 16) / 2);
@@ -157,10 +159,14 @@ public final class ClientDialogAddons {
         boolean energy = cat == CoreCatalogAddon.Category.ENERGY_HATCH;
         boolean hatch = cat == CoreCatalogAddon.Category.HATCH_BUS;
         boolean thermal = cat == CoreCatalogAddon.Category.THERMAL_AUGMENT && !card.addon().isThermalUpgradeKit();
-        if (!energy && !hatch && !thermal) { if (card.installed()) k.textRight(hover ? "✕" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER); } else if (count > 1) { k.textRight(count + "x", right, y, Theme.POWER); } else if (count == 1) {
+        if (!energy && !hatch && !thermal) { if (card.installed()) k.textRight(hover ? "✕" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER); }
+        else if (count > 1) { k.textRight(count + "x", right, y, Theme.POWER); }
+        else if (count == 1) {
             boolean canAddMore = !energy || card.sameTypeTotal() < card.maxSlots();
             k.textRight(!hover ? "✔" : canAddMore ? "+" : "✕", right, y, hover && !canAddMore ? Theme.PROBLEM : Theme.POWER);
-        } else if (hatch && card.sameTypeTotal() >= card.maxSlots()) { k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT); } else if (thermal && card.thermalFull()) { k.textRight("3/3", right, y, Theme.FAINT); }
+        }
+        else if (hatch && card.sameTypeTotal() >= card.maxSlots()) { k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT); }
+        else if (thermal && card.thermalFull()) { k.textRight("3/3", right, y, Theme.FAINT); }
     }
 
     private static List<Component> catalogTooltip(CoreModelNode node, CoreCatalogAddon addon) {
@@ -187,7 +193,8 @@ public final class ClientDialogAddons {
         CoreCatalogAddon.Category cat = addon.category;
         boolean shift = Screen.hasShiftDown();
         boolean install;
-        if (button == 1) { install = false; } else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
+        if (button == 1) { install = false; }
+        else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
             install = adapter.getAddonInstalledCount(node, addon) == 0 || countAddons(node, cat) < CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
             shift = false;
         } else if (cat == CoreCatalogAddon.Category.HATCH_BUS) {
@@ -198,7 +205,8 @@ public final class ClientDialogAddons {
                 return;
             }
             install = sameTypeTotal < maxSlots;
-        } else { install = cat == CoreCatalogAddon.Category.MAGNET || cat == CoreCatalogAddon.Category.THREADING || cat == CoreCatalogAddon.Category.THERMAL_AUGMENT || !adapter.isAddonInstalled(node, addon); }
+        }
+        else { install = cat == CoreCatalogAddon.Category.MAGNET || cat == CoreCatalogAddon.Category.THREADING || cat == CoreCatalogAddon.Category.THERMAL_AUGMENT || !adapter.isAddonInstalled(node, addon); }
         if (install) adapter.handleInstallAddon(node, addon, shift);
         else adapter.handleUninstallAddon(node, addon);
     }

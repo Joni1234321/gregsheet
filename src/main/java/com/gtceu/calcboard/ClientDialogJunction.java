@@ -130,7 +130,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
         if (isRateMode(selectedMode)) {
             if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = !isAnchor)) { tip(k, "junction.anchor_tooltip"); }
-        } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) { drawLinkedSource(k, x, y + 174); }
+        }
+        else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) { drawLinkedSource(k, x, y + 174); }
     }
 
     private void selectMode(CoreModelTypes.Supply mode) {
@@ -416,7 +417,9 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             targetNode.hasCustomName = true;
             parent.recordCommand(CoreHistory.ModifyProperty.customName(targetNode.id, oldName, entered));
         }
-        if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) { targetNode.setExternalSupplyRate(parseRateInput()); } else if (selectedMode == CoreModelTypes.Supply.FIXED_DRAIN) { targetNode.setExternalDrainRate(parseRateInput()); } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
+        if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) { targetNode.setExternalSupplyRate(parseRateInput()); }
+        else if (selectedMode == CoreModelTypes.Supply.FIXED_DRAIN) { targetNode.setExternalDrainRate(parseRateInput()); }
+        else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
             targetNode.asJunction().setLinkedSource(linkedSourcePageId, linkedSourceNodeId);
             syncBoundIngredientFromLinkedSource();
         } else {
@@ -425,7 +428,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
         targetNode.setJunctionBuffer(isBuffer);
         targetNode.setJunctionBufferSize(Math.max(0.0, num(bufferSizeEditBox)));
-        if (isAnchor && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); } else if (targetNode.isBaseNode) { graph.setBaseNode(null); }
+        if (isAnchor && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); }
+        else if (targetNode.isBaseNode) { graph.setBaseNode(null); }
         List<CoreModelTypes.Ports.CrossPageTarget> targets = new ArrayList<>();
         for (Row row : rows) {
             int priority = Math.max(0, Math.min(99, (int) num(row.priority)));

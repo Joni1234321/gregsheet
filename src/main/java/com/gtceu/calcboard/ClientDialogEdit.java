@@ -190,7 +190,8 @@ public final class ClientDialogEdit {
             else if (titleInput.isFocused()) {
                 if (keyCode == GLFW.GLFW_KEY_TAB) focus(contentInput, titleInput);
                 else titleInput.keyPressed(keyCode, scanCode, modifiers);
-            } else if (contentInput.isFocused()) contentInput.keyPressed(keyCode, scanCode, modifiers);
+            }
+            else if (contentInput.isFocused()) { contentInput.keyPressed(keyCode, scanCode, modifiers); }
             return true;
         }
 
@@ -392,7 +393,8 @@ public final class ClientDialogEdit {
             if (selectedIndex >= results.size()) return;
             Row row = results.get(selectedIndex);
             close();
-            if (module != null) { parent.actionHandler.swapModuleOre(module, slot, row.choice(), row.name()); } else { parent.actionHandler.swapOre(slot, row.choice(), row.name()); }
+            if (module != null) { parent.actionHandler.swapModuleOre(module, slot, row.choice(), row.name()); }
+            else { parent.actionHandler.swapOre(slot, row.choice(), row.name()); }
         }
     }
 
@@ -443,7 +445,8 @@ public final class ClientDialogEdit {
             k.text(text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
             field(rateEditBox, k, x + 16, y + 80, w - 32);
             OptionalDouble count = requiredCount(stack);
-            if (count.isPresent()) { k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER); } else { k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT); }
+            if (count.isPresent()) { k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER); }
+            else { k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT); }
             k.button(text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, this::apply);
             k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
         }

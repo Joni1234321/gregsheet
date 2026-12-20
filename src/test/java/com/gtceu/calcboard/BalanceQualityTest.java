@@ -73,6 +73,7 @@ public class BalanceQualityTest {
         if (tag instanceof CompoundTag c) {
             if (c.contains("nodes", Tag.TAG_LIST) && c.contains("connections", Tag.TAG_LIST)) out.add(c);
             for (String k : new TreeSet<>(c.getAllKeys())) find(c.get(k), out);
-        } else if (tag instanceof ListTag l) { for (Tag t : l) find(t, out); }
+        }
+        else if (tag instanceof ListTag l) { for (Tag t : l) find(t, out); }
     }
 }

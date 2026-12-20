@@ -270,7 +270,8 @@ public final class CoreSolverOres {
                 if (node == source && !isRelay(node) && edge.outputIndex() != outputIndex) continue;
                 CoreModelNode target = graph.findNodeById(edge.toNodeId());
                 if (target == null) continue;
-                if (isRelay(target)) { if (seen.add(target.id)) queue.add(target); } else if (isPlainMachine(target) && isOre(stackAt(target, true, edge.inputIndex()), material)) { return new OreSlot(target, edge.inputIndex()); }
+                if (isRelay(target)) { if (seen.add(target.id)) queue.add(target); }
+                else if (isPlainMachine(target) && isOre(stackAt(target, true, edge.inputIndex()), material)) { return new OreSlot(target, edge.inputIndex()); }
             }
         }
         return null;
@@ -318,7 +319,8 @@ public final class CoreSolverOres {
     private void apply(Change change) {
         CoreModelNode node = change.node();
         if (changed.containsKey(node.id)) return;
-        if (isRelay(node)) { if (!node.isLinkedJunction()) relabel(change); } else if (isPlainMachine(node)) { switchMachine(change); }
+        if (isRelay(node)) { if (!node.isLinkedJunction()) relabel(change); }
+        else if (isPlainMachine(node)) { switchMachine(change); }
     }
 
     private void relabel(Change change) {

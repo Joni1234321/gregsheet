@@ -113,7 +113,8 @@ public final class Compat {
             double speedFactor = Math.max(0.01, rpm / 32.0);
             double durationTicks;
             double batchesPerTick = 1.0;
-            if (isGenerator || isFanProcessingRecipe(node)) { durationTicks = Math.max(1.0, baseDuration); } else {
+            if (isGenerator || isFanProcessingRecipe(node)) { durationTicks = Math.max(1.0, baseDuration); }
+            else {
                 double rawDuration = baseDuration / speedFactor;
                 durationTicks = Math.max(1.0, rawDuration);
                 if (rawDuration < 1.0 && rawDuration > 0.0) batchesPerTick = 1.0 / rawDuration;

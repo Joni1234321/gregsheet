@@ -24,7 +24,8 @@ public final class ClientGuiWires {
         static void handleBundleDrop(double canvasMouseX, double canvasMouseY, ClientGuiCard wireStartNode, ClientGuiScreen screen) {
             Set<ClientGui.PortRef> bundlePorts = new HashSet<>(screen.selectionModel.selectedPorts);
             CoreModelBox targetBox = findTargetBox(canvasMouseX, canvasMouseY, screen.getGraph());
-            if (targetBox != null) { handleBundleConnectToBox(targetBox, bundlePorts, screen); } else {
+            if (targetBox != null) { handleBundleConnectToBox(targetBox, bundlePorts, screen); }
+            else {
                 ClientGuiCard targetWidget = null;
                 for (ClientGuiCard w : screen.nodeWidgets) {
                     if (w != wireStartNode && w.isPointInside(canvasMouseX, canvasMouseY)) {
@@ -32,7 +33,8 @@ public final class ClientGuiWires {
                         break;
                     }
                 }
-                if (targetWidget != null) { handleBundleConnectToNode(targetWidget, bundlePorts, screen); } else { handleBundleCreateJunctions(canvasMouseX, canvasMouseY, bundlePorts, screen); }
+                if (targetWidget != null) { handleBundleConnectToNode(targetWidget, bundlePorts, screen); }
+                else { handleBundleCreateJunctions(canvasMouseX, canvasMouseY, bundlePorts, screen); }
             }
             screen.selectionModel.clearPorts();
         }
@@ -235,7 +237,8 @@ public final class ClientGuiWires {
                         subCmds.add(new CoreHistory.ConnectWire(edge));
                         connectedCount++;
                     }
-                } else { connectedCount += linkFirstMatch(graph, screen, srcNode, idx, isInput, tn, targetWidget, shiftDown, subCmds); }
+                }
+                else { connectedCount += linkFirstMatch(graph, screen, srcNode, idx, isInput, tn, targetWidget, shiftDown, subCmds); }
             }
             if (!subCmds.isEmpty()) {
                 screen.recordCommand(new CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + tn.name));
@@ -296,14 +299,16 @@ public final class ClientGuiWires {
                 targetWidget.invalidateCache();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-            } else { CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
+            }
+            else { CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
             screen.recordCommand(new CoreHistory.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
             screen.markSummaryDirty();
             MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireConnected(graph, newEdge, shiftDown));
         }
 
         public static void bindJunctionStacks(CoreModelNode fromNode, CoreModelNode toNode, int outIdx, int inIdx) {
-            if (fromNode.isJunction() && inIdx >= 0 && inIdx < toNode.inputs.size()) { fromNode.bindJunctionIngredient(toNode.inputs.get(inIdx)); } else if (toNode.isJunction() && outIdx >= 0 && outIdx < fromNode.outputs.size()) { toNode.bindJunctionIngredient(fromNode.outputs.get(outIdx)); }
+            if (fromNode.isJunction() && inIdx >= 0 && inIdx < toNode.inputs.size()) { fromNode.bindJunctionIngredient(toNode.inputs.get(inIdx)); }
+            else if (toNode.isJunction() && outIdx >= 0 && outIdx < fromNode.outputs.size()) { toNode.bindJunctionIngredient(fromNode.outputs.get(outIdx)); }
         }
 
         public static void alignAlternativeFluids(CoreModelNode fromNode, CoreModelNode toNode, int outIdx, int inIdx, ClientGuiCard w1, ClientGuiCard w2) {
@@ -328,7 +333,8 @@ public final class ClientGuiWires {
             if (Math.hypot(canvasMouseX - startPort[0], canvasMouseY - startPort[1]) < 15.0) return;
             boolean shiftDown = CalcBoard.Safety.isShiftDown();
             CoreModelRecipe.Stack stack = stackAt(srcNode, wireStartIsInput, wireStartPortIdx);
-            if (CalcBoard.Safety.isControlDown()) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartIsInput, stack, shiftDown); } else { screen.dialogManager.searchDialog.openForContextualWire(srcNode, wireStartPortIdx, wireStartIsInput, stack, canvasMouseX, canvasMouseY, shiftDown); }
+            if (CalcBoard.Safety.isControlDown()) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartIsInput, stack, shiftDown); }
+            else { screen.dialogManager.searchDialog.openForContextualWire(srcNode, wireStartPortIdx, wireStartIsInput, stack, canvasMouseX, canvasMouseY, shiftDown); }
         }
 
         /** Dropped inside a box: wires into it like a bundle. */
@@ -421,7 +427,8 @@ public final class ClientGuiWires {
             if (button != 0) return false;
             String nodeId = widget.node.id;
             if (CalcBoard.Safety.isControlDown()) {
-                if (isInput) { screen.selectionModel.togglePort(nodeId, true, idx); } else { screen.dialogManager.openTargetOutputRateDialog(widget.node, idx); }
+                if (isInput) { screen.selectionModel.togglePort(nodeId, true, idx); }
+                else { screen.dialogManager.openTargetOutputRateDialog(widget.node, idx); }
                 return true;
             }
             if (CalcBoard.Safety.isShiftDown()) {
@@ -508,7 +515,8 @@ public final class ClientGuiWires {
             double canvasMouseX = screen.toCanvasX(mouseX);
             double canvasMouseY = screen.toCanvasY(mouseY);
             boolean isBundle = screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(wireStartNode.node.id, wireStartIsInput, wireStartPortIdx) && screen.selectionModel.selectedPorts.size() > 1;
-            if (isBundle) { Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, wireStartNode, screen); } else { Single.handleSingleWireDrop(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, screen, screen.getGraph(), quickAddMarkerHandler); }
+            if (isBundle) { Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, wireStartNode, screen); }
+            else { Single.handleSingleWireDrop(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, screen, screen.getGraph(), quickAddMarkerHandler); }
             cancelWireDrag();
             return true;
         }

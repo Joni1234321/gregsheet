@@ -402,7 +402,8 @@ public final class ClientDialogMachineViews {
                     int amtBoxX = startX + 30 + k.font.width(prefix);
                     dialog.place(amountBox, amtBoxX, y + 3, AMT_BOX_W);
                     buttons(k, amountButtons, amtBoxX + AMT_BOX_W + 6, y + 3);
-                } else { k.text(text("gui.gtcalcboard.config.override.auxiliary_notice"), startX + 24, y + 6, Theme.MUTED); }
+                }
+                else { k.text(text("gui.gtcalcboard.config.override.auxiliary_notice"), startX + 24, y + 6, Theme.MUTED); }
             }
             boolean overridden = node.isManualOverride();
             int resetX = startX + width - RESET_W - 2;

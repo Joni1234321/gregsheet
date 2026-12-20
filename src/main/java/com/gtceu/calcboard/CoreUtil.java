@@ -100,7 +100,9 @@ public final class CoreUtil {
         public static String formatAmps(double amps, CoreModelTypes.Voltage tier) {
             String tierName = tier != null ? tier.name : "";
             double abs = Math.abs(amps);
-            if (abs >= 10_000.0) { return (formatCompactNumber(amps) + "A " + tierName).trim(); } else if (abs < 0.0001 && abs > 0.0) { return eNotation(String.format(Locale.ROOT, "%.2eA %s", amps, tierName)).replaceAll("\\.?0+A", "A").trim(); } else if (abs < 0.01 && abs > 0.0) { return String.format(Locale.ROOT, "%.4fA %s", amps, tierName).replaceAll("\\.?0+A ", "A ").trim(); }
+            if (abs >= 10_000.0) { return (formatCompactNumber(amps) + "A " + tierName).trim(); }
+            else if (abs < 0.0001 && abs > 0.0) { return eNotation(String.format(Locale.ROOT, "%.2eA %s", amps, tierName)).replaceAll("\\.?0+A", "A").trim(); }
+            else if (abs < 0.01 && abs > 0.0) { return String.format(Locale.ROOT, "%.4fA %s", amps, tierName).replaceAll("\\.?0+A ", "A ").trim(); }
             String pattern = Math.abs(amps - Math.round(amps)) < 0.001 ? "%.0fA %s" : Math.abs(amps * 10 - Math.round(amps * 10)) < 0.01 ? "%.1fA %s" : "%.2fA %s";
             return String.format(Locale.ROOT, pattern, amps, tierName).trim();
         }

@@ -57,7 +57,8 @@ public final class CompatGregtechPower {
         OverclockResult baseRes = isGenerator ? new OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0) : calculateElectricOverclock(node);
         boolean turbine = isGenerator && CompatGregtechTurbines.isLargeTurbine(node);
         double duration;
-        if (turbine) { duration = calculateLargeTurbineDuration(node, baseRes); } else {
+        if (turbine) { duration = calculateLargeTurbineDuration(node, baseRes); }
+        else {
             duration = calculatePreBatchDuration(node, baseRes);
             if (hasBatchModeAddon(node)) duration *= computeBatchMultiplierFromDuration(duration);
             duration = Math.max(1.0, duration);
@@ -107,7 +108,8 @@ public final class CompatGregtechPower {
                 if (nextParallel > maxParallels) break;
                 subtickParallel = nextParallel;
                 isSubticking = true;
-            } else { runningDuration = nextDuration; }
+            }
+            else { runningDuration = nextDuration; }
             currentEUt = nextEUt;
             performedOcs++;
         }
@@ -128,7 +130,9 @@ public final class CompatGregtechPower {
         double batches = 1.0;
         int done = 0;
         for (; done < ocs && eut * 4 <= voltage; done++, eut *= 4) {
-            if (duration >= 2.0) { duration /= 2.0; } else if (subtick) { batches *= 2.0; } else { break; }
+            if (duration >= 2.0) { duration /= 2.0; }
+            else if (subtick) { batches *= 2.0; }
+            else { break; }
         }
         return new OverclockResult(duration, eut, batches, done);
     }
@@ -264,7 +268,8 @@ public final class CompatGregtechPower {
     }
 
     public static void autoTuneParallel(CoreModelNode node) {
-        if (node.isGenerator() && CompatGregtechTurbines.isLargeTurbine(node)) { CompatGregtechTurbines.autoCalculateTurbineParallel(node); } else if (node.getParallel() <= 1) {
+        if (node.isGenerator() && CompatGregtechTurbines.isLargeTurbine(node)) { CompatGregtechTurbines.autoCalculateTurbineParallel(node); }
+        else if (node.getParallel() <= 1) {
             int defPar = getDefaultParallel(node);
             if (defPar > 1) node.setParallel(defPar);
         }
@@ -418,11 +423,13 @@ public final class CompatGregtechPower {
             lines.add(durationLine(node, "%.4f", dispCps));
             if (CompatGregtechTurbines.isTurbine(node)) {
                 lines.add(line("§7Holder: §b%s §7| Dynamo: §e%s §7(%dA)", CompatGregtechTurbines.getRotorHolderTier(node).name, CompatGregtechTurbines.getDynamoTier(node).name, CompatGregtechTurbines.getDynamoAmperage(node)));
-                if (CompatGregtechTurbines.isCoolantBoost(node)) { lines.add(Component.literal("§b❄ " + tr("gui.gtcalcboard.boost_coolant_active") + " §a(+50%)")); } else if (CompatGregtechTurbines.isLubricantBoost(node)) { lines.add(Component.literal("§e~ " + tr("gui.gtcalcboard.boost_lubricant_active") + " §a(+25%)")); }
+                if (CompatGregtechTurbines.isCoolantBoost(node)) { lines.add(Component.literal("§b❄ " + tr("gui.gtcalcboard.boost_coolant_active") + " §a(+50%)")); }
+                else if (CompatGregtechTurbines.isLubricantBoost(node)) { lines.add(Component.literal("§e~ " + tr("gui.gtcalcboard.boost_lubricant_active") + " §a(+25%)")); }
                 if (CompatGregtechTurbines.hasRotorAddon(node)) appendTurbineRotorWearTooltip(node, lines);
                 if (node.getEfficiency() < 0.999) { lines.add(line("§e⚡ Rotor Efficiency: §f%.1f%%", node.getEfficiency() * 100.0)); }
             } else if (CompatGregtechCombustion.isCombustionEngine(node)) {
-                if (CompatGregtechCombustion.isOxygenBoosted(node)) { lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.addon.oxygen_boost") + " §a(+50% EU/t, 2x Fuel)")); } else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) { lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.addon.liquid_oxygen_boost") + " §a(+100% EU/t, 2x Fuel)")); }
+                if (CompatGregtechCombustion.isOxygenBoosted(node)) { lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.addon.oxygen_boost") + " §a(+50% EU/t, 2x Fuel)")); }
+                else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) { lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.addon.liquid_oxygen_boost") + " §a(+100% EU/t, 2x Fuel)")); }
                 if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
                     String ox = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE);
                     lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.tooltip.oxidizer_boost") + ": §e" + CompatGregtechCombustion.getOxidizerDisplayName(ox) + " §a(2x Fuel, Amp Boost)"));
@@ -440,7 +447,8 @@ public final class CompatGregtechPower {
         if (node.isCompoundNode()) {
             double totalCycleSec = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / TICKS_PER_SECOND;
             lines.add(line("§7Duration: §f%.4fs §7/ §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), totalCycleSec, node.getEffectiveCyclesPerSecond()));
-        } else { lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond())); }
+        }
+        else { lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond())); }
         if (CompatStarTech.HellForge.isHellForge(node)) {
             var fluid = CompatStarTech.HellForge.getSelectedFluid(node);
             lines.add(line("§6🔥 " + tr("gui.gtcalcboard.hellforge.crucible_heat") + ": §f%,d MK §7(%s) §a[%dx]", CompatStarTech.HellForge.getOperatingTemperature(node), fluid.getDisplayName(), CompatStarTech.HellForge.computeInfernalParallel(node)));

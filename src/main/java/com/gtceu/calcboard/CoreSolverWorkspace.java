@@ -195,7 +195,8 @@ public final class CoreSolverWorkspace {
                 if (srcNode == null || !srcNode.isJunction()) {
                     broken.add(n.id);
                     brokenPages.add(page.id);
-                } else if (srcNode.getExportTargets().stream().noneMatch(t -> t.targetPageId().equals(page.id))) { links.add(new InterPageLink(src.id, srcNode.id, page.id, n.id, getOutgoingMaxPriority(page.graph, n), 0.0)); }
+                }
+                else if (srcNode.getExportTargets().stream().noneMatch(t -> t.targetPageId().equals(page.id))) { links.add(new InterPageLink(src.id, srcNode.id, page.id, n.id, getOutgoingMaxPriority(page.graph, n), 0.0)); }
             }
         }
         return links;

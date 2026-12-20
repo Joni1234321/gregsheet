@@ -62,7 +62,8 @@ public final class ClientGuiLayout {
         // The hover buttons sit in a tab on top of the card's right corner, so the name keeps the whole strip.
         b.buttonTabBounds = new RectBounds(x + cardW - BUTTON_TAB_W, y - BUTTON_TAB_H, BUTTON_TAB_W, BUTTON_TAB_H);
         RectBounds switchOrExpand = new RectBounds(x + cardW - 53, y - 14, 12, 12);
-        if (node.isModule()) { b.expandBtnBounds = switchOrExpand; } else { b.switchBtnBounds = switchOrExpand; }
+        if (node.isModule()) { b.expandBtnBounds = switchOrExpand; }
+        else { b.switchBtnBounds = switchOrExpand; }
         b.flipBtnBounds = new RectBounds(x + cardW - 40, y - 14, 12, 12);
         b.targetBtnBounds = new RectBounds(x + cardW - 27, y - 14, 12, 12);
         b.closeBtnBounds = new RectBounds(x + cardW - 14, y - 14, 12, 12);

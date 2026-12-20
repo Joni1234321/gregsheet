@@ -181,7 +181,8 @@ public class CoreCatalogCapabilities {
                 workstations.remove(ws);
                 workstations.add(0, ws);
                 defaultWorkstation = ws;
-            } else if (!workstations.contains(ws)) { workstations.add(ws); }
+            }
+            else if (!workstations.contains(ws)) { workstations.add(ws); }
             if (isMb) hasMultiblockOption = true;
             else hasSingleblockOption = true;
             if (defaultWorkstation == null) defaultWorkstation = ws;
@@ -279,7 +280,8 @@ public class CoreCatalogCapabilities {
                 if (!isSteamMb && (def == null || def.supportsAbility("MAINTENANCE") || def.maintenanceSlotCount() > 0 || energy != CoreModelTypes.Energy.NONE)) { cats.add(CoreCatalogAddon.Category.MAINTENANCE); }
                 if (node.hasThreading()) cats.add(CoreCatalogAddon.Category.THREADING);
                 cats.add(CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
-            } else if (node.hasThreading()) { cats.add(CoreCatalogAddon.Category.THREADING); }
+            }
+            else if (node.hasThreading()) { cats.add(CoreCatalogAddon.Category.THREADING); }
             cats.add(CoreCatalogAddon.Category.CUSTOM);
             return cats;
         }

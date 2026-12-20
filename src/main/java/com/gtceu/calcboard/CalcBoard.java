@@ -194,7 +194,8 @@ public class CalcBoard {
         }
 
         private static void cacheRecipesWhenViewerReady() {
-            if (CoreUtil.ModCompat.isEmiLoaded()) { ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)); } else { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null); }
+            if (CoreUtil.ModCompat.isEmiLoaded()) { ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)); }
+            else { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null); }
         }
 
         @SubscribeEvent

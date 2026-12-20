@@ -116,7 +116,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                     if (c.problem()) {
                         k.box(cx, y, widths[i], h, hov ? Theme.CARD_LINE : Theme.CARD, c.selected() ? Theme.SELECTED : Theme.PROBLEM);
                         k.textCenter(c.label(), cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM);
-                    } else { k.tab(c.label(), cx, y, widths[i], h, c.selected(), null); }
+                    }
+                    else { k.tab(c.label(), cx, y, widths[i], h, c.selected(), null); }
                     if (hov && c.tooltip() != null) d.deferredTooltip = c.tooltip().get();
                 }
                 cx += widths[i] + 4;
@@ -651,7 +652,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             for (int i = badges.size() - 1; i >= 0; i--) {
                 MachineBadge b = badges.get(i);
                 badgeRight -= b.width() + 3;
-                if (b.tier() != null) { ClientGui.TierLabel.draw(k.g, b.tier(), badgeRight, rowY + 6); } else {
+                if (b.tier() != null) { ClientGui.TierLabel.draw(k.g, b.tier(), badgeRight, rowY + 6); }
+                else {
                     k.box(badgeRight, rowY + 4, b.width(), 14, Theme.CARD, Theme.CARD_LINE);
                     k.text(b.text(), badgeRight + 3, rowY + 7, b.color());
                 }

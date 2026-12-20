@@ -74,7 +74,8 @@ public class CoreCatalogParts {
                 scaled.setMachineCount(node.getMachineCount() * multiplier);
                 if (renameShared) scaled.properties.set(CoreModelProps.SHARED_GROUP, scope + shared);
                 flatNodes.add(scaled);
-            } else { flatNodes.add(node); }
+            }
+            else { flatNodes.add(node); }
         }
     }
 

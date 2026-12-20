@@ -85,7 +85,8 @@ public final class ClientWebIcons {
             byte[] data = memoryCache.get(key);
             if (data == null) {
                 data = readFromDisk(fileName);
-                if (data != null) { memoryCache.put(key, data); } else {
+                if (data != null) { memoryCache.put(key, data); }
+                else {
                     data = render.get();
                     if (data == null) return new IconResult(placeholder.get(), true);
                     memoryCache.put(key, data);
@@ -259,7 +260,8 @@ public final class ClientWebIcons {
         }
 
         public static void releaseSharedTarget() {
-            if (RenderSystem.isOnRenderThread()) { destroySharedTargetNow(); } else {
+            if (RenderSystem.isOnRenderThread()) { destroySharedTargetNow(); }
+            else {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc != null) mc.execute(Renderer::destroySharedTargetNow);
             }

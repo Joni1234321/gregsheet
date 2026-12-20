@@ -45,7 +45,8 @@ public final class CompatGregtechMultiblocks {
             if (caps.isMultiblock()) CoreCatalogMultiblocks.registerMultiblock(id);
             if (caps.isCoilWorkable()) CoreCatalogMultiblocks.registerCoilMultiblock(id, null);
             if (caps.isTurbine()) CoreCatalogMultiblocks.registerTurbine(id, null, caps.turbineTier(), caps.turbineBaseEnergy());
-            if (caps.isSteam()) { CoreCatalogMultiblocks.registerSteamMultiblock(id, caps.defaultParallel(), caps.steamDrainRate()); } else if (caps.defaultParallel() > 1) { CoreCatalogMultiblocks.registerDefaultParallel(id, caps.defaultParallel()); }
+            if (caps.isSteam()) { CoreCatalogMultiblocks.registerSteamMultiblock(id, caps.defaultParallel(), caps.steamDrainRate()); }
+            else if (caps.defaultParallel() > 1) { CoreCatalogMultiblocks.registerDefaultParallel(id, caps.defaultParallel()); }
             if (caps.supportsParallelHatch()) CoreCatalogMultiblocks.registerParallelHatchMultiblock(id);
             if (caps.supportsBatchMode()) CoreCatalogMultiblocks.registerBatchModeMultiblock(id);
             if (caps.supportsThroughputBoosting()) CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(id);
@@ -235,7 +236,8 @@ public final class CompatGregtechMultiblocks {
             if (supportsCoilAbility && maxCoil > 0) {
                 finalAbilities.add("HEATING_COILS");
                 CoreCatalogMultiblocks.registerCoilMultiblock(controllerId, null);
-            } else { finalAbilities.remove("HEATING_COILS"); }
+            }
+            else { finalAbilities.remove("HEATING_COILS"); }
             List<StructurePart> sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility);
             List<StructureDef> sanitizedVariants = rawVariants;
             if (!supportsCoilAbility) {
@@ -455,7 +457,12 @@ public final class CompatGregtechMultiblocks {
                 return;
             }
             String path = itemId.getPath().toLowerCase(Locale.ROOT);
-            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) { slots.energyHatchSlots = Math.max(slots.energyHatchSlots, amount); } else if (path.contains("input_bus") || path.contains("import_bus")) { slots.inputBusSlots = Math.max(slots.inputBusSlots, amount); } else if (path.contains("output_bus") || path.contains("export_bus")) { slots.outputBusSlots = Math.max(slots.outputBusSlots, amount); } else if (path.contains("input_hatch") || path.contains("fluid_import")) { slots.inputHatchSlots = Math.max(slots.inputHatchSlots, amount); } else if (path.contains("output_hatch") || path.contains("fluid_export")) { slots.outputHatchSlots = Math.max(slots.outputHatchSlots, amount); } else if (path.contains("maintenance")) { slots.maintenanceSlots = Math.max(slots.maintenanceSlots, amount); }
+            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) { slots.energyHatchSlots = Math.max(slots.energyHatchSlots, amount); }
+            else if (path.contains("input_bus") || path.contains("import_bus")) { slots.inputBusSlots = Math.max(slots.inputBusSlots, amount); }
+            else if (path.contains("output_bus") || path.contains("export_bus")) { slots.outputBusSlots = Math.max(slots.outputBusSlots, amount); }
+            else if (path.contains("input_hatch") || path.contains("fluid_import")) { slots.inputHatchSlots = Math.max(slots.inputHatchSlots, amount); }
+            else if (path.contains("output_hatch") || path.contains("fluid_export")) { slots.outputHatchSlots = Math.max(slots.outputHatchSlots, amount); }
+            else if (path.contains("maintenance")) { slots.maintenanceSlots = Math.max(slots.maintenanceSlots, amount); }
         }
     }
 

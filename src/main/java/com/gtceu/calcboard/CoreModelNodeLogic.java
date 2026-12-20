@@ -501,7 +501,8 @@ public final class CoreModelNodeLogic {
 
         private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack s, boolean input) {
             double baseRate;
-            if (s.isStressUnit()) { baseRate = node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU ? node.role.getSingleMachinePower() : s.amount * node.getTotalParallel(); } else {
+            if (s.isStressUnit()) { baseRate = node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU ? node.role.getSingleMachinePower() : s.amount * node.getTotalParallel(); }
+            else {
                 double singleCps = Performance.computeSingleMachineCyclesPerSecond(node) * node.getTotalParallel();
                 int idx = findSlot(slots(node, input), s);
                 double effChance = idx >= 0 ? chance(node, idx, input) : s.getEffectiveChance(node.getTierDelta());

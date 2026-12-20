@@ -130,7 +130,8 @@ public final class CompatAe2Gui {
                 } else if (aeKey instanceof AEFluidKey fk) {
                     ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fk.getFluid());
                     map.put(new CompatAe2.PatternId(fluidId.toString(), fk.getDisplayName().getString(), ItemStack.EMPTY, fluidId), craftAmount);
-                } else if (aeKey != null) { map.put(CompatAe2.PatternId.ofKey(aeKey.toString(), aeKey.toString(), null), craftAmount); }
+                }
+                else if (aeKey != null) { map.put(CompatAe2.PatternId.ofKey(aeKey.toString(), aeKey.toString(), null), craftAmount); }
             } catch (Throwable ignored) {
             }
         }
@@ -200,7 +201,8 @@ public final class CompatAe2Gui {
             if (!isPatternEncodingScreen(screen) || !(containerScreen.getMenu() instanceof PatternEncodingTermMenu termMenu)) return false;
             var pattern = CompatAe2.PageGenerator.readTerminal(termMenu);
             Optional<CoreStoragePages.Page> existing = CompatAe2.Patterns.getInstance().getBoundPage(pattern.patternId());
-            if (existing.isPresent()) { switchToPage(existing.get(), screen); } else { openNewPage(CompatAe2.PageGenerator.createPage(pattern), screen); }
+            if (existing.isPresent()) { switchToPage(existing.get(), screen); }
+            else { openNewPage(CompatAe2.PageGenerator.createPage(pattern), screen); }
             return true;
         }
 

@@ -464,7 +464,8 @@ public class CoreHistory {
             CoreModelNode module = graph.findNodeById(moduleId);
             CoreModelGraph page = module != null ? CoreSolverModules.pageGraph(module) : null;
             if (page == null) return;
-            if (redo) { onPage.redo(page); } else { onPage.undo(page); }
+            if (redo) { onPage.redo(page); }
+            else { onPage.undo(page); }
             // The card's slots first in their old order, so the sync keeps it and the saved wires point at the right slots.
             module.inputs.clear();
             module.outputs.clear();

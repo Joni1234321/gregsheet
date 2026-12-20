@@ -91,7 +91,8 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
                 if (favs == null) continue;
                 for (EmiFavorite fav : favs) {
                     if (fav == null) continue;
-                    if (fav.getRecipe() != null && fav.getRecipe().getId() != null) { ids.add(fav.getRecipe().getId()); } else if (rm != null) {
+                    if (fav.getRecipe() != null && fav.getRecipe().getId() != null) { ids.add(fav.getRecipe().getId()); }
+                    else if (rm != null) {
                         for (EmiStack stack : fav.getEmiStacks()) {
                             var outRecipes = rm.getRecipesByOutput(stack);
                             if (outRecipes == null) continue;

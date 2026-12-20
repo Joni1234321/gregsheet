@@ -129,7 +129,8 @@ public final class CompatGregtechTurbines {
     public static int getTotalTurbineEfficiency(CoreModelNode node) {
         CoreCatalogAddon r = rotor(node);
         int rEff;
-        if (r != null) { rEff = r.rotorEfficiency > 0 && r.rotorEfficiency != 100 ? r.rotorEfficiency : r.durationMultiplier > 0 ? (int) Math.round(r.durationMultiplier * 100.0) : r.rotorEfficiency; } else { rEff = node.getRotorEfficiency() > 0 ? node.getRotorEfficiency() : 100; }
+        if (r != null) { rEff = r.rotorEfficiency > 0 && r.rotorEfficiency != 100 ? r.rotorEfficiency : r.durationMultiplier > 0 ? (int) Math.round(r.durationMultiplier * 100.0) : r.rotorEfficiency; }
+        else { rEff = node.getRotorEfficiency() > 0 ? node.getRotorEfficiency() : 100; }
         return Math.max(100, (int) Math.round((double) (rEff * (100 + getTurbineHolderEfficiencyBonus(node))) / 100.0));
     }
 

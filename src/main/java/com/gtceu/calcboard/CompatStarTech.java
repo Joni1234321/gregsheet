@@ -618,7 +618,8 @@ public class CompatStarTech extends CompatGregtech {
             if (delta > 0 && maxHelixCapacity > 0) {
                 int allowed = Math.min(delta, maxHelixCapacity - getTotalHelixCount());
                 if (allowed > 0) setHelixCount(helix, current + allowed);
-            } else { setHelixCount(helix, Math.max(0, current + delta)); }
+            }
+            else { setHelixCount(helix, Math.max(0, current + delta)); }
         }
 
         public void setAssignedSpeed(int assignedSpeed) {

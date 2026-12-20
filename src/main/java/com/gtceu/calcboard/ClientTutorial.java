@@ -152,7 +152,8 @@ public class ClientTutorial {
         if (fastTrackActive || activeChapterId != null) {
             List<StepDef> steps = trackSteps();
             int index = fastTrackActive ? ++fastTrackStepIndex : ++activeChapterStepIndex;
-            if (index >= steps.size()) { completeTutorial(); } else {
+            if (index >= steps.size()) { completeTutorial(); }
+            else {
                 playUiSound(1, 1.2f);
                 setupTrackStep(steps, index);
             }
@@ -182,7 +183,8 @@ public class ClientTutorial {
         stepActionCompleted = false;
         stepResultDescKey = null;
         playUiSound(1, 0.9f);
-        if (fastTrackActive || activeChapterId != null) { setupTrackStep(trackSteps(), fastTrackActive ? --fastTrackStepIndex : --activeChapterStepIndex); } else {
+        if (fastTrackActive || activeChapterId != null) { setupTrackStep(trackSteps(), fastTrackActive ? --fastTrackStepIndex : --activeChapterStepIndex); }
+        else {
             currentStep = Step.values()[currentStep.ordinal() - 1];
             onStepEnter(currentStep);
         }
@@ -266,7 +268,8 @@ public class ClientTutorial {
                 }
                 default -> { }
             }
-        } else { return; }
+        }
+        else { return; }
         if (currentScreen != null) currentScreen.rebuildWidgets();
     }
 
@@ -328,10 +331,12 @@ public class ClientTutorial {
 
     public void onNodeAdded(CoreModelNode node) {
         if (!active || stepActionCompleted || completeFastTrack(0)) return;
-        if (currentStep == Step.STEP_1_ADD_RECIPE) { complete(Step.STEP_1_ADD_RECIPE); } else if (currentStep == Step.STEP_2_DRAG_TO_SEARCH) {
+        if (currentStep == Step.STEP_1_ADD_RECIPE) { complete(Step.STEP_1_ADD_RECIPE); }
+        else if (currentStep == Step.STEP_2_DRAG_TO_SEARCH) {
             // The card added next to the boiler becomes the turbine.
             if (node != null && !node.id.equals(boilerNodeId)) turbineNodeId = node.id;
-        } else if (node != null && node.isJunction()) { complete(Step.STEP_3_JUNCTION); }
+        }
+        else if (node != null && node.isJunction()) { complete(Step.STEP_3_JUNCTION); }
     }
 
     public void onWireConnected(boolean shiftDown) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING); }
@@ -787,7 +792,8 @@ public class ClientTutorial {
                 subPage = CoreStorage.getInstance().pageManager.addPage("Sub Module Page");
                 subPage.setPageType(CoreStorage.PageType.MODULE);
                 subPage.setParentPageId(page.id);
-            } else { subPage.graph.clear(); }
+            }
+            else { subPage.graph.clear(); }
             subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
             subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
             CoreModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
