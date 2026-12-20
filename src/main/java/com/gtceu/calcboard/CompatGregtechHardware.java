@@ -19,8 +19,8 @@ public final class CompatGregtechHardware {
         /** Fallback when GregTech lacks the block: GTCEu's 8 coils and Star Technology's 3, as ICoilType gives them. */
         private static final Map<String, CoilStats> FALLBACK = new HashMap<>();
 
-        private static void registerCoil(String key, int temp, int tier, int level) {
-            CoilStats stats = statsFor(temp, tier, level);
+        private static void registerCoil(String key, int temp, int tier, int level, int discount) {
+            CoilStats stats = statsFor(temp, tier, level, discount);
             FALLBACK.put(key, stats);
             FALLBACK.put(otherSpelling(key), stats);
         }
@@ -28,24 +28,24 @@ public final class CompatGregtechHardware {
         private static String otherSpelling(String key) { return key.endsWith("_block") ? key.substring(0, key.length() - "_block".length()) : key + "_block"; }
 
         static {
-            registerCoil("gtceu:cupronickel_coil_block", 1800, 0, 1);
-            registerCoil("gtceu:kanthal_coil_block", 2700, 1, 2);
-            registerCoil("gtceu:nichrome_coil_block", 3600, 2, 2);
-            registerCoil("gtceu:rtm_alloy_coil_block", 4500, 3, 4);
-            registerCoil("gtceu:hssg_coil_block", 5400, 4, 4);
-            registerCoil("gtceu:naquadah_coil_block", 7200, 5, 8);
-            registerCoil("gtceu:trinium_coil_block", 9001, 6, 8);
-            registerCoil("gtceu:tritanium_coil_block", 10800, 7, 16);
-            registerCoil("kubejs:zalloy_coil_block", 13499, 8, 24);
-            registerCoil("kubejs:magmada_alloy_coil_block", 16199, 9, 32);
-            registerCoil("kubejs:abyssal_alloy_coil_block", 18888, 10, 40);
+            registerCoil("gtceu:cupronickel_coil_block", 1800, 0, 1, 1);
+            registerCoil("gtceu:kanthal_coil_block", 2700, 1, 2, 1);
+            registerCoil("gtceu:nichrome_coil_block", 3600, 2, 2, 2);
+            registerCoil("gtceu:rtm_alloy_coil_block", 4500, 3, 4, 2);
+            registerCoil("gtceu:hssg_coil_block", 5400, 4, 4, 4);
+            registerCoil("gtceu:naquadah_coil_block", 7200, 5, 8, 4);
+            registerCoil("gtceu:trinium_coil_block", 9001, 6, 8, 8);
+            registerCoil("gtceu:tritanium_coil_block", 10800, 7, 16, 8);
+            registerCoil("kubejs:zalloy_coil_block", 13499, 8, 24, 12);
+            registerCoil("kubejs:magmada_alloy_coil_block", 16199, 9, 32, 16);
+            registerCoil("kubejs:abyssal_alloy_coil_block", 18888, 10, 40, 20);
         }
 
         /** The eight GTCEu coils offered when the catalog has none, with their short names. */
         private static final String[][] STANDARD_COILS = {
                 {"gtceu:cupronickel_coil_block", "Cupronickel"}, {"gtceu:kanthal_coil_block", "Kanthal"}, {"gtceu:nichrome_coil_block", "Nichrome"}, {"gtceu:rtm_alloy_coil_block", "RTM Alloy"}, {"gtceu:hssg_coil_block", "HSS-G"}, {"gtceu:naquadah_coil_block", "Naquadah"}, {"gtceu:trinium_coil_block", "Trinium"}, {"gtceu:tritanium_coil_block", "Tritanium"}};
 
-        public record CoilStats(int temperature, int pyrolyseSpeedPercent, int crackingEnergyPercent, int chemicalSpeedPercent, int chemicalEnergyPercent, int smelterParallel) {}
+        public record CoilStats(int temperature, int pyrolyseSpeedPercent, int crackingEnergyPercent, int chemicalSpeedPercent, int chemicalEnergyPercent, int smelterParallel, int smelterEUt) {}
         public static boolean isHeatingCoil(ResourceLocation id) { return id != null && getCoilStats(id.toString()) != null; }
 
         private static CoilStats getCoilStats(Block block) {
@@ -78,20 +78,21 @@ public final class CompatGregtechHardware {
             return ForgeRegistries.ITEMS.getValue(id) instanceof BlockItem bi ? extractStatsFromBlockObject(bi.getBlock()) : null;
         }
 
-        /** Reads a GTCEu ICoilType (temperature, tier and level). */
+        /** Reads a GTCEu ICoilType (temperature, tier, level and energy discount). */
         private static CoilStats extractStatsFromBlockObject(Object blockObj) {
             Object coilTypeObj = resolveCoilTypeObject(blockObj);
             if (coilTypeObj == null) return null;
             int heat = extractInt(coilTypeObj, "getCoilTemperature", "getTemperature");
-            return heat > 0 ? statsFor(heat, extractInt(coilTypeObj, "getTier"), extractInt(coilTypeObj, "getLevel")) : null;
+            return heat > 0 ? statsFor(heat, extractInt(coilTypeObj, "getTier"), extractInt(coilTypeObj, "getLevel"), extractInt(coilTypeObj, "getEnergyDiscount")) : null;
         }
 
-        /** GTRecipeModifiers' coil bonuses: smelter 32 per coil level; pyrolyse, cracker and chemical reactor by tier. */
-        static CoilStats statsFor(int heat, int tier, int level) {
+        /** GTRecipeModifiers' coil bonuses: the multi smelter runs 32 per coil level at that / (2 x energy discount) EU/t, the pyrolyse oven, cracker and (Star Technology) chemical reactor follow the coil tier. */
+        static CoilStats statsFor(int heat, int tier, int level, int discount) {
             int pyroSpeed = tier == 0 ? 75 : 50 * (tier + 1);
             double crackDiscount = tier <= 9 ? tier * 0.1 : 0.9 + (tier - 9) * 0.025;
             int crackEnergyPercent = Math.max(1, (int) Math.floor((1.0 - crackDiscount) * 100.0 + EPS));
-            return new CoilStats(heat, pyroSpeed, crackEnergyPercent, 75 + tier * 25, Math.max(50, 100 - tier * 5), 32 * Math.max(1, level));
+            int smelterParallel = 32 * Math.max(1, level);
+            return new CoilStats(heat, pyroSpeed, crackEnergyPercent, 75 + tier * 25, Math.max(50, 100 - tier * 5), smelterParallel, (int) Math.max(1, 4L * smelterParallel / (8.0 * Math.max(1, discount))));
         }
 
         private static Object resolveCoilTypeObject(Object obj) {
@@ -229,11 +230,11 @@ public final class CompatGregtechHardware {
             return isCoilMb ? 1800 : 0;
         }
 
-        public static int getInstalledCoilSmelterParallel(CoreModelNode node) {
-            if (CompatStarTech.HellForge.isHellForge(node)) return 0;
+        /** The installed coil's numbers; none or an unknown one counts as cupronickel. */
+        public static CoilStats getInstalledCoilStats(CoreModelNode node) {
             CoreCatalogAddon installed = getInstalledCoil(node);
             CoilStats stats = installed != null ? getCoilStats(installed.id) : null;
-            return stats != null ? stats.smelterParallel() : 32;
+            return stats != null ? stats : getCoilStats("gtceu:cupronickel_coil_block");
         }
 
         /** The coolest coil that reaches the temperature, else the hottest there is. */

@@ -68,9 +68,13 @@ public final class CompatGregtechPower {
     }
 
     private static OverclockResult calculateElectricOverclock(CoreModelNode node) {
+        Voltage targetTier = node.getTargetTier();
+        if (isCoilParallelNode(node)) {
+            long voltage = CompatGregtechHatches.EnergyCalculator.getOverclockVoltage(node);
+            return multiSmelterOverclock(CompatGregtechHardware.Coils.getInstalledCoilStats(node).smelterEUt(), voltage == Long.MAX_VALUE && targetTier != null ? targetTier.voltage : voltage, SUBTICK_SMELTER);
+        }
         Voltage reqTier = node.getRecipeTier();
         if (reqTier == null && node.getBaseEUt() > 0) { reqTier = Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt())); }
-        Voltage targetTier = node.getTargetTier();
         if (!node.isGenerator() && node.getEnergyType() == Energy.ELECTRIC_EU && reqTier != null && targetTier != null && targetTier.ordinal() < reqTier.ordinal()) { return new OverclockResult(node.getBaseDurationTicks(), 0.0, 1.0, 0); }
         int maxTierDelta = resolveMaxTierDelta(node);
         int effectivePar = computePowerEffectiveParallel(node);
@@ -108,6 +112,25 @@ public final class CompatGregtechPower {
             performedOcs++;
         }
         return new OverclockResult(Math.max(1.0, runningDuration), currentEUt, subtickParallel, performedOcs);
+    }
+
+    /** Star Technology's GregTech (the one with GTParallelTypes) overclocks the multi smelter again below 1 tick, each step doubling the batches. */
+    private static final boolean SUBTICK_SMELTER = CoreUtil.Reflect.cls("com.gregtechceu.gtceu.common.data.GTParallelTypes") != null;
+
+    /**
+     * GTRecipeModifiers.multiSmelterParallel: whatever the recipe says, a full batch of 32 x coil level items takes 256 ticks at
+     * {@code eut} (the coil's smelter EU/t), then non-perfect overclocks: one per tier from the EU/t's tier up to {@code voltage}'s.
+     */
+    static OverclockResult multiSmelterOverclock(long eut, long voltage, boolean subtick) {
+        int tier = Voltage.getTierForVoltage(eut).ordinal();
+        int ocs = Voltage.getTierForVoltage(voltage).ordinal() - tier - (tier == 0 ? 1 : 0);
+        double duration = 256.0;
+        double batches = 1.0;
+        int done = 0;
+        for (; done < ocs && eut * 4 <= voltage; done++, eut *= 4) {
+            if (duration >= 2.0) { duration /= 2.0; } else if (subtick) { batches *= 2.0; } else { break; }
+        }
+        return new OverclockResult(duration, eut, batches, done);
     }
 
     private static int resolveMaxTierDelta(CoreModelNode node) {
@@ -221,9 +244,9 @@ public final class CompatGregtechPower {
         return Math.min(defaultCap, fit(maxVoltage, singleRecipeEUt));
     }
 
-    /** The parallel count used for power and overclocking: without power-constant multipliers and batching. */
+    /** The parallel count used for power and overclocking: without power-constant multipliers and batching. The multi smelter's EU/t is already for the whole batch. */
     public static int computePowerEffectiveParallel(CoreModelNode node) {
-        if (node == null) return 1;
+        if (node == null || isCoilParallelNode(node)) return 1;
         return node.isGenerator() ? computeEffectiveParallel(node) : computePowerConsumingParallel(node);
     }
 
@@ -304,8 +327,7 @@ public final class CompatGregtechPower {
     private static int getHatchAndHardwareParallelLimit(CoreModelNode node) {
         int hatchLimit = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.ParallelHatch).findFirst().map(a -> a.parallelMultiplier).orElse(node.isMultiblock() ? Integer.MAX_VALUE : 1);
         if (node.isMultiblock() && CoreCatalogMultiblocks.isCoilParallelMultiblock(node)) {
-            int coilSmelterPar = CompatGregtechHardware.Coils.getInstalledCoilSmelterParallel(node);
-            if (coilSmelterPar > 0) return Math.min(hatchLimit, coilSmelterPar);
+            return Math.min(hatchLimit, CompatGregtechHardware.Coils.getInstalledCoilStats(node).smelterParallel());
         }
         return hatchLimit;
     }

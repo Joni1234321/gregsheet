@@ -27,7 +27,7 @@ public class CombustionAndGeneratorOverclockTest {
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:electric_blast_furnace"));
         node.setRecipeTemperature(1200);
 
-        CompatGregtechHardware.Coils.CoilStats stats = new CompatGregtechHardware.Coils.CoilStats(2700, 200, 80, 125, 80, 32);
+        CompatGregtechHardware.Coils.CoilStats stats = new CompatGregtechHardware.Coils.CoilStats(2700, 200, 80, 125, 80, 32, 16);
         CompatGregtechAddons.Coil coil = new CompatGregtechAddons.Coil("gtceu:kanthal_coil", "Kanthal Coil", "2700K", null, stats);
         adapter.onAddonInstalled(node, coil);
 
