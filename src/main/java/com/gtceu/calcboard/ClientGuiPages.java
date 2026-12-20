@@ -265,6 +265,12 @@ public final class ClientGuiPages {
             g.fill(ix, iy, ix + 4, iy + 1, color);
             g.fill(ix, iy + 1, ix + 10, iy + 8, color);
         }
+        /** A storage box with a lid and a handle, so the Archive stands out from the folders. */
+        private static void drawArchiveIcon(GuiGraphics g, int ix, int iy, int color) {
+            g.fill(ix, iy, ix + 10, iy + 2, color);
+            g.fill(ix + 1, iy + 3, ix + 9, iy + 8, color);
+            g.fill(ix + 3, iy + 4, ix + 7, iy + 5, ClientGui.Theme.PANEL);
+        }
         private static void drawPlus(GuiGraphics g, int ix, int iy, int color) {
             g.fill(ix - 1, iy - 1, ix + 6, iy + 6, ClientGui.Theme.PANEL);
             g.fill(ix, iy + 2, ix + 5, iy + 3, color);
@@ -323,7 +329,8 @@ public final class ClientGuiPages {
             if (folder) {
                 boolean folded = collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty();
                 drawChevron(graphics, cx, y + 4, folded, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
-                drawFolderIcon(graphics, ix, y + 3, hover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT);
+                int iconColor = hover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT;
+                if (ref.idOrPath().equals(CoreStoragePages.ARCHIVE)) drawArchiveIcon(graphics, ix, y + 3, iconColor); else drawFolderIcon(graphics, ix, y + 3, iconColor);
             } else if (row.isModule()) {
                 if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 drawModuleIcon(graphics, ix + 1, y + 3, active || hover ? ClientGui.Theme.POWER : ClientGui.Theme.FAINT);
