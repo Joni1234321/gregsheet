@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreModelGraph.PortKey;
@@ -15,24 +17,27 @@ public final class CoreSolver {
     private CoreSolver() {}
 
     /** What one slot needs or makes, and what its wires bring or take. */
-    public record PortFlowStats(double requiredOrProducedRate, double connectedRate, int connectionCount, boolean isConnected, double effectiveRate, boolean isUpstreamThrottled, boolean isSteadyStateRecirculating, double externalSupplyRate, double loopSupplyRate, double recirculationRatio, boolean isUnfedDampedLoop) {
-        public static final PortFlowStats NONE = new PortFlowStats(0, 0, 0, false);
-        public PortFlowStats(double requiredOrProducedRate, double connectedRate, int connectionCount, boolean isConnected) { this(requiredOrProducedRate, connectedRate, connectionCount, isConnected, requiredOrProducedRate, false, false, 0.0, 0.0, 0.0, false); }
+    /** Whether a slot has a wire. */
+    public enum Wiring { UNWIRED, WIRED }
+
+    public record PortFlowStats(double requiredOrProducedRate, double connectedRate, int connectionCount, Wiring wiring, double effectiveRate, Toggle upstreamThrottled, Toggle recirculating, double externalSupplyRate, double loopSupplyRate, double recirculationRatio, Toggle unfedDampedLoop) {
+        public static final PortFlowStats NONE = new PortFlowStats(0, 0, 0, Wiring.UNWIRED);
+        public PortFlowStats(double requiredOrProducedRate, double connectedRate, int connectionCount, Wiring wiring) { this(requiredOrProducedRate, connectedRate, connectionCount, wiring, requiredOrProducedRate, Toggle.OFF, Toggle.OFF, 0.0, 0.0, 0.0, Toggle.OFF); }
         public double getRatio() { return requiredOrProducedRate <= EPS ? 1.0 : connectedRate / requiredOrProducedRate; }
         public double getPercent() { return getRatio() * 100.0; }
         public double surplusRate() { return Math.max(0.0, requiredOrProducedRate - connectedRate); }
-        public boolean isBalanced() { return isConnected && Math.abs(connectedRate - requiredOrProducedRate) <= 0.001; }
+        public boolean isBalanced() { return wiring == Wiring.WIRED && Math.abs(connectedRate - requiredOrProducedRate) <= 0.001; }
 
         public boolean isInputDeficit() {
-            if (!isConnected || isSteadyStateRecirculating) return false;
+            if (wiring == Wiring.UNWIRED || recirculating == Toggle.ON) return false;
             double req = effectiveRate > EPS ? effectiveRate : requiredOrProducedRate;
             return connectedRate < requiredOrProducedRate - 0.001 && connectedRate <= req + 0.001;
         }
 
-        public boolean isNominalDeficit() { return isConnected && !isSteadyStateRecirculating && connectedRate < requiredOrProducedRate - 0.001; }
-        public boolean isInputSurplus() { return isConnected && connectedRate > (effectiveRate > EPS ? effectiveRate : requiredOrProducedRate) + 0.001; }
-        public boolean isOutputSurplus() { return isConnected && connectedRate < requiredOrProducedRate - 0.001; }
-        public boolean isOutputDeficit() { return isConnected && connectedRate > requiredOrProducedRate + 0.001; }
+        public boolean isNominalDeficit() { return wiring == Wiring.WIRED && recirculating == Toggle.OFF && connectedRate < requiredOrProducedRate - 0.001; }
+        public boolean isInputSurplus() { return wiring == Wiring.WIRED && connectedRate > (effectiveRate > EPS ? effectiveRate : requiredOrProducedRate) + 0.001; }
+        public boolean isOutputSurplus() { return wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - 0.001; }
+        public boolean isOutputDeficit() { return wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + 0.001; }
         public boolean isDeficit() { return isInputDeficit(); }
         public boolean isSurplus() { return isInputSurplus(); }
     }
@@ -45,14 +50,14 @@ public final class CoreSolver {
     }
 
     public static Flow flow(CoreModelGraph g) {
-        if (g.flow == null) g.flow = new Flow(g, false).settle();
+        if (g.flow == null) g.flow = new Flow(g, Toggle.OFF).settle();
         return g.flow;
     }
 
     /** Works out every machine's speed from scratch and stores it on the machines. */
     public static Map<String, Double> solve(CoreModelGraph g) {
         g.cleanupInvalidConnections();
-        Flow f = new Flow(g, true).settle();
+        Flow f = new Flow(g, Toggle.ON).settle();
         g.invalidatePortStatsCache();
         g.flow = f;
         return f.eff;
@@ -62,9 +67,9 @@ public final class CoreSolver {
     /** What a producer slot sends out (a junction: what passes through it). */
     public static double output(CoreModelGraph g, CoreModelNode n, int out) { return flow(g).output(n, out); }
     /** What one consumer slot takes at its current speed; through a junction, what the machines after it take. */
-    public static double demand(CoreModelGraph g, CoreModelNode n, int in) { return flow(g).demand(n, in, true); }
+    public static double demand(CoreModelGraph g, CoreModelNode n, int in) { return flow(g).demand(n, in, RateBasis.EFFECTIVE); }
     /** What all consumers on an output slot take, at their current speed or at full speed. */
-    public static double portDemand(CoreModelGraph g, CoreModelNode n, int out, boolean effective) { return flow(g).portDemand(n, out, effective); }
+    public static double portDemand(CoreModelGraph g, CoreModelNode n, int out, RateBasis basis) { return flow(g).portDemand(n, out, basis); }
 
     public static Loop loopOf(CoreModelGraph g, CoreModelNode n) {
         for (Loop l : flow(g).loops) if (l.contains(n)) return l;
@@ -123,7 +128,7 @@ public final class CoreSolver {
         final Map<String, Double> through = new HashMap<>();
         /** While working out speeds: each machine input's supply as a fraction of its need, from the last round. */
         final Map<String, double[]> fed = new HashMap<>();
-        final boolean solving;
+        final Toggle solving;
         final List<Loop> loops = new ArrayList<>();
         final Map<String, Loop> loopOf = new HashMap<>();
         /** Wires Balance leaves out when it sizes producers: demand from inside a loop that cannot feed itself. */
@@ -132,23 +137,23 @@ public final class CoreSolver {
         final Set<String> noVoid = new HashSet<>();
 
         /** Wires by slot; with solving, every machine at full speed until {@link #settle} or Balance moves them. */
-        Flow(CoreModelGraph g, boolean solving) {
+        Flow(CoreModelGraph g, Toggle solving) {
             this.g = g;
             this.solving = solving;
             for (ConnectionEdge e : g.getConnections()) {
                 ins.computeIfAbsent(new PortKey(e.toNodeId(), Side.INPUT, e.inputIndex()), k -> new ArrayList<>()).add(e);
                 outs.computeIfAbsent(new PortKey(e.fromNodeId(), Side.OUTPUT, e.outputIndex()), k -> new ArrayList<>()).add(e);
             }
-            for (CoreModelNode n : g.getNodes()) eff.put(n.id, solving || n.isJunction() ? 1.0 : n.getEfficiency());
+            for (CoreModelNode n : g.getNodes()) eff.put(n.id, solving == Toggle.ON || n.isJunction() ? 1.0 : n.getEfficiency());
         }
 
         /** Wire flows, then (when solving) speeds again and again until they stop moving, then the loops. */
         Flow settle() {
             for (int pass = 0; pass < 5000; pass++) {
                 computeWires();
-                if (!solving || !updateSpeeds()) break;
+                if (solving == Toggle.OFF || !updateSpeeds()) break;
             }
-            if (solving) {
+            if (solving == Toggle.ON) {
                 for (CoreModelNode n : g.getNodes()) {
                     double e = eff.get(n.id);
                     n.setEfficiency(e < 1e-9 ? 0.0 : e);
@@ -195,7 +200,7 @@ public final class CoreSolver {
                 double[] ratios = new double[n.inputs.size()];
                 for (int in = 0; in < n.inputs.size(); in++) {
                     var wires = ins(n.id, in);
-                    double nominal = n.getInputSlotRate(in, false);
+                    double nominal = n.getInputSlotRate(in, RateBasis.NOMINAL);
                     ratios[in] = 1.0;
                     if (wires.isEmpty() || nominal <= 1e-5) continue;
                     double ratio = supply(wires) / nominal;
@@ -228,7 +233,7 @@ public final class CoreSolver {
          * is short would make a starved machine ask for ever less, until it gets nothing.
          */
         double allowed(CoreModelNode c, int in) {
-            if (!solving) return speed(c);
+            if (solving == Toggle.OFF) return speed(c);
             double[] r = fed.get(c.id);
             double limit = 1.0;
             if (r != null) for (int j = 0; j < r.length; j++) if (j != in) limit = Math.min(limit, r[j]);
@@ -244,34 +249,34 @@ public final class CoreSolver {
         /** What a producer slot sends. A junction: what comes in + supply - drain; alone, what is asked. */
         double output(CoreModelNode p, int out) {
             if (p == null || out < 0) return 0.0;
-            if (!p.isJunction()) return out < p.outputs.size() ? p.getOutputSlotRate(out, false) * speed(p) : 0.0;
+            if (!p.isJunction()) return out < p.outputs.size() ? p.getOutputSlotRate(out, RateBasis.NOMINAL) * speed(p) : 0.0;
             double in = through.getOrDefault(p.id, 0.0);
-            if (p.isInfiniteSupply()) return portDemand(p, 0, true);
+            if (p.isInfiniteSupply()) return portDemand(p, 0, RateBasis.EFFECTIVE);
             if (p.isExternalSupply() && p.getExternalSupplyRate() > 0.0) return in + p.getExternalSupplyRate();
             if (p.isFixedDrain() && p.getExternalDrainRate() > 0.0) return Math.max(0.0, in - p.getExternalDrainRate());
-            return ins(p.id, 0).isEmpty() ? portDemand(p, 0, true) : in;
+            return ins(p.id, 0).isEmpty() ? portDemand(p, 0, RateBasis.EFFECTIVE) : in;
         }
 
         /** What a consumer slot takes: a machine at its speed; a junction its drain and what follows, less supply. */
-        double demand(CoreModelNode c, int in, boolean effective) { return demand(c, in, effective, new HashSet<>()); }
+        double demand(CoreModelNode c, int in, RateBasis basis) { return demand(c, in, basis, new HashSet<>()); }
 
-        private double demand(CoreModelNode c, int in, boolean effective, Set<String> visiting) {
+        private double demand(CoreModelNode c, int in, RateBasis basis, Set<String> visiting) {
             if (c == null || c.isVoidSink() || !visiting.add(c.id)) return 0.0;
             try {
-                if (!c.isJunction()) return in < c.inputs.size() ? c.getInputSlotRate(in, false) * (effective ? allowed(c, in) : 1.0) : 0.0;
+                if (!c.isJunction()) return in < c.inputs.size() ? c.getInputSlotRate(in, RateBasis.NOMINAL) * (basis == RateBasis.EFFECTIVE ? allowed(c, in) : 1.0) : 0.0;
                 if (c.isInfiniteSupply()) return 0.0;
-                double d = (c.isFixedDrain() ? c.getExternalDrainRate() : 0.0) + c.getAllocatedExportRate() + portDemand(c, 0, effective, visiting);
+                double d = (c.isFixedDrain() ? c.getExternalDrainRate() : 0.0) + c.getAllocatedExportRate() + portDemand(c, 0, basis, visiting);
                 return c.isExternalSupply() && !c.isLinkedJunction() ? Math.max(0.0, d - c.getExternalSupplyRate()) : d;
             } finally { visiting.remove(c.id); }
         }
 
-        double portDemand(CoreModelNode p, int out, boolean effective) { return portDemand(p, out, effective, new HashSet<>()); }
+        double portDemand(CoreModelNode p, int out, RateBasis basis) { return portDemand(p, out, basis, new HashSet<>()); }
 
         /** What a producer slot must send so that, shared by its split rules, every wire gets what it asks. Wires in {@link #skip} ask nothing. */
-        private double portDemand(CoreModelNode p, int out, boolean effective, Set<String> visiting) {
+        private double portDemand(CoreModelNode p, int out, RateBasis basis, Set<String> visiting) {
             var wires = outs(p.id, out);
             var asked = new HashMap<ConnectionEdge, Double>();
-            for (ConnectionEdge e : wires) asked.put(e, skip.contains(e) ? 0.0 : asked(e, effective, visiting));
+            for (ConnectionEdge e : wires) asked.put(e, skip.contains(e) ? 0.0 : asked(e, basis, visiting));
             double sum = 0;
             for (ConnectionEdge e : wires) sum += want(e, asked);
             if (wires.size() < 2 || gets(p, wires, asked, sum)) return sum;
@@ -296,8 +301,8 @@ public final class CoreSolver {
         }
 
         /** What a slot fed by several wires asks of one: what the others do not bring (as of the last round), but at least an even part. */
-        double asked(ConnectionEdge e, boolean effective, Set<String> visiting) {
-            double need = demand(node(e.toNodeId()), e.inputIndex(), effective, visiting);
+        double asked(ConnectionEdge e, RateBasis basis, Set<String> visiting) {
+            double need = demand(node(e.toNodeId()), e.inputIndex(), basis, visiting);
             var feeds = ins(e.toNodeId(), e.inputIndex());
             if (feeds.size() <= 1) return need;
             double others = 0;
@@ -325,7 +330,7 @@ public final class CoreSolver {
                 return Map.of(e, virtual.containsKey(e) ? Math.min(total, virtual.get(e)) : total);
             }
             var d = new HashMap<ConnectionEdge, Double>();
-            for (ConnectionEdge e : wires) d.put(e, virtual.containsKey(e) ? virtual.get(e) : asked(e, true, new HashSet<>()));
+            for (ConnectionEdge e : wires) d.put(e, virtual.containsKey(e) ? virtual.get(e) : asked(e, RateBasis.EFFECTIVE, new HashSet<>()));
             Splitter s = new Splitter(wires, d, virtual.keySet(), mode(p));
             s.run(total);
             return s.alloc;
@@ -507,9 +512,9 @@ public final class CoreSolver {
                     for (int out = 0; out < n.outputs.size(); out++) {
                         var wires = outs(id, out);
                         long inside = wires.stream().filter(e -> part.contains(e.toNodeId())).count();
-                        if (inside > 0) circulating.computeIfAbsent(key(n.outputs.get(out)), k -> new double[2])[0] += n.getOutputSlotRate(out, false) * inside / wires.size();
+                        if (inside > 0) circulating.computeIfAbsent(key(n.outputs.get(out)), k -> new double[2])[0] += n.getOutputSlotRate(out, RateBasis.NOMINAL) * inside / wires.size();
                     }
-                    for (int in = 0; in < n.inputs.size(); in++) { if (ins(id, in).stream().anyMatch(e -> part.contains(e.fromNodeId()))) circulating.computeIfAbsent(key(n.inputs.get(in)), k -> new double[2])[1] += n.getInputSlotRate(in, false); }
+                    for (int in = 0; in < n.inputs.size(); in++) { if (ins(id, in).stream().anyMatch(e -> part.contains(e.fromNodeId()))) circulating.computeIfAbsent(key(n.inputs.get(in)), k -> new double[2])[1] += n.getInputSlotRate(in, RateBasis.NOMINAL); }
                 }
                 double gain = 1.0;
                 for (double[] md : circulating.values()) if (md[0] > 0 && md[1] > EPS) gain *= md[0] / md[1];
@@ -525,8 +530,8 @@ public final class CoreSolver {
         PortFlowStats inputStats(CoreModelNode n, int in) {
             if (n == null || in < 0 || (n.isJunction() ? in != 0 : in >= n.inputs.size())) return PortFlowStats.NONE;
             double drain = n.isFixedDrain() ? n.getExternalDrainRate() : 0.0;
-            double nominal = n.isJunction() ? portDemand(n, 0, false) + drain : n.getInputSlotRate(in, false);
-            double wanted = n.isJunction() ? portDemand(n, 0, true) + drain : n.getInputSlotRate(in, true);
+            double nominal = n.isJunction() ? portDemand(n, 0, RateBasis.NOMINAL) + drain : n.getInputSlotRate(in, RateBasis.NOMINAL);
+            double wanted = n.isJunction() ? portDemand(n, 0, RateBasis.EFFECTIVE) + drain : n.getInputSlotRate(in, RateBasis.EFFECTIVE);
             var wires = ins(n.id, in);
             double got = supply(wires);
             int count = wires.size();
@@ -541,7 +546,7 @@ public final class CoreSolver {
             boolean short_ = connected && got < nominal - 0.001;
             boolean unfed = loop != null && short_ && got - fromLoop <= EPS && wires.stream().anyMatch(e -> loop.nodeIds().contains(e.fromNodeId()));
             boolean recirculating = loop != null && short_ && fromLoop > EPS && !unfed;
-            return new PortFlowStats(nominal, got, count, connected, Math.min(wanted, got), throttled, recirculating, recirculating ? got - fromLoop : 0.0, recirculating ? fromLoop : 0.0, recirculating || unfed ? loop.gain() : 0.0, unfed);
+            return new PortFlowStats(nominal, got, count, connected ? Wiring.WIRED : Wiring.UNWIRED, Math.min(wanted, got), throttled ? Toggle.ON : Toggle.OFF, recirculating ? Toggle.ON : Toggle.OFF, recirculating ? got - fromLoop : 0.0, recirculating ? fromLoop : 0.0, recirculating || unfed ? loop.gain() : 0.0, unfed ? Toggle.ON : Toggle.OFF);
         }
 
         PortFlowStats outputStats(CoreModelNode n, int out) {
@@ -553,11 +558,11 @@ public final class CoreSolver {
                 if (c == null || c.isVoidSink()) continue;
                 count++;
                 if (e.hasFixedLimit()) { taken += e.fixedFlowLimit(); continue; }
-                double want = demand(c, e.inputIndex(), true), into = 0;
+                double want = demand(c, e.inputIndex(), RateBasis.EFFECTIVE), into = 0;
                 for (ConnectionEdge w : ins(c.id, e.inputIndex())) into += output(node(w.fromNodeId()), w.outputIndex());
                 taken += into > EPS ? want * made / into : want;
             }
-            return new PortFlowStats(made, taken, count, count > 0);
+            return new PortFlowStats(made, taken, count, count > 0 ? Wiring.WIRED : Wiring.UNWIRED);
         }
     }
 

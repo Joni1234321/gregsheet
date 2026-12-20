@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import java.io.*;
@@ -96,8 +99,8 @@ public class SolverSnapshotTest {
             if (nodes.isEmpty()) continue;
             CoreModelNode anchor = b.findBaseNode() != null ? b.findBaseNode() : nodes.get(0);
             CoreSolverBalance.Result r = switch (mode) {
-                case "whole" -> b.balanceFromAnchor(anchor, true);
-                case "exact" -> b.balanceFromAnchor(anchor, false);
+                case "whole" -> b.balanceFromAnchor(anchor, Counts.WHOLE);
+                case "exact" -> b.balanceFromAnchor(anchor, Counts.FRACTIONAL);
                 default -> b.balanceHarmonized(anchor);
             };
             out.append("balance ").append(mode).append(" anchor n").append(nodes.indexOf(anchor)).append(" divergent ").append(r.hasDivergence()).append('\n');
@@ -139,8 +142,8 @@ public class SolverSnapshotTest {
             out.append("n").append(i).append(' ').append(n.name).append(n.anchoring == Anchoring.ANCHOR ? " ANCHOR" : "").append(" count ").append(num(n.getMachineCount()));
             if (n.isJunction()) out.append(" junction ").append(n.getSupplyMode()).append(' ').append(n.getJunctionSplitMode()).append(" supply ").append(num(n.getExternalSupplyRate())).append(" drain ").append(num(n.getExternalDrainRate()));
             out.append('\n');
-            for (int p = 0; p < n.inputs.size(); p++) out.append("  in").append(p).append(' ').append(n.inputs.get(p).id).append(" x").append(num(n.inputs.get(p).amount)).append(" rate ").append(num(n.getInputSlotRate(p, false))).append('\n');
-            for (int p = 0; p < n.outputs.size(); p++) out.append("  out").append(p).append(' ').append(n.outputs.get(p).id).append(" x").append(num(n.outputs.get(p).amount)).append(" rate ").append(num(n.getOutputSlotRate(p, false))).append(n.portVisibility.isOutputPortVoided(p) ? " VOIDED" : "").append('\n');
+            for (int p = 0; p < n.inputs.size(); p++) out.append("  in").append(p).append(' ').append(n.inputs.get(p).id).append(" x").append(num(n.inputs.get(p).amount)).append(" rate ").append(num(n.getInputSlotRate(p, RateBasis.NOMINAL))).append('\n');
+            for (int p = 0; p < n.outputs.size(); p++) out.append("  out").append(p).append(' ').append(n.outputs.get(p).id).append(" x").append(num(n.outputs.get(p).amount)).append(" rate ").append(num(n.getOutputSlotRate(p, RateBasis.NOMINAL))).append(n.portVisibility.isOutputPortVoided(p) ? " VOIDED" : "").append('\n');
         }
         for (CoreModelGraph.ConnectionEdge e : g.getConnections()) {
             out.append("wire n").append(nodes.indexOf(g.findNodeById(e.fromNodeId()))).append('.').append(e.outputIndex()).append(" -> n").append(nodes.indexOf(g.findNodeById(e.toNodeId()))).append('.').append(e.inputIndex());
@@ -151,8 +154,8 @@ public class SolverSnapshotTest {
         return out.toString();
     }
     private static String stats(CoreSolver.PortFlowStats st) {
-        return num(st.requiredOrProducedRate()) + " " + num(st.connectedRate()) + " " + st.connectionCount() + " " + num(st.effectiveRate()) + (st.isSteadyStateRecirculating() ? " loop" : "")
-                + (st.isUnfedDampedLoop() ? " unfed" : "");
+        return num(st.requiredOrProducedRate()) + " " + num(st.connectedRate()) + " " + st.connectionCount() + " " + num(st.effectiveRate()) + (st.recirculating() == Toggle.ON ? " loop" : "")
+                + (st.unfedDampedLoop() == Toggle.ON ? " unfed" : "");
     }
 
     private static String stacks(Map<CoreModelRecipe.Stack, Double> map) {

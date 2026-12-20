@@ -204,7 +204,7 @@ public final class ClientGuiHotkeys {
     private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, boolean isShift) {
         if (keyCode == GLFW.GLFW_KEY_R) {
             closePopups(screen);
-            if (isShift) { screen.toolbarWidget.actionHandler.performBalance(false, true); }
+            if (isShift) { screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL); }
             else { screen.toolbarWidget.actionHandler.performDefaultBalance(); }
             return true;
         }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
@@ -38,7 +39,7 @@ public final class CoreSolverOres {
      */
     public record ModuleResult(CoreHistory.Command command, int changedMachines, String blockedBy, Set<String> cutOutside) {}
     private record Change(CoreModelNode node, int inputIndex, CoreModelRecipe.Stack from, CoreModelRecipe.Stack to) {}
-    private record Candidate(CoreModelNode recipe, int inputMismatch, boolean sameCircuit, int keptOutputs, double distance) {}
+    private record Candidate(CoreModelNode recipe, int inputMismatch, Toggle sameCircuit, int keptOutputs, double distance) {}
     /** Where each old slot went; -1 when it is gone. */
     private record SlotMoves(int[] inputs, int[] outputs) {}
     private final CoreModelGraph graph;
@@ -410,7 +411,7 @@ public final class CoreSolverOres {
             boolean ambiguous = candidates.stream().map(candidate -> outputIds(candidate.recipe())).distinct().count() > 1;
             if (ambiguous) candidates.removeIf(candidate -> candidate.keptOutputs() == 0);
         }
-        return candidates.stream().min(Comparator.comparingInt(Candidate::inputMismatch).thenComparing(candidate -> !candidate.sameCircuit()).thenComparing(candidate -> -candidate.keptOutputs()).thenComparingDouble(Candidate::distance)).map(Candidate::recipe).orElse(null);
+        return candidates.stream().min(Comparator.comparingInt(Candidate::inputMismatch).thenComparing(candidate -> candidate.sameCircuit() == Toggle.OFF).thenComparing(candidate -> -candidate.keptOutputs()).thenComparingDouble(Candidate::distance)).map(Candidate::recipe).orElse(null);
     }
 
     private static Candidate rate(CoreModelNode node, int inputIndex, List<CoreModelRecipe.Stack> otherInputs, CoreModelNode recipe, ResourceLocation newId, MaterialChange material) {
@@ -426,7 +427,7 @@ public final class CoreSolverOres {
         int[] outputs = matchNamedSlots(node.outputs, recipe.outputs, material);
         int kept = (int) Arrays.stream(outputs).filter(index -> index >= 0).count();
         double distance = ratio(node.getBaseDurationTicks(), recipe.getBaseDurationTicks()) + ratio(node.getBaseEUt(), recipe.getBaseEUt()) + ratio(node.inputs.get(inputIndex).amount, newInput.amount);
-        return new Candidate(recipe, missing + unmatched.size(), node.getCircuitNumber() == recipe.getCircuitNumber(), kept, distance);
+        return new Candidate(recipe, missing + unmatched.size(), node.getCircuitNumber() == recipe.getCircuitNumber() ? Toggle.ON : Toggle.OFF, kept, distance);
     }
 
     private static double ratio(double a, double b) { return Math.abs(Math.log((Math.abs(a) + 1.0) / (Math.abs(b) + 1.0))); }

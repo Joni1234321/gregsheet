@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.Method;
@@ -235,7 +236,7 @@ public final class CompatGregtechTurbines {
     }
 
     /** A connected input of the turbine gets less than it needs. The node must be a turbine. */
-    public static boolean hasTurbineFlowDeficit(CoreModelNode node, CoreModelGraph graph) { return IntStream.range(0, node.inputs.size()).mapToObj(i -> graph.getInputPortStats(node, i)).anyMatch(s -> s != null && s.isConnected() && s.isNominalDeficit()); }
+    public static boolean hasTurbineFlowDeficit(CoreModelNode node, CoreModelGraph graph) { return IntStream.range(0, node.inputs.size()).mapToObj(i -> graph.getInputPortStats(node, i)).anyMatch(s -> s != null && s.wiring() == Wiring.WIRED && s.isNominalDeficit()); }
 
     /** Turbine rotors, read from GregTech by reflection (GregTech is not on the compile path). */
     public static class Rotors {

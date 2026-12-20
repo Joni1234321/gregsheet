@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.google.gson.*;
 import java.util.*;
@@ -115,13 +116,13 @@ public final class ClientWebJson {
         o.add("metrics", metrics);
         JsonArray inputs = new JsonArray(), outputs = new JsonArray();
         for (int i = 0; i < node.inputs.size(); i++) {
-            JsonObject p = stack(node.inputs.get(i), CoreModelNodeLogic.Rates.getInputSlotRate(node, i, true));
+            JsonObject p = stack(node.inputs.get(i), CoreModelNodeLogic.Rates.getInputSlotRate(node, i, RateBasis.EFFECTIVE));
             p.addProperty("portId", "in_" + i);
             p.addProperty("wired", wired.contains(node.id + "|in|" + i));
             inputs.add(p);
         }
         for (int i = 0; i < node.outputs.size(); i++) {
-            JsonObject p = stack(node.outputs.get(i), CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, true));
+            JsonObject p = stack(node.outputs.get(i), CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, RateBasis.EFFECTIVE));
             p.addProperty("portId", "out_" + i);
             p.addProperty("wired", wired.contains(node.id + "|out|" + i));
             outputs.add(p);
@@ -163,7 +164,7 @@ public final class ClientWebJson {
         link.addProperty("isBroken", srcPage == null || srcNode == null);
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
         link.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.id));
-        double demand = CoreSolver.portDemand(graph, node, 0, false);
+        double demand = CoreSolver.portDemand(graph, node, 0, RateBasis.NOMINAL);
         link.addProperty("demandRate", round3(demand));
         link.addProperty("isStarved", demand > EPS && node.getAllocatedInputRate() < demand - EPS);
         link.addProperty("priority", CoreSolverWorkspace.getOutgoingMaxPriority(graph, node));

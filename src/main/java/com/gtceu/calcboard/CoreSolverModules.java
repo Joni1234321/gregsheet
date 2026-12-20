@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -324,7 +325,7 @@ public final class CoreSolverModules {
             for (int i = 0; i < slots.size(); i++) {
                 if (!stack.equals(slots.get(i))) continue;
                 if (side == Side.OUTPUT && n.portVisibility.isOutputPortVoided(i)) continue;
-                double rate = side == Side.INPUT ? n.getInputSlotRate(i, false) : n.getOutputSlotRate(i, false);
+                double rate = side == Side.INPUT ? n.getInputSlotRate(i, RateBasis.NOMINAL) : n.getOutputSlotRate(i, RateBasis.NOMINAL);
                 var stats = side == Side.INPUT ? CoreSolverSummary.getInputPortStats(subGraph, n, i) : CoreSolverSummary.getOutputPortStats(subGraph, n, i);
                 double wired = stats != null ? stats.connectedRate() : 0.0;
                 if (rate - wired > EPS) origins.add(new CoreModelNode.PortOrigin(n.id, i));

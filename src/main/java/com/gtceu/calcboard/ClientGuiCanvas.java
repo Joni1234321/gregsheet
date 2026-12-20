@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -152,7 +153,7 @@ public final class ClientGuiCanvas {
             add(side == Side.INPUT ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", null, () -> openSearchFromSlot(widget, side, portIndex));
             addSeparator();
             CoreSolver.PortFlowStats portStats = side == Side.INPUT && graph != null ? graph.getInputPortStats(node, portIndex) : null;
-            if (portStats != null && portStats.isSteadyStateRecirculating()) { addSteadyState(node.id); }
+            if (portStats != null && portStats.recirculating() == Toggle.ON) { addSteadyState(node.id); }
             if (side == Side.OUTPUT) {
                 add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "Shift+R-Click", () -> widget.toggleOutputPortVoid(portIndex));
                 add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click", () -> screen.dialogManager.openTargetOutputRateDialog(node, portIndex));

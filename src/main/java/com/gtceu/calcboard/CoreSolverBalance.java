@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
@@ -14,20 +16,23 @@ public final class CoreSolverBalance {
     public static final double MAX_BALANCE_COUNT = 100_000.0;
     private CoreSolverBalance() {}
     public enum Mode { FRACTIONAL, INTEGER_CEIL, HARMONIZED }
+    /** Machine counts as whole machines, or with four decimals. */
+    public enum Counts { WHOLE, FRACTIONAL }
+    public enum Rounding { UP, DOWN }
 
     /** divergentNodeIds get a warning badge; clampedBySafetyLimit means a count hit MAX_BALANCE_COUNT. */
-    public record Result(int totalNodesUpdated, Set<String> divergentNodeIds, boolean clampedBySafetyLimit) {
-        public static final Result EMPTY = new Result(0, Set.of(), false);
-        public boolean hasDivergence() { return !divergentNodeIds.isEmpty() || clampedBySafetyLimit; }
+    public record Result(int totalNodesUpdated, Set<String> divergentNodeIds, Toggle clampedBySafetyLimit) {
+        public static final Result EMPTY = new Result(0, Set.of(), Toggle.OFF);
+        public boolean hasDivergence() { return !divergentNodeIds.isEmpty() || clampedBySafetyLimit == Toggle.ON; }
     }
 
     /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
-    public static double quantize(CoreModelGraph graph, CoreModelNode node, double raw, boolean whole, boolean down) {
-        if (!whole || graph != null && graph.isShared(node)) return round4(raw);
-        return Math.max(1.0, down ? Math.floor(raw + 1e-6) : Math.ceil(raw - 1e-6));
+    public static double quantize(CoreModelGraph graph, CoreModelNode node, double raw, Counts countMode, Rounding rounding) {
+        if (countMode == Counts.FRACTIONAL || graph != null && graph.isShared(node)) return round4(raw);
+        return Math.max(1.0, rounding == Rounding.DOWN ? Math.floor(raw + 1e-6) : Math.ceil(raw - 1e-6));
     }
 
-    public static Result balanceFromAnchor(CoreModelGraph graph, CoreModelNode anchor, boolean integerCounts) {
+    public static Result balanceFromAnchor(CoreModelGraph graph, CoreModelNode anchor, Counts countMode) {
         if (graph == null || anchor == null || graph.getNodes().isEmpty()) return Result.EMPTY;
         post(new CoreModelTypes.Events.Graph.PreSolve(graph));
         graph.cleanupInvalidConnections();
@@ -41,15 +46,15 @@ public final class CoreSolverBalance {
         var otherAnchors = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) if (n.anchoring == Anchoring.ANCHOR && n != anchor) otherAnchors.put(n.id, n.getMachineCount());
         double count = anchor.getMachineCount();
-        boolean keepFraction = !integerCounts || Math.abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor();
-        double target = anchor.isJunction() ? 1.0 : keepFraction ? round4(count) : quantize(graph, anchor, count, true, false);
+        boolean keepFraction = countMode == Counts.FRACTIONAL || Math.abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor();
+        double target = anchor.isJunction() ? 1.0 : keepFraction ? round4(count) : quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP);
         setCount(graph, anchor, target);
         for (String id : otherAnchors.keySet()) if (hasUnmetDemand(graph, graph.findNodeById(id))) warnings.put(id, CoreModelProps.Divergence.ANCHOR_CONFLICT);
         if (warnings.isEmpty()) {
             var counts = spread(graph, anchor, warnings, clamped);
             for (var e : counts.entrySet()) {
                 CoreModelNode n = graph.findNodeById(e.getKey());
-                if (!n.isJunction() && !groupOf(graph, anchor).contains(n.id)) setCount(graph, n, quantize(graph, n, e.getValue(), integerCounts, false));
+                if (!n.isJunction() && !groupOf(graph, anchor).contains(n.id)) setCount(graph, n, quantize(graph, n, e.getValue(), countMode, Rounding.UP));
             }
             setCount(graph, anchor, target);
             otherAnchors.forEach((id, before) -> {
@@ -69,7 +74,7 @@ public final class CoreSolverBalance {
             n.properties.set(CoreModelProps.DIVERGENCE_REASON, reason);
         });
         post(new CoreModelTypes.Events.Graph.PostSolve(graph));
-        return new Result(graph.getNodes().size(), Collections.unmodifiableSet(warnings.keySet()), clamped[0]);
+        return new Result(graph.getNodes().size(), Collections.unmodifiableSet(warnings.keySet()), clamped[0] ? Toggle.ON : Toggle.OFF);
     }
 
     private static void post(net.minecraftforge.eventbus.api.Event event) {
@@ -119,7 +124,7 @@ public final class CoreSolverBalance {
             this.g = g;
             this.warnings = warnings;
             this.clamped = clamped;
-            f = new CoreSolver.Flow(g, true);
+            f = new CoreSolver.Flow(g, Toggle.ON);
             for (ConnectionEdge e : g.getConnections()) {
                 ins.computeIfAbsent(e.toNodeId() + ":" + e.inputIndex(), k -> new ArrayList<>()).add(e);
                 ins.computeIfAbsent(e.toNodeId(), k -> new ArrayList<>()).add(e);
@@ -218,7 +223,7 @@ public final class CoreSolverBalance {
             double need = 0;
             for (int out = 0; out < n.outputs.size(); out++) {
                 double single = n.calculateSingleMachineOutputRate(n.outputs.get(out));
-                if (single > 1e-4) need = Math.max(need, f.portDemand(n, out, false) / single);
+                if (single > 1e-4) need = Math.max(need, f.portDemand(n, out, RateBasis.NOMINAL) / single);
             }
             return need;
         }
@@ -270,11 +275,11 @@ public final class CoreSolverBalance {
 
     /** Whether a machine (or a draining junction) gets less than it needs at the current counts, with every machine at full speed. */
     private static boolean hasUnmetDemand(CoreModelGraph graph, CoreModelNode n) {
-        CoreSolver.Flow f = new CoreSolver.Flow(graph, true);
+        CoreSolver.Flow f = new CoreSolver.Flow(graph, Toggle.ON);
         f.computeWires();
         if (n.isJunction()) return n.isFixedDrain() && n.getExternalDrainRate() > 0.0 && f.supply(f.ins(n.id, 0)) < n.getExternalDrainRate() - 2e-4;
         for (int in = 0; in < n.inputs.size(); in++) {
-            double need = n.getInputSlotRate(in, false);
+            double need = n.getInputSlotRate(in, RateBasis.NOMINAL);
             if (!f.ins(n.id, in).isEmpty() && need > 1e-5 && f.supply(f.ins(n.id, in)) < need * (1.0 - EPS) - EPS) return true;
         }
         return false;
@@ -286,7 +291,7 @@ public final class CoreSolverBalance {
         var before = new HashMap<String, Double>();
         for (CoreModelNode n : graph.getNodes()) before.put(n.id, n.getMachineCount());
         anchor.setMachineCount(1.0);
-        balanceFromAnchor(graph, anchor, false);
+        balanceFromAnchor(graph, anchor, Counts.FRACTIONAL);
         var ratios = new ArrayList<Double>();
         for (CoreModelNode n : graph.getNodes()) if (!n.isJunction() && n.getMachineCount() > EPS) ratios.add(n.getMachineCount());
         before.forEach((id, c) -> graph.findNodeById(id).setMachineCount(c));
@@ -312,7 +317,7 @@ public final class CoreSolverBalance {
             }
         }
         anchor.setMachineCount(best);
-        return balanceFromAnchor(graph, anchor, true);
+        return balanceFromAnchor(graph, anchor, Counts.WHOLE);
     }
 
     /** How many consumers a new wire from this slot keeps busy, counting existing feeds. Rounded down. */
@@ -322,7 +327,7 @@ public final class CoreSolverBalance {
         double made = producer.isJunction() ? CoreSolver.output(graph, producer, out) : producer.calculateSingleMachineOutputRate(producer.outputs.get(out)) * producer.getMachineCount() * speed;
         double single = consumer.calculateSingleMachineInputRate(consumer.inputs.get(in));
         if (single <= EPS) return 1.0;
-        return quantize(graph, consumer, (made + otherSupply(graph, consumer, in, producer.id)) / single, !graph.isShared(consumer), true);
+        return quantize(graph, consumer, (made + otherSupply(graph, consumer, in, producer.id)) / single, graph.isShared(consumer) ? Counts.FRACTIONAL : Counts.WHOLE, Rounding.DOWN);
     }
 
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
@@ -332,7 +337,7 @@ public final class CoreSolverBalance {
         double speed = producer.getEfficiency() > 0.00001 ? producer.getEfficiency() : 1.0;
         double single = producer.calculateSingleMachineOutputRate(producer.outputs.get(out)) * speed;
         if (single <= EPS) return 1.0;
-        return quantize(graph, producer, Math.max(0.0, need - otherSupply(graph, consumer, in, producer.id)) / single, !graph.isShared(producer), false);
+        return quantize(graph, producer, Math.max(0.0, need - otherSupply(graph, consumer, in, producer.id)) / single, graph.isShared(producer) ? Counts.FRACTIONAL : Counts.WHOLE, Rounding.UP);
     }
 
     private static double otherSupply(CoreModelGraph graph, CoreModelNode consumer, int in, String except) {
@@ -360,9 +365,9 @@ public final class CoreSolverBalance {
             if (module == null) return 0;
             module.setMachineCount(1.0);
             switch (mode == null ? Mode.INTEGER_CEIL : mode) {
-                case FRACTIONAL -> balanceFromAnchor(copy, module, false);
+                case FRACTIONAL -> balanceFromAnchor(copy, module, Counts.FRACTIONAL);
                 case HARMONIZED -> balanceHarmonized(copy, module);
-                case INTEGER_CEIL -> balanceFromAnchor(copy, module, true);
+                case INTEGER_CEIL -> balanceFromAnchor(copy, module, Counts.WHOLE);
             }
             int changed = 0;
             for (CoreModelNode n : graph.getNodes()) {

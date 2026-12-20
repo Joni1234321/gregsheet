@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import net.minecraft.resources.ResourceLocation;
@@ -42,7 +43,7 @@ public class BalanceBottleneckTest {
         graph.addConnection(autoclave.id, 0, formingPress.id, 0);
 
         // Run balanceFromAnchor starting from Forming Press (Anchor Count = 1.0)
-        CoreSolverBalance.balanceFromAnchor(graph, formingPress, true);
+        CoreSolverBalance.balanceFromAnchor(graph, formingPress, Counts.WHOLE);
 
         // Forming Press requires 1.0 shard/s. Autoclave outputs 0.5 shard/s per machine.
         // Therefore, Autoclave must be scaled to AT LEAST 2 machines (1.0 / 0.5 = 2.0).
@@ -85,7 +86,7 @@ public class BalanceBottleneckTest {
         graph.addConnection(producer.id, 0, consumer.id, 0);
         graph.addConnection(producer.id, 1, consumer.id, 1);
 
-        CoreSolverBalance.balanceFromAnchor(graph, consumer, true);
+        CoreSolverBalance.balanceFromAnchor(graph, consumer, Counts.WHOLE);
 
         // Item A needs 1.0 / 0.50 = 2.0 machines.
         // Item B (the bottleneck) needs 1.0 / 0.45 = 2.222 machines -> Integer count = 3 machines!
@@ -168,7 +169,7 @@ public class BalanceBottleneckTest {
         graph.addConnection(lap4.id, 0, turbine.id, 0);
 
         // Run Balance from Stage 1 (Anchor Count = 1.0)
-        CoreSolverBalance.balanceFromAnchor(graph, lap1, true);
+        CoreSolverBalance.balanceFromAnchor(graph, lap1, Counts.WHOLE);
 
         // Stage 1 must remain 1.0
         Assertions.assertEquals(1.0, lap1.getMachineCount(), 1e-4);
@@ -337,7 +338,7 @@ public class BalanceBottleneckTest {
         graph.addConnection(cracker2.id, 0, end2.id, 0);
         graph.addConnection(cracker3.id, 0, end3.id, 0);
 
-        CoreSolverBalance.balanceFromAnchor(graph, end1, true);
+        CoreSolverBalance.balanceFromAnchor(graph, end1, Counts.WHOLE);
 
         // Assertions:
         Assertions.assertEquals(0.3, end1.getMachineCount(), 1e-4);

@@ -390,18 +390,24 @@ public final class CoreModelTypes {
     /** Whether a machine uses power or makes it. */
     public enum PowerFlow { CONSUMER, GENERATOR }
 
+    /** A rate at full speed (nominal), or at the speed the machine really reaches (effective). */
+    public enum RateBasis { NOMINAL, EFFECTIVE }
+
+    /** Whether working out rates tells the other mods' listeners. */
+    public enum Notify { POST, SILENT }
+
     /** Which side of a machine a slot is on. */
     public enum Side { INPUT, OUTPUT }
 
     /** Where a junction gets its supply from, or whether it drains. */
     public enum Supply {
-        NONE("gui.gtcalcboard.junction.supply_mode.none", false), INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", true), FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", true), VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", false), FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", false), LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", true);
+        NONE("gui.gtcalcboard.junction.supply_mode.none", Toggle.OFF), INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", Toggle.ON), FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", Toggle.ON), VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", Toggle.OFF), FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", Toggle.OFF), LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", Toggle.ON);
         public final String translationKey;
-        public final boolean isExternal;
+        public final Toggle external;
 
-        Supply(String translationKey, boolean isExternal) {
+        Supply(String translationKey, Toggle external) {
             this.translationKey = translationKey;
-            this.isExternal = isExternal;
+            this.external = external;
         }
     }
 

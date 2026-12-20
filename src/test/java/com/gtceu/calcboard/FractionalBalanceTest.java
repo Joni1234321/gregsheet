@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import net.minecraft.resources.ResourceLocation;
@@ -27,7 +28,7 @@ public class FractionalBalanceTest {
         graph.addConnection(extractor.id, 0, reactor.id, 0);
 
         // 1. Fractional Balance
-        CoreSolverBalance.balanceFromAnchor(graph, reactor, false);
+        CoreSolverBalance.balanceFromAnchor(graph, reactor, Counts.FRACTIONAL);
 
         // Extractor should be ~0.08333 machines, not rounded up to 1.0!
         double expectedCount = 1.0 / 12.0;
@@ -96,7 +97,7 @@ public class FractionalBalanceTest {
         graph.addConnection(ecrMid.id, 0, ecrRight.id, 0);
         graph.addConnection(ecrRight.id, 0, rotaryHearth.id, 0);
 
-        CoreSolverBalance.balanceFromAnchor(graph, electromagnet, false);
+        CoreSolverBalance.balanceFromAnchor(graph, electromagnet, Counts.FRACTIONAL);
         Assertions.assertEquals(0.25, centrifugal.getMachineCount(), 0.01);
         Assertions.assertEquals(0.25, electrolysis.getMachineCount(), 0.01);
         Assertions.assertEquals(0.24, ecrBottom.getMachineCount(), 0.01);

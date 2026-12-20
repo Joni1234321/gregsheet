@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -451,8 +454,8 @@ public class ClientRenderCard {
         else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString(); }
         else {
             CoreModelGraph graph = graphOf(widget);
-            double demand = graph != null ? CoreSolver.portDemand(graph, node, 0, false) : 0.0;
-            double effectiveDemand = graph != null ? CoreSolver.portDemand(graph, node, 0, true) : demand;
+            double demand = graph != null ? CoreSolver.portDemand(graph, node, 0, RateBasis.NOMINAL) : 0.0;
+            double effectiveDemand = graph != null ? CoreSolver.portDemand(graph, node, 0, RateBasis.EFFECTIVE) : demand;
             double alloc = node.getAllocatedInputRate();
             if (effectiveDemand > EPS && alloc < effectiveDemand - EPS) {
                 CoreModelRecipe.Stack rStack = node.getJunctionIngredient();
@@ -540,11 +543,11 @@ public class ClientRenderCard {
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? in.amount : widget.getInputRate(idx);
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
-            boolean isConnected = stats != null && stats.isConnected();
+            Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
-            if (!isConnected) { return new PortView(amount > 1e-9 ? "-" + ClientGuiFormat.formatRate(amount, in) : null, Theme.INPUT); }
+            if (wiring == Wiring.UNWIRED) { return new PortView(amount > 1e-9 ? "-" + ClientGuiFormat.formatRate(amount, in) : null, Theme.INPUT); }
             boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
-            int pin = stats.isBalanced() ? Theme.POWER : stats.isSteadyStateRecirculating() ? Theme.WIRE_FLUID : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
+            int pin = stats.isBalanced() ? Theme.POWER : stats.recirculating() == Toggle.ON ? Theme.WIRE_FLUID : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
             return new PortView(null, pin);
         }
 
@@ -554,10 +557,10 @@ public class ClientRenderCard {
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? out.amount * out.chance : widget.getOutputRate(idx);
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
-            boolean isConnected = stats != null && stats.isConnected();
+            Wiring wiring = stats != null && stats.wiring() == Wiring.WIRED ? Wiring.WIRED : Wiring.UNWIRED;
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
             if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(Component.translatable("gui.gtcalcboard.voided_outputs").getString(), Theme.VOIDED); }
-            if (!isConnected) {
+            if (wiring == Wiring.UNWIRED) {
                 boolean makesSome = batch || amount > 1e-9;
                 return new PortView(makesSome ? "+" + ClientGuiFormat.formatRate(amount, out) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);
             }

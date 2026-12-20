@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 
@@ -156,7 +157,7 @@ public class CombustionAndGeneratorOverclockTest {
         lv.inputs.add(hogInput);
         Assertions.assertEquals(1, CompatGregtechPower.computeEffectiveParallel(lv));
         Assertions.assertEquals(32.0, CompatGregtechPower.computeSingleMachinePower(lv), 0.001);
-        Assertions.assertEquals(0.01, lv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(0.01, lv.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
 
         // MV
         CoreModelNode mv = new CoreModelNode("n-mv", "MV Gen", 100.0, -32.0, CoreModelTypes.Voltage.MV);
@@ -165,7 +166,7 @@ public class CombustionAndGeneratorOverclockTest {
         mv.inputs.add(hogInput);
         Assertions.assertEquals(4, CompatGregtechPower.computeEffectiveParallel(mv));
         Assertions.assertEquals(128.0, CompatGregtechPower.computeSingleMachinePower(mv), 0.001);
-        Assertions.assertEquals(0.04, mv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(0.04, mv.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
 
         // HV
         CoreModelNode hv = new CoreModelNode("n-hv", "HV Gen", 100.0, -32.0, CoreModelTypes.Voltage.HV);
@@ -174,7 +175,7 @@ public class CombustionAndGeneratorOverclockTest {
         hv.inputs.add(hogInput);
         Assertions.assertEquals(16, CompatGregtechPower.computeEffectiveParallel(hv));
         Assertions.assertEquals(512.0, CompatGregtechPower.computeSingleMachinePower(hv), 0.001);
-        Assertions.assertEquals(0.16, hv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(0.16, hv.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
 
         // EV (Large Combustion Engine)
         CoreModelNode ev = new CoreModelNode("n-ev", "LCE", 100.0, -32.0, CoreModelTypes.Voltage.EV);
@@ -184,7 +185,7 @@ public class CombustionAndGeneratorOverclockTest {
         ev.inputs.add(hogInput);
         Assertions.assertEquals(64, CompatGregtechPower.computeEffectiveParallel(ev));
         Assertions.assertEquals(2048.0, CompatGregtechPower.computeSingleMachinePower(ev), 0.001);
-        Assertions.assertEquals(0.64, ev.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(0.64, ev.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
 
         // IV (Extreme Combustion Engine)
         CoreModelNode iv = new CoreModelNode("n-iv", "ECE", 100.0, -32.0, CoreModelTypes.Voltage.IV);
@@ -194,7 +195,7 @@ public class CombustionAndGeneratorOverclockTest {
         iv.inputs.add(hogInput);
         Assertions.assertEquals(256, CompatGregtechPower.computeEffectiveParallel(iv));
         Assertions.assertEquals(8192.0, CompatGregtechPower.computeSingleMachinePower(iv), 0.001);
-        Assertions.assertEquals(2.56, iv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(2.56, iv.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
 
         // LuV (Unreal Combustion Module)
         CoreModelNode luv = new CoreModelNode("n-luv", "UCM", 100.0, -32.0, CoreModelTypes.Voltage.LuV);
@@ -204,7 +205,7 @@ public class CombustionAndGeneratorOverclockTest {
         luv.setMultiblock(Build.MULTIBLOCK);
         Assertions.assertEquals(1024, CompatGregtechPower.computeEffectiveParallel(luv));
         Assertions.assertEquals(32768.0, CompatGregtechPower.computeSingleMachinePower(luv), 0.001);
-        Assertions.assertEquals(10.24, luv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(10.24, luv.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
 
         // ZPM (Supreme Combustion Module)
         CoreModelNode zpm = new CoreModelNode("n-zpm", "SCM", 100.0, -32.0, CoreModelTypes.Voltage.ZPM);
@@ -214,6 +215,6 @@ public class CombustionAndGeneratorOverclockTest {
         zpm.setMultiblock(Build.MULTIBLOCK);
         Assertions.assertEquals(4096, CompatGregtechPower.computeEffectiveParallel(zpm));
         Assertions.assertEquals(131072.0, CompatGregtechPower.computeSingleMachinePower(zpm), 0.001);
-        Assertions.assertEquals(40.96, zpm.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
+        Assertions.assertEquals(40.96, zpm.getInputSlotRate(0, RateBasis.NOMINAL) / 20.0, 0.0001); // mB/t
     }
 }

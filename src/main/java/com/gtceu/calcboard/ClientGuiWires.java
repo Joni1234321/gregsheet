@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
@@ -415,7 +416,7 @@ public final class ClientGuiWires {
                     CoreModelGraph graph = screen.getGraph();
                     if (graph != null) {
                         var stats = graph.getInputPortStats(widget.node, idx);
-                        if ((stats != null && stats.isSteadyStateRecirculating()) || CoreSolver.loopOf(graph, widget.node) != null) { screen.actionHandler.scaleLoopToSteadyState(widget.node.id); }
+                        if ((stats != null && stats.recirculating() == Toggle.ON) || CoreSolver.loopOf(graph, widget.node) != null) { screen.actionHandler.scaleLoopToSteadyState(widget.node.id); }
                     }
                     return true;
                 }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
@@ -50,9 +51,9 @@ public final class CoreModelRoles {
         CalcSnapshot passiveSnapshot() {
             if (owner == null) return CalcSnapshot.EMPTY;
             var inRates = new HashMap<Integer, Double>();
-            for (int i = 0; i < owner.inputs.size(); i++) inRates.put(i, owner.getInputSlotRate(i, true));
+            for (int i = 0; i < owner.inputs.size(); i++) inRates.put(i, owner.getInputSlotRate(i, RateBasis.EFFECTIVE));
             var outRates = new HashMap<Integer, Double>();
-            for (int i = 0; i < owner.outputs.size(); i++) outRates.put(i, owner.getOutputSlotRate(i, true));
+            for (int i = 0; i < owner.outputs.size(); i++) outRates.put(i, owner.getOutputSlotRate(i, RateBasis.EFFECTIVE));
             return new CalcSnapshot(owner.id, getRoleType(), 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, true, false, List.of(), inRates, outRates, Map.of(), Map.of());
         }
 
@@ -63,13 +64,13 @@ public final class CoreModelRoles {
             var inRates = new HashMap<Integer, Double>();
             var effInChances = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.inputs.size(); i++) {
-                inRates.put(i, owner.getInputSlotRate(i, true));
+                inRates.put(i, owner.getInputSlotRate(i, RateBasis.EFFECTIVE));
                 effInChances.put(i, owner.getEffectiveInputChance(i));
             }
             var outRates = new HashMap<Integer, Double>();
             var effOutChances = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.outputs.size(); i++) {
-                outRates.put(i, owner.getOutputSlotRate(i, true));
+                outRates.put(i, owner.getOutputSlotRate(i, RateBasis.EFFECTIVE));
                 effOutChances.put(i, owner.getEffectiveOutputChance(i));
             }
             return new CalcSnapshot(owner.id, getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, effCps < nomCps * 0.999 && op, warnings, inRates, outRates, effInChances, effOutChances);
@@ -129,7 +130,7 @@ public final class CoreModelRoles {
             if (this.supplyMode != CoreModelTypes.Supply.LINKED_JUNCTION) allocatedInputRate = 0.0;
         }
 
-        public boolean isExternalSupply() { return supplyMode.isExternal; }
+        public boolean isExternalSupply() { return supplyMode.external == Toggle.ON; }
         public boolean isInfiniteSupply() { return supplyMode == CoreModelTypes.Supply.INFINITE; }
         public boolean isVoidSink() { return supplyMode == CoreModelTypes.Supply.VOID_SINK; }
         public boolean isFixedDrain() { return supplyMode == CoreModelTypes.Supply.FIXED_DRAIN; }

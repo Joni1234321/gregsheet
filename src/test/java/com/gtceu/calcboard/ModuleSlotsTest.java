@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
@@ -46,8 +47,8 @@ public class ModuleSlotsTest {
     @Test
     public void slotsAreWhatThePageNeedsAndHasLeftOver() {
         Line line = Line.build();
-        double slagRate = line.crusher.getOutputSlotRate(1, false);
-        double oreRate = line.crusher.getInputSlotRate(0, false);
+        double slagRate = line.crusher.getOutputSlotRate(1, RateBasis.NOMINAL);
+        double oreRate = line.crusher.getInputSlotRate(0, RateBasis.NOMINAL);
         CoreModelNode module = line.group();
 
         Assertions.assertEquals(List.of("iron_ore"), names(module.inputs));

@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelNode.Facing;
@@ -154,8 +156,8 @@ public class ClientGuiCard {
         return null;
     }
 
-    public double getInputRate(int index) { return node.getInputSlotRate(index, true); }
-    public double getOutputRate(int index) { return node.getOutputSlotRate(index, true); }
+    public double getInputRate(int index) { return node.getInputSlotRate(index, RateBasis.EFFECTIVE); }
+    public double getOutputRate(int index) { return node.getOutputSlotRate(index, RateBasis.EFFECTIVE); }
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) { ClientRenderCard.render(this, graphics, mouseX, mouseY, partialTicks); }
     public boolean changeTier(int direction) { return TierChange.changeTier(this, node, parent, direction); }
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) { return Interaction.mouseScrolled(this, mouseX, mouseY, delta); }
@@ -269,7 +271,7 @@ public class ClientGuiCard {
             if (parent == null || parent.getGraph() == null) return;
             CoreModelGraph graph = parent.getGraph();
             var stats = graph.getInputPortStats(widget.node, inPort);
-            if ((stats != null && stats.isSteadyStateRecirculating()) || CoreSolver.loopOf(graph, widget.node) != null) { parent.actionHandler.scaleLoopToSteadyState(widget.node.id); }
+            if ((stats != null && stats.recirculating() == Toggle.ON) || CoreSolver.loopOf(graph, widget.node) != null) { parent.actionHandler.scaleLoopToSteadyState(widget.node.id); }
         }
 
         private static List<CoreModelGraph.ConnectionEdge> edgesTouching(CoreModelGraph graph, Predicate<String> nodeId) {

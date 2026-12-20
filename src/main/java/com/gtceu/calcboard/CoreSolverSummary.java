@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.CoreModelTypes.Notify;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
@@ -55,8 +57,8 @@ public final class CoreSolverSummary {
                 t.fusion(n, count);
                 t.power(n);
             }
-            n.calculateEffectiveOutputRates(false).forEach((s, r) -> merge(made, s, r));
-            n.calculateEffectiveInputRates(false).forEach((s, r) -> merge(used, s, r));
+            n.calculateEffectiveOutputRates(Notify.SILENT).forEach((s, r) -> merge(made, s, r));
+            n.calculateEffectiveInputRates(Notify.SILENT).forEach((s, r) -> merge(used, s, r));
             for (int out = 0; out < n.outputs.size(); out++) {
                 if (!n.portVisibility.isOutputPortVoided(out)) continue;
                 double rest = n.calculateSingleMachineOutputRate(n.outputs.get(out)) * n.getMachineCount() * n.getEfficiency() - takenFrom(graph, n.id, out);
@@ -102,7 +104,7 @@ public final class CoreSolverSummary {
         }
         if (item == null) return;
         if (n.isInfiniteSupply()) {
-            double asked = CoreSolver.portDemand(graph, n, 0, false);
+            double asked = CoreSolver.portDemand(graph, n, 0, RateBasis.NOMINAL);
             if (asked > 0.0) merge(made, item, asked);
         }
         else if (n.isExternalSupply() && n.getExternalSupplyRate() > 0.0) { merge(made, item, n.getExternalSupplyRate()); }
@@ -180,7 +182,7 @@ public final class CoreSolverSummary {
 
     private static CoreSolver.PortFlowStats perCycle(CoreModelNode node, CoreSolver.PortFlowStats s, double amount) {
         double per = node.role.isOperational(null) ? amount : 0.0, scale = s.requiredOrProducedRate() > 1e-12 ? per / s.requiredOrProducedRate() : 0.0;
-        return new CoreSolver.PortFlowStats(per, s.connectedRate() * scale, s.connectionCount(), s.isConnected());
+        return new CoreSolver.PortFlowStats(per, s.connectedRate() * scale, s.connectionCount(), s.wiring());
     }
 
     public record Balance(double totalEUt, double totalSU, double totalFE, CoreModelTypes.Voltage highestVoltageTier, int totalMachineCount, Map<String, Integer> machineBreakdown, Map<CoreModelRecipe.Stack, Double> rawInputs, Map<CoreModelRecipe.Stack, Double> netOutputs, Map<CoreModelRecipe.Stack, Double> fullyBalanced, Map<CoreModelRecipe.Stack, Double> totalProduction, Map<CoreModelRecipe.Stack, Double> totalConsumption, Map<CoreModelRecipe.Stack, Double> voidedOutputs, long totalFusionStartupEU, Map<Integer, Integer> fusionTierCounts, Map<Integer, Long> fusionTierStartupEU, double peakEUt) {

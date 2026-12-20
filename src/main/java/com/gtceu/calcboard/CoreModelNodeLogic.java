@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolver.Wiring;
+import com.gtceu.calcboard.CoreModelTypes.Notify;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
@@ -242,7 +245,7 @@ public final class CoreModelNodeLogic {
             double bufferSize = node.getJunctionBufferSize();
             if (bufferSize <= EPS) return 0.0;
             var stats = graph.getInputPortStats(node, 0);
-            double inRate = stats.isConnected() ? stats.connectedRate() : 0.0;
+            double inRate = stats.wiring() == Wiring.WIRED ? stats.connectedRate() : 0.0;
             if (inRate <= EPS && node.isExternalSupply()) inRate = node.getExternalSupplyRate();
             return inRate > EPS ? bufferSize / inRate : 0.0;
         }
@@ -440,46 +443,46 @@ public final class CoreModelNodeLogic {
         private static double chance(CoreModelNode node, int index, Side side) { return side == Side.INPUT ? getEffectiveInputChance(node, index) : getEffectiveOutputChance(node, index); }
 
         /** Rate of one slot at the given cycles per second, after the mod adapter's adjustments. */
-        private static double slotRate(CoreModelNode node, int index, Side side, double cps, boolean effective, boolean nominal) {
+        private static double slotRate(CoreModelNode node, int index, Side side, double cps, RateBasis basis, Toggle nominal) {
             CoreModelRecipe.Stack s = slots(node, side).get(index);
-            double r = s.isStressUnit() ? computeStressRate(node, s, effective, nominal) : s.amount * chance(node, index, side) * cps;
+            double r = s.isStressUnit() ? computeStressRate(node, s, basis, nominal) : s.amount * chance(node, index, side) * cps;
             return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, side, r);
         }
 
         /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
-        private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, Side side, boolean effective, boolean postEvent) {
+        private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, Side side, RateBasis basis, Notify notify) {
             var rates = new LinkedHashMap<CoreModelRecipe.Stack, Double>();
-            if (node.isJunction() && (effective || side == Side.OUTPUT)) {
+            if (node.isJunction() && (basis == RateBasis.EFFECTIVE || side == Side.OUTPUT)) {
                 double rate = side == Side.INPUT ? (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0) : (node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0);
                 if (rate > 0.0 && node.getJunctionIngredient() != null) rates.put(node.getJunctionIngredient(), rate);
                 return rates;
             }
-            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
+            double cps = basis == RateBasis.EFFECTIVE ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
             var slots = slots(node, side);
-            for (int i = 0; i < slots.size(); i++) { rates.merge(slots.get(i), slotRate(node, i, side, cps, effective, false), Double::sum); }
-            if (postEvent) {
+            for (int i = 0; i < slots.size(); i++) { rates.merge(slots.get(i), slotRate(node, i, side, cps, basis, Toggle.OFF), Double::sum); }
+            if (notify == Notify.POST) {
                 try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PostCalculation(node, side == Side.INPUT ? rates : Collections.emptyMap(), side == Side.INPUT ? Collections.emptyMap() : rates)); } catch (Throwable ignored) {}
             }
             return rates;
         }
 
-        public static Map<CoreModelRecipe.Stack, Double> calculateInputRates(CoreModelNode node) { return sumRates(node, Side.INPUT, false, true); }
-        public static Map<CoreModelRecipe.Stack, Double> calculateOutputRates(CoreModelNode node) { return sumRates(node, Side.OUTPUT, false, true); }
-        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(CoreModelNode node, boolean postEvent) { return sumRates(node, Side.INPUT, true, postEvent); }
-        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates(CoreModelNode node, boolean postEvent) { return sumRates(node, Side.OUTPUT, true, postEvent); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateInputRates(CoreModelNode node) { return sumRates(node, Side.INPUT, RateBasis.NOMINAL, Notify.POST); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateOutputRates(CoreModelNode node) { return sumRates(node, Side.OUTPUT, RateBasis.NOMINAL, Notify.POST); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(CoreModelNode node, Notify notify) { return sumRates(node, Side.INPUT, RateBasis.EFFECTIVE, notify); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates(CoreModelNode node, Notify notify) { return sumRates(node, Side.OUTPUT, RateBasis.EFFECTIVE, notify); }
 
-        public static double getInputSlotRate(CoreModelNode node, int index, boolean effective) {
+        public static double getInputSlotRate(CoreModelNode node, int index, RateBasis basis) {
             if (index < 0 || index >= node.inputs.size()) return 0.0;
             if (node.isJunction()) return node.isFixedDrain() ? node.getExternalDrainRate() : 0.0;
-            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.getNominalCyclesPerSecond();
-            return slotRate(node, index, Side.INPUT, cps, effective, !effective);
+            double cps = basis == RateBasis.EFFECTIVE ? node.getEffectiveCyclesPerSecond() : node.getNominalCyclesPerSecond();
+            return slotRate(node, index, Side.INPUT, cps, basis, basis == RateBasis.NOMINAL ? Toggle.ON : Toggle.OFF);
         }
 
-        public static double getOutputSlotRate(CoreModelNode node, int index, boolean effective) {
+        public static double getOutputSlotRate(CoreModelNode node, int index, RateBasis basis) {
             if (index < 0 || index >= node.outputs.size()) return 0.0;
             if (node.isJunction()) return node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0;
-            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
-            return slotRate(node, index, Side.OUTPUT, cps, effective, false);
+            double cps = basis == RateBasis.EFFECTIVE ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
+            return slotRate(node, index, Side.OUTPUT, cps, basis, Toggle.OFF);
         }
 
         public static double getEffectiveInputChance(CoreModelNode node, int inputIndex) {
@@ -524,11 +527,11 @@ public final class CoreModelNodeLogic {
             return slots.indexOf(target);
         }
 
-        private static double computeStressRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean effective, boolean nominal) {
-            if (!nominal && !node.role.isOperational(null)) return 0.0;
-            double eff = effective ? node.getEfficiency() : 1.0;
+        private static double computeStressRate(CoreModelNode node, CoreModelRecipe.Stack stack, RateBasis basis, Toggle nominal) {
+            if (nominal == Toggle.OFF && !node.role.isOperational(null)) return 0.0;
+            double eff = basis == RateBasis.EFFECTIVE ? node.getEfficiency() : 1.0;
             if (node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU) {
-                double total = nominal ? (node.role.getSingleMachinePower() * node.getMachineCount()) : node.role.getTotalPower();
+                double total = nominal == Toggle.ON ? (node.role.getSingleMachinePower() * node.getMachineCount()) : node.role.getTotalPower();
                 return total * eff;
             }
             return stack.amount * node.getMachineCount() * node.getTotalParallel() * eff;

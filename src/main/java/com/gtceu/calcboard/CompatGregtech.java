@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
@@ -404,7 +405,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         private static List<CoreModelProps.Badge> warning(String text, String... lines) {
             var tooltip = new ArrayList<Component>();
             for (String l : lines) tooltip.add(Component.literal(l));
-            return List.of(new CoreModelProps.Badge(text, 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.copyOf(tooltip), true));
+            return List.of(new CoreModelProps.Badge(text, 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.copyOf(tooltip), Toggle.ON));
         }
 
         private static String tr(String key) { return Component.translatable(key).getString(); }
@@ -450,7 +451,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 if (instTier <= 0) return List.of();
                 return List.of(new CoreModelProps.Badge("✦ T" + instTier, 0xFF55FFFF, 0xEE1E3D3D, 0xFF55FFFF, List.of(line("§b✦ ", "gui.gtcalcboard.reflector_installed_title"), line("§7", "gui.gtcalcboard.badge.installed_reflector", "§bTier " + instTier))));
             }
-            if (instTier < reqTier) { return List.of(new CoreModelProps.Badge(Component.translatable("gui.gtcalcboard.node_badge.reflector_required", reqTier).getString(), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.reflector_missing_title"), line("§7", "gui.gtcalcboard.badge.required_reflector", reqTier), line("§7", "gui.gtcalcboard.badge.installed_reflector", instTier > 0 ? ("§eTier " + instTier) : tr("gui.gtcalcboard.reflector.none")), line("§c❌ ", "gui.gtcalcboard.reflector_missing_desc", reqTier)), true)); }
+            if (instTier < reqTier) { return List.of(new CoreModelProps.Badge(Component.translatable("gui.gtcalcboard.node_badge.reflector_required", reqTier).getString(), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.reflector_missing_title"), line("§7", "gui.gtcalcboard.badge.required_reflector", reqTier), line("§7", "gui.gtcalcboard.badge.installed_reflector", instTier > 0 ? ("§eTier " + instTier) : tr("gui.gtcalcboard.reflector.none")), line("§c❌ ", "gui.gtcalcboard.reflector_missing_desc", reqTier)), Toggle.ON)); }
             var tooltip = new ArrayList<Component>();
             tooltip.add(line("§b✦ ", "gui.gtcalcboard.reflector_valid_title"));
             tooltip.add(line("§7", "gui.gtcalcboard.badge.installed_reflector", "§aTier " + instTier));
@@ -487,7 +488,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ %,dK", instTemp), 0xFFFFAA00, 0xEE3D2E1E, 0xFFFFAA00, List.of(line("§6♨ ", "gui.gtcalcboard.coil_installed_title"), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§e%,d", instTemp)))));
             }
             if (instTemp >= reqTemp) { return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ %,dK", instTemp), 0xFFFFAA00, 0xEE3D2E1E, 0xFFFFAA00, List.of(line("§6♨ ", "gui.gtcalcboard.coil_valid_title"), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§a%,d", instTemp)), line("§7", "gui.gtcalcboard.badge.required_temp", String.format(Locale.ROOT, "§f%,d", reqTemp)), line("§a✔ ", "gui.gtcalcboard.coil_met")))); }
-            return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ ⚠ %,dK", instTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.coil_missing_title"), line("§7", "gui.gtcalcboard.badge.required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§e%,d", instTemp)), line("§c❌ ", "gui.gtcalcboard.coil_missing_desc", reqTemp)), true));
+            return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "♨ ⚠ %,dK", instTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.coil_missing_title"), line("§7", "gui.gtcalcboard.badge.required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), line("§7", "gui.gtcalcboard.badge.installed_coil", String.format(Locale.ROOT, "§e%,d", instTemp)), line("§c❌ ", "gui.gtcalcboard.coil_missing_desc", reqTemp)), Toggle.ON));
         }
 
         /** Oxygen, oxidizer and coolant boosts on combustion engines. */
@@ -519,7 +520,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             Runnable cycleAction = () -> CompatStarTech.HellForge.cycleTemperature(node, 1);
             Component fluidLine = line("§7", "gui.gtcalcboard.badge.hellforge_fluid", "§e" + fluid.getDisplayName(), String.format(Locale.ROOT, "%,d", curTemp));
             Component cycleLine = line("§8", "gui.gtcalcboard.hellforge.click_to_cycle_fluid");
-            if (reqTemp > 0 && curTemp < reqTemp) { return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 ⚠ %,dMK", curTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.hellforge.temp_deficit_title"), line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), fluidLine, line("§c❌ ", "gui.gtcalcboard.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine), true, cycleAction)); }
+            if (reqTemp > 0 && curTemp < reqTemp) { return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 ⚠ %,dMK", curTemp), 0xFFFF5555, 0xEE3D1E1E, 0xFFFF5555, List.of(line("§c⚠ ", "gui.gtcalcboard.hellforge.temp_deficit_title"), line("§7", "gui.gtcalcboard.badge.hellforge_required_temp", String.format(Locale.ROOT, "§c%,d", reqTemp)), fluidLine, line("§c❌ ", "gui.gtcalcboard.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine), Toggle.ON, cycleAction)); }
             var tooltip = new ArrayList<Component>();
             tooltip.add(line("§6🔥 ", "gui.gtcalcboard.hellforge.crucible_heat"));
             tooltip.add(fluidLine);
@@ -530,7 +531,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                 tooltip.add(line("§a⚡ ", "gui.gtcalcboard.hellforge.infernal_parallel_tooltip", infPar, tiersAbove));
             }
             tooltip.add(cycleLine);
-            return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 %,dMK", curTemp), 0xFFFF8833, 0xEE3D2418, 0xFFFF8833, tooltip, false, cycleAction));
+            return List.of(new CoreModelProps.Badge(String.format(Locale.ROOT, "🔥 %,dMK", curTemp), 0xFFFF8833, 0xEE3D2418, 0xFFFF8833, tooltip, Toggle.OFF, cycleAction));
         }
     }
 

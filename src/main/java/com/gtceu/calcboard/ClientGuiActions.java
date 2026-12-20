@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelNode.Facing;
@@ -715,26 +716,31 @@ public class ClientGuiActions {
 
         /** Alt: exact, Shift: no waste, otherwise the Default Ratio Mode setting. */
         public void performBalance() {
-            if (Screen.hasAltDown()) { performBalance(false, true); }
-            else if (Screen.hasShiftDown()) { performBalance(true, false); }
-            else { performBalance(false, CoreStorage.getInstance().isBalanceFractionalDefault()); }
+            if (Screen.hasAltDown()) { performBalance(CoreSolverBalance.Mode.FRACTIONAL); }
+            else if (Screen.hasShiftDown()) { performBalance(CoreSolverBalance.Mode.HARMONIZED); }
+            else { performBalance(CoreStorage.getInstance().isBalanceFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL); }
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
         public void performDefaultBalance() {
             // Tutorial steps wait for the whole-number version.
-            boolean fractional = CoreStorage.getInstance().isBalanceFractionalDefault() && !ClientTutorial.INSTANCE.active;
-            performBalance(false, fractional);
+            performBalance(CoreStorage.getInstance().isBalanceFractionalDefault() && !ClientTutorial.INSTANCE.active ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL);
         }
 
-        public void performBalance(boolean harmonized, boolean fractional) {
+        public void performBalance(CoreSolverBalance.Mode mode) {
             CoreModelGraph graph = screen.getGraph();
             CoreModelNode baseNode = graph != null ? anchorNode(graph) : null;
             CoreSolverBalance.Result result = null;
             if (graph != null) {
                 var oldCounts = new HashMap<String, Double>();
                 graph.getNodes().forEach(n -> oldCounts.put(n.id, n.getMachineCount()));
-                if (baseNode != null) { result = harmonized ? CoreSolverBalance.balanceHarmonized(graph, baseNode) : fractional ? CoreSolverBalance.balanceFromAnchor(graph, baseNode, false) : graph.balanceFromAnchor(baseNode); }
+                if (baseNode != null) {
+                    result = switch (mode) {
+                        case HARMONIZED -> CoreSolverBalance.balanceHarmonized(graph, baseNode);
+                        case FRACTIONAL -> CoreSolverBalance.balanceFromAnchor(graph, baseNode, Counts.FRACTIONAL);
+                        case INTEGER_CEIL -> graph.balanceFromAnchor(baseNode);
+                    };
+                }
                 var subCmds = new ArrayList<CoreHistory.Command>();
                 for (CoreModelNode n : graph.getNodes()) {
                     double oldC = oldCounts.getOrDefault(n.id, 1.0);
@@ -742,22 +748,28 @@ public class ClientGuiActions {
                 }
                 if (!subCmds.isEmpty()) {
                     String baseName = baseNode != null ? baseNode.name : "Graph";
-                    String actionName = harmonized ? "Balance, no waste (" + baseName + ")" : fractional ? "Balance, exact (" + baseName + ")" : "Balance (" + baseName + ")";
+                    String actionName = switch (mode) {
+                        case HARMONIZED -> "Balance, no waste (" + baseName + ")";
+                        case FRACTIONAL -> "Balance, exact (" + baseName + ")";
+                        case INTEGER_CEIL -> "Balance (" + baseName + ")";
+                    };
                     screen.recordCommand(new CoreHistory.Compound(subCmds, actionName));
                 }
             }
             refreshCounts();
-            if (harmonized) { ClientTutorial.INSTANCE.onIntegerRatioTriggered(); }
-            else if (fractional) { ClientTutorial.INSTANCE.onFractionalRatioTriggered(); }
-            else { ClientTutorial.INSTANCE.onBalanceTriggered(); }
+            switch (mode) {
+                case HARMONIZED -> ClientTutorial.INSTANCE.onIntegerRatioTriggered();
+                case FRACTIONAL -> ClientTutorial.INSTANCE.onFractionalRatioTriggered();
+                case INTEGER_CEIL -> ClientTutorial.INSTANCE.onBalanceTriggered();
+            }
             String baseName = baseNode != null ? baseNode.name : "Graph";
             if (result != null && result.hasDivergence()) {
                 problem("message.gtcalcboard.auto_ratio_divergence_toast", result.divergentNodeIds().size());
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8F);
-            } else if (harmonized && baseNode != null) {
+            } else if (mode == CoreSolverBalance.Mode.HARMONIZED && baseNode != null) {
                 notice("message.gtcalcboard.auto_ratio_harmonized", baseName, (int) baseNode.getMachineCount());
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
-            } else if (fractional && baseNode != null) {
+            } else if (mode == CoreSolverBalance.Mode.FRACTIONAL && baseNode != null) {
                 notice("message.gtcalcboard.auto_ratio_fractional", baseName);
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             } else {

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 
@@ -277,7 +278,7 @@ public class CalculationTest {
         graph.addConnection(producer.id, 0, middle.id, 0);
         graph.addConnection(middle.id, 0, consumer.id, 0);
 
-        graph.balanceFromAnchor(middle, false);
+        graph.balanceFromAnchor(middle, Counts.FRACTIONAL);
 
         Assertions.assertEquals(4.0, middle.getMachineCount(), 0.001);
         Assertions.assertEquals(2.0, producer.getMachineCount(), 0.001);

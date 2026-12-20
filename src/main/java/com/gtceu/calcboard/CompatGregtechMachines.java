@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -101,7 +102,7 @@ public final class CompatGregtechMachines {
             boolean valid = true;
             for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
                 CoreSolver.PortFlowStats stats = graph.getInputPortStats(node, inIdx);
-                if (stats != null && stats.isConnected() && stats.isNominalDeficit()) {
+                if (stats != null && stats.wiring() == Wiring.WIRED && stats.isNominalDeficit()) {
                     addWarning(warnings, Component.translatable("gui.gtcalcboard.turbine_flow_deficit_warning", node.inputs.get(inIdx).getDisplayName(), (int) Math.round(stats.getPercent())));
                     valid = false;
                 }

@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -46,7 +48,7 @@ public class BalanceQualityTest {
             CoreModelGraph g = b.getValue().get();
             if (g.getNodes().isEmpty()) continue;
             CoreModelNode anchor = g.findBaseNode() != null ? g.findBaseNode() : g.getNodes().get(0);
-            g.balanceFromAnchor(anchor, false);
+            g.balanceFromAnchor(anchor, Counts.FRACTIONAL);
             g.computeSummary();
             int starved = 0, wasteful = 0;
             StringBuilder which = new StringBuilder();
@@ -56,7 +58,7 @@ public class BalanceQualityTest {
                 if (n.getEfficiency() < 0.999) { starved++; which.append(" short:n").append(i).append('@').append(String.format(java.util.Locale.ROOT, "%.3f", n.getEfficiency())); }
                 for (int o = 0; o < n.outputs.size(); o++) {
                     CoreSolver.PortFlowStats st = g.getOutputPortStats(n, o);
-                    if (st.isConnected() && st.connectedRate() < st.requiredOrProducedRate() * 0.99 - 1e-4) { wasteful++; which.append(" over:n").append(i).append('.').append(o); }
+                    if (st.wiring() == Wiring.WIRED && st.connectedRate() < st.requiredOrProducedRate() * 0.99 - 1e-4) { wasteful++; which.append(" over:n").append(i).append('.').append(o); }
                 }
             }
             if (starved > 0) starvedBoards++;

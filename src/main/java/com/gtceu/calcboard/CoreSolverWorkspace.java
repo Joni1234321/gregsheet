@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
@@ -34,7 +35,7 @@ public final class CoreSolverWorkspace {
     public static SourceJunctionMetrics calculateSourceJunctionMetrics(CoreStoragePages.Page page, CoreModelNode node) {
         if (page == null || node == null || page.graph == null) return SourceJunctionMetrics.EMPTY;
         double made = calculateJunctionProduction(node, page.graph);
-        double local = CoreSolver.portDemand(page.graph, node, 0, true) + (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0);
+        double local = CoreSolver.portDemand(page.graph, node, 0, RateBasis.EFFECTIVE) + (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0);
         double used = local + node.getAllocatedExportRate();
         return new SourceJunctionMetrics(made, local, node.getAllocatedExportRate(), used, Double.isInfinite(made) ? Double.POSITIVE_INFINITY : Math.max(0.0, made - used));
     }

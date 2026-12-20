@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -779,7 +780,7 @@ public final class ClientRender {
 
         static float calculateSaturationRatio(CoreModelGraph graph, CoreModelNode toNode, int inputIndex) {
             var stats = graph.getInputPortStats(toNode, inputIndex);
-            if (stats == null || !stats.isConnected()) return 1.0f;
+            if (stats == null || stats.wiring() == Wiring.UNWIRED) return 1.0f;
             double targetReq = stats.effectiveRate() > EPS ? stats.effectiveRate() : stats.requiredOrProducedRate();
             if (targetReq <= EPS) return 1.0f;
             if (stats.connectedRate() <= EPS) return 0.0f;

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 
 import net.minecraft.resources.ResourceLocation;
@@ -23,8 +24,8 @@ public class HighVoltageOverclockTest {
         Assertions.assertEquals(1.0 / 20.0, barrel.role.getEffectiveDurationSeconds(), 1e-6);
         Assertions.assertEquals(20.0, barrel.getEffectiveCyclesPerSecond(), 1e-6);
         Assertions.assertEquals(61440.0, barrel.role.getSingleMachinePower(), 1e-6);
-        Assertions.assertEquals(20000.0, barrel.getInputSlotRate(0, true), 1e-6);
-        Assertions.assertEquals(20000.0, barrel.getOutputSlotRate(0, true), 1e-6);
+        Assertions.assertEquals(20000.0, barrel.getInputSlotRate(0, RateBasis.EFFECTIVE), 1e-6);
+        Assertions.assertEquals(20000.0, barrel.getOutputSlotRate(0, RateBasis.EFFECTIVE), 1e-6);
     }
 
     @Test
@@ -63,7 +64,7 @@ public class HighVoltageOverclockTest {
         Assertions.assertEquals(1.0 / 20.0, multiblock.role.getEffectiveDurationSeconds(), 1e-6);
         Assertions.assertEquals(40.0, multiblock.getEffectiveCyclesPerSecond(), 1e-6);
         Assertions.assertEquals(245760.0, multiblock.role.getSingleMachinePower(), 1e-6);
-        Assertions.assertEquals(40000.0, multiblock.getInputSlotRate(0, true), 1e-6);
-        Assertions.assertEquals(40000.0, multiblock.getOutputSlotRate(0, true), 1e-6);
+        Assertions.assertEquals(40000.0, multiblock.getInputSlotRate(0, RateBasis.EFFECTIVE), 1e-6);
+        Assertions.assertEquals(40000.0, multiblock.getOutputSlotRate(0, RateBasis.EFFECTIVE), 1e-6);
     }
 }

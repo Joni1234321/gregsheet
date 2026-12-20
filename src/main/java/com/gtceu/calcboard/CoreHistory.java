@@ -100,35 +100,41 @@ public class CoreHistory {
         }
     }
 
+    /** Which way a command is played. */
+    public enum Replay { UNDO, REDO }
+
+    /** Whether a placement command put its items on the board or took them off. */
+    public enum Placing { ADD, REMOVE }
+
     /** Undo and redo are the same step, run with the old or the new values. */
     interface TwoWay extends CoreHistory.Command {
-        void apply(CoreModelGraph graph, boolean redo);
-        @Override default void undo(CoreModelGraph graph) { apply(graph, false); }
-        @Override default void redo(CoreModelGraph graph) { apply(graph, true); }
+        void apply(CoreModelGraph graph, Replay replay);
+        @Override default void undo(CoreModelGraph graph) { apply(graph, Replay.UNDO); }
+        @Override default void redo(CoreModelGraph graph) { apply(graph, Replay.REDO); }
     }
 
     /** Puts things on the board, or for the Remove commands takes them off, with the opposite on undo. */
     abstract static class Placement<T> implements CoreHistory.Command {
         final List<T> items;
         private final String description;
-        private final boolean adds;
+        private final Placing placing;
 
-        Placement(List<T> items, String description, boolean adds) {
+        Placement(List<T> items, String description, Placing placing) {
             this.items = new ArrayList<>(items);
             this.description = description;
-            this.adds = adds;
+            this.placing = placing;
         }
 
         abstract void put(CoreModelGraph graph);
         abstract void take(CoreModelGraph graph);
 
         @Override public void undo(CoreModelGraph graph) {
-            if (adds) take(graph);
+            if (placing == Placing.ADD) take(graph);
             else put(graph);
         }
 
         @Override public void redo(CoreModelGraph graph) {
-            if (adds) put(graph);
+            if (placing == Placing.ADD) put(graph);
             else take(graph);
         }
 
@@ -138,37 +144,37 @@ public class CoreHistory {
     private static void addMissing(CoreModelGraph graph, CoreModelNode node) { if (!graph.getNodes().contains(node)) graph.addNode(node); }
 
     public static class AddBoxes extends Placement<CoreModelBox> {
-        public AddBoxes(List<CoreModelBox> boxes, String description) { super(boxes, description, true); }
+        public AddBoxes(List<CoreModelBox> boxes, String description) { super(boxes, description, Placing.ADD); }
         public AddBoxes(CoreModelBox box, String description) { this(List.of(box), description); }
-        AddBoxes(List<CoreModelBox> boxes, String description, boolean adds) { super(boxes, description, adds); }
+        AddBoxes(List<CoreModelBox> boxes, String description, Placing placing) { super(boxes, description, placing); }
         @Override void put(CoreModelGraph graph) { items.forEach(graph::addBox); }
         @Override void take(CoreModelGraph graph) { items.forEach(graph::removeBox); }
     }
 
     public static class RemoveBoxes extends AddBoxes {
-        public RemoveBoxes(List<CoreModelBox> boxes, String description) { super(boxes, description, false); }
+        public RemoveBoxes(List<CoreModelBox> boxes, String description) { super(boxes, description, Placing.REMOVE); }
     }
 
     public static class AddNotes extends Placement<CoreModelBox.Note> {
-        public AddNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, true); }
+        public AddNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, Placing.ADD); }
         public AddNotes(CoreModelBox.Note note, String description) { this(List.of(note), description); }
-        AddNotes(List<CoreModelBox.Note> notes, String description, boolean adds) { super(notes, description, adds); }
+        AddNotes(List<CoreModelBox.Note> notes, String description, Placing placing) { super(notes, description, placing); }
         @Override void put(CoreModelGraph graph) { items.forEach(graph::addStickyNote); }
         @Override void take(CoreModelGraph graph) { items.forEach(graph::removeStickyNote); }
     }
 
     public static class RemoveNotes extends AddNotes {
-        public RemoveNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, false); }
+        public RemoveNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, Placing.REMOVE); }
     }
 
     /** Recipe nodes and their wires. */
     public static class AddNodes extends Placement<CoreModelNode> {
         final List<ConnectionEdge> edges;
-        public AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) { this(nodes, edges, description, true); }
+        public AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) { this(nodes, edges, description, Placing.ADD); }
         public AddNodes(CoreModelNode node, String description) { this(List.of(node), List.of(), description); }
 
-        AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description, boolean adds) {
-            super(nodes, description, adds);
+        AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description, Placing placing) {
+            super(nodes, description, placing);
             this.edges = edges != null ? new ArrayList<>(edges) : List.of();
         }
 
@@ -188,7 +194,7 @@ public class CoreHistory {
         private final List<CoreStoragePages.Page> capturedSubPages = new ArrayList<>();
 
         public RemoveNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) {
-            super(nodes, edges, description, false);
+            super(nodes, edges, description, Placing.REMOVE);
             for (CoreModelNode n : nodes) {
                 if (n.isModule() && n.getSubPageId() != null) { CoreStorage.getInstance().pageManager.getPage(n.getSubPageId()).ifPresent(capturedSubPages::add); }
             }
@@ -224,10 +230,10 @@ public class CoreHistory {
     public record ConnectWire(ConnectionEdge edge, String scaledNodeId, Double oldMachineCount, Double newMachineCount) implements TwoWay {
         public ConnectWire(ConnectionEdge edge) { this(edge, null, null, null); }
 
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            if (redo) graph.addConnection(edge);
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
+            if (replay == Replay.REDO) graph.addConnection(edge);
             else graph.removeConnection(edge);
-            Double count = redo ? newMachineCount : oldMachineCount;
+            Double count = replay == Replay.REDO ? newMachineCount : oldMachineCount;
             CoreModelNode node = scaledNodeId != null && count != null ? graph.findNodeById(scaledNodeId) : null;
             if (node != null) node.setMachineCount(count);
         }
@@ -325,8 +331,8 @@ public class CoreHistory {
 
         public FlipNodes(CoreModelNode node, Facing previousState, Facing newState) { this(Map.of(node.id, previousState), Map.of(node.id, newState)); }
 
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            (redo ? newStates : previousStates).forEach((id, facing) -> {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
+            (replay == Replay.REDO ? newStates : previousStates).forEach((id, facing) -> {
                 CoreModelNode node = graph.findNodeById(id);
                 if (node != null) node.facing = facing;
             });
@@ -337,11 +343,11 @@ public class CoreHistory {
 
     /** Title and colour of a box. */
     public record ModifyBox(String boxId, String oldTitle, String newTitle, int oldColor, int newColor) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
             CoreModelBox box = graph.findBoxById(boxId);
             if (box == null) return;
-            box.setTitle(redo ? newTitle : oldTitle);
-            box.color = redo ? newColor : oldColor;
+            box.setTitle(replay == Replay.REDO ? newTitle : oldTitle);
+            box.color = replay == Replay.REDO ? newColor : oldColor;
         }
 
         @Override public String getDescription() { return "Modify Frame Properties"; }
@@ -350,12 +356,12 @@ public class CoreHistory {
     public record ModifyNote(String noteId, String oldTitle, String newTitle, String oldContent, String newContent, int oldColor, int newColor)
 
             implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
             CoreModelBox.Note note = graph.findStickyNoteById(noteId);
             if (note == null) return;
-            note.setTitle(redo ? newTitle : oldTitle);
-            note.setContent(redo ? newContent : oldContent);
-            note.color = redo ? newColor : oldColor;
+            note.setTitle(replay == Replay.REDO ? newTitle : oldTitle);
+            note.setContent(replay == Replay.REDO ? newContent : oldContent);
+            note.color = replay == Replay.REDO ? newColor : oldColor;
         }
         @Override public String getDescription() { return "Modify Note Properties"; }
     }
@@ -377,8 +383,8 @@ public class CoreHistory {
             });
         }
 
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            T val = redo ? newValue : oldValue;
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
+            T val = replay == Replay.REDO ? newValue : oldValue;
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node == null || val == null) return;
             setter.set(graph, node, val);
@@ -391,7 +397,7 @@ public class CoreHistory {
 
     /** Arrange, as one undo step: every position and box size before and after. */
     public record ArrangeBoard(CoreLayout.Positions before, CoreLayout.Positions after) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) { (redo ? after : before).restore(graph); }
+        @Override public void apply(CoreModelGraph graph, Replay replay) { (replay == Replay.REDO ? after : before).restore(graph); }
         @Override public String getDescription() { return "Arrange"; }
     }
 
@@ -405,8 +411,8 @@ public class CoreHistory {
             boxDeltas = boxDeltas != null ? new HashMap<>(boxDeltas) : Map.of();
         }
         public MoveComponents(Map<String, double[]> nodeDeltas) { this(nodeDeltas, Map.of(), Map.of()); }
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            double s = redo ? 1 : -1;
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
+            double s = replay == Replay.REDO ? 1 : -1;
             nodeDeltas.forEach((id, d) -> {
                 CoreModelNode node = graph.findNodeById(id);
                 if (node == null) return;
@@ -426,24 +432,24 @@ public class CoreHistory {
     }
 
     public record ResizeBox(String boxId, double oldX, double oldY, double oldW, double oldH, double newX, double newY, double newW, double newH, String description) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
             CoreModelBox box = graph.findBoxById(boxId);
             if (box == null) return;
-            box.posX = redo ? newX : oldX;
-            box.posY = redo ? newY : oldY;
-            box.setWidth(redo ? newW : oldW);
-            box.setHeight(redo ? newH : oldH);
+            box.posX = replay == Replay.REDO ? newX : oldX;
+            box.posY = replay == Replay.REDO ? newY : oldY;
+            box.setWidth(replay == Replay.REDO ? newW : oldW);
+            box.setHeight(replay == Replay.REDO ? newH : oldH);
         }
 
         @Override public String getDescription() { return description; }
     }
 
     public record ResizeNote(String noteId, double oldW, double oldH, double newW, double newH, String description) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
             CoreModelBox.Note note = graph.findStickyNoteById(noteId);
             if (note == null) return;
-            note.setWidth(redo ? newW : oldW);
-            note.setHeight(redo ? newH : oldH);
+            note.setWidth(replay == Replay.REDO ? newW : oldW);
+            note.setHeight(replay == Replay.REDO ? newH : oldH);
         }
 
         @Override public String getDescription() { return description; }
@@ -453,31 +459,31 @@ public class CoreHistory {
     public record SelectAlternative(String nodeId, int slotIndex, Side side, ResourceLocation oldAlternativeId, ResourceLocation newAlternativeId)
 
             implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node == null) return;
             List<CoreModelRecipe.Stack> list = side == Side.INPUT ? node.inputs : node.outputs;
-            if (slotIndex >= 0 && slotIndex < list.size()) list.get(slotIndex).selectAlternative(redo ? newAlternativeId : oldAlternativeId);
+            if (slotIndex >= 0 && slotIndex < list.size()) list.get(slotIndex).selectAlternative(replay == Replay.REDO ? newAlternativeId : oldAlternativeId);
         }
         @Override public String getDescription() { return "Select alternative ingredient"; }
     }
 
     /** Swap Ore on a module card, its slots and outer wires, as one undo step. */
     public record SwapModuleOre(String moduleId, Command onPage, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore, List<CoreModelRecipe.Stack> inputsAfter, List<CoreModelRecipe.Stack> outputsAfter, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
             CoreModelNode module = graph.findNodeById(moduleId);
             CoreModelGraph page = module != null ? CoreSolverModules.pageGraph(module) : null;
             if (page == null) return;
-            if (redo) { onPage.redo(page); }
+            if (replay == Replay.REDO) { onPage.redo(page); }
             else { onPage.undo(page); }
             // The card's slots first in their old order, so the sync keeps it and the saved wires point at the right slots.
             module.inputs.clear();
             module.outputs.clear();
-            for (CoreModelRecipe.Stack s : redo ? inputsAfter : inputsBefore) module.inputs.add(s.copy());
-            for (CoreModelRecipe.Stack s : redo ? outputsAfter : outputsBefore) module.outputs.add(s.copy());
+            for (CoreModelRecipe.Stack s : replay == Replay.REDO ? inputsAfter : inputsBefore) module.inputs.add(s.copy());
+            for (CoreModelRecipe.Stack s : replay == Replay.REDO ? outputsAfter : outputsBefore) module.outputs.add(s.copy());
             CoreSolverModules.syncModulePortsFromSubGraph(module, page);
             graph.clearConnections();
-            graph.addConnections(redo ? edgesAfter : edgesBefore);
+            graph.addConnections(replay == Replay.REDO ? edgesAfter : edgesBefore);
             graph.invalidatePortStatsCache();
         }
 
@@ -518,8 +524,8 @@ public class CoreHistory {
 
         private static List<ConnectionEdge> touching(List<ConnectionEdge> edges, Set<String> ids) { return edges.stream().filter(e -> ids.contains(e.fromNodeId()) || ids.contains(e.toNodeId())).toList(); }
 
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            for (CompoundTag tag : (redo ? after : before).values()) {
+        @Override public void apply(CoreModelGraph graph, Replay replay) {
+            for (CompoundTag tag : (replay == Replay.REDO ? after : before).values()) {
                 CoreModelNode node = graph.findNodeById(tag.getString("id"));
                 CoreModelNode saved = node != null ? CoreModelNode.deserializeNBT(tag) : null;
                 if (saved == null) continue;
@@ -527,7 +533,7 @@ public class CoreHistory {
                 node.copyFieldsFrom(saved, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
                 node.setPos(x, y);
             }
-            List<ConnectionEdge> edges = redo ? edgesAfter : edgesBefore;
+            List<ConnectionEdge> edges = replay == Replay.REDO ? edgesAfter : edgesBefore;
             if (edges != null) {
                 graph.removeConnectionIf(e -> before.containsKey(e.fromNodeId()) || before.containsKey(e.toNodeId()));
                 graph.addConnections(edges);

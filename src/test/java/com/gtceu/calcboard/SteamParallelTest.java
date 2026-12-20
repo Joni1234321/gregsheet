@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -71,11 +72,11 @@ public class SteamParallelTest {
         Assertions.assertEquals(CoreModelTypes.SteamMode.HIGH_PRESSURE, kiln.getSteamMode(), "Steam Kiln must default to HP steam mode");
 
         // 1. Single machine steam demand must be exactly 64 mB/t (1280 mB/s)
-        Assertions.assertEquals(1280.0, kiln.getInputSlotRate(0, true), 0.01, "Steam demand must be exactly 64 mB/t (1280 mB/s)");
+        Assertions.assertEquals(1280.0, kiln.getInputSlotRate(0, RateBasis.EFFECTIVE), 0.01, "Steam demand must be exactly 64 mB/t (1280 mB/s)");
 
         // 2. Double machine count -> 128 mB/t (2560 mB/s)
         kiln.setMachineCount(2.0);
-        Assertions.assertEquals(2560.0, kiln.getInputSlotRate(0, true), 0.01, "2 Steam Kilns must demand 128 mB/t (2560 mB/s)");
+        Assertions.assertEquals(2560.0, kiln.getInputSlotRate(0, RateBasis.EFFECTIVE), 0.01, "2 Steam Kilns must demand 128 mB/t (2560 mB/s)");
 
         // 3. Single machine input rate query for solver must be 1280 mB/s
         CoreModelRecipe.Stack steamStack = kiln.inputs.get(0);

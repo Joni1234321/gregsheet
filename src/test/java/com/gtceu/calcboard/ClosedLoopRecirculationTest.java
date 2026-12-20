@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -63,12 +65,12 @@ public class ClosedLoopRecirculationTest {
         Assertions.assertEquals(1.0, effMap.get(centrifuge.id), 0.001);
 
         CoreSolver.PortFlowStats mixerWaterIn = graph.getInputPortStats(mixer, 1);
-        Assertions.assertTrue(mixerWaterIn.isConnected());
+        Assertions.assertEquals(Wiring.WIRED, mixerWaterIn.wiring());
         Assertions.assertFalse(mixerWaterIn.isInputDeficit());
         Assertions.assertTrue(mixerWaterIn.connectedRate() >= 40.0 - 0.001);
 
         CoreSolver.PortFlowStats heaterWaterIn = graph.getInputPortStats(heater, 0);
-        Assertions.assertTrue(heaterWaterIn.isConnected());
+        Assertions.assertEquals(Wiring.WIRED, heaterWaterIn.wiring());
         Assertions.assertFalse(heaterWaterIn.isInputDeficit());
         Assertions.assertTrue(heaterWaterIn.connectedRate() >= 4.0 - 0.001);
     }
@@ -123,7 +125,7 @@ public class ClosedLoopRecirculationTest {
         graph.addConnection(source.id, 0, extractor.id, 0);
         graph.addConnection(extractor.id, 0, separator.id, 0);
         graph.addConnection(separator.id, 0, extractor.id, 0);
-        CoreSolverBalance.Result result = graph.balanceFromAnchor(source, false);
+        CoreSolverBalance.Result result = graph.balanceFromAnchor(source, Counts.FRACTIONAL);
         Assertions.assertFalse(result.hasDivergence(), "loop warning on " + result.divergentNodeIds());
         Assertions.assertEquals(5.0, extractor.getMachineCount(), 1e-3);
         Assertions.assertEquals(5.0, separator.getMachineCount(), 1e-3);

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreCatalogParts.*;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import net.minecraft.resources.ResourceLocation;

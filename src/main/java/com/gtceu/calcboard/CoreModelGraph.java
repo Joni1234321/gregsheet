@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolver.Wiring;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelBox.BoxKind;
@@ -413,8 +415,8 @@ public class CoreModelGraph {
     }
 
     // ---------------------------------------------------------------- solver calls
-    public CoreSolverBalance.Result balanceFromAnchor(CoreModelNode anchor) { return CoreSolverBalance.balanceFromAnchor(this, anchor, true); }
-    public CoreSolverBalance.Result balanceFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolverBalance.balanceFromAnchor(this, anchor, integerCounts); }
+    public CoreSolverBalance.Result balanceFromAnchor(CoreModelNode anchor) { return CoreSolverBalance.balanceFromAnchor(this, anchor, Counts.WHOLE); }
+    public CoreSolverBalance.Result balanceFromAnchor(CoreModelNode anchor, Counts counts) { return CoreSolverBalance.balanceFromAnchor(this, anchor, counts); }
     public Map<String, Double> computeNodeEfficiencies() { return CoreSolver.solve(this); }
     public CoreSolverBalance.Result balanceHarmonized(CoreModelNode anchor) { return CoreSolverBalance.balanceHarmonized(this, anchor); }
     public double getEdgeFlow(ConnectionEdge edge) { return CoreSolver.edgeFlow(this, edge); }
@@ -422,7 +424,7 @@ public class CoreModelGraph {
     public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, Side.OUTPUT, outputIndex); }
 
     private CoreSolver.PortFlowStats cachedPortStats(CoreModelNode node, Side side, int index) {
-        if (node == null) return new CoreSolver.PortFlowStats(0, 0, 0, false);
+        if (node == null) return new CoreSolver.PortFlowStats(0, 0, 0, Wiring.UNWIRED);
         PortKey key = new PortKey(node.id, side, index);
         CoreSolver.PortFlowStats stats = portStatsCache.get(key);
         if (stats == null) {
@@ -432,8 +434,8 @@ public class CoreModelGraph {
         return stats;
     }
 
-    public CoreSolver.PortFlowStats getBatchInputPortStats(CoreModelNode node, int inputIndex) { return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, false) : CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex); }
-    public CoreSolver.PortFlowStats getBatchOutputPortStats(CoreModelNode node, int outputIndex) { return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, false) : CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex); }
+    public CoreSolver.PortFlowStats getBatchInputPortStats(CoreModelNode node, int inputIndex) { return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, Wiring.UNWIRED) : CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex); }
+    public CoreSolver.PortFlowStats getBatchOutputPortStats(CoreModelNode node, int outputIndex) { return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, Wiring.UNWIRED) : CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex); }
 
     public CoreSolverSummary.Balance computeSummary() {
         CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummary(this);

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolverBalance.Counts;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,7 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(nodeA.id, 0, nodeB.id, 0);
         graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
-        graph.balanceFromAnchor(nodeC, true);
+        graph.balanceFromAnchor(nodeC, Counts.WHOLE);
         assertEquals(2.0, nodeA.getMachineCount(), 1e-4);
         assertEquals(4.0, nodeB.getMachineCount(), 1e-4);
         assertEquals(2.0, nodeC.getMachineCount(), 1e-4);
@@ -63,7 +64,7 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(nodeA.id, 0, nodeB.id, 0);
         graph.addConnection(nodeB.id, 1, nodeA.id, 1);
 
-        graph.balanceFromAnchor(nodeA, true);
+        graph.balanceFromAnchor(nodeA, Counts.WHOLE);
         assertEquals(2.0, nodeA.getMachineCount(), 1e-4);
         assertEquals(2.0, nodeB.getMachineCount(), 1e-4);
     }
@@ -135,7 +136,7 @@ class TwoStageLinearFlowSolverTest {
         
 
         // CoreSolverBalance fallback propagates upstream without resetting machine counts to 0.01 / 1.0
-        com.gtceu.calcboard.CoreSolverBalance.Result arResult = com.gtceu.calcboard.CoreSolverBalance.balanceFromAnchor(graph, drainJunction, false);
+        com.gtceu.calcboard.CoreSolverBalance.Result arResult = com.gtceu.calcboard.CoreSolverBalance.balanceFromAnchor(graph, drainJunction, Counts.FRACTIONAL);
         assertTrue(arResult.hasDivergence(), "Divergence warnings should be recorded for deficit loops");
         assertTrue(comp.getMachineCount() > 1.0, "Implosion compressor count should reflect upstream scale, not minimum clamp");
     }

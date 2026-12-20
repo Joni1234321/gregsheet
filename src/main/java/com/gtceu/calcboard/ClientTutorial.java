@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Build;
@@ -529,7 +530,7 @@ public class ClientTutorial {
                 if (n.isJunction()) continue;
                 for (int i = 0; i < n.inputs.size(); i++) {
                     var stats = graph.getInputPortStats(n, i);
-                    if (stats != null && (stats.isUnfedDampedLoop() || stats.isSteadyStateRecirculating())) return true;
+                    if (stats != null && (stats.unfedDampedLoop() == Toggle.ON || stats.recirculating() == Toggle.ON)) return true;
                 }
             }
             return false;

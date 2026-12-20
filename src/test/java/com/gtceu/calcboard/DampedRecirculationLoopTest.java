@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreSolver.Wiring;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -77,7 +79,7 @@ public class DampedRecirculationLoopTest {
 
         CoreSolver.PortFlowStats scaledStats = graph.getInputPortStats(extractor, 0);
         Assertions.assertTrue(scaledStats.isBalanced());
-        Assertions.assertFalse(scaledStats.isSteadyStateRecirculating());
+        Assertions.assertEquals(Toggle.OFF, scaledStats.recirculating());
     }
 
     private CoreModelGraph createThreeMachineLoop(double extFeedRate) {
@@ -131,18 +133,18 @@ public class DampedRecirculationLoopTest {
         Assertions.assertEquals(0.0, effMap.get(bottomRightMachine.id), 0.001);
 
         CoreSolver.PortFlowStats topStats = graph.getInputPortStats(topMachine, 0);
-        Assertions.assertTrue(topStats.isUnfedDampedLoop());
-        Assertions.assertFalse(topStats.isSteadyStateRecirculating());
+        Assertions.assertEquals(Toggle.ON, topStats.unfedDampedLoop());
+        Assertions.assertEquals(Toggle.OFF, topStats.recirculating());
         Assertions.assertTrue(topStats.isInputDeficit());
 
         CoreSolver.PortFlowStats bottomLeftStats = graph.getInputPortStats(bottomLeftMachine, 0);
-        Assertions.assertTrue(bottomLeftStats.isUnfedDampedLoop());
-        Assertions.assertFalse(bottomLeftStats.isSteadyStateRecirculating());
+        Assertions.assertEquals(Toggle.ON, bottomLeftStats.unfedDampedLoop());
+        Assertions.assertEquals(Toggle.OFF, bottomLeftStats.recirculating());
         Assertions.assertTrue(bottomLeftStats.isInputDeficit());
 
         CoreSolver.PortFlowStats bottomRightStats = graph.getInputPortStats(bottomRightMachine, 0);
-        Assertions.assertTrue(bottomRightStats.isUnfedDampedLoop());
-        Assertions.assertFalse(bottomRightStats.isSteadyStateRecirculating());
+        Assertions.assertEquals(Toggle.ON, bottomRightStats.unfedDampedLoop());
+        Assertions.assertEquals(Toggle.OFF, bottomRightStats.recirculating());
         Assertions.assertTrue(bottomRightStats.isInputDeficit());
     }
 
@@ -162,9 +164,9 @@ public class DampedRecirculationLoopTest {
         Assertions.assertEquals(0.10, effMap.get(bottomRightMachine.id), 0.01);
 
         CoreSolver.PortFlowStats topStats = graph.getInputPortStats(topMachine, 0);
-        Assertions.assertTrue(topStats.isConnected());
+        Assertions.assertEquals(Wiring.WIRED, topStats.wiring());
         Assertions.assertFalse(topStats.isInputDeficit());
-        Assertions.assertTrue(topStats.isSteadyStateRecirculating());
+        Assertions.assertEquals(Toggle.ON, topStats.recirculating());
         Assertions.assertEquals(3000.0, topStats.connectedRate(), 1.0);
         Assertions.assertEquals(1000.0, topStats.externalSupplyRate(), 1.0);
         Assertions.assertEquals(2000.0, topStats.loopSupplyRate(), 1.0);
@@ -191,7 +193,7 @@ public class DampedRecirculationLoopTest {
         Assertions.assertEquals(2.0 / 15.0, fullEffMap.get(fullBottomRight.id), 0.01);
 
         CoreSolver.PortFlowStats fullTopStats = fullFeedGraph.getInputPortStats(fullTopMachine, 0);
-        Assertions.assertTrue(fullTopStats.isBalanced() || fullTopStats.isSteadyStateRecirculating());
+        Assertions.assertTrue(fullTopStats.isBalanced() || fullTopStats.recirculating() == Toggle.ON);
         Assertions.assertFalse(fullTopStats.isInputDeficit());
     }
 }

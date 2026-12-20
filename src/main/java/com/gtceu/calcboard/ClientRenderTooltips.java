@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreSolver.Wiring;
 import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
@@ -265,7 +268,7 @@ public final class ClientRenderTooltips {
             CoreModelGraph graph = screen.getGraph();
             boolean isBatch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             CoreSolver.PortFlowStats stats;
-            if (graph == null) { stats = new CoreSolver.PortFlowStats(0, 0, 0, false); }
+            if (graph == null) { stats = new CoreSolver.PortFlowStats(0, 0, 0, Wiring.UNWIRED); }
             else if (side == Side.INPUT) { stats = isBatch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx); }
             else { stats = isBatch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx); }
             Rates rates = new Rates(stack);
@@ -325,7 +328,7 @@ public final class ClientRenderTooltips {
         private static String share(CoreSolver.PortFlowStats stats, String statKey) { return " (" + percent(stats.getPercent()) + " " + tr(statKey) + ")"; }
 
         private static void appendInputPortStats(Tip tip, CoreSolver.PortFlowStats stats, Rates rates, CoreModelGraph graph, CoreModelNode node, int inIdx) {
-            if (!stats.isConnected()) {
+            if (stats.wiring() == Wiring.UNWIRED) {
                 tip.hint(tr("gui.gtcalcboard.tooltip.unconnected_raw"));
                 return;
             }
@@ -333,9 +336,9 @@ public final class ClientRenderTooltips {
             String got = rates.of(stats.connectedRate());
             String share = share(stats, "gui.gtcalcboard.tooltip.fulfilled");
             if (stats.isBalanced()) { tip.value(supply, Theme.POWER, got, " (100%)"); }
-            else if (stats.isSteadyStateRecirculating()) { appendSteadyStateRecirculatingStats(tip, stats, rates, node); }
+            else if (stats.recirculating() == Toggle.ON) { appendSteadyStateRecirculatingStats(tip, stats, rates, node); }
             else if (stats.isInputDeficit()) {
-                if (stats.isUnfedDampedLoop()) {
+                if (stats.unfedDampedLoop() == Toggle.ON) {
                     tip.line(Theme.PROBLEM, "⚠ " + tr("gui.gtcalcboard.tooltip.damped_loop_unfed_title"));
                     tip.line(tr("gui.gtcalcboard.tooltip.damped_loop_unfed_desc"));
                     tip.value(tr("gui.gtcalcboard.tooltip.recirculation_ratio"), Theme.TEXT, percent(stats.recirculationRatio() * 100.0), " (" + tr("gui.gtcalcboard.tooltip.damped_loop_deficit_note") + ")");
@@ -351,7 +354,7 @@ public final class ClientRenderTooltips {
                     tip.value(supply, Theme.PROBLEM, got, share);
                     tip.line(Theme.PROBLEM, "⚠ " + tr("gui.gtcalcboard.tooltip.deficit") + ": -" + rates.of(stats.requiredOrProducedRate() - stats.connectedRate()) + " (-" + percent((1.0 - stats.getRatio()) * 100.0) + ")");
                 }
-            } else if (stats.isUpstreamThrottled()) {
+            } else if (stats.upstreamThrottled() == Toggle.ON) {
                 double surplus = Math.max(0.0, stats.connectedRate() - stats.effectiveRate());
                 tip.value(supply, Theme.TEXT, got, share);
                 tip.line(tr("gui.gtcalcboard.tooltip.upstream_throttled", rates.of(stats.effectiveRate())));
@@ -376,7 +379,7 @@ public final class ClientRenderTooltips {
         }
 
         private static void appendOutputPortStats(Tip tip, CoreSolver.PortFlowStats stats, Rates rates) {
-            if (!stats.isConnected()) {
+            if (stats.wiring() == Wiring.UNWIRED) {
                 tip.hint(tr("gui.gtcalcboard.tooltip.unconnected_final"));
                 return;
             }
@@ -441,8 +444,8 @@ public final class ClientRenderTooltips {
             if (rStack == null) { return show(graphics, font, screen, rNode.naming == Naming.CUSTOM ? rNode.name : tr("gui.gtcalcboard.tooltip.reroute_junction"), mouseX, mouseY); }
             boolean hasIncoming = graph != null && graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(rNode.id) && e.inputIndex() == 0);
             double upstreamSupply = CoreSolverWorkspace.calculateJunctionProduction(rNode, graph);
-            double downstreamDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, false) : 0.0;
-            double downstreamEffDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, true) : downstreamDemand;
+            double downstreamDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, RateBasis.NOMINAL) : 0.0;
+            double downstreamEffDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, RateBasis.EFFECTIVE) : downstreamDemand;
             if (rNode.isFixedDrain()) {
                 downstreamDemand += rNode.getExternalDrainRate();
                 downstreamEffDemand += rNode.getExternalDrainRate();

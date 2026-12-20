@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Notify;
+import com.gtceu.calcboard.CoreModelTypes.RateBasis;
 import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
@@ -680,15 +682,15 @@ public class CoreModelNode {
     public double getNominalCyclesPerSecond() { return role instanceof Machine m ? m.getNominalCyclesPerSecond() : role.getCyclesPerSecond(); }
     public double getEffectiveCyclesPerSecond() { return role.getCyclesPerSecond() * getEfficiency(); }
     public Map<CoreModelRecipe.Stack, Double> calculateInputRates() { return CoreModelNodeLogic.Rates.calculateInputRates(this); }
-    public double getInputSlotRate(int index, boolean effective) { return CoreModelNodeLogic.Rates.getInputSlotRate(this, index, effective); }
+    public double getInputSlotRate(int index, RateBasis basis) { return CoreModelNodeLogic.Rates.getInputSlotRate(this, index, basis); }
     public double getEffectiveInputChance(int inputIndex) { return CoreModelNodeLogic.Rates.getEffectiveInputChance(this, inputIndex); }
     public double getEffectiveOutputChance(int outputIndex) { return CoreModelNodeLogic.Rates.getEffectiveOutputChance(this, outputIndex); }
-    public double getOutputSlotRate(int index, boolean effective) { return CoreModelNodeLogic.Rates.getOutputSlotRate(this, index, effective); }
+    public double getOutputSlotRate(int index, RateBasis basis) { return CoreModelNodeLogic.Rates.getOutputSlotRate(this, index, basis); }
     public Map<CoreModelRecipe.Stack, Double> calculateOutputRates() { return CoreModelNodeLogic.Rates.calculateOutputRates(this); }
-    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates() { return calculateEffectiveInputRates(true); }
-    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(boolean postEvent) { return CoreModelNodeLogic.Rates.calculateEffectiveInputRates(this, postEvent); }
-    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates() { return calculateEffectiveOutputRates(true); }
-    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates(boolean postEvent) { return CoreModelNodeLogic.Rates.calculateEffectiveOutputRates(this, postEvent); }
+    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates() { return calculateEffectiveInputRates(Notify.POST); }
+    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(Notify notify) { return CoreModelNodeLogic.Rates.calculateEffectiveInputRates(this, notify); }
+    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates() { return calculateEffectiveOutputRates(Notify.POST); }
+    public Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates(Notify notify) { return CoreModelNodeLogic.Rates.calculateEffectiveOutputRates(this, notify); }
     public double calculateSingleMachineOutputRate(CoreModelRecipe.Stack out) { return CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out); }
     public double calculateSingleMachineInputRate(CoreModelRecipe.Stack in) { return CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, in); }
     public boolean isCompoundNode() { return CoreModelNodeLogic.Compound.isCompoundNode(properties); }
