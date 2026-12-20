@@ -54,6 +54,12 @@ public final class ClientGui {
     }
 
     /** Viewport transformation engine decoupling the Calculator Board coordinate space from Minecraft's global GUI scale. */
+    /** Screen pixels per GUI unit where the pose stands now. */
+    public static double pixels(GuiGraphics graphics) { return Minecraft.getInstance().getWindow().getGuiScale() * graphics.pose().last().pose().m00(); }
+
+    /** The text scale nearest s at which each pixel of Minecraft's font covers whole screen pixels, so it stays sharp; s itself when that is under one pixel. */
+    public static float crisp(GuiGraphics graphics, float s) { double px = pixels(graphics); return px * s < 1 ? s : (float) (Math.round(px * s) / px); }
+
     public static class ViewportTransform {
         private double scaleRatio = 1.0;
         public int virtualWidth;
@@ -70,6 +76,8 @@ public final class ClientGui {
             this.virtualHeight = Math.max(240, (int) Math.floor((double) windowH / boardScale));
         }
 
+        /** Screen pixels per board GUI unit: the board's whole-number UI scale. */
+        public double pixels() { return Minecraft.getInstance().getWindow().getGuiScale() * scaleRatio; }
         public boolean isScaled() { return Math.abs(scaleRatio - 1.0) > EPS; }
         public double toVirtualX(double rawX) { return rawX / scaleRatio; }
         public double toVirtualY(double rawY) { return rawY / scaleRatio; }

@@ -61,7 +61,8 @@ public final class ClientRender {
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             graphics.pose().pushPose();
-            graphics.pose().translate((float) panX, (float) panY, 0.0f);
+            double px = ClientGui.pixels(graphics);
+            graphics.pose().translate((float) (Math.round(panX * px) / px), (float) (Math.round(panY * px) / px), 0.0f);
             graphics.pose().scale((float) zoom, (float) zoom, 1.0f);
             double canvasMouseX = screen.toCanvasX(mouseX);
             double canvasMouseY = screen.toCanvasY(mouseY);
@@ -875,7 +876,8 @@ public final class ClientRender {
                 if (w.showPriority() == Toggle.OFF) continue;
                 graphics.pose().pushPose();
                 graphics.pose().translate(w.mid()[0], w.mid()[1], 0.0f);
-                graphics.pose().scale(0.65f, 0.65f, 1.0f);
+                float scale = ClientGui.crisp(graphics, 0.65f);
+                graphics.pose().scale(scale, scale, 1.0f);
                 String text = "P" + w.edge().priority();
                 int tw = font.width(text);
                 int halfW = tw / 2;
@@ -1224,7 +1226,8 @@ public final class ClientRender {
                 float[] pos = badgePositions.get(i);
                 graphics.pose().pushPose();
                 graphics.pose().translate(pos[0] + 5.0f, pos[1] - 4.0f, 0.0f);
-                graphics.pose().scale(0.6f, 0.6f, 1.0f);
+                float scale = ClientGui.crisp(graphics, 0.6f);
+                graphics.pose().scale(scale, scale, 1.0f);
                 graphics.drawString(font, badgeTexts.get(i), 0, 0, Theme.TEXT, true);
                 graphics.pose().popPose();
             }

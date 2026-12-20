@@ -237,9 +237,9 @@ public class ClientRenderCard {
         }
         if (box.contains(mx, my)) Theme.hoverBox(graphics, box.x(), box.y(), box.width(), box.height());
         String text = "×" + countEditor.getDisplayText();
-        float scale = bounds.countScale;
         graphics.pose().pushPose();
         graphics.pose().translate(box.x() + box.width() / 2.0f, box.y() + box.height() / 2.0f, 0);
+        float scale = ClientGui.crisp(graphics, bounds.countScale);
         graphics.pose().scale(scale, scale, 1.0f);
         graphics.drawString(font, text, -font.width(text) / 2, -4, isOperational == Toggle.ON ? Theme.TEXT : Theme.PROBLEM, false);
         graphics.pose().popPose();
@@ -327,10 +327,11 @@ public class ClientRenderCard {
         int room = t.width() - 27, textX = iconLeft == Toggle.ON ? t.x() + 23 : t.x() + t.width() - 23;
         String line = fit(font, big, room);
         graphics.drawString(font, line, iconLeft == Toggle.ON ? textX : textX - font.width(line), t.y() + 3, bigColor, false);
-        String under = fit(font, small, room * 4 / 3);
         graphics.pose().pushPose();
         graphics.pose().translate(textX, t.y() + 14, 0);
-        graphics.pose().scale(0.75f, 0.75f, 1.0f);
+        float scale = ClientGui.crisp(graphics, 0.75f);
+        graphics.pose().scale(scale, scale, 1.0f);
+        String under = fit(font, small, (int) (room / scale));
         graphics.drawString(font, under, iconLeft == Toggle.ON ? 0 : -font.width(under), 0, smallColor, false);
         graphics.pose().popPose();
     }
@@ -413,9 +414,10 @@ public class ClientRenderCard {
     private static void renderSmallRate(GuiGraphics graphics, Font font, String rateStr, int x, int y, int color) {
         int rw = font.width(rateStr);
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
-        graphics.pose().scale(0.7f, 0.7f, 1.0f);
-        graphics.drawString(font, rateStr, (int) ((x + 16) / 0.7f - rw / 2), (int) ((y + 1) / 0.7f), color, true);
+        graphics.pose().translate(x + 16, y + 1, 200);
+        float scale = ClientGui.crisp(graphics, 0.7f);
+        graphics.pose().scale(scale, scale, 1.0f);
+        graphics.drawString(font, rateStr, -rw / 2, 0, color, true);
         graphics.pose().popPose();
     }
 
@@ -582,7 +584,7 @@ public class ClientRenderCard {
             if (dirty == Toggle.OFF) return;
             CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.id) : CoreModelRoles.CalcSnapshot.EMPTY;
             boolean isOperational = snapshot != CoreModelRoles.CalcSnapshot.EMPTY ? snapshot.isOperational() == Toggle.ON : node.role.isOperational(graph);
-            title = (!isOperational ? "⚠ " : "") + (node.anchoring == Anchoring.ANCHOR ? "★ " : "") + node.name;
+            title = (!isOperational ? "⚠ " : "") + node.name;
             titleColor = !isOperational ? Theme.PROBLEM : node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : Theme.TEXT;
             shared = graph != null && graph.isShared(node) ? sharedTagText(graph, node) : null;
             inputs.clear();

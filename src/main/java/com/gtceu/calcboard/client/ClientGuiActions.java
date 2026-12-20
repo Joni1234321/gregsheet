@@ -454,7 +454,7 @@ public class ClientGuiActions {
         double padding = 60.0;
         double availableW = Math.max(150.0, right - left - padding * 2);
         double availableH = Math.max(150.0, bottom - top - padding * 2);
-        double zoom = clamp(Math.min(availableW / contentW, availableH / contentH), 0.25, maxZoom);
+        double zoom = screen.crispZoom(clamp(Math.min(availableW / contentW, availableH / contentH), 0.25, maxZoom));
         setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom);
     }
     private void setView(double panX, double panY, double zoom) {

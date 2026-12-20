@@ -743,10 +743,10 @@ public final class ClientGuiCanvas {
             panStartY = mouseY;
         }
 
-        /** Zooms around the mouse pointer. */
+        /** Zooms around the mouse pointer, one whole screen pixel per board pixel at a time so text stays sharp, and in free steps when zoomed out further. */
         public boolean handleMouseScrolled(double mouseX, double mouseY, double delta, ClientGuiScreen screen) {
-            double oldZoom = screen.zoom;
-            double newZoom = clamp(oldZoom * (delta > 0 ? 1.15 : 1.0 / 1.15), 0.25, 3.0);
+            double oldZoom = screen.zoom, px = screen.viewportTransform.pixels(), p = oldZoom * px;
+            double newZoom = screen.crispZoom(clamp((p < 1 || (p < 2 - EPS && delta < 0) ? p * (delta > 0 ? 1.25 : 0.8) : Math.round(p) + Math.signum(delta)) / px, 0.25, 3.0));
             if (Math.abs(newZoom - oldZoom) < EPS) return false;
             double pivotCanvasX = screen.toCanvasX(mouseX);
             double pivotCanvasY = screen.toCanvasY(mouseY);

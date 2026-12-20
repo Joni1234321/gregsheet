@@ -113,6 +113,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     /** Sizes the screen to the board's own GUI scale when it differs from the game's. */
     private void applyViewportSize() {
         viewportTransform.update(this.minecraft);
+        setZoom(zoom);
         if (viewportTransform.isScaled()) {
             this.width = viewportTransform.virtualWidth;
             this.height = viewportTransform.virtualHeight;
@@ -288,6 +289,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
 
     public void onGuiScaleChanged() {
         viewportTransform.update(this.minecraft);
+        setZoom(zoom);
         this.width = viewportTransform.isScaled() ? viewportTransform.virtualWidth : this.minecraft.getWindow().getGuiScaledWidth();
         this.height = viewportTransform.isScaled() ? viewportTransform.virtualHeight : this.minecraft.getWindow().getGuiScaledHeight();
         rebuildWidgets();
@@ -593,7 +595,11 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (active != null) active.panY = panY;
     }
 
+    /** The zoom rounded down so a board pixel covers whole screen pixels and text stays sharp; left free when zoomed out below one screen pixel. */
+    public double crispZoom(double zoom) { double px = viewportTransform.pixels(); return zoom * px < 1 ? zoom : Math.floor(zoom * px + 1e-6) / px; }
+
     public void setZoom(double zoom) {
+        zoom = crispZoom(zoom);
         this.zoom = zoom;
         lastZoom = zoom;
         CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
