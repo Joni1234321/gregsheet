@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.ItemStack
 import net.minecraft.sounds.SoundEvents
 import org.lwjgl.glfw.GLFW
 /** Recipe search: search box, help/favourites/filter buttons, machine tabs and results. */
@@ -46,6 +47,10 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val queryEngine = ClientSearch.Query()
     var showFavoritesOnly = Toggle.OFF
     val filteredRecipes = ArrayList<CoreModelRecipe.Searchable>()
+    /** The list as shown: the matching machines first, then the recipes. */
+    val rows = ArrayList<Any>()
+    /** Each machine row's icon, read from its first recipe once. */
+    val machineIcons = HashMap<String, ItemStack>()
     var tabs: List<ClientSearch.Query.Tab> = listOf()
     /** The chosen machine tab's category id, or null for All. */
     var selectedTab: String? = null
@@ -149,6 +154,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         filteredRecipes.clear()
         rowInfo.clear()
         filteredRecipes.addAll(results.recipes)
+        rows.clear()
+        rows.addAll(results.machines)
+        rows.addAll(results.recipes)
         tabs = results.tabs
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
         cursor = 0
@@ -158,16 +166,16 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** Whether the search came from a wire's slot, so the Take from Outside / Send Out row shows above the results. */
     fun outsideRow() = contextualWireTarget?.sourceStack != null
     /** The lit row, kept inside the results; -1 is the outside row. Only call with a row present. */
-    fun cursorIndex() = clamp(cursor, if (outsideRow()) -1 else 0, filteredRecipes.size - 1)
+    fun cursorIndex() = clamp(cursor, if (outsideRow()) -1 else 0, rows.size - 1)
 
     /** Up/Down: moves the lit row, scrolls it into view and shows its preview (its place is taken when drawn). */
     fun moveCursor(step: Int) {
-        cursor = clamp(cursorIndex() + step, if (outsideRow()) -1 else 0, filteredRecipes.size - 1)
+        cursor = clamp(cursorIndex() + step, if (outsideRow()) -1 else 0, rows.size - 1)
         mouseCursor = Toggle.OFF
         if (cursor < 0) { stickyHoverRecipe = null }
         else {
             scroll.show(cursor)
-            stickyHoverRecipe = filteredRecipes[cursor]
+            stickyHoverRecipe = rows[cursor] as? CoreModelRecipe.Searchable
         }
     }
 
@@ -216,7 +224,13 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         mouseCursor = Toggle.ON
     }
 
-    fun pick(sr: CoreModelRecipe.Searchable) {
+    /** A machine row places the machine with its first recipe, then lists its recipes to switch to (Esc keeps the first). */
+    fun pick(row: Any) {
+        if (row is ClientSearch.Query.Machine) {
+            addRecipeAt(row.first, parent.width, parent.height).firstOrNull()?.let { parent.dialogManager.openRecipeSwitchDialog(it) }
+            return
+        }
+        val sr = row as CoreModelRecipe.Searchable
         val switchTarget = switchTargetNode
         if (switchTarget != null) {
             Viewer.getActiveAdapter().convertToNode(sr.recipe)?.let { parent.actionHandler.switchNodeRecipe(switchTarget, it) }
@@ -225,7 +239,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         else { addRecipeAt(sr, parent.width, parent.height) }
     }
 
-    fun addRecipeAt(sr: CoreModelRecipe.Searchable, screenWidth: Int, screenHeight: Int) {
+    fun addRecipeAt(sr: CoreModelRecipe.Searchable, screenWidth: Int, screenHeight: Int): List<CoreModelNode> {
         val target = contextualWireTarget
         val spawn = if (target != null) doubleArrayOf(if (target.sourceSide == Side.INPUT) target.canvasX - CoreModelNode.DEFAULT_CARD_WIDTH else target.canvasX, target.canvasY - 30) else if (hasTargetSpawnPos == Toggle.ON) doubleArrayOf(targetSpawnCanvasX - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, targetSpawnCanvasY - 30) else ClientGuiScreen.getNextNodeCenterPosition(screenWidth, screenHeight)
         val nodes = Viewer.placeRecipe(sr.recipe, spawn[0], spawn[1])
@@ -236,6 +250,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         parent.rebuildWidgets()
         hide()
+        return nodes
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
@@ -251,12 +266,12 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (visible == Toggle.OFF) return false
         if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(keyCode, scanCode, modifiers)
-        val any = filteredRecipes.isNotEmpty() || outsideRow()
+        val any = rows.isNotEmpty() || outsideRow()
         /** Enter does what a click on the lit row does; Up/Down move the light */
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) hide()
         else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && any) {
             if (cursorIndex() < 0) { addOutside() }
-            else { pick(filteredRecipes[cursorIndex()]) }
+            else { pick(rows[cursorIndex()]) }
         }
         else if ((keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) && any) moveCursor(if (keyCode == GLFW.GLFW_KEY_DOWN) 1 else -1)
         else if (!lookUpPreviewIngredient(keyCode)) searchBox.keyPressed(keyCode, scanCode, modifiers)
@@ -328,16 +343,18 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         if (l.hasTabs == Toggle.ON) renderTabs(k, l)
         if (l.hasOutside == Toggle.ON) renderOutsideRow(k, l)
-        k.list(scroll, filteredRecipes, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { sr, i, x, y, w ->
+        k.list(scroll, rows, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { row, i, x, y, w ->
             /** Once the mouse moves, the row under it takes the light and shows its preview */
             if (mouseCursor == Toggle.ON && k.hover(x, y, w, ROW_HEIGHT)) {
                 cursor = i
-                stickyHoverRecipe = sr
+                stickyHoverRecipe = row as? CoreModelRecipe.Searchable
             }
-            if (sr === stickyHoverRecipe) stickyHoverRowY = y
-            renderRow(k, sr, x, y, w, if (i == cursorIndex()) Toggle.ON else Toggle.OFF)
+            if (row === stickyHoverRecipe) stickyHoverRowY = y
+            val lit = if (i == cursorIndex()) Toggle.ON else Toggle.OFF
+            if (row is ClientSearch.Query.Machine) { renderMachineRow(k, row, x, y, w, lit) }
+            else { renderRow(k, row as CoreModelRecipe.Searchable, x, y, w, lit) }
         }
-        if (filteredRecipes.isEmpty()) renderEmptyList(k, l)
+        if (rows.isEmpty()) renderEmptyList(k, l)
         k.hint(text(if (switchTargetNode != null) "gui.gtcalcboard.search.hint_switch" else "gui.gtcalcboard.search.hint"), l.listX, l.y + l.h - 14, l.listW)
         renderPreview(g, l, mouseX, mouseY, context.screenWidth, context.screenHeight)
         k.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, it, mouseX, mouseY) }
@@ -417,6 +434,19 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val starHover = k.hit(starX, starY, 16, 18) { toggleFavorite(sr) }
         if (starHover) Theme.hoverBox(k.g, starX, starY, 16, 18)
         if (isFav || starHover || lit == Toggle.ON) k.text(if (isFav) "★" else "☆", starX + 4, starY + 5, if (isFav) Theme.SELECTED else if (starHover) Theme.TEXT else Theme.FAINT)
+    }
+
+    /** A machine above the recipes: its icon, name and how many recipes it has; a click places it and lists its recipes. */
+    fun renderMachineRow(k: ClientDialog.Kit, m: ClientSearch.Query.Machine, x: Int, y: Int, w: Int, lit: Toggle) {
+        k.hit(x, y, w, ROW_HEIGHT) { pick(m) }
+        if (lit == Toggle.ON) {
+            k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.ROW_HOVER)
+            k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
+        }
+        k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.INPUT)
+        k.g.renderItem(machineIcons.getOrPut(m.categoryId) { CoreUtil.stackOf(Spawner.convertRecipeToNode(m.first.recipe)?.machineIcon) }, x + 6, y + 8)
+        k.text(k.fit(m.name, w - 40), x + 28, y + 5, Theme.TEXT)
+        k.text(k.fit(text("gui.gtcalcboard.search.machine_row", m.count), w - 40), x + 28, y + 17, Theme.MUTED)
     }
 
     /** The machine tab row: All, then one chip per recipe type; the chosen one lit up. Scrolls sideways when too long. */

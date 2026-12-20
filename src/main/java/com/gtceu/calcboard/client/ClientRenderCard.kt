@@ -147,7 +147,7 @@ object ClientRenderCard {
     /** Text cut with ".." to fit the room. */
     fun fit(font: Font, text: String, room: Int) = if (font.width(text) <= room) text else font.plainSubstrByWidth(text, Math.max(0, room - font.width(".."))) + ".."
 
-    /** The head row: the menu button, the name with a ▾ (click to pick another machine) or the name editor, and the tier label at the right. */
+    /** The head row: the menu button, the name (click the machine part to pick another machine, "(recipe) ▾" for another recipe) or the name editor, and the tier label at the right. */
     fun renderHead(widget: ClientGuiCard, graphics: GuiGraphics, font: Font, node: CoreModelNode, b: Bounds, x: Int, y: Int, cardW: Int, textCache: TextCache, mx: Int, my: Int) {
         val menu = b.menuBtnBounds
         val menuHover = menu.contains(mx, my)
@@ -167,7 +167,9 @@ object ClientRenderCard {
         }
         val name = b.nameBtnBounds
         val nameHover = name.contains(mx, my)
-        if (nameHover) { Theme.hoverBox(graphics, name.x, name.y, name.width, name.height) }
+        val recipe = b.recipeBtnBounds
+        if (recipe.contains(mx, my)) { Theme.hoverBox(graphics, recipe.x, recipe.y, recipe.width, recipe.height) }
+        else if (nameHover) { Theme.hoverBox(graphics, name.x, name.y, recipe.x - name.x, name.height) }
         val room = if (name.isEmpty) right - x - NAME_X else name.width - 14
         val bracket = textCache.title.indexOf(" (")
         val title = fit(font, if (font.width(textCache.title) > room && bracket > 0) textCache.title.substring(0, bracket) else textCache.title, room)

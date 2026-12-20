@@ -411,7 +411,9 @@ object ClientSearch {
         /** One machine tab above the results: a recipe type and how many matches it has. */
         data class Tab(val categoryId: String?, val name: String, val count: Int)
         /** The recipes to list (only the chosen tab's) and the tabs for every match. */
-        data class Results(val recipes: List<CoreModelRecipe.Searchable>, val tabs: List<Tab>) { companion object { val EMPTY = Results(listOf(), listOf()) } }
+        data class Results(val recipes: List<CoreModelRecipe.Searchable>, val tabs: List<Tab>, val machines: List<Machine>) { companion object { val EMPTY = Results(listOf(), listOf(), listOf()) } }
+        /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
+        data class Machine(val categoryId: String, val name: String, val count: Int, val first: CoreModelRecipe.Searchable)
 
         /** onlyCategory: the tab's category id, or null for all. */
         fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?): Results {
@@ -451,7 +453,26 @@ object ClientSearch {
             val only = onlyCategory?.takeIf { it in counts }
             /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
             val resolved = candidates.filter { only == null || only == it.recipe.categoryId }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = if (CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, if (target != null) Toggle.ON else Toggle.OFF, contextualDefaultId, hasQuery, parsedQuery)) Toggle.ON else Toggle.OFF) }
-            return Results(resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).take(150).map { it.recipe }, tabs)
+            return Results(resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).take(150).map { it.recipe }, tabs, if (target == null && only == null && showFavoritesOnly == Toggle.OFF) findMachines(query.orEmpty(), sourceList) else listOf())
+        }
+
+        /** Up to three machines for a plain query (no prefixes): by name ("blast") or initials ("ebf"), best fit first, each with its first supported recipe. */
+        fun findMachines(query: String, sourceList: List<CoreModelRecipe.Searchable>): List<Machine> {
+            val q = query.trim().lowercase().replace(Regex("\\s+"), " ")
+            if (q.length < 2 || q.any { it in ":[]@#%|!<>^&\"" }) return listOf()
+            val cats = ClientSearchFilter.LAST_DISCOVERED ?: return listOf()
+            val filterConfig = ClientSearchFilter.Config.getInstance()
+            val fit = HashMap<String, Int>()
+            for ((id, info) in cats) {
+                val name = info.displayName.lowercase()
+                val initials = name.split(' ', '-').filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
+                val score = if (name == q || initials == q) 3 else if (name.startsWith(q) || initials.startsWith(q)) 2 else if (name.contains(q)) 1 else 0
+                if (score > 0 && !filterConfig.isCategoryExcluded(id)) fit[id] = score
+            }
+            if (fit.isEmpty()) return listOf()
+            val first = HashMap<String, CoreModelRecipe.Searchable>()
+            for (sr in sourceList) { if (sr.isSupported == Toggle.ON && sr.categoryId in fit) first.putIfAbsent(sr.categoryId!!, sr) }
+            return first.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { cats[it]!!.count }).take(3).map { Machine(it, cats[it]!!.displayName, cats[it]!!.count, first[it]!!) }
         }
 
         companion object {

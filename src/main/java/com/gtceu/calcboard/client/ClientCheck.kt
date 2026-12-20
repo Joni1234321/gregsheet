@@ -43,6 +43,7 @@ object ClientCheck {
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
             "search" -> search(out)
+            "machine" -> machine(out)
             else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe, search"
         }
     }
@@ -404,6 +405,23 @@ object ClientCheck {
             report.append("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "search"))
+            onGame { board.dialogManager.searchDialog!!.hide() }
+        }
+    }
+
+    /** Recipe search for "ebf": the machine rows, then a click on the first places the machine and lists its recipes. */
+    fun machine(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: machine", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { board ->
+            val dialog = board.dialogManager.searchDialog!!
+            for (row in dialog.rows.take(4)) report.append(if (row is ClientSearch.Query.Machine) "Machine: ${row.name} (${row.count} recipes, first ${row.first.displayName})\n" else "Recipe: ${(row as CoreModelRecipe.Searchable).displayName}\n")
+            report.append("Expected: Electric Blast Furnace as the first row\n")
+            dialog.pick(dialog.rows[0])
+            val node = board.graph.nodes.first()
+            report.append("Placed: ${node.name}; recipe list open for it: ${dialog.switchTargetNode === node} (expected true), ${dialog.filteredRecipes.size} recipes listed\n")
+            report.append("Recipe zone on the name: ${board.findWidgetForNode(node)!!.getLayoutBounds().recipeBtnBounds} (expected a box right of the machine name)\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "machine"))
             onGame { board.dialogManager.searchDialog!!.hide() }
         }
     }

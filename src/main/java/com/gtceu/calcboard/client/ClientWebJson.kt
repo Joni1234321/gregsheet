@@ -46,7 +46,7 @@ object ClientWebJson {
         if (group.size > 1) { o.add("shared", obj("index" to group.indexOf(node) + 1, "size" to group.size, "busy" to round3(graph.sharedBusy(group)), "group" to node.properties.get(CoreModelProps.SHARED_GROUP))) }
         o.add("metrics", obj("eut" to round3(if (node.isGenerator) node.role.totalPower else -node.role.totalPower), "durationSec" to round3(node.role.effectiveDurationSeconds), "parallel" to node.totalParallel, "efficiency" to node.efficiency, "machineCount" to node.machineCount, "overclockMode" to node.overclockMode.name, "isGenerator" to node.isGenerator))
         /** The card's parts, from its top left, laid out as in the game. Hidden slots are left out. */
-        val layout = ClientGuiLayout.compute(node, 0, 0, Toggle.OFF)
+        val layout = ClientGuiLayout.compute(node, 0, 0, 0, Toggle.OFF)
         val card = layout.cardBounds
         for (side in listOf(Side.INPUT, Side.OUTPUT)) {
             val stacks = if (side == Side.INPUT) node.inputs else node.outputs

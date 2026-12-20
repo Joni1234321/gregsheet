@@ -17,7 +17,7 @@ object ClientGuiLayout {
     const val COUNT_SCALE_NARROW = 1.5f
 
     /** countTextW and titleW are the pixel widths of the count and the card's title; they only place the count box and the name button. */
-    fun compute(node: CoreModelNode, countTextW: Int, titleW: Int, targetBatchEditing: Toggle) = if (node.isJunction) computeJunctionLayout(node, targetBatchEditing) else computeStandardLayout(node, countTextW, titleW)
+    fun compute(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int, targetBatchEditing: Toggle) = if (node.isJunction) computeJunctionLayout(node, targetBatchEditing) else computeStandardLayout(node, countTextW, titleW, machineW)
 
     /** The single slot on the left or right edge of a 32x32 junction. */
     fun sidePort(side: Side, x: Int, y: Int, onRight: Toggle): List<PortBounds> {
@@ -70,7 +70,8 @@ object ClientGuiLayout {
      * A machine card like GTNH Planner's: a head row (menu button, machine name, tier), input tiles down the left edge and outputs down the right
      * (swapped when flipped), the power tile last on the input side, and the machine with its count in the middle.
      */
-    fun computeStandardLayout(node: CoreModelNode, countTextW: Int, titleW: Int): Bounds {
+    /** machineW: the width of the title's machine part, before " (recipe)". */
+    fun computeStandardLayout(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int): Bounds {
         val x = node.posX.toInt()
         val y = node.posY.toInt()
         val cardW = node.getCardWidth()
@@ -83,7 +84,12 @@ object ClientGuiLayout {
         b.cardBounds = RectBounds(x, y, cardW, h)
         b.headerBounds = RectBounds(x, y, cardW, CARD_HEAD - 2)
         b.menuBtnBounds = RectBounds(x + 3, y + 3, 13, 12)
-        if (!node.isModule) { b.nameBtnBounds = RectBounds(x + 18, y + 2, Math.min(titleW + 14, cardW - 22 - (if (showsTier(node)) ClientGui.TierLabel.width(node.targetTier!!) + 4 else 0)), 15) }
+        if (!node.isModule) {
+            b.nameBtnBounds = RectBounds(x + 18, y + 2, Math.min(titleW + 14, cardW - 22 - (if (showsTier(node)) ClientGui.TierLabel.width(node.targetTier!!) + 4 else 0)), 15)
+            /** The "(recipe) ▾" end of the name; just the ▾ when the recipe part is cut off (as ClientRenderCard.renderHead draws it). */
+            val recipeX = x + ClientRenderCard.NAME_X + Math.min(machineW, b.nameBtnBounds.width - 14)
+            b.recipeBtnBounds = RectBounds(recipeX, y + 2, x + 18 + b.nameBtnBounds.width - recipeX, 15)
+        }
         b.reasonBarBounds = RectBounds(x, y + h - foot, cardW, foot)
         val inputsRight = if (node.facing == Facing.FLIPPED) Toggle.ON else Toggle.OFF
         val steam = node.powerSlot()
@@ -132,6 +138,8 @@ object ClientGuiLayout {
         var headerBounds = RectBounds.EMPTY
         var menuBtnBounds = RectBounds.EMPTY
         var nameBtnBounds = RectBounds.EMPTY
+        /** The recipe part of the name, inside nameBtnBounds: picks another recipe for the machine. */
+        var recipeBtnBounds = RectBounds.EMPTY
         var machineIconBounds = RectBounds.EMPTY
         var countMinusBtnBounds = RectBounds.EMPTY
         var countBoxBounds = RectBounds.EMPTY

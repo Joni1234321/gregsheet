@@ -43,7 +43,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         if (cached != null && key == layoutKey) return cached
         val font = Minecraft.getInstance().font
         layoutKey = key
-        return ClientGuiLayout.compute(node, font.width(countText), font.width(title), editing).also { cachedBounds = it }
+        return ClientGuiLayout.compute(node, font.width(countText), font.width(title), font.width(title.substringBefore(" (")), editing).also { cachedBounds = it }
     }
 
     fun invalidateCache() {
@@ -190,6 +190,13 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             if (button == 0 && parent != null && bounds.menuBtnBounds.contains(mouseX, mouseY)) {
                 parent.selectNode(node.id, Toggle.OFF)
                 parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()), parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), widget)
+                clickSound(1.1f)
+                return true
+            }
+            // The "(recipe) ▾" end of the name lists this machine's other recipes.
+            if (button == 0 && parent != null && widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.recipeBtnBounds.contains(mouseX, mouseY)) {
+                parent.selectNode(node.id, Toggle.OFF)
+                parent.dialogManager.openRecipeSwitchDialog(node)
                 clickSound(1.1f)
                 return true
             }
