@@ -38,7 +38,7 @@ public class MassBalanceSolverTest {
         // Feedback connection: Node B Output 1 (SO2 Recycle) -> Node A Input 0 (SO2)
         graph.addConnection(new CoreModelGraph.ConnectionEdge(nodeB.id, 1, nodeA.id, 0));
 
-        Assertions.assertTrue(CoreSolverTopology.Cycles.hasCycle(graph));
+        Assertions.assertTrue(!CoreSolver.loops(graph).isEmpty());
 
         // Solve with Node B as anchor = 2 machines
         nodeB.setMachineCount(2.0);

@@ -1,0 +1,52 @@
+power 120.000 210.000 0 0 tier LV machines 8 {M0=1, M1=3, M2=3, M3=1}
+rawInputs {ITEM:test:c=2.59181}
+netOutputs {FLUID:test:f=20.6186, ITEM:test:a=0.359281, ITEM:test:b=0.869565, ITEM:test:d=0.419162}
+balanced {}
+produced {FLUID:test:f=67.0103, ITEM:test:a=0.359281, ITEM:test:b=0.869565, ITEM:test:d=0.419162}
+consumed {ITEM:test:c=2.59181, ITEM:test:d=0}
+voided {FLUID:test:f=46.3918}
+n0 machine eff 1.00000 count 0.500000
+  out0 0.359281 0 0 0.359281 batch 6.00000 0 0 6.00000
+  out1 0.419162 0 1 0.419162 batch 7.00000 6.00000 1 7.00000
+n1 machine eff 1.00000 count 3.00000
+  in0 0.289855 0 0 0 batch 1.00000 0 0 1.00000
+  in1 0.724638 0 0 0 batch 5.00000 0 0 5.00000
+  out0 0.869565 0 0 0.869565 batch 3.00000 0 0 3.00000
+n2 machine eff 0 count 3.00000
+  in0 0.869565 0.419162 1 0 batch 6.00000 7.00000 1 6.00000
+  in1 2.31884 0 1 0 batch 8.00000 0 1 8.00000
+  out0 0 0 0 0 batch 5.00000 0 0 5.00000
+  out1 0 0 0 0 batch 5.00000 0 0 5.00000
+n3 machine eff 1.00000 count 0.500000
+  in0 0.0773196 0 0 0 batch 3.00000 0 0 3.00000
+  out0 46.3918 0 0 46.3918 batch 900.000 0 0 900.000
+  out1 20.6186 0 0 20.6186 batch 400.000 0 0 400.000
+n4 junction eff 1.00000 count 1.00000
+  in0 3.81884 0 0 0 batch 8.00000 0 0 8.00000
+  out0 0 1.11776 1 0 batch 0 8.00000 1 0
+wire n0.1 -> n2.0 flow 0.419162
+wire n4.0 -> n2.1 flow 0
+balance whole anchor n0 divergent false
+  n0 count 0.500000
+  n1 count 3.00000
+  n2 count 2.00000
+  n3 count 0.500000
+  n4 count 1.00000
+  in {ITEM:test:c=2.59181}
+  out {FLUID:test:f=20.6186, ITEM:test:a=0.359281, ITEM:test:b=0.869565, ITEM:test:d=0.419162}
+balance exact anchor n0 divergent false
+  n0 count 0.500000
+  n1 count 3.00000
+  n2 count 1.44610
+  n3 count 0.500000
+  n4 count 1.00000
+  in {ITEM:test:c=2.59181}
+  out {FLUID:test:f=20.6186, ITEM:test:a=0.359281, ITEM:test:b=0.869565, ITEM:test:d=0.419162}
+balance noWaste anchor n0 divergent false
+  n0 count 8.00000
+  n1 count 3.00000
+  n2 count 24.0000
+  n3 count 0.500000
+  n4 count 1.00000
+  in {ITEM:test:c=2.59181}
+  out {FLUID:test:f=20.6186, ITEM:test:a=5.74850, ITEM:test:b=0.869565, ITEM:test:d=6.70659}

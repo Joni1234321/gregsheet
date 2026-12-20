@@ -483,8 +483,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             if (target.shiftAutoRatio()) {
                 oldMachineCount = node.getMachineCount();
                 double matched = forward
-                        ? CoreSolverHarmonize.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx(), node, idx)
-                        : CoreSolverHarmonize.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx());
+                        ? CoreSolverBalance.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx(), node, idx)
+                        : CoreSolverBalance.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx());
                 newMachineCount = matched;
                 node.setMachineCount(matched);
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("⚡ ").withStyle(s -> s.withColor(Theme.POWER))).append(

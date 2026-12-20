@@ -1,0 +1,49 @@
+power 257.667 330.000 0 0 tier LV machines 11 {M0=2, M1=1, M2=3, M3=2, M4=3}
+rawInputs {FLUID:test:e=20.5479, ITEM:test:a=0.975610}
+netOutputs {FLUID:test:f=82.1918, ITEM:test:b=1.46341, ITEM:test:c=0.773946, ITEM:test:d=0.731707}
+balanced {}
+produced {FLUID:test:f=82.1918, ITEM:test:a=1.33333, ITEM:test:b=2.35230, ITEM:test:c=1.17625, ITEM:test:d=2.17006}
+consumed {FLUID:test:e=20.5479, ITEM:test:a=2.30894, ITEM:test:c=0.402299}
+voided {ITEM:test:b=0.888889, ITEM:test:d=1.43836}
+n0 machine eff 1.00000 count 2.00000
+  out0 1.33333 6.79245 1 1.33333 batch 1.00000 6.00000 1 1.00000
+n1 machine eff 1.00000 count 1.00000
+  in0 0.402299 0 0 0 batch 7.00000 0 0 7.00000
+  out0 0.287356 0 0 0.287356 batch 5.00000 0 0 5.00000
+n2 machine eff 1.00000 count 3.00000
+  in0 20.5479 0 0 0 batch 100.000 0 0 100.000
+  out0 1.43836 0 0 1.43836 batch 7.00000 0 0 7.00000
+  out1 82.1918 0 0 82.1918 batch 400.000 0 0 400.000
+n3 machine eff 1.00000 count 2.00000
+  in0 0.975610 0 0 0 batch 4.00000 0 0 4.00000
+  out0 1.46341 0 0 1.46341 batch 6.00000 0 0 6.00000
+  out1 0.731707 0 0 0.731707 batch 3.00000 0 0 3.00000
+n4 machine eff 0.196296 count 3.00000
+  in0 6.79245 1.33333 1 1.33333 batch 6.00000 1.00000 1 6.00000
+  out0 0.888889 0 0 0.888889 batch 4.00000 0 0 4.00000
+  out1 0.888889 0 0 0.888889 batch 4.00000 0 0 4.00000
+wire n0.0 -> n4.0 flow 1.33333
+balance whole anchor n4 divergent false
+  n0 count 11.0000
+  n1 count 1.00000
+  n2 count 3.00000
+  n3 count 2.00000
+  n4 count 3.00000
+  in {FLUID:test:e=20.5479, ITEM:test:a=0.434729}
+  out {FLUID:test:f=82.1918, ITEM:test:b=1.46341, ITEM:test:c=4.41336, ITEM:test:d=0.731707}
+balance exact anchor n4 divergent false
+  n0 count 10.1887
+  n1 count 1.00000
+  n2 count 3.00000
+  n3 count 2.00000
+  n4 count 3.00000
+  in {FLUID:test:e=20.5479, ITEM:test:a=0.975596}
+  out {FLUID:test:f=82.1918, ITEM:test:b=1.46341, ITEM:test:c=4.41336, ITEM:test:d=0.731707}
+balance noWaste anchor n4 divergent false
+  n0 count 11.0000
+  n1 count 1.00000
+  n2 count 3.00000
+  n3 count 2.00000
+  n4 count 3.00000
+  in {FLUID:test:e=20.5479, ITEM:test:a=0.434729}
+  out {FLUID:test:f=82.1918, ITEM:test:b=1.46341, ITEM:test:c=4.41336, ITEM:test:d=0.731707}

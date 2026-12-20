@@ -53,7 +53,7 @@ public class AutoRatioBottleneckTest {
                 "Extractor must be at least 2 machines to supply 2 Autoclaves! Actual: " + extractor.getMachineCount());
 
         // Check node efficiencies: all nodes should be 1.0 (100% operational without input deficiency)
-        Map<String, Double> efficiencies = CoreSolverEfficiency.computeNodeEfficiencies(graph);
+        Map<String, Double> efficiencies = graph.computeNodeEfficiencies();
         Assertions.assertEquals(1.0, efficiencies.getOrDefault(formingPress.id, 0.0), 1e-3, "Forming Press must operate at 100% efficiency without bottleneck");
         Assertions.assertEquals(1.0, efficiencies.getOrDefault(autoclave.id, 0.0), 1e-3, "Autoclave must operate at 100% efficiency without bottleneck");
         Assertions.assertEquals(1.0, efficiencies.getOrDefault(extractor.id, 0.0), 1e-3, "Extractor must operate at 100% efficiency without bottleneck");
@@ -91,7 +91,7 @@ public class AutoRatioBottleneckTest {
         Assertions.assertTrue(producer.getMachineCount() >= 3.0,
                 "Producer must scale up to bottleneck (45% slot) needing 3 machines! Actual: " + producer.getMachineCount());
 
-        Map<String, Double> efficiencies = CoreSolverEfficiency.computeNodeEfficiencies(graph);
+        Map<String, Double> efficiencies = graph.computeNodeEfficiencies();
         Assertions.assertEquals(1.0, efficiencies.getOrDefault(consumer.id, 0.0), 1e-3, "Consumer must operate at 100% efficiency without bottleneck");
     }
 
@@ -191,7 +191,7 @@ public class AutoRatioBottleneckTest {
                 "Sieve machine count should be ~179! Actual: " + sieve.getMachineCount());
 
         // Check node efficiencies: integer-exact nodes are 100%, ceil-rounded downstream nodes operate at their exact fractional duty (~99.67%) without diamond starvation
-        Map<String, Double> eff = CoreSolverEfficiency.computeNodeEfficiencies(graph);
+        Map<String, Double> eff = graph.computeNodeEfficiencies();
         Assertions.assertEquals(1.0, eff.getOrDefault(sieve.id, 0.0), 1e-3);
         Assertions.assertEquals(1.0, eff.getOrDefault(lap1.id, 0.0), 1e-3);
         Assertions.assertEquals(1.0, eff.getOrDefault(lap2.id, 0.0), 1e-3);

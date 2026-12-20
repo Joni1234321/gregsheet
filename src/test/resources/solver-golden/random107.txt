@@ -1,0 +1,96 @@
+power 274.340 330.000 0 0 tier LV machines 12 {M0=1, M1=1, M2=1, M3=1, M4=3, M5=1, M6=3, M7=1}
+rawInputs {FLUID:test:f=216.100}
+netOutputs {ITEM:test:a=0.524520, ITEM:test:c=1.04808}
+balanced {FLUID:test:e=52.8634, ITEM:test:b=1.39966, ITEM:test:d=0.917690}
+produced {FLUID:test:e=52.8634, ITEM:test:a=0.760870, ITEM:test:b=1.39966, ITEM:test:c=1.19371, ITEM:test:d=0.917690}
+consumed {FLUID:test:e=52.8634, FLUID:test:f=216.100, ITEM:test:a=0.236350, ITEM:test:b=1.31647, ITEM:test:c=0.145631, ITEM:test:d=0.760870}
+voided {ITEM:test:b=0.0831936, ITEM:test:d=0.156821}
+n0 machine eff 1.00000 count 1.00000
+  out0 52.8634 76.3359 1 52.8634 batch 600.000 1000.00 1 600.000
+n1 machine eff 1.00000 count 1.00000
+  in0 35.8423 0 0 0 batch 500.000 0 0 500.000
+  out0 0.358423 0 0 0.358423 batch 5.00000 0 0 5.00000
+  out1 0.286738 0 0 0.286738 batch 4.00000 0 0 4.00000
+n2 machine eff 1.00000 count 0.500000
+  in0 0.760870 0 0 0 batch 7.00000 0 0 7.00000
+  out0 0.760870 0.236350 2 0.760870 batch 7.00000 3.00000 2 7.00000
+n3 machine eff 0.692511 count 1.00000
+  in0 76.3359 52.8634 1 52.8634 batch 1000.00 600.000 1 1000.00
+  in1 0.0763359 0.170181 1 0.0528634 batch 1.00000 2.33333 1 1.00000
+  out0 0.422907 0 0 0.422907 batch 8.00000 0 0 8.00000
+n4 machine eff 1.00000 count 3.00000
+  in0 180.258 0 0 0 batch 700.000 0 0 700.000
+  out0 0.257511 0.0970874 2 0.257511 batch 1.00000 2.00000 2 1.00000
+n5 machine eff 1.00000 count 1.00000
+  in0 0.0970874 0.177299 2 0.0970874 batch 1.00000 2.00000 2 1.00000
+  in1 0.0485437 0.128755 1 0.0485437 batch 1.00000 0.500000 1 1.00000
+  out0 0.582524 1.20344 1 0.582524 batch 6.00000 7.00000 1 6.00000
+  out1 0.388350 0 0 0.388350 batch 4.00000 0 0 4.00000
+n6 machine eff 0.484050 count 3.00000
+  in0 1.20344 0.582524 1 0.582524 batch 7.00000 6.00000 1 7.00000
+  out0 0.499307 0 0 0.499307 batch 6.00000 0 0 6.00000
+  out1 0.208044 0 0 0.208044 batch 2.50000 0 0 2.50000
+n7 machine eff 1.00000 count 0.500000
+  in0 0.183486 0.590689 1 0.183486 batch 2.00000 4.66667 1 2.00000
+  in1 0.733945 0 0 0 batch 8.00000 0 0 8.00000
+  out0 0.458716 0 0 0.458716 batch 5.00000 0 0 5.00000
+n8 junction eff 1.00000 count 1.00000
+  in0 0.0485437 0.128755 1 0.0485437 batch 1.00000 0.500000 1 1.00000
+  out0 0.128755 0.0705053 1 0.128755 batch 1.00000 0.500000 1 1.00000
+n9 junction eff 1.00000 count 1.00000
+  in0 1.20344 0.582524 1 0.582524 batch 7.00000 6.00000 1 7.00000
+  out0 0.582524 1.20344 1 0.582524 batch 6.00000 7.00000 1 6.00000
+n10 junction eff 1.00000 count 1.00000
+  in0 0.0485437 Infinity 1 0.0485437 batch 1.00000 0 0 1.00000
+  out0 0.0485437 0.0265821 1 0.0485437 batch 1.00000 0.500000 1 1.00000
+wire n0.0 -> n3.0 flow 52.8634
+wire n2.0 -> n3.1 flow 0.170181
+wire n4.0 -> n8.0 flow 0.128755
+wire n8.0 -> n5.0 flow 0.128755
+wire n4.0 -> n5.1 flow 0.128755
+wire n5.0 -> n9.0 flow 0.582524
+wire n9.0 -> n6.0 flow 0.582524
+wire n2.0 -> n7.0 flow 0.590689
+wire n10.0 -> n5.0 flow 0.0485437
+balance whole anchor n2 divergent false
+  n0 count 7.00000
+  n1 count 1.00000
+  n2 count 0.500000
+  n3 count 5.00000
+  n4 count 3.00000
+  n5 count 1.00000
+  n6 count 3.00000
+  n7 count 2.00000
+  n8 count 1.00000
+  n9 count 1.00000
+  n10 count 1.00000
+  in {FLUID:test:f=216.100, ITEM:test:b=0.400330}
+  out {FLUID:test:e=115.010, ITEM:test:c=1.04808, ITEM:test:d=1.56614}
+balance exact anchor n2 divergent false
+  n0 count 6.27370
+  n1 count 1.00000
+  n2 count 0.500000
+  n3 count 4.34460
+  n4 count 3.00000
+  n5 count 1.00000
+  n6 count 3.00000
+  n7 count 1.16960
+  n8 count 1.00000
+  n9 count 1.00000
+  n10 count 1.00000
+  in {FLUID:test:f=216.100, ITEM:test:b=0.285394}
+  out {FLUID:test:e=0.000484245, ITEM:test:c=1.04808, ITEM:test:d=2.17906}
+balance noWaste anchor n2 divergent false
+  n0 count 74.0000
+  n1 count 1.00000
+  n2 count 3.00000
+  n3 count 51.0000
+  n4 count 3.00000
+  n5 count 1.00000
+  n6 count 3.00000
+  n7 count 2.00000
+  n8 count 1.00000
+  n9 count 1.00000
+  n10 count 1.00000
+  in {FLUID:test:f=216.100, ITEM:test:b=0.727777}
+  out {FLUID:test:e=70.8100, ITEM:test:c=1.04808, ITEM:test:d=26.4502}

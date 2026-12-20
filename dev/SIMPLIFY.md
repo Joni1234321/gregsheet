@@ -31,6 +31,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Seven more small files folded in | 113 files to 106: `CoreSolverBatch`, `CompatCreateGui`, `CompatDiesel`, both recipe-viewer converters and `CoreCatalogCrawler` are nested classes now, and `CoreHistoryCommands` is part of `CoreHistory` (new names in `dev/RENAMES.md`). `Viewer` stays: its only possible home is an EMI file. |
 
+| Rate math rewritten | 11 `CoreSolver*` files (5,451 lines) became 4 (1,539). One flow model instead of five ways of working out a wire's flow, and one Balance instead of a linear solver plus fallback passes. On the 136 recorded boards Balance leaves 144 machines short instead of 172, and no board got worse. Code lines after this: 44309 |
+
 | Packed formatting | Blocks with one statement on one line with their braces, `@Override` on the method's line, and wrapped statements joined when the whole statement fits in 150 characters (script, no code changed). Code lines after this: 52593 |
 
 | Tighter formatting | No blank lines in Java files, short comments on one line, and the packing re-run at 200 characters wide. Code lines after this: 48240 |
@@ -73,4 +75,4 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 - **Keep JEI support.** It looks unused because EMI handles recipes, but Too Many Recipe Viewers switches it on in Monifactory, and `CoreCatalogCapabilities` uses it to learn which machines run which recipes.
 - **Keep the booster controls** (`CoreMods.Boosters`). They look like TerraFirmaGreg leftovers, but Star Technology turbines use them.
 - Do not run the tests in parallel groups. Some share leftover state and fail at random. One normal run takes about 20 seconds.
-- Leave the `CoreSolver*` files, the rate calculations, alone.
+- The rate math was rewritten (see the table). A change to it must keep `SolverSnapshotTest` and `BalanceQualityTest` passing, or re-record the snapshot on purpose.

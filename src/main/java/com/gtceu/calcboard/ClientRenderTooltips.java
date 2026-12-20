@@ -191,8 +191,8 @@ public final class ClientRenderTooltips {
                 stack = fromNode.outputs.get(edge.outputIndex());
             } else if (edge.inputIndex() >= 0 && edge.inputIndex() < toNode.inputs.size()) { stack = toNode.inputs.get(edge.inputIndex()); } else { stack = null; }
             if (stack != null) tip.line(Theme.TEXT, stack.getDisplayName());
-            double flow = CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null);
-            double demand = !toNode.isVoidSink() ? CoreSolverEdges.getConnectedConsumerDemand(graph, toNode, edge.inputIndex()) : 0.0;
+            double flow = CoreSolver.edgeFlow(graph, edge);
+            double demand = !toNode.isVoidSink() ? CoreSolver.demand(graph, toNode, edge.inputIndex()) : 0.0;
             String flowLabel = tr("gui.gtcalcboard.tooltip.allocated_flow");
             if (demand > 0.0001) {
                 // Not red when short: other wires may feed the rest of the slot.
@@ -441,8 +441,8 @@ public final class ClientRenderTooltips {
             if (rStack == null) { return show(graphics, font, screen, rNode.hasCustomName ? rNode.name : tr("gui.gtcalcboard.tooltip.reroute_junction"), mouseX, mouseY); }
             boolean hasIncoming = graph != null && graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(rNode.id) && e.inputIndex() == 0);
             double upstreamSupply = CoreSolverWorkspace.calculateJunctionProduction(rNode, graph);
-            double downstreamDemand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, rNode, 0, null) : 0.0;
-            double downstreamEffDemand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, rNode, 0, null, true) : downstreamDemand;
+            double downstreamDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, false) : 0.0;
+            double downstreamEffDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, true) : downstreamDemand;
             if (rNode.isFixedDrain()) {
                 downstreamDemand += rNode.getExternalDrainRate();
                 downstreamEffDemand += rNode.getExternalDrainRate();
@@ -501,7 +501,7 @@ public final class ClientRenderTooltips {
                     tip.value(net, Theme.PROBLEM, "-" + ClientGuiFormat.formatRate(-netSurplus, rStack), " (" + tr("gui.gtcalcboard.tooltip.deficit") + ")");
                 }
             } else if (isInputSource) {
-                double actualDrainRate = CoreSolverEta.calculateNetOutflowRate(graph, rNode);
+                double actualDrainRate = CoreSolverSummary.Eta.calculateNetOutflowRate(graph, rNode);
                 tip.value(tr("gui.gtcalcboard.dt.tooltip.rate"), Theme.TEXT, "-" + ClientGuiFormat.formatRate(actualDrainRate > 0.0001 ? actualDrainRate : downstreamDemand, rStack),
                         " (" + tr("gui.gtcalcboard.tooltip.unconnected_raw") + ")");
             } else { tip.value(net, hasSupply ? supStr : "0/s"); }
@@ -511,16 +511,16 @@ public final class ClientRenderTooltips {
             tip.value(tr(isInputSource ? "gui.gtcalcboard.dt.tooltip.target" : "gui.gtcalcboard.eta.tooltip.target"), ClientGuiFormat.formatBatchAmount(targetAmount, rStack.isFluid()));
             if (isInputSource) {
                 // How long the stored amount lasts.
-                double drainRate = CoreSolverEta.calculateNetOutflowRate(graph, rNode);
-                double depletionSec = CoreSolverEta.calculateDepletionTime(graph, rNode, targetAmount, drainRate);
+                double drainRate = CoreSolverSummary.Eta.calculateNetOutflowRate(graph, rNode);
+                double depletionSec = CoreSolverSummary.Eta.calculateDepletionTime(graph, rNode, targetAmount, drainRate);
                 tip.value(tr("gui.gtcalcboard.dt.tooltip.duration"), ClientGuiFormat.formatETA(depletionSec));
             } else {
                 // How long until the target amount is collected.
                 double netSurplus = upstreamSupply - downstreamDemand;
                 double effectiveRate = upstreamSupply > 0.0001 ? (netSurplus > 0.0001 ? netSurplus : upstreamSupply) : 0.0;
-                double etaSec = CoreSolverEta.calculateETA(graph, rNode, targetAmount, effectiveRate);
+                double etaSec = CoreSolverSummary.Eta.calculateETA(graph, rNode, targetAmount, effectiveRate);
                 tip.value(tr("gui.gtcalcboard.eta.tooltip.duration"), ClientGuiFormat.formatETA(etaSec));
-                double totalEU = CoreSolverEta.calculateTotalEnergyForBatch(graph, rNode, targetAmount);
+                double totalEU = CoreSolverSummary.Eta.calculateTotalEnergyForBatch(graph, rNode, targetAmount);
                 if (totalEU > 0) { tip.value(tr("gui.gtcalcboard.eta.tooltip.total_energy"), CoreUtil.Numbers.formatCompactNumber(totalEU) + " EU"); }
             }
         }

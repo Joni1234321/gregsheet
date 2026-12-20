@@ -1,25 +1,15 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
-/** Multi-page flow coordinator managing inter-page dependency DAGs, Tarjan SCC circular dependency detection, and cross-page flow distribution. */
+/**
+ * Junctions linked across pages. A source junction shares its flow over its wires and its links to other pages; each
+ * linked junction then supplies what it was given. Pages are worked out source first; pages that link in a circle get nothing over those links.
+ */
 public final class CoreSolverWorkspace {
     private CoreSolverWorkspace() {}
-    public record InterPageLink(
-            String sourcePageId,
-            String sourceNodeId,
-            String targetPageId,
-            String targetNodeId,
-            int priority,
-            double fixedLimit
-    ) {}
-    public record WorkspaceFlowResult(
-            List<String> topologicalOrder,
-            Set<String> circularPageIds,
-            Set<String> circularNodeIds,
-            Set<String> brokenLinkNodeIds,
-            Set<String> starvedNodeIds,
-            Map<String, Double> allocatedRates,
-            Map<String, Double> demandRates
-    ) {
+    public record InterPageLink(String sourcePageId, String sourceNodeId, String targetPageId, String targetNodeId, int priority, double fixedLimit) {}
+    public record WorkspaceFlowResult(List<String> topologicalOrder, Set<String> circularPageIds, Set<String> circularNodeIds, Set<String> brokenLinkNodeIds, Set<String> starvedNodeIds,
+                                      Map<String, Double> allocatedRates, Map<String, Double> demandRates) {
         public static final WorkspaceFlowResult EMPTY = new WorkspaceFlowResult(List.of(), Set.of(), Set.of(), Set.of(), Set.of(), Map.of(), Map.of());
         public boolean hasCycles() { return !circularPageIds.isEmpty(); }
         public boolean isBroken(String nodeId) { return brokenLinkNodeIds.contains(nodeId); }
@@ -31,539 +21,270 @@ public final class CoreSolverWorkspace {
     public record SourceJunctionMetrics(double totalProduction, double localDemand, double remoteExport, double totalUsage, double availableSurplus) {
         public static final SourceJunctionMetrics EMPTY = new SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0);
     }
-    public static SourceJunctionMetrics calculateSourceJunctionMetrics(CoreStoragePages.Page srcPage, CoreModelNode srcNode) {
-        if (srcPage == null || srcNode == null || srcPage.graph == null) { return SourceJunctionMetrics.EMPTY; }
-        CoreModelGraph graph = srcPage.graph;
-        double totalProduction = calculateJunctionProduction(srcNode, graph);
-        double localDemand = CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, srcNode, 0, null, true);
-        if (srcNode.isFixedDrain()) { localDemand += srcNode.getExternalDrainRate(); }
-        double remoteExport = srcNode.getAllocatedExportRate();
-        double totalUsage = localDemand + remoteExport;
-        double availableSurplus = Double.isInfinite(totalProduction) ? Double.POSITIVE_INFINITY : Math.max(0.0, totalProduction - totalUsage);
-        return new SourceJunctionMetrics(totalProduction, localDemand, remoteExport, totalUsage, availableSurplus);
+    public static volatile WorkspaceFlowResult lastResult = WorkspaceFlowResult.EMPTY;
+    private static volatile Map<String, CoreStoragePages.Page> lastPageMap = Map.of();
+    private static volatile List<InterPageLink> lastLinks = List.of();
+    public static void invalidate() {
+        lastResult = WorkspaceFlowResult.EMPTY;
+        lastPageMap = Map.of();
+        lastLinks = List.of();
+    }
+    public static SourceJunctionMetrics calculateSourceJunctionMetrics(CoreStoragePages.Page page, CoreModelNode node) {
+        if (page == null || node == null || page.graph == null) return SourceJunctionMetrics.EMPTY;
+        double made = calculateJunctionProduction(node, page.graph);
+        double local = CoreSolver.portDemand(page.graph, node, 0, true) + (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0);
+        double used = local + node.getAllocatedExportRate();
+        return new SourceJunctionMetrics(made, local, node.getAllocatedExportRate(), used, Double.isInfinite(made) ? Double.POSITIVE_INFINITY : Math.max(0.0, made - used));
     }
     public static double calculateJunctionProduction(CoreModelNode node, CoreModelGraph graph) {
         if (node == null) return 0.0;
         if (node.isInfiniteSupply()) return Double.POSITIVE_INFINITY;
         if (node.isExternalSupply()) return node.getExternalSupplyRate();
-        if (graph == null) return 0.0;
-        return hasIncomingConnection(graph, node.id) ? CoreSolverEta.calculateNetInflowRate(graph, node, 0) : 0.0;
+        if (graph == null || graph.getConnections().stream().noneMatch(e -> e.toNodeId().equals(node.id) && e.inputIndex() == 0)) return 0.0;
+        return CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0);
     }
-    private static boolean hasIncomingConnection(CoreModelGraph graph, String nodeId) {
-        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == 0) { return true; }
+    /** The highest wire priority after a node, looking through junctions on unprioritised wires. */
+    public static int getOutgoingMaxPriority(CoreModelGraph graph, CoreModelNode node) { return maxPriority(graph, node, new HashSet<>()); }
+    private static int maxPriority(CoreModelGraph graph, CoreModelNode node, Set<String> seen) {
+        if (graph == null || node == null || !seen.add(node.id)) return 0;
+        int max = 0;
+        for (ConnectionEdge e : graph.getConnections()) {
+            if (!e.fromNodeId().equals(node.id) || e.outputIndex() != 0) continue;
+            max = Math.max(max, e.priority());
+            CoreModelNode next = graph.findNodeById(e.toNodeId());
+            if (next != null && next.isJunction() && e.priority() == 0) max = Math.max(max, maxPriority(graph, next, seen));
         }
-        return false;
-    }
-    public static volatile WorkspaceFlowResult lastResult = WorkspaceFlowResult.EMPTY;
-    private static volatile Map<String, CoreStoragePages.Page> lastPageMap = Collections.emptyMap();
-    private static volatile List<InterPageLink> lastLinks = Collections.emptyList();
-    public static void invalidate() {
-        lastResult = WorkspaceFlowResult.EMPTY;
-        lastPageMap = Collections.emptyMap();
-        lastLinks = Collections.emptyList();
-    }
-    public static List<InterPageLink> getLinksForSource(String srcPageId, String srcNodeId) {
-        if (srcPageId == null || srcNodeId == null || lastLinks.isEmpty()) { return Collections.emptyList(); }
-        List<InterPageLink> matched = new ArrayList<>();
-        for (InterPageLink link : lastLinks) {
-            if (srcPageId.equals(link.sourcePageId()) && srcNodeId.equals(link.sourceNodeId())) { matched.add(link); }
-        }
-        return matched;
-    }
-    public static int getOutgoingMaxPriority(CoreModelGraph graph, CoreModelNode node) { return getOutgoingMaxPriority(graph, node, new HashSet<>()); }
-    private static int getOutgoingMaxPriority(CoreModelGraph graph, CoreModelNode node, Set<String> visited) {
-        if (graph == null || node == null) return 0;
-        if (!visited.add(node.id)) return 0;
-        int maxPri = 0;
-        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(node.id) || edge.outputIndex() != 0) continue;
-            maxPri = Math.max(maxPri, edge.priority());
-            CoreModelNode target = graph.findNodeById(edge.toNodeId());
-            if (target != null && target.isJunction() && edge.priority() == 0) { maxPri = Math.max(maxPri, getOutgoingMaxPriority(graph, target, visited)); }
-        }
-        return maxPri;
+        return max;
     }
     public static CoreStoragePages.Page getPage(String pageId) {
         if (pageId == null) return null;
         CoreStoragePages.Page page = lastPageMap.get(pageId);
-        if (page != null) return page;
-        CoreStorage bm = CoreStorage.getInstance();
-        return bm != null ? bm.pageManager.getPage(pageId).orElse(null) : null;
+        return page != null ? page : CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
     }
     public static String findPageIdForGraph(CoreModelGraph graph) {
         if (graph == null) return null;
-        for (Map.Entry<String, CoreStoragePages.Page> entry : lastPageMap.entrySet()) {
-            if (entry.getValue() != null && entry.getValue().graph == graph) { return entry.getKey(); }
-        }
-        CoreStorage bm = CoreStorage.getInstance();
-        if (bm != null) {
-            for (CoreStoragePages.Page p : bm.pageManager.getPages()) {
-                if (p != null && p.graph == graph) { return p.id; }
-            }
-        }
+        for (Map.Entry<String, CoreStoragePages.Page> e : lastPageMap.entrySet()) if (e.getValue().graph == graph) return e.getKey();
+        for (CoreStoragePages.Page p : CoreStorage.getInstance().pageManager.getPages()) if (p.graph == graph) return p.id;
         return null;
+    }
+    /** The links of a source junction to other pages, as extra wires with what each linked page asks for, for sharing its flow. */
+    static Map<ConnectionEdge, Double> virtualDemands(CoreModelGraph graph, CoreModelNode junction) {
+        if (junction.getExportTargets().isEmpty() && lastLinks.isEmpty()) return Map.of();
+        String pageId = findPageIdForGraph(graph);
+        Map<ConnectionEdge, Double> out = new LinkedHashMap<>();
+        Set<String> done = new HashSet<>();
+        for (CoreModelTypes.Ports.CrossPageTarget t : junction.getExportTargets()) {
+            done.add(t.targetPageId());
+            CoreStoragePages.Page dst = getPage(t.targetPageId());
+            CoreModelNode consumer = findConsumerNode(dst, pageId, junction.id);
+            int priority = consumer != null ? Math.max(t.priority(), getOutgoingMaxPriority(dst.graph, consumer)) : t.priority();
+            double demand = consumer != null ? lastResult.getDemandRate(consumer.id) : t.hasFixedLimit() ? t.fixedLimit() : 0.0;
+            out.put(new ConnectionEdge(junction.id, 0, "__cross_page__:" + t.targetPageId(), 0, t.fixedLimit(), priority, 1.0), demand);
+        }
+        for (InterPageLink link : lastLinks) {
+            if (!link.sourceNodeId().equals(junction.id) || !link.sourcePageId().equals(pageId) || !done.add(link.targetPageId())) continue;
+            CoreStoragePages.Page dst = getPage(link.targetPageId());
+            CoreModelNode consumer = dst == null ? null : link.targetNodeId().isBlank() ? findConsumerNode(dst, pageId, junction.id) : dst.graph.findNodeById(link.targetNodeId());
+            out.put(new ConnectionEdge(junction.id, 0, "__cross_page__:" + link.targetPageId(), 0, link.fixedLimit(), link.priority(), 1.0), consumer != null ? lastResult.getDemandRate(consumer.id) : 0.0);
+        }
+        return out;
     }
     public static WorkspaceFlowResult coordinate() { return coordinate(CoreStorage.getInstance().pageManager.getPages()); }
     public static WorkspaceFlowResult coordinate(List<CoreStoragePages.Page> pages) {
-        if (pages == null || pages.isEmpty()) {
-            lastResult = WorkspaceFlowResult.EMPTY;
-            lastPageMap = Collections.emptyMap();
-            return lastResult;
-        }
         Map<String, CoreStoragePages.Page> pageMap = new LinkedHashMap<>();
-        for (CoreStoragePages.Page page : pages) {
-            if (page != null && page.id != null) { pageMap.put(page.id, page); }
-        }
+        if (pages != null) for (CoreStoragePages.Page p : pages) if (p != null && p.id != null) pageMap.put(p.id, p);
         lastPageMap = Collections.unmodifiableMap(pageMap);
-        Set<String> brokenLinkNodeIds = new HashSet<>();
-        Set<String> brokenLinkPageIds = new HashSet<>();
-        List<InterPageLink> links = collectInterPageLinks(pageMap, brokenLinkNodeIds, brokenLinkPageIds);
+        Set<String> broken = new HashSet<>(), brokenPages = new HashSet<>();
+        List<InterPageLink> links = collectLinks(pageMap, broken, brokenPages);
         lastLinks = Collections.unmodifiableList(links);
-        if (links.isEmpty() && brokenLinkNodeIds.isEmpty()) {
-            if (!lastResult.allocatedRates().isEmpty() || !lastResult.demandRates().isEmpty()) {
-                for (CoreStoragePages.Page page : pageMap.values()) { resetPageRerouteRates(page); }
-            }
+        if (links.isEmpty() && broken.isEmpty()) {
+            if (!lastResult.allocatedRates().isEmpty() || !lastResult.demandRates().isEmpty()) pageMap.values().forEach(CoreSolverWorkspace::resetRates);
             lastResult = WorkspaceFlowResult.EMPTY;
             return lastResult;
         }
-        Set<String> involvedPages = new LinkedHashSet<>();
-        for (InterPageLink link : links) {
-            involvedPages.add(link.sourcePageId());
-            involvedPages.add(link.targetPageId());
+        Set<String> involved = new LinkedHashSet<>(brokenPages);
+        for (InterPageLink l : links) {
+            involved.add(l.sourcePageId());
+            involved.add(l.targetPageId());
         }
-        involvedPages.addAll(brokenLinkPageIds);
-        Map<String, Set<String>> adjacency = buildAdjacencyMap(involvedPages, links);
-        CycleDetectionResult cycleResult = detectCyclesTarjan(adjacency, links);
-        List<String> topologicalOrder = computeTopologicalOrder(involvedPages, adjacency, cycleResult.circularPageIds());
-        for (String pid : involvedPages) {
-            CoreStoragePages.Page page = pageMap.get(pid);
-            if (page != null) { resetPageRerouteRates(page); }
-        }
-        Map<String, Double> allocatedRates = new LinkedHashMap<>();
-        Map<String, Double> demandRates = new LinkedHashMap<>();
-        Set<String> starvedNodeIds = new HashSet<>();
-        solveAndPropagateFlows(pageMap, topologicalOrder, links, cycleResult.circularPageIds(), brokenLinkNodeIds, allocatedRates, demandRates, starvedNodeIds);
-        for (String cNodeId : cycleResult.circularNodeIds()) {
-            allocatedRates.put(cNodeId, 0.0);
-            demandRates.put(cNodeId, 0.0);
-        }
-        for (String bNodeId : brokenLinkNodeIds) {
-            allocatedRates.put(bNodeId, 0.0);
-            demandRates.put(bNodeId, 0.0);
-        }
-        WorkspaceFlowResult result = new WorkspaceFlowResult(
-                topologicalOrder,
-                Collections.unmodifiableSet(cycleResult.circularPageIds()),
-                Collections.unmodifiableSet(cycleResult.circularNodeIds()),
-                Collections.unmodifiableSet(brokenLinkNodeIds),
-                Collections.unmodifiableSet(starvedNodeIds),
-                Collections.unmodifiableMap(allocatedRates),
-                Collections.unmodifiableMap(demandRates)
-        );
-        lastResult = result;
-        return result;
-    }
-    private static List<InterPageLink> collectInterPageLinks(Map<String, CoreStoragePages.Page> pageMap, Set<String> brokenLinkNodeIds, Set<String> brokenLinkPageIds) {
-        List<InterPageLink> links = new ArrayList<>();
-        for (CoreStoragePages.Page page : pageMap.values()) { collectPageInterLinks(page, pageMap, brokenLinkNodeIds, brokenLinkPageIds, links); }
-        return links;
-    }
-    private static void collectPageInterLinks(
-            CoreStoragePages.Page page,
-            Map<String, CoreStoragePages.Page> pageMap,
-            Set<String> brokenLinkNodeIds,
-            Set<String> brokenLinkPageIds,
-            List<InterPageLink> links
-    ) {
-        if (page.graph == null) return;
-        for (CoreModelNode node : page.graph.getNodes()) {
-            if (!node.isJunction()) continue;
-            collectExplicitExportLinks(page, node, pageMap, brokenLinkNodeIds, brokenLinkPageIds, links);
-            collectImplicitLinkedSourceLinks(page, node, pageMap, brokenLinkNodeIds, brokenLinkPageIds, links);
-        }
-    }
-    private static void collectExplicitExportLinks(
-            CoreStoragePages.Page page,
-            CoreModelNode node,
-            Map<String, CoreStoragePages.Page> pageMap,
-            Set<String> brokenLinkNodeIds,
-            Set<String> brokenLinkPageIds,
-            List<InterPageLink> links
-    ) {
-        for (CoreModelTypes.Ports.CrossPageTarget target : node.getExportTargets()) {
-            CoreStoragePages.Page targetPage = pageMap.get(target.targetPageId());
-            if (targetPage == null) {
-                brokenLinkNodeIds.add(node.id);
-                brokenLinkPageIds.add(page.id);
-                continue;
-            }
-            CoreModelNode consumer = findConsumerNode(targetPage, page.id, node.id);
-            String targetNodeId = consumer != null ? consumer.id : "";
-            int pri = target.priority();
-            if (consumer != null && targetPage.graph != null) { pri = Math.max(pri, getOutgoingMaxPriority(targetPage.graph, consumer)); }
-            links.add(new InterPageLink(page.id, node.id, target.targetPageId(), targetNodeId, pri, target.fixedLimit()));
-        }
-    }
-    private static void collectImplicitLinkedSourceLinks(
-            CoreStoragePages.Page page,
-            CoreModelNode node,
-            Map<String, CoreStoragePages.Page> pageMap,
-            Set<String> brokenLinkNodeIds,
-            Set<String> brokenLinkPageIds,
-            List<InterPageLink> links
-    ) {
-        if (!node.isLinkedJunction()) return;
-        String srcPageId = node.getLinkedSourcePageId();
-        String srcNodeId = node.getLinkedSourceNodeId();
-        if (srcPageId.isBlank()) return;
-        CoreStoragePages.Page srcPage = pageMap.get(srcPageId);
-        if (srcPage == null) {
-            brokenLinkNodeIds.add(node.id);
-            brokenLinkPageIds.add(page.id);
-            return;
-        }
-        CoreModelNode srcNode = srcPage.graph.findNodeById(srcNodeId);
-        if (srcNode == null || !srcNode.isJunction()) {
-            brokenLinkNodeIds.add(node.id);
-            brokenLinkPageIds.add(page.id);
-            return;
-        }
-        boolean hasExplicitExport = srcNode.getExportTargets().stream().anyMatch(exp -> exp.targetPageId().equals(page.id));
-        if (!hasExplicitExport) {
-            int derivedPriority = getOutgoingMaxPriority(page.graph, node);
-            links.add(new InterPageLink(srcPageId, srcNodeId, page.id, node.id, derivedPriority, 0.0));
-        }
-    }
-    private static Map<String, Set<String>> buildAdjacencyMap(Set<String> allPageIds, List<InterPageLink> links) {
-        Map<String, Set<String>> adj = new LinkedHashMap<>();
-        for (String pageId : allPageIds) { adj.put(pageId, new LinkedHashSet<>()); }
-        for (InterPageLink link : links) {
-            if (adj.containsKey(link.sourcePageId()) && adj.containsKey(link.targetPageId())) { adj.get(link.sourcePageId()).add(link.targetPageId()); }
-        }
-        return adj;
-    }
-    private record CycleDetectionResult(Set<String> circularPageIds, Set<String> circularNodeIds) {}
-    private static CycleDetectionResult detectCyclesTarjan(Map<String, Set<String>> adj, List<InterPageLink> links) {
-        Map<String, Integer> indices = new HashMap<>();
-        Map<String, Integer> lowlinks = new HashMap<>();
-        Deque<String> stack = new ArrayDeque<>();
-        Set<String> onStack = new HashSet<>();
-        List<List<String>> sccs = new ArrayList<>();
-        int[] indexCounter = new int[]{0};
-        for (String node : adj.keySet()) {
-            if (!indices.containsKey(node)) { tarjanStrongConnect(node, adj, indices, lowlinks, stack, onStack, sccs, indexCounter); }
-        }
-        Set<String> circularPageIds = new HashSet<>();
-        Set<String> circularNodeIds = new HashSet<>();
-        for (List<String> scc : sccs) {
-            if (!isSccCycle(scc, adj)) continue;
-            circularPageIds.addAll(scc);
-            collectCircularNodesFromLinks(scc, links, circularNodeIds);
-        }
-        return new CycleDetectionResult(circularPageIds, circularNodeIds);
-    }
-    private static boolean isSccCycle(List<String> scc, Map<String, Set<String>> adj) {
-        if (scc.size() > 1) return true;
-        if (scc.size() == 1) {
-            String single = scc.get(0);
-            return adj.getOrDefault(single, Collections.emptySet()).contains(single);
-        }
-        return false;
-    }
-    private static void collectCircularNodesFromLinks(List<String> scc, List<InterPageLink> links, Set<String> circularNodeIds) {
-        for (InterPageLink link : links) {
-            if (!scc.contains(link.sourcePageId()) || !scc.contains(link.targetPageId())) { continue; }
-            addNodeIdIfPresent(circularNodeIds, link.sourceNodeId());
-            addNodeIdIfPresent(circularNodeIds, link.targetNodeId());
-        }
-    }
-    private static void addNodeIdIfPresent(Set<String> set, String nodeId) {
-        if (nodeId != null && !nodeId.isBlank()) { set.add(nodeId); }
-    }
-    private static void tarjanStrongConnect(
-            String u,
-            Map<String, Set<String>> adj,
-            Map<String, Integer> indices,
-            Map<String, Integer> lowlinks,
-            Deque<String> stack,
-            Set<String> onStack,
-            List<List<String>> sccs,
-            int[] indexCounter
-    ) {
-        indices.put(u, indexCounter[0]);
-        lowlinks.put(u, indexCounter[0]);
-        indexCounter[0]++;
-        stack.push(u);
-        onStack.add(u);
-        for (String v : adj.getOrDefault(u, Collections.emptySet())) {
-            if (!indices.containsKey(v)) {
-                tarjanStrongConnect(v, adj, indices, lowlinks, stack, onStack, sccs, indexCounter);
-                lowlinks.put(u, Math.min(lowlinks.get(u), lowlinks.get(v)));
-            } else if (onStack.contains(v)) { lowlinks.put(u, Math.min(lowlinks.get(u), indices.get(v))); }
-        }
-        if (lowlinks.get(u).equals(indices.get(u))) {
-            List<String> component = new ArrayList<>();
-            String w;
-            do {
-                w = stack.pop();
-                onStack.remove(w);
-                component.add(w);
-            } while (!u.equals(w));
-            sccs.add(component);
-        }
-    }
-    private static List<String> computeTopologicalOrder(Set<String> allPages, Map<String, Set<String>> adj, Set<String> circularPages) {
-        Map<String, Integer> inDegrees = new LinkedHashMap<>();
-        for (String p : allPages) { inDegrees.put(p, 0); }
-        for (Map.Entry<String, Set<String>> entry : adj.entrySet()) {
-            String u = entry.getKey();
-            for (String v : entry.getValue()) {
-                if (circularPages.contains(u) && circularPages.contains(v)) { continue; }
-                inDegrees.put(v, inDegrees.getOrDefault(v, 0) + 1);
+        Map<String, Set<String>> next = new LinkedHashMap<>();
+        for (String id : involved) next.put(id, new LinkedHashSet<>());
+        for (InterPageLink l : links) next.get(l.sourcePageId()).add(l.targetPageId());
+        Set<String> circular = new HashSet<>(), circularNodes = new HashSet<>();
+        for (Set<String> part : CoreSolver.stronglyConnected(involved, next)) {
+            String only = part.iterator().next();
+            if (part.size() < 2 && !next.get(only).contains(only)) continue;
+            circular.addAll(part);
+            for (InterPageLink l : links) {
+                if (!part.contains(l.sourcePageId()) || !part.contains(l.targetPageId())) continue;
+                circularNodes.add(l.sourceNodeId());
+                if (!l.targetNodeId().isBlank()) circularNodes.add(l.targetNodeId());
             }
         }
-        Queue<String> queue = new ArrayDeque<>();
-        for (Map.Entry<String, Integer> entry : inDegrees.entrySet()) {
-            if (entry.getValue() == 0) { queue.add(entry.getKey()); }
+        List<String> order = order(involved, next, circular);
+        for (String id : involved) resetRates(pageMap.get(id));
+        Map<String, Double> allocated = new LinkedHashMap<>(), demands = new LinkedHashMap<>();
+        Set<String> starved = new HashSet<>();
+        for (String id : order) {
+            CoreStoragePages.Page page = pageMap.get(id);
+            if (page == null || page.graph == null) continue;
+            page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph));
+            for (CoreModelNode n : page.graph.getNodes()) if (n.isJunction()) shareOut(page, n, pageMap, links, circular, broken, allocated, demands, starved);
         }
+        for (String id : circularNodes) { allocated.put(id, 0.0); demands.put(id, 0.0); }
+        for (String id : broken) { allocated.put(id, 0.0); demands.put(id, 0.0); }
+        lastResult = new WorkspaceFlowResult(order, Collections.unmodifiableSet(circular), Collections.unmodifiableSet(circularNodes), Collections.unmodifiableSet(broken),
+                Collections.unmodifiableSet(starved), Collections.unmodifiableMap(allocated), Collections.unmodifiableMap(demands));
+        // Worked out again now that the source pages know what their links ask for.
+        for (String id : involved) {
+            CoreStoragePages.Page page = pageMap.get(id);
+            if (page != null && page.graph != null) page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph));
+        }
+        return lastResult;
+    }
+    /** Pages in an order where every source comes before the pages it feeds; pages in a circle keep their place at the end. */
+    private static List<String> order(Set<String> pages, Map<String, Set<String>> next, Set<String> circular) {
+        Map<String, Integer> waiting = new LinkedHashMap<>();
+        for (String p : pages) waiting.put(p, 0);
+        next.forEach((u, vs) -> vs.forEach(v -> { if (!(circular.contains(u) && circular.contains(v))) waiting.merge(v, 1, Integer::sum); }));
+        Deque<String> ready = new ArrayDeque<>();
+        waiting.forEach((p, n) -> { if (n == 0) ready.add(p); });
         List<String> order = new ArrayList<>();
-        while (!queue.isEmpty()) {
-            String u = queue.poll();
+        while (!ready.isEmpty()) {
+            String u = ready.poll();
             order.add(u);
-            for (String v : adj.getOrDefault(u, Collections.emptySet())) {
-                if (circularPages.contains(u) && circularPages.contains(v)) { continue; }
-                int nextDeg = inDegrees.get(v) - 1;
-                inDegrees.put(v, nextDeg);
-                if (nextDeg == 0) { queue.add(v); }
+            for (String v : next.getOrDefault(u, Set.of())) {
+                if (circular.contains(u) && circular.contains(v)) continue;
+                if (waiting.merge(v, -1, Integer::sum) == 0) ready.add(v);
             }
         }
-        for (String p : allPages) {
-            if (!order.contains(p)) { order.add(p); }
-        }
+        for (String p : pages) if (!order.contains(p)) order.add(p);
         return order;
     }
-    private static void solveAndPropagateFlows(
-            Map<String, CoreStoragePages.Page> pageMap,
-            List<String> topologicalOrder,
-            List<InterPageLink> links,
-            Set<String> circularPages,
-            Set<String> brokenLinkNodeIds,
-            Map<String, Double> allocatedRates,
-            Map<String, Double> demandRates,
-            Set<String> starvedNodeIds
-    ) {
-        Set<String> involvedPages = new LinkedHashSet<>();
-        for (InterPageLink link : links) {
-            involvedPages.add(link.sourcePageId());
-            involvedPages.add(link.targetPageId());
+    private static List<InterPageLink> collectLinks(Map<String, CoreStoragePages.Page> pageMap, Set<String> broken, Set<String> brokenPages) {
+        List<InterPageLink> links = new ArrayList<>();
+        for (CoreStoragePages.Page page : pageMap.values()) {
+            if (page.graph == null) continue;
+            for (CoreModelNode n : page.graph.getNodes()) {
+                if (!n.isJunction()) continue;
+                for (CoreModelTypes.Ports.CrossPageTarget t : n.getExportTargets()) {
+                    CoreStoragePages.Page dst = pageMap.get(t.targetPageId());
+                    if (dst == null) {
+                        broken.add(n.id);
+                        brokenPages.add(page.id);
+                        continue;
+                    }
+                    CoreModelNode consumer = findConsumerNode(dst, page.id, n.id);
+                    int priority = consumer != null && dst.graph != null ? Math.max(t.priority(), getOutgoingMaxPriority(dst.graph, consumer)) : t.priority();
+                    links.add(new InterPageLink(page.id, n.id, t.targetPageId(), consumer != null ? consumer.id : "", priority, t.fixedLimit()));
+                }
+                if (!n.isLinkedJunction() || n.getLinkedSourcePageId().isBlank()) continue;
+                CoreStoragePages.Page src = pageMap.get(n.getLinkedSourcePageId());
+                CoreModelNode srcNode = src == null ? null : src.graph.findNodeById(n.getLinkedSourceNodeId());
+                if (srcNode == null || !srcNode.isJunction()) {
+                    broken.add(n.id);
+                    brokenPages.add(page.id);
+                } else if (srcNode.getExportTargets().stream().noneMatch(t -> t.targetPageId().equals(page.id))) {
+                    links.add(new InterPageLink(src.id, srcNode.id, page.id, n.id, getOutgoingMaxPriority(page.graph, n), 0.0));
+                }
+            }
         }
-        for (String pageId : topologicalOrder) {
-            CoreStoragePages.Page page = pageMap.get(pageId);
-            if (page == null || page.graph == null) continue;
-            propagatePageFlows(page, pageMap, links, circularPages, brokenLinkNodeIds, allocatedRates, demandRates, starvedNodeIds);
-        }
-        for (String pageId : involvedPages) {
-            CoreStoragePages.Page page = pageMap.get(pageId);
-            if (page != null && page.graph != null) { page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph)); }
-        }
+        return links;
     }
-    private static void propagatePageFlows(
-            CoreStoragePages.Page page,
-            Map<String, CoreStoragePages.Page> pageMap,
-            List<InterPageLink> links,
-            Set<String> circularPages,
-            Set<String> brokenLinkNodeIds,
-            Map<String, Double> allocatedRates,
-            Map<String, Double> demandRates,
-            Set<String> starvedNodeIds
-    ) {
-        CoreModelGraph graph = page.graph;
-        graph.setCachedSummary(CoreSolverSummary.computeSummary(graph));
-        for (CoreModelNode node : graph.getNodes()) {
-            if (!node.isJunction()) continue;
-            processRerouteNodeFlows(page.id, node, graph, pageMap, links, circularPages, brokenLinkNodeIds, allocatedRates, demandRates, starvedNodeIds);
-        }
-    }
-    private static void processRerouteNodeFlows(
-            String pageId,
-            CoreModelNode node,
-            CoreModelGraph graph,
-            Map<String, CoreStoragePages.Page> pageMap,
-            List<InterPageLink> links,
-            Set<String> circularPages,
-            Set<String> brokenLinkNodeIds,
-            Map<String, Double> allocatedRates,
-            Map<String, Double> demandRates,
-            Set<String> starvedNodeIds
-    ) {
-        Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap = new LinkedHashMap<>();
-        Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands = new LinkedHashMap<>();
-        resolveExportTargets(pageId, node, pageMap, circularPages, brokenLinkNodeIds, targetConsumerMap, targetDemands, demandRates);
-        resolveImplicitLinks(pageId, node, pageMap, links, targetConsumerMap, targetDemands, demandRates);
-        if (targetDemands.isEmpty()) return;
-        double totalProducerRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, node, 0);
-        Map<CoreModelTypes.Ports.CrossPageTarget, Double> allocations = CoreSolverEdges.calculateCrossPageAllocations(graph, node, totalProducerRate, targetDemands);
-        applyAllocations(pageId, allocations, targetConsumerMap, targetDemands, circularPages, allocatedRates, starvedNodeIds);
-        double totalExport = 0.0;
-        for (double val : allocations.values()) { totalExport += val; }
-        node.asJunction().setAllocatedExportRate(totalExport);
-    }
-    private static void resolveExportTargets(
-            String pageId,
-            CoreModelNode node,
-            Map<String, CoreStoragePages.Page> pageMap,
-            Set<String> circularPages,
-            Set<String> brokenLinkNodeIds,
-            Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap,
-            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands,
-            Map<String, Double> demandRates
-    ) {
-        for (CoreModelTypes.Ports.CrossPageTarget target : node.getExportTargets()) {
-            CoreStoragePages.Page dstPage = pageMap.get(target.targetPageId());
-            if (dstPage == null) {
-                brokenLinkNodeIds.add(node.id);
+    /** Shares a source junction's flow over its own wires and its links, and hands each linked junction its part. */
+    private static void shareOut(CoreStoragePages.Page page, CoreModelNode node, Map<String, CoreStoragePages.Page> pageMap, List<InterPageLink> links, Set<String> circular,
+                                 Set<String> broken, Map<String, Double> allocated, Map<String, Double> demands, Set<String> starved) {
+        Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> consumers = new LinkedHashMap<>();
+        Map<CoreModelTypes.Ports.CrossPageTarget, Double> asked = new LinkedHashMap<>();
+        for (CoreModelTypes.Ports.CrossPageTarget t : node.getExportTargets()) {
+            CoreStoragePages.Page dst = pageMap.get(t.targetPageId());
+            if (dst == null) {
+                broken.add(node.id);
                 continue;
             }
-            CoreModelNode consumer = findConsumerNode(dstPage, pageId, node.id);
-            CoreModelTypes.Ports.CrossPageTarget effectiveTarget = resolveEffectiveTarget(target, consumer, dstPage);
-            if (consumer != null) {
-                targetConsumerMap.put(effectiveTarget, consumer);
-                syncLinkedJunctionIngredient(node, consumer);
-            }
-            if (circularPages.contains(pageId) && circularPages.contains(target.targetPageId())) {
-                targetDemands.put(effectiveTarget, 0.0);
-                if (consumer != null) { consumer.asJunction().setAllocatedInputRate(0.0); }
-                continue;
-            }
-            if (consumer == null) {
-                targetDemands.put(effectiveTarget, 0.0);
-                continue;
-            }
-            double demand = calculateConsumerDemand(dstPage.graph, consumer);
-            targetDemands.put(effectiveTarget, demand);
-            demandRates.put(consumer.id, demand);
+            CoreModelNode consumer = findConsumerNode(dst, page.id, node.id);
+            CoreModelTypes.Ports.CrossPageTarget target = t;
+            if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority()) target = new CoreModelTypes.Ports.CrossPageTarget(t.targetPageId(), getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit());
+            if (consumer != null) link(node, consumer, target, consumers);
+            boolean inCircle = circular.contains(page.id) && circular.contains(t.targetPageId());
+            if (inCircle && consumer != null) consumer.asJunction().setAllocatedInputRate(0.0);
+            double demand = consumer == null || inCircle ? 0.0 : demandOf(dst.graph, consumer);
+            asked.put(target, demand);
+            if (consumer != null && !inCircle) demands.put(consumer.id, demand);
         }
-    }
-    private static CoreModelTypes.Ports.CrossPageTarget resolveEffectiveTarget(CoreModelTypes.Ports.CrossPageTarget target, CoreModelNode consumer, CoreStoragePages.Page dstPage) {
-        if (consumer == null || dstPage == null || dstPage.graph == null) { return target; }
-        int consumerPri = getOutgoingMaxPriority(dstPage.graph, consumer);
-        if (consumerPri <= target.priority()) { return target; }
-        return new CoreModelTypes.Ports.CrossPageTarget(target.targetPageId(), consumerPri, target.fixedLimit());
-    }
-    private static void resolveImplicitLinks(
-            String pageId,
-            CoreModelNode node,
-            Map<String, CoreStoragePages.Page> pageMap,
-            List<InterPageLink> links,
-            Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap,
-            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands,
-            Map<String, Double> demandRates
-    ) {
-        for (InterPageLink link : links) {
-            if (!link.sourcePageId().equals(pageId) || !node.id.equals(link.sourceNodeId())) { continue; }
-            CoreStoragePages.Page dstPage = pageMap.get(link.targetPageId());
-            if (dstPage == null) { continue; }
-            CoreModelNode consumer = resolveLinkConsumer(link, dstPage, pageId, node.id);
-            if (consumer == null) { continue; }
-            int pri = link.priority();
-            if (dstPage.graph != null) { pri = Math.max(pri, getOutgoingMaxPriority(dstPage.graph, consumer)); }
-            CoreModelTypes.Ports.CrossPageTarget implicitTarget = new CoreModelTypes.Ports.CrossPageTarget(link.targetPageId(), pri, link.fixedLimit());
-            if (targetDemands.containsKey(implicitTarget)) { continue; }
-            targetConsumerMap.put(implicitTarget, consumer);
-            syncLinkedJunctionIngredient(node, consumer);
-            double demand = calculateConsumerDemand(dstPage.graph, consumer);
-            targetDemands.put(implicitTarget, demand);
-            demandRates.put(consumer.id, demand);
+        for (InterPageLink l : links) {
+            if (!l.sourcePageId().equals(page.id) || !l.sourceNodeId().equals(node.id) || pageMap.get(l.targetPageId()) == null) continue;
+            CoreStoragePages.Page dst = pageMap.get(l.targetPageId());
+            CoreModelNode consumer = !l.targetNodeId().isBlank() && dst.graph.findNodeById(l.targetNodeId()) != null ? dst.graph.findNodeById(l.targetNodeId()) : findConsumerNode(dst, page.id, node.id);
+            if (consumer == null) continue;
+            CoreModelTypes.Ports.CrossPageTarget target = new CoreModelTypes.Ports.CrossPageTarget(l.targetPageId(), Math.max(l.priority(), getOutgoingMaxPriority(dst.graph, consumer)), l.fixedLimit());
+            if (asked.containsKey(target)) continue;
+            link(node, consumer, target, consumers);
+            double demand = demandOf(dst.graph, consumer);
+            asked.put(target, demand);
+            demands.put(consumer.id, demand);
         }
-    }
-    private static CoreModelNode resolveLinkConsumer(InterPageLink link, CoreStoragePages.Page dstPage, String srcPageId, String srcNodeId) {
-        if (link.targetNodeId() != null && !link.targetNodeId().isBlank() && dstPage.graph != null) {
-            CoreModelNode found = dstPage.graph.findNodeById(link.targetNodeId());
-            if (found != null) return found;
+        if (asked.isEmpty()) return;
+        CoreSolver.Flow flow = CoreSolver.flow(page.graph);
+        double total = flow.output(node, 0), exported = 0;
+        Map<ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget> byWire = new LinkedHashMap<>();
+        Map<ConnectionEdge, Double> virtual = new LinkedHashMap<>();
+        asked.forEach((t, d) -> {
+            double demand = Math.max(0.0, d);
+            ConnectionEdge e = new ConnectionEdge(node.id, 0, "__cross_page__:" + t.targetPageId(), 0, t.hasFixedLimit() ? Math.min(demand, t.fixedLimit()) : 0.0, t.priority(), 1.0);
+            byWire.put(e, t);
+            virtual.put(e, demand);
+        });
+        List<ConnectionEdge> wires = new ArrayList<>(flow.outs(node.id, 0));
+        wires.addAll(virtual.keySet());
+        Map<ConnectionEdge, Double> shares = total <= 0.00001 ? Map.of() : flow.allocate(node, wires, total, virtual);
+        for (Map.Entry<ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget> e : byWire.entrySet()) {
+            CoreModelTypes.Ports.CrossPageTarget t = e.getValue();
+            double share = circular.contains(page.id) && circular.contains(t.targetPageId()) ? 0.0 : shares.getOrDefault(e.getKey(), 0.0);
+            exported += shares.getOrDefault(e.getKey(), 0.0);
+            CoreModelNode consumer = consumers.get(t);
+            if (consumer == null) continue;
+            consumer.asJunction().setAllocatedInputRate(share);
+            allocated.put(consumer.id, share);
+            if (asked.get(t) > 0.0001 && share < asked.get(t) - 0.001) starved.add(consumer.id);
         }
-        return findConsumerNode(dstPage, srcPageId, srcNodeId);
+        node.asJunction().setAllocatedExportRate(exported);
     }
-    private static void applyAllocations(
-            String pageId,
-            Map<CoreModelTypes.Ports.CrossPageTarget, Double> allocations,
-            Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap,
-            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands,
-            Set<String> circularPages,
-            Map<String, Double> allocatedRates,
-            Set<String> starvedNodeIds
-    ) {
-        for (Map.Entry<CoreModelTypes.Ports.CrossPageTarget, Double> entry : allocations.entrySet()) {
-            CoreModelTypes.Ports.CrossPageTarget target = entry.getKey();
-            double alloc = circularPages.contains(pageId) && circularPages.contains(target.targetPageId()) ? 0.0 : entry.getValue();
-            CoreModelNode consumer = targetConsumerMap.get(target);
-            if (consumer == null) { continue; }
-            consumer.asJunction().setAllocatedInputRate(alloc);
-            allocatedRates.put(consumer.id, alloc);
-            double demand = targetDemands.getOrDefault(target, 0.0);
-            if (demand > 0.0001 && alloc < demand - 0.001) { starvedNodeIds.add(consumer.id); }
-        }
+    private static void link(CoreModelNode source, CoreModelNode consumer, CoreModelTypes.Ports.CrossPageTarget target, Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> consumers) {
+        consumers.put(target, consumer);
+        CoreModelRecipe.Stack item = source.getRerouteIngredient();
+        if (consumer.isLinkedJunction() && item != null && !item.equals(consumer.getRerouteIngredient())) consumer.bindRerouteIngredient(item.copy());
     }
-    private static double calculateConsumerDemand(CoreModelGraph graph, CoreModelNode consumerNode) {
-        if (graph == null || consumerNode == null) return 0.0;
-        double downstreamDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumerNode, 0);
-        if (downstreamDemand > 0.0001) { return downstreamDemand; }
-        if (isUnconstrainedRelayConsumer(graph, consumerNode, new HashSet<>())) { return Double.MAX_VALUE; }
-        return 0.0;
+    /** What a linked junction asks for: what follows it, or without limit when nothing but junctions follows it. */
+    private static double demandOf(CoreModelGraph graph, CoreModelNode consumer) {
+        double demand = CoreSolver.demand(graph, consumer, 0);
+        if (demand > 0.0001) return demand;
+        return openEnded(graph, consumer, new HashSet<>()) ? Double.MAX_VALUE : 0.0;
     }
-    private static boolean isUnconstrainedRelayConsumer(CoreModelGraph graph, CoreModelNode node, Set<String> visited) {
-        if (node == null || !node.isJunction() || node.isVoidSink()) return false;
-        if (!visited.add(node.id)) return false;
-        List<CoreModelGraph.ConnectionEdge> outEdges = new ArrayList<>();
-        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(node.id) && edge.outputIndex() == 0) { outEdges.add(edge); }
-        }
-        if (outEdges.isEmpty()) { return true; }
-        for (CoreModelGraph.ConnectionEdge edge : outEdges) {
-            CoreModelNode next = graph.findNodeById(edge.toNodeId());
-            if (next != null && next.isJunction() && isUnconstrainedRelayConsumer(graph, next, visited)) { return true; }
-        }
-        return false;
+    private static boolean openEnded(CoreModelGraph graph, CoreModelNode n, Set<String> seen) {
+        if (n == null || !n.isJunction() || n.isVoidSink() || !seen.add(n.id)) return false;
+        List<ConnectionEdge> outs = graph.getConnections().stream().filter(e -> e.fromNodeId().equals(n.id) && e.outputIndex() == 0).toList();
+        return outs.isEmpty() || outs.stream().anyMatch(e -> openEnded(graph, graph.findNodeById(e.toNodeId()), seen));
     }
-    public static CoreModelNode findConsumerNode(CoreStoragePages.Page dstPage, String srcPageId, String srcNodeId) {
-        if (dstPage == null || dstPage.graph == null) return null;
+    /** The linked junction on a page that takes from this source junction; one without a source node set is a fallback. */
+    public static CoreModelNode findConsumerNode(CoreStoragePages.Page page, String srcPageId, String srcNodeId) {
+        if (page == null || page.graph == null) return null;
         CoreModelNode fallback = null;
-        for (CoreModelNode n : dstPage.graph.getNodes()) {
-            if (!isCandidateLinkedJunction(n, srcPageId)) continue;
-            MatchResult match = checkNodeMatch(n, srcNodeId);
-            if (match == MatchResult.EXACT) return n;
-            if (match == MatchResult.FALLBACK && fallback == null) fallback = n;
+        for (CoreModelNode n : page.graph.getNodes()) {
+            if (!n.isJunction() || n.getSupplyMode() != CoreModelTypes.Supply.LINKED_JUNCTION) continue;
+            if (srcPageId != null && !srcPageId.isBlank() && !srcPageId.equals(n.getLinkedSourcePageId())) continue;
+            String linked = n.getLinkedSourceNodeId();
+            if (srcNodeId == null || srcNodeId.isBlank() || srcNodeId.equals(linked)) return n;
+            if ((linked == null || linked.isBlank()) && fallback == null) fallback = n;
         }
         return fallback;
     }
-    private enum MatchResult { NONE, EXACT, FALLBACK }
-    private static boolean isCandidateLinkedJunction(CoreModelNode n, String srcPageId) {
-        if (n == null || !n.isJunction() || n.getSupplyMode() != CoreModelTypes.Supply.LINKED_JUNCTION) { return false; }
-        if (srcPageId == null || srcPageId.isBlank()) { return true; }
-        return srcPageId.equals(n.getLinkedSourcePageId());
-    }
-    private static MatchResult checkNodeMatch(CoreModelNode n, String srcNodeId) {
-        if (srcNodeId == null || srcNodeId.isBlank()) return MatchResult.EXACT;
-        String consumerSrcNodeId = n.getLinkedSourceNodeId();
-        if (srcNodeId.equals(consumerSrcNodeId)) return MatchResult.EXACT;
-        if (consumerSrcNodeId == null || consumerSrcNodeId.isBlank()) return MatchResult.FALLBACK;
-        return MatchResult.NONE;
-    }
-    private static void resetPageRerouteRates(CoreStoragePages.Page page) {
+    private static void resetRates(CoreStoragePages.Page page) {
         if (page == null || page.graph == null) return;
-        for (CoreModelNode node : page.graph.getNodes()) { resetNodeRates(node); }
-    }
-    private static void resetNodeRates(CoreModelNode node) {
-        if (node == null || !node.isJunction()) return;
-        if (node.getSupplyMode() == CoreModelTypes.Supply.LINKED_JUNCTION) { node.asJunction().setAllocatedInputRate(0.0); }
-        node.asJunction().setAllocatedExportRate(0.0);
-    }
-    private static void syncLinkedJunctionIngredient(CoreModelNode sourceNode, CoreModelNode consumerNode) {
-        if (sourceNode == null || consumerNode == null || !consumerNode.isLinkedJunction()) { return; }
-        CoreModelRecipe.Stack srcIng = sourceNode.getRerouteIngredient();
-        if (srcIng != null) {
-            CoreModelRecipe.Stack curIng = consumerNode.getRerouteIngredient();
-            if (curIng == null || !curIng.equals(srcIng)) { consumerNode.bindRerouteIngredient(srcIng.copy()); }
+        for (CoreModelNode n : page.graph.getNodes()) {
+            if (!n.isJunction()) continue;
+            if (n.isLinkedJunction()) n.asJunction().setAllocatedInputRate(0.0);
+            n.asJunction().setAllocatedExportRate(0.0);
         }
     }
 }

@@ -244,7 +244,7 @@ public class ClientGuiCard {
             if (parent == null || parent.getGraph() == null) return;
             CoreModelGraph graph = parent.getGraph();
             var stats = graph.getInputPortStats(widget.node, inPort);
-            if ((stats != null && stats.isSteadyStateRecirculating()) || CoreSolverEfficiency.findDampedLoopMetaForNode(graph, widget.node) != null) {
+            if ((stats != null && stats.isSteadyStateRecirculating()) || CoreSolver.loopOf(graph, widget.node) != null) {
                 parent.actionHandler.scaleLoopToSteadyState(widget.node.id);
             }
         }

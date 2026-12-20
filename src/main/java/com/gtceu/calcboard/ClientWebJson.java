@@ -154,7 +154,7 @@ public final class ClientWebJson {
         link.addProperty("isBroken", srcPage == null || srcNode == null);
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
         link.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.id));
-        double demand = CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null);
+        double demand = CoreSolver.portDemand(graph, node, 0, false);
         link.addProperty("demandRate", round3(demand));
         link.addProperty("isStarved", demand > 0.0001 && node.getAllocatedInputRate() < demand - 0.0001);
         link.addProperty("priority", CoreSolverWorkspace.getOutgoingMaxPriority(graph, node));
@@ -223,7 +223,7 @@ public final class ClientWebJson {
             rate = CoreModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
         } else if (from.isInfiniteSupply()) { rate = 999999.0; } else if (from.isExternalSupply()) {
             rate = from.getExternalSupplyRate();
-        } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.id))) { rate = CoreSolverEta.calculateNetInflowRate(graph, from, 0); } else { rate = 0.0; }
+        } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.id))) { rate = CoreSolverSummary.Eta.calculateNetInflowRate(graph, from, 0); } else { rate = 0.0; }
         List<CoreModelGraph.ConnectionEdge> siblings = graph.getConnections().stream().filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex()).toList();
         if (siblings.size() > 1) {
             double totalWeight = siblings.stream().mapToDouble(CoreModelGraph.ConnectionEdge::weight).sum();

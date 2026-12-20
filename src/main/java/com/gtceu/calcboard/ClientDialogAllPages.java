@@ -200,12 +200,9 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     private void addRecirculation(List<Component> tooltip, CoreModelRecipe.Stack stack) {
         double internal = 0, total = 0;
         for (CoreStoragePages.Page page : totals.selectedPages()) {
-            for (var loop : CoreSolverEfficiency.precomputeDampedLoopMetas(page.graph, null)) {
-                if (!loop.resource().matches(stack)) continue;
-                double steady = loop.computeSteadyStateSupply(page.graph, null, null);
-                internal += Math.max(0, steady - loop.computeExternalSupply(page.graph, null, null));
-                total += steady;
-            }
+            double[] c = CoreSolver.circulation(page.graph, stack);
+            internal += c[0];
+            total += c[1];
         }
         if (internal <= 0.0001) return;
         tooltip.add(line(tr("tooltip.internal_recirculation"), ClientGuiFormat.formatExactRate(internal, stack), Theme.INPUT));

@@ -469,21 +469,8 @@ public class ClientGuiActions {
         if (graph == null || targetNodeId == null) return false;
         CoreModelNode targetNode = graph.findNodeById(targetNodeId);
         if (targetNode == null) return false;
-        CoreSolverEfficiency.PrecomputedDampedLoopMeta meta = CoreSolverEfficiency.findDampedLoopMetaForNode(graph, targetNode);
-        if (meta == null) return false;
-        double targetEfficiency = meta.computeSteadyStateEfficiency(graph, null, null);
-        if (targetEfficiency <= 0.0001 || targetEfficiency >= 0.9999) return false;
         List<CoreHistory.Command> subCmds = new ArrayList<>();
-        for (String nodeId : meta.scc()) {
-            CoreModelNode n = graph.findNodeById(nodeId);
-            if (n == null || n.isJunction()) continue;
-            double oldCount = n.getMachineCount();
-            double newCount = Math.max(0.001, oldCount * targetEfficiency);
-            if (Math.abs(oldCount - newCount) > 0.0001) {
-                n.setMachineCount(newCount);
-                subCmds.add(CoreHistory.ModifyProperty.machineCount(nodeId, oldCount, newCount));
-            }
-        }
+        CoreSolver.fitLoop(graph, targetNode).forEach((id, c) -> subCmds.add(CoreHistory.ModifyProperty.machineCount(id, c[0], c[1])));
         if (subCmds.isEmpty()) return false;
         screen.recordCommand(new CoreHistory.Compound(subCmds, "Scale loop to steady state"));
         screen.rebuildWidgets();
@@ -696,7 +683,7 @@ public class ClientGuiActions {
                 Map<String, Double> oldCounts = new HashMap<>();
                 graph.getNodes().forEach(n -> oldCounts.put(n.id, n.getMachineCount()));
                 if (baseNode != null) {
-                    result = harmonized ? CoreSolverHarmonize.autoRatioHarmonized(graph, baseNode)
+                    result = harmonized ? CoreSolverBalance.autoRatioHarmonized(graph, baseNode)
                             : fractional ? CoreSolverBalance.autoRatioFromAnchor(graph, baseNode, false) : graph.autoRatioFromAnchor(baseNode);
                 }
                 List<CoreHistory.Command> subCmds = new ArrayList<>();

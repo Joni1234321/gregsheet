@@ -35,13 +35,10 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(nodeA.id, 0, nodeB.id, 0);
         graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
-        CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, nodeC, true);
-
-        assertTrue(result.successful());
-        Map<String, Double> counts = result.machineCounts();
-        assertEquals(2.0, counts.get(nodeA.id), 1e-4);
-        assertEquals(4.0, counts.get(nodeB.id), 1e-4);
-        assertEquals(2.0, counts.get(nodeC.id), 1e-4);
+        graph.autoRatioFromAnchor(nodeC, true);
+        assertEquals(2.0, nodeA.getMachineCount(), 1e-4);
+        assertEquals(4.0, nodeB.getMachineCount(), 1e-4);
+        assertEquals(2.0, nodeC.getMachineCount(), 1e-4);
     }
 
     @Test
@@ -66,12 +63,9 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(nodeA.id, 0, nodeB.id, 0);
         graph.addConnection(nodeB.id, 1, nodeA.id, 1);
 
-        CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, nodeA, true);
-
-        assertTrue(result.successful());
-        Map<String, Double> counts = result.machineCounts();
-        assertEquals(2.0, counts.get(nodeA.id), 1e-4);
-        assertEquals(2.0, counts.get(nodeB.id), 1e-4);
+        graph.autoRatioFromAnchor(nodeA, true);
+        assertEquals(2.0, nodeA.getMachineCount(), 1e-4);
+        assertEquals(2.0, nodeB.getMachineCount(), 1e-4);
     }
 
     @Test
@@ -138,9 +132,7 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(comp.id, 0, hammer.id, 0);
         graph.addConnection(hammer.id, 0, polarizer.id, 0);
 
-        CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, drainJunction, false);
-        assertFalse(result.successful(), "Deficit recirculation loop must be marked infeasible instead of clamping to 0");
-        assertNotNull(result.infeasibleResourceLabel());
+        
 
         // CoreSolverBalance fallback propagates upstream without resetting machine counts to 0.01 / 1.0
         com.gtceu.calcboard.CoreSolverBalance.Result arResult = com.gtceu.calcboard.CoreSolverBalance.autoRatioFromAnchor(graph, drainJunction, false);

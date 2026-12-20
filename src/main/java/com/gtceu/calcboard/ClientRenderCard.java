@@ -417,8 +417,8 @@ public class ClientRenderCard {
             text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_broken_link").getString();
         } else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString(); } else {
             CoreModelGraph graph = graphOf(widget);
-            double demand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null) : 0.0;
-            double effectiveDemand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null, true) : demand;
+            double demand = graph != null ? CoreSolver.portDemand(graph, node, 0, false) : 0.0;
+            double effectiveDemand = graph != null ? CoreSolver.portDemand(graph, node, 0, true) : demand;
             double alloc = node.getAllocatedInputRate();
             if (effectiveDemand > 0.0001 && alloc < effectiveDemand - 0.0001) {
                 CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
@@ -441,13 +441,13 @@ public class ClientRenderCard {
         String badgeStr;
         int color;
         if (isInputSourceJunction(graph, node)) {
-            double drainRate = CoreSolverEta.calculateNetOutflowRate(graph, node);
-            double depletionSec = CoreSolverEta.calculateDepletionTime(graph, node, targetAmount, drainRate);
+            double drainRate = CoreSolverSummary.Eta.calculateNetOutflowRate(graph, node);
+            double depletionSec = CoreSolverSummary.Eta.calculateDepletionTime(graph, node, targetAmount, drainRate);
             badgeStr = "DT: " + ClientGuiFormat.formatETA(depletionSec);
             color = Double.isInfinite(depletionSec) ? Theme.MUTED : Theme.TEXT;
         } else {
-            double netRate = CoreSolverEta.calculateNetInflowRate(graph, node, 0);
-            double etaSec = CoreSolverEta.calculateETA(graph, node, targetAmount, netRate);
+            double netRate = CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0);
+            double etaSec = CoreSolverSummary.Eta.calculateETA(graph, node, targetAmount, netRate);
             badgeStr = "ET: " + ClientGuiFormat.formatETA(etaSec);
             color = Double.isInfinite(etaSec) ? Theme.PROBLEM : netRate > 0 ? Theme.POWER : Theme.MUTED;
         }

@@ -1,0 +1,97 @@
+power 120.000 300.000 0 0 tier LV machines 11 {M0=1, M1=1, M2=2, M3=1, M4=2, M5=3, M6=1}
+rawInputs {ITEM:test:d=0.440000}
+netOutputs {ITEM:test:a=0.710588, ITEM:test:c=1.11111}
+balanced {FLUID:test:e=78.7071, FLUID:test:f=0, ITEM:test:b=0}
+produced {FLUID:test:e=78.7071, FLUID:test:f=0, ITEM:test:a=1.00471, ITEM:test:b=0, ITEM:test:c=1.11111}
+consumed {FLUID:test:e=21.0339, ITEM:test:b=0, ITEM:test:c=0, ITEM:test:d=0.440000}
+voided {FLUID:test:e=57.6732, ITEM:test:a=0.294118}
+n0 machine eff 1.00000 count 0.500000
+  out0 1.11111 8.39679 3 1.11111 batch 4.00000 20.0000 3 4.00000
+n1 machine eff 1.00000 count 1.00000
+  in0 5.88235 0 0 0 batch 100.000 0 0 100.000
+  out0 0.470588 0 0 0.470588 batch 8.00000 0 0 8.00000
+  out1 0.294118 0 0 0.294118 batch 5.00000 0 0 5.00000
+n2 machine eff 1.00000 count 2.00000
+  in0 15.1515 15.1515 1 15.1515 batch 300.000 300.000 1 300.000
+  out0 70.7071 0 0 70.7071 batch 700.000 0 0 700.000
+n3 machine eff 1.00000 count 0.500000
+  in0 0.200000 0.200000 1 0.200000 batch 5.00000 5.00000 1 5.00000
+  in1 0.240000 0 0 0 batch 6.00000 0 0 6.00000
+  out0 8.00000 0 0 8.00000 batch 200.000 0 0 200.000
+  out1 0.240000 0 0 0.240000 batch 6.00000 0 0 6.00000
+n4 machine eff 0 count 2.00000
+  in0 5.33333 1.11111 1 0 batch 8.00000 1.60000 1 8.00000
+  in1 3.33333 0 1 0 batch 5.00000 4.00000 1 5.00000
+  out0 0 0 0 0 batch 200.000 0 0 200.000
+  out1 0 0 0 0 batch 2.00000 0 0 2.00000
+n5 machine eff 0 count 3.00000
+  in0 0.702341 0 1 0 batch 7.00000 1.40000 1 7.00000
+  out0 0 0 0 0 batch 300.000 0 0 300.000
+  out1 0 0.434783 1 0 batch 8.00000 1.00000 1 8.00000
+n6 machine eff 0 count 1.00000
+  in0 0.434783 0 0 0 batch 1.00000 0 0 1.00000
+  in1 0.434783 0 1 0 batch 1.00000 8.00000 1 1.00000
+  out0 0 0 0 0 batch 400.000 0 0 400.000
+  out1 0 0 0 0 batch 5.00000 0 0 5.00000
+n7 junction eff 1.00000 count 1.00000
+  in0 3.33333 0 1 0 batch 5.00000 1.00000 1 5.00000
+  out0 0 0.694444 1 0 batch 4.00000 5.00000 1 4.00000
+n8 junction eff 1.00000 count 1.00000
+  in0 0 70.7071 1 0 batch 700.000 700.000 1 700.000
+  out0 70.7071 0 0 70.7071 batch 700.000 0 0 700.000
+n9 junction eff 1.00000 count 1.00000
+  in0 15.1515 0 0 0 batch 300.000 0 0 300.000
+  out0 15.1515 15.1515 1 15.1515 batch 300.000 300.000 1 300.000
+n10 junction eff 1.00000 count 1.00000
+  in0 0.200000 0 0 0 batch 5.00000 0 0 5.00000
+  out0 0.200000 0.200000 1 0.200000 batch 5.00000 5.00000 1 5.00000
+wire n0.0 -> n4.0 flow 1.11111
+wire n0.0 -> n7.0 flow 0
+wire n7.0 -> n4.1 flow 0
+wire n0.0 -> n5.0 flow 0
+wire n5.1 -> n6.1 flow 0
+wire n2.0 -> n8.0 flow 70.7071
+wire n9.0 -> n2.0 flow 15.1515
+wire n10.0 -> n3.0 flow 0.200000
+balance whole anchor n6 divergent false
+  n0 count 4.00000
+  n1 count 1.00000
+  n2 count 2.00000
+  n3 count 0.500000
+  n4 count 2.00000
+  n5 count 1.00000
+  n6 count 1.00000
+  n7 count 1.00000
+  n8 count 1.00000
+  n9 count 1.00000
+  n10 count 1.00000
+  in {ITEM:test:d=0.440000}
+  out {FLUID:test:e=224.258, FLUID:test:f=70.5972, ITEM:test:a=1.41656, ITEM:test:c=6.72611}
+balance exact anchor n6 divergent false
+  n0 count 3.98560
+  n1 count 1.00000
+  n2 count 2.00000
+  n3 count 0.500000
+  n4 count 2.00000
+  n5 count 0.812500
+  n6 count 1.00000
+  n7 count 1.00000
+  n8 count 1.00000
+  n9 count 1.00000
+  n10 count 1.00000
+  in {ITEM:test:d=0.440000}
+  out {FLUID:test:e=178.861, FLUID:test:f=70.2658, ITEM:test:a=1.41325, ITEM:test:c=6.25152}
+balance noWaste anchor n6 divergent false
+  n0 count 5.00000
+  n1 count 1.00000
+  n2 count 2.00000
+  n3 count 0.500000
+  n4 count 2.00000
+  n5 count 9.00000
+  n6 count 10.0000
+  n7 count 1.00000
+  n8 count 1.00000
+  n9 count 1.00000
+  n10 count 1.00000
+  in {ITEM:test:d=0.440000}
+  out {FLUID:test:e=3034.92, FLUID:test:f=100.756, ITEM:test:a=1.71815, ITEM:test:c=35.7239}

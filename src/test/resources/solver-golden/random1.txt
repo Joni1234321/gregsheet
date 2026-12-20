@@ -1,0 +1,59 @@
+power 110.260 195.000 0 0 tier LV machines 7 {M0=1, M1=3, M2=3}
+rawInputs {ITEM:test:b=0.765108}
+netOutputs {ITEM:test:a=0.0442739, ITEM:test:d=0.765108}
+balanced {FLUID:test:f=210.938}
+produced {FLUID:test:f=210.938, ITEM:test:a=0.0442739, ITEM:test:b=0.0619835, ITEM:test:d=0.765108}
+consumed {FLUID:test:f=210.938, ITEM:test:b=0.827092}
+voided {}
+n0 machine eff 1.00000 count 0.500000
+  out0 0.0619835 0 0 0.0619835 batch 1.50000 0 0 1.50000
+  out1 0.0619835 0.0619835 1 0.0619835 batch 1.50000 7.00000 1 1.50000
+n1 machine eff 1.00000 count 3.00000
+  in0 210.938 0 0 0 batch 900.000 0 0 900.000
+  in1 0.703125 0 0 0 batch 3.00000 0 0 3.00000
+  out0 210.938 0 0 210.938 batch 900.000 0 0 900.000
+  out1 0.703125 0 0 0.703125 batch 3.00000 0 0 3.00000
+n2 machine eff 0.0584416 count 3.00000
+  in0 1.06061 0.0619835 1 0.0619835 batch 7.00000 7.00000 1 7.00000
+  in1 1.06061 0.0619835 1 0.0619835 batch 7.00000 1.50000 1 7.00000
+  out0 0.0442739 0 0 0.0442739 batch 5.00000 0 0 5.00000
+n3 junction eff 1.00000 count 1.00000
+  in0 1.06061 0.0619835 1 0.0619835 batch 7.00000 1.50000 1 7.00000
+  out0 0.0619835 0.0619835 1 0.0619835 batch 1.50000 7.00000 1 1.50000
+n4 junction eff 1.00000 count 1.00000
+  in0 0 0 1 0 batch 1.50000 0.321429 1 1.50000
+  out0 0 0 0 0 batch 1.50000 0 0 1.50000
+n5 junction eff 1.00000 count 1.00000
+  in0 1.06061 0 0 0 batch 7.00000 0 0 7.00000
+  out0 0.0619835 0.0619835 1 0.0619835 batch 7.00000 7.00000 1 7.00000
+wire n0.1 -> n3.0 flow 0.0619835
+wire n3.0 -> n2.1 flow 0.0619835
+wire n0.1 -> n4.0 flow 0
+wire n5.0 -> n2.0 flow 0.0619835
+balance whole anchor n2 divergent false
+  n0 count 9.00000
+  n1 count 3.00000
+  n2 count 3.00000
+  n3 count 1.00000
+  n4 count 1.00000
+  n5 count 1.00000
+  in {ITEM:test:b=1.70863}
+  out {ITEM:test:a=0.757576, ITEM:test:d=1.81883}
+balance exact anchor n2 divergent false
+  n0 count 8.55560
+  n1 count 3.00000
+  n2 count 3.00000
+  n3 count 1.00000
+  n4 count 1.00000
+  n5 count 1.00000
+  in {ITEM:test:b=1.76373}
+  out {ITEM:test:a=0.757576, ITEM:test:d=1.76374}
+balance noWaste anchor n2 divergent false
+  n0 count 15.0000
+  n1 count 3.00000
+  n2 count 5.00000
+  n3 count 1.00000
+  n4 count 1.00000
+  n5 count 1.00000
+  in {ITEM:test:b=2.37897}
+  out {ITEM:test:a=1.26263, ITEM:test:d=2.56263}

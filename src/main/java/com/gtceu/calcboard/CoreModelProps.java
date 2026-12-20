@@ -234,10 +234,8 @@ public final class CoreModelProps {
         }
         private static boolean hasSteadyStateRecirculatingLoop(CoreModelGraph graph, CoreModelNode node) {
             if (node.isJunction()) return false;
-            var meta = CoreSolverEfficiency.findDampedLoopMetaForNode(graph, node);
-            if (meta == null) return false;
-            double targetEff = meta.computeSteadyStateEfficiency(graph, null, null);
-            return targetEff > 0.0001 && targetEff < 0.9999;
+            CoreSolver.Loop loop = CoreSolver.loopOf(graph, node);
+            return loop != null && loop.isDamped();
         }
         /** The Balance loop warnings; clicking one makes the machine the anchor, unless it already is. */
         private static Badge divergenceBadge(CoreModelNode node, Store store, String name, String color, int text, int bg, int outline) {
@@ -279,7 +277,7 @@ public final class CoreModelProps {
                     line("§7", "steady_state_loop_desc"),
                     Component.literal("§b§n[" + tr("steady_state_loop_action") + "]")
             ), false, () -> {
-                CoreSolverLinear.Matrix.scaleLoopToSteadyState(graph, node.id);
+                CoreSolver.fitLoop(graph, node);
                 if (loopScaledListener != null) loopScaledListener.accept(node);
             });
         }

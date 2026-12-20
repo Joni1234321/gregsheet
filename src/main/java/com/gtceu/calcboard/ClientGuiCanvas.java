@@ -76,7 +76,7 @@ public final class ClientGuiCanvas {
                 addBaseAnchorToggle(node);
                 addInspect(widget);
                 addSeparator();
-                if (screen.getGraph() != null && CoreSolverEfficiency.findDampedLoopMetaForNode(screen.getGraph(), node) != null) { addSteadyState(node.id); }
+                if (screen.getGraph() != null && CoreSolver.loopOf(screen.getGraph(), node) != null) { addSteadyState(node.id); }
                 addDuplicate(node);
                 addFlip(widget);
                 if (screen.getGraph() != null && screen.getGraph().isShared(node)) { add("gui.gtcalcboard.menu.unshare", null, () -> screen.actionHandler.unshare(List.of(node))); }
@@ -165,7 +165,7 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (graph != null) {
                 for (CoreModelNode n : frame.getEnclosedNodes(graph)) {
-                    if (n != null && !n.isJunction() && CoreSolverEfficiency.findDampedLoopMetaForNode(graph, n) != null) {
+                    if (n != null && !n.isJunction() && CoreSolver.loopOf(graph, n) != null) {
                         addSteadyState(n.id);
                         break;
                     }

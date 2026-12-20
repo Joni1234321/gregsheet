@@ -1,0 +1,49 @@
+power 150.000 150.000 0 0 tier LV machines 6 {M0=3, M1=1, M2=1, M3=1}
+rawInputs {FLUID:test:f=51.1790, ITEM:test:d=0.612245}
+netOutputs {ITEM:test:a=0.204082, ITEM:test:b=0.0557194, ITEM:test:c=1.06828}
+balanced {FLUID:test:e=12.9534}
+produced {FLUID:test:e=12.9534, ITEM:test:a=0.204082, ITEM:test:b=0.796460, ITEM:test:c=4.25412}
+consumed {FLUID:test:f=51.1790, ITEM:test:b=0.740741, ITEM:test:d=0.612245}
+voided {FLUID:test:e=12.9534, ITEM:test:c=3.18584}
+n0 machine eff 1.00000 count 3.00000
+  out0 3.18584 0 0 3.18584 batch 6.00000 0 0 6.00000
+  out1 0.796460 0 0 0.796460 batch 1.50000 0 0 1.50000
+n1 machine eff 1.00000 count 1.00000
+  in0 40.8163 0 0 0 batch 200.000 0 0 200.000
+  in1 0.612245 0 0 0 batch 3.00000 0 0 3.00000
+  out0 0.204082 0 0 0.204082 batch 1.00000 0 0 1.00000
+  out1 0.204082 0 0 0.204082 batch 1.00000 0 0 1.00000
+n2 machine eff 1.00000 count 0.500000
+  in0 0.740741 0 0 0 batch 6.00000 0 0 6.00000
+  out0 0.864198 0 0 0.864198 batch 7.00000 0 0 7.00000
+n3 machine eff 1.00000 count 0.500000
+  in0 10.3627 0 0 0 batch 400.000 0 0 400.000
+  out0 12.9534 0 0 12.9534 batch 500.000 0 0 500.000
+n4 junction eff 1.00000 count 1.00000
+  in0 0 3.18584 1 0 batch 6.00000 6.00000 1 6.00000
+  out0 3.18584 0 0 3.18584 batch 6.00000 0 0 6.00000
+wire n0.0 -> n4.0 flow 3.18584
+balance whole anchor n0 divergent false
+  n0 count 3.00000
+  n1 count 1.00000
+  n2 count 0.500000
+  n3 count 0.500000
+  n4 count 1.00000
+  in {FLUID:test:f=51.1790, ITEM:test:d=0.612245}
+  out {ITEM:test:a=0.204082, ITEM:test:b=0.0557194, ITEM:test:c=1.06828}
+balance exact anchor n0 divergent false
+  n0 count 3.00000
+  n1 count 1.00000
+  n2 count 0.500000
+  n3 count 0.500000
+  n4 count 1.00000
+  in {FLUID:test:f=51.1790, ITEM:test:d=0.612245}
+  out {ITEM:test:a=0.204082, ITEM:test:b=0.0557194, ITEM:test:c=1.06828}
+balance noWaste anchor n0 divergent false
+  n0 count 1.00000
+  n1 count 1.00000
+  n2 count 0.500000
+  n3 count 0.500000
+  n4 count 1.00000
+  in {FLUID:test:f=51.1790, ITEM:test:b=0.475254, ITEM:test:d=0.612245}
+  out {ITEM:test:a=0.204082, ITEM:test:c=1.06828}

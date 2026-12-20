@@ -1,0 +1,7 @@
+power 0 0 0 0 tier ULV machines 0 {}
+rawInputs {}
+netOutputs {}
+balanced {}
+produced {}
+consumed {}
+voided {}

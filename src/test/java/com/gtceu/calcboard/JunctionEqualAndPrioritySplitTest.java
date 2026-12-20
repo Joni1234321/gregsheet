@@ -39,25 +39,25 @@ public class JunctionEqualAndPrioritySplitTest {
         graph.addConnection(edge3);
 
         // Case 1: Inflow = 100/s -> M1 gets 60, M2 gets 40, M3 gets 0
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc100 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 100.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc100 = CoreSolver.share(graph, junction, 0, 100.0);
         Assertions.assertEquals(60.0, alloc100.get(edge1), 0.001);
         Assertions.assertEquals(40.0, alloc100.get(edge2), 0.001);
         Assertions.assertEquals(0.0, alloc100.get(edge3), 0.001);
 
         // Case 2: Inflow = 150/s -> M1 gets 60, M2 gets 60, M3 gets 30
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc150 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 150.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc150 = CoreSolver.share(graph, junction, 0, 150.0);
         Assertions.assertEquals(60.0, alloc150.get(edge1), 0.001);
         Assertions.assertEquals(60.0, alloc150.get(edge2), 0.001);
         Assertions.assertEquals(30.0, alloc150.get(edge3), 0.001);
 
         // Case 3: Inflow = 180/s -> M1 gets 60, M2 gets 60, M3 gets 60
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc180 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 180.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc180 = CoreSolver.share(graph, junction, 0, 180.0);
         Assertions.assertEquals(60.0, alloc180.get(edge1), 0.001);
         Assertions.assertEquals(60.0, alloc180.get(edge2), 0.001);
         Assertions.assertEquals(60.0, alloc180.get(edge3), 0.001);
 
         // Case 4: Inflow = 40/s -> M1 gets 40, M2 gets 0, M3 gets 0
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc40 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 40.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc40 = CoreSolver.share(graph, junction, 0, 40.0);
         Assertions.assertEquals(40.0, alloc40.get(edge1), 0.001);
         Assertions.assertEquals(0.0, alloc40.get(edge2), 0.001);
         Assertions.assertEquals(0.0, alloc40.get(edge3), 0.001);
@@ -91,7 +91,7 @@ public class JunctionEqualAndPrioritySplitTest {
         graph.addConnection(edge2);
         graph.addConnection(edgeVoid);
 
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 150.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc = CoreSolver.share(graph, junction, 0, 150.0);
         Assertions.assertEquals(60.0, alloc.get(edge1), 0.001);
         Assertions.assertEquals(60.0, alloc.get(edge2), 0.001);
         Assertions.assertEquals(30.0, alloc.get(edgeVoid), 0.001);
@@ -136,17 +136,17 @@ public class JunctionEqualAndPrioritySplitTest {
         graph.addConnection(e2);
 
         // Inflow 80 -> 40.0 each
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc80 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 80.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc80 = CoreSolver.share(graph, junction, 0, 80.0);
         Assertions.assertEquals(40.0, alloc80.get(e1), 0.001);
         Assertions.assertEquals(40.0, alloc80.get(e2), 0.001);
 
         // Inflow 100 -> 50.0 each (no sudden drop for M1!)
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc100 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 100.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc100 = CoreSolver.share(graph, junction, 0, 100.0);
         Assertions.assertEquals(50.0, alloc100.get(e1), 0.001);
         Assertions.assertEquals(50.0, alloc100.get(e2), 0.001);
 
         // Inflow 110 -> 55.0 each
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc110 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 110.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc110 = CoreSolver.share(graph, junction, 0, 110.0);
         Assertions.assertEquals(55.0, alloc110.get(e1), 0.001);
         Assertions.assertEquals(55.0, alloc110.get(e2), 0.001);
     }
@@ -174,7 +174,7 @@ public class JunctionEqualAndPrioritySplitTest {
         graph.addConnection(e2);
 
         // Inflow 50 -> M1 capped at 30, M2 receives remaining 20
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 50.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc = CoreSolver.share(graph, junction, 0, 50.0);
         Assertions.assertEquals(30.0, alloc.get(e1), 0.001);
         Assertions.assertEquals(20.0, alloc.get(e2), 0.001);
     }
@@ -203,12 +203,12 @@ public class JunctionEqualAndPrioritySplitTest {
         graph.addConnection(e2);
 
         // Inflow 40 -> 20 each (20 <= 30)
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc40 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 40.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc40 = CoreSolver.share(graph, junction, 0, 40.0);
         Assertions.assertEquals(20.0, alloc40.get(e1), 0.001);
         Assertions.assertEquals(20.0, alloc40.get(e2), 0.001);
 
         // Inflow 80 -> M1 capped at 30, M2 receives 50
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc80 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 80.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc80 = CoreSolver.share(graph, junction, 0, 80.0);
         Assertions.assertEquals(30.0, alloc80.get(e1), 0.001);
         Assertions.assertEquals(50.0, alloc80.get(e2), 0.001);
     }
@@ -249,21 +249,21 @@ public class JunctionEqualAndPrioritySplitTest {
         graph.addConnection(e4);
 
         // Inflow 120 -> M1 (pri 2) gets 60. Remaining 60 divided equally between M2 (pri 1) and M3 (pri 1) -> 30 each. M4 gets 0.
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc120 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 120.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc120 = CoreSolver.share(graph, junction, 0, 120.0);
         Assertions.assertEquals(60.0, alloc120.get(e1), 0.001);
         Assertions.assertEquals(30.0, alloc120.get(e2), 0.001);
         Assertions.assertEquals(30.0, alloc120.get(e3), 0.001);
         Assertions.assertEquals(0.0, alloc120.get(e4), 0.001);
 
         // Inflow 160 -> M1 gets 60. Remaining 100 divided equally between M2 and M3 -> 50 each. M4 gets 0.
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc160 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 160.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc160 = CoreSolver.share(graph, junction, 0, 160.0);
         Assertions.assertEquals(60.0, alloc160.get(e1), 0.001);
         Assertions.assertEquals(50.0, alloc160.get(e2), 0.001);
         Assertions.assertEquals(50.0, alloc160.get(e3), 0.001);
         Assertions.assertEquals(0.0, alloc160.get(e4), 0.001);
 
         // Inflow 200 -> M1 gets 60. M2 and M3 fully satisfied at 60 each (120 total). Remaining 20 cascades to M4 (pri 0) -> 20.
-        Map<CoreModelGraph.ConnectionEdge, Double> alloc200 = CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, junction, 0, 200.0);
+        Map<CoreModelGraph.ConnectionEdge, Double> alloc200 = CoreSolver.share(graph, junction, 0, 200.0);
         Assertions.assertEquals(60.0, alloc200.get(e1), 0.001);
         Assertions.assertEquals(60.0, alloc200.get(e2), 0.001);
         Assertions.assertEquals(60.0, alloc200.get(e3), 0.001);

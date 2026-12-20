@@ -64,7 +64,7 @@ public class DampedRecirculationLoopTest {
         CoreModelNode extractor = graph.getNodes().stream().filter(n -> n.name.contains("Extractor")).findFirst().orElseThrow();
         CoreModelNode separator = graph.getNodes().stream().filter(n -> n.name.contains("Separator")).findFirst().orElseThrow();
 
-        int changed = CoreSolverLinear.Matrix.scaleLoopToSteadyState(graph, extractor.id);
+        int changed = CoreSolver.fitLoop(graph, extractor).size();
         Assertions.assertEquals(2, changed);
 
         double expectedScaledCount = Math.round(1.0 * (30.0 / 133.5) * 1000.0) / 1000.0;

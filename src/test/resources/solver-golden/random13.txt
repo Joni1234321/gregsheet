@@ -1,0 +1,41 @@
+power 45.0000 60.0000 0 0 tier LV machines 3 {M0=1, M1=1, M2=1}
+rawInputs {ITEM:test:b=0.750896}
+netOutputs {FLUID:test:f=21.5054, ITEM:test:a=0.362117}
+balanced {FLUID:test:e=0}
+produced {FLUID:test:e=0, FLUID:test:f=21.5054, ITEM:test:a=0.362117}
+consumed {ITEM:test:b=0.750896}
+voided {}
+n0 machine eff 1.00000 count 1.00000
+  out0 0.0835655 0 0 0.0835655 batch 1.50000 0 0 1.50000
+  out1 0.278552 0 0 0.278552 batch 5.00000 0 0 5.00000
+n1 machine eff 0 count 0.500000
+  in0 0.250000 0 1 0 batch 8.00000 0 1 8.00000
+  out0 0 0 0 0 batch 400.000 0 0 400.000
+n2 machine eff 1.00000 count 0.500000
+  in0 0.250896 0 0 0 batch 7.00000 0 0 7.00000
+  out0 21.5054 0 0 21.5054 batch 600.000 0 0 600.000
+n3 junction eff 1.00000 count 1.00000
+  in0 0.750000 0 0 0 batch 8.00000 0 0 8.00000
+  out0 0 0.250000 1 0 batch 0 8.00000 1 0
+wire n3.0 -> n1.0 flow 0
+balance whole anchor n0 divergent false
+  n0 count 1.00000
+  n1 count 0.500000
+  n2 count 0.500000
+  n3 count 1.00000
+  in {ITEM:test:b=0.750896}
+  out {FLUID:test:f=21.5054, ITEM:test:a=0.362117}
+balance exact anchor n0 divergent false
+  n0 count 1.00000
+  n1 count 0.500000
+  n2 count 0.500000
+  n3 count 1.00000
+  in {ITEM:test:b=0.750896}
+  out {FLUID:test:f=21.5054, ITEM:test:a=0.362117}
+balance noWaste anchor n0 divergent false
+  n0 count 1.00000
+  n1 count 0.500000
+  n2 count 0.500000
+  n3 count 1.00000
+  in {ITEM:test:b=0.750896}
+  out {FLUID:test:f=21.5054, ITEM:test:a=0.362117}

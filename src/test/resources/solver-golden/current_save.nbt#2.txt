@@ -1,0 +1,22 @@
+power 30.0000 30.0000 0 0 tier LV machines 1 {Plate Extruder=1}
+rawInputs {ITEM:minecraft:iron_ingot=1.00000}
+netOutputs {ITEM:gtceu:iron_plate=1.00000}
+balanced {}
+produced {ITEM:gtceu:iron_plate=1.00000}
+consumed {ITEM:minecraft:iron_ingot=1.00000}
+voided {}
+n0 machine eff 1.00000 count 1.00000
+  in0 1.00000 0 0 0 batch 1.00000 0 0 1.00000
+  out0 1.00000 0 0 1.00000 batch 1.00000 0 0 1.00000
+balance whole anchor n0 divergent false
+  n0 count 1.00000
+  in {ITEM:minecraft:iron_ingot=1.00000}
+  out {ITEM:gtceu:iron_plate=1.00000}
+balance exact anchor n0 divergent false
+  n0 count 1.00000
+  in {ITEM:minecraft:iron_ingot=1.00000}
+  out {ITEM:gtceu:iron_plate=1.00000}
+balance noWaste anchor n0 divergent false
+  n0 count 1.00000
+  in {ITEM:minecraft:iron_ingot=1.00000}
+  out {ITEM:gtceu:iron_plate=1.00000}

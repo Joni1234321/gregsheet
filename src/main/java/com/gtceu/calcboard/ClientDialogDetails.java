@@ -89,8 +89,8 @@ public final class ClientDialogDetails {
             y += 44;
             field(k, x, y, CONTENT_W, 48, null);
             var graph = screen.getGraph();
-            double inRate = graph != null ? CoreSolverEta.calculateNetInflowRate(graph, node, 0) : 0.0;
-            double outRate = graph != null ? CoreSolverEta.calculateNetOutflowRate(graph, node) : 0.0;
+            double inRate = graph != null ? CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0) : 0.0;
+            double outRate = graph != null ? CoreSolverSummary.Eta.calculateNetOutflowRate(graph, node) : 0.0;
             double netRate = inRate - outRate;
             statRow(k, x, y + 6, CONTENT_W, tr("inspector.inflow_rate"), "+" + ClientGuiFormat.formatRate(inRate, boundStack), Theme.POWER);
             statRow(k, x, y + 20, CONTENT_W, tr("inspector.outflow_rate"), "-" + ClientGuiFormat.formatRate(outRate, boundStack), Theme.OUTPUT);
@@ -112,8 +112,8 @@ public final class ClientDialogDetails {
             // Source junctions show when the stock runs out, others when the target is reached.
             boolean isInput = ClientRenderCard.isInputSourceJunction(graph, node);
             String badge = isInput
-                    ? "DT: " + ClientGuiFormat.formatETA(CoreSolverEta.calculateDepletionTime(graph, node, targetAmount, CoreSolverEta.calculateNetOutflowRate(graph, node)))
-                    : "ET: " + ClientGuiFormat.formatETA(CoreSolverEta.calculateETA(graph, node, targetAmount, CoreSolverEta.calculateNetInflowRate(graph, node, 0)));
+                    ? "DT: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, node, targetAmount, CoreSolverSummary.Eta.calculateNetOutflowRate(graph, node)))
+                    : "ET: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateETA(graph, node, targetAmount, CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0)));
             k.textRight(badge, x + CONTENT_W - 6, y + 20, isInput ? Theme.INPUT : Theme.POWER);
         }
     }

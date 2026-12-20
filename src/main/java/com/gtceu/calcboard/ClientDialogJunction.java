@@ -243,7 +243,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         });
     }
     private void drawAllocationTab(ClientDialog.Kit k, int x, int y) {
-        double inflow = CoreSolverEdges.getEffectiveProducerOutputRate(parent.getGraph(), targetNode, 0);
+        double inflow = CoreSolver.output(parent.getGraph(), targetNode, 0);
         k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.getRerouteIngredient())), x + 14, y + 68, Theme.MUTED);
         k.checkbox(tr(isBuffer ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, isBuffer, () -> isBuffer = !isBuffer);
         if (isBuffer) {
@@ -343,11 +343,11 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             if (!edge.fromNodeId().equals(targetNode.id) || edge.outputIndex() != 0) continue;
             CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
             if (consumer == null) continue;
-            double demand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, edge.inputIndex());
+            double demand = CoreSolver.demand(graph, consumer, edge.inputIndex());
             double otherSupply = 0.0;
             for (CoreModelGraph.ConnectionEdge other : graph.getConnections()) {
                 if (other.toNodeId().equals(consumer.id) && other.inputIndex() == edge.inputIndex() && !other.fromNodeId().equals(targetNode.id)) {
-                    otherSupply += CoreSolverEdges.getEdgeAllocatedFlow(graph, other, null);
+                    otherSupply += CoreSolver.edgeFlow(graph, other);
                 }
             }
             totalDeficit += Math.max(0.0, demand - otherSupply);
@@ -362,12 +362,12 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             if (!edge.toNodeId().equals(targetNode.id) || edge.inputIndex() != 0) continue;
             CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
             if (producer == null) continue;
-            double prodRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, edge.outputIndex());
+            double prodRate = CoreSolver.output(graph, producer, edge.outputIndex());
             double otherDemand = 0.0;
             for (CoreModelGraph.ConnectionEdge other : graph.getConnections()) {
                 if (!other.fromNodeId().equals(producer.id) || other.outputIndex() != edge.outputIndex() || other.toNodeId().equals(targetNode.id)) continue;
                 CoreModelNode consumer = graph.findNodeById(other.toNodeId());
-                if (consumer != null) { otherDemand += CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, other.inputIndex()); }
+                if (consumer != null) { otherDemand += CoreSolver.demand(graph, consumer, other.inputIndex()); }
             }
             totalAvailable += Math.max(0.0, prodRate - otherDemand);
         }

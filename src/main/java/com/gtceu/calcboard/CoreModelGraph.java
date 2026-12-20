@@ -30,7 +30,12 @@ public class CoreModelGraph {
         markSummaryDirty();
         nodes.forEach(n -> n.role.markDirty());
     }
-    public void markSummaryDirty() { this.cachedSummary = null; }
+    /** The board's worked-out flows; cleared with every change. */
+    CoreSolver.Flow flow;
+    public void markSummaryDirty() {
+        this.cachedSummary = null;
+        this.flow = null;
+    }
     public boolean isSummaryDirty() { return cachedSummary == null; }
     public void setCachedSummary(CoreSolverSummary.Balance cachedSummary) { this.cachedSummary = cachedSummary; }
     public record ConnectionEdge(String fromNodeId, int outputIndex, String toNodeId, int inputIndex, double fixedFlowLimit, int priority, double weight) {
@@ -349,7 +354,9 @@ public class CoreModelGraph {
     // ---------------------------------------------------------------- solver calls
     public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, true); }
     public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, integerCounts); }
-    public Map<String, Double> computeNodeEfficiencies() { return CoreSolverEfficiency.computeNodeEfficiencies(this); }
+    public Map<String, Double> computeNodeEfficiencies() { return CoreSolver.solve(this); }
+    public CoreSolverBalance.Result autoRatioHarmonized(CoreModelNode anchor) { return CoreSolverBalance.autoRatioHarmonized(this, anchor); }
+    public double getEdgeFlow(ConnectionEdge edge) { return CoreSolver.edgeFlow(this, edge); }
     public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) { return cachedPortStats(node, true, inputIndex); }
     public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, false, outputIndex); }
     private CoreSolver.PortFlowStats cachedPortStats(CoreModelNode node, boolean input, int index) {

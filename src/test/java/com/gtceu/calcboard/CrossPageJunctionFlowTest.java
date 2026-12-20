@@ -164,7 +164,7 @@ public class CrossPageJunctionFlowTest {
         Assertions.assertEquals(80.0, result.getAllocatedRate("cons_b"), 0.001);
         Assertions.assertEquals(80.0, consB.getAllocatedInputRate(), 0.001);
 
-        double localFlow = CoreSolverEdges.getEdgeAllocatedFlow(pageA.graph, localEdge, null);
+        double localFlow = pageA.graph.getEdgeFlow(localEdge);
         Assertions.assertEquals(20.0, localFlow, 0.001);
     }
 

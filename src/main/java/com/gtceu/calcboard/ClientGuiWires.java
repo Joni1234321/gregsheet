@@ -168,7 +168,7 @@ public final class ClientGuiWires {
             Double oldMachineCount = shiftDown ? to.getMachineCount() : null;
             Double newMachineCount = null;
             if (shiftDown) {
-                double matchedCount = CoreSolverHarmonize.calculateConsumerMatchCount(graph, from, outIdx, to, inIdx);
+                double matchedCount = CoreSolverBalance.calculateConsumerMatchCount(graph, from, outIdx, to, inIdx);
                 newMachineCount = matchedCount;
                 to.setMachineCount(matchedCount);
                 if (toWidget != null) {
@@ -290,8 +290,8 @@ public final class ClientGuiWires {
             Double newMachineCount = null;
             if (shiftDown && outIdx < fromNode.outputs.size() && inIdx < toNode.inputs.size()) {
                 double matchedCount = startIsInput
-                        ? CoreSolverHarmonize.calculateProducerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
-                        : CoreSolverHarmonize.calculateConsumerMatchCount(graph, fromNode, outIdx, toNode, inIdx);
+                        ? CoreSolverBalance.calculateProducerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
+                        : CoreSolverBalance.calculateConsumerMatchCount(graph, fromNode, outIdx, toNode, inIdx);
                 newMachineCount = matchedCount;
                 adjusted.setMachineCount(matchedCount);
                 targetWidget.invalidateCache();
@@ -406,7 +406,7 @@ public final class ClientGuiWires {
                     CoreModelGraph graph = screen.getGraph();
                     if (graph != null) {
                         var stats = graph.getInputPortStats(widget.node, idx);
-                        if ((stats != null && stats.isSteadyStateRecirculating()) || CoreSolverEfficiency.findDampedLoopMetaForNode(graph, widget.node) != null) {
+                        if ((stats != null && stats.isSteadyStateRecirculating()) || CoreSolver.loopOf(graph, widget.node) != null) {
                             screen.actionHandler.scaleLoopToSteadyState(widget.node.id);
                         }
                     }
