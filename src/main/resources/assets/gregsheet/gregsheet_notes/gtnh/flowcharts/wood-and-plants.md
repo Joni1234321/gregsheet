@@ -18,6 +18,25 @@ map:
 | 2,0 | :gtceu:wood_tar: Wood Tar | *3,0 |  |
 | 4,0 | {orange :gtceu:benzene: Benzene} |  |  |
 
+## Wood Distillation
+
+map:
+| 1,2 | {blue :gtceu:pyrolyse_oven: Pyrolyse Oven :mv:} | *2,2 2,1 | 16 Spruce Wood<br>Circuit 3<br>→ 20 Charcoal<br>→ 4000 mB Charcoal Byproducts<br>60 EU/t, 25.6 s |
+| 3,1 | {blue Fluid Extractor :lv:} | 4,1 3,0 | Charcoal<br>→ Ashes<br>→ 100 mB Wood Tar<br>15 EU/t, 1.5 s |
+| 3,2 | {blue :gtceu:distillation_tower: Distillation Tower :hv:} | *4,1 4,4 *4,3 *4,2 | Circuit 1<br>1000 mB Charcoal Byproducts<br>→ Small Pile of Charcoal Dust<br>→ 250 mB Wood Tar<br>→ 400 mB Wood Vinegar<br>→ 250 mB Wood Gas<br>→ 100 mB 1,2-Dimethylbenzene<br>256 EU/t, 2 s |
+| 5,2 | {blue :gtceu:distillation_tower: Distillation Tower :hv:} | 6,3 *6,2 | Circuit 1<br>1000 mB Wood Tar<br>→ 250 mB Creosote Oil<br>→ 100 mB Phenol<br>→ 400 mB Benzene<br>→ 100 mB Toluene<br>→ 150 mB 1,2-Dimethylbenzene<br>256 EU/t, 2 s |
+| 0,2 | {green :minecraft:spruce_log: Spruce Wood} | *1,2 |  |
+| 1,3 | {green :gtceu:nitrogen: Nitrogen} | ?1,2 |  |
+| 2,1 | :minecraft:charcoal: Charcoal | 3,1 |  |
+| 2,2 | :gtceu:charcoal_byproducts: Charcoal Byproducts | *3,2 |  |
+| 3,0 | {orange :gtceu:ash_dust: Ashes} |  |  |
+| 4,1 | :gtceu:wood_tar: Wood Tar | *5,2 |  |
+| 4,2 | :gtceu:wood_vinegar: Wood Vinegar | *5,2 |  |
+| 4,3 | :gtceu:wood_gas: Wood Gas | *5,2 |  |
+| 4,4 | {orange :gtceu:dimethylbenzene: 1,2-Dimethylbenzene} |  |  |
+| 6,2 | {orange :gtceu:benzene: Benzene} |  |  |
+| 6,3 | {orange :gtceu:ethanol: Ethanol} |  |  |
+
 ## Biodiesel
 
 map:
@@ -38,7 +57,7 @@ map:
 | 4,0 | {orange :gtceu:bio_diesel: Bio Diesel} |  |  |
 | 4,-1 | {yellow :gtceu:glycerol: Glycerol} | 4,-2 |  |
 | -2,2 | {green Salty Root} | -2,1 |  |
-| -1,1 | :gtceu:salt: Salt | 0,1 |  |
+| -1,1 | Salt | 0,1 |  |
 | 1,1 | :gtceu:sodium_dust: Sodium Dust | 2,1 |  |
 | 0,2 | {green :minecraft:water: Water} | -2,1 2,1 |  |
 

@@ -135,7 +135,7 @@ map:
 | 3,8 | {green :gtceu:sodium_hydroxide_dust: Sodium Hydroxide Dust} | 3,7 |  |
 | 4,7.75 | {green :gtceu:hydrochloric_acid: Hydrochloric Acid} | 5,7 |  |
 | 5,8 | Chloroacetic Acid | *5,7 |  |
-| 6,8 | :gtceu:salt: Salt | 6,9 |  |
+| 6,8 | Salt | 6,9 |  |
 | 4,8.5 | Dichloroacetic Acid | 3,9 |  |
 | 4,9.5 | Trichloroacetic Acid | 3,9 |  |
 | 7,9 | {orange :gtceu:sodium_dust: Sodium Dust} |  |  |
@@ -146,5 +146,30 @@ map:
 | 2,13 | {green :gtceu:methanol: Methanol} | ?2,12 |  |
 | 4,13 | {green :gtceu:carbon_monoxide: Carbon Monoxide} | ?4,12 |  |
 | 3,12 | :gtceu:methyl_acetate: Methyl Acetate | ?4,12 |  |
+
+## Radox Polymer
+
+map:
+| 6,1 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :uv:} | *5,1 | Circuit 2<br>2160 mB Radox Gas<br>7500 mB Oxygen Plasma<br>100 mB Titanium Plasma<br>→ 720 mB Molten Radox Polymer<br>491,520 EU/t, 30 s |
+| 3,2 | {blue :gtceu:distillation_tower: Distillation Tower :uv:} | 4,3 2,3 | 1000 mB Diluted Xenoxene<br>→ Ashes<br>→ 250 mB Xenoxene<br>→ 300 mB Light Radox<br>491,520 EU/t, 30 s |
+| 5,3 | {blue :gtceu:cracker: Oil Cracker :uv:} | *5,4 | Circuit 24<br>100 mB Light Radox<br>1 mB Silver Plasma<br>→ 50 mB Super Light Radox<br>491,520 EU/t, 25 s |
+| 7,3 | {blue :gtceu:distillation_tower: Distillation Tower :uv:} | *7,1 | 1000 mB Cracked Radox<br>→ Ashes<br>→ 100 mB Radox Gas<br>→ 200 mB Light Radox<br>491,520 EU/t, 30 s |
+| 1,4 | {blue Industrial Coke Oven :uv:} | *2,4 | 64 Barnarda C Wood<br>Circuit 24<br>1000 mB Xenoxene<br>→ 8 Ashes<br>→ 1000 mB Raw Radox<br>491,520 EU/t, 144 s |
+| 3,4 | {blue :gtceu:distillation_tower: Distillation Tower :uhv:} | *5,4 *4,3 3,3 2.5,5 3.5,5 | 5000 mB Raw Radox<br>→ 5 Ashes<br>→ 600 mB Heavy Oil<br>→ 300 mB Oil<br>→ 1000 mB Creosote Oil<br>→ 1400 mB Water<br>→ 50 mB Fermented Bacterial Sludge<br>→ 50 mB Fermented Biomass<br>→ 100 mB Super Heavy Radox<br>→ 150 mB Heavy Radox<br>→ 50 mB Diluted Xenoxene<br>→ 300 mB Light Radox<br>→ 500 mB Super Light Radox<br>1,966,080 EU/t, 40 s |
+| 6,4 | {blue :gtceu:cracker: Oil Cracker :uv:} | *7,4 | Circuit 24<br>100 mB Super Light Radox<br>1 mB Silver Plasma<br>→ 100 mB Cracked Radox<br>491,520 EU/t, 25 s |
+| 5,1 | {orange Molten Radox Polymer} |  |  |
+| 7,1 | Radox Gas | *6,1 |  |
+| 5.5,2 | {green Titanium Plasma} | 6,1 |  |
+| 6.5,2 | {green :gtceu:oxygen_plasma: Oxygen Plasma} | 6,1 |  |
+| 1,3 | {green Barnarda C Wood} | *1,4 |  |
+| 2,3 | {yellow Xenoxene} | 1,4 |  |
+| 3,3 | Diluted Xenoxene | 3,2 |  |
+| 4,3 | Light Radox | *5,3 |  |
+| 6,3 | {green Silver Plasma} | 5,3 6,4 |  |
+| 2,4 | Raw Radox | *3,4 |  |
+| 5,4 | Super Light Radox | *6,4 |  |
+| 7,4 | Cracked Radox | *7,3 |  |
+| 2.5,5 | {orange Super Heavy Radox} |  |  |
+| 3.5,5 | {orange Heavy Radox} |  |  |
 
 {grey From the} [flowcharts of the Chinese GTNH wiki](https://gtnh.huijiwiki.com/wiki/%E6%A8%A1%E6%9D%BF:FlowChart){grey , December 2026, redrawn. Shared under} [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/){grey .}

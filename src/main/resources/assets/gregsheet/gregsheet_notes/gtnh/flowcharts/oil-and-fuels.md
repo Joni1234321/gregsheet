@@ -35,7 +35,7 @@ map:
 
 map:
 | 1,0 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | ?2,0 | Circuit 24<br>1000 mB Ethylene<br>2000 mB Steam<br>→ 1000 mB Ethanol<br>480 EU/t, 20 s |
-| 1,-1 | {purple :gtceu:raw_gasoline: Raw Gasoline} | *2,-1 |  |
+| 1,-1 | {purple Raw Gasoline} | *2,-1 |  |
 | 2,1 | {purple Wood Distillation} | ?2,0 |  |
 | 3,-0.5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | *4,-0.5 | 1000 mB Ethanol<br>9000 mB Raw Gasoline<br>→ 10,000 mB Ethanol Gasoline<br>120 EU/t, 15 ticks |
 | 0,0 | {green :gtceu:ethylene: Ethylene} | *1,0 |  |
@@ -47,7 +47,7 @@ map:
 ## Anti-Knock Agent
 
 map:
-| 9,0 | {purple :gtceu:high_octane_gasoline: High Octane Gasoline} |  |  |
+| 9,0 | {purple High Octane Gasoline} |  |  |
 | 1,-1 | {blue :gtceu:cracker: Oil Cracker :hv:} | *2,-1 | Circuit 1<br>1000 mB Naphtha<br>1000 mB Steam<br>→ 1200 mB Lightly Steam-Cracked Naphtha<br>240 EU/t, 20 ticks |
 | 1,1 | {blue :gtceu:cracker: Oil Cracker :hv:} | *2,1 | Circuit 1<br>1000 mB Light Fuel<br>1600 mB Hydrogen<br>→ 1000 mB Lightly Hydro-Cracked Light Fuel<br>240 EU/t, 20 ticks |
 | 3,-1 | {blue :gtceu:distillation_tower: Distillation Tower :hv:} | 3,-2 *4,-1 | 1000 mB Lightly Steam-Cracked Naphtha<br>→ Tiny Pile of Carbon Dust<br>→ 75 mB Heavy Fuel<br>→ 150 mB Light Fuel<br>→ 40 mB Toluene<br>→ 150 mB Benzene<br>→ 80 mB Butene<br>→ 150 mB Butadiene<br>→ 15 mB Propane<br>→ 200 mB Propene<br>→ 35 mB Ethane<br>→ 200 mB Ethylene<br>→ 200 mB Methane<br>120 EU/t, 6 s |
@@ -72,7 +72,7 @@ map:
 ## High Octane Gasoline
 
 map:
-| 0,0 | {purple :gtceu:raw_gasoline: Raw Gasoline} | *1,0 |  |
+| 0,0 | {purple Raw Gasoline} | *1,0 |  |
 | 2,0 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | *3,0 | Circuit 24<br>10,000 mB Raw Gasoline<br>1000 mB Toluene<br>→ 11,000 mB Gasoline<br>480 EU/t, 10 ticks |
 | 4,0 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :ev:} | *5,0 | Circuit 24<br>20,000 mB Gasoline<br>2000 mB Octane<br>6000 mB Nitrous Oxide<br>1000 mB Toluene<br>3000 mB Anti-Knock Agent<br>→ 32,000 mB High Octane Gasoline<br>1,920 EU/t, 2.5 s |
 | 3,-1 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | 4,-1 | Circuit 24<br>20,000 mB Nitrogen<br>10,000 mB Oxygen<br>→ 10,000 mB Nitrous Oxide<br>480 EU/t, 2.5 s |
@@ -93,7 +93,7 @@ map:
 
 map:
 | 2,0 | {blue Chemical Plant :hv:} | *3,0 | Circuit 12<br>5000 mB Benzene<br>1000 mB Sulfuric Acid<br>5000 mB Nitric Acid<br>10,000 mB Distilled Water<br>→ 5000 mB Nitrobenzene<br>480 EU/t, 30 s |
-| 2,2 | {purple :gtceu:benzene: Benzene} | *2,1 |  |
+| 2,2 | {purple Benzene} | *2,1 |  |
 | -2,-2 | {purple Netherite} |  |  |
 | -4,0 | {blue :gtceu:vacuum_freezer: Vacuum Freezer :lv:} | -3,0 | 1000 mB Nether Air<br>→ 100 mB Nether Semifluid<br>30 EU/t, 10 s |
 | -2,0 | {blue :gtceu:distillation_tower: Distillation Tower :iv:} | -2,-1 -1,1 -1,-1 -2,1 | 100,000 mB Nether Semifluid<br>→ 8 Heavy Hellish Mud<br>→ 8000 mB Nefarious Gas<br>→ 16,000 mB Coal Gas<br>→ 66,000 mB Anthracene<br>→ 210,000 mB Sulfur Trioxide<br>→ 380,000 mB Sulfur Dioxide<br>→ 140,000 mB Nitrogen Dioxide<br>→ 36,000 mB Neon<br>7,680 EU/t, 24 s |
@@ -145,5 +145,32 @@ map:
 | 3,7.6 | {green :gtceu:carbon_dust: Carbon Dust} | 4,7 |  |
 | 4,8 | Monomethylhydrazine | *5,8 |  |
 | 6,8 | {orange CN3H7O3 Rocket Fuel} |  |  |
+
+## Petrochemicals
+
+map:
+| 2,2.5 | {blue :gtceu:distillation_tower: Distillation Tower :hv:} | *3,2 *3,4 *3,3 *3,1 2,1.5 |  |
+| 4,2.5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | *5,2 *5,3 *5,4 *5,1 4,1.5 |  |
+| 6,2.5 | {blue :gtceu:cracker: Oil Cracker :hv:} | *7,2.5 |  |
+| 8,2.5 | {blue :gtceu:distillation_tower: Distillation Tower :mv:} | *9,2.5 |  |
+| 1,4 | {green Heavy Oil} | *2,2.5 |  |
+| 1,3 | {green :gtceu:oil: Oil} | *2,2.5 |  |
+| 1,2 | {green Raw Oil} | *2,2.5 |  |
+| 1,1 | {green Light Oil} | *2,2.5 |  |
+| 2,1.5 | {orange Naphthenic Acid} |  |  |
+| 4,3.5 | {green :gtceu:hydrogen: Hydrogen} | 4,2.5 |  |
+| 4,1.5 | {orange :gtceu:hydrogen_sulfide: Hydrogen Sulfide} |  |  |
+| 3,4 | :gtceu:sulfuric_heavy_fuel: Sulfuric Heavy Fuel | *4,2.5 |  |
+| 3,2 | :gtceu:sulfuric_light_fuel: Sulfuric Light Fuel | *4,2.5 |  |
+| 3,3 | :gtceu:sulfuric_naphtha: Sulfuric Naphtha | *4,2.5 |  |
+| 3,1 | :gtceu:sulfuric_gas: Sulfuric Gas | *4,2.5 |  |
+| 5,2 | :gtceu:light_fuel: Light Fuel | *6,2.5 |  |
+| 5,3 | :gtceu:heavy_fuel: Heavy Fuel | *6,2.5 |  |
+| 5,1 | :gtceu:refinery_gas: Refinery Gas | *6,2.5 |  |
+| 5,4 | :gtceu:naphtha: Naphtha | *6,2.5 |  |
+| 6,3.5 | {green :gtceu:hydrogen: Hydrogen} | ?6,2.5 |  |
+| 6,1.5 | {green :gtceu:steam: Steam} | ?6,2.5 |  |
+| 7,2.5 | :gtceu:lightly_steam_cracked_light_fuel: Lightly Steam-Cracked Light Fuel | *8,2.5 |  |
+| 9,2.5 | {orange :gtceu:methane: Methane} |  |  |
 
 {grey From the} [flowcharts of the Chinese GTNH wiki](https://gtnh.huijiwiki.com/wiki/%E6%A8%A1%E6%9D%BF:FlowChart){grey , December 2026, redrawn. Shared under} [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/){grey .}

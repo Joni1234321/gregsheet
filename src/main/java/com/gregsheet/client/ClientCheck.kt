@@ -1364,7 +1364,7 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, page))
             }
-            for (page in listOf("wood-and-plants", "metals", "platinum-group")) {
+            for (page in listOf("wood-and-plants", "late-game", "platinum-group")) {
                 onGame { notes.go("gtnh/flowcharts/$page") }
                 Thread.sleep(300)
                 pictures.add(picture(out, page))

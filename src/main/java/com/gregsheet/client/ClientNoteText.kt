@@ -403,8 +403,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         val side = pairs.filter { (a, b) -> Math.abs(a.y - b.y) < 0.5f && a.x != b.x }.minOfOrNull { (a, b) -> Math.abs(a.x - b.x) }?.coerceIn(0.5f, 1f) ?: 1f
         val span = spots.maxOf { it.x } - spots.minOf { it.x }
         val least = (boxW + 2 * ARROW) / side
-        val scale = Math.min(1f, width / (span * least + boxW))
-        val dx = if (span > 0) Math.min(least * 1.3f, (width / scale - boxW) / span) else least
+        val dx = if (span > 0) ((width - boxW) / span).coerceIn(least, least * 1.3f) else least
         val dy = pairs.filter { (a, b) -> Math.abs(a.x - b.x) * dx < boxW && a.y != b.y }
             .maxOfOrNull { (a, b) -> ((high(a) + high(b)) / 2 + 2 * ARROW) / Math.abs(a.y - b.y) } ?: (4f * LINE_H)
         val first = spots.minOf { it.x }
@@ -425,8 +424,14 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                 if (line.size < 2) null else way to (if (bend == 0f && way[0] != '?') listOf(line.first(), line.last()) else line)
             }
         }
-        val deep = Math.round(spots.maxOf { middle(it).y + high(it) / 2 })
+        /** Bent arrows reach out past the boxes. */
+        val ends = arrows.flatMap { it.second }
+        val left = Math.min(0f, ends.minOfOrNull { it.x } ?: 0f)
+        val over = Math.min(0f, ends.minOfOrNull { it.y } ?: 0f)
+        val scale = Math.min(1f, width / (Math.max(span * dx + boxW, ends.maxOfOrNull { it.x } ?: 0f) - left))
+        val deep = Math.round(Math.max(spots.maxOf { middle(it).y + high(it) / 2 }, ends.maxOfOrNull { it.y } ?: 0f) - over)
         put(Word(0, 0, height = deep) { g ->
+            g.pose().translate(-left, -over, 0f)
             for ((way, line) in arrows) {
                 val color = if (way[0] == '*') Theme.TEXT else Theme.HOVER_LINE
                 val half = if (way[0] == '*') 1f else 0.6f
@@ -440,17 +445,17 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             val at = middle(spot)
             val words = lines[spot]!!.flatten()
             val linked = words.firstOrNull { it.link != null }
-            val x = Math.round((at.x - boxW / 2) * scale)
-            val y = top + Math.round((at.y - h / 2) * scale)
+            val x = Math.round((at.x - left - boxW / 2) * scale)
+            val y = top + Math.round((at.y - over - h / 2) * scale)
             put(Word(boxW, 0, linked?.link, spot.row.getOrNull(3)?.ifEmpty { null }?.replace("<br>", "\n") ?: linked?.tip, h) { g ->
                 g.fill(0, 0, boxW, h, Theme.CARD)
                 if (spot.color != null) g.fill(0, 0, boxW, h, Theme.alpha(spot.color, 0x28))
                 g.renderOutline(0, 0, boxW, h, spot.color ?: Theme.CARD_LINE)
                 lines[spot]!!.forEachIndexed { n, line ->
-                    var left = (boxW - line.sumOf { it.width + it.space } + line.last().space) / 2
+                    var from = (boxW - line.sumOf { it.width + it.space } + line.last().space) / 2
                     for (word in line) {
-                        g.at(left, 4 + n * LINE_H, 1f) { word.draw(g) }
-                        left += word.width + word.space
+                        g.at(from, 4 + n * LINE_H, 1f) { word.draw(g) }
+                        from += word.width + word.space
                     }
                 }
             }, x, y, scale)

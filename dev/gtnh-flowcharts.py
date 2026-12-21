@@ -37,7 +37,24 @@ MULTIBLOCKS = {'Large Chemical Reactor': 'large_chemical_reactor', 'Distillation
 WORDS = {'小机器': 'small machine', '循环增值': 'makes more', '一次性': 'single use', '石英矿砂': 'Quartz Sand', '木材干馏': 'Wood Distillation', '二氧化铈': 'Cerium',
     '铕钐钆': 'Europium, Samarium and Gadolinium', '铪锆': 'Hafnium and Zirconium', '独居石': 'Monazite', '氟碳镧铈': 'Bastnasite', '束流蚀刻线': 'Beam Etching',
     '原木拟生场': 'Tree Growth Simulator', '工业熔炉': 'Industrial Furnace', '极限工业温室': 'Extreme Industrial Greenhouse', '珠海渔场': 'Zhuhai Fishing Pond',
-    '可硫酸铜加速': 'faster with Copper Sulfate', '氧化硼粉': 'Boron Oxide Dust', '硅岩燃料精炼厂': 'Naquadah Fuel Refinery', '聚变反应堆': 'Fusion Reactor'}
+    '可硫酸铜加速': 'faster with Copper Sulfate', '氧化硼粉': 'Boron Oxide Dust', '硅岩燃料精炼厂': 'Naquadah Fuel Refinery', '聚变反应堆': 'Fusion Reactor',
+    'UIV无尽线圈': 'with Infinity Coils (UIV)', '回收': ' (recycling)', '掺铈镥铝石榴石 (Ce LuAG)': 'Ce:LuAG', '无瑕的': 'Flawless ', '精致的': 'Exquisite ', '粉': ' Dust',
+    '织女座公主蜂': 'Vega Princess', '织女B公主蜂': 'Vega B Princess'}
+# The other parent, the block and the climate a bee needs.
+BEES = {'黏土': 'Clay', '铁': 'Iron', '宇宙': 'Space', '月球': 'Moon', '钛': 'Titanium', '火星': 'Mars', '火山': 'Volcanic', '铂': 'Platinum', '木星': 'Jupiter', '锇': 'Osmium',
+    '木卫一': 'Io', '冻结': 'Frozen', '冰封': 'Glacial', '铅': 'Lead', '铬': 'Chrome', '镍': 'Nickel', '铱': 'Iridium', '绿宝石矿': 'Emerald', '土星': 'Saturn', '锡': 'Tin',
+    '天王星': 'Uranus', '金': 'Gold', '铜': 'Copper', '钚': 'Plutonium', '硅岩': 'Naquadah', '超能硅岩': 'Naquadria', '流水': 'Water', '鲸鱼座T星': 'T Ceti', '钍': 'Thorium',
+    '戴斯': 'Desh', '不稳定金属': 'Unstable', '镅': 'Americium', '中子': 'Neutronium', '魔晶': 'Magic Crystal', '宇宙中子态素': 'Cosmic Neutronium', '石油': 'Oil',
+    '严寒': 'Icy', '地狱': 'Hellish', '月球石头': 'Moon Stone', '谷神星地底岩石': 'Ceres Underground Rock', '陨铁块': 'Meteoric Iron Block', '火星地表岩石': 'Mars Surface Rock',
+    '火卫二地底岩石': 'Deimos Underground Rock', '火卫一石头': 'Phobos Stone', '戴斯块': 'Desh Block', '深铅块': 'Ledox Block', '木卫二表面方块': 'Europa Surface Block',
+    '木卫一地表岩石': 'Io Surface Rock', '木卫三地表岩石': 'Ganymede Surface Rock', '秘银块': 'Mithril Block', '金星地表岩石': 'Venus Surface Rock', '量子块': 'Quantium Block',
+    '深空秘银块': 'Mytryl Block', '木卫四地表岩石': 'Callisto Surface Rock', '木卫四玄冰块': 'Callisto Ice Block', '土卫二雪': 'Enceladus Snow', '土卫六地表岩石': 'Titan Surface Rock',
+    '三元金属块': 'Trinium Block', '神秘水晶块': 'Mysterious Crystal Block', '装饰奥利哈钢块': 'Decorative Oriharukon Block', '天卫五地表岩石': 'Miranda Surface Rock',
+    '天卫四地表岩石': 'Oberon Surface Rock', '海卫一地表岩石': 'Triton Surface Rock', '海卫八地表岩石': 'Proteus Surface Rock', '冥王星地表冰': 'Pluto Surface Ice',
+    '妊神星岩石': 'Haumea Rock', '黑钚块': 'Black Plutonium Block', '鲸鱼座T星E地表岩石': 'T Ceti E Surface Rock', '鸟神星地表岩石': 'Makemake Surface Rock',
+    '织女一B地表岩石': 'Vega B Surface Rock', '巴纳德E地表岩石': 'Barnarda E Surface Rock', '巴纳德C地表岩石': 'Barnarda C Surface Rock', '巴纳德F地表岩石': 'Barnarda F Surface Rock',
+    '半人马Bb地表岩石': 'Centauri Bb Surface Rock', '宇宙中子态素块': 'Cosmic Neutronium Block', '无尽之块': 'Infinity Block', '无尽箱子': 'Infinity Chest',
+    '史诗元素聚合者': 'Epic Element Aggregator', '时空框架': 'Spacetime Frame', '注魔金块': 'Infused Gold Block'}
 # GTNH's names of what Monifactory has under another one.
 SAME = {'spruce wood': 'minecraft:spruce_log', 'spruce sapling': 'minecraft:spruce_sapling', 'dirt': 'minecraft:dirt', 'charcoal': 'minecraft:charcoal', 'ashes': 'gtceu:ash_dust',
     'chrome dust': 'gtceu:chromium_dust', 'raw silicon dust': 'gtceu:silicon_dust', 'cetane-boosted diesel': 'gtceu:cetane_boosted_diesel', 'mulch': 'gtceu:bio_chaff',
@@ -49,7 +66,8 @@ TIER = re.compile(r'\b(ULV|LV|MV|HV|EV|IV|LuV|ZPM|UV|UHV|UEV|UIV|UXV|OpV|MAX)\b'
 CREDIT = ('{grey From the} [flowcharts of the Chinese GTNH wiki](https://gtnh.huijiwiki.com/wiki/%E6%A8%A1%E6%9D%BF:FlowChart){grey , December 2026, redrawn. Shared under} '
     '[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/){grey .}')
 folder, recipes = sys.argv[1:]
-IDS = set(re.findall(r'\b(?:gtceu|minecraft):[a-z0-9_./]+', open(recipes, encoding='utf8').read()))
+IDS = set()
+for line in open(recipes, encoding='utf8'): IDS.update(re.findall(r'\b(?:gtceu|minecraft):[a-z0-9_./]+', ' '.join(line.split('\t')[5:7])))
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/main/resources/assets/gregsheet/gregsheet_notes/gtnh/flowcharts')
 chinese = set()
 
@@ -69,6 +87,14 @@ def icon(name):
     crushed = re.sub(r'^(crushed|purified)_(.*)_ore$', lambda m: ('' if m[1] == 'crushed' else 'purified_') + ('crushed_' if m[1] == 'crushed' else '') + m[2] + '_ore', path)
     ids = [SAME.get(name), 'gtceu:' + path, 'gtceu:' + crushed, 'minecraft:' + path]
     return next((f':{i}: ' for i in ids if i in IDS), '')
+
+
+def bee(label):
+    """The box and the tooltip of a cross of two bees."""
+    parts = dict(p.split(':', 1) if ':' in p else ('', p) for p in label.split('\n'))
+    def of(key): return BEES.get(parts[key]) or english(parts[key])
+    return ((f"with {of('与')}<br>" if '与' in parts else '') + parts.get('', ''),
+        '<br>'.join(f'{name} {of(key)}' for key, name in (('基石', 'On'), ('维度限制', 'In'), ('温度', 'Temperature:')) if key in parts))
 
 
 def machine(label):
@@ -117,10 +143,11 @@ def chart(page):
     place = {n['id']: f"{round(n['x'], 2):g},{round(n['y'], 2):g}" for n in data['nodes']}
     rows = []
     for n in data['nodes']:
-        if n['class'] == 'recipe': text = machine(n['label'])
+        if '基石:' in n['label']: text, tips[n['id']] = bee(n['label'])
+        elif n['class'] == 'recipe': text = machine(n['label'])
         else:
             name = english(n['label'].replace('\n', ' '))
-            text = icon(name) + name
+            text = name if n['class'] == 'process' else icon(name) + name
         color = {'recipe': 'blue', 'start': 'green', 'end': 'orange', 'lossy': 'yellow', 'surplus': 'yellow', 'process': 'purple'}.get(n['class'])
         if color: text = '<br>'.join(f'{{{color} {line}}}' for line in text.split('<br>'))
         ways = [{'prime': '*', 'selective': '?'}.get(e['class'], '') + place[e['target']] + (f"~{e['curveness']:g}" if e.get('curveness') else '')

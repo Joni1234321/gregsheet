@@ -8,9 +8,9 @@ position: 8
 ## Overview
 
 map:
-| 1,2 | {purple :gtceu:naquadah: Naquadah} | *2,2 1,1 |  |
-| 1,0 | {purple :gtceu:enriched_naquadah: Enriched Naquadah} | *2,0 0,2~0.2 1,-1 |  |
-| 1,-2 | {purple :gtceu:naquadria: Naquadria} | *2,-2 0,0~0.2 |  |
+| 1,2 | {purple Naquadah} | *2,2 1,1 |  |
+| 1,0 | {purple Enriched Naquadah} | *2,0 0,2~0.2 1,-1 |  |
+| 1,-2 | {purple Naquadria} | *2,-2 0,0~0.2 |  |
 | 0,2 | {yellow Naquadah Oxide Mixture Dust} | *1,2 |  |
 | 0,0 | {yellow Enriched-Naquadah Oxide Mixture Dust} | *1,0 |  |
 | 0,-2 | {green Naquadria Oxide Mixture Dust} | *1,-2 |  |
@@ -30,11 +30,11 @@ map:
 | 5,5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :mv:} | 4,5 5,4 | 40 Quicklime Dust<br>1500 mB Fluorine-Rich Waste Liquid<br>→ 60 Fluorspar Dust<br>→ 1000 mB Waste Liquid<br>120 EU/t, 50 s |
 | 7,5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :ev:} | 6,5 *8,4.5 | 4000 mB P-507<br>36,000 mB Low Quality Naquadah Solution<br>→ 10,000 mB Fluorine-Rich Waste Liquid<br>→ 30,000 mB Naquadah-Adamantium Solution<br>1,920 EU/t, 200 s |
 | 7,7 | {blue :gtceu:ev_centrifuge: Centrifuge :ev:} | 8,7 *7,6 5,8 | 27 Sodium Hydroxide Dust<br>Circuit 1<br>10,000 mB Low Quality Naquadah Emulsion<br>→ 64 Gallium Hydroxide Dust<br>→ 48 Gallium Hydroxide Dust<br>→ 15 Antimony Dust<br>→ 9000 mB Low Quality Naquadah Solution<br>1,920 EU/t, 50 s |
-| 3,9 | {purple :gtceu:fluoroantimonic_acid: Fluoroantimonic Acid} | 4,9 |  |
+| 3,9 | {purple Fluoroantimonic Acid} | 4,9 |  |
 | 5,9 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :ev:} | 6,9 | Circuit 1<br>1000 mB Antimony Pentafluoride<br>1000 mB Hydrofluoric Acid<br>→ 1000 mB Fluoroantimonic Acid<br>1,920 EU/t, 42 s |
 | 7,9 | {blue :gtceu:electric_blast_furnace: Blast Furnace :hv:} | 7,10 *7,8 | 2 Naquadah Oxide Mixture Dust<br>Circuit 1<br>3000 mB Fluoroantimonic Acid<br>→ 4 Titanium Trifluoride Dust<br>→ 2000 mB Low Quality Naquadah Emulsion<br>480 EU/t, 5 s |
 | 6,10 | {blue :gtceu:electric_blast_furnace: Blast Furnace :ev:} | 5,11 5,10 | 4 Titanium Trifluoride Dust<br>Circuit 1<br>3000 mB Hydrogen<br>→ Hot Titanium Ingot<br>→ 3000 mB Hydrofluoric Acid<br>1,920 EU/t, 6 s |
-| 10,5 | {purple :gtceu:enriched_naquadah: Enriched Naquadah} |  |  |
+| 10,5 | {purple Enriched Naquadah} |  |  |
 | 6,3 | {orange Naquadahine Dust} |  |  |
 | 8,3.5 | Naquadah-Rich Solution | *7,3 |  |
 | 10,4 | {orange Concentrated Enriched-Naquadah Sludge Dust} | 10,5 |  |
@@ -66,9 +66,9 @@ map:
 
 map:
 | 2,2 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 3,2.5 2,3 1,2 | 6 Zinc Sulfate Dust<br>→ Zinc Dust<br>→ Sulfur Dust<br>→ 4000 mB Oxygen<br>90 EU/t, 8 ticks |
-| 6,8 | {purple :gtceu:naquadah: Naquadah} |  |  |
-| 6,4 | {purple :gtceu:naquadria: Naquadria} |  |  |
-| 5,5 | {purple :gtceu:naquadah: Naquadah} | 4,5 |  |
+| 6,8 | {purple Naquadah} |  |  |
+| 6,4 | {purple Naquadria} |  |  |
+| 5,5 | {purple Naquadah} | 4,5 |  |
 | 4,2 | {blue :gtceu:electric_blast_furnace: Blast Furnace :iv:} | 3,1.5 4,1 | 11 Enriched-Naquadah Sulphate Dust<br>2 Zinc Dust<br>→ Hot Enriched Naquadah Ingot<br>→ 12 Zinc Sulfate Dust<br>7,680 EU/t, 5 s |
 | 5,2 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 5,1 | 11 Enriched-Naquadah Sulphate Dust<br>→ Enriched Naquadah Dust<br>→ 2 Sulfur Dust<br>→ 8000 mB Oxygen<br>90 EU/t, 8 ticks |
 | 1,3 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor} | 2,7~0.5 | Sulfur Dust<br>Circuit 24<br>3000 mB Oxygen<br>1000 mB Water<br>→ 1000 mB Sulfuric Acid<br>30 EU/t, 24 s |
@@ -105,7 +105,7 @@ map:
 
 map:
 | 2,2 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 1.2,4 2.8,4 3,2.5 | 6 Magnesium Sulphate Dust<br>→ Magnesium Dust<br>→ Sulfur Dust<br>→ 4000 mB Oxygen<br>90 EU/t, 6 ticks |
-| 6,2 | {purple :gtceu:enriched_naquadah: Enriched Naquadah} | 5,4 |  |
+| 6,2 | {purple Enriched Naquadah} | 5,4 |  |
 | 4,2 | {blue :gtceu:electric_blast_furnace: Blast Furnace :zpm:} | 3,1.5 4,1 | 11 Naquadria Sulphate Dust<br>2 Magnesium Dust<br>→ Hot Naquadria Ingot<br>→ 12 Magnesium Sulphate Dust<br>122,880 EU/t, 5 s |
 | 5,2 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 5,1 | 11 Naquadria Sulphate Dust<br>→ Naquadria Dust<br>→ 2 Sulfur Dust<br>→ 8000 mB Oxygen<br>90 EU/t, 8 ticks |
 | 2,4 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor} | 3,5~0.5 | Sulfur Dust<br>Circuit 24<br>3000 mB Oxygen<br>1000 mB Water<br>→ 1000 mB Sulfuric Acid<br>30 EU/t, 24 s |

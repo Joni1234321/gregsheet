@@ -23,7 +23,7 @@ map:
 | 4,2 | {blue :gtceu:lv_electrolyzer: Electrolyzer} | 4,3 5,2 | 14 Sodium Bisulfate Dust<br>2 Empty Cell<br>→ 2 Hydrogen Cell<br>→ 1000 mB Sodium Persulfate<br>30 EU/t, 30 s |
 | 2,1 | {green :gtceu:sulfuric_acid: Sulfuric Acid} | 2,2 |  |
 | 1,1.5 | {green :gtceu:sodium_hydroxide_dust: Sodium Hydroxide Dust} | ?2,2 |  |
-| 1,2.5 | {green :gtceu:salt: Salt} | ?2,2 |  |
+| 1,2.5 | {green Salt} | ?2,2 |  |
 | 2,3 | {orange :gtceu:hydrochloric_acid: Hydrochloric Acid} |  |  |
 | 3,2 | :gtceu:sodium_bisulfate_dust: Sodium Bisulfate Dust | 4,2 |  |
 | 4,3 | {orange :gtceu:hydrogen: Hydrogen} |  |  |
@@ -70,6 +70,37 @@ map:
 | 1,4 | {green :gtceu:apatite_dust: Apatite Dust} | 1,3 |  |
 | 2,4 | {green :gtceu:sulfuric_acid: Sulfuric Acid} | 1,3 |  |
 | 5,4 | {green :gtceu:hydrofluoric_acid: Hydrofluoric Acid} | 5,3 |  |
+
+## Fluoroantimonic Acid
+
+map:
+| 6,7 | {blue :gtceu:distillation_tower: Distillation Tower :mv:} | 4,8 *6,6 | 1000 mB Antimony Pentachloride Solution<br>→ 1000 mB Ether<br>→ 1000 mB Antimony Pentachloride<br>120 EU/t, 30 s |
+| 4,7 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | *5,7 | Circuit 1<br>1000 mB Antimony Trichloride Solution<br>2000 mB Chlorine<br>→ 1000 mB Antimony Pentachloride Solution<br>480 EU/t, 9 s |
+| 2,7 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | *3,7 | Antimony Dust<br>Circuit 1<br>1000 mB Ether<br>3000 mB Chlorine<br>→ 1000 mB Antimony Trichloride Solution<br>30 EU/t, 3 s |
+| 4,6 | {blue :gtceu:lv_electrolyzer: Electrolyzer :lv:} | 3,5 3,6 | Circuit 1<br>1000 mB Hydrochloric Acid<br>→ 1000 mB Hydrogen<br>→ 1000 mB Chlorine<br>30 EU/t, 36 s |
+| 6,5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | ?6,3 5,6 | Circuit 1<br>1000 mB Antimony Pentachloride<br>5000 mB Hydrofluoric Acid<br>→ 1000 mB Antimony Pentafluoride<br>→ 5000 mB Hydrochloric Acid<br>30 EU/t, 21 s |
+| 4,5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | 5,5 | Circuit 1<br>1000 mB Hydrogen<br>1000 mB Fluorine<br>→ 1000 mB Hydrofluoric Acid<br>7 EU/t, 3 s |
+| 5,3 | {blue :gtceu:distillation_tower: Distillation Tower :mv:} | 4,2 ?6,3 | 4000 mB Antimony Pentafluoride Solution<br>→ 4000 mB Antimony Pentafluoride<br>→ 500 mB Ether<br>120 EU/t, 5 s |
+| 3,3 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :iv:} | *4,3 | 8 Antimony Dust<br>Circuit 24<br>1000 mB Ether<br>40,000 mB Fluorine<br>8000 mB Crushed Ice<br>→ 8000 mB Antimony Pentafluoride Solution<br>7,680 EU/t, 40 s |
+| 1,3 | {blue :gtceu:vacuum_freezer: Vacuum Freezer :mv:} | *2,3 | 1000 mB Water<br>→ 1000 mB Crushed Ice<br>120 EU/t, 2.5 s |
+| 6,2 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :ev:} | *6,1 | Circuit 1<br>1000 mB Antimony Pentafluoride<br>1000 mB Hydrofluoric Acid<br>→ 1000 mB Fluoroantimonic Acid<br>1,920 EU/t, 42 s |
+| 4,8 | Ether | 2,7 |  |
+| 5,7 | Antimony Pentachloride Solution | *6,7 |  |
+| 3,7 | Antimony Trichloride Solution | *4,7 |  |
+| 6,6 | Antimony Pentachloride | *6,5 |  |
+| 5,6 | :gtceu:hydrochloric_acid: Hydrochloric Acid | 4,6 |  |
+| 3,6 | :gtceu:chlorine: Chlorine | 4,7 2,7 |  |
+| 2,4 | {green :gtceu:antimony_dust: Antimony Dust} | ?2,7 ?3,3 |  |
+| 5,5 | :gtceu:hydrofluoric_acid: Hydrofluoric Acid | 6,5 |  |
+| 3,5 | :gtceu:hydrogen: Hydrogen | 4,5 |  |
+| 1,2 | {green :minecraft:water: Water} | *1,3 |  |
+| 4,4 | {green :gtceu:fluorine: Fluorine} | ?4,5 ?3,3 |  |
+| 6,3 | Antimony Pentafluoride | *6,2 |  |
+| 4,3 | Antimony Pentafluoride Solution | *5,3 |  |
+| 2,3 | Crushed Ice | *3,3 |  |
+| 5,2 | {green :gtceu:hydrofluoric_acid: Hydrofluoric Acid} | 6,2 |  |
+| 4,2 | Ether | 3,3 |  |
+| 6,1 | {orange :gtceu:fluoroantimonic_acid: Fluoroantimonic Acid} |  |  |
 
 ## Iodine
 

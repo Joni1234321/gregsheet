@@ -8,14 +8,14 @@ position: 7
 ## Overview
 
 map:
-| 2,3 | {purple :gtceu:monazite: Monazite} | 3,2 1,2 2,2 |  |
+| 2,3 | {purple Monazite} | 3,2 1,2 2,2 |  |
 | 2,1 | {purple Hafnium and Zirconium} | 1.67,0 2.33,0 |  |
 | 1,1 | {purple Europium, Samarium and Gadolinium} | 3,-2~-0.5 3,-1~-0.5 0.33,0 |  |
 | 3,3 | {purple Samarium Ore Concentrate} | 3,2 4,2 3,-1~-0.35 |  |
-| 3,1 | {purple :gtceu:cerium: Cerium} | 3,0 |  |
+| 3,1 | {purple Cerium} | 3,0 |  |
 | 4,1 | {purple Neodymium Rare Earth Concentrate} | 3.67,0 4.33,0 |  |
 | 5,1 | {purple Samaric Rare Earth Concentrate} | 3,-2~0.5 3,-1~0.5 5.67,0 |  |
-| 4,3 | {purple :gtceu:bastnasite: Bastnasite} | 3,2 4,2 5,2 |  |
+| 4,3 | {purple Bastnasite} | 3,2 4,2 5,2 |  |
 | 3,4 | {green Samarium Ore Concentrate Dust} | 3,3 |  |
 | 2,4 | {green :gtceu:crushed_monazite_ore: Crushed Monazite Ore} | 2,3 |  |
 | 4,4 | {green :gtceu:crushed_bastnasite_ore: Crushed Bastnasite Ore} | 4,3 |  |
@@ -54,7 +54,7 @@ map:
 | 4,7 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | *5,7 | Dried Monazite Rare Earth Concentrate Dust<br>500 mB Nitric Acid<br>→ 1000 mB Nitrogenated Monazite Rare Earth Concentrate<br>480 EU/t, 25 s |
 | 6,7 | {blue :gtceu:mv_mixer: Mixer :mv:} | *7,7 | 3 Cerium-Rich Mixture Dust<br>1000 mB Nitrogenated Monazite Rare Earth Concentrate<br>→ 2000 mB Nitric-Leached Monazite Mixture<br>120 EU/t, 11 s |
 | 7,5 | {blue :gtceu:hv_sifter: Sifter :hv:} | *6,4 *6,6 | 1000 mB Nitric-Leached Monazite Mixture<br>→ Cerium Dioxide Dust<br>→ 1000 mB Nitric Monazite Leached Concentrate<br>240 EU/t, 20 s |
-| 5,6 | {purple :gtceu:cerium: Cerium} | 4,6 |  |
+| 5,6 | {purple Cerium} | 4,6 |  |
 | 5,4 | {purple Europium, Samarium and Gadolinium} | 4,5 4,4 4,3 |  |
 | 1,13 | {green :gtceu:crushed_monazite_ore: Crushed Monazite Ore} | *2,13 |  |
 | 2,14 | {green :gtceu:nitric_acid: Nitric Acid} | 2,13 |  |
@@ -97,7 +97,7 @@ map:
 ## Hafnium and Zirconium
 
 map:
-| -12,4 | {purple :gtceu:monazite: Monazite} | -12,3 |  |
+| -12,4 | {purple Monazite} | -12,3 |  |
 | -11,3 | {blue :gtceu:ev_centrifuge: Centrifuge :ev:} | *-11,2 *-11,4 | Hafnia-Zirconia Blend Dust<br>→ 3 Hafnia Dust<br>→ 3 Zirconia Dust<br>1,920 EU/t, 30 s |
 | -9,3 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor} | -10,3 | Circuit 1<br>1000 mB Hydrogen<br>1000 mB Chlorine<br>→ 1000 mB Hydrochloric Acid<br>7 EU/t, 3 s |
 | -11,1 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | *-9,1 | 3 Hafnia Dust<br>Circuit 1<br>4000 mB Hydrochloric Acid<br>→ 5 Hafnium Tetrachloride Dust<br>→ 2000 mB Water<br>30 EU/t, 15 s |
@@ -123,7 +123,7 @@ map:
 | -5,5 | {orange Hot Zirconium Ingot} |  |  |
 | -6,0 | Iodine | -5,0 |  |
 | -5,-1 | Hafnium Iodide Dust | *-6,-1 |  |
-| -6.7,3 | :gtceu:salt: Salt | -6,4~0.2 |  |
+| -6.7,3 | Salt | -6,4~0.2 |  |
 | -5.3,3 | :gtceu:sodium_dust: Sodium Dust | -6,2~0.2 |  |
 | -4.3,3 | :gtceu:magnesium_chloride_dust: Magnesiumchloride Dust | -6,2~0.2 |  |
 | -7.7,3 | :gtceu:magnesium_dust: Magnesium Dust | -6,5~0.2 -6,1~-0.2 |  |
@@ -133,8 +133,8 @@ map:
 ## Cerium
 
 map:
-| 4,-2 | {purple :gtceu:monazite: Monazite} | 4,-3 |  |
-| 3,-2 | {purple :gtceu:bastnasite: Bastnasite} | 4,-3 |  |
+| 4,-2 | {purple Monazite} | 4,-3 |  |
+| 3,-2 | {purple Bastnasite} | 4,-3 |  |
 | 5,-2 | {purple Samarium Ore Concentrate} | 4,-3 |  |
 | 2.5,-5.5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor} | 2.5,-4 | Circuit 1<br>1000 mB Hydrochloric Acid<br>1000 mB Ammonia<br>→ 1000 mB Ammonium Chloride<br>30 EU/t, 15 ticks |
 | 4,-4 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | 3.25,-5 *4,-5 | 3 Cerium Dioxide Dust<br>1000 mB Hydrogen<br>3000 mB Ammonium Chloride<br>→ 4 Cerium Chloride Dust<br>→ 2000 mB Steam<br>→ 3000 mB Ammonia<br>450 EU/t, 15 s |
@@ -187,7 +187,7 @@ map:
 | 2,14 | :gtceu:europium_oxide_dust: Europium Oxide Dust | *1,13 |  |
 | 7,16 | {green :gtceu:chlorine: Chlorine} | 6,16 |  |
 | 6,15 | Heterogenous Halogenic Monazite Rare Earth Mixture Dust | *6,14 |  |
-| 5,15 | {green :gtceu:salt: Salt} | ?6,14 |  |
+| 5,15 | {green Salt} | ?6,14 |  |
 | 5,14 | {green Samarium Ore Concentrate Dust} | ?6,14 |  |
 | 7,15 | {green :gtceu:acetone: Acetone} | 6,14 |  |
 | 6,13 | Saturated Monazite Rare Earth Dust | *6,12 |  |
@@ -214,7 +214,7 @@ map:
 | 1,7 | {blue :gtceu:lv_mixer: Mixer :lv:} | *1,6 |  |
 | 2,6 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | *3,6 |  |
 | 4,6 | {blue :gtceu:hv_centrifuge: Centrifuge :hv:} | 4,7 *5,6 |  |
-| 5,7 | {purple :gtceu:cerium: Cerium} | 6,7 |  |
+| 5,7 | {purple Cerium} | 6,7 |  |
 | 6,6 | {blue :gtceu:hv_mixer: Mixer :hv:} | *7,6 |  |
 | 7,5 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | *7,4 |  |
 | 7,3 | {blue :gtceu:hv_centrifuge: Centrifuge :hv:} | 8,3 6,4 6,2 |  |
@@ -239,7 +239,7 @@ map:
 | 7,8 | Red Zircon Dust | 7,7 |  |
 | 8,7 | {orange Zirconium Dust} |  |  |
 | 4,9 | Bastnasite Rare Earth Oxides Dust | *3,9 |  |
-| 3.5,11 | {green :gtceu:salt: Salt} | 4,12 |  |
+| 3.5,11 | {green Salt} | 4,12 |  |
 | 4.5,11 | :gtceu:hydrochloric_acid: Hydrochloric Acid | 3,9~0.3 |  |
 | 3,12 | :gtceu:hexafluorosilicic_acid: Hexafluorosilicic Acid | 4,12 |  |
 | 1,12 | {green :gtceu:silicon_dust: Raw Silicon Dust} | 2,12 |  |
@@ -362,7 +362,7 @@ map:
 | 8,16 | {orange :gtceu:ilmenite_dust: Ilmenite Dust} |  |  |
 | 1.5,17 | :gtceu:hydrofluoric_acid: Hydrofluoric Acid | 2,18 |  |
 | 2.5,17 | {yellow :gtceu:hydrogen: Hydrogen} | 2,16 |  |
-| 3.5,17 | {green :gtceu:salt: Salt} | 4,18 |  |
+| 3.5,17 | {green Salt} | 4,18 |  |
 | 4.5,17 | {orange :gtceu:hydrochloric_acid: Hydrochloric Acid} |  |  |
 | 7,17 | Diluted Bastnasite Mud | *7,16 |  |
 | 8,17 | {orange :gtceu:rutile_dust: Rutile Dust} |  |  |
@@ -390,7 +390,7 @@ map:
 | 5,5 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 4,5 6,5 | 3 Calcium Fluoride Dust<br>→ Calcium Dust<br>→ 2000 mB Fluorine<br>60 EU/t, 12 ticks |
 | 3,5 | {blue :gtceu:electric_blast_furnace: Blast Furnace :ev:} | 2,5 2.5,4 3.5,4 | 8 Fluorinated Samaric Concentrate Dust<br>4 Calcium Dust<br>→ Holmium Dust<br>→ 4 Samarium-Terbium Mixture Dust<br>→ 12,000 mB Calcium Fluoride<br>1,920 EU/t, 61 s |
 | 4,6 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:} | 3,6 | Samaric Rare Earth Concentrate Dust<br>Samarium Ore Concentrate Dust<br>2000 mB Hydrofluoric Acid<br>→ 2 Fluorinated Samaric Concentrate Dust<br>480 EU/t, 17.5 s |
-| 6,7 | {purple :gtceu:bastnasite: Bastnasite} | 5,7 |  |
+| 6,7 | {purple Bastnasite} | 5,7 |  |
 | 2,1 | {green :gtceu:copper_dust: Copper Dust} | 3,1 |  |
 | 4,1 | Samaric Residue Dust | 5,1 |  |
 | 6,1 | {orange Gadolinium Dust} |  |  |
@@ -418,7 +418,7 @@ map:
 | 7.5,6 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :ev:} | 7,5 8,5 | 2 Neodymium Rare Earth Concentrate Dust<br>2000 mB Hydrochloric Acid<br>→ Lanthanum Chloride Dust<br>→ Neodymium Oxide Dust<br>800 EU/t, 45 s |
 | 7,4 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 6.75,3 7.25,3 | 4 Lanthanum Chloride Dust<br>→ Lanthanum Dust<br>→ 3000 mB Chlorine<br>60 EU/t, 1.5 s |
 | 8,4 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 7.75,3 8.25,3 | 5 Neodymium Oxide Dust<br>→ 2 Neodymium Dust<br>→ 3000 mB Oxygen<br>60 EU/t, 1.65 s |
-| 7.25,8 | {purple :gtceu:bastnasite: Bastnasite} | 7.5,7 |  |
+| 7.25,8 | {purple Bastnasite} | 7.5,7 |  |
 | 7.75,8 | {purple Samarium Ore Concentrate} | 7.5,7 |  |
 | 6.5,5 | {purple Beam Etching} |  |  |
 | 6.75,3 | {orange :gtceu:lanthanum_dust: Lanthanum Dust} |  |  |
@@ -446,11 +446,11 @@ map:
 | 6.5,-1 | {blue :gtceu:distillation_tower: Distillation Tower :zpm:} | 7,0 5.5,-1 | 9 Lanthanum Dust<br>5184 mB Molten Samarium(III)-Chloride<br>→ 36 Impure Lanthanum Chloride Dust<br>→ 2304 mB Molten Samarium<br>122,880 EU/t, 5 s |
 | 4.5,-1 | {blue Industrial Centrifuge :ev:} | 3,-1 | 36 Impure Lanthanum Chloride Dust<br>→ 36 Lanthanum Chloride Dust<br>→ 5 Rarest Earth Residue Dust<br>1,920 EU/t, 5 s |
 | 3,0 | {blue :gtceu:mv_electrolyzer: Electrolyzer :mv:} | 3,1 6,0 | 4 Lanthanum Chloride Dust<br>→ Lanthanum Dust<br>→ 3000 mB Chlorine<br>60 EU/t, 1.5 s |
-| 5,7 | {purple :gtceu:cerium: Cerium} |  |  |
+| 5,7 | {purple Cerium} |  |  |
 | 7,7 | {purple Neodymium Rare Earth Concentrate} |  |  |
 | 3,1 | {orange :gtceu:chlorine: Chlorine} |  |  |
 | 5.5,1 | Samarium Chloride-Sodium Chloride Blend Dust | 4.5,1 |  |
-| 6,2 | {green :gtceu:salt: Salt} | 6.5,1 |  |
+| 6,2 | {green Salt} | 6.5,1 |  |
 | 3,2 | {orange :gtceu:sodium_dust: Sodium Dust} |  |  |
 | 7,2 | Samarium(III)-Chloride Dust | ?6.5,1 ?7.5,1 |  |
 | 3,3 | {orange :gtceu:phosphate_dust: Phosphate Dust} |  |  |

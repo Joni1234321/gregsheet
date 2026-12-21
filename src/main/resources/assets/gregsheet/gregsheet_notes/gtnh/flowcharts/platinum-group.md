@@ -8,13 +8,13 @@ position: 6
 ## Overview
 
 map:
-| 1,0 | {purple :gtceu:platinum: Platinum} | 1,1 1,-1 *2,0 |  |
-| 1,-2 | {purple :gtceu:palladium: Palladium} | 1,-3 |  |
+| 1,0 | {purple Platinum} | 1,1 1,-1 *2,0 |  |
+| 1,-2 | {purple Palladium} | 1,-3 |  |
 | 3,0 | {purple Platinum Residue} | *2,-1 *3,-1 *4,-1 *5,-1 5,0 |  |
-| 2,-2 | {purple :gtceu:rhodium: Rhodium} | 2,-3 |  |
-| 3,-2 | {purple :gtceu:ruthenium: Ruthenium} | 3,-3 |  |
-| 4,-2 | {purple :gtceu:osmium: Osmium} | 4,-3 |  |
-| 5,-2 | {purple :gtceu:iridium: Iridium} | 5,-3 |  |
+| 2,-2 | {purple Rhodium} | 2,-3 |  |
+| 3,-2 | {purple Ruthenium} | 3,-3 |  |
+| 4,-2 | {purple Osmium} | 4,-3 |  |
+| 5,-2 | {purple Iridium} | 5,-3 |  |
 | 0,0 | {green Platinum Metallic Powder Dust} | *1,0 |  |
 | 1,1 | {orange :gtceu:platinum_dust: Platinum Dust} |  |  |
 | 1,-1 | Palladium Enriched Ammonia | 1,-2 |  |
@@ -42,7 +42,7 @@ map:
 | 3,4 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | 3,5 | Circuit 24<br>2000 mB Nitrogen Dioxide<br>1000 mB Oxygen<br>1000 mB Water<br>→ 2000 mB Nitric Acid<br>30 EU/t, 16 s |
 | 7,6 | {purple Platinum Residue} |  |  |
 | 5,4 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | 4,3 *5,3 4,4 4,5 6,4 | Circuit 1<br>4000 mB Platinum Concentrate<br>400 mB Ammonium Chloride<br>→ 16 Tiny Pile of Platinum Salt Dust<br>→ 4 Tiny Pile of Reprecipitated Platinum Dust<br>→ 400 mB Palladium Enriched Ammonia<br>→ 1000 mB Nitrogen Dioxide<br>→ 3000 mB Hydrochloric Acid<br>30 EU/t, 64 s |
-| 7,4 | {purple :gtceu:palladium: Palladium} |  |  |
+| 7,4 | {purple Palladium} |  |  |
 | 1,3 | {blue :gtceu:electric_blast_furnace: Blast Furnace :mv:} | 5,7~0.5 1,2 | Refined Platinum Salt Dust<br>Circuit 1<br>→ Platinum Metallic Powder Dust<br>→ 87 mB Chlorine<br>120 EU/t, 10 s |
 | 3,3 | {blue :gtceu:lv_sifter: Sifter :lv:} | 2,3 | Platinum Salt Dust<br>→ Refined Platinum Salt Dust<br>30 EU/t, 30 s |
 | 5,2 | {blue :gtceu:large_chemical_reactor: Large Chemical Reactor :lv:} | *5,1 4,1 | 4 Reprecipitated Platinum Dust<br>Calcium Dust<br>→ 2 Platinum Dust<br>→ 3 Calcium Chloride Dust<br>30 EU/t, 1.5 s |
@@ -69,7 +69,7 @@ map:
 ## Palladium
 
 map:
-| 2,5 | {purple :gtceu:platinum: Platinum} | *2,4 |  |
+| 2,5 | {purple Platinum} | *2,4 |  |
 | 4,2 | {blue :gtceu:lv_sifter: Sifter :lv:} | 3,3 | Palladium Salt Dust<br>→ Palladium Metallic Powder Dust<br>30 EU/t, 30 s |
 | 3,4 | {blue :gtceu:lv_chemical_reactor: Chemical Reactor :lv:} | ?2,4 | Palladium Metallic Powder Dust<br>Circuit 1<br>1000 mB Ammonia<br>→ 1000 mB Palladium Enriched Ammonia<br>30 EU/t, 12.5 s |
 | 2,3 | {blue :gtceu:lv_chemical_reactor: Chemical Reactor :lv:} | *2,2 3,2 | 9 Palladium Metallic Powder Dust<br>Circuit 9<br>9000 mB Palladium Enriched Ammonia<br>→ 16 Palladium Salt Dust<br>→ 2 Reprecipitated Palladium Dust<br>30 EU/t, 112.5 s |
@@ -99,11 +99,11 @@ map:
 ## Platinum Residue
 
 map:
-| -11,0 | {purple :gtceu:platinum: Platinum} | *-10,0 |  |
-| -9,-5 | {purple :gtceu:rhodium: Rhodium} |  |  |
-| -5,0 | {purple :gtceu:ruthenium: Ruthenium} |  |  |
-| -5,-2 | {purple :gtceu:osmium: Osmium} |  |  |
-| -5,-4 | {purple :gtceu:iridium: Iridium} |  |  |
+| -11,0 | {purple Platinum} | *-10,0 |  |
+| -9,-5 | {purple Rhodium} |  |  |
+| -5,0 | {purple Ruthenium} |  |  |
+| -5,-2 | {purple Osmium} |  |  |
+| -5,-4 | {purple Iridium} |  |  |
 | -11,-1 | {blue Fluid Extractor :ulv:} | -10,-1 | Potassium Disulfate Dust<br>→ 144 mB Molten Potassium Disulfate<br>2 EU/t, 15 s |
 | -12,-2 | {blue :gtceu:mv_chemical_reactor: Chemical Reactor :mv:} | -12,-1 | 2 Potassium Dust<br>2 Sulfur Dust<br>7000 mB Oxygen<br>→ 11 Potassium Disulfate Dust<br>90 EU/t, 2.1 s |
 | -12,-4 | {blue Macerator :ulv:} | -12,-3 | Potassium Ingot<br>→ Potassium Dust<br>4 EU/t, 1.95 s |
@@ -166,7 +166,7 @@ map:
 | 2,-2 | Rhodium Filter Cake Solution | *1,-2 |  |
 | 0,-2 | Reprecipitated Rhodium Dust | *-1,-2 |  |
 | -2,-2 | {orange :gtceu:rhodium_dust: Rhodium Dust} |  |  |
-| 3,1 | {yellow :gtceu:salt: Salt} | 1,0~-0.2 |  |
+| 3,1 | {yellow Salt} | 1,0~-0.2 |  |
 | 0,-1 | {yellow :gtceu:chlorine: Chlorine} | 1,0 |  |
 | 3,-1 | {green :minecraft:water: Water} | 3,0 3,-2 |  |
 | 3,3 | {green :gtceu:sodium_dust: Sodium Dust} | 4,2 |  |
@@ -189,7 +189,7 @@ map:
 | 2,0 | Ruthenium Tetroxide Solution | *3,0 |  |
 | 4,0 | Hot Ruthenium Tetroxide Solution | *4,-1 |  |
 | 4,-2 | Ruthenium Tetroxide | *3,-2 |  |
-| 5,-1 | {orange :gtceu:salt: Salt} |  |  |
+| 5,-1 | {orange Salt} |  |  |
 | 2,-2 | :gtceu:ruthenium_tetroxide_dust: Ruthenium Tetroxide Dust | *1,-2 |  |
 | 1,-3 | {green :gtceu:hydrochloric_acid: Hydrochloric Acid} | 1,-2 |  |
 | 0,-2 | {orange :gtceu:ruthenium_dust: Ruthenium Dust} |  |  |

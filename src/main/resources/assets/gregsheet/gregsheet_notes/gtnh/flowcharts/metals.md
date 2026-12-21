@@ -40,7 +40,7 @@ map:
 | 4.25,2 | :gtceu:magnesium_dust: Magnesium Dust | 4,1~0.2 |  |
 | 3.75,2 | :gtceu:magnesium_chloride_dust: Magnesiumchloride Dust | 4,3~0.2 |  |
 | 3,3.5 | :gtceu:sodium_dust: Sodium Dust | 4,3~0.1 |  |
-| 3,2.5 | :gtceu:salt: Salt | 2,3~0.1 |  |
+| 3,2.5 | Salt | 2,3~0.1 |  |
 | 5,1 | :gtceu:hot_titanium_ingot: Hot Titanium Ingot | *5,0 |  |
 | 5,-1 | {orange :gtceu:titanium_ingot: Titanium Ingot} |  |  |
 | 2,-2 | {orange :gtceu:oxygen: Oxygen} |  |  |
@@ -132,7 +132,7 @@ map:
 | 7,2 | :gtceu:tungstic_acid_dust: Tungstic Acid Dust | *7,1 |  |
 | 7,0 | {orange Tungsten Trioxide Dust} |  |  |
 | 2,3 | :gtceu:sodium_dust: Sodium Dust | 2,2 |  |
-| 4,3 | :gtceu:salt: Salt | 3,3 |  |
+| 4,3 | Salt | 3,3 |  |
 | 5.5,3 | :gtceu:hydrochloric_acid: Hydrochloric Acid | 6,2 |  |
 | 6.5,3 | :gtceu:calcium_chloride_dust: Calcium Chloride Dust | 6.5,4 |  |
 | 6.5,5 | {orange :gtceu:calcium_dust: Calcium Dust} |  |  |
@@ -176,7 +176,7 @@ map:
 | 2,7 | {green :gtceu:silicon_dust: Raw Silicon Dust} | 2,6 |  |
 | 3,6 | :gtceu:hexafluorosilicic_acid: Hexafluorosilicic Acid | 4,6 |  |
 | 4,5 | {orange :gtceu:hydrochloric_acid: Hydrochloric Acid} |  |  |
-| 4,7 | {green :gtceu:rock_salt: Rock Salt} | 4,6 |  |
+| 4,7 | {green Rock Salt} | 4,6 |  |
 | 5,4 | {green :gtceu:potassium_dust: Potassium Dust} | 6,4 |  |
 | 5,5 | {green Certus Quartz Dust} | ?6,6 |  |
 | 5,6 | Potassiumfluorosilicate Dust | 6,6 |  |
@@ -292,7 +292,7 @@ map:
 | 3,8 | Heavy Hellish Mud | ?3,7 ?7,7~0.2 |  |
 | 4,6 | {green :minecraft:lava: Lava} | 5,6 |  |
 | 5,7 | Hot Netherite Scrap | 3,7 6,5 |  |
-| 4,5 | :gtceu:netherite_scrap: Netherite Scrap | 5,6 |  |
+| 4,5 | :minecraft:netherite_scrap: Netherite Scrap | 5,6 |  |
 | 7,5 | Netherite Scrap Seed | 8,6~0.2 |  |
 | 7,6 | Rich Nether Waste | 6,5 |  |
 | 5,4 | Brittle Netherite Scrap | *3,4 |  |
@@ -320,7 +320,7 @@ map:
 | 0,1 | {green :gtceu:lanthanum_dust: Lanthanum Dust} | *1,1 |  |
 | 0,0 | :gtceu:hydrochloric_acid: Hydrochloric Acid | 1,1 |  |
 | 1,4 | {yellow Boric Acid} | 2,4 |  |
-| 1,3 | :gtceu:salt: Salt | 2,3 |  |
+| 1,3 | Salt | 2,3 |  |
 | 1,2 | :gtceu:chlorine: Chlorine | 0,3 |  |
 | 2,6 | Phosgene | 3,6 |  |
 | 2,5 | Boron Oxide Dust | 3,6 |  |
