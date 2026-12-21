@@ -112,24 +112,39 @@ object ClientRenderTooltips {
             return true
         }
 
-        /**
-         * Over or under the card, whichever is nearer the mouse and has room, so the card itself stays readable. [align] is 0 for the card's left edge, 0.5 for
-         * its middle and 1 for its right edge.
-         */
+        /** Over or under the card, so the card itself stays readable. [align] is 0 for the card's left edge, 0.5 for its middle and 1 for its right edge. */
         fun showBy(widget: ClientGuiCard, align: Double, lines: List<Component>): Boolean {
-            val card = widget.layoutBounds.cardBounds
-            val left = screen.toScreenX(card.x.toDouble())
-            val cardW = card.width * zoom
-            val over = screen.toScreenY(card.y.toDouble()).toInt() - 5
-            val under = screen.toScreenY((ClientRenderCard.sharedTagBounds(widget)?.let { it.y + it.height } ?: (card.y + card.height)).toDouble()).toInt() + 5
-            Board.draw(graphics, lines) { w, h ->
-                val fitsOver = over - h >= screen.headerBottomY + 2
-                val fitsUnder = under + h <= screen.height - 4
-                if (!fitsOver && !fitsUnder) Board.byMouse(mouseX, mouseY, w, h, screen.width, screen.height)
-                else clamp((left + (cardW - w) * align).toInt(), screen.canvasLeft + 4, screen.width - screen.summaryRightOffset - w - 4) to
-                    (if (fitsOver && (!fitsUnder || mouseY - over < under - mouseY)) over - h else under)
-            }
+            val card = onScreen(widget)
+            Board.draw(graphics, lines) { w, h -> overOrUnder(card, card.x + ((card.width - w) * align).toInt(), w, h) }
             return true
+        }
+
+        /** A wire's: by the mouse, or over or under the cards at its ends that it would cover there. */
+        fun showByWire(ends: List<ClientGuiCard>, lines: List<Component>) = Board.draw(graphics, lines) { w, h ->
+            val spot = Board.byMouse(mouseX, mouseY, w, h, screen.width, screen.height)
+            val covered = ends.map { onScreen(it) }
+                .filter { it.x < spot.first + w && it.x + it.width > spot.first && it.y < spot.second + h && it.y + it.height > spot.second }
+            if (covered.isEmpty()) spot else overOrUnder(covered.reduce(Box::around), mouseX - w / 2, w, h)
+        }
+
+        /** A card in GUI pixels, with its shared tag. */
+        fun onScreen(widget: ClientGuiCard): Box {
+            val card = widget.layoutBounds.cardBounds
+            val x = screen.toScreenX(card.x.toDouble()).toInt()
+            val y = screen.toScreenY(card.y.toDouble()).toInt()
+            val bottom = ClientRenderCard.sharedTagBounds(widget)?.let { it.y + it.height } ?: (card.y + card.height)
+            return Box(x, y, (card.width * zoom).toInt(), screen.toScreenY(bottom.toDouble()).toInt() - y)
+        }
+
+        /** Where a tooltip goes to leave [box] free: whichever side is nearer the mouse and has room, or by the mouse when neither has. */
+        fun overOrUnder(box: Box, x: Int, w: Int, h: Int): Pair<Int, Int> {
+            val over = box.y - 5
+            val under = box.y + box.height + 5
+            val fitsOver = over - h >= screen.headerBottomY + 2
+            val fitsUnder = under + h <= screen.height - 4
+            if (!fitsOver && !fitsUnder) return Board.byMouse(mouseX, mouseY, w, h, screen.width, screen.height)
+            return clamp(x, screen.canvasLeft + 4, screen.width - screen.summaryRightOffset - w - 4) to
+                (if (fitsOver && (!fitsUnder || mouseY - over < under - mouseY)) over - h else under)
         }
 
         /** The board's tooltip for whatever is under the mouse: a card part, the drag hint, or a wire. */
@@ -245,8 +260,8 @@ object ClientRenderTooltips {
             // Not red when short: other wires may feed the rest of the slot.
             tip.add(Component.literal(stack?.let { it.displayName + "  " } ?: "")
                 .append(Tip.colored(if (demand > EPS && flow >= demand - EPS) Theme.POWER else Theme.TEXT, ClientGuiFormat.formatRate(flow, stack)))
-                .append(if (demand > flow + EPS) " " + tr("tooltip.wire_of", ClientGuiFormat.formatRate(demand, stack)) else ""))
-            if (stack != null) { ClientGuiFormat.otherSlowForm(flow, stack)?.let { tip.line(it) } }
+                .append(if (demand > flow + EPS) " " + tr("tooltip.wire_of", ClientGuiFormat.formatRate(demand, stack)) else "")
+                .append(stack?.let { ClientGuiFormat.otherSlowForm(flow, it) }?.let { " · $it" } ?: ""))
             // Priority only means something where one output feeds several wires.
             if (edge.priority > 0 || graph.connections.count { it.fromNodeId == edge.fromNodeId && it.outputIndex == edge.outputIndex } > 1) {
                 tip.line(tr("tooltip.wire_priority", edge.priority))
@@ -256,7 +271,7 @@ object ClientRenderTooltips {
             }
             if (edge.hasFixedLimit()) { tip.value(tr("junction.fixed_limit"), ClientGuiFormat.formatRate(edge.fixedFlowLimit, stack)) }
             CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.settings.pipeMod.displayName, it.text) }
-            show(tip)
+            showByWire(listOfNotNull(screen.findWidgetForNode(fromNode), screen.findWidgetForNode(toNode)), tip)
         }
 
         fun renderCircuitBadgeTooltip(widget: ClientGuiCard): Boolean {
