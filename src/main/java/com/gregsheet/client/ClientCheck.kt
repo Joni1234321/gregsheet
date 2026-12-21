@@ -839,12 +839,14 @@ object ClientCheck {
                     pictures.add(picture(out, "task"))
                     onGame { mc.setScreen(net.minecraft.client.gui.screens.ChatScreen("")) }
                     Thread.sleep(400)
-                    var y = ClientPinned.TOP + 4.0
-                    while (get { ClientPinned.hovered?.task !== task } && y < 300) {
-                        y += 6
-                        pointInGame(20.0, y)
-                        Thread.sleep(100)
-                    }
+                    // The middle of the first row, under the lists of the user's own pinned tasks
+                    val y = get {
+                        ClientPinned.lists.takeWhile { list -> list.rows.none { it.task === task } }.sumOf { ClientPinned.ROW_H * (it.rows.size + 1) + 2 * ClientPinned.PAD }
+                    } + ClientPinned.TOP + ClientPinned.ROW_H * 1.5
+                    pointInGame(20.0, y)
+                    Thread.sleep(500)
+                    val at = get { "${mc.mouseHandler.xpos()}, ${mc.mouseHandler.ypos()} in ${mc.window.screenWidth} x ${mc.window.screenHeight}, scale ${mc.window.guiScale}" }
+                    report.append("Mouse at $at, on: ${get { ClientPinned.hovered?.text }} (expected 2× Furnace)\n")
                     pictures.add(picture(out, "game"))
                     val done = get {
                         val event = net.minecraftforge.client.event.ScreenEvent.MouseButtonPressed.Pre(mc.screen!!, 20.0, y, 0)
