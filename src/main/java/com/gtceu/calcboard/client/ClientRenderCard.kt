@@ -343,15 +343,13 @@ object ClientRenderCard {
         graphics.pose().translate(textX.toFloat(), (t.y + 14).toFloat(), 0f)
         val scale = ClientGui.crisp(graphics, 0.75f)
         graphics.pose().scale(scale, scale, 1.0f)
-        val smallRoom = ((room - tierW) / scale).toInt()
-        // Beside a tier label "Power · 4A" that does not fit is just "4A".
-        val under = fit(font, if (tierW > 0 && font.width(small) > smallRoom) small.substringAfter(" · ") else small, smallRoom)
+        val under = fit(font, small, ((room - tierW) / scale).toInt())
         graphics.drawString(font, under, if (iconLeft == Toggle.ON) 0 else -font.width(under), 0, smallColor, false)
         graphics.pose().popPose()
     }
 
     /**
-     * A power tile like GTNH Planner's, with a yellow bolt: last on the input side "128 EU/t" over "Power · 4A", the steam it burns, or for a generator
+     * A power tile like GTNH Planner's, with a yellow bolt: last on the input side "128 EU/t" over "4A", the steam it burns, or for a generator
      * the EU it makes over its steam; on the output side the steam a boiler makes. Steam rates end in their pipe size when Pipes is on.
      */
     fun powerTile(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, edge: Int, tierW: Int = 0) {
@@ -622,7 +620,7 @@ object ClientRenderCard {
         var title = ""
         var titleColor = Theme.MUTED
         var shared: String? = null
-        /** The power tile's lines: "128 EU/t" or the steam rate, and "Power · 4A" or the steam's name. */
+        /** The power tile's lines: "128 EU/t" or the steam rate, and "4A" or the steam's name. */
         var power = ""
         var powerNote = ""
         var powerColor = Theme.WIRE_POWER
@@ -656,7 +654,7 @@ object ClientRenderCard {
                 powerNote = (if (node.isGenerator) "$steam " else "") + node.inputs[slot].displayName
             } else if (node.hasPowerTile()) {
                 power = eu
-                powerNote = text("gui.gtcalcboard.summary.power") + " · " + CoreUtil.Numbers.formatAmps(eut / (node.powerTier ?: Voltage.LV).voltage, null)
+                powerNote = CoreUtil.Numbers.formatAmps(eut / (node.powerTier ?: Voltage.LV).voltage, null)
             }
             powerColor = if (node.isGenerator) Theme.POWER else Theme.WIRE_POWER
             for (idx in node.visibleOutputIndices) { outputs[idx] = outputView(widget, graph, node, idx, isOperational) }
