@@ -22,7 +22,7 @@ import org.lwjgl.glfw.GLFW
  * the installed add-ons tray, the category chips, and a lower body that shows the add-on catalog or a special view
  * (custom add-on, recipe override, threading helix, Create boiler, MCF modules, bacteria stats).
  * Everything is drawn with one Kit, so a click runs the part under the mouse and then [changed].
- * The whole dialog is drawn scaled by the font scale, so mouse positions are turned into dialog space first.
+ * The whole dialog is drawn smaller when the window is small, so mouse positions are turned into dialog space first.
  */
 class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var node: CoreModelNode? = null
@@ -60,16 +60,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var before: Map<String, net.minecraft.nbt.CompoundTag> = mapOf()
     init { kit.scissor = ClientDialog.Clipper { g, x1, y1, x2, y2 -> enableScaledScissor(g, x1, y1, x2, y2) } }
 
-    /** Dialog zoom; each step's name is in the lang files under font_scale. */
-    enum class FontScale(val scale: Float) {
-        MINI(0.75f), COMPACT(0.85f), NORMAL(1.0f), LARGE(1.15f), HUGE(1.30f);
-        fun label() = fmt("%.2fx", scale)
-        fun key() = "gui.gtcalcboard.font_scale.${lower(name)}"
-        fun step(by: Int) = entries[(ordinal + by + entries.size) % entries.size]
-    }
-
-    /** The font scale, or less when the pop-up would not fit in the window. */
-    val zoom get() = Math.min(currentFontScale.scale, Math.min(parent.width / (DIALOG_WIDTH + 8f), parent.height / (DIALOG_HEIGHT + 8f)))
+    /** Full size, or less when the pop-up would not fit in the window. */
+    val zoom get() = Math.min(1f, Math.min(parent.width / (DIALOG_WIDTH + 8f), parent.height / (DIALOG_HEIGHT + 8f)))
 
     /** Mouse position in the scaled dialog space, and the dialog rectangle. */
     data class Frame(val mX: Int, val mY: Int, val x: Int, val y: Int, val w: Int, val h: Int)
@@ -333,18 +325,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (node.isMultiblock) CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, node.steamMode)
         else (if (node.baseEUt > 0) node.baseEUt else 4.0) * 2.0
 
-    /** Machine name, then from the right: close, font scale, switch recipe, category preset. */
+    /** Machine name, then from the right: close, switch recipe, category preset. */
     fun drawTitleBar(k: Kit, f: Frame, node: CoreModelNode) {
         val x = f.x
         val y = f.y
         val closeX = x + f.w - 20
         k.closeBox(closeX + 1, y + 4, ::close)
-        val fontX = closeX - 48
-        if (k.button("Aa " + currentFontScale.label(), fontX, y + 4, 44, 14) { currentFontScale = currentFontScale.step(if (button == 1) -1 else 1) }) {
-            deferredTooltip = listOf(line(Theme.TEXT, tr("config.font_scale", text(currentFontScale.key()))),
-                line(Theme.MUTED, tr("config.font_scale.tooltip")))
-        }
-        val switchX = fontX - 84
+        val switchX = closeX - 84
         k.button(tr("switch_recipe.button"), switchX, y + 3, 80, 16) {
             recordChanges()
             parent.dialogManager.openRecipeSwitchDialog(node)
@@ -666,7 +653,6 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         const val DIALOG_HEIGHT = 295
         /** Width of the result block on the right of the header. */
         const val RESULT_W = 156
-        var currentFontScale = FontScale.NORMAL
         /** One tooltip or message line in a Theme colour. */
         fun line(color: Int, text: String): MutableComponent = Component.literal(text).withStyle { it.withColor(color) }
 
