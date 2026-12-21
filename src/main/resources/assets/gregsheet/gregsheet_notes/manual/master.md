@@ -19,7 +19,7 @@ position: 3
 
 ## The Left Panel
 
-- **Overview**: What the page needs, what comes out, what is made and used inside, and the machines.
+- **Overview**: The power left over or short, what the page needs, what comes out, what is made and used inside, and the machines. Point at an output and press ✖ to void it. Right-click Power for Power Options.
 - **Pages**: The page list with folders.
 - **Modules**: Every module, the ones on a page first, with its highest tier. Click one to open its page. Drag it onto the board, or press +, to put it on this page.
 - Click the open tab again to fold the panel to a thin strip; click the strip to open it.

@@ -823,7 +823,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** An Assembler fed by a Macerator: a wired and an unwired input, an unwired and a voided output, and its power tile; close up and zoomed far out. */
+    /** An Assembler fed by a Macerator: wired, unwired and voided slots, its power tile and the void button in the Overview; close up and zoomed far out. */
     fun tiles() {
         val mac = machine("gtceu:lv_macerator", "Copper Plate", 1.0, 0.0, 0.0, "minecraft:copper_ingot", "gtceu:copper_plate")
         val asm = machine("gtceu:lv_assembler", "Circuit Board", 1.0, W + 80, 0.0, "gtceu:copper_plate", "gtceu:basic_circuit_board")
@@ -881,6 +881,21 @@ class ClientCheck(val name: String, val out: Path) {
             Thread.sleep(400)
             pick(mac, Voltage.MV, "tiles-upgrade-menu")
             say("Expected: Assembler HV on LV power; Macerator gtceu:mv_macerator, MV on MV power")
+            // The Overview's void button, which only shows on the row the mouse is on: down to the first output, then left to its button.
+            onGame { board.dock.show(ClientGuiDock.Tab.OVERVIEW) }
+            val overview = board.summaryOverlay
+            fun row() = get { overview.hover as? ClientGuiSummary.Row }
+            fun seek(places: List<Pair<Double, Double>>, found: () -> Boolean) = places.first { (x, y) ->
+                pointTo(x, y)
+                Thread.sleep(40)
+                found()
+            }
+            val top = seek((40..board.height step 8).map { 60.0 to it.toDouble() }) { row()?.list == ClientGuiSummary.Items.OUTPUTS }.second + 6
+            shot("overview-row")
+            val button = seek((get { board.dock.width() } downTo 60 step 6).map { it.toDouble() to top }) { row()?.onButton == ON }
+            shot("overview-void")
+            onGame { click(button.first, button.second) }
+            expect("Voided in the Overview", get { asm.voidedOutputs.contains(0) })
             zoomFarOut()
             shot("tiles-far")
         }

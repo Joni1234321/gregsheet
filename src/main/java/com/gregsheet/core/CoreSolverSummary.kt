@@ -319,7 +319,6 @@ object CoreSolverSummary {
         val machineBreakdown: Map<String, Int>, val rawInputs: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>,
         val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val voidedOutputs: Map<Stack, Double>,
         val totalFusionStartupEU: Long, val fusionTierCounts: Map<Int, Int>, val fusionTierStartupEU: Map<Int, Long>, val peakEUt: Double) {
-        fun hasVoidedOutputs() = voidedOutputs.isNotEmpty()
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         fun usedInside() = totalProduction.mapValues { (s, made) -> min(made, totalConsumption.getOrDefault(s, 0.0)) }.filterValues { it > EPS }
         companion object {

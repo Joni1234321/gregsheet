@@ -9,6 +9,7 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.ItemStack
 import org.lwjgl.glfw.GLFW
 /** The Overview tab: the page's power, inputs, outputs, used inside, voided, and machines. */
 class ClientGuiSummary(val screen: ClientGuiScreen) {
@@ -26,6 +27,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
     /** The EU split by voltage, when there is more than one. */
     var powerTiers: List<CoreSolverSummary.PowerPool> = listOf()
+    /** The icon of each kind of machine by its name, those inside modules too. */
+    var machineIcons: Map<String, ItemStack> = mapOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
     /** The mouse is on the Make Task button of the Machines heading. */
@@ -37,18 +40,28 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     /** A section heading, which folds on click. */
     class Fold(val section: String) : Hover
     class ProblemRow(val machine: Problem) : Hover
-    class Power(val pool: CoreSolverSummary.PowerPool) : Hover
+    /** A line about power; on its heading, fold is the section a click folds. */
+    class Power(val pool: CoreSolverSummary.PowerPool, val fold: String? = null) : Hover
     class Machine(val name: String) : Hover
     /** An item or fluid row; onButton when the mouse is on its void or restore button. */
-    class Row(val stack: Stack, val section: String, val rate: Double, val side: Side, val voided: Toggle, val onButton: Toggle) : Hover
+    class Row(val stack: Stack, val list: Items, val rate: Double, val onButton: Toggle) : Hover
+    /** The lists of items and fluids, with the colour of their rates. */
+    enum class Items(val key: String, val label: String, val color: Int) {
+        INPUTS("inputs", "gui.gregsheet.raw_inputs", Theme.INPUT), OUTPUTS("outputs", "gui.gregsheet.net_outputs", Theme.OUTPUT),
+        INSIDE("inside", "gui.gregsheet.summary.used_inside", Theme.MUTED), VOIDED("voided", "gui.gregsheet.voided_outputs", Theme.VOIDED)
+    }
     /** A machine that can't run, or runs below full speed (then reason is set, the same as its card's reason bar). */
     class Problem(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
 
     /** What the scrolling part of the panel needs to draw a row. */
     class Area(val graphics: GuiGraphics, val x: Int, val width: Int, val top: Int, val height: Int, val mouseX: Int, val mouseY: Int) {
         fun shows(rowY: Int) = rowY >= top - 16 && rowY <= top + height
+        /** Where the values on the right end. */
+        val right get() = x + width - 10
         fun hovers(rowY: Int, rowH: Int) =
-            mouseX >= x + 8 && mouseX <= x + width - 8 && mouseY >= rowY - 2 && mouseY <= rowY + rowH && mouseY >= top && mouseY <= top + height
+            mouseX >= x + 1 && mouseX <= x + width - 3 && mouseY >= rowY - 2 && mouseY <= rowY + rowH && mouseY >= top && mouseY <= top + height
+        /** Lights up a row this high when the mouse is on it, and says whether it is. */
+        fun row(rowY: Int, rowH: Int) = hovers(rowY, rowH - 3).also { if (it) Theme.hoverBox(graphics, x + 1, rowY - 1, width - 3, rowH) }
     }
 
     /** Fills highlightIds from whatever row the mouse is on. */
@@ -60,8 +73,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         for (node in screen.graph.nodes) {
             if (node.isJunction) continue
             if (h is Machine && !node.isModule && h.name == node.machineDisplayName) highlightIds.add(node.id)
-            if (h is Row
-                && ((h.section != "inputs" && has(node.outputs, h.stack)) || ((h.section == "inputs" || h.section == "inside") && has(node.inputs, h.stack)))) {
+            if (h is Row && ((h.list != Items.INPUTS && has(node.outputs, h.stack))
+                || ((h.list == Items.INPUTS || h.list == Items.INSIDE) && has(node.inputs, h.stack)))) {
                 highlightIds.add(node.id)
             }
         }
@@ -91,6 +104,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             val cards = screen.graph.nodes.filter { it.id in screen.selectionModel.selectedNodeIds }.ifEmpty { screen.graph.nodes }
             powerPools = CoreSolverSummary.powerPools(cards)
             powerTiers = CoreSolverSummary.powerByTier(cards)
+            machineIcons = machineIcons(screen.graph)
         }
         lastSummary = summary
         // Fixed header: stress and fusion lines, on the few pages that have them
@@ -115,47 +129,37 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         k.area(scroll, x + 1, area.top, w - 2, area.height, 18) { rowY ->
             var r = rowY
             val (underused, stopped) = slowMachines.partition { it.reason?.kind == CoreSolver.Reason.Kind.SHORT && it.warnings.isEmpty() }
-            if (stopped.isNotEmpty()) r = renderSlowSection(area, r, "stopped", "gui.gregsheet.summary.stopped", Theme.PROBLEM, stopped)
-            if (powerPools.isNotEmpty()) r = renderPowerSection(area, r, summary)
-            r = renderStackSection(area, r, "inputs", "gui.gregsheet.raw_inputs", "gui.gregsheet.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT,
-                OFF, OFF, Side.INPUT)
-            r = renderStackSection(area, r, "outputs", "gui.gregsheet.net_outputs", "gui.gregsheet.summary.no_outputs", summary.netOutputs, 1.0,
-                Theme.OUTPUT, OFF, ON, Side.OUTPUT)
-            // Rows here can't open the batch calculator: nothing enters or leaves the page.
-            r = renderStackSection(area, r, "inside", "gui.gregsheet.summary.used_inside", "gui.gregsheet.summary.none_inside", summary.usedInside(), 1.0,
-                Theme.MUTED, OFF, OFF, Side.OUTPUT)
-            if (summary.hasVoidedOutputs()) {
-                r = renderStackSection(area, r, "voided", "gui.gregsheet.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, ON, ON, Side.OUTPUT)
-            }
-            if (underused.isNotEmpty()) r = renderSlowSection(area, r, "underused", "gui.gregsheet.summary.underused", Theme.MUTED, underused)
-            renderMachinesSection(k, area, r, summary)
+            r = renderSlowSection(area, r, "stopped", "gui.gregsheet.summary.stopped", Theme.PROBLEM, stopped)
+            for (pool in powerPools) r = renderPowerSection(area, r, pool, summary.highestVoltageTier)
+            r = renderStackSection(area, r, Items.INPUTS, summary.rawInputs)
+            r = renderStackSection(area, r, Items.OUTPUTS, summary.netOutputs)
+            r = renderStackSection(area, r, Items.INSIDE, summary.usedInside())
+            r = renderStackSection(area, r, Items.VOIDED, summary.voidedOutputs)
+            r = renderSlowSection(area, r, "underused", "gui.gregsheet.summary.underused", Theme.MUTED, underused)
+            r = renderMachinesSection(k, area, r, summary)
+            if (r == rowY) graphics.drawString(font, tr("none"), x + 10, r + 4, Theme.FAINT, false)
+            r
         }
         updateHighlight()
     }
 
-    fun renderSummaryRow(area: Area, key: String, y: Int, stack: Stack, rate: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side) {
-        val graphics = area.graphics
-        val x = area.x
-        val panelW = area.width
-        val mouseX = area.mouseX
-        val mouseY = area.mouseY
-        val inContent = mouseY >= area.top && mouseY <= area.top + area.height
-        val rowHover = inContent && mouseX >= x + 1 && mouseX <= x + panelW - 2 && mouseY >= y - 1 && mouseY <= y + 16
-        if (rowHover) Theme.hoverBox(graphics, x + 1, y - 1, panelW - 3, 18)
-        ClientRender.Ingredients.render(graphics, stack, x + 18, y)
-        val rateStr = (if (rate > 0) "+" else "") + withoutTimeUnit(ClientGuiFormat.formatRate(rate, stack))
-        val rateW = font.width(rateStr)
-        val padRight = if (hasActionButton == ON) 18 else 0
-        graphics.drawString(font, rateStr, x + panelW - 10 - rateW - padRight, y + 4, rateColor, false)
-        graphics.drawString(font, font.plainSubstrByWidth(stack.displayName, Math.max(20, panelW - rateW - 56 - padRight)), x + 38, y + 4, Theme.TEXT, false)
-        var onButton = false
-        if (hasActionButton == ON) {
-            val btnX = x + panelW - 22
-            onButton = inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 15
-            if (onButton) Theme.hoverBox(graphics, btnX - 1, y + 1, 15, 14)
-            graphics.drawString(font, if (voided == ON) "↩" else "✖", btnX + 2, y + 4, if (voided == ON) Theme.POWER else Theme.VOIDED, false)
-        }
-        if (rowHover) hover = Row(stack, key, rate, side, voided, toggle(onButton))
+    /** The item, its name and its rate; on hover an output also has a button that voids it, and a voided one a button that keeps it again. */
+    fun renderStackRow(area: Area, y: Int, list: Items, stack: Stack, rate: Double) {
+        val g = area.graphics
+        val lit = area.row(y, ROW_H)
+        val text = withoutTimeUnit(ClientGuiFormat.formatRate(rate, stack))
+        val rateX = area.right - font.width(text)
+        val button = lit && (list == Items.OUTPUTS || list == Items.VOIDED)
+        val buttonX = rateX - 19
+        val onButton = button && area.mouseX in buttonX..buttonX + 15
+        if (onButton) Theme.hoverBox(g, buttonX, y + 1, 15, 14)
+        if (button && list == Items.VOIDED) { g.drawString(font, "↩", buttonX + 4, y + 4, Theme.POWER, false) }
+        else if (button) { g.drawString(font, "✖", buttonX + 4, y + 4, Theme.VOIDED, false) }
+        ClientRender.Ingredients.render(g, stack, area.x + 6, y)
+        val x = area.x + NAME_X
+        g.drawString(font, ClientRenderCard.fit(stack.displayName, (if (button) buttonX else rateX) - 6 - x), x, y + 4, Theme.TEXT, false)
+        g.drawString(font, text, rateX, y + 4, list.color, false)
+        if (lit) hover = Row(stack, list, rate, toggle(onButton))
     }
 
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
@@ -182,7 +186,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             }
             tip.hint(tr("fusion_start_buffer_desc"))
         }
-        else if (h is Row && h.onButton == ON) { tip.line(tr(if (h.voided == ON) "tooltip.unmark_void" else "tooltip.mark_as_void")) }
+        else if (h is Row && h.onButton == ON) { tip.line(tr(if (h.list == Items.VOIDED) "tooltip.unmark_void" else "tooltip.mark_as_void")) }
         else if (h is ProblemRow) {
             val p = h.machine
             tip.line(p.node.machineDisplayName)
@@ -201,14 +205,14 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             if (h.pool.steam == null && h.pool.tier == null && summary != null && Math.abs(summary.peakEUt + h.pool.left) > 0.01) {
                 tip.value(tr("summary.power_full_speed"), powerAmount(h.pool, -summary.peakEUt))
             }
-            tip.hint(tr("summary.click_show"))
+            if (h.fold == null) tip.hint(tr("summary.click_show"))
         }
         else if (h is Machine) { tip.line(h.name).hint(tr("summary.click_select")) }
         else if (h is Row) {
             tip.line(h.stack.displayName)
-            tip.line(tr("summary.rate", (if (h.rate > 0) "+" else "") + ClientGuiFormat.formatExactRate(h.rate, h.stack)))
+            tip.line(tr("summary.rate", ClientGuiFormat.formatExactRate(h.rate, h.stack)))
             tip.hint(tr("summary.click_show"))
-            if (h.section == "inputs" || h.section == "outputs") tip.hint(tr("summary.right_click_rate"))
+            if (h.list == Items.INPUTS || h.list == Items.OUTPUTS) tip.hint(tr("summary.right_click_rate"))
             tip.hint(tr("tooltip.recipes_uses"))
         }
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, tip, mouseX, mouseY)
@@ -216,15 +220,16 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     fun mouseClicked(mouse: Mouse): Boolean {
         val h = hover
-        if (h is Fold && mouse.button == 0) {
-            if (!foldedSections.remove(h.section)) foldedSections.add(h.section)
+        val fold = (h as? Fold)?.section ?: (h as? Power)?.fold
+        if (fold != null && mouse.button == 0) {
+            ClientGuiPages.Browser.flip(foldedSections, fold)
             clickSound(1.1f)
             return true
         }
         if (h is Row && h.onButton == ON && mouse.button == 0) {
-            if (setVoided(screen.graph, h.stack, h.voided.other())) {
+            if (setVoided(screen.graph, h.stack, toggle(h.list == Items.OUTPUTS))) {
                 screen.markSummaryDirty()
-                clickSound(if (h.voided == ON) 1.4f else 0.9f)
+                clickSound(if (h.list == Items.VOIDED) 1.4f else 0.9f)
             }
             return true
         }
@@ -234,8 +239,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             clickSound(1.0f)
             return true
         }
-        if (h is Row && mouse.button == 1 && (h.section == "inputs" || h.section == "outputs")) {
-            screen.dialogManager.openPageRateDialog(h.stack, Math.abs(h.rate))
+        if (h is Row && mouse.button == 1 && (h.list == Items.INPUTS || h.list == Items.OUTPUTS)) {
+            screen.dialogManager.openPageRateDialog(h.stack, h.rate)
             return true
         }
         if (h is Power && h.pool.steam == null && mouse.button == 1) {
@@ -263,8 +268,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return if (key.code == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
     }
 
-    /** "▼ INPUTS 2 ... /s": fold arrow, coloured name, count (if any), and the unit on the right. Returns where the rows start. */
-    fun renderSectionHeader(area: Area, curY: Int, key: String, color: Int, labelKey: String, count: Int?, right: String): Int {
+    /** "▼ INPUTS 2 ... /s": fold arrow (none when there is nothing to fold), name, count (if any), and the unit on the right. Returns where the rows start. */
+    fun renderSectionHeader(area: Area, curY: Int, key: String, color: Int, labelKey: String, count: Int?, right: String, folds: Toggle = ON): Int {
         val g = area.graphics
         val x = area.x + 6
         val y = curY + 4
@@ -273,126 +278,105 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             hover = Fold(key)
             Theme.hoverBox(g, area.x + 1, y - 2, area.width - 3, 13)
         }
-        ClientGuiPages.Browser.drawChevron(g, x, y + 1, toggle(foldedSections.contains(key)), if (lit) Theme.TEXT else Theme.FAINT)
+        if (folds == ON) ClientGuiPages.Browser.drawChevron(g, x, y + 1, toggle(foldedSections.contains(key)), if (lit) Theme.TEXT else Theme.FAINT)
         val name = text(labelKey).uppercase()
         g.drawString(font, name, x + 10, y, if (lit) Theme.TEXT else color, false)
         if (count != null) g.drawString(font, count.toString(), x + 14 + font.width(name), y, Theme.FAINT, false)
-        g.drawString(font, right, area.x + area.width - 10 - font.width(right), y, Theme.FAINT, false)
+        g.drawString(font, right, area.right - font.width(right), y, Theme.FAINT, false)
         return y + 14
     }
 
-    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<Stack, Double>, sign: Double,
-        rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side): Int {
-        var curY = renderSectionHeader(area, startY, key, rateColor, labelKey, stacks.size, ClientGuiFormat.activeTimeUnit.suffix)
-        if (foldedSections.contains(key)) return curY
-        if (stacks.isEmpty() && emptyKey != null) {
-            area.graphics.drawString(font, text(emptyKey), area.x + 18, curY + 2, Theme.FAINT, false)
-            curY += 14
-        }
+    /** One of the lists of items; left out when it is empty. */
+    fun renderStackSection(area: Area, startY: Int, list: Items, stacks: Map<Stack, Double>): Int {
+        if (stacks.isEmpty()) return startY
+        var curY = renderSectionHeader(area, startY, list.key, Theme.MUTED, list.label, stacks.size, ClientGuiFormat.activeTimeUnit.suffix)
+        if (foldedSections.contains(list.key)) return curY
         for ((stack, rate) in stacks) {
-            if (area.shows(curY)) { renderSummaryRow(area, key, curY, stack, sign * rate, rateColor, voided, hasActionButton, side) }
-            curY += 18
+            if (area.shows(curY)) { renderStackRow(area, curY, list, stack, rate) }
+            curY += ROW_H
         }
         return curY + 2
     }
 
-    /** Not Running (stopped machines, on top) or Underused (slower than they could be, above Machines). */
+    /** Not Running (stopped machines, on top) or Underused (slower than they could be, above Machines): the machine, then the item it lacks and its speed. */
     fun renderSlowSection(area: Area, startY: Int, key: String, labelKey: String, color: Int, machines: List<Problem>): Int {
+        if (machines.isEmpty()) return startY
         var curY = renderSectionHeader(area, startY, key, color, labelKey, machines.size, "")
         if (foldedSections.contains(key)) return curY
         for (p in machines) {
             if (area.shows(curY)) {
-                if (area.hovers(curY, 14)) {
-                    hover = ProblemRow(p)
-                    Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 18)
-                }
-                val right = when {
+                if (area.row(curY, ROW_H)) hover = ProblemRow(p)
+                val g = area.graphics
+                val speed = when {
                     p.reason == null -> ""
                     p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP -> tr("reason.loop")
                     else -> p.reason.percent().toString() + "%"
                 }
-                val rightW = font.width(right)
-                var textX = area.x + 18
+                var right = area.right - font.width(speed)
+                if (p.reason != null) g.drawString(font, speed, right, curY + 4, ClientRenderCard.reasonColor(p.reason), false)
                 if (p.reason != null && p.reason.port >= 0) {
-                    ClientRender.Ingredients.render(area.graphics, p.node.inputs[p.reason.port], textX, curY)
-                    textX += 20
+                    right -= 20
+                    ClientRender.Ingredients.render(g, p.node.inputs[p.reason.port], right, curY)
                 }
-                area.graphics.drawString(font, font.plainSubstrByWidth(p.node.machineDisplayName, area.x + area.width - 14 - rightW - textX), textX, curY + 4,
-                    Theme.TEXT, false)
-                area.graphics.drawString(font, right, area.x + area.width - 10 - rightW, curY + 4, if (p.reason == null) Theme.PROBLEM
-                    else ClientRenderCard.reasonColor(p.reason), false)
+                g.renderItem(ClientRenderCard.iconOf(p.node), area.x + 6, curY)
+                g.drawString(font, ClientRenderCard.fit(p.node.machineDisplayName, right - 6 - area.x - NAME_X), area.x + NAME_X, curY + 4, Theme.TEXT, false)
             }
-            curY += 18
+            curY += ROW_H
         }
         return curY + 2
     }
 
     /**
-     * Two rows: Power, "+6 EU/t · 0.19A" and the page's highest tier, and Steam, "+96 mB/t". Each is what is left over, or below 0 what is used from outside:
-     * red when the page's own makers fall short. Under Power comes a line per voltage when there is more than one. When the page both makes and uses it, Made,
-     * Used and their ratio follow, "4.4 : 1 · 77% kept".
+     * Power or Steam. The heading says what is left over, or below 0 what is used from outside, so it is there when folded too: "-168 EU/t · 5.25A" and the
+     * page's highest tier, green when there is some left and red when the page's own makers fall short. Under it a line per voltage when there is more than
+     * one (then the heading has no amps, which would be of no real voltage), and Made, Used and Ratio, "4.4 : 1 · 77% kept", when the page does both.
      */
-    fun renderPowerSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
-        var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gregsheet.summary.power", null, "")
-        if (foldedSections.contains("power")) return curY
-        val tier = summary.highestVoltageTier
-        for (pool in powerPools) {
+    fun renderPowerSection(area: Area, startY: Int, pool: CoreSolverSummary.PowerPool, tier: Voltage): Int {
+        val key = if (pool.steam == null) "power" else "steam"
+        val tiers = if (pool.steam == null) powerTiers else listOf()
+        val both = pool.made > EPS && pool.used > EPS
+        val folds = toggle(both || tiers.isNotEmpty())
+        var curY = renderSectionHeader(area, startY, key, Theme.MUTED, "gui.gregsheet.summary.$key", null, "", folds)
+        if ((hover as? Fold)?.section == key) hover = Power(pool, key.takeIf { folds == ON })
+        val g = area.graphics
+        var right = area.right
+        if (pool.steam == null && (tiers.isEmpty() || inAmps())) {
+            right -= ClientGui.TierLabel.WIDTH
+            ClientGui.TierLabel.draw(g, tier, right, startY + 3)
+            right -= 4
+        }
+        /** In a small window the amps go, not the name. */
+        val room = right - area.x - 20 - font.width(tr("summary.$key").uppercase())
+        val left = powerWithAmps(pool, tier).takeIf { tiers.isEmpty() && font.width(it) <= room } ?: powerText(pool, pool.left, tier)
+        val color = when { pool.left >= -EPS -> Theme.POWER; pool.made > 0 -> Theme.PROBLEM; else -> Theme.TEXT }
+        g.drawString(font, left, right - font.width(left), startY + 4, color, false)
+        if (folds == OFF || foldedSections.contains(key)) return curY
+        for (t in tiers) {
             if (area.shows(curY)) {
-                if (area.hovers(curY, 12)) {
-                    hover = Power(pool)
-                    Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
-                }
-                var right = area.x + area.width - 10
-                if (pool.steam == null) {
-                    right -= ClientGui.TierLabel.WIDTH
-                    ClientGui.TierLabel.draw(area.graphics, tier, right, curY + 1)
-                    right -= 4
-                }
-                val end = area.graphics.drawString(font, tr(if (pool.steam == null) "summary.power" else "summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
-                /** In a small window the amps go, not the label. */
-                val value = powerWithAmps(pool, tier).let { if (end + 4 + font.width(it) <= right) it else powerText(pool, pool.left, tier) }
-                area.graphics.drawString(font, value, right - font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER
-                    else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
+                renderPowerLine(area, curY, t, "", powerWithAmps(t, t.tier!!), if (t.left > EPS) Theme.POWER else Theme.TEXT)
+                ClientGui.TierLabel.draw(g, t.tier, area.x + 16, curY + 1)
             }
-            curY += 14
-            if (pool.steam == null) { curY = renderPowerTiers(area, curY) }
-            if (pool.made <= EPS || pool.used <= EPS) continue
+            curY += LINE_H
+        }
+        if (both) {
             val ratio = pool.made / pool.used
             val share = fmt("%.0f%%", (if (ratio >= 1) pool.left / pool.made else ratio) * 100)
-            for ((label, full, color) in listOf(Triple("global_balance.power_made", powerText(pool, pool.made, tier), Theme.POWER),
-                Triple("global_balance.power_used", powerText(pool, -pool.used, tier), Theme.OUTPUT), Triple("summary.power_ratio",
-                    tr(if (ratio >= 1) "summary.power_kept" else "summary.power_covered", Numbers.formatCompactNumber(ratio), share),
-                    if (ratio >= 1) Theme.TEXT else Theme.PROBLEM))) {
-                if (area.shows(curY)) {
-                    if (area.hovers(curY, 12)) { hover = Power(pool) }
-                    val end = area.graphics.drawString(font, tr(label), area.x + 28, curY + 2, Theme.MUTED, false)
-                    val right = area.x + area.width - 10
-                    val value = if (end + 4 + font.width(full) <= right) full else full.substringAfter(" · ")
-                    area.graphics.drawString(font, value, right - font.width(value), curY + 2, color, false)
-                }
-                curY += 14
+            for ((label, value) in listOf("global_balance.power_made" to powerText(pool, pool.made, tier).drop(1),
+                "global_balance.power_used" to powerText(pool, -pool.used, tier).drop(1),
+                "summary.power_ratio" to tr(if (ratio >= 1) "summary.power_kept" else "summary.power_covered", Numbers.formatCompactNumber(ratio), share))) {
+                if (area.shows(curY)) { renderPowerLine(area, curY, pool, tr(label), value, Theme.TEXT) }
+                curY += LINE_H
             }
         }
         return curY + 2
     }
 
-    /** A line per voltage the page uses, its label first: "-480 EU/t · 3.75A" at MV, or above 0 when more is made at that tier than used. */
-    fun renderPowerTiers(area: Area, startY: Int): Int {
-        var curY = startY
-        for (pool in powerTiers) {
-            if (area.shows(curY)) {
-                if (area.hovers(curY, 12)) {
-                    hover = Power(pool)
-                    Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
-                }
-                ClientGui.TierLabel.draw(area.graphics, pool.tier!!, area.x + 28, curY + 1)
-                val value = powerWithAmps(pool, pool.tier)
-                area.graphics.drawString(font, value, area.x + area.width - 10 - font.width(value), curY + 2,
-                    if (pool.left >= -EPS) Theme.POWER else Theme.OUTPUT, false)
-            }
-            curY += 14
-        }
-        return curY
+    /** A line under the Power or Steam heading; in a small window only the part after the dot. */
+    fun renderPowerLine(area: Area, y: Int, pool: CoreSolverSummary.PowerPool, label: String, full: String, color: Int) {
+        if (area.row(y, LINE_H)) hover = Power(pool)
+        val end = area.graphics.drawString(font, label, area.x + 16, y + 2, Theme.MUTED, false)
+        val value = if (end + 4 + font.width(full) <= area.right) full else full.substringAfter(" · ")
+        area.graphics.drawString(font, value, area.right - font.width(value), y + 2, color, false)
     }
 
     /** "+6 EU/t · 0.19A", or only the amps when the setting says so. */
@@ -407,26 +391,24 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun renderMachinesSection(k: ClientDialog.Kit, area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         val page = CoreStorage.pageManager.activePage
         val task = CoreTasks.ofPage(page.id)
-        var curY = renderSectionHeader(area, startY, "machines", Theme.TEXT, "gui.gregsheet.summary.machines", summary.totalMachineCount, "")
+        if (summary.machineBreakdown.isEmpty() && task == null) return startY
+        var curY = renderSectionHeader(area, startY, "machines", Theme.MUTED, "gui.gregsheet.summary.machines", summary.totalMachineCount, "")
         renderTaskButton(k, area, startY + 2, page, task)
         if (foldedSections.contains("machines")) return curY
         for ((name, n) in summary.machineBreakdown) {
             if (area.shows(curY)) {
-                if (area.hovers(curY, 12)) {
-                    hover = Machine(name)
-                    Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
-                }
+                if (area.row(curY, ROW_H)) hover = Machine(name)
                 val thing = task?.things?.firstOrNull { it.machine == name }
                 val built = thing?.ticked == ON
                 val count = if (thing != null && thing.built > 0 && !built) "${thing.built}/${CoreTasks.count(thing)}" else "×$n"
-                val countW = font.width(count)
-                val textX = area.x + (if (thing == null) 18 else 22)
-                area.graphics.drawString(font, font.plainSubstrByWidth(name, area.x + area.width - countW - 14 - textX), textX, curY + 2,
-                    if (built) Theme.MUTED else Theme.TEXT, false)
-                if (thing != null) renderTick(k, area, curY, task, thing)
-                area.graphics.drawString(font, count, area.x + area.width - 10 - countW, curY + 2, Theme.MUTED, false)
+                val countX = k.textRight(count, area.right, curY + 4, if (built) Theme.MUTED else Theme.TEXT)
+                val iconX = area.x + (if (thing == null) 6 else 24)
+                val nameX = iconX + NAME_X - 6
+                if (thing != null) renderTick(k, area, curY + 2, task, thing)
+                k.g.renderItem(machineIcons[name] ?: ItemStack.EMPTY, iconX, curY)
+                k.text(k.fit(name, countX - 6 - nameX), nameX, curY + 4, if (built) Theme.MUTED else Theme.TEXT)
             }
-            curY += 14
+            curY += ROW_H
         }
         return curY + 2
     }
@@ -443,6 +425,15 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     }
 
     companion object {
+        /** How high a row with an icon is, how high a line about power, and where the names start, right of the icons. */
+        const val ROW_H = 18
+        const val LINE_H = 14
+        const val NAME_X = 28
+
+        fun machineIcons(graph: CoreModelGraph): Map<String, ItemStack> = graph.nodes.filter { !it.isJunction }.flatMap { n ->
+            n.subGraph?.let { machineIcons(it).toList() } ?: listOf(n.machineDisplayName to ClientRenderCard.iconOf(n))
+        }.toMap()
+
         /** Machines that can't run first, then dead loops, stopped machines and short ones. One with only part of a machine spare is fine. */
         fun findSlowMachines(graph: CoreModelGraph) = graph.nodes.filter { !it.isJunction }.mapNotNull { node ->
             val warnings = node.getOperationalWarnings(graph)
@@ -584,7 +575,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
                 for ((key, group) in listOf("modules.in_use" to inUse, "modules.not_used" to notUsed)) {
                     if (group.isEmpty()) continue
                     rowY = screen.summaryOverlay.renderSectionHeader(area, rowY, key, Theme.MUTED, "gui.gregsheet.$key", group.size, "")
-                    k.hit(x + 8, rowY - 16, w - 16, 14) { ClientGuiPages.Browser.flip(folded, key) }
+                    k.hit(x + 1, rowY - 16, w - 3, 14) { ClientGuiPages.Browser.flip(folded, key) }
                     if (key in folded && query.isEmpty()) continue
                     for (page in group) {
                         if (rowY > top - ROW_H && rowY < bottom) { renderRow(k, page, x + 1, rowY, w - 2) }
