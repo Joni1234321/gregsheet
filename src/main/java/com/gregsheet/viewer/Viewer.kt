@@ -211,6 +211,8 @@ object Viewer {
         val favoriteRecipeIds: Set<ResourceLocation>
         fun isFavorite(viewerRecipe: Any?): Boolean
         fun toggleFavorite(viewerRecipe: Any?)
+        /** The recipes the player gave EMI's heart ("Set as default recipe"). */
+        val heartedRecipeIds: Set<ResourceLocation> get() = emptySet()
 
         /** Clicking an ingredient in the search preview: put its name in the search box. */
         fun handleHoveredIngredientClick(hoveredIngredient: Any?, searchBox: EditBox?): Boolean {

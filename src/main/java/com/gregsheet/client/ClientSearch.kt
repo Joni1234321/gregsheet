@@ -322,6 +322,7 @@ object ClientSearch {
         fun notifyFavoritesChanged() { for (r in FAVORITES_LISTENERS) { r.run() } }
 
         val favoriteRecipeIds: Set<ResourceLocation> get() = attempt { Viewer.activeAdapter.favoriteRecipeIds } ?: emptySet()
+        val heartedRecipeIds: Set<ResourceLocation> get() = attempt { Viewer.activeAdapter.heartedRecipeIds } ?: emptySet()
         fun isRecipeFavorite(recipe: Any?) = recipe != null && attempt { Viewer.activeAdapter.isFavorite(recipe) } ?: false
         fun toggleFavoriteRecipe(recipe: Any?) { if (recipe != null) { attempt { Viewer.activeAdapter.toggleFavorite(recipe) } } }
 
@@ -432,7 +433,9 @@ object ClientSearch {
             }, 50, TimeUnit.MILLISECONDS)
         }
 
-        data class ScoredRecipe(val recipe: Searchable, val score: Int, val contextualScore: Int, val isDefault: Toggle, val isFavorite: Toggle)
+        /** isHearted: goes first, because the player gave it EMI's heart and it makes what is looked for. */
+        data class ScoredRecipe(val recipe: Searchable, val score: Int, val contextualScore: Int, val isDefault: Toggle, val isFavorite: Toggle,
+            val isHearted: Toggle)
         /** One machine tab above the results: a recipe type and how many matches it has. */
         data class Tab(val categoryId: String?, val name: String, val count: Int)
         /** The rows to list (only the chosen tab's): recipes and folded families, best first; and the tabs for every match. */
@@ -488,6 +491,10 @@ object ClientSearch {
             val targetName = target?.displayName?.lowercase()
             val excludeCategories = ClientSearchFilter.Config.excludedCategories.isNotEmpty()
             val favoriteIds = Cache.favoriteRecipeIds
+            val heartedIds = Cache.heartedRecipeIds
+            /** The words that name something made, or a machine; none when only a machine, a mod or an input is asked for. */
+            val words = parsedQuery.orGroups.flatMap { it.terms }
+                .filter { it.type == MatchType.GENERAL && it.negated == OFF && it.scope != Scope.INPUT }
             val hasQuery = toggle(!query.isNullOrBlank())
             val contextualDefaultId = if (target != null && ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target) else null
             currentContextualDefaultRecipeId = contextualDefaultId
@@ -509,7 +516,11 @@ object ClientSearch {
                 if (hasQuery == ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
                 if (later(sr) != null) { totalScore += LATER }
-                ScoredRecipe(sr, totalScore, contextualScore, OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds))
+                /** A heart says "this is how I make it", so one that only uses what is typed stays in its place. */
+                val hearted = toggle(sr.recipeId in heartedIds && (target != null || words.isEmpty() || findMatchedOutput(sr, parsedQuery, null, null) != null
+                    || words.any { it.text in sr.categoryLower }))
+                if (hearted == ON) { totalScore += HEARTED }
+                ScoredRecipe(sr, totalScore, contextualScore, OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds), hearted)
             }.filter { target == null || it.contextualScore > 0 }.toList()
             val counts = HashMap<String?, Int>()
             val names = HashMap<String?, String?>()
@@ -528,20 +539,21 @@ object ClientSearch {
             val folded = if (fold == OFF || family != null || showFavoritesOnly == ON) listOf()
                 else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }.map { (f, matches) ->
                         val needs = matches.map { later(it.recipe) }
-                        FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score },
+                        FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size,
+                            matches.maxOf { if (it.isHearted == ON) it.score - HEARTED else it.score },
                             if (null in needs) null else needs.minBy { it!!.tier })
                     }.filter { it.materials >= CoreModelRecipe.Families.MIN_MATERIALS }
             val foldedFamilies = folded.mapTo(HashSet()) { it.family }
-            val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map {
+            /** A hearted recipe also gets a row of its own, above the family it is in. */
+            val plain = listed.filter { it.isHearted == ON || members[it.recipe]?.family !in foldedFamilies }
+            val resolved = plain.sortedByDescending { it.score }.take(200).map {
                 it.copy(isDefault = toggle(ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null),
                     contextualDefaultId, hasQuery, parsedQuery)))
             }
             if (products == ON && product == null && family == null && target == null && showFavoritesOnly == OFF) {
                 /** Products the search words name; with no words (only the machine, as Switch Recipe opens), all of them. */
-                val words = parsedQuery.orGroups.flatMap { it.terms }.filter { it.type == MatchType.GENERAL && it.negated == OFF && it.scope != Scope.INPUT }
                 val made = LinkedHashMap<ResourceLocation, ProductRow>()
-                for (scored in listed) {
-                    if (members[scored.recipe]?.family in foldedFamilies) { continue }
+                for (scored in plain) {
                     val score = if (scored.score < LATER / 2) scored.score - LATER else scored.score
                     scored.recipe.outputIds?.forEachIndexed { i, id ->
                         val name = scored.recipe.outputNames?.getOrNull(i) ?: id.path
@@ -593,6 +605,8 @@ object ClientSearch {
         companion object {
             /** Added to the score of a recipe that can't be built yet, so it comes after every one that can. */
             const val LATER = -10_000_000
+            /** Added to the score of a hearted recipe: more than any words or wire give, and less than LATER takes. */
+            const val HEARTED = 1_000_000
 
             val SEARCH_SCHEDULER: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
                 Thread(r, "Gregsheet-SearchScheduler").apply { isDaemon = true }

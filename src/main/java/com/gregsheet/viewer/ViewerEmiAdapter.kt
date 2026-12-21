@@ -72,6 +72,9 @@ class ViewerEmiAdapter : Viewer.Adapter {
         return ids
     }
 
+    /** Only the player's own hearts, not the defaults a pack brings. */
+    override val heartedRecipeIds: Set<ResourceLocation> get() = BoM.addedRecipes.values.mapNotNullTo(HashSet()) { it?.id }
+
     override fun isFavorite(viewerRecipe: Any?) = (viewerRecipe as? EmiRecipe)?.id.let { it != null && favoriteRecipeIds.contains(it) }
 
     override fun toggleFavorite(viewerRecipe: Any?) {

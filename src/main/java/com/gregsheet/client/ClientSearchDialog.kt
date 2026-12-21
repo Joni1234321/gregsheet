@@ -183,8 +183,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         rowInfo.clear()
         productInfo.clear()
         rows.clear()
-        /** The ways to make the open product, fastest first. */
-        val found = if (openProduct != null && openFamily == null) results.recipes.sortedByDescending { productInfo(it).rate } else results.rows
+        /** The ways to make the open product: hearted ones first, then the fastest. */
+        val found = if (openProduct == null || openFamily != null) results.rows
+            else ClientSearch.Cache.heartedRecipeIds.let { hearted ->
+                results.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenByDescending { productInfo(it).rate })
+            }
         val all = results.machines + findModules() + listOfNotNull(openFamily?.let { ClientSearch.Query.AnyMaterial(it) }) + found
         /** What can't be built yet goes to the bottom, in the same order. */
         val (later, now) = all.partition { queryEngine.later(it) != null }

@@ -26,6 +26,10 @@ position: 1
 - **Any** lists everything alike again. Each world keeps its own tier.
 - It looks at power and ingredients, not at the multiblocks you have built or the quests you have done.
 
+## Hearted Recipes First
+
+- A recipe you gave the heart in EMI ("Set as default recipe") is listed first when you search for what it makes, drop a wire that fits it, or use Switch Recipe.
+
 ## Machine Tabs
 
 - The tabs under the search box show one recipe type each, with how many recipes matched.
@@ -39,7 +43,7 @@ position: 1
 
 ## Switch Recipe: Product First
 
-- Switch Recipe on a card lists what its machine can make. Click a product, like Benzene, to see every recipe of that machine that gives it, fastest first.
+- Switch Recipe on a card lists what its machine can make. Click a product, like Benzene, to see every recipe of that machine that gives it: hearted ones first, then the fastest.
 - Each row says how much one machine makes at the card's tier and what a unit costs in power ("87.5 mB/s · 0.73 EU/mB"). **Back** or **Esc** returns to the products.
 
 ## Search Prefixes

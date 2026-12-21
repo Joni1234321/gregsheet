@@ -1293,6 +1293,18 @@ class ClientCheck(val name: String, val out: Path) {
                 say("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)")
             }
             shot("search")
+            /** A recipe with EMI's heart comes first when what it makes is typed. */
+            onGame {
+                val hearted = ClientSearch.Cache.heartedRecipeIds
+                val one = ClientSearch.Cache.globalRecipes.firstOrNull {
+                    it.recipeId in hearted && it.isSupported == ON && !ClientSearchFilter.Decoration.hides(it) && searchDialog.queryEngine.later(it) == null
+                }
+                if (one == null) { say("No hearted recipe to look for") }
+                else {
+                    searchDialog.updateSearchResultsSynchronously(one.displayName)
+                    expect("\"${one.displayName}\" starts with a hearted recipe", searchDialog.rows.firstNotNullOf { it as? Searchable }.recipeId in hearted)
+                }
+            }
             /** Greenhouse recipes: the water shows its amount like the logs do. */
             shot("search-fluids") {
                 searchDialog.searchBox.value = "oak log"
