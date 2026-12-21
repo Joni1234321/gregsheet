@@ -177,8 +177,9 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             val MULTIBLOCK_TRAIT = register("multiblock_trait", "Multiblock Traits", "gui.gtcalcboard.addon_cat.trait", 65)
             val THERMAL_AUGMENT = register("thermal_augment", "Thermal Augments & Kits", "gui.gtcalcboard.addon_cat.thermal", 60)
             val MAGNET = register("magnet", "Magnets & Magnetic Cores", "gui.gtcalcboard.addon_cat.magnet", 50)
-            /** Not add-ons: the tabs that list the machines for the recipe and show the multiblock's pattern. */
-            val MACHINE = register("machine", "Machine", "gui.gtcalcboard.addon_cat.machine", 7)
+            /** Not an add-on: the tab that lists the machines for the recipe. Made on first use, because a live push leaves a new static field null. */
+            val MACHINE get() = REGISTRY.computeIfAbsent("machine") { Category(it, "Machine", "gui.gtcalcboard.addon_cat.machine", 7) }
+            /** Not an add-on: the tab that shows the multiblock's pattern. */
             val STRUCTURE = register("structure", "Structure", "gui.gtcalcboard.addon_cat.structure", 6)
             val MANUAL_OVERRIDE = register("manual_override", "Recipe Override", "gui.gtcalcboard.addon_cat.manual_override", 5)
             val CUSTOM = register("custom", "Custom Modifiers", "gui.gtcalcboard.addon_cat.custom", 0)

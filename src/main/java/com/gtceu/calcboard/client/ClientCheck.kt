@@ -478,7 +478,7 @@ object ClientCheck {
             // The box of the nth part of a slot, in drawing order
             val box = { slot: ClientDialogAddons.Slot, nth: Int, hits: List<ClientDialog.Kit.Hit> ->
                 val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
-                val x = hits.filter { it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18 }.map { it.x }.distinct().sorted()[slot.column.ordinal]
+                val x = hits.filter { (it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18) && it.y >= parts.scroll.y }.map { it.x }.distinct().sorted()[slot.column.ordinal]
                 hits.first { it.h == ClientDialogAddons.Parts.BOX_H && it.x == x && it.y == parts.scroll.y - parts.scroll.offset() + 14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4) }
             }
             // Scrolls the columns so that box is whole
@@ -501,7 +501,7 @@ object ClientCheck {
             }
             shot("before")
             report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
-            for (i in 0 until 2) click(0) { hits -> hits.first { it.h == 18 && it.x > hits.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } } }
+            for (i in 0 until 2) click(0) { hits -> hits.filter { it.y >= parts.scroll.y }.let { inside -> inside.first { it.h == 18 && it.x > inside.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } } } }
             report.append("Two energy hatches added: ${stats(node)}\n  boxes: ${list()}\n")
             click(0) { hits -> box(ClientDialogAddons.Slot.ENERGY, 0, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
             shot("tiers")
@@ -578,11 +578,12 @@ object ClientCheck {
             onGame { for (e in tab.entries) report.append("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Machines.steamLabel(c.id)!! }}: ${e.tooltip.drop(2).dropLast(1).joinToString("; ") { it.string }}\n") }
             click(0) { hits -> hits.filter { it.h == ClientDialogMachine.Machines.ROW_HEIGHT }[tab.entries.indexOfFirst { it.id.path == "large_maceration_tower" }] }
             report.append("Clicked its row: ${macerator.machineIcon}, multiblock ${macerator.isMultiblock}, tab ${dialog.selectedCategory?.name()}\n")
+            onGame { dialog.setSelectedCategory(null) }
             Thread.sleep(300)
             onGame {
                 val n = dialog.node!!
                 val hatches = parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty()
-                val row = dialog.kit.hits.filter { it.h == 18 }.let { rows -> rows.filter { it.x == rows.map { r -> r.x }.distinct().sorted().let { xs -> xs[xs.size / 2] } }.maxBy { it.y } }
+                val row = dialog.kit.hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows -> rows.filter { it.x == rows.map { r -> r.x }.distinct().sorted().let { xs -> xs[xs.size / 2] } }.maxBy { it.y } }
                 row.action.run()
                 dialog.changed()
                 report.append("${n.machineIcon}: parallel hatches ${hatches.joinToString(" ") { "${ClientDialogAddons.tierOf(it)}=${it.parallelMultiplier}x" }}; the + row put in ${n.addons.lastOrNull()?.id}, parallel ${n.totalParallel}\n")
