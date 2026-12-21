@@ -963,8 +963,13 @@ object ClientCheck {
             else -> tag.toString()
         }
         val reflection = CompatGregtechReflection
+        /** Per recipe type, how many recipes each voltage has. */
+        val voltages = Minecraft.getInstance().level!!.recipeManager.recipes.groupBy { it.type }.mapValues { (_, all) ->
+            all.mapNotNull { Reflect.call(Reflect.call(it, "getInputEUt"), "voltage") as? Long }.filter { it > 0 }.groupingBy(Voltage::getTierForVoltage).eachCount().toSortedMap()
+        }
         for (def in reflection.machines!!) {
             val id = def.id
+            line("voltages", id) { def.recipeTypes.orEmpty().map { voltages[it] } }
             line("machine", id) { CompatGregtechMachines.Analyzer.analyze(id, def) }
             line("traits", id) {
                 listOf(reflection.getMachineTier(def), reflection.isGenerator(def), reflection.isSteamMachine(def), reflection.hasTurbineSignature(def),
