@@ -1367,9 +1367,9 @@ object ClientCheck {
             onGame { board.dialogManager.searchDialog!!.filterDialog.visible = Toggle.OFF }
             /** With My tier on MV: what can be built first, the rest under Later with its reason. */
             val mine = CoreStorage.myTier
-            for (words in listOf("benzene", "aluminium dust")) {
+            for ((words, tier) in listOf("benzene" to Voltage.MV, "purified ore" to Voltage.ULV)) {
                 onGame {
-                    CoreStorage.myTier = Voltage.MV
+                    CoreStorage.myTier = tier
                     board.dialogManager.searchDialog!!.show(words)
                 }
                 val start = System.currentTimeMillis()
@@ -1379,19 +1379,27 @@ object ClientCheck {
                     val dialog = board.dialogManager.searchDialog!!
                     dialog.updateSearchResultsSynchronously(words)
                     val split = dialog.rows.indexOf(ClientSearch.Query.Later)
-                    report.append("My tier MV, \"$words\": $split rows, then Later with ${dialog.rows.size - split - 1}\n")
+                    report.append("My tier $tier, \"$words\": $split rows, then Later with ${dialog.rows.size - split - 1} (expected some under Later)\n")
                     for (row in dialog.rows.drop(split + 1).take(8)) {
                         val need = dialog.queryEngine.later(row)
-                        val name = (row as? CoreModelRecipe.Searchable)?.let { "${it.recipeId} [${dialog.rowInfo(it).tier}]" } ?: row.javaClass.simpleName
+                        val name = (row as? CoreModelRecipe.Searchable)?.let { "${it.recipeId} [${dialog.rowInfo(it).tier}]" }
+                            ?: (row as? ClientSearch.Query.FamilyRow)?.family?.title ?: row.javaClass.simpleName
                         report.append("  $name: ${need?.tier} ${need?.input ?: "power"}\n")
                     }
                     val wrong = dialog.rows.take(maxOf(split, 0)).filterIsInstance<CoreModelRecipe.Searchable>()
-                        .filter { (dialog.rowInfo(it).tier ?: Voltage.LV) > Voltage.MV }
-                    report.append("  Above the line but over MV: ${wrong.size} (expected 0) ${wrong.take(3).joinToString { it.recipeId.toString() }}\n")
+                        .filter { maxOf(Voltage.LV, tier) < (dialog.rowInfo(it).tier ?: Voltage.LV) }
+                    report.append("  Above the line but over $tier: ${wrong.size} (expected 0) ${wrong.take(3).joinToString { it.recipeId.toString() }}\n")
                     dialog.scroll.show(minOf(split + 4, dialog.rows.size - 1))
                 }
                 Thread.sleep(300)
                 pictures.add(picture(out, "search-tier-${words.substringBefore(' ')}"))
+            }
+            onGame { board.dialogManager.searchDialog!!.let { it.mouseClicked(Mouse(it.layout().x + it.layout().w - 40.0, it.layout().y + 8.0, 0)) } }
+            Thread.sleep(300)
+            pictures.add(picture(out, "search-tier-list"))
+            onGame {
+                val menu = board.dialogManager.searchDialog!!.menu
+                report.append("Tiers to pick: ${menu.items.size}, list open: ${menu.open} (expected 16, ON)\n")
             }
             val needs = ViewerEmi.Progression.known?.recipes.orEmpty().values
             report.append("Recipes with a known tier: ${needs.size}: ${needs.groupingBy { it.tier }.eachCount().toSortedMap()}\n")

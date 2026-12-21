@@ -490,7 +490,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             if (family != null || product != null) {
                 val backW = font.width(tr("search.family_back")) + 12
                 k.tab(tr("search.family_back"), l.listX, l.tabY, backW, TAB_H, Toggle.OFF) { closeFamily() }
-                k.text(k.fit(if (family != null) tr("search.family_info", family.materialCount) else tr("search.product_info", rows.size, product!!.name), l.listW - backW - 6), l.listX + backW + 6, l.tabY + 3, Theme.MUTED)
+                val info = if (family != null) tr("search.family_info", family.materialCount)
+                    else tr("search.product_info", rows.count { it !== ClientSearch.Query.Later }, product!!.name)
+                k.text(k.fit(info, l.listW - backW - 6), l.listX + backW + 6, l.tabY + 3, Theme.MUTED)
             }
             else if (l.hasTabs == Toggle.ON) { renderTabs(k, l) }
             if (l.hasOutside == Toggle.ON) renderOutsideRow(k, l)
@@ -556,11 +558,12 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val missing = need?.input?.let { ClientNoteText.Symbols.itemOf(it) ?: ClientNoteText.Symbols.fluidOf(it) }?.displayName
         val reason = when {
             need == null -> ""
-            missing != null -> tr("search.needs_input", missing, need.tier.name)
+            /** A long name is cut, never the tier. */
+            missing != null -> tr("search.needs_input", k.fit(missing, w - font.width(tr("search.needs_input", "", need.tier.name))), need.tier.name)
             else -> tr("search.needs_power", need.tier.name)
         }
         val end = k.text(k.fit(reason, w), x, y, Theme.TEXT)
-        k.text(k.fit(if (reason.isEmpty()) note else " · $note", x + w - end), end, y, Theme.MUTED)
+        if (x + w - end > 30) { k.text(k.fit(if (reason.isEmpty()) note else " · $note", x + w - end), end, y, Theme.MUTED) }
     }
 
     /** The preview card stays while the mouse is near the dialog or the card. */
