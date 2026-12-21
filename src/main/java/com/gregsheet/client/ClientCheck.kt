@@ -1460,8 +1460,8 @@ class ClientCheck(val name: String, val out: Path) {
             onPage {
                 val notes = dialogs.notesDialog!!
                 fun rowY(key: String) = notes.listScroll.let { it.y - it.offset + notes.rows().indexOfFirst { row -> row.first.key == key } * ClientNotebook.ROW_H + 8.0 }
+                step { dialogs.openNotes(shelf.keyOf(note)) }
                 step {
-                    dialogs.openNotes(shelf.keyOf(note))
                     notes.newFolder()
                     made.add(notes.renaming!!.file!!)
                 }
@@ -1470,6 +1470,8 @@ class ClientCheck(val name: String, val out: Path) {
                     notes.keyPressed(Key(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER))
                     made.add(shelf.folder.resolve("Check Steel"))
                 }
+                // The player's own notes are the last in the list
+                step { notes.listScroll.moveTo(notes.listScroll.max()) }
                 val steel = shelf.folderKey(made[1])
                 expect("Named", notes.pages.any { it.key == steel })
                 val x = notes.listScroll.x + 60.0
@@ -1478,7 +1480,7 @@ class ClientCheck(val name: String, val out: Path) {
                     notes.mouseDragged(Mouse(x + 10, rowY(steel)))
                 }
                 // A click while the drag still hangs, as when its release went missing: this crashed the game once.
-                onGame { notes.mouseClicked(Mouse(x, rowY("monifactory/ores"))) }
+                onGame { notes.mouseClicked(Mouse(x, rowY(shelf.keyOf(note)))) }
                 Thread.sleep(200)
                 expect("A click ends a stuck drag", notes.dragging == OFF)
                 onGame {
