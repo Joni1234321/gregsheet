@@ -5,29 +5,31 @@ position: 5
 
 # Wires
 
-## Per Tier
+## By Loss
 
-chart:
-| | Pack's superconductor | GregTech's superconductor | Cable |
-| --- | --- | --- | --- |
-| :lv: | {orange :gtceu:conductive_alloy_single_wire: Conductive Iron, 1 A} | :gtceu:manganese_phosphide_single_wire: Manganese Phosphide, 2 A | :gtceu:tin_single_cable: Tin, 1 A |
-| :mv: | {orange :gtceu:energetic_alloy_single_wire: Energetic Alloy, 1 A} | :gtceu:magnesium_diboride_single_wire: Magnesium Diboride, 4 A | :gtceu:annealed_copper_single_cable: Annealed Copper, 1 A |
-| :hv: | {orange :gtceu:vibrant_alloy_single_wire: Vibrant Alloy, 2 A} | :gtceu:mercury_barium_calcium_cuprate_single_wire: Mercury Barium Calcium Cuprate, 4 A | :gtceu:blue_alloy_single_cable: Blue Alloy, 2 A |
-| :ev: | {orange :gtceu:end_steel_single_wire: End Steel, 2 A} | :gtceu:uranium_triplatinum_single_wire: Uranium Triplatinum, 6 A | :gtceu:rtm_alloy_single_cable: RTM Alloy, 6 A |
-| :iv: |  | :gtceu:samarium_iron_arsenic_oxide_single_wire: Samarium Iron Arsenic Oxide, 6 A | {orange :gtceu:platinum_single_cable: Platinum, 2 A} |
-| :luv: |  | :gtceu:indium_tin_barium_titanium_cuprate_single_wire: Indium Tin Barium Titanium Cuprate, 8 A | {orange :gtceu:niobium_titanium_single_cable: Niobium Titanium, 4 A} |
-| :zpm: |  | {orange :gtceu:uranium_rhodium_dinaquadide_single_wire: Uranium Rhodium Dinaquadide, 8 A} | {orange :gtceu:vanadium_gallium_single_cable: Vanadium Gallium, 4 A} |
-| :uv: |  | :gtceu:enriched_naquadah_trinium_europium_duranide_single_wire: Enriched Naquadah Trinium Europium Duranide, 16 A | :gtceu:yttrium_barium_cuprate_single_cable: Yttrium Barium Cuprate, 4 A |
-| :uhv: |  | :gtceu:ruthenium_trinium_americium_neutronate_single_wire: Ruthenium Trinium Americium Neutronate, 24 A | :gtceu:cryococcus_single_cable: Cryococcus, 4 A |
-| :uev: | {orange :gtceu:hyperdegenerate_darconite_single_wire: Hyperdegenerate Darconite, 64 A} |  | :gtceu:darconite_single_cable: Darconite, 4 A |
-| :uiv: |  |  | :gtceu:necrosiderite_single_cable: Necrosiderite, 64 A |
-| :max: | {orange :gtceu:monium_single_wire: Monium, any A} |  |  |
+Loss is volts per amp and block in a cable; a bare wire loses twice that. The superconductors under **No loss** are bare wires and lose nothing.
 
-Orange is what the quest book names. From :iv: on, long runs go by laser pipe.
+| | No loss | Loss 1 | Loss 2 | Loss 3 | Loss 4 | Loss 6 | Loss 8 | Loss 32 | Loss 128 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| :ulv: | :gtceu:red_alloy_single_cable: Red Alloy, 1 A<br>:gtceu:pulsating_alloy_single_wire: Pulsating Iron, 1 A |  | :gtceu:lead_single_cable: Lead, 2 A |  |  |  |  |  |  |
+| :lv: | :gtceu:manganese_phosphide_single_wire: Manganese Phosphide, 2 A<br>{orange :gtceu:conductive_alloy_single_wire: Conductive Iron, 1 A} | :gtceu:tin_single_cable: Tin, 1 A | :gtceu:cobalt_single_cable: Cobalt, 2 A | :gtceu:nickel_single_cable: Nickel, 3 A |  |  |  |  |  |
+| :mv: | :gtceu:magnesium_diboride_single_wire: Magnesium Diboride, 4 A<br>{orange :gtceu:energetic_alloy_single_wire: Energetic Alloy, 1 A} | :gtceu:annealed_copper_single_cable: Annealed Copper, 1 A<br>:gtceu:cupronickel_single_cable: Cupronickel, 1 A | :gtceu:microversium_single_cable: Microversium, 4 A<br>:gtceu:copper_single_cable: Copper, 1 A | :gtceu:iron_single_cable: Iron, 2 A |  |  |  |  |  |
+| :hv: | :gtceu:mercury_barium_calcium_cuprate_single_wire: Mercury Barium Calcium Cuprate, 4 A<br>{orange :gtceu:vibrant_alloy_single_wire: Vibrant Alloy, 2 A} | :gtceu:blue_alloy_single_cable: Blue Alloy, 2 A<br>:gtceu:silver_single_cable: Silver, 1 A | :gtceu:gold_single_cable: Gold, 3 A<br>:gtceu:electrum_single_cable: Electrum, 2 A | :gtceu:kanthal_single_cable: Kanthal, 4 A |  |  |  |  |  |
+| :ev: | :gtceu:uranium_triplatinum_single_wire: Uranium Triplatinum, 6 A<br>{orange :gtceu:end_steel_single_wire: End Steel, 2 A} | :gtceu:aluminium_single_cable: Aluminium, 1 A | :gtceu:rtm_alloy_single_cable: RTM Alloy, 6 A<br>:gtceu:black_steel_single_cable: Black Steel, 3 A<br>:gtceu:steel_single_cable: Steel, 2 A |  | :gtceu:nichrome_single_cable: Nichrome, 4 A |  |  |  |  |
+| :iv: | :gtceu:samarium_iron_arsenic_oxide_single_wire: Samarium Iron Arsenic Oxide, 6 A | {orange :gtceu:platinum_single_cable: Platinum, 2 A}<br>:gtceu:graphene_single_cable: Graphene, 1 A | :gtceu:tungsten_steel_single_cable: Tungsten Steel, 3 A<br>:gtceu:tungsten_single_cable: Tungsten, 2 A |  |  |  |  |  |  |
+| :luv: | :gtceu:indium_tin_barium_titanium_cuprate_single_wire: Indium Tin Barium Titanium Cuprate, 8 A | :gtceu:niobium_nitride_single_cable: Niobium Nitride, 1 A | :gtceu:osmium_single_cable: Osmium, 4 A<br>{orange :gtceu:niobium_titanium_single_cable: Niobium Titanium, 4 A}<br>:gtceu:hssg_single_cable: HSS-G, 4 A |  |  |  | :gtceu:neptunium_palladium_aluminium_single_cable: Neptunium Palladium Aluminium, 8 A |  |  |
+| :zpm: | {orange :gtceu:uranium_rhodium_dinaquadide_single_wire: Uranium Rhodium Dinaquadide, 8 A} |  | {orange :gtceu:vanadium_gallium_single_cable: Vanadium Gallium, 4 A}<br>:gtceu:naquadah_single_cable: Naquadah, 2 A |  | :gtceu:trinium_single_cable: Trinium, 6 A |  |  |  |  |
+| :uv: | :gtceu:enriched_naquadah_trinium_europium_duranide_single_wire: Enriched Naquadah Trinium Europium Duranide, 16 A |  |  |  | :gtceu:yttrium_barium_cuprate_single_cable: Yttrium Barium Cuprate, 4 A<br>:gtceu:naquadah_alloy_single_cable: Naquadah Alloy, 2 A |  | :gtceu:tritanium_single_cable: Tritanium, 1 A |  |  |
+| :uhv: | :gtceu:ruthenium_trinium_americium_neutronate_single_wire: Ruthenium Trinium Americium Neutronate, 24 A |  |  |  |  | :gtceu:cryococcus_single_cable: Cryococcus, 4 A | :gtceu:lanthanum_gold_cadmium_curium_sulfate_single_cable: Lanthanum Gold Cadmium Curium Sulfate, 8 A | :gtceu:europium_single_cable: Europium, 2 A |  |
+| :uev: | {orange :gtceu:hyperdegenerate_darconite_single_wire: Hyperdegenerate Darconite, 64 A} |  |  |  |  |  |  | :gtceu:darconite_single_cable: Darconite, 4 A | :gtceu:omnium_single_cable: Omnium, 6 A |
+| :uiv: |  |  |  |  |  |  | :gtceu:necrosiderite_single_cable: Necrosiderite, 64 A |  |  |
+| :max: | {orange :gtceu:monium_single_wire: Monium, any A} |  |  |  |  |  |  |  |  |
+
+Orange is what the quest book names. The amps are for a 1× wire. From :iv: on, long runs go by laser pipe.
 
 ## All of Them
 
-Loss is per amp and block in a cable; a bare wire loses twice that. The last column is how many blocks of cable cost a tenth of the power.
+The last column is how many blocks of cable cost a tenth of the power.
 
 filter: Tier, Kind
 | Wire | Tier | Kind | Amps | 16× | Loss | 10% lost after |

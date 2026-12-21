@@ -370,11 +370,12 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         return widths
     }
 
-    /** The [shown] ones of the rows. */
+    /** The [shown] ones of the rows. A <br> in a cell starts a new line. */
     fun table(all: List<List<String>>, shown: List<List<String>>, top: Int): Int {
-        val rows = all.map { row -> row.map { words(it) } }
+        val rows = all.map { row -> row.map { cell -> cell.split("<br>").map { words(it.trim()) } } }
         val columns = rows.maxOf { it.size }
-        val widths = share((0 until columns).map { c -> rows.maxOf { row -> row.getOrNull(c)?.sumOf { it.width + it.space } ?: 0 } }, width - columns * 2 * CELL)
+        val widths = share((0 until columns).map { c -> rows.maxOf { row -> row.getOrNull(c)?.maxOf { line -> line.sumOf { it.width + it.space } } ?: 0 } },
+            width - columns * 2 * CELL)
         val total = widths.sum() + columns * 2 * CELL
         var y = top
         for ((r, row) in shown.map { rows[all.indexOf(it)] }.withIndex()) {
@@ -382,7 +383,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             var x = 0
             var bottom = y + LINE_H
             for ((c, cell) in row.withIndex()) {
-                bottom = Math.max(bottom, flow(cell, x + CELL, y + 4, widths[c]))
+                bottom = Math.max(bottom, cell.fold(y + 4) { at, line -> flow(line, x + CELL, at, widths[c]) })
                 x += widths[c] + 2 * CELL
             }
             bottom += 2
