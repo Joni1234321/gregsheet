@@ -329,7 +329,7 @@ object ClientGuiPages {
                         screen.openPage(page.id)
                         screen.dialogManager.openPageSettingsDialog(page)
                     }
-                addPin(page)
+                addTask(page)
                 menu.addDanger(tr(if (CoreStoragePages.isArchived(page)) "browser.delete_forever" else "browser.delete_page")) { deleteSelected() }
             }
             else if (folder == CoreStoragePages.ARCHIVE) { menu.addDanger(tr("browser.empty_archive")) { deleteSelected() } }
@@ -340,10 +340,7 @@ object ClientGuiPages {
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
         }
 
-        fun addPin(page: CoreStoragePages.Page) {
-            val shown = CoreTasks.ofPage(page.id)?.let(CoreTasks::shown) == true
-            menu.add(tr(if (shown) "browser.unpin_page" else "browser.pin_page")) { ClientPinned.flip(page) }
-        }
+        fun addTask(page: CoreStoragePages.Page) { menu.add(ClientDialogTasks.buttonName(page)) { ClientDialogTasks.openForPage(screen, page) } }
 
         /** Right-click on the empty part of the list. */
         fun openListMenu(mouseX: Double, mouseY: Double) {

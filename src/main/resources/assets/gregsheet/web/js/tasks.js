@@ -190,7 +190,7 @@ function taskPage(t) {
     const list = el("div", "tk-things");
     t.things.forEach((th, i) => list.append(thingRow(t, th, i)));
     if (t.things.length === 0) list.append(el("div", "tk-none", "No machines yet."));
-    main.append(notes, el("div", "tk-label", "Things " + ticked + "/" + t.things.length), bar, list, el("div", "tk-hint", "Add machines in the game: Add to Tasks on a machine's right-click menu."));
+    main.append(notes, el("div", "tk-label", "Things " + ticked + "/" + t.things.length), bar, list, el("div", "tk-hint", "Add machines in the game: Add to Tasks when you right-click cards."));
     const body = el("div", "tk-page-body");
     body.append(main, taskSide(t));
     const page = el("div", "tk-page");

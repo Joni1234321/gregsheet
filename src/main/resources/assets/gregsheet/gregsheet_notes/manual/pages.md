@@ -35,19 +35,19 @@ position: 5
 - **More** > **Backups**: A copy of the whole board is made before its first save in each game session and before pages are removed for good; the newest 20 are kept. Click one to load it; your board now is backed up first.
 - **More** > **Copy flow as PNG**: A picture of the whole page, copied and also saved in the screenshots folder.
 
-## Pinned Pages
+## Make a Task
 
-- **Pin** beside Machines in the Overview, or **Pin Machines to Build** on a page's right-click menu in the Pages tab: Makes a task, Build and the page's name, in Doing, and lists the machines it still needs at the top left of the screen while you play. You can pin several.
+- **A whole page**: **Make Task** beside Machines in the Overview, or on the page's right-click menu in the Pages tab. If the page later needs more machines, the task does too. **Open Task** brings you back to it.
+- **A part of a page**: Select the machines, right-click and pick **Make Task**. It works on one machine too, and on a row under Machines in the Overview. **Add to Tasks** adds them to a task you have.
+- The task starts in Doing and is pinned: the machines it still needs are listed at the top left of the screen while you play. You can pin several. **Unpin from Screen** on the task takes the list away and keeps the task.
+- **Tick off what is built**: On the task's page, in the page's Overview, or while you play: open the chat (**T**) and click a machine in the list.
 - **Place a machine** and it is counted by itself, for pinned tasks first. Take it away and it is taken off again. A multiblock counts when you place its controller.
-- **Tick** a machine in the Overview for the ones you built before. If the page later needs more, only the extra ones come back.
 - The last machine moves the task to Done, and it leaves the screen.
-- **Unpin** takes the list away and keeps the task and what is built.
 
 ## Tasks
 
 - **Tasks** on the top bar, or **K**: A board of what is left to build, in four columns: Blocked, To do, Doing and Done. A card shows its priority and how many of its things are ticked.
-- Right-click a machine and pick **Add to Tasks**, or right-click a row under Machines in the Overview: **New Task** makes Build Centrifuge with that machine in it; picking one of your unfinished tasks adds the machine to it.
-- **Click a Task**: Its page. Click the title to rename it, write notes, and tick each machine once it is built; its count follows the page's Overview. The last tick moves the task to Done. **Show** opens the page with those machines selected.
+- **Click a Task**: Its page. Click the title to rename it, write notes, and tick each machine once it is built; its count follows the cards it was made from. The last tick moves the task to Done. **Show** opens the page with those machines selected.
 - On the right of a task page: Status and Priority, the tasks it waits on (**+ Add**, or x to remove), the tasks waiting on it, and **Delete task**. A card that waits on an unfinished task says waiting.
 - **Drag**: Move a task to another column. **Right-Click**: Move, pin or delete it. **+** on a column: A task of your own. **Esc**: Back to the board.
 - A machine whose page or cards were deleted stays, greyed, until you delete the task.

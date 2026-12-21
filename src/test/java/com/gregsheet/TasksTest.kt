@@ -26,6 +26,9 @@ class TasksTest {
         CoreTasks.addMachines(built, "p1", a.machineDisplayName, listOf(a.id))
         CoreTasks.addMachines(built, "p1", a.machineDisplayName, listOf(a.id))
         assertEquals(3, CoreTasks.count(built.things[0]), "2.4 Centrifuges round up to 3 to build")
+        graph.addNode(CoreModelNode.create("Centrifuge", 10.0, 30.0, Voltage.LV))
+        graph.computeSummary()
+        assertEquals(3, CoreTasks.count(built.things[0]), "a Centrifuge that is not in the task is not counted")
         built.notes = "two lines\nof notes"
         built.priority = Priority.HIGH
         assertTrue(CoreTasks.waitOn(built, ore))
@@ -64,7 +67,7 @@ class TasksTest {
         assertTrue(CoreTasks.tasks.isEmpty())
     }
 
-    /** A pinned page's task counts placed machines, comes back from the board file, and asks only for the extra machines when the page grows. */
+    /** A page's task counts placed machines, comes back from the board file, and asks only for the extra machines when the page grows. */
     @Test
     fun pins(@TempDir dir: Path) {
         val board = dir.resolve("board.nbt").toFile()
@@ -75,7 +78,7 @@ class TasksTest {
         CoreStorage.pageManager.pageList.clear()
         CoreStorage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
         CoreTasks.tasks.clear()
-        CoreTasks.flipPin(CoreStorage.pageManager.pageList[0])
+        CoreTasks.forPage(CoreStorage.pageManager.pageList[0])
         val furnace = net.minecraft.world.item.Items.FURNACE
         assertNull(CoreTasks.place(net.minecraft.world.item.Items.STONE, "w 1"))
         CoreTasks.place(furnace, "w 1")

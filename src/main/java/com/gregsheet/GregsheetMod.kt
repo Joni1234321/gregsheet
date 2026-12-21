@@ -106,10 +106,14 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
         var welcomeMessageDelayTicks = -1
         @SubscribeEvent @JvmStatic fun onRegisterClientCommands(event: RegisterClientCommandsEvent) { ClientGui.ChatCommands.register(event.dispatcher) }
 
-        /** Opens the board from the welcome message link without sending a command to the server. */
+        /** With the chat open: ticks off a machine of a pinned task, or opens the board from the welcome message link without sending a command to the server. */
         @SubscribeEvent @JvmStatic
         fun onScreenMouseClicked(event: ScreenEvent.MouseButtonPressed.Pre) {
             if (event.screen !is ChatScreen) return
+            if (event.button == 0 && ClientPinned.click()) {
+                event.isCanceled = true
+                return
+            }
             val value = Minecraft.getInstance().gui.chat.getClickedComponentStyleAt(event.mouseX, event.mouseY)?.clickEvent?.value ?: return
             if (value == "/gregsheet open" || value == "gregsheet open" || value == "/gregsheet") {
                 event.isCanceled = true

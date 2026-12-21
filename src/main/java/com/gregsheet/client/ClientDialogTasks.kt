@@ -11,8 +11,9 @@ import java.util.function.Consumer
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 /**
- * The Task board like GTNH Planner's: Blocked, To do, Doing and Done columns of build jobs, made with Pin on a page, or Add to Tasks on a card or an
- * Overview Machines row. A click on a card opens its task page: title, notes and the machines to tick off, and on the right its status, priority and what it waits on.
+ * The Task board like GTNH Planner's: Blocked, To do, Doing and Done columns of build jobs, made with Make Task on a page, a selection, a
+ * card or an Overview Machines row. A click on a card opens its task page: title, notes and the machines to tick off, and on the right its status, priority
+ * and what it waits on.
  */
 class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 600, 320) {
     companion object {
@@ -23,13 +24,31 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         const val NOTES_H = 56
         const val THING_H = 26
 
-        /** Adds machines of one kind on the open page to that task, or to a new one when it is null, and says so. */
-        fun addToTasks(task: Task?, machine: String, nodeIds: Collection<String>) {
-            val to = task ?: CoreTasks.newTask(Status.TODO, tr("tasks.build", machine))
-            CoreTasks.addMachines(to, CoreStorage.pageManager.activePage.id, machine, nodeIds)
-            save()
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.task_added", machine, to.title))
+        /** Makes a task for machines on the open page ([CoreTasks.cards]) and opens its page, with the name ready to type when there are several kinds. */
+        fun make(screen: ClientGuiScreen, name: String, cards: Map<String, List<String>>) {
+            val task = CoreTasks.make(name)
+            for ((machine, ids) in cards) CoreTasks.addMachines(task, CoreStorage.pageManager.activePage.id, machine, ids)
+            ClientPinned.changed()
+            screen.dialogManager.openTask(task)
+            if (cards.size > 1) screen.dialogManager.tasksDialog!!.startRename()
         }
+
+        /** Adds machines on the open page to that task and says so. */
+        fun addToTask(task: Task, cards: Map<String, List<String>>) {
+            for ((machine, ids) in cards) CoreTasks.addMachines(task, CoreStorage.pageManager.activePage.id, machine, ids)
+            ClientPinned.changed()
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.task_added", cards.keys.joinToString(", "), task.title))
+        }
+
+        /** Opens the page's own task; the first time, that makes it. */
+        fun openForPage(screen: ClientGuiScreen, page: CoreStoragePages.Page) {
+            val task = CoreTasks.forPage(page)
+            ClientPinned.changed()
+            screen.dialogManager.openTask(task)
+        }
+
+        /** "Make Task", or "Open Task" for a page that has one. */
+        fun buttonName(page: CoreStoragePages.Page) = tr(if (CoreTasks.ofPage(page.id) == null) "tasks.make" else "tasks.open")
 
         /** Saves the board and tells open web pages, whose Task board then reads it again. */
         fun save() {
@@ -191,7 +210,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         drawSide(k, t, sx, top - 2, SIDE_W, y + h - 8 - top)
     }
 
-    /** A tick box, the machine with its count from its page's Overview, the page (or why it is gone), and Show. */
+    /** A tick box, the machine with the count its cards need, the page (or why it is gone), and Show. */
     fun drawThing(k: Kit, t: Task, th: Thing, x: Int, y: Int, w: Int) {
         val gone = CoreTasks.gone(th)
         val count = CoreTasks.count(th)

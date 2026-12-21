@@ -157,6 +157,11 @@ class ClientDialog(val screen: ClientGuiScreen) {
     /** Notes, on the page with that key, or the one read last. */
     fun openNotes(page: String? = null) { show(notesDialog) { it.open(page) } }
     fun openTasks() { show(tasksDialog) { it.open() } }
+    /** Tasks, on that task's page. */
+    fun openTask(task: CoreTasks.Task) {
+        openTasks()
+        tasksDialog!!.openTask(task)
+    }
     /** Asks before doing something that can't be undone. */
     fun openConfirm(title: String, message: String, button: String, action: Runnable) { show(confirmDialog) { it.open(title, message, button, action) } }
 

@@ -387,18 +387,23 @@ object CoreTasks {
     enum class Gone { PAGE, MACHINES }
 
     /**
-     * Machines of one kind on one page. machine is the Overview's machine name (machineDisplayName); how many to build is not kept but read from that page's
-     * Overview, so a page that grows asks for the extra ones. placed: where in the world the ones counted by themselves stand ([spot]).
+     * Machines of one kind on one page. machine is the Overview's machine name (machineDisplayName); nodeIds are the cards that need it, a module's card for
+     * the ones inside it. How many to build is not kept but worked out from those cards ([count]), so cards that grow ask for the extra ones. placed: where in
+     * the world the ones counted by themselves stand ([spot]).
      */
     class Thing(val pageId: String, val machine: String, val nodeIds: MutableList<String>, var built: Int, val placed: MutableList<String>) {
         /** All of them are built; for machines that are gone, some were. */
         val ticked get() = toggle(built >= (count(this) ?: 1))
+        /** What [count] found last, and the page's Overview and cards it was worked out from. */
+        var counted: Int? = null
+        var countedIn: CoreSolverSummary.Balance? = null
+        var countedCards: List<String>? = null
     }
 
     /** One card. waitingOn holds the ids of tasks to finish first; made and statusSince are epoch millis. */
     class Task(val id: String, var title: String, var status: Status, var priority: Priority, var notes: String, val things: MutableList<Thing>,
         val waitingOn: MutableList<String>, val made: Long, var statusSince: Long) {
-        /** The page all of whose machines this task is for, made by Pin on that page; its things follow the page ([follow]). Empty for other tasks. */
+        /** The page all of whose machines this task is for, made by Make Task on that page; its things follow the page ([follow]). Empty for other tasks. */
         var pageId = ""
         /** Listed on the game screen while you play. */
         var pinned = Toggle.OFF
@@ -422,6 +427,17 @@ object CoreTasks {
         for (id in nodeIds) addUnique(thing.nodeIds, id)
     }
 
+    /** The machines on these cards by kind, each with the cards that need it: its own, or the module it is in. */
+    fun cards(nodes: Collection<CoreModelNode>): Map<String, List<String>> {
+        val cards = LinkedHashMap<String, MutableList<String>>()
+        for (node in nodes) {
+            if (node.isJunction) continue
+            val names = if (node.isModule) node.subGraph?.let(::machines)?.keys.orEmpty() else setOf(node.machineDisplayName)
+            for (name in names) cards.getOrPut(name) { ArrayList() }.add(node.id)
+        }
+        return cards
+    }
+
     fun ticked(task: Task) = task.things.count { it.ticked == Toggle.ON }
 
     /** By hand: all of them built, or none. Ticking the last thing moves the task to Done. */
@@ -435,7 +451,9 @@ object CoreTasks {
         if (ticked(task) == task.things.size) move(task, Status.DONE)
     }
 
-    // ---------------------------------------------------------------- pinned pages and placed machines
+    // ---------------------------------------------------------------- tasks of a page, on the game screen, and placed machines
+    /** A task made from the board, "Build Centrifuge": in Doing and on the game screen. */
+    fun make(name: String) = newTask(Status.DOING, tr("tasks.build", name)).also { it.pinned = Toggle.ON }
     fun ofPage(pageId: String) = tasks.firstOrNull { it.pageId == pageId }
     /** On the game screen: pinned, not done, and its page not deleted. */
     fun shown(task: Task) = task.pinned == Toggle.ON && task.status != Status.DONE
@@ -447,20 +465,16 @@ object CoreTasks {
         if (task.pinned == Toggle.ON && task.status == Status.DONE) move(task, Status.DOING)
     }
 
-    /** Pins a page: the first time, that makes its task. */
-    fun flipPin(page: CoreStoragePages.Page) = flipPin(ofPage(page.id) ?: newTask(Status.DOING, tr("tasks.build", page.name)).also {
+    /** The page's own task, for all of its machines; made the first time. */
+    fun forPage(page: CoreStoragePages.Page) = ofPage(page.id) ?: make(page.name).also {
         it.pageId = page.id
         follow(it)
-    })
+    }
 
-    /** Gives a page's task a thing for every kind of machine its Overview counts, with the cards that need it: its own, or the module it is in. */
+    /** Gives a page's task a thing for every kind of machine its Overview counts, with the cards that need it. */
     fun follow(task: Task) {
         val graph = CoreStorage.PageRegistry.resolvePage(task.pageId)?.graph ?: return
-        val cards = HashMap<String, MutableList<String>>()
-        for (node in graph.nodes) {
-            val names = if (node.isModule) node.subGraph?.let(::machines)?.keys.orEmpty() else setOf(node.machineDisplayName)
-            for (name in names) cards.getOrPut(name) { ArrayList() }.add(node.id)
-        }
+        val cards = cards(graph.nodes)
         for (name in machines(graph).keys) addMachines(task, task.pageId, name, listOf())
         for (thing in task.things) {
             if (thing.pageId != task.pageId) continue
@@ -533,10 +547,17 @@ object CoreTasks {
         return if (thing.nodeIds.none { page.graph.findNodeById(it) != null }) Gone.MACHINES else null
     }
 
-    /** The Overview's count of the thing's machine on its page (a shared group once), or null when it is gone. */
+    /** How many of the thing's machine its cards need (a shared group once), or null when it is gone. Worked out again when the page's Overview is. */
     fun count(thing: Thing): Int? {
         if (gone(thing) != null) return null
-        return machines(CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph)[thing.machine]
+        val graph = CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph
+        val now = graph.cachedSummary ?: graph.computeSummary()
+        if (thing.countedIn !== now || thing.countedCards != thing.nodeIds) {
+            thing.counted = CoreSolverSummary.computeSubsetSummary(graph, thing.nodeIds.toSet()).machineBreakdown[thing.machine]
+            thing.countedIn = now
+            thing.countedCards = thing.nodeIds.toList()
+        }
+        return thing.counted
     }
 
     /** One of the thing's machines, for its icon: from its page or, for one inside a module, from any other. */
@@ -612,8 +633,7 @@ object CoreTasks {
         for (pin in board.getList("pins", Tag.TAG_COMPOUND.toInt())) {
             pin as CompoundTag
             val page = CoreStorage.PageRegistry.resolvePage(pin.getString("pageId")) ?: continue
-            flipPin(page)
-            val task = ofPage(page.id)!!
+            val task = forPage(page)
             task.pinned = toggle(pin.getBoolean("shown"))
             for (thing in task.things) thing.built = pin.getCompound("built").getInt(thing.machine)
         }

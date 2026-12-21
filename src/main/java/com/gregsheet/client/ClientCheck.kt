@@ -139,9 +139,7 @@ object ClientCheck {
                 report.append("Ores found: ${ores.results.map { it.name }} of ${ores.ores.size} (expected only gold)\n")
                 step { board.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
                 step {
-                    ClientDialogTasks.addToTasks(null, mac.machineDisplayName, listOf(mac.id))
-                    board.dialogManager.openTasks()
-                    board.dialogManager.tasksDialog!!.openTask(CoreTasks.tasks.last())
+                    ClientDialogTasks.make(board, mac.machineDisplayName, CoreTasks.cards(listOf(mac)))
                 }
                 val task = CoreTasks.tasks.last()
                 step { board.dialogManager.tasksDialog!!.notes!!.let { press(it.x + 10.0, it.y + 10.0, 0) } }
@@ -750,10 +748,10 @@ object ClientCheck {
                 board.selectNode(b.id, Toggle.ON)
                 board.actionHandler.shareSelection()
                 board.clearSelection()
-                ClientDialogTasks.addToTasks(null, a.machineDisplayName, listOf(a.id))
+                ClientDialogTasks.make(board, a.machineDisplayName, CoreTasks.cards(listOf(a)))
                 val centrifuge = CoreTasks.tasks.last()
-                ClientDialogTasks.addToTasks(centrifuge, b.machineDisplayName, listOf(b.id))
-                ClientDialogTasks.addToTasks(null, mac.machineDisplayName, listOf(mac.id))
+                ClientDialogTasks.addToTask(centrifuge, CoreTasks.cards(listOf(b)))
+                ClientDialogTasks.make(board, mac.machineDisplayName, CoreTasks.cards(listOf(mac)))
                 CoreTasks.tasks.last().waitingOn.add(centrifuge.id)
                 board.dialogManager.openTasks()
             }, {
@@ -763,7 +761,7 @@ object ClientCheck {
                     for (th in t.things) report.append(", ${CoreTasks.count(th)}× ${th.machine} (${th.nodeIds.size} machines)")
                     report.append(if (CoreTasks.waiting(t)) ", waiting" else "").append('\n')
                 }
-                report.append("Expected: Build Centrifuge (1× Centrifuge, 2 machines, shared) and Build Macerator (3× Macerator, waiting), both TODO 0/1\n")
+                report.append("Expected: Build Centrifuge (1× Centrifuge, 2 machines, shared) and Build Macerator (3× Macerator, waiting), both DOING 0/1\n")
             }) { board, pictures ->
                 pictures.add(picture(out, "tasks"))
                 val centrifuge = get { CoreTasks.tasks.first { t -> t.things.any { th -> th.nodeIds.contains(a.id) } } }
@@ -774,6 +772,22 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, "task-ticked"))
                 report.append("After the tick: ${centrifuge.status} (expected DONE)\n")
+                onGame {
+                    board.dialogManager.closeAllDialogs()
+                    for (node in g.nodes) board.selectNode(node.id, Toggle.ON)
+                    board.canvasHandler.ctx.contextMenu.openForSelection(500.0, 60.0)
+                }
+                Thread.sleep(300)
+                pictures.add(picture(out, "selection-menu"))
+                onGame {
+                    val make = board.canvasHandler.ctx.contextMenu.items.first { it.label == tr("tasks.make") }
+                    board.canvasHandler.ctx.contextMenu.close()
+                    make.action!!()
+                }
+                Thread.sleep(300)
+                pictures.add(picture(out, "selection-task"))
+                val made = get { CoreTasks.tasks.last().things.map { "${CoreTasks.count(it)}× ${it.machine}" } }
+                report.append("From the selection: $made (expected 1× Centrifuge, 3× Macerator)\n")
             }
         } finally {
             onGame {
@@ -784,8 +798,8 @@ object ClientCheck {
     }
 
     /**
-     * A pinned page: the Overview with one machine ticked, a Furnace placed in the air above the player (only on this side, and taken away again) that counts
-     * by itself, the list on the game screen behind the chat, and the task.
+     * A page made a task: the Overview with one machine ticked, a Furnace placed in the air above the player (only on this side, and taken away again) that
+     * counts by itself, the task, the list on the game screen behind the chat, and a click on its first row, which ticks the Furnaces.
      */
     fun pins(out: Path): String {
         val g = CoreModelGraph()
@@ -798,7 +812,8 @@ object ClientCheck {
             return onTempPage("Check: pins", g, report, { board ->
                 board.dock.show(ClientGuiDock.Tab.OVERVIEW)
                 val page = CoreStorage.pageManager.activePage
-                ClientPinned.flip(page)
+                ClientDialogTasks.openForPage(board, page)
+                board.dialogManager.closeAllDialogs()
                 task = CoreTasks.ofPage(page.id)
                 ClientPinned.tick(task!!, task!!.things.first { it.machine == mac.machineDisplayName })
             }, { report.append("Task: ${task!!.title}, ${task!!.status} (expected DOING), ${ClientPinned.progress(task!!)} built (expected 2/5)\n") }) { board, pictures ->
@@ -824,7 +839,23 @@ object ClientCheck {
                     pictures.add(picture(out, "task"))
                     onGame { mc.setScreen(net.minecraft.client.gui.screens.ChatScreen("")) }
                     Thread.sleep(400)
+                    var y = ClientPinned.TOP + 4.0
+                    while (get { ClientPinned.hovered?.task !== task } && y < 300) {
+                        y += 6
+                        pointInGame(20.0, y)
+                        Thread.sleep(100)
+                    }
                     pictures.add(picture(out, "game"))
+                    val done = get {
+                        val event = net.minecraftforge.client.event.ScreenEvent.MouseButtonPressed.Pre(mc.screen!!, 20.0, y, 0)
+                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)
+                        "${ClientPinned.progress(task!!)}, ${task!!.status}"
+                    }
+                    report.append("Clicked in the list: $done (expected 5/5, DONE)\n")
+                    onGame {
+                        CoreTasks.move(task!!, CoreTasks.Status.DOING)
+                        task!!.things.first { it.placed.isNotEmpty() }.built = 1
+                    }
                 } finally { onGame { level.setBlock(pos, air, 3) } }
                 Thread.sleep(2000)
                 report.append("Furnace gone: ${get { ClientPinned.progress(task!!) }} (expected 2/5)\n")
@@ -2124,10 +2155,15 @@ object ClientCheck {
 
     /** The same over a position on the screen, in GUI pixels. */
     fun pointTo(board: ClientGuiScreen, screenX: Double, screenY: Double) {
+        get { board.viewportTransform.toGameX(screenX) to board.viewportTransform.toGameY(screenY) }.let { (x, y) -> pointInGame(x, y) }
+    }
+
+    /** The same on the game screen, in the game's own GUI pixels. */
+    fun pointInGame(gameX: Double, gameY: Double) {
         onGame {
             val window = Minecraft.getInstance().window
-            val x = board.viewportTransform.toGameX(screenX) * window.guiScale
-            val y = board.viewportTransform.toGameY(screenY) * window.guiScale
+            val x = gameX * window.guiScale
+            val y = gameY * window.guiScale
             GLFW.glfwSetCursorPos(window.window, x, y)
             // The mouse only moves while the game has focus, so without it the game is just told where the mouse is.
             if (GLFW.glfwGetWindowAttrib(window.window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_FALSE) {

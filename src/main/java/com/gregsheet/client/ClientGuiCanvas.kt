@@ -110,9 +110,7 @@ object ClientGuiCanvas {
                 }
                 addBaseAnchorToggle(node)
                 if (node.isModule) addInspect(widget)
-                if (!node.isModule) add("gui.gregsheet.menu.add_to_tasks", null) {
-                    openForTasks(menuX.toDouble(), menuY.toDouble(), node.machineDisplayName, listOf(node.id))
-                }
+                addTasks(node.machineDisplayName, CoreTasks.cards(listOf(node)))
                 addSeparator()
                 if (CoreSolver.loopOf(screen.graph, node) != null) { addSteadyState(node.id) }
                 addDuplicate(node)
@@ -180,14 +178,23 @@ object ClientGuiCanvas {
             addSeparator()
         }
 
-        /** Add to Tasks, for a card or an Overview Machines row: a new task, or one of the six last moved unfinished ones. */
-        fun openForTasks(screenX: Double, screenY: Double, machine: String, nodeIds: List<String>) {
-            CoreTasks.reloadIfOld()
-            items.clear()
-            add("gui.gregsheet.tasks.new_task", null) { ClientDialogTasks.addToTasks(null, machine, nodeIds) }
+        /** Make Task for these machines ([CoreTasks.cards]), and Add to Tasks, which lists the six last moved unfinished tasks. */
+        fun addTasks(name: String, cards: Map<String, List<String>>) {
+            if (cards.isEmpty()) return
+            add("gui.gregsheet.tasks.make", null) { ClientDialogTasks.make(screen, name, cards) }
             val recent = CoreTasks.recent(6)
-            if (recent.isNotEmpty()) addSeparator()
-            for (t in recent) addText(t.title) { ClientDialogTasks.addToTasks(t, machine, nodeIds) }
+            if (recent.isEmpty()) return
+            add("gui.gregsheet.menu.add_to_tasks", null) {
+                items.clear()
+                for (t in recent) addText(t.title) { ClientDialogTasks.addToTask(t, cards) }
+                show(menuX.toDouble(), menuY.toDouble())
+            }
+        }
+
+        /** An Overview Machines row: the page's machines of that kind, those inside modules too. */
+        fun openForMachine(screenX: Double, screenY: Double, machine: String) {
+            items.clear()
+            addTasks(machine, CoreTasks.cards(screen.graph.nodes).filterKeys { it == machine })
             show(screenX, screenY)
         }
 
@@ -302,6 +309,12 @@ object ClientGuiCanvas {
             show(screenX, screenY)
         }
 
+        /** Named after the machine when the selection has one kind, else after the page. */
+        fun addSelectionTasks() {
+            val cards = CoreTasks.cards(screen.graph.nodes.filter { it.id in screen.selectionModel.selectedNodeIds })
+            addTasks(cards.keys.singleOrNull() ?: CoreStorage.pageManager.activePage.name, cards)
+        }
+
         fun openForSelection(screenX: Double, screenY: Double) {
             items.clear()
             if (screen.selectionModel.selectedNodeIds.size >= 2) {
@@ -309,6 +322,7 @@ object ClientGuiCanvas {
             }
             add("gui.gregsheet.menu.group_module", "Ctrl+Shift+G") { screen.toolbarWidget.actionHandler.performGroupIntoModule() }
             add("gui.gregsheet.menu.shared_frame", "Ctrl+Shift+S") { screen.actionHandler.shareSelection() }
+            addSelectionTasks()
             addSeparator()
             add("gui.gregsheet.auto_ratio", "Alt+R") { screen.toolbarWidget.actionHandler.performBalance() }
             addSeparator()

@@ -1,6 +1,7 @@
 package com.gregsheet.client
 import com.gregsheet.client.ClientDialog.Companion.inside
 import com.gregsheet.client.ClientDialog.Kit
+import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
 import kotlin.math.max
@@ -9,7 +10,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.MultiLineEditBox
-import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.gui.screens.*
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.*
 import net.minecraft.world.item.context.BlockPlaceContext
@@ -731,9 +732,13 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     }
 }
 
-/** The pinned tasks on the game screen, top left: each one's title, how many of its machines are built, and the ones still to build. */
+/**
+ * The pinned tasks on the game screen, top left: each one's title, how many of its machines are built, and the ones still to build. While the chat is open the
+ * mouse is free, and a click on a row ticks it off.
+ */
 object ClientPinned {
-    class Row(val icon: ItemStack, val text: String)
+    /** A machine still to build; without a task it is the "+2 more" line. */
+    class Row(val icon: ItemStack, val text: String, val task: CoreTasks.Task?, val thing: CoreTasks.Thing?)
     class Listing(val title: String, val progress: String, val color: Int, val rows: List<Row>)
     const val ROW_H = 12
     const val PAD = 4
@@ -741,6 +746,8 @@ object ClientPinned {
     const val TOP = 16
     var lists = listOf<Listing>()
     var ticks = 0
+    /** The row under the mouse while the chat is open. */
+    var hovered: Row? = null
 
     /** Signs up here, not at mod start, so that a live push can bring it: the first game tick after it makes this object. */
     init { MinecraftForge.EVENT_BUS.register(this) }
@@ -761,7 +768,7 @@ object ClientPinned {
         lists = CoreTasks.tasks.filter(CoreTasks::shown).map { t ->
             val left = t.things.filter { it.ticked == Toggle.OFF && CoreTasks.gone(it) == null }
             Listing(t.title, progress(t), if (left.isEmpty()) Theme.POWER else Theme.MUTED, left.map {
-                Row(CoreTasks.itemOf(it)?.let(::ItemStack) ?: ItemStack.EMPTY, "${(CoreTasks.count(it) ?: 0) - it.built}× ${it.machine}")
+                Row(CoreTasks.itemOf(it)?.let(::ItemStack) ?: ItemStack.EMPTY, "${(CoreTasks.count(it) ?: 0) - it.built}× ${it.machine}", t, it)
             })
         }
     }
@@ -770,11 +777,6 @@ object ClientPinned {
     fun progress(task: CoreTasks.Task): String {
         val counts = task.things.map { it.built to (CoreTasks.count(it) ?: 0) }
         return if (counts.isEmpty()) "" else "${counts.sumOf { min(it.first, it.second) }}/${counts.sumOf { it.second }}"
-    }
-
-    fun flip(page: CoreStoragePages.Page) {
-        CoreTasks.flipPin(page)
-        changed()
     }
 
     fun flip(task: CoreTasks.Task) {
@@ -792,25 +794,48 @@ object ClientPinned {
         refresh()
     }
 
+    /** A click while the chat is open: ticks off the row under the mouse. False when there is none. */
+    fun click(): Boolean {
+        val row = hovered ?: return false
+        hovered = null
+        tick(row.task!!, row.thing!!)
+        clickSound()
+        return true
+    }
+
     /** Down to the middle of the screen at most, since the chat is under it. */
     @SubscribeEvent
     fun render(event: RenderGuiEvent.Post) {
         val mc = Minecraft.getInstance()
+        hovered = null
         if (mc.options.renderDebug || mc.screen is ClientGuiScreen) return
         val g = event.guiGraphics
+        val mouseX = mc.mouseHandler.xpos() * event.window.guiScaledWidth / event.window.screenWidth
+        val mouseY = mc.mouseHandler.ypos() * event.window.guiScaledHeight / event.window.screenHeight
+        // Room for the tick boxes
+        val boxW = if (mc.screen is ChatScreen) 12 else 0
         var y = TOP
         for (list in lists) {
             val fit = (event.window.guiScaledHeight / 2 - y - ROW_H - PAD) / ROW_H
             if (fit < 1) return
-            val rows = if (list.rows.size <= fit) list.rows else list.rows.take(fit - 1) + Row(ItemStack.EMPTY, tr("pins.more", list.rows.size - fit + 1))
-            val w = max(font.width(list.title) + 8 + font.width(list.progress), (rows.maxOfOrNull { font.width(it.text) } ?: 0) + 14) + 2 * PAD
+            val rows = if (list.rows.size <= fit) list.rows
+                else list.rows.take(fit - 1) + Row(ItemStack.EMPTY, tr("pins.more", list.rows.size - fit + 1), null, null)
+            val w = max(font.width(list.title) + 8 + font.width(list.progress), (rows.maxOfOrNull { font.width(it.text) } ?: 0) + 14 + boxW) + 2 * PAD
             g.fill(PAD, y, PAD + w, y + ROW_H * (rows.size + 1) + PAD, Theme.alpha(Theme.PANEL, 0xB0))
             g.drawString(font, list.title, 2 * PAD, y + 3, Theme.TEXT, false)
             g.drawString(font, list.progress, w - font.width(list.progress), y + 3, list.color, false)
             y += ROW_H
             for (row in rows) {
-                g.at(2 * PAD, y + 1, 0.625f) { g.renderItem(row.icon, 0, 0) }
-                g.drawString(font, row.text, 2 * PAD + 14, y + 2, Theme.TEXT, false)
+                if (boxW > 0 && row.task != null) {
+                    if (mouseX >= PAD && mouseX < PAD + w && mouseY >= y && mouseY < y + ROW_H) {
+                        hovered = row
+                        Theme.hoverBox(g, PAD + 1, y, w - 2, ROW_H)
+                    }
+                    g.fill(2 * PAD, y + 2, 2 * PAD + 8, y + 10, Theme.SLOT)
+                    g.renderOutline(2 * PAD, y + 2, 8, 8, if (hovered === row) Theme.HOVER_LINE else Theme.SLOT_LINE)
+                }
+                g.at(2 * PAD + boxW, y + 1, 0.625f) { g.renderItem(row.icon, 0, 0) }
+                g.drawString(font, row.text, 2 * PAD + 14 + boxW, y + 2, Theme.TEXT, false)
                 y += ROW_H
             }
             y += 2 * PAD

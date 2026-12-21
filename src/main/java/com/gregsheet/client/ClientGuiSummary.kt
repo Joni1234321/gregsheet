@@ -26,8 +26,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
-    /** The mouse is on the Pin button of the Machines heading. */
-    var overPin = Toggle.OFF
+    /** The mouse is on the Make Task button of the Machines heading. */
+    var overTask = Toggle.OFF
 
     sealed interface Hover
     /** A line of the fixed header on top, or NONE when the mouse is on nothing. */
@@ -69,7 +69,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun clearHover() {
         highlightIds.clear()
         hover = Header.NONE
-        overPin = Toggle.OFF
+        overTask = Toggle.OFF
     }
 
     fun inArea(mouseX: Double, mouseY: Double) = mouseX >= areaX && mouseX <= areaX + areaW && mouseY >= areaY && mouseY <= areaBottom
@@ -160,7 +160,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val tip = Tip()
         val summary = lastSummary
         val h = hover
-        if (overPin == Toggle.ON) { tip.line(tr("summary.pin_tip")).hint(tr("summary.pin_hint")) }
+        if (overTask == Toggle.ON) { tip.line(tr("summary.task_tip")).hint(tr("summary.task_hint")) }
         else if (h == Header.STRESS && summary != null) {
             val amount = fmt("%,.0f", Math.abs(summary.totalSU))
             tip.line(tr("total_stress"))
@@ -241,7 +241,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             return true
         }
         if (h is Machine && mouse.button == 1) {
-            screen.canvasHandler.ctx.contextMenu.openForTasks(mouse.x, mouse.y, h.name, highlightIds.toList())
+            screen.canvasHandler.ctx.contextMenu.openForMachine(mouse.x, mouse.y, h.name)
             return true
         }
         // A row click shows its machines on the board.
@@ -381,12 +381,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun powerText(pool: CoreSolverSummary.PowerPool, amount: Double, tier: Voltage) = if (pool.steam != null || !inAmps()) powerAmount(pool, amount)
         else (if (amount > EPS) "+" else "") + Numbers.formatAmps(amount / tier.voltage, null)
 
-    /** Pin on the right of its heading makes the page a task and puts it on the game screen; a page with a task has a box in each row to tick once built. */
+    /** Make Task on the right of its heading makes the page a task, and Open Task opens it; a page with a task has a box in each row to tick once built. */
     fun renderMachinesSection(k: ClientDialog.Kit, area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         val page = CoreStorage.pageManager.activePage
         val task = CoreTasks.ofPage(page.id)
         var curY = renderSectionHeader(area, startY, "machines", Theme.TEXT, "gui.gregsheet.summary.machines", summary.totalMachineCount, "")
-        renderPinButton(k, area, startY + 2, page, task)
+        renderTaskButton(k, area, startY + 2, page, task)
         if (foldedSections.contains("machines")) return curY
         for ((name, n) in summary.machineBreakdown) {
             if (area.shows(curY)) {
@@ -409,10 +409,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
-    fun renderPinButton(k: ClientDialog.Kit, area: Area, y: Int, page: CoreStoragePages.Page, task: CoreTasks.Task?) {
-        val name = tr(if (task != null && CoreTasks.shown(task)) "summary.unpin" else "summary.pin")
+    fun renderTaskButton(k: ClientDialog.Kit, area: Area, y: Int, page: CoreStoragePages.Page, task: CoreTasks.Task?) {
+        val name = ClientDialogTasks.buttonName(page)
         val x = area.x + area.width - 18 - font.width(name)
-        if (k.button(name, x, y, font.width(name) + 10, 13) { ClientPinned.flip(page) }) overPin = Toggle.ON
+        if (k.button(name, x, y, font.width(name) + 10, 13) { ClientDialogTasks.openForPage(screen, page) }) overTask = Toggle.ON
         if (task != null) k.textRight(ClientPinned.progress(task), x - 6, y + 2, if (CoreTasks.ticked(task) == task.things.size) Theme.POWER else Theme.MUTED)
     }
 
