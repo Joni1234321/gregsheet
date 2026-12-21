@@ -93,7 +93,7 @@ balance exact anchor n0 divergent false
   n12 count 1.00000
   in {FLUID:test:e=9.05660, ITEM:test:b=0.834971, ITEM:test:d=0.182128}
   out {FLUID:test:f=0.000109322}
-balance noWaste anchor n0 divergent true
+balance noWaste anchor n0 divergent false
   n0 count 14.0000
   n1 count 1.00000
   n2 count 4.00000

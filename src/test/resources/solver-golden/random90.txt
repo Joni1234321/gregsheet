@@ -37,7 +37,7 @@ wire n5.0 -> n3.0 flow 0.909091
 wire n2.0 -> n4.0 flow 0.526316
 wire n6.0 -> n2.0 flow 0.631579
 wire n7.0 -> n3.0 flow 17.5000
-balance whole anchor n2 divergent true
+balance whole anchor n2 divergent false
   n0 count 2.00000
   n1 count 3.00000
   n2 count 0.500000
@@ -48,7 +48,7 @@ balance whole anchor n2 divergent true
   n7 count 1.00000
   in {ITEM:test:a=1.15106, ITEM:test:b=0.842105, ITEM:test:c=0.779221}
   out {FLUID:test:e=59.2105, FLUID:test:f=1515.98}
-balance exact anchor n2 divergent true
+balance exact anchor n2 divergent false
   n0 count 2.00000
   n1 count 3.00000
   n2 count 0.500000
@@ -59,7 +59,7 @@ balance exact anchor n2 divergent true
   n7 count 1.00000
   in {ITEM:test:a=1.15106, ITEM:test:b=0.842105, ITEM:test:c=0.779221}
   out {FLUID:test:e=59.2105, FLUID:test:f=1515.98}
-balance noWaste anchor n2 divergent true
+balance noWaste anchor n2 divergent false
   n0 count 2.00000
   n1 count 3.00000
   n2 count 5.00000

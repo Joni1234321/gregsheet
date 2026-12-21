@@ -106,16 +106,16 @@ wire n5.1 -> n8.0 flow 0.191090
 wire n3.0 -> n16.0 flow 39.3139
 wire n17.0 -> n4.0 flow 12.5000
 wire n5.0 -> n18.0 flow 0
-balance whole anchor n0 divergent true
+balance whole anchor n0 divergent false
   n0 count 1.00000
   n1 count 1.00000
   n2 count 1.00000
-  n3 count 29882.0
+  n3 count 1.00000
   n4 count 3.00000
-  n5 count 100000
-  n6 count 23159.0
+  n5 count 2.00000
+  n6 count 1.00000
   n7 count 2.00000
-  n8 count 69926.0
+  n8 count 3.00000
   n9 count 1.00000
   n10 count 1.00000
   n11 count 1.00000
@@ -126,18 +126,18 @@ balance whole anchor n0 divergent true
   n16 count 1.00000
   n17 count 1.00000
   n18 count 1.00000
-  in {ITEM:test:a=5638.11, ITEM:test:b=0.291971, ITEM:test:d=11278.3}
-  out {FLUID:test:e=13.0164, ITEM:test:c=8.80654}
-balance exact anchor n0 divergent true
+  in {ITEM:test:a=0.0775985, ITEM:test:b=0.291971, ITEM:test:d=0.171446}
+  out {FLUID:test:e=13.0164, ITEM:test:c=1.15054}
+balance exact anchor n0 divergent false
   n0 count 1.00000
   n1 count 0.500000
   n2 count 0.489200
-  n3 count 29881.8
+  n3 count 0.123100
   n4 count 2.65260
-  n5 count 100000
-  n6 count 23158.8
+  n5 count 1.88870
+  n6 count 0.486700
   n7 count 1.97780
-  n8 count 69925.4
+  n8 count 2.20860
   n9 count 1.00000
   n10 count 1.00000
   n11 count 1.00000
@@ -148,18 +148,18 @@ balance exact anchor n0 divergent true
   n16 count 1.00000
   n17 count 1.00000
   n18 count 1.00000
-  in {ITEM:test:a=5638.07, ITEM:test:b=0.145985, ITEM:test:d=11278.3}
-  out {FLUID:test:e=19.5064, ITEM:test:c=8.85661}
-balance noWaste anchor n0 divergent true
-  n0 count 1.00000
+  in {FLUID:test:f=7.35732, ITEM:test:a=0.0232250, ITEM:test:b=0.145985}
+  out {FLUID:test:e=19.5064, ITEM:test:c=1.30234, ITEM:test:d=0.0573953}
+balance noWaste anchor n0 divergent false
+  n0 count 8.00000
   n1 count 1.00000
-  n2 count 1.00000
-  n3 count 29882.0
-  n4 count 3.00000
-  n5 count 100000
-  n6 count 23159.0
-  n7 count 2.00000
-  n8 count 69926.0
+  n2 count 7.00000
+  n3 count 3.00000
+  n4 count 6.00000
+  n5 count 3.00000
+  n6 count 2.00000
+  n7 count 4.00000
+  n8 count 3.00000
   n9 count 1.00000
   n10 count 1.00000
   n11 count 1.00000
@@ -170,5 +170,5 @@ balance noWaste anchor n0 divergent true
   n16 count 1.00000
   n17 count 1.00000
   n18 count 1.00000
-  in {ITEM:test:a=5638.11, ITEM:test:b=0.291971, ITEM:test:d=11278.3}
-  out {FLUID:test:e=13.0164, ITEM:test:c=8.80654}
+  in {ITEM:test:a=0.426915, ITEM:test:b=0.291971, ITEM:test:c=0.0251487, ITEM:test:d=0.471082}
+  out {FLUID:test:e=39.3572, FLUID:test:f=23.6976}

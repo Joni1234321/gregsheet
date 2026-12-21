@@ -66,4 +66,49 @@ class ClosedLoopRecirculationTest {
         assertEquals(5.0, separator.machineCount, 1e-3)
         assertEquals(1.0, extractor.efficiency, 1e-3)
     }
+
+    /** The diesel line: two reactors and an electrolyzer pass all their hydrogen round, so that loop fits at any size. */
+    fun dieselLine(): CoreModelGraph {
+        val g = CoreModelGraph()
+        fun link(from: String, out: Int, to: String, input: Int) = g.addConnection(g.named(from).id, out, g.named(to).id, input)
+        g.machine("Light Distillery", 20.0, outs = listOf(fluid("gtceu:sulfuric_light_fuel", 75.0)))
+        g.machine("Heavy Distillery", 20.0, outs = listOf(fluid("gtceu:sulfuric_heavy_fuel", 15.0)))
+        for ((name, amount) in listOf("light" to 12000.0, "heavy" to 8000.0)) {
+            g.machine("$name reactor", 80.0, listOf(fluid("gtceu:sulfuric_${name}_fuel", amount), fluid("gtceu:hydrogen", 2000.0)),
+                listOf(fluid("gtceu:hydrogen_sulfide", 1000.0), fluid("gtceu:${name}_fuel", amount)))
+        }
+        g.machine("Electrolyzer", 18.0, listOf(fluid("gtceu:hydrogen_sulfide", 1000.0)), listOf(fluid("gtceu:hydrogen", 2000.0)))
+        g.machine("Mixer", 20.0, listOf(fluid("gtceu:light_fuel", 5000.0), fluid("gtceu:heavy_fuel", 1000.0)), listOf(fluid("gtceu:diesel", 6000.0)))
+        g.machine("Generator", 20.0, listOf(fluid("gtceu:diesel", 100.0)))
+        link("Light Distillery", 0, "light reactor", 0)
+        link("Heavy Distillery", 0, "heavy reactor", 0)
+        for (name in listOf("light", "heavy")) {
+            link("$name reactor", 0, "Electrolyzer", 0)
+            link("Electrolyzer", 0, "$name reactor", 1)
+            link("$name reactor", 1, "Mixer", if (name == "light") 0 else 1)
+        }
+        link("Mixer", 0, "Generator", 0)
+        return g
+    }
+
+    /** Such a loop gets the size the Mixer needs, whatever its counts were, and no warning for machines that are only rounded up. */
+    @Test
+    fun balanceSizesFullyClosedLoop() {
+        for (start in listOf(0.01, 1.0, 5.0)) {
+            for (name in listOf("Light Distillery", "Heavy Distillery", "light reactor", "heavy reactor", "Mixer", "Generator")) {
+                val g = dieselLine()
+                g.nodes.forEach { it.machineCount = start }
+                g.named(name).machineCount = 100.0
+                val result = g.balanceFromAnchor(g.named(name), Counts.FRACTIONAL)
+                val light = g.named("Light Distillery").machineCount
+                assertFalse(result.hasDivergence(), "$name, from $start")
+                assertEquals(light, g.named("Heavy Distillery").machineCount, light * 0.01, "$name, from $start")
+            }
+            val g = dieselLine()
+            g.nodes.forEach { it.machineCount = start }
+            g.named("Light Distillery").machineCount = 1.0
+            assertFalse(g.balanceFromAnchor(g.named("Light Distillery"), Counts.WHOLE).hasDivergence(), "whole, from $start")
+            for (n in g.nodes) assertEquals(1.0, n.machineCount, "${n.name}, from $start")
+        }
+    }
 }

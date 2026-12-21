@@ -72,7 +72,7 @@ wire n1.0 -> n10.0 flow 0
 wire n1.1 -> n11.0 flow 0.0143683
 wire n4.1 -> n12.0 flow 0.180995
 wire n13.0 -> n4.0 flow 0.611306
-balance whole anchor n0 divergent true
+balance whole anchor n0 divergent false
   n0 count 1.00000
   n1 count 1.00000
   n2 count 1.00000
@@ -106,7 +106,7 @@ balance exact anchor n0 divergent false
   n13 count 1.00000
   in {ITEM:test:b=0.415270}
   out {FLUID:test:f=0.000384022, ITEM:test:a=1.10082, ITEM:test:d=1.38665}
-balance noWaste anchor n0 divergent true
+balance noWaste anchor n0 divergent false
   n0 count 4.00000
   n1 count 7.00000
   n2 count 1.00000

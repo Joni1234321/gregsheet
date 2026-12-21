@@ -20,6 +20,8 @@ object CoreSolverBalance {
     /** Machine counts as whole machines, or with four decimals. */
     enum class Counts { WHOLE, FRACTIONAL }
     enum class Rounding { UP, DOWN }
+    /** What a loop asks of its own machines: all it uses; nothing of those with users outside it ([Spread.exits]); nothing at all. */
+    enum class LoopDemand { ALL, FEEDS_ITSELF, NONE }
 
     /** divergentNodeIds get a warning badge; clampedBySafetyLimit means a count hit MAX_BALANCE_COUNT. */
     data class Result(val totalNodesUpdated: Int, val divergentNodeIds: Set<String>, val clampedBySafetyLimit: Toggle) {
@@ -55,7 +57,8 @@ object CoreSolverBalance {
         for (id in otherAnchors.keys) { if (hasUnmetDemand(graph, graph.findNodeById(id)!!)) { warnings[id] = Divergence.ANCHOR_CONFLICT } }
         if (warnings.isEmpty()) {
             fitSideBranches(graph, anchor, null, countMode, warnings, clamped)
-            for ((id, c) in spread(graph, anchor, warnings, clamped)) {
+            val needed = spread(graph, anchor, warnings, clamped)
+            for ((id, c) in needed) {
                 val n = graph.findNodeById(id)!!
                 if (!n.isJunction && !groupOf(graph, anchor).contains(n.id)) { setCount(graph, n, quantize(graph, n, c, countMode, Rounding.UP)) }
             }
@@ -64,15 +67,16 @@ object CoreSolverBalance {
                 val n = graph.findNodeById(id)!!
                 if (abs(n.machineCount - before) > 1e-3 || hasUnmetDemand(graph, n)) { warnings[id] = Divergence.ANCHOR_CONFLICT }
             }
-            // A loop that still cannot run at full speed after balancing gets a warning on its machines.
+            // A loop that does less than is needed of it gets a warning on its machines. One that is only slow because its count was rounded up is fine.
             CoreSolver.solve(graph)
             for (loop in CoreSolver.loops(graph)) {
-                if (loop.speed >= 0.95) { continue }
-                for (id in loop.nodeIds) {
-                    if (!graph.findNodeById(id)!!.isJunction) {
-                        warnings.putIfAbsent(id, if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP)
-                    }
+                val machines = loop.nodeIds.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
+                val short = machines.any { n ->
+                    val need = needed[n.id]
+                    if (need != null) n.machineCount * n.efficiency < 0.95 * need else n.efficiency < 0.95 && CoreSolver.reason(graph, n)?.spare == 0.0
                 }
+                if (!short) { continue }
+                for (n in machines) { warnings.putIfAbsent(n.id, if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP) }
             }
         }
         warnings.forEach { (id, reason) ->
@@ -177,7 +181,7 @@ object CoreSolverBalance {
      */
     fun fitSideBranches(graph: CoreModelGraph, anchor: CoreModelNode, part: Set<String>?, countMode: Counts, warnings: MutableMap<String, Divergence>,
         clamped: BooleanArray) {
-        for (branch in Spread(graph, anchor, OFF, warnings, clamped, part).sideBranches()) {
+        for (branch in Spread(graph, anchor, LoopDemand.ALL, warnings, clamped, part).sideBranches()) {
             val machines = branch.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
             val start = machines.associate { it.id to it.machineCount }
             fun sized(from: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
@@ -195,27 +199,31 @@ object CoreSolverBalance {
     }
 
     /**
-     * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again from the
-     * counts it started with, with demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
+     * Unrounded counts for everything linked to the anchor. A loop that gives back all it uses fits at any size, so it is first sized only by what is asked of
+     * it from outside, and that stands when the loop then feeds itself. Otherwise what the loop asks counts too; if the counts then keep growing (it cannot
+     * feed itself), it runs once more with no demand from inside the loops. Each run begins at the counts the board had.
      */
     fun spread(graph: CoreModelGraph, anchor: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray,
         part: Set<String>? = null): Map<String, Double> {
         val start = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
-        val s = Spread(graph, anchor, OFF, warnings, clamped, part)
-        if (s.run()) { return s.counts }
-        start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
-        val again = Spread(graph, anchor, ON, warnings, clamped, part).apply { run() }
-        for (id in again.counts.keys) {
-            if (again.loop.containsKey(id) && !again.anchors.contains(id)) { warnings.putIfAbsent(id, Divergence.RECIRCULATION_LOOP) }
+        fun reset() = start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
+        val over = booleanArrayOf(false)
+        val small = Spread(graph, anchor, LoopDemand.FEEDS_ITSELF, HashMap(), over, part)
+        if (small.exits.isNotEmpty()) {
+            if (small.run() && !over[0] && small.loopsAreFed()) { return small.counts }
+            reset()
         }
-        return again.counts
+        val s = Spread(graph, anchor, LoopDemand.ALL, warnings, clamped, part)
+        if (s.run()) { return s.counts }
+        reset()
+        return Spread(graph, anchor, LoopDemand.NONE, warnings, clamped, part).apply { run() }.counts
     }
 
     /**
      * One Balance run: the board's own flow rules ([CoreSolver.Flow]) at full speed, with the counts moved on the board until they settle. It sizes only
      * machines in [part] when that is given.
      */
-    class Spread(val g: CoreModelGraph, anchor: CoreModelNode, ignoreLoops: Toggle, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray,
+    class Spread(val g: CoreModelGraph, anchor: CoreModelNode, demand: LoopDemand, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray,
         val part: Set<String>? = null) {
         val f = CoreSolver.Flow(g, ON)
         val ins = HashMap<String, MutableList<ConnectionEdge>>()
@@ -225,6 +233,8 @@ object CoreSolverBalance {
         val anchors: Set<String>
         val down: Set<String>
         val up = LinkedHashSet<String>()
+        /** Loop machines sized only by their users outside the loop, like a reactor whose hydrogen goes round while its fuel leaves. */
+        val exits = LinkedHashSet<String>()
 
         init {
             for (e in g.connections) {
@@ -236,7 +246,7 @@ object CoreSolverBalance {
                 if (part.size > 1 || outs(part.first()).any { part.contains(it.toNodeId) }) { for (id in part) { loop[id] = part } }
             }
             anchors = groupOf(g, anchor)
-            if (ignoreLoops == ON) {
+            if (demand == LoopDemand.NONE) {
                 for (e in g.connections) {
                     if (loop.containsKey(e.fromNodeId) && loop.getValue(e.fromNodeId).contains(e.toNodeId) && !anchors.contains(e.toNodeId)) { f.skip.add(e) }
                 }
@@ -248,6 +258,31 @@ object CoreSolverBalance {
             up.addAll(reach(from, OFF) { !anchors.contains(it) && !down.contains(it) })
             f.noVoid.addAll(from)
             for (id in anchors) { counts[id] = g.findNodeById(id)!!.machineCount }
+            if (demand == LoopDemand.FEEDS_ITSELF) { findExits() }
+        }
+
+        /**
+         * Before the anchor: every loop machine with a user outside the loop. After it: only one that nothing outside the loop drives, and whose users are
+         * all reached another way too, or nothing would size those.
+         */
+        fun findExits() {
+            for (id in down + up) {
+                val ring = loop[id] ?: continue
+                if (node(id).isJunction || down.contains(id) && ring.any { anchors.contains(it) }) { continue }
+                val through = reach(setOf(id), ON) { !ring.contains(it) && node(it).isJunction } + id
+                val users = through.flatMap { outs(it) }.map { it.toNodeId }.filter { !ring.contains(it) && !node(it).isJunction }
+                val isExit = if (up.contains(id)) users.any { up.contains(it) || down.contains(it) || anchors.contains(it) }
+                    else users.isNotEmpty() && ins(id).none { !ring.contains(it.fromNodeId) && (anchors.contains(it.fromNodeId) || down.contains(it.fromNodeId)) }
+                        && reach(anchors, ON) { down.contains(it) && it != id && !exits.contains(it) }.containsAll(users)
+                if (isExit) { exits.add(id) }
+            }
+            g.connections.filterTo(f.skip) { exits.contains(it.fromNodeId) && loop.getValue(it.fromNodeId).contains(it.toNodeId) && !anchors.contains(it.toNodeId) }
+        }
+
+        /** Whether every loop machine this run sized gets all it needs at the counts now on the board. */
+        fun loopsAreFed(): Boolean {
+            val now = CoreSolver.Flow(g, ON).apply { computeWires() }
+            return (down + up).none { loop.containsKey(it) && hasUnmetDemand(g, node(it), now) }
         }
 
         fun ins(key: String): List<ConnectionEdge> = ins[key] ?: listOf()
@@ -269,7 +304,7 @@ object CoreSolverBalance {
                 f.computeWires()
                 var moved = 0.0
                 for (id in ids) {
-                    val need = if (down.contains(id)) reached(node(id)) else asked(node(id))
+                    val need = if (down.contains(id) && !exits.contains(id)) reached(node(id)) else asked(node(id))
                     if (need > EPS) { moved = max(moved, put(node(id), need)) }
                 }
                 if (moved < 1e-9) { return true }
@@ -296,10 +331,12 @@ object CoreSolverBalance {
         /**
          * A machine after the anchor: as many as its worst-fed slot can keep busy. Each wire into a slot covers an even part; only the wires from the
          * anchor's side size it (an infinite source gives what is asked, so it sizes nothing). The producers before it are split again first, so a chain
-         * settles in one pass.
+         * settles in one pass. With [exits], what comes round its own loop sizes a machine only when nothing else does.
          */
         fun reached(n: CoreModelNode): Double {
+            val ring = if (exits.isEmpty()) null else loop[n.id]
             var need = Double.MAX_VALUE
+            var round = Double.MAX_VALUE
             for (i in n.inputs.indices) {
                 var supply = 0.0
                 var driven = 0
@@ -312,16 +349,19 @@ object CoreSolverBalance {
                         from.add(p.id)
                     }
                     else { from.addAll(groupOf(g, p)) }
-                    if (p.isInfiniteSupply || from.none { anchors.contains(it) || down.contains(it) }) { continue }
+                    if (p.isInfiniteSupply || from.none { anchors.contains(it) || down.contains(it) && (!exits.contains(it) || loop[it] == ring) }) { continue }
                     driven++
                     val out = if (p.isJunction) 0 else e.outputIndex
                     f.split(p, out, f.output(p, out))
                     supply += f.flow.getOrDefault(e, 0.0)
                 }
                 val single = n.calculateSingleMachineInputRate(n.inputs[i])
-                if (driven > 0 && single > 1e-4) { need = min(need, supply * wires.size / driven / single) }
+                if (driven == 0 || single <= 1e-4) { continue }
+                val count = supply * wires.size / driven / single
+                if (ring != null && wires.all { ring.contains(it.fromNodeId) }) { round = min(round, count) }
+                else { need = min(need, count) }
             }
-            return if (need == Double.MAX_VALUE) 0.0 else need
+            return when { need < Double.MAX_VALUE -> need; round < Double.MAX_VALUE -> round; else -> 0.0 }
         }
 
         /** A machine before the anchor: enough for its most asked-for output, shared by the split rules. */
@@ -405,9 +445,7 @@ object CoreSolverBalance {
     }
 
     /** Whether a machine (or a draining junction) gets less than it needs at the current counts, with every machine at full speed. */
-    fun hasUnmetDemand(graph: CoreModelGraph, n: CoreModelNode): Boolean {
-        val f = CoreSolver.Flow(graph, ON)
-        f.computeWires()
+    fun hasUnmetDemand(graph: CoreModelGraph, n: CoreModelNode, f: CoreSolver.Flow = CoreSolver.Flow(graph, ON).apply { computeWires() }): Boolean {
         if (n.isJunction) { return n.isFixedDrain && n.externalDrainRate > 0.0 && f.supply(f.ins(n.id, 0)) < n.externalDrainRate - 2e-4 }
         for (i in n.inputs.indices) {
             val need = n.getInputSlotRate(i, RateBasis.NOMINAL)
