@@ -63,9 +63,12 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         }
     }
 
-    /** The page's buttons on the left and the board's on the right. When they would meet, Tasks and Notes go first (they are in More), then Undo and Redo. */
+    /**
+     * The page's buttons on the left and the board's on the right. When they would meet, Tasks and Notes go first (they are in More), then Undo and Redo, the
+     * name on the Pipes button, and Settings, which More then has.
+     */
     fun layoutBar() {
-        for (hide in 0..2) {
+        for (hide in 0..4) {
             buttons.clear()
             lines.clear()
             if (addPageButtons(hide) <= addBoardButtons(hide)) break
@@ -79,7 +82,8 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         x = lineAfter(addPerSecond(x))
         x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gregsheet.tooltip.btn_time_unit")
         val pipes = CoreStorage.settings.pipeMod
-        x = addMenu(x, Menu.PIPES, (if (pipes == PipeMod.OFF) tr("settings.pipes") else pipes.displayName) + " ▼", "gui.gregsheet.tooltip.btn_pipes",
+        x = addMenu(x, Menu.PIPES, when { pipes == PipeMod.OFF -> tr("settings.pipes") + " "; hide > 2 -> ""; else -> pipes.displayName + " " } + "▼",
+            "gui.gregsheet.tooltip.btn_pipes",
             if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
         if (hide > 0) return x
         x = add(lineAfter(x), tr("toolbar.tasks"), "gui.gregsheet.tooltip.btn_tasks", Theme.TEXT, { screen.dialogManager.openTasks() })
@@ -93,6 +97,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         val more = tr("toolbar.more") + " ▼"
         x = before(lineBefore(x), more)
         addMenu(x, Menu.MORE, more, "gui.gregsheet.toolbar.more_tooltip")
+        if (hide > 3) return x
         x = before(x, tr("toolbar.settings"))
         add(x, tr("toolbar.settings"), "gui.gregsheet.tooltip.btn_settings", Theme.TEXT, { screen.dialogManager.openSettingsDialog() })
         if (hide > 1) return x
@@ -124,6 +129,11 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         if (!page.isModuleSubPage) return x
         return add(x, tr("subpage.per_second"), "gui.gregsheet.subpage.per_second_tip", if (page.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT,
             { screen.actionHandler.togglePerSecond(page) })
+    }
+
+    /** Settings in More, while its button has no room. */
+    fun addSettingsRow() {
+        menuItems.add(MenuItem(tr("toolbar.settings"), null, "gui.gregsheet.tooltip.btn_settings", { screen.dialogManager.openSettingsDialog() }, Toggle.OFF))
     }
 
     fun addMenu(x: Int, menu: Menu, label: String, tooltipKey: String, icon: ItemStack = ItemStack.EMPTY): Int {
@@ -294,6 +304,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(tr("guide.modal_title"), null, "gui.gregsheet.tooltip.btn_guide", { screen.dialogManager.openNotes("manual") }, Toggle.OFF))
         menuItems.add(MenuItem(tr("tutorial_btn"), null, "gui.gregsheet.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, Toggle.OFF))
         menuItems.add(MenuItem(tr("toolbar.hotkeys"), "H", "gui.gregsheet.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, Toggle.OFF))
+        if (buttons.none { it.label == tr("toolbar.settings") }) { addSettingsRow() }
     }
 
     /** Apart from [buildMoreMenu] for the same reason as [addPerSecond]. */
