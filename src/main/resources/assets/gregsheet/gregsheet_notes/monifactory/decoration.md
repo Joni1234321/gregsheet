@@ -55,34 +55,34 @@ Each comes in 16 patterns.
 ## The Rest
 
 filter: Kind
-| Block | Kind | Mod | Good for |
+| Kind | Block | Mod | Good for |
 | --- | --- | --- | --- |
-| :xtonesreworked:flat_lamp: Flat Lamp | {yellow Light} | Xtones | a thin light for walls and ceilings |
-| :quark:white_crystal_lamp: Crystal Lamps | {yellow Light} | Quark | redstone lights in rainbow colours |
-| :ad_astra:small_white_industrial_lamp: Small Industrial Lamp | {yellow Light} | Ad Astra | a small light on a wall, 16 colours |
-| :thermal:lumium_glass: Lumium Glass | {yellow Light} | Thermal | glowing glass that no blast breaks |
-| :enderio:clear_glass_d: Dark Clear Glass | {blue Glass} | Ender IO | see-through, but keeps light out |
-| :enderio:fused_quartz: Fused Quartz | {blue Glass} | Ender IO | clear and blast-proof; glowing and dark kinds too |
-| :thermal:obsidian_glass: Hardened Glass | {blue Glass} | Thermal | blast-proof |
-| :gtceu:laminated_glass: Laminated Glass | {blue Glass} | GregTech | an industrial look, like Tempered, Cleanroom and Fusion Glass |
-| :gtceu:marble: Marble | {orange Block} | GregTech | bricks, tiles and windmill patterns; the Stonecutter turns them into each other |
-| :gtceu:red_granite: Red Granite | {orange Block} | GregTech | the same patterns in red |
-| :gtceu:light_concrete: Light, Dark Concrete | {orange Block} | GregTech | the same patterns in grey |
-| :ad_astra:steel_factory_block: Factory Blocks, Panels, Plating | {orange Block} | Ad Astra | space station walls in every planet's metal |
-| :antiblocksrechiseled:bright_white: AntiBlocks | {orange Block} | AntiBlocks | one flat colour without any shading |
-| :chipped:mason_table: Chipped | {orange Block} | Chipped | hundreds of kinds of every vanilla block, from 7 workbenches or the Stonecutter |
-| :framedblocks:framed_cube: Framed Blocks | {purple Shape} | FramedBlocks | slopes, panels, stairs and doors that look like any block |
-| :framedblocks:phantom_paste: Phantom Paste | {purple Shape} | FramedBlocks | makes a framed block walk-through: a secret door |
-| :framedblocks:framed_door: Framed Door | {purple Shape} | FramedBlocks | a door that looks like the wall, also for a Cleanroom |
-| :quark:stone_brick_vertical_slab: Vertical Slabs | {purple Shape} | Quark | thin walls from any slab |
-| :quark:oak_post: Posts | {purple Shape} | Quark | thin poles for supports and hanging lamps |
-| :quark:hollow_oak_log: Hollow Logs | {purple Shape} | Quark | logs to crawl through |
-| :quark:oak_leaf_carpet: Leaf Carpet | {purple Shape} | Quark | a thin layer of leaves |
-| :gtceu:facade_cover: Facade Cover | {green Hide, Paint} | GregTech | pipes, cables and machines that look like any block: an iron plate and that block |
-| :ae2:facade: AE2 Facade | {green Hide, Paint} | AE2 | the same for ME cables |
-| :gtceu:red_dye_spray_can: Spray Cans | {green Hide, Paint} | GregTech | colours machines, pipes, cables, hatches and ME cables; Solvent takes it off |
-| :functionalstorage:framed_1: Framed Drawers | {green Hide, Paint} | Functional Storage | drawers that look like any block |
-| :waterframes:frame: Picture Frame | {red Fun} | WaterFrames | a picture or video from a web link on the wall |
-| :waterframes:big_tv: Televisions | {red Fun} | WaterFrames | the same on a TV, with a remote |
-| :waterframes:projector: Projector | {red Fun} | WaterFrames | the same, as large as a wall |
-| :quark:glass_item_frame: Glass Item Frame | {red Fun} | Quark | an invisible frame, so the item floats |
+| {yellow Light} | :xtonesreworked:flat_lamp: Flat Lamp | Xtones | a thin light for walls and ceilings |
+| {yellow Light} | :quark:white_crystal_lamp: Crystal Lamps | Quark | redstone lights in rainbow colours |
+| {yellow Light} | :ad_astra:small_white_industrial_lamp: Small Industrial Lamp | Ad Astra | a small light on a wall, 16 colours |
+| {yellow Light} | :thermal:lumium_glass: Lumium Glass | Thermal | glowing glass that no blast breaks |
+| {blue Glass} | :enderio:clear_glass_d: Dark Clear Glass | Ender IO | see-through, but keeps light out |
+| {blue Glass} | :enderio:fused_quartz: Fused Quartz | Ender IO | clear and blast-proof; glowing and dark kinds too |
+| {blue Glass} | :thermal:obsidian_glass: Hardened Glass | Thermal | blast-proof |
+| {blue Glass} | :gtceu:laminated_glass: Laminated Glass | GregTech | an industrial look, like Tempered, Cleanroom and Fusion Glass |
+| {orange Block} | :gtceu:marble: Marble | GregTech | bricks, tiles and windmill patterns; the Stonecutter turns them into each other |
+| {orange Block} | :gtceu:red_granite: Red Granite | GregTech | the same patterns in red |
+| {orange Block} | :gtceu:light_concrete: Light, Dark Concrete | GregTech | the same patterns in grey |
+| {orange Block} | :ad_astra:steel_factory_block: Factory Blocks, Panels, Plating | Ad Astra | space station walls in every planet's metal |
+| {orange Block} | :antiblocksrechiseled:bright_white: AntiBlocks | AntiBlocks | one flat colour without any shading |
+| {orange Block} | :chipped:mason_table: Chipped | Chipped | hundreds of kinds of every vanilla block, from 7 workbenches or the Stonecutter |
+| {purple Shape} | :framedblocks:framed_cube: Framed Blocks | FramedBlocks | slopes, panels, stairs and doors that look like any block |
+| {purple Shape} | :framedblocks:phantom_paste: Phantom Paste | FramedBlocks | makes a framed block walk-through: a secret door |
+| {purple Shape} | :framedblocks:framed_door: Framed Door | FramedBlocks | a door that looks like the wall, also for a Cleanroom |
+| {purple Shape} | :quark:stone_brick_vertical_slab: Vertical Slabs | Quark | thin walls from any slab |
+| {purple Shape} | :quark:oak_post: Posts | Quark | thin poles for supports and hanging lamps |
+| {purple Shape} | :quark:hollow_oak_log: Hollow Logs | Quark | logs to crawl through |
+| {purple Shape} | :quark:oak_leaf_carpet: Leaf Carpet | Quark | a thin layer of leaves |
+| {green Hide, Paint} | :gtceu:facade_cover: Facade Cover | GregTech | pipes, cables and machines that look like any block: an iron plate and that block |
+| {green Hide, Paint} | :ae2:facade: AE2 Facade | AE2 | the same for ME cables |
+| {green Hide, Paint} | :gtceu:red_dye_spray_can: Spray Cans | GregTech | colours machines, pipes, cables, hatches and ME cables; Solvent takes it off |
+| {green Hide, Paint} | :functionalstorage:framed_1: Framed Drawers | Functional Storage | drawers that look like any block |
+| {red Fun} | :waterframes:frame: Picture Frame | WaterFrames | a picture or video from a web link on the wall |
+| {red Fun} | :waterframes:big_tv: Televisions | WaterFrames | the same on a TV, with a remote |
+| {red Fun} | :waterframes:projector: Projector | WaterFrames | the same, as large as a wall |
+| {red Fun} | :quark:glass_item_frame: Glass Item Frame | Quark | an invisible frame, so the item floats |

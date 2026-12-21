@@ -21,7 +21,7 @@ import net.minecraftforge.registries.ForgeRegistries
  * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with ("pick: Where+, Kind" has only buttons: several can
  * be picked in a column with a +, which leaves fewer of the others, and rows show once one without is picked), "chart:" over one, which frames its items,
  * "graph: line", "graph: grid" or "graph: bars", which draws it as a [Graph], "buttons:", which makes its texts buttons, "flow:", which joins its cells with arrows,
- * and "map:", a flowchart whose rows are boxes with a place and arrows to others.
+ * and "map:", a flowchart whose rows are boxes with a place and arrows to others. A plain [Table] has bars in the columns ruled with ===.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and the cells' texts picked per column. */
@@ -42,7 +42,11 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
 
     /** A piece that is never broken, drawn at 0, 0. With a space of 0 after it the next one stays on its line. */
     class Word(val width: Int, val space: Int, val link: String? = null, val tip: String? = null, val height: Int = 9, val draw: (GuiGraphics) -> Unit)
-    class Placed(val word: Word, val x: Int, val y: Int, val scale: Float)
+    class Placed(val word: Word, val x: Int, val y: Int, val scale: Float) {
+        /** How far it may go down to stay in view, once the page is scrolled past [from]. */
+        var slide = 0
+        var from = 0
+    }
     data class Look(val style: Style = Style.EMPTY, val color: Int = Theme.TEXT, val link: String? = null)
 
     /** A heading, and how far down the page it stands. */
@@ -92,8 +96,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                 }
                 line.trimStart().startsWith("|") -> {
                     val end = (i until lines.size).firstOrNull { !lines[it].trimStart().startsWith("|") } ?: lines.size
-                    val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
-                        .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
+                    val (rules, typed) = lines.subList(i, end).map { it.trim() }.partition(Table.RULE::matches)
+                    val rows = typed.map(Table::cells)
+                    val rule = Table.cells(rules.firstOrNull().orEmpty())
                     val over = lines.getOrNull(i - 1).orEmpty().trim()
                     val picking = over.startsWith(PICKER)
                     val by = if (picking || over.startsWith(FILTERS)) over.substringAfter(':').split(",").map { it.trim() }
@@ -104,12 +109,12 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     else if (over == ENTRIES) { y = entries(rows, y) }
                     else if (over == FLOW) { y = steps(rows, y) }
                     else if (over == MAP) { y = map(rows, y) }
-                    else if (by.isEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
+                    else if (by.isEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = Table(this, rows, rule).draw(rows, y) }
                     else {
                         y = filters(by, rows[0], rows.drop(1), y, if (picking) null else by[0])
                         if (!picking || filter.typed.isNotBlank() || by.any { it in filter.picks }) {
                             val shown = rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }
-                            y = table(if (picking) shown else rows, shown, y)
+                            y = Table(this, if (picking) shown else rows, rule).draw(shown, y)
                         }
                     }
                     i = end - 1
@@ -219,8 +224,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                 number(inside.count { filter.keeps(it, heads, tiled) }).let { put(it, tileX + tileW - 4 - it.width, tileY + 5) }
                 inside.forEachIndexed { i, row ->
                     val left = filter.keeps(row, heads, tiled)
-                    val picture = words(row[0]).firstOrNull { it.tip != null }
-                    val name = MARKS.replace(row.joinToString("\n"), "").lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+                    val at = Math.max(0, row.indexOfFirst { cell -> words(cell).any { it.tip != null } })
+                    val picture = words(row[at]).firstOrNull { it.tip != null }
+                    val name = MARKS.replace((listOf(row[at]) + row.filterIndexed { c, _ -> c != at }).joinToString("\n"), "").lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
                     put(Word(ICON - 1, 0, tip = if (left) name else null, height = ICON - 1) {
                         it.fill(0, 0, ICON - 1, ICON - 1, if (left) Theme.alpha(color(row), 0x38) else Theme.SLOT)
                         if (left) {
@@ -487,37 +493,11 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         return widths
     }
 
-    /** The [shown] ones of the rows. A <br> in a cell starts a new line, and a {green} in front of the first cell colours the whole row. */
-    fun table(all: List<List<String>>, shown: List<List<String>>, top: Int): Int {
-        val tints = all.map { row -> COLORS.keys.firstOrNull { row[0].startsWith("{$it} ") } }
-        val rows = all.mapIndexed { r, row -> row.map { cell -> cell.removePrefix("{${tints[r]}} ").split("<br>").map { words(it.trim()) } } }
-        val columns = rows.maxOf { it.size }
-        val widths = share((0 until columns).map { c -> rows.maxOf { row -> row.getOrNull(c)?.maxOf { line -> line.sumOf { it.width + it.space } } ?: 0 } },
-            width - columns * 2 * CELL)
-        val total = widths.sum() + columns * 2 * CELL
-        var y = top
-        for ((r, n) in shown.map { all.indexOf(it) }.withIndex()) {
-            val at = placed.size
-            var x = 0
-            var bottom = y + LINE_H
-            for ((c, cell) in rows[n].withIndex()) {
-                bottom = Math.max(bottom, cell.fold(y + 4) { at, line -> flow(line, x + CELL, at, widths[c]) })
-                x += widths[c] + 2 * CELL
-            }
-            bottom += 2
-            box(at, 0, y, total, bottom - y, when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT })
-            COLORS[tints[n]]?.let { box(at + 1, 0, y, total, bottom - y, Theme.alpha(it, 0x38)) }
-            fill(0, bottom - 1, total, 1, Theme.SLOT_LINE)
-            y = bottom
-        }
-        return y + 4
-    }
-
     /** Draws the part of the page between top and bottom. A click on a link, a tick box, an item or a filter goes to [follow]. */
     fun draw(k: Kit, x: Int, y: Int, top: Int, bottom: Int, follow: (String) -> Unit) {
         for (p in placed) {
             val px = x + p.x
-            val py = y + p.y
+            val py = y + p.y + (top - y - p.from).coerceIn(0, p.slide)
             val w = Math.round(p.word.width * p.scale)
             val h = Math.round(p.word.height * p.scale)
             if (py + h < top || py > bottom) continue
@@ -531,6 +511,113 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             if (p.word.tip != null && k.hover(px, py, w, h)) {
                 k.tooltip = listOf(Component.literal(p.word.tip + (if (link?.startsWith(ITEM_LINK) == true) "\n" + tr("notes.item_click") else "")))
             }
+        }
+    }
+
+    /**
+     * A plain table. Cells that say the same as the row above, from the first column on, and a first cell left empty join up with it, so a group is named once; its
+     * name and the headings stay in view while the page scrolls. A <br> starts a new line, and a {green} in front of the first cell colours the whole row.
+     * The [rule] under the headings says how a column is drawn: ---, ---: with its text to the right, or === with a bar after it.
+     */
+    class Table(val page: ClientNoteText, val all: List<List<String>>, val rule: List<String>) {
+        val tints = all.map { row -> COLORS.keys.firstOrNull { row[0].startsWith("{$it} ") } }
+        val texts = all.mapIndexed { r, row -> row.map { it.removePrefix("{${tints[r]}} ") } }
+        val columns = all.maxOf { it.size }
+
+        fun barred(c: Int) = "=" in rule.getOrElse(c) { "" }
+        fun wide(line: List<Word>) = line.sumOf { it.width + it.space }
+
+        /** The numbers of a cell: one, or the two ends of a range. */
+        fun numbers(cell: String) = NUMBER.findAll(MARKS.replace(cell, "").replace(",", "")).map { it.value.toDouble() }.take(2).toList()
+
+        fun draw(shown: List<List<String>>, top: Int): Int {
+            val rows = shown.map { all.indexOf(it) }
+            val words = texts.map { row -> row.map { cell -> cell.split("<br>").map { words(it.trim()) } } }
+            val textW = (0 until columns).map { c -> (words.drop(1).maxOfOrNull { row -> row.getOrNull(c)?.maxOf(::wide) ?: 0 }) ?: 0 }
+            val widths = page.share((0 until columns).map { c -> Math.max(words[0].getOrNull(c)?.maxOf(::wide) ?: 0, textW[c] + (if (barred(c)) CELL + BAR_W else 0)) },
+                page.width - columns * 2 * CELL)
+            val left = widths.runningFold(0) { x, w -> x + w + 2 * CELL }
+            val most = (0 until columns).map { c -> texts.drop(1).flatMap { numbers(it.getOrElse(c) { "" }) } }
+            // How many cells of each row join up with the row above.
+            val joined = rows.indices.map { r ->
+                val row = texts[rows[r]]
+                val above = texts[rows[Math.max(0, r - 1)]]
+                if (r < 2 || columns < 2 || row[0].isNotEmpty() && row[0] != above[0]) 0
+                    else 1 + (1 until row.size - 1).takeWhile { row[it].isNotEmpty() && row[it] == above.getOrNull(it) && rule.getOrElse(it) { "" }.all { mark -> mark == '-' } }.size
+            }
+            val fills = IntArray(columns)
+            val tops = ArrayList<Int>()
+            var y = top
+            for ((r, n) in rows.withIndex()) {
+                val at = page.placed.size
+                var bottom = y + LINE_H
+                tops.add(y)
+                for (c in joined[r] until words[n].size) {
+                    val first = page.placed.size
+                    val x = left[c] + CELL
+                    bottom = Math.max(bottom, words[n][c].fold(y + 4) { lineY, line ->
+                        val room = when { barred(c) && r > 0 -> textW[c]; rule.getOrElse(c) { "" }.endsWith(":") -> widths[c]; else -> 0 }
+                        page.flow(line, x + Math.max(0, Math.min(room, widths[c]) - wide(line)), lineY, widths[c])
+                    })
+                    val ends = numbers(texts[n][c])
+                    val barW = widths[c] - textW[c] - CELL
+                    if (r > 0 && barred(c) && ends.isNotEmpty() && barW > 0) {
+                        val low = Math.min(0.0, most[c].min())
+                        fun across(value: Double) = Math.round(barW * (value - low) / Math.max(EPS, most[c].max() - low)).toInt()
+                        val from = if (ends.size > 1) across(ends[0]) else across(0.0)
+                        val to = Math.max(from + 1, across(ends.last()))
+                        val color = COLOR.find(texts[n][c])?.let { color(it.groupValues[1]) } ?: Theme.INPUT
+                        page.put(Word(barW, 0) {
+                            it.fill(0, 0, barW, 9, Theme.alpha(Theme.MUTED, 0x18))
+                            it.fill(from, 0, to, 9, Theme.alpha(color, 0x60))
+                            it.fill(from, 7, to, 9, color)
+                        }, x + textW[c] + CELL, y + 3)
+                    }
+                    for (word in page.placed.drop(first)) word.from = y
+                }
+                bottom += 2
+                val fill = when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT }
+                fills.fill(fill, joined[r])
+                COLORS[tints[n]]?.let { page.box(at, left[joined[r]], y, left.last() - left[joined[r]], bottom - y, Theme.alpha(it, 0x38)) }
+                page.box(at, left[joined[r]], y, left.last() - left[joined[r]], bottom - y, fill)
+                for (c in 0 until joined[r]) page.box(at, left[c], y, left[c + 1] - left[c], bottom - y, fills[c])
+                val under = joined.getOrElse(r + 1) { 0 }
+                page.fill(left[under], bottom - 1, left.last() - left[under], 1, if (under == 0 && r > 0 && joined.any { it > 0 }) Theme.HOVER_LINE else Theme.SLOT_LINE)
+                y = bottom
+            }
+            tops.add(y)
+            stay(top, tops, joined, left)
+            return y + 4
+        }
+
+        /** Lets the headings and the names of groups follow the page down, as far as the table and the group go. */
+        fun stay(top: Int, tops: List<Int>, joined: List<Int>, left: List<Int>) {
+            val inside = page.placed.filter { it.y >= top }
+            val head = inside.filter { it.y < tops[1] }
+            for (p in inside - head.toSet()) {
+                val c = left.indexOfLast { it <= p.x }
+                val r = tops.indexOf(p.from)
+                if (r < 1 || c >= columns) continue
+                p.slide = tops[r + 1 + (r + 1 until joined.size).takeWhile { joined[it] > c }.size] - tops[r + 1]
+                p.from -= tops[1] - top
+            }
+            for (p in head) {
+                p.from = top
+                p.slide = tops.last() - tops[1]
+            }
+            // Drawn last, so over the rows they pass.
+            val over = inside.filter { it.slide > 0 && it !in head } + head
+            page.placed.removeAll(over.toSet())
+            page.placed.addAll(over)
+        }
+
+        companion object {
+            /** The longest bar in a cell. */
+            const val BAR_W = 60
+            val RULE = Regex("[|: =-]*[-=][|: =-]*")
+            val NUMBER = Regex("-?\\d+(\\.\\d+)?")
+
+            fun cells(row: String) = row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
         }
     }
 
@@ -725,7 +812,6 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         val HEADING = Regex("(#{1,4}) +(.*)")
         val ITEM = Regex("( *)([-*]|\\d+\\.) +(\\[[ xX]] )?(.*)")
         val RULE = Regex("-{3,}\\s*")
-        val DIVIDER = Regex("[|: -]*-[|: -]*")
         val PICTURE = Regex("!\\[[^\\]]*]\\(([^)\\s]+)\\)")
         val WORD = Regex("(\\S*)(\\s*)")
         /** In order: \escaped, `code`, **bold**, ~~struck~~, *italic*, ![picture](file), [text](link), {colour text}, :symbol:, a web address. */

@@ -50,6 +50,14 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 > A quote, for the one thing to remember.
 
 - `| a | b |` makes a table; the **Table** button writes one. `<br>` in a cell starts a new line, and `{green}` in front of a row's first cell colours the row, like on the [Wires](monifactory/wires) page
+- In the line under a table's headings, `---:` sets a column's text to the right, and `===` draws a bar after its number, or from one number to the other in `10 to 60`. Rows that start with the same text, or with an empty cell, join up into a group:
+
+| Where | Vein | How often | Height |
+| --- | --- | === | === |
+| Overworld | :gtceu:raw_goethite: Iron | 13% | -10 to 60 |
+| Overworld | :minecraft:raw_copper: Copper | 24% | -40 to 10 |
+| Nether | :gtceu:raw_sulfur: Sulfur | 17% | 10 to 30 |
+
 - `---` draws a line across
 - `filter: Stage, Kind` right above a table lets you narrow it down by those two columns, like the [Multiblocks](monifactory/multiblocks) page
 - `pick: Where+, Item` does the same with buttons only, like the [Ore Veins](monifactory/veins) page: of a column with a `+` you can pick several, which leaves fewer of the others, and rows show once you pick one without

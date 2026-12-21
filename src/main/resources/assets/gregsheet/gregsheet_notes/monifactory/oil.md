@@ -18,7 +18,7 @@ flow:
 ## What a Source Is Worth
 
 | From | As :benzene: Benzene | As :nitrobenzene: Nitrobenzene |
-| --- | --- | --- |
+| --- | ---: | ---: |
 | 1 Log | 12,000 EU | 170,000 EU |
 | 1 Log, with its Charcoal | 27,000 EU | 390,000 EU |
 | 1 :oilsands_dust: Oilsands Dust, as Heavy Oil | {green 700,000 EU} | {green 10,000,000 EU} |
@@ -28,7 +28,7 @@ flow:
 Without what the processing uses. An :lv: Centrifuge makes any oil from Oilsands Dust, by its circuit:
 
 | Circuit | From 1 Oilsands Dust | Power |
-| --- | --- | --- |
+| --- | --- | === |
 | 2 | 2,000 mB :oil_heavy: Heavy Oil | {green 1,460,000 EU} |
 | 3 | 1,000 mB :oil: Oil | 850,000 EU |
 | 1 | 1,000 mB :oil_medium: Raw Oil | 560,000 EU |
@@ -52,15 +52,15 @@ flow:
 Rates for an :mv: rig. A vein is 8 by 8 chunks. [Fluid Veins](open:veins) works out one vein for every rig.
 
 | Where | Vein | Full, mB/s | Lowest, mB/s |
-| --- | --- | --- | --- |
+| --- | --- | === | ---: |
 | Overworld | :oil: Oil | 175 to 300 | 25 |
-| | :oil_medium: Raw Oil | 200 to 300 | 25 |
-| | :oil_light: Light Oil | 175 to 300 | 25 |
-| | :oil_heavy: Heavy Oil | 100 to 200 | 20 |
-| | :natural_gas: Natural Gas | 100 to 175 | 20 |
+| Overworld | :oil_medium: Raw Oil | 200 to 300 | 25 |
+| Overworld | :oil_light: Light Oil | 175 to 300 | 25 |
+| Overworld | :oil_heavy: Heavy Oil | 100 to 200 | 20 |
+| Overworld | :natural_gas: Natural Gas | 100 to 175 | 20 |
 | Nether | :natural_gas: Natural Gas | 150 to 300 | 40 |
 | Void | :oil: Oil, :oil_medium: Raw Oil | 200 to 250 | 20 |
-| | :natural_gas: Natural Gas | 75 to 125 | 15 |
+| Void | :natural_gas: Natural Gas | 75 to 125 | 15 |
 | Mars | :ethylene: Ethylene, burns as it is | 150 to 400 | 10 |
 | Glacio | :oil_heavy: Heavy Oil | 200 to 250 | 40 |
 
@@ -79,7 +79,7 @@ Power from one tier above the rig's own gives 50% more.
 Per 1,000 mB, without what the processing uses.
 
 | Oil | Heavy Fuel | Light Fuel | Naphtha | Gas | Power |
-| --- | --- | --- | --- | --- | --- |
+| --- | === | === | === | === | === |
 | :oil: Oil | 300 | 1,000 | 400 | 1,200 | {green 850 EU/mB} |
 | :oil_heavy: Heavy Oil | 2,500 | 450 | 150 | 600 | 730 EU/mB |
 | :oil_medium: Raw Oil | 150 | 750 | 1,200 | 600 | 560 EU/mB |

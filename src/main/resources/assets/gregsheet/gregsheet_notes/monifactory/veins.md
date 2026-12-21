@@ -5,13 +5,18 @@ position: 1
 
 # Ore Veins
 
-{orange Main}: the ore is it or smelts into it. {yellow In the dust}: the ore's dust splits into it. {blue Byproduct}: comes on top while the ore is processed. {purple Chemistry}: needs an acid or a blast furnace first.
+| How | What you do |
+| --- | --- |
+| {orange Main} | mine it, or smelt the ore |
+| {yellow In the dust} | split the ore's dust in an Electrolyzer or Centrifuge |
+| {blue Byproduct} | comes on top while the ore is processed |
+| {purple Chemistry} | needs an acid or a blast furnace first |
 
 ## What Gives It
 
 pick: Where+, How+, You want
 | You want | How | Where | Vein | From | Height | How often |
-| --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- | === | === |
 | :minecraft:amethyst_shard: Amethyst | {orange Main} | Overworld | :gtceu:raw_red_garnet: Garnet Vein | :gtceu:raw_amethyst: {orange Amethyst} 16% | -10 to 50 | 4% |
 | :gtceu:apatite_gem: Apatite | {orange Main} | Overworld | :gtceu:raw_apatite: Apatite Vein | :gtceu:raw_apatite: {orange Apatite} 68%<br>:gtceu:raw_tricalcium_phosphate: {blue Tricalcium Phosphate} 20% {grey Ore Washer}<br>:gtceu:raw_pyrochlore: {blue Pyrochlore} 12% {grey Ore Washer} | 10 to 80 | 4% |
 | :gtceu:asbestos_dust: Asbestos | {orange Main} | Overworld | :gtceu:raw_garnet_sand: Garnet Tin Vein | :gtceu:raw_asbestos: {orange Asbestos} 16% | 30 to 60 | 9% |
@@ -744,135 +749,135 @@ There is a spot every 3 chunks, with one vein in it; in the Overworld and on Gla
 
 ### Overworld Stone
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_goethite: Iron Vein | 13% | -10 to 60 | :gtceu:raw_goethite: Goethite 50%, :gtceu:raw_yellow_limonite: Limonite 20%, :gtceu:raw_hematite: Hematite 20%, :gtceu:raw_malachite: Malachite 10% |
-| :gtceu:raw_cassiterite: Cassiterite Vein | 9% | 10 to 80 | :gtceu:raw_tin: Tin 67%, :gtceu:raw_cassiterite: Cassiterite 33% |
-| :gtceu:raw_coal: Coal Vein | 9% | 10 to 140 | :gtceu:raw_coal: Coal 100% |
-| :gtceu:raw_garnet_sand: Garnet Tin Vein | 9% | 30 to 60 | :gtceu:raw_cassiterite_sand: Cassiterite Sand 59%, :gtceu:raw_garnet_sand: Garnet Sand 16%, :gtceu:raw_asbestos: Asbestos 16%, :gtceu:raw_diatomite: Diatomite 9% |
-| :gtceu:raw_magnetite: Magnetite Vein | 9% | 10 to 60 | :gtceu:raw_magnetite: Magnetite 68%, :gtceu:raw_vanadium_magnetite: Vanadium Magnetite 20%, :minecraft:raw_gold: Gold 12% |
-| :gtceu:raw_basaltic_mineral_sand: Mineral Sand Vein | 9% | 15 to 60 | :gtceu:raw_basaltic_mineral_sand: Basaltic Mineral Sand 59%, :gtceu:raw_granitic_mineral_sand: Granitic Mineral Sand 16%, :gtceu:raw_fullers_earth: Fuller's Earth 16%, :gtceu:raw_gypsum: Gypsum 9% |
-| :gtceu:raw_chalcopyrite: Copper Tin Vein | 5% | -10 to 160 | :gtceu:raw_chalcopyrite: Chalcopyrite 50%, :gtceu:raw_zeolite: Zeolite 20%, :gtceu:raw_cassiterite: Cassiterite 20%, :gtceu:raw_realgar: Realgar 10% |
-| :gtceu:raw_salt: Salts Vein | 5% | 30 to 70 | :gtceu:raw_rock_salt: Rock Salt 62%, :gtceu:raw_salt: Salt 17%, :gtceu:raw_lepidolite: Lepidolite 10%, :gtceu:raw_spodumene: Spodumene 10% |
-| :gtceu:raw_azurite: Azurite Vein | 5% | 20 to 100 | :gtceu:raw_azurite: Azurite 57%, :gtceu:raw_malachite: Malachite 25%, :gtceu:raw_barite: Barite 9%, :gtceu:raw_calcite: Calcite 9% |
-| :gtceu:raw_apatite: Apatite Vein | 4% | 10 to 80 | :gtceu:raw_apatite: Apatite 68%, :gtceu:raw_tricalcium_phosphate: Tricalcium Phosphate 20%, :gtceu:raw_pyrochlore: Pyrochlore 12% |
-| :gtceu:raw_galena: Galena Vein | 4% | -15 to 45 | :gtceu:raw_galena: Galena 68%, :gtceu:raw_silver: Silver 20%, :gtceu:raw_lead: Lead 12% |
-| :gtceu:raw_red_garnet: Garnet Vein | 4% | -10 to 50 | :gtceu:raw_red_garnet: Red Garnet 45%, :gtceu:raw_yellow_garnet: Yellow Garnet 30%, :gtceu:raw_amethyst: Amethyst 16%, :gtceu:raw_opal: Opal 8% |
-| :gtceu:raw_talc: Lubricant Vein | 4% | 0 to 50 | :gtceu:raw_soapstone: Soapstone 59%, :gtceu:raw_talc: Talc 16%, :gtceu:raw_glauconite_sand: Glauconite Sand 16%, :gtceu:raw_pentlandite: Pentlandite 9% |
-| :gtceu:raw_nickel: Nickel Vein | 4% | -10 to 60 | :gtceu:raw_garnierite: Garnierite 59%, :gtceu:raw_nickel: Nickel 16%, :gtceu:raw_cobaltite: Cobaltite 16%, :gtceu:raw_pentlandite: Pentlandite 9% |
-| :gtceu:raw_oilsands: Oilsands Vein | 4% | 30 to 80 | :gtceu:raw_oilsands: Oilsands 100% |
-| :gtceu:raw_uraninite: Uraninite Vein | 3% | 10 to 40 | :gtceu:raw_uraninite: Uraninite, :gtceu:raw_pitchblende: Pitchblende some |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_goethite: Iron Vein | 13% | -10 to 60 | :gtceu:raw_goethite: Goethite {grey 50%} | :gtceu:raw_yellow_limonite: Limonite {grey 20%} | :gtceu:raw_hematite: Hematite {grey 20%} | :gtceu:raw_malachite: Malachite {grey 10%} |
+| :gtceu:raw_cassiterite: Cassiterite Vein | 9% | 10 to 80 | :gtceu:raw_tin: Tin {grey 67%} | :gtceu:raw_cassiterite: Cassiterite {grey 33%} |  |  |
+| :gtceu:raw_coal: Coal Vein | 9% | 10 to 140 | :gtceu:raw_coal: Coal {grey 100%} |  |  |  |
+| :gtceu:raw_garnet_sand: Garnet Tin Vein | 9% | 30 to 60 | :gtceu:raw_cassiterite_sand: Cassiterite Sand {grey 59%} | :gtceu:raw_garnet_sand: Garnet Sand {grey 16%} | :gtceu:raw_asbestos: Asbestos {grey 16%} | :gtceu:raw_diatomite: Diatomite {grey 9%} |
+| :gtceu:raw_magnetite: Magnetite Vein | 9% | 10 to 60 | :gtceu:raw_magnetite: Magnetite {grey 68%} | :gtceu:raw_vanadium_magnetite: Vanadium Magnetite {grey 20%} | :minecraft:raw_gold: Gold {grey 12%} |  |
+| :gtceu:raw_basaltic_mineral_sand: Mineral Sand Vein | 9% | 15 to 60 | :gtceu:raw_basaltic_mineral_sand: Basaltic Mineral Sand {grey 59%} | :gtceu:raw_granitic_mineral_sand: Granitic Mineral Sand {grey 16%} | :gtceu:raw_fullers_earth: Fuller's Earth {grey 16%} | :gtceu:raw_gypsum: Gypsum {grey 9%} |
+| :gtceu:raw_chalcopyrite: Copper Tin Vein | 5% | -10 to 160 | :gtceu:raw_chalcopyrite: Chalcopyrite {grey 50%} | :gtceu:raw_zeolite: Zeolite {grey 20%} | :gtceu:raw_cassiterite: Cassiterite {grey 20%} | :gtceu:raw_realgar: Realgar {grey 10%} |
+| :gtceu:raw_salt: Salts Vein | 5% | 30 to 70 | :gtceu:raw_rock_salt: Rock Salt {grey 62%} | :gtceu:raw_salt: Salt {grey 17%} | :gtceu:raw_lepidolite: Lepidolite {grey 10%} | :gtceu:raw_spodumene: Spodumene {grey 10%} |
+| :gtceu:raw_azurite: Azurite Vein | 5% | 20 to 100 | :gtceu:raw_azurite: Azurite {grey 57%} | :gtceu:raw_malachite: Malachite {grey 25%} | :gtceu:raw_barite: Barite {grey 9%} | :gtceu:raw_calcite: Calcite {grey 9%} |
+| :gtceu:raw_apatite: Apatite Vein | 4% | 10 to 80 | :gtceu:raw_apatite: Apatite {grey 68%} | :gtceu:raw_tricalcium_phosphate: Tricalcium Phosphate {grey 20%} | :gtceu:raw_pyrochlore: Pyrochlore {grey 12%} |  |
+| :gtceu:raw_galena: Galena Vein | 4% | -15 to 45 | :gtceu:raw_galena: Galena {grey 68%} | :gtceu:raw_silver: Silver {grey 20%} | :gtceu:raw_lead: Lead {grey 12%} |  |
+| :gtceu:raw_red_garnet: Garnet Vein | 4% | -10 to 50 | :gtceu:raw_red_garnet: Red Garnet {grey 45%} | :gtceu:raw_yellow_garnet: Yellow Garnet {grey 30%} | :gtceu:raw_amethyst: Amethyst {grey 16%} | :gtceu:raw_opal: Opal {grey 8%} |
+| :gtceu:raw_talc: Lubricant Vein | 4% | 0 to 50 | :gtceu:raw_soapstone: Soapstone {grey 59%} | :gtceu:raw_talc: Talc {grey 16%} | :gtceu:raw_glauconite_sand: Glauconite Sand {grey 16%} | :gtceu:raw_pentlandite: Pentlandite {grey 9%} |
+| :gtceu:raw_nickel: Nickel Vein | 4% | -10 to 60 | :gtceu:raw_garnierite: Garnierite {grey 59%} | :gtceu:raw_nickel: Nickel {grey 16%} | :gtceu:raw_cobaltite: Cobaltite {grey 16%} | :gtceu:raw_pentlandite: Pentlandite {grey 9%} |
+| :gtceu:raw_oilsands: Oilsands Vein | 4% | 30 to 80 | :gtceu:raw_oilsands: Oilsands {grey 100%} |  |  |  |
+| :gtceu:raw_uraninite: Uraninite Vein | 3% | 10 to 40 | :gtceu:raw_uraninite: Uraninite | :gtceu:raw_pitchblende: Pitchblende {grey some} |  |  |
 
 ### Overworld Deepslate
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :minecraft:raw_copper: Copper Vein | 24% | -40 to 10 | :gtceu:raw_chalcopyrite: Chalcopyrite 45%, :minecraft:raw_iron: Iron 18%, :gtceu:raw_pyrite: Pyrite 18%, :minecraft:raw_copper: Copper 18% |
-| :gtceu:raw_redstone: Redstone Vein | 18% | -65 to -10 | :gtceu:raw_redstone: Redstone 68%, :gtceu:raw_ruby: Ruby 20%, :gtceu:raw_cinnabar: Cinnabar 12% |
-| :gtceu:raw_sapphire: Sapphire Vein | 18% | -40 to 0 | :gtceu:raw_almandine: Almandine 62%, :gtceu:raw_pyrope: Pyrope 17%, :gtceu:raw_sapphire: Sapphire 10%, :gtceu:raw_green_sapphire: Green Sapphire 10% |
-| :gtceu:raw_diamond: Diamond Vein | 12% | -55 to -30 | :gtceu:raw_graphite: Graphite, :gtceu:raw_diamond: Diamond, :gtceu:raw_coal: Coal some |
-| :gtceu:raw_lapis: Lapis Vein | 12% | -60 to 10 | :gtceu:raw_lazurite: Lazurite 46%, :gtceu:raw_sodalite: Sodalite 22%, :gtceu:raw_lapis: Lapis 22%, :gtceu:raw_calcite: Calcite 11% |
-| :gtceu:raw_grossular: Manganese Vein | 6% | -30 to 0 | :gtceu:raw_grossular: Grossular 46%, :gtceu:raw_spessartine: Spessartine 19%, :gtceu:raw_pyrolusite: Pyrolusite 19%, :gtceu:raw_tantalite: Tantalite 15% |
-| :gtceu:raw_mica: Mica Vein | 6% | -40 to -10 | :gtceu:raw_kyanite: Kyanite 59%, :gtceu:raw_mica: Mica 16%, :gtceu:raw_bauxite: Bauxite 16%, :gtceu:raw_pollucite: Pollucite 9% |
-| :gtceu:raw_olivine: Olivine Vein | 6% | -20 to 10 | :gtceu:raw_bentonite: Bentonite 59%, :gtceu:raw_magnesite: Magnesite 16%, :gtceu:raw_olivine: Olivine 16%, :gtceu:raw_glauconite_sand: Glauconite Sand 9% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :minecraft:raw_copper: Copper Vein | 24% | -40 to 10 | :gtceu:raw_chalcopyrite: Chalcopyrite {grey 45%} | :minecraft:raw_iron: Iron {grey 18%} | :gtceu:raw_pyrite: Pyrite {grey 18%} | :minecraft:raw_copper: Copper {grey 18%} |
+| :gtceu:raw_redstone: Redstone Vein | 18% | -65 to -10 | :gtceu:raw_redstone: Redstone {grey 68%} | :gtceu:raw_ruby: Ruby {grey 20%} | :gtceu:raw_cinnabar: Cinnabar {grey 12%} |  |
+| :gtceu:raw_sapphire: Sapphire Vein | 18% | -40 to 0 | :gtceu:raw_almandine: Almandine {grey 62%} | :gtceu:raw_pyrope: Pyrope {grey 17%} | :gtceu:raw_sapphire: Sapphire {grey 10%} | :gtceu:raw_green_sapphire: Green Sapphire {grey 10%} |
+| :gtceu:raw_diamond: Diamond Vein | 12% | -55 to -30 | :gtceu:raw_graphite: Graphite | :gtceu:raw_diamond: Diamond | :gtceu:raw_coal: Coal {grey some} |  |
+| :gtceu:raw_lapis: Lapis Vein | 12% | -60 to 10 | :gtceu:raw_lazurite: Lazurite {grey 46%} | :gtceu:raw_sodalite: Sodalite {grey 22%} | :gtceu:raw_lapis: Lapis {grey 22%} | :gtceu:raw_calcite: Calcite {grey 11%} |
+| :gtceu:raw_grossular: Manganese Vein | 6% | -30 to 0 | :gtceu:raw_grossular: Grossular {grey 46%} | :gtceu:raw_spessartine: Spessartine {grey 19%} | :gtceu:raw_pyrolusite: Pyrolusite {grey 19%} | :gtceu:raw_tantalite: Tantalite {grey 15%} |
+| :gtceu:raw_mica: Mica Vein | 6% | -40 to -10 | :gtceu:raw_kyanite: Kyanite {grey 59%} | :gtceu:raw_mica: Mica {grey 16%} | :gtceu:raw_bauxite: Bauxite {grey 16%} | :gtceu:raw_pollucite: Pollucite {grey 9%} |
+| :gtceu:raw_olivine: Olivine Vein | 6% | -20 to 10 | :gtceu:raw_bentonite: Bentonite {grey 59%} | :gtceu:raw_magnesite: Magnesite {grey 16%} | :gtceu:raw_olivine: Olivine {grey 16%} | :gtceu:raw_glauconite_sand: Glauconite Sand {grey 9%} |
 
 ### Nether
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_sulfur: Sulfur Vein | 17% | 10 to 30 | :gtceu:raw_sulfur: Sulfur 68%, :gtceu:raw_pyrite: Pyrite 20%, :gtceu:raw_sphalerite: Sphalerite 12% |
-| :gtceu:raw_nether_quartz: Nether Quartz Vein | 14% | 40 to 80 | :gtceu:raw_nether_quartz: Nether Quartz 75%, :gtceu:raw_quartzite: Quartzite 25% |
-| :gtceu:raw_tetrahedrite: Tetrahedrite Vein | 12% | 80 to 120 | :gtceu:raw_tetrahedrite: Tetrahedrite 57%, :minecraft:raw_copper: Copper 28%, :gtceu:raw_stibnite: Stibnite 15% |
-| :gtceu:raw_topaz: Topaz Vein | 12% | 80 to 120 | :gtceu:raw_blue_topaz: Blue Topaz 59%, :gtceu:raw_topaz: Topaz 16%, :gtceu:raw_chalcocite: Chalcocite 16%, :gtceu:raw_bornite: Bornite 9% |
-| :gtceu:raw_redstone: Redstone Vein | 10% | 5 to 40 | :gtceu:raw_redstone: Redstone 68%, :gtceu:raw_ruby: Ruby 20%, :gtceu:raw_cinnabar: Cinnabar 12% |
-| :gtceu:raw_certus_quartz: Certus Quartz Vein | 7% | 80 to 120 | :gtceu:raw_quartzite: Quartzite 68%, :gtceu:raw_certus_quartz: Certus Quartz 20%, :gtceu:raw_barite: Barite 12% |
-| :gtceu:raw_saltpeter: Saltpeter Vein | 7% | 5 to 45 | :gtceu:raw_saltpeter: Saltpeter 59%, :gtceu:raw_diatomite: Diatomite 16%, :gtceu:raw_electrotine: Electrotine 16%, :gtceu:raw_alunite: Alunite 9% |
-| :gtceu:raw_goethite: Banded Iron Vein | 5% | 20 to 40 | :gtceu:raw_goethite: Goethite 40%, :gtceu:raw_yellow_limonite: Limonite 26%, :gtceu:raw_hematite: Hematite 26%, :minecraft:raw_gold: Gold 8% |
-| :gtceu:raw_beryllium: Beryllium Vein | 5% | 5 to 30 | :gtceu:raw_beryllium: Beryllium 63%, :gtceu:raw_emerald: Emerald 24%, :gtceu:raw_thorium: Thorium 12% |
-| :gtceu:raw_bastnasite: Monazite Vein | 5% | 20 to 40 | :gtceu:raw_bastnasite: Bastnasite 69%, :gtceu:raw_monazite: Monazite 15%, :gtceu:raw_neodymium: Neodymium 15% |
-| :gtceu:raw_grossular: Manganese Vein | 3% | 20 to 30 | :gtceu:raw_grossular: Grossular 61%, :gtceu:raw_pyrolusite: Pyrolusite 26%, :gtceu:raw_tantalite: Tantalite 13% |
-| :gtceu:raw_molybdenum: Molybdenum Vein | 1% | 20 to 50 | :gtceu:raw_wulfenite: Wulfenite 62%, :gtceu:raw_molybdenite: Molybdenite 17%, :gtceu:raw_molybdenum: Molybdenum 10%, :gtceu:raw_powellite: Powellite 10% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_sulfur: Sulfur Vein | 17% | 10 to 30 | :gtceu:raw_sulfur: Sulfur {grey 68%} | :gtceu:raw_pyrite: Pyrite {grey 20%} | :gtceu:raw_sphalerite: Sphalerite {grey 12%} |  |
+| :gtceu:raw_nether_quartz: Nether Quartz Vein | 14% | 40 to 80 | :gtceu:raw_nether_quartz: Nether Quartz {grey 75%} | :gtceu:raw_quartzite: Quartzite {grey 25%} |  |  |
+| :gtceu:raw_tetrahedrite: Tetrahedrite Vein | 12% | 80 to 120 | :gtceu:raw_tetrahedrite: Tetrahedrite {grey 57%} | :minecraft:raw_copper: Copper {grey 28%} | :gtceu:raw_stibnite: Stibnite {grey 15%} |  |
+| :gtceu:raw_topaz: Topaz Vein | 12% | 80 to 120 | :gtceu:raw_blue_topaz: Blue Topaz {grey 59%} | :gtceu:raw_topaz: Topaz {grey 16%} | :gtceu:raw_chalcocite: Chalcocite {grey 16%} | :gtceu:raw_bornite: Bornite {grey 9%} |
+| :gtceu:raw_redstone: Redstone Vein | 10% | 5 to 40 | :gtceu:raw_redstone: Redstone {grey 68%} | :gtceu:raw_ruby: Ruby {grey 20%} | :gtceu:raw_cinnabar: Cinnabar {grey 12%} |  |
+| :gtceu:raw_certus_quartz: Certus Quartz Vein | 7% | 80 to 120 | :gtceu:raw_quartzite: Quartzite {grey 68%} | :gtceu:raw_certus_quartz: Certus Quartz {grey 20%} | :gtceu:raw_barite: Barite {grey 12%} |  |
+| :gtceu:raw_saltpeter: Saltpeter Vein | 7% | 5 to 45 | :gtceu:raw_saltpeter: Saltpeter {grey 59%} | :gtceu:raw_diatomite: Diatomite {grey 16%} | :gtceu:raw_electrotine: Electrotine {grey 16%} | :gtceu:raw_alunite: Alunite {grey 9%} |
+| :gtceu:raw_goethite: Banded Iron Vein | 5% | 20 to 40 | :gtceu:raw_goethite: Goethite {grey 40%} | :gtceu:raw_yellow_limonite: Limonite {grey 26%} | :gtceu:raw_hematite: Hematite {grey 26%} | :minecraft:raw_gold: Gold {grey 8%} |
+| :gtceu:raw_beryllium: Beryllium Vein | 5% | 5 to 30 | :gtceu:raw_beryllium: Beryllium {grey 63%} | :gtceu:raw_emerald: Emerald {grey 24%} | :gtceu:raw_thorium: Thorium {grey 12%} |  |
+| :gtceu:raw_bastnasite: Monazite Vein | 5% | 20 to 40 | :gtceu:raw_bastnasite: Bastnasite {grey 69%} | :gtceu:raw_monazite: Monazite {grey 15%} | :gtceu:raw_neodymium: Neodymium {grey 15%} |  |
+| :gtceu:raw_grossular: Manganese Vein | 3% | 20 to 30 | :gtceu:raw_grossular: Grossular {grey 61%} | :gtceu:raw_pyrolusite: Pyrolusite {grey 26%} | :gtceu:raw_tantalite: Tantalite {grey 13%} |  |
+| :gtceu:raw_molybdenum: Molybdenum Vein | 1% | 20 to 50 | :gtceu:raw_wulfenite: Wulfenite {grey 62%} | :gtceu:raw_molybdenite: Molybdenite {grey 17%} | :gtceu:raw_molybdenum: Molybdenum {grey 10%} | :gtceu:raw_powellite: Powellite {grey 10%} |
 
 ### End
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_purpurite: Purpurite Vein | 25% | 20 to 60 | :gtceu:raw_purpurite: Purpurite 67%, :gtceu:raw_tricalcium_phosphate: Tricalcium Phosphate 33% |
-| :gtceu:raw_bauxite: Bauxite Vein | 20% | 10 to 80 | :gtceu:raw_bauxite: Bauxite 62%, :gtceu:raw_ilmenite: Ilmenite 23%, :gtceu:raw_aluminium: Aluminium 15% |
-| :gtceu:raw_magnetite: Magnetite Vein | 15% | 20 to 80 | :gtceu:raw_magnetite: Magnetite 39%, :gtceu:raw_chromite: Chromite 32%, :gtceu:raw_vanadium_magnetite: Vanadium Magnetite 15%, :minecraft:raw_gold: Gold 15% |
-| :gtceu:raw_pitchblende: Pitchblende Vein | 15% | 30 to 60 | :gtceu:raw_pitchblende: Pitchblende, :gtceu:raw_uraninite: Uraninite some |
-| :gtceu:raw_scheelite: Lithium Vein | 10% | 20 to 60 | :gtceu:raw_dilithium: Dilithium 66%, :gtceu:raw_tungstate: Tungstate 23%, :gtceu:raw_lithium: Lithium 11% |
-| :gtceu:raw_magnesite: Magnesite Vein | 10% | 20 to 60 | :gtceu:raw_magnesite: Magnesite 66%, :gtceu:raw_cobaltite: Cobaltite 23%, :gtceu:raw_cobalt: Cobalt 11% |
-| :gtceu:raw_platinum: Sheldonite Vein | 5% | 5 to 50 | :gtceu:raw_bornite: Bornite 59%, :gtceu:raw_cooperite: Sheldonite 16%, :gtceu:raw_platinum: Platinum 16%, :gtceu:raw_palladium: Palladium 9% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_purpurite: Purpurite Vein | 25% | 20 to 60 | :gtceu:raw_purpurite: Purpurite {grey 67%} | :gtceu:raw_tricalcium_phosphate: Tricalcium Phosphate {grey 33%} |  |  |
+| :gtceu:raw_bauxite: Bauxite Vein | 20% | 10 to 80 | :gtceu:raw_bauxite: Bauxite {grey 62%} | :gtceu:raw_ilmenite: Ilmenite {grey 23%} | :gtceu:raw_aluminium: Aluminium {grey 15%} |  |
+| :gtceu:raw_magnetite: Magnetite Vein | 15% | 20 to 80 | :gtceu:raw_magnetite: Magnetite {grey 39%} | :gtceu:raw_chromite: Chromite {grey 32%} | :gtceu:raw_vanadium_magnetite: Vanadium Magnetite {grey 15%} | :minecraft:raw_gold: Gold {grey 15%} |
+| :gtceu:raw_pitchblende: Pitchblende Vein | 15% | 30 to 60 | :gtceu:raw_pitchblende: Pitchblende | :gtceu:raw_uraninite: Uraninite {grey some} |  |  |
+| :gtceu:raw_scheelite: Lithium Vein | 10% | 20 to 60 | :gtceu:raw_dilithium: Dilithium {grey 66%} | :gtceu:raw_tungstate: Tungstate {grey 23%} | :gtceu:raw_lithium: Lithium {grey 11%} |  |
+| :gtceu:raw_magnesite: Magnesite Vein | 10% | 20 to 60 | :gtceu:raw_magnesite: Magnesite {grey 66%} | :gtceu:raw_cobaltite: Cobaltite {grey 23%} | :gtceu:raw_cobalt: Cobalt {grey 11%} |  |
+| :gtceu:raw_platinum: Sheldonite Vein | 5% | 5 to 50 | :gtceu:raw_bornite: Bornite {grey 59%} | :gtceu:raw_cooperite: Sheldonite {grey 16%} | :gtceu:raw_platinum: Platinum {grey 16%} | :gtceu:raw_palladium: Palladium {grey 9%} |
 
 ### Moon
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_ilmenite: Ilmenite Vein | 24% | 10 to 80 | :gtceu:raw_ilmenite: Ilmenite 62%, :gtceu:raw_aluminium: Aluminium 23%, :gtceu:raw_anorthite: Anorthite 15% |
-| :gtceu:raw_olivine: Olivine Vein | 18% | 10 to 60 | :gtceu:raw_olivine: Olivine 40%, :gtceu:raw_chromite: Chromite 40%, :gtceu:raw_hematite: Hematite 20% |
-| :minecraft:raw_gold: Gold Vein | 12% | 10 to 60 | :minecraft:raw_gold: Gold 45%, :gtceu:raw_chromite: Chromite 27%, :gtceu:raw_magnetite: Magnetite 15%, :gtceu:raw_vanadium_magnetite: Vanadium Magnetite 13% |
-| :gtceu:raw_nether_quartz: Quartz Vein | 12% | 40 to 105 | :gtceu:raw_certus_quartz: Certus Quartz 44%, :gtceu:raw_nether_quartz: Nether Quartz 39%, :gtceu:raw_dilithium: Dilithium 17% |
-| :gtceu:raw_fluorite: Fluorite Vein | 12% | -40 to 50 | :gtceu:raw_fluorite: Fluorite 50%, :gtceu:raw_blue_topaz: Blue Topaz 28%, :gtceu:raw_topaz: Topaz 21% |
-| :gtceu:raw_pyrolusite: Manganese Vein | 9% | 20 to 90 | :gtceu:raw_spessartine: Spessartine 43%, :gtceu:raw_pyrolusite: Pyrolusite 36%, :gtceu:raw_grossular: Grossular 21% |
-| :gtceu:raw_garnierite: Nickel Vein | 9% | 10 to 60 | :gtceu:raw_nickel: Nickel 40%, :minecraft:raw_iron: Iron 36%, :gtceu:raw_garnierite: Garnierite 24% |
-| :gtceu:raw_diamond: Diamond Vein | 6% | -50 to -10 | :gtceu:raw_diamond: Diamond, :gtceu:raw_coal: Coal, :gtceu:raw_graphite: Graphite |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_ilmenite: Ilmenite Vein | 24% | 10 to 80 | :gtceu:raw_ilmenite: Ilmenite {grey 62%} | :gtceu:raw_aluminium: Aluminium {grey 23%} | :gtceu:raw_anorthite: Anorthite {grey 15%} |  |
+| :gtceu:raw_olivine: Olivine Vein | 18% | 10 to 60 | :gtceu:raw_olivine: Olivine {grey 40%} | :gtceu:raw_chromite: Chromite {grey 40%} | :gtceu:raw_hematite: Hematite {grey 20%} |  |
+| :minecraft:raw_gold: Gold Vein | 12% | 10 to 60 | :minecraft:raw_gold: Gold {grey 45%} | :gtceu:raw_chromite: Chromite {grey 27%} | :gtceu:raw_magnetite: Magnetite {grey 15%} | :gtceu:raw_vanadium_magnetite: Vanadium Magnetite {grey 13%} |
+| :gtceu:raw_nether_quartz: Quartz Vein | 12% | 40 to 105 | :gtceu:raw_certus_quartz: Certus Quartz {grey 44%} | :gtceu:raw_nether_quartz: Nether Quartz {grey 39%} | :gtceu:raw_dilithium: Dilithium {grey 17%} |  |
+| :gtceu:raw_fluorite: Fluorite Vein | 12% | -40 to 50 | :gtceu:raw_fluorite: Fluorite {grey 50%} | :gtceu:raw_blue_topaz: Blue Topaz {grey 28%} | :gtceu:raw_topaz: Topaz {grey 21%} |  |
+| :gtceu:raw_pyrolusite: Manganese Vein | 9% | 20 to 90 | :gtceu:raw_spessartine: Spessartine {grey 43%} | :gtceu:raw_pyrolusite: Pyrolusite {grey 36%} | :gtceu:raw_grossular: Grossular {grey 21%} |  |
+| :gtceu:raw_garnierite: Nickel Vein | 9% | 10 to 60 | :gtceu:raw_nickel: Nickel {grey 40%} | :minecraft:raw_iron: Iron {grey 36%} | :gtceu:raw_garnierite: Garnierite {grey 24%} |  |
+| :gtceu:raw_diamond: Diamond Vein | 6% | -50 to -10 | :gtceu:raw_diamond: Diamond | :gtceu:raw_coal: Coal | :gtceu:raw_graphite: Graphite |  |
 
 ### Mars
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_wolframite: Wolframite Vein | 18% | -40 to 50 | :gtceu:raw_wolframite: Wolframite 40%, :gtceu:raw_cassiterite: Cassiterite 33%, :gtceu:raw_bismite: Bismite 27% |
-| :gtceu:raw_zincite: Zinc Vein | 18% | 10 to 80 | :gtceu:raw_zincite: Zincite 40%, :gtceu:raw_sphalerite: Sphalerite 30%, :gtceu:raw_gypsum: Gypsum 20%, :gtceu:raw_tetrahedrite: Tetrahedrite 10% |
-| :gtceu:raw_basaltic_mineral_sand: Ferric Sands Vein | 16% | 80 to 100 | :gtceu:raw_basaltic_mineral_sand: Basaltic Mineral Sand 45%, :gtceu:raw_chromite: Chromite 30%, :gtceu:raw_ilmenite: Ilmenite 18%, :gtceu:raw_kyanite: Kyanite 7% |
-| :gtceu:raw_arsenopyrite: Arsenopyrite Vein | 14% | -10 to 80 | :gtceu:raw_arsenopyrite: Arsenopyrite 43%, :gtceu:raw_cobaltite: Cobaltite 29%, :gtceu:raw_pyrite: Pyrite 14%, :gtceu:raw_chalcopyrite: Chalcopyrite 14% |
-| :gtceu:raw_olivine: Phyllosilicate Vein | 14% | 0 to 50 | :gtceu:raw_mica: Mica 42%, :gtceu:raw_olivine: Olivine 26%, :gtceu:raw_talc: Talc 19%, :gtceu:raw_asbestos: Asbestos 13% |
-| :gtceu:raw_chalcopyrite: Copper Vein | 12% | 40 to 80 | :minecraft:raw_copper: Copper 40%, :gtceu:raw_tetrahedrite: Tetrahedrite 30%, :gtceu:raw_chalcopyrite: Chalcopyrite 20%, :gtceu:raw_pyrite: Pyrite 10% |
-| :gtceu:raw_gallite: Gallite Vein | 10% | 20 to 60 | :gtceu:raw_sphalerite: Sphalerite 44%, :gtceu:raw_gallite: Gallite 22%, :gtceu:raw_chalcopyrite: Chalcopyrite 22%, :gtceu:raw_briartite: Briartite 11% |
-| :gtceu:raw_carnotite: Carnotite Vein | 14% of Polar Caps | -30 to 30 | :gtceu:raw_carnotite: Carnotite, :gtceu:raw_alunite: Alunite, :gtceu:raw_uraninite: Uraninite |
-| :gtceu:raw_borax: Borax Vein | 11% of Canyon Creek | 60 to 90 | :gtceu:raw_borax: Borax 59%, :gtceu:raw_salt: Salt 25%, :gtceu:raw_rock_salt: Rock Salt 16% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_wolframite: Wolframite Vein | 18% | -40 to 50 | :gtceu:raw_wolframite: Wolframite {grey 40%} | :gtceu:raw_cassiterite: Cassiterite {grey 33%} | :gtceu:raw_bismite: Bismite {grey 27%} |  |
+| :gtceu:raw_zincite: Zinc Vein | 18% | 10 to 80 | :gtceu:raw_zincite: Zincite {grey 40%} | :gtceu:raw_sphalerite: Sphalerite {grey 30%} | :gtceu:raw_gypsum: Gypsum {grey 20%} | :gtceu:raw_tetrahedrite: Tetrahedrite {grey 10%} |
+| :gtceu:raw_basaltic_mineral_sand: Ferric Sands Vein | 16% | 80 to 100 | :gtceu:raw_basaltic_mineral_sand: Basaltic Mineral Sand {grey 45%} | :gtceu:raw_chromite: Chromite {grey 30%} | :gtceu:raw_ilmenite: Ilmenite {grey 18%} | :gtceu:raw_kyanite: Kyanite {grey 7%} |
+| :gtceu:raw_arsenopyrite: Arsenopyrite Vein | 14% | -10 to 80 | :gtceu:raw_arsenopyrite: Arsenopyrite {grey 43%} | :gtceu:raw_cobaltite: Cobaltite {grey 29%} | :gtceu:raw_pyrite: Pyrite {grey 14%} | :gtceu:raw_chalcopyrite: Chalcopyrite {grey 14%} |
+| :gtceu:raw_olivine: Phyllosilicate Vein | 14% | 0 to 50 | :gtceu:raw_mica: Mica {grey 42%} | :gtceu:raw_olivine: Olivine {grey 26%} | :gtceu:raw_talc: Talc {grey 19%} | :gtceu:raw_asbestos: Asbestos {grey 13%} |
+| :gtceu:raw_chalcopyrite: Copper Vein | 12% | 40 to 80 | :minecraft:raw_copper: Copper {grey 40%} | :gtceu:raw_tetrahedrite: Tetrahedrite {grey 30%} | :gtceu:raw_chalcopyrite: Chalcopyrite {grey 20%} | :gtceu:raw_pyrite: Pyrite {grey 10%} |
+| :gtceu:raw_gallite: Gallite Vein | 10% | 20 to 60 | :gtceu:raw_sphalerite: Sphalerite {grey 44%} | :gtceu:raw_gallite: Gallite {grey 22%} | :gtceu:raw_chalcopyrite: Chalcopyrite {grey 22%} | :gtceu:raw_briartite: Briartite {grey 11%} |
+| :gtceu:raw_carnotite: Carnotite Vein | 14% of Polar Caps | -30 to 30 | :gtceu:raw_carnotite: Carnotite | :gtceu:raw_alunite: Alunite | :gtceu:raw_uraninite: Uraninite |  |
+| :gtceu:raw_borax: Borax Vein | 11% of Canyon Creek | 60 to 90 | :gtceu:raw_borax: Borax {grey 59%} | :gtceu:raw_salt: Salt {grey 25%} | :gtceu:raw_rock_salt: Rock Salt {grey 16%} |  |
 
 ### Venus
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_titanite: Tungstotitanite Vein | 21% | -20 to 60 | :gtceu:raw_tungstate: Tungstate 38%, :gtceu:raw_titanite: Titanite 38%, :gtceu:raw_calcite: Calcite 24% |
-| :gtceu:raw_graphite: Graphite Vein | 21% | 10 to 80 | :gtceu:raw_graphite: Graphite 50%, :gtceu:raw_coal: Coal 38%, :gtceu:raw_diatomite: Diatomite 12% |
-| :gtceu:raw_xenotime: Rare Earth Phosphate Vein | 21% | -60 to 10 | :gtceu:raw_monazite: Monazite 43%, :gtceu:raw_apatite: Apatite 34%, :gtceu:raw_xenotime: Xenotime 24% |
-| :gtceu:raw_dilithium: Dilithium Salts Vein | 21% | 30 to 80 | :gtceu:raw_dilithium: Dilithium 34%, :gtceu:raw_pollucite: Pollucite 29%, :gtceu:raw_lepidolite: Lepidolite 20%, :gtceu:raw_spodumene: Spodumene 17% |
-| :gtceu:raw_red_garnet: Garnet Vein | 18% | 40 to 70 | :gtceu:raw_yellow_garnet: Yellow Garnet 36%, :gtceu:raw_red_garnet: Red Garnet 35%, :gtceu:raw_opal: Opal 29% |
-| :gtceu:raw_cuprorhodsite: Cuprorhodsite Vein | 19% of Infernal Barrens | -50 to 0 | :gtceu:raw_cuprorhodsite: Cuprorhodsite 33%, :gtceu:raw_chalcopyrite: Chalcopyrite 32%, :gtceu:raw_chalcocite: Chalcocite 21%, :gtceu:raw_bornite: Bornite 13% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_titanite: Tungstotitanite Vein | 21% | -20 to 60 | :gtceu:raw_tungstate: Tungstate {grey 38%} | :gtceu:raw_titanite: Titanite {grey 38%} | :gtceu:raw_calcite: Calcite {grey 24%} |  |
+| :gtceu:raw_graphite: Graphite Vein | 21% | 10 to 80 | :gtceu:raw_graphite: Graphite {grey 50%} | :gtceu:raw_coal: Coal {grey 38%} | :gtceu:raw_diatomite: Diatomite {grey 12%} |  |
+| :gtceu:raw_xenotime: Rare Earth Phosphate Vein | 21% | -60 to 10 | :gtceu:raw_monazite: Monazite {grey 43%} | :gtceu:raw_apatite: Apatite {grey 34%} | :gtceu:raw_xenotime: Xenotime {grey 24%} |  |
+| :gtceu:raw_dilithium: Dilithium Salts Vein | 21% | 30 to 80 | :gtceu:raw_dilithium: Dilithium {grey 34%} | :gtceu:raw_pollucite: Pollucite {grey 29%} | :gtceu:raw_lepidolite: Lepidolite {grey 20%} | :gtceu:raw_spodumene: Spodumene {grey 17%} |
+| :gtceu:raw_red_garnet: Garnet Vein | 18% | 40 to 70 | :gtceu:raw_yellow_garnet: Yellow Garnet {grey 36%} | :gtceu:raw_red_garnet: Red Garnet {grey 35%} | :gtceu:raw_opal: Opal {grey 29%} |  |
+| :gtceu:raw_cuprorhodsite: Cuprorhodsite Vein | 19% of Infernal Barrens | -50 to 0 | :gtceu:raw_cuprorhodsite: Cuprorhodsite {grey 33%} | :gtceu:raw_chalcopyrite: Chalcopyrite {grey 32%} | :gtceu:raw_chalcocite: Chalcocite {grey 21%} | :gtceu:raw_bornite: Bornite {grey 13%} |
 
 ### Mercury
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_cinnabar: Mercury Vein | 31% | 30 to 80 | :gtceu:raw_cinnabar: Cinnabar 44%, :gtceu:raw_stibnite: Stibnite 22%, :gtceu:raw_realgar: Realgar 22%, :gtceu:raw_barite: Barite 11% |
-| :gtceu:raw_basaltic_mineral_sand: Mixed Sands Vein | 19% | 15 to 60 | :gtceu:raw_basaltic_mineral_sand: Basaltic Mineral Sand 38%, :gtceu:raw_garnet_sand: Garnet Sand 24%, :gtceu:raw_cassiterite_sand: Cassiterite Sand 16%, :gtceu:raw_fullers_earth: Fuller's Earth 13%, :gtceu:raw_gypsum: Gypsum 10% |
-| :gtceu:raw_argentite: Copper-Silver Vein | 12% | 10 to 60 | :gtceu:raw_chalcocite: Chalcocite 50%, :gtceu:raw_argentite: Argentite 50% |
-| :gtceu:raw_emerald: Emerald Vein | 11% | -40 to 5 | :gtceu:raw_emerald: Emerald 54%, :gtceu:raw_beryllium: Beryllium 36%, :gtceu:raw_quartzite: Quartzite 9% |
-| :gtceu:raw_thorium: Thorium Vein | 9% | -60 to -30 | :gtceu:raw_thorium: Thorium, :gtceu:raw_plutonium: Plutonium |
-| :gtceu:raw_columbite: Coltan Vein | 9% | -40 to 5 | :gtceu:raw_columbite: Columbite 68%, :gtceu:raw_tantalite: Tantalite 32% |
-| :gtceu:raw_laurite: Platinum Group Vein | 8% | -50 to 0 | :gtceu:raw_laurite: Laurite 52%, :gtceu:raw_cooperite: Sheldonite 18%, :gtceu:raw_pyrite: Pyrite 16%, :gtceu:raw_sperrylite: Sperrylite 13% |
+| Vein | How often | Height | Ores |  |  |  |  |
+| --- | === | === | --- | --- | --- | --- | --- |
+| :gtceu:raw_cinnabar: Mercury Vein | 31% | 30 to 80 | :gtceu:raw_cinnabar: Cinnabar {grey 44%} | :gtceu:raw_stibnite: Stibnite {grey 22%} | :gtceu:raw_realgar: Realgar {grey 22%} | :gtceu:raw_barite: Barite {grey 11%} |  |
+| :gtceu:raw_basaltic_mineral_sand: Mixed Sands Vein | 19% | 15 to 60 | :gtceu:raw_basaltic_mineral_sand: Basaltic Mineral Sand {grey 38%} | :gtceu:raw_garnet_sand: Garnet Sand {grey 24%} | :gtceu:raw_cassiterite_sand: Cassiterite Sand {grey 16%} | :gtceu:raw_fullers_earth: Fuller's Earth {grey 13%} | :gtceu:raw_gypsum: Gypsum {grey 10%} |
+| :gtceu:raw_argentite: Copper-Silver Vein | 12% | 10 to 60 | :gtceu:raw_chalcocite: Chalcocite {grey 50%} | :gtceu:raw_argentite: Argentite {grey 50%} |  |  |  |
+| :gtceu:raw_emerald: Emerald Vein | 11% | -40 to 5 | :gtceu:raw_emerald: Emerald {grey 54%} | :gtceu:raw_beryllium: Beryllium {grey 36%} | :gtceu:raw_quartzite: Quartzite {grey 9%} |  |  |
+| :gtceu:raw_thorium: Thorium Vein | 9% | -60 to -30 | :gtceu:raw_thorium: Thorium | :gtceu:raw_plutonium: Plutonium |  |  |  |
+| :gtceu:raw_columbite: Coltan Vein | 9% | -40 to 5 | :gtceu:raw_columbite: Columbite {grey 68%} | :gtceu:raw_tantalite: Tantalite {grey 32%} |  |  |  |
+| :gtceu:raw_laurite: Platinum Group Vein | 8% | -50 to 0 | :gtceu:raw_laurite: Laurite {grey 52%} | :gtceu:raw_cooperite: Sheldonite {grey 18%} | :gtceu:raw_pyrite: Pyrite {grey 16%} | :gtceu:raw_sperrylite: Sperrylite {grey 13%} |  |
 
 ### Glacio Stone
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_gypsum: Gypsum Vein | 34% | 10 to 40 | :gtceu:raw_gypsum: Gypsum 33%, :gtceu:raw_sulfur: Sulfur 33%, :gtceu:raw_zeolite: Zeolite 17%, :gtceu:raw_trona: Trona 17% |
-| :gtceu:raw_electrotine: Energetic Vein | 24% | 5 to 45 | :gtceu:raw_redstone: Redstone, :gtceu:raw_silver: Silver, :minecraft:raw_gold: Gold, :gtceu:raw_electrotine: Electrotine some |
-| :gtceu:raw_stibnite: Arsenic-Antimony Vein | 21% | 10 to 60 | :gtceu:raw_stibnite: Stibnite 40%, :gtceu:raw_tetrahedrite: Tetrahedrite 30%, :gtceu:raw_zeolite: Zeolite 20%, :gtceu:raw_realgar: Realgar 10% |
-| :gtceu:raw_oilsands: Nickel-Platinum Vein | 21% | 5 to 50 | :gtceu:raw_cooperite: Sheldonite 34%, :gtceu:raw_platinum: Platinum 28%, :gtceu:raw_nickel: Nickel 24%, :gtceu:raw_palladium: Palladium 14% |
-| :gtceu:raw_bentonite: Bentonite Clay Vein | 22% of Ice Peaks | 40 to 120 | :gtceu:raw_bentonite: Bentonite 100% |
-| :gtceu:raw_oilsands: Oilsands Vein | 17% of Snowy Barrens | 30 to 80 | :gtceu:raw_oilsands: Oilsands 75%, :gtceu:raw_granitic_mineral_sand: Granitic Mineral Sand 25% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_gypsum: Gypsum Vein | 34% | 10 to 40 | :gtceu:raw_gypsum: Gypsum {grey 33%} | :gtceu:raw_sulfur: Sulfur {grey 33%} | :gtceu:raw_zeolite: Zeolite {grey 17%} | :gtceu:raw_trona: Trona {grey 17%} |
+| :gtceu:raw_electrotine: Energetic Vein | 24% | 5 to 45 | :gtceu:raw_redstone: Redstone | :gtceu:raw_silver: Silver | :minecraft:raw_gold: Gold | :gtceu:raw_electrotine: Electrotine {grey some} |
+| :gtceu:raw_stibnite: Arsenic-Antimony Vein | 21% | 10 to 60 | :gtceu:raw_stibnite: Stibnite {grey 40%} | :gtceu:raw_tetrahedrite: Tetrahedrite {grey 30%} | :gtceu:raw_zeolite: Zeolite {grey 20%} | :gtceu:raw_realgar: Realgar {grey 10%} |
+| :gtceu:raw_oilsands: Nickel-Platinum Vein | 21% | 5 to 50 | :gtceu:raw_cooperite: Sheldonite {grey 34%} | :gtceu:raw_platinum: Platinum {grey 28%} | :gtceu:raw_nickel: Nickel {grey 24%} | :gtceu:raw_palladium: Palladium {grey 14%} |
+| :gtceu:raw_bentonite: Bentonite Clay Vein | 22% of Ice Peaks | 40 to 120 | :gtceu:raw_bentonite: Bentonite {grey 100%} |  |  |  |
+| :gtceu:raw_oilsands: Oilsands Vein | 17% of Snowy Barrens | 30 to 80 | :gtceu:raw_oilsands: Oilsands {grey 75%} | :gtceu:raw_granitic_mineral_sand: Granitic Mineral Sand {grey 25%} |  |  |
 
 ### Glacio Deepslate
 
-| Vein | How often | Height | Ores |
-| --- | --- | --- | --- |
-| :gtceu:raw_coal: Coal Vein | 23% | -50 to -10 | :gtceu:raw_coal: Coal, :gtceu:raw_diamond: Diamond |
-| :gtceu:raw_sodalite: Sodalite Vein | 23% | -60 to 10 | :gtceu:raw_lapis: Lapis 50%, :gtceu:raw_sodalite: Sodalite 33%, :gtceu:raw_lazurite: Lazurite 17% |
-| :gtceu:raw_iridosmine: Osmiridium Vein | 17% | -60 to 10 | :gtceu:raw_osmiridium: Osmiridium 57%, :gtceu:raw_iridosmine: Iridiosmine 43% |
-| :gtceu:raw_naquadah: Naquadah Vein | 17% | -45 to 10 | :gtceu:raw_naquadah: Naquadah, :gtceu:raw_barite: Barite, :gtceu:raw_kaemanite: Kaemanite some |
-| :gtceu:raw_stolzite: Stolzite Vein | 11% | -60 to -20 | :gtceu:raw_stolzite: Stolzite 48%, :gtceu:raw_pyrolusite: Pyrolusite 25%, :gtceu:raw_wulfenite: Wulfenite 14%, :gtceu:raw_lead: Lead 13% |
-| :gtceu:raw_kyanite: Silicate-Corundum Vein | 9% | -40 to 10 | :gtceu:raw_ruby: Ruby 31%, :gtceu:raw_sapphire: Sapphire 31%, :gtceu:raw_quartzite: Quartzite 23%, :gtceu:raw_kyanite: Kyanite 15% |
+| Vein | How often | Height | Ores |  |  |  |
+| --- | === | === | --- | --- | --- | --- |
+| :gtceu:raw_coal: Coal Vein | 23% | -50 to -10 | :gtceu:raw_coal: Coal | :gtceu:raw_diamond: Diamond |  |  |
+| :gtceu:raw_sodalite: Sodalite Vein | 23% | -60 to 10 | :gtceu:raw_lapis: Lapis {grey 50%} | :gtceu:raw_sodalite: Sodalite {grey 33%} | :gtceu:raw_lazurite: Lazurite {grey 17%} |  |
+| :gtceu:raw_iridosmine: Osmiridium Vein | 17% | -60 to 10 | :gtceu:raw_osmiridium: Osmiridium {grey 57%} | :gtceu:raw_iridosmine: Iridiosmine {grey 43%} |  |  |
+| :gtceu:raw_naquadah: Naquadah Vein | 17% | -45 to 10 | :gtceu:raw_naquadah: Naquadah | :gtceu:raw_barite: Barite | :gtceu:raw_kaemanite: Kaemanite {grey some} |  |
+| :gtceu:raw_stolzite: Stolzite Vein | 11% | -60 to -20 | :gtceu:raw_stolzite: Stolzite {grey 48%} | :gtceu:raw_pyrolusite: Pyrolusite {grey 25%} | :gtceu:raw_wulfenite: Wulfenite {grey 14%} | :gtceu:raw_lead: Lead {grey 13%} |
+| :gtceu:raw_kyanite: Silicate-Corundum Vein | 9% | -40 to 10 | :gtceu:raw_ruby: Ruby {grey 31%} | :gtceu:raw_sapphire: Sapphire {grey 31%} | :gtceu:raw_quartzite: Quartzite {grey 23%} | :gtceu:raw_kyanite: Kyanite {grey 15%} |
