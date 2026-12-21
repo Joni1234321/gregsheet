@@ -323,13 +323,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun recordCommand(cmd: CoreHistory.Command?) { CoreStorage.pageManager.activePage.historyManager.record(cmd) }
     fun findWidgetForNode(node: CoreModelNode) = widgetByNode[node] ?: widgetByNodeId[node.id]
 
-    /** Selected machines plus every machine inside a selected Box. */
-    val effectiveSelectedNodeIds: MutableSet<String> get() {
-        val result = LinkedHashSet(selectionModel.selectedNodeIds)
-        for (box in graph.boxes) { if (box.id in selectionModel.selectedBoxIds) { for (nid in box.containedNodeIds) { if (graph.findNodeById(nid) != null) result.add(nid) } } }
-        return result
-    }
-
     fun selectNode(id: String?, multi: Toggle) {
         selectionModel.select(id, multi)
         if (multi == Toggle.OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId[id]?.takeIf { it.node.isJunction || it.node.isModule }) }
@@ -393,7 +386,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         return cachedSelectionSummary
     }
 
-    fun performAutoConnectForSelection() { effectiveSelectedNodeIds.let { if (it.size >= 2) toolbarWidget.actionHandler.performAutoConnectForSelection(it) } }
+    fun performAutoConnectForSelection() { selectionModel.selectedNodeIds.let { if (it.size >= 2) toolbarWidget.actionHandler.performAutoConnectForSelection(it) } }
     fun openPageSettingsDialog() { dialogManager.openPageSettingsDialog(CoreStorage.pageManager.activePage) }
 
     /** Ends any wire drag or other canvas gesture before the page changes under it. */

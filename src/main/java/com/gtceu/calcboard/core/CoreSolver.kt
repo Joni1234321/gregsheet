@@ -5,7 +5,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.SplitMode
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
 import com.gtceu.calcboard.core.CoreUtil.toggle
@@ -615,37 +614,5 @@ object CoreSolver {
         }
         for (id in ids) { if (!index.containsKey(id)) { connect(id) } }
         return parts
-    }
-
-    /** A finite batch run from the board's steady state: time, ins and outs, and energy. */
-    object Batch {
-        fun calculate(summary: CoreSolverSummary.Balance, ref: CoreModelRecipe.Stack, amount: Double, refSide: Side): Result {
-            if (!(amount > 0.0) || amount.isInfinite()) { return Result.empty(summary, ref, amount, refSide, 0.0) }
-            val pool = if (refSide == Side.INPUT) summary.rawInputs else summary.netOutputs
-            val rate = pool[ref] ?: pool.entries.firstOrNull { CoreSolverSummary.Global.same(it.key, ref) }?.value ?: 0.0
-            if (!(rate > 1e-9) || rate.isInfinite()) { return Result.empty(summary, ref, amount, refSide, Double.POSITIVE_INFINITY) }
-            val seconds = amount / rate
-            return Result(ref, amount, refSide, seconds, Math.round(seconds * TICKS_PER_SECOND), scale(summary.rawInputs, seconds, if (refSide == Side.INPUT) ref else null, amount), scale(summary.netOutputs, seconds, if (refSide == Side.INPUT) null else ref, amount), scale(summary.voidedOutputs, seconds, null, 0.0), seconds * 20.0 * summary.totalEUt, seconds * 20.0 * summary.totalFE, seconds * summary.totalSU, summary.highestVoltageTier, summary.totalMachineCount)
-        }
-
-        fun scale(rates: Map<CoreModelRecipe.Stack, Double>, seconds: Double, exact: CoreModelRecipe.Stack?, exactAmount: Double): Map<CoreModelRecipe.Stack, Double> {
-            val out = LinkedHashMap<CoreModelRecipe.Stack, Double>()
-            var replaced = false
-            for ((k, v) in rates) {
-                val isRef = !replaced && exact != null && CoreSolverSummary.Global.same(k, exact)
-                replaced = replaced || isRef
-                out[k] = if (isRef) exactAmount else v * seconds
-            }
-            return Collections.unmodifiableMap(out)
-        }
-
-        data class Result(val referenceIngredient: CoreModelRecipe.Stack?, val referenceAmount: Double, val referenceSide: Side, val durationSeconds: Double, val durationTicks: Long, val requiredInputs: Map<CoreModelRecipe.Stack, Double>, val producedOutputs: Map<CoreModelRecipe.Stack, Double>, val voidedOutputs: Map<CoreModelRecipe.Stack, Double>, val totalEnergyEU: Double, val totalEnergyFE: Double, val totalEnergySU: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int) {
-            val isInfinite: Boolean get() = durationSeconds.isInfinite() || durationSeconds.isNaN()
-
-            companion object {
-                fun empty(): Result = empty(null, null, 0.0, Side.INPUT, 0.0)
-                fun empty(s: CoreSolverSummary.Balance?, ref: CoreModelRecipe.Stack?, amount: Double, refSide: Side, seconds: Double) = Result(ref, amount, refSide, seconds, if (seconds.isInfinite()) Long.MAX_VALUE else 0L, mapOf(), mapOf(), mapOf(), 0.0, 0.0, 0.0, s?.highestVoltageTier ?: Voltage.ULV, s?.totalMachineCount ?: 0)
-            }
-        }
     }
 }

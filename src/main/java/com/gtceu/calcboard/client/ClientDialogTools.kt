@@ -4,10 +4,8 @@ import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
@@ -19,7 +17,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
-/** The smaller tool pop-ups: Settings, Batch Run, the Auto Connect filter and Backups. */
+/** The smaller tool pop-ups: Settings, the Auto Connect filter and Backups. */
 class ClientDialogTools {
     /** Settings dialog: a sidebar of tabs for HUD, units, Balance, presets and the web dashboard. */
     class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 510, 275) {
@@ -196,186 +194,6 @@ class ClientDialogTools {
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
             fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.settings.$key", *args)
             fun check(key: String, setting: KMutableProperty0<Toggle>) = Check({ tr(key) }, { setting.get() == Toggle.ON }) { setting.set(setting.get().other()) }
-        }
-    }
-
-    /** Batch Run: how long an amount of input lasts, or what it takes to make an amount of output. */
-    class BatchRun(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 480, 290) {
-        data class Row(val stack: CoreModelRecipe.Stack, val amount: Double, val kind: RowKind)
-        /** A breakdown row: an input used up, an output made, or an output thrown away. */
-        enum class RowKind(val sign: String, val color: Int) { INPUT("-", Theme.PROBLEM), OUTPUT("+", Theme.POWER), VOIDED("", Theme.VOIDED) }
-        var modeSide = Side.INPUT
-        var selectedIngredient: CoreModelRecipe.Stack? = null
-        val amountEditBox = ClientGuiDock.newField(Component.empty(), 32)
-        var currentResult = CoreSolver.Batch.Result.empty()
-        var candidateOffset = 0
-        /** The inputs column and the outputs column. */
-        val scroll = listOf(ClientDialog.Scroll(), ClientDialog.Scroll())
-        init { amountEditBox.setResponder { recalculate() } }
-
-        fun open(preselected: CoreModelRecipe.Stack?, side: Side) {
-            visible = Toggle.ON
-            modeSide = side
-            resetScroll()
-            val candidates = getCandidates(effectiveSummary)
-            selectedIngredient = findMatchingStack(candidates, preselected) ?: preselected ?: candidates.firstOrNull()
-            adjustCandidateOffsetToSelected(candidates)
-            amountEditBox.value = getDefaultAmountString(selectedIngredient)
-            amountEditBox.setFocused(true)
-            recalculate()
-        }
-
-        override fun closesOnOutsideClick() = true
-
-        fun resetScroll() {
-            candidateOffset = 0
-            for (s in scroll) s.toTop()
-        }
-
-        fun getDefaultAmountString(stack: CoreModelRecipe.Stack?) = when {
-            stack == null -> "100"
-            stack.isFluid -> if (stack.amount >= 1000.0) ClientGuiFormat.formatEditAmount(stack.amount, stack.type) else "10000mB"
-            else -> if (stack.amount > 1.0) ClientGuiFormat.formatEditAmount(stack.amount, stack.type) else "64"
-        }
-
-        fun recalculate() {
-            val summary = effectiveSummary
-            val selected = selectedIngredient
-            currentResult = if (summary == null || selected == null) CoreSolver.Batch.Result.empty() else CoreSolver.Batch.calculate(summary, selected, ClientGuiFormat.parseBatchAmount(amountEditBox.value, selected.type), modeSide)
-        }
-
-        fun switchMode(side: Side) {
-            if (modeSide == side) return
-            modeSide = side
-            resetScroll()
-            val candidates = getCandidates(effectiveSummary)
-            if (findMatchingStack(candidates, selectedIngredient) == null) {
-                selectedIngredient = candidates.firstOrNull()
-                amountEditBox.value = getDefaultAmountString(selectedIngredient)
-            }
-            adjustCandidateOffsetToSelected(candidates)
-            recalculate()
-        }
-
-        fun selectCandidate(stack: CoreModelRecipe.Stack) {
-            if (stack == selectedIngredient) return
-            selectedIngredient = stack
-            amountEditBox.value = getDefaultAmountString(stack)
-            recalculate()
-        }
-
-        override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, tr("title"))
-            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, toggle(modeSide == Side.INPUT)) { switchMode(Side.INPUT) }
-            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, toggle(modeSide == Side.OUTPUT)) { switchMode(Side.OUTPUT) }
-            drawCandidates(k, x + 12, y + 62, effectiveSummary)
-            k.text(tr("amount_label"), x + 322, y + 48, Theme.MUTED)
-            k.input(amountEditBox, x + 322, y + 62, 146, 18)
-            // Summary bar: duration on the left, energy and machine count on the right
-            k.box(x + 12, y + 96, w - 24, 22, Theme.CARD, Theme.LINE)
-            drawDuration(k, x + 20, y + 103)
-            drawEnergy(k, x + w - 20, y + 103)
-            k.text(tr("required_inputs"), x + 12, y + 122, Theme.MUTED)
-            k.text(tr("produced_outputs"), x + 18 + COL_W, y + 122, Theme.MUTED)
-            for (col in 0 until 2) { drawList(k, col, x + 12 + col * (COL_W + 6), y + 136, COL_W, h - 144) }
-        }
-
-        fun drawCandidates(k: Kit, areaX: Int, stripY: Int, summary: CoreSolverSummary.Balance?) {
-            k.text(tr("select_resource"), areaX, stripY - 14, Theme.MUTED)
-            val candidates = getCandidates(summary)
-            if (summary == null || candidates.isEmpty()) {
-                k.text(tr(if (modeSide == Side.INPUT) "no_inputs" else "no_outputs"), areaX + 4, stripY + 10, Theme.FAINT)
-                return
-            }
-            val paged = candidates.size > VISIBLE_CANDIDATE_COUNT
-            val startX = areaX + (if (paged) 16 else 0)
-            if (paged) {
-                k.button("◀", areaX, stripY, 12, CHIP_H, if (candidateOffset > 0) Runnable { candidateOffset-- } else null)
-                k.button("▶", startX + VISIBLE_CANDIDATE_COUNT * (CHIP_W + 4), stripY, 12, CHIP_H, if (candidateOffset + VISIBLE_CANDIDATE_COUNT < candidates.size) Runnable { candidateOffset++ } else null)
-            }
-            for (i in candidateOffset until Math.min(candidates.size, candidateOffset + VISIBLE_CANDIDATE_COUNT)) {
-                val c = candidates[i]
-                val cx = startX + (i - candidateOffset) * (CHIP_W + 4)
-                val selected = toggle(c == selectedIngredient)
-                if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected) { selectCandidate(c) }) { k.tooltip = listOf(Component.literal(c.displayName), ClientDialog.line(text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)) }
-                ClientRender.Ingredients.render(k.g, c, cx + 4, stripY + 7)
-                k.text(k.font.plainSubstrByWidth(c.displayName, CHIP_W - 24), cx + 22, stripY + 5, if (selected == Toggle.ON) Theme.SELECTED else Theme.TEXT)
-                k.text(k.font.plainSubstrByWidth(ClientGuiFormat.formatRate(rateOf(summary, c), c), CHIP_W - 24), cx + 22, stripY + 16, Theme.MUTED)
-            }
-        }
-
-        fun rateOf(summary: CoreSolverSummary.Balance, stack: CoreModelRecipe.Stack) = (if (modeSide == Side.INPUT) summary.rawInputs else summary.netOutputs).getOrDefault(stack, 0.0)
-
-        fun drawDuration(k: Kit, x: Int, y: Int) {
-            val seconds = currentResult.durationSeconds
-            var end = k.text(tr("duration") + ": ", x, y, Theme.MUTED)
-            if (seconds <= 0.0) { k.text("0s", end, y, Theme.MUTED) }
-            else if (currentResult.isInfinite) { k.text(tr("duration_infinite"), end, y, Theme.PROBLEM) }
-            else {
-                end = k.text(ClientGuiFormat.formatETA(seconds), end, y, Theme.TEXT)
-                k.text(fmt("(%.1fs / %,dt)", seconds, currentResult.durationTicks), end + 6, y, Theme.FAINT)
-            }
-        }
-
-        /** Machine count and energy, from the right. A positive EU value is a drain; FE and SU are the other way round. */
-        fun drawEnergy(k: Kit, right: Int, y: Int) {
-            var r = k.textRight(text("gui.gtcalcboard.summary.machines") + ": " + currentResult.totalMachineCount, right, y, Theme.MUTED)
-            r = drawEnergy(k, currentResult.totalEnergySU, " SU·s", r, y)
-            r = drawEnergy(k, currentResult.totalEnergyFE, " FE", r, y)
-            drawEnergy(k, -currentResult.totalEnergyEU, " EU", r, y)
-        }
-
-        /** One breakdown column: required inputs (col 0) or produced and voided outputs (col 1). */
-        fun drawList(k: Kit, col: Int, cx: Int, cy: Int, cw: Int, ch: Int) {
-            val rows: List<Row> = when {
-                // Nothing to list: the bar above says the rate is zero.
-                currentResult.isInfinite -> listOf()
-                col == 0 -> currentResult.requiredInputs.map { (s, a) -> Row(s, a, RowKind.INPUT) }
-                else -> currentResult.producedOutputs.map { (s, a) -> Row(s, a, RowKind.OUTPUT) } + currentResult.voidedOutputs.map { (s, a) -> Row(s, a, RowKind.VOIDED) }
-            }
-            k.list(scroll[col], rows, cx, cy, cw, ch, ROW_HEIGHT) { row, _, rx, ry, rw ->
-                val stack = row.stack
-                val sel = selectedIngredient
-                val isRef = toggle(row.kind != RowKind.VOIDED && sel != null && (stack.matchesOrAlternative(sel) || sel.matchesOrAlternative(stack)))
-                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.displayName), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, stack.type), Theme.MUTED)) }
-                ClientRender.Ingredients.render(k.g, stack, rx + 4, ry + 1)
-                val amountX = k.textRight(row.kind.sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount, stack), rx + rw - 5, ry + 5, row.kind.color)
-                k.text(k.fit(stack.displayName, amountX - rx - 30), rx + 24, ry + 5, if (row.kind == RowKind.VOIDED) Theme.MUTED else if (isRef == Toggle.ON) Theme.SELECTED else Theme.TEXT)
-            }
-            if (rows.isEmpty()) k.text(tr(if (currentResult.isInfinite) "duration_infinite" else if (col == 0) "no_inputs" else "no_outputs"), cx + 8, cy + 8, Theme.FAINT)
-        }
-
-        /** The wheel over the item chips pages through them. */
-        override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-            if (ClientDialog.inside(mouseX, mouseY, x() + 12, y() + 62, 306, 30)) candidateOffset = clamp(candidateOffset - Math.signum(delta).toInt(), 0, Math.max(0, getCandidates(effectiveSummary).size - VISIBLE_CANDIDATE_COUNT))
-            return super.mouseScrolled(mouseX, mouseY, delta)
-        }
-
-        val effectiveSummary: CoreSolverSummary.Balance? get() = parent.cachedSummary ?: CoreSolverSummary.computeSummary(parent.graph)
-        fun getCandidates(summary: CoreSolverSummary.Balance?): List<CoreModelRecipe.Stack> = if (summary == null) listOf() else (if (modeSide == Side.INPUT) summary.rawInputs else summary.netOutputs).keys.toList()
-        fun findMatchingStack(candidates: List<CoreModelRecipe.Stack>, target: CoreModelRecipe.Stack?) = if (target == null) null else candidates.firstOrNull { it == target || it.matchesOrAlternative(target) || target.matchesOrAlternative(it) }
-
-        fun adjustCandidateOffsetToSelected(candidates: List<CoreModelRecipe.Stack>) {
-            val sel = selectedIngredient ?: return
-            val i = candidates.indexOfFirst { it == sel || it.matchesOrAlternative(sel) }
-            if (i < 0) return
-            if (i < candidateOffset) { candidateOffset = i }
-            else if (i >= candidateOffset + VISIBLE_CANDIDATE_COUNT) { candidateOffset = Math.max(0, i - VISIBLE_CANDIDATE_COUNT + 1) }
-        }
-
-        companion object {
-            const val VISIBLE_CANDIDATE_COUNT = 3
-            const val ROW_HEIGHT = 18
-            const val TAB_W = 150
-            const val CHIP_W = 88
-            const val CHIP_H = 30
-            const val COL_W = (480 - 30) / 2
-            fun tr(key: String) = text("gui.gtcalcboard.dialog.batch_run.$key")
-
-            fun drawEnergy(k: Kit, made: Double, unit: String, right: Int, y: Int): Int {
-                if (Math.abs(made) <= 0.01) return right
-                return k.textRight((if (made > 0) "+" else "-") + CoreUtil.Numbers.formatCompactNumber(Math.abs(made)) + unit, right - 10, y, if (made > 0) Theme.POWER else Theme.OUTPUT)
-            }
         }
     }
 

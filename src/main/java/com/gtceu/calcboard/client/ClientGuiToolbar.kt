@@ -7,7 +7,6 @@ import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack.Type
 import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
 import com.gtceu.calcboard.core.CoreModelTypes.RateUnit
-import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.item
@@ -207,7 +206,6 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", actionHandler::performAutoConnect, Toggle.OFF))
         menuItems.add(MenuItem(text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
         menuItems.add(MenuItem(text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", { screen.dialogManager.openBatchRunCalculator(null, Side.INPUT) }, Toggle.OFF))
         menuItems.add(divider())
         if (fitInMenu == Toggle.ON) { menuItems.add(MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF)) }
         val fluidMode = ClientGuiFormat.activeFluidUnitMode
@@ -414,7 +412,7 @@ object ClientGuiHotkeys {
         when (keyCode) {
             GLFW.GLFW_KEY_C -> if (isShift && !isControl && !isAlt) {
                 closePopups(screen)
-                if (screen.effectiveSelectedNodeIds.size >= 2) screen.performAutoConnectForSelection() else screen.toolbarWidget.actionHandler.performAutoConnect()
+                if (screen.selectionModel.selectedNodeIds.size >= 2) screen.performAutoConnectForSelection() else screen.toolbarWidget.actionHandler.performAutoConnect()
                 return true
             }
             GLFW.GLFW_KEY_G -> if (noMods) {
@@ -429,8 +427,8 @@ object ClientGuiHotkeys {
                 screen.dock.togglePages()
                 return true
             }
-            GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_N -> if (noMods) {
-                if (keyCode == GLFW.GLFW_KEY_J) screen.actionHandler.addJunctionAt(mx, my) else screen.actionHandler.createNoteAt(mx, my)
+            GLFW.GLFW_KEY_J -> if (noMods) {
+                screen.actionHandler.addJunctionAt(mx, my)
                 return true
             }
             GLFW.GLFW_KEY_DELETE, GLFW.GLFW_KEY_BACKSPACE -> if (!screen.selectionModel.isEmpty) {
@@ -522,7 +520,7 @@ object ClientGuiHotkeys {
             GLFW.GLFW_KEY_V -> screen.pasteSelection(screen.toCanvasX(screen.lastMouseX), screen.toCanvasY(screen.lastMouseY))
             GLFW.GLFW_KEY_D -> screen.duplicateSelection()
             GLFW.GLFW_KEY_A -> screen.selectAll()
-            GLFW.GLFW_KEY_G -> if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performGroupIntoModule() else screen.actionHandler.createBoxFromSelection()
+            GLFW.GLFW_KEY_G -> if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performGroupIntoModule() else return false
             GLFW.GLFW_KEY_S -> if (shift == Toggle.ON) screen.actionHandler.shareSelection() else return false
             GLFW.GLFW_KEY_F3 -> {
                 CoreStorage.toggleDebugInfo()

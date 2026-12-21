@@ -82,31 +82,6 @@ object ClientSearch {
         return if (CoreUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.viewer.ViewerEmi")) ViewerEmi.Indexer.buildIndex(recipe) else null
     }
 
-    /** A recipe using inputId in the template's machine, preferring ones that share its other inputs. */
-    fun findRecipeForInput(templateNode: CoreModelNode, inputId: ResourceLocation?): CoreModelRecipe.Searchable? {
-        if (inputId == null) return null
-        val allRecipes = Cache.globalRecipes
-        if (allRecipes.isEmpty()) return null
-        val targetKeys = HashSet<String>()
-        for (id in listOfNotNull(templateNode.recipeCategoryId, templateNode.machineIcon) + templateNode.availableWorkstations) {
-            targetKeys += id.toString().lowercase()
-            targetKeys += id.path.lowercase()
-        }
-        val templateInputIds = templateNode.inputs.mapNotNullTo(HashSet()) { it.id }
-        bestBySharedInputs(allRecipes, inputId, templateInputIds) { matchesCategoryOrWorkstation(it.categoryId, targetKeys) }?.let { return it }
-        val baseName = (templateNode.name ?: "").substringBefore(" (").lowercase().trim()
-        return if (baseName.isEmpty()) null else bestBySharedInputs(allRecipes, inputId, templateInputIds) { it.categoryLower.contains(baseName) }
-    }
-
-    /** The supported recipe consuming inputId that shares the most other inputs with the template. */
-    fun bestBySharedInputs(recipes: List<CoreModelRecipe.Searchable>, inputId: ResourceLocation, templateInputIds: Set<ResourceLocation>, filter: (CoreModelRecipe.Searchable) -> Boolean) = recipes.filter { it.isSupported == Toggle.ON && it.hasExactInput(inputId) && filter(it) }.maxByOrNull { sr -> 100 * (sr.inputIds?.count { it != inputId && it in templateInputIds } ?: 0) }
-
-    fun matchesCategoryOrWorkstation(srCat: String?, targetKeys: Set<String>): Boolean {
-        if (srCat.isNullOrEmpty()) return false
-        val lowerCat = srCat.lowercase()
-        return lowerCat in targetKeys || lowerCat.contains(":") && lowerCat.substringAfter(':') in targetKeys
-    }
-
     /** Parses a search query into OR groups of AND terms. */
     fun parseQuery(query: String?): ParsedQuery {
         if (query.isNullOrBlank()) { return ParsedQuery(listOf(), Toggle.ON) }

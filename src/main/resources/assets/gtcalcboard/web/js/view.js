@@ -6,10 +6,6 @@ function findNode(id) {
     return (boardData.nodes || []).find(n => n.id === id);
 }
 
-function findFrame(id) {
-    return (boardData.frames || []).find(f => f.id === id);
-}
-
 function parsePortIndex(portStr) {
     if (!portStr) return 0;
     const parts = portStr.split("_");
@@ -49,10 +45,8 @@ function screenToCanvas(sx, sy) {
 
 function fitView() {
     const nodes = boardData.nodes || [];
-    const frames = boardData.frames || [];
-    const notes = boardData.stickyNotes || [];
 
-    if (nodes.length === 0 && frames.length === 0 && notes.length === 0) {
+    if (nodes.length === 0) {
         resetView();
         return;
     }
@@ -60,18 +54,6 @@ function fitView() {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
     for (const n of nodes) {
-        minX = Math.min(minX, n.posX);
-        minY = Math.min(minY, n.posY);
-        maxX = Math.max(maxX, n.posX + n.width);
-        maxY = Math.max(maxY, n.posY + n.height);
-    }
-    for (const f of frames) {
-        minX = Math.min(minX, f.posX);
-        minY = Math.min(minY, f.posY);
-        maxX = Math.max(maxX, f.posX + f.width);
-        maxY = Math.max(maxY, f.posY + f.height);
-    }
-    for (const n of notes) {
         minX = Math.min(minX, n.posX);
         minY = Math.min(minY, n.posY);
         maxX = Math.max(maxX, n.posX + n.width);

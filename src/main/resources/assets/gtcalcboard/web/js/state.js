@@ -58,9 +58,7 @@ let boardData = {
     timestamp: Date.now(),
     viewport: { panX: 40.0, panY: 40.0, zoom: 1.0 },
     nodes: [],
-    connections: [],
-    frames: [],
-    stickyNotes: []
+    connections: []
 };
 
 let panX = 40.0;

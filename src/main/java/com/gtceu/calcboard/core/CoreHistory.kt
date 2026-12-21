@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import java.util.ArrayDeque
 import java.util.Collections
@@ -38,44 +37,24 @@ class CoreHistory {
     }
 
     /**
-     * Deletes machines, notes and boxes from a board, the same way for the in-game board and the web board.
-     * Grouped machines go together with their box, and a module's sub-page goes with the module.
+     * Deletes machines from a board, the same way for the in-game board and the web board.
+     * The layers of a compound machine go together, and a module's sub-page goes with the module.
      */
     object Deleter {
         /** [command] is null when nothing was deleted. It is already applied, so only record it. */
         data class Result(val command: Command?, val removedNodes: List<CoreModelNode>)
 
-        fun delete(graph: CoreModelGraph, nodeIds: Set<String>, noteIds: Set<String>, boxIds: Set<String>): Result {
-            val removedBoxes = ArrayList<CoreModelBox>()
+        fun delete(graph: CoreModelGraph, nodeIds: Set<String>): Result {
             val allTargetNodeIds = HashSet(nodeIds)
-            for (n in graph.nodes) {
-                if (nodeIds.contains(n.id) && n.isCompoundNode) {
-                    graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(allTargetNodeIds) { it.id }
-                    val cBox = graph.findCompoundBox(n.compoundGroupId)
-                    if (cBox != null && !boxIds.contains(cBox.id)) { removedBoxes.add(cBox) }
-                }
-            }
-            for (box in graph.boxes) {
-                if (!boxIds.contains(box.id)) continue
-                if (!removedBoxes.contains(box)) removedBoxes.add(box)
-                if (box.boxKind == BoxKind.COMPOUND) graph.findCompoundSiblingNodes(box.compoundGroupId).mapTo(allTargetNodeIds) { it.id }
-            }
+            for (n in graph.nodes) { if (nodeIds.contains(n.id) && n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(allTargetNodeIds) { it.id } } }
             val removedNodes = graph.nodes.filter { allTargetNodeIds.contains(it.id) }
             val removedEdges = graph.connections.filter { allTargetNodeIds.contains(it.fromNodeId) || allTargetNodeIds.contains(it.toNodeId) }
-            val removedNotes = graph.stickyNotes.filter { noteIds.contains(it.id) }
             for (n in removedNodes) {
                 graph.removeNode(n.id)
                 if (n.isModule) { n.subPageId?.let { CoreSolverModules.removeModuleSubPageSafely(it) } }
             }
             removedEdges.forEach { graph.removeConnection(it) }
-            removedNotes.forEach { graph.removeStickyNote(it) }
-            removedBoxes.forEach { graph.removeBox(it) }
-            val commands = buildList<Command> {
-                if (removedNodes.isNotEmpty() || removedEdges.isNotEmpty()) add(RemoveNodes(removedNodes, removedEdges, "Delete nodes"))
-                if (removedNotes.isNotEmpty()) add(RemoveNotes(removedNotes, "Delete notes"))
-                if (removedBoxes.isNotEmpty()) add(RemoveBoxes(removedBoxes, "Delete frames"))
-            }
-            return Result(when (commands.size) { 0 -> null; 1 -> commands[0]; else -> Compound(commands, "Delete ${nodeIds.size + noteIds.size + boxIds.size} components") }, removedNodes)
+            return Result(if (removedNodes.isEmpty()) null else RemoveNodes(removedNodes, removedEdges, "Delete ${removedNodes.size} machines"), removedNodes)
         }
     }
 
@@ -100,18 +79,6 @@ class CoreHistory {
         override fun undo(graph: CoreModelGraph) = if (placing == Placing.ADD) take(graph) else put(graph)
         override fun redo(graph: CoreModelGraph) = if (placing == Placing.ADD) put(graph) else take(graph)
     }
-
-    open class AddBoxes constructor(boxes: List<CoreModelBox>, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelBox>(boxes, description, placing, { g, b -> g.addBox(b) }, { g, b -> g.removeBox(b) }) {
-        constructor(box: CoreModelBox, description: String) : this(listOf(box), description)
-    }
-
-    class RemoveBoxes(boxes: List<CoreModelBox>, description: String) : AddBoxes(boxes, description, Placing.REMOVE)
-
-    open class AddNotes constructor(notes: List<CoreModelBox.Note>, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelBox.Note>(notes, description, placing, { g, n -> g.addStickyNote(n) }, { g, n -> g.removeStickyNote(n) }) {
-        constructor(note: CoreModelBox.Note, description: String) : this(listOf(note), description)
-    }
-
-    class RemoveNotes(notes: List<CoreModelBox.Note>, description: String) : AddNotes(notes, description, Placing.REMOVE)
 
     /** Recipe nodes and their wires. */
     open class AddNodes constructor(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelNode>(nodes, description, placing, { g, n -> addMissing(g, n) }, { g, n -> g.removeNode(n) }) {
@@ -169,12 +136,10 @@ class CoreHistory {
     }
 
     /** Grouping into a module and unpacking it: the card on one side, its contents on the other. */
-    abstract class ModuleSwap(val moduleNode: CoreModelNode, innerNodes: List<CoreModelNode>, innerEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>, boxes: List<CoreModelBox>, notes: List<CoreModelBox.Note>, capturedSubPage: CoreStoragePages.Page?) : Command {
+    abstract class ModuleSwap(val moduleNode: CoreModelNode, innerNodes: List<CoreModelNode>, innerEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>, capturedSubPage: CoreStoragePages.Page?) : Command {
         val innerNodes = ArrayList(innerNodes)
         val innerEdges = ArrayList(innerEdges)
         val moduleEdges = ArrayList(moduleEdges)
-        val boxes = ArrayList(boxes)
-        val notes = ArrayList(notes)
         val capturedSubPage: CoreStoragePages.Page? = capturedSubPage ?: CoreStorage.PageRegistry.resolvePage(moduleNode.subPageId)
 
         fun showInside(graph: CoreModelGraph) {
@@ -182,19 +147,15 @@ class CoreHistory {
             moduleEdges.forEach { graph.removeConnection(it) }
             for (n in innerNodes) addMissing(graph, n)
             innerEdges.forEach { graph.addConnection(it) }
-            boxes.forEach { graph.addBox(it) }
-            notes.forEach { graph.addStickyNote(it) }
         }
 
         fun subPageId() = capturedSubPage?.id ?: moduleNode.subPageId
     }
 
-    class ExpandModule(moduleNode: CoreModelNode, expandedNodes: List<CoreModelNode>, restoredEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>, expandedBoxes: List<CoreModelBox>, expandedNotes: List<CoreModelBox.Note>, capturedSubPage: CoreStoragePages.Page?) : ModuleSwap(moduleNode, expandedNodes, restoredEdges, moduleEdges, expandedBoxes, expandedNotes, capturedSubPage) {
+    class ExpandModule(moduleNode: CoreModelNode, expandedNodes: List<CoreModelNode>, restoredEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>, capturedSubPage: CoreStoragePages.Page?) : ModuleSwap(moduleNode, expandedNodes, restoredEdges, moduleEdges, capturedSubPage) {
         override fun undo(graph: CoreModelGraph) {
             innerNodes.forEach { graph.removeNode(it) }
             innerEdges.forEach { graph.removeConnection(it) }
-            boxes.forEach { graph.removeBox(it) }
-            notes.forEach { graph.removeStickyNote(it) }
             addMissing(graph, moduleNode)
             moduleEdges.forEach { graph.addConnection(it) }
             CoreStorage.PageRegistry.restoreModuleSubPage(capturedSubPage)
@@ -208,7 +169,7 @@ class CoreHistory {
         override val description get() = "Expand Module into ${innerNodes.size} components"
     }
 
-    class GroupModule(groupedNodes: List<CoreModelNode>, moduleNode: CoreModelNode, originalEdges: List<ConnectionEdge>, rewires: List<ConnectionEdge>) : ModuleSwap(moduleNode, groupedNodes, originalEdges, rewires, moduleNode.subGraph?.boxes ?: listOf(), moduleNode.subGraph?.stickyNotes ?: listOf(), null) {
+    class GroupModule(groupedNodes: List<CoreModelNode>, moduleNode: CoreModelNode, originalEdges: List<ConnectionEdge>, rewires: List<ConnectionEdge>) : ModuleSwap(moduleNode, groupedNodes, originalEdges, rewires, null) {
         override fun undo(graph: CoreModelGraph) {
             showInside(graph)
             subPageId()?.let { CoreSolverModules.removeModuleSubPageSafely(it) }
@@ -218,8 +179,6 @@ class CoreHistory {
             innerNodes.forEach { graph.removeNode(it) }
             addMissing(graph, moduleNode)
             moduleEdges.forEach { graph.addConnection(it) }
-            boxes.forEach { graph.removeBox(it) }
-            notes.forEach { graph.removeStickyNote(it) }
             CoreStorage.PageRegistry.restoreModuleSubPage(capturedSubPage)
         }
 
@@ -232,28 +191,6 @@ class CoreHistory {
         override val description get() = "Flip ${newStates.size} nodes horizontally"
         constructor(node: CoreModelNode, previousState: Facing, newState: Facing) : this(mapOf(node.id to previousState), mapOf(node.id to newState))
         override fun apply(graph: CoreModelGraph, replay: Replay) { replay.pick(previousStates, newStates).forEach { (id, facing) -> graph.findNodeById(id)?.facing = facing } }
-    }
-
-    /** Title and colour of a box. */
-    class ModifyBox(val boxId: String, val oldTitle: String, val newTitle: String, val oldColor: Int, val newColor: Int) : TwoWay {
-        override val description get() = "Modify Frame Properties"
-
-        override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val box = graph.findBoxById(boxId) ?: return
-            box.title = replay.pick(oldTitle, newTitle)
-            box.color = replay.pick(oldColor, newColor)
-        }
-    }
-
-    class ModifyNote(val noteId: String, val oldTitle: String, val newTitle: String, val oldContent: String, val newContent: String, val oldColor: Int, val newColor: Int) : TwoWay {
-        override val description get() = "Modify Note Properties"
-
-        override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val note = graph.findStickyNoteById(noteId) ?: return
-            note.title = replay.pick(oldTitle, newTitle)
-            note.content = replay.pick(oldContent, newContent)
-            note.color = replay.pick(oldColor, newColor)
-        }
     }
 
     /** One setting of a node: count, tier, overclock, parallel, name or Balance anchor. */
@@ -286,46 +223,19 @@ class CoreHistory {
         }
     }
 
-    /** Arrange, as one undo step: every position and box size before and after. */
-    class ArrangeBoard(val before: CoreLayout.Positions, val after: CoreLayout.Positions) : TwoWay {
-        override fun apply(graph: CoreModelGraph, replay: Replay) { replay.pick(before, after).restore(graph) }
+    /** Arrange, as one undo step: where every card was before and after, by node id. */
+    class ArrangeBoard(val before: Map<String, DoubleArray>, val after: Map<String, DoubleArray>) : TwoWay {
+        override fun apply(graph: CoreModelGraph, replay: Replay) { replay.pick(before, after).forEach { (id, p) -> graph.findNodeById(id)?.setPos(p[0], p[1]) } }
         override val description get() = "Arrange"
     }
 
-    /** Moves nodes, notes and Boxes by {dx, dy}. */
-    class MoveComponents constructor(nodeDeltas: Map<String, DoubleArray>?, noteDeltas: Map<String, DoubleArray>? = null, boxDeltas: Map<String, DoubleArray>? = null) : TwoWay {
-        val nodeDeltas = HashMap(nodeDeltas.orEmpty())
-        val noteDeltas = HashMap(noteDeltas.orEmpty())
-        val boxDeltas = HashMap(boxDeltas.orEmpty())
-        override val description get() = "Move ${nodeDeltas.size + noteDeltas.size + boxDeltas.size} components"
+    /** Moves nodes by {dx, dy}. */
+    class MoveComponents(val deltas: Map<String, DoubleArray>) : TwoWay {
+        override val description get() = "Move ${deltas.size} components"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             val s = replay.pick(-1.0, 1.0)
-            nodeDeltas.forEach { (id, d) ->
-                val node = graph.findNodeById(id) ?: return@forEach
-                node.posX += s * d[0]
-                node.posY += s * d[1]
-            }
-            noteDeltas.forEach { (id, d) -> graph.findStickyNoteById(id)?.moveBy(s * d[0], s * d[1]) }
-            boxDeltas.forEach { (id, d) -> graph.findBoxById(id)?.moveBy(s * d[0], s * d[1]) }
-        }
-    }
-
-    class ResizeBox(val boxId: String, val oldX: Double, val oldY: Double, val oldW: Double, val oldH: Double, val newX: Double, val newY: Double, val newW: Double, val newH: Double, override val description: String) : TwoWay {
-        override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val box = graph.findBoxById(boxId) ?: return
-            box.posX = replay.pick(oldX, newX)
-            box.posY = replay.pick(oldY, newY)
-            box.width = replay.pick(oldW, newW)
-            box.height = replay.pick(oldH, newH)
-        }
-    }
-
-    class ResizeNote(val noteId: String, val oldW: Double, val oldH: Double, val newW: Double, val newH: Double, override val description: String) : TwoWay {
-        override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val note = graph.findStickyNoteById(noteId) ?: return
-            note.width = replay.pick(oldW, newW)
-            note.height = replay.pick(oldH, newH)
+            deltas.forEach { (id, d) -> graph.findNodeById(id)?.let { it.setPos(it.posX + s * d[0], it.posY + s * d[1]) } }
         }
     }
 

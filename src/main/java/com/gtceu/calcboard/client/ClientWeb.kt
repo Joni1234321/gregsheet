@@ -379,7 +379,7 @@ object ClientWeb {
 
         fun delete(graph: CoreModelGraph, edit: JsonObject): CoreHistory.Command {
             val ids = field(edit, "nodes") { it.isJsonArray }.asJsonArray.mapTo(LinkedHashSet()) { node(graph, if (it.isJsonPrimitive) it.asString else "").id }
-            return (if (ids.isEmpty()) null else CoreHistory.Deleter.delete(graph, ids, setOf(), setOf()).command) ?: throw EditException("Nothing to delete.")
+            return (if (ids.isEmpty()) null else CoreHistory.Deleter.delete(graph, ids).command) ?: throw EditException("Nothing to delete.")
         }
 
         fun setCount(graph: CoreModelGraph, edit: JsonObject): CoreHistory.Command {
@@ -556,8 +556,6 @@ object ClientWebJson {
         graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
         root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })
         root.add("connections", JsonArray().apply { graph.connections.forEach { add(connection(it, graph)) } })
-        root.add("frames", JsonArray().apply { graph.boxes.forEach { add(obj("id" to it.id, "title" to it.title, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
-        root.add("stickyNotes", JsonArray().apply { graph.stickyNotes.forEach { add(obj("id" to it.id, "title" to it.title, "content" to it.content, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
         val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
         overview.add("power", JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
         root.add("overview", overview)

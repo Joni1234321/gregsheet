@@ -114,7 +114,7 @@ class GraphSerializationTest {
         assertEquals(2, summary.getContributionsFor(ethylene).size)
     }
 
-    /** A page saved for the old 120-wide cards is spread out once when read, round its top left, and its Box is fitted round the machine it held. */
+    /** A page saved for the old 120-wide cards is spread out once when read, round its top left. */
     @Test
     fun oldLayoutIsSpreadOnce() {
         val graph = CoreModelGraph()
@@ -122,16 +122,12 @@ class GraphSerializationTest {
         val b = graph.machine("Machine B", 20.0)
         a.setPos(100.0, 50.0)
         b.setPos(260.0, 150.0)
-        graph.addBox(CoreModelBox("box", "Box", 0, 220.0, 120.0, 200.0, 120.0))
         val tag = graph.serializeNBT()
         tag.remove("layoutVersion")
         val loaded = CoreModelGraph.deserializeNBT(tag)
         val la = loaded.findNodeById(a.id)!!
         val lb = loaded.findNodeById(b.id)!!
         assertEquals(listOf(100.0, 50.0, 100 + 160 * 2.5, 50 + 100 * 1.4), listOf(la.posX, la.posY, lb.posX, lb.posY))
-        val box = loaded.findBoxById("box")!!
-        assertTrue(box.posX < lb.posX && box.posX + box.width > lb.posX + lb.cardWidth && box.posY < lb.posY && box.posY + box.height > lb.posY + lb.displayHeight)
-        assertFalse(box.posX < la.posX + la.cardWidth && box.posY < la.posY + la.displayHeight)
         val again = CoreModelGraph.deserializeNBT(loaded.serializeNBT()).findNodeById(b.id)!!
         assertEquals(listOf(lb.posX, lb.posY), listOf(again.posX, again.posY))
     }

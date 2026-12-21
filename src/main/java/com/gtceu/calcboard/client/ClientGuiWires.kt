@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.compat.CompatSteam
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Build
 import com.gtceu.calcboard.core.CoreModelTypes.Events
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
@@ -11,7 +10,6 @@ import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.client.ClientGui.PortRef
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
-import com.gtceu.calcboard.viewer.Viewer
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
@@ -24,13 +22,9 @@ object ClientGuiWires {
     object Bundle {
         fun handleBundleDrop(canvasMouseX: Double, canvasMouseY: Double, wireStartNode: ClientGuiCard, screen: ClientGuiScreen) {
             val bundlePorts = HashSet<PortRef>(screen.selectionModel.selectedPorts)
-            val targetBox = screen.graph.boxes.firstOrNull { canvasMouseX >= it.posX && canvasMouseX <= it.posX + it.width && canvasMouseY >= it.posY && canvasMouseY <= it.posY + it.height }
-            if (targetBox != null) { handleBundleConnectToBox(targetBox, bundlePorts, screen) }
-            else {
-                val targetWidget = screen.nodeWidgets.firstOrNull { it !== wireStartNode && it.isPointInside(canvasMouseX, canvasMouseY) }
-                if (targetWidget != null) { handleBundleConnectToNode(targetWidget, bundlePorts, screen) }
-                else { handleBundleCreateJunctions(canvasMouseX, canvasMouseY, bundlePorts, screen) }
-            }
+            val targetWidget = screen.nodeWidgets.firstOrNull { it !== wireStartNode && it.isPointInside(canvasMouseX, canvasMouseY) }
+            if (targetWidget != null) { handleBundleConnectToNode(targetWidget, bundlePorts, screen) }
+            else { handleBundleCreateJunctions(canvasMouseX, canvasMouseY, bundlePorts, screen) }
             screen.selectionModel.clearPorts()
         }
 
@@ -66,55 +60,6 @@ object ClientGuiWires {
             }
         }
 
-        /** Wires each slot to a free match in the box; unmatched outputs get a new recipe if one uses them. */
-        fun handleBundleConnectToBox(box: CoreModelBox, ports: Set<PortRef>, screen: ClientGuiScreen): Boolean {
-            val graph = screen.graph
-            if (ports.isEmpty()) return false
-            val boxNodes = ArrayList<CoreModelNode>(box.getEnclosedNodes(graph))
-            if (boxNodes.isEmpty()) { for (nid in box.containedNodeIds) { graph.findNodeById(nid)?.let { if (!it.isJunction) boxNodes.add(it) } } }
-            if (boxNodes.isEmpty()) return false
-            val templateNode = boxNodes.firstOrNull { !it.isJunction } ?: boxNodes[0]
-            val origBoxX = box.posX
-            val origBoxY = box.posY
-            val origBoxW = box.width
-            val origBoxH = box.height
-            // New recipes go below the lowest card.
-            val curMaxY = boxNodes.maxOf { it.posY + it.displayHeight }.let { if (it <= -100000) box.posY + CoreModelBox.HEADER_HEIGHT + 16 else it + 16 }
-            val targetPosX = boxNodes[0].posX
-            val createdNodes = ArrayList<CoreModelNode>()
-            val createdEdges = ArrayList<ConnectionEdge>()
-            val subCmds = ArrayList<CoreHistory.Command>()
-            var connectedCount = 0
-            val shiftDown = toggle(ClientGui.Safety.isShiftDown)
-            for (pref in ports) {
-                val srcNode = graph.findNodeById(pref.nodeId) ?: continue
-                val srcStacks = if (pref.side == Side.INPUT) srcNode.inputs else srcNode.outputs
-                if (pref.portIndex >= srcStacks.size) continue
-                var linked = 0
-                for (tn in boxNodes) {
-                    if (tn.id == srcNode.id) continue
-                    linked = linkFirstMatch(graph, screen, srcNode, pref.portIndex, pref.side, tn, null, shiftDown, subCmds)
-                    if (linked > 0) break
-                }
-                if (linked == 0 && pref.side == Side.OUTPUT) { linked = spawnAndConnectRecipe(srcNode, pref.portIndex, srcStacks[pref.portIndex], templateNode, targetPosX, curMaxY, box, boxNodes, graph, shiftDown, subCmds, createdNodes, createdEdges) }
-                connectedCount += linked
-            }
-            if (createdNodes.isNotEmpty()) {
-                box.recomputeBounds(boxNodes, CoreModelBox.DEFAULT_PADDING)
-                if (origBoxX != box.posX || origBoxY != box.posY || origBoxW != box.width || origBoxH != box.height) { subCmds.add(CoreHistory.ResizeBox(box.id, origBoxX, origBoxY, origBoxW, origBoxH, box.posX, box.posY, box.width, box.height, "Auto-fit Frame")) }
-                screen.rebuildWidgets()
-                subCmds.add(0, CoreHistory.AddNodes(createdNodes, createdEdges, "Spawn " + createdNodes.size + " Missing Recipes"))
-            }
-            if (subCmds.isNotEmpty()) {
-                screen.recordCommand(CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + box.title))
-                screen.markSummaryDirty()
-                for (nw in screen.nodeWidgets) { nw.invalidateCache() }
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_frame_connected", connectedCount, box.title))
-                playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
-            }
-            return connectedCount > 0 || createdNodes.isNotEmpty()
-        }
-
         /** Wires the slot to tn's first free matching slot. Returns 1 if wired. tnWidget may be null. */
         fun linkFirstMatch(graph: CoreModelGraph, screen: ClientGuiScreen, src: CoreModelNode, portIdx: Int, srcSide: Side, tn: CoreModelNode, tnWidget: ClientGuiCard?, shiftDown: Toggle, subCmds: MutableList<CoreHistory.Command>): Int {
             val srcStack = (if (srcSide == Side.INPUT) src.inputs else src.outputs)[portIdx]
@@ -147,35 +92,6 @@ object ClientGuiWires {
             }
             subCmds.add(CoreHistory.ConnectWire(edge, if (shiftDown == Toggle.ON) to.id else null, oldMachineCount, newMachineCount))
             return edge
-        }
-
-        fun spawnAndConnectRecipe(srcNode: CoreModelNode, srcPortIdx: Int, srcOut: CoreModelRecipe.Stack, templateNode: CoreModelNode, targetPosX: Double, curMaxY: Double, box: CoreModelBox, boxNodes: MutableList<CoreModelNode>, graph: CoreModelGraph, shiftDown: Toggle, subCmds: MutableList<CoreHistory.Command>, createdNodes: MutableList<CoreModelNode>, createdEdges: MutableList<ConnectionEdge>): Int {
-            val recipe = ClientSearch.findRecipeForInput(templateNode, srcOut.id)?.recipe ?: return 0
-            val newNode = Viewer.activeAdapter.convertToNode(recipe) ?: return 0
-            // Same machine settings as the template.
-            templateNode.machineIcon?.let { newNode.machineIcon = it }
-            newNode.setMultiblock(if (templateNode.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK)
-            newNode.targetTier = templateNode.targetTier
-            newNode.steamMode = templateNode.steamMode
-            newNode.overclockMode = templateNode.overclockMode
-            newNode.parallel = templateNode.parallel
-            newNode.addons.clear()
-            for (addon in templateNode.addons) { newNode.addons.add(addon.copy()) }
-            newNode.properties.copyFrom(templateNode.properties)
-            newNode.properties.set(CoreModelProps.SHARED_GROUP, "")
-            newNode.posX = targetPosX
-            newNode.posY = curMaxY
-            graph.addNode(newNode)
-            box.addNode(newNode.id)
-            boxNodes.add(newNode)
-            createdNodes.add(newNode)
-            for (inIdx in newNode.inputs.indices) {
-                if (Connection.matchesIngredient(srcOut, newNode.inputs[inIdx])) {
-                    createdEdges.add(linkWire(graph, srcNode, srcPortIdx, newNode, inIdx, shiftDown, null, subCmds))
-                    return 1
-                }
-            }
-            return 0
         }
 
         fun handleBundleConnectToNode(targetWidget: ClientGuiCard, ports: Set<PortRef>, screen: ClientGuiScreen) {
@@ -217,12 +133,12 @@ object ClientGuiWires {
 
     /** Dropping a wire dragged from one slot. */
     object Single {
-        /** Wires to the slot the wire snapped to, else into the Box under the mouse, else opens recipe search when let go off every card. */
+        /** Wires to the slot the wire snapped to, else opens recipe search when let go off every card. */
         fun handleSingleWireDrop(wire: Interaction, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, graph: CoreModelGraph, quickAddMarkerHandler: ClientGuiCanvas.QuickAdd) {
             val start = wire.wireStartNode!!
             val target = wire.target(canvasMouseX, canvasMouseY)
             if (target != null) { connectWire(start, wire.wireStartPortIdx, wire.wireStartSide, target.card, target.index, graph, screen) }
-            else if (!tryDropWireOnBox(start, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, graph, screen) && screen.dialogManager.searchDialog != null && screen.nodeWidgets.none { it.isPointInside(canvasMouseX, canvasMouseY) }) { handleContextualWireDrag(start, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler) }
+            else if (screen.dialogManager.searchDialog != null && screen.nodeWidgets.none { it.isPointInside(canvasMouseX, canvasMouseY) }) { handleContextualWireDrag(start, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler) }
             screen.selectionModel.clearPorts()
         }
 
@@ -282,13 +198,6 @@ object ClientGuiWires {
             val stack = stackAt(srcNode, wireStartSide, wireStartPortIdx)
             if (ClientGui.Safety.isControlDown) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown) }
             else { screen.dialogManager.searchDialog?.openForContextualWire(srcNode, wireStartPortIdx, wireStartSide, stack, canvasMouseX, canvasMouseY, shiftDown) }
-        }
-
-        /** Dropped inside a box: wires into it like a bundle. */
-        fun tryDropWireOnBox(wireStartNode: ClientGuiCard, wireStartPortIdx: Int, wireStartSide: Side, canvasMouseX: Double, canvasMouseY: Double, graph: CoreModelGraph, screen: ClientGuiScreen): Boolean {
-            if (wireStartPortIdx < 0) return false
-            val targetBox = graph.boxes.lastOrNull { it.isPointInside(canvasMouseX, canvasMouseY) } ?: return false
-            return Bundle.handleBundleConnectToBox(targetBox, setOf(PortRef(wireStartNode.node.id, wireStartSide, wireStartPortIdx)), screen)
         }
     }
 

@@ -35,25 +35,17 @@ object Viewer {
     val activeAdapter get() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
     fun isAnySearchFocused() = adapters.any { try { it.isAvailable && it.isSearchFieldFocused } catch (ignored: Throwable) { false } }
 
-    /** Puts a recipe on the page as one undo step (with its EMI cluster if any). Returns the new machines. */
+    /** Puts a recipe on the page as one undo step (a multi-step recipe is several cards). Returns the new machines. */
     fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
         val page = CoreStorage.pageManager.activePage
-        val cluster = if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x, y) else null
-        val nodes = cluster?.nodes ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
-        val edges = cluster?.internalEdges ?: listOf()
+        val nodes = (if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x, y) else null) ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
         for (n in nodes) {
             ClientGuiActions.Provisioning.provision(n, page)
             page.graph.addNode(n)
             ClientTutorial.onNodeAdded(n)
             ClientWebIcons.Prewarmer.enqueue(n)
         }
-        page.graph.addConnections(edges)
-        var add: CoreHistory.Command = CoreHistory.AddNodes(nodes, edges, "Add ${nodes[0].name}")
-        cluster?.box?.let {
-            page.graph.addBox(it)
-            add = CoreHistory.Compound(listOf(add, CoreHistory.AddBoxes(it, "")), add.description)
-        }
-        page.historyManager.record(add)
+        page.historyManager.record(CoreHistory.AddNodes(nodes, listOf(), "Add ${nodes[0].name}"))
         return nodes
     }
 

@@ -118,7 +118,7 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun buildEnergyTooltip(node: CoreModelNode) = CompatGregtechPower.buildEnergyTooltip(node)
     override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = CompatGregtechRecipes.Handler.adaptRecipeDetails(emiRecipe, backingRecipe, details)
 
-    override fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? {
+    override fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): List<CoreModelNode>? {
         if (!CompatGregtechRecipes.Layered.isLayeredRecipe(backingRecipe, recipeObj)) return null
         val machineName = if (preferredWorkstation != null) formatName(preferredWorkstation.path) else CompatGregtechRecipes.Handler.extractRecipeCategoryId(recipeObj, backingRecipe)?.let { formatName(it.path) } ?: (recipeObj as? dev.emi.emi.api.recipe.EmiRecipe)?.category?.id?.let { formatName(it.path) } ?: "Machine"
         val icon = preferredWorkstation ?: CoreMods.ViewerBridges.activeBridge?.findMachineIcon(recipeObj)

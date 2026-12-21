@@ -56,7 +56,7 @@ import net.minecraftforge.fml.util.ObfuscationReflectionHelper
 import org.joml.Matrix4f
 import org.lwjgl.opengl.*
 object ClientGui {
-    /** How far, in GUI pixels, a press must move before it drags instead of clicking: cards, Boxes, notes, the marquee, right-click panning, wires and page rows. */
+    /** How far, in GUI pixels, a press must move before it drags instead of clicking: cards, the marquee, right-click panning, wires and page rows. */
     const val DRAG_SLOP = 6
     /** Whether the mouse has gone [DRAG_SLOP] GUI pixels from where it was pressed. */
     fun pastSlop(startX: Double, startY: Double, x: Double, y: Double) = max(abs(x - startX), abs(y - startY)) >= DRAG_SLOP
@@ -690,8 +690,6 @@ object ClientGui {
             val widgets = nodes.associateBy { it.node.id }
             val bounds = ImageBounds()
             for (card in nodes) { bounds.include(card.node.posX, card.node.posY, card.node.cardWidth.toDouble(), card.height.toDouble()) }
-            for (box in graph.boxes) { bounds.include(box.posX, box.posY, box.width, box.height) }
-            for (note in graph.stickyNotes) { bounds.include(note.posX, note.posY, note.width, note.height) }
             val path = FloatArray(ClientRender.Connections.PATH_SIZE)
             for (edge in graph.connections) {
                 val p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, { widgets[it.id] }, edge) ?: continue
@@ -711,8 +709,6 @@ object ClientGui {
                 val bottom = plan.top + plan.height / ImageBounds.SCALE.toDouble()
                 // Coordinates outside the content avoid hover effects, including negative-position boards.
                 val mouse = -Double.MAX_VALUE
-                ClientRenderBox.renderBoxes(g, graph, mouse, mouse, null, emptySet(), plan.left, right, plan.top, bottom)
-                ClientRender.Notes.renderNotes(g, graph, mouse, mouse, emptySet(), plan.left, right, plan.top, bottom)
                 ClientRender.Wires().renderWires(g, screen, graph, mouse, mouse, plan.left, right, plan.top, bottom, ImageBounds.SCALE.toDouble(), { widgets[it.id] })
                 for (i in nodes.indices) {
                     g.pose().pushPose()
@@ -847,26 +843,19 @@ object ClientGui {
     /** Selection, marquee selection, and delete / copy / cut / paste / duplicate. */
     class Selection {
         val selectedNodeIds = HashSet<String>()
-        val selectedNoteIds = HashSet<String>()
-        val selectedBoxIds = HashSet<String>()
         val selectedPorts = HashSet<PortRef>()
         var lastSelectedPort: PortRef? = null
-        fun isSelected(id: String?) = id != null && (id in selectedNodeIds || id in selectedNoteIds || id in selectedBoxIds)
+        fun isSelected(id: String?) = id != null && id in selectedNodeIds
         fun isNodeSelected(id: String?) = id != null && id in selectedNodeIds
-        fun isNoteSelected(id: String?) = id != null && id in selectedNoteIds
-        fun isBoxSelected(id: String?) = id != null && id in selectedBoxIds
         fun isPortSelected(nodeId: String?, side: Side, portIndex: Int) = nodeId != null && PortRef(nodeId, side, portIndex) in selectedPorts
         fun isPortSelected(port: PortRef?) = port != null && port in selectedPorts
         fun hasSelectedPorts() = selectedPorts.isNotEmpty()
-        val isEmpty get() = selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedBoxIds.isEmpty() && selectedPorts.isEmpty()
-        fun size() = selectedNodeIds.size + selectedNoteIds.size + selectedBoxIds.size + selectedPorts.size
-        fun select(id: String?, multi: Toggle) { addAfterClear(selectedNodeIds, id, multi) }
-        fun selectNote(id: String?, multi: Toggle) { addAfterClear(selectedNoteIds, id, multi) }
-        fun selectBox(id: String?, multi: Toggle) { addAfterClear(selectedBoxIds, id, multi) }
+        val isEmpty get() = selectedNodeIds.isEmpty() && selectedPorts.isEmpty()
+        fun size() = selectedNodeIds.size + selectedPorts.size
 
-        fun addAfterClear(set: MutableSet<String>, id: String?, multi: Toggle) {
+        fun select(id: String?, multi: Toggle) {
             if (multi == Toggle.OFF) clear()
-            if (id != null) set.add(id)
+            if (id != null) selectedNodeIds.add(id)
         }
 
         fun deselectNode(id: String?) {
@@ -875,10 +864,7 @@ object ClientGui {
             selectedPorts.removeIf { it.nodeId == id }
         }
 
-        fun toggle(id: String?) { flip(selectedNodeIds, id) }
-        fun toggleNote(id: String?) { flip(selectedNoteIds, id) }
-        fun toggleBox(id: String?) { flip(selectedBoxIds, id) }
-        fun flip(set: MutableSet<String>, id: String?) { if (id != null && !set.remove(id)) set.add(id) }
+        fun toggle(id: String?) { if (id != null && !selectedNodeIds.remove(id)) selectedNodeIds.add(id) }
 
         fun selectPort(nodeId: String?, side: Side, portIndex: Int, multi: Toggle) {
             if (multi == Toggle.OFF) clear()
@@ -912,8 +898,6 @@ object ClientGui {
 
         fun clear() {
             selectedNodeIds.clear()
-            selectedNoteIds.clear()
-            selectedBoxIds.clear()
             clearPorts()
         }
 
@@ -921,15 +905,13 @@ object ClientGui {
             clear()
             val graph = screen.graph
             graph.nodes.forEach { selectedNodeIds.add(it.id) }
-            graph.stickyNotes.forEach { selectedNoteIds.add(it.id) }
-            graph.boxes.forEach { selectedBoxIds.add(it.id) }
             ClientTutorial.onSelectAll()
         }
 
         fun deleteSelection(screen: ClientGuiScreen) {
             if (isEmpty) return
             val count = size()
-            val result = CoreHistory.Deleter.delete(screen.graph, selectedNodeIds, selectedNoteIds, selectedBoxIds)
+            val result = CoreHistory.Deleter.delete(screen.graph, selectedNodeIds)
             screen.recordCommand(result.command)
             clear()
             screen.rebuildWidgets()
@@ -940,50 +922,26 @@ object ClientGui {
 
         fun copySelection(screen: ClientGuiScreen) {
             if (isEmpty) return
-            CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds, selectedNoteIds, selectedBoxIds)
+            CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds)
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.copied_components", size().toString()))
         }
 
         fun pasteSelection(screen: ClientGuiScreen, canvasX: Double, canvasY: Double) {
-            if (!CoreStorageNodes.Clipboard.hasContent()) return
-            val res = CoreStorageNodes.Clipboard.paste(screen.graph, canvasX, canvasY)
-            if (res.isEmpty) return
-            val commands = ArrayList<CoreHistory.Command>()
-            if (res.nodes.isNotEmpty() || res.edges.isNotEmpty()) { commands.add(CoreHistory.AddNodes(res.nodes, res.edges, "Paste nodes")) }
-            if (res.notes.isNotEmpty()) { commands.add(CoreHistory.AddNotes(res.notes, "Paste sticky notes")) }
-            if (res.boxes.isNotEmpty()) { commands.add(CoreHistory.AddBoxes(res.boxes, "Paste frames")) }
-            recordAll(screen, commands, "Paste ${res.size()} components")
+            val res = CoreStorageNodes.Clipboard.paste(screen.graph, canvasX, canvasY) ?: return
+            screen.recordCommand(CoreHistory.AddNodes(res.nodes, res.edges, "Paste ${res.nodes.size} machines"))
             clear()
             res.nodes.forEach { selectedNodeIds.add(it.id) }
-            res.notes.forEach { selectedNoteIds.add(it.id) }
-            res.boxes.forEach { selectedBoxIds.add(it.id) }
             screen.rebuildWidgets()
             screen.markSummaryDirty()
             ClientTutorial.onPasted()
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.pasted_components", res.size().toString()))
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.pasted_components", res.nodes.size.toString()))
         }
 
         fun cutSelection(screen: ClientGuiScreen) {
             if (isEmpty) return
-            val graph = screen.graph
             val count = size()
-            CoreStorageNodes.Clipboard.copy(graph, selectedNodeIds, selectedNoteIds, selectedBoxIds)
-            val removedNodes = graph.nodes.filter { it.id in selectedNodeIds }
-            val removedEdges = graph.connections.filter { it.fromNodeId in selectedNodeIds || it.toNodeId in selectedNodeIds }
-            val removedNotes = graph.stickyNotes.filter { it.id in selectedNoteIds }
-            val removedBoxes = graph.boxes.filter { it.id in selectedBoxIds }
-            for (n in removedNodes) {
-                graph.removeNode(n.id)
-                if (n.isModule) { CoreSolverModules.removeModuleSubPageSafely(n.subPageId) }
-            }
-            removedEdges.forEach { graph.removeConnection(it) }
-            removedNotes.forEach { graph.removeStickyNote(it) }
-            removedBoxes.forEach { graph.removeBox(it) }
-            val commands = ArrayList<CoreHistory.Command>()
-            if (removedNodes.isNotEmpty() || removedEdges.isNotEmpty()) { commands.add(CoreHistory.RemoveNodes(removedNodes, removedEdges, "Cut nodes")) }
-            if (removedNotes.isNotEmpty()) { commands.add(CoreHistory.RemoveNotes(removedNotes, "Cut sticky notes")) }
-            if (removedBoxes.isNotEmpty()) { commands.add(CoreHistory.RemoveBoxes(removedBoxes, "Cut frames")) }
-            recordAll(screen, commands, "Cut $count components")
+            CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds)
+            screen.recordCommand(CoreHistory.Deleter.delete(screen.graph, selectedNodeIds).command)
             clear()
             screen.rebuildWidgets()
             screen.markSummaryDirty()
@@ -993,11 +951,9 @@ object ClientGui {
 
         fun duplicateSelection(screen: ClientGuiScreen, mouseX: Double, mouseY: Double) {
             if (isEmpty) return
-            CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds, selectedNoteIds, selectedBoxIds)
+            CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds)
             pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0)
         }
-
-        fun recordAll(screen: ClientGuiScreen, commands: List<CoreHistory.Command>, label: String) { if (commands.isNotEmpty()) screen.recordCommand(commands.singleOrNull() ?: CoreHistory.Compound(commands, label)) }
     }
 
     object ChatCommands {

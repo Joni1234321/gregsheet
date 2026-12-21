@@ -1,9 +1,6 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGuiCanvas.captureNodePositions
-import com.gtceu.calcboard.client.ClientGuiCanvas.findMovable
-import com.gtceu.calcboard.client.ClientGuiCanvas.posOf
 import com.gtceu.calcboard.client.ClientGuiCanvas.recordMove
-import com.gtceu.calcboard.client.ClientGuiCanvas.setPosOf
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Supply
@@ -44,8 +41,6 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         val panZoom = ClientGuiCanvas.PanZoom()
         val selection = ClientGuiCanvas.Selection()
         val quickAdd = ClientGuiCanvas.QuickAdd()
-        val boxes = ClientGuiCanvas.Boxes()
-        val notes = ClientGuiCanvas.Notes()
         val wires = ClientGuiWires.Interaction()
         val contextMenu = ClientGuiCanvas.ContextMenu(screen)
         lateinit var stateMachine: StateMachine
@@ -124,26 +119,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             if (!ClientGui.pastSlop(screen.toScreenX(handler.boxSelectStartX), screen.toScreenY(handler.boxSelectStartY), screen.toScreenX(handler.boxSelectCurX), screen.toScreenY(handler.boxSelectCurY))) return
             handler.finishBoxSelection(screen, toggle(ClientGui.Safety.isShiftDown))
             val selection = screen.selectionModel
-            val onlyNodes = selection.selectedNoteIds.isEmpty() && selection.selectedBoxIds.isEmpty()
-            if (selection.selectedNodeIds.size == 1 && onlyNodes) { screen.selectNode(selection.selectedNodeIds.first(), Toggle.OFF) }
+            if (selection.selectedNodeIds.size == 1) { screen.selectNode(selection.selectedNodeIds.first(), Toggle.OFF) }
         }
-    }
-
-    /** Dragging or resizing a Box or a note, once past [ClientGui.DRAG_SLOP]; its own handler does the work. */
-    class ItemInteracting(val item: ClientGuiCanvas.Carrying) : State {
-        var moving = Toggle.OFF
-        override fun onExit(ctx: Context) { ctx.dragStartPositions.clear() }
-
-        override fun onMouseDrag(ctx: Context, canvasX: Double, canvasY: Double, button: Int, dx: Double, dy: Double): Boolean {
-            if (moving == Toggle.OFF && !ctx.pastSlop(canvasX, canvasY)) return true
-            moving = Toggle.ON
-            if (!item.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions)) return false
-            ctx.lastDragX = canvasX
-            ctx.lastDragY = canvasY
-            return true
-        }
-
-        override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int) = button == 0 && item.handleMouseReleased(ctx.screen, ctx.dragStartPositions).also { ctx.stateMachine.returnToIdle() }
     }
 
     /** Default state, listening for clicks that start the other states. */
@@ -164,15 +141,6 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             }
             if (handleHiddenPortsPopupClick(ctx, canvasX, canvasY, button) || handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) { return true }
             if (screen.nodeWidgets.none { it.isPointInside(canvasX, canvasY) } && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true }
-            val onBox = ctx.boxes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)
-            if (onBox || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
-                ctx.lastDragX = canvasX
-                ctx.dragStartMouseX = canvasX
-                ctx.lastDragY = canvasY
-                ctx.dragStartMouseY = canvasY
-                ctx.stateMachine.transitionTo(ItemInteracting(if (onBox) ctx.boxes else ctx.notes))
-                return true
-            }
             commitActiveNodeWidgetEdits(screen)
             if (handleQuickAddButtonsClick(ctx, canvasX, canvasY, button)) return true
             if (button == 0) {
@@ -251,12 +219,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.dragStartPositions.clear()
             val selection = ctx.screen.selectionModel
             val graph = ctx.screen.graph
-            if (selection.isSelected(widget.node.id)) {
-                for (id in selection.selectedNodeIds) graph.findNodeById(id)?.let { captureNodePositions(graph, it, ctx.dragStartPositions) }
-                for (id in selection.selectedNoteIds) graph.findStickyNoteById(id)?.let { ctx.dragStartPositions[it.id] = posOf(it) }
-                for (id in selection.selectedBoxIds) graph.findBoxById(id)?.let { ctx.dragStartPositions[it.id] = posOf(it) }
-            }
-            else { captureNodePositions(graph, widget.node, ctx.dragStartPositions) }
+            for (id in if (selection.isSelected(widget.node.id)) selection.selectedNodeIds else setOf(widget.node.id)) graph.findNodeById(id)?.let { captureNodePositions(graph, it, ctx.dragStartPositions) }
             ctx.stateMachine.transitionTo(NodeDragging())
         }
 
@@ -269,7 +232,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             }
         }
 
-        /** The quick-add marker's buttons: search, junction, box and note, left to right. */
+        /** The quick-add marker's buttons: search, then junction. */
         fun handleQuickAddButtonsClick(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
             val marker = ctx.quickAdd
             if (button != 0 || !marker.hasQuickAddMarker()) return false
@@ -277,7 +240,6 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             val markerY = marker.quickAddMarkerCanvasY
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false
-            val actions = ctx.screen.actionHandler
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
                 if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog?.openForContextualWire(marker.quickAddWireSourceNode!!, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack!!, markerX, markerY, marker.quickAddWireShiftBalance) }
                 else { ctx.screen.dialogManager.searchDialog?.openAt(markerX, markerY) }
@@ -286,10 +248,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                     addWiredJunction(ctx, markerX, markerY, null, 0.0)
                     return true
                 }
-                actions.addJunctionAt(markerX, markerY)
+                ctx.screen.actionHandler.addJunctionAt(markerX, markerY)
             }
-            else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) { actions.createBoxAt(markerX, markerY) }
-            else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) { actions.createNoteAt(markerX, markerY) }
             else { return false }
             marker.clearQuickAddMarker()
             return true
@@ -320,11 +280,10 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
     }
 
     /**
-     * Dragging one or more machines, boxes and notes across the canvas, as one block. Nothing moves until the mouse is
+     * Dragging one or more machines across the canvas, as one block. Nothing moves until the mouse is
      * past [ClientGui.DRAG_SLOP]. The cards never land on another card: each move takes them to the clear spot
      * nearest the mouse, so they hug what is in the way and come out the far side once the mouse is past its middle,
-     * gliding there instead of jumping. Notes pass over cards, and a card already on another when the drag began may
-     * leave it.
+     * gliding there instead of jumping. A card already on another when the drag began may leave it.
      */
     class NodeDragging : State {
         var moving = Toggle.OFF
@@ -344,7 +303,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         override fun onExit(ctx: Context) { ctx.draggingNode = null }
 
         override fun cancel(ctx: Context) {
-            for ((id, start) in ctx.dragStartPositions) findMovable(ctx.screen.graph, id)?.let { setPosOf(it, start[0], start[1]) }
+            for ((id, start) in ctx.dragStartPositions) ctx.screen.graph.findNodeById(id)?.setPos(start[0], start[1])
             ctx.screen.wireRenderer.markDirty()
             ctx.dragStartPositions.clear()
             ctx.stateMachine.returnToIdle()
@@ -434,7 +393,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             val node = ctx.draggingNode?.node ?: return
             val start = ctx.dragStartPositions[node.id]
             if (start == null || (node.posX == start[0] + glideDx && node.posY == start[1] + glideDy)) return
-            for ((id, s) in ctx.dragStartPositions) findMovable(ctx.screen.graph, id)?.let { setPosOf(it, s[0] + glideDx, s[1] + glideDy) }
+            for ((id, s) in ctx.dragStartPositions) ctx.screen.graph.findNodeById(id)?.setPos(s[0] + glideDx, s[1] + glideDy)
             ctx.screen.wireRenderer.markDirty()
         }
 

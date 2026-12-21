@@ -256,12 +256,10 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             val moduleEdges = edgesTouching(parent.graph) { it == node.id }
             val sub = node.subGraph
             val subNodes = sub?.nodes?.toList() ?: listOf()
-            val subBoxes = sub?.boxes?.toList() ?: listOf()
-            val subNotes = sub?.stickyNotes?.toList() ?: listOf()
             val subPage = CoreStorage.pageManager.getPage(node.subPageId).orElse(null)
             if (CoreSolverModules.expandModule(parent.graph, node)) {
                 val subNodeIds = subNodes.mapTo(HashSet()) { it.id }
-                parent.recordCommand(CoreHistory.ExpandModule(node, subNodes, edgesTouching(parent.graph) { it in subNodeIds }, moduleEdges, subBoxes, subNotes, subPage))
+                parent.recordCommand(CoreHistory.ExpandModule(node, subNodes, edgesTouching(parent.graph) { it in subNodeIds }, moduleEdges, subPage))
                 parent.rebuildWidgets()
                 parent.markSummaryDirty()
                 ClientTutorial.onModuleExpanded()

@@ -315,21 +315,18 @@ object CoreSolverModules {
     fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
-    fun groupIntoModule(graph: CoreModelGraph, targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null): CoreModelNode? {
+    fun groupIntoModule(graph: CoreModelGraph, targetNodeIds: Set<String>?, moduleName: String?): CoreModelNode? {
         val parentPage = CoreStorage.PageRegistry.findPageForGraph(graph)
         if (nestingDepth(parentPage) >= 3) { return null }
-        val module = pack(graph, graph.nodes.filter { targetNodeIds.isNullOrEmpty() || it.id in targetNodeIds }, moduleName, primaryBox, Toggle.ON) ?: return null
+        val module = pack(graph, graph.nodes.filter { targetNodeIds.isNullOrEmpty() || it.id in targetNodeIds }, moduleName) ?: return null
         val subPageId = UUID.randomUUID().toString()
         module.subPageId = subPageId
         CoreStorage.PageRegistry.addModuleSubPage(subPageId, module.name, module.subGraph, parentPage?.id ?: "", module.id)
         return module
     }
 
-    /** A module that only lives for one calculation, used by Balance on a Box. It gets no page of its own. */
-    fun compressToVirtualModule(graph: CoreModelGraph, targetNodeIds: Set<String>, moduleName: String?) = if (targetNodeIds.isEmpty()) null else pack(graph, graph.nodes.filter { it.id in targetNodeIds }, moduleName, null, Toggle.OFF)
-
     /** Replaces the nodes with one module card; crossing wires move to the slot with their item. */
-    fun pack(graph: CoreModelGraph, nodes: List<CoreModelNode>, moduleName: String?, primaryBox: CoreModelBox?, takeBoxes: Toggle): CoreModelNode? {
+    fun pack(graph: CoreModelGraph, nodes: List<CoreModelNode>, moduleName: String?): CoreModelNode? {
         if (nodes.isEmpty()) { return null }
         CoreSolverSummary.computeSummary(graph)
         val selected = nodes.mapTo(HashSet()) { it.id }
@@ -342,7 +339,6 @@ object CoreSolverModules {
         module.subGraph = subGraph
         module.setPos(nodes.sumOf { it.posX } / nodes.size, nodes.sumOf { it.posY } / nodes.size)
         syncModulePortsFromSubGraph(module, subGraph)
-        if (takeBoxes == Toggle.ON) { transferBoxesAndNotes(graph, subGraph, primaryBox, nodes, selected) }
         val outside = graph.connections.mapNotNull { e ->
             val toInside = e.toNodeId in selected
             when {
@@ -364,29 +360,6 @@ object CoreSolverModules {
         return slots.indexOf(item).takeIf { it >= 0 }
     }
 
-    /** Moves the Boxes around the packed machines (the given one, else the tightest Box holding only them) and the notes in them onto the module's page. */
-    fun transferBoxesAndNotes(graph: CoreModelGraph, subGraph: CoreModelGraph, primaryBox: CoreModelBox?, nodes: List<CoreModelNode>, selected: Set<String>) {
-        val candidates = if (primaryBox != null) graph.boxes else graph.boxes.filter { b -> b.getEnclosedNodes(graph).let { it.isNotEmpty() && it.all { n -> n.id in selected } } }
-        val outer = primaryBox ?: candidates.minByOrNull { it.width * it.height }
-        val boxes = listOfNotNull(outer) + candidates.filter { outer != null && it != outer && inside(it, outer, 5.0) }
-        val minX = nodes.minOf { it.posX }
-        val minY = nodes.minOf { it.posY }
-        val maxX = nodes.maxOf { it.posX + it.cardWidth }
-        val maxY = nodes.maxOf { it.posY + it.displayHeight }
-        val notes = HashSet<CoreModelBox.Note>()
-        for (b in boxes) { notes.addAll(b.getEnclosedNotes(graph)) }
-        notes.addAll(graph.stickyNotes.filter { it.posX >= minX - 10 && it.posY >= minY - 10 && it.posX + it.width <= maxX + 10 && it.posY + it.height <= maxY + 10 })
-        for (b in boxes) {
-            graph.removeBox(b)
-            subGraph.addBox(b)
-        }
-        for (n in notes) {
-            graph.removeStickyNote(n)
-            subGraph.addStickyNote(n)
-        }
-    }
-
-    fun inside(a: CoreModelBox, b: CoreModelBox, margin: Double) = a.posX >= b.posX - margin && a.posY >= b.posY - margin && a.posX + a.width <= b.posX + b.width + margin && a.posY + a.height <= b.posY + b.height + margin
     fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page) { if (module != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
 
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
@@ -492,7 +465,7 @@ object CoreSolverModules {
     /** The module's own page graph, from the card or else from the page list. */
     fun pageGraph(module: CoreModelNode): CoreModelGraph? = if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
 
-    /** Expands a Compound Module back into its constituent sub-graph nodes, Boxes, and N:N connections. */
+    /** Expands a Compound Module back into its constituent sub-graph nodes and N:N connections. */
     fun expandModule(graph: CoreModelGraph, module: CoreModelNode): Boolean {
         if (!module.isModule) { return false }
         val subGraph = module.subGraph?.takeIf { it.nodes.isNotEmpty() } ?: return false
@@ -516,14 +489,6 @@ object CoreSolverModules {
         }
         graph.clearConnections()
         graph.addConnections(rewired + subGraph.connections)
-        for (b in subGraph.boxes) {
-            b.moveBy(offsetX, offsetY)
-            graph.addBox(b)
-        }
-        for (note in subGraph.stickyNotes) {
-            note.moveBy(offsetX, offsetY)
-            graph.addStickyNote(note)
-        }
         return true
     }
 }

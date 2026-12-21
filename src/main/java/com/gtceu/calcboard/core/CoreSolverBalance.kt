@@ -344,31 +344,4 @@ object CoreSolverBalance {
         }
         return total
     }
-
-    /** Balances a Box as one piece against what is wired to it from outside: only the machines outside it change. */
-    object Group {
-        fun balanceGroup(graph: CoreModelGraph, box: CoreModelBox, mode: Mode?): Int {
-            if (graph.nodes.isEmpty()) { return 0 }
-            val inside = LinkedHashSet<String>()
-            for (n in box.getEnclosedNodes(graph)) { if (!n.isJunction && n.role.isOperational(graph)) { inside.add(n.id) } }
-            if (inside.isEmpty() || graph.connections.none { inside.contains(it.fromNodeId) != inside.contains(it.toNodeId) }) { return 0 }
-            val copy = graph.copy() ?: return 0
-            val module = CoreSolverModules.compressToVirtualModule(copy, inside, box.title) ?: return 0
-            module.machineCount = 1.0
-            when (mode ?: Mode.INTEGER_CEIL) {
-                Mode.FRACTIONAL -> balanceFromAnchor(copy, module, Counts.FRACTIONAL)
-                Mode.HARMONIZED -> balanceHarmonized(copy, module)
-                Mode.INTEGER_CEIL -> balanceFromAnchor(copy, module, Counts.WHOLE)
-            }
-            var changed = 0
-            for (n in graph.nodes) {
-                val c = copy.findNodeById(n.id)
-                if (inside.contains(n.id) || n.isJunction || c == null || abs(n.machineCount - c.machineCount) <= EPS) { continue }
-                n.machineCount = c.machineCount
-                changed++
-            }
-            if (changed > 0) { CoreSolverSummary.computeSummary(graph) }
-            return changed
-        }
-    }
 }

@@ -19,7 +19,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 import net.minecraftforge.common.MinecraftForge
-/** Board edits: adding and removing elements, Boxes, modules, tiers, undo/redo and the view. */
+/** Board edits: adding and removing elements, modules, tiers, undo/redo and the view. */
 class ClientGuiActions(val screen: ClientGuiScreen) {
     fun batchApplyPageTargetVoltage() {
         val targetTier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: return
@@ -47,14 +47,11 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val targetNode = widget?.node ?: return
         val graph = screen.graph
         val removedNodes = if (targetNode.isCompoundNode) graph.findCompoundSiblingNodes(targetNode.compoundGroupId) else listOf(targetNode)
-        val box = if (targetNode.isCompoundNode) graph.findCompoundBox(targetNode.compoundGroupId) else null
         val targetNodeIds = removedNodes.mapTo(HashSet()) { it.id }
         val removedEdges = graph.connections.filter { it.fromNodeId in targetNodeIds || it.toNodeId in targetNodeIds }
         graph.removeNode(targetNode)
         for (rn in removedNodes) { if (rn.isModule) CoreSolverModules.removeModuleSubPageSafely(rn.subPageId) }
-        val removeCmd = CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name)
-        if (box == null) { screen.recordCommand(removeCmd) }
-        else { screen.recordCommand(CoreHistory.Compound(listOf(removeCmd, CoreHistory.RemoveBoxes(listOf(box), "Delete compound frame")), "Delete compound " + targetNode.name)) }
+        screen.recordCommand(CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name))
         screen.selectionModel.selectedNodeIds.removeAll(targetNodeIds)
         screen.rebuildWidgets()
         screen.markSummaryDirty()
@@ -146,30 +143,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         notice(partlyKey, oreName, changed, picked.size)
     }
 
-    fun createBoxFromSelection() {
-        val selectedNodes = selectedNodes()
-        val selectedNotes = screen.selectionModel.selectedNoteIds.let { ids -> screen.graph.stickyNotes.filter { it.id in ids } }
-        val title = text("gui.gtcalcboard.default_frame_name")
-        addGroupBox(if (selectedNodes.isEmpty() && selectedNotes.isEmpty()) CoreModelBox(UUID.randomUUID().toString(), title, CoreModelBox.COLOR_BLUE, screen.toCanvasX(screen.width / 2.0) - 100, screen.toCanvasY(screen.height / 2.0) - 60, 200.0, 120.0) else CoreModelBox.createFromElements(title, selectedNodes, selectedNotes, CoreModelBox.COLOR_BLUE), Toggle.ON)
-    }
-
-    fun createBoxAt(canvasX: Double, canvasY: Double) {
-        if (screen.selectionModel.selectedNodeIds.isNotEmpty() || screen.selectionModel.selectedNoteIds.isNotEmpty()) return createBoxFromSelection()
-        addGroupBox(CoreModelBox(UUID.randomUUID().toString(), text("gui.gtcalcboard.default_frame_name"), CoreModelBox.COLOR_BLUE, canvasX - 100, canvasY - 60, 200.0, 120.0), Toggle.OFF)
-    }
-
-    fun addGroupBox(box: CoreModelBox, showNotice: Toggle) {
-        screen.graph.addBox(box)
-        screen.recordCommand(CoreHistory.AddBoxes(box, "Create Group Frame"))
-        screen.clearSelection()
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
-        screen.dialogManager.openBoxEditDialog(box)
-        ClientTutorial.onBoxCreated()
-        if (showNotice == Toggle.ON) notice("message.gtcalcboard.frame_created")
-        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1f)
-    }
-
     /**
      * The selected recipes take turns in one machine. They must run in the same machine; they get the tier and
      * settings of the first one, and a selected card that is already shared brings its whole group along.
@@ -209,17 +182,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
     }
 
-    fun createNoteAt(canvasX: Double, canvasY: Double) {
-        val note = CoreModelBox.Note.create(text("gui.gtcalcboard.default_note_name"), "", CoreModelBox.Note.COLOR_AMBER, canvasX - 80, canvasY - 50)
-        screen.graph.addStickyNote(note)
-        screen.recordCommand(CoreHistory.AddNotes(note, "Create Sticky Note"))
-        screen.clearSelection()
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
-        screen.dialogManager.openNoteEditDialog(note)
-        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1f)
-    }
-
     fun addJunctionAt(canvasX: Double, canvasY: Double) {
         val junction = CoreModelNode.createJunction(canvasX - 16, canvasY - 16)
         screen.graph.addNode(junction)
@@ -254,20 +216,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.markSummaryDirty()
         MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.Graph.JunctionInserted(graph, null, junction))
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
-    }
-
-    fun groupNodesIntoModule(targetNodeIds: Set<String>, moduleName: String?, primaryBox: CoreModelBox) {
-        if (targetNodeIds.isEmpty()) return
-        val graph = screen.graph
-        val origNodes = ArrayList(graph.nodes)
-        val origEdges = ArrayList(graph.connections)
-        graph.groupIntoModule(targetNodeIds, moduleName?.trim()?.takeIf { it.isNotEmpty() } ?: text("gui.gtcalcboard.default_compound_name"), primaryBox)?.let { recordModuleGrouping(screen, graph, origNodes, origEdges, it) }
-    }
-
-    fun collapseBoxIntoModule(box: CoreModelBox) {
-        val nodeIds = box.getEnclosedNodes(screen.graph).mapTo(HashSet()) { it.id }
-        if (nodeIds.isEmpty()) nodeIds.addAll(box.containedNodeIds)
-        if (nodeIds.isNotEmpty()) groupNodesIntoModule(nodeIds, box.title, box)
     }
 
     val isModuleSubPage get() = CoreStorage.PageRegistry.findPageForGraph(screen.graph)?.isModuleSubPage == true
@@ -310,18 +258,16 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun fitToView() {
         val graph = screen.graph
         val nodes = graph.nodes
-        if (nodes.isEmpty() && graph.boxes.isEmpty() && graph.stickyNotes.isEmpty()) {
+        if (nodes.isEmpty()) {
             setView(40.0, 40.0, 1.0)
             notice("gui.gtcalcboard.toast.fit_view_empty")
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
             return
         }
         val sel = screen.selectionModel
-        val hasSelection = sel.selectedNodeIds.isNotEmpty() || sel.selectedBoxIds.isNotEmpty() || sel.selectedNoteIds.isNotEmpty()
+        val hasSelection = sel.selectedNodeIds.isNotEmpty()
         val b = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
         for (n in nodes) { if (!hasSelection || n.id in sel.selectedNodeIds) grow(b, n) }
-        for (f in graph.boxes) { if (!hasSelection || f.id in sel.selectedBoxIds) CoreModelBox.grow(b, f.posX, f.posY, f.width, f.height) }
-        for (note in graph.stickyNotes) { if (!hasSelection || note.id in sel.selectedNoteIds) CoreModelBox.grow(b, note.posX, note.posY, note.width, note.height) }
         if (b[0] == Double.MAX_VALUE) { for (n in nodes) grow(b, n) }
         if (b[0] == Double.MAX_VALUE) return
         fitBounds(b, 1.5)
@@ -382,7 +328,14 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         fun notice(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.show(Component.translatable(key, *args)) }
         fun problem(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.problem(Component.translatable(key, *args)) }
         fun isTierCandidate(node: CoreModelNode) = node.energyType == CoreModelTypes.Energy.ELECTRIC_EU && !node.isModule
-        fun grow(b: DoubleArray, n: CoreModelNode) { CoreModelBox.grow(b, n.posX, n.posY, n.cardWidth.toDouble(), n.displayHeight.toDouble()) }
+
+        /** Grows the bounds {minX, minY, maxX, maxY} round the card. */
+        fun grow(b: DoubleArray, n: CoreModelNode, height: Int = n.displayHeight) {
+            b[0] = Math.min(b[0], n.posX)
+            b[1] = Math.min(b[1], n.posY)
+            b[2] = Math.max(b[2], n.posX + n.cardWidth)
+            b[3] = Math.max(b[3], n.posY + height)
+        }
 
         /** The page tier, raised to the recipe's own tier, then checked by the machine's mod for single blocks. */
         fun resolveEffectiveTier(node: CoreModelNode, targetTier: Voltage): Voltage? {

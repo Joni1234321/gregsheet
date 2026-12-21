@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
 import java.util.ArrayDeque
 import java.util.PriorityQueue
@@ -8,17 +7,13 @@ import java.util.function.Function
 /**
  * Arrange: lays a page out left to right along its wires.
  *
- * Machines in a normal box are arranged inside it and the box is resized around them. Compound
- * boxes move as one piece. A note follows the machine beside it. Separate production lines are stacked, and
- * unwired things go in rows at the bottom. Nothing may overlap afterwards, because box membership is worked out
- * from position.
+ * Separate production lines are stacked, and unwired cards go in rows at the bottom.
  */
 object CoreLayout {
     /** Room for the wires between columns; the rates sit in the cards' tiles. */
     const val COLUMN_GAP = 60.0
     const val ROW_GAP = 30.0
     const val GROUP_GAP = 60.0
-    const val NOTE_REACH = 120.0
     const val LOOSE_ROW_WIDTH = 1400.0
     const val SWEEPS = 8
     /** A card's saved size, for when the screen has not measured it. */
@@ -28,25 +23,11 @@ object CoreLayout {
     const val SPREAD_X = 2.5
     const val SPREAD_Y = 1.4
 
-    /**
-     * Spreads a page saved for the old 120-wide cards round its top left corner, so the wider cards do not overlap,
-     * and fits each Box round the machines it held. A machine stays in a Box it was listed in or whose area held its old card's top middle.
-     */
-    fun spreadOldLayout(nodes: List<CoreModelNode>, notes: List<CoreModelBox.Note>, boxes: List<CoreModelBox>) {
-        val members = boxes.associateWith { b -> nodes.filter { b.containsNode(it.id) || b.isPointInside(it.posX + OLD_CARD_WIDTH / 2, it.posY + 20) } }
-        val left = (nodes.map { it.posX } + notes.map { it.posX } + boxes.map { it.posX }).minOrNull() ?: return
-        val top = (nodes.map { it.posY } + notes.map { it.posY } + boxes.map { it.posY }).min()
+    /** Spreads a page saved for the old 120-wide cards round its top left corner, so the wider cards do not overlap. */
+    fun spreadOldLayout(nodes: List<CoreModelNode>) {
+        val left = nodes.minOfOrNull { it.posX } ?: return
+        val top = nodes.minOf { it.posY }
         for (n in nodes) n.setPos(left + (n.posX - left) * SPREAD_X, top + (n.posY - top) * SPREAD_Y)
-        for (n in notes) n.setPos(left + (n.posX - left) * SPREAD_X, top + (n.posY - top) * SPREAD_Y)
-        for (b in boxes) {
-            b.setPos(left + (b.posX - left) * SPREAD_X, top + (b.posY - top) * SPREAD_Y)
-            b.width = b.width * SPREAD_X
-            b.height = b.height * SPREAD_Y
-            val inside = members.getValue(b)
-            if (inside.isEmpty()) continue
-            b.recomputeBounds(inside, CoreModelBox.DEFAULT_PADDING)
-            for (n in inside) b.addNode(n.id)
-        }
     }
 
     /**
@@ -56,216 +37,26 @@ object CoreLayout {
      * @param grid   grid size to round positions to, or 0 for none
      */
     fun arrange(graph: CoreModelGraph, sizeOf: Function<CoreModelNode, DoubleArray>, grid: Int): CoreHistory.Command {
-        val before = Positions.capture(graph)
-        Arranger(graph, sizeOf, grid).run(before)
-        return CoreHistory.ArrangeBoard(before, Positions.capture(graph))
+        val before = positions(graph)
+        val cards = graph.nodes.map { Card(it, sizeOf.apply(it)) }
+        if (cards.isNotEmpty()) Arranger(graph, grid).run { place(cards, snapDown(cards.minOf { it.node.posX }), snapDown(cards.minOf { it.node.posY })) }
+        return CoreHistory.ArrangeBoard(before, positions(graph))
     }
 
-    /** Where every node, note and box sits, and how big each box is. */
-    class Positions {
-        val nodes = HashMap<String, DoubleArray>()
-        val notes = HashMap<String, DoubleArray>()
-        val boxes = HashMap<String, DoubleArray>()
+    fun positions(graph: CoreModelGraph) = graph.nodes.associate { it.id to doubleArrayOf(it.posX, it.posY) }
 
-        fun restore(graph: CoreModelGraph) {
-            for (n in graph.nodes) { nodes[n.id]?.let { n.setPos(it[0], it[1]) } }
-            for (n in graph.stickyNotes) { notes[n.id]?.let { n.setPos(it[0], it[1]) } }
-            for (b in graph.boxes) {
-                val v = boxes[b.id] ?: continue
-                b.setPos(v[0], v[1])
-                b.width = v[2]
-                b.height = v[3]
-            }
-        }
-
-        companion object {
-            fun capture(graph: CoreModelGraph): Positions {
-                val p = Positions()
-                for (n in graph.nodes) p.nodes[n.id] = doubleArrayOf(n.posX, n.posY)
-                for (n in graph.stickyNotes) p.notes[n.id] = doubleArrayOf(n.posX, n.posY)
-                for (b in graph.boxes) p.boxes[b.id] = doubleArrayOf(b.posX, b.posY, b.width, b.height)
-                return p
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- things that get placed
-    abstract class Item(var x: Double, var y: Double, var w: Double, var h: Double) {
-        val nodeIds = HashSet<String>()
-        abstract fun shift(dx: Double, dy: Double)
-
-        fun moveTo(nx: Double, ny: Double) {
-            shift(nx - x, ny - y)
-            x = nx
-            y = ny
-        }
-    }
-
-    class NodeItem(val node: CoreModelNode, size: DoubleArray) : Item(node.posX, node.posY, size[0], size[1]) {
-        init { nodeIds.add(node.id) }
-        override fun shift(dx: Double, dy: Double) { node.setPos(node.posX + dx, node.posY + dy) }
-    }
-
-    class NoteItem(val note: CoreModelBox.Note) : Item(note.posX, note.posY, note.width, note.height) {
-        override fun shift(dx: Double, dy: Double) { note.setPos(note.posX + dx, note.posY + dy) }
-    }
-
-    /** A box that moves with everything in it: compound boxes, and empty ones. */
-    class RigidBox(box: CoreModelBox) : Item(box.posX, box.posY, box.width, box.height) {
-        val boxes = ArrayList<CoreModelBox>()
-        val nodes = ArrayList<CoreModelNode>()
-
-        override fun shift(dx: Double, dy: Double) {
-            for (b in boxes) b.setPos(b.posX + dx, b.posY + dy)
-            for (n in nodes) n.setPos(n.posX + dx, n.posY + dy)
-        }
-    }
-
-    /** A normal box: what is inside gets arranged, then the box is fitted around it. */
-    class LayoutBox(val box: CoreModelBox, val children: List<Item>) : Item(box.posX, box.posY, box.width, box.height) {
-        init { for (c in children) nodeIds.addAll(c.nodeIds) }
-
-        override fun shift(dx: Double, dy: Double) {
-            box.setPos(box.posX + dx, box.posY + dy)
-            for (c in children) c.moveTo(c.x + dx, c.y + dy)
-        }
+    /** A card to place, with its {width, height}. */
+    class Card(val node: CoreModelNode, val size: DoubleArray) {
+        val w get() = size[0]
+        val h get() = size[1]
     }
 
     // ---------------------------------------------------------------- the arranging
-    class Arranger(val graph: CoreModelGraph, val sizeOf: Function<CoreModelNode, DoubleArray>, val grid: Int) {
-        val parentOf = HashMap<CoreModelBox, CoreModelBox>()
-        val movesWith = HashMap<CoreModelBox, CoreModelBox>()
-        val ownerOf = HashMap<CoreModelNode, CoreModelBox>()
-
-        fun run(before: Positions) {
-            if (graph.nodes.isEmpty() && graph.boxes.isEmpty() && graph.stickyNotes.isEmpty()) return
-            findBoxParents()
-            findNodeOwners()
-            val noteFollows = HashMap<CoreModelBox.Note, Any>()
-            val top = ArrayList<Item>()
-            for (note in graph.stickyNotes) {
-                val anchor = findNoteAnchor(note)
-                if (anchor != null) { noteFollows[note] = anchor }
-                else { top.add(NoteItem(note)) }
-            }
-            top.addAll(itemsInside(null))
-            if (top.isEmpty()) return
-            var left = Double.MAX_VALUE
-            var topY = Double.MAX_VALUE
-            for (i in top) {
-                left = Math.min(left, i.x)
-                topY = Math.min(topY, i.y)
-            }
-            place(top, snapDown(left), snapDown(topY))
-            for ((note, anchor) in noteFollows) {
-                val d = movedBy(before, anchor)
-                note.setPos(note.posX + d[0], note.posY + d[1])
-            }
-        }
-
-        // ------------------------------------------------ who belongs where
-        fun isRigid(box: CoreModelBox) = box.boxKind == BoxKind.COMPOUND
-
-        /** The smallest box around a point, or null. */
-        fun smallestBoxAt(px: Double, py: Double): CoreModelBox? {
-            var best: CoreModelBox? = null
-            for (b in graph.boxes) { if (b.isPointInside(px, py) && (best == null || area(b) < area(best))) best = b }
-            return best
-        }
-
-        fun area(box: CoreModelBox) = box.width * box.height
-
-        /** The smallest larger box around each box's centre is its parent. */
-        fun findBoxParents() {
-            for (b in graph.boxes) {
-                val cx = b.posX + b.width / 2
-                val cy = b.posY + b.height / 2
-                var best: CoreModelBox? = null
-                for (c in graph.boxes) {
-                    if (c === b || area(c) <= area(b) || !c.isPointInside(cx, cy)) continue
-                    if (best == null || area(c) < area(best)) best = c
-                }
-                if (best != null) parentOf[b] = best
-            }
-            for (b in graph.boxes) { movesWith[b] = generateSequence(b) { parentOf[it] }.lastOrNull { isRigid(it) } ?: b }
-        }
-
-        /** Rigid boxes keep their own members. Anything else belongs to the smallest box around its centre. */
-        fun findNodeOwners() {
-            for (b in graph.boxes) {
-                if (movesWith[b] !== b || !isRigid(b)) continue
-                for (n in b.getEnclosedNodes(graph)) ownerOf[n] = b
-            }
-            for (n in graph.nodes) {
-                if (ownerOf.containsKey(n)) continue
-                val s = sizeOf.apply(n)
-                val best = smallestBoxAt(n.posX + s[0] / 2, n.posY + s[1] / 2)
-                if (best != null) ownerOf[n] = movesWith[best]!!
-            }
-        }
-
-        /** A note goes with the nearest card within reach, otherwise with the box it sits in. */
-        fun findNoteAnchor(note: CoreModelBox.Note): Any? {
-            var nearest: CoreModelNode? = null
-            var bestGap = NOTE_REACH
-            for (n in graph.nodes) {
-                val s = sizeOf.apply(n)
-                val gap = Math.hypot(Math.max(0.0, Math.max(n.posX - (note.posX + note.width), note.posX - (n.posX + s[0]))), Math.max(0.0, Math.max(n.posY - (note.posY + note.height), note.posY - (n.posY + s[1]))))
-                if (gap <= bestGap) {
-                    bestGap = gap
-                    nearest = n
-                }
-            }
-            return nearest ?: smallestBoxAt(note.posX + note.width / 2, note.posY + note.height / 2)
-        }
-
-        fun movedBy(before: Positions, anchor: Any): DoubleArray {
-            if (anchor is CoreModelNode) {
-                val old = before.nodes[anchor.id]!!
-                return doubleArrayOf(anchor.posX - old[0], anchor.posY - old[1])
-            }
-            val b = anchor as CoreModelBox
-            val old = before.boxes[b.id]!!
-            return doubleArrayOf(b.posX - old[0], b.posY - old[1])
-        }
-
-        /** The direct contents of a box, or of the page when [box] is null. Inner boxes are laid out first. */
-        fun itemsInside(box: CoreModelBox?): List<Item> {
-            val items = ArrayList<Item>()
-            for (n in graph.nodes) { if (ownerOf[n] === box) items.add(NodeItem(n, sizeOf.apply(n))) }
-            for (b in graph.boxes) {
-                if (parentOf[b] !== box || movesWith[b] !== b) continue
-                items.add(if (isRigid(b)) rigidItem(b) else boxItem(b))
-            }
-            return items
-        }
-
-        fun rigidItem(box: CoreModelBox): Item {
-            val item = RigidBox(box)
-            for (b in graph.boxes) { if (movesWith[b] === box) item.boxes.add(b) }
-            for ((node, owner) in ownerOf) {
-                if (owner !== box) continue
-                item.nodes.add(node)
-                item.nodeIds.add(node.id)
-            }
-            return item
-        }
-
-        fun boxItem(box: CoreModelBox): Item {
-            val children = itemsInside(box)
-            if (children.isEmpty()) { return RigidBox(box).also { it.boxes.add(box) } }
-            val pad = CoreModelBox.DEFAULT_PADDING
-            val size = place(children, box.posX + pad, box.posY + pad + CoreModelBox.HEADER_HEIGHT)
-            box.width = size[0] + pad * 2
-            box.height = size[1] + pad * 2 + CoreModelBox.HEADER_HEIGHT
-            return LayoutBox(box, children)
-        }
-
-        // ------------------------------------------------ placing
-        /** Places items from (left, top) and returns the {width, height} they take. */
-        fun place(items: List<Item>, left: Double, top: Double): DoubleArray {
+    class Arranger(val graph: CoreModelGraph, val grid: Int) {
+        /** Places the cards from (left, top). */
+        fun place(items: List<Card>, left: Double, top: Double) {
             val indexOfNode = HashMap<String, Int>()
-            for (i in items.indices) { for (id in items[i].nodeIds) indexOfNode[id] = i }
+            for (i in items.indices) indexOfNode[items[i].node.id] = i
             val outs: List<MutableSet<Int>> = items.map { LinkedHashSet<Int>() }
             val ins: List<MutableSet<Int>> = items.map { LinkedHashSet<Int>() }
             for (e in graph.connections) {
@@ -292,8 +83,8 @@ object CoreLayout {
                 if (group.size == 1) { loose.add(i) }
                 else { groups.add(group) }
             }
-            groups.sortBy { g -> g.minOf { items[it].y } }
-            loose.sortWith(compareBy<Int>({ items[it].y }, { items[it].x }))
+            groups.sortBy { g -> g.minOf { items[it].node.posY } }
+            loose.sortWith(compareBy<Int>({ items[it].node.posY }, { items[it].node.posX }))
             var width = 0.0
             var y = 0.0
             for (group in groups) {
@@ -311,19 +102,17 @@ object CoreLayout {
                     x = 0.0
                     rowHeight = 0.0
                 }
-                item.moveTo(left + x, top + y)
+                item.node.setPos(left + x, top + y)
                 x = snapUp(x + item.w + ROW_GAP)
                 rowHeight = Math.max(rowHeight, item.h)
-                width = Math.max(width, x - ROW_GAP)
             }
-            return doubleArrayOf(width, if (loose.isEmpty()) Math.max(0.0, y - GROUP_GAP) else y + rowHeight)
         }
 
         /** Lays one wired group out in columns. Returns its {width, height}. */
-        fun placeGroup(items: List<Item>, group: List<Int>, outs: List<MutableSet<Int>>, ins: List<MutableSet<Int>>, left: Double, top: Double): DoubleArray {
+        fun placeGroup(items: List<Card>, group: List<Int>, outs: List<MutableSet<Int>>, ins: List<MutableSet<Int>>, left: Double, top: Double): DoubleArray {
             val members = HashSet(group)
             // Wires that close a loop are ignored for the columns. Start from what nothing feeds, then from the left.
-            val byX = group.sortedWith(compareBy<Int>({ ins[it].isNotEmpty() }, { items[it].x }))
+            val byX = group.sortedWith(compareBy<Int>({ ins[it].isNotEmpty() }, { items[it].node.posX }))
             val forward = HashMap<Int, MutableSet<Int>>()
             val state = HashMap<Int, Int>()
             val finished = ArrayList<Int>()
@@ -371,7 +160,7 @@ object CoreLayout {
             }
             val columns = (0..(column.values.maxOrNull() ?: 0)).map { ArrayList<Int>() }
             for (v in group) columns[column[v]!!].add(v)
-            for (col in columns) col.sortBy { items[it].y + items[it].h / 2 }
+            for (col in columns) col.sortBy { items[it].node.posY + items[it].h / 2 }
             orderColumns(columns, column, outs, ins)
             val colX = DoubleArray(columns.size)
             var x = 0.0
@@ -393,7 +182,7 @@ object CoreLayout {
             var width = 0.0
             for (v in group) {
                 val item = items[v]
-                item.moveTo(left + colX[column[v]!!], top + (topOf[v]!! - minY))
+                item.node.setPos(left + colX[column[v]!!], top + (topOf[v]!! - minY))
                 width = Math.max(width, colX[column[v]!!] + item.w)
             }
             return doubleArrayOf(width, maxY - minY)
@@ -442,7 +231,7 @@ object CoreLayout {
         }
 
         /** Stacks a column top to bottom in its order, each card as close to where it wants to be as the one above allows. */
-        fun stackColumn(items: List<Item>, col: List<Int>, topOf: MutableMap<Int, Double>, wantedTop: (Int) -> Double?) {
+        fun stackColumn(items: List<Card>, col: List<Int>, topOf: MutableMap<Int, Double>, wantedTop: (Int) -> Double?) {
             var floor = -Double.MAX_VALUE
             for (v in col) {
                 var y = wantedTop(v) ?: if (floor == -Double.MAX_VALUE) 0.0 else floor

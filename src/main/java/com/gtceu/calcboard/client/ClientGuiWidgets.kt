@@ -240,10 +240,8 @@ object ClientGuiWidgets {
                     "Alt + R" to "gui.gtcalcboard.auto_ratio",
                     "Shift + C" to "gui.gtcalcboard.auto_connect",
                     "J" to "gui.gtcalcboard.hotkey_hud.junction",
-                    "N" to "gui.gtcalcboard.hotkey_hud.note",
                     "Space / Dbl-Click" to "gui.gtcalcboard.hotkey_hud.add",
                     "Shift + Drag" to "gui.gtcalcboard.hotkey_hud.shift_wire",
-                    "Ctrl + G" to "gui.gtcalcboard.hotkey_hud.frame",
                     "Ctrl + Shift + S" to "gui.gtcalcboard.hotkey_hud.shared_machine",
                     "Ctrl + Shift + G" to "gui.gtcalcboard.hotkey_hud.group",
                     "Ctrl + Z / Y" to "gui.gtcalcboard.hotkey_hud.undo_redo",
@@ -368,7 +366,7 @@ object ClientGuiWidgets {
         }
     }
 
-    /** Floating bar above a multi-selection: wire, box, module, shared box, Balance and delete. */
+    /** Floating bar above a multi-selection: wire, module, shared machine, Balance and delete. */
     class SelectionBar(val screen: ClientGuiScreen) {
         companion object {
             const val BAR_HEIGHT = 22
@@ -381,7 +379,7 @@ object ClientGuiWidgets {
         }
 
         val kit = Kit()
-        val actions = listOf(BarAction("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection) { screen.effectiveSelectedNodeIds.size >= 2 }, BarAction("frame", Kit.Style.NORMAL, { screen.actionHandler.createBoxFromSelection() }) { true }, BarAction("module", Kit.Style.NORMAL, { screen.toolbarWidget.actionHandler.performGroupIntoModule() }) { true }, BarAction("shared_frame", Kit.Style.NORMAL, { screen.actionHandler.shareSelection() }) { true }, BarAction("auto_ratio", Kit.Style.NORMAL, { screen.toolbarWidget.actionHandler.performBalance() }) { true }, BarAction("delete", Kit.Style.DANGER, screen::deleteSelection) { true })
+        val actions = listOf(BarAction("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection) { screen.selectionModel.selectedNodeIds.size >= 2 }, BarAction("module", Kit.Style.NORMAL, { screen.toolbarWidget.actionHandler.performGroupIntoModule() }) { true }, BarAction("shared_frame", Kit.Style.NORMAL, { screen.actionHandler.shareSelection() }) { true }, BarAction("auto_ratio", Kit.Style.NORMAL, { screen.toolbarWidget.actionHandler.performBalance() }) { true }, BarAction("delete", Kit.Style.DANGER, screen::deleteSelection) { true })
         var barX = 0
         var barY = 0
         var barWidth = 0
@@ -422,15 +420,13 @@ object ClientGuiWidgets {
             barX = clamp(Math.round(screen.toScreenX((b[0] + b[2]) / 2.0) - barWidth / 2.0).toInt(), screen.canvasLeft + 6, screen.width - barWidth - screen.summaryRightOffset - 6)
         }
 
-        fun selectedTotal() = screen.selectionModel.selectedNodeIds.size + screen.selectionModel.selectedBoxIds.size + screen.selectionModel.selectedNoteIds.size
+        fun selectedTotal() = screen.selectionModel.selectedNodeIds.size
 
-        /** Canvas bounds {minX, minY, maxX, maxY} of the selected machines, boxes and notes, or null. */
+        /** Canvas bounds {minX, minY, maxX, maxY} of the selected machines, or null. */
         fun selectionBounds(): DoubleArray? {
             val sel = screen.selectionModel
             val b = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
-            for (nw in screen.nodeWidgets) { if (sel.selectedNodeIds.contains(nw.node.id)) CoreModelBox.grow(b, nw.node.posX, nw.node.posY, nw.node.cardWidth.toDouble(), nw.height.toDouble()) }
-            for (f in screen.graph.boxes) { if (sel.selectedBoxIds.contains(f.id)) CoreModelBox.grow(b, f.posX, f.posY, f.width, f.height) }
-            for (note in screen.graph.stickyNotes) { if (sel.selectedNoteIds.contains(note.id)) CoreModelBox.grow(b, note.posX, note.posY, note.width, note.height) }
+            for (nw in screen.nodeWidgets) { if (sel.selectedNodeIds.contains(nw.node.id)) ClientGuiActions.grow(b, nw.node, nw.height) }
             return if (b[0] == Double.MAX_VALUE) null else b
         }
 

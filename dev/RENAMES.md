@@ -15,7 +15,6 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `CoreSolverModules` | `core/CoreSolverWorkspace.kt` |
 | `CoreStorageNodes` | `core/CoreStorage.kt` |
 | `CoreTasks` | `core/CoreStoragePages.kt` |
-| `CoreModelBox` | `core/CoreModelGraph.kt` |
 | `CoreModelProps` | `core/CoreModelTypes.kt` |
 | `CompatGregtechReflection` | `compat/CompatGregtech.kt` |
 | `CompatAe2Gui` | `compat/CompatAe2.kt` |
@@ -24,7 +23,6 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `CompatSteam` (Thermal Systeams) | `compat/CompatThermal.kt` |
 | `ClientWebJson`, `ClientWebIcons` | `client/ClientWeb.kt` |
 | `ClientGuiLayout` | `client/ClientGuiCard.kt` |
-| `ClientRenderBox` | `client/ClientRenderCard.kt` |
 | `ClientGuiFormat` | `client/ClientRenderTooltips.kt` |
 | `ClientGuiDock` | `client/ClientGuiSummary.kt` |
 | `ClientGuiHotkeys` | `client/ClientGuiToolbar.kt` |
@@ -79,7 +77,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/history/command/FrameLayoutSnapshot` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
 | `api/history/command/GroupModuleCommand` | `CoreHistory.GroupModule` |
 | `api/history/command/ModifyFramePropertiesCommand` | `CoreHistory.ModifyFrame` |
-| `api/history/command/ModifyNotePropertiesCommand` | `CoreHistory.ModifyNote` |
+| `api/history/command/ModifyNotePropertiesCommand` | removed |
 | `api/history/command/ModifyPropertyCommand` | `CoreHistory.ModifyProperty` |
 | `api/history/command/MoveComponentsCommand` | `CoreHistory.MoveComponents` |
 | `api/history/command/MoveNodesCommand` | `CoreHistory.MoveNodes` |
@@ -88,7 +86,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/history/command/RemoveRecipeFromSharedFrameCommand` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
 | `api/history/command/RemoveStickyNotesCommand` | `CoreHistory.RemoveNotes` |
 | `api/history/command/ResizeFrameCommand` | `CoreHistory.ResizeFrame` |
-| `api/history/command/ResizeStickyNoteCommand` | `CoreHistory.ResizeNote` |
+| `api/history/command/ResizeStickyNoteCommand` | removed |
 | `api/history/command/RestoreLayoutOnUndoCommand` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
 | `api/history/command/SelectAlternativeCommand` | `CoreHistory.SelectAlternative` |
 | `api/history/command/SetFrameViewModeCommand` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
@@ -97,8 +95,8 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/history/command/SwitchRecipeCommand` | `CoreHistory.SetNodes` |
 | `api/history/command/ToggleFrameFoldCommand` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
 | `api/model/BoundaryPinNode` | `CoreModelPorts.BoundaryPin` |
-| `api/model/CanvasGroupFrame` | `CoreModelBox` |
-| `api/model/CanvasStickyNote` | `CoreModelBox.Note` |
+| `api/model/CanvasGroupFrame` | removed |
+| `api/model/CanvasStickyNote` | removed |
 | `api/model/CompoundRecipeBuilder` | `CoreModelRecipe.CompoundBuilder` |
 | `api/model/CrossPageExportTarget` | `CoreModelPorts.CrossPageTarget` |
 | `api/model/FlowGraph` | `CoreModelGraph` |
@@ -152,8 +150,8 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/solver/AutoRatioRelaxationSolver` | `CoreSolverBalance.Relaxation` |
 | `api/solver/AutoRatioResult` | `CoreSolverBalance.Result` |
 | `api/solver/BalanceSummary` | `CoreSolverSummary.Balance` |
-| `api/solver/BatchRunResult` | `CoreSolver.Batch.Result` |
-| `api/solver/BatchRunSolver` | `CoreSolver.Batch` |
+| `api/solver/BatchRunResult` | removed |
+| `api/solver/BatchRunSolver` | removed |
 | `api/solver/CycleDetector` | `CoreSolverTopology.Cycles` |
 | `api/solver/FixedPointEfficiencySolver` | `CoreSolverEfficiency` |
 | `api/solver/FlowBalanceMatrixSolver` | `CoreSolverLinear.Matrix` |
@@ -272,7 +270,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/compat/thermal/ThermalModGuiHandler` | `CompatThermalGui` |
 | `client/gui/compat/vanilla/VanillaModGuiHandler` | `CompatGui.Vanilla` |
 | `client/gui/dialog/AutoConnectFilterDialog` | `ClientDialogAutoConnectFilter` |
-| `client/gui/dialog/BatchRunCalculatorDialog` | `ClientDialogBatchRun` |
+| `client/gui/dialog/BatchRunCalculatorDialog` | removed |
 | `client/gui/dialog/BoardDialogManager` | `ClientDialog` |
 | `client/gui/dialog/BoardSettingsDialog` | `ClientDialogSettings` |
 | `client/gui/dialog/CrossPageSourceSearchDialog` | `ClientDialogPages.SourceSearch` |
@@ -280,7 +278,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/dialog/DiskBlueprintsDialog` | removed with blueprints |
 | `client/gui/dialog/ExportBlueprintDialog` | removed with blueprints |
 | `client/gui/dialog/ExportFolderDialog` | removed with blueprints |
-| `client/gui/dialog/FrameEditDialog` | `ClientDialogEdit.Box` |
+| `client/gui/dialog/FrameEditDialog` | removed |
 | `client/gui/dialog/GlobalBalanceDashboardDialog` | `ClientDialogTotals` |
 | `client/gui/dialog/GuideDialog` | `ClientTutorialUi.Guide` |
 | `client/gui/dialog/ImportBlueprintDialog` | removed with blueprints |
@@ -289,7 +287,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/dialog/MachineConfigDialog` | `ClientDialogMachine` |
 | `client/gui/dialog/MachineSelectorDialog` | `ClientDialogMachinePicker` |
 | `client/gui/dialog/MultiblockBOMDialog` | `ClientDialogAllPages` (tab Parts) |
-| `client/gui/dialog/NoteEditDialog` | `ClientDialogEdit.Note` |
+| `client/gui/dialog/NoteEditDialog` | removed |
 | `client/gui/dialog/PageSettingsDialog` | `ClientDialogPages.Settings` |
 | `client/gui/dialog/PatternBindingDialog` | `ClientDialogPages.PatternBinding` |
 | `client/gui/dialog/QuickPageSwitcherDialog` | `ClientDialogPages.QuickSwitcher` |
@@ -355,8 +353,8 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/inspector/section/SubPageModuleSection` | `ClientDialogDetailsSections.SubPageModule` |
 | `client/gui/interaction/CanvasBundleWiringHandler` | `ClientGuiWires.Bundle` |
 | `client/gui/interaction/CanvasContextMenuManager` | `ClientGuiCanvas.ContextMenu` |
-| `client/gui/interaction/CanvasFrameInteractionHandler` | `ClientGuiCanvas.Boxes` |
-| `client/gui/interaction/CanvasNoteInteractionHandler` | `ClientGuiCanvas.Notes` |
+| `client/gui/interaction/CanvasFrameInteractionHandler` | removed |
+| `client/gui/interaction/CanvasNoteInteractionHandler` | removed |
 | `client/gui/interaction/CanvasPanZoomHandler` | `ClientGuiCanvas.PanZoom` |
 | `client/gui/interaction/CanvasQuickAddMarkerHandler` | `ClientGuiCanvas.QuickAdd` |
 | `client/gui/interaction/CanvasSelectionHandler` | `ClientGuiCanvas.Selection` |
@@ -383,8 +381,8 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/render/BoardCanvasRenderer` | `ClientRender.Canvas` |
 | `client/gui/render/BoardTooltipRenderer` | `ClientRenderTooltips.Board` |
 | `client/gui/render/BoundaryPinTooltipRenderer` | `ClientRenderTooltips.BoundaryPin` |
-| `client/gui/render/CanvasGroupFrameRenderer` | `ClientRenderBox` |
-| `client/gui/render/CanvasStickyNoteRenderer` | `ClientRender.Notes` |
+| `client/gui/render/CanvasGroupFrameRenderer` | removed |
+| `client/gui/render/CanvasStickyNoteRenderer` | removed |
 | `client/gui/render/ConnectionRenderer` | `ClientRender.Connections` |
 | `client/gui/render/EmbeddedPanelRenderer` | `ClientRenderPanel` |
 | `client/gui/render/ExportRenderScope` | `ClientRender.ExportScope` |
@@ -611,10 +609,10 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `ClientDialogMachinePicker` | `ClientDialogMachine.Picker` |
 | `ClientDialogSettings` | `ClientDialogTools.Settings` |
 | `ClientDialogTotals` | `ClientDialogAllPages` (tab Totals) |
-| `ClientDialogBatchRun` | `ClientDialogTools.BatchRun` |
+| `ClientDialogBatchRun` | removed |
 | `ClientDialogAutoConnectFilter` | `ClientDialogTools.AutoConnect` |
 | `ClientTutorialTracks` | `ClientTutorial.Tracks` |
-| `ClientRenderPanel` | `ClientRenderBox.Panel` |
+| `ClientRenderPanel` | removed |
 | `ClientPrefs` | `ClientGui.Prefs` |
 | `ClientGuiSelection` | `ClientGui.Selection` |
 | `CompatStarTechGui` | `CompatGui.StarTech` |
@@ -625,7 +623,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `CoreModelPorts` | `CoreModelTypes.Ports` |
 | `CoreModelEvents` | `CoreModelTypes.Events` |
 | `CoreModelPresets` | `CoreModelTypes.Presets` |
-| `CoreSolverBatch` | `CoreSolver.Batch` |
+| `CoreSolverBatch` | removed |
 | `CompatCreateGui` | `CompatGui.Create` |
 | `CompatDiesel` | `CompatCreate.Diesel` |
 | `ViewerJeiConverter` | `ViewerJei.Converter` |

@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.CalcBoardMod
-import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreModelNode.Naming
@@ -460,62 +459,36 @@ object CoreStorageNodes {
     }
 
     object Clipboard {
-        data class PasteResult(val nodes: List<CoreModelNode>, val notes: List<CoreModelBox.Note>, val boxes: List<CoreModelBox>, val edges: List<CoreModelGraph.ConnectionEdge>) {
-            val isEmpty get() = size() == 0
-            fun size() = nodes.size + notes.size + boxes.size
-        }
-
+        class PasteResult(val nodes: List<CoreModelNode>, val edges: List<CoreModelGraph.ConnectionEdge>)
         var clipboardData: CompoundTag? = null
 
-        fun hasContent(): Boolean {
-            val data = clipboardData ?: return false
-            return listOf("nodes", "notes", "frames").any { !data.getList(it, Tag.TAG_COMPOUND.toInt()).isEmpty() }
-        }
-
-        /** Selecting one layer of a compound machine copies all its layers and their Box. */
-        fun copy(graph: CoreModelGraph, selectedNodeIds: Set<String>, selectedNoteIds: Set<String>, selectedBoxIds: Set<String>) {
+        /** Selecting one layer of a compound machine copies all its layers. */
+        fun copy(graph: CoreModelGraph, selectedNodeIds: Set<String>) {
             val nodeIds = HashSet(selectedNodeIds)
             for (n in graph.nodes) {
                 if (selectedNodeIds.contains(n.id) && n.isCompoundNode) graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(nodeIds) { it.id }
             }
             val nodes = graph.nodes.filter { nodeIds.contains(it.id) }
-            val notes = graph.stickyNotes.filter { selectedNoteIds.contains(it.id) }
-            val boxIds = HashSet(selectedBoxIds)
-            for (n in nodes) { if (n.isCompoundNode) graph.findCompoundBox(n.compoundGroupId)?.let { boxIds.add(it.id) } }
-            val boxes = graph.boxes.filter { boxIds.contains(it.id) }
-            val count = nodes.size + notes.size + boxes.size
-            if (count == 0) {
+            if (nodes.isEmpty()) {
                 clipboardData = null
                 return
             }
-            var sumX = 0.0
-            var sumY = 0.0
-            for (n in nodes) { sumX += n.posX; sumY += n.posY }
-            for (n in notes) { sumX += n.posX; sumY += n.posY }
-            for (f in boxes) { sumX += f.posX; sumY += f.posY }
             val tag = CompoundTag()
-            tag.putDouble("centerX", sumX / count)
-            tag.putDouble("centerY", sumY / count)
+            tag.putDouble("centerX", nodes.sumOf { it.posX } / nodes.size)
+            tag.putDouble("centerY", nodes.sumOf { it.posY } / nodes.size)
             tag.put("nodes", listTag(nodes) { it.serializeNBT() })
-            tag.put("notes", listTag(notes) { it.serializeNBT() })
-            tag.put("frames", listTag(boxes) { it.serializeNBT() })
             tag.put("connections", listTag(graph.connections.filter { nodeIds.contains(it.fromNodeId) && nodeIds.contains(it.toNodeId) }) { it.serializeNBT() })
             clipboardData = tag
         }
 
-        fun paste(graph: CoreModelGraph, targetCanvasX: Double, targetCanvasY: Double): PasteResult {
-            if (!hasContent()) return PasteResult(listOf(), listOf(), listOf(), listOf())
-            val data = clipboardData!!
+        fun paste(graph: CoreModelGraph, targetCanvasX: Double, targetCanvasY: Double): PasteResult? {
+            val data = clipboardData ?: return null
             val offsetX = targetCanvasX - data.getDouble("centerX")
             val offsetY = targetCanvasY - data.getDouble("centerY")
             val nodeList = data.getList("nodes", Tag.TAG_COMPOUND.toInt())
-            val noteList = data.getList("notes", Tag.TAG_COMPOUND.toInt())
-            val boxList = data.getList("frames", Tag.TAG_COMPOUND.toInt())
             val edgeList = data.getList("connections", Tag.TAG_COMPOUND.toInt())
             val idMap = HashMap<String, CoreModelNode>()
             val newNodes = ArrayList<CoreModelNode>()
-            val newNotes = ArrayList<CoreModelBox.Note>()
-            val newBoxes = ArrayList<CoreModelBox>()
             // Pasted compound machines get a new group, keeping their master layer.
             val compoundGroupRemap = HashMap<String, String>()
             val compoundMasterRemap = HashMap<String, String>()
@@ -542,24 +515,6 @@ object CoreStorageNodes {
                 }
                 graph.addNode(newNode)
             }
-            for (i in noteList.indices) {
-                val orig = CoreModelBox.Note.deserializeNBT(noteList.getCompound(i))
-                val newNote = CoreModelBox.Note(UUID.randomUUID().toString(), orig.title, orig.content, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height)
-                newNotes.add(newNote)
-                graph.addStickyNote(newNote)
-            }
-            for (i in boxList.indices) {
-                val orig = CoreModelBox.deserializeNBT(boxList.getCompound(i))
-                val newBox = CoreModelBox(UUID.randomUUID().toString(), orig.title, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height)
-                newBox.note = orig.note
-                if (orig.boxKind == BoxKind.COMPOUND) {
-                    newBox.boxKind = BoxKind.COMPOUND
-                    newBox.compoundGroupId = compoundGroupRemap[orig.compoundGroupId] ?: orig.compoundGroupId
-                }
-                for (oldNid in orig.containedNodeIds) { idMap[oldNid]?.let { newBox.addNode(it.id) } }
-                newBoxes.add(newBox)
-                graph.addBox(newBox)
-            }
             val newEdges = ArrayList<CoreModelGraph.ConnectionEdge>()
             for (i in edgeList.indices) {
                 val orig = CoreModelGraph.ConnectionEdge.deserializeNBT(edgeList.getCompound(i))
@@ -570,7 +525,7 @@ object CoreStorageNodes {
                 graph.addConnection(edge)
                 newEdges.add(edge)
             }
-            return PasteResult(newNodes, newNotes, newBoxes, newEdges)
+            return PasteResult(newNodes, newEdges)
         }
     }
 }

@@ -164,7 +164,7 @@ object ClientTutorial {
                 }
             }
             // The basic tutorial ends after the module step.
-            currentStep == Step.STEP_9_COMPOUND_MODULE || currentStep == Step.COMPLETED -> completeTutorial()
+            currentStep == Step.STEP_8_COMPOUND_MODULE || currentStep == Step.COMPLETED -> completeTutorial()
             else -> {
                 currentStep = Step.values()[currentStep.ordinal + 1]
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
@@ -218,7 +218,7 @@ object ClientTutorial {
             // Reuse the macerator, else the first card, else add a macerator.
             makerNodeId = (graph.findNodeById(makerNodeId) ?: graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-450.0, -50.0).also { graph.addNode(it) }).id
         }
-        else if (step.ordinal >= Step.STEP_3_JUNCTION.ordinal && step.ordinal <= Step.STEP_9_COMPOUND_MODULE.ordinal) {
+        else if (step.ordinal >= Step.STEP_3_JUNCTION.ordinal && step.ordinal <= Step.STEP_8_COMPOUND_MODULE.ordinal) {
             val maker = graph.findNodeById(makerNodeId) ?: newMaker(-450.0, -50.0).also { makerNodeId = it.id; graph.addNode(it) }
             val washer = graph.findNodeById(washerNodeId) ?: newWasher(200.0, -50.0).also { washerNodeId = it.id; graph.addNode(it) }
             when (step) {
@@ -249,11 +249,7 @@ object ClientTutorial {
                     }
                 }
                 Step.STEP_7_MACHINE_CONFIG -> washer.machineCount = 5.0
-                Step.STEP_8_GROUP_BOX -> graph.clearBoxes()
-                Step.STEP_9_COMPOUND_MODULE -> {
-                    if (graph.boxes.isEmpty()) { graph.addBox(CoreModelBox.createFromNodes(text("gui.gtcalcboard.default_frame_name"), listOf(maker, washer), CoreModelBox.COLOR_BLUE)) }
-                    currentScreen?.dock?.show(ClientGuiDock.Tab.OVERVIEW)
-                }
+                Step.STEP_8_COMPOUND_MODULE -> currentScreen?.dock?.show(ClientGuiDock.Tab.OVERVIEW)
                 else -> {}
             }
         }
@@ -316,12 +312,11 @@ object ClientTutorial {
     fun onTargetBatchConfigured(node: CoreModelNode, amount: Double) { complete(Step.STEP_5_JUNCTION_ETA) }
     fun onMachineSwitched(node: CoreModelNode, newWs: ResourceLocation?) { if (node.isMultiblock || ELECTRIC_BLAST_FURNACE_ID == newWs) complete(Step.STEP_6_MACHINE_SELECTOR) }
     fun onMachineConfigOpened() { complete(Step.STEP_7_MACHINE_CONFIG) }
-    fun onBoxCreated() { complete(Step.STEP_8_GROUP_BOX) }
-    fun onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_9_COMPOUND_MODULE) }
-    fun onModuleExpanded() { complete(Step.STEP_9_COMPOUND_MODULE) }
+    fun onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_8_COMPOUND_MODULE) }
+    fun onModuleExpanded() { complete(Step.STEP_8_COMPOUND_MODULE) }
     fun onShared() { completeChapter("ch3_packaging", 0) }
     fun onBOMOpened() { completeChapter("ch3_packaging", 3) }
-    fun onPagesTabOpened() { if (!completeChapter("ch4_workspace", 1)) complete(Step.STEP_13_FOLDER_BROWSER) }
+    fun onPagesTabOpened() { completeChapter("ch4_workspace", 1) }
     val isFastTrackActive get() = active == Toggle.ON && fastTrackActive == Toggle.ON
     val isChapterActive get() = active == Toggle.ON && activeChapterId != null
     val activeChapter get() = activeChapterId?.let { Tracks.chapterById[it] }
@@ -333,7 +328,6 @@ object ClientTutorial {
     fun isMachineSelectorRowGlowing(machineId: ResourceLocation?) = waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && ELECTRIC_BLAST_FURNACE_ID == machineId
     /** The junction step of the old advanced tutorial no longer exists, so no junction glows. */
     fun isJunctionGlowing(nodeId: String?) = false
-    fun isBoxCollapseButtonGlowing(boxId: String?) = waiting() && currentStep == Step.STEP_9_COMPOUND_MODULE
 
     fun isWireGlowing(fromNodeId: String?, toNodeId: String?) = when {
         !waiting() -> false
@@ -377,9 +371,9 @@ object ClientTutorial {
     fun glowFactor() = (0.5 + 0.5 * Math.sin(System.currentTimeMillis() % 1200 / 600.0f * Math.PI)).toFloat()
     fun lerp(a: Int, b: Int, f: Float) = (a * (1 - f) + b * f).toInt()
 
-    /** Tutorial steps. It ends after STEP_9; the rest are from an old tutorial but count in "Step n/13". */
+    /** The steps of the basic tutorial. */
     enum class Step(suffix: String) {
-        STEP_1_ADD_RECIPE("step1"), STEP_2_DRAG_TO_SEARCH("step2"), STEP_3_JUNCTION("step3"), STEP_4_SHIFT_WIRING("step4"), STEP_5_JUNCTION_ETA("step5_junction"), STEP_6_MACHINE_SELECTOR("step5_selector"), STEP_7_MACHINE_CONFIG("step5"), STEP_8_GROUP_BOX("step6"), STEP_9_COMPOUND_MODULE("step7"), STEP_10_SHARED_MACHINE("step8"), STEP_11_BOM_INSPECTION("step9"), STEP_12_JUNCTION_SUPPLY("step10"), STEP_13_FOLDER_BROWSER("step11"), COMPLETED("completed");
+        STEP_1_ADD_RECIPE("step1"), STEP_2_DRAG_TO_SEARCH("step2"), STEP_3_JUNCTION("step3"), STEP_4_SHIFT_WIRING("step4"), STEP_5_JUNCTION_ETA("step5_junction"), STEP_6_MACHINE_SELECTOR("step5_selector"), STEP_7_MACHINE_CONFIG("step5"), STEP_8_COMPOUND_MODULE("step7"), COMPLETED("completed");
         val stepNumber get() = ordinal + 1
         /** Lang keys are gui.gtcalcboard.tutorial.KEY_title, KEY_desc and KEY_result. */
         val key = "gui.gtcalcboard.tutorial.$suffix"
@@ -604,10 +598,9 @@ object ClientTutorial {
         }
 
         fun setupCh3Step2(page: CoreStoragePages.Page) {
-            if (page.graph.boxes.isNotEmpty()) return
             val a = machine("Module Step A", 20.0, 30.0, -300.0, -40.0)
             val b = machine("Module Step B", 20.0, 30.0, 300.0, -40.0)
-            fresh(page, a, b).addBox(CoreModelBox.createFromNodes("Factory Block", listOf(a, b), CoreModelBox.COLOR_BLUE))
+            fresh(page, a, b)
         }
 
         fun setupCh3Step3(page: CoreStoragePages.Page) {

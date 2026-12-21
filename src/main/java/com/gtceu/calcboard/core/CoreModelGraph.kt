@@ -1,5 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelTypes.Build
 import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
@@ -9,23 +8,18 @@ import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.listTag
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.IdentityHashMap
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Predicate
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
-import kotlin.math.min
 import net.minecraft.nbt.*
-/** One board: nodes, wires, boxes and notes, and their saving. The maths is in CoreSolver and CoreSolverModules. */
+/** One board: nodes, wires and their saving. The maths is in CoreSolver and CoreSolverModules. */
 class CoreModelGraph {
     val nodeList = ArrayList<CoreModelNode>()
     val edgeList = ArrayList<ConnectionEdge>()
-    val boxList = ArrayList<CoreModelBox>()
-    val noteList = ArrayList<CoreModelBox.Note>()
     val nodeMap = HashMap<String, CoreModelNode>()
     val portStatsCache = HashMap<PortKey, CoreSolver.PortFlowStats>()
     val currentSnapshot = AtomicReference(Snapshot.EMPTY)
@@ -93,19 +87,6 @@ class CoreModelGraph {
 
     val nodes: List<CoreModelNode> get() = Collections.unmodifiableList(nodeList)
     val connections: List<ConnectionEdge> get() = Collections.unmodifiableList(edgeList)
-    val boxes: List<CoreModelBox> get() = Collections.unmodifiableList(boxList)
-    val stickyNotes: List<CoreModelBox.Note> get() = Collections.unmodifiableList(noteList)
-    fun addStickyNote(note: CoreModelBox.Note) { if (!noteList.contains(note)) { noteList.add(note) } }
-    fun removeStickyNote(note: CoreModelBox.Note) { noteList.remove(note) }
-    fun findStickyNoteById(id: String?) = noteList.firstOrNull { it.id == id }
-    fun addBox(box: CoreModelBox) { if (!boxList.contains(box)) { boxList.add(box) } }
-
-    fun removeBox(box: CoreModelBox) {
-        if (box.boxKind == BoxKind.COMPOUND && box.compoundGroupId.isNotEmpty()) { deleteCompoundGroup(box.compoundGroupId) }
-        else { boxList.remove(box) }
-    }
-
-    fun findBoxById(id: String?) = boxList.firstOrNull { it.id == id }
 
     // ---------------------------------------------------------------- shared machines
     /** The recipes sharing this node's machine, itself included, in board order. */
@@ -159,7 +140,6 @@ class CoreModelGraph {
         nodeMap.remove(node.id)
         node.parentGraph = null
         edgeList.removeIf { it.fromNodeId == node.id || it.toNodeId == node.id }
-        for (f in boxList) { f.removeNode(node.id) }
         invalidatePortStatsCache()
     }
 
@@ -178,11 +158,6 @@ class CoreModelGraph {
         return siblings
     }
 
-    fun findCompoundBox(compoundGroupId: String): CoreModelBox? {
-        if (compoundGroupId.isEmpty()) { return null }
-        return boxList.firstOrNull { it.boxKind == BoxKind.COMPOUND && compoundGroupId == it.compoundGroupId }
-    }
-
     fun deleteCompoundGroup(compoundGroupId: String) {
         if (compoundGroupId.isEmpty()) { return }
         val siblings = findCompoundSiblingNodes(compoundGroupId)
@@ -194,8 +169,6 @@ class CoreModelGraph {
             n.parentGraph = null
         }
         edgeList.removeIf { siblingIds.contains(it.fromNodeId) || siblingIds.contains(it.toNodeId) }
-        boxList.removeIf { it.boxKind == BoxKind.COMPOUND && compoundGroupId == it.compoundGroupId }
-        for (f in boxList) { siblingIds.forEach(f::removeNode) }
         invalidatePortStatsCache()
     }
 
@@ -237,8 +210,6 @@ class CoreModelGraph {
         for (n in nodeList) { n.parentGraph = null }
         nodeList.clear()
         edgeList.clear()
-        boxList.clear()
-        noteList.clear()
         nodeMap.clear()
         invalidatePortStatsCache()
     }
@@ -279,8 +250,6 @@ class CoreModelGraph {
         invalidatePortStatsCache()
     }
 
-    fun clearBoxes() { boxList.clear() }
-
     fun cleanupInvalidConnections() = removeConnectionIf { edge ->
         val from = findNodeById(edge.fromNodeId)
         val to = findNodeById(edge.toNodeId)
@@ -298,13 +267,7 @@ class CoreModelGraph {
     fun copyFrom(other: CoreModelGraph) {
         clear()
         for (n in other.nodeList) { addNode(n) }
-        copyWiresAndBoxes(other)
-    }
-
-    fun copyWiresAndBoxes(other: CoreModelGraph) {
         edgeList.addAll(other.edgeList)
-        for (f in other.boxList) { boxList.add(f.copy()) }
-        for (sn in other.noteList) { noteList.add(sn.copy()) }
     }
 
     // ---------------------------------------------------------------- solver calls
@@ -341,7 +304,7 @@ class CoreModelGraph {
 
     // ---------------------------------------------------------------- modules
     fun groupIntoModule(moduleName: String?) = CoreSolverModules.groupIntoModule(this, null, moduleName)
-    fun groupIntoModule(targetNodeIds: Set<String>, moduleName: String?, primaryBox: CoreModelBox? = null) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox)
+    fun groupIntoModule(targetNodeIds: Set<String>, moduleName: String?) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName)
 
     // ---------------------------------------------------------------- saving
     fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0, visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
@@ -353,30 +316,14 @@ class CoreModelGraph {
         visitedGraphs.add(this)
         tag.put("nodes", listTag(nodeList) { it.serializeNBT(visitedGraphs, depth) })
         tag.put("connections", listTag(edgeList) { it.serializeNBT() })
-        if (boxList.isNotEmpty()) { tag.put("frames", listTag(boxList) { it.serializeNBT() }) }
-        if (noteList.isNotEmpty()) { tag.put("stickyNotes", listTag(noteList) { it.serializeNBT() }) }
         return tag
-    }
-
-    /** An old shared machine box becomes a shared group of its recipes, with normal cards and no box. */
-    fun readBox(box: CoreModelBox) {
-        if (box.legacySharedMachine == Toggle.OFF) {
-            boxList.add(box)
-            return
-        }
-        for (n in box.containedNodeIds.mapNotNull { findNodeById(it) }.ifEmpty { box.getEnclosedNodes(nodeList) }) {
-            if (n.isJunction) { continue }
-            n.properties.set(CoreModelProps.SHARED_GROUP, box.id)
-            n.cardWidth = CoreModelNode.DEFAULT_CARD_WIDTH
-            n.cardHeight = 0
-        }
     }
 
     fun copy(visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CoreModelGraph? {
         if (depth >= 10 || !visitedGraphs.add(this)) { return null }
         val graph = CoreModelGraph()
         for (n in nodeList) { graph.addNode(n.copy(n.id, visitedGraphs, depth)) }
-        graph.copyWiresAndBoxes(this)
+        graph.edgeList.addAll(edgeList)
         return graph
     }
 
@@ -482,218 +429,23 @@ class CoreModelGraph {
             readList(tag, "connections") { graph.edgeList.add(ConnectionEdge.deserializeNBT(it)) }
             graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) }
             graph.dropPowerWires()
-            val boxes = ArrayList<CoreModelBox>()
-            readList(tag, "frames") { boxes.add(CoreModelBox.deserializeNBT(it)) }
-            readList(tag, "stickyNotes") { graph.noteList.add(CoreModelBox.Note.deserializeNBT(it)) }
-            if (tag.getInt("layoutVersion") < LAYOUT_VERSION) CoreLayout.spreadOldLayout(graph.nodeList, graph.noteList, boxes)
-            boxes.forEach { graph.readBox(it) }
+            if (tag.getInt("layoutVersion") < LAYOUT_VERSION) CoreLayout.spreadOldLayout(graph.nodeList)
+            // Old saves keep the recipes of a shared machine in a box; other old boxes, and notes, are left out.
+            readList(tag, "frames") { box ->
+                if (!box.getBoolean("isSharedMachineFrame")) return@readList
+                for (n in box.getList("nodes", Tag.TAG_STRING.toInt()).mapNotNull { graph.findNodeById(it.asString) }) {
+                    if (n.isJunction) { continue }
+                    n.properties.set(CoreModelProps.SHARED_GROUP, box.getString("id"))
+                    n.cardWidth = CoreModelNode.DEFAULT_CARD_WIDTH
+                    n.cardHeight = 0
+                }
+            }
             return graph
         }
 
         fun findMatchingPortIndex(ports: List<CoreModelRecipe.Stack>, target: CoreModelRecipe.Stack): Int {
             if (target.id == null) { return -1 }
             return ports.indexOfFirst { target.id == it.id && it.isFluid == target.isFluid }
-        }
-    }
-}
-
-/** A box on the board around machines: a plain group or a compound machine. */
-class CoreModelBox(val id: String, var title: String, color: Int, var posX: Double, var posY: Double, width: Double, height: Double) {
-    var color = if (color != 0) color else COLOR_BLUE
-    var width = max(MIN_WIDTH, width)
-        set(value) { field = max(MIN_WIDTH, value) }
-    var height = max(MIN_HEIGHT, height)
-        set(value) { field = max(MIN_HEIGHT, value) }
-    var note = ""
-    val containedNodeIds: MutableSet<String> = LinkedHashSet()
-    /** A normal Box, or a compound one that moves as one piece. */
-    enum class BoxKind { NORMAL, COMPOUND }
-    var boxKind = BoxKind.NORMAL
-    var compoundGroupId = ""
-    /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
-    @Transient var legacySharedMachine = Toggle.OFF
-
-    fun fitAround(b: DoubleArray, padding: Double) {
-        if (b[0] == Double.MAX_VALUE) return
-        posX = b[0] - padding
-        posY = b[1] - padding - HEADER_HEIGHT
-        width = (b[2] - b[0]) + padding * 2
-        height = (b[3] - b[1]) + padding * 2 + HEADER_HEIGHT
-    }
-
-    fun getEnclosedNodes(nodes: Collection<CoreModelNode>): MutableList<CoreModelNode> {
-        val result = ArrayList<CoreModelNode>()
-        for (n in nodes) { if (isPointInside(n.posX + n.cardWidth / 2.0, n.posY + n.displayHeight / 2.0)) result.add(n) }
-        return result
-    }
-
-    /** Whatever sits inside the box. */
-    fun getEnclosedNodes(graph: CoreModelGraph): List<CoreModelNode> = getEnclosedNodes(graph.nodes)
-
-    fun getEnclosedNotes(graph: CoreModelGraph): MutableList<Note> {
-        val result = ArrayList<Note>()
-        for (note in graph.stickyNotes) { if (isPointInside(note.posX + note.width / 2.0, note.posY + note.height / 2.0)) result.add(note) }
-        return result
-    }
-
-    fun recomputeBounds(nodes: Collection<CoreModelNode>, padding: Double) {
-        val bounds = emptyBounds()
-        for (n in nodes) grow(bounds, n.posX, n.posY, n.cardWidth.toDouble(), n.displayHeight.toDouble())
-        fitAround(bounds, padding)
-    }
-
-    fun autoFit(graph: CoreModelGraph, padding: Double): Boolean {
-        val targets = ArrayList<CoreModelNode>()
-        for (nid in containedNodeIds) {
-            val n = graph.findNodeById(nid)
-            if (n != null && !targets.contains(n)) targets.add(n)
-        }
-        for (n in graph.nodes) {
-            if (targets.contains(n)) continue
-            val w = n.cardWidth
-            val h = n.displayHeight
-            // Its centre is inside, or it overlaps the box at all.
-            if (isPointInside(n.posX + w / 2.0, n.posY + h / 2.0) || (n.posX < posX + width && n.posX + w > posX && n.posY < posY + height && n.posY + h > posY)) { targets.add(n) }
-        }
-        if (targets.isEmpty()) return false
-        recomputeBounds(targets, padding)
-        for (n in targets) containedNodeIds.add(n.id)
-        return true
-    }
-
-    fun moveBy(dx: Double, dy: Double) {
-        posX += dx
-        posY += dy
-    }
-
-    fun isPointInside(canvasX: Double, canvasY: Double) = inside(canvasX, canvasY, posX, posY, width, height)
-    fun isPointInHeader(canvasX: Double, canvasY: Double) = inside(canvasX, canvasY, posX, posY, width, HEADER_HEIGHT)
-    fun containsNode(nodeId: String) = containedNodeIds.contains(nodeId)
-    fun addNode(nodeId: String) { containedNodeIds.add(nodeId) }
-    fun removeNode(nodeId: String) { containedNodeIds.remove(nodeId) }
-    fun cycleColor() { color = nextColor(PALETTE, color) }
-
-    // ---------------------------------------------------------------- saving
-    fun serializeNBT(): CompoundTag {
-        val tag = CompoundTag()
-        tag.putString("id", id)
-        tag.putString("title", title)
-        tag.putInt("color", color)
-        tag.putDouble("posX", posX)
-        tag.putDouble("posY", posY)
-        tag.putDouble("width", width)
-        tag.putDouble("height", height)
-        tag.putString("note", note)
-        if (boxKind == BoxKind.COMPOUND) {
-            tag.putBoolean("isCompoundFrame", true)
-            if (compoundGroupId.isNotEmpty()) tag.putString("compoundGroupId", compoundGroupId)
-        }
-        tag.put("nodes", listTag(containedNodeIds) { StringTag.valueOf(it) })
-        return tag
-    }
-
-    fun copy() = deserializeNBT(serializeNBT())
-    fun setPos(posX: Double, posY: Double) { this.posX = posX; this.posY = posY }
-
-    /** A sticky note on the board. */
-    class Note(val id: String, var title: String, var content: String, color: Int, var posX: Double, var posY: Double, width: Double, height: Double) {
-        var color = if (color != 0) color else COLOR_AMBER
-        var width = max(MIN_WIDTH, width)
-            set(value) { field = max(MIN_WIDTH, value) }
-        var height = max(MIN_HEIGHT, height)
-            set(value) { field = max(MIN_HEIGHT, value) }
-
-        fun moveBy(dx: Double, dy: Double) {
-            posX += dx
-            posY += dy
-        }
-
-        fun isPointInside(canvasX: Double, canvasY: Double) = inside(canvasX, canvasY, posX, posY, width, height)
-        fun isPointInHeader(canvasX: Double, canvasY: Double) = inside(canvasX, canvasY, posX, posY, width, HEADER_HEIGHT)
-        fun cycleColor() { color = nextColor(PALETTE, color) }
-
-        fun serializeNBT(): CompoundTag {
-            val tag = CompoundTag()
-            tag.putString("id", id)
-            tag.putString("title", title)
-            tag.putString("content", content)
-            tag.putInt("color", color)
-            tag.putDouble("posX", posX)
-            tag.putDouble("posY", posY)
-            tag.putDouble("width", width)
-            tag.putDouble("height", height)
-            return tag
-        }
-
-        fun copy() = deserializeNBT(serializeNBT())
-        fun setPos(posX: Double, posY: Double) { this.posX = posX; this.posY = posY }
-
-        companion object {
-            const val COLOR_AMBER = 0xFFF59E0B.toInt()
-            // amber, emerald, cyan, purple, rose, slate
-            val PALETTE = intArrayOf(COLOR_AMBER, 0xFF10B981.toInt(), 0xFF06B6D4.toInt(), 0xFF8B5CF6.toInt(), 0xFFF43F5E.toInt(), 0xFF64748B.toInt())
-            const val MIN_WIDTH = 100.0
-            const val MIN_HEIGHT = 60.0
-            const val HEADER_HEIGHT = 18.0
-            fun create(title: String, content: String, color: Int, posX: Double, posY: Double) = Note(UUID.randomUUID().toString(), title, content, color, posX, posY, 160.0, 100.0)
-            fun deserializeNBT(tag: CompoundTag) = Note(tag.getString("id"), tag.getString("title"), tag.getString("content"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"))
-        }
-    }
-
-    companion object {
-        const val COLOR_BLUE = 0xFF3B82F6.toInt()
-        const val COLOR_EMERALD = 0xFF10B981.toInt()
-        const val COLOR_PURPLE = 0xFF8B5CF6.toInt()
-        // blue, emerald, purple, amber, rose, slate, cyan, lime
-        val PALETTE = intArrayOf(COLOR_BLUE, COLOR_EMERALD, COLOR_PURPLE, 0xFFF59E0B.toInt(), 0xFFF43F5E.toInt(), 0xFF64748B.toInt(), 0xFF06B6D4.toInt(), 0xFF84CC16.toInt())
-        const val HEADER_HEIGHT = 24.0
-        const val MIN_WIDTH = 120.0
-        const val MIN_HEIGHT = 80.0
-        const val DEFAULT_PADDING = 24.0
-        fun inside(x: Double, y: Double, left: Double, top: Double, w: Double, h: Double) = x >= left && x <= left + w && y >= top && y <= top + h
-
-        fun nextColor(palette: IntArray, color: Int): Int {
-            for (i in palette.indices) { if (palette[i] == color) return palette[(i + 1) % palette.size] }
-            return palette[0]
-        }
-
-        fun createFromNodes(title: String, nodes: Collection<CoreModelNode>, color: Int) = createFromElements(title, nodes, listOf(), color)
-
-        fun createFromElements(title: String, nodes: Collection<CoreModelNode>, notes: Collection<Note>, color: Int): CoreModelBox {
-            val box = CoreModelBox(UUID.randomUUID().toString(), title, color, 0.0, 0.0, MIN_WIDTH, MIN_HEIGHT)
-            val bounds = emptyBounds()
-            for (n in nodes) {
-                box.addNode(n.id)
-                grow(bounds, n.posX, n.posY, n.cardWidth.toDouble(), n.displayHeight.toDouble())
-            }
-            for (note in notes) grow(bounds, note.posX, note.posY, note.width, note.height)
-            box.fitAround(bounds, DEFAULT_PADDING)
-            return box
-        }
-
-        /** {minX, minY, maxX, maxY}; minX stays at MAX_VALUE while nothing was added. */
-        fun emptyBounds() = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
-
-        fun grow(b: DoubleArray, x: Double, y: Double, w: Double, h: Double) {
-            b[0] = min(b[0], x)
-            b[1] = min(b[1], y)
-            b[2] = max(b[2], x + w)
-            b[3] = max(b[3], y + h)
-        }
-
-        fun deserializeNBT(tag: CompoundTag): CoreModelBox {
-            val box = CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"))
-            box.note = tag.getString("note")
-            if (tag.getBoolean("isCompoundFrame")) {
-                box.boxKind = BoxKind.COMPOUND
-                box.compoundGroupId = tag.getString("compoundGroupId")
-            }
-            box.legacySharedMachine = toggle(tag.getBoolean("isSharedMachineFrame"))
-            if (tag.contains("nodes", Tag.TAG_LIST.toInt())) {
-                val list = tag.getList("nodes", Tag.TAG_STRING.toInt())
-                for (i in 0 until list.size) box.addNode(list.getString(i))
-            }
-            return box
         }
     }
 }

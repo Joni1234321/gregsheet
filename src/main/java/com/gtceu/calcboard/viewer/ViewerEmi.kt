@@ -204,11 +204,11 @@ class ViewerEmi : EmiPlugin {
     /** Multi-step recipes (Create sequenced assembly and the like), built by the mod adapter that knows them. */
     object StepDetector {
         /** The cluster of nodes for a multi-step recipe, or null for an ordinary one. */
-        fun tryDetectAndBuild(recipeObj: Any?, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? {
+        fun tryDetectAndBuild(recipeObj: Any?, startX: Double, startY: Double): List<CoreModelNode>? {
             if (recipeObj !is EmiRecipe) return null
             val backing = Details.unwrapBackingRecipe(recipeObj)
             val catId = recipeObj.category?.id
-            return CoreMods.allLoadedAdapters.firstNotNullOfOrNull { if (it.isLoaded && (catId == null || it.handlesCategory(catId))) it.buildCompoundRecipe(recipeObj, backing, null, startX, startY)?.takeIf { cluster -> cluster.nodes.isNotEmpty() } else null }
+            return CoreMods.allLoadedAdapters.firstNotNullOfOrNull { if (it.isLoaded && (catId == null || it.handlesCategory(catId))) it.buildCompoundRecipe(recipeObj, backing, null, startX, startY)?.takeIf { nodes -> nodes.isNotEmpty() } else null }
         }
     }
 

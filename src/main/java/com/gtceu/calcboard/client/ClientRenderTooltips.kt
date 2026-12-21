@@ -95,7 +95,7 @@ object ClientRenderTooltips {
         fun renderTooltip(graphics: GuiGraphics, font: Font, component: Component, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) { renderComponentTooltip(graphics, font, listOf(component), mouseX, mouseY, screenWidth, screenHeight) }
         fun renderTooltip(graphics: GuiGraphics, font: Font, component: Component, mouseX: Int, mouseY: Int) { renderComponentTooltip(graphics, font, listOf(component), mouseX, mouseY) }
 
-        /** The board's tooltip for whatever is under the mouse: a card part, the drag hint, a box, note, or wire. */
+        /** The board's tooltip for whatever is under the mouse: a card part, the drag hint, or a wire. */
         fun renderTooltips(screen: ClientGuiScreen, graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
             val cx = screen.toCanvasX(mouseX.toDouble())
             val cy = screen.toCanvasY(mouseY.toDouble())
@@ -153,8 +153,6 @@ object ClientRenderTooltips {
             if (mouseY >= screen.headerBottomY) {
                 val quickAdd = canvasHandler.ctx.quickAdd
                 if (quickAdd.hasQuickAddMarker() && QuickAdd.renderQuickAddMarkerTooltips(graphics, font, screen, canvasHandler, quickAdd.quickAddMarkerCanvasX, quickAdd.quickAddMarkerCanvasY, cx, cy, mouseX, mouseY)) { return true }
-                ClientRenderBox.renderBoxTooltips(graphics, font, screen.graph, cx, cy, mouseX, mouseY)
-                ClientRender.Notes.renderNoteTooltips(graphics, font, screen.graph, cx, cy, mouseX, mouseY)
             }
             return false
         }
@@ -357,7 +355,7 @@ object ClientRenderTooltips {
                 }
             }
             if (cy < qy - 10 || cy > qy + 10) return false
-            val key = if (cx >= qx - 44 && cx <= qx - 24) "gui.gtcalcboard.tooltip.quick_search" else if (inJunctionCol) "gui.gtcalcboard.tooltip.quick_junction" else if (cx >= qx + 2 && cx <= qx + 22) "gui.gtcalcboard.tooltip.quick_frame" else if (cx >= qx + 25 && cx <= qx + 45) "gui.gtcalcboard.tooltip.quick_note" else null
+            val key = if (cx >= qx - 44 && cx <= qx - 24) "gui.gtcalcboard.tooltip.quick_search" else if (inJunctionCol) "gui.gtcalcboard.tooltip.quick_junction" else null
             return key != null && show(graphics, font, screen, text(key), mouseX, mouseY)
         }
 

@@ -1,5 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
@@ -320,22 +319,17 @@ object CoreModelRecipe {
         }
     }
 
-    /** Builds the linked cards and Box for a multi-step (layered) recipe. */
+    /** Builds the linked cards for a multi-step (layered) recipe. */
     object CompoundBuilder {
         data class LayerSpec(val layerName: String?, val machineIcon: ResourceLocation?, val durationTicks: Double, val eut: Double, val inputs: List<Stack>?, val outputs: List<Stack>?) {
             constructor(layerName: String?, durationTicks: Double, eut: Double, inputs: List<Stack>?, outputs: List<Stack>?) : this(layerName, null, durationTicks, eut, inputs, outputs)
         }
 
-        data class CompoundCluster(
-                val nodes: List<CoreModelNode>,
-                val box: CoreModelBox?,
-                val internalEdges: List<CoreModelGraph.ConnectionEdge>
-        )
         const val LAYER_SPACING_X = CoreModelNode.DEFAULT_CARD_WIDTH + CoreLayout.COLUMN_GAP
         val ROMAN = arrayOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI")
 
-        fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, layers: List<LayerSpec>?, startX: Double, startY: Double): CompoundCluster {
-            if (layers.isNullOrEmpty()) return CompoundCluster(listOf(), null, listOf())
+        fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, layers: List<LayerSpec>?, startX: Double, startY: Double): List<CoreModelNode> {
+            if (layers.isNullOrEmpty()) return listOf()
             val groupId = UUID.randomUUID().toString()
             val totalLayers = layers.size
             val createdNodes = ArrayList<CoreModelNode>()
@@ -350,10 +344,7 @@ object CoreModelRecipe {
                 spec.outputs?.forEach { node.addOutput(it.copy()) }
                 createdNodes.add(node)
             }
-            val box = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE)
-            box.boxKind = BoxKind.COMPOUND
-            box.compoundGroupId = groupId
-            return CompoundCluster(createdNodes, box, ArrayList())
+            return createdNodes
         }
 
         fun formatRoman(num: Int) = if (num >= 1 && num <= ROMAN.size) ROMAN[num - 1] else num.toString()

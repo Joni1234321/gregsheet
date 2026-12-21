@@ -175,7 +175,7 @@ object CoreMods {
     /** Compound (multi-step) recipes and recipe detail fixes. */
     interface CompoundRecipes : Extension {
         fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = false
-        fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? = null
+        fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): List<CoreModelNode>? = null
     }
 
     /** Energy forms (EU, FE, SU, steam), overclocking, parallels and machine power. */

@@ -1,67 +1,31 @@
 package com.gtceu.calcboard.client
-import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.client.ClientGui.Theme
-import com.gtceu.calcboard.client.ClientRenderBox.BoxAction
-import com.gtceu.calcboard.client.ClientRenderBox.ResizeDirection
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreSolverBalance.Mode
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.text
 import kotlin.math.*
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.network.chat.Component
-import net.minecraft.sounds.SoundEvents
 object ClientGuiCanvas {
     /** Grid snap applies: held Ctrl or the grid setting. */
     val snapping get() = Screen.hasControlDown() || CoreStorage.isGridSnapEnabled
     fun gridSize() = CoreStorage.settings.gridSnapSize.let { if (it <= 0) 16 else it }
     fun snap(value: Double, gridSize: Int) = Math.round(value / gridSize.toDouble()) * gridSize.toDouble()
-    /** The node, box or note with this id, or null. */
-    fun findMovable(graph: CoreModelGraph, id: String): Any? = graph.findNodeById(id) ?: graph.findBoxById(id) ?: graph.findStickyNoteById(id)
-    fun posOf(item: Any) = when (item) { is CoreModelNode -> doubleArrayOf(item.posX, item.posY); is CoreModelBox -> doubleArrayOf(item.posX, item.posY); else -> (item as CoreModelBox.Note).let { doubleArrayOf(it.posX, it.posY) } }
-    fun setPosOf(item: Any, x: Double, y: Double) { when (item) { is CoreModelNode -> item.setPos(x, y); is CoreModelBox -> item.setPos(x, y); is CoreModelBox.Note -> item.setPos(x, y) } }
+    /** The node, plus the other layers of a compound machine, which move with it. */
+    fun captureNodePositions(graph: CoreModelGraph, node: CoreModelNode, positions: MutableMap<String, DoubleArray>) { for (n in if (node.isCompoundNode) graph.findCompoundSiblingNodes(node.compoundGroupId) else listOf(node)) positions[n.id] = doubleArrayOf(n.posX, n.posY) }
 
-    /** The node, plus its compound siblings and their box, which move with it. */
-    fun captureNodePositions(graph: CoreModelGraph, node: CoreModelNode, positions: MutableMap<String, DoubleArray>) {
-        positions[node.id] = posOf(node)
-        if (!node.isCompoundNode) return
-        for (sib in graph.findCompoundSiblingNodes(node.compoundGroupId)) positions[sib.id] = posOf(sib)
-        graph.findCompoundBox(node.compoundGroupId)?.let { positions[it.id] = posOf(it) }
-    }
-
-    /**
-     * Moves every box, machine and note in starts with the mouse. With grid snap, the item under the mouse
-     * (primaryId) snaps to the grid and the rest move by the same amount; otherwise each moves by the last mouse step.
-     */
-    fun dragAll(graph: CoreModelGraph, starts: Map<String, DoubleArray>, primaryId: String, totalDx: Double, totalDy: Double, stepDx: Double, stepDy: Double) {
-        if (snapping) {
-            val primaryStart = starts[primaryId]!!
-            val dx = snap(primaryStart[0] + totalDx, gridSize()) - primaryStart[0]
-            val dy = snap(primaryStart[1] + totalDy, gridSize()) - primaryStart[1]
-            for ((id, start) in starts) findMovable(graph, id)?.let { setPosOf(it, start[0] + dx, start[1] + dy) }
-        }
-        else { for (id in starts.keys) findMovable(graph, id)?.let { item -> posOf(item).let { setPosOf(item, it[0] + stepDx, it[1] + stepDy) } } }
-    }
-
-    /** Records one undo step for everything that moved since starts was captured, then clears it. Gives the machines' moves when a step was recorded. */
-    fun recordMove(screen: ClientGuiScreen, starts: MutableMap<String, DoubleArray>): Map<String, DoubleArray>? {
-        val nodeDeltas = HashMap<String, DoubleArray>()
-        val noteDeltas = HashMap<String, DoubleArray>()
-        val boxDeltas = HashMap<String, DoubleArray>()
+    /** Records one undo step for every card that moved since starts was captured, then clears it. */
+    fun recordMove(screen: ClientGuiScreen, starts: MutableMap<String, DoubleArray>) {
+        val deltas = HashMap<String, DoubleArray>()
         for ((id, start) in starts) {
-            val item = findMovable(screen.graph, id) ?: continue
-            val now = posOf(item)
-            if (abs(now[0] - start[0]) > 0.001 || abs(now[1] - start[1]) > 0.001) { (if (item is CoreModelNode) nodeDeltas else if (item is CoreModelBox) boxDeltas else noteDeltas)[id] = doubleArrayOf(now[0] - start[0], now[1] - start[1]) }
+            val node = screen.graph.findNodeById(id) ?: continue
+            if (abs(node.posX - start[0]) > 0.001 || abs(node.posY - start[1]) > 0.001) deltas[id] = doubleArrayOf(node.posX - start[0], node.posY - start[1])
         }
         starts.clear()
-        if (nodeDeltas.isEmpty() && noteDeltas.isEmpty() && boxDeltas.isEmpty()) return null
-        screen.recordCommand(CoreHistory.MoveComponents(nodeDeltas, noteDeltas, boxDeltas))
-        return nodeDeltas
+        if (deltas.isNotEmpty()) screen.recordCommand(CoreHistory.MoveComponents(deltas))
     }
 
     class ContextMenu(val screen: ClientGuiScreen) {
@@ -99,7 +63,6 @@ object ClientGuiCanvas {
             items.clear()
             add("gui.gtcalcboard.menu.add_recipe", "Space") { screen.dialogManager.searchDialog?.openAt(canvasX, canvasY) }
             add("gui.gtcalcboard.menu.paste", "Ctrl+V") { screen.pasteSelection(canvasX, canvasY) }
-            add("gui.gtcalcboard.menu.add_sticky_note", "N") { screen.actionHandler.createNoteAt(canvasX, canvasY) }
             add("gui.gtcalcboard.menu.add_junction", "J") { screen.actionHandler.addJunctionAt(canvasX, canvasY) }
             addSeparator()
             add("gui.gtcalcboard.menu.auto_connect", "Shift+C") { screen.toolbarWidget.actionHandler.performAutoConnect() }
@@ -239,8 +202,7 @@ object ClientGuiCanvas {
 
         fun openForSelection(screenX: Double, screenY: Double) {
             items.clear()
-            if (screen.effectiveSelectedNodeIds.size >= 2) { add("gui.gtcalcboard.menu.auto_connect", "Shift+C") { screen.performAutoConnectForSelection() } }
-            add("gui.gtcalcboard.menu.create_frame", "Ctrl+G") { screen.actionHandler.createBoxFromSelection() }
+            if (screen.selectionModel.selectedNodeIds.size >= 2) { add("gui.gtcalcboard.menu.auto_connect", "Shift+C") { screen.performAutoConnectForSelection() } }
             add("gui.gtcalcboard.menu.group_module", "Ctrl+Shift+G") { screen.toolbarWidget.actionHandler.performGroupIntoModule() }
             add("gui.gtcalcboard.menu.shared_frame", "Ctrl+Shift+S") { screen.actionHandler.shareSelection() }
             addSeparator()
@@ -283,19 +245,6 @@ object ClientGuiCanvas {
 
         /** Where something wired to a slot goes: a column gap left of the card for an input, right of it for an output. */
         fun besideX(node: CoreModelNode, side: Side) = if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP else node.posX + node.cardWidth + CoreLayout.COLUMN_GAP
-
-        fun openForBox(screenX: Double, screenY: Double, box: CoreModelBox) {
-            items.clear()
-            val graph = screen.graph
-            box.getEnclosedNodes(graph).firstOrNull { !it.isJunction && CoreSolver.loopOf(graph, it) != null }?.let { addSteadyState(it.id) }
-            add("gui.gtcalcboard.menu.configure_frame", null) { screen.dialogManager.openBoxEditDialog(box) }
-            add("gui.gtcalcboard.menu.delete_frame", "Del", Toggle.ON) {
-                screen.graph.removeBox(box)
-                screen.recordCommand(CoreHistory.RemoveBoxes(listOf(box), "Delete frame " + box.title))
-                screen.markSummaryDirty()
-            }
-            show(screenX, screenY)
-        }
 
         fun left() = min(menuX, screen.width - menuW - 8)
         fun top(menuH: Int) = min(menuY, screen.height - menuH - 8)
@@ -340,329 +289,6 @@ object ClientGuiCanvas {
                 return false
             }
             if (button == 0) kit.click(mouseX, mouseY)
-            return true
-        }
-    }
-
-    /** A Box or note carried by the mouse, with everything listed in the start positions moving along. */
-    abstract class Carrying {
-        /** The id of the item under the mouse, or null when nothing is carried. */
-        var carriedId: String? = null
-        var carryStartX = 0.0
-        var carryStartY = 0.0
-        abstract fun handleMouseDragged(canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, lastDragCanvasX: Double, lastDragCanvasY: Double, dragStartPositions: MutableMap<String, DoubleArray>): Boolean
-        /** Ends a resize or a carry with the left button. */
-        abstract fun handleMouseReleased(screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean
-
-        fun carry(id: String, canvasMouseX: Double, canvasMouseY: Double, dragStartPositions: MutableMap<String, DoubleArray>) {
-            carriedId = id
-            carryStartX = canvasMouseX
-            carryStartY = canvasMouseY
-            dragStartPositions.clear()
-        }
-
-        fun dragCarried(screen: ClientGuiScreen, canvasMouseX: Double, canvasMouseY: Double, lastDragCanvasX: Double, lastDragCanvasY: Double, dragStartPositions: Map<String, DoubleArray>): Boolean {
-            dragAll(screen.graph, dragStartPositions, carriedId ?: return false, canvasMouseX - carryStartX, canvasMouseY - carryStartY, canvasMouseX - lastDragCanvasX, canvasMouseY - lastDragCanvasY)
-            return true
-        }
-
-        /** One undo step for the move. */
-        fun dropCarried(screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            if (carriedId == null) return false
-            recordMove(screen, dragStartPositions)?.let { if (it.isNotEmpty()) screen.markSummaryDirty() else screen.wireRenderer.markDirty() }
-            carriedId = null
-            return true
-        }
-    }
-
-    class Boxes : Carrying() {
-        var resizingBox: CoreModelBox? = null
-        var resizeBoxDir = ResizeDirection.NONE
-        var resizeBoxStartX = 0.0
-        var resizeBoxStartY = 0.0
-        var origBoxX = 0.0
-        var origBoxY = 0.0
-        var origBoxWidth = 0.0
-        var origBoxHeight = 0.0
-        var lastBoxHeaderClickTime = 0L
-        var lastClickedBox: CoreModelBox? = null
-
-        fun handleMouseClicked(canvasMouseX: Double, canvasMouseY: Double, button: Int, screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val boxes = screen.graph.boxes
-            for (i in boxes.indices.reversed()) {
-                val box = boxes[i]
-                val action = ClientRenderBox.getClickedAction(box, canvasMouseX, canvasMouseY)
-                if (action != BoxAction.NONE) { return button == 0 && executeBoxAction(action, box, canvasMouseX, canvasMouseY, screen) }
-                if (box.isPointInHeader(canvasMouseX, canvasMouseY)) {
-                    if (button == 0) { return handleBoxHeaderClick(box, canvasMouseX, canvasMouseY, screen, dragStartPositions) }
-                    if (button == 1) {
-                        screen.canvasHandler.ctx.contextMenu.openForBox(screen.toScreenX(canvasMouseX), screen.toScreenY(canvasMouseY), box)
-                        return true
-                    }
-                }
-            }
-            return false
-        }
-
-        fun executeBoxAction(action: BoxAction, box: CoreModelBox, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen) = when (action) {
-            BoxAction.RESIZE -> startBoxResize(box, canvasMouseX, canvasMouseY)
-            BoxAction.DELETE -> deleteBox(box, screen)
-            BoxAction.COLOR -> {
-                val oldColor = box.color
-                box.cycleColor()
-                screen.recordCommand(CoreHistory.ModifyBox(box.id, box.title, box.title, oldColor, box.color))
-                screen.wireRenderer.markDirty()
-                true
-            }
-            BoxAction.COLLAPSE -> {
-                screen.actionHandler.collapseBoxIntoModule(box)
-                true
-            }
-            BoxAction.AUTOFIT -> autoFitBox(box, screen)
-            BoxAction.BALANCE -> balanceBox(box, screen)
-            else -> false
-        }
-
-        /** Balance button on a box header: balances the machines in the box on their own. */
-        fun balanceBox(box: CoreModelBox, screen: ClientGuiScreen): Boolean {
-            val graph = screen.graph
-            val mode = if (Screen.hasAltDown()) Mode.FRACTIONAL else if (Screen.hasShiftDown()) Mode.HARMONIZED else if (CoreStorage.isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL
-            val oldCounts = graph.nodes.associate { it.id to it.machineCount }
-            val changed = CoreSolverBalance.Group.balanceGroup(graph, box, mode)
-            if (changed <= 0) {
-                ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.group_auto_ratio_empty"))
-                playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.8f)
-                return true
-            }
-            // One undo step per machine whose count moved.
-            val subCmds = graph.nodes.mapNotNull { n -> (oldCounts[n.id] ?: 1.0).let { oldC -> if (abs(oldC - n.machineCount) > EPS) CoreHistory.ModifyProperty.machineCount(n.id, oldC, n.machineCount) else null } }
-            if (subCmds.isNotEmpty()) { screen.recordCommand(CoreHistory.Compound(subCmds, "Balance box: " + box.title + when (mode) { Mode.FRACTIONAL -> " (exact)"; Mode.HARMONIZED -> " (no waste)"; Mode.INTEGER_CEIL -> "" })) }
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.group_auto_ratio_success", changed, box.title))
-            playSound(if (mode == Mode.HARMONIZED) SoundEvents.PLAYER_LEVELUP else SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
-            screen.markSummaryDirty()
-            screen.rebuildWidgets()
-            return true
-        }
-
-        fun startBoxResize(box: CoreModelBox, canvasMouseX: Double, canvasMouseY: Double): Boolean {
-            val dir = ClientRenderBox.getResizeDirection(box, canvasMouseX, canvasMouseY)
-            if (dir == ResizeDirection.NONE) return false
-            resizingBox = box
-            resizeBoxDir = dir
-            resizeBoxStartX = canvasMouseX
-            resizeBoxStartY = canvasMouseY
-            origBoxX = box.posX
-            origBoxY = box.posY
-            origBoxWidth = box.width
-            origBoxHeight = box.height
-            return true
-        }
-
-        fun deleteBox(box: CoreModelBox, screen: ClientGuiScreen): Boolean {
-            val graph = screen.graph
-            if (box.boxKind == BoxKind.COMPOUND) {
-                val siblings = graph.findCompoundSiblingNodes(box.compoundGroupId)
-                val siblingIds = siblings.mapTo(HashSet()) { it.id }
-                val removedEdges = graph.connections.filter { it.fromNodeId in siblingIds || it.toNodeId in siblingIds }
-                graph.deleteCompoundGroup(box.compoundGroupId)
-                val cmds = ArrayList<CoreHistory.Command>()
-                if (siblings.isNotEmpty() || removedEdges.isNotEmpty()) { cmds.add(CoreHistory.RemoveNodes(siblings, removedEdges, "Delete compound " + box.title)) }
-                cmds.add(CoreHistory.RemoveBoxes(listOf(box), "Delete compound frame"))
-                screen.recordCommand(CoreHistory.Compound(cmds, "Delete " + box.title))
-            } else {
-                graph.removeBox(box)
-                screen.recordCommand(CoreHistory.RemoveBoxes(listOf(box), "Delete frame " + box.title))
-            }
-            screen.rebuildWidgets()
-            screen.markSummaryDirty()
-            playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.9f)
-            return true
-        }
-
-        fun autoFitBox(box: CoreModelBox, screen: ClientGuiScreen): Boolean {
-            val oldX = box.posX
-            val oldY = box.posY
-            val oldW = box.width
-            val oldH = box.height
-            if (box.autoFit(screen.graph, CoreModelBox.DEFAULT_PADDING)) {
-                screen.recordCommand(CoreHistory.ResizeBox(box.id, oldX, oldY, oldW, oldH, box.posX, box.posY, box.width, box.height, "Auto-fit frame " + box.title))
-                screen.wireRenderer.markDirty()
-                playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2f)
-            }
-            return true
-        }
-
-        fun handleBoxHeaderClick(box: CoreModelBox, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val now = System.currentTimeMillis()
-            if (now - lastBoxHeaderClickTime < 350 && box == lastClickedBox) {
-                screen.dialogManager.openBoxEditDialog(box)
-                lastBoxHeaderClickTime = 0
-                lastClickedBox = null
-                return true
-            }
-            lastBoxHeaderClickTime = now
-            lastClickedBox = box
-            val selection = screen.selectionModel
-            if (Screen.hasShiftDown() || Screen.hasControlDown()) { selection.toggleBox(box.id) }
-            else if (!selection.isBoxSelected(box.id)) { selection.selectBox(box.id, Toggle.OFF) }
-            carry(box.id, canvasMouseX, canvasMouseY, dragStartPositions)
-            val graph = screen.graph
-            if (box.id !in selection.selectedBoxIds) {
-                captureBoxPositions(box, graph, dragStartPositions)
-                return true
-            }
-            for (fid in selection.selectedBoxIds) { graph.findBoxById(fid)?.let { captureBoxPositions(it, graph, dragStartPositions) } }
-            for (nid in selection.selectedNodeIds) { graph.findNodeById(nid)?.let { captureNodePositions(graph, it, dragStartPositions) } }
-            for (noteId in selection.selectedNoteIds) { graph.findStickyNoteById(noteId)?.let { dragStartPositions[it.id] = posOf(it) } }
-            return true
-        }
-
-        fun captureBoxPositions(box: CoreModelBox, graph: CoreModelGraph, positions: MutableMap<String, DoubleArray>) {
-            positions[box.id] = posOf(box)
-            if (box.boxKind == BoxKind.COMPOUND) { for (sn in graph.findCompoundSiblingNodes(box.compoundGroupId)) positions[sn.id] = posOf(sn) }
-            else {
-                for (sn in box.getEnclosedNodes(graph)) { if (!sn.isCompoundNode) positions[sn.id] = posOf(sn) }
-                for (sn in box.getEnclosedNotes(graph)) positions[sn.id] = posOf(sn)
-            }
-        }
-
-        override fun handleMouseDragged(canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, lastDragCanvasX: Double, lastDragCanvasY: Double, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            if (resizingBox == null) return dragCarried(screen, canvasMouseX, canvasMouseY, lastDragCanvasX, lastDragCanvasY, dragStartPositions)
-            applyBoxResize(canvasMouseX, canvasMouseY)
-            return true
-        }
-
-        fun applyBoxResize(canvasMouseX: Double, canvasMouseY: Double) {
-            val box = resizingBox ?: return
-            val minWidth = CoreModelBox.MIN_WIDTH
-            val minHeight = CoreModelBox.MIN_HEIGHT
-            val rawDeltaX = canvasMouseX - resizeBoxStartX
-            val rawDeltaY = canvasMouseY - resizeBoxStartY
-            var targetRightX = origBoxX + origBoxWidth + rawDeltaX
-            var targetLeftX = origBoxX + rawDeltaX
-            var targetBottomY = origBoxY + origBoxHeight + rawDeltaY
-            var targetTopY = origBoxY + rawDeltaY
-            if (snapping) {
-                targetRightX = snap(targetRightX, gridSize())
-                targetLeftX = snap(targetLeftX, gridSize())
-                targetBottomY = snap(targetBottomY, gridSize())
-                targetTopY = snap(targetTopY, gridSize())
-            }
-            when (resizeBoxDir) {
-                ResizeDirection.EAST, ResizeDirection.NORTH_EAST, ResizeDirection.SOUTH_EAST -> box.width = max(minWidth, targetRightX - origBoxX)
-                ResizeDirection.WEST, ResizeDirection.NORTH_WEST, ResizeDirection.SOUTH_WEST -> {
-                    box.posX = min(targetLeftX, origBoxX + origBoxWidth - minWidth)
-                    box.width = origBoxX + origBoxWidth - box.posX
-                }
-                else -> {}
-            }
-            when (resizeBoxDir) {
-                ResizeDirection.SOUTH, ResizeDirection.SOUTH_WEST, ResizeDirection.SOUTH_EAST -> box.height = max(minHeight, targetBottomY - origBoxY)
-                ResizeDirection.NORTH, ResizeDirection.NORTH_WEST, ResizeDirection.NORTH_EAST -> {
-                    box.posY = min(targetTopY, origBoxY + origBoxHeight - minHeight)
-                    box.height = origBoxY + origBoxHeight - box.posY
-                }
-                else -> {}
-            }
-        }
-
-        override fun handleMouseReleased(screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val box = resizingBox ?: return dropCarried(screen, dragStartPositions)
-            if (origBoxX != box.posX || origBoxY != box.posY || origBoxWidth != box.width || origBoxHeight != box.height) {
-                screen.recordCommand(CoreHistory.ResizeBox(box.id, origBoxX, origBoxY, origBoxWidth, origBoxHeight, box.posX, box.posY, box.width, box.height, "Resize frame " + box.title))
-                screen.wireRenderer.markDirty()
-            }
-            resizingBox = null
-            resizeBoxDir = ResizeDirection.NONE
-            return true
-        }
-    }
-
-    class Notes : Carrying() {
-        var resizingNote: CoreModelBox.Note? = null
-        var resizeNoteStartX = 0.0
-        var resizeNoteStartY = 0.0
-        var origNoteWidth = 0.0
-        var origNoteHeight = 0.0
-        var lastNoteHeaderClickTime = 0L
-        var lastClickedNote: CoreModelBox.Note? = null
-
-        fun handleMouseClicked(canvasMouseX: Double, canvasMouseY: Double, button: Int, screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val notes = screen.graph.stickyNotes
-            for (i in notes.indices.reversed()) {
-                val note = notes[i]
-                val action = ClientRender.Notes.getClickedAction(note, canvasMouseX, canvasMouseY)
-                if (action != ClientRender.Notes.NoteAction.NONE) { return button == 0 && executeNoteAction(action, note, canvasMouseX, canvasMouseY, screen) }
-                if (note.isPointInside(canvasMouseX, canvasMouseY) && button == 0) { return handleNoteBodyClick(note, canvasMouseX, canvasMouseY, screen, dragStartPositions) }
-            }
-            return false
-        }
-
-        fun executeNoteAction(action: ClientRender.Notes.NoteAction, note: CoreModelBox.Note, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen): Boolean {
-            when (action) {
-                ClientRender.Notes.NoteAction.RESIZE -> {
-                    resizingNote = note
-                    resizeNoteStartX = canvasMouseX
-                    resizeNoteStartY = canvasMouseY
-                    origNoteWidth = note.width
-                    origNoteHeight = note.height
-                }
-                ClientRender.Notes.NoteAction.DELETE -> {
-                    screen.graph.removeStickyNote(note)
-                    screen.recordCommand(CoreHistory.RemoveNotes(listOf(note), "Delete sticky note"))
-                    screen.markSummaryDirty()
-                    playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
-                }
-                ClientRender.Notes.NoteAction.COLOR -> {
-                    val oldColor = note.color
-                    note.cycleColor()
-                    screen.recordCommand(CoreHistory.ModifyNote(note.id, note.title, note.title, note.content, note.content, oldColor, note.color))
-                    screen.wireRenderer.markDirty()
-                    playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2f)
-                }
-                else -> return false
-            }
-            return true
-        }
-
-        fun handleNoteBodyClick(note: CoreModelBox.Note, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val now = System.currentTimeMillis()
-            if (now - lastNoteHeaderClickTime < 350 && note == lastClickedNote) {
-                screen.dialogManager.openNoteEditDialog(note)
-                lastNoteHeaderClickTime = 0
-                lastClickedNote = null
-                return true
-            }
-            lastNoteHeaderClickTime = now
-            lastClickedNote = note
-            val selection = screen.selectionModel
-            if (Screen.hasShiftDown()) { selection.toggleNote(note.id) }
-            else if (!selection.isNoteSelected(note.id)) { selection.selectNote(note.id, Toggle.OFF) }
-            if (!note.isPointInHeader(canvasMouseX, canvasMouseY)) return true
-            carry(note.id, canvasMouseX, canvasMouseY, dragStartPositions)
-            if (selection.isNoteSelected(note.id)) { for (id in selection.selectedNodeIds + selection.selectedNoteIds + selection.selectedBoxIds) findMovable(screen.graph, id)?.let { dragStartPositions[id] = posOf(it) } }
-            else { dragStartPositions[note.id] = posOf(note) }
-            return true
-        }
-
-        override fun handleMouseDragged(canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, lastDragCanvasX: Double, lastDragCanvasY: Double, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val note = resizingNote ?: return dragCarried(screen, canvasMouseX, canvasMouseY, lastDragCanvasX, lastDragCanvasY, dragStartPositions)
-            var targetRightX = note.posX + origNoteWidth + (canvasMouseX - resizeNoteStartX)
-            var targetBottomY = note.posY + origNoteHeight + (canvasMouseY - resizeNoteStartY)
-            if (snapping) {
-                targetRightX = snap(targetRightX, gridSize())
-                targetBottomY = snap(targetBottomY, gridSize())
-            }
-            note.width = max(100.0, targetRightX - note.posX)
-            note.height = max(60.0, targetBottomY - note.posY)
-            return true
-        }
-
-        override fun handleMouseReleased(screen: ClientGuiScreen, dragStartPositions: MutableMap<String, DoubleArray>): Boolean {
-            val note = resizingNote ?: return dropCarried(screen, dragStartPositions)
-            if (abs(origNoteWidth - note.width) > 0.1 || abs(origNoteHeight - note.height) > 0.1) { screen.recordCommand(CoreHistory.ResizeNote(note.id, origNoteWidth, origNoteHeight, note.width, note.height, "Resize sticky note")) }
-            resizingNote = null
-            screen.wireRenderer.markDirty()
             return true
         }
     }
@@ -753,7 +379,7 @@ object ClientGuiCanvas {
         }
     }
 
-    /** Marquee selection of machines, Boxes and notes, while the input is [ClientGuiInput.BoxSelecting]. */
+    /** Marquee selection of machines, while the input is [ClientGuiInput.BoxSelecting]. */
     class Selection {
         var boxSelectStartX = 0.0
         var boxSelectStartY = 0.0
@@ -793,8 +419,6 @@ object ClientGuiCanvas {
                     if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, Toggle.ON)
                 }
             }
-            for (f in screen.graph.boxes) { if (f.posX < maxX && f.posX + f.width > minX && f.posY < maxY && f.posY + f.height > minY) screen.selectionModel.selectBox(f.id, Toggle.ON) }
-            for (note in screen.graph.stickyNotes) { if (note.posX < maxX && note.posX + note.width > minX && note.posY < maxY && note.posY + note.height > minY) screen.selectionModel.selectNote(note.id, Toggle.ON) }
         }
 
         fun renderMarquee(graphics: GuiGraphics, screen: ClientGuiScreen) {

@@ -58,7 +58,7 @@ object ClientRender {
         buffer.vertex(pose, x0, y1, 0.0f).color(r, g, b, a).endVertex()
     }
 
-    /** Draws the board: Boxes, notes, wires, then cards with selected cards on top. */
+    /** Draws the board: wires, then cards with selected cards on top. */
     class Canvas {
         fun renderCanvasScene(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph, nodeWidgets: List<ClientGuiCard>, wireRenderer: Wires, canvasHandler: ClientGuiInput?, panX: Double, panY: Double, zoom: Double, width: Int, height: Int, mouseX: Double, mouseY: Double, partialTicks: Float) {
             RenderSystem.enableDepthTest()
@@ -74,9 +74,6 @@ object ClientRender {
             val screenTop = -panY / zoom - 100
             val screenBottom = (-panY + height) / zoom + 100
             val showDebug = CoreStorage.isShowDebugInfo
-            if (showDebug) { ClientGui.Profiler.startSection("Frames") }
-            ClientRenderBox.renderBoxes(graphics, graph, canvasMouseX, canvasMouseY, null, screen.selectionModel.selectedBoxIds, screenLeft, screenRight, screenTop, screenBottom)
-            Notes.renderNotes(graphics, graph, canvasMouseX, canvasMouseY, screen.selectionModel.selectedNoteIds, screenLeft, screenRight, screenTop, screenBottom)
             if (showDebug) { ClientGui.Profiler.startSection("Wires") }
             wireRenderer.renderWires(graphics, screen, graph, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom, zoom, screen::findWidgetForNode)
             if (showDebug) { ClientGui.Profiler.startSection("Nodes") }
@@ -297,89 +294,6 @@ object ClientRender {
         }
     }
 
-    /** Sticky notes on the canvas. */
-    object Notes {
-        enum class NoteAction { NONE, COLOR, DELETE, RESIZE }
-        const val BTN_SIZE = 14
-
-        fun renderNotes(graphics: GuiGraphics, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, selectedNoteIds: Set<String>, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
-            val font = ClientGui.font
-            for (note in graph.stickyNotes) {
-                if (note.posX + note.width < screenLeft || note.posX > screenRight || note.posY + note.height < screenTop || note.posY > screenBottom) { continue }
-                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, toggle(note.id in selectedNoteIds))
-            }
-        }
-
-        /** Header buttons: 0 = delete, 1 = colour. */
-        fun buttonX(note: CoreModelBox.Note, i: Int) = note.posX.toInt() + note.width.toInt() - BTN_SIZE - 3 - i * (BTN_SIZE + 2)
-        fun overButton(note: CoreModelBox.Note, i: Int, mx: Double, my: Double) = ClientDialog.inside(mx, my, buttonX(note, i), note.posY.toInt() + 2, BTN_SIZE, BTN_SIZE)
-
-        fun renderSingleNote(graphics: GuiGraphics, font: Font, note: CoreModelBox.Note, mouseX: Double, mouseY: Double, selected: Toggle) {
-            val x = note.posX.toInt()
-            val y = note.posY.toInt()
-            val w = note.width.toInt()
-            val h = note.height.toInt()
-            val color = note.color
-            if (selected == Toggle.ON) {
-                graphics.renderOutline(x - 2, y - 2, w + 4, h + 4, Theme.alpha(Theme.SELECTED, 0x88))
-                graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.SELECTED)
-            }
-            val borderCol = Theme.alpha(color, 0xEE)
-            graphics.fill(x, y, x + w, y + h, Theme.PANEL)
-            graphics.renderOutline(x, y, w, h, borderCol)
-            val headerH = CoreModelBox.Note.HEADER_HEIGHT.toInt()
-            graphics.fill(x, y, x + w, y + headerH, Theme.alpha(color, 0x99))
-            graphics.fill(x, y + headerH - 1, x + w, y + headerH, borderCol)
-            graphics.drawString(font, note.title, x + 4, y + 5, Theme.TEXT, true)
-            ClientRenderBox.drawBtn(graphics, font, "✕", buttonX(note, 0), y + 2, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, Theme.PROBLEM)
-            ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, toggle(overButton(note, 1, mouseX, mouseY)), color)
-            if (note.content.isNotEmpty()) {
-                var textY = y + headerH + 5
-                for (line in font.split(FormattedText.of(note.content), w - 12)) {
-                    if (textY + 9 > y + h - 4) break
-                    graphics.drawString(font, line, x + 6, textY, Theme.TEXT, false)
-                    textY += 10
-                }
-            }
-            if (!ExportScope.isActive) {
-                val gx = x + w - 10
-                val gy = y + h - 10
-                graphics.fill(gx + 6, gy + 6, gx + 8, gy + 8, borderCol)
-                graphics.fill(gx + 3, gy + 6, gx + 5, gy + 8, borderCol)
-                graphics.fill(gx + 6, gy + 3, gx + 8, gy + 5, borderCol)
-            }
-        }
-
-        fun onHeader(note: CoreModelBox.Note, mx: Double, my: Double) = my >= note.posY.toInt() && my <= note.posY.toInt() + CoreModelBox.Note.HEADER_HEIGHT.toInt() && mx >= note.posX.toInt() && mx <= note.posX.toInt() + note.width.toInt()
-
-        fun renderNoteTooltips(graphics: GuiGraphics, font: Font, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, mouseX: Int, mouseY: Int) {
-            for (note in graph.stickyNotes) {
-                if (!onHeader(note, canvasMouseX, canvasMouseY)) continue
-                if (overButton(note, 0, canvasMouseX, canvasMouseY)) {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.note.tooltip_delete"), mouseX, mouseY)
-                    return
-                }
-                if (overButton(note, 1, canvasMouseX, canvasMouseY)) {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.frame.tooltip_color"), mouseX, mouseY)
-                    return
-                }
-            }
-        }
-
-        fun getClickedAction(note: CoreModelBox.Note, mouseX: Double, mouseY: Double): NoteAction {
-            val x = note.posX.toInt()
-            val y = note.posY.toInt()
-            val w = note.width.toInt()
-            val h = note.height.toInt()
-            if (mouseX >= x + w - 12 && mouseX <= x + w && mouseY >= y + h - 12 && mouseY <= y + h) { return NoteAction.RESIZE }
-            if (onHeader(note, mouseX, mouseY)) {
-                if (overButton(note, 0, mouseX, mouseY)) return NoteAction.DELETE
-                if (overButton(note, 1, mouseX, mouseY)) return NoteAction.COLOR
-            }
-            return NoteAction.NONE
-        }
-    }
-
     /** Grid dots, empty-board watermark, the quick-add marker and the loading card. */
     object Hud {
         /** The ways to start on an empty page. */
@@ -443,12 +357,10 @@ object ClientRender {
         }
 
         fun renderQuickAddMarker(graphics: GuiGraphics, font: Font, qx: Double, qy: Double, canvasMouseX: Double, canvasMouseY: Double, markerHandler: ClientGuiCanvas.QuickAdd?, graph: CoreModelGraph) {
-            graphics.fill((qx - 47).toInt(), (qy - 13).toInt(), (qx + 48).toInt(), (qy + 13).toInt(), Theme.PANEL)
-            graphics.renderOutline((qx - 47).toInt(), (qy - 13).toInt(), 95, 26, Theme.LINE)
+            graphics.fill((qx - 47).toInt(), (qy - 13).toInt(), (qx + 2).toInt(), (qy + 13).toInt(), Theme.PANEL)
+            graphics.renderOutline((qx - 47).toInt(), (qy - 13).toInt(), 49, 26, Theme.LINE)
             hudButton(graphics, font, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", Theme.TEXT)
             hudButton(graphics, font, qx - 21, qy - 10, canvasMouseX, canvasMouseY, "↔", Theme.TEXT)
-            hudButton(graphics, font, qx + 2, qy - 10, canvasMouseX, canvasMouseY, "▦", Theme.TEXT)
-            hudButton(graphics, font, qx + 25, qy - 10, canvasMouseX, canvasMouseY, "▪", Theme.TEXT)
             // Flyout above the ↔ button when the marker came from a dragged wire.
             if (markerHandler == null || !markerHandler.hasQuickAddWireContext()) return
             if (!(canvasMouseX >= qx - 23 && canvasMouseX <= qx + 1 && canvasMouseY >= qy - 62 && canvasMouseY <= qy + 12)) return
@@ -466,7 +378,17 @@ object ClientRender {
             hudButton(graphics, font, qx - 21, if (twoButtons) qy - 58 else lowerY, canvasMouseX, canvasMouseY, if (side == Side.INPUT) "∞" else "✕", if (side == Side.INPUT) Theme.INPUT else Theme.VOIDED)
         }
 
-        fun hudButton(graphics: GuiGraphics, font: Font, bx: Double, by: Double, mx: Double, my: Double, icon: String, color: Int) { ClientRenderBox.drawBtn(graphics, font, icon, bx.toInt(), by.toInt(), 20, 20, mx, my, color, color) }
+        /** A 20x20 button that lights up under the mouse. */
+        fun hudButton(graphics: GuiGraphics, font: Font, bx: Double, by: Double, mx: Double, my: Double, icon: String, color: Int) {
+            val x = bx.toInt()
+            val y = by.toInt()
+            if (ClientDialog.inside(mx, my, x, y, 20, 20)) { Theme.hoverBox(graphics, x, y, 20, 20) }
+            else {
+                graphics.fill(x, y, x + 20, y + 20, Theme.CARD)
+                graphics.renderOutline(x, y, 20, 20, Theme.CARD_LINE)
+            }
+            graphics.drawString(font, icon, x + (20 - font.width(icon)) / 2, y + 6, color, false)
+        }
 
         fun renderCentralLoadingCard(graphics: GuiGraphics, font: Font, screenWidth: Int, screenHeight: Int, anyModalOpen: Toggle, favoritesDockWidget: ClientGuiWidgets.FavoritesDock?) {
             if (anyModalOpen == Toggle.ON) return

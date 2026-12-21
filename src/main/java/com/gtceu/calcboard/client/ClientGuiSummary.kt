@@ -41,8 +41,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     class ProblemRow(val machine: Problem) : Hover
     class Power(val pool: CoreSolverSummary.PowerPool) : Hover
     class Machine(val name: String) : Hover
-    /** An item or fluid row; onButton when the mouse is on its void or restore button. Rows that only pass through the page open no Batch Run. */
-    class Row(val stack: CoreModelRecipe.Stack, val section: String, val rate: Double, val side: Side, val noBatchRun: Toggle, val onButton: Toggle) : Hover
+    /** An item or fluid row; onButton when the mouse is on its void or restore button. */
+    class Row(val stack: CoreModelRecipe.Stack, val section: String, val rate: Double, val side: Side, val voided: Toggle, val onButton: Toggle) : Hover
     /** A machine that can't run, or runs below full speed (then reason is set, the same as its card's reason bar). */
     class Problem(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
 
@@ -113,7 +113,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             r = renderStackSection(area, r, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT, Toggle.OFF, Toggle.OFF, Side.INPUT)
             r = renderStackSection(area, r, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs, 1.0, Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT)
             // Rows here can't open the batch calculator: nothing enters or leaves the page.
-            r = renderStackSection(area, r, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1.0, Theme.MUTED, Toggle.ON, Toggle.OFF, Side.OUTPUT)
+            r = renderStackSection(area, r, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1.0, Theme.MUTED, Toggle.OFF, Toggle.OFF, Side.OUTPUT)
             if (summary.hasVoidedOutputs()) { r = renderStackSection(area, r, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, Toggle.ON, Toggle.ON, Side.OUTPUT) }
             if (underused.isNotEmpty()) r = renderSlowSection(area, r, "underused", "gui.gtcalcboard.summary.underused", Theme.MUTED, underused)
             renderMachinesSection(area, r, summary)
@@ -121,7 +121,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         updateHighlight()
     }
 
-    fun renderSummaryRow(area: Area, key: String, y: Int, stack: CoreModelRecipe.Stack, rate: Double, rateColor: Int, noBatchRun: Toggle, hasActionButton: Toggle, side: Side) {
+    fun renderSummaryRow(area: Area, key: String, y: Int, stack: CoreModelRecipe.Stack, rate: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side) {
         val graphics = area.graphics
         val font = area.font
         val x = area.x
@@ -142,9 +142,9 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             val btnX = x + panelW - 22
             onButton = inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 15
             if (onButton) Theme.hoverBox(graphics, btnX - 1, y + 1, 15, 14)
-            graphics.drawString(font, if (noBatchRun == Toggle.ON) "↩" else "✖", btnX + 2, y + 4, if (noBatchRun == Toggle.ON) Theme.POWER else Theme.VOIDED, false)
+            graphics.drawString(font, if (voided == Toggle.ON) "↩" else "✖", btnX + 2, y + 4, if (voided == Toggle.ON) Theme.POWER else Theme.VOIDED, false)
         }
-        if (rowHover) hover = Row(stack, key, rate, side, noBatchRun, toggle(onButton))
+        if (rowHover) hover = Row(stack, key, rate, side, voided, toggle(onButton))
     }
 
     fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
@@ -167,7 +167,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             summary.fusionTierCounts.forEach { (fTier, count) -> tip.value("Fusion Mk$fTier", Theme.TEXT, "×$count", " (" + CoreUtil.Numbers.formatCompactNumber(summary.fusionTierStartupEU.getOrDefault(fTier, 0L).toDouble()) + " EU)") }
             tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"))
         }
-        else if (h is Row && h.onButton == Toggle.ON) { tip.line(text(if (h.noBatchRun == Toggle.ON) "gui.gtcalcboard.tooltip.unmark_void" else "gui.gtcalcboard.tooltip.mark_as_void")) }
+        else if (h is Row && h.onButton == Toggle.ON) { tip.line(text(if (h.voided == Toggle.ON) "gui.gtcalcboard.tooltip.unmark_void" else "gui.gtcalcboard.tooltip.mark_as_void")) }
         else if (h is ProblemRow) {
             val p = h.machine
             tip.line(p.node.machineDisplayName)
@@ -191,7 +191,6 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             tip.line(h.stack.displayName)
             tip.line(text("gui.gtcalcboard.summary.rate", (if (h.rate > 0) "+" else "") + ClientGuiFormat.formatExactRate(h.rate, h.stack)))
             tip.hint(text("gui.gtcalcboard.summary.click_show"))
-            if (h.noBatchRun == Toggle.OFF) tip.hint(text("gui.gtcalcboard.dialog.batch_run.summary_hint"))
             tip.hint(text("gui.gtcalcboard.tooltip.recipes_uses"))
         }
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY)
@@ -205,9 +204,9 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             return true
         }
         if (h is Row && h.onButton == Toggle.ON && button == 0) {
-            if (setVoided(screen.graph, h.stack, h.noBatchRun.other())) {
+            if (setVoided(screen.graph, h.stack, h.voided.other())) {
                 screen.markSummaryDirty()
-                clickSound(if (h.noBatchRun == Toggle.ON) 1.4f else 0.9f)
+                clickSound(if (h.voided == Toggle.ON) 1.4f else 0.9f)
             }
             return true
         }
@@ -221,14 +220,9 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             screen.canvasHandler.ctx.contextMenu.openForTasks(mouseX, mouseY, h.name, highlightIds.toList())
             return true
         }
-        // A row click shows its machines on the board; right-click opens the batch run calculator.
+        // A row click shows its machines on the board.
         if ((h is ProblemRow || h is Power || h is Row) && button == 0) {
             screen.actionHandler.showNodes(highlightIds)
-            clickSound(1.0f)
-            return true
-        }
-        if (h is Row && h.noBatchRun == Toggle.OFF && button == 1) {
-            screen.dialogManager.openBatchRunCalculator(h.stack, h.side)
             clickSound(1.0f)
             return true
         }
@@ -264,7 +258,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return y + 14
     }
 
-    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<CoreModelRecipe.Stack, Double>, sign: Double, rateColor: Int, noBatchRun: Toggle, hasActionButton: Toggle, side: Side): Int {
+    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<CoreModelRecipe.Stack, Double>, sign: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side): Int {
         var curY = renderSectionHeader(area, startY, key, rateColor, labelKey, stacks.size, ClientGuiFormat.activeTimeUnit.suffix)
         if (foldedSections.contains(key)) return curY
         if (stacks.isEmpty() && emptyKey != null) {
@@ -272,7 +266,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             curY += 14
         }
         for ((stack, rate) in stacks) {
-            if (area.shows(curY)) { renderSummaryRow(area, key, curY, stack, sign * rate, rateColor, noBatchRun, hasActionButton, side) }
+            if (area.shows(curY)) { renderSummaryRow(area, key, curY, stack, sign * rate, rateColor, voided, hasActionButton, side) }
             curY += 18
         }
         return curY + 2

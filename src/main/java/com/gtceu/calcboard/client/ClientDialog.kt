@@ -2,7 +2,6 @@ package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.text
@@ -33,8 +32,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var allPagesDialog: ClientDialogAllPages? = null
     var backupsDialog: ClientDialogTools.Backups? = null
     var tasksDialog: ClientDialogTasks? = null
-    var boxEditDialog: ClientDialogEdit.Box? = null
-    var noteEditDialog: ClientDialogEdit.Note? = null
     var settingsDialog: ClientDialogTools.Settings? = null
     var autoConnectDialog: ClientDialogTools.AutoConnect? = null
     var patternBindingDialog: ClientDialogPages.PatternBinding? = null
@@ -42,7 +39,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var crossPageSourceSearchDialog: ClientDialogPages.SourceSearch? = null
     var targetOutputRateDialog: ClientDialogEdit.TargetRate? = null
     var pageSettingsDialog: ClientDialogPages.Settings? = null
-    var batchRunDialog: ClientDialogTools.BatchRun? = null
     var swapOreDialog: ClientDialogEdit.SwapOre? = null
 
     fun init() {
@@ -56,8 +52,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
         allPagesDialog = allPagesDialog ?: ClientDialogAllPages(screen)
         backupsDialog = backupsDialog ?: ClientDialogTools.Backups(screen)
         tasksDialog = tasksDialog ?: ClientDialogTasks(screen)
-        boxEditDialog = boxEditDialog ?: ClientDialogEdit.Box(screen)
-        noteEditDialog = noteEditDialog ?: ClientDialogEdit.Note(screen)
         settingsDialog = settingsDialog ?: ClientDialogTools.Settings(screen)
         autoConnectDialog = autoConnectDialog ?: ClientDialogTools.AutoConnect(screen)
         patternBindingDialog = patternBindingDialog ?: ClientDialogPages.PatternBinding(screen)
@@ -65,12 +59,11 @@ class ClientDialog(val screen: ClientGuiScreen) {
         crossPageSourceSearchDialog = crossPageSourceSearchDialog ?: ClientDialogPages.SourceSearch(screen)
         targetOutputRateDialog = targetOutputRateDialog ?: ClientDialogEdit.TargetRate(screen)
         pageSettingsDialog = pageSettingsDialog ?: ClientDialogPages.Settings(screen)
-        batchRunDialog = batchRunDialog ?: ClientDialogTools.BatchRun(screen)
         swapOreDialog = swapOreDialog ?: ClientDialogEdit.SwapOre(screen)
         welcomeDialog.screen = screen
         tutorialLauncherDialog.screen = screen
         allModals.clear()
-        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
+        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
     }
 
     fun trackModal(modal: Modal?) { if (modal != null && modal !in allModals) allModals.add(modal) }
@@ -198,12 +191,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
     }
 
-    fun openBoxEditDialog(box: CoreModelBox) { boxEditDialog = show(boxEditDialog, { ClientDialogEdit.Box(screen) }) { it.open(box) } }
-    fun openNoteEditDialog(note: CoreModelBox.Note) { noteEditDialog = show(noteEditDialog, { ClientDialogEdit.Note(screen) }) { it.open(note) } }
     fun openTargetOutputRateDialog(node: CoreModelNode, outputIndex: Int) { targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) } }
     fun openTutorialLauncher() { show(tutorialLauncherDialog) { it.open() } }
     fun openPageSettingsDialog(page: CoreStoragePages.Page) { pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) } }
-    fun openBatchRunCalculator(preselected: CoreModelRecipe.Stack?, side: Side) { batchRunDialog = show(batchRunDialog, { ClientDialogTools.BatchRun(screen) }) { it.open(preselected, side) } }
     fun openCrossPageSourceSearchDialog(consumerNode: CoreModelNode, initialPageId: String?, initialNodeId: String?, onSelect: BiConsumer<String, String>) { crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, { ClientDialogPages.SourceSearch(screen) }) { it.open(consumerNode, initialPageId, initialNodeId, onSelect) } }
 
     /**

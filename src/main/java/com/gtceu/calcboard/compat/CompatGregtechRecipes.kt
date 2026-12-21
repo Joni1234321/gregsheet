@@ -265,7 +265,7 @@ object CompatGregtechRecipes {
 
         fun asList(result: Any?): List<Any?> = result as? List<*> ?: listOf()
 
-        fun buildCompoundCluster(backingRecipe: Any?, recipeObj: Any?, machineName: String, machineIcon: ResourceLocation?, preferredWorkstation: ResourceLocation?, tier: Voltage, startX: Double, startY: Double): CompoundBuilder.CompoundCluster? {
+        fun buildCompoundCluster(backingRecipe: Any?, recipeObj: Any?, machineName: String, machineIcon: ResourceLocation?, preferredWorkstation: ResourceLocation?, tier: Voltage, startX: Double, startY: Double): List<CoreModelNode>? {
             val resolvedRecipe = resolveBackingRecipe(backingRecipe, recipeObj)
             val stepRecipes = extractLayeredSteps(resolvedRecipe)
             if (stepRecipes.size < 2) return null
@@ -287,12 +287,12 @@ object CompatGregtechRecipes {
                 validSteps.add(stepObj)
             }
             if (layers.size < 2) return null
-            val cluster = CompoundBuilder.build(machineName, machineIcon, if (accumulatedDuration > 0.0) accumulatedDuration else totalDurationTicks, baseEUt, tier, layers, startX, startY)
+            val nodes = CompoundBuilder.build(machineName, machineIcon, if (accumulatedDuration > 0.0) accumulatedDuration else totalDurationTicks, baseEUt, tier, layers, startX, startY)
             val categoryId = Handler.extractRecipeCategoryId(recipeObj, resolvedRecipe)
             val workstations = resolveLayeredWorkstations(categoryId, recipeObj, machineIcon)
             val multiblockOnly = toggle(isMultiblockOnly(categoryId, workstations))
-            for (i in validSteps.indices) configureLayerNode(cluster.nodes[i], validSteps[i], categoryId, workstations, multiblockOnly, preferredWorkstation)
-            return cluster
+            for (i in validSteps.indices) configureLayerNode(nodes[i], validSteps[i], categoryId, workstations, multiblockOnly, preferredWorkstation)
+            return nodes
         }
 
         fun configureLayerNode(node: CoreModelNode, stepObj: Any, categoryId: ResourceLocation?, workstations: List<ResourceLocation>, multiblockOnly: Toggle, preferredWorkstation: ResourceLocation?) {

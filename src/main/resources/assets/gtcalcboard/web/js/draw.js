@@ -52,8 +52,6 @@ function render() {
     ctx.imageSmoothingEnabled = false;
     ctx.textBaseline = "middle";
 
-    drawFrames();
-    drawStickyNotes();
     drawConnections();
     drawNodes();
     drawEditOverlay();
@@ -110,10 +108,6 @@ function hexToRgb(hex) {
 function rgba(hex, alpha) {
     const [r, g, b] = hexToRgb(hex);
     return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
-}
-
-function colorOf(intColor, fallback) {
-    return intColor ? "#" + (intColor & 0x00FFFFFF).toString(16).padStart(6, "0") : fallback;
 }
 
 const CHIP_W = 24;
@@ -215,43 +209,6 @@ function drawReasonBar(n, x, y, w, lod) {
 
 function formatCount(count) {
     return "×" + (Number.isInteger(count) ? count : trimZeros(count.toFixed(2)));
-}
-
-// ---- Boxes ----
-
-function drawFrames() {
-    for (const f of boardData.frames || []) {
-        const color = colorOf(f.color, "#6c8ebf");
-        ctx.save();
-        ctx.fillStyle = rgba(color, 0.06);
-        ctx.strokeStyle = rgba(color, 0.45);
-        ctx.lineWidth = 1;
-        roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 3);
-        ctx.fill();
-        ctx.stroke();
-        drawText(truncateText(ctx, f.title || "Box", f.width - 16), f.posX + 8, f.posY + 12, rgba(color, 0.95), 11, 600);
-        ctx.restore();
-    }
-}
-
-function drawStickyNotes() {
-    for (const n of boardData.stickyNotes || []) {
-        const color = colorOf(n.color, "#e0c060");
-        ctx.save();
-        ctx.fillStyle = "#26251f";
-        ctx.fillRect(n.posX, n.posY, n.width, n.height);
-        ctx.fillStyle = color;
-        ctx.fillRect(n.posX, n.posY, 2, n.height);
-        drawText(truncateText(ctx, n.title || "Note", n.width - 16), n.posX + 10, n.posY + 14, color, 12, 600);
-        ctx.font = font(11);
-        let lineY = n.posY + 32;
-        for (const line of (n.content || "").split("\n")) {
-            if (lineY > n.posY + n.height - 8) break;
-            drawText(truncateText(ctx, line, n.width - 16), n.posX + 10, lineY, C.text, 11);
-            lineY += 15;
-        }
-        ctx.restore();
-    }
 }
 
 // ---- Wires ----
