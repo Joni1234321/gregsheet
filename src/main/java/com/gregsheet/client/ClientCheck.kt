@@ -1761,6 +1761,7 @@ class ClientCheck(val name: String, val out: Path) {
                     val zoom = dialog.zoom
                     dialog.mouseClicked(Mouse((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2,
                         (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button))
+                    dialog.mouseReleased(Mouse(0.0, 0.0))
                 }
                 Thread.sleep(300)
             }
@@ -1782,7 +1783,7 @@ class ClientCheck(val name: String, val out: Path) {
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
                 reveal(slot, nth)
                 if (slot == ClientDialogAddons.Slot.ENERGY) { energyField(0) }
-                else { click(0) { hits -> boxOf(slot, nth).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 3 } } } }
+                else { click(0) { hits -> boxOf(slot, nth).let { b -> hits.first { it.h == 14 && it.x > b.x && it.y == b.y + 3 } } } }
                 click(0) { hits ->
                     hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst { it.tier == tier }]
                 }
@@ -1869,7 +1870,7 @@ class ClientCheck(val name: String, val out: Path) {
                     }
                 }
             }
-            // The Machine tab: one row for the macerator, whose tier and steam labels are clicked; then on to the multiblock
+            // The macerator's Tier row, whose tier and steam labels are clicked; then its Machine tab, and on to the multiblock
             val macerator = get { dialog.node!! }
             val tab = dialog.machinesView
             for (label in listOf("LP", "LV", "EV", "HP", "LP", "LV")) {
@@ -1880,17 +1881,16 @@ class ClientCheck(val name: String, val out: Path) {
                         macerator.recipeTier = Voltage.LV
                     }
                     dialogs.openMachineConfigDialog(macerator, CoreCatalogAddon.Category.MACHINE)
-                    tab.entries.first { it.choices.isNotEmpty() }.choices.indexOfFirst {
+                    tab.current()!!.choices.indexOfFirst {
                         (it.tier?.name ?: ClientDialogMachine.Machines.steamLabel(it.id)) == label
                     }
                 }
                 if (at < 0) {
-                    say("The Machine tab has no $label (recipe is ${macerator.recipeTier})")
+                    say("The Tier row has no $label (recipe is ${macerator.recipeTier})")
                     continue
                 }
-                // Drawn from the right, after the title's own buttons
-                click(0) { hits -> hits.filter { it.h == 14 }.takeLast(tab.entries.first { it.choices.isNotEmpty() }.choices.size).sortedBy { it.x }[at] }
-                say("Machine tab to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}, still open ${dialog.isVisible}")
+                click(0) { hits -> hits.filter { it.h == 16 && it.w != 12 && it.y == dialog.frame(0.0, 0.0).y + 48 }[at] }
+                say("Tier row to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}, still open ${dialog.isVisible}")
             }
             shot("machines")
             onGame {

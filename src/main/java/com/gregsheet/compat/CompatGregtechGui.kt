@@ -28,18 +28,12 @@ class CompatGregtechGui : CompatGui.Handler {
             CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock -> turbineHeader()
             CompatGregtechCombustion.isCombustionEngine(node) -> combustionHeader()
             node.isLiquidBoilerRecipe || node.adapter.isBoilerRecipe(node) -> boilerHeader()
-            !node.isMultiblock -> machineRow(11)
+            !node.isMultiblock -> tierRow()
             node.isFusion || CompatGregtechHardware.Fusion.isFusion(node) -> fusionHeader()
             HellForge.isHellForge(node) -> hellForgeHeader()
             isCoilMultiblock(node) -> coilHeader()
-            CoreCatalogMultiblocks.isSteamMultiblock(node) -> {
-                machineRow(2)
-                labeledRow(1, tr("config.row.steam"),
-                    listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), OFF,
-                        { node.steamMode = m }, null) },
-                    "", 21, 54)
-            }
-            else -> machineRow(11)
+            CoreCatalogMultiblocks.isSteamMultiblock(node) -> labeledRow(0, tr("config.row.steam"),
+                listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), OFF, { node.steamMode = m }, null) })
         }
     }
 
@@ -54,14 +48,6 @@ class CompatGregtechGui : CompatGui.Handler {
 
     fun requiredCoilTemp(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).takeIf { it > 0 } ?: node.recipeTemperature
     fun coilTemp(coil: CoreCatalogAddon) = (coil as? CompatGregtechAddons.Coil)?.coilTemperature ?: 1800
-
-    /** A header row, down pixels from the top: its name on the left, then its chips, then note on the right. */
-    fun Header.labeledRow(row: Int, label: String, chips: List<Chip>, note: String, down: Int, minW: Int, w: Int = this.w) {
-        val y = y + down
-        k.text(label, x, y + 3, Theme.MUTED)
-        val noteW = if (note.isEmpty()) 0 else k.textRight(note, x + w, y + 3, Theme.MUTED).let { x + w - it + 6 }
-        d.headerChips[row].draw(d, k, chips, x + ClientDialogAddons.LABEL_W, y, w - ClientDialogAddons.LABEL_W - noteW, 15, minW)
-    }
 
     // ---- controllers ----
     /** One chip per controller. lock tells why a controller is too weak for the recipe, or gives null. */
@@ -85,27 +71,6 @@ class CompatGregtechGui : CompatGui.Handler {
     }
     fun chipTooltip(name: String, description: String, state: Component?) =
         listOf<Component>(line(Theme.TEXT, name)) + Pattern.compile("\n").split(description).map { line(Theme.MUTED, it) } + listOfNotNull(state)
-
-    /** The Machine row: the machine in use with its tags. A click goes to the list of machines. */
-    fun Header.machineRow(down: Int) {
-        val y = y + down
-        k.text(tr("config.row.machine"), x, y + 5, Theme.MUTED)
-        val e = d.machinesView.current() ?: return
-        val left = x + ClientDialogAddons.LABEL_W
-        val name = k.fit(e.displayName, 180)
-        val w = 28 + font.width(name) + e.badges.filter { it.tier == null }.sumOf { it.width() + 3 }
-        val hov = k.hit(left, y, w, 18) { d.setSelectedCategory(Category.MACHINE) }
-        k.box(left, y, w, 18, if (hov) Theme.CARD_LINE else Theme.CARD, if (hov) Theme.HOVER_LINE else Theme.CARD_LINE)
-        ClientDialogAddons.renderItem(k, e.itemStack, left + 2, y + 1)
-        var cx = k.text(name, left + 21, y + 5, Theme.TEXT) + 4
-        for (b in e.badges) {
-            if (b.tier != null) continue
-            k.box(cx, y + 2, b.width(), 14, Theme.SLOT, Theme.CARD_LINE)
-            k.text(b.text, cx + 3, y + 5, b.color)
-            cx += b.width() + 3
-        }
-        if (hov) d.deferredTooltip = e.tooltip.dropLast(1) + line(Theme.POWER, tr("config.pick_machine"))
-    }
 
     fun shortLabel(id: ResourceLocation): String {
         val path = lower(id.path)
@@ -150,11 +115,11 @@ class CompatGregtechGui : CompatGui.Handler {
     fun Header.fusionHeader() {
         val startEU = node.properties.get(CompatGregtech.Properties.FUSION_START_EU)
         val minTier = node.minFusionVoltageTier
-        labeledRow(0, tr("config.row.machine"), controllerChips(node,
+        labeledRow(0, tr("config.row.reactor"), controllerChips(node,
             { id -> CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id).let { tier -> if (minTier == null || tier == null || tier >= minTier) null else tr("config.fusion_req_tooltip", minTier.name) } }) { id ->
             node.machineIcon = id
             CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id)?.let { node.targetTier = it }
-        }, "", 3, 68)
+        }, "", 68)
         val installed = node.installedReflectorTier
         val required = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER)
         labeledRow(1, tr("config.row.reflector"), CompatGregtechHardware.Reflectors.availableReflectorTiers.map { t ->
@@ -167,30 +132,28 @@ class CompatGregtechGui : CompatGui.Handler {
                 chipTooltip(name, desc,
                     chipState(if (weak) tr("config.reflector_req_tooltip", required) else null, toggle(t == installed), tr("reflector_met")))
             }
-        }, if (startEU > 0) tr("config.fusion_start", compact(startEU)) else "", 21, 48)
+        }, if (startEU > 0) tr("config.fusion_start", compact(startEU)) else "")
     }
 
     // ---- coils ----
     fun Header.coilHeader() {
-        machineRow(2)
         val installed = Coils.getInstalledCoilTemperature(node)
         val required = requiredCoilTemp(node)
-        labeledRow(1, tr("config.row.coil"), Coils.allCoils.map { coil ->
+        labeledRow(0, tr("config.row.coil"), Coils.allCoils.map { coil ->
             val current = toggle(coilTemp(coil) == installed)
             val weak = required > 0 && coilTemp(coil) < required
             Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) {
                 chipTooltip(coil.name, coil.description, chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
             }
-        }, "", 21, 54)
+        })
     }
 
     // ---- Star Technology Hellforge: heating fluids ----
     fun Header.hellForgeHeader() {
         HellForge.ensureDefaultHeat(node)
-        machineRow(2)
         val current = HellForge.getOperatingTemperature(node)
         val required = HellForge.getRequiredTemperature(node)
-        labeledRow(1, tr("config.row.heat"), HellForge.ALL_FLUIDS.map { fluid ->
+        labeledRow(0, tr("config.row.heat"), HellForge.ALL_FLUIDS.map { fluid ->
             val temp = fluid.maxTempMK
             val weak = required > 0 && temp < required
             Chip(fmt("%,d MK", temp), toggle(temp == current), toggle(weak), { HellForge.setOperatingTemperature(node, temp) }) {
@@ -204,20 +167,15 @@ class CompatGregtechGui : CompatGui.Handler {
                     tr("hellforge.active_fluid"))?.let { tt.add(it) }
                 tt
             }
-        }, tr("hellforge.parallel_summary", node.totalParallel, HellForge.computeInfernalParallel(node)), 21, 58)
+        }, tr("hellforge.parallel_summary", node.totalParallel, HellForge.computeInfernalParallel(node)))
     }
 
     // ---- combustion engines ----
     fun Header.combustionHeader() {
-        val total = node.effectiveTotalEUt
-        val tier = node.targetTier ?: Voltage.EV
-        val resetX = resetButton(x + w) { clearCombustionBoosts(node) }
-        val power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name)
-        k.textRight(power, resetX - 8, y + 5, Theme.POWER)
+        resetButton(x + w, 1) { clearCombustionBoosts(node) }
         labeledRow(0, tr("config.row.tier"),
             CompatGregtechCombustion.availableCombustionTiers.map { t -> Chip(t.name, toggle(node.targetTier == t), OFF,
-                { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } },
-            "", 2, 26, resetX - 16 - font.width(power) - x)
+                { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } })
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) {
             oxygenBoost("gui.gregsheet.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST,
                 toggle(CompatGregtechCombustion.isOxygenBoosted(node)))
@@ -232,12 +190,12 @@ class CompatGregtechGui : CompatGui.Handler {
                 val oxidizer = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE)
                 val on = !blank(oxidizer) && !oxidizer.equals("none", ignoreCase = true)
                 k.checkbox(tr(if (on) "config.oxidizer_on" else "config.oxidizer", CompatGregtechCombustion.getOxidizerDisplayName(oxidizer)), x - 4,
-                    y + 20, 230, 16, toggle(on)) { toggleStarTOxidizer(node) }
+                    rowY(1) + 1, 230, 16, toggle(on)) { toggleStarTOxidizer(node) }
                 bx += 234
             }
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
                 val coolant = CompatGregtechCombustion.getMCFCoolantType(node)
-                if (k.tab(tr("config.coolant", coolant.label), bx, y + 20, 150, 16,
+                if (k.choice(tr("config.coolant", coolant.label), bx, rowY(1) + 1, 150, 16,
                     toggle(coolant != CompatGregtechCombustion.Coolant.NONE)) { cycleStarTCoolant(node) }) {
                     d.deferredTooltip = listOf(line(Theme.TEXT, tr("tooltip.coolant_boost")), line(Theme.MUTED, tr("tooltip.click_next_coolant")))
                 }
@@ -247,7 +205,7 @@ class CompatGregtechGui : CompatGui.Handler {
 
     /** The oxygen toggle of a Large or Extreme Combustion Engine. */
     fun Header.oxygenBoost(key: String, addonId: String, prop: CoreModelProps.Key<Boolean>, on: Toggle) {
-        val hov = k.checkbox(text(key), x - 4, y + 20, 260, 16, on) {
+        val hov = k.checkbox(text(key), x - 4, rowY(1) + 1, 260, 16, on) {
             val addon = if (on == ON) null else CoreCatalogAddon.Catalog.getAddon(addonId)
             if (on == ON || addon != null) node.addons.removeIf { addonId == it.id }
             if (addon != null) node.addons.add(addon)
@@ -257,11 +215,11 @@ class CompatGregtechGui : CompatGui.Handler {
         if (hov) d.deferredTooltip = listOf(line(Theme.TEXT, text(key)), line(Theme.MUTED, text("$key.desc")))
     }
 
-    /** A Reset button that ends at right. Returns its left edge. */
-    fun Header.resetButton(right: Int, reset: Runnable): Int {
+    /** A Reset button in that row that ends at right. Returns its left edge. */
+    fun Header.resetButton(right: Int, row: Int, reset: Runnable): Int {
         val label = tr("rotor.reset_btn")
         val w = font.width(label) + 12
-        k.button(label, right - w, y + 2, w, 14, reset)
+        k.button(label, right - w, rowY(row) + 1, w, 16, reset)
         return right - w
     }
 
@@ -303,37 +261,30 @@ class CompatGregtechGui : CompatGui.Handler {
 
     // ---- boilers and steam ----
     fun Header.boilerHeader() {
-        k.text(tr("boiler_type_title"), x, y + 4, Theme.TEXT)
         val current = BoilerTier.getBoilerTier(node)
         val throttle = node.boilerThrottle
-        if (current.build == Build.MULTIBLOCK) {
-            val tx = x + w - 190
-            k.textRight(tr("boiler_throttle"), tx - 6, y + 4, Theme.MUTED)
-            k.button("-", tx, y + 1, 14, 14) { node.boilerThrottle = Math.max(25, throttle - 5) }
-            k.textCenter("$throttle%", tx + 30, y + 4, Theme.TEXT)
-            k.button("+", tx + 46, y + 1, 14, 14) { node.boilerThrottle = Math.min(100, throttle + 5) }
-            for (i in 1..4) {
-                val pct = i * 25
-                k.tab("$pct%", tx + 35 + i * 31, y + 1, 28, 14, toggle(throttle == pct)) { node.boilerThrottle = pct }
-            }
-        }
         val liquid = toggle(node.isLiquidBoilerRecipe)
-        var bx = x
-        for (tier in BoilerTier.entries) {
-            val next = option(tier.displayName, bx, 70, toggle(current == tier)) {
+        labeledRow(0, tr("config.row.boiler"), BoilerTier.entries.map { tier ->
+            Chip(tier.displayName, toggle(current == tier), OFF, {
                 node.machineIcon = tier.getDefaultIcon(liquid)
                 node.setMultiblock(tier.build)
-            }
-            if (k.hover(bx, y + 18, next - 4 - bx, 16)) {
+            }) {
                 val mult = if (tier.build == Build.MULTIBLOCK) throttle / 100.0 else 1.0
                 val steam = tier.getSteamRatePerSec(liquid) * mult
-                d.deferredTooltip = listOf(line(Theme.TEXT, tier.displayName),
+                listOf(line(Theme.TEXT, tier.displayName),
                     line(Theme.MUTED,
                         tr("summary.fuel_burn_speed", fmt("%.2f", tier.getSpeedMultiplier(liquid) * mult), if (mult < 1) " (" + tr("boiler_throttle") + " " + throttle + "%)" else "")),
                     line(Theme.MUTED, tr("summary.steam_output", fmt("%,.0f", steam), fmt("%,.0f", steam / 20.0))))
             }
-            bx = next
-        }
+        })
+        if (current.build != Build.MULTIBLOCK) return
+        val by = rowY(1) + 1
+        val bx = x + ClientDialogAddons.LABEL_W
+        k.text(tr("boiler_throttle"), x, by + 4, Theme.MUTED)
+        k.button("-", bx, by, 16, 16) { node.boilerThrottle = Math.max(25, throttle - 5) }
+        k.textCenter("$throttle%", bx + 32, by + 4, Theme.TEXT)
+        k.button("+", bx + 48, by, 16, 16) { node.boilerThrottle = Math.min(100, throttle + 5) }
+        for (i in 1..4) k.choice("${i * 25}%", bx + 38 + i * 34, by, 32, 16, toggle(throttle == i * 25)) { node.boilerThrottle = i * 25 }
     }
 
     // ---- large turbines ----
@@ -342,12 +293,12 @@ class CompatGregtechGui : CompatGui.Handler {
         val bottleneck = CompatGregtechTurbines.isDynamoBottleneck(node)
         val pmaxText = tr("config.pmax", pmax) + (if (bottleneck) " ⚠" else "")
         val pmaxW = font.width(pmaxText) + 12
-        if (k.button(pmaxText, x + w - pmaxW, y + 2, pmaxW, 14, if (bottleneck) Kit.Style.DANGER else Kit.Style.NORMAL) { node.parallel = pmax }) {
+        if (k.button(pmaxText, x + w - pmaxW, rowY(0) + 1, pmaxW, 16, if (bottleneck) Kit.Style.DANGER else Kit.Style.NORMAL) { node.parallel = pmax }) {
             d.deferredTooltip = pmaxTooltip(node, pmax, toggle(bottleneck))
         }
-        val resetX = resetButton(x + w - pmaxW - 4) { resetRotor(node) }
+        val resetX = resetButton(x + w - pmaxW - 4, 0) { resetRotor(node) }
         rotorSummary(resetX - 8 - x)
-        val by = y + 20
+        val by = rowY(1) + 1
         stepper(tr("config.turbine_holder_tier"), CompatGregtechTurbines.getRotorHolderTier(node), x, by, 96, OFF) {
             CompatGregtechTurbines.cycleRotorHolderTier(node, it)
         }

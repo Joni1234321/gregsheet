@@ -424,6 +424,30 @@ class ClientDialog(val screen: ClientGuiScreen) {
             return hov
         }
 
+        /** A choice has a quiet box of its own, a tab is only a word. */
+        enum class Look { CHOICE, TAB }
+
+        /** What is behind a choice or a tab: lit under the mouse, with an amber line under the one picked. */
+        fun pickBox(x: Int, y: Int, w: Int, h: Int, selected: Toggle, hovered: Toggle, look: Look = Look.CHOICE) {
+            if (hovered == ON) { Theme.hoverBox(g, x, y, w, h) }
+            else if (look == Look.CHOICE) { g.fill(x, y, x + w, y + h, if (selected == ON) Theme.CARD_LINE else Theme.CARD) }
+            if (selected == ON) g.fill(x, y + h - 2, x + w, y + h, Theme.SELECTED)
+        }
+
+        /** One of a few choices side by side. */
+        fun choice(label: String, x: Int, y: Int, w: Int, h: Int, selected: Toggle, action: Runnable?): Boolean {
+            val hov = hit(x, y, w, h, action)
+            pickBox(x, y, w, h, selected, toggle(hov))
+            textCenter(label, x + w / 2, y + (h - 8) / 2, if (selected == ON || hov) Theme.TEXT else Theme.MUTED)
+            return hov
+        }
+
+        /** A quiet heading in capitals, with how many there are after it. */
+        fun heading(s: String, x: Int, y: Int, count: Int? = null) {
+            val end = text(s.uppercase(), x, y, Theme.MUTED)
+            if (count != null) text("$count", end + 4, y, Theme.FAINT)
+        }
+
         /** A field that opens a list. [draw] fills it from where its text starts. */
         fun dropdown(x: Int, y: Int, w: Int, h: Int, open: Runnable, draw: (Int, Int) -> Unit): Boolean {
             val hov = hit(x, y, w, h, open)

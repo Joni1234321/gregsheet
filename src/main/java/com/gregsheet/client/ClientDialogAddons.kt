@@ -42,9 +42,9 @@ object ClientDialogAddons {
     val ROW_CATEGORIES = setOf(Category.COIL, Category.REFLECTOR)
     /** Parts that have their own boxes on a multiblock, so the catalog leaves them out there too. */
     val BOX_CATEGORIES = setOf(Category.ENERGY_HATCH, Category.HATCH_BUS, Category.MAINTENANCE, Category.PARALLEL)
-    /** Room for a tier label at the start of a row or box; it stays empty when there is no tier. */
+    /** Room for a tier label at the start of a row in a part list; it stays empty when there is no tier. */
     const val TIER_W = 34
-    /** Room for a row's name on the left. */
+    /** Room for the name of a row of settings on the left. */
     const val LABEL_W = 60
     /** Catalog card size: two lines, the icon on the left. */
     const val CARD_H = 34
@@ -113,8 +113,8 @@ object ClientDialogAddons {
     }
 
     /**
-     * A multiblock's own parts as boxes in three columns: what goes in, the machine's own, what comes out. A box's tier label changes its tier, the box itself
-     * what kind of part it is.
+     * A multiblock's own parts as boxes in columns: what goes in, energy, the machine's own, what comes out. A box's tier label changes its tier, the box
+     * itself what kind of part it is.
      */
     class Parts(val dialog: ClientDialogMachine) {
         /** AUTO parts were not picked: the parts list counts them because the machine needs them. */
@@ -306,7 +306,7 @@ object ClientDialogAddons {
 
         /** The column's name and its tier dropdown, its boxes, then a + row for each part that can be added. Returns where it ends. */
         fun drawColumn(k: Kit, node: CoreModelNode, column: Column, x: Int, y: Int, w: Int): Int {
-            k.text(tr("parts.column." + lower(column.name)), x, y + 4, Theme.MUTED)
+            k.heading(tr("parts.column." + lower(column.name)), x, y + 4)
             val group = group(node, column)
             if (group.isNotEmpty()) {
                 val fw = ClientGui.TierLabel.WIDTH + 20
@@ -329,9 +329,9 @@ object ClientDialogAddons {
                 val missing = slot == Slot.ENERGY && CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)
                     && !CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)
                 val hover = k.hit(x, cy, w, 18) { add(node, slot) }
-                k.box(x, cy, w, 18, if (hover) Theme.CARD_LINE else Theme.SLOT, when { missing -> Theme.OUTPUT; hover -> Theme.HOVER_LINE; else -> Theme.LINE })
-                k.text(k.fit("+ " + slot.label() + if (missing) " (" + tr("parts.needed") + ")" else "", w - 12), x + 6, cy + 5, if (missing) Theme.OUTPUT
-                    else if (hover) Theme.TEXT else Theme.MUTED)
+                if (hover) Theme.hoverBox(k.g, x, cy, w, 18)
+                k.text(k.fit("+ " + slot.label() + if (missing) " (" + tr("parts.needed") + ")" else "", w - 12), x + 6, cy + 5,
+                    when { missing -> Theme.OUTPUT; hover -> Theme.TEXT; else -> Theme.MUTED })
                 cy += 21
             }
             return cy
@@ -391,31 +391,31 @@ object ClientDialogAddons {
             }
             k.box(x, y, w, h, when { hover -> Theme.CARD_LINE; auto -> Theme.SLOT; else -> Theme.CARD },
                 when { hover -> Theme.HOVER_LINE; auto -> Theme.LINE; else -> Theme.CARD_LINE })
-            val left = x + TIER_W
-            val nameX = left + 20
+            val nameX = x + 28
             val tier = tierOf(box.addon)
             val tw = ClientGui.TierLabel.WIDTH + 4
+            val tx = x + w - tw - 3
             var onTier = false
             if (tier != null) {
-                onTier = slot != null && k.hit(x + 4, y + 3, tw, 14) { picker = Picker(plainName(box.addon), x, y + 19, tierRows(node, box, slot)) }
+                onTier = slot != null && k.hit(tx, y + 3, tw, 14) { picker = Picker(plainName(box.addon), x, y + 19, tierRows(node, box, slot)) }
                 if (onTier) {
-                    k.g.renderOutline(x + 4, y + 3, tw, 14, Theme.HOVER_LINE)
+                    k.g.renderOutline(tx, y + 3, tw, 14, Theme.HOVER_LINE)
                     dialog.wheel = DoubleConsumer { delta -> step(node, box, if (delta > 0) 1 else -1) }
                 }
-                ClientGui.TierLabel.draw(k.g, tier, x + 6, y + 5)
+                ClientGui.TierLabel.draw(k.g, tier, tx + 2, y + 5)
             }
-            if (auto) k.textCenter(tr("parts.auto"), x + 4 + tw / 2, y + (if (tier == null) 11 else 18), Theme.FAINT)
-            renderItem(k, box.addon.renderItemStack, left, y + 7)
-            // The x only shows under the mouse, so the name has the whole width otherwise
-            val onRemove = !auto && hover && k.closeBox(x + w - 16, y + 2) { remove(node, box) }
-            k.text(k.fit((if (box.count > 1) "${box.count}× " else "") + plainName(box.addon), x + w - (if (auto || !hover) 4 else 19) - nameX), nameX, y + 5,
+            renderItem(k, box.addon.renderItemStack, x + 6, y + 7)
+            k.text(k.fit((if (box.count > 1) "${box.count}× " else "") + plainName(box.addon), (if (tier == null) x + w - 5 else tx - 3) - nameX), nameX, y + 5,
                 if (auto) Theme.MUTED else Theme.TEXT)
+            // Under the tier label: Auto, or the x while the mouse is on the box
+            val onRemove = !auto && hover && k.closeBox(x + w - 17, y + 14) { remove(node, box) }
+            val end = if (auto) k.textRight(tr("parts.auto"), x + w - 6, y + 17, Theme.FAINT) - 4 else x + w - if (hover) 19 else 5
             val spare = box.addon is CompatGregtechAddons.Hatch && box.carries.isEmpty()
-            k.text(k.fit(if (spare) tr("parts.spare") else effect(node, box.addon), x + w - 4 - nameX), nameX, y + 17, if (spare) Theme.FAINT else Theme.MUTED)
+            k.text(k.fit(if (spare) tr("parts.spare") else effect(node, box.addon), end - nameX), nameX, y + 17, if (spare) Theme.FAINT else Theme.MUTED)
             var carried: List<Component>? = null
             if (box.carries.isNotEmpty()) {
-                val end = drawStacks(k, box.carries, nameX, y + 27, 5) { carried = it }
-                if (box.carries.size == 1) k.text(k.fit(box.carries[0].displayName, x + w - 4 - end), end + 2, y + 32, Theme.FAINT)
+                val after = drawStacks(k, box.carries, nameX, y + 27, 5) { carried = it }
+                if (box.carries.size == 1) k.text(k.fit(box.carries[0].displayName, x + w - 4 - after), after + 2, y + 32, Theme.FAINT)
             }
             if (!hover) return
             dialog.deferredTooltip = when {
@@ -494,7 +494,7 @@ object ClientDialogAddons {
                         return@list
                     }
                     val right = k.textRight(row.info, rx + rw - 5, textY, if (row.info == tr("parts.too_weak")) Theme.FAINT else Theme.MUTED) - 5
-                    k.text(k.fit(row.name, right - tx), tx, textY, when { row.current == ON -> Theme.POWER; hover -> Theme.TEXT; else -> Theme.MUTED })
+                    k.text(k.fit(row.name, right - tx), tx, textY, Theme.TEXT)
                 }
                 if (foot > 0) {
                     k.button(tr("config.remove"), x + 4, y + h - 20, w - 8, 16, Kit.Style.DANGER) {
@@ -555,12 +555,14 @@ object ClientDialogAddons {
                 val (name, badge) = chips[i]
                 val cw = widths[i]
                 val hover = k.hit(cx, y + 3, cw, 20) { remove(node, addon) }
-                k.box(cx, y + 3, cw, 20, if (hover) Theme.CARD_LINE else Theme.CARD, if (hover) Theme.PROBLEM else Theme.CARD_LINE)
+                k.pickBox(cx, y + 3, cw, 20, OFF, toggle(hover))
                 renderItem(k, addon.renderItemStack, cx + 2, y + 5)
                 val nx = k.text(name, cx + 20, y + 9, Theme.TEXT)
                 if (badge.isNotEmpty()) k.text(badge, nx + 6, y + 9, Theme.MUTED)
-                k.text("✕", cx + cw - 10, y + 9, if (hover) Theme.PROBLEM else Theme.FAINT)
-                if (hover) { dialog.deferredTooltip = baseTooltip(node, addon, ON).apply { ClientDialogMachine.addDebugInfo(this, addon) } }
+                if (hover) {
+                    k.text("✕", cx + cw - 10, y + 9, Theme.PROBLEM)
+                    dialog.deferredTooltip = baseTooltip(node, addon, ON).apply { ClientDialogMachine.addDebugInfo(this, addon) }
+                }
                 cx += cw + 4
                 i++
             }
@@ -611,14 +613,16 @@ object ClientDialogAddons {
     fun renderCard(k: Kit, card: CardData, x: Int, y: Int, w: Int, hover: Toggle) {
         val right = x + w - 4
         renderItem(k, card.addon.renderItemStack, x + 4, y + 9)
-        k.text(card.name, x + 24, y + 6, when { card.installed == ON -> Theme.POWER; card.thermalFull == ON -> Theme.FAINT; else -> Theme.TEXT })
-        val bx = if (card.tier == null) x + 24 else x + 28 + ClientGui.TierLabel.draw(k.g, card.tier, x + 24, y + 19)
-        k.text(card.badge, bx, y + 20, Theme.MUTED)
-        if (card.installed == ON) {
-            k.textRight(if (hover == ON) "✕" else if (card.count > 1) "${card.count}x" else "✔", right, y + 6, if (hover == ON) Theme.PROBLEM else Theme.POWER)
+        k.text(card.name, x + 24, y + 6, if (card.thermalFull == ON) Theme.FAINT else Theme.TEXT)
+        k.text(card.badge, x + 24, y + 20, Theme.MUTED)
+        card.tier?.let { ClientGui.TierLabel.draw(k.g, it, right - ClientGui.TierLabel.WIDTH, y + 19) }
+        val (mark, color) = when {
+            card.installed == ON && hover == ON -> "✕" to Theme.PROBLEM
+            card.installed == ON -> (if (card.count > 1) "${card.count}x" else "✔") to Theme.POWER
+            card.thermalFull == ON -> "3/3" to Theme.FAINT
+            else -> (if (hover == ON) "+" else "") to Theme.POWER
         }
-        else if (card.thermalFull == ON) { k.textRight("3/3", right, y + 6, Theme.FAINT) }
-        else { k.textRight("+", right, y + 6, if (hover == ON) Theme.POWER else Theme.MUTED) }
+        k.textRight(mark, right, y + 6, color)
     }
 
     fun catalogTooltip(node: CoreModelNode, addon: CoreCatalogAddon): List<Component> =
@@ -750,8 +754,8 @@ object ClientDialogAddons {
                     val bx = rx + 2 + i * (cardW + 4)
                     val card = buildCardData(node, addon, cardW)
                     val hover = k.hit(bx, ry + 2, cardW, CARD_H) { handleCardClick(node, addon, dialog.button) }
-                    k.box(bx, ry + 2, cardW, CARD_H, when { hover -> Theme.CARD_LINE; card.installed == ON -> Theme.CARD; else -> Theme.SLOT },
-                        when { card.installed == ON -> if (hover) Theme.PROBLEM else Theme.SELECTED; hover -> Theme.HOVER_LINE; else -> Theme.SLOT_LINE })
+                    k.box(bx, ry + 2, cardW, CARD_H, if (hover) Theme.CARD_LINE else Theme.CARD, if (hover) Theme.HOVER_LINE else Theme.CARD_LINE)
+                    if (card.installed == ON) k.g.fill(bx, ry + 2, bx + 2, ry + 2 + CARD_H, Theme.SELECTED)
                     renderCard(k, card, bx, ry + 2, cardW, toggle(hover))
                     if (hover) dialog.deferredTooltip = catalogTooltip(node, addon)
                 }

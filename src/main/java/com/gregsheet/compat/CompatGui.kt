@@ -1,7 +1,9 @@
 package com.gregsheet.compat
 import com.gregsheet.GregsheetMod
 import com.gregsheet.client.ClientDialog.Kit
+import com.gregsheet.client.ClientDialogAddons
 import com.gregsheet.client.ClientDialogMachine
+import com.gregsheet.client.ClientDialogMachine.ChipRow.Chip
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.Box
 import com.gregsheet.client.font
@@ -38,51 +40,71 @@ object CompatGui {
     fun interface Handler {
         fun getModId(): String
         /**
-         * Draws the machine's own controls with their click actions, in a box 40 high. The dialog refreshes itself
+         * Draws the machine's own controls with their click actions, in one or two rows ([Header.rowY]) or none. The dialog refreshes itself
          * after every click; for the wheel and tooltips, set [ClientDialogMachine.wheel] and deferredTooltip.
          */
         fun Header.draw() {}
     }
 
-    /** The machine settings' header: the dialog, its kit, the machine, and the box (40 high) to draw in. */
+    /** The settings under the machine's name in its pop-up: the dialog, its kit, the machine, and where the first row starts and how wide it is. */
     class Header(val d: ClientDialogMachine, val k: Kit, val node: CoreModelNode, val x: Int, val y: Int, val w: Int) {
-        /** First line: what it is, and on the right how it stands. */
+        /** How many rows were used: the rest of the pop-up starts below them. */
+        var rows = 0
+        /** Where a row, the first being 0, starts. */
+        fun rowY(row: Int): Int {
+            rows = Math.max(rows, row + 1)
+            return y + row * ROW_H
+        }
+
+        /** First row: what it is, and on the right how it stands. */
         fun titleLine(title: String, value: String) {
-            k.text(title, x, y + 4, Theme.TEXT)
-            k.textRight(value, x + w, y + 4, Theme.MUTED)
+            k.text(title, x, rowY(0) + 5, Theme.TEXT)
+            k.textRight(value, x + w, rowY(0) + 5, Theme.MUTED)
         }
 
-        /** A button of the second line, as wide as its text needs. Returns where the next one starts. */
+        /** A choice in the second row, as wide as its text needs. Returns where the next one starts. */
         fun option(label: String, x: Int, minW: Int, selected: Toggle, action: Runnable): Int {
-            val w = Math.max(minW, font.width(label) + 10)
-            k.tab(label, x, y + 18, w, 16, selected, action)
-            return x + w + 4
+            val w = Math.max(minW, font.width(label) + 12)
+            k.choice(label, x, rowY(1) + 1, w, 16, selected, action)
+            return x + w + 2
         }
 
-        fun singleblockNote() {
-            k.text(tr("config.singleblock_parallel_fixed"), x, y + 6, Theme.TEXT)
-            k.text(tr("config.singleblock_parallel_desc"), x, y + 22, Theme.MUTED)
+        /** A row of choices: its name on the left, then its chips, then note on the right. */
+        fun labeledRow(row: Int, label: String, chips: List<Chip>, note: String = "", minW: Int = 34, w: Int = this.w) {
+            val y = rowY(row)
+            k.text(label, x, y + 5, Theme.MUTED)
+            val noteW = if (note.isEmpty()) 0 else k.textRight(note, x + w, y + 5, Theme.MUTED).let { x + w - it + 6 }
+            d.headerChips[row].draw(d, k, chips, x + ClientDialogAddons.LABEL_W, y + 1, w - ClientDialogAddons.LABEL_W - noteW, 16, minW)
         }
 
-        fun parallelRow() {
-            titleLine(tr("config.base_parallel", node.parallel), tr("config.total_effective", node.totalParallel))
-            var bx = x
-            for (p in intArrayOf(1, 4, 16, 64, 256)) bx = option("${p}x", bx, 34, toggle(node.parallel == p)) { node.parallel = p }
+        /** The tiers, and steam, that the single block in use comes in. */
+        fun tierRow() {
+            val choices = d.machinesView.current()?.choices.orEmpty()
+            if (choices.isNotEmpty()) labeledRow(0, tr("config.row.tier"), choices.map { c ->
+                Chip(ClientDialogMachine.Machines.steamLabel(c.id).orEmpty(), c.isCurrent, OFF, { d.machinesView.select(node, c) }) { c.tooltip }.apply { tier = c.tier }
+            }, "", 0)
         }
+
+        fun parallelRow(w: Int = this.w) {
+            labeledRow(0, tr("config.row.parallel"), listOf(1, 4, 16, 64, 256).map { p -> Chip("${p}x", toggle(node.parallel == p), OFF, { node.parallel = p }, null) },
+                "", 34, w)
+        }
+
+        companion object { const val ROW_H = 20 }
     }
 
-    /** Fallback: base parallel buttons, or a note that a single block can't run in parallel. */
+    /** Fallback: base parallel buttons, or the tiers of a single block, which can't run in parallel. */
     @OnlyIn(Dist.CLIENT)
     class Generic : Handler {
         override fun getModId() = "generic"
 
         override fun Header.draw() {
             if (!node.isMultiblock && !node.adapter.supportsAddons(node)) {
-                singleblockNote()
+                tierRow()
                 return
             }
-            parallelRow()
-            if (node.isGenerator) k.button(tr("config.auto_parallel"), x + w - 90, y + 18, 90, 16) { node.autoCalculateTurbineParallel() }
+            parallelRow(if (node.isGenerator) w - 96 else w)
+            if (node.isGenerator) k.button(tr("config.auto_parallel"), x + w - 90, y + 1, 90, 16) { node.autoCalculateTurbineParallel() }
         }
     }
 
@@ -90,7 +112,7 @@ object CompatGui {
     @OnlyIn(Dist.CLIENT)
     class Vanilla : Handler {
         override fun getModId() = "minecraft"
-        override fun Header.draw() { singleblockNote() }
+        override fun Header.draw() { tierRow() }
     }
 
     object InventoryProfiles {
@@ -110,7 +132,7 @@ object CompatGui {
         }
     }
 
-    /** Thermal and Systeams machines: a note for single blocks (with the augment scale), or base parallel buttons. */
+    /** Thermal and Systeams machines: base parallel buttons, or what the augments of a single block give. */
     @OnlyIn(Dist.CLIENT)
     class Thermal : Handler {
         override fun getModId() = "thermal"
@@ -120,9 +142,7 @@ object CompatGui {
                 parallelRow()
                 return
             }
-            singleblockNote()
-            val scale = node.combinedParallelMultiplier
-            if (scale > 1) k.textRight(tr("config.augment_scale", scale), x + w, y + 6, Theme.POWER)
+            if (node.combinedParallelMultiplier > 1) k.text(tr("config.augment_scale", node.combinedParallelMultiplier), x, rowY(0) + 5, Theme.MUTED)
         }
     }
 
@@ -135,7 +155,7 @@ object CompatGui {
             if (node.isGenerator) {
                 titleLine(tr("config.magnet_count", node.addons.count { CompatNewAge.isMagnet(it) }),
                     tr("config.magnet_force", CompatNewAge.calculateTotalMagnetStrength(node)))
-                k.button(tr("config.clear_magnets"), x + w - 100, y + 18, 100, 16, Kit.Style.DANGER) { node.addons.removeIf { CompatNewAge.isMagnet(it) } }
+                k.button(tr("config.clear_magnets"), x + w - 100, rowY(1) + 1, 100, 16, Kit.Style.DANGER) { node.addons.removeIf { CompatNewAge.isMagnet(it) } }
             }
             else { titleLine(tr("config.motor_speed"), "${node.rpm} RPM") }
             var bx = x
@@ -150,8 +170,8 @@ object CompatGui {
 
         override fun Header.draw() {
             if (Compat.KineticAdapter.isFanProcessingRecipe(node)) {
-                k.text(tr("encased_fan"), x, y + 6, Theme.TEXT)
-                k.text(tr("tooltip.fan_fixed_duration_hint"), x, y + 22, Theme.MUTED)
+                k.text(tr("encased_fan"), x, rowY(0) + 5, Theme.TEXT)
+                k.text(tr("tooltip.fan_fixed_duration_hint"), x, rowY(1) + 5, Theme.MUTED)
                 return
             }
             var bx = x
@@ -160,7 +180,7 @@ object CompatGui {
                 val title = tr("create.boiler_title") + ": " + boilerLevelName(cur)
                 titleLine(title, stress(node.baseEUt))
                 k.text(bottleneckText(node.properties.get(Properties.BOILER_SIZE_BLOCKS), node.properties.get(Properties.BOILER_HEAT_LEVEL), node.properties.get(Properties.BOILER_WATER_MB_TICK)),
-                    x + font.width(title) + 10, y + 4, Theme.PROBLEM)
+                    x + font.width(title) + 10, y + 5, Theme.PROBLEM)
                 for (lvl in BOILER_LEVEL_PRESETS) bx = option(boilerLevelName(lvl), bx, 32, toggle(cur == lvl)) { Properties.applyBoilerLevel(node, lvl) }
                 bx = option("-", bx, 20, OFF) { Properties.cycleBoilerLevel(node, -1) }
                 option("+", bx, 20, OFF) { Properties.cycleBoilerLevel(node, 1) }
@@ -246,15 +266,14 @@ object CompatGui {
 
             /** A settings row with its label. Returns where its buttons start. */
             fun row(k: Kit, label: String, x: Int, y: Int, w: Int): Int {
-                k.panel(x, y, w, 26)
-                k.text(label, x + 6, y + 9, Theme.TEXT)
+                k.text(label, x, y + 9, Theme.TEXT)
                 return x + w - BUTTONS_W
             }
 
             /** A button in a settings row; without an action it is switched off. Returns where the next one starts. */
             fun button(k: Kit, label: String, x: Int, y: Int, selected: Toggle, action: Runnable?): Int {
                 val w = Math.max(18, font.width(label) + 8)
-                if (selected == ON) k.tab(label, x, y + 5, w, 16, ON, action)
+                if (selected == ON) k.choice(label, x, y + 5, w, 16, ON, action)
                 else k.button(label, x, y + 5, w, 16, action)
                 return x + w + 4
             }

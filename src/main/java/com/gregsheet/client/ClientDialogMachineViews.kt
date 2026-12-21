@@ -18,27 +18,26 @@ object ClientDialogMachineViews {
 
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
             val (startX, startY, width, height) = b
-            k.panel(startX, startY, LEFT_W, height)
-            val x = startX + 6
+            val x = startX
             val prod = CompatStarTech.Bacteria.getProduction(node)
             val meta = CompatStarTech.Bacteria.getMetabolism(node)
-            k.text(tr("bacteria_stats.title"), x, startY + 6, Theme.TEXT)
+            k.heading(tr("bacteria_stats.title"), x, startY + 6)
             statControl(k, "gui.gregsheet.bacteria_stats.production", prod, ON, x, startY + 20) { setStats(node, it, meta) }
             k.text(tr("bacteria_stats.production_desc", fmt("%,dx", prod)), x, startY + 37, Theme.MUTED)
             statControl(k, "gui.gregsheet.bacteria_stats.metabolism", meta, OFF, x, startY + 50) { setStats(node, prod, it) }
             val saving = if (meta == 5) "" else fmt(" (-%.1f%%)", 100.0 - 100.0 / (1 shl (5 - meta)))
             k.text(fmt("%s: %d, %s: %,d mB%s", tr("bacteria_stats.sugar"), 1 shl meta, tr("bacteria_stats.biomass"), 100L shl meta, saving), x, startY + 67,
                 Theme.MUTED)
-            k.text(tr("bacteria_stats.presets"), x, startY + 82, Theme.TEXT)
+            k.heading(tr("bacteria_stats.presets"), x, startY + 82)
             for ((i, p) in PRESETS.withIndex()) k.button(text(p.key), x, startY + 93 + i * 12, LEFT_W - 12, 11, p.style) { setStats(node, p.prod, p.meta) }
             // The preview on the right: what the harvester takes and makes at these stats.
             val px = startX + LEFT_W + 4
             val pw = width - LEFT_W - 4
-            k.panel(px, startY, pw, height)
-            k.text(tr("bacteria_stats.preview_title"), px + 6, startY + 6, Theme.TEXT)
+            k.g.fill(px, startY, px + 1, startY + height, Theme.LINE)
+            k.heading(tr("bacteria_stats.preview_title"), px + 6, startY + 6)
             k.text("8.0s (160t) | ZPM 65.5k EU/t", px + 6, startY + 18, Theme.MUTED)
-            val cy = drawStacks(k, "gui.gregsheet.bacteria_stats.inputs_header", Theme.INPUT, node.projectedInputs, px + 6, startY + 34, pw - 12)
-            drawStacks(k, "gui.gregsheet.bacteria_stats.outputs_header", Theme.OUTPUT, node.projectedOutputs, px + 6, cy + 5, pw - 12)
+            val cy = drawStacks(k, "gui.gregsheet.bacteria_stats.inputs_header", node.projectedInputs, px + 6, startY + 34, pw - 12)
+            drawStacks(k, "gui.gregsheet.bacteria_stats.outputs_header", node.projectedOutputs, px + 6, cy + 5, pw - 12)
         }
 
         fun statControl(k: Kit, titleKey: String, stat: Int, highIsGood: Toggle, x: Int, y: Int, set: (Int) -> Unit) {
@@ -50,8 +49,8 @@ object ClientDialogMachineViews {
         }
 
         /** A header and one line per stack; returns the y below the list. */
-        fun drawStacks(k: Kit, headerKey: String, headerColor: Int, list: List<Ports.Projected>, x: Int, y: Int, w: Int): Int {
-            k.text(text(headerKey), x, y, headerColor)
+        fun drawStacks(k: Kit, headerKey: String, list: List<Ports.Projected>, x: Int, y: Int, w: Int): Int {
+            k.heading(text(headerKey), x, y)
             var rowY = y
             for (p in list) {
                 val stack = p.stack
@@ -69,7 +68,7 @@ object ClientDialogMachineViews {
             node.syncProjectedPorts()
         }
 
-        /** A stat of 1 to 5 as five small squares, green when it is good and red when it is bad. Also used by Details. */
+        /** A stat of 1 to 5 as five small squares, green when it is good and red when it is bad. */
         fun drawStat(k: Kit, stat: Int, highIsGood: Toggle, x: Int, y: Int) {
             val good = if (highIsGood == ON) stat else 6 - stat
             val color = when {
@@ -91,7 +90,6 @@ object ClientDialogMachineViews {
             renderLeftPanel(k, node, cfg.activeSlotCount, startX, startY, height)
             val rightX = startX + LEFT_W + 4
             val rightW = width - LEFT_W - 4
-            k.panel(rightX, startY, rightW, height)
             renderSlotRows(k, node, cfg, rightX, startY, rightW, height)
             k.button(tr("mcf.preset_8x_ucm"), rightX + 4, startY + 3, 86, 13) { edit(node) { it.fillAll(CompatGregtechMultiblocks.Mcf.ModuleType.UCM) } }
             k.button(tr("mcf.preset_8x_scm"), rightX + 94, startY + 3, 86, 13) { edit(node) { it.fillAll(CompatGregtechMultiblocks.Mcf.ModuleType.SCM) } }
@@ -111,7 +109,7 @@ object ClientDialogMachineViews {
                 val fuelHover = k.button(font.plainSubstrByWidth(slot.fuel.displayName, 92), fuelX, rowY + 1, 94, 11) {
                     editSlot(node, idx) { it.fuel = it.moduleType.stepFuel(it.fuel, if (dialog.button == 1) -1 else 1) }
                 }
-                k.tab(tr("mcf.oxidizer_amps", if (slot.oxidizerBoosted == ON) slot.moduleType.boostAmps else slot.moduleType.baseAmps), oxX, rowY + 1,
+                k.choice(tr("mcf.oxidizer_amps", if (slot.oxidizerBoosted == ON) slot.moduleType.boostAmps else slot.moduleType.baseAmps), oxX, rowY + 1,
                     rx + rw - 4 - oxX, 11, slot.oxidizerBoosted) {
                     editSlot(node, idx) { it.oxidizerBoosted = it.oxidizerBoosted.other() }
                 }
@@ -127,13 +125,12 @@ object ClientDialogMachineViews {
             const val LEFT_W = 168
 
             fun renderLeftPanel(k: Kit, node: CoreModelNode, activeModules: Int, startX: Int, startY: Int, height: Int) {
-                k.panel(startX, startY, LEFT_W, height)
-                val x = startX + 4
+                val x = startX
                 val w = LEFT_W - 8
-                k.text(tr("mcf.cooling_boost"), x, startY + 4, Theme.TEXT)
+                k.heading(tr("mcf.cooling_boost"), x, startY + 4)
                 val currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node)
                 for (coolant in CompatGregtechCombustion.Coolant.entries) {
-                    k.tab(text(coolant.key), x, startY + 16 + coolant.ordinal * 15, w, 13, toggle(coolant == currentCoolant)) {
+                    k.choice(text(coolant.key), x, startY + 16 + coolant.ordinal * 15, w, 13, toggle(coolant == currentCoolant)) {
                         CompatGregtechCombustion.setMCFCoolantType(node, coolant)
                     }
                 }
@@ -394,14 +391,14 @@ object ClientDialogMachineViews {
             dialog.place(powerBox, pwrBoxX, by, PWR_BOX_W)
             val genX = pwrBoxX + PWR_BOX_W + 4
             val gen = toggle(node.isGenerator)
-            k.tab(tr(if (gen == ON) "config.override.generator" else "config.override.consumer"), genX, by, GEN_W, 14, gen) {
+            k.choice(tr(if (gen == ON) "config.override.generator" else "config.override.consumer"), genX, by, GEN_W, 14, gen) {
                 node.overrideBaseEUt(node.baseEUt, toggle(!node.isGenerator))
             }
             buttons(k, powerButtons, genX + GEN_W + 4, by)
         }
 
         fun renderIngredientList(k: Kit, x: Int, y: Int, width: Int, height: Int, side: Side) {
-            k.text(tr(if (side == Side.INPUT) "config.override.inputs" else "config.override.outputs"), x + 2, y + 2, Theme.of(side))
+            k.heading(tr(if (side == Side.INPUT) "config.override.inputs" else "config.override.outputs"), x + 2, y + 2)
             val list = node.slots(side)
             if (list.isEmpty()) {
                 k.text(tr(if (side == Side.INPUT) "config.override.no_inputs" else "config.override.no_outputs"), x + 4, y + 18, Theme.FAINT)
@@ -516,11 +513,10 @@ object ClientDialogMachineViews {
             val cfg = CompatStarTech.Threading.getThreadingConfig(node)
             val maxHelix = CoreCatalogMultiblocks.getMaxHelixCount(node)
             if (maxHelix > 0) cfg.maxHelixCapacity = maxHelix
-            k.panel(startX, startY, LEFT_W, height)
             val tabW = LEFT_W / 4
             for ((i, tab) in TABS.withIndex()) {
                 val name = lower(tab.name)
-                if (k.tab(tr("threading.tab.$name"), startX + i * tabW, startY, if (i == 3) LEFT_W - 3 * tabW else tabW, 14,
+                if (k.choice(tr("threading.tab.$name"), startX + i * tabW, startY, if (i == 3) LEFT_W - 3 * tabW else tabW, 14,
                     toggle(selectedTab == tab)) { selectedTab = tab }) {
                     dialog.deferredTooltip = listOf(line(Theme.TEXT, tr("threading.cat.$name")))
                 }
@@ -552,7 +548,7 @@ object ClientDialogMachineViews {
                 startX + 4, startY + height - 11, Theme.MUTED)
             val rightX = startX + LEFT_W + PANEL_GAP
             val rightW = width - LEFT_W - PANEL_GAP
-            k.panel(rightX, startY, rightW, height)
+            k.g.fill(rightX, startY, rightX + 1, startY + height, Theme.LINE)
             k.text(font.plainSubstrByWidth(tr("threading.stat.generalis", cfg.remainingGeneral, cfg.baseGeneral), rightW - 8), rightX + 4, startY + 4,
                 Theme.TEXT)
             for ((r, a) in ALLOCATIONS.withIndex()) {
