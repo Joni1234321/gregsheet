@@ -52,10 +52,9 @@ object ClientGuiPages {
     class Browser(val screen: ClientGuiScreen) {
         data class TreeItemRef(val isFolder: Toggle, val idOrPath: String)
 
-        /** A row: a folder (page == null) or a page; a module page sits [sub] levels under its page. */
-        class Row(val node: FolderTreeNode, val page: Page?, val sub: Int) {
-            fun depth() = if (page == null) node.depth - 1 else node.depth + sub
-            val isModule get() = page != null && page.isModuleSubPage
+        /** A row: a folder (page == null) or a page. */
+        class Row(val node: FolderTreeNode, val page: Page?) {
+            fun depth() = if (page == null) node.depth - 1 else node.depth
             fun ref() = if (page == null) TreeItemRef(Toggle.ON, node.folderPath) else TreeItemRef(Toggle.OFF, page.id)
         }
 
@@ -94,9 +93,8 @@ object ClientGuiPages {
         var isDragging = Toggle.OFF
         var hoveredBadgePage: Page? = null
         var tip: Component? = null
-        /** The tree's rows and the module pages by parent, as last worked out, and what they were worked out for. */
+        /** The tree's rows as last worked out, and what they were worked out for. */
         var treeRows: List<Row>? = null
-        var treeModules: Map<String, List<Page>> = mapOf()
         var treeKey = 0
 
         /** The dock switched to another tab or folded. */
@@ -126,40 +124,28 @@ object ClientGuiPages {
         fun badgeX(page: Page) = x + w - 8 - ClientGui.TierLabel.WIDTH
 
         // ---------------------------------------------------------------- tree
-        fun addRows(node: FolderTreeNode, searching: Toggle, modules: Map<String, List<Page>>, rows: MutableList<Row>) {
+        fun addRows(node: FolderTreeNode, searching: Toggle, rows: MutableList<Row>) {
             if (node.depth > 0) {
-                rows.add(Row(node, null, 0))
+                rows.add(Row(node, null))
                 if (collapsedFolders.contains(node.folderPath) && searching == Toggle.OFF) return
             }
-            for (sub in node.subFolders.values) addRows(sub, searching, modules, rows)
-            for (page in node.pages) addPageRows(node, page, 0, searching, modules, rows)
+            for (sub in node.subFolders.values) addRows(sub, searching, rows)
+            for (page in node.pages) rows.add(Row(node, page))
         }
 
-        /** A page, then the modules inside it unless it is folded. Folding is kept by page id with the folders. */
-        fun addPageRows(node: FolderTreeNode, page: Page, sub: Int, searching: Toggle, modules: Map<String, List<Page>>, rows: MutableList<Row>) {
-            rows.add(Row(node, page, sub))
-            if (collapsedFolders.contains(page.id) && searching == Toggle.OFF) return
-            for (m in modules[page.id].orEmpty()) addPageRows(node, m, sub + 1, searching, modules, rows)
-        }
-
-        /** The tree's rows, worked out again only when a page's name, folder or parent, the search or a fold changed. */
+        /** The tree's rows, worked out again only when a page's name or folder, the search or a fold changed. */
         fun visibleRows(): List<Row> {
             val query = searchQuery()
             var key = query.hashCode() * 31 + collapsedFolders.hashCode()
-            for (p in pages().pages) key = key * 31 + Objects.hash(p, p.name, p.folderPath, p.isModuleSubPage, p.graph.nodes.count { it.isModule })
+            for (p in pages().pages) key = key * 31 + Objects.hash(p, p.name, p.folderPath, p.isModuleSubPage)
             val cached = treeRows
             if (cached != null && key == treeKey) return cached
-            treeModules = modulesByParent()
             val rows = ArrayList<Row>()
-            addRows(buildFolderTree(query, treeModules), toggle(!query.isEmpty()), treeModules, rows)
+            addRows(buildFolderTree(query), toggle(!query.isEmpty()), rows)
             treeKey = key
             treeRows = rows
             return rows
         }
-
-        fun hasModules(page: Page) = treeModules.containsKey(page.id)
-        /** Where a page row's fold arrow is drawn. */
-        fun chevronX(row: Row) = x + 5 + row.depth() * INDENT
 
         /** The pages on top, and the Archive pinned to the bottom edge when there is one. */
         fun sections(): List<Section> {
@@ -284,7 +270,7 @@ object ClientGuiPages {
             var nameX = ix + 14
             var right = x + w - 6
             val chevronColor = if (hover == Toggle.ON) Theme.TEXT else Theme.MUTED
-            if (page == null || hasModules(page)) {
+            if (page == null) {
                 drawChevron(graphics, cx, y + 4, toggle(collapsedFolders.contains(ref.idOrPath) && searchQuery().isEmpty()), chevronColor)
             }
             if (page == null) {
@@ -292,7 +278,6 @@ object ClientGuiPages {
                 if (ref.idOrPath == CoreStoragePages.ARCHIVE) { drawArchiveIcon(graphics, ix, y + 3, iconColor) }
                 else { drawFolderIcon(graphics, ix, y + 3, iconColor) }
             }
-            else if (row.isModule) { drawModuleIcon(graphics, ix + 1, y + 3, if (active == Toggle.ON || hover == Toggle.ON) Theme.POWER else Theme.FAINT) }
             else {
                 val icon = page.effectiveRepresentativeIcon
                 if (icon.isEmpty) { drawPageIcon(graphics, ix + 2, y + 2, Theme.FAINT) }
@@ -301,7 +286,7 @@ object ClientGuiPages {
             val box = renameBox
             if (ref == renaming && box != null) return ClientGuiDock.field(graphics, box, nameX - 3, y, right - nameX + 3, ROW_H, mouseX, mouseY, partialTicks)
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
-            if (page != null && !row.isModule && (page.defaultVoltageTier != null || hover == Toggle.ON)) {
+            if (page != null && (page.defaultVoltageTier != null || hover == Toggle.ON)) {
                 val badgeX = badgeX(page)
                 val badgeW = ClientGui.TierLabel.WIDTH
                 val badgeHover = hover == Toggle.ON && hit(mouseX.toDouble(), mouseY.toDouble(), badgeX, y, badgeW, ROW_H)
@@ -338,7 +323,6 @@ object ClientGuiPages {
             val folder = row.node.folderPath
             val page = row.page
             if (selectedCount() > 1) { menu.addDanger(label("browser.delete_multiple_pages", selectedCount()).string) { deleteSelected() } }
-            else if (row.isModule) { menu.add(tr("subpage.open_canvas")) { screen.openPage(page!!.id) }.add(tr("menu.rename")) { startRename(ref) } }
             else if (page != null) {
                 menu.add(tr("browser.rename_page")) { startRename(ref) }
                     .add(tr("browser.clone_recipe")) { screen.dialogManager.openTemplateCloneDialog(page) }
@@ -434,10 +418,7 @@ object ClientGuiPages {
             if (keep == Toggle.OFF || name.isEmpty()) return
             val id = ref.idOrPath
             if (ref.isFolder == Toggle.OFF) {
-                val page = CoreStorage.PageRegistry.resolvePage(id)!!
-                if (page.isModuleSubPage) { CoreSolverModules.rename(page, name) }
-                else { page.name = name }
-                screen.markSummaryDirty()
+                CoreStorage.PageRegistry.resolvePage(id)!!.name = name
                 return
             }
             val path = id.substring(0, id.lastIndexOf('/') + 1) + name
@@ -482,11 +463,7 @@ object ClientGuiPages {
         fun clickRow(row: Row, mouseX: Double, mouseY: Double, button: Int) {
             val ref = row.ref()
             val page = row.page
-            if (page != null && button == 0 && mouseX >= chevronX(row) - 1 && mouseX < chevronX(row) + 7 && hasModules(page)) {
-                flip(collapsedFolders, page.id)
-                clickSound()
-            }
-            else if (page != null && !row.isModule && button <= 1 && mouseX >= badgeX(page) && mouseX <= x + w - 8) {
+            if (page != null && button <= 1 && mouseX >= badgeX(page) && mouseX <= x + w - 8) {
                 if (button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(mouseX, mouseY, page) }
                 else { screen.dialogManager.openPageSettingsDialog(page) }
                 clickSound()
@@ -505,7 +482,7 @@ object ClientGuiPages {
                     if (!isSelected(ref)) selectOnly(ref)
                     cursor = ref
                     if (page != null) screen.openPage(page.id)
-                    if (!row.isModule) dragging = ref
+                    dragging = ref
                     dragStartX = mouseX
                     dragStartY = mouseY
                 }
@@ -633,18 +610,11 @@ object ClientGuiPages {
                 return list.sortedBy { keys[it] }
             }
 
-            /** The modules used on each page, by that page's id. A module used on several pages is listed under each. */
-            fun modulesByParent() = pages().pages.associate { p -> p.id to byName(p.graph.nodes.filter { it.isModule }.mapNotNull { it.dedicatedSubPage }.distinct()) }
-
-            /** A page matches a search by its name, its folder, or the name of a module inside it. */
-            fun matches(p: Page, query: String, modules: Map<String, List<Page>>): Boolean =
-                lower(p.name).contains(query) || lower(p.folderPath).contains(query) || modules[p.id].orEmpty().any { matches(it, query, modules) }
-
-            /** Folders and normal pages; module pages are listed under their page by [addRows]. */
-            fun buildFolderTree(query: String, modules: Map<String, List<Page>>): FolderTreeNode {
+            /** Folders and pages. Modules belong to no page: they have their own tab. */
+            fun buildFolderTree(query: String): FolderTreeNode {
                 val root = FolderTreeNode("", "", 0)
                 for (p in byName(pages().pages)) {
-                    if (p.isModuleSubPage || (query.isNotEmpty() && !matches(p, query, modules))) continue
+                    if (p.isModuleSubPage || !lower(p.name).contains(query) && !lower(p.folderPath).contains(query)) continue
                     var node = root
                     if (p.folderPath.isNotEmpty()) {
                         var path = ""
@@ -762,7 +732,7 @@ object ClientGuiPages {
             tip = null
             val activePage = CoreStorage.pageManager.activePage
             if (activePage.isModuleSubPage) {
-                renderBreadcrumbBar(graphics, activePage, mouseX, mouseY, tabY)
+                renderModuleBar(graphics, activePage, mouseX, mouseY, tabY)
                 return
             }
             val tabs = layoutTabs()
@@ -833,7 +803,7 @@ object ClientGuiPages {
                 return false
             }
             val activePage = CoreStorage.pageManager.activePage
-            if (activePage.isModuleSubPage) return handleBreadcrumbClick(activePage, mouseX, button)
+            if (activePage.isModuleSubPage) return handleModuleBarClick(mouseX, button)
             val tabs = layoutTabs()
             updateScroll(tabs)
             val leftMargin = screen.dynamicLeftMargin
@@ -1043,7 +1013,7 @@ object ClientGuiPages {
         }
 
         // ---------------------------------------------------------------- module page bar
-        fun renderBreadcrumbBar(graphics: GuiGraphics, activePage: Page, mouseX: Int, mouseY: Int, tabY: Int) {
+        fun renderModuleBar(graphics: GuiGraphics, activePage: Page, mouseX: Int, mouseY: Int, tabY: Int) {
             graphics.layer(300.0f) {
                 RenderSystem.disableDepthTest()
                 var curX = screen.dynamicLeftMargin
@@ -1058,12 +1028,6 @@ object ClientGuiPages {
                 graphics.renderOutline(curX, tabY, backW, TAB_HEIGHT, if (backHover) Theme.HOVER_LINE else Theme.CARD_LINE)
                 graphics.drawString(font, backLabel, curX + 5, tabY + 5, Theme.TEXT, false)
                 curX += backW + 8
-                val parentText = parentText(activePage)
-                val parentW = font.width(parentText)
-                val parentHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, parentW, TAB_HEIGHT)
-                if (parentHover) graphics.fill(curX, tabY + 14, curX + parentW, tabY + 15, Theme.TEXT)
-                graphics.drawString(font, parentText, curX, tabY + 5, if (parentHover) Theme.TEXT else Theme.MUTED, false)
-                curX += parentW
                 val tag = tr("subpage.inside")
                 val tagW = font.width(tag) + 22
                 graphics.fill(curX, tabY + 3, curX + tagW, tabY + TAB_HEIGHT - 2, Theme.MODULE)
@@ -1079,13 +1043,8 @@ object ClientGuiPages {
             }
         }
 
-        fun handleBreadcrumbClick(activePage: Page, mouseX: Double, button: Int): Boolean {
-            // The back link and the parent's name both go back to the parent page.
-            val backX = screen.dynamicLeftMargin
-            val backW = font.width(tr("subpage.back")) + 10
-            val parentX = backX + backW + 8
-            val overLink = mouseX >= backX && mouseX <= backX + backW || mouseX >= parentX && mouseX <= parentX + font.width(parentText(activePage))
-            if (button == 0 && overLink) { screen.returnToParentPage() }
+        fun handleModuleBarClick(mouseX: Double, button: Int): Boolean {
+            if (button == 0 && mouseX <= screen.dynamicLeftMargin + font.width(tr("subpage.back")) + 10) { screen.returnToParentPage() }
             return true
         }
 
@@ -1119,8 +1078,6 @@ object ClientGuiPages {
                 graphics.drawString(font, if (cut) font.plainSubstrByWidth(tab.name, maxX - x - font.width("..")) + ".." else tab.name, x, y, color, false)
                 return cut
             }
-
-            fun parentText(activePage: Page) = (CoreStorage.PageRegistry.resolvePage(activePage.parentPageId) ?: CoreStorage.pageManager.rootOf(activePage)).name + "  >  "
         }
     }
 }
