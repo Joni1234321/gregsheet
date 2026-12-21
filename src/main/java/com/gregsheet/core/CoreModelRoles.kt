@@ -5,59 +5,74 @@ import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 object CoreModelRoles {
-    /** The behaviour a [CoreModelNode] takes on: machine, module or junction. */
-    interface Role {
-        val roleType: Type
-        fun attach(owner: CoreModelNode)
-        fun detach()
-        fun markDirty()
-        fun isOperational(graph: CoreModelGraph?): Boolean
-        val singleMachinePower: Double
-        val totalPower: Double
-        val effectiveDurationSeconds: Double
-        val cyclesPerSecond: Double
-        val defaultCardWidth: Int
-        val defaultCardHeight: Int
-        val isFixedSize: Boolean
-        fun serializeRoleNBT(tag: CompoundTag, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int)
-        fun deserializeRoleNBT(tag: CompoundTag)
-        fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot
-        fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Role
-    }
-
-    /** Owner handling plus the defaults of a small fixed-size card that does no work (junctions). */
-    abstract class Base : Role {
+    /** The behaviour a [CoreModelNode] takes on: machine, module or junction. The defaults are those of a small fixed-size card that does no work. */
+    abstract class Role {
         var owner: CoreModelNode? = null
-        override fun attach(owner: CoreModelNode) { this.owner = owner }
-        override fun detach() { owner = null }
-        override fun markDirty() {}
-        override fun isOperational(graph: CoreModelGraph?) = true
-        override val singleMachinePower get() = 0.0
-        override val totalPower get() = 0.0
-        override val effectiveDurationSeconds get() = 1.0
-        override val cyclesPerSecond get() = 1.0
-        override val defaultCardWidth get() = 32
-        override val defaultCardHeight get() = 32
-        override val isFixedSize get() = true
+        abstract val roleType: Type
+        open fun attach(owner: CoreModelNode) { this.owner = owner }
+        open fun detach() { owner = null }
+        open fun markDirty() {}
+        open fun isOperational(graph: CoreModelGraph?) = true
+        open val singleMachinePower get() = 0.0
+        open val totalPower get() = 0.0
+        open val effectiveDurationSeconds get() = 1.0
+        open val cyclesPerSecond get() = 1.0
+        open val nominalCyclesPerSecond get() = cyclesPerSecond
+        open val totalParallel get() = 1
+        open val defaultCardWidth get() = 32
+        open val defaultCardHeight get() = 32
+        open val isFixedSize get() = true
+        abstract fun serializeRoleNBT(tag: CompoundTag, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int)
+        abstract fun deserializeRoleNBT(tag: CompoundTag)
+        abstract fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot
+        abstract fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Role
         fun inRates(owner: CoreModelNode): Map<Int, Double> =
             java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getInputSlotRate(it, RateBasis.EFFECTIVE) })
         fun outRates(owner: CoreModelNode): Map<Int, Double> =
             java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getOutputSlotRate(it, RateBasis.EFFECTIVE) })
+    }
 
-        /** Snapshot of a working card (machine or module); the caller computes the numbers in its own order. */
-        fun workingSnapshot(graph: CoreModelGraph, op: Toggle, nomCps: Double, efficiency: Double, singlePower: Double, totPower: Double, durSec: Double,
-            totPar: Int, et: Energy?): CalcSnapshot {
-            val owner = owner!!
-            val effCps = if (op == Toggle.ON) nomCps * efficiency else 0.0
-            return CalcSnapshot(owner.id, roleType, nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op,
-                toggle(effCps < nomCps * 0.999 && op == Toggle.ON), java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner),
+    /** A card that does work, a machine or a module: its time, power, tier and count. */
+    abstract class Working(baseDurationTicks: Double, baseEUt: Double) : Role() {
+        /** A module takes a tick at least. */
+        var baseDurationTicks = Math.max(0.0, baseDurationTicks)
+            set(value) { field = Math.max(if (roleType == Type.MODULE) 1.0 else 0.0, value); markDirty() }
+
+        var baseEUt = Math.abs(baseEUt)
+            set(value) { field = Math.abs(value); markDirty() }
+
+        /** How many machines there are; for a module, how many times over its page is built. */
+        var machineCount = 1.0
+            set(value) { field = Math.max(EPS, value); markDirty() }
+
+        var efficiency = 1.0
+            set(value) { field = value.coerceIn(0.0, 1.0) }
+
+        var powerFlow = PowerFlow.CONSUMER
+            set(value) { field = value; markDirty() }
+
+        abstract var targetTier: Voltage?
+        abstract var energyType: Energy
+        open val isGenerator get() = powerFlow == PowerFlow.GENERATOR
+        override val defaultCardWidth get() = CoreModelNode.DEFAULT_CARD_WIDTH
+        override val defaultCardHeight get() = 0
+        override val isFixedSize get() = false
+
+        override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
+            val owner = owner ?: return CalcSnapshot.EMPTY
+            val op = isOperational(graph)
+            val nominal = nominalCyclesPerSecond
+            val effective = if (op) nominal * efficiency else 0.0
+            val power = if (op) totalPower else 0.0
+            return CalcSnapshot(owner.id, roleType, nominal, effective, singleMachinePower, power, power * efficiency, effectiveDurationSeconds, totalParallel,
+                energyType, toggle(op), toggle(op && effective < nominal * 0.999), java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner),
                 outRates(owner), java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getEffectiveInputChance(it) }),
                 java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getEffectiveOutputChance(it) }))
         }
     }
 
     /** A junction: splits, buffers or voids flow, and can take or give fixed external rates. */
-    class Junction : Base() {
+    class Junction : Role() {
         var supplyMode = Supply.NONE
             set(value) {
                 field = value
@@ -226,14 +241,14 @@ object CoreModelRoles {
     }
 
     /** A singleblock or multiblock machine: tier, overclock, parallels, addons and machine count. */
-    class Machine(baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) : Base() {
+    class Machine(baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) : Working(baseDurationTicks, baseEUt) {
         var machineIcon: ResourceLocation? = null
             set(value) {
                 if (field == value) return
                 cachedModAdapter = null
                 val oldIcon = field
                 field = value
-                owner?.let { CoreMods.getAdapterForNode(it).onMachineIconChanged(it, oldIcon, value) }
+                owner?.let { it.adapter.onMachineIconChanged(it, oldIcon, value) }
                 markDirty()
             }
 
@@ -248,20 +263,14 @@ object CoreModelRoles {
         /** Filled from the recipe category the first time [availableWorkstations] is asked. */
         val storedWorkstations = ArrayList<ResourceLocation>()
 
-        var baseDurationTicks = Math.max(0.0, baseDurationTicks)
-            set(value) { field = Math.max(0.0, value); markDirty() }
-
-        var baseEUt = Math.abs(baseEUt)
-            set(value) { field = Math.abs(value); markDirty() }
-
         var recipeTier: Voltage = recipeTier ?: Voltage.getTierForVoltage(baseEUt.toLong())
             set(value) { field = value; markDirty() }
 
-        var targetTier: Voltage? = this.recipeTier
+        override var targetTier: Voltage? = this.recipeTier
             set(value) {
                 val owner = owner
                 if (owner != null) {
-                    field = CoreMods.getAdapterForNode(owner).sanitizeTargetTier(owner, value)
+                    field = owner.adapter.sanitizeTargetTier(owner, value)
                     if (build != Build.MULTIBLOCK && !owner.isLargeTurbine && !owner.steamMode.isSteam && !CoreCatalogMultiblocks.isMultiblock(machineIcon)) {
                         owner.getWorkstationForTier(field)?.let { machineIcon = it }
                     }
@@ -270,9 +279,6 @@ object CoreModelRoles {
                 else { field = value }
                 markDirty()
             }
-
-        var machineCount = 1.0
-            set(value) { field = Math.max(EPS, value); markDirty() }
 
         var parallel = 1
             set(value) { field = Math.max(1, value); markDirty() }
@@ -285,10 +291,6 @@ object CoreModelRoles {
 
         /** The tier picked for its power when that is below its own ([CoreModelNode.powerTier]). */
         var powerLimit: Voltage? = null
-        var powerFlow = PowerFlow.CONSUMER
-
-        var efficiency = 1.0
-            set(value) { field = value.coerceIn(0.0, 1.0) }
 
         /** Set by a recipe or a mod; null goes by the mod adapter ([energyType]). */
         var energyTypeOverride: Energy? = null
@@ -324,10 +326,6 @@ object CoreModelRoles {
             cachedOperational = null
         }
 
-        override val defaultCardWidth get() = CoreModelNode.DEFAULT_CARD_WIDTH
-        override val defaultCardHeight get() = 0
-        override val isFixedSize get() = false
-
         /** The machines the recipe category's capability lists, or none without a category. */
         fun capabilityWorkstations(): List<ResourceLocation> = CoreCatalogCapabilities.getCapability(recipeCategoryId).availableWorkstations
 
@@ -341,12 +339,12 @@ object CoreModelRoles {
             storedWorkstations.addAll(workstations)
         }
 
-        val isGenerator get() = powerFlow == PowerFlow.GENERATOR && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon)
+        override val isGenerator get() = super.isGenerator && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon)
             && !CoreCatalogMultiblocks.isCoilRecipeCategory(recipeCategoryId)
-        fun setGenerator(powerFlow: PowerFlow) { this.powerFlow = powerFlow; markDirty() }
-        val energyType: Energy get() = energyTypeOverride ?: owner.let {
-            if (it != null) CoreMods.getAdapterForNode(it).getEnergyType(it) else Energy.ELECTRIC_EU
-        }
+
+        override var energyType: Energy
+            get() = energyTypeOverride ?: owner?.let { it.adapter.getEnergyType(it) } ?: Energy.ELECTRIC_EU
+            set(value) { energyTypeOverride = value }
 
         fun setMultiblock(build: Build) {
             if (this.build == build) return
@@ -355,40 +353,9 @@ object CoreModelRoles {
             markDirty()
         }
 
-        fun addAddon(addon: CoreCatalogAddon) {
-            val owner = owner
-            if (owner != null) { CoreModelNodeLogic.Addons.addAddon(owner, addon) }
-            else { addons.add(addon) }
-            markDirty()
-        }
-
-        fun removeSingleAddon(addonId: String) {
-            val owner = owner
-            if (owner != null) { CoreModelNodeLogic.Addons.removeSingleAddon(owner, addons, addonId) }
-            else { removeOneAddon(addonId) }
-            markDirty()
-        }
-
-        fun removeAddon(addonId: String) {
-            addons.removeIf { it.id == addonId }
-            markDirty()
-        }
-
-        fun removeOneAddon(addonId: String): Boolean {
-            val removed = CoreModelNodeLogic.Addons.removeOneAddon(addons, addonId)
-            if (removed) markDirty()
-            return removed
-        }
-
-        fun clearAddons() { addons.clear(); markDirty() }
-        val combinedDurationMultiplier get() = CoreModelNodeLogic.Addons.getCombinedDurationMultiplier(addons)
-        val combinedEutMultiplier get() = CoreModelNodeLogic.Addons.getCombinedEutMultiplier(addons)
-        val combinedParallelMultiplier get() = CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(addons)
-        fun hasPowerConstantAddon() = CoreModelNodeLogic.Addons.hasPowerConstantAddon(addons)
-
         override fun isOperational(graph: CoreModelGraph?): Boolean {
             val owner = owner ?: return true
-            return cachedOperational ?: (owner.hasValidReflector() && CoreMods.getAdapterForNode(owner).validateNode(owner, ArrayList())).also { cachedOperational = it }
+            return cachedOperational ?: (owner.hasValidReflector() && owner.adapter.validateNode(owner, ArrayList())).also { cachedOperational = it }
         }
 
         override val singleMachinePower: Double get() {
@@ -404,7 +371,7 @@ object CoreModelRoles {
         }
         override val effectiveDurationSeconds get() = overclockResult.durationTicks / TICKS_PER_SECOND
 
-        val totalParallel: Int get() {
+        override val totalParallel: Int get() {
             val owner = owner
             if (customParallel > 0 && owner != null && owner.isMultiblock
                 && (customParallel <= 1 || CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(owner.addons) > 1)) { customParallel = 0 }
@@ -413,7 +380,7 @@ object CoreModelRoles {
             return if (cachedTotalParallel > 0) cachedTotalParallel else 1
         }
 
-        val nominalCyclesPerSecond: Double get() {
+        override val nominalCyclesPerSecond: Double get() {
             val owner = owner ?: return 0.0
             if (cachedNominalCps < 0.0) cachedNominalCps = CoreModelNodeLogic.Performance.computeNominalCps(owner)
             return cachedNominalCps
@@ -477,13 +444,6 @@ object CoreModelRoles {
             markDirty()
         }
 
-        override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
-            if (owner == null) return CalcSnapshot.EMPTY
-            val op = isOperational(graph)
-            return workingSnapshot(graph, toggle(op), nominalCyclesPerSecond, efficiency, singleMachinePower, if (op) totalPower else 0.0,
-                effectiveDurationSeconds, totalParallel, energyType)
-        }
-
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Machine {
             val cp = Machine(baseDurationTicks, baseEUt, recipeTier)
             cp.machineIcon = machineIcon
@@ -506,8 +466,7 @@ object CoreModelRoles {
     }
 
     /** A module: a card that stands for a whole sub-page, with summed power and slots worked out from its page. */
-    class SubPage() : Base() {
-        var subPageId = ""
+    class SubPage(var subPageId: String = "") : Working(20.0, 0.0) {
         /** The card's own copy of its machines, used only while its page is missing (a pasted card whose module was deleted). */
         var subGraph: CoreModelGraph? = null
         /** The module's machines: its page's, which every card of the module shares, else the card's own copy. */
@@ -516,44 +475,29 @@ object CoreModelRoles {
         var containedMachineCount = 0
             set(value) { field = Math.max(0, value) }
 
-        var scaleMultiplier = 1.0
-            set(value) { field = Math.max(EPS, value) }
+        override var targetTier: Voltage? = Voltage.LV
+            set(value) { field = value ?: Voltage.LV }
 
-        var efficiency = 1.0
-            set(value) { field = value.coerceIn(0.0, 1.0) }
-
-        var baseEUt = 0.0
-            set(value) { field = Math.max(0.0, value) }
-
-        var baseDurationTicks = 20.0
-            set(value) { field = Math.max(1.0, value) }
-
-        var targetTier = Voltage.LV
-        var powerFlow = PowerFlow.CONSUMER
-        var energyType = Energy.ELECTRIC_EU
+        override var energyType = Energy.ELECTRIC_EU
         val portOriginManager = CoreModelNodeLogic.PortOrigins()
-        constructor(subPageId: String) : this() { this.subPageId = subPageId }
         override val roleType get() = Type.MODULE
         override val singleMachinePower get() = baseEUt
-        override val totalPower get() = baseEUt * scaleMultiplier
+        override val totalPower get() = baseEUt * machineCount
         override val effectiveDurationSeconds get() = baseDurationTicks / TICKS_PER_SECOND
-        override val cyclesPerSecond get() = if (baseDurationTicks > 0.0) (20.0 / baseDurationTicks) * scaleMultiplier else 1.0
-        override val defaultCardWidth get() = CoreModelNode.DEFAULT_CARD_WIDTH
-        override val defaultCardHeight get() = 0
-        override val isFixedSize get() = false
+        override val cyclesPerSecond get() = if (baseDurationTicks > 0.0) (20.0 / baseDurationTicks) * machineCount else 1.0
 
         override fun serializeRoleNBT(tag: CompoundTag, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int) {
             tag.putBoolean("isModule", true)
             if (!subPageId.isEmpty()) tag.putString("subPageId", subPageId)
             if (containedMachineCount > 0) tag.putInt("containedMachineCount", containedMachineCount)
-            if (Math.abs(scaleMultiplier - 1.0) > 0.001) {
-                tag.putDouble("scaleMultiplier", scaleMultiplier)
-                tag.putDouble("machineCount", scaleMultiplier)
+            if (Math.abs(machineCount - 1.0) > 0.001) {
+                tag.putDouble("scaleMultiplier", machineCount)
+                tag.putDouble("machineCount", machineCount)
             }
             if (baseEUt != 0.0) tag.putDouble("baseEUt", baseEUt)
             if (baseDurationTicks != 20.0) tag.putDouble("baseDuration", baseDurationTicks)
             if (powerFlow == PowerFlow.GENERATOR) tag.putBoolean("isGenerator", true)
-            tag.putString("targetTier", targetTier.name)
+            tag.putString("targetTier", targetTier!!.name)
             if (energyType != Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name)
             portOriginManager.serialize(tag)
             graph?.let { if (depth < 16 && visitedGraphs.add(it)) { tag.put("subGraph", it.serializeNBT(visitedGraphs, depth + 1)) } }
@@ -562,8 +506,8 @@ object CoreModelRoles {
         override fun deserializeRoleNBT(tag: CompoundTag) {
             if (tag.contains("subPageId")) subPageId = tag.getString("subPageId")
             if (tag.contains("containedMachineCount")) containedMachineCount = tag.getInt("containedMachineCount")
-            if (tag.contains("scaleMultiplier")) { scaleMultiplier = tag.getDouble("scaleMultiplier") }
-            else if (tag.contains("machineCount")) { scaleMultiplier = tag.getDouble("machineCount") }
+            if (tag.contains("scaleMultiplier")) { machineCount = tag.getDouble("scaleMultiplier") }
+            else if (tag.contains("machineCount")) { machineCount = tag.getDouble("machineCount") }
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt")
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration")
             if (tag.contains("isGenerator")) powerFlow = if (tag.getBoolean("isGenerator")) PowerFlow.GENERATOR else PowerFlow.CONSUMER
@@ -573,17 +517,10 @@ object CoreModelRoles {
             if (tag.contains("subGraph")) subGraph = CoreModelGraph.deserializeNBT(tag.getCompound("subGraph"))
         }
 
-        override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
-            val owner = owner ?: return CalcSnapshot.EMPTY
-            val op = isOperational(graph)
-            return workingSnapshot(graph, toggle(op), cyclesPerSecond, owner.efficiency, singleMachinePower, if (op) totalPower else 0.0,
-                effectiveDurationSeconds, 1, energyType)
-        }
-
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): SubPage {
             val cp = SubPage(subPageId)
             cp.containedMachineCount = containedMachineCount
-            cp.scaleMultiplier = scaleMultiplier
+            cp.machineCount = machineCount
             cp.efficiency = efficiency
             cp.baseEUt = baseEUt
             cp.baseDurationTicks = baseDurationTicks

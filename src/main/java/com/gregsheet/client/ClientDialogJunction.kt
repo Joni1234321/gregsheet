@@ -379,12 +379,12 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             Supply.FIXED_RATE -> targetNode.externalSupplyRate = parseRateInput()
             Supply.FIXED_DRAIN -> targetNode.externalDrainRate = parseRateInput()
             Supply.LINKED_JUNCTION -> {
-                targetNode.asJunction().setLinkedSource(linkedSourcePageId, linkedSourceNodeId)
+                targetNode.junction!!.setLinkedSource(linkedSourcePageId, linkedSourceNodeId)
                 syncBoundIngredientFromLinkedSource()
             }
             else -> {
-                targetNode.asJunction().setLinkedSource("", "")
-                targetNode.asJunction().allocatedInputRate = 0.0
+                targetNode.junction!!.setLinkedSource("", "")
+                targetNode.junction!!.allocatedInputRate = 0.0
             }
         }
         targetNode.setJunctionBuffer(buffering)
@@ -402,7 +402,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
                     if (row.weight.value.isBlank()) e.weight else max(0.0, num(row.weight)))
             }
         }
-        targetNode.asJunction().replaceExportTargets(targets)
+        targetNode.junction!!.replaceExportTargets(targets)
         parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"))
         CoreSolverWorkspace.coordinate(CoreStorage.pageManager.pages)
         parent.markSummaryDirty()

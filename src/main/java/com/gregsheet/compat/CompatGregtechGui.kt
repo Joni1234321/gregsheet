@@ -27,7 +27,7 @@ class CompatGregtechGui : CompatGui.Handler {
         when {
             CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock -> turbineHeader()
             CompatGregtechCombustion.isCombustionEngine(node) -> combustionHeader()
-            node.isLiquidBoilerRecipe || CoreMods.getAdapterForNode(node).isBoilerRecipe(node) -> boilerHeader()
+            node.isLiquidBoilerRecipe || node.adapter.isBoilerRecipe(node) -> boilerHeader()
             !node.isMultiblock -> machineRow(11)
             node.isFusion || CompatGregtechHardware.Fusion.isFusion(node) -> fusionHeader()
             HellForge.isHellForge(node) -> hellForgeHeader()
@@ -360,7 +360,7 @@ class CompatGregtechGui : CompatGui.Handler {
             d.deferredTooltip = listOf(line(Theme.PROBLEM,
                 tr("tooltip.pmax_dynamo_bottleneck_hatch", compact(CompatGregtechTurbines.getDynamoMaxCapacity(node)), compact(CompatGregtechTurbines.getRotorHolderCapacity(node)))))
         }
-        val adapter = CoreMods.getAdapterForNode(node)
+        val adapter = node.adapter
         if (adapter.supportsBoosterControl(node)) {
             val boost = adapter.getBoosterDisplayComponent(node)!!.string
             if (stepper(boost, null, x + 280, by, font.width(boost) + 12,
@@ -428,7 +428,7 @@ class CompatGregtechGui : CompatGui.Handler {
     }
 
     fun resetRotor(node: CoreModelNode) {
-        val adapter = CoreMods.getAdapterForNode(node)
+        val adapter = node.adapter
         node.addons.filter { it.category === Category.ROTOR }.forEach { adapter.handleUninstallAddon(node, it) }
         node.rotorEfficiency = 100
         node.rotorPower = 100

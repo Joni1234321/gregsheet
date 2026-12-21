@@ -520,7 +520,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         /** The page tier, raised to the recipe's own tier, then checked by the machine's mod for single blocks. */
         fun resolveEffectiveTier(node: CoreModelNode, targetTier: Voltage): Voltage? {
             val tier = Provisioning.atLeast(targetTier, node.recipeTier)
-            return if (node.isMultiblock) tier else CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, tier)
+            return if (node.isMultiblock) tier else node.adapter.sanitizeTargetTier(node, tier)
         }
 
         fun needsTierChange(node: CoreModelNode, effectiveTier: Voltage?): Boolean {
@@ -601,7 +601,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             val effectiveTier = atLeast(targetTier,
                 if (node.isGenerator && node.isMultiblock && node.baseEUt > 0) Voltage.getTierForVoltage(Math.ceil(node.baseEUt / 2.0).toLong()) else node.recipeTier)
             if (node.isMultiblock) { provisionMultiblock(node, page, effectiveTier) }
-            else { provisionSingleblock(node, CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, effectiveTier)) }
+            else { provisionSingleblock(node, node.adapter.sanitizeTargetTier(node, effectiveTier)) }
         }
 
         fun provisionMultiblock(node: CoreModelNode, page: CoreStoragePages.Page, effectiveTier: Voltage) {

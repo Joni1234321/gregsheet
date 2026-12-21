@@ -112,7 +112,6 @@ object CoreMods {
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? = if (tier == null) null else node.getWorkstationForTierFromList(tier)
         fun getMinimumWorkstationTier(node: CoreModelNode): Voltage? = null
         fun getRecipeCategoryIdForMachine(machineId: ResourceLocation): ResourceLocation? = null
-        fun onAttach(node: CoreModelNode) {}
         fun onDetach(node: CoreModelNode) {}
         fun onMachineIconChanged(node: CoreModelNode, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) {}
         fun hasNativePerfectOverclock(machineId: ResourceLocation) = false

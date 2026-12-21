@@ -2,6 +2,7 @@ package com.gregsheet.core
 import com.gregsheet.core.CoreModelRoles.Junction
 import com.gregsheet.core.CoreModelRoles.Machine
 import com.gregsheet.core.CoreModelRoles.SubPage
+import com.gregsheet.core.CoreModelRoles.Working
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.UUID
@@ -118,61 +119,62 @@ class CoreModelNode {
     val isMachine: Boolean get() = role.roleType == CoreModelRoles.Type.MACHINE
     val isModule: Boolean get() = role.roleType == CoreModelRoles.Type.MODULE
     val isJunction: Boolean get() = role.roleType == CoreModelRoles.Type.JUNCTION
-    fun asMachine() = asRole<Machine>("machine")
-    fun asModule() = asRole<SubPage>("module")
-    fun asJunction() = asRole<Junction>("junction")
-    inline fun <reified T : CoreModelRoles.Role> asRole(what: String) =
-        role as? T ?: throw IllegalStateException("Node $id is not a $what (role=${role.roleType})")
+    /** The role by kind, null when the card is something else; [work] is a machine or a module. */
+    val work get() = role as? Working
+    val machine get() = role as? Machine
+    val module get() = role as? SubPage
+    val junction get() = role as? Junction
+    /** The mod this machine is from: its rules for power, add-ons, tiers and slots. */
+    val adapter get() = CoreMods.getAdapterForNode(this)
     val rawName: String get() = name ?: ""
     val machineDisplayName: String get() = machineIcon?.let { CoreModelNodeLogic.Workstations.getWorkstationDisplayName(it) } ?: name
         ?.takeIf { it.isNotEmpty() } ?: "Unknown Machine"
 
     var machineIcon: ResourceLocation?
-        get() = (role as? Machine)?.machineIcon
+        get() = machine?.machineIcon
         set(machineIcon) {
-            (role as? Machine)?.let {
+            machine?.let {
                 it.machineIcon = machineIcon
                 markPortsDirty()
             }
         }
 
     var baseDurationTicks: Double
-        get() = when (val r = role) { is Machine -> r.baseDurationTicks; is SubPage -> r.baseDurationTicks; else -> 0.0 }
+        get() = work?.baseDurationTicks ?: 0.0
         set(baseDurationTicks) {
-            when (val r = role) { is Machine -> r.baseDurationTicks = baseDurationTicks; is SubPage -> r.baseDurationTicks = baseDurationTicks }
+            work?.baseDurationTicks = baseDurationTicks
             storedSpec?.let { storedSpec = CoreModelRecipe.Spec(it.recipeId, it.categoryId, baseDurationTicks, it.baseEUt, it.baseInputs, it.baseOutputs) }
         }
 
     var baseEUt: Double
-        get() = when (val r = role) { is Machine -> r.baseEUt; is SubPage -> r.baseEUt; else -> 0.0 }
+        get() = work?.baseEUt ?: 0.0
         set(baseEUt) {
-            when (val r = role) { is Machine -> r.baseEUt = baseEUt; is SubPage -> r.baseEUt = baseEUt }
+            work?.baseEUt = baseEUt
             storedSpec?.let { storedSpec = CoreModelRecipe.Spec(it.recipeId, it.categoryId, it.baseDurationTicks, baseEUt, it.baseInputs, it.baseOutputs) }
         }
 
     var recipeTier: Voltage
-        get() = (role as? Machine)?.recipeTier ?: Voltage.ULV
-        set(recipeTier) { (role as? Machine)?.recipeTier = recipeTier }
+        get() = machine?.recipeTier ?: Voltage.ULV
+        set(recipeTier) { machine?.recipeTier = recipeTier }
 
     var targetTier: Voltage?
-        get() = when (val r = role) { is Machine -> r.targetTier; is SubPage -> r.targetTier; else -> Voltage.ULV }
-        set(targetTier) { when (val r = role) { is Machine -> r.targetTier = targetTier; is SubPage -> r.targetTier = targetTier ?: Voltage.LV } }
+        get() = work.let { if (it == null) Voltage.ULV else it.targetTier }
+        set(targetTier) { work?.targetTier = targetTier }
 
     fun getWorkstationForTier(tier: Voltage?) = CoreModelNodeLogic.Workstations.getWorkstationForTier(this, tier)
     fun getWorkstationForTierFromList(tier: Voltage) = CoreModelNodeLogic.Workstations.getWorkstationForTierFromList(this, tier)
 
-    /** A module's count is its scale multiplier. */
     var machineCount: Double
-        get() = when (val r = role) { is Machine -> r.machineCount; is SubPage -> r.scaleMultiplier; else -> 1.0 }
-        set(machineCount) { when (val r = role) { is Machine -> r.machineCount = machineCount; is SubPage -> r.scaleMultiplier = machineCount } }
+        get() = work?.machineCount ?: 1.0
+        set(machineCount) { work?.machineCount = machineCount }
 
     var parallel: Int
-        get() = (role as? Machine)?.parallel ?: 1
-        set(parallel) { (role as? Machine)?.parallel = parallel }
+        get() = machine?.parallel ?: 1
+        set(parallel) { machine?.parallel = parallel }
 
     var overclockMode: Overclock
-        get() = (role as? Machine)?.overclockMode ?: Overclock.STANDARD
-        set(overclockMode) { (role as? Machine)?.overclockMode = overclockMode }
+        get() = machine?.overclockMode ?: Overclock.STANDARD
+        set(overclockMode) { machine?.overclockMode = overclockMode }
 
     /** The tiers a single block can be powered at: from its recipe's tier (LV at least) up to its own. Empty for anything else, which runs at its own tier. */
     fun powerTiers(): List<Voltage> =
@@ -182,36 +184,25 @@ class CoreModelNode {
      * Set on a card for any material ("Crushed Ore → Purified Ore"): the material its recipe stands in with until a wire brings a real one. Empty on a normal
      * card.
      */
-    var genericMaterial: String
-        get() = properties.get(CoreModelProps.GENERIC_MATERIAL)
-        set(value) { properties.set(CoreModelProps.GENERIC_MATERIAL, value) }
+    var genericMaterial by CoreModelProps.GENERIC_MATERIAL
 
     /** The tier of the power it gets. Below its own tier it overclocks less, like GregTech's overclock setting. */
     var powerTier: Voltage?
-        get() = (role as? Machine)?.powerLimit?.let { limit -> powerTiers().let { tiers -> tiers.lastOrNull { it <= limit } ?: tiers.firstOrNull() } } ?: targetTier
+        get() = machine?.powerLimit?.let { limit -> powerTiers().let { tiers -> tiers.lastOrNull { it <= limit } ?: tiers.firstOrNull() } } ?: targetTier
         set(powerTier) {
-            (role as? Machine)?.powerLimit = powerTier.takeIf { it != targetTier }
+            machine?.powerLimit = powerTier.takeIf { it != targetTier }
             markOverclockDirty()
         }
 
-    val isGenerator: Boolean get() = when (val r = role) { is Machine -> r.isGenerator; is SubPage -> r.powerFlow == PowerFlow.GENERATOR; else -> false }
-
-    fun setGenerator(powerFlow: PowerFlow) {
-        when (val r = role) {
-            is Machine -> r.setGenerator(powerFlow)
-            is SubPage -> r.powerFlow = powerFlow
-        }
-    }
-
-    var circuitNumber: Int
-        get() = properties.get(CoreModelProps.CIRCUIT_NUMBER)
-        set(circuitNumber) { properties.set(CoreModelProps.CIRCUIT_NUMBER, circuitNumber) }
+    val isGenerator: Boolean get() = work?.isGenerator == true
+    fun setGenerator(powerFlow: PowerFlow) { work?.powerFlow = powerFlow }
+    var circuitNumber by CoreModelProps.CIRCUIT_NUMBER
 
     var energyType: Energy
-        get() = when (val r = role) { is Machine -> r.energyType; is SubPage -> r.energyType; else -> Energy.NONE }
-        set(energyType) { when (val r = role) { is Machine -> r.energyTypeOverride = energyType; is SubPage -> r.energyType = energyType } }
+        get() = work?.energyType ?: Energy.NONE
+        set(energyType) { work?.energyType = energyType }
 
-    val energyTypeOverride: Energy? get() = (role as? Machine)?.energyTypeOverride
+    val energyTypeOverride: Energy? get() = machine?.energyTypeOverride
     fun setPos(posX: Double, posY: Double) { this.posX = posX; this.posY = posY }
 
     /**
@@ -239,57 +230,57 @@ class CoreModelNode {
     val displayHeight: Int get() = max(autoCardHeight, cardHeight)
 
     var efficiency: Double
-        get() = when (val r = role) { is Machine -> r.efficiency; is SubPage -> r.efficiency; else -> 1.0 }
-        set(efficiency) { when (val r = role) { is Machine -> r.efficiency = efficiency; is SubPage -> r.efficiency = efficiency } }
+        get() = work?.efficiency ?: 1.0
+        set(efficiency) { work?.efficiency = efficiency }
 
     var supplyMode: Supply
-        get() = (role as? Junction)?.supplyMode ?: Supply.NONE
-        set(supplyMode) { (role as? Junction)?.supplyMode = supplyMode }
+        get() = junction?.supplyMode ?: Supply.NONE
+        set(supplyMode) { junction?.supplyMode = supplyMode }
 
-    val isExternalSupply: Boolean get() = (role as? Junction)?.isExternalSupply == true
-    val isInfiniteSupply: Boolean get() = (role as? Junction)?.isInfiniteSupply == true
-    val isVoidSink: Boolean get() = (role as? Junction)?.isVoidSink == true
-    val isFixedDrain: Boolean get() = (role as? Junction)?.isFixedDrain == true
+    val isExternalSupply: Boolean get() = junction?.isExternalSupply == true
+    val isInfiniteSupply: Boolean get() = junction?.isInfiniteSupply == true
+    val isVoidSink: Boolean get() = junction?.isVoidSink == true
+    val isFixedDrain: Boolean get() = junction?.isFixedDrain == true
     /** A junction that takes from or gives to outside, with its item: drawn as one slot tile like GTNH Planner's non-recipe nodes. */
     fun isSupplyTile() = supplyMode.tile != null && junctionIngredient != null
 
     var externalSupplyRate: Double
-        get() = (role as? Junction)?.currentSupplyRate ?: 0.0
-        set(rate) { (role as? Junction)?.externalSupplyRate = rate }
+        get() = junction?.currentSupplyRate ?: 0.0
+        set(rate) { junction?.externalSupplyRate = rate }
 
     var externalDrainRate: Double
-        get() = (role as? Junction)?.externalDrainRate ?: 0.0
-        set(rate) { (role as? Junction)?.externalDrainRate = rate }
+        get() = junction?.externalDrainRate ?: 0.0
+        set(rate) { junction?.externalDrainRate = rate }
 
-    val isLinkedJunction: Boolean get() = (role as? Junction)?.isLinkedJunction == true
+    val isLinkedJunction: Boolean get() = junction?.isLinkedJunction == true
 
     var allocatedInputRate: Double
-        get() = (role as? Junction)?.allocatedInputRate ?: 0.0
-        set(rate) { (role as? Junction)?.allocatedInputRate = rate }
+        get() = junction?.allocatedInputRate ?: 0.0
+        set(rate) { junction?.allocatedInputRate = rate }
 
     var allocatedExportRate: Double
-        get() = (role as? Junction)?.allocatedExportRate ?: 0.0
-        set(rate) { (role as? Junction)?.allocatedExportRate = rate }
+        get() = junction?.allocatedExportRate ?: 0.0
+        set(rate) { junction?.allocatedExportRate = rate }
 
     var linkedSourcePageId: String
-        get() = (role as? Junction)?.linkedSourcePageId ?: ""
-        set(pageId) { (role as? Junction)?.linkedSourcePageId = pageId }
+        get() = junction?.linkedSourcePageId ?: ""
+        set(pageId) { junction?.linkedSourcePageId = pageId }
 
     var linkedSourceNodeId: String
-        get() = (role as? Junction)?.linkedSourceNodeId ?: ""
-        set(nodeId) { (role as? Junction)?.linkedSourceNodeId = nodeId }
+        get() = junction?.linkedSourceNodeId ?: ""
+        set(nodeId) { junction?.linkedSourceNodeId = nodeId }
 
-    fun setLinkedSource(pageId: String?, nodeId: String?) { (role as? Junction)?.setLinkedSource(pageId, nodeId) }
-    val exportTargets: List<Ports.CrossPageTarget> get() = (role as? Junction)?.exportTargets ?: listOf()
-    fun addExportTarget(target: Ports.CrossPageTarget) { (role as? Junction)?.addExportTarget(target) }
+    fun setLinkedSource(pageId: String?, nodeId: String?) { junction?.setLinkedSource(pageId, nodeId) }
+    val exportTargets: List<Ports.CrossPageTarget> get() = junction?.exportTargets ?: listOf()
+    fun addExportTarget(target: Ports.CrossPageTarget) { junction?.addExportTarget(target) }
 
     var customParallel: Int
-        get() = (role as? Machine)?.customParallel ?: 0
-        set(customParallel) { (role as? Machine)?.customParallel = customParallel }
+        get() = machine?.customParallel ?: 0
+        set(customParallel) { machine?.customParallel = customParallel }
 
-    fun bindJunctionIngredient(stack: CoreModelRecipe.Stack?) { (role as? Junction)?.bindIngredient(stack) }
-    fun unbindJunctionIngredient() { (role as? Junction)?.unbindIngredient() }
-    val junctionIngredient: CoreModelRecipe.Stack? get() = (role as? Junction)?.boundIngredient ?: outputs.firstOrNull()
+    fun bindJunctionIngredient(stack: CoreModelRecipe.Stack?) { junction?.bindIngredient(stack) }
+    fun unbindJunctionIngredient() { junction?.unbindIngredient() }
+    val junctionIngredient: CoreModelRecipe.Stack? get() = junction?.boundIngredient ?: outputs.firstOrNull()
 
     var targetBatchAmount: Double
         get() = properties.get(CoreModelProps.TARGET_BATCH_AMOUNT)
@@ -297,74 +288,53 @@ class CoreModelNode {
 
     fun hasTargetBatch() = targetBatchAmount > EPS
     // Junction settings live in the role; any other node keeps them in its properties.
-    val isJunctionBuffer: Boolean get() = (role as? Junction)?.isBuffer ?: properties.get(CoreModelProps.JUNCTION_IS_BUFFER)
+    val isJunctionBuffer: Boolean get() = junction?.isBuffer ?: properties.get(CoreModelProps.JUNCTION_IS_BUFFER)
 
     fun setJunctionBuffer(buffering: Toggle) {
-        when (val r = role) {
-            is Junction -> r.setBuffer(buffering)
-            else -> properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffering == Toggle.ON)
-        }
+        junction?.setBuffer(buffering) ?: properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffering == Toggle.ON)
     }
 
     var junctionBufferSize: Double
-        get() = (role as? Junction)?.bufferSize ?: properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE)
-        set(size) {
-            when (val r = role) {
-                is Junction -> r.bufferSize = size
-                else -> properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, max(0.0, size))
-            }
-        }
+        get() = junction?.bufferSize ?: properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE)
+        set(size) { junction?.let { it.bufferSize = size } ?: properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, max(0.0, size)) }
 
     fun getJunctionChargeDuration(graph: CoreModelGraph) =
-        (role as? Junction)?.getChargeDuration(graph) ?: CoreModelNodeLogic.Junction.getJunctionChargeDuration(this, graph)
+        junction?.getChargeDuration(graph) ?: CoreModelNodeLogic.Junction.getJunctionChargeDuration(this, graph)
 
     var junctionSplitMode: SplitMode
-        get() = (role as? Junction)?.splitMode ?: properties.get(CoreModelProps.JUNCTION_SPLIT_MODE)
-        set(mode) {
-            when (val r = role) {
-                is Junction -> r.splitMode = mode
-                else -> properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode)
-            }
-        }
+        get() = junction?.splitMode ?: properties.get(CoreModelProps.JUNCTION_SPLIT_MODE)
+        set(mode) { junction?.let { it.splitMode = mode } ?: properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode) }
 
     fun setOutputPort(isOutput: Toggle) { properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput == Toggle.ON) }
 
-    /** Turns a machine into a module or back, carrying over duration, EU/t, tier and the generator flag. */
-    fun setModule(module: Toggle) {
-        if ((module == Toggle.ON) == isModule) return
-        if (module == Toggle.ON) {
-            val m = role as? Machine
-            val sub = SubPage()
-            sub.baseDurationTicks = m?.baseDurationTicks ?: 20.0
-            sub.baseEUt = m?.baseEUt ?: 0.0
-            sub.targetTier = m?.targetTier ?: Voltage.LV
-            sub.powerFlow = if (m != null && m.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER
-            setRole(sub)
-        } else {
-            val sub = asModule()
-            val machine = Machine(sub.baseDurationTicks, sub.baseEUt, sub.targetTier)
-            machine.setGenerator(sub.powerFlow)
-            setRole(machine)
-        }
+    /** Turns a machine into a module, which keeps its duration, EU/t, tier and generator flag. */
+    fun makeModule() {
+        val m = machine ?: return
+        setRole(SubPage().also {
+            it.baseDurationTicks = m.baseDurationTicks
+            it.baseEUt = m.baseEUt
+            it.targetTier = m.targetTier
+            it.powerFlow = if (m.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER
+        })
     }
 
     var subGraph: CoreModelGraph?
-        get() = (role as? SubPage)?.graph
-        set(subGraph) { (role as? SubPage)?.subGraph = subGraph }
+        get() = module?.graph
+        set(subGraph) { module?.subGraph = subGraph }
 
     var containedMachineCount: Int
-        get() = (role as? SubPage)?.containedMachineCount ?: 0
-        set(count) { (role as? SubPage)?.containedMachineCount = count }
+        get() = module?.containedMachineCount ?: 0
+        set(count) { module?.containedMachineCount = count }
 
     var subPageId: String
-        get() = (role as? SubPage)?.subPageId ?: ""
-        set(subPageId) { (role as? SubPage)?.subPageId = subPageId }
+        get() = module?.subPageId ?: ""
+        set(subPageId) { module?.subPageId = subPageId }
 
     val dedicatedSubPage: CoreStoragePages.Page? get() = subPageId.let { if (it.isEmpty()) null else CoreStorage.pageManager.getPage(it).orElse(null) }
     // Anything but a module gets a throwaway list.
     val moduleInputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().inputOrigins
     val moduleOutputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().outputOrigins
-    fun portOrigins() = (role as? SubPage)?.portOriginManager ?: CoreModelNodeLogic.PortOrigins()
+    fun portOrigins() = module?.portOriginManager ?: CoreModelNodeLogic.PortOrigins()
     fun addInput(stack: CoreModelRecipe.Stack) { addStack(stack, Side.INPUT) }
     fun addOutput(stack: CoreModelRecipe.Stack) { addStack(stack, Side.OUTPUT) }
 
@@ -436,7 +406,7 @@ class CoreModelNode {
      * null when nothing changed. A machine whose tier decides how many slots work, the Macerator, keeps them apart.
      */
     fun mergeDoubleOutputs(): List<Int>? {
-        if (isJunction || isModule || CoreMods.getAdapterForNode(this).tierUnlocksOutputs(this)) { return null }
+        if (isJunction || isModule || adapter.tierUnlocksOutputs(this)) { return null }
         val spec = baseSpec
         val merged = ArrayList<CoreModelRecipe.Stack>()
         val moved = spec.baseOutputs.map { out ->
@@ -468,7 +438,7 @@ class CoreModelNode {
         markPortsDirty()
     }
 
-    val isManualOverride: Boolean get() = properties.get(CoreModelProps.IS_MANUAL_OVERRIDE)
+    val isManualOverride by CoreModelProps.IS_MANUAL_OVERRIDE
     fun setManualOverride(manual: Toggle) { properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual == Toggle.ON) }
     fun hasOriginalRecipeSpec() = !properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC).isEmpty
 
@@ -563,9 +533,8 @@ class CoreModelNode {
         // Off first, so reading the slots while they are rebuilt gives the old ones instead of looping.
         portsDirty = Toggle.OFF
         val spec = baseSpec
-        val provider = CoreMods.getAdapterForNode(this)
-        projectedInputs = provider.projectInputPorts(this, spec)
-        projectedOutputs = provider.projectOutputPorts(this, spec)
+        projectedInputs = adapter.projectInputPorts(this, spec)
+        projectedOutputs = adapter.projectOutputPorts(this, spec)
         portsDirty = Toggle.OFF
     }
 
@@ -595,68 +564,44 @@ class CoreModelNode {
     }
 
     var availableWorkstations: MutableList<ResourceLocation>
-        get() = (role as? Machine)?.availableWorkstations ?: Collections.emptyList()
-        set(availableWorkstations) { (role as? Machine)?.replaceWorkstations(availableWorkstations) }
+        get() = machine?.availableWorkstations ?: Collections.emptyList()
+        set(availableWorkstations) { machine?.replaceWorkstations(availableWorkstations) }
 
     var recipeCategoryId: ResourceLocation?
-        get() = (role as? Machine)?.recipeCategoryId
+        get() = machine?.recipeCategoryId
         set(recipeCategoryId) {
-            (role as? Machine)?.recipeCategoryId = recipeCategoryId
+            machine?.recipeCategoryId = recipeCategoryId
             storedSpec?.let {
                 storedSpec = CoreModelRecipe.Spec(it.recipeId, recipeCategoryId, it.baseDurationTicks, it.baseEUt, it.baseInputs, it.baseOutputs)
             }
         }
 
-    val addons: MutableList<CoreCatalogAddon> get() = (role as? Machine)?.addons ?: Collections.emptyList()
+    val addons: MutableList<CoreCatalogAddon> get() = machine?.addons ?: Collections.emptyList()
     fun countOf(addon: CoreCatalogAddon) = addons.count { it.id == addon.id }
 
     fun addAddon(addon: CoreCatalogAddon) {
-        (role as? Machine)?.let {
-            it.addAddon(addon)
-            markPortsDirty()
-        }
+        if (isMachine) CoreModelNodeLogic.Addons.addAddon(this, addon)
+        markPortsDirty()
     }
 
     fun removeSingleAddon(addonId: String) {
-        (role as? Machine)?.let {
-            it.removeSingleAddon(addonId)
-            markPortsDirty()
-        }
+        CoreModelNodeLogic.Addons.removeSingleAddon(this, addons, addonId)
+        markPortsDirty()
     }
 
-    fun removeAddon(addonId: String) {
-        (role as? Machine)?.let {
-            it.removeAddon(addonId)
-            markPortsDirty()
-        }
-    }
-
-    fun removeOneAddon(addonId: String): Boolean {
-        if ((role as? Machine)?.removeOneAddon(addonId) == true) {
-            markPortsDirty()
-            return true
-        }
-        return false
-    }
-
-    fun clearAddons() {
-        (role as? Machine)?.let {
-            it.clearAddons()
-            markPortsDirty()
-        }
-    }
-
-    val combinedDurationMultiplier: Double get() = (role as? Machine)?.combinedDurationMultiplier ?: 1.0
-    val combinedEutMultiplier: Double get() = (role as? Machine)?.combinedEutMultiplier ?: 1.0
-    val combinedParallelMultiplier: Int get() = (role as? Machine)?.combinedParallelMultiplier ?: 1
-    fun hasPowerConstantAddon() = (role as? Machine)?.hasPowerConstantAddon() == true
+    fun removeAddon(addonId: String) { addons.removeIf { it.id == addonId }; markPortsDirty() }
+    fun removeOneAddon(addonId: String) { CoreModelNodeLogic.Addons.removeOneAddon(addons, addonId); markPortsDirty() }
+    fun clearAddons() { addons.clear(); markPortsDirty() }
+    val combinedDurationMultiplier get() = CoreModelNodeLogic.Addons.getCombinedDurationMultiplier(addons)
+    val combinedEutMultiplier get() = CoreModelNodeLogic.Addons.getCombinedEutMultiplier(addons)
+    val combinedParallelMultiplier get() = CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(addons)
 
     var steamMode: SteamMode
         get() = properties.get(CoreModelProps.STEAM_MODE)
         set(steamMode) { CoreModelNodeLogic.Steam.setSteamMode(this, steamMode) }
 
     fun supportsSteamMode() = CoreModelNodeLogic.Steam.supportsSteamMode(this)
-    val isLiquidBoilerRecipe: Boolean get() = CoreMods.getAdapterForNode(this).isLiquidBoilerRecipe(this)
+    val isLiquidBoilerRecipe: Boolean get() = adapter.isLiquidBoilerRecipe(this)
 
     var recipeTemperature: Int
         get() = properties.getById("ebf_temperature", 0)
@@ -670,15 +615,15 @@ class CoreModelNode {
         get() = properties.getById("fusion_start_eu", 0L)
         set(value) {
             properties.setById("fusion_start_eu", max(0L, value))
-            targetTier = CoreMods.getAdapterForNode(this).sanitizeTargetTier(this, targetTier)
+            targetTier = adapter.sanitizeTargetTier(this, targetTier)
         }
 
-    val isFusion: Boolean get() = CoreMods.getAdapterForNode(this).isFusion(this)
-    val fusionTier: Int get() = CoreMods.getAdapterForNode(this).getFusionTier(this)
-    val minFusionVoltageTier: Voltage? get() = CoreMods.getAdapterForNode(this).getMinFusionVoltageTier(this)
-    val isThreadingAvailable: Boolean get() = CoreMods.getAdapterForNode(this).isThreadingAvailable(this)
-    fun hasThreading() = CoreMods.getAdapterForNode(this).hasThreading(this)
-    fun setThreadingActive(active: Toggle) { CoreMods.getAdapterForNode(this).setThreadingActive(this, active) }
+    val isFusion: Boolean get() = adapter.isFusion(this)
+    val fusionTier: Int get() = adapter.getFusionTier(this)
+    val minFusionVoltageTier: Voltage? get() = adapter.getMinFusionVoltageTier(this)
+    val isThreadingAvailable: Boolean get() = adapter.isThreadingAvailable(this)
+    fun hasThreading() = adapter.hasThreading(this)
+    fun setThreadingActive(active: Toggle) { adapter.setThreadingActive(this, active) }
 
     var requiredReflectorTier: Int
         get() = properties.getById("required_reflector_tier", 0)
@@ -688,8 +633,8 @@ class CoreModelNode {
     fun hasValidReflector() = requiredReflectorTier <= 0 || installedReflectorTier >= requiredReflectorTier
 
     fun getOperationalWarnings(graph: CoreModelGraph?) = CoreModelNodeLogic.Multiblock.getOperationalWarnings(this, graph)
-    val isMultiblock: Boolean get() = (role as? Machine)?.build == Build.MULTIBLOCK
-    fun setMultiblock(build: Build) { (role as? Machine)?.setMultiblock(build) }
+    val isMultiblock: Boolean get() = machine?.build == Build.MULTIBLOCK
+    fun setMultiblock(build: Build) { machine?.setMultiblock(build) }
     fun hasMultiblockOption() = CoreModelNodeLogic.Workstations.hasMultiblockOption(this)
     val multiblockWorkstation: ResourceLocation? get() = CoreModelNodeLogic.Workstations.getMultiblockWorkstation(this)
     val singleblockWorkstation: ResourceLocation? get() = CoreModelNodeLogic.Workstations.getSingleblockWorkstation(this)
@@ -716,11 +661,11 @@ class CoreModelNode {
         get() = properties.getById("rotor_name", STANDARD_ROTOR)
         set(value) { properties.setById("rotor_name", value) }
 
-    val isLargeTurbine: Boolean get() = CoreMods.getAdapterForNode(this).isLargeTurbine(this)
-    val isTurbine: Boolean get() = CoreMods.getAdapterForNode(this).isTurbine(this)
-    fun autoCalculateTurbineParallel() { CoreMods.getAdapterForNode(this).autoTuneParallel(this) }
+    val isLargeTurbine: Boolean get() = adapter.isLargeTurbine(this)
+    val isTurbine: Boolean get() = adapter.isTurbine(this)
+    fun autoCalculateTurbineParallel() { adapter.autoTuneParallel(this) }
     /** How many tiers it overclocks; steam machines never do, whatever tier they had on EU. */
-    val tierDelta: Int get() = powerTier?.takeIf { !steamMode.isSteam }?.let { CoreMods.getAdapterForNode(this).calculateTierDelta(this, it, recipeTier) } ?: 0
+    val tierDelta: Int get() = powerTier?.takeIf { !steamMode.isSteam }?.let { adapter.calculateTierDelta(this, it, recipeTier) } ?: 0
 
     /** Also dirties the other layers of a compound machine, which share one calculation. */
     fun markOverclockDirty() {
@@ -729,19 +674,15 @@ class CoreModelNode {
     }
 
     var cachedModAdapter: CoreMods.Adapter?
-        get() = (role as? Machine)?.cachedModAdapter
-        set(adapter) { (role as? Machine)?.cachedModAdapter = adapter }
+        get() = machine?.cachedModAdapter
+        set(adapter) { machine?.cachedModAdapter = adapter }
 
     val overclockResult: Overclock.OverclockResult
-        get() {
-            (role as? Machine)?.let { return it.overclockResult }
-            if (isModule) return Overclock.OverclockResult(baseDurationTicks, baseEUt, 1.0, 0)
-            return Overclock.OverclockResult(20.0, 0.0, 1.0, 0)
-        }
+        get() = machine?.overclockResult ?: Overclock.OverclockResult(if (isModule) baseDurationTicks else 20.0, baseEUt, 1.0, 0)
 
-    val totalParallel: Int get() = (role as? Machine)?.totalParallel ?: 1
+    val totalParallel: Int get() = role.totalParallel
     val effectiveTotalEUt: Double get() = role.totalPower * efficiency
-    val nominalCyclesPerSecond: Double get() = (role as? Machine)?.nominalCyclesPerSecond ?: role.cyclesPerSecond
+    val nominalCyclesPerSecond: Double get() = role.nominalCyclesPerSecond
     val effectiveCyclesPerSecond: Double get() = role.cyclesPerSecond * efficiency
     fun calculateInputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.NOMINAL)
     fun getInputSlotRate(index: Int, basis: RateBasis) = CoreModelNodeLogic.Rates.getInputSlotRate(this, index, basis)
@@ -755,10 +696,10 @@ class CoreModelNode {
     fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
     val isCompoundNode: Boolean get() = compoundGroupId.isNotEmpty()
     val isCompoundMaster: Boolean get() = isCompoundNode && compoundLayerIndex == 0
-    val compoundGroupId: String get() = properties.get(CoreModelProps.COMPOUND_GROUP_ID)
-    val compoundLayerIndex: Int get() = properties.get(CoreModelProps.COMPOUND_LAYER_INDEX)
-    val compoundTotalLayers: Int get() = properties.get(CoreModelProps.COMPOUND_TOTAL_LAYERS)
-    val compoundMasterNodeId: String get() = properties.get(CoreModelProps.COMPOUND_MASTER_NODE_ID)
+    val compoundGroupId by CoreModelProps.COMPOUND_GROUP_ID
+    val compoundLayerIndex by CoreModelProps.COMPOUND_LAYER_INDEX
+    val compoundTotalLayers by CoreModelProps.COMPOUND_TOTAL_LAYERS
+    val compoundMasterNodeId by CoreModelProps.COMPOUND_MASTER_NODE_ID
 
     /** Marks the card as one layer of a compound (multi-step) recipe; a blank group id clears it. */
     fun setCompoundMetadata(groupId: String?, layerIndex: Int, totalLayers: Int, masterId: String?) {

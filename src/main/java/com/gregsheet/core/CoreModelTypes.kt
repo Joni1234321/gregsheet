@@ -9,6 +9,7 @@ import java.util.function.Function
 import java.util.function.Predicate
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.reflect.KProperty
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -510,6 +511,9 @@ object CoreModelProps {
             } catch (ignored: Throwable) { return defaultValue }
         }
 
+        /** Lets a card's setting be written `var circuitNumber by CoreModelProps.CIRCUIT_NUMBER`. */
+        operator fun getValue(node: CoreModelNode, property: KProperty<*>) = node.properties.get(this)
+        operator fun setValue(node: CoreModelNode, property: KProperty<*>, value: T) { node.properties.set(this, value) }
         override fun equals(other: Any?) = other is Key<*> && id == other.id
         override fun hashCode() = id.hashCode()
         override fun toString() = "Key[" + id + " : " + type.simpleName + "]"

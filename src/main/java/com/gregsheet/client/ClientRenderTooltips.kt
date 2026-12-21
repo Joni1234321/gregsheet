@@ -216,7 +216,7 @@ object ClientRenderTooltips {
             if (!widget.layoutBounds.machineIconBounds.contains(cx, cy) && !widget.layoutBounds.nameBtnBounds.contains(cx, cy)) { return false }
             val n = widget.node
             val graph = screen.graph
-            val adapter = CoreMods.getAdapterForNode(n)
+            val adapter = n.adapter
             val tip = Tip().line(n.machineDisplayName)
             CoreSolverOres.cardName(graph, n)?.takeIf { it != n.machineDisplayName }?.let { tip.line(it) }
             if (n.isMultiblock) { n.machineIcon?.let { Viewer.activeAdapter.buildTier(it) }?.let { tip.line(tr("tooltip.build_tier", it.name)) } }

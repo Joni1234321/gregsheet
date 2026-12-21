@@ -973,7 +973,7 @@ object ClientSearchPreview {
                 // Footer: "20.00 s · 30 EU/t"
                 val footerY = box.y + box.height - 16 - (if (isSupported == Toggle.ON) 0 else 24)
                 graphics.fill(box.x, footerY - 2, box.x + box.width, footerY - 1, Theme.LINE)
-                val stats = CoreMods.getAdapterForNode(node).formatEnergyStats(node, CoreStorage.settings.powerDisplayMode)
+                val stats = node.adapter.formatEnergyStats(node, CoreStorage.settings.powerDisplayMode)
                 val energy = ChatFormatting.stripFormatting(stats).orEmpty()
                 val footer = fmt("%.2f s", node.baseDurationTicks / TICKS_PER_SECOND) + (if (energy.isEmpty()) "" else " · $energy")
                 graphics.drawString(font, font.plainSubstrByWidth(footer, box.width - 8), box.x + 6, footerY + 2, Theme.MUTED, false)

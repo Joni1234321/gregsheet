@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Items
 import net.minecraftforge.registries.ForgeRegistries
-// CoreMods.getAdapterForNode never returns null (it falls back to the default adapter).
 object CoreModelNodeLogic {
     fun isSteam(node: CoreModelNode) = node.steamMode.isSteam
     fun syncCompoundGroup(node: CoreModelNode) { if (node.isCompoundNode) node.parentGraph?.syncCompoundParameters(node) }
@@ -18,7 +17,7 @@ object CoreModelNodeLogic {
     object Addons {
         /** The adapter adds the addon itself. */
         fun addAddon(node: CoreModelNode, addon: CoreCatalogAddon) {
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             if (!adapter.canInstallAddon(node, addon)) return
             adapter.onAddonInstalled(node, addon)
             syncCompoundGroup(node)
@@ -27,7 +26,7 @@ object CoreModelNodeLogic {
         fun removeSingleAddon(node: CoreModelNode, addons: MutableList<CoreCatalogAddon>, addonId: String) {
             val i = indexOf(addons, addonId)
             if (i < 0) return
-            CoreMods.getAdapterForNode(node).onAddonRemoved(node, addons.removeAt(i))
+            node.adapter.onAddonRemoved(node, addons.removeAt(i))
             syncCompoundGroup(node)
         }
 
@@ -54,14 +53,13 @@ object CoreModelNodeLogic {
             counted(addons).filter { it.powerConstant == Toggle.OFF }.fold(1) { a, b -> a * b.parallelMultiplier }
         fun getPowerConstantParallelMultiplier(addons: List<CoreCatalogAddon>) =
             counted(addons).filter { it.powerConstant == Toggle.ON && it.parallelMultiplier > 1 }.fold(1) { a, b -> a * b.parallelMultiplier }
-        fun hasPowerConstantAddon(addons: List<CoreCatalogAddon>) = addons.any { it.powerConstant == Toggle.ON }
     }
 
     /** Brings addons, voltage tier and parallels back in line after the machine or recipe changes. */
     object HardwareSync {
         fun reconcileForRecipe(node: CoreModelNode, template: CoreModelNode) {
             val oldIcon = node.machineIcon
-            val oldAdapter = CoreMods.getAdapterForNode(node)
+            val oldAdapter = node.adapter
             if (!isWorkstationCompatible(node, template)) {
                 node.machineIcon = template.machineIcon
                 node.setMultiblock(if (template.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK)
@@ -73,18 +71,15 @@ object CoreModelNodeLogic {
 
         fun reconcileForMachine(node: CoreModelNode, newWs: ResourceLocation?) {
             val oldIcon = node.machineIcon
-            val oldAdapter = CoreMods.getAdapterForNode(node)
+            val oldAdapter = node.adapter
             node.machineIcon = newWs
             node.setMultiblock(if (CoreCatalogMultiblocks.isMultiblock(newWs)) Build.MULTIBLOCK else Build.SINGLEBLOCK)
             finishTransition(node, oldAdapter, oldIcon)
         }
 
         fun finishTransition(node: CoreModelNode, oldAdapter: CoreMods.Adapter, oldIcon: ResourceLocation?) {
-            val newAdapter = CoreMods.getAdapterForNode(node)
-            if (oldAdapter !== newAdapter) {
-                oldAdapter.onDetach(node)
-                newAdapter.onAttach(node)
-            }
+            val newAdapter = node.adapter
+            if (oldAdapter !== newAdapter) oldAdapter.onDetach(node)
             newAdapter.onMachineIconChanged(node, oldIcon, node.machineIcon)
             purgeIncompatibleAddons(node)
             clampParallel(node)
@@ -113,7 +108,7 @@ object CoreModelNodeLogic {
 
         fun purgeIncompatibleAddons(node: CoreModelNode) {
             if (node.addons.isEmpty()) return
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             for (addon in ArrayList(node.addons)) {
                 if (isAddonCompatible(node, addon, adapter)) continue
                 node.addons.remove(addon)
@@ -140,7 +135,7 @@ object CoreModelNodeLogic {
         }
 
         fun clampParallel(node: CoreModelNode) {
-            if (!node.isMultiblock || CoreMods.getAdapterForNode(node).isCombustionMachine(node)) {
+            if (!node.isMultiblock || node.adapter.isCombustionMachine(node)) {
                 node.parallel = 1
                 node.customParallel = 0
                 return
@@ -150,7 +145,7 @@ object CoreModelNodeLogic {
                 return
             }
             if (Addons.getCombinedParallelMultiplier(node.addons) > 1 && node.customParallel <= 1) { node.customParallel = 0 }
-            node.parallel = max(1, if (node.customParallel > 0) node.customParallel else CoreMods.getAdapterForNode(node).getDefaultParallel(node))
+            node.parallel = max(1, if (node.customParallel > 0) node.customParallel else node.adapter.getDefaultParallel(node))
         }
     }
 
@@ -204,7 +199,7 @@ object CoreModelNodeLogic {
                     CoreCatalogMultiblocks.getDefaultParallel(node)
                 } else {
                     if (isSteam(node)) node.steamMode = SteamMode.NONE
-                    if (node.parallel <= 1) CoreMods.getAdapterForNode(node).getDefaultParallel(node) else 0
+                    if (node.parallel <= 1) node.adapter.getDefaultParallel(node) else 0
                 }
                 if (defPar > 1) node.parallel = defPar
             } else {
@@ -221,7 +216,7 @@ object CoreModelNodeLogic {
 
         fun getOperationalWarnings(node: CoreModelNode, graph: CoreModelGraph?): List<Component> {
             val warnings = ArrayList<Component>()
-            CoreMods.getAdapterForNode(node).validateNode(node, warnings)
+            node.adapter.validateNode(node, warnings)
             if (!node.hasValidReflector() && warnings.isEmpty()) {
                 val inst = node.installedReflectorTier
                 warnings.add(label("node_warning.reflector_detail", node.requiredReflectorTier.toString(), if (inst > 0) "Tier $inst" else tr("none_plain")))
@@ -233,15 +228,15 @@ object CoreModelNodeLogic {
     /** Overclock, parallels, power and cycle speed. */
     object Performance {
         fun computeOverclockResult(node: CoreModelNode) =
-            CoreMods.getAdapterForNode(node).computeOverclock(node, node.targetTier, if (node.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
+            node.adapter.computeOverclock(node, node.targetTier, if (node.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
 
         fun computeTotalParallel(node: CoreModelNode): Int {
             if (node.isMultiblock && (node.customParallel <= 1 || Addons.getCombinedParallelMultiplier(node.addons) > 1)) { node.customParallel = 0 }
             if (node.customParallel > 0) return node.customParallel
-            return CoreMods.getAdapterForNode(node).computeEffectiveParallel(node)
+            return node.adapter.computeEffectiveParallel(node)
         }
 
-        fun computeSingleMachinePower(node: CoreModelNode) = CoreMods.getAdapterForNode(node).computeSingleMachinePower(node)
+        fun computeSingleMachinePower(node: CoreModelNode) = node.adapter.computeSingleMachinePower(node)
 
         fun computeTotalEUt(node: CoreModelNode): Double {
             if (!node.role.isOperational(null) || isSteam(node)) return 0.0
@@ -333,7 +328,7 @@ object CoreModelNodeLogic {
         fun slotRate(node: CoreModelNode, index: Int, side: Side, cps: Double, basis: RateBasis, nominal: Toggle): Double {
             val s = node.slots(side)[index]
             val r = if (s.isStressUnit) computeStressRate(node, s, basis, nominal) else s.amount * chance(node, index, side) * cps
-            return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, side, r)
+            return node.adapter.computeEffectiveIngredientRate(node, s, side, r)
         }
 
         /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
@@ -371,14 +366,14 @@ object CoreModelNodeLogic {
             if (inputIndex < 0 || inputIndex >= node.inputs.size) return 0.0
             val input = node.inputs[inputIndex]
             if (input.chance >= 1.0 && input.tierChanceBoost >= 0.0) return 1.0
-            return CoreMods.getAdapterForNode(node).computeEffectiveInputChance(node, inputIndex, input.getEffectiveChance(node.tierDelta))
+            return node.adapter.computeEffectiveInputChance(node, inputIndex, input.getEffectiveChance(node.tierDelta))
         }
 
         fun getEffectiveOutputChance(node: CoreModelNode, outputIndex: Int): Double {
             if (outputIndex < 0 || outputIndex >= node.outputs.size) return 0.0
             val out = node.outputs[outputIndex]
             if (outputIndex == 0 && out.chance >= 1.0) return 1.0
-            return CoreMods.getAdapterForNode(node).computeEffectiveOutputChance(node, outputIndex, out.getEffectiveChance(node.tierDelta))
+            return node.adapter.computeEffectiveOutputChance(node, outputIndex, out.getEffectiveChance(node.tierDelta))
         }
 
         fun calculateSingleMachineOutputRate(node: CoreModelNode, out: CoreModelRecipe.Stack): Double {
@@ -397,7 +392,7 @@ object CoreModelNodeLogic {
                 val idx = findSlot(node.slots(side), s)
                 s.amount * (if (idx >= 0) chance(node, idx, side) else s.getEffectiveChance(node.tierDelta)) * singleCps
             }
-            return CoreMods.getAdapterForNode(node).computeSingleMachineIngredientRate(node, s, side, baseRate)
+            return node.adapter.computeSingleMachineIngredientRate(node, s, side, baseRate)
         }
 
         /** The slot holding this exact stack, else the first equal one. */
@@ -427,7 +422,7 @@ object CoreModelNodeLogic {
 
         /** The node's own adapter, or else the first loaded mod adapter that supports steam for it; null if none. */
         fun steamAdapter(node: CoreModelNode): CoreMods.Adapter? {
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             if (!adapter.isGenericFallback) return adapter
             return CoreMods.allLoadedAdapters.firstOrNull { !it.isGenericFallback && it.supportsSteamMode(node) }
         }
@@ -447,7 +442,7 @@ object CoreModelNodeLogic {
 
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? {
             if (tier == null || isMultiblockOnly(node)) return null
-            return CoreMods.getAdapterForNode(node).getWorkstationForTier(node, tier) ?: getWorkstationForTierFromList(node, tier)
+            return node.adapter.getWorkstationForTier(node, tier) ?: getWorkstationForTierFromList(node, tier)
         }
 
         fun getWorkstationForTierFromList(node: CoreModelNode, tier: Voltage): ResourceLocation? {
@@ -473,14 +468,14 @@ object CoreModelNodeLogic {
         }
 
         fun getMultiblockWorkstations(node: CoreModelNode): List<ResourceLocation> {
-            val adapterList = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node)
+            val adapterList = node.adapter.getMultiblockWorkstations(node)
             if (adapterList.isNotEmpty()) return adapterList
             return node.availableWorkstations.filter { CoreCatalogMultiblocks.isMultiblock(it) }.distinct().toCollection(ArrayList())
         }
 
         fun getMultiblockWorkstation(node: CoreModelNode): ResourceLocation? {
             val mbList = getMultiblockWorkstations(node)
-            return CoreMods.getAdapterForNode(node).getPreferredMultiblockWorkstation(node,
+            return node.adapter.getPreferredMultiblockWorkstation(node,
                 if (mbList.isEmpty()) node.availableWorkstations else mbList) ?: mbList.firstOrNull()
         }
 
@@ -503,7 +498,7 @@ object CoreModelNodeLogic {
         }
 
         fun canUseCoils(node: CoreModelNode): Boolean {
-            if (!CoreMods.getAdapterForNode(node).canUseCoils(node)) return false
+            if (!node.adapter.canUseCoils(node)) return false
             if (node.recipeTemperature > 0) return true
             val catId = node.recipeCategoryId
             if (CoreCatalogCapabilities.getCapability(catId).canUseCoils == Toggle.ON) return true

@@ -106,11 +106,11 @@ object CompatGregtechTurbines {
         return if (amps == 64) 16 else minOf(4096, amps)
     }
 
-    fun supportsTurbineBoost(node: CoreModelNode) = isTurbine(node) && CoreMods.getAdapterForNode(node).supportsBoosterControl(node)
+    fun supportsTurbineBoost(node: CoreModelNode) = isTurbine(node) && node.adapter.supportsBoosterControl(node)
     fun isLubricantBoost(node: CoreModelNode) = supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST)
     fun isCoolantBoost(node: CoreModelNode) = supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.COOLANT_BOOST)
     fun getTurbineBoostMultiplier(node: CoreModelNode) =
-        if (CoreMods.getAdapterForNode(node) is CompatStarTech) CompatStarTech.Turbines.getTurbineBoostMultiplier(node)
+        if (node.adapter is CompatStarTech) CompatStarTech.Turbines.getTurbineBoostMultiplier(node)
         else 1.0
     /** +10% efficiency per rotor holder tier above the turbine's own tier. */
     fun getTurbineHolderEfficiencyBonus(node: CoreModelNode) =
@@ -188,7 +188,7 @@ object CompatGregtechTurbines {
         val cap = getGeneratorMaxEUt(node)
         if (recipeEUt <= 0 || cap <= 0.0 || cap >= Double.MAX_VALUE) return
         node.parallel = maxOf(1.0, Math.ceil(cap / recipeEUt)).toInt()
-        CoreMods.getAdapterForNode(node).syncBoosterInputs(node)
+        node.adapter.syncBoosterInputs(node)
     }
 
     /** Rotor damage per second: 20 at full rotor holder load. */
@@ -518,7 +518,7 @@ object CompatGregtechCombustion {
         node.setMultiblock(if (targetTier.ordinal >= EV.ordinal) Build.MULTIBLOCK else Build.SINGLEBLOCK)
         node.setGenerator(PowerFlow.GENERATOR)
         CoreCatalogParts.Names.resolve(targetMachine, null).let { if (!it.isBlank()) node.name = it }
-        CoreMods.getAdapterForNode(node).onMachineIconChanged(node, oldIcon, targetMachine)
+        node.adapter.onMachineIconChanged(node, oldIcon, targetMachine)
         syncCombustionInputs(node)
         return true
     }

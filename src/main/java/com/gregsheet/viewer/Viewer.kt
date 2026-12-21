@@ -109,7 +109,7 @@ object Viewer {
     }
 
     fun usePreferredMultiblockIcon(node: CoreModelNode) {
-        CoreMods.getAdapterForNode(node).getPreferredMultiblockWorkstation(node, node.availableWorkstations)?.let { node.machineIcon = it }
+        node.adapter.getPreferredMultiblockWorkstation(node, node.availableWorkstations)?.let { node.machineIcon = it }
     }
 
     /** Recipe properties every viewer reads: mod-specific values, whether the category is supported, and temperature. */
@@ -130,8 +130,8 @@ object Viewer {
     /** The saved preset, the tier the machine runs at, the recipe as first made (for later resets) and the fuel a combustion generator needs. */
     fun finishNode(node: CoreModelNode) {
         Presets.applyPresetIfPresent(node)
-        node.targetTier = CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
-        val pureInputs = CoreMods.getAdapterForNode(node).sanitizeLegacyCoreInputs(node, node.inputs)
+        node.targetTier = node.adapter.sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
+        val pureInputs = node.adapter.sanitizeLegacyCoreInputs(node, node.inputs)
         node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
         node.mergeDoubleOutputs()
         CompatGregtechCombustion.ensureCombustionInputs(node)

@@ -29,7 +29,7 @@ object ClientDialogAddons {
     /** Name, mod-specific lines, and the description when the mod adds nothing. */
     fun baseTooltip(node: CoreModelNode, addon: CoreCatalogAddon, installed: Toggle): MutableList<Component> {
         val tooltip = mutableListOf<Component>(line(Theme.TEXT, addon.name))
-        CoreMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip)
+        node.adapter.buildAddonTooltip(node, addon, installed, tooltip)
         if (tooltip.size <= 1) addon.description.split("\n").filter { it.isNotEmpty() }.mapTo(tooltip) { line(Theme.MUTED, it) }
         return tooltip
     }
@@ -164,7 +164,7 @@ object ClientDialogAddons {
             val chosen = node.addons.withIndex().filter { it.value.category !in ROW_CATEGORIES }.map { (i, a) -> PartBox(a, slotOf(a), Origin.CHOSEN, i) }
                 .filter { it.slot != Slot.ENERGY } + listOfNotNull(hatchBox(node))
             val auto = ArrayList<PartBox>()
-            for (part in CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM)) {
+            for (part in node.adapter.resolveStructureParts(node, Toggle.OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM)) {
                 val addon = options(node).values.firstNotNullOfOrNull { list -> list.firstOrNull { it.itemIcon == part.itemId } } ?: continue
                 val slot = slotOf(addon)
                 // A missing energy hatch stops the machine, so it is not shown as if it were there
@@ -194,7 +194,7 @@ object ClientDialogAddons {
             return options(node)[slot] != null && when (slot) {
                 Slot.ENERGY -> there.isEmpty() && CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node) > 0
                 Slot.MAINTENANCE, Slot.MUFFLER, Slot.PARALLEL -> there.isEmpty()
-                else -> there.none { it.origin == Origin.AUTO } && CoreMods.getAdapterForNode(node).canInstallAddon(node, options(node).getValue(slot)[0])
+                else -> there.none { it.origin == Origin.AUTO } && node.adapter.canInstallAddon(node, options(node).getValue(slot)[0])
             }
         }
 
@@ -208,7 +208,7 @@ object ClientDialogAddons {
         /** One more part: the same as the last one there, else the plainest kind, an energy hatch at the machine's tier and others at the lowest. */
         fun add(node: CoreModelNode, slot: Slot) {
             val list = options(node).getValue(slot)
-            CoreMods.getAdapterForNode(node).handleInstallAddon(node, node.addons.lastOrNull { slotOf(it) == slot }
+            node.adapter.handleInstallAddon(node, node.addons.lastOrNull { slotOf(it) == slot }
                 ?: nearest(variants(node, slot, list[0]), if (slot == Slot.ENERGY) node.targetTier else Voltage.LV), Toggle.OFF)
         }
 
@@ -237,7 +237,7 @@ object ClientDialogAddons {
 
         /** Puts addon where the box is: a chosen part is replaced in its place, an AUTO one becomes chosen. Energy hatches all become count of it. */
         fun change(node: CoreModelNode, box: PartBox, addon: CoreCatalogAddon, count: Int = box.count) {
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             if (box.slot == Slot.ENERGY) {
                 removeHatches(node)
                 repeat(count) { adapter.handleInstallAddon(node, addon, Toggle.OFF) }
@@ -279,7 +279,7 @@ object ClientDialogAddons {
             if (box.slot == Slot.ENERGY) { removeHatches(node) }
             else { dialog.activeAddonsView.remove(node, box.addon) }
         }
-        fun removeHatches(node: CoreModelNode) { for (hatch in energyHatches(node)) CoreMods.getAdapterForNode(node).handleUninstallAddon(node, hatch) }
+        fun removeHatches(node: CoreModelNode) { for (hatch in energyHatches(node)) node.adapter.handleUninstallAddon(node, hatch) }
         /** The energy hatches the card's tier list goes by: those there, else one of the plainest that fits. */
         fun mainHatch(node: CoreModelNode) = hatchBox(node) ?: options(node)[Slot.ENERGY]?.first()?.let { PartBox(it, Slot.ENERGY, Origin.AUTO, -1) }
 
@@ -577,7 +577,7 @@ object ClientDialogAddons {
         }
 
         fun clearAll(node: CoreModelNode) {
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             for (a in node.addons.filter { it.category !in ROW_CATEGORIES }) adapter.handleUninstallAddon(node, a)
             if (CompatStarTech.Threading.hasThreading(node)) {
                 CompatStarTech.Threading.getThreadingConfig(node).helixCounts.clear()
@@ -590,7 +590,7 @@ object ClientDialogAddons {
         }
 
         fun remove(node: CoreModelNode, addon: CoreCatalogAddon) {
-            CoreMods.getAdapterForNode(node).handleUninstallAddon(node, addon)
+            node.adapter.handleUninstallAddon(node, addon)
             if (addon.category == Category.ROTOR) {
                 resetRotor(node)
                 node.parallel = 1
@@ -636,7 +636,7 @@ object ClientDialogAddons {
 
     /** Left click installs (or toggles), right click removes one. */
     fun handleCardClick(node: CoreModelNode, addon: CoreCatalogAddon, button: Int) {
-        val adapter = CoreMods.getAdapterForNode(node)
+        val adapter = node.adapter
         val cat = addon.category
         if (button != 1 && (cat == Category.MAGNET || cat == Category.THREADING || cat == Category.THERMAL_AUGMENT || !adapter.isAddonInstalled(node, addon))) {
             adapter.handleInstallAddon(node, addon, toggle(Screen.hasShiftDown()))
@@ -659,7 +659,7 @@ object ClientDialogAddons {
      * was changed, Custom only while such a part is in. boxes is ON when its parts are boxes on the Parts tab.
      */
     fun categoriesForFilter(node: CoreModelNode, boxes: Toggle): List<Category?> {
-        val adapter = CoreMods.getAdapterForNode(node)
+        val adapter = node.adapter
         val activeCategories = HashSet<Category>()
         for (r in adapter.getResetAddonCards(node)) { if (adapter.isAddonCompatible(node, r)) activeCategories.add(r.category) }
         for (a in CoreCatalogAddon.Catalog.allAddons) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
@@ -723,7 +723,7 @@ object ClientDialogAddons {
             val sel = dialog.selectedCategory
             val rel = if (sel == null) CoreCatalogAddon.getRelevantCategories(node) else null
             val filtered = ArrayList<CoreCatalogAddon>()
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             val resetBtnText = tr("rotor.reset_btn").lowercase()
             for (resetCard in adapter.getResetAddonCards(node)) {
                 if (!adapter.isAddonCompatible(node, resetCard) || !inCategory(resetCard, sel, rel)) continue

@@ -27,7 +27,7 @@ object CompatGui {
     }
 
     fun getHandlerForNode(node: CoreModelNode): Handler {
-        val adapter = CoreMods.getAdapterForNode(node)
+        val adapter = node.adapter
         HANDLERS[adapter.modId]?.let { return it }
         if (adapter is CompatGregtech) return HANDLERS["gtceu"]!!
         return node.machineIcon?.let { HANDLERS.getOrDefault(it.namespace, FALLBACK_HANDLER) } ?: FALLBACK_HANDLER
@@ -77,7 +77,7 @@ object CompatGui {
         override fun getModId() = "generic"
 
         override fun Header.draw() {
-            if (!node.isMultiblock && !CoreMods.getAdapterForNode(node).supportsAddons(node)) {
+            if (!node.isMultiblock && !node.adapter.supportsAddons(node)) {
                 singleblockNote()
                 return
             }
@@ -263,7 +263,7 @@ object CompatGui {
 
             fun burners(node: CoreModelNode, superheated: Toggle) =
                 node.addons.count { it is CompatCreate.HeaterAddon && it.isSuperheated == (superheated == Toggle.ON) }
-            fun adapter(node: CoreModelNode) = CoreMods.getAdapterForNode(node) as CompatCreate
+            fun adapter(node: CoreModelNode) = node.adapter as CompatCreate
 
             fun installHeater(node: CoreModelNode, superheated: Toggle) {
                 val heater = CompatCreate.newHeater(superheated)

@@ -467,7 +467,7 @@ object CompatGregtechParts {
     /** Parts for a machine with no known structure: the controller, its power input and its addons. */
     fun resolvePartsWithoutStructure(node: CoreModelNode, tier: Voltage, isSteam: Toggle, dualLowerTierEnergyHatches: Toggle): List<StructurePart> {
         val list = ArrayList<StructurePart>()
-        val adapter = CoreMods.getAdapterForNode(node)
+        val adapter = node.adapter
         val machineId = (adapter.getWorkstationForTier(node, tier) ?: node.machineIcon)?.takeIf { adapter.isLikelyMachineOrStructure(node, it) } ?: return list
         list.add(StructurePart(machineId, CoreCatalogParts.Names.resolve(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.path)), 1,
             Category.CONTROLLER))

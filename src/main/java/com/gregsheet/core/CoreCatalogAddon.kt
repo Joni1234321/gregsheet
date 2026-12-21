@@ -101,8 +101,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         ?.let { ItemStack(it).also { s -> storedSample = s } } ?: ItemStack.EMPTY
     val isThermalUpgradeKit get() = upgradeTierKit == Toggle.ON || (category === Category.THERMAL_AUGMENT && parallelMultiplier > 1)
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
-    open fun forMachine(node: CoreModelNode): CoreCatalogAddon = CoreMods.getAdapterForNode(node).tailorAddon(this, node)
-    fun isCompatibleWith(node: CoreModelNode) = category == Category.CUSTOM || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this)
+    open fun forMachine(node: CoreModelNode): CoreCatalogAddon = node.adapter.tailorAddon(this, node)
+    fun isCompatibleWith(node: CoreModelNode) = category == Category.CUSTOM || node.adapter.isAddonCompatible(node, this)
 
     /** A plain copy (not of the subclass) with all numbers. */
     open fun copy(): CoreCatalogAddon {
@@ -359,8 +359,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         }
 
         fun isTurbineMachine(node: CoreModelNode) = node.isTurbine
-        fun isCombustionMachine(node: CoreModelNode) = CoreMods.getAdapterForNode(node).isCombustionMachine(node)
-        fun getRelevantCategories(node: CoreModelNode) = CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node)
+        fun isCombustionMachine(node: CoreModelNode) = node.adapter.isCombustionMachine(node)
+        fun getRelevantCategories(node: CoreModelNode) = node.adapter.getApplicableAddonCategories(node)
         /** The whole-number fields, saved under their own names. */
         val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent,
             CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent,
@@ -404,7 +404,7 @@ object CoreCatalogParts {
         var totalMultiblocks = 0
         for (node in nodes) {
             if (sharedSkipped.contains(node.id) || isCoveredByCompoundMaster(node, nodes)) continue
-            val adapter = CoreMods.getAdapterForNode(node)
+            val adapter = node.adapter
             val resolvedParts = adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode)
             if (resolvedParts.isEmpty()) continue
             val machineCount = sharedMasterCounts[node.id] ?: Math.max(1, Math.ceil(node.machineCount).toInt())

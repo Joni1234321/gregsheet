@@ -405,7 +405,7 @@ class ViewerJei : IModPlugin {
                 workstations.isNotEmpty() -> {
                     val tieredWs =
                         if (node.isMultiblock) null
-                        else node.getWorkstationForTier(CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, details.tier))
+                        else node.getWorkstationForTier(node.adapter.sanitizeTargetTier(node, details.tier))
                     if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
                     else workstations.firstOrNull { !CoreCatalogMultiblocks.isMultiblock(it) } ?: workstations[0]
                 }

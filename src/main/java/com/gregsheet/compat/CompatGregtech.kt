@@ -16,8 +16,11 @@ import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.fml.ModList
-/** GregTech CEu Modern: addons, overclocks, parts lists, recipes; most work is in other CompatGregtech* files. */
-open class CompatGregtech : CoreMods.Adapter {
+/**
+ * GregTech CEu Modern: addons, overclocks, parts lists, recipes; most work is in other CompatGregtech* files. Power and slots go straight to the two objects
+ * after `by`. Add-ons and parts must not: a function there calls others that Star Technology replaces, and `by` would skip its versions.
+ */
+open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by CompatGregtechPower, CoreMods.PortProjection by CompatGregtech.ProjectedPorts {
     companion object {
         init {
             Properties.init()
@@ -76,9 +79,6 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun isGenerator(node: CoreModelNode) = !CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon)
         && !CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId)
         && (node.isGenerator || CompatGregtechTurbines.isTurbine(node) || node.baseEUt < 0)
-    override fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double) =
-        CompatGregtechPower.computeEffectiveOutputChance(node, outputIndex, defaultChance)
-    override fun getMaxParallelCapacity(node: CoreModelNode) = CompatGregtechPower.getMaxParallelCapacity(node)
     override fun supportsAddons(node: CoreModelNode) = CompatGregtechAddons.Compatibility.supportsAddons(node)
     override fun getApplicableAddonCategories(node: CoreModelNode): List<Category> = CompatGregtechAddons.Compatibility.getApplicableAddonCategories(node)
     override fun isAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon) = CompatGregtechAddons.Compatibility.isAddonCompatible(node, addon)
@@ -124,9 +124,6 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun tailorAddon(addon: CoreCatalogAddon, targetNode: CoreModelNode): CoreCatalogAddon =
         if (addon.category === Category.COIL) CompatGregtechHardware.Coils.tailorCoilAddon(addon, targetNode)
         else addon
-    override fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow) =
-        CompatGregtechPower.computeOverclock(node, targetTier, powerFlow)
-    override fun buildEnergyTooltip(node: CoreModelNode) = CompatGregtechPower.buildEnergyTooltip(node)
     override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) =
         CompatGregtechRecipes.Handler.adaptRecipeDetails(emiRecipe, backingRecipe, details)
 
@@ -143,11 +140,6 @@ open class CompatGregtech : CoreMods.Adapter {
         return CompatGregtechRecipes.Layered.buildCompoundCluster(backingRecipe, recipeObj, machineName, icon, preferredWorkstation, details.tier, startX,
             startY)
     }
-
-    override fun computeSingleMachinePower(node: CoreModelNode) = CompatGregtechPower.computeSingleMachinePower(node)
-    override fun computeEffectiveParallel(node: CoreModelNode) = CompatGregtechPower.computeEffectiveParallel(node)
-    override fun getDefaultParallel(node: CoreModelNode) = CompatGregtechPower.getDefaultParallel(node)
-    override fun autoTuneParallel(node: CoreModelNode) { CompatGregtechPower.autoTuneParallel(node) }
 
     /** Whether the node runs on steam, or its recipe has a single block that does. */
     override fun supportsSteamMode(node: CoreModelNode): Boolean {
@@ -166,7 +158,6 @@ open class CompatGregtech : CoreMods.Adapter {
         CompatGregtechMachines.Lifecycle.onMachineIconChanged(node, oldIcon, newIcon)
     }
     override fun hasNativePerfectOverclock(machineId: ResourceLocation) = CompatGregtechMachines.NativeOverclock.hasNativePerfectOverclock(machineId, null)
-    override fun getEnergyType(node: CoreModelNode) = CompatGregtechPower.getEnergyType(node)
     override fun onSteamModeChanged(node: CoreModelNode, oldMode: SteamMode, newMode: SteamMode) {
         CompatGregtechMachines.Lifecycle.onSteamModeChanged(node, oldMode, newMode)
     }
@@ -230,10 +221,6 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun isThreadingAvailable(node: CoreModelNode) = CompatStarTech.Threading.isThreadingAvailable(node)
     override fun hasThreading(node: CoreModelNode) = CompatStarTech.Threading.hasThreading(node)
     override fun setThreadingActive(node: CoreModelNode, active: Toggle) { CompatStarTech.Threading.setThreadingActive(node, active) }
-    override fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = ProjectedPorts.projectInputPorts(node, baseSpec)
-    override fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = ProjectedPorts.projectOutputPorts(node, baseSpec)
-    override fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<CoreModelRecipe.Stack>) =
-        ProjectedPorts.sanitizeLegacyCoreInputs(node, savedInputs)
 
     /** GTCEu property keys. The names are saved in boards, so never change them. */
     object Properties {

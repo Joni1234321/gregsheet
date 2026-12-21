@@ -537,7 +537,7 @@ object CoreCatalogCapabilities {
                 if (!isMb) return listOf(CoreCatalogAddon.Category.CUSTOM)
                 cats.add(CoreCatalogAddon.Category.ROTOR)
                 cats.add(CoreCatalogAddon.Category.MAINTENANCE)
-                if (CoreMods.getAdapterForNode(node).isPlasmaTurbine(node)) cats.add(CoreCatalogAddon.Category.MULTIBLOCK_TRAIT)
+                if (node.adapter.isPlasmaTurbine(node)) cats.add(CoreCatalogAddon.Category.MULTIBLOCK_TRAIT)
                 cats.add(CoreCatalogAddon.Category.CUSTOM)
                 return cats
             }
@@ -553,7 +553,7 @@ object CoreCatalogCapabilities {
                 val energy = node.energyType
                 if (!isSteamMb && !node.isTurbine && energy != Energy.NONE && energy != Energy.KINETIC_SU) { cats.add(CoreCatalogAddon.Category.ENERGY_HATCH) }
                 cats.add(CoreCatalogAddon.Category.HATCH_BUS)
-                if (CoreMods.getAdapterForNode(node).canUseCoils(node) && !node.isGenerator
+                if (node.adapter.canUseCoils(node) && !node.isGenerator
                     && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || (mbId == null && canUseCoils == Toggle.ON) || node.recipeTemperature > 0)) {
                     cats.add(CoreCatalogAddon.Category.COIL)
                 }

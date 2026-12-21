@@ -632,7 +632,7 @@ object ClientTutorial {
             subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -250.0, -30.0))
             subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 250.0, -30.0))
             val moduleNode = machine("Compound Module Card", 20.0, 30.0, 0.0, 0.0)
-            moduleNode.setModule(Toggle.ON)
+            moduleNode.makeModule()
             moduleNode.subPageId = subPage.id
             subPage.parentModuleNodeId = moduleNode.id
             page.graph.addNode(moduleNode)

@@ -7,8 +7,8 @@ import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
-object CompatGregtechPower {
-    fun getEnergyType(node: CoreModelNode): Energy {
+object CompatGregtechPower : CoreMods.EnergySimulation {
+    override fun getEnergyType(node: CoreModelNode): Energy {
         if (Boilers.isBoilerRecipe(node)) return Energy.HEAT_OR_SELF
         return if (node.baseEUt <= 0.0 && !node.isGenerator) Energy.NONE else Energy.ELECTRIC_EU
     }
@@ -20,7 +20,7 @@ object CompatGregtechPower {
     /** How many recipes of [perRecipe] EU/t fit into [capacity], at least 1. */
     fun fit(capacity: Double, perRecipe: Double) = Math.max(1.0, Math.floor(capacity / perRecipe)).toInt()
 
-    fun computeSingleMachinePower(node: CoreModelNode): Double {
+    override fun computeSingleMachinePower(node: CoreModelNode): Double {
         if (!node.role.isOperational(null)) return 0.0
         if (node.isModule) return node.baseEUt
         if (!node.isGenerator) return computeOverclock(node, node.targetTier, PowerFlow.CONSUMER).eut * computePowerEffectiveParallel(node)
@@ -48,7 +48,7 @@ object CompatGregtechPower {
     }
 
     /** targetTier is unused: the node's own tier is read. */
-    fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): OverclockResult {
+    override fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): OverclockResult {
         if (node.isModule) return OverclockResult(Math.max(1.0, node.baseDurationTicks), node.baseEUt, 1.0, 0)
         if (node.energyType == Energy.NONE) {
             return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
@@ -193,7 +193,7 @@ object CompatGregtechPower {
     /** Parallel multipliers that do not add power draw (e.g. Throughput Boosting, the Hell Forge's infernal parallel). */
     fun powerConstantMultiplier(node: CoreModelNode) = CoreModelNodeLogic.Addons.getPowerConstantParallelMultiplier(node.addons) * (if (CompatStarTech.HellForge.isHellForge(node)) CompatStarTech.HellForge.computeInfernalParallel(node) else 1)
 
-    fun computeEffectiveParallel(node: CoreModelNode): Int {
+    override fun computeEffectiveParallel(node: CoreModelNode): Int {
         if (!node.isGenerator) return Math.max(1, computePowerConsumingParallel(node) * powerConstantMultiplier(node)) * computeBatchMultiplier(node)
         if (CompatGregtechTurbines.isLargeTurbine(node)) return CompatGregtechTurbines.getEffectiveTurbineParallel(node) * node.combinedParallelMultiplier
         if (CompatGregtechCombustion.isCombustionEngine(node)) {
@@ -256,14 +256,14 @@ object CompatGregtechPower {
     fun isCoilParallelNode(node: CoreModelNode) =
         CoreCatalogMultiblocks.isCoilParallelMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isCoilParallelMultiblock(node.multiblockWorkstation)
 
-    fun getDefaultParallel(node: CoreModelNode): Int {
+    override fun getDefaultParallel(node: CoreModelNode): Int {
         if (node.isMultiblock && isCoilParallelNode(node)) {
             node.addons.firstNotNullOfOrNull { extractCoilSmelterParallel(it).takeIf { p -> p > 0 } }?.let { return it }
         }
         return CoreCatalogMultiblocks.getDefaultParallel(node)
     }
 
-    fun autoTuneParallel(node: CoreModelNode) {
+    override fun autoTuneParallel(node: CoreModelNode) {
         if (node.isGenerator && CompatGregtechTurbines.isLargeTurbine(node)) { CompatGregtechTurbines.autoCalculateTurbineParallel(node) }
         else if (node.parallel <= 1) { getDefaultParallel(node).let { if (it > 1) node.parallel = it } }
     }
@@ -288,7 +288,7 @@ object CompatGregtechPower {
         return Math.min(rawPar, fit(dynamoCap.toDouble(), singleRecipeEUt))
     }
 
-    fun getMaxParallelCapacity(node: CoreModelNode): Int {
+    override fun getMaxParallelCapacity(node: CoreModelNode): Int {
         if (CompatGregtechCombustion.isCombustionEngine(node)) return 1
         if (node.isGenerator || CompatGregtechTurbines.isTurbine(node)) {
             if (node.isMultiblock && !CompatGregtechTurbines.isTurbine(node) && EnergyCalculator.hasEnergyHatch(node)) {
@@ -335,7 +335,7 @@ object CompatGregtechPower {
     fun dropsByproducts(node: CoreModelNode) =
         CompatGregtechReflection.getMachineDefinition(node.machineIcon)?.recipeOutputLimits?.containsKey(ItemRecipeCapability.CAP) != false
 
-    fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double): Double {
+    override fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double): Double {
         if (outputIndex < 0 || outputIndex >= node.outputs.size) return defaultChance
         val out = node.outputs[outputIndex]
         if (outputIndex == 0) return if (out.chance >= 1.0) 1.0 else out.getEffectiveChance(node.tierDelta)
@@ -353,7 +353,7 @@ object CompatGregtechPower {
 
     fun line(format: String, vararg args: Any?): Component = Component.literal(fmt(format, *args))
 
-    fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
+    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
         val lines = ArrayList<Component>()
         if (node.energyType == Energy.NONE) {
             lines.add(Component.literal("§7- " + tr("energy_passive")))

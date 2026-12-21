@@ -652,7 +652,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
         /** "4x parallel (default 1x)", or the base parallel when only add-ons raise it. */
         fun parallelSummary(node: CoreModelNode): String {
-            val byDefault = CoreMods.getAdapterForNode(node).getDefaultParallel(node)
+            val byDefault = node.adapter.getDefaultParallel(node)
             val base = byDefault <= 1 && node.totalParallel > 1
             return tr(if (base) "config.parallel_base" else "config.parallel_default", node.totalParallel, if (base) node.parallel else Math.max(1, byDefault))
         }
@@ -677,7 +677,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
         /** What an add-on does, in a few letters. The mods' own badges come with colour codes, which are dropped. */
         fun addonBadge(node: CoreModelNode, addon: CoreCatalogAddon): String {
-            val badge = CoreMods.getAdapterForNode(node).formatAddonBadge(node, addon)
+            val badge = node.adapter.formatAddonBadge(node, addon)
             if (badge.isNotEmpty()) return ChatFormatting.stripFormatting(badge).orEmpty()
             val parts = ArrayList<String>()
             if (addon.parallelMultiplier > 1) parts.add(tr("addon.badge.parallel", addon.parallelMultiplier))

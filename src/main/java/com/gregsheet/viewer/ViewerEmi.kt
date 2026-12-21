@@ -551,7 +551,7 @@ class ViewerEmi : EmiPlugin {
             val workstations = node.availableWorkstations
             workstations.clear()
             workstations.addAll(findAllWorkstations(recipe).filter { !RecipeConversion.isIgnoredWorkstation(it) })
-            val tieredWs = node.getWorkstationForTier(CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, details.tier))
+            val tieredWs = node.getWorkstationForTier(node.adapter.sanitizeTargetTier(node, details.tier))
             val icon =
                 if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
                 else findMachineIcon(recipe)

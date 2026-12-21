@@ -236,7 +236,7 @@ object CoreSolverWorkspace {
                     else t
                 if (consumer != null) { link(node, consumer, target, consumers) }
                 val inCircle = circular.contains(page.id) && circular.contains(t.targetPageId)
-                if (inCircle && consumer != null) { consumer.asJunction().allocatedInputRate = 0.0 }
+                if (inCircle && consumer != null) { consumer.junction!!.allocatedInputRate = 0.0 }
                 val demand = if (consumer == null || inCircle) 0.0 else demandOf(dst.graph, consumer)
                 asked[target] = demand
                 if (consumer != null && !inCircle) { demands[consumer.id] = demand }
@@ -273,11 +273,11 @@ object CoreSolverWorkspace {
                 val share = if (circular.contains(page.id) && circular.contains(t.targetPageId)) 0.0 else shares.getOrDefault(e, 0.0)
                 exported += shares.getOrDefault(e, 0.0)
                 val consumer = consumers[t] ?: continue
-                consumer.asJunction().allocatedInputRate = share
+                consumer.junction!!.allocatedInputRate = share
                 allocated[consumer.id] = share
                 if (asked.getValue(t) > EPS && share < asked.getValue(t) - 0.001) { starved.add(consumer.id) }
             }
-            node.asJunction().allocatedExportRate = exported
+            node.junction!!.allocatedExportRate = exported
         }
     }
 
@@ -318,8 +318,8 @@ object CoreSolverWorkspace {
         if (page == null) { return }
         for (n in page.graph.nodes) {
             if (!n.isJunction) { continue }
-            if (n.isLinkedJunction) { n.asJunction().allocatedInputRate = 0.0 }
-            n.asJunction().allocatedExportRate = 0.0
+            if (n.isLinkedJunction) { n.junction!!.allocatedInputRate = 0.0 }
+            n.junction!!.allocatedExportRate = 0.0
         }
     }
 }
@@ -352,7 +352,7 @@ object CoreSolverModules {
     /** A new card for a module from the Modules list, named as the module is. */
     fun card(page: Page, naming: Naming = if (page.naming == Naming.AUTO) Naming.AUTO else Naming.CUSTOM): CoreModelNode {
         val module = CoreModelNode.create(page.name, 20.0, 1.0, Voltage.LV)
-        module.setModule(Toggle.ON)
+        module.makeModule()
         module.subPageId = page.id
         module.naming = naming
         syncModulePortsFromSubGraph(module, page.graph)
@@ -384,7 +384,7 @@ object CoreSolverModules {
         for (e in graph.connections) { if (e.fromNodeId in selected && e.toNodeId in selected) { subGraph.addConnection(e) } }
         // Java's trim: only characters up to a space count as blank.
         val module = CoreModelNode.create(moduleName?.trim { it <= ' ' }?.ifEmpty { null } ?: "Compound Module", 20.0, 1.0, Voltage.LV)
-        module.setModule(Toggle.ON)
+        module.makeModule()
         module.subGraph = subGraph
         module.setPos(nodes.sumOf { it.posX } / nodes.size, nodes.sumOf { it.posY } / nodes.size)
         syncModulePortsFromSubGraph(module, subGraph)

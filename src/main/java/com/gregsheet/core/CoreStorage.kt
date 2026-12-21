@@ -383,7 +383,7 @@ object CoreStorageNodes {
             try { node.steamMode = SteamMode.valueOf(tag.getString("steamMode")) } catch (ignored: Throwable) {}
         }
         if (node.isJunction) {
-            val bound = node.asJunction()?.boundIngredient
+            val bound = node.junction?.boundIngredient
             if (bound != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(node, bound) }
             else if (!node.inputs.isEmpty()) { node.bindJunctionIngredient(node.inputs[0]) }
             else if (!node.outputs.isEmpty()) { node.bindJunctionIngredient(node.outputs[0]) }
@@ -391,7 +391,7 @@ object CoreStorageNodes {
             if (tag.contains("baseSpec", Tag.TAG_COMPOUND.toInt())) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))) }
             else {
                 node.setBaseSpecOnly(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt,
-                    CoreMods.getAdapterForNode(node).sanitizeLegacyCoreInputs(node, node.inputs), node.outputs.map { it.copy() }))
+                    node.adapter.sanitizeLegacyCoreInputs(node, node.inputs), node.outputs.map { it.copy() }))
             }
             node.syncProjectedPorts()
         }
@@ -413,7 +413,7 @@ object CoreStorageNodes {
         if (type == null && tag.getBoolean("isReroute")) { type = CoreModelRoles.Type.JUNCTION }
         else if (type == null && tag.getBoolean("isModule")) { type = CoreModelRoles.Type.MODULE }
         return when (type) {
-            null -> CoreModelNode(id, name, baseDuration, baseEUt, recipeTier).also { if (it.isMachine) it.asMachine()?.deserializeRoleNBT(tag) }
+            null -> CoreModelNode(id, name, baseDuration, baseEUt, recipeTier).also { it.machine?.deserializeRoleNBT(tag) }
             CoreModelRoles.Type.JUNCTION -> withRole(CoreModelNode(id, name, 0.0, 0.0, Voltage.ULV), CoreModelRoles.Junction(), tag, roleData).also {
                 it.cardWidth = 32
                 it.cardHeight = 32
