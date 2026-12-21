@@ -76,7 +76,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     /** Where the board starts: right of the left dock, open or folded. */
     val canvasLeft get() = dock.reservedWidth()
     val summaryRightOffset get() = if (detailsPanel.isVisible) detailsPanel.panelWidth + 6 else 0
-    val minecraftFont: Font get() = font
     val activeFocusedWidget: GuiEventListener? get() = dialogManager.activeFocusedWidget ?: pageTabBar.renameBox?.takeIf { pageTabBar.isEditing && it.isFocused } ?: dock.focusedEditBox
     val screenCenterCanvasPosition get() = freeSpotNear(graph, (width / 2.0 - panX) / zoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (height / 2.0 - panY) / zoom - 40.0)
     val isSmoothPanBlocked get() = Screen.hasControlDown() || Screen.hasAltDown() || dialogManager.isAnyModalOpen || pageTabBar.isEditing || dialogManager.searchDialog?.isVisible == true || Viewer.isAnySearchFocused() || (getFocused() as? EditBox)?.canConsumeInput() == true || nodeWidgets.any { it.isAnyEditorActive }
@@ -534,7 +533,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastZoom = zoom
         saveViewTo(CoreStorage.pageManager.activePage)
         CoreStorage.settings.summaryOverlayCollapsed = toggle(dock.isFolded)
-        CoreStorage.dockTab = dock.tab().name
+        CoreStorage.settings.dockTab = dock.tab().name
         CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.")
         ClientWeb.SyncBus.publishCurrentBoard()

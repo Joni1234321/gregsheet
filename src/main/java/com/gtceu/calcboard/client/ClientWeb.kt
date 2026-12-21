@@ -22,7 +22,6 @@ import com.gtceu.calcboard.core.CoreUtil.or
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.vertex.VertexSorting
 import com.sun.net.httpserver.*
 import java.awt.Color
 import java.awt.Font
@@ -44,7 +43,6 @@ import net.minecraft.nbt.TagParser
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraftforge.registries.ForgeRegistries
-import org.joml.Matrix4f
 import org.lwjgl.opengl.*
 /**
  * Small web server on 127.0.0.1 for the board web dashboard.
@@ -397,7 +395,7 @@ object ClientWeb {
 
         fun arrange(graph: CoreModelGraph): CoreHistory.Command {
             if (graph.nodes.isEmpty()) throw EditException("Nothing to arrange.")
-            return CoreLayout.arrange(graph, CoreLayout::savedSize, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.gridSnapSize) else 0)
+            return CoreLayout.arrange(graph, CoreLayout::savedSize, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0)
         }
 
         /**
@@ -553,7 +551,7 @@ object ClientWebJson {
     fun serialize(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String = GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
 
     fun serializeToJson(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
-        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.wireStyle.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
+        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
         val wired = HashSet<String>()
         graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
         root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })
@@ -889,7 +887,7 @@ object ClientWebIcons {
                     CalcBoardMod.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: $itemId")
                     return null
                 }
-                return renderOffscreen(mc, "item: $itemId", Toggle.ON) {
+                return renderOffscreen("item: $itemId", Toggle.ON) {
                     ClientRender.Ingredients.renderItemStack(it, stack, 0, 0)
                     true
                 }
@@ -901,76 +899,22 @@ object ClientWebIcons {
 
         fun renderFluidImageDirect(mc: Minecraft, fluidId: String?): NativeImage? {
             if (fluidId.isNullOrBlank()) return null
-            return id(fluidId)?.let { location -> renderOffscreen(mc, "fluid: $fluidId", Toggle.OFF) { ClientRender.Ingredients.renderFluid(it, location, 0, 0, 16) } }
+            return id(fluidId)?.let { location -> renderOffscreen("fluid: $fluidId", Toggle.OFF) { ClientRender.Ingredients.renderFluid(it, location, 0, 0, 16) } }
         }
 
-        /** Draws at 2x into the shared 32x32 buffer, then puts every bit of GL state back as it was. */
-        fun renderOffscreen(mc: Minecraft, what: String, itemLighting: Toggle, draw: (GuiGraphics) -> Boolean): NativeImage? {
-            val viewport = IntArray(4)
-            GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
-            val drawTarget = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-            val readTarget = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
-            val blend = GL11.glIsEnabled(GL11.GL_BLEND)
-            val srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB)
-            val dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB)
-            val srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA)
-            val dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA)
-            val scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
-            val scissorBox = IntArray(4)
-            if (scissor) GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox)
-            val depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
-            val depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC)
-            val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
-            val shaderColor = RenderSystem.getShaderColor().clone()
-            val projection = Matrix4f(RenderSystem.getProjectionMatrix())
-            val sorting = RenderSystem.getVertexSorting()
-            val modelView = RenderSystem.getModelViewStack()
-            RenderSystem.disableScissor()
-            val target = sharedTarget ?: TextureTarget(32, 32, true, Minecraft.ON_OSX).also { sharedTarget = it }
-            target.setClearColor(0.0f, 0.0f, 0.0f, 0.0f)
-            target.clear(Minecraft.ON_OSX)
-            target.bindWrite(true)
-            var graphics: GuiGraphics? = null
-            modelView.pushPose()
-            try {
-                RenderSystem.viewport(0, 0, 32, 32)
-                modelView.setIdentity()
-                modelView.translate(0f, 0f, -11000f)
-                RenderSystem.applyModelViewMatrix()
-                RenderSystem.setProjectionMatrix(Matrix4f().setOrtho(0f, 32f, 32f, 0f, 1000f, 21000f), VertexSorting.ORTHOGRAPHIC_Z)
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-                RenderSystem.depthMask(true)
-                RenderSystem.enableDepthTest()
-                RenderSystem.depthFunc(GL11.GL_LEQUAL)
+        /** Draws at 2x into the shared 32x32 picture; null when it can't. */
+        fun renderOffscreen(what: String, itemLighting: Toggle, draw: (GuiGraphics) -> Boolean): NativeImage? = try {
+            ClientGui.OffScreen.draw({ sharedTarget ?: TextureTarget(32, 32, true, Minecraft.ON_OSX).also { it.setClearColor(0f, 0f, 0f, 0f); sharedTarget = it } }, {}) { g, target ->
                 if (itemLighting == Toggle.ON) Lighting.setupFor3DItems()
-                graphics = GuiGraphics(mc, mc.renderBuffers().bufferSource())
-                graphics.pose().scale(2.0f, 2.0f, 1.0f)
-                val drawn = draw(graphics)
-                graphics.flush()
-                return if (drawn) Screenshot.takeScreenshot(target) else null
-            } catch (t: Throwable) {
-                CalcBoardMod.LOGGER.error("Renderer failed to render $what", t)
-                return null
-            } finally {
-                try { graphics?.flush() } finally {
-                    GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawTarget)
-                    GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readTarget)
-                    RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3])
-                    modelView.popPose()
-                    RenderSystem.applyModelViewMatrix()
-                    RenderSystem.setProjectionMatrix(projection, sorting)
-                    RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3])
-                    RenderSystem.depthFunc(depthFunction)
-                    RenderSystem.depthMask(depthWrite)
-                    RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha)
-                    if (blend) RenderSystem.enableBlend() else RenderSystem.disableBlend()
-                    if (depth) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
-                    if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3])
-                    else RenderSystem.disableScissor()
-                    if (itemLighting == Toggle.ON) Lighting.setupForFlatItems()
-                }
+                g.pose().scale(2.0f, 2.0f, 1.0f)
+                val drawn = draw(g)
+                g.flush()
+                if (drawn) Screenshot.takeScreenshot(target) else null
             }
-        }
+        } catch (t: Throwable) {
+            CalcBoardMod.LOGGER.error("Renderer failed to render $what", t)
+            null
+        } finally { if (itemLighting == Toggle.ON) Lighting.setupForFlatItems() }
 
         fun resolveItemStack(itemId: String?, nbt: String?): ItemStack? {
             if (itemId.isNullOrBlank()) return null

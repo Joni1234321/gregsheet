@@ -2,7 +2,6 @@ package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Ports.CrossPageTarget
 import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** Junctions linked across pages share the source's flow by priority or equally, find loops between pages, and keep their item when saved. */
@@ -10,7 +9,7 @@ class CrossPageJunctionFlowTest {
     fun junction(id: String, name: String): CoreModelNode {
         val node = CoreModelNode.create(rl("gtceu:junction"), name, 20.0, 0.0, CoreModelTypes.Voltage.LV)
         node.id = id
-        node.setJunction(Toggle.ON)
+        node.setRole(CoreModelRoles.Junction())
         node.bindJunctionIngredient(CoreModelRecipe.Stack.item(rl("minecraft:oak_log"), "Oak Log", 1.0))
         return node
     }
@@ -53,9 +52,9 @@ class CrossPageJunctionFlowTest {
         val (b, consumerB) = taker("page_b", "cons_b", 60.0)
         val (c, consumerC) = taker("page_c", "cons_c", 60.0)
         val result = CoreSolverWorkspace.coordinate(listOf(a, b, c))
-        assertFalse(result.hasCycles())
-        assertEquals(60.0, result.getAllocatedRate("cons_b"), 0.001)
-        assertEquals(40.0, result.getAllocatedRate("cons_c"), 0.001)
+        assertFalse(result.circularPageIds.isNotEmpty())
+        assertEquals(60.0, (result.allocatedRates["cons_b"] ?: 0.0), 0.001)
+        assertEquals(40.0, (result.allocatedRates["cons_c"] ?: 0.0), 0.001)
         assertFalse(result.isStarved("cons_b"))
         assertTrue(result.isStarved("cons_c"))
         assertEquals(60.0, consumerB.externalSupplyRate, 0.001)
@@ -67,8 +66,8 @@ class CrossPageJunctionFlowTest {
         val (a, producer) = source(90.0, CrossPageTarget("page_b", 0, 0.0), CrossPageTarget("page_c", 0, 0.0))
         producer.junctionSplitMode = CoreModelTypes.SplitMode.EQUAL
         val result = CoreSolverWorkspace.coordinate(listOf(a, taker("page_b", "cons_b", 100.0).first, taker("page_c", "cons_c", 100.0).first))
-        assertEquals(45.0, result.getAllocatedRate("cons_b"), 0.001)
-        assertEquals(45.0, result.getAllocatedRate("cons_c"), 0.001)
+        assertEquals(45.0, (result.allocatedRates["cons_b"] ?: 0.0), 0.001)
+        assertEquals(45.0, (result.allocatedRates["cons_c"] ?: 0.0), 0.001)
     }
 
     /** Two pages taking from each other are a loop: both are marked and get nothing. */
@@ -84,12 +83,12 @@ class CrossPageJunctionFlowTest {
             return p
         }
         val result = CoreSolverWorkspace.coordinate(listOf(linked("page_a", "junc_a", "page_b", "junc_b"), linked("page_b", "junc_b", "page_a", "junc_a")))
-        assertTrue(result.hasCycles())
+        assertTrue(result.circularPageIds.isNotEmpty())
         assertTrue(result.circularPageIds.containsAll(listOf("page_a", "page_b")))
         assertTrue(result.isCircular("junc_a"))
         assertTrue(result.isCircular("junc_b"))
-        assertEquals(0.0, result.getAllocatedRate("junc_a"), 0.001)
-        assertEquals(0.0, result.getAllocatedRate("junc_b"), 0.001)
+        assertEquals(0.0, (result.allocatedRates["junc_a"] ?: 0.0), 0.001)
+        assertEquals(0.0, (result.allocatedRates["junc_b"] ?: 0.0), 0.001)
     }
 
     /** The other page's share comes first (priority 2), and the wire on the source's own page gets only what is left. */
@@ -102,9 +101,9 @@ class CrossPageJunctionFlowTest {
         a.graph.addConnection(localEdge)
         val (b, consB) = taker("page_b", "cons_b", 80.0)
         val result = CoreSolverWorkspace.coordinate(listOf(a, b))
-        assertEquals(80.0, result.getAllocatedRate("cons_b"), 0.001)
+        assertEquals(80.0, (result.allocatedRates["cons_b"] ?: 0.0), 0.001)
         assertEquals(80.0, consB.allocatedInputRate, 0.001)
-        assertEquals(20.0, a.graph.getEdgeFlow(localEdge), 0.001)
+        assertEquals(20.0, CoreSolver.edgeFlow(a.graph, localEdge), 0.001)
     }
 
     /** A linked junction takes its source's item, and both keep it through saving and loading. */

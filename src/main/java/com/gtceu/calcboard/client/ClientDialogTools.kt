@@ -13,7 +13,6 @@ import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.io.File
-import java.util.ArrayDeque
 import kotlin.reflect.KMutableProperty0
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
@@ -32,18 +31,18 @@ class ClientDialogTools {
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.wireStyle.displayName }, { CoreStorage.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), Check({ tr("font") + ": " + CoreStorage.typeface.family }, { CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL }, {
+        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.settings.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.settings.wireStyle.displayName }, { CoreStorage.settings.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), Check({ tr("font") + ": " + CoreStorage.typeface.family }, { CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL }, {
             CoreStorage.cycleTypeface()
             for (w in parent.nodeWidgets) w.invalidateCache()
         }), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
-        val cycles = listOf(Cycle("time_unit_label", { CoreStorage.timeUnit.suffix + " (" + text(CoreStorage.timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = CoreStorage.cycleTimeUnit() }), Cycle("fluid_unit_label", { CoreStorage.fluidUnitMode.label + " (" + text(CoreStorage.fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = CoreStorage.cycleFluidUnitMode() }), Cycle("power_unit_label", { CoreStorage.powerDisplayMode.label }, { CoreStorage.cyclePowerDisplayMode() }))
+        val cycles = listOf(Cycle("time_unit_label", { CoreStorage.settings.timeUnit.suffix + " (" + text(CoreStorage.settings.timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = CoreStorage.cycleTimeUnit() }), Cycle("fluid_unit_label", { CoreStorage.settings.fluidUnitMode.label + " (" + text(CoreStorage.settings.fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = CoreStorage.cycleFluidUnitMode() }), Cycle("power_unit_label", { CoreStorage.settings.powerDisplayMode.label }, { CoreStorage.cyclePowerDisplayMode() }))
 
         val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
             val cur = ClientGui.Prefs.isPreserveUnitPreferences
             ClientGui.Prefs.setPreserveUnitPreferences(toggle(!cur))
             if (!cur) {
-                ClientGui.Prefs.onTimeUnitChanged(CoreStorage.timeUnit)
-                ClientGui.Prefs.onFluidUnitModeChanged(CoreStorage.fluidUnitMode)
+                ClientGui.Prefs.onTimeUnitChanged(CoreStorage.settings.timeUnit)
+                ClientGui.Prefs.onFluidUnitModeChanged(CoreStorage.settings.fluidUnitMode)
             }
         }
 
@@ -53,7 +52,7 @@ class ClientDialogTools {
             maxScaleInput.setFilter { it.matches(Regex("\\d*")) }
             maxScaleInput.setResponder { s ->
                 if (s.isEmpty() || s.toInt() <= 0) return@setResponder
-                CoreStorage.maxHarmonizeScale = s.toInt()
+                CoreStorage.settings.maxHarmonizeScale = s.toInt()
                 CoreStorage.saveForCurrentContext()
             }
         }
@@ -61,7 +60,7 @@ class ClientDialogTools {
         fun openTab(tab: SettingsTab?) {
             if (tab != null) activeTab = tab
             visible = Toggle.ON
-            maxScaleInput.value = CoreStorage.maxHarmonizeScale.toString()
+            maxScaleInput.value = CoreStorage.settings.maxHarmonizeScale.toString()
             maxScaleInput.setFocused(false)
         }
 
@@ -104,7 +103,7 @@ class ClientDialogTools {
         fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("hud_desc"), x, y, Theme.MUTED)
             k.text(tr("gui_scale_label"), x, y + 25, Theme.TEXT)
-            k.button(CoreStorage.boardGuiScale.displayName, x + w - 124, y + 20, 120, 20) {
+            k.button(CoreStorage.settings.boardGuiScale.displayName, x + w - 124, y + 20, 120, 20) {
                 CoreStorage.cycleBoardGuiScale()
                 changed()
                 parent.onGuiScaleChanged()
@@ -130,12 +129,12 @@ class ClientDialogTools {
             k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.settings.balanceFractionalDefault = CoreStorage.settings.balanceFractionalDefault.other() })
             k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor), changes { CoreStorage.settings.preserveFractionalAnchor = CoreStorage.settings.preserveFractionalAnchor.other() })
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
-            k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.maxHarmonizeScale - 1)) }
+            k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.settings.maxHarmonizeScale - 1)) }
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
-            k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.maxHarmonizeScale + 1)) }
-            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.maxHarmonizeScale)) { setScale(scale) }
+            k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.settings.maxHarmonizeScale + 1)) }
+            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.settings.maxHarmonizeScale)) { setScale(scale) }
             k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT)
-            val tol = CoreStorage.harmonizeSurplusTolerance
+            val tol = CoreStorage.settings.harmonizeSurplusTolerance
             k.button(fmt("%.0f%% (%s)", tol * 100.0, tr(if (tol <= EPS) "exact_match_only" else "tolerance_allowed")), btnX, y + 96, 150, 18, changes { CoreStorage.cycleHarmonizeSurplusTolerance() })
             val hintY = y + 118
             k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE)
@@ -144,7 +143,7 @@ class ClientDialogTools {
         }
 
         fun setScale(value: Int) {
-            CoreStorage.maxHarmonizeScale = value
+            CoreStorage.settings.maxHarmonizeScale = value
             maxScaleInput.value = value.toString()
             changed()
         }
@@ -441,16 +440,17 @@ class ClientDialogTools {
 
             fun scanCandidates(graph: CoreModelGraph): List<ResourceEntry> {
                 val byId = LinkedHashMap<ResourceLocation, ResourceEntry>()
+                val index = ClientGuiActions.Toolbar.AutoConnectGraphIndex(graph)
                 for (from in graph.nodes) {
                     for ((outIdx, out) in from.outputs.withIndex()) {
-                        val fromFeedsJunction = !from.isJunction && isOutputFeedingJunction(graph, from.id, outIdx)
+                        val fromFeedsJunction = !from.isJunction && index.isOutputFeedingJunction(graph, from.id, outIdx, null)
                         for (to in graph.nodes) {
                             if (from === to || (fromFeedsJunction && !to.isJunction)) continue
                             for ((inIdx, input) in to.inputs.withIndex()) {
-                                if (!canConnectPort(graph, from, out, to, inIdx, input) || isPortConnected(graph, from.id, outIdx, to.id, inIdx)) continue
+                                if (!ClientGuiActions.Toolbar.canConnectPort(graph, index, from, out, to, inIdx, input) || index.isPortConnected(graph, from.id, outIdx, to.id, inIdx)) continue
                                 if (!from.isJunction && !to.isJunction) {
-                                    val feedingJunction = findFeedingJunction(graph, to.id, inIdx)
-                                    if (feedingJunction != null && isPortConnected(graph, from.id, outIdx, feedingJunction.id, 0)) continue
+                                    val feedingJunction = index.findFeedingJunction(graph, to.id, inIdx)
+                                    if (feedingJunction != null && index.isPortConnected(graph, from.id, outIdx, feedingJunction.id, 0)) continue
                                 }
                                 val key = out.id ?: input.id
                                 if (key != null) byId.getOrPut(key) { ResourceEntry(out.copy()) }.wires++
@@ -459,49 +459,6 @@ class ClientDialogTools {
                     }
                 }
                 return byId.values.sortedWith(compareBy<ResourceEntry> { -it.wires }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.stack.displayName })
-            }
-
-            /** True if the output already reaches that input, directly or through junctions. */
-            fun isPortConnected(graph: CoreModelGraph, fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int): Boolean {
-                if (fromNodeId == toNodeId) return true
-                val visited = HashSet<String>()
-                val queue = ArrayDeque<String>()
-                /** Null: the starting output port itself. */
-                var current: String? = null
-                do {
-                    for (edge in graph.connections) {
-                        val fromHere = if (current == null) edge.fromNodeId == fromNodeId && edge.outputIndex == outIdx else edge.fromNodeId == current
-                        if (!fromHere) continue
-                        if (edge.toNodeId == toNodeId && edge.inputIndex == inIdx) return true
-                        if (isJunctionNode(graph, edge.toNodeId) && visited.add(edge.toNodeId)) queue.add(edge.toNodeId)
-                    }
-                    current = queue.poll()
-                } while (current != null)
-                return false
-            }
-
-            fun isJunctionNode(graph: CoreModelGraph, nodeId: String) = graph.findNodeById(nodeId)?.isJunction == true
-            fun isOutputFeedingJunction(graph: CoreModelGraph, fromNodeId: String, outIdx: Int) = graph.connections.any { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && isJunctionNode(graph, it.toNodeId) }
-            fun findFeedingJunction(graph: CoreModelGraph, toNodeId: String, inIdx: Int) = graph.connections.firstOrNull { it.toNodeId == toNodeId && it.inputIndex == inIdx && isJunctionNode(graph, it.fromNodeId) }?.let { graph.findNodeById(it.fromNodeId) }
-
-            fun isReachable(graph: CoreModelGraph, startNodeId: String, targetNodeId: String): Boolean {
-                if (startNodeId == targetNodeId) return true
-                val visited = hashSetOf(startNodeId)
-                val queue = ArrayDeque<String>(visited)
-                while (!queue.isEmpty()) {
-                    val curr = queue.poll()
-                    for (edge in graph.connections) {
-                        if (edge.fromNodeId != curr) continue
-                        if (edge.toNodeId == targetNodeId) return true
-                        if (visited.add(edge.toNodeId)) queue.add(edge.toNodeId)
-                    }
-                }
-                return false
-            }
-
-            fun canConnectPort(graph: CoreModelGraph, from: CoreModelNode, out: CoreModelRecipe.Stack, to: CoreModelNode, inIdx: Int, input: CoreModelRecipe.Stack): Boolean {
-                if (out == input || out.id == input.id) return true
-                return graph.connections.none { it.toNodeId == to.id && it.inputIndex == inIdx } && input.matchesOrAlternative(out) && !isReachable(graph, to.id, from.id)
             }
         }
     }

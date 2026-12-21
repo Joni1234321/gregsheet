@@ -19,7 +19,7 @@ import net.minecraft.sounds.SoundEvents
 object ClientGuiCanvas {
     /** Grid snap applies: held Ctrl or the grid setting. */
     val snapping get() = Screen.hasControlDown() || CoreStorage.isGridSnapEnabled
-    fun gridSize() = CoreStorage.gridSnapSize.let { if (it <= 0) 16 else it }
+    fun gridSize() = CoreStorage.settings.gridSnapSize.let { if (it <= 0) 16 else it }
     fun snap(value: Double, gridSize: Int) = Math.round(value / gridSize.toDouble()) * gridSize.toDouble()
     /** The node, box or note with this id, or null. */
     fun findMovable(graph: CoreModelGraph, id: String): Any? = graph.findNodeById(id) ?: graph.findBoxById(id) ?: graph.findStickyNoteById(id)

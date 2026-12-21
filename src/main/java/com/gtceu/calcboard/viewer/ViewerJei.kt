@@ -302,7 +302,7 @@ class ViewerJei : IModPlugin {
             val recipe = wrapper.recipe ?: return null
             val category = wrapper.category as IRecipeCategory<Any>
             val catId = categoryId(category)
-            val catName = title(category).ifEmpty { catId?.let { formatName(it.path) } ?: "" }
+            val catName = title(category).ifEmpty { catId?.let { CoreUtil.RecipeConversion.formatName(it.path) } ?: "" }
             val collector = Layouts(category, recipe)
             val inputs = ArrayList<CoreModelRecipe.Stack>()
             val outputs = ArrayList<CoreModelRecipe.Stack>()
@@ -441,7 +441,7 @@ class ViewerJei : IModPlugin {
             return CoreModelRecipe.Stack.item(id, displayName(primary.hoverName, id), amount).also { stack -> items.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.item)) } }
         }
 
-        fun displayName(name: Component, id: ResourceLocation) = name.string.ifEmpty { formatName(id.path) }
+        fun displayName(name: Component, id: ResourceLocation) = name.string.ifEmpty { CoreUtil.RecipeConversion.formatName(id.path) }
 
         /** The item catalysts JEI lists for a category (the machines that run it). */
         fun catalystItems(runtime: IJeiRuntime, category: IRecipeCategory<*>): List<ItemStack> {
@@ -456,7 +456,5 @@ class ViewerJei : IModPlugin {
             return items
         }
 
-        /** "some_item-name" → "Some Item Name". */
-        fun formatName(path: String) = path.split(Regex("[_\\-\\s]+")).filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }
     }
 }

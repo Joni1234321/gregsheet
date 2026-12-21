@@ -59,7 +59,6 @@ object CoreMods {
         return "minecraft" == categoryId.namespace
     }
 
-    fun isRecipeSupported(modId: String?, categoryId: ResourceLocation) = isCategorySupported(categoryId)
 
     fun classifyBOMPart(itemId: ResourceLocation): CoreCatalogParts.Category {
         init()
@@ -210,7 +209,6 @@ object CoreMods {
         fun isTurbine(node: CoreModelNode) = false
         fun isLargeTurbine(node: CoreModelNode) = false
         fun isGenerator(node: CoreModelNode) = false
-        fun getGeneratorMaxPower(node: CoreModelNode) = 0.0
 
         fun formatEnergyStats(node: CoreModelNode, displayMode: CoreModelTypes.PowerDisplay): String {
             if (node.energyType == CoreModelTypes.Energy.NONE) return text("gui.gtcalcboard.energy_passive_stat")

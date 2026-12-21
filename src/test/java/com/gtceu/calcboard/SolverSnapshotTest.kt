@@ -111,7 +111,7 @@ class SolverSnapshotTest {
                 for (p in 0 until if (n.isJunction) 1 else n.inputs.size) out.append("  in").append(p).append(' ').append(stats(g.getInputPortStats(n, p))).append(" batch ").append(stats(g.getBatchInputPortStats(n, p))).append('\n')
                 for (p in 0 until if (n.isJunction) 1 else n.outputs.size) out.append("  out").append(p).append(' ').append(stats(g.getOutputPortStats(n, p))).append(" batch ").append(stats(g.getBatchOutputPortStats(n, p))).append('\n')
             }
-            for (e in g.connections) out.append("wire n").append(nodes.indexOf(g.findNodeById(e.fromNodeId))).append('.').append(e.outputIndex).append(" -> n").append(nodes.indexOf(g.findNodeById(e.toNodeId))).append('.').append(e.inputIndex).append(" flow ").append(num(g.getEdgeFlow(e))).append('\n')
+            for (e in g.connections) out.append("wire n").append(nodes.indexOf(g.findNodeById(e.fromNodeId))).append('.').append(e.outputIndex).append(" -> n").append(nodes.indexOf(g.findNodeById(e.toNodeId))).append('.').append(e.inputIndex).append(" flow ").append(num(CoreSolver.edgeFlow(g, e))).append('\n')
         }
 
         /** The board itself, to read a difference against. */

@@ -271,7 +271,6 @@ object CoreModelTypes {
     }
 
     /** Toolbar layout; saved in the settings by name. */
-    enum class ToolbarMode { AUTO, COMPACT, FULL }
 
     /** How the moving dots on wires behave. */
     enum class WireAnimation(val translationKey: String) {

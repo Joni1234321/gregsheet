@@ -13,6 +13,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.lower
+import com.mojang.blaze3d.platform.NativeImage
 import java.nio.file.*
 import java.util.UUID
 import java.util.concurrent.*
@@ -44,11 +45,12 @@ object ClientCheck {
             "backups" -> backups(out)
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
+            "export" -> export(out)
             "search" -> search(out)
             "machine" -> machine(out)
             "families" -> families(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, search, machine, multiblock"
         }
     }
 
@@ -127,8 +129,8 @@ object ClientCheck {
         val b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 120, 160.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, a.id, 0)
         g.addConnection(mac.id, 0, b.id, 0)
-        val style = CoreStorage.wireStyle
-        val pipes = CoreStorage.pipeMod
+        val style = CoreStorage.settings.wireStyle
+        val pipes = CoreStorage.settings.pipeMod
         val report = StringBuilder()
         return try {
             onTempPage("Check: wires", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
@@ -137,8 +139,8 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, "wires-moved"))
                 onGame {
-                    while (CoreStorage.wireStyle != WireStyle.RIGHT_ANGLES) CoreStorage.cycleWireStyle()
-                    CoreStorage.pipeMod = PipeMod.GT
+                    while (CoreStorage.settings.wireStyle != WireStyle.RIGHT_ANGLES) CoreStorage.cycleWireStyle()
+                    CoreStorage.settings.pipeMod = PipeMod.GT
                 }
                 Thread.sleep(300)
                 pictures.add(picture(out, "wires-right-angles-pipes"))
@@ -152,8 +154,8 @@ object ClientCheck {
             }
         } finally {
             onGame {
-                while (CoreStorage.wireStyle != style) CoreStorage.cycleWireStyle()
-                CoreStorage.pipeMod = pipes
+                while (CoreStorage.settings.wireStyle != style) CoreStorage.cycleWireStyle()
+                CoreStorage.settings.pipeMod = pipes
             }
         }
     }
@@ -165,12 +167,12 @@ object ClientCheck {
         val middle = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 1.0, W + 80, -10.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
         val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, 2 * W + 160, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, wash.id, 0)
-        val style = CoreStorage.wireStyle
+        val style = CoreStorage.settings.wireStyle
         val report = StringBuilder()
         return try {
             onTempPage("Check: routing", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
                 for (s in WireStyle.values()) {
-                    onGame { while (CoreStorage.wireStyle != s) CoreStorage.cycleWireStyle() }
+                    onGame { while (CoreStorage.settings.wireStyle != s) CoreStorage.cycleWireStyle() }
                     Thread.sleep(300)
                     pictures.add(picture(out, "routing-${lower(s.name)}"))
                     report.append("$s: ${get { wireAgainst(board, middle) }} (expected clear of the card, more than 2 points)\n")
@@ -181,7 +183,7 @@ object ClientCheck {
                 report.append("Centrifuge moved off: ${get { wireAgainst(board, middle) }} (expected the plain shape again)\n")
             }
         } finally {
-            onGame { while (CoreStorage.wireStyle != style) CoreStorage.cycleWireStyle() }
+            onGame { while (CoreStorage.settings.wireStyle != style) CoreStorage.cycleWireStyle() }
         }
     }
 
@@ -443,6 +445,23 @@ object ClientCheck {
             report.append("Outputs: ${rows(summary.netOutputs)} (expected Crushed Iron Ore 0.40/s)\n")
             report.append("Used inside: ${rows(summary.usedInside())} (expected none)\n")
         }) { _, pictures -> pictures.add(picture(out, "nonrecipe")) }
+    }
+
+    /** The page as the PNG export draws it, and an icon as the web board gets it (nothing goes to the clipboard); then the game's own window, which must look normal. */
+    fun export(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 100, 60.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        g.addConnection(mac.id, 0, wash.id, 0)
+        return onTempPage("Check: export", g, StringBuilder(), { it.actionHandler.fitToView() }, {}) { board, pictures ->
+            for ((name, draw) in listOf<Pair<String, () -> NativeImage>>("export" to { ClientGui.PngExporter.draw(board).first }, "icon" to { ClientWebIcons.Renderer.renderItemImageDirect(Minecraft.getInstance(), "gtceu:lv_macerator", null)!! })) {
+                val file = out.resolve("$name.png")
+                get(draw).use { it.writeToFile(file) }
+                pictures.add(file.toString())
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "after"))
+        }
     }
 
     /** Recipe search for "benzene": each row's time, power and tier label. */

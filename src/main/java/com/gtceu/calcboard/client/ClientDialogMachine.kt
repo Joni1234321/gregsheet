@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientDialog.Kit
-import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
@@ -21,7 +20,6 @@ import java.util.function.Supplier
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation

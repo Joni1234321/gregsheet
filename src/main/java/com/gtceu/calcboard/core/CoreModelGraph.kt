@@ -5,7 +5,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Build
 import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
@@ -310,12 +309,22 @@ class CoreModelGraph {
 
     // ---------------------------------------------------------------- solver calls
     fun balanceFromAnchor(anchor: CoreModelNode, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
-    fun computeNodeEfficiencies() = CoreSolver.solve(this)
     fun balanceHarmonized(anchor: CoreModelNode) = CoreSolverBalance.balanceHarmonized(this, anchor)
-    fun getEdgeFlow(edge: ConnectionEdge) = CoreSolver.edgeFlow(this, edge)
     /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
     /** Steam goes through the page's steam pool, like EU, so no wire may carry it into a power slot or out of a boiler. */
     fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true || findNodeById(edge.fromNodeId)?.isPowerOutput(edge.outputIndex) == true
+    /** Whether following the wires from one machine leads to the other. */
+    fun reaches(fromId: String, toId: String): Boolean {
+        val seen = linkedSetOf(fromId)
+        val queue = ArrayDeque(seen)
+        while (queue.isNotEmpty()) {
+            val id = queue.removeFirst()
+            if (id == toId) return true
+            for (edge in edgeList) { if (edge.fromNodeId == id && seen.add(edge.toNodeId)) queue.add(edge.toNodeId) }
+        }
+        return false
+    }
+
     /** Drops steam wires that older versions made: on load, and on pages already open when new code is pushed. */
     fun dropPowerWires() { if (edgeList.removeIf { isPowerWire(it) }) invalidatePortStatsCache() }
     fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)

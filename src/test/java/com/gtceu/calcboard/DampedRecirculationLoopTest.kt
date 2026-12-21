@@ -34,7 +34,7 @@ class DampedRecirculationLoopTest {
     @Test
     fun closedFormAnalyticalConvergence() {
         val graph = bromineLoop(10.0)
-        val eff = graph.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(graph)
         assertEquals(30.0 / 133.5, eff[graph.named("Extractor").id]!!, 0.005)
         assertEquals(30.0 / 133.5, eff[graph.named("Separator").id]!!, 0.005)
     }
@@ -43,14 +43,14 @@ class DampedRecirculationLoopTest {
     @Test
     fun scaleLoopToSteadyState() {
         val graph = bromineLoop(10.0)
-        graph.computeNodeEfficiencies()
+        CoreSolver.solve(graph)
         val extractor = graph.named("Extractor")
         val separator = graph.named("Separator")
         assertEquals(2, CoreSolver.fitLoop(graph, extractor).size)
         val scaled = Math.round(30.0 / 133.5 * 1000.0) / 1000.0
         assertEquals(scaled, extractor.machineCount, 0.001)
         assertEquals(scaled, separator.machineCount, 0.001)
-        val eff = graph.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(graph)
         assertEquals(1.0, eff[extractor.id]!!, 0.01)
         assertEquals(1.0, eff[separator.id]!!, 0.01)
         val stats = graph.getInputPortStats(extractor, 0)
@@ -62,7 +62,7 @@ class DampedRecirculationLoopTest {
     @Test
     fun threeMachineDampedLoopWithoutFeedExtinguishes() {
         val graph = threeMachineLoop(0.0)
-        val eff = graph.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(graph)
         for (name in listOf("Top Machine", "Bottom Left Machine", "Bottom Right Machine")) {
             val n = graph.named(name)
             assertEquals(0.0, eff[n.id]!!, 0.001)
@@ -76,7 +76,7 @@ class DampedRecirculationLoopTest {
     @Test
     fun threeMachineDampedLoopWithFeedReachesSteadyState() {
         val graph = threeMachineLoop(1000.0)
-        val eff = graph.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(graph)
         val top = graph.named("Top Machine")
         val left = graph.named("Bottom Left Machine")
         val right = graph.named("Bottom Right Machine")
@@ -98,7 +98,7 @@ class DampedRecirculationLoopTest {
             assertEquals(need, st.requiredOrProducedRate, 1.0)
         }
         val full = threeMachineLoop(4000.0 / 3.0)
-        val fullEff = full.computeNodeEfficiencies()
+        val fullEff = CoreSolver.solve(full)
         assertEquals(1.0, fullEff[full.named("Top Machine").id]!!, 0.01)
         assertEquals(0.20, fullEff[full.named("Bottom Left Machine").id]!!, 0.01)
         assertEquals(2.0 / 15.0, fullEff[full.named("Bottom Right Machine").id]!!, 0.01)
@@ -113,11 +113,11 @@ class DampedRecirculationLoopTest {
         val dead = bromineLoop(0.0)
         val user = dead.machine("Bromine User", 20.0, listOf(fluid("gtceu:bromine", 44.5)))
         dead.addConnection(dead.named("Separator").id, 1, user.id, 0)
-        dead.computeNodeEfficiencies()
+        CoreSolver.solve(dead)
         for (n in dead.nodes) assertEquals(if (n === user) Kind.STARVED else Kind.DEAD_LOOP, CoreSolver.reason(dead, n)!!.kind, n.name)
         assertEquals(0, CoreSolver.reason(dead, user)!!.port)
         val fed = bromineLoop(10.0)
-        fed.computeNodeEfficiencies()
+        CoreSolver.solve(fed)
         val r = CoreSolver.reason(fed, fed.named("Extractor"))!!
         assertEquals(Kind.SHORT, r.kind)
         assertEquals(0, r.port)

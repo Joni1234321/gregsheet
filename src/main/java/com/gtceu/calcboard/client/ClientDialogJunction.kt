@@ -34,7 +34,6 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         /** Factor from per-second rates to the rate unit shown on screen. */
         fun timeFactor() = ClientGuiFormat.activeTimeUnit.let { if (!it.isRecipeBatchMode) it.factor else 1.0 }
         fun nameOr(name: String?, fallback: String) = name?.takeIf { it.isNotBlank() } ?: fallback
-        fun formatWeight(weight: Double) = if (!weight.isFinite() || weight < 0.0) "1" else if (weight == Math.floor(weight)) weight.toLong().toString() else fmt("%.2f", weight).replace(Regex("\\.?0+$"), "")
         fun formatRate(rate: Double) = if (rate <= 0.0) "0.0" else fmt(if (rate >= 100.0) "%.2f" else if (rate >= 1.0) "%.3f" else "%.4f", rate).replace(Regex("\\.?0+$"), "")
         /** The number in a box, or 0 when it is not one. */
         fun num(box: EditBox) = box.value.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
@@ -43,7 +42,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     /** One line of the allocation list: an outgoing wire, or a target on another page when edge is null. */
     class Row(val edge: CoreModelGraph.ConnectionEdge?, var pageId: String?, priority: Int, weight: Double, limit: Double) {
         val priority = newBox(6, "priority_label", priority.toString())
-        val weight = newBox(8, "weight_label", formatWeight(weight))
+        val weight = newBox(8, "weight_label", ClientRenderTooltips.Board.formatWeight(weight))
         val limit = newBox(16, "fixed_limit", if (limit > EPS) fmt("%.2f", limit) else "0.0")
     }
 

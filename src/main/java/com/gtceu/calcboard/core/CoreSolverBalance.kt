@@ -282,8 +282,8 @@ object CoreSolverBalance {
         balanceFromAnchor(graph, anchor, Counts.FRACTIONAL)
         val ratios = graph.nodes.filter { !it.isJunction && it.machineCount > EPS }.map { it.machineCount }
         before.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
-        val maxScale = max(1, CoreStorage.maxHarmonizeScale)
-        val tolerance = max(0.0, CoreStorage.harmonizeSurplusTolerance)
+        val maxScale = max(1, CoreStorage.settings.maxHarmonizeScale)
+        val tolerance = max(0.0, CoreStorage.settings.harmonizeSurplusTolerance)
         var best = 1
         var bestScore = Double.MAX_VALUE
         for (scale in 1..maxScale) {

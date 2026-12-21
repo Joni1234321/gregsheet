@@ -388,7 +388,7 @@ object ClientRender {
         data class LoadingTask(val title: String, val percent: Int, val indeterminate: Toggle, val statusText: String, val subtitle: String)
 
         fun renderGridBackground(graphics: GuiGraphics, width: Int, height: Int, panX: Double, panY: Double, zoom: Double) {
-            val baseGridSize = CoreStorage.gridSnapSize.let { if (it <= 0) 16 else it }
+            val baseGridSize = CoreStorage.settings.gridSnapSize.let { if (it <= 0) 16 else it }
             var visualStep = baseGridSize
             while (visualStep * zoom < 36.0) { visualStep *= 2 }
             val startX = Math.floor((-panX / zoom) / visualStep).toLong() * visualStep
@@ -560,7 +560,7 @@ object ClientRender {
         fun update(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?) {
             var cards = 0
             for (node in graph.nodes) { widgets(node)?.let { cards = 31 * cards + doubleArrayOf(node.posX, node.posY, node.cardWidth.toDouble(), it.height.toDouble()).contentHashCode() } }
-            val now = Stamp(graph, CoreSolver.flow(graph), CoreStorage.wireStyle, CoreStorage.pipeMod, ClientGuiFormat.activeTimeUnit, ClientGuiFormat.activeFluidUnitMode, cards)
+            val now = Stamp(graph, CoreSolver.flow(graph), CoreStorage.settings.wireStyle, CoreStorage.settings.pipeMod, ClientGuiFormat.activeTimeUnit, ClientGuiFormat.activeFluidUnitMode, cards)
             var same = dirty == Toggle.OFF && now == stamp
             var i = 0
             for (edge in graph.connections) {
@@ -638,7 +638,7 @@ object ClientRender {
             thick = FloatArray(built.size)
             gaps.clear()
             dots.clear()
-            if (CoreStorage.wireStyle != WireStyle.CURVED) { Connections.addCrossingGaps(built, gaps) }
+            if (CoreStorage.settings.wireStyle != WireStyle.CURVED) { Connections.addCrossingGaps(built, gaps) }
             Connections.addSplitDots(built, dots)
             wireSpatialIndex.clear()
             for (w in built) { wireSpatialIndex.insert(w) }
@@ -649,7 +649,7 @@ object ClientRender {
          * A route is kept until its wire's ends or the cards near it change. When a frame's searching runs out, the rest follow on the next frames.
          */
         fun shapes(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, all: List<Resolved>, laneOf: FloatArray): Array<FloatArray> {
-            val style = CoreStorage.wireStyle
+            val style = CoreStorage.settings.wireStyle
             val cards = ArrayList<FloatArray>()
             for (node in graph.nodes) { widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) } }
             val shapes = arrayOfNulls<FloatArray>(all.size)
@@ -720,7 +720,7 @@ object ClientRender {
             val wireStart = if (exporting) null else screen.canvasHandler.ctx.wires.wireStartNode
             if (wireStart != null) { renderActiveWireDragging(screen, graph, wireStart, canvasMouseX, canvasMouseY) }
             Connections.endBatch()
-            val animMode = CoreStorage.wireAnimationMode
+            val animMode = CoreStorage.settings.wireAnimationMode
             if (!exporting && zoom >= 0.28 && animMode != WireAnimation.DISABLED) { Connections.renderPulseDotsBatch(graphics, visible, animMode) }
             val font = ClientGui.font
             val showRates = !exporting && zoom >= 0.6
@@ -829,7 +829,7 @@ object ClientRender {
          * dir1X and dir2X are the sides the two slots face: 1 right, -1 left. lane is where the wire runs up or down (from lanes), NaN for halfway.
          */
         fun path(x1: Float, y1: Float, x2: Float, y2: Float, dir1X: Float, dir2X: Float, lane: Float, out: FloatArray): Int {
-            val style = CoreStorage.wireStyle
+            val style = CoreStorage.settings.wireStyle
             if (style != WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, toggle(style == WireStyle.CIRCUIT), out) }
             val cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X
             val cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X
@@ -893,7 +893,7 @@ object ClientRender {
          */
         fun lanes(ends: List<Wires.ResolvedWireEndpoints>, sources: List<String>): FloatArray {
             val lane = FloatArray(ends.size) { Float.NaN }
-            if (CoreStorage.wireStyle == WireStyle.CURVED) return lane
+            if (CoreStorage.settings.wireStyle == WireStyle.CURVED) return lane
             val placed = ArrayList<Int>()
             for (i in ends.indices.sortedBy { (ends[it].x1 + ends[it].x2).toDouble() }) {
                 val e = ends[i]

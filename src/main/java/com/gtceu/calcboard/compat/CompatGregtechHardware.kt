@@ -538,7 +538,7 @@ object CompatGregtechHardware {
             val stats = extractStatsFromMachineDef(machineDef) ?: getParallelStats(id.toString())
             if (stats == null || stats.maxParallel <= 1) return false
             val stack = getItemStackForDef(machineDef, id)
-            val addon = parallelAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: CompatGregtechHatches.formatDisplayName(id), stats, stack, "GTCEu Machine Registry [$id]")
+            val addon = parallelAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: CoreUtil.RecipeConversion.formatName(id.path), stats, stack, "GTCEu Machine Registry [$id]")
             if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon)
             return true
         }

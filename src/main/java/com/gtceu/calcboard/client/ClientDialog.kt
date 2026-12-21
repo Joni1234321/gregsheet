@@ -177,7 +177,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     fun openJunctionSupplyDialog(node: CoreModelNode) { show(junctionSupplyDialog) { it.open(node) } }
     fun openTutorialExitDialog(targetPageIndex: Int) { show(tutorialExitDialog) { it.openForSwitch(targetPageIndex) } }
-    fun openTutorialExitDialogForNewPage() { show(tutorialExitDialog) { it.openForCreateNewPage() } }
     fun openQuickPageSwitcher() { quickPageSwitcherDialog = show(quickPageSwitcherDialog, { ClientDialogPages.QuickSwitcher(screen) }) { it.open() } }
     fun openTemplateCloneDialog(page: CoreStoragePages.Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) } }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
@@ -353,7 +352,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         /** The text box that has the keyboard, or null. */
         fun focused() = fields.firstOrNull { it.box.isFocused }?.box
         /** The text, cut off with ".." when it is wider than that. */
-        fun fit(s: String, w: Int) = if (font.width(s) <= w) s else font.plainSubstrByWidth(s, Math.max(0, w - font.width(".."))) + ".."
+        fun fit(s: String, w: Int) = ClientRenderCard.fit(font, s, w)
         /** The faint line at the bottom of a pop-up that says what a click and the keys do. */
         fun hint(s: String, x: Int, y: Int, w: Int) { text(fit(s, w), x, y, Theme.FAINT) }
 

@@ -39,7 +39,7 @@ object CompatPipes {
 
     /** The pipe for this flow per second, or null with Pipes off, for stress, or when the mod has no pipe for it. */
     fun fit(stack: CoreModelRecipe.Stack?, rate: Double): Fit? {
-        val mod = CoreStorage.pipeMod
+        val mod = CoreStorage.settings.pipeMod
         if (mod == PipeMod.OFF || stack == null || stack.isStressUnit || !(rate > 0)) return null
         val key = "$mod|${stack.id}|${stack.isFluid}|${Math.round(rate * 1000)}|${CoreStorage.getGtPipe(stack.type)}"
         if (CACHE.size > 2000) CACHE.clear()

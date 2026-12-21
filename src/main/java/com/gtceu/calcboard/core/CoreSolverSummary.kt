@@ -1,5 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreModelTypes.Energy
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
@@ -399,9 +398,6 @@ object CoreSolverSummary {
             fun hasConsumption() = consumedRate > EPS
         }
 
-        val isPowerSurplus: Boolean get() = totalGeneratedEUt >= totalConsumedEUt
-        val isPowerDeficit: Boolean get() = totalConsumedEUt > totalGeneratedEUt
-        @get:JvmName("getNetPower") val netPower: Double get() = totalGeneratedEUt - totalConsumedEUt
         fun getContributionsFor(stack: Stack): List<PageContribution> = itemContributions.entries.firstOrNull { Global.same(it.key, stack) }?.value ?: listOf()
         companion object { fun empty() = GlobalSummary(listOf(), 0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf()) }
     }

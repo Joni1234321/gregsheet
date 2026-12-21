@@ -270,19 +270,8 @@ object ClientTutorial {
         return junction
     }
 
-    fun newMaker(x: Double, y: Double) = CoreModelNode.create("Macerator (Tutorial)", 20.0, 8.0, Voltage.LV).also {
-        it.addInput(CoreModelRecipe.Stack.item(id("gtceu:iron_ore"), "Iron Ore", 1.0))
-        it.addOutput(CoreModelRecipe.Stack.item(id("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 5.0))
-        it.setPos(x, y)
-        it.machineCount = 1.0
-    }
-
-    fun newWasher(x: Double, y: Double) = CoreModelNode.create("Ore Washer (Tutorial)", 20.0, 16.0, Voltage.LV).also {
-        it.addInput(CoreModelRecipe.Stack.item(id("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 1.0))
-        it.addOutput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "Purified Iron Ore", 1.0))
-        it.setPos(x, y)
-        it.machineCount = 1.0
-    }
+    fun newMaker(x: Double, y: Double) = Tracks.machine("Macerator (Tutorial)", 20.0, 8.0, x, y, 1.0, listOf(Tracks.item("gtceu:iron_ore", "Iron Ore", 1.0)), listOf(Tracks.item("gtceu:crushed_iron_ore", "Crushed Iron Ore", 5.0)))
+    fun newWasher(x: Double, y: Double) = Tracks.machine("Ore Washer (Tutorial)", 20.0, 16.0, x, y, 1.0, listOf(Tracks.item("gtceu:crushed_iron_ore", "Crushed Iron Ore", 1.0)), listOf(Tracks.item("gtceu:purified_iron_ore", "Purified Iron Ore", 1.0)))
 
     fun connected(graph: CoreModelGraph, fromId: String?, toId: String?) = graph.connections.any { it.fromNodeId == fromId && it.toNodeId == toId }
     /** The first card (not a junction) with this name, or null. */
@@ -746,17 +735,16 @@ object ClientTutorialUi {
         }
     }
 
-    /** Asks before leaving the tutorial page, to switch to another page or make a new one. */
+    /** Asks before leaving the tutorial page to switch to another one. */
     class ExitConfirm(parent: ClientGuiScreen) : Fitted(parent, 340, 115) {
-        /** The open page to go to, or -1 to make a new page. */
-        var targetPageIndex = -1
+        /** The open page to go to. */
+        var targetPageIndex = 0
 
         fun openForSwitch(targetPageIndex: Int) {
             this.targetPageIndex = targetPageIndex
             visible = Toggle.ON
         }
 
-        fun openForCreateNewPage() { openForSwitch(-1) }
         override fun closesOnOutsideClick() = true
 
         override fun draw(k: Kit, x: Int, y: Int) {
@@ -771,11 +759,7 @@ object ClientTutorialUi {
         fun exitAndSwitch() {
             ClientTutorial.stopTutorial()
             val pages = CoreStorage.pageManager
-            if (targetPageIndex < 0) {
-                pages.addPage("Page " + (pages.pages.size + 1))
-                screen.rebuildWidgets()
-            }
-            else if (targetPageIndex < pages.openPages.size) { screen.openPage(pages.openPages[targetPageIndex].id) }
+            if (targetPageIndex < pages.openPages.size) { screen.openPage(pages.openPages[targetPageIndex].id) }
             close()
             playSound(SoundEvents.UI_TOAST_OUT, 1.0F)
         }

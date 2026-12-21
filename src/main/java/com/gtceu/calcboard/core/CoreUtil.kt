@@ -157,7 +157,7 @@ object CoreUtil {
     object RecipeConversion {
         val CREATE_BASIN_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.basin.BasinBlock")
         val CREATE_BLAZE_BURNER_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.burner.BlazeBurnerBlock")
-        fun formatName(raw: String?): String = if (raw.isNullOrEmpty()) "Unknown Machine" else raw.split(Regex("[_\\-.]")).filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }.trim()
+        fun formatName(raw: String?): String = if (raw.isNullOrEmpty()) "Unknown Machine" else raw.split(Regex("[_\\-.\\s]")).filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }.trim()
         fun isIgnoredInput(id: ResourceLocation?, chance: Double) = id == null || isDummyConditionMarker(id) || isProgrammedCircuit(id)
 
         fun isProgrammedCircuit(id: ResourceLocation?): Boolean {

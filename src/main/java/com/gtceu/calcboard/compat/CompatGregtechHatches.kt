@@ -68,9 +68,6 @@ object CompatGregtechHatches {
         return foundAny
     }
 
-    /** "lv_input_hatch" becomes "Lv Input Hatch". */
-    fun formatDisplayName(id: ResourceLocation) = id.path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }
-
     object EnergyHatches {
         val STATS_CACHE = ConcurrentHashMap<ResourceLocation, EnergyHatchStats>()
         /** Cached for ids that are not energy hatches. */
@@ -128,7 +125,7 @@ object CompatGregtechHatches {
             val stats = extractStatsFromMachineDef(machineDef, id) ?: return false
             val asItem = (Reflect.call(machineDef, "asItem") as? Item)?.takeIf { it !== Items.AIR } ?: (if (ForgeRegistries.ITEMS != null) item(id) else null)?.takeIf { it !== Items.AIR }
             val stack = asItem?.let { ItemStack(it) }
-            val addon = hatchAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: formatDisplayName(id), stats)
+            val addon = hatchAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: CoreUtil.RecipeConversion.formatName(id.path), stats)
             if (stack != null) addon.itemStackSample = stack
             addon.discoverySource = "GTCEu Machine Registry [$id]"
             addIfAbsent(collector, addon)
@@ -239,7 +236,7 @@ object CompatGregtechHatches {
         fun parseEnergyHatch(stack: ItemStack?, id: ResourceLocation): CoreCatalogAddon? {
             val sample = stack?.takeIf { !blank(it) }
             val stats = (if (sample != null) resolveStatsForItem(sample.item, id) else getEnergyHatchStats(id)) ?: return null
-            val addon = hatchAddon(id, sample?.hoverName?.string ?: formatDisplayName(id), stats)
+            val addon = hatchAddon(id, sample?.hoverName?.string ?: CoreUtil.RecipeConversion.formatName(id.path), stats)
             if (sample != null) addon.itemStackSample = sample
             return addon
         }
@@ -366,7 +363,7 @@ object CompatGregtechHatches {
             val id = Reflect.call(machineDef, "getId") as? ResourceLocation ?: return false
             val stats = extractStatsFromMachineDef(machineDef, id) ?: return false
             val stack = (if (ForgeRegistries.ITEMS != null) item(id) else null)?.let { ItemStack(it) } ?: ItemStack.EMPTY
-            val addon = CompatGregtechAddons.Hatch(id.toString(), if (!stack.isEmpty) stack.hoverName.string else formatDisplayName(id), formatHatchDescription(stats), id, stats.hatchType, stats.tier, stats.slotCapacity, stats.tankCapacityMB, stats.isME)
+            val addon = CompatGregtechAddons.Hatch(id.toString(), if (!stack.isEmpty) stack.hoverName.string else CoreUtil.RecipeConversion.formatName(id.path), formatHatchDescription(stats), id, stats.hatchType, stats.tier, stats.slotCapacity, stats.tankCapacityMB, stats.isME)
             addon.setAbilities(stats.abilities)
             addon.itemStackSample = stack
             addon.discoverySource = "GTCEu Machine Registry [$id]"

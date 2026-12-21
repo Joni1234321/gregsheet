@@ -63,7 +63,7 @@ object ClientGuiPages {
 
         val kit = ClientDialog.Kit()
         val menu = ClientDialog.Menu()
-        val collapsedFolders: MutableSet<String> = CoreStorage.collapsedFolders
+        val collapsedFolders: MutableSet<String> = CoreStorage.settings.collapsedFolders
         val selectedPageIds = LinkedHashSet<String>()
         val selectedFolderPaths = LinkedHashSet<String>()
         /** The Archive sits at the bottom edge of the panel with its own scroll, up to a third of the panel high. */

@@ -153,7 +153,6 @@ class CoreStoragePages {
     }
 
     fun renamePage(index: Int, newName: String?) { if (index >= 0 && index < pageList.size) pageList[index].name = newName ?: "" }
-    fun setFolderPath(index: Int, folderPath: String?) { if (index >= 0 && index < pageList.size) pageList[index].folderPath = folderPath ?: "" }
     fun getPage(pageId: String?): Optional<Page> = if (blank(pageId)) Optional.empty() else Optional.ofNullable(pageList.firstOrNull { it.id == pageId })
 
     val openPages: List<Page> get() {

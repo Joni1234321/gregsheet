@@ -26,7 +26,7 @@ class ClosedLoopRecirculationTest {
         // The centrifuge's 100 mB/s of water goes back to the mixer (40) and the heater (4).
         graph.addConnection(centrifuge.id, 1, mixer.id, 1)
         graph.addConnection(centrifuge.id, 1, heater.id, 0)
-        val eff = graph.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(graph)
         for (n in listOf(mixer, heater, cracker, centrifuge)) assertEquals(1.0, eff[n.id]!!, 0.001)
         for ((n, need) in listOf(mixer to 40.0, heater to 4.0)) {
             val water = graph.getInputPortStats(n, if (n === mixer) 1 else 0)
@@ -46,7 +46,7 @@ class ClosedLoopRecirculationTest {
         graph.addConnection(ore.id, 0, mixer.id, 0)
         graph.addConnection(mixer.id, 0, centrifuge.id, 0)
         graph.addConnection(centrifuge.id, 0, mixer.id, 1)
-        val eff = graph.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(graph)
         assertEquals(0.5, eff[mixer.id]!!, 0.01)
         assertEquals(0.5, eff[centrifuge.id]!!, 0.01)
     }

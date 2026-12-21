@@ -136,47 +136,6 @@ object ClientDialogDetails {
         }
     }
 
-    class PageSettings(screen: ClientGuiScreen, val closeAction: Runnable) : Base(screen) {
-        override val contentHeight get() = 210
-
-        override fun draw(k: Kit, px: Int, py: Int): Component? {
-            val page = CoreStorage.pageManager.activePage
-            var tooltip: Component? = null
-            panelHeader(k, px, py, PW, tr("page_settings.title"), null)
-            if (k.button(tr("page_settings.pop_out"), px + PW - 72, py + 4, 50, 14) {
-                closeAction.run()
-                screen.dialogManager.openPageSettingsDialog(page)
-            }) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.pop_out_tooltip") }
-            val x = px + 8
-            var y = py + 28
-            field(k, x, y, CONTENT_W, 30, null)
-            k.text(k.font.plainSubstrByWidth(page.name, CONTENT_W - 12), x + 6, y + 4, Theme.TEXT)
-            k.text(k.font.plainSubstrByWidth(page.folderPath.ifEmpty { "/" }, CONTENT_W - 12), x + 6, y + 16, Theme.MUTED)
-            y += 34
-            k.text(tr("page_settings.target_voltage"), x, y, Theme.MUTED)
-            y += 12
-            // The first chip is "Auto" (no default tier), then every voltage tier.
-            val tiers = listOf(null) + (0 until 15).map { Voltage.getByIndex(it) }
-            val currentTier = page.defaultVoltageTier
-            val hovered = tierGrid(k, tiers, x, y, CONTENT_W, currentTier) { tier ->
-                page.defaultVoltageTier = tier
-                CoreStorage.saveForCurrentContext()
-                screen.rebuildWidgets()
-            }
-            if (hovered >= 0) { tooltip = tiers[hovered].let { tier -> if (tier == null) Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") else Component.literal(fmt("%s (%,d EU/t)", tier.name, tier.voltage)) } }
-            y += 80
-            if (k.checkbox(k.font.plainSubstrByWidth(tr("page_settings.autohatch_toggle"), CONTENT_W - 24), x, y, CONTENT_W, 16, page.autoEquipEnergyHatches) {
-                page.autoEquipEnergyHatches = page.autoEquipEnergyHatches.other()
-                CoreStorage.saveForCurrentContext()
-            }) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip") }
-            y += 22
-            val applicableCount = ClientGuiActions.countBatchApplicableNodes(screen.graph, currentTier)
-            k.button(k.font.plainSubstrByWidth(tr("page_settings.apply_to_existing", applicableCount), CONTENT_W - 8), x, y, CONTENT_W, 22, Kit.Style.PRIMARY, if (currentTier != null && applicableCount > 0) Runnable { screen.actionHandler.batchApplyPageTargetVoltage() } else null)
-            if (k.hover(x, y, CONTENT_W, 22)) tooltip = Component.translatable("gui.gtcalcboard.page_settings.apply_to_existing_tooltip")
-            return tooltip
-        }
-    }
-
     /** Drawing helpers shared by the sections and ClientDialogDetails, and the machine sections. */
     object Sections {
         /** Made power is green, used power orange. */

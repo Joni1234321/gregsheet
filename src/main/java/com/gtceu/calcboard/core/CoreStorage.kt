@@ -21,7 +21,6 @@ import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.function.Consumer
 import kotlin.reflect.*
 import net.minecraft.nbt.*
 /** The open board: its pages, settings, saving and loading. The board file is read the first time anything here is used. */
@@ -66,37 +65,19 @@ object CoreStorage {
 
     fun saveForCurrentContext() { saveToFile(defaultSaveFile) }
     // Settings
-    val powerDisplayMode get() = settings.powerDisplayMode
     fun cyclePowerDisplayMode() = settings.powerDisplayMode.next().also { settings.powerDisplayMode = it }
-    var fluidUnitMode: CoreModelTypes.FluidUnit
-        get() = settings.fluidUnitMode
-        set(mode) { settings.fluidUnitMode = or(mode, CoreModelTypes.FluidUnit.AUTO) }
     fun cycleFluidUnitMode() = settings.fluidUnitMode.next().also { settings.fluidUnitMode = it }
-    var timeUnit: CoreModelTypes.RateUnit
-        get() = settings.timeUnit
-        set(unit) { settings.timeUnit = or(unit, CoreModelTypes.RateUnit.PER_SECOND) }
     fun cycleTimeUnit() = settings.timeUnit.next().also { settings.timeUnit = it }
     fun hasSeenWelcomePrompt() = settings.hasSeenWelcomePrompt == Toggle.ON
     val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
-    val collapsedFolders: MutableSet<String> get() = settings.collapsedFolders
-    var dockTab: String
-        get() = settings.dockTab
-        set(tab) { settings.dockTab = tab }
-    val wireAnimationMode get() = settings.wireAnimationMode
     fun cycleWireAnimationMode() { settings.wireAnimationMode = settings.wireAnimationMode.next() }
     val isShowWirePulseAnimation get() = settings.wireAnimationMode != CoreModelTypes.WireAnimation.DISABLED
-    var maxHarmonizeScale: Int
-        get() = settings.maxHarmonizeScale
-        set(scale) { settings.maxHarmonizeScale = clamp(scale, 1, 256) }
-    var harmonizeSurplusTolerance: Double
-        get() = settings.harmonizeSurplusTolerance
-        set(tolerance) { settings.harmonizeSurplusTolerance = clamp(tolerance, 0.0, 0.5) }
 
     fun cycleHarmonizeSurplusTolerance(): Double {
         val steps = doubleArrayOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20)
         val i = steps.indexOfFirst { Math.abs(it - settings.harmonizeSurplusTolerance) < EPS }
-        return (if (i < 0) steps[0] else steps[(i + 1) % steps.size]).also { harmonizeSurplusTolerance = it }
+        return (if (i < 0) steps[0] else steps[(i + 1) % steps.size]).also { settings.harmonizeSurplusTolerance = it }
     }
 
     /** The settings of a game this was pushed into have none yet. */
@@ -104,9 +85,6 @@ object CoreStorage {
     fun cycleTypeface() { settings.typeface = typeface.next() }
     val wireStyle get() = settings.wireStyle
     fun cycleWireStyle() { settings.wireStyle = settings.wireStyle.next() }
-    var pipeMod: CoreModelTypes.PipeMod
-        get() = settings.pipeMod
-        set(mod) { settings.pipeMod = mod }
     /** The GregTech material picked for fluid or item pipes, or "" for the weakest that fits. */
     fun getGtPipe(type: CoreModelRecipe.Stack.Type): String = if (type == CoreModelRecipe.Stack.Type.FLUID) settings.gtFluidPipe else settings.gtItemPipe
 
@@ -115,19 +93,16 @@ object CoreStorage {
         else { settings.gtItemPipe = material }
     }
     val isGridSnapEnabled get() = settings.gridSnapEnabled == Toggle.ON
-    val gridSnapSize get() = settings.gridSnapSize
     val isShowDebugInfo get() = settings.showDebugInfo == Toggle.ON
     fun toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other() }
     val isBalanceFractionalDefault get() = settings.balanceFractionalDefault == Toggle.ON
     val isPreserveFractionalAnchor get() = settings.preserveFractionalAnchor == Toggle.ON
-    val boardGuiScale get() = settings.boardGuiScale
 
     fun cycleBoardGuiScale(): CoreModelTypes.GuiScale {
         settings.boardGuiScale = settings.boardGuiScale.next()
         saveForCurrentContext()
         return settings.boardGuiScale
     }
-
 
     // Saving and loading
     fun saveToFile(file: File): Boolean {
@@ -254,7 +229,6 @@ object CoreStorage {
         /** previousPage is null when there was none. */
         fun onPageSwitched(previousPage: CoreStoragePages.Page, newPage: CoreStoragePages.Page, newIndex: Int) {}
         fun onPageRemoved(removedPage: CoreStoragePages.Page, oldIndex: Int) {}
-        fun onPageFolderChanged(page: CoreStoragePages.Page, oldFolderPath: String?, newFolderPath: String?) {}
         fun onTabOpened(page: CoreStoragePages.Page, pageId: String) {}
         /** The tab was closed; the page itself still exists. */
         fun onTabClosed(page: CoreStoragePages.Page, pageId: String) {}
@@ -299,15 +273,14 @@ object CoreStorage {
         /** The left dock's open tab (a ClientGuiDock.Tab name). Folded or not is summaryOverlayCollapsed. */
         var dockTab = "OVERVIEW"
         var boardGuiScale = CoreModelTypes.GuiScale.AUTO
-        var toolbarDisplayMode = CoreModelTypes.ToolbarMode.AUTO
-        var showGuideButton = Toggle.ON
-        var showTutorialButton = Toggle.ON
-        var showTimeUnitButton = Toggle.ON
-        var showFluidUnitButton = Toggle.ON
-        var showMultiblockBomButton = Toggle.ON
         var wireAnimationMode = CoreModelTypes.WireAnimation.RATE_MODULATED
+
         var maxHarmonizeScale = 16
+            set(value) { field = clamp(value, 1, 256) }
+
         var harmonizeSurplusTolerance = 0.02
+            set(value) { field = clamp(value, 0.0, 0.5) }
+
         var gridSnapEnabled = Toggle.OFF
         var typeface = CoreModelTypes.Typeface.CONSOLAS
         var wireStyle = CoreModelTypes.WireStyle.CURVED
@@ -327,7 +300,7 @@ object CoreStorage {
         }
 
         /** Every saved setting, in save order, each under its own name. */
-        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::toolbarDisplayMode, ::showGuideButton, ::showTutorialButton, ::showTimeUnitButton, ::showFluidUnitButton, ::showMultiblockBomButton, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::typeface, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
+        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::typeface, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 

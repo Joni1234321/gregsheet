@@ -300,7 +300,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun arrangeBoard() {
         val graph = screen.graph
         if (graph.nodes.isEmpty()) return
-        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.gridSnapSize) else 0))
+        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         fitToView()
@@ -612,25 +612,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 return addedEdges
             }
 
-            fun isReachable(graph: CoreModelGraph, startNodeId: String, targetNodeId: String): Boolean {
-                if (startNodeId == targetNodeId) return true
-                val visited = HashSet(setOf(startNodeId))
-                val queue = ArrayDeque(listOf(startNodeId))
-                while (queue.isNotEmpty()) {
-                    val curr = queue.removeFirst()
-                    for (edge in graph.connections) {
-                        if (edge.fromNodeId != curr) continue
-                        if (edge.toNodeId == targetNodeId) return true
-                        if (visited.add(edge.toNodeId)) queue.add(edge.toNodeId)
-                    }
-                }
-                return false
-            }
-
             fun canConnectPort(graph: CoreModelGraph, index: AutoConnectGraphIndex, from: CoreModelNode, out: CoreModelRecipe.Stack, to: CoreModelNode, inIdx: Int, input: CoreModelRecipe.Stack): Boolean {
                 val isExactMatch = out == input || out.id == input.id
                 if (isExactMatch || index.isInputPortFed(to.id, inIdx)) return isExactMatch
-                return input.matchesOrAlternative(out) && !isReachable(graph, to.id, from.id)
+                return input.matchesOrAlternative(out) && !graph.reaches(to.id, from.id)
             }
 
             /** The page's base machine, or else its first machine. */

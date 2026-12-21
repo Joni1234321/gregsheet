@@ -405,10 +405,6 @@ object CoreModelNodeLogic {
             return rates
         }
 
-        fun calculateInputRates(node: CoreModelNode) = sumRates(node, Side.INPUT, RateBasis.NOMINAL, Notify.POST)
-        fun calculateOutputRates(node: CoreModelNode) = sumRates(node, Side.OUTPUT, RateBasis.NOMINAL, Notify.POST)
-        fun calculateEffectiveInputRates(node: CoreModelNode, notify: Notify) = sumRates(node, Side.INPUT, RateBasis.EFFECTIVE, notify)
-        fun calculateEffectiveOutputRates(node: CoreModelNode, notify: Notify) = sumRates(node, Side.OUTPUT, RateBasis.EFFECTIVE, notify)
 
         fun getInputSlotRate(node: CoreModelNode, index: Int, basis: RateBasis): Double {
             if (index < 0 || index >= node.inputs.size) return 0.0

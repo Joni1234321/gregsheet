@@ -227,12 +227,6 @@ class CoreModelNode {
         get() = when (val r = role) { is Machine -> r.efficiency; is SubPage -> r.efficiency; else -> 1.0 }
         set(efficiency) { when (val r = role) { is Machine -> r.efficiency = efficiency; is SubPage -> r.efficiency = efficiency } }
 
-    /** Switching role also resets the card size: 32x32 for a junction, the default card for a machine. */
-    fun setJunction(junction: Toggle) {
-        if (junction == Toggle.ON && !isJunction) setRole(Junction())
-        else if (junction == Toggle.OFF && isJunction) setRole(Machine())
-    }
-
     var supplyMode: CoreModelTypes.Supply
         get() = (role as? Junction)?.supplyMode ?: CoreModelTypes.Supply.NONE
         set(supplyMode) { (role as? Junction)?.supplyMode = supplyMode }
@@ -641,7 +635,6 @@ class CoreModelNode {
     val isMultiblock: Boolean get() = (role as? Machine)?.build == Build.MULTIBLOCK
     fun setMultiblock(build: Build) { (role as? Machine)?.setMultiblock(build) }
     fun hasMultiblockOption() = CoreModelNodeLogic.Workstations.hasMultiblockOption(this)
-    val multiblockWorkstations: List<ResourceLocation> get() = CoreModelNodeLogic.Workstations.getMultiblockWorkstations(this)
     val multiblockWorkstation: ResourceLocation? get() = CoreModelNodeLogic.Workstations.getMultiblockWorkstation(this)
     val singleblockWorkstation: ResourceLocation? get() = CoreModelNodeLogic.Workstations.getSingleblockWorkstation(this)
     fun canUseCoils() = CoreModelNodeLogic.Workstations.canUseCoils(this)
@@ -669,7 +662,6 @@ class CoreModelNode {
 
     val isLargeTurbine: Boolean get() = CoreMods.getAdapterForNode(this).isLargeTurbine(this)
     val isTurbine: Boolean get() = CoreMods.getAdapterForNode(this).isTurbine(this)
-    val generatorMaxEUt: Double get() = CoreMods.getAdapterForNode(this).getGeneratorMaxPower(this)
     fun autoCalculateTurbineParallel() { CoreMods.getAdapterForNode(this).autoTuneParallel(this) }
     /** How many tiers it overclocks; steam machines never do, whatever tier they had on EU. */
     val tierDelta: Int get() = powerTier?.takeIf { !steamMode.isSteam }?.let { CoreMods.getAdapterForNode(this).calculateTierDelta(this, it, recipeTier) } ?: 0
@@ -695,14 +687,14 @@ class CoreModelNode {
     val effectiveTotalEUt: Double get() = role.totalPower * efficiency
     val nominalCyclesPerSecond: Double get() = (role as? Machine)?.nominalCyclesPerSecond ?: role.cyclesPerSecond
     val effectiveCyclesPerSecond: Double get() = role.cyclesPerSecond * efficiency
-    fun calculateInputRates() = CoreModelNodeLogic.Rates.calculateInputRates(this)
+    fun calculateInputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.NOMINAL, Notify.POST)
     fun getInputSlotRate(index: Int, basis: RateBasis) = CoreModelNodeLogic.Rates.getInputSlotRate(this, index, basis)
     fun getEffectiveInputChance(inputIndex: Int) = CoreModelNodeLogic.Rates.getEffectiveInputChance(this, inputIndex)
     fun getEffectiveOutputChance(outputIndex: Int) = CoreModelNodeLogic.Rates.getEffectiveOutputChance(this, outputIndex)
     fun getOutputSlotRate(index: Int, basis: RateBasis) = CoreModelNodeLogic.Rates.getOutputSlotRate(this, index, basis)
-    fun calculateOutputRates() = CoreModelNodeLogic.Rates.calculateOutputRates(this)
-    fun calculateEffectiveInputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveInputRates(this, notify)
-    fun calculateEffectiveOutputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveOutputRates(this, notify)
+    fun calculateOutputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.NOMINAL, Notify.POST)
+    fun calculateEffectiveInputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.EFFECTIVE, notify)
+    fun calculateEffectiveOutputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.EFFECTIVE, notify)
     fun calculateSingleMachineOutputRate(out: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
     fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
     val isCompoundNode: Boolean get() = compoundGroupId.isNotEmpty()

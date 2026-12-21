@@ -27,11 +27,9 @@ object CoreSolverWorkspace {
     data class InterPageLink(val sourcePageId: String, val sourceNodeId: String, val targetPageId: String, val targetNodeId: String, val priority: Int, val fixedLimit: Double)
 
     data class WorkspaceFlowResult(val topologicalOrder: List<String>, val circularPageIds: Set<String>, val circularNodeIds: Set<String>, val brokenLinkNodeIds: Set<String>, val starvedNodeIds: Set<String>, val allocatedRates: Map<String, Double>, val demandRates: Map<String, Double>) {
-        fun hasCycles() = circularPageIds.isNotEmpty()
         fun isBroken(nodeId: String) = brokenLinkNodeIds.contains(nodeId)
         fun isCircular(nodeId: String) = circularNodeIds.contains(nodeId)
         fun isStarved(nodeId: String) = starvedNodeIds.contains(nodeId)
-        fun getAllocatedRate(nodeId: String) = allocatedRates.getOrDefault(nodeId, 0.0)
         fun getDemandRate(nodeId: String) = demandRates.getOrDefault(nodeId, 0.0)
         companion object { val EMPTY = WorkspaceFlowResult(listOf(), setOf(), setOf(), setOf(), setOf(), mapOf(), mapOf()) }
     }

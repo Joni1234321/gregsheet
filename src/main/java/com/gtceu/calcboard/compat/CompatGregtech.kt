@@ -77,7 +77,6 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun isTurbine(node: CoreModelNode) = CompatGregtechTurbines.isTurbine(node)
     override fun isLargeTurbine(node: CoreModelNode) = CompatGregtechTurbines.isLargeTurbine(node)
     override fun isGenerator(node: CoreModelNode) = !CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId) && (node.isGenerator || CompatGregtechTurbines.isTurbine(node) || node.baseEUt < 0)
-    override fun getGeneratorMaxPower(node: CoreModelNode) = CompatGregtechTurbines.getGeneratorMaxEUt(node)
     override fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double) = CompatGregtechPower.computeEffectiveOutputChance(node, outputIndex, defaultChance)
     override fun getMaxParallelCapacity(node: CoreModelNode) = CompatGregtechPower.getMaxParallelCapacity(node)
     override fun supportsAddons(node: CoreModelNode) = CompatGregtechAddons.Compatibility.supportsAddons(node)

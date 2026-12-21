@@ -34,7 +34,7 @@ class BalanceBottleneckTest {
         CoreSolverBalance.balanceFromAnchor(g, press, Counts.WHOLE)
         assertTrue(autoclave.machineCount >= 2.0, "Autoclave must be at least 2 machines to fulfill 50% chance shard demand without bottleneck! Actual: " + autoclave.machineCount)
         assertTrue(extractor.machineCount >= 2.0, "Extractor must be at least 2 machines to supply 2 Autoclaves! Actual: " + extractor.machineCount)
-        val eff = g.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(g)
         for (n in listOf(press, autoclave, extractor)) assertEquals(1.0, eff[n.id] ?: 0.0, 1e-3, n.name + " must run at full speed")
     }
 
@@ -48,7 +48,7 @@ class BalanceBottleneckTest {
         g.wire(producer, 1, consumer, 1)
         CoreSolverBalance.balanceFromAnchor(g, consumer, Counts.WHOLE)
         assertTrue(producer.machineCount >= 3.0, "Producer must scale up to bottleneck (45% slot) needing 3 machines! Actual: " + producer.machineCount)
-        assertEquals(1.0, g.computeNodeEfficiencies()[consumer.id] ?: 0.0, 1e-3, "Consumer must operate at 100% efficiency without bottleneck")
+        assertEquals(1.0, CoreSolver.solve(g)[consumer.id] ?: 0.0, 1e-3, "Consumer must operate at 100% efficiency without bottleneck")
     }
 
     /** Four lapidary stages each burn diamonds and the steam of the one before; one sieve junction feeds them all. */
@@ -75,7 +75,7 @@ class BalanceBottleneckTest {
         assertEquals(listOf(1.0, 4.0, 32.0, 263.0), listOf(lap1, lap2, lap3, lap4).map { it.machineCount }, "each stage burns all the steam of the one before")
         assertTrue(turbine.machineCount in 1586.0..1592.0, "Turbine must scale to ~1586 machines! Actual: " + turbine.machineCount)
         assertEquals(179.0, sieve.machineCount, 1.0, "Sieve machine count should be ~179! Actual: " + sieve.machineCount)
-        val eff = g.computeNodeEfficiencies()
+        val eff = CoreSolver.solve(g)
         for (n in listOf(sieve, lap1, lap2, lap3)) assertEquals(1.0, eff[n.id] ?: 0.0, 1e-3, n.name)
         assertEquals(262.144 / 263.0, eff[lap4.id] ?: 0.0, 1e-3)
         assertEquals(1585.872 / turbine.machineCount, eff[turbine.id] ?: 0.0, 1e-3)

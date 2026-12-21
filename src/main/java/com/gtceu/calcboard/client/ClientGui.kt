@@ -178,7 +178,7 @@ object ClientGui {
         fun update(mc: Minecraft?) {
             val window = mc?.window ?: return
             val gameGuiScale = max(1, Math.round(window.guiScale).toInt())
-            val boardScale = CoreStorage.boardGuiScale.resolveEffectiveScale(gameGuiScale)
+            val boardScale = CoreStorage.settings.boardGuiScale.resolveEffectiveScale(gameGuiScale)
             scaleRatio = boardScale.toDouble() / gameGuiScale
             virtualWidth = max(320, window.width / boardScale)
             virtualHeight = max(240, window.height / boardScale)
@@ -587,6 +587,65 @@ object ClientGui {
         }
     }
 
+    /** Draws into a picture instead of the screen, in its own pixels, then puts every bit of graphics state back as it was. */
+    object OffScreen {
+        /** open makes or picks the picture and done lets go of it; both run while the old state is kept. */
+        fun <T> draw(open: () -> TextureTarget, done: (TextureTarget) -> Unit, draw: (GuiGraphics, TextureTarget) -> T): T {
+            val viewport = IntArray(4)
+            GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
+            val drawTarget = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
+            val readTarget = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
+            val blend = GL11.glIsEnabled(GL11.GL_BLEND)
+            val blendFunction = intArrayOf(GL14.GL_BLEND_SRC_RGB, GL14.GL_BLEND_DST_RGB, GL14.GL_BLEND_SRC_ALPHA, GL14.GL_BLEND_DST_ALPHA).map { GL11.glGetInteger(it) }
+            val shaderColor = RenderSystem.getShaderColor().clone()
+            val depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC)
+            val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
+            val depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
+            val scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
+            val scissorBox = IntArray(4)
+            GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox)
+            val projection = Matrix4f(RenderSystem.getProjectionMatrix())
+            val sorting = RenderSystem.getVertexSorting()
+            val modelView = RenderSystem.getModelViewStack()
+            var target: TextureTarget? = null
+            var graphics: GuiGraphics? = null
+            modelView.pushPose()
+            try {
+                RenderSystem.disableScissor()
+                val picture = open().also { target = it }
+                picture.clear(Minecraft.ON_OSX)
+                picture.bindWrite(true)
+                modelView.setIdentity()
+                modelView.translate(0f, 0f, -11000f)
+                RenderSystem.applyModelViewMatrix()
+                RenderSystem.setProjectionMatrix(Matrix4f().setOrtho(0f, picture.width.toFloat(), picture.height.toFloat(), 0f, 1000f, 21000f), VertexSorting.ORTHOGRAPHIC_Z)
+                RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
+                RenderSystem.depthMask(true)
+                RenderSystem.enableDepthTest()
+                RenderSystem.depthFunc(GL11.GL_LEQUAL)
+                return draw(GuiGraphics(Minecraft.getInstance(), Minecraft.getInstance().renderBuffers().bufferSource()).also { graphics = it }, picture)
+            } finally {
+                // Do not leave half-drawn batches to be drawn into the next on-screen frame.
+                try { graphics?.flush() } finally {
+                    target?.let(done)
+                    GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawTarget)
+                    GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readTarget)
+                    RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3])
+                    modelView.popPose()
+                    RenderSystem.applyModelViewMatrix()
+                    RenderSystem.setProjectionMatrix(projection, sorting)
+                    RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3])
+                    RenderSystem.depthFunc(depthFunction)
+                    RenderSystem.depthMask(depthWrite)
+                    RenderSystem.blendFuncSeparate(blendFunction[0], blendFunction[1], blendFunction[2], blendFunction[3])
+                    if (blend) RenderSystem.enableBlend() else RenderSystem.disableBlend()
+                    if (depth) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
+                    if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]) else RenderSystem.disableScissor()
+                }
+            }
+        }
+    }
+
     /** Off-screen full-page export. The live screen is never panned, resized, or deselected. */
     object PngExporter {
         /** Accessed only on the Minecraft thread; also prevents queued captures retaining large images. */
@@ -607,21 +666,7 @@ object ClientGui {
             busy = Toggle.ON
             try {
                 RenderSystem.assertOnRenderThread()
-                val graph = screen.graph
-                val nodes = graph.nodes.map { ClientGuiCard(it, screen) }
-                val widgets = nodes.associateBy { it.node.id }
-                val bounds = ImageBounds()
-                for (card in nodes) { bounds.include(card.node.posX, card.node.posY, card.node.cardWidth.toDouble(), card.height.toDouble()) }
-                for (box in graph.boxes) { bounds.include(box.posX, box.posY, box.width, box.height) }
-                for (note in graph.stickyNotes) { bounds.include(note.posX, note.posY, note.width, note.height) }
-                val path = FloatArray(ClientRender.Connections.PATH_SIZE)
-                for (edge in graph.connections) {
-                    val p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, { widgets[it.id] }, edge) ?: continue
-                    val points = ClientRender.Connections.path(p.x1, p.y1, p.x2, p.y2, p.fromDirX, p.toDirX, Float.NaN, path)
-                    for (i in 0 until points) bounds.include(path[2 * i].toDouble(), path[2 * i + 1].toDouble(), 0.0, 0.0)
-                }
-                val plan = bounds.plan(RenderSystem.maxSupportedTextureSize())
-                val image = render(screen, nodes, widgets, plan)
+                val (image, plan) = draw(screen)
                 CompletableFuture.runAsync { finish(image, plan) }
             } catch (e: IllegalArgumentException) {
                 busy = Toggle.OFF
@@ -638,87 +683,45 @@ object ClientGui {
             }
         }
 
-        fun render(screen: ClientGuiScreen, nodes: List<ClientGuiCard>, widgets: Map<String, ClientGuiCard>, plan: ImageBounds.Plan): NativeImage {
-            val mc = Minecraft.getInstance()
-            val projection = Matrix4f(RenderSystem.getProjectionMatrix())
-            val sorting = RenderSystem.getVertexSorting()
-            val modelView = RenderSystem.getModelViewStack()
-            val viewport = IntArray(4)
-            GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
-            val drawTarget = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-            val readTarget = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
-            val blend = GL11.glIsEnabled(GL11.GL_BLEND)
-            val srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB)
-            val dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB)
-            val srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA)
-            val dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA)
-            val shaderColor = RenderSystem.getShaderColor().clone()
-            val depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC)
-            val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
-            val depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
-            val scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
-            val scissorBox = IntArray(4)
-            GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox)
-            var target: TextureTarget? = null
-            var graphics: GuiGraphics? = null
-            modelView.pushPose()
-            return try {
-                ClientRender.ExportScope().use {
-                    RenderSystem.disableScissor()
-                    val t = TextureTarget(plan.width, plan.height, true, Minecraft.ON_OSX)
-                    target = t
-                    t.setClearColor(0.055f, 0.065f, 0.085f, 1.0f)
-                    t.clear(Minecraft.ON_OSX)
-                    t.bindWrite(true)
-                    modelView.setIdentity()
-                    modelView.translate(0f, 0f, -11000f)
-                    RenderSystem.applyModelViewMatrix()
-                    RenderSystem.setProjectionMatrix(Matrix4f().setOrtho(0f, plan.width.toFloat(), plan.height.toFloat(), 0f, 1000f, 21000f), VertexSorting.ORTHOGRAPHIC_Z)
-                    val g = GuiGraphics(mc, mc.renderBuffers().bufferSource())
-                    graphics = g
-                    RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-                    RenderSystem.depthMask(true)
-                    g.pose().scale(ImageBounds.SCALE.toFloat(), ImageBounds.SCALE.toFloat(), 1f)
-                    g.pose().translate(-plan.left, -plan.top, 0.0)
-                    val graph = screen.graph
-                    val right = plan.left + plan.width / ImageBounds.SCALE.toDouble()
-                    val bottom = plan.top + plan.height / ImageBounds.SCALE.toDouble()
-                    // Coordinates outside the content avoid hover effects, including negative-position boards.
-                    val mouse = -Double.MAX_VALUE
-                    RenderSystem.enableDepthTest()
-                    RenderSystem.depthFunc(GL11.GL_LEQUAL)
-                    ClientRenderBox.renderBoxes(g, graph, mouse, mouse, null, emptySet(), plan.left, right, plan.top, bottom)
-                    ClientRender.Notes.renderNotes(g, graph, mouse, mouse, emptySet(), plan.left, right, plan.top, bottom)
-                    ClientRender.Wires().renderWires(g, screen, graph, mouse, mouse, plan.left, right, plan.top, bottom, ImageBounds.SCALE.toDouble(), { widgets[it.id] })
-                    for (i in nodes.indices) {
-                        g.pose().pushPose()
-                        g.pose().translate(0f, 0f, 1 + i * min(0.5f, 1000.0f / nodes.size))
-                        nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE, 0f)
-                        g.pose().popPose()
-                    }
-                    g.flush()
-                    Screenshot.takeScreenshot(t)
+        /** The whole page as a picture. Throws IllegalArgumentException "empty" or "too_large". */
+        fun draw(screen: ClientGuiScreen): Pair<NativeImage, ImageBounds.Plan> {
+            val graph = screen.graph
+            val nodes = graph.nodes.map { ClientGuiCard(it, screen) }
+            val widgets = nodes.associateBy { it.node.id }
+            val bounds = ImageBounds()
+            for (card in nodes) { bounds.include(card.node.posX, card.node.posY, card.node.cardWidth.toDouble(), card.height.toDouble()) }
+            for (box in graph.boxes) { bounds.include(box.posX, box.posY, box.width, box.height) }
+            for (note in graph.stickyNotes) { bounds.include(note.posX, note.posY, note.width, note.height) }
+            val path = FloatArray(ClientRender.Connections.PATH_SIZE)
+            for (edge in graph.connections) {
+                val p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, { widgets[it.id] }, edge) ?: continue
+                val points = ClientRender.Connections.path(p.x1, p.y1, p.x2, p.y2, p.fromDirX, p.toDirX, Float.NaN, path)
+                for (i in 0 until points) bounds.include(path[2 * i].toDouble(), path[2 * i + 1].toDouble(), 0.0, 0.0)
+            }
+            val plan = bounds.plan(RenderSystem.maxSupportedTextureSize())
+            return render(screen, nodes, widgets, plan) to plan
+        }
+
+        fun render(screen: ClientGuiScreen, nodes: List<ClientGuiCard>, widgets: Map<String, ClientGuiCard>, plan: ImageBounds.Plan): NativeImage = ClientRender.ExportScope().use {
+            OffScreen.draw({ TextureTarget(plan.width, plan.height, true, Minecraft.ON_OSX).also { it.setClearColor(0.055f, 0.065f, 0.085f, 1.0f) } }, { it.destroyBuffers() }) { g, target ->
+                g.pose().scale(ImageBounds.SCALE.toFloat(), ImageBounds.SCALE.toFloat(), 1f)
+                g.pose().translate(-plan.left, -plan.top, 0.0)
+                val graph = screen.graph
+                val right = plan.left + plan.width / ImageBounds.SCALE.toDouble()
+                val bottom = plan.top + plan.height / ImageBounds.SCALE.toDouble()
+                // Coordinates outside the content avoid hover effects, including negative-position boards.
+                val mouse = -Double.MAX_VALUE
+                ClientRenderBox.renderBoxes(g, graph, mouse, mouse, null, emptySet(), plan.left, right, plan.top, bottom)
+                ClientRender.Notes.renderNotes(g, graph, mouse, mouse, emptySet(), plan.left, right, plan.top, bottom)
+                ClientRender.Wires().renderWires(g, screen, graph, mouse, mouse, plan.left, right, plan.top, bottom, ImageBounds.SCALE.toDouble(), { widgets[it.id] })
+                for (i in nodes.indices) {
+                    g.pose().pushPose()
+                    g.pose().translate(0f, 0f, 1 + i * min(0.5f, 1000.0f / nodes.size))
+                    nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE, 0f)
+                    g.pose().popPose()
                 }
-            } finally {
-                try {
-                    // Do not leave partial export batches to be drawn into the next on-screen frame.
-                    graphics?.flush()
-                } finally {
-                    target?.destroyBuffers()
-                    GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawTarget)
-                    GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readTarget)
-                    RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3])
-                    modelView.popPose()
-                    RenderSystem.applyModelViewMatrix()
-                    RenderSystem.setProjectionMatrix(projection, sorting)
-                    RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3])
-                    RenderSystem.depthFunc(depthFunction)
-                    RenderSystem.depthMask(depthWrite)
-                    RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha)
-                    if (blend) RenderSystem.enableBlend() else RenderSystem.disableBlend()
-                    if (depth) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
-                    if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]) else RenderSystem.disableScissor()
-                }
+                g.flush()
+                Screenshot.takeScreenshot(target)
             }
         }
 
@@ -809,11 +812,11 @@ object ClientGui {
         @Synchronized fun applyPreferences() {
             ensureLoaded()
             if (preserveUnits == Toggle.ON) {
-                CoreStorage.timeUnit = preferredTimeUnit
-                CoreStorage.fluidUnitMode = preferredFluidUnitMode
+                CoreStorage.settings.timeUnit = preferredTimeUnit
+                CoreStorage.settings.fluidUnitMode = preferredFluidUnitMode
             }
-            ClientGuiFormat.activeTimeUnit = CoreStorage.timeUnit
-            ClientGuiFormat.activeFluidUnitMode = CoreStorage.fluidUnitMode
+            ClientGuiFormat.activeTimeUnit = CoreStorage.settings.timeUnit
+            ClientGuiFormat.activeFluidUnitMode = CoreStorage.settings.fluidUnitMode
         }
 
         fun load() {

@@ -86,7 +86,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
             if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
             x = addMenu(font, x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
-            val pipes = CoreStorage.pipeMod
+            val pipes = CoreStorage.settings.pipeMod
             x = addMenu(font, x, Menu.PIPES, (if (pipes == PipeMod.OFF) text("gui.gtcalcboard.settings.pipes") else pipes.displayName) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
             if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, screen.dialogManager::openTasks)
             x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog)
@@ -124,7 +124,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     fun setTimeUnit(unit: RateUnit) {
         ClientGuiFormat.activeTimeUnit = unit
-        CoreStorage.timeUnit = unit
+        CoreStorage.settings.timeUnit = unit
         CoreStorage.saveForCurrentContext()
         screen.markSummaryDirty()
         hintIfTiny(unit)
@@ -176,11 +176,11 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun buildPipesMenu() {
         for (mod in PipeMod.entries) {
             menuItems.add(MenuItem(mod.displayName, null, "gui.gtcalcboard.tooltip.pipes_" + lower(mod.name), {
-                CoreStorage.pipeMod = mod
+                CoreStorage.settings.pipeMod = mod
                 CoreStorage.saveForCurrentContext()
-            }, toggle(mod == PipeMod.GT), toggle(mod == CoreStorage.pipeMod), pipeIcon(mod)))
+            }, toggle(mod == PipeMod.GT), toggle(mod == CoreStorage.settings.pipeMod), pipeIcon(mod)))
         }
-        if (CoreStorage.pipeMod != PipeMod.GT) return
+        if (CoreStorage.settings.pipeMod != PipeMod.GT) return
         menuItems.add(divider())
         for (type in Type.entries) {
             val picked = CompatPipes.materials(type).firstOrNull { it.id == CoreStorage.getGtPipe(type) }
@@ -214,7 +214,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", {
             val next = fluidMode.next()
             ClientGuiFormat.activeFluidUnitMode = next
-            CoreStorage.fluidUnitMode = next
+            CoreStorage.settings.fluidUnitMode = next
             CoreStorage.saveForCurrentContext()
             screen.markSummaryDirty()
         }, Toggle.ON))

@@ -79,13 +79,11 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 - Nothing big. `Integration.Vanilla` no longer exists, and module pins are gone.
 - **What could still be merged** (looked at 2026-12-21, every function compared with every other: copy-paste is nearly gone, so the old guess of 3,000 to 5,000 lines is off; about 1,000 is realistic):
   - GregTech files, 400 to 600 lines: ask GregTech directly (it is on the compile path) instead of guessing by reflection and class names, in `CompatGregtechHardware` (coils, coil modifiers, reflectors), `CompatGregtechHatches`, `CompatGregtechMultiblocks` and `CompatGregtechReflection`. The hand-written fallback lists stay as far as the tests need them, since GregTech cannot start there. Star Technology uses a fork, so check both.
-  - Unused code, about 100 lines: the page settings side panel (`ClientDialogDetails.PageSettings`, nothing opens it), 6 settings nothing reads (`toolbarDisplayMode`, `showGuideButton`...), and about 10 values.
-  - Small twins, about 100 lines: input / output pairs, `renderNotes` / `renderBoxes`, the tutorial step set-ups, `isReachable`, `formatWeight`, `formatName`.
+  - (Done, about 270 lines) Unused code, the page settings side panel, 6 settings nothing read, 18 button texts; one off-screen drawing (`ClientGui.OffScreen`); settings are read from `CoreStorage.settings`; Auto-Connect's pop-up uses the same matching as Auto-Connect itself (`AutoConnectGraphIndex`). `KINETIC_RPM`, `TURBINE_ROTOR_*` and the like look unused but keep those values when a board loads.
   - EMI and JEI recipe converters (`ViewerEmi.Converter`, `ViewerJei.Converter`), 60 to 80 lines: machine choice, icon and fusion steps.
-  - Off-screen drawing, about 45 lines: `PngExporter.render` and the web icons' `renderOffscreen` save and restore the same graphics state.
-  - `CoreStorage` passing calls on to `settings`, about 40 lines. `CompatSteam` as a subclass of `CompatThermal`, about 25 lines.
+  - Looked at and left: `CompatSteam` as a subclass of `CompatThermal` (they differ on purpose in five places), and the input / output pairs that look alike but follow different rules.
   - `ClientCheck`, 80 to 100 lines: the checks share a skeleton.
-  - Only if the user wants it: Create, New Age and Diesel Generators support (about 1,000 lines) is for Star Technology only, Monifactory has none of them.
+  - Not to remove: Create, New Age, Diesel Generators and Star Technology support (about 1,600 lines). Monifactory has none of those mods, but the user will play Star Technology (2026-12-21).
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ### Kotlin tightening: what is left (2026-12-21)

@@ -178,7 +178,7 @@ object ClientRenderTooltips {
             tip.line(if (edge.priority > 0) text("gui.gtcalcboard.tooltip.wire_priority", edge.priority) else text("gui.gtcalcboard.tooltip.wire_priority_default"))
             if ((fromNode.isJunction && fromNode.junctionSplitMode == SplitMode.WEIGHTED) || Math.abs(edge.weight - 1.0) > EPS) { tip.line(text("gui.gtcalcboard.tooltip.wire_weight", formatWeight(edge.weight))) }
             if (edge.hasFixedLimit()) { tip.value(text("gui.gtcalcboard.junction.fixed_limit"), ClientGuiFormat.formatRate(edge.fixedFlowLimit, stack)) }
-            CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.pipeMod.displayName, it.text) }
+            CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.settings.pipeMod.displayName, it.text) }
             tip.hint(text("gui.gtcalcboard.tooltip.wire_scroll_priority_hint"))
             show(graphics, font, screen, tip, mouseX, mouseY)
         }
@@ -487,16 +487,16 @@ object ClientGuiFormat {
     val TRAILING_ZEROS = Regex("\\.?0+$")
 
     var activeTimeUnit: RateUnit
-        get() = CoreStorage.timeUnit
+        get() = CoreStorage.settings.timeUnit
         set(unit) {
-            CoreStorage.timeUnit = unit
+            CoreStorage.settings.timeUnit = unit
             ClientGui.Prefs.onTimeUnitChanged(unit)
         }
 
     var activeFluidUnitMode: FluidUnit
-        get() = CoreStorage.fluidUnitMode
+        get() = CoreStorage.settings.fluidUnitMode
         set(mode) {
-            CoreStorage.fluidUnitMode = mode
+            CoreStorage.settings.fluidUnitMode = mode
             ClientGui.Prefs.onFluidUnitModeChanged(mode)
         }
 
