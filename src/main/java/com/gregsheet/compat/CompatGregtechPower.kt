@@ -3,6 +3,7 @@ import com.gregsheet.compat.CompatGregtechHatches.EnergyCalculator
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
 import com.gregsheet.core.Overclock.OverclockResult
+import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
@@ -330,12 +331,16 @@ object CompatGregtechPower {
     fun isMaceratorNode(node: CoreModelNode) =
         node.recipeCategoryId in MACERATOR_CATEGORIES || node.machineIcon in MACERATOR_MACHINES || node.availableWorkstations.any { it in MACERATOR_MACHINES }
 
+    /** GregTech registers steam machines with room for one output, the Steam Grinder too; the Steam Separator has no such limit. */
+    fun dropsByproducts(node: CoreModelNode) =
+        CompatGregtechReflection.getMachineDefinition(node.machineIcon)?.recipeOutputLimits?.containsKey(ItemRecipeCapability.CAP) != false
+
     fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double): Double {
         if (outputIndex < 0 || outputIndex >= node.outputs.size) return defaultChance
         val out = node.outputs[outputIndex]
         if (outputIndex == 0) return if (out.chance >= 1.0) 1.0 else out.getEffectiveChance(node.tierDelta)
         if (node.isMultiblock && CoreCatalogMultiblocks.isSteamOreFactory(node)) return out.getEffectiveChance(node.tierDelta)
-        if (isSteam(node)) return 0.0
+        if (isSteam(node) && dropsByproducts(node)) return 0.0
         // GregTech macerator byproducts need HV; each tier above adds the output's chance boost.
         if (isMaceratorNode(node)) {
             val curTierIdx = (node.targetTier ?: Voltage.LV).ordinal
