@@ -1284,14 +1284,23 @@ object ClientCheck {
             onGame { notes.go("monifactory/lines") }
             Thread.sleep(300)
             pictures.add(picture(out, "lines"))
-            val buttons = notes.laidOut!!.placed.filter { it.word.height == ClientNoteText.ENTRY_H && it.word.tip != null }
-            report.append("Buttons: ${buttons.size}, leading nowhere: ${buttons.filter { it.word.link == null }.map { it.word.tip }} (expected none)\n")
-            val button = buttons.first { it.word.tip!!.startsWith("Epoxy") }
+            val buttons = notes.laidOut!!.placed.filter { it.word.height == ClientNoteText.ENTRY_H }
+            report.append("Buttons: ${buttons.size}, leading nowhere: ${buttons.count { it.word.link == null }} (expected 0)\n")
+            val button = buttons.first { it.word.tip.orEmpty().startsWith("Epoxy") }
             onGame { notes.pageScroll.moveTo(button.y - 80) }
             Thread.sleep(300)
             notes.pageScroll.let { pointTo(board, it.x + button.x + 20.0, it.y - it.offset + button.y + 14.0) }
             Thread.sleep(300)
             pictures.add(picture(out, "lines-epoxy"))
+            onGame { notes.pageScroll.moveTo(notes.pageScroll.max()) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "lines-automation"))
+            onGame { notes.go("gtnh/lines") }
+            Thread.sleep(300)
+            pictures.add(picture(out, "lines-gtnh"))
+            onGame { notes.pageScroll.moveTo(notes.pageScroll.max()) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "lines-gtnh-automation"))
             onGame { notes.close() }
         }
     }

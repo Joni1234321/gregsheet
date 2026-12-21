@@ -282,8 +282,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     x = left
                     bottom += ENTRY_H + GAP
                 }
-                val tip = MARKS.replace(name, "").trim() + (if (steps.isEmpty()) "" else "\n" + steps.replace(" → ", "\n→ "))
-                put(Word(w, 0, shown.lastOrNull { it.link != null }?.link, tip, ENTRY_H) {
+                val link = shown.lastOrNull { it.link != null }?.link
+                val tip = if (link == null && steps.isEmpty()) null else MARKS.replace(name, "").trim() + (if (steps.isEmpty()) "" else "\n" + steps.replace(" → ", "\n→ "))
+                put(Word(w, 0, link, tip, ENTRY_H) {
                     it.fill(0, 0, w, ENTRY_H, Theme.CARD)
                     it.renderOutline(0, 0, w, ENTRY_H, Theme.CARD_LINE)
                 }, x, bottom)
