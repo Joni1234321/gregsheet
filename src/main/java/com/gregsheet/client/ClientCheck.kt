@@ -621,7 +621,7 @@ object ClientCheck {
 
     /**
      * Why cards run slow: a short Ore Washer, a Centrifuge whose count is only rounded up, a dead loop of two machines and a machine it
-     * starves; close up, zoomed far out, and the Overview's Not Running and Underused.
+     * starves; close up, with the tooltips of a loop, a short slot and a machine, zoomed far out, and the Overview's Not Running and Underused.
      */
     fun reasons(out: Path): String {
         val g = CoreModelGraph()
@@ -657,6 +657,12 @@ object ClientCheck {
             pointAt(board, bar.x + 40.0, bar.y + 5.0)
             Thread.sleep(500)
             pictures.add(picture(out, "reasons-loop"))
+            val short = board.findWidgetForNode(wash)!!.layoutBounds
+            for ((name, spot) in listOf("reasons-slot" to short.findPort(Side.INPUT, 0)!!.slotBounds, "reasons-machine" to short.machineIconBounds)) {
+                pointAt(board, spot.x + spot.width / 2.0, spot.y + spot.height / 2.0)
+                Thread.sleep(300)
+                pictures.add(picture(out, name))
+            }
             zoomFarOut(board)
             pictures.add(picture(out, "reasons-far"))
         }

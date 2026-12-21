@@ -352,21 +352,12 @@ object CompatGregtechPower {
     }
 
     fun line(format: String, vararg args: Any?): Component = Component.literal(fmt(format, *args))
-    fun durationLine(node: CoreModelNode, secondsFormat: String, cyclesPerSecond: Double) =
-        line("§7Duration: §f" + secondsFormat + "s §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, cyclesPerSecond)
 
     fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
         val lines = ArrayList<Component>()
-        if (!node.role.isOperational(null)) {
-            val warnings = node.getOperationalWarnings(null)
-            if (warnings.isNotEmpty()) {
-                lines.add(Component.literal("§c⚠ " + tr("node_warning.inactive")))
-                for (warning in warnings) lines.add(Component.literal("§c❌ ").append(warning))
-            }
-        }
         if (node.energyType == Energy.NONE) {
             lines.add(Component.literal("§7- " + tr("energy_passive")))
-            lines.add(durationLine(node, "%.2f", node.effectiveCyclesPerSecond))
+            lines.add(craftTime(node))
             return lines
         }
         if (Boilers.isBoilerRecipe(node) || node.isLiquidBoilerRecipe) {
@@ -375,15 +366,12 @@ object CompatGregtechPower {
             lines.add(line("§7Boiler Type: %s%s", boilerTier.formatCode, boilerTier.displayName))
             if (boilerTier.build == Build.MULTIBLOCK) lines.add(line("§7Throttle: §b%d%%", node.boilerThrottle))
             lines.add(line("§7Speed Multiplier: §e%.2fx", Boilers.getBoilerSpeedMultiplier(node)))
-            lines.add(durationLine(node, "%.2f", node.effectiveCyclesPerSecond))
+            lines.add(craftTime(node))
             return lines
         }
         if (isSteam(node)) {
-            lines.add(Component.literal("§6♨ " + tr("steam_machine_title")))
-            lines.add(line("§7Total Steam Consumption: §b♨ %,.1f L/s", node.baseEUt * 2.0 * TICKS_PER_SECOND * node.machineCount))
-            lines.add(line("§7Operating Mode: %s%s", node.steamMode.formatCode, node.steamMode.displayName))
-            lines.add(durationLine(node, "%.4f", node.effectiveCyclesPerSecond))
-            lines.add(line("§8* Steam Ratio: 1 EU = 2 mB Steam (Speed: %s)", if (node.steamMode == SteamMode.LOW_PRESSURE) "0.5x" else "1.0x"))
+            lines.add(line("%s mB/s Steam · %s", trim(node.baseEUt * 2.0 * TICKS_PER_SECOND * node.machineCount), node.steamMode.displayName))
+            lines.add(craftTime(node))
             return lines
         }
         val totEUt = node.effectiveTotalEUt
@@ -392,9 +380,8 @@ object CompatGregtechPower {
             val startEU = node.euToStart
             if (startEU > 0) lines.add(line("§7Start Ignition Energy: §e%,d EU §7(§f%s EU§7)", startEU, Numbers.formatCompactNumber(startEU.toDouble())))
             val tier = (node.targetTier ?: node.minFusionVoltageTier)!!
-            lines.add(line("§7Running Power: §c%,.2f EU/t", totEUt))
-            lines.add(line("§7Current: §e%,.4fA %s", totEUt / tier.voltage.toDouble(), tier.name))
-            lines.add(durationLine(node, "%.4f", node.effectiveCyclesPerSecond))
+            lines.add(line("%s EU/t · %sA %s", trim(totEUt), trim(totEUt / tier.voltage.toDouble()), tier.name))
+            lines.add(craftTime(node))
             lines.add(line("§7Minimum Voltage Tier: §f%s", node.minFusionVoltageTier!!.name))
             if (node.efficiency < 0.999) lines.add(line("§c⚠ %s: %.1f%%", tr("tooltip.bottleneck_eff"), node.efficiency * 100.0))
             return lines
@@ -402,10 +389,8 @@ object CompatGregtechPower {
         val tier = node.targetTier ?: Voltage.LV
         val amps = totEUt / tier.voltage.toDouble()
         if (node.isGenerator) {
-            lines.add(Component.literal("§a⚡ " + tr("total_gen")))
-            lines.add(line("§7Total Generation: §a+%,.2f EU/t", totEUt))
-            lines.add(line("§7Current: §a+%,.4fA %s", amps, tier.name))
-            lines.add(durationLine(node, "%.4f",
+            lines.add(line("+%s EU/t · +%sA %s", trim(totEUt), trim(amps), tier.name))
+            lines.add(craftTime(node,
                 if (CompatGregtechCombustion.isCombustionEngine(node)) (1.0 / Math.max(0.05, node.role.effectiveDurationSeconds)) * node.machineCount else node.effectiveCyclesPerSecond))
             if (CompatGregtechTurbines.isLargeTurbine(node)) {
                 lines.add(line("§7Holder: §b%s §7| Dynamo: §e%s §7(%dA)", CompatGregtechTurbines.getRotorHolderTier(node).name,
@@ -439,14 +424,11 @@ object CompatGregtechPower {
             }
             return lines
         }
-        lines.add(Component.literal("§e⚡ " + tr("total_power")))
-        lines.add(line("§7Total Consumption: §e%,.2f EU/t", totEUt))
-        lines.add(line("§7Current: §e%,.4fA %s", amps, tier.name))
+        lines.add(line("%s EU/t · %sA %s", trim(totEUt), trim(amps), tier.name))
+        lines.add(craftTime(node))
         if (node.isCompoundNode) {
-            lines.add(line("§7Duration: §f%.4fs §7/ §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds,
-                CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / TICKS_PER_SECOND, node.effectiveCyclesPerSecond))
+            lines.add(Component.literal(tr("tooltip.steps_time", trim(CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / TICKS_PER_SECOND))))
         }
-        else { lines.add(durationLine(node, "%.4f", node.effectiveCyclesPerSecond)) }
         if (CompatStarTech.HellForge.isHellForge(node)) {
             lines.add(line("§6🔥 " + tr("hellforge.crucible_heat") + ": §f%,d MK §7(%s) §a[%dx]", CompatStarTech.HellForge.getOperatingTemperature(node),
                 CompatStarTech.HellForge.getSelectedFluid(node).displayName, CompatStarTech.HellForge.computeInfernalParallel(node)))

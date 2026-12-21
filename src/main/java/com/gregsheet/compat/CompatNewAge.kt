@@ -125,21 +125,9 @@ class CompatNewAge : CoreMods.Adapter {
         return fmt("%s%,.0f SU", sign, node.baseEUt * speedFactor * node.machineCount * node.efficiency)
     }
 
-    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
-        val lines = ArrayList<Component>()
-        val gen = node.isGenerator
-        if (node.energyType == Energy.ELECTRIC_FE) {
-            val singlePower = node.role.singleMachinePower
-            lines.add(Component.literal("§e⚡ ").append(label(if (gen) "single_gen" else "single_power")))
-            lines.add(line("§7", if (gen) "generation" else "consumption", fmt("%,.2f", singlePower), fmt("%,.2f", singlePower / 4.0)))
-        } else {
-            lines.add(Component.literal(if (gen) "§6⚙ " else "§e⚙ ").append(label(if (gen) "total_gen" else "total_power")))
-            lines.add(line("§7", if (gen) "total_capacity" else "total_stress_impact", fmt("%,.0f", node.effectiveTotalEUt)))
-            lines.add(line("§7", "rotation_speed", node.rpm))
-        }
-        lines.add(Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond)))
-        return lines
-    }
+    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOf(
+        if (node.energyType == Energy.ELECTRIC_FE) energyLine(node, node.role.singleMachinePower * node.machineCount * node.efficiency, "FE/t")
+        else Component.literal((if (node.isGenerator) "+" else "") + trim(node.effectiveTotalEUt) + " SU · " + node.rpm + " RPM"), craftTime(node))
 
     override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 

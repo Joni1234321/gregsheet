@@ -26,6 +26,7 @@ position: 6
 
 ## Other Keys
 
+- Hold **Shift** over a slot: its exact rate and what clicks do.
 - **T**: Rate unit. **Shift + T**: Fluid unit.
 - **B**: All Pages, with the totals. **M** or **Shift + B**: All Pages, with the parts list. The same key closes it.
 - **Tab**: The Pages tab of the left panel.

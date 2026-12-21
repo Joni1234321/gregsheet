@@ -81,13 +81,7 @@ class CompatThermal : CoreMods.Adapter {
         return rfStats(node)
     }
 
-    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
-        val totPower = node.effectiveTotalEUt
-        return if (node.isGenerator) arrayListOf(Component.literal("§a⚡ " + tr("dynamo_badge")),
-            Component.literal(fmt("§7Total Generation: §a+%,.2f RF/t §7(§a+%,.2f EU/t eq§7)", totPower, totPower / 4.0)), durationLine(node))
-        else arrayListOf(Component.literal("§e⚡ " + tr("total_power")),
-            Component.literal(fmt("§7Total Consumption: §c%,.2f RF/t §7(§c%,.2f EU/t eq§7)", totPower, totPower / 4.0)), durationLine(node))
-    }
+    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOf(energyLine(node, node.effectiveTotalEUt, "RF/t"), craftTime(node))
 
     override fun getEnergyType(node: CoreModelNode) = Energy.ELECTRIC_FE
     override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) =
@@ -130,8 +124,6 @@ class CompatThermal : CoreMods.Adapter {
             return if (node.efficiency < 0.999) fmt("§e⚡%.0f%% %s", node.efficiency * 100.0, rfStr) else rfStr
         }
 
-        fun durationLine(node: CoreModelNode): Component =
-            Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond))
         fun isSteamFluid(id: ResourceLocation?) = id != null && (STEAM_FLUID_IDS.contains(id) || id.path == "steam")
 
         /** Water in and steam out follow the fuel augments. Also used by Systeams. */
@@ -594,20 +586,9 @@ class CompatSteam : CoreMods.Adapter {
         return "§b♨ +" + (if (steamRate >= 1000.0) formatCompactNumber(steamRate / 1000.0) + " B/s" else formatCompactNumber(steamRate) + " mB/s") + " Steam"
     }
 
-    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
-        val lines = ArrayList<Component>()
-        if (isDynamoMode(node)) {
-            val totPower = node.effectiveTotalEUt
-            lines.add(Component.literal("§a⚡ " + tr("dynamo_badge")))
-            lines.add(Component.literal(fmt("§7Total Generation: §a+%,.2f RF/t §7(§a+%,.2f EU/t eq§7)", totPower, totPower / 4.0)))
-        } else {
-            lines.add(Component.literal("§6♨ " + tr("boiler_badge")))
-            val steamRate = steamRate(node)
-            if (steamRate > 0) lines.add(Component.literal(fmt("§7Total Steam: §b+%,.2f mB/s §7(§b+%,.2f mB/t§7)", steamRate, steamRate / 20.0)))
-        }
-        lines.add(CompatThermal.durationLine(node))
-        return lines
-    }
+    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOfNotNull(
+        if (isDynamoMode(node)) energyLine(node, node.effectiveTotalEUt, "RF/t")
+        else steamRate(node).let { if (it > 0) Component.literal("+" + trim(it) + " mB/s Steam") else null }, craftTime(node))
 
     override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) =
         CompatThermal.waterSteamRate(node, stack, side, defaultRate)

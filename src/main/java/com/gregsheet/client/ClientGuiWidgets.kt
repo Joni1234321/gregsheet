@@ -107,6 +107,7 @@ object ClientGuiWidgets {
                     "J" to "gui.gregsheet.hotkey_hud.junction",
                     "Space / Dbl-Click" to "gui.gregsheet.hotkey_hud.add",
                     "Shift + Drag" to "gui.gregsheet.hotkey_hud.shift_wire",
+                    "Hold Shift" to "gui.gregsheet.hotkey_hud.slot_controls",
                     "Ctrl + Shift + S" to "gui.gregsheet.hotkey_hud.shared_machine",
                     "Ctrl + Shift + G" to "gui.gregsheet.hotkey_hud.group",
                     "Ctrl + Z / Y" to "gui.gregsheet.hotkey_hud.undo_redo",

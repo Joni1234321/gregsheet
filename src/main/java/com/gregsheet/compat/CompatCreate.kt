@@ -576,11 +576,7 @@ class CompatCreate : Compat.KineticAdapter() {
             if (getEnergyType(node) == Energy.NONE) tr("energy_passive_stat")
             else super.formatEnergyStats(node, displayMode)
         override fun buildEnergyTooltip(node: CoreModelNode): List<Component> =
-            if (getEnergyType(node) == Energy.NONE) {
-                arrayListOf<Component>(Component.literal("§a~ " + tr("energy_passive_stat")),
-                    Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond)))
-            }
-            else super.buildEnergyTooltip(node)
+            if (getEnergyType(node) == Energy.NONE) listOf(craftTime(node)) else super.buildEnergyTooltip(node)
         override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 
         companion object {

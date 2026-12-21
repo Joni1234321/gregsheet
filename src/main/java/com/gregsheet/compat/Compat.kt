@@ -2,6 +2,18 @@ package com.gregsheet.compat
 import com.gregsheet.core.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+
+/** "2,400", "0.0033": no zeros at the end. */
+fun trim(value: Double, digits: Int = 2) = fmt("%,.${digits}f", value).trimEnd('0').trimEnd('.')
+
+/** "2.5s a craft · 0.4 crafts/s", for a machine's tooltip. */
+fun craftTime(node: CoreModelNode, craftsPerSecond: Double = node.effectiveCyclesPerSecond): Component =
+    Component.literal(tr("tooltip.craft_time", trim(node.role.effectiveDurationSeconds), trim(craftsPerSecond, 4)))
+
+/** "+2,400 RF/t (600 EU/t)": what all machines of a card make or use, for a machine's tooltip. */
+fun energyLine(node: CoreModelNode, power: Double, unit: String): Component =
+    Component.literal((if (node.isGenerator) "+" else "") + trim(power) + " " + unit + " (" + trim(power / 4.0) + " EU/t)")
+
 /** Registers the built-in mod adapters. Loaded by name at run time. */
 object Compat {
     @JvmStatic fun registerBuiltinAdapters() {
@@ -60,8 +72,7 @@ object Compat {
             categoryId != null && (lower(categoryId.namespace) == "minecraft" || VANILLA_CATEGORIES.contains(lower(categoryId.path)))
         override fun computeEffectiveParallel(node: CoreModelNode) = Math.max(1, node.parallel)
         override fun formatEnergyStats(node: CoreModelNode, displayMode: PowerDisplay) = tr("energy_passive_stat")
-        override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOf(Component.literal("§a~ " + tr("energy_passive_stat")),
-            Component.literal(fmt("§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond)))
+        override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOf(craftTime(node))
         companion object {
             val VANILLA_CATEGORIES = setOf("crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing", "brewing",
                 "composting", "anvil")
@@ -97,15 +108,9 @@ object Compat {
         override fun formatEnergyStats(node: CoreModelNode, displayMode: PowerDisplay) =
             fmt(if (node.isGenerator) "§6+%,.0f SU" else "§e%,.0f SU", node.effectiveTotalEUt)
 
-        override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
-            val gen = node.isGenerator
-            return arrayListOf<Component>(Component.literal(if (gen) "§6⚙ " + tr("total_gen") else "§e⚙ " + tr("total_power")),
-                Component.literal(fmt(if (gen) "§7Total Capacity: §6+%,.0f SU" else "§7Total Stress Impact: §e%,.0f SU", node.effectiveTotalEUt)),
-                Component.literal(fmt("§7Rotation Speed: §6%d RPM", node.rpm)),
-                Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond))).apply {
-                if (isFanProcessingRecipe(node)) add(label("tooltip.fan_fixed_duration_hint"))
-            }
-        }
+        override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOfNotNull(
+            Component.literal((if (node.isGenerator) "+" else "") + trim(node.effectiveTotalEUt) + " SU · " + node.rpm + " RPM"), craftTime(node),
+            if (isFanProcessingRecipe(node)) label("tooltip.fan_fixed_duration_hint") else null)
 
         companion object {
             val FAN_PROCESSING_PATHS = setOf("splashing", "washing", "haunting", "smoking", "blasting")

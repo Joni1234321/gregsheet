@@ -48,7 +48,14 @@ object ClientRenderTooltips {
 
     object Board {
         /** Draws a tooltip beside the mouse, kept inside the (possibly scaled) board area. */
-        fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) {
+        fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) =
+            draw(graphics, lines) { w, h -> byMouse(mouseX, mouseY, w, h, screenWidth, screenHeight) }
+
+        fun byMouse(mouseX: Int, mouseY: Int, w: Int, h: Int, screenWidth: Int, screenHeight: Int) =
+            (if (mouseX + 10 + w > screenWidth) Math.max(4, mouseX - 10 - w) else mouseX + 10) to clamp(mouseY - 14, 4, screenHeight - h)
+
+        /** Draws a tooltip where [place] puts a box of its width and height. */
+        fun draw(graphics: GuiGraphics, lines: List<Component>, place: (Int, Int) -> Pair<Int, Int>) {
             if (lines.isEmpty()) return
             // Text with line breaks becomes several lines.
             val shown = ArrayList<Component>(lines.size)
@@ -63,9 +70,7 @@ object ClientRenderTooltips {
             for (line in shown) { textW = Math.max(textW, font.width(line)) }
             val w = textW + 10
             val h = shown.size * 10 + (if (shown.size > 1) 9 else 7)
-            var x = mouseX + 10
-            if (x + w > screenWidth) { x = Math.max(4, mouseX - 10 - w) }
-            val y = clamp(mouseY - 14, 4, screenHeight - h)
+            val (x, y) = place(w, h)
             graphics.flush()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
             RenderSystem.disableDepthTest()
@@ -104,6 +109,26 @@ object ClientRenderTooltips {
 
         fun show(lines: List<Component>): Boolean {
             Board.renderComponentTooltip(graphics, lines, mouseX, mouseY, screen.width, screen.height)
+            return true
+        }
+
+        /**
+         * Over or under the card, whichever is nearer the mouse and has room, so the card itself stays readable. [align] is 0 for the card's left edge, 0.5 for
+         * its middle and 1 for its right edge.
+         */
+        fun showBy(widget: ClientGuiCard, align: Double, lines: List<Component>): Boolean {
+            val card = widget.layoutBounds.cardBounds
+            val left = screen.toScreenX(card.x.toDouble())
+            val cardW = card.width * zoom
+            val over = screen.toScreenY(card.y.toDouble()).toInt() - 5
+            val under = screen.toScreenY((ClientRenderCard.sharedTagBounds(widget)?.let { it.y + it.height } ?: (card.y + card.height)).toDouble()).toInt() + 5
+            Board.draw(graphics, lines) { w, h ->
+                val fitsOver = over - h >= screen.headerBottomY + 2
+                val fitsUnder = under + h <= screen.height - 4
+                if (!fitsOver && !fitsUnder) Board.byMouse(mouseX, mouseY, w, h, screen.width, screen.height)
+                else clamp((left + (cardW - w) * align).toInt(), screen.canvasLeft + 4, screen.width - screen.summaryRightOffset - w - 4) to
+                    (if (fitsOver && (!fitsUnder || mouseY - over < under - mouseY)) over - h else under)
+            }
             return true
         }
 
@@ -160,7 +185,7 @@ object ClientRenderTooltips {
         fun renderDeadLoopTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
             if (!widget.layoutBounds.reasonBarBounds.contains(cx, cy)) return false
             val reason = CoreSolver.reason(graph, widget.node)?.takeIf { it.kind == CoreSolver.Reason.Kind.DEAD_LOOP } ?: return false
-            return show(Tip().line(reason.text(widget.node)).deadLoop(widget.node, reason))
+            return showBy(widget, 0.0, Tip().line(reason.text(widget.node)).deadLoop(widget.node, reason))
         }
 
         /** A row of a module's list of machines: its full name, and what a click does. */
@@ -171,7 +196,7 @@ object ClientRenderTooltips {
                 if (widget.layoutBounds.insideCount(row).contains(cx, cy)) "tooltip.inside_count_hint" else "tooltip.inside_hint")))
         }
 
-        /** The machine in the middle of the card, or its name in the head row: its name, power, notes, and how to switch it. */
+        /** The machine in the middle of the card, or its name in the head row: its name, power, time and notes. */
         fun renderMachineIconTooltip(widget: ClientGuiCard): Boolean {
             if (!widget.layoutBounds.machineIconBounds.contains(cx, cy) && !widget.layoutBounds.nameBtnBounds.contains(cx, cy)) { return false }
             val n = widget.node
@@ -179,21 +204,17 @@ object ClientRenderTooltips {
             val adapter = CoreMods.getAdapterForNode(n)
             val tip = Tip().line(n.machineDisplayName)
             CoreSolverOres.cardName(graph, n)?.takeIf { it != n.machineDisplayName }?.let { tip.line(it) }
-            if (n.isMultiblock) {
-                tip.line(tr("tooltip.multiblock_structure"))
-                n.machineIcon?.let { Viewer.activeAdapter.buildTier(it) }?.let { tip.line(tr("tooltip.build_tier", it.name)) }
-            }
+            if (n.isMultiblock) { n.machineIcon?.let { Viewer.activeAdapter.buildTier(it) }?.let { tip.line(tr("tooltip.build_tier", it.name)) } }
             if (!n.role.isOperational(graph)) { tip.problems(n.getOperationalWarnings(graph)) }
             tip.addAll(adapter.buildEnergyTooltip(n))
             for (badge in CoreModelProps.Badges.getBadgesForNode(n, graph)) { tip.line(badge.text) }
-            tip.hint(tr("tooltip.switch_machine_hint"))
             if (CoreStorage.isShowDebugInfo) {
                 tip.debug("Node ID", n.id)
                 n.recipeCategoryId?.let { tip.debug("Category", it) }
                 tip.debug("Adapter", adapter.javaClass.simpleName + " (Priority " + adapter.priority + ")")
                 n.machineIcon?.let { tip.debug("Machine Icon", it) }
             }
-            return show(tip)
+            return showBy(widget, 0.5, tip)
         }
 
         fun renderCanvasHandlerTooltips(): Boolean {
@@ -217,25 +238,24 @@ object ClientRenderTooltips {
             val toNode = graph.findNodeById(edge.toNodeId) ?: return
             val tip = Tip().line(fromNode.machineDisplayName + " → " + toNode.machineDisplayName)
             // The junction's ingredient, else the wire's output slot, else its input slot.
-            val stack = (if (fromNode.isJunction) fromNode.junctionIngredient else null) ?: fromNode.outputs.getOrNull(edge.outputIndex) ?: toNode.inputs.getOrNull(edge.inputIndex)
-            if (stack != null) { tip.line(stack.displayName) }
+            val stack = (if (fromNode.isJunction) fromNode.junctionIngredient else null) ?: fromNode.outputs.getOrNull(edge.outputIndex)
+                ?: toNode.inputs.getOrNull(edge.inputIndex)
             val flow = CoreSolver.edgeFlow(graph, edge)
             val demand = if (!toNode.isVoidSink) CoreSolver.demand(graph, toNode, edge.inputIndex) else 0.0
-            val flowLabel = tr("tooltip.allocated_flow")
             // Not red when short: other wires may feed the rest of the slot.
-            if (demand > EPS) {
-                tip.value(flowLabel, if (flow >= demand - EPS) Theme.POWER else Theme.TEXT, ClientGuiFormat.formatRate(flow, stack),
-                    " / " + ClientGuiFormat.formatRate(demand, stack) + " (" + percent(Math.min(100.0, flow / demand * 100.0)) + ")")
-            }
-            else { tip.value(flowLabel, ClientGuiFormat.formatRate(flow, stack)) }
+            tip.add(Component.literal(stack?.let { it.displayName + "  " } ?: "")
+                .append(Tip.colored(if (demand > EPS && flow >= demand - EPS) Theme.POWER else Theme.TEXT, ClientGuiFormat.formatRate(flow, stack)))
+                .append(if (demand > flow + EPS) " " + tr("tooltip.wire_of", ClientGuiFormat.formatRate(demand, stack)) else ""))
             if (stack != null) { ClientGuiFormat.otherSlowForm(flow, stack)?.let { tip.line(it) } }
-            tip.line(if (edge.priority > 0) tr("tooltip.wire_priority", edge.priority) else tr("tooltip.wire_priority_default"))
+            // Priority only means something where one output feeds several wires.
+            if (edge.priority > 0 || graph.connections.count { it.fromNodeId == edge.fromNodeId && it.outputIndex == edge.outputIndex } > 1) {
+                tip.line(tr("tooltip.wire_priority", edge.priority))
+            }
             if ((fromNode.isJunction && fromNode.junctionSplitMode == SplitMode.WEIGHTED) || Math.abs(edge.weight - 1.0) > EPS) {
                 tip.line(tr("tooltip.wire_weight", Board.formatWeight(edge.weight)))
             }
             if (edge.hasFixedLimit()) { tip.value(tr("junction.fixed_limit"), ClientGuiFormat.formatRate(edge.fixedFlowLimit, stack)) }
             CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.settings.pipeMod.displayName, it.text) }
-            tip.hint(tr("tooltip.wire_scroll_priority_hint"))
             show(tip)
         }
 
@@ -268,41 +288,41 @@ object ClientRenderTooltips {
             }
         }
 
-        /** Tooltip for a recipe card slot: amounts, how well it is fed or used, chance, and the controls. */
+        /** Tooltip for a recipe card slot: its name and rate, then only what the tile does not show: what is missing or left over, chance, and the controls. */
         fun renderPortTooltip(widget: ClientGuiCard, idx: Int, side: Side): Boolean {
             val node = widget.node
             val stack = node.slots(side).getOrNull(idx) ?: return false
             val graph = screen.graph
             val isBatch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
+            val slot = widget.layoutBounds.findPort(side, idx)!!.slotBounds
+            val align = if (slot.x + slot.width / 2 < widget.layoutBounds.cardBounds.let { it.x + it.width / 2 }) 0.0 else 1.0
             val stats = when {
                 side == Side.INPUT -> if (isBatch) graph.getBatchInputPortStats(node, idx) else graph.getInputPortStats(node, idx)
                 isBatch -> graph.getBatchOutputPortStats(node, idx)
                 else -> graph.getOutputPortStats(node, idx)
             }
             val rates = Rates(stack)
-            var kind = tr(if (side == Side.INPUT) "input" else "output")
+            val rate = stats.requiredOrProducedRate
+            val voided = toggle(side == Side.OUTPUT && idx in node.voidedOutputs)
+            val tip = Tip()
+            tip.add(Component.literal(stack.displayName + "  ").append(Tip.colored(if (voided == Toggle.ON) Theme.VOIDED else Theme.of(side),
+                rates.of(rate) + (ClientGuiFormat.otherSlowForm(rate, stack)?.let { " · $it" } ?: ""))))
             if (node.isAuxiliaryPort(side, idx)) {
-                val proj = node.projected(side).getOrNull(idx)
-                kind = tr(if (side == Side.INPUT) "port.auxiliary_input" else "port.auxiliary_output")
-                if (proj != null && !blank(proj.sourceAddonId)) { kind += " - " + proj.sourceAddonId }
+                val part = node.projected(side).getOrNull(idx)?.sourceAddonId
+                tip.line(tr(if (side == Side.INPUT) "port.auxiliary_input" else "port.auxiliary_output") + (if (blank(part)) "" else " ($part)"))
             }
-            val tip = Tip().line(stack.displayName).line(Theme.of(side), kind)
-            if (side == Side.OUTPUT && idx in node.voidedOutputs) { tip.line(Theme.VOIDED, tr("tooltip.voided_port")) }
-            tip.value(tr(if (side == Side.INPUT) "tooltip.demand" else "tooltip.production"), rates.of(stats.requiredOrProducedRate))
-            ClientGuiFormat.otherSlowForm(stats.requiredOrProducedRate, stack)?.let { tip.line(it) }
             if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx) }
-            else { appendOutputPortStats(tip, stats, rates) }
+            else { appendOutputPortStats(tip, stats, rates, voided) }
             appendChanceInfo(tip, node, stack, idx, side)
             if (CoreStorage.isShowDebugInfo) {
                 tip.debug("Port", (if (side == Side.INPUT) "Input #" else "Output #") + idx)
                 stack.id?.let { tip.debug("ID", it) }
             }
             if (side == Side.INPUT && stack.hasAlternatives()) {
-                tip.keys(tr("tooltip.scroll_cycle"),
-                    tr("tooltip.tag_alts", (stack.alternatives.indexOf(stack.id) + 1).toString(), stack.alternatives.size.toString()))
+                tip.hint(tr("tooltip.tag_alts", (stack.alternatives.indexOf(stack.id) + 1).toString(), stack.alternatives.size.toString()))
             }
-            // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
-            if (rates.showExact == Toggle.OFF) { return show(tip.keys("Shift", tr("tooltip.shift_more"))) }
+            // The exact numbers and the controls show only while Shift is held (it is in the Hotkeys list), so the tooltip stays short.
+            if (rates.showExact == Toggle.OFF) { return showBy(widget, align, tip) }
             if (ClientGuiWires.Interaction.swapsRecipe(node, side, idx)) { tip.keys("Click", tr(if (side == Side.INPUT) "tooltip.click_input" else "tooltip.click_output")) }
             tip.keys("Drag", tr("tooltip.drag_connect"))
             tip.keys("Shift+Drag", tr("tooltip.shift_auto_ratio"))
@@ -310,7 +330,7 @@ object ClientRenderTooltips {
             tip.keys("Right-Click", tr("tooltip.slot_menu"))
             if (side == Side.OUTPUT) { tip.keys("Ctrl/Alt+Right-Click", tr("tooltip.alt_right_click_void")) }
             tip.hint(tr("tooltip.recipes_uses"))
-            return show(tip)
+            return showBy(widget, align, tip)
         }
 
         /** Chance line, shown only for chanced slots; per-tier boosts show the base and boosted chance. */
@@ -334,85 +354,49 @@ object ClientRenderTooltips {
             tip.line(line)
         }
 
-        /** " (xx.x% stat)" */
-        fun share(stats: CoreSolver.PortFlowStats, statKey: String) = " (" + percent(stats.percent) + " " + text(statKey) + ")"
-
+        /** Nothing when the slot gets what it needs, or is not wired: the tile's colour says that. */
         fun appendInputPortStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates, graph: CoreModelGraph, node: CoreModelNode, inIdx: Int) {
-            if (stats.wiring == Wiring.UNWIRED) {
-                tip.hint(tr("tooltip.unconnected_raw"))
+            if (stats.wiring == Wiring.UNWIRED || stats.isBalanced) return
+            val got = rates.of(stats.connectedRate)
+            if (stats.recirculating == Toggle.ON) { return appendLoopStats(tip, stats, rates, node) }
+            if (!stats.isInputDeficit) {
+                val needs = if (stats.upstreamThrottled == Toggle.ON) stats.effectiveRate else stats.requiredOrProducedRate
+                if (stats.upstreamThrottled == Toggle.ON) { tip.line(tr("tooltip.upstream_throttled", rates.of(needs))) }
+                if (stats.connectedRate > needs + EPS) { tip.line(tr("tooltip.slot_extra", got, rates.of(stats.connectedRate - needs))) }
                 return
             }
-            val supply = tr("tooltip.supply")
-            val got = rates.of(stats.connectedRate)
-            val fulfilled = share(stats, "gui.gregsheet.tooltip.fulfilled")
-            if (stats.isBalanced) { tip.value(supply, Theme.POWER, got, " (100%)") }
-            else if (stats.recirculating == Toggle.ON) { appendSteadyStateRecirculatingStats(tip, stats, rates, node) }
-            else if (stats.isInputDeficit) {
-                if (stats.unfedDampedLoop == Toggle.ON) {
-                    tip.line(Theme.PROBLEM, "⚠ " + tr("tooltip.damped_loop_unfed_title"))
-                    tip.line(tr("tooltip.damped_loop_unfed_desc"))
-                    tip.value(tr("tooltip.recirculation_ratio"), Theme.TEXT, percent(stats.recirculationRatio * 100.0),
-                        " (" + tr("tooltip.damped_loop_deficit_note") + ")")
-                    tip.line(Theme.TEXT, tr("tooltip.damped_loop_unfed_hint"))
-                }
-                val bufferNode = CoreSolver.findConnectedBufferNode(graph, node, inIdx)
-                if (bufferNode != null) {
-                    // A buffer junction feeds in bursts, so the machine runs part of the time.
-                    tip.value(supply, Theme.CAUTION, got, fulfilled)
-                    tip.line(Theme.CAUTION, tr("tooltip.intermittent_duty_cycle", percent(stats.percent)))
-                    tip.line(tr("tooltip.buffer_charge_info", fmt("%.2fs", bufferNode.getJunctionChargeDuration(graph)),
-                        formatCompactNumber(bufferNode.junctionBufferSize)))
-                } else {
-                    tip.value(supply, Theme.PROBLEM, got, fulfilled)
-                    tip.line(Theme.PROBLEM,
-                        "⚠ " + tr("tooltip.deficit") + ": -" + rates.of(stats.requiredOrProducedRate - stats.connectedRate) + " (-" + percent((1.0 - stats.ratio) * 100.0) + ")")
-                }
-            } else if (stats.upstreamThrottled == Toggle.ON) {
-                val surplus = Math.max(0.0, stats.connectedRate - stats.effectiveRate)
-                tip.value(supply, Theme.TEXT, got, fulfilled)
-                tip.line(tr("tooltip.upstream_throttled", rates.of(stats.effectiveRate)))
-                if (surplus > EPS) { tip.value(tr("tooltip.surplus"), "+" + rates.of(surplus)) }
-            } else {
-                tip.value(supply, Theme.TEXT, got, fulfilled)
-                tip.value(tr("tooltip.surplus"), Theme.TEXT, "+" + rates.of(Math.max(0.0, stats.connectedRate - stats.requiredOrProducedRate)),
-                    " (+" + percent(Math.max(0.0, (stats.ratio - 1.0) * 100.0)) + ")")
+            if (stats.unfedDampedLoop == Toggle.ON) { tip.line(Theme.PROBLEM, "⚠ " + tr("tooltip.loop_dry")).line(Theme.TEXT, tr("tooltip.loop_dry_fix")) }
+            val bufferNode = CoreSolver.findConnectedBufferNode(graph, node, inIdx)
+            if (bufferNode == null) {
+                tip.line(Theme.PROBLEM, tr("tooltip.slot_short", got, rates.of(stats.requiredOrProducedRate - stats.connectedRate), percent(stats.percent)))
+                return
             }
-            tip.hint(tr("tooltip.connected_producers", stats.connectionCount.toString()))
+            // A buffer junction feeds in bursts, so the machine runs part of the time.
+            tip.line(Theme.CAUTION, tr("tooltip.intermittent_duty_cycle", got, percent(stats.percent)))
+            tip.line(tr("tooltip.buffer_charge_info", fmt("%.2fs", bufferNode.getJunctionChargeDuration(graph)),
+                formatCompactNumber(bufferNode.junctionBufferSize)))
         }
 
-        /** A loop that feeds itself: outside feed, the part that goes round, and the count that matches it. */
-        fun appendSteadyStateRecirculatingStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates, node: CoreModelNode) {
-            tip.line(Theme.TEXT, tr("tooltip.steady_state_recirculating"))
-            tip.value(tr("tooltip.external_net_feed"), rates.of(stats.externalSupplyRate))
-            tip.value(tr("tooltip.internal_recirculation"), Theme.TEXT, rates.of(stats.loopSupplyRate),
-                " (" + tr("tooltip.recirculation_ratio") + " " + percent(stats.recirculationRatio * 100.0) + ")")
-            tip.value(tr("tooltip.total_recirculation_throughput"), rates.of(stats.connectedRate))
-            tip.value(tr("tooltip.machine_effective_duty"), Theme.TEXT, percent(node.efficiency * 100.0),
-                " (" + tr("tooltip.rated_capacity") + ": " + rates.of(stats.requiredOrProducedRate) + ")")
+        /** A loop that feeds itself: what comes from outside, what goes round, and the count that matches it. */
+        fun appendLoopStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates, node: CoreModelNode) {
+            tip.line(Theme.TEXT, tr("tooltip.loop_fed", rates.of(stats.externalSupplyRate), rates.of(stats.loopSupplyRate)))
+            tip.line(tr("tooltip.loop_speed", percent(node.efficiency * 100.0)))
             val targetCount =
                 if (stats.requiredOrProducedRate > EPS) Math.round(node.machineCount * (stats.connectedRate / stats.requiredOrProducedRate) * 1000.0) / 1000.0
                 else 1.0
             tip.hint(tr("tooltip.scale_to_steady_state", formatCompactNumber(targetCount)))
         }
 
-        fun appendOutputPortStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates) {
-            if (stats.wiring == Wiring.UNWIRED) {
-                tip.hint(tr("tooltip.unconnected_final"))
-                return
-            }
-            val consumed = tr("tooltip.consumed")
+        /** Nothing when all of it is used, or it is not wired: the tile's colour says that. */
+        fun appendOutputPortStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates, voided: Toggle) {
+            if (stats.wiring == Wiring.UNWIRED || stats.isBalanced) return
             val used = rates.of(stats.connectedRate)
-            if (stats.isBalanced) { tip.value(consumed, Theme.POWER, used, " (100%)") }
-            else if (stats.isOutputSurplus) {
-                tip.value(consumed, Theme.TEXT, used, share(stats, "gui.gregsheet.tooltip.consumed_stat"))
-                tip.value(tr("tooltip.surplus"), Theme.TEXT, "+" + rates.of(stats.requiredOrProducedRate - stats.connectedRate),
-                    " (+" + percent((1.0 - stats.ratio) * 100.0) + ")")
-            } else {
-                tip.value(consumed, Theme.PROBLEM, used, share(stats, "gui.gregsheet.tooltip.demanded_stat"))
-                tip.line(Theme.PROBLEM,
-                    "⚠ " + tr("tooltip.deficit") + ": -" + rates.of(stats.connectedRate - stats.requiredOrProducedRate) + " (-" + percent((stats.ratio - 1.0) * 100.0) + ")")
+            val rest = rates.of(Math.abs(stats.requiredOrProducedRate - stats.connectedRate))
+            when {
+                !stats.isOutputSurplus -> tip.line(Theme.PROBLEM, tr("tooltip.slot_overdrawn", used, rest))
+                voided == Toggle.ON -> tip.line(tr("tooltip.slot_voided", used, rest))
+                else -> tip.line(tr("tooltip.slot_spare", used, rest))
             }
-            tip.hint(tr("tooltip.connected_consumers", stats.connectionCount.toString()))
         }
 
         /** The quick-add marker's buttons, and the extra flyout buttons when it came from a dragged wire. */
