@@ -103,18 +103,34 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     /** Puts a finished line of machines, on a graph of its own until now, under what is on the page, selected and in view. One undo step. */
     fun placeRoute(line: CoreModelGraph, oreName: String) {
+        val cards = line.nodes.size
+        placeLine(line, listOf())
+        notice("message.gregsheet.ore_route_placed", oreName, cards)
+    }
+
+    /** Puts generators on the page, fed by whatever makes their fuel there and has no wire yet. */
+    fun placeGenerator(node: CoreModelNode, fuel: CoreModelRecipe.Stack) {
+        val feeds = screen.graph.nodes.flatMap { maker ->
+            maker.outputs.indices.filter { i -> maker.outputs[i].matches(fuel) && !maker.isPowerOutput(i) && i !in maker.voidedOutputs && screen.graph.connections.none { it.fromNodeId == maker.id && it.outputIndex == i } }
+                .map { ConnectionEdge(maker.id, it, node.id, 0) }
+        }
+        placeLine(CoreModelGraph().also { it.addNode(node) }, feeds)
+        notice(if (feeds.isEmpty()) "message.gregsheet.generator_placed" else "message.gregsheet.generator_wired", node.machineDisplayName, fuel.displayName)
+    }
+
+    /** The line's cards and wires, with wires from the page into it, under what is there. */
+    fun placeLine(line: CoreModelGraph, feeds: List<ConnectionEdge>) {
         val nodes = line.nodes.toList()
         val top = screen.graph.nodes.maxOfOrNull { it.posY + it.displayHeight + 80 } ?: 0.0
         nodes.forEach { it.setPos(screen.graph.nodes.minOfOrNull { n -> n.posX } ?: 0.0, top) }
         CoreLayout.arrange(line, CoreLayout::savedSize, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0)
-        val step = CoreHistory.AddNodes(nodes, line.connections.toList(), "Add ore route")
+        val step = CoreHistory.AddNodes(nodes, line.connections.toList() + feeds, "Add machines")
         step.redo(screen.graph)
         screen.recordCommand(step)
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         selectAndShow(nodes.map { it.id })
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
-        notice("message.gregsheet.ore_route_placed", oreName, nodes.size)
     }
 
     /** Gives this card a module of its own, a copy of the one it shared, so changing it leaves the other cards alone. */

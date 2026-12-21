@@ -25,4 +25,5 @@ position: 0
 - Click the machine icon in the middle, or the machine's name, to pick another machine, multiblocks included.
 - Scroll on the big count to change how many machines there are.
 - **Arrange** on the top bar lays the page out neatly along its wires.
+- **Power Options...** under **More** compares fuels and generators for the power you need: how many machines, and how much fuel a second. **Fuels I make** shows only what your pages have left over.
 - **Ore Routes...** under **More** compares the ways to process an ore, each with its byproducts, machines and power. A click on one puts the whole line on the board.

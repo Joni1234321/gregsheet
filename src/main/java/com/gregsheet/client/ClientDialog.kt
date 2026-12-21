@@ -38,6 +38,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var pageSettingsDialog: ClientDialogPages.Settings? = null
     var swapOreDialog: ClientDialogEdit.SwapOre? = null
     var oreRoutesDialog: ClientDialogOres? = null
+    var powerDialog: ClientDialogPower? = null
 
     fun init() {
         quickPageSwitcherDialog = quickPageSwitcherDialog ?: ClientDialogPages.QuickSwitcher(screen)
@@ -183,6 +184,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     /** Ore Routes, on that ore or the one looked at last. */
     fun openOreRoutes(material: String? = null) { oreRoutesDialog = show(oreRoutesDialog, { ClientDialogOres(screen) }) { it.open(material) } }
+
+    /** Power Options, for what the page is short of. */
+    fun openPowerOptions() { powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open() } }
 
     fun openMachineConfigDialog(node: CoreModelNode?, initialCategory: CoreCatalogAddon.Category? = null, onCloseCallback: Runnable? = null) {
         if (node == null) return

@@ -232,6 +232,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             screen.dialogManager.openPageRateDialog(h.stack, Math.abs(h.rate))
             return true
         }
+        if (h is Power && h.pool.steam == null && mouse.button == 1) {
+            screen.dialogManager.openPowerOptions()
+            return true
+        }
         if (h is Machine && mouse.button == 1) {
             screen.canvasHandler.ctx.contextMenu.openForTasks(mouse.x, mouse.y, h.name, highlightIds.toList())
             return true

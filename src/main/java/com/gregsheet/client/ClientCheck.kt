@@ -57,7 +57,8 @@ object ClientCheck {
             "switch" -> switch(out)
             "multiblock" -> multiblock(out)
             "oreroutes" -> oreRoutes(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes"
+            "poweroptions" -> powerOptions(out)
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes, poweroptions"
         }
     }
 
@@ -1024,6 +1025,50 @@ object ClientCheck {
                 .joinToString("\t")
         })
         return "OK: ${all.size} recipes in $file\n"
+    }
+
+    /** Power Options: every generator and fuel at LV, HV and EV, the pop-up on a page that makes benzene and lacks power, and generators put down, wired. */
+    fun powerOptions(out: Path): String {
+        val g = CoreModelGraph()
+        val maker = machine(g, "gtceu:hv_distillery", "Benzene", 1.0, 0.0, 0.0, "gtceu:wood_dust", "gtceu:iron_dust")
+        maker.clearOutputs()
+        maker.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:benzene"), "Benzene", 400.0))
+        val report = StringBuilder()
+        return onTempPage("Check: power options", g, report, { board ->
+            val start = System.nanoTime()
+            board.dialogManager.openPowerOptions()
+            report.append("Opened in ${(System.nanoTime() - start) / 1_000_000} ms\n")
+        }, { board ->
+            val dialog = board.dialogManager.powerDialog!!
+            report.append("Page uses ${fmt("%.0f", CoreSolverSummary.computeSummary(g).totalEUt)} EU/t, asked for ${dialog.wantedBox.value}; opened on ${dialog.sort}\n")
+            for (tier in listOf(Voltage.LV, Voltage.HV, Voltage.EV, Voltage.ZPM)) {
+                val start = System.nanoTime()
+                val options = dialog.fuels.flatMap { PowerOptions.options(it, tier) }
+                report.append("$tier: ${options.size} options in ${(System.nanoTime() - start) / 1_000_000} ms\n")
+                for ((machine, list) in options.groupBy { it.machine }) {
+                    report.append("  $machine (${list[0].name}): ${list.sortedByDescending { it.perUnit }.take(4).joinToString { "${it.fuel.displayName} ${fmt("%.0f", it.eut)} EU/t ${fmt("%.2f", it.perUnit)} EU each" }}\n")
+                }
+            }
+        }) { board, pictures ->
+            val dialog = board.dialogManager.powerDialog!!
+            pictures.add(picture(out, "mine"))
+            onGame { dialog.tier = Voltage.EV; dialog.options = listOf(); dialog.load(); dialog.sort = ClientDialogPower.Sort.FUEL; dialog.wantedBox.value = "8k" }
+            Thread.sleep(400)
+            pictures.add(picture(out, "ev-all"))
+            onGame {
+                dialog.wantedBox.value = "1000"
+                val option = dialog.options.first { it.fuel.id?.path == "benzene" && it.tier != null }
+                dialog.place(option)
+                val node = board.graph.nodes.last()
+                report.append("Placed ${node.name} x${node.machineCount}: ${fmt("%.1f", node.role.totalPower)} EU/t (expected 1000), wires ${board.graph.connections.size} (expected 1)\n")
+            }
+            Thread.sleep(600)
+            pictures.add(picture(out, "placed"))
+            onGame {
+                board.actionHandler.undo()
+                report.append("After undo: ${board.graph.nodes.size} cards, ${board.graph.connections.size} wires (expected 1 and 0)\n")
+            }
+        }
     }
 
     /** Ore Routes: iron at LV and HV (the byproducts per ore are in our ore notes), ruby's gems, what gives gallium, and a route put on the board and undone. */

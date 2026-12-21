@@ -261,7 +261,10 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     /** Apart from [buildMoreMenu] for the same reason as [addPerSecond]. */
-    fun addOreRoutes() { menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, Toggle.OFF)) }
+    fun addOreRoutes() {
+        menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("power_options.menu"), null, "gui.gregsheet.tooltip.btn_power_options", { screen.dialogManager.openPowerOptions() }, Toggle.OFF))
+    }
 
     fun menuTop() = tbY + tbH + 2
     fun contentHeight() = 4 + menuItems.sumOf { it.height() }
