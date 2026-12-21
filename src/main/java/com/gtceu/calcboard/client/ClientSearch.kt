@@ -4,7 +4,7 @@ import com.google.gson.reflect.TypeToken
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.client.ClientSearchDialog.ContextualWireTarget
-import com.gtceu.calcboard.compat.CompatPipes
+import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Families.Family
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
@@ -436,15 +436,18 @@ object ClientSearch {
             }.filter { target == null || it.contextualScore > 0 }.toList()
             val counts = HashMap<String?, Int>()
             val names = HashMap<String?, String?>()
+            /** A tab is a machine: GregTech's Ore Grinding and Part Grinding count under the Macerator. */
+            val machineOf = if (CoreUtil.ModCompat.isGTLoaded()) CompatGregtechRecipes.Handler.machineOfCategory else mapOf()
             for (sr in candidates) {
-                val id = sr.recipe.categoryId
+                val machine = machineOf[sr.recipe.categoryId]
+                val id = machine?.first ?: sr.recipe.categoryId
                 counts.merge(id, 1) { a, b -> a + b }
-                names.putIfAbsent(id, sr.recipe.categoryName.ifEmpty { id })
+                names.putIfAbsent(id, machine?.second ?: sr.recipe.categoryName.ifEmpty { id })
             }
             val tabs = counts.entries.map { Tab(it.key, names[it.key]!!, it.value) }.sortedWith(compareByDescending<Tab> { it.count }.thenBy { it.name })
             val only = onlyCategory?.takeIf { it in counts }
             /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
-            val listed = candidates.filter { only == null || only == it.recipe.categoryId }
+            val listed = candidates.filter { only == null || only == (machineOf[it.recipe.categoryId]?.first ?: it.recipe.categoryId) }
             val folded = if (fold == Toggle.OFF || family != null || showFavoritesOnly == Toggle.ON) listOf() else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }.map { (f, matches) -> FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score }) }.filter { it.materials >= CoreModelRecipe.Families.MIN_MATERIALS }
             val foldedFamilies = folded.mapTo(HashSet()) { it.family }
             val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = toggle(CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null), contextualDefaultId, hasQuery, parsedQuery))) }

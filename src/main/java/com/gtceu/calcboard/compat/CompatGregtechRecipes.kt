@@ -1,4 +1,5 @@
 package com.gtceu.calcboard.compat
+import com.gregtechceu.gtceu.api.registry.GTRegistries
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.CompoundBuilder
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
@@ -14,6 +15,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.keyOf
+import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import dev.emi.emi.api.recipe.EmiRecipe
 import dev.emi.emi.api.stack.EmiStack
@@ -51,6 +53,8 @@ object CompatGregtechRecipes {
         val GT_SHAPE_CACHE: ClassValue<Boolean> = object : ClassValue<Boolean>() { override fun computeValue(type: Class<*>) = computeGTRecipeShape(type) }
         fun isGTCategoryNamespace(namespace: String) = namespace.lowercase() in listOf("gtceu", "start_core", "gtceu_start", "start", "star_technology")
         fun isGTRecipe(backing: Any?) = matchesGTRecipeShape(unwrapRecipe(backing))
+        /** A recipe category's path to the id path and name of the machine it belongs to: Ore Grinding and Part Grinding are the Macerator's. */
+        val machineOfCategory: Map<String, Pair<String, String>> by lazy { GTRegistries.RECIPE_CATEGORIES.associate { it.registryKey.path to (it.recipeType.registryName.path to text(it.recipeType.registryName.toLanguageKey())) } }
         fun readRecipeTypeId(recipe: Any?) = CoreCatalogMultiblocks.extractRecipeTypeId(Reflect.get(recipe, "recipeType"))
 
         fun extractRecipeCategoryId(emiRecipeObj: Any?, backing: Any?): ResourceLocation? {

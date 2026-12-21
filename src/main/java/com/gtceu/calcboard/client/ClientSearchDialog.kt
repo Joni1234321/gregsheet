@@ -443,11 +443,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (isDefault) k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.SELECTED)
         val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.sourceStack?.id, target?.sourceStack?.displayName)
         val iconW = Viewer.activeAdapter.renderRowIcon(k.g, k.font, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
-        /** Name first. Second line: recipe type (unless its tab is open), time and power, matched output. */
+        /** Name first. Second line: recipe type (unless it is the open tab's name), time and power, matched output. */
         val name = sr.displayName
         val second = ArrayList<String>()
         val cat = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
-        if (selectedTab == null && cat.isNotEmpty()) second.add(cat)
+        if (cat.isNotEmpty() && tabs.none { it.categoryId == selectedTab && it.name == cat }) second.add(cat)
         val info = rowInfo(sr)
         if (info.text.isNotEmpty()) second.add(info.text)
         matched?.name?.let { if (it.isNotEmpty() && !it.equals(name, ignoreCase = true)) second.add(it) }
