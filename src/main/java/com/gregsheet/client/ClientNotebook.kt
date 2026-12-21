@@ -95,6 +95,11 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         var lastRead = "power"
     }
 
+    /** What is picked in the filtered tables, per page, until the game closes. */
+    object Kept {
+        val filters = HashMap<String, ClientNoteText.Filter>()
+    }
+
     var pages = listOf<Page>()
     var openKey = lastRead
     /** The pages read before this one, for the back button. */
@@ -111,8 +116,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     val titleBox = ClientGuiDock.newField(label("notes.title_hint"), 60)
     /** Narrows down the page's filtered table; what is typed and picked is kept per page. */
     val filterBox = ClientGuiDock.newField(label("notes.filter"), 60)
-    val filters = HashMap<String, ClientNoteText.Filter>()
-    val filter get() = filters[page.key] ?: ClientNoteText.Filter()
+    val filter get() = Kept.filters[page.key] ?: ClientNoteText.Filter()
     /** The folder being named, and the box its new name is typed in. */
     var renaming: Page? = null
     val renameBox = ClientGuiDock.newField(label("notes.folder_hint"), 60)
@@ -188,7 +192,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         val here = page
         if (link.startsWith(ClientNoteText.TICK)) { return tick(here, link.removePrefix(ClientNoteText.TICK).toInt()) }
         if (link.startsWith(ClientNoteText.PICK)) {
-            filters[here.key] = filter.pick(link)
+            Kept.filters[here.key] = filter.pick(link)
             filterBox.value = filter.typed
             return
         }
@@ -463,7 +467,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         if (listOf(ClientNoteText.FILTERS, ClientNoteText.PICKER).any { "\n$it" in p.text }) {
             right -= 160
             k.input(filterBox, right, y, 154, 16)
-            if (filterBox.value != filter.typed) filters[p.key] = filter.copy(typed = filterBox.value)
+            if (filterBox.value != filter.typed) Kept.filters[p.key] = filter.copy(typed = filterBox.value)
         }
         k.g.at(x + 26, y + 2, 1.5f) { ClientNoteText.title(k, p.title, 0, 0, (right - x - 34) * 2 / 3, Theme.TEXT) }
         k.g.fill(x, y + 21, x + w, y + 22, Theme.LINE)

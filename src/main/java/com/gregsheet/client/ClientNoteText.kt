@@ -18,22 +18,25 @@ import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
  * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and eight things of our own: {red coloured} text, :symbols:, a line
- * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with ("pick: Stage, Kind" has only buttons, and no rows until
- * one is picked), "chart:" over one, which frames its items,
+ * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with ("pick: Where+, Kind" has only buttons: several can
+ * be picked in a column with a +, which leaves fewer of the others, and rows show once one without is picked), "chart:" over one, which frames its items,
  * "graph: line", "graph: grid" or "graph: bars", which draws it as a [Graph], "buttons:", which makes its texts buttons, "flow:", which joins its cells with arrows,
  * and "map:", a flowchart whose rows are boxes with a place and arrows to others.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
-    /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
-    data class Filter(val typed: String = "", val picks: Map<String, String> = mapOf()) {
+    /** What the filtered tables of a page are narrowed down to: the words typed, and the cells' texts picked per column. */
+    data class Filter(val typed: String = "", val picks: Map<String, Set<String>> = mapOf()) {
         /** Whether that row stays, whatever is picked in the column [but]. */
-        fun keeps(row: List<String>, heads: List<String>, but: String = "") = picks.all { (head, value) -> head == but || row.getOrNull(heads.indexOf(head)) == value } &&
-            lower(MARKS.replace(row.joinToString(" "), "")).let { shown -> lower(typed).split(' ').all { it in shown } }
+        fun keeps(row: List<String>, heads: List<String>, but: String = "") = picks.all { (head, values) -> head == but || row.getOrNull(heads.indexOf(head)) in values } &&
+            (typed.isBlank() || lower(MARKS.replace(row.joinToString(" "), "")).let { shown -> lower(typed).split(' ').all { it in shown } })
 
-        /** Picks what a [PICK] link says, or lets go of it; one that names no column clears everything. */
+        /** Picks what a [PICK] link says, or lets go of it; a column with a + keeps what was picked before, and a link that names no column clears everything. */
         fun pick(link: String): Filter {
             val (head, value) = link.removePrefix(PICK).split("=", limit = 2)
-            return if (head.isEmpty()) Filter() else copy(picks = if (picks[head] == value) picks - head else picks + (head to value))
+            val column = head.removeSuffix("+")
+            val before = picks[column].orEmpty()
+            val now = when { value in before -> before - value; column == head -> setOf(value); else -> before + value }
+            return if (head.isEmpty()) Filter() else copy(picks = if (now.isEmpty()) picks - column else picks + (column to now))
         }
     }
 
@@ -94,7 +97,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val over = lines.getOrNull(i - 1).orEmpty().trim()
                     val picking = over.startsWith(PICKER)
                     val by = if (picking || over.startsWith(FILTERS)) over.substringAfter(':').split(",").map { it.trim() }
-                        .filter { it in rows.firstOrNull().orEmpty() } else listOf()
+                        .filter { it.removeSuffix("+") in rows.firstOrNull().orEmpty() } else listOf()
                     val graph = if (over.startsWith(GRAPH)) over.removePrefix(GRAPH).trim() else null
                     if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { when (graph) { "grid" -> it.grid(y); "bars" -> it.bars(y); else -> it.line(y) } } }
                     else if (over == CHART) { y = chart(rows, y) }
@@ -104,7 +107,10 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     else if (by.isEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else {
                         y = filters(by, rows[0], rows.drop(1), y, if (picking) null else by[0])
-                        if (!picking || filter != Filter()) y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, y)
+                        if (!picking || filter.typed.isNotBlank() || by.any { it in filter.picks }) {
+                            val shown = rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }
+                            y = table(if (picking) shown else rows, shown, y)
+                        }
                     }
                     i = end - 1
                 }
@@ -185,13 +191,14 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
 
     /**
      * What narrows the table under it down. The values of the column [tiled] are tiles with a picture per row, in the colour of its text in the last of the columns;
-     * the other columns' values are buttons. All count the rows left by what else is picked. Returns the y under them.
+     * the other columns' values are buttons. All count the rows left by what else is picked; without tiles, the buttons of a column without a + are in the order of
+     * the alphabet and those with nothing left are not shown. Returns the y under them.
      */
     fun filters(by: List<String>, heads: List<String>, rows: List<List<String>>, top: Int, tiled: String?): Int {
         fun cell(row: List<String>, head: String) = row.getOrNull(heads.indexOf(head)).orEmpty()
         fun color(row: List<String>) = COLOR.find(cell(row, by.last()))?.let { color(it.groupValues[1]) } ?: Theme.MUTED
         fun button(head: String, value: String, x: Int, y: Int, w: Int, h: Int) = put(Word(w, 0, "$PICK$head=$value", height = h) {
-            val on = filter.picks[head] == value
+            val on = value in filter.picks[head.removeSuffix("+")].orEmpty()
             it.fill(0, 0, w, h, if (on) Theme.ROW_HOVER else Theme.CARD)
             it.renderOutline(0, 0, w, h, if (on) Theme.SELECTED else Theme.CARD_LINE)
         }, x, y)
@@ -225,15 +232,20 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             }
             y += ((tiles.size + across - 1) / across) * (tileH + GAP) + 2
         }
-        for (head in by) if (head != tiled) {
-            for ((value, inside) in rows.groupBy { cell(it, head) }) {
-                val shown = words(value) + plain("", Look(), 6) + number(inside.count { filter.keeps(it, heads, head) })
+        for (link in by) if (link != tiled) {
+            val head = link.removeSuffix("+")
+            val values = rows.groupBy { cell(it, head) }.mapValues { (_, inside) -> inside.count { filter.keeps(it, heads, head) } }.toList()
+            val sorted = if (tiled != null || link != head) values
+                else values.filter { (value, left) -> left > 0 || value in filter.picks[head].orEmpty() }.sortedBy { MARKS.replace(it.first, "").trim() }
+            for ((value, left) in sorted) {
+                // Without their links: a click on the picture picks too.
+                val shown = (words(value) + plain("", Look(), 6) + number(left)).map { Word(it.width, it.space, draw = it.draw) }
                 val w = shown.sumOf { it.width + it.space } + 12
                 if (x > 0 && x + w > width) {
                     x = 0
                     y += 20
                 }
-                button(head, value, x, y, w, 16)
+                button(link, value, x, y, w, 16)
                 flow(shown, x + 6, y + 4, width)
                 x += w + GAP
             }

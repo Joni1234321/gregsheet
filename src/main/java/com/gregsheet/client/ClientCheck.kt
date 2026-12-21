@@ -1393,7 +1393,16 @@ object ClientCheck {
             onGame { notes.follow(material.word.link!!) }
             Thread.sleep(300)
             pictures.add(picture(out, "veins-iron"))
-            onGame { notes.follow(ClientNoteText.PICK + "=") }
+            onGame {
+                notes.follow(material.word.link!!)
+                for (place in listOf("Overworld", "Nether")) notes.follow(ClientNoteText.PICK + "Where+=" + place)
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "veins-places"))
+            val copper = get { notes.laidOut!!.placed.first { it.word.link.orEmpty().startsWith(ClientNoteText.PICK) && "Copper" in it.word.link!! }.word.link!! }
+            onGame { notes.follow(copper) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "veins-places-copper"))
             onGame { notes.go("monifactory/lines") }
             Thread.sleep(300)
             pictures.add(picture(out, "lines"))
@@ -2016,6 +2025,7 @@ object ClientCheck {
         val temp = CoreStoragePages.Page(UUID.randomUUID().toString(), "$title (temporary)", graph)
         // Modules stay in the Modules list when their cards go, so the ones a check makes are taken out again.
         val modulesBefore = get { pages.pages.filter { it.isModuleSubPage }.map { it.id } }
+        val filtersBefore = HashMap(ClientNotebook.Kept.filters)
         try {
             onGame {
                 screenBefore = mc.screen
@@ -2034,6 +2044,8 @@ object ClientCheck {
             return "OK: pictures ${pictures.joinToString(", ")}\n$report"
         } finally {
             onGame {
+                ClientNotebook.Kept.filters.clear()
+                ClientNotebook.Kept.filters.putAll(filtersBefore)
                 pages.removePage(temp)
                 for (made in pages.pages.filter { it.isModuleSubPage && it.id !in modulesBefore }) pages.removePage(made)
                 pages.switchPage(pageBefore)
