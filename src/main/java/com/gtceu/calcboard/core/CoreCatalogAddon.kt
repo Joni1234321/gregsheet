@@ -95,8 +95,8 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     fun setParallelMultiplier(parallelMultiplier: Int) { this.parallelMultiplier = Math.max(1, parallelMultiplier) }
     val isThermalUpgradeKit get() = upgradeTierKit == Toggle.ON || (category === Category.THERMAL_AUGMENT && parallelMultiplier > 1)
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
-    open fun forMachine(node: CoreModelNode?): CoreCatalogAddon = CoreMods.getAdapterForNode(node).tailorAddon(this, node)
-    fun isCompatibleWith(node: CoreModelNode?) = category == Category.CUSTOM || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this)
+    open fun forMachine(node: CoreModelNode): CoreCatalogAddon = CoreMods.getAdapterForNode(node).tailorAddon(this, node)
+    fun isCompatibleWith(node: CoreModelNode) = category == Category.CUSTOM || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this)
 
     /** A plain copy (not of the subclass) with all numbers. */
     open fun copy(): CoreCatalogAddon {
@@ -353,8 +353,8 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         }
 
         fun isTurbineMachine(node: CoreModelNode) = node.isTurbine
-        fun isCombustionMachine(node: CoreModelNode?) = CoreMods.getAdapterForNode(node).isCombustionMachine(node)
-        fun getRelevantCategories(node: CoreModelNode?) = CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node)
+        fun isCombustionMachine(node: CoreModelNode) = CoreMods.getAdapterForNode(node).isCombustionMachine(node)
+        fun getRelevantCategories(node: CoreModelNode) = CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node)
         /** The whole-number fields, saved under their own names. */
         val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent, CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent, CoreCatalogAddon::smelterParallel, CoreCatalogAddon::rotorEfficiency, CoreCatalogAddon::rotorPower, CoreCatalogAddon::reflectorTier)
 
@@ -378,7 +378,7 @@ object CoreCatalogParts {
     val EMPTY = Summary(listOf(), listOf(), 0, 0)
     const val MAX_MODULE_DEPTH = 16
 
-    fun calculateBOM(graph: CoreModelGraph, dualLowerTierEnergyHatches: Toggle?, hatchTierMode: HatchTierMode?): Summary {
+    fun calculateBOM(graph: CoreModelGraph, dualLowerTierEnergyHatches: Toggle, hatchTierMode: HatchTierMode): Summary {
         val nodes = ArrayList<CoreModelNode>()
         flatten(graph.nodes, 1.0, "", nodes, 0, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()))
         if (nodes.isEmpty()) return EMPTY

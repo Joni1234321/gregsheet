@@ -119,8 +119,8 @@ object CompatGregtechMultiblocks {
         val ITEM_ID_CACHE: MutableMap<Item, ResourceLocation?> = ConcurrentHashMap()
         val BLOCK_ID_CACHE: MutableMap<Block, ResourceLocation?> = ConcurrentHashMap()
 
-        fun scanSingle(controllerId: ResourceLocation?): StructureDef? {
-            if (!CoreUtil.ModCompat.isGTLoaded() || controllerId == null) return null
+        fun scanSingle(controllerId: ResourceLocation): StructureDef? {
+            if (!CoreUtil.ModCompat.isGTLoaded()) return null
             CoreCatalogParts.Structures.getStructureCached(controllerId)?.let { return it }
             val def = Reflect.call(CompatGregtechHatches.machines(), "get", controllerId) ?: return null
             return try { scanDefinition(controllerId, def) } catch (ignored: Throwable) { null }
@@ -439,8 +439,7 @@ object CompatGregtechMultiblocks {
 
     /** Multiblock structure scanning, part categories and parts-list (BOM) resolution for GTCEu. */
     object PartsResolver {
-        fun classifyBOMPart(itemId: ResourceLocation?): Category? {
-            if (itemId == null) return null
+        fun classifyBOMPart(itemId: ResourceLocation): Category? {
             if (CompatGregtechHardware.Coils.isHeatingCoil(itemId)) return Category.COIL
             val ns = itemId.namespace.lowercase()
             if (ns != "gtceu" && ns != "gtcalcboard" && !ns.contains("start")) return null
@@ -449,10 +448,9 @@ object CompatGregtechMultiblocks {
             return if (has(path, "casing", "pipe", "glass", "wall", "grate", "frame", "coil", "magnet")) Category.CASING else null
         }
 
-        fun resolveStructureParts(node: CoreModelNode?, dualLowerTierEnergyHatches: Toggle?, hatchTierMode: CoreCatalogParts.HatchTierMode?): List<StructurePart> = if (node == null) listOf() else CompatGregtechParts.resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, hatchTierMode)
+        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle, hatchTierMode: CoreCatalogParts.HatchTierMode): List<StructurePart> = CompatGregtechParts.resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, hatchTierMode)
 
-        fun accumulateStructureSlots(itemId: ResourceLocation?, category: Category?, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts?) {
-            if (itemId == null || slots == null) return
+        fun accumulateStructureSlots(itemId: ResourceLocation, category: Category, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) {
             if (category == Category.COIL) {
                 slots.coilSlots = maxOf(slots.coilSlots, amount)
                 return

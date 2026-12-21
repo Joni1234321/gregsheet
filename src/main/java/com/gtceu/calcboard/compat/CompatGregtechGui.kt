@@ -101,8 +101,7 @@ class CompatGregtechGui : CompatGui.Handler {
         if (!threading && d.selectedCategory === Category.THREADING) d.setSelectedCategory(null)
     }
 
-    fun shortLabel(id: ResourceLocation?): String {
-        if (id == null) return "Multi"
+    fun shortLabel(id: ResourceLocation): String {
         val path = lower(id.path)
         if (has(path, "auxiliary_booster_fusion", "auxiliary_fusion", "aux_booster")) return if (has(path, "mk2", "mk_2", "ii", "aux2", "aux_2", "uiv")) "Aux Mk2" else if (has(path, "mk3", "mk_3", "iii", "aux3", "aux_3", "opv")) "Aux Mk3" else "Aux Mk1"
         if (path.contains("reflector_fusion")) return "Reflector"

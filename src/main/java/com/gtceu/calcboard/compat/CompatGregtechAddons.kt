@@ -319,11 +319,11 @@ object CompatGregtechAddons {
                 muffler.discoverySource = "GTCEu Muffler Hatch Specification [${tier.name}]"
                 if (!containsAddonId(list, muffler.id)) list.add(muffler)
             }
-            CompatStarTech.Crawler.addBuiltinStarTTraits(list, null)
+            CompatStarTech.Crawler.addBuiltinStarTTraits(list, list.mapTo(HashSet()) { it.id })
         }
 
         fun machineClassOf(item: Item?) = (item as? BlockItem)?.let { CompatGregtechReflection.getBlockMachineDefinition(it.block) }?.let { CompatGregtechReflection.getMachineClass(it) }
-        fun isMufflerHatchItem(item: Item?, id: ResourceLocation?) = CompatGregtechReflection.isMufflerMachineClass(machineClassOf(item)) || CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, id)?.abilities?.contains("MUFFLER") == true
+        fun isMufflerHatchItem(item: Item?, id: ResourceLocation) = CompatGregtechReflection.isMufflerMachineClass(machineClassOf(item)) || CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, id)?.abilities?.contains("MUFFLER") == true
         fun isMaintenanceHatchItem(item: Item, id: ResourceLocation) = isMufflerHatchItem(item, id) || CompatGregtechReflection.isMaintenanceMachineClass(machineClassOf(item))
 
         fun maintenanceAddon(id: String, name: String, desc: String, icon: ResourceLocation, duration: Double, stack: ItemStack, source: String) = CoreCatalogAddon(id, name, Category.MAINTENANCE, desc, icon).also {
@@ -350,18 +350,17 @@ object CompatGregtechAddons {
         val DISTILLATION_TOWER_ID = id("gtceu:distillation_tower")
         /** The multiblock id: machine icon, else the multiblock workstation. */
         fun mbId(node: CoreModelNode) = node.machineIcon ?: node.multiblockWorkstation
-        fun isBulkProcessingAddon(addon: CoreCatalogAddon?) = addon != null && (addon.id == "gtceu:bulk_processing" || addon.id.startsWith("gtceu:bulk_processing_"))
+        fun isBulkProcessingAddon(addon: CoreCatalogAddon) = addon.id == "gtceu:bulk_processing" || addon.id.startsWith("gtceu:bulk_processing_")
         fun isDistillationTower(id: ResourceLocation?) = DISTILLATION_TOWER_ID == id
-        fun isDistillationTower(node: CoreModelNode?) = node != null && (isDistillationTower(node.machineIcon) || isDistillationTower(node.multiblockWorkstation) || isDistillationTower(node.recipeCategoryId))
+        fun isDistillationTower(node: CoreModelNode) = isDistillationTower(node.machineIcon) || isDistillationTower(node.multiblockWorkstation) || isDistillationTower(node.recipeCategoryId)
 
-        fun supportsAddons(node: CoreModelNode?): Boolean {
-            if (node == null || node.energyType == Energy.NONE) return false
+        fun supportsAddons(node: CoreModelNode): Boolean {
+            if (node.energyType == Energy.NONE) return false
             if (CompatGregtechCombustion.isCombustionFamily(node) || CompatGregtechPower.Boilers.isBoilerRecipe(node) || node.isTurbine) return node.isMultiblock
             return node.isMultiblock || node.hasMultiblockOption() || node.canUseCoils() || node.isFusion || node.requiredReflectorTier > 0
         }
 
-        fun getApplicableAddonCategories(node: CoreModelNode?): List<Category> {
-            if (node == null) return listOf()
+        fun getApplicableAddonCategories(node: CoreModelNode): List<Category> {
             if (CompatGregtechCombustion.isCombustionFamily(node)) {
                 if (!node.isMultiblock) return listOf(Category.CUSTOM)
                 return mutableListOf(if (CompatGregtechCombustion.isModularCombustionFrame(node)) Category.MCF_MODULE else Category.MULTIBLOCK_TRAIT, Category.MAINTENANCE, Category.HATCH_BUS, Category.CUSTOM)
@@ -401,8 +400,7 @@ object CompatGregtechAddons {
 
         fun supportsParallelHatch(node: CoreModelNode, mbId: ResourceLocation?, def: StructureDef?) = if (mbId == null) CoreCatalogMultiblocks.supportsParallelHatch(null, node.availableWorkstations) else CoreCatalogMultiblocks.supportsParallelHatch(mbId) || def?.supportsAbility("PARALLEL_HATCH") == true
 
-        fun isAddonCompatible(node: CoreModelNode?, addon: CoreCatalogAddon?): Boolean {
-            if (node == null || addon == null) return false
+        fun isAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
             val cat = addon.category
             if (cat == Category.CUSTOM) return true
             if (CoreCatalogMultiblocks.isSteamMultiblock(node)) return cat === Category.HATCH_BUS && isHatchBusCompatible(node, addon)
@@ -516,8 +514,7 @@ object CompatGregtechAddons {
             return target != null && (target == node.machineIcon || target == node.recipeCategoryId)
         }
 
-        fun canInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?): Boolean {
-            if (node == null || addon == null) return false
+        fun canInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
             if (addon.category === Category.CUSTOM || addon.category === Category.THERMAL_AUGMENT) return true
             if (isDistillationTower(node) && !canInstallDistillationTowerHatch(node, addon)) return false
             if (node.isMultiblock && !canInstallMultiblockAddon(node, addon)) return false
@@ -565,8 +562,7 @@ object CompatGregtechAddons {
     /** Installing and removing GTCEu machine addons. */
     object Lifecycle {
         /** Any real addon turns the node into its multiblock form. */
-        fun onAddonInstalled(node: CoreModelNode?, addon: CoreCatalogAddon?) {
-            if (node == null || addon == null) return
+        fun onAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) {
             if (!node.isMultiblock && addon.category !== Category.CUSTOM && addon.category !== Category.THERMAL_AUGMENT) {
                 node.setMultiblock(Build.MULTIBLOCK)
                 node.multiblockWorkstation?.let { node.machineIcon = it }
@@ -639,8 +635,7 @@ object CompatGregtechAddons {
             }
         }
 
-        fun onAddonRemoved(node: CoreModelNode?, addon: CoreCatalogAddon?) {
-            if (node == null || addon == null) return
+        fun onAddonRemoved(node: CoreModelNode, addon: CoreCatalogAddon) {
             val cat = addon.category
             when {
                 cat === Category.PARALLEL -> {

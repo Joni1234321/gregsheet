@@ -39,18 +39,16 @@ class CompatThermal : CoreMods.Adapter {
     override val isLoaded get() = try { ModList.get() == null || ModCompat.isThermalLoaded() || ModList.get().isLoaded("cofh_core") } catch (ignored: Throwable) { true }
     override fun handlesCategory(categoryId: ResourceLocation?) = categoryId != null && categoryId.namespace.let { it == "thermal" || it == "thermal_expansion" || it == "cofh_core" }
 
-    override fun handlesNode(node: CoreModelNode?): Boolean {
-        if (node == null) return false
+    override fun handlesNode(node: CoreModelNode): Boolean {
         if (node.machineIcon?.namespace.equals("gtceu", ignoreCase = true) && CompatGregtechPower.Boilers.isBoilerRecipe(node)) return false
         return Augments.isThermalMachine(node)
     }
 
-    override fun supportsAddons(node: CoreModelNode?) = true
-    override fun getApplicableAddonCategories(node: CoreModelNode?): List<Category> = listOf(Category.THERMAL_AUGMENT, Category.CUSTOM)
+    override fun supportsAddons(node: CoreModelNode) = true
+    override fun getApplicableAddonCategories(node: CoreModelNode): List<Category> = listOf(Category.THERMAL_AUGMENT, Category.CUSTOM)
 
     /** Augments made for dynamos don't fit machines and the other way round. */
-    override fun isAddonCompatible(node: CoreModelNode?, addon: CoreCatalogAddon?): Boolean {
-        if (node == null || addon == null) return false
+    override fun isAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
         if (addon.category == Category.CUSTOM) return true
         if (addon.category != Category.THERMAL_AUGMENT) return false
         if (addon !is AugmentAddon) return true
@@ -58,45 +56,43 @@ class CompatThermal : CoreMods.Adapter {
         return !(addon.target == AugmentAddon.AugmentTarget.DYNAMO && !isDynamo) && !(addon.target == AugmentAddon.AugmentTarget.MACHINE && isDynamo)
     }
 
-    override fun canInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?) = Augments.canInstallThermalAddon(node, addon, ::isAddonCompatible)
-    override fun onAddonInstalled(node: CoreModelNode?, addon: CoreCatalogAddon?) { Augments.onThermalAddonInstalled(node, addon) }
-    override fun handleInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?, shiftClick: Toggle?) { Augments.handleInstallThermalAddon(node, addon, shiftClick) }
-    override fun handleUninstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?) { Augments.handleUninstallThermalAddon(node, addon, ::onAddonRemoved) }
-    override fun buildAddonTooltip(node: CoreModelNode?, addon: CoreCatalogAddon?, isActiveAddon: Toggle?, tooltip: MutableList<Component>) { Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip) }
+    override fun canInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon) = Augments.canInstallThermalAddon(node, addon, ::isAddonCompatible)
+    override fun onAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) { Augments.onThermalAddonInstalled(node, addon) }
+    override fun handleInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon, shiftClick: Toggle) { Augments.handleInstallThermalAddon(node, addon, shiftClick) }
+    override fun handleUninstallAddon(node: CoreModelNode, addon: CoreCatalogAddon) { Augments.handleUninstallThermalAddon(node, addon, ::onAddonRemoved) }
+    override fun buildAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) { Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip) }
     /** Thermal needs nothing here; the default would mark the overclock dirty. */
-    override fun onAddonRemoved(node: CoreModelNode?, addon: CoreCatalogAddon?) {}
-    override fun formatAddonBadge(node: CoreModelNode?, addon: CoreCatalogAddon?) = augmentBadge(addon)
+    override fun onAddonRemoved(node: CoreModelNode, addon: CoreCatalogAddon) {}
+    override fun formatAddonBadge(node: CoreModelNode, addon: CoreCatalogAddon) = augmentBadge(addon)
     override fun discoverAddons(collector: MutableList<CoreCatalogAddon>, recipeOutputStacks: List<ItemStack>) { Crawler.discoverAddons(collector, recipeOutputStacks) }
-    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?) = Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
-    override fun isThermalMachine(node: CoreModelNode?) = Augments.isThermalMachine(node)
+    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
+    override fun isThermalMachine(node: CoreModelNode) = Augments.isThermalMachine(node)
 
-    override fun computeOverclock(node: CoreModelNode?, targetTier: CoreModelTypes.Voltage?, powerFlow: PowerFlow?): CoreModelTypes.Overclock.OverclockResult {
-        val scaleFactor = Math.max(1, node!!.combinedParallelMultiplier).toDouble()
+    override fun computeOverclock(node: CoreModelNode, targetTier: CoreModelTypes.Voltage?, powerFlow: PowerFlow): CoreModelTypes.Overclock.OverclockResult {
+        val scaleFactor = Math.max(1, node.combinedParallelMultiplier).toDouble()
         val powerMult = Math.max(0.01, node.combinedEutMultiplier)
         val rawDuration = if (powerFlow == PowerFlow.GENERATOR) node.baseDurationTicks * Math.max(0.01, node.combinedDurationMultiplier) / (scaleFactor * powerMult) else node.baseDurationTicks / (scaleFactor * node.combinedDurationMultiplier)
         return CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), Math.max(1.0, node.baseEUt * scaleFactor * powerMult), if (rawDuration < 1.0 && rawDuration > 0.0) 1.0 / rawDuration else 1.0, 0)
     }
 
-    override fun formatAddonSubtitle(node: CoreModelNode?, addon: CoreCatalogAddon?) = ""
-    override fun computeEffectiveParallel(node: CoreModelNode?) = Math.max(1, node!!.parallel)
-    override fun computeSingleMachinePower(node: CoreModelNode?) = node?.overclockResult?.eut ?: 0.0
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = ""
+    override fun computeEffectiveParallel(node: CoreModelNode) = Math.max(1, node.parallel)
+    override fun computeSingleMachinePower(node: CoreModelNode) = node.overclockResult?.eut ?: 0.0
 
-    override fun formatEnergyStats(node: CoreModelNode?, displayMode: CoreModelTypes.PowerDisplay?): String {
-        if (node == null) return ""
+    override fun formatEnergyStats(node: CoreModelNode, displayMode: CoreModelTypes.PowerDisplay): String {
         if (node.energyType == Energy.HEAT_OR_SELF) return if (node.efficiency < 0.999) fmt("§e♨%.0f%%", node.efficiency * 100.0) else "§6♨"
         return rfStats(node)
     }
 
-    override fun buildEnergyTooltip(node: CoreModelNode?): List<Component> {
-        if (node == null) return ArrayList()
+    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
         val totPower = node.effectiveTotalEUt
         return if (node.isGenerator) arrayListOf(Component.literal("§a⚡ " + text("gui.gtcalcboard.dynamo_badge")), Component.literal(fmt("§7Total Generation: §a+%,.2f RF/t §7(§a+%,.2f EU/t eq§7)", totPower, totPower / 4.0)), durationLine(node))
         else arrayListOf(Component.literal("§e⚡ " + text("gui.gtcalcboard.total_power")), Component.literal(fmt("§7Total Consumption: §c%,.2f RF/t §7(§c%,.2f EU/t eq§7)", totPower, totPower / 4.0)), durationLine(node))
     }
 
-    override fun getEnergyType(node: CoreModelNode?) = Energy.ELECTRIC_FE
-    override fun computeEffectiveIngredientRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double) = waterSteamRate(node, stack, side, defaultRate)
-    override fun computeSingleMachineIngredientRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double) = waterSteamRate(node, stack, side, defaultRate)
+    override fun getEnergyType(node: CoreModelNode) = Energy.ELECTRIC_FE
+    override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) = waterSteamRate(node, stack, side, defaultRate)
+    override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) = waterSteamRate(node, stack, side, defaultRate)
 
     companion object {
         init {
@@ -108,8 +104,7 @@ class CompatThermal : CoreMods.Adapter {
         val STEAM_FLUID_IDS = setOf(id("gtceu:steam"), id("thermal:steam"), id("systeams:steamier"), id("systeams:steamiest"), id("systeams:steamiester"), id("systeams:steamiestest"))
 
         /** The badge on an installed augment. Also used by the Systeams adapter. */
-        fun augmentBadge(addon: CoreCatalogAddon?): String {
-            if (addon == null) return ""
+        fun augmentBadge(addon: CoreCatalogAddon): String {
             if ((addon is AugmentAddon && addon.isUpgradeKit == Toggle.ON) || addon.parallelMultiplier > 1) return String.format("§d⚡%dx", addon.parallelMultiplier)
             val eut = addon.eutMultiplier != 1.0
             val dur = addon.durationMultiplier != 1.0
@@ -134,8 +129,8 @@ class CompatThermal : CoreMods.Adapter {
         fun isSteamFluid(id: ResourceLocation?) = id != null && (STEAM_FLUID_IDS.contains(id) || id.path == "steam")
 
         /** Water in and steam out follow the fuel augments. Also used by Systeams. */
-        fun waterSteamRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double): Double {
-            if (node == null || stack == null || !stack.isFluid) return defaultRate
+        fun waterSteamRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double): Double {
+            if (!stack.isFluid) return defaultRate
             val id = stack.id
             val scaled = if (side == Side.INPUT) id != null && (WATER_FLUID_IDS.contains(id) || id.path == "water") else isSteamFluid(id)
             return if (scaled) defaultRate * Math.max(0.01, node.combinedDurationMultiplier) else defaultRate
@@ -184,7 +179,7 @@ class CompatThermal : CoreMods.Adapter {
 
     /** Thermal recipe details: dynamos make RF, machines use it. */
     object Recipes {
-        fun adaptRecipeDetails(emiRecipeObj: Any?, backing: Any?, details: CoreModelRecipe.Details?): Boolean {
+        fun adaptRecipeDetails(emiRecipeObj: Any?, backing: Any?, details: CoreModelRecipe.Details): Boolean {
             val catId = if (ModCompat.isEmiLoaded()) Compat.EmiCategory.of(emiRecipeObj) else null
             if (catId != null) { if (catId.namespace !in listOf("thermal", "thermal_expansion", "cofh_core", "systeams")) return false }
             else if (backing != null && !has(backing.javaClass.name.lowercase(), "thermal", "cofh", "systeams")) return false
@@ -192,7 +187,7 @@ class CompatThermal : CoreMods.Adapter {
             if (energyRF <= 0) return false
             val powerFlow = if (Augments.isDynamoRecipe(backing) || (catId != null && Augments.isDynamoItem(catId))) PowerFlow.GENERATOR else PowerFlow.CONSUMER
             val basePowerRF = if (powerFlow == PowerFlow.GENERATOR) Augments.getThermalDynamoBasePowerRF() else Augments.getThermalMachineBasePowerRF()
-            details!!.powerFlow = powerFlow
+            details.powerFlow = powerFlow
             details.energyType = Energy.ELECTRIC_FE
             details.eut = basePowerRF
             details.durationTicks = Math.max(1.0, energyRF.toDouble() / basePowerRF)
@@ -335,8 +330,7 @@ class CompatThermal : CoreMods.Adapter {
             else -> ""
         }
 
-        fun isDynamoNode(node: CoreModelNode?): Boolean {
-            if (node == null) return false
+        fun isDynamoNode(node: CoreModelNode): Boolean {
             if (node.isGenerator || node.baseEUt < 0) return true
             if (node.recipeCategoryId?.let { KNOWN_DYNAMO_CATEGORIES.contains(it) } == true) return true
             val icon = node.machineIcon
@@ -346,8 +340,7 @@ class CompatThermal : CoreMods.Adapter {
         /** The first of these numeric tags, or the default. */
         fun tagNumber(tag: CompoundTag, def: Double, vararg keys: String) = keys.firstNotNullOfOrNull { (tag.get(it) as? NumericTag)?.asDouble } ?: def
 
-        fun isThermalMachine(node: CoreModelNode?): Boolean {
-            if (node == null) return false
+        fun isThermalMachine(node: CoreModelNode): Boolean {
             val icon = node.machineIcon
             if (icon != null && (isThermalNamespace(icon.namespace) || hasItemTag(icon, "thermal:dynamos", "systeams:dynamos", "thermal:machines", "systeams:machines", "systeams:boilers"))) return true
             if (node.recipeCategoryId?.let { isThermalNamespace(it.namespace) } == true) return true
@@ -359,17 +352,17 @@ class CompatThermal : CoreMods.Adapter {
             else -> false
         }
 
-        fun isDynamoItem(itemId: ResourceLocation?) = hasItemTag(itemId, "thermal:dynamos", "systeams:dynamos", "forge:dynamos") || itemClassNameContains(itemId, "Dynamo")
-        fun isBoilerItem(itemId: ResourceLocation?) = hasItemTag(itemId, "systeams:boilers", "thermal:boilers", "forge:boilers") || itemClassNameContains(itemId, "Boiler")
+        fun isDynamoItem(itemId: ResourceLocation) = hasItemTag(itemId, "thermal:dynamos", "systeams:dynamos", "forge:dynamos") || itemClassNameContains(itemId, "Dynamo")
+        fun isBoilerItem(itemId: ResourceLocation) = hasItemTag(itemId, "systeams:boilers", "thermal:boilers", "forge:boilers") || itemClassNameContains(itemId, "Boiler")
 
         /** Whether the item's class, a superclass, or one of their interfaces has the text in its simple name. */
-        fun itemClassNameContains(itemId: ResourceLocation?, searchName: String): Boolean {
-            val item = (if (itemId == null) null else item(itemId)) ?: return false
+        fun itemClassNameContains(itemId: ResourceLocation, searchName: String): Boolean {
+            val item = item(itemId) ?: return false
             return generateSequence<Class<*>>(item.javaClass) { it.superclass }.takeWhile { it != Any::class.java }.any { cur -> cur.simpleName.contains(searchName) || cur.interfaces.any { it.simpleName.contains(searchName) } }
         }
 
-        fun hasItemTag(itemId: ResourceLocation?, vararg tagIds: String): Boolean {
-            val item = (if (itemId == null) null else item(itemId)) ?: return false
+        fun hasItemTag(itemId: ResourceLocation, vararg tagIds: String): Boolean {
+            val item = item(itemId) ?: return false
             val holder = ForgeRegistries.ITEMS.getHolder(item).orElse(null) ?: return false
             return tagIds.any { holder.containsTag(TagKey.create(Registries.ITEM, id(it))) }
         }
@@ -405,8 +398,7 @@ class CompatThermal : CoreMods.Adapter {
             return 0.0
         }
 
-        fun isThermalUpgradeKit(addon: CoreCatalogAddon?): Boolean {
-            if (addon == null) return false
+        fun isThermalUpgradeKit(addon: CoreCatalogAddon): Boolean {
             if ((addon is AugmentAddon && addon.isUpgradeKit == Toggle.ON) || addon.upgradeTierKit == Toggle.ON) return true
             return addon.category === Category.THERMAL_AUGMENT && addon.parallelMultiplier > 1
         }
@@ -414,22 +406,20 @@ class CompatThermal : CoreMods.Adapter {
         fun augmentCount(node: CoreModelNode) = node.addons.count { !isThermalUpgradeKit(it) }
 
         /** One upgrade kit of each kind, and up to three augments. */
-        fun canInstallThermalAddon(node: CoreModelNode?, addon: CoreCatalogAddon?, compatibilityChecker: (CoreModelNode?, CoreCatalogAddon?) -> Boolean): Boolean {
-            if (node == null || addon == null || !compatibilityChecker(node, addon)) return false
+        fun canInstallThermalAddon(node: CoreModelNode, addon: CoreCatalogAddon, compatibilityChecker: (CoreModelNode, CoreCatalogAddon) -> Boolean): Boolean {
+            if (!compatibilityChecker(node, addon)) return false
             if (isThermalUpgradeKit(addon)) return node.countOf(addon) == 0
             return augmentCount(node) < MAX_AUGMENTS
         }
 
         /** A new upgrade kit replaces the old one. */
-        fun onThermalAddonInstalled(node: CoreModelNode?, addon: CoreCatalogAddon?) {
-            if (node == null || addon == null) return
+        fun onThermalAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) {
             if (isThermalUpgradeKit(addon)) node.addons.removeIf { isThermalUpgradeKit(it) }
             node.addons.add(addon)
         }
 
         /** Shift-click fills the free augment slots. */
-        fun handleInstallThermalAddon(node: CoreModelNode?, addon: CoreCatalogAddon?, shiftClick: Toggle?) {
-            if (node == null || addon == null) return
+        fun handleInstallThermalAddon(node: CoreModelNode, addon: CoreCatalogAddon, shiftClick: Toggle) {
             if (isThermalUpgradeKit(addon)) {
                 onThermalAddonInstalled(node, addon.copy())
                 return
@@ -438,8 +428,7 @@ class CompatThermal : CoreMods.Adapter {
             repeat(if (shiftClick == Toggle.ON) free else Math.min(1, free)) { onThermalAddonInstalled(node, addon.copy()) }
         }
 
-        fun handleUninstallThermalAddon(node: CoreModelNode?, addon: CoreCatalogAddon?, onRemovedCallback: (CoreModelNode?, CoreCatalogAddon?) -> Unit) {
-            if (node == null || addon == null) return
+        fun handleUninstallThermalAddon(node: CoreModelNode, addon: CoreCatalogAddon, onRemovedCallback: (CoreModelNode, CoreCatalogAddon) -> Unit) {
             if (isThermalUpgradeKit(addon)) {
                 node.addons.removeIf { it.id == addon.id || isThermalUpgradeKit(it) }
                 onRemovedCallback(node, addon)
@@ -449,22 +438,21 @@ class CompatThermal : CoreMods.Adapter {
 
         fun line(prefix: String, key: String, vararg args: Any?): Component = Component.literal(prefix).append(Component.translatable("gui.gtcalcboard.addon.thermal.$key", *args))
 
-        fun buildThermalAddonTooltip(node: CoreModelNode?, addon: CoreCatalogAddon?, isActiveAddon: Toggle?, tooltip: MutableList<Component>) {
-            if (addon == null) return
+        fun buildThermalAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) {
             if (isThermalUpgradeKit(addon)) {
                 tooltip.add(line("§6", "upgrade_desc", addon.parallelMultiplier))
-                tooltip.add(if (isActiveAddon == Toggle.ON || (node != null && node.countOf(addon) > 0)) line("§c", "remove_kit") else line("§a", "install_kit"))
+                tooltip.add(if (isActiveAddon == Toggle.ON || node.countOf(addon) > 0) line("§c", "remove_kit") else line("§a", "install_kit"))
                 return
             }
-            val powerFlow = if (node != null && (node.isGenerator || isDynamoNode(node))) PowerFlow.GENERATOR else PowerFlow.CONSUMER
+            val powerFlow = if (node.isGenerator || isDynamoNode(node)) PowerFlow.GENERATOR else PowerFlow.CONSUMER
             val eutMult = addon.eutMultiplier
             val durMult = addon.durationMultiplier
             val parallel = addon.parallelMultiplier
             if (parallel > 1) tooltip.add(line("§d⚡ ", "scale_factor", parallel))
             if (eutMult != 1.0) tooltip.add(line("§b⚡ ", if (powerFlow == PowerFlow.GENERATOR) "power_output" else "machine_power", fmt("%+d%%", Math.round((eutMult - 1.0) * 100).toInt()), fmt("%.2fx", eutMult)))
             if (durMult != 1.0) tooltip.add(line("§e⏱ ", if (powerFlow == PowerFlow.GENERATOR) "fuel_energy" else "process_duration", fmt("%.2fx", durMult), fmt("%+d%%", Math.round((durMult - 1.0) * 100).toInt())))
-            val totalRegAugs = if (node != null) augmentCount(node) else 0
-            val targetCount = node?.countOf(addon) ?: 0
+            val totalRegAugs = augmentCount(node)
+            val targetCount = node.countOf(addon)
             if (targetCount > 1 && (eutMult != 1.0 || durMult != 1.0 || parallel > 1)) {
                 val sb = StringBuilder()
                 if (parallel > 1) sb.append(fmt("⚡%dx ", Math.pow(parallel.toDouble(), targetCount.toDouble()).toInt()))
@@ -498,8 +486,7 @@ class CompatSteam : CoreMods.Adapter {
         return ns == "systeams" || (ns == "thermal" && CompatThermal.Augments.isBoilerItem(categoryId))
     }
 
-    override fun handlesNode(node: CoreModelNode?): Boolean {
-        if (node == null) return false
+    override fun handlesNode(node: CoreModelNode): Boolean {
         val icon = node.machineIcon
         if (icon != null) {
             if (icon.namespace == "gtceu") return false
@@ -508,36 +495,35 @@ class CompatSteam : CoreMods.Adapter {
         return handlesCategory(node.recipeCategoryId)
     }
 
-    override fun supportsAddons(node: CoreModelNode?) = true
-    override fun getApplicableAddonCategories(node: CoreModelNode?): List<CoreCatalogAddon.Category> = listOf(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM)
-    override fun canInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?) = CompatThermal.Augments.canInstallThermalAddon(node, addon, ::isAddonCompatible)
-    override fun onAddonInstalled(node: CoreModelNode?, addon: CoreCatalogAddon?) { CompatThermal.Augments.onThermalAddonInstalled(node, addon) }
-    override fun handleInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?, shiftClick: Toggle?) { CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick) }
-    override fun handleUninstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?) { CompatThermal.Augments.handleUninstallThermalAddon(node, addon, ::onAddonRemoved) }
-    override fun buildAddonTooltip(node: CoreModelNode?, addon: CoreCatalogAddon?, isActiveAddon: Toggle?, tooltip: MutableList<Component>) { CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip) }
+    override fun supportsAddons(node: CoreModelNode) = true
+    override fun getApplicableAddonCategories(node: CoreModelNode): List<CoreCatalogAddon.Category> = listOf(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM)
+    override fun canInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon) = CompatThermal.Augments.canInstallThermalAddon(node, addon, ::isAddonCompatible)
+    override fun onAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) { CompatThermal.Augments.onThermalAddonInstalled(node, addon) }
+    override fun handleInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon, shiftClick: Toggle) { CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick) }
+    override fun handleUninstallAddon(node: CoreModelNode, addon: CoreCatalogAddon) { CompatThermal.Augments.handleUninstallThermalAddon(node, addon, ::onAddonRemoved) }
+    override fun buildAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) { CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip) }
 
-    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
+    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details): Boolean {
         val catId = if (ModCompat.isEmiLoaded()) Compat.EmiCategory.of(emiRecipe) else null
         if (catId == null || !handlesCategory(catId)) return false
-        if (CompatThermal.Augments.isDynamoRecipe(backingRecipe) || CompatThermal.Augments.isDynamoItem(catId)) return Recipes.adaptSteamDynamoRecipe(backingRecipe, details!!)
-        return Recipes.adaptBoilerRecipe(backingRecipe, details!!, catId)
+        if (CompatThermal.Augments.isDynamoRecipe(backingRecipe) || CompatThermal.Augments.isDynamoItem(catId)) return Recipes.adaptSteamDynamoRecipe(backingRecipe, details)
+        return Recipes.adaptBoilerRecipe(backingRecipe, details, catId)
     }
 
     /** Dynamos scale RF/t with augments; boilers make none. Augments speed both up, fuel augments slow them. */
-    override fun computeOverclock(node: CoreModelNode?, targetTier: CoreModelTypes.Voltage?, powerFlow: PowerFlow?): CoreModelTypes.Overclock.OverclockResult {
-        val scaleFactor = Math.max(1, node!!.combinedParallelMultiplier).toDouble()
+    override fun computeOverclock(node: CoreModelNode, targetTier: CoreModelTypes.Voltage?, powerFlow: PowerFlow): CoreModelTypes.Overclock.OverclockResult {
+        val scaleFactor = Math.max(1, node.combinedParallelMultiplier).toDouble()
         val powerMult = Math.max(0.01, node.combinedEutMultiplier)
         val rawDuration = node.baseDurationTicks * Math.max(0.01, node.combinedDurationMultiplier) / (scaleFactor * powerMult)
         return CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), if (node.isGenerator) node.baseEUt * scaleFactor * powerMult else 0.0, if (rawDuration < 1.0 && rawDuration > 0.0) 1.0 / rawDuration else 1.0, 0)
     }
 
-    override fun formatAddonSubtitle(node: CoreModelNode?, addon: CoreCatalogAddon?) = ""
-    override fun formatAddonBadge(node: CoreModelNode?, addon: CoreCatalogAddon?) = CompatThermal.augmentBadge(addon)
-    override fun computeEffectiveParallel(node: CoreModelNode?) = Math.max(1, node!!.parallel)
-    override fun computeSingleMachinePower(node: CoreModelNode?) = node?.overclockResult?.eut ?: 0.0
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = ""
+    override fun formatAddonBadge(node: CoreModelNode, addon: CoreCatalogAddon) = CompatThermal.augmentBadge(addon)
+    override fun computeEffectiveParallel(node: CoreModelNode) = Math.max(1, node.parallel)
+    override fun computeSingleMachinePower(node: CoreModelNode) = node.overclockResult?.eut ?: 0.0
 
-    override fun formatEnergyStats(node: CoreModelNode?, displayMode: CoreModelTypes.PowerDisplay?): String {
-        if (node == null) return ""
+    override fun formatEnergyStats(node: CoreModelNode, displayMode: CoreModelTypes.PowerDisplay): String {
         if (isDynamoMode(node)) return CompatThermal.rfStats(node)
         if (node.efficiency < 0.999) return fmt("§e♨%.0f%%", node.efficiency * 100.0)
         val steamRate = steamRate(node)
@@ -545,9 +531,8 @@ class CompatSteam : CoreMods.Adapter {
         return "§b♨ +" + (if (steamRate >= 1000.0) formatCompactNumber(steamRate / 1000.0) + " B/s" else formatCompactNumber(steamRate) + " mB/s") + " Steam"
     }
 
-    override fun buildEnergyTooltip(node: CoreModelNode?): List<Component> {
+    override fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
         val lines = ArrayList<Component>()
-        if (node == null) return lines
         if (isDynamoMode(node)) {
             val totPower = node.effectiveTotalEUt
             lines.add(Component.literal("§a⚡ " + text("gui.gtcalcboard.dynamo_badge")))
@@ -561,8 +546,8 @@ class CompatSteam : CoreMods.Adapter {
         return lines
     }
 
-    override fun computeEffectiveIngredientRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double) = CompatThermal.waterSteamRate(node, stack, side, defaultRate)
-    override fun computeSingleMachineIngredientRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double) = CompatThermal.waterSteamRate(node, stack, side, defaultRate)
+    override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) = CompatThermal.waterSteamRate(node, stack, side, defaultRate)
+    override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) = CompatThermal.waterSteamRate(node, stack, side, defaultRate)
 
     companion object {
         fun isDynamoMode(node: CoreModelNode) = node.isGenerator || node.energyType == Energy.ELECTRIC_FE
@@ -669,8 +654,8 @@ class CompatSteam : CoreMods.Adapter {
         }
 
         /** A Thermal dynamo (or a boiler made from one) that Systeams can turn into a boiler and back. */
-        fun isDynamoToBoilerConvertible(node: CoreModelNode?): Boolean {
-            if (node == null || !ModCompat.isSysteamsLoaded()) return false
+        fun isDynamoToBoilerConvertible(node: CoreModelNode): Boolean {
+            if (!ModCompat.isSysteamsLoaded()) return false
             if (STEAM_DYNAMO_IDS.contains(node.machineIcon) || STEAM_DYNAMO_IDS.contains(node.recipeCategoryId)) return false
             return getDynamoBoilerType(node) != null
         }
@@ -693,8 +678,8 @@ class CompatSteam : CoreMods.Adapter {
         }
 
         /** Re-plans a boiler for another input fluid: steam can be boiled again into hotter steam. */
-        fun updateBoilerFluidRecipe(node: CoreModelNode?, selectedFluidId: ResourceLocation?) {
-            if (node == null || selectedFluidId == null) return
+        fun updateBoilerFluidRecipe(node: CoreModelNode, selectedFluidId: ResourceLocation?) {
+            if (selectedFluidId == null) return
             val catRef = id("systeams:" + getDynamoBoilerType(node))
             val energyRF = baseEnergyRF(node, catRef)
             val boiled = getBoiledResult(selectedFluidId)

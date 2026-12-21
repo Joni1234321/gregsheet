@@ -33,14 +33,14 @@ class CompatStarTech : CompatGregtech() {
         fun of(vararg ids: String): Set<ResourceLocation> = ids.mapNotNull { id(it) }.toSet()
     }
 
-    override fun <T : Any> getExtension(extensionClass: Class<T>?): Optional<T> {
+    override fun <T : Any> getExtension(extensionClass: Class<T>): Optional<T> {
         if (CoreMods.Boosters::class.java == extensionClass) return Optional.empty()
         if (CoreMods.PortProjection::class.java == extensionClass) return Optional.of(extensionClass.cast(Ports))
         return super.getExtension(extensionClass)
     }
 
-    override fun projectInputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?) = Ports.projectInputPorts(node, baseSpec)
-    override fun projectOutputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?) = Ports.projectOutputPorts(node, baseSpec)
+    override fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = Ports.projectInputPorts(node, baseSpec)
+    override fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = Ports.projectOutputPorts(node, baseSpec)
     override val modId get() = "start_core"
     override val priority get() = 105
 
@@ -51,58 +51,58 @@ class CompatStarTech : CompatGregtech() {
 
     override fun handlesCategory(categoryId: ResourceLocation?) = Reflection.isStarTRecipeType(categoryId)
 
-    override fun handlesNode(node: CoreModelNode?): Boolean {
-        if (node!!.energyTypeOverride == CoreModelTypes.Energy.KINETIC_SU) return false
+    override fun handlesNode(node: CoreModelNode): Boolean {
+        if (node.energyTypeOverride == CoreModelTypes.Energy.KINETIC_SU) return false
         return Reflection.isBacterialHarvester(node) || handlesCategory(node.recipeCategoryId) || Reflection.isStarTMachine(node.machineIcon) || Turbines.isStarTTurbine(node) || HellForge.isHellForge(node) || Threading.hasThreading(node)
     }
 
     override fun discoverAddons(collector: MutableList<CoreCatalogAddon>, recipeOutputStacks: List<ItemStack>) { Crawler.discoverAddons(collector) }
 
-    override fun isAddonCompatible(node: CoreModelNode?, addon: CoreCatalogAddon?): Boolean {
-        if (addon!!.category == Category.CUSTOM) return true
-        if (HellForge.isHellForge(node!!) && addon.category == Category.COIL) return false
+    override fun isAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
+        if (addon.category == Category.CUSTOM) return true
+        if (HellForge.isHellForge(node) && addon.category == Category.COIL) return false
         if (Turbines.isStarTTrait(addon)) return Turbines.isCompatibleStarTTrait(node, addon)
         return super.isAddonCompatible(node, addon)
     }
 
-    override fun getApplicableAddonCategories(node: CoreModelNode?): List<Category> {
+    override fun getApplicableAddonCategories(node: CoreModelNode): List<Category> {
         val list = ArrayList(super.getApplicableAddonCategories(node))
-        if (HellForge.isHellForge(node!!)) list.remove(Category.COIL)
+        if (HellForge.isHellForge(node)) list.remove(Category.COIL)
         if (Reflection.isBacterialHarvester(node) && !list.contains(Category.BACTERIA_STATS)) list.add(0, Category.BACTERIA_STATS)
         if (node.isTurbine && node.isMultiblock && Turbines.isStarTTurbine(node) && !list.contains(Category.MULTIBLOCK_TRAIT)) list.add(Category.MULTIBLOCK_TRAIT)
         if (node.hasThreading() && !list.contains(Category.THREADING)) list.add(Category.THREADING)
         return list
     }
 
-    override fun onAddonRemoved(node: CoreModelNode?, addon: CoreCatalogAddon?) {
+    override fun onAddonRemoved(node: CoreModelNode, addon: CoreCatalogAddon) {
         super.onAddonRemoved(node, addon)
-        helixOf(addon!!)?.let { Threading.getThreadingConfig(node!!).setHelixCount(it, 0) }
+        helixOf(addon)?.let { Threading.getThreadingConfig(node).setHelixCount(it, 0) }
     }
 
-    override fun formatAddonBadge(node: CoreModelNode?, addon: CoreCatalogAddon?): String {
-        val helix = helixOf(addon!!) ?: return super.formatAddonBadge(node, addon)
-        val count = helixCount(node!!, addon, helix)
+    override fun formatAddonBadge(node: CoreModelNode, addon: CoreCatalogAddon): String {
+        val helix = helixOf(addon) ?: return super.formatAddonBadge(node, addon)
+        val count = helixCount(node, addon, helix)
         return if (count > 1) "${count}x " + helix.tier.name else helix.tier.name
     }
 
-    override fun buildAddonTooltip(node: CoreModelNode?, addon: CoreCatalogAddon?, isActiveAddon: Toggle?, tooltip: MutableList<Component>) {
-        val helix = helixOf(addon!!)
+    override fun buildAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) {
+        val helix = helixOf(addon)
         if (helix == null) {
             super.buildAddonTooltip(node, addon, isActiveAddon, tooltip)
             return
         }
         tooltip.clear()
-        tooltip.add(Component.literal("§f" + helixCount(node!!, addon, helix) + "x ").append(helix.displayName))
+        tooltip.add(Component.literal("§f" + helixCount(node, addon, helix) + "x ").append(helix.displayName))
         if (addon.getDescription().isNotEmpty()) tooltip.add(Component.literal("§7" + addon.getDescription()))
     }
 
-    override fun formatAddonSubtitle(node: CoreModelNode?, addon: CoreCatalogAddon?) = if (addon!!.category == Category.THREADING) addon.getDescription() else super.formatAddonSubtitle(node, addon)
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = if (addon.category == Category.THREADING) addon.getDescription() else super.formatAddonSubtitle(node, addon)
 
     // ---- plasma turbine boosters (Supreme and Nyinsane turbines) ----
-    override fun supportsBoosterControl(node: CoreModelNode?) = Turbines.supportsBoost(node!!)
+    override fun supportsBoosterControl(node: CoreModelNode) = Turbines.supportsBoost(node)
 
-    override fun getBoosterDisplayComponent(node: CoreModelNode?): Component? {
-        if (!Turbines.supportsBoost(node!!)) return null
+    override fun getBoosterDisplayComponent(node: CoreModelNode): Component? {
+        if (!Turbines.supportsBoost(node)) return null
         val model = Plasma.getModel(node)
         return when (Turbines.Boost.of(node)) {
             Turbines.Boost.FULL -> Component.translatable("gui.gtcalcboard.config.turbine_boost_full", if (model == Plasma.NPT) "Og" else "He3", if (model == Plasma.NPT) "3.0x" else "2.0x")
@@ -111,11 +111,11 @@ class CompatStarTech : CompatGregtech() {
         }
     }
 
-    override fun cycleBooster(node: CoreModelNode?, direction: Int) { Turbines.cycleTurbineBoost(node!!, direction) }
-    override fun syncBoosterInputs(node: CoreModelNode?) { Turbines.syncBoosterInputs(node!!) }
+    override fun cycleBooster(node: CoreModelNode, direction: Int) { Turbines.cycleTurbineBoost(node, direction) }
+    override fun syncBoosterInputs(node: CoreModelNode) { Turbines.syncBoosterInputs(node) }
 
-    override fun buildBoosterTooltip(node: CoreModelNode?, tooltip: MutableList<Component>) {
-        if (!Turbines.supportsBoost(node!!)) return
+    override fun buildBoosterTooltip(node: CoreModelNode, tooltip: MutableList<Component>) {
+        if (!Turbines.supportsBoost(node)) return
         val model = Plasma.getModel(node)
         val activeFluid = if (model == Plasma.NPT) "BEC-Og" else "SS-He3"
         val fullMult = if (model == Plasma.NPT) "3.0x" else "2.0x"
@@ -137,36 +137,36 @@ class CompatStarTech : CompatGregtech() {
         }
     }
 
-    override fun onMachineIconChanged(node: CoreModelNode?, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) {
+    override fun onMachineIconChanged(node: CoreModelNode, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) {
         super.onMachineIconChanged(node, oldIcon, newIcon)
-        HellForge.ensureDefaultHeat(node!!)
+        HellForge.ensureDefaultHeat(node)
         if (Turbines.supportsBoost(node)) Turbines.syncBoosterInputs(node)
         else if (Turbines.isPlasmaTurbineIcon(oldIcon)) Turbines.removeBoosterInputs(node)
     }
 
-    override fun isThreadingAvailable(node: CoreModelNode?) = Threading.isThreadingAvailable(node!!)
-    override fun hasThreading(node: CoreModelNode?) = Threading.hasThreading(node!!)
-    override fun setThreadingActive(node: CoreModelNode?, active: Toggle?) { Threading.setThreadingActive(node!!, active) }
+    override fun isThreadingAvailable(node: CoreModelNode) = Threading.isThreadingAvailable(node)
+    override fun hasThreading(node: CoreModelNode) = Threading.hasThreading(node)
+    override fun setThreadingActive(node: CoreModelNode, active: Toggle) { Threading.setThreadingActive(node, active) }
 
-    override fun computeEffectiveIngredientRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double): Double {
-        if (isBoosterInput(node, stack, side)) return if (node!!.role.isOperational(null)) Turbines.getBoosterRatePerSec(node, stack!!.id) * node.machineCount else 0.0
+    override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double): Double {
+        if (isBoosterInput(node, stack, side)) return if (node.role.isOperational(null)) Turbines.getBoosterRatePerSec(node, stack.id) * node.machineCount else 0.0
         return super.computeEffectiveIngredientRate(node, stack, side, defaultRate)
     }
 
-    override fun computeSingleMachineIngredientRate(node: CoreModelNode?, stack: Stack?, side: Side?, defaultRate: Double): Double {
-        if (isBoosterInput(node, stack, side)) return if (node!!.role.isOperational(null)) Turbines.getBoosterRatePerSec(node, stack!!.id) else 0.0
+    override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double): Double {
+        if (isBoosterInput(node, stack, side)) return if (node.role.isOperational(null)) Turbines.getBoosterRatePerSec(node, stack.id) else 0.0
         return super.computeSingleMachineIngredientRate(node, stack, side, defaultRate)
     }
 
-    override fun canUseCoils(node: CoreModelNode?) = !HellForge.isHellForge(node!!) && super.canUseCoils(node)
-    override fun isCoilMultiblock(machineId: ResourceLocation?) = !HellForge.isHellForgeMachine(machineId) && super.isCoilMultiblock(machineId)
+    override fun canUseCoils(node: CoreModelNode) = !HellForge.isHellForge(node) && super.canUseCoils(node)
+    override fun isCoilMultiblock(machineId: ResourceLocation) = !HellForge.isHellForgeMachine(machineId) && super.isCoilMultiblock(machineId)
 
     companion object {
         val HELIX_STAT_KEYS = arrayOf("gen", "spd", "eff", "par", "thrd")
         fun helixOf(addon: CoreCatalogAddon) = if (addon.category == Category.THREADING) ThreadingHelix.fromId(addon.id) else null
         /** How many of this helix the add-on stands for: its sample stack size, else the node's threading setup. */
         fun helixCount(node: CoreModelNode, addon: CoreCatalogAddon, helix: ThreadingHelix) = addon.getItemStackSample()?.count?.takeIf { it > 0 } ?: Threading.getThreadingConfig(node).getHelixCount(helix)
-        fun isBoosterInput(node: CoreModelNode?, stack: Stack?, side: Side?) = side == Side.INPUT && Turbines.isBoosterFluid(stack!!) && Turbines.supportsBoost(node!!)
+        fun isBoosterInput(node: CoreModelNode, stack: Stack, side: Side) = side == Side.INPUT && Turbines.isBoosterFluid(stack) && Turbines.supportsBoost(node)
 
         /** Rebuilds the node's THREADING add-ons (one per helix type) from its threading setup. */
         fun syncThreadingAddons(node: CoreModelNode) {
@@ -205,16 +205,16 @@ class CompatStarTech : CompatGregtech() {
         /** A start_core add-on whose name and description are the lang keys gui.gtcalcboard.addon.[path](.desc). */
         fun builtin(path: String, category: Category, icon: ResourceLocation?, source: String) = CoreCatalogAddon("start_core:$path", "gui.gtcalcboard.addon.$path", category, "gui.gtcalcboard.addon.$path.desc", icon).also { it.discoverySource = source }
 
-        fun addTrait(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>?, path: String, icon: ResourceLocation?, parallel: Int, eut: Double, source: String) {
+        fun addTrait(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>, path: String, icon: ResourceLocation?, parallel: Int, eut: Double, source: String) {
             val addon = builtin(path, Category.MULTIBLOCK_TRAIT, icon, source)
             addon.setParallelMultiplier(parallel)
             addon.setEutMultiplier(eut)
             add(list, seenIds, addon)
         }
 
-        fun add(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>?, addon: CoreCatalogAddon) { if (if (seenIds != null) seenIds.add(addon.id) else list.none { it.id == addon.id }) list.add(addon) }
+        fun add(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>, addon: CoreCatalogAddon) { if (seenIds.add(addon.id)) list.add(addon) }
 
-        fun addBuiltinStarTTraits(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>?) {
+        fun addBuiltinStarTTraits(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>) {
             add(list, seenIds, builtin("sterile_cleaning_maintenance_hatch", Category.MAINTENANCE, id("start_core:sterile_cleaning_maintenance_hatch"), "Star Technology Sterile Cleaning Maintenance Hatch Specification"))
             addTrait(list, seenIds, "distilled_water_coolant", CompatGregtechCombustion.START_MCF, 1, 1.2, "Star Technology MCF Distilled Water Cooling Boost (+20%)")
             addTrait(list, seenIds, "deionized_water_coolant", CompatGregtechCombustion.START_MCF, 1, 1.4, "Star Technology MCF Deionized Water Cooling Boost (+40%)")
@@ -357,7 +357,7 @@ class CompatStarTech : CompatGregtech() {
         fun isStarTNamespace(namespace: String) = START_NAMESPACES.contains(lower(namespace))
         fun isStarTRecipeType(categoryId: ResourceLocation?) = categoryId != null && (isStarTNamespace(categoryId.namespace) || START_RECIPE_TYPE_IDS.contains(categoryId))
         fun isStarTMachine(icon: ResourceLocation?) = icon != null && (isStarTNamespace(icon.namespace) || BACTERIAL_HARVESTER_MACHINES.contains(icon) || CoreCatalogMultiblocks.isThreadingMultiblock(icon))
-        fun isBacterialHarvester(node: CoreModelNode?) = node != null && (BACTERIAL_HARVESTER_RECIPE_ID == node.recipeCategoryId || node.machineIcon?.let { BACTERIAL_HARVESTER_MACHINES.contains(it) } == true)
+        fun isBacterialHarvester(node: CoreModelNode) = BACTERIAL_HARVESTER_RECIPE_ID == node.recipeCategoryId || node.machineIcon?.let { BACTERIAL_HARVESTER_MACHINES.contains(it) } == true
 
         fun isBulkingMachineClass(cls: Class<*>?): Boolean {
             if (cls == null) return false
@@ -463,7 +463,7 @@ class CompatStarTech : CompatGregtech() {
         fun hasThreading(node: CoreModelNode) = CoreCatalogMultiblocks.isThreadingMultiblock(node.machineIcon) || node.properties.get(Properties.THREADING_CONFIG)?.isActive == true
 
         /** Turning on switches to a threading controller; turning off clears helixes and switches back. */
-        fun setThreadingActive(node: CoreModelNode, active: Toggle?) {
+        fun setThreadingActive(node: CoreModelNode, active: Toggle) {
             if (active == Toggle.ON) {
                 getThreadingConfig(node).active = Toggle.ON
                 node.availableWorkstations.firstOrNull { CoreCatalogMultiblocks.isThreadingMultiblock(it) }?.let { node.machineIcon = it }
@@ -597,16 +597,16 @@ class CompatStarTech : CompatGregtech() {
         val SUGAR_ID = id("minecraft:sugar")
         val BIOMASS_ID = id("gtceu:biomass")
 
-        override fun projectInputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?): List<CoreModelTypes.Ports.Projected> {
+        override fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<CoreModelTypes.Ports.Projected> {
             if (!Reflection.isBacterialHarvester(node)) return CompatGregtech.Ports.projectInputPorts(node, baseSpec)
-            val metabolism = Bacteria.getMetabolism(node!!)
-            return project(baseSpec?.baseInputs, node.inputs) { if (it.type == Stack.Type.ITEM && SUGAR_ID == it.id) it.withAmount((1 shl metabolism).toDouble()) else if (it.type == Stack.Type.FLUID && BIOMASS_ID == it.id) it.withAmount((100 shl metabolism).toDouble()) else it.copy() }
+            val metabolism = Bacteria.getMetabolism(node)
+            return project(baseSpec.baseInputs, node.inputs) { if (it.type == Stack.Type.ITEM && SUGAR_ID == it.id) it.withAmount((1 shl metabolism).toDouble()) else if (it.type == Stack.Type.FLUID && BIOMASS_ID == it.id) it.withAmount((100 shl metabolism).toDouble()) else it.copy() }
         }
 
-        override fun projectOutputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?): List<CoreModelTypes.Ports.Projected> {
+        override fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<CoreModelTypes.Ports.Projected> {
             if (!Reflection.isBacterialHarvester(node)) return CompatGregtech.Ports.projectOutputPorts(node, baseSpec)
-            val production = Bacteria.getProduction(node!!)
-            return project(baseSpec?.baseOutputs, node.outputs) { it.withAmount(it.amount / 5.0 * production) }
+            val production = Bacteria.getProduction(node)
+            return project(baseSpec.baseOutputs, node.outputs) { it.withAmount(it.amount / 5.0 * production) }
         }
 
         fun project(fromSpec: List<Stack>?, fromNode: List<Stack>, scale: (Stack) -> Stack) = (if (!blank(fromSpec)) fromSpec!! else fromNode).mapIndexed { i, s -> CoreModelTypes.Ports.Projected.ofCore(scale(s), i) }

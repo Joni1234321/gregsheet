@@ -44,40 +44,38 @@ class CompatCreate : Compat.KineticAdapter() {
     }
 
     override fun initialize() { CoreModelProps.Extractors.register(RpmExtractor()) }
-    override fun handlesNode(node: CoreModelNode?) = node != null && node.machineIcon?.namespace != "createdieselgenerators" && node.recipeCategoryId?.namespace != "createdieselgenerators" && ModCompat.isCreateMachine(node)
-    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?) = Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
+    override fun handlesNode(node: CoreModelNode) = node.machineIcon?.namespace != "createdieselgenerators" && node.recipeCategoryId?.namespace != "createdieselgenerators" && ModCompat.isCreateMachine(node)
+    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
     override fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double) = Sequenced.buildCompoundCluster(backingRecipe, if (preferredWorkstation != null) CoreUtil.RecipeConversion.formatName(preferredWorkstation.path) else "Sequenced Assembly", preferredWorkstation, Voltage.ULV, startX, startY)
-    override fun getApplicableAddonCategories(node: CoreModelNode?): List<CoreCatalogAddon.Category> = if (Properties.isCreateBoiler(node)) listOf(CoreCatalogAddon.Category.HEATER, CoreCatalogAddon.Category.CUSTOM) else listOf()
+    override fun getApplicableAddonCategories(node: CoreModelNode): List<CoreCatalogAddon.Category> = if (Properties.isCreateBoiler(node)) listOf(CoreCatalogAddon.Category.HEATER, CoreCatalogAddon.Category.CUSTOM) else listOf()
 
     override fun discoverAddons(collector: MutableList<CoreCatalogAddon>, recipeOutputStacks: List<ItemStack>) {
         collector.add(newHeater(Toggle.OFF))
         collector.add(newHeater(Toggle.ON))
     }
 
-    override fun canInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?): Boolean {
+    override fun canInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
         if (!isAddonCompatible(node, addon)) return false
         if (addon !is HeaterAddon) return true
-        return node!!.addons.count { it is HeaterAddon } < 9 && Properties.calculateTotalHeatFromAddons(node) + addon.heatLevel <= 18
+        return node.addons.count { it is HeaterAddon } < 9 && Properties.calculateTotalHeatFromAddons(node) + addon.heatLevel <= 18
     }
 
-    override fun onAddonInstalled(node: CoreModelNode?, addon: CoreCatalogAddon?) {
-        if (node == null || addon == null) return
+    override fun onAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) {
         node.addons.add(addon)
         onAddonRemoved(node, addon)
     }
 
     /** Sets the boiler heat from its burners. */
-    override fun onAddonRemoved(node: CoreModelNode?, addon: CoreCatalogAddon?) {
-        if (node == null || addon == null) return
+    override fun onAddonRemoved(node: CoreModelNode, addon: CoreCatalogAddon) {
         Properties.setBoilerHeat(node, Properties.calculateTotalHeatFromAddons(node))
         node.markOverclockDirty()
     }
 
     override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 
-    override fun populateExtraBOMParts(node: CoreModelNode?, parts: MutableList<CoreCatalogParts.StructurePart>) {
+    override fun populateExtraBOMParts(node: CoreModelNode, parts: MutableList<CoreCatalogParts.StructurePart>) {
         if (!Properties.isCreateBoiler(node)) return
-        val sizeBlocks = node!!.properties.get(Properties.BOILER_SIZE_BLOCKS)
+        val sizeBlocks = node.properties.get(Properties.BOILER_SIZE_BLOCKS)
         if (sizeBlocks > 0) { parts.add(CoreCatalogParts.StructurePart(ITEM_FLUID_TANK, CoreCatalogParts.Names.resolve(ITEM_FLUID_TANK, "Fluid Tank"), sizeBlocks, CoreCatalogParts.Category.CASING)) }
         val requiredEngines = node.properties.get(Properties.BOILER_LEVEL)
         if (requiredEngines <= 1) return
@@ -85,13 +83,13 @@ class CompatCreate : Compat.KineticAdapter() {
         if (i >= 0) parts[i] = CoreCatalogParts.StructurePart(parts[i].itemId, parts[i].displayName, requiredEngines, parts[i].category)
     }
 
-    override fun classifyBOMPart(itemId: ResourceLocation?) = when (itemId) {
+    override fun classifyBOMPart(itemId: ResourceLocation) = when (itemId) {
         ITEM_FLUID_TANK -> CoreCatalogParts.Category.CASING
         ITEM_STEAM_ENGINE -> CoreCatalogParts.Category.CONTROLLER
         else -> null
     }
 
-    override fun onDetach(node: CoreModelNode?) { if (node != null) { for (key in listOf(Properties.IS_CREATE_BOILER, Properties.BOILER_HEAT_LEVEL, Properties.BOILER_SIZE_BLOCKS, Properties.BOILER_WATER_MB_TICK, Properties.BOILER_LEVEL)) node.properties.remove(key) } }
+    override fun onDetach(node: CoreModelNode) { for (key in listOf(Properties.IS_CREATE_BOILER, Properties.BOILER_HEAT_LEVEL, Properties.BOILER_SIZE_BLOCKS, Properties.BOILER_WATER_MB_TICK, Properties.BOILER_LEVEL)) node.properties.remove(key) }
 
     companion object {
         const val MOD_ID = "create"
@@ -128,7 +126,7 @@ class CompatCreate : Compat.KineticAdapter() {
         enum class BoilerBottleneck { NONE, SIZE, WATER, HEAT, INACTIVE }
         /** Loading the class registers the keys. */
         fun init() {}
-        fun isCreateBoiler(node: CoreModelNode?) = node != null && node.isGenerator && node.energyType == Energy.KINETIC_SU && (node.properties.get(IS_CREATE_BOILER) || Stress.isSteamEngine(Stress.findBlock(node.machineIcon)))
+        fun isCreateBoiler(node: CoreModelNode) = node.isGenerator && node.energyType == Energy.KINETIC_SU && (node.properties.get(IS_CREATE_BOILER) || Stress.isSteamEngine(Stress.findBlock(node.machineIcon)))
         fun getSizeLevel(sizeBlocks: Int) = clamp(sizeBlocks / 4, 0, 18)
         fun getWaterLevel(waterMbTick: Int) = clamp(waterMbTick / 10, 0, 18)
 
@@ -170,8 +168,7 @@ class CompatCreate : Compat.KineticAdapter() {
             else node.inputs[0] = water
         }
 
-        fun applyBoilerLevel(node: CoreModelNode?, level: Int) {
-            if (node == null) return
+        fun applyBoilerLevel(node: CoreModelNode, level: Int) {
             val clamped = clamp(level, 0, 18)
             node.properties.set(BOILER_SIZE_BLOCKS, Math.max(1, clamped) * 4)
             node.properties.set(BOILER_HEAT_LEVEL, clamped)
@@ -197,7 +194,7 @@ class CompatCreate : Compat.KineticAdapter() {
         /** Steps the boiler level, wrapping between 0 and 18. */
         fun cycleBoilerLevel(node: CoreModelNode, direction: Int) { applyBoilerLevel(node, Math.floorMod(node.properties.get(BOILER_LEVEL) + direction, 19)) }
         fun calculateTotalHeatFromAddons(node: CoreModelNode) = Math.min(18, node.addons.sumOf { (it as? HeaterAddon)?.heatLevel ?: 0 })
-        fun isWindmill(node: CoreModelNode?) = node != null && node.isGenerator && (node.properties.has(WINDMILL_SAILS) || node.machineIcon?.let { "create" == it.namespace && "windmill_bearing" == it.path } == true)
+        fun isWindmill(node: CoreModelNode) = node.isGenerator && (node.properties.has(WINDMILL_SAILS) || node.machineIcon?.let { "create" == it.namespace && "windmill_bearing" == it.path } == true)
 
         fun applyWindmillSails(node: CoreModelNode, sails: Int) {
             val clamped = clamp(sails, 8, 128)
@@ -223,7 +220,8 @@ class CompatCreate : Compat.KineticAdapter() {
         init { modId = "create" }
         val isSuperheated: Boolean get() = heatLevel >= 2
 
-        override fun forMachine(node: CoreModelNode?): CoreCatalogAddon {
+        /** A copy with the numbers a new one starts with. */
+        fun fresh(): CoreCatalogAddon {
             val cp = HeaterAddon(id, getName(), description, itemIcon, heatLevel)
             cp.modId = getModId()
             cp.setItemStackSample(getItemStackSample()?.copy())
@@ -231,8 +229,10 @@ class CompatCreate : Compat.KineticAdapter() {
             return cp
         }
 
+        override fun forMachine(node: CoreModelNode) = fresh()
+
         override fun copy(): CoreCatalogAddon {
-            val cp = forMachine(null)
+            val cp = fresh()
             cp.setDurationMultiplier(durationMultiplier)
             cp.setEutMultiplier(eutMultiplier)
             cp.setParallelMultiplier(parallelMultiplier)
@@ -289,7 +289,7 @@ class CompatCreate : Compat.KineticAdapter() {
             return try { REGISTRY_GET_METHOD?.invoke(RPM_REGISTRY, block)?.let { RPM_VALUE_METHOD?.invoke(it) as Int? } ?: fallback } catch (ignored: Throwable) { fallback }
         }
 
-        fun deduceGeneratorStats(itemId: ResourceLocation?, fallbackCapacityPerRpm: Double, fallbackRpm: Int): KineticStats {
+        fun deduceGeneratorStats(itemId: ResourceLocation, fallbackCapacityPerRpm: Double, fallbackRpm: Int): KineticStats {
             val block = findBlock(itemId)
             if (isSteamEngine(block)) return KineticStats(STEAM_ENGINE_TOTAL_SU / STEAM_ENGINE_RPM, STEAM_ENGINE_RPM, STEAM_ENGINE_TOTAL_SU)
             val cap = getCapacity(block, fallbackCapacityPerRpm)
@@ -324,12 +324,12 @@ class CompatCreate : Compat.KineticAdapter() {
             spec(100, 128.0, "milling", "vibrating", "centrifugation")
         }
 
-        fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
+        fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details): Boolean {
             val catId = (if (ModCompat.isEmiLoaded()) Compat.EmiCategory.of(emiRecipe) else null) ?: return false
             if (!ModCompat.isCreateFamilyNamespace(catId.namespace)) return false
             if ("create_new_age" == catId.namespace) return false // New Age has its own adapter
             if ("liquid_burning" == catId.path) return false // the liquid burner makes FE from fuel
-            details!!.energyType = Energy.KINETIC_SU
+            details.energyType = Energy.KINETIC_SU
             details.tier = Voltage.ULV
             val duration = listOf("getProcessingDuration", "getProcessingTime", "getDuration").firstNotNullOfOrNull { Reflect.call(backingRecipe, it) as? Int } ?: 0
             val path = lower(catId.path)
@@ -343,14 +343,12 @@ class CompatCreate : Compat.KineticAdapter() {
         fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? = if (blank(stack)) null else keyOf(stack!!.item)?.let { createKineticGeneratorNode(it, stack.hoverName.string) }
 
         /** The item's in-game name, else the fallback, else the id path. */
-        fun getItemDisplayName(itemId: ResourceLocation?, fallback: String?): String {
-            if (itemId != null) {
-                try {
-                    val item = item(itemId)
-                    if (item != null && item !== Items.AIR) { ItemStack(item).hoverName.string.let { if (it.isNotEmpty()) return it } }
-                } catch (ignored: Throwable) {}
-            }
-            return fallback ?: itemId?.path ?: ""
+        fun getItemDisplayName(itemId: ResourceLocation, fallback: String?): String {
+            try {
+                val item = item(itemId)
+                if (item != null && item !== Items.AIR) { ItemStack(item).hoverName.string.let { if (it.isNotEmpty()) return it } }
+            } catch (ignored: Throwable) {}
+            return fallback ?: itemId.path
         }
 
         fun buildKineticNode(itemId: ResourceLocation, name: String, fallbackCap: Double, fallbackRpm: Int) = Stress.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm).let { buildDynamicKineticNode(itemId, name, it.capacityPerRpm, it.rpm, Toggle.OFF) }
@@ -514,11 +512,11 @@ class CompatCreate : Compat.KineticAdapter() {
         override val priority get() = 95
         override val isLoaded get() = Compat.anyModLoaded(Toggle.ON, MOD_ID)
         override fun handlesCategory(categoryId: ResourceLocation?) = categoryId != null && MOD_ID == categoryId.namespace
-        override fun handlesNode(node: CoreModelNode?) = node != null && (node.machineIcon?.namespace == MOD_ID || handlesCategory(node.recipeCategoryId))
-        override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?) = Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
-        override fun getEnergyType(node: CoreModelNode?) = if (node?.recipeCategoryId?.let { PASSIVE_PATHS.contains(it.path) } == true) Energy.NONE else Energy.KINETIC_SU
-        override fun formatEnergyStats(node: CoreModelNode?, displayMode: CoreModelTypes.PowerDisplay?) = if (node != null && getEnergyType(node) == Energy.NONE) text("gui.gtcalcboard.energy_passive_stat") else super.formatEnergyStats(node, displayMode)
-        override fun buildEnergyTooltip(node: CoreModelNode?): List<Component> = if (node != null && getEnergyType(node) == Energy.NONE) arrayListOf<Component>(Component.literal("§a~ " + text("gui.gtcalcboard.energy_passive_stat")), Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond))) else super.buildEnergyTooltip(node)
+        override fun handlesNode(node: CoreModelNode) = node.machineIcon?.namespace == MOD_ID || handlesCategory(node.recipeCategoryId)
+        override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
+        override fun getEnergyType(node: CoreModelNode) = if (node.recipeCategoryId?.let { PASSIVE_PATHS.contains(it.path) } == true) Energy.NONE else Energy.KINETIC_SU
+        override fun formatEnergyStats(node: CoreModelNode, displayMode: CoreModelTypes.PowerDisplay) = if (getEnergyType(node) == Energy.NONE) text("gui.gtcalcboard.energy_passive_stat") else super.formatEnergyStats(node, displayMode)
+        override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = if (getEnergyType(node) == Energy.NONE) arrayListOf<Component>(Component.literal("§a~ " + text("gui.gtcalcboard.energy_passive_stat")), Component.literal(fmt("§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, node.effectiveCyclesPerSecond))) else super.buildEnergyTooltip(node)
         override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 
         companion object {
@@ -535,12 +533,12 @@ class CompatCreate : Compat.KineticAdapter() {
             val FLUID_DIESEL = id("createdieselgenerators:diesel")
             val FUEL_TYPE_REGISTRY_KEY: ResourceKey<Registry<Any>> = ResourceKey.createRegistryKey(id("createdieselgenerators:fuel_type"))
 
-            fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?): Boolean {
+            fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details): Boolean {
                 val catId = Compat.EmiCategory.of(emiRecipe)
                 if (catId == null || MOD_ID != catId.namespace) return false
                 val duration = (Reflect.call(backingRecipe, "getProcessingDuration") as? Number)?.toInt() ?: 0
                 val path = lower(catId.path)
-                details!!.tier = Voltage.ULV
+                details.tier = Voltage.ULV
                 details.energyType = Energy.NONE
                 details.eut = 0.0
                 details.durationTicks = (if (duration > 0) duration else when (path) { "basin_fermenting", "bulk_fermenting" -> 200; "hammering", "wire_cutting", "diesel_combustion" -> 20; else -> 100 }).toDouble()
@@ -580,7 +578,7 @@ class CompatCreate : Compat.KineticAdapter() {
                 else -> null
             }
 
-            fun buildEngineNode(itemId: ResourceLocation?, displayName: String?, fallbackName: String, spec: EngineSpec): CoreModelNode {
+            fun buildEngineNode(itemId: ResourceLocation, displayName: String?, fallbackName: String, spec: EngineSpec): CoreModelNode {
                 val node = CoreModelNode.create(if (!blank(displayName)) displayName else CompatCreate.Recipes.getItemDisplayName(itemId, fallbackName), 20.0, spec.totalSu, Voltage.LV)
                 node.energyType = Energy.KINETIC_SU
                 node.setGenerator(PowerFlow.GENERATOR)

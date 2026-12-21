@@ -21,8 +21,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
 object CompatGregtechPower {
-    fun getEnergyType(node: CoreModelNode?): Energy {
-        if (node == null) return Energy.ELECTRIC_EU
+    fun getEnergyType(node: CoreModelNode): Energy {
         if (Boilers.isBoilerRecipe(node)) return Energy.HEAT_OR_SELF
         return if (node.baseEUt <= 0.0 && !node.isGenerator) Energy.NONE else Energy.ELECTRIC_EU
     }
@@ -58,7 +57,7 @@ object CompatGregtechPower {
     }
 
     /** targetTier is unused: the node's own tier is read. */
-    fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow?): OverclockResult {
+    fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): OverclockResult {
         if (node.isModule) return OverclockResult(Math.max(1.0, node.baseDurationTicks), node.baseEUt, 1.0, 0)
         if (node.energyType == Energy.NONE) return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
         if (isSteam(node)) return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.steamMode.durationMultiplier * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
@@ -232,8 +231,7 @@ object CompatGregtechPower {
     fun computePowerEffectiveParallel(node: CoreModelNode) = if (isCoilParallelNode(node)) 1 else if (node.isGenerator) computeEffectiveParallel(node) else computePowerConsumingParallel(node)
     fun isCoilParallelNode(node: CoreModelNode) = CoreCatalogMultiblocks.isCoilParallelMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isCoilParallelMultiblock(node.multiblockWorkstation)
 
-    fun getDefaultParallel(node: CoreModelNode?): Int {
-        if (node == null) return 1
+    fun getDefaultParallel(node: CoreModelNode): Int {
         if (node.isMultiblock && isCoilParallelNode(node)) node.addons.firstNotNullOfOrNull { extractCoilSmelterParallel(it).takeIf { p -> p > 0 } }?.let { return it }
         return CoreCatalogMultiblocks.getDefaultParallel(node)
     }
@@ -262,8 +260,8 @@ object CompatGregtechPower {
         return Math.min(rawPar, fit(dynamoCap.toDouble(), singleRecipeEUt))
     }
 
-    fun getMaxParallelCapacity(node: CoreModelNode?): Int {
-        if (node == null || CompatGregtechCombustion.isCombustionEngine(node)) return 1
+    fun getMaxParallelCapacity(node: CoreModelNode): Int {
+        if (CompatGregtechCombustion.isCombustionEngine(node)) return 1
         if (node.isGenerator || CompatGregtechTurbines.isTurbine(node)) {
             if (node.isMultiblock && !CompatGregtechTurbines.isTurbine(node) && EnergyCalculator.hasEnergyHatch(node)) {
                 val singleRecipeEUt = Math.abs(node.baseEUt) * node.combinedEutMultiplier
@@ -297,10 +295,10 @@ object CompatGregtechPower {
     fun ids(vararg ids: String) = ids.mapNotNullTo(HashSet<ResourceLocation>()) { id(it) }
     val MACERATOR_CATEGORIES = ids("gtceu:macerator", "gtceu:macerator_recipes", "gtceu:ore_crushing", "gtceu:macerator_recycling")
     val MACERATOR_MACHINES = ids("gtceu:lp_steam_macerator", "gtceu:hp_steam_macerator", "gtceu:large_macerator").apply { Voltage.entries.mapNotNullTo(this) { id("gtceu:" + lower(it.name) + "_macerator") } }
-    fun isMaceratorNode(node: CoreModelNode?) = node != null && (node.recipeCategoryId in MACERATOR_CATEGORIES || node.machineIcon in MACERATOR_MACHINES || node.availableWorkstations.any { it in MACERATOR_MACHINES })
+    fun isMaceratorNode(node: CoreModelNode) = node.recipeCategoryId in MACERATOR_CATEGORIES || node.machineIcon in MACERATOR_MACHINES || node.availableWorkstations.any { it in MACERATOR_MACHINES }
 
-    fun computeEffectiveOutputChance(node: CoreModelNode?, outputIndex: Int, defaultChance: Double): Double {
-        if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size) return defaultChance
+    fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double): Double {
+        if (outputIndex < 0 || outputIndex >= node.outputs.size) return defaultChance
         val out = node.outputs[outputIndex]
         if (outputIndex == 0) return if (out.chance >= 1.0) 1.0 else out.getEffectiveChance(node.tierDelta)
         if (node.isMultiblock && CoreCatalogMultiblocks.isSteamOreFactory(node)) return out.getEffectiveChance(node.tierDelta)
@@ -318,9 +316,8 @@ object CompatGregtechPower {
     fun line(format: String, vararg args: Any?): Component = Component.literal(fmt(format, *args))
     fun durationLine(node: CoreModelNode, secondsFormat: String, cyclesPerSecond: Double) = line("§7Duration: §f" + secondsFormat + "s §7(§f%,.4f cycles/s§7)", node.role.effectiveDurationSeconds, cyclesPerSecond)
 
-    fun buildEnergyTooltip(node: CoreModelNode?): List<Component> {
+    fun buildEnergyTooltip(node: CoreModelNode): List<Component> {
         val lines = ArrayList<Component>()
-        if (node == null) return lines
         if (!node.role.isOperational(null)) {
             val warnings = node.getOperationalWarnings(null)
             if (warnings.isNotEmpty()) {
@@ -416,12 +413,12 @@ object CompatGregtechPower {
 
         fun isBoilerCategory(catId: ResourceLocation?) = catId in BOILER_CATEGORIES
         fun isLargeBoilerCategory(catId: ResourceLocation?) = catId in LARGE_BOILER_CATEGORIES
-        fun isBoilerRecipe(node: CoreModelNode?) = node != null && (isBoilerCategory(node.recipeCategoryId) || node.machineIcon in BOILER_MACHINES)
+        fun isBoilerRecipe(node: CoreModelNode) = isBoilerCategory(node.recipeCategoryId) || node.machineIcon in BOILER_MACHINES
         fun isLargeBoilerRecipe(node: CoreModelNode) = isLargeBoilerCategory(node.recipeCategoryId) || node.machineIcon in LARGE_BOILER_MACHINES
 
         /** A boiler burning a fluid other than water; with no such fluid, any item input makes it a solid boiler. */
-        fun isLiquidBoilerRecipe(node: CoreModelNode?): Boolean {
-            if (node == null || !isBoilerRecipe(node)) return false
+        fun isLiquidBoilerRecipe(node: CoreModelNode): Boolean {
+            if (!isBoilerRecipe(node)) return false
             var hasItemInput = false
             for (input in node.inputs) {
                 if (input.id == null) continue
@@ -431,8 +428,7 @@ object CompatGregtechPower {
             return !hasItemInput && node.machineIcon in LIQUID_BOILER_MACHINES
         }
 
-        fun getBoilerSpeedMultiplier(node: CoreModelNode?): Double {
-            if (node == null) return 1.0
+        fun getBoilerSpeedMultiplier(node: CoreModelNode): Double {
             val bt = BoilerTier.getBoilerTier(node)
             val speed = bt.getSpeedMultiplier(if (isLiquidBoilerRecipe(node)) Toggle.ON else Toggle.OFF, if (isLargeBoilerRecipe(node)) Toggle.ON else Toggle.OFF)
             return if (bt.build == Build.MULTIBLOCK) speed * (clamp(node.properties.get(CompatGregtech.Properties.BOILER_THROTTLE), 25, 100) / 100.0) else speed

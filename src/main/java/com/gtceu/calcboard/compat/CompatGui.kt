@@ -28,8 +28,7 @@ object CompatGui {
         for (modId in arrayOf("gtceu", "start_core", "gtceu_start", "start", "star_technology")) HANDLERS[modId] = gt
     }
 
-    fun getHandlerForNode(node: CoreModelNode?): Handler {
-        if (node == null) return FALLBACK_HANDLER
+    fun getHandlerForNode(node: CoreModelNode): Handler {
         val adapter = CoreMods.getAdapterForNode(node)
         HANDLERS[adapter.modId]?.let { return it }
         if (adapter is CompatGregtech) return HANDLERS["gtceu"]!!

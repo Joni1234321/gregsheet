@@ -52,9 +52,9 @@ open class CompatGregtech : CoreMods.Adapter {
     /** Info pages (ore processing / vein / bedrock diagrams, multiblock previews) are not recipes a machine runs. */
     override fun handlesCategory(categoryId: ResourceLocation?) = CompatGregtechRecipes.Handler.isGTCategoryNamespace(categoryId!!.namespace) && !categoryId.path.endsWith("_diagram") && categoryId.path != "multiblock_info"
 
-    override fun handlesNode(node: CoreModelNode?): Boolean {
+    override fun handlesNode(node: CoreModelNode): Boolean {
         if (CoreUtil.ModCompat.isCreateMachine(node) || CompatThermal.Augments.isThermalMachine(node)) return false
-        if (CompatGregtechHardware.Fusion.isFusion(node!!)) return true
+        if (CompatGregtechHardware.Fusion.isFusion(node)) return true
         if (node.recipeCategoryId in VANILLA_COOKING_RECIPE_TYPES) return true
         for (id in arrayOf(node.machineIcon, node.recipeCategoryId)) {
             if (id == null) continue
@@ -71,26 +71,26 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun enrichCapabilities(matrix: CoreCatalogCapabilities, emiRecipeManager: Any?) { CompatGregtechMachines.Capabilities.enrichCapabilities(matrix, emiRecipeManager) }
     override fun scanMultiblocks(emiRecipeManager: Any?) { CompatGregtechMultiblocks.Scanner.scan(emiRecipeManager) }
     override fun scanMultiblockStructures() { CompatGregtechMultiblocks.StructureScanner.scan() }
-    override fun scanMultiblockStructure(machineId: ResourceLocation?) = CompatGregtechMultiblocks.StructureScanner.scanSingle(machineId)
-    override fun classifyBOMPart(itemId: ResourceLocation?) = CompatGregtechMultiblocks.PartsResolver.classifyBOMPart(itemId)
-    override fun accumulateStructureSlots(itemId: ResourceLocation?, category: CoreCatalogParts.Category?, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) { CompatGregtechMultiblocks.PartsResolver.accumulateStructureSlots(itemId, category, amount, slots) }
-    override fun isTurbine(node: CoreModelNode?) = CompatGregtechTurbines.isTurbine(node!!)
-    override fun isLargeTurbine(node: CoreModelNode?) = CompatGregtechTurbines.isLargeTurbine(node!!)
-    override fun isGenerator(node: CoreModelNode?) = !CoreCatalogMultiblocks.isCoilMultiblock(node!!.machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId) && (node.isGenerator || CompatGregtechTurbines.isTurbine(node) || node.baseEUt < 0)
-    override fun getGeneratorMaxPower(node: CoreModelNode?) = CompatGregtechTurbines.getGeneratorMaxEUt(node!!)
-    override fun computeEffectiveOutputChance(node: CoreModelNode?, outputIndex: Int, defaultChance: Double) = CompatGregtechPower.computeEffectiveOutputChance(node, outputIndex, defaultChance)
-    override fun getMaxParallelCapacity(node: CoreModelNode?) = CompatGregtechPower.getMaxParallelCapacity(node)
-    override fun supportsAddons(node: CoreModelNode?) = CompatGregtechAddons.Compatibility.supportsAddons(node)
-    override fun getApplicableAddonCategories(node: CoreModelNode?): List<Category> = CompatGregtechAddons.Compatibility.getApplicableAddonCategories(node)
-    override fun isAddonCompatible(node: CoreModelNode?, addon: CoreCatalogAddon?) = CompatGregtechAddons.Compatibility.isAddonCompatible(node, addon)
-    override fun canInstallAddon(node: CoreModelNode?, addon: CoreCatalogAddon?) = CompatGregtechAddons.Compatibility.canInstallAddon(node, addon)
-    override fun getPreferredMultiblockWorkstation(node: CoreModelNode?, availableWorkstations: List<ResourceLocation>?) = CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node!!, availableWorkstations!!)
-    override fun onAddonInstalled(node: CoreModelNode?, addon: CoreCatalogAddon?) { CompatGregtechAddons.Lifecycle.onAddonInstalled(node, addon) }
-    override fun onAddonRemoved(node: CoreModelNode?, addon: CoreCatalogAddon?) { CompatGregtechAddons.Lifecycle.onAddonRemoved(node, addon) }
-    override fun onAddonsUpdated(node: CoreModelNode?) { if (node!!.isMultiblock) CompatGregtechHatches.EnergyCalculator.updateNodeTierFromEnergyHatches(node) }
+    override fun scanMultiblockStructure(machineId: ResourceLocation) = CompatGregtechMultiblocks.StructureScanner.scanSingle(machineId)
+    override fun classifyBOMPart(itemId: ResourceLocation) = CompatGregtechMultiblocks.PartsResolver.classifyBOMPart(itemId)
+    override fun accumulateStructureSlots(itemId: ResourceLocation, category: CoreCatalogParts.Category, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) { CompatGregtechMultiblocks.PartsResolver.accumulateStructureSlots(itemId, category, amount, slots) }
+    override fun isTurbine(node: CoreModelNode) = CompatGregtechTurbines.isTurbine(node)
+    override fun isLargeTurbine(node: CoreModelNode) = CompatGregtechTurbines.isLargeTurbine(node)
+    override fun isGenerator(node: CoreModelNode) = !CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId) && (node.isGenerator || CompatGregtechTurbines.isTurbine(node) || node.baseEUt < 0)
+    override fun getGeneratorMaxPower(node: CoreModelNode) = CompatGregtechTurbines.getGeneratorMaxEUt(node)
+    override fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double) = CompatGregtechPower.computeEffectiveOutputChance(node, outputIndex, defaultChance)
+    override fun getMaxParallelCapacity(node: CoreModelNode) = CompatGregtechPower.getMaxParallelCapacity(node)
+    override fun supportsAddons(node: CoreModelNode) = CompatGregtechAddons.Compatibility.supportsAddons(node)
+    override fun getApplicableAddonCategories(node: CoreModelNode): List<Category> = CompatGregtechAddons.Compatibility.getApplicableAddonCategories(node)
+    override fun isAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon) = CompatGregtechAddons.Compatibility.isAddonCompatible(node, addon)
+    override fun canInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon) = CompatGregtechAddons.Compatibility.canInstallAddon(node, addon)
+    override fun getPreferredMultiblockWorkstation(node: CoreModelNode, availableWorkstations: List<ResourceLocation>) = CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, availableWorkstations)
+    override fun onAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) { CompatGregtechAddons.Lifecycle.onAddonInstalled(node, addon) }
+    override fun onAddonRemoved(node: CoreModelNode, addon: CoreCatalogAddon) { CompatGregtechAddons.Lifecycle.onAddonRemoved(node, addon) }
+    override fun onAddonsUpdated(node: CoreModelNode) { if (node.isMultiblock) CompatGregtechHatches.EnergyCalculator.updateNodeTierFromEnergyHatches(node) }
 
-    override fun buildAddonTooltip(node: CoreModelNode?, addon: CoreCatalogAddon?, isActiveAddon: Toggle?, tooltip: MutableList<Component>) {
-        val category = addon!!.category
+    override fun buildAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) {
+        val category = addon.category
         if (category === Category.ROTOR) {
             tooltip.add(Badges.line("§a⚙ ", "gui.gtcalcboard.addon.rotor.efficiency", "${Math.round(addon.durationMultiplier * 100.0).toInt()}%"))
             tooltip.add(Badges.line("§6⚡ ", "gui.gtcalcboard.addon.rotor.power", "${if (addon.rotorPower > 0) addon.rotorPower else 100}%"))
@@ -105,19 +105,19 @@ open class CompatGregtech : CoreMods.Adapter {
         else if (category === Category.REFLECTOR) { tooltip.add(Badges.line("§b✦ ", "gui.gtcalcboard.addon.reflector.tier", addon.reflectorTier)) }
     }
 
-    override fun getResetAddonCards(node: CoreModelNode?): List<CoreCatalogAddon> {
+    override fun getResetAddonCards(node: CoreModelNode): List<CoreCatalogAddon> {
         val list = ArrayList<CoreCatalogAddon>()
-        if (node!!.isTurbine && node.isMultiblock) list.add(CompatGregtechAddons.Rotor("gtceu:rotor_standard", text("gui.gtcalcboard.rotor.standard"), text("gui.gtcalcboard.addon.turbine_efficiency_desc", "100"), id("gtceu:turbine_rotor"), 100, 100, 1600.0).apply { discoverySource = "Standard Default Rotor" })
+        if (node.isTurbine && node.isMultiblock) list.add(CompatGregtechAddons.Rotor("gtceu:rotor_standard", text("gui.gtcalcboard.rotor.standard"), text("gui.gtcalcboard.addon.turbine_efficiency_desc", "100"), id("gtceu:turbine_rotor"), 100, 100, 1600.0).apply { discoverySource = "Standard Default Rotor" })
         if (CompatGregtechHardware.Fusion.isFusion(node)) list.add(CompatGregtechAddons.Reflector("gtceu:reflector_none", text("gui.gtcalcboard.reflector.none"), text("gui.gtcalcboard.reflector.none_desc"), null, 0).apply { discoverySource = "No Reflector Default" })
         return list
     }
 
-    override fun validateNode(node: CoreModelNode?, warnings: MutableList<Component>?): Boolean = validateNode(node, null, warnings)
-    override fun validateNode(node: CoreModelNode?, graph: CoreModelGraph?, warnings: MutableList<Component>?): Boolean = CompatGregtechMachines.Validator.validateNode(node!!, graph, warnings)
-    override fun tailorAddon(addon: CoreCatalogAddon, targetNode: CoreModelNode?): CoreCatalogAddon = if (targetNode != null && addon.category === Category.COIL) CompatGregtechHardware.Coils.tailorCoilAddon(addon, targetNode) else addon
-    override fun computeOverclock(node: CoreModelNode?, targetTier: Voltage?, powerFlow: PowerFlow?) = CompatGregtechPower.computeOverclock(node!!, targetTier, powerFlow)
-    override fun buildEnergyTooltip(node: CoreModelNode?) = CompatGregtechPower.buildEnergyTooltip(node)
-    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details?) = CompatGregtechRecipes.Handler.adaptRecipeDetails(emiRecipe, backingRecipe, details!!)
+    override fun validateNode(node: CoreModelNode, warnings: MutableList<Component>): Boolean = validateNode(node, null, warnings)
+    override fun validateNode(node: CoreModelNode, graph: CoreModelGraph?, warnings: MutableList<Component>): Boolean = CompatGregtechMachines.Validator.validateNode(node, graph, warnings)
+    override fun tailorAddon(addon: CoreCatalogAddon, targetNode: CoreModelNode): CoreCatalogAddon = if (addon.category === Category.COIL) CompatGregtechHardware.Coils.tailorCoilAddon(addon, targetNode) else addon
+    override fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow) = CompatGregtechPower.computeOverclock(node, targetTier, powerFlow)
+    override fun buildEnergyTooltip(node: CoreModelNode) = CompatGregtechPower.buildEnergyTooltip(node)
+    override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = CompatGregtechRecipes.Handler.adaptRecipeDetails(emiRecipe, backingRecipe, details)
 
     override fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? {
         if (!CompatGregtechRecipes.Layered.isLayeredRecipe(backingRecipe, recipeObj)) return null
@@ -128,51 +128,51 @@ open class CompatGregtech : CoreMods.Adapter {
         return CompatGregtechRecipes.Layered.buildCompoundCluster(backingRecipe, recipeObj, machineName, icon, preferredWorkstation, details.tier, startX, startY)
     }
 
-    override fun computeSingleMachinePower(node: CoreModelNode?) = CompatGregtechPower.computeSingleMachinePower(node!!)
-    override fun computeEffectiveParallel(node: CoreModelNode?) = CompatGregtechPower.computeEffectiveParallel(node!!)
-    override fun getDefaultParallel(node: CoreModelNode?) = CompatGregtechPower.getDefaultParallel(node)
-    override fun autoTuneParallel(node: CoreModelNode?) { CompatGregtechPower.autoTuneParallel(node!!) }
+    override fun computeSingleMachinePower(node: CoreModelNode) = CompatGregtechPower.computeSingleMachinePower(node)
+    override fun computeEffectiveParallel(node: CoreModelNode) = CompatGregtechPower.computeEffectiveParallel(node)
+    override fun getDefaultParallel(node: CoreModelNode) = CompatGregtechPower.getDefaultParallel(node)
+    override fun autoTuneParallel(node: CoreModelNode) { CompatGregtechPower.autoTuneParallel(node) }
 
     /** Whether the node runs on steam, or its recipe has a single block that does. */
-    override fun supportsSteamMode(node: CoreModelNode?): Boolean {
-        if (node!!.steamMode.isSteam || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) return true
+    override fun supportsSteamMode(node: CoreModelNode): Boolean {
+        if (node.steamMode.isSteam || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) return true
         val catId = node.recipeCategoryId
         if (catId != null && (CoreCatalogCapabilities.INSTANCE.getCapability(catId).supportsSteamMode() || catId in VANILLA_COOKING_RECIPE_TYPES)) return true
         return node.availableWorkstations.any { ws -> !CoreCatalogMultiblocks.isMultiblock(ws) && (ws.path.startsWith("lp_steam_") || ws.path.startsWith("hp_steam_") || (ws.namespace == "gtceu" && CompatGregtechReflection.getMachineDefinition(ws)?.let { CompatGregtechMachines.Capabilities.isSteamDefinition(it, ws) } == true)) }
     }
 
-    override fun getMultiblockWorkstations(node: CoreModelNode?) = CompatGregtechMachines.Workstations.getMultiblockWorkstations(node!!)
-    override fun getWorkstationForTier(node: CoreModelNode?, tier: Voltage?) = CompatGregtechMachines.Workstations.getWorkstationForTier(node!!, tier)
-    override fun onMachineIconChanged(node: CoreModelNode?, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) { CompatGregtechMachines.Lifecycle.onMachineIconChanged(node!!, oldIcon, newIcon) }
-    override fun hasNativePerfectOverclock(machineId: ResourceLocation?) = CompatGregtechMachines.Overclock.hasNativePerfectOverclock(machineId, null)
-    override fun getEnergyType(node: CoreModelNode?) = CompatGregtechPower.getEnergyType(node)
-    override fun onSteamModeChanged(node: CoreModelNode?, oldMode: CoreModelTypes.SteamMode?, newMode: CoreModelTypes.SteamMode?) { CompatGregtechMachines.Lifecycle.onSteamModeChanged(node!!, oldMode!!, newMode!!) }
-    override fun computeEffectiveIngredientRate(node: CoreModelNode?, stack: CoreModelRecipe.Stack?, side: Side?, defaultRate: Double) = CompatGregtechMachines.Lifecycle.ingredientRate(node!!, stack!!, side, defaultRate, Toggle.ON)
-    override fun computeSingleMachineIngredientRate(node: CoreModelNode?, stack: CoreModelRecipe.Stack?, side: Side?, defaultRate: Double) = CompatGregtechMachines.Lifecycle.ingredientRate(node!!, stack!!, side, defaultRate, Toggle.OFF)
-    override fun isBoilerRecipe(node: CoreModelNode?) = CompatGregtechPower.Boilers.isBoilerRecipe(node)
-    override fun isLiquidBoilerRecipe(node: CoreModelNode?) = CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)
+    override fun getMultiblockWorkstations(node: CoreModelNode) = CompatGregtechMachines.Workstations.getMultiblockWorkstations(node)
+    override fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?) = CompatGregtechMachines.Workstations.getWorkstationForTier(node, tier)
+    override fun onMachineIconChanged(node: CoreModelNode, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) { CompatGregtechMachines.Lifecycle.onMachineIconChanged(node, oldIcon, newIcon) }
+    override fun hasNativePerfectOverclock(machineId: ResourceLocation) = CompatGregtechMachines.Overclock.hasNativePerfectOverclock(machineId, null)
+    override fun getEnergyType(node: CoreModelNode) = CompatGregtechPower.getEnergyType(node)
+    override fun onSteamModeChanged(node: CoreModelNode, oldMode: CoreModelTypes.SteamMode, newMode: CoreModelTypes.SteamMode) { CompatGregtechMachines.Lifecycle.onSteamModeChanged(node, oldMode, newMode) }
+    override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) = CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, Toggle.ON)
+    override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) = CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, Toggle.OFF)
+    override fun isBoilerRecipe(node: CoreModelNode) = CompatGregtechPower.Boilers.isBoilerRecipe(node)
+    override fun isLiquidBoilerRecipe(node: CoreModelNode) = CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)
 
-    override fun resolveStructureParts(node: CoreModelNode?, dualLowerTierEnergyHatches: Toggle?, hatchTierMode: CoreCatalogParts.HatchTierMode?): List<CoreCatalogParts.StructurePart> {
-        if (node!!.isMultiblock || CoreCatalogMultiblocks.isMultiblock(node.machineIcon)) return CompatGregtechMultiblocks.PartsResolver.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode)
+    override fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle, hatchTierMode: CoreCatalogParts.HatchTierMode): List<CoreCatalogParts.StructurePart> {
+        if (node.isMultiblock || CoreCatalogMultiblocks.isMultiblock(node.machineIcon)) return CompatGregtechMultiblocks.PartsResolver.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode)
         return super.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode)
     }
 
     /** A Modular Combustion Frame counts as itself plus one multiblock per docked module. */
-    override fun getMultiblockCount(node: CoreModelNode?, baseMachineCount: Int) = if (!CompatGregtechCombustion.isModularCombustionFrame(node)) baseMachineCount else baseMachineCount * (1 + CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node!!).activeSlotCount)
-    override fun isFusion(node: CoreModelNode?) = CompatGregtechHardware.Fusion.isFusion(node!!)
-    override fun getFusionTier(node: CoreModelNode?) = CompatGregtechHardware.Fusion.getFusionTier(node!!)
-    override fun getMinFusionVoltageTier(node: CoreModelNode?): Voltage? = CompatGregtechHardware.Fusion.getMinFusionVoltageTier(node!!)
-    override fun getMinimumWorkstationTier(node: CoreModelNode?) = CompatGregtechMachines.Workstations.getMinimumWorkstationTier(node!!)
-    override fun getRecipeCategoryIdForMachine(machineId: ResourceLocation?) = CompatGregtechMachines.Workstations.getRecipeCategoryIdForMachine(machineId)
-    override fun sanitizeTargetTier(node: CoreModelNode?, requestedTier: Voltage?) = CompatGregtechMachines.Workstations.sanitizeTargetTier(node!!, requestedTier)
+    override fun getMultiblockCount(node: CoreModelNode, baseMachineCount: Int) = if (!CompatGregtechCombustion.isModularCombustionFrame(node)) baseMachineCount else baseMachineCount * (1 + CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).activeSlotCount)
+    override fun isFusion(node: CoreModelNode) = CompatGregtechHardware.Fusion.isFusion(node)
+    override fun getFusionTier(node: CoreModelNode) = CompatGregtechHardware.Fusion.getFusionTier(node)
+    override fun getMinFusionVoltageTier(node: CoreModelNode): Voltage? = CompatGregtechHardware.Fusion.getMinFusionVoltageTier(node)
+    override fun getMinimumWorkstationTier(node: CoreModelNode) = CompatGregtechMachines.Workstations.getMinimumWorkstationTier(node)
+    override fun getRecipeCategoryIdForMachine(machineId: ResourceLocation) = CompatGregtechMachines.Workstations.getRecipeCategoryIdForMachine(machineId)
+    override fun sanitizeTargetTier(node: CoreModelNode, requestedTier: Voltage?) = CompatGregtechMachines.Workstations.sanitizeTargetTier(node, requestedTier)
 
-    override fun formatAddonSubtitle(node: CoreModelNode?, addon: CoreCatalogAddon?) = when (addon) {
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = when (addon) {
         is CompatGregtechAddons.EnergyHatch -> String.format("Tier: %s (%,dA)", addon.tier.name, addon.amperage)
         is CompatGregtechAddons.Hatch -> String.format("Tier: %s", addon.tier.name)
         else -> super.formatAddonSubtitle(node, addon)
     }
 
-    override fun formatAddonBadge(node: CoreModelNode?, addon: CoreCatalogAddon?) = when (addon) {
+    override fun formatAddonBadge(node: CoreModelNode, addon: CoreCatalogAddon) = when (addon) {
         is CompatGregtechAddons.EnergyHatch -> if (addon.amperage > 2) String.format("§e⚡%s (%,dA)", addon.tier.name, addon.amperage) else String.format("§e⚡%s", addon.tier.name)
         is CompatGregtechAddons.Hatch -> String.format("§d⚡%s", addon.tier.name)
         else -> super.formatAddonBadge(node, addon)
@@ -186,19 +186,19 @@ open class CompatGregtech : CoreMods.Adapter {
     }
 
     /** GregTech overclocks count tiers above the recipe; a ULV recipe gets one fewer. */
-    override fun calculateTierDelta(node: CoreModelNode?, targetTier: Voltage?, recipeTier: Voltage?) = if (targetTier == null || recipeTier == null) 0 else Math.max(0, targetTier.ordinal - recipeTier.ordinal - (if (recipeTier == Voltage.ULV) 1 else 0))
-    override fun isMultiblock(machineId: ResourceLocation?) = isCombustionEngine(machineId) || CompatGregtechReflection.isMultiblockDefinition(CompatGregtechReflection.getMachineDefinition(machineId))
-    override fun isCoilMultiblock(machineId: ResourceLocation?) = CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(CompatGregtechReflection.getMachineDefinition(machineId))) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(machineId).kind != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC
+    override fun calculateTierDelta(node: CoreModelNode, targetTier: Voltage, recipeTier: Voltage) = Math.max(0, targetTier.ordinal - recipeTier.ordinal - (if (recipeTier == Voltage.ULV) 1 else 0))
+    override fun isMultiblock(machineId: ResourceLocation) = isCombustionEngine(machineId) || CompatGregtechReflection.isMultiblockDefinition(CompatGregtechReflection.getMachineDefinition(machineId))
+    override fun isCoilMultiblock(machineId: ResourceLocation) = CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(CompatGregtechReflection.getMachineDefinition(machineId))) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(machineId).kind != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC
     override fun isCombustionEngine(machineId: ResourceLocation?) = CompatGregtechCombustion.isCombustionEngine(machineId)
-    override fun isPlasmaTurbine(node: CoreModelNode?) = CompatGregtechTurbines.Plasma.isPlasmaTurbine(node!!)
-    override fun isCombustionMachine(node: CoreModelNode?) = CompatGregtechCombustion.isCombustionEngine(node)
-    override fun hasTurbineSignature(machineId: ResourceLocation?, alias: ResourceLocation?) = (CompatGregtechReflection.getMachineDefinition(machineId) ?: CompatGregtechReflection.getMachineDefinition(alias))?.let { CompatGregtechReflection.hasTurbineSignature(it) } == true
-    override fun isThreadingAvailable(node: CoreModelNode?) = CompatStarTech.Threading.isThreadingAvailable(node!!)
-    override fun hasThreading(node: CoreModelNode?) = CompatStarTech.Threading.hasThreading(node!!)
-    override fun setThreadingActive(node: CoreModelNode?, active: Toggle?) { CompatStarTech.Threading.setThreadingActive(node!!, active) }
-    override fun projectInputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?) = Ports.projectInputPorts(node, baseSpec)
-    override fun projectOutputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?) = Ports.projectOutputPorts(node, baseSpec)
-    override fun sanitizeLegacyCoreInputs(node: CoreModelNode?, savedInputs: List<CoreModelRecipe.Stack>?) = Ports.sanitizeLegacyCoreInputs(node, savedInputs)
+    override fun isPlasmaTurbine(node: CoreModelNode) = CompatGregtechTurbines.Plasma.isPlasmaTurbine(node)
+    override fun isCombustionMachine(node: CoreModelNode) = CompatGregtechCombustion.isCombustionEngine(node)
+    override fun hasTurbineSignature(machineId: ResourceLocation, alias: ResourceLocation?) = (CompatGregtechReflection.getMachineDefinition(machineId) ?: CompatGregtechReflection.getMachineDefinition(alias))?.let { CompatGregtechReflection.hasTurbineSignature(it) } == true
+    override fun isThreadingAvailable(node: CoreModelNode) = CompatStarTech.Threading.isThreadingAvailable(node)
+    override fun hasThreading(node: CoreModelNode) = CompatStarTech.Threading.hasThreading(node)
+    override fun setThreadingActive(node: CoreModelNode, active: Toggle) { CompatStarTech.Threading.setThreadingActive(node, active) }
+    override fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = Ports.projectInputPorts(node, baseSpec)
+    override fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = Ports.projectOutputPorts(node, baseSpec)
+    override fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<CoreModelRecipe.Stack>) = Ports.sanitizeLegacyCoreInputs(node, savedInputs)
 
     /** GTCEu property keys. The names are saved in boards, so never change them. */
     object Properties {
@@ -251,19 +251,19 @@ open class CompatGregtech : CoreMods.Adapter {
         val STEAM_ID = id("gtceu:steam")
         val FLUID_NAMES = mapOf(CompatGregtechCombustion.OXYGEN to "Oxygen", CompatGregtechCombustion.LIQUID_OXYGEN to "Liquid Oxygen", CompatGregtechCombustion.LUBRICANT to "Lubricant", CompatGregtechCombustion.TUNGSTEN_DISULFIDE to "Tungsten Disulfide", CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID to "White Fuming Nitric Acid", CompatGregtechCombustion.RED_FUMING_NITRIC_ACID to "Red Fuming Nitric Acid", CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE to "Dioxygen Difluoride", CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE to "Ferrocenium Superoxide", CompatGregtechCombustion.DISTILLED_WATER to "Distilled Water", CompatGregtechCombustion.DEIONIZED_WATER to "Deionized Water")
 
-        override fun projectInputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?): List<Projected> {
+        override fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Projected> {
             val ports = ArrayList<Projected>()
-            val durSec = Math.max(0.05, node!!.baseDurationTicks / TICKS_PER_SECOND)
+            val durSec = Math.max(0.05, node.baseDurationTicks / TICKS_PER_SECOND)
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) { projectMCFInputs(node, ports, durSec) }
             else {
-                sanitizeLegacyCoreInputs(node, baseSpec?.baseInputs?.takeIf { it.isNotEmpty() } ?: node.inputs).forEachIndexed { i, stack -> ports.add(Projected.ofCore(stack, i)) }
+                sanitizeLegacyCoreInputs(node, baseSpec.baseInputs?.takeIf { it.isNotEmpty() } ?: node.inputs).forEachIndexed { i, stack -> ports.add(Projected.ofCore(stack, i)) }
                 appendSteamInput(node, ports)
                 appendCombustionInputs(node, ports, durSec)
             }
             return Collections.unmodifiableList(ports)
         }
 
-        override fun projectOutputPorts(node: CoreModelNode?, baseSpec: CoreModelRecipe.Spec?) = CoreMods.PortProjection.asIs(baseSpec?.baseOutputs?.takeIf { it.isNotEmpty() } ?: node!!.outputs)
+        override fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = CoreMods.PortProjection.asIs(baseSpec.baseOutputs?.takeIf { it.isNotEmpty() } ?: node.outputs)
 
         fun appendSteamInput(node: CoreModelNode, ports: MutableList<Projected>) {
             val steamMode = node.steamMode
@@ -305,10 +305,10 @@ open class CompatGregtech : CoreMods.Adapter {
         }
 
         /** Drops the steam and combustion extras that older boards saved as normal recipe inputs. */
-        override fun sanitizeLegacyCoreInputs(node: CoreModelNode?, savedInputs: List<CoreModelRecipe.Stack>?): List<CoreModelRecipe.Stack> {
-            val isSteam = node!!.steamMode.isSteam
+        override fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<CoreModelRecipe.Stack>): List<CoreModelRecipe.Stack> {
+            val isSteam = node.steamMode.isSteam
             val isCombustion = CompatGregtechCombustion.isCombustionEngine(node) || CompatGregtechCombustion.isModularCombustionFrame(node)
-            return savedInputs!!.filter { !(it.isFluid && ((isSteam && STEAM_ID == it.id) || (isCombustion && it.id in CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS))) }.map { it.copy() }
+            return savedInputs.filter { !(it.isFluid && ((isSteam && STEAM_ID == it.id) || (isCombustion && it.id in CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS))) }.map { it.copy() }
         }
     }
 

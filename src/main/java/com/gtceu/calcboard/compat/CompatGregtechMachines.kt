@@ -29,10 +29,10 @@ import net.minecraftforge.registries.ForgeRegistries
 object CompatGregtechMachines {
     /** Checks GregTech limits: reflector tier, coil heat, hatch tiers and slots, turbine fuel, tanks, fusion tier. Every warning makes the node invalid. */
     object Validator {
-        fun validateNode(node: CoreModelNode, graph: CoreModelGraph?, warnings: MutableList<Component>?): Boolean {
+        fun validateNode(node: CoreModelNode, graph: CoreModelGraph?, warnings: MutableList<Component>): Boolean {
             var valid = true
             fun warn(key: String, vararg args: Any?) {
-                warnings?.add(Component.translatable(key, *args))
+                warnings.add(Component.translatable(key, *args))
                 valid = false
             }
             if (CompatGregtechCombustion.isCombustionEngine(node) && (node.parallel != 1 || node.customParallel != 0)) {
@@ -343,7 +343,7 @@ object CompatGregtechMachines {
         }
 
         /** Steam and combustion boost fluid input rates, which do not come from the recipe; for all machines or for one. */
-        fun ingredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side?, defaultRate: Double, allMachines: Toggle): Double {
+        fun ingredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double, allMachines: Toggle): Double {
             val id = stack.id
             if (side == Side.OUTPUT || !stack.isFluid || id == null) return defaultRate
             if (node.steamMode.isSteam && id.toString() == "gtceu:steam") {
@@ -438,7 +438,7 @@ object CompatGregtechMachines {
 
         fun matchesRecipeType(machineDef: Any?, catId: ResourceLocation) = CompatGregtechReflection.getRecipeTypes(machineDef).any { catId == CoreCatalogMultiblocks.extractRecipeTypeId(it) }
 
-        fun getRecipeCategoryIdForMachine(machineId: ResourceLocation?): ResourceLocation? {
+        fun getRecipeCategoryIdForMachine(machineId: ResourceLocation): ResourceLocation? {
             val def = CompatGregtechReflection.getMachineDefinition(machineId) ?: return null
             return CompatGregtechReflection.getRecipeTypes(def).let { if (it.isEmpty()) null else CoreCatalogMultiblocks.extractRecipeTypeId(it[0]) }
         }
@@ -535,7 +535,7 @@ object CompatGregtechMachines {
     object Overclock {
         val LCR_ID = id("gtceu:large_chemical_reactor")
 
-        fun hasNativePerfectOverclock(id: ResourceLocation?, def: Any?): Boolean {
+        fun hasNativePerfectOverclock(id: ResourceLocation, def: Any?): Boolean {
             // The Large Chemical Reactor overclocks perfectly, unless StarT turns it into a coil reactor.
             if (LCR_ID == id) return !CompatGregtechHardware.CoilModifiers.isStarTCoilReactor()
             val d = def ?: CompatGregtechReflection.getMachineDefinition(id) ?: return false

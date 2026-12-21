@@ -385,7 +385,7 @@ object CompatAe2 {
         /** A slot with wires coming in and none going out: an output of the page. */
         fun isOutputJunction(graph: CoreModelGraph, node: CoreModelNode) = node.isJunction && graph.connections.any { it.toNodeId == node.id } && graph.connections.none { it.fromNodeId == node.id }
         fun isOutputSlotFor(graph: CoreModelGraph, node: CoreModelNode, outputId: ResourceLocation) = node.isJunction && node.junctionIngredient?.id == outputId && isOutputJunction(graph, node)
-        fun pageProducesOutput(page: CoreStoragePages.Page, outputId: ResourceLocation?) = outputId != null && page.graph.nodes.any { node -> if (node.isJunction) isOutputSlotFor(page.graph, node, outputId) else node.outputs.any { outputId == it.id } }
+        fun pageProducesOutput(page: CoreStoragePages.Page, outputId: ResourceLocation) = page.graph.nodes.any { node -> if (node.isJunction) isOutputSlotFor(page.graph, node, outputId) else node.outputs.any { outputId == it.id } }
 
         /** How much one run of the page makes: from its output slot, else from the machine making it, else 1. */
         fun findPageBatchOutputAmount(page: CoreStoragePages.Page, outputId: ResourceLocation?): Double {
@@ -604,8 +604,8 @@ object CompatAe2Gui {
 
     /** Puts the parts list (minus the parts marked ready) into the open Pattern Encoding Terminal as a processing pattern. */
     object Transfer {
-        fun transferBoMToPatternTerminal(screen: Screen?, summary: CoreCatalogParts.Summary?, preparedItemIds: Set<ResourceLocation>): Boolean {
-            if (!ModCompat.isAe2Loaded() || summary == null) return false
+        fun transferBoMToPatternTerminal(screen: Screen?, summary: CoreCatalogParts.Summary, preparedItemIds: Set<ResourceLocation>): Boolean {
+            if (!ModCompat.isAe2Loaded()) return false
             val termMenu = (screen as? AbstractContainerScreen<*>)?.menu as? PatternEncodingTermMenu ?: return false
             val remaining = summary.filterPrepared(preparedItemIds)
             if (remaining.aggregatedItems.isEmpty()) return false

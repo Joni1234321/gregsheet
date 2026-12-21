@@ -85,7 +85,7 @@ object CompatGregtechTurbines {
         return if (target != null && target.ordinal >= LV.ordinal) target else atLeast(getTurbineBaseTier(node), LV)
     }
 
-    fun setDynamoTier(node: CoreModelNode, tier: Voltage?) {
+    fun setDynamoTier(node: CoreModelNode, tier: Voltage) {
         node.properties.set(CompatGregtech.Properties.DYNAMO_HATCH_TIER, atLeast(tier, LV))
         node.markOverclockDirty()
     }
@@ -416,24 +416,23 @@ object CompatGregtechCombustion {
     val COMBUSTION_CATEGORY_ID = id("gtceu:combustion_generator")
     val ROCKET_CATEGORY_ID = id("start_core:modular_rocket_module")
     fun isStarTRocketMachine(icon: ResourceLocation?) = icon in START_ROCKET_MODULES
-    fun isCombustionFamily(node: CoreModelNode?) = node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId)
+    fun isCombustionFamily(node: CoreModelNode) = isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId
     fun isSingleblockCombustionGenerator(icon: ResourceLocation?) = icon in SINGLEBLOCK_COMBUSTION_GENERATORS
     fun isCombustionMachine(icon: ResourceLocation?) = isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon)
     fun isCombustionEngine(icon: ResourceLocation?) = icon in COMBUSTION_ENGINES
 
-    fun isCombustionEngine(node: CoreModelNode?): Boolean {
-        if (node == null || isSingleblockCombustionGenerator(node.machineIcon)) return false
+    fun isCombustionEngine(node: CoreModelNode): Boolean {
+        if (isSingleblockCombustionGenerator(node.machineIcon)) return false
         if (isCombustionEngine(node.machineIcon)) return true
         if (node.isMultiblock && isCombustionEngine(node.multiblockWorkstation)) return true
         return isLargeCombustionEngine(node) || isExtremeCombustionEngine(node) || isStarTModule(node)
     }
 
-    fun isLargeCombustionEngine(node: CoreModelNode?) = isGtEngine(node, LARGE_COMBUSTION_ENGINE, EV)
-    fun isExtremeCombustionEngine(node: CoreModelNode?) = isGtEngine(node, EXTREME_COMBUSTION_ENGINE, IV)
+    fun isLargeCombustionEngine(node: CoreModelNode) = isGtEngine(node, LARGE_COMBUSTION_ENGINE, EV)
+    fun isExtremeCombustionEngine(node: CoreModelNode) = isGtEngine(node, EXTREME_COMBUSTION_ENGINE, IV)
 
     /** By icon, else by workstation, else a generic multiblock running combustion recipes at the engine's tier. */
-    fun isGtEngine(node: CoreModelNode?, engine: ResourceLocation?, tier: Voltage): Boolean {
-        if (node == null) return false
+    fun isGtEngine(node: CoreModelNode, engine: ResourceLocation?, tier: Voltage): Boolean {
         val icon = node.machineIcon
         if (isSingleblockCombustionGenerator(icon)) return false
         if (engine == icon) return true
@@ -441,31 +440,29 @@ object CompatGregtechCombustion {
         return engine == node.multiblockWorkstation || COMBUSTION_CATEGORY_ID == node.recipeCategoryId && node.targetTier == tier
     }
 
-    fun isStarTCombustionModule(node: CoreModelNode?) = isModuleOf(node, START_COMBUSTION_MODULES)
-    fun isStarTRocketModule(node: CoreModelNode?) = isModuleOf(node, START_ROCKET_MODULES)
-    fun isStarTModule(node: CoreModelNode?) = isModuleOf(node, START_MODULES)
+    fun isStarTCombustionModule(node: CoreModelNode) = isModuleOf(node, START_COMBUSTION_MODULES)
+    fun isStarTRocketModule(node: CoreModelNode) = isModuleOf(node, START_ROCKET_MODULES)
+    fun isStarTModule(node: CoreModelNode) = isModuleOf(node, START_MODULES)
 
-    fun isModuleOf(node: CoreModelNode?, modules: Set<ResourceLocation?>): Boolean {
-        if (node == null) return false
+    fun isModuleOf(node: CoreModelNode, modules: Set<ResourceLocation?>): Boolean {
         val icon = node.machineIcon
         if (isSingleblockCombustionGenerator(icon)) return false
         return icon in modules || node.isMultiblock && node.multiblockWorkstation in modules
     }
 
-    fun isModularCombustionFrame(node: CoreModelNode?): Boolean {
-        if (node == null) return false
+    fun isModularCombustionFrame(node: CoreModelNode): Boolean {
         node.machineIcon?.let { return START_MCF == it }
         return node.isMultiblock && START_MCF == node.multiblockWorkstation
     }
 
-    fun isModularCombustionFrame(icon: ResourceLocation?) = START_MCF == icon
+    fun isModularCombustionFrame(icon: ResourceLocation) = START_MCF == icon
     fun getMinCombustionTier() = LV
     fun getMaxCombustionTier() = if (hasStarTCombustionModules()) ZPM else IV
     fun hasStarTCombustionModules() = ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION)
     fun hasModularCombustionFrame() = (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF))
     fun getAvailableCombustionTiers(): List<Voltage> = mutableListOf(LV, MV, HV, EV, IV).apply { if (hasStarTCombustionModules()) addAll(listOf(LuV, ZPM)) }
 
-    fun getCombustionMachineForTier(tier: Voltage?) = when (tier) {
+    fun getCombustionMachineForTier(tier: Voltage) = when (tier) {
         LV -> LV_COMBUSTION_GENERATOR
         MV -> MV_COMBUSTION_GENERATOR
         HV -> HV_COMBUSTION_GENERATOR
@@ -478,15 +475,15 @@ object CompatGregtechCombustion {
 
     fun getCombustionTierForMachine(icon: ResourceLocation?) = if (icon == null) null else MACHINE_TIERS[normalizeMachineIcon(icon)]
 
-    fun normalizeMachineIcon(icon: ResourceLocation?) = when (icon) {
+    fun normalizeMachineIcon(icon: ResourceLocation) = when (icon) {
         LEGACY_LV_COMBUSTION_GENERATOR -> LV_COMBUSTION_GENERATOR
         LEGACY_MV_COMBUSTION_GENERATOR -> MV_COMBUSTION_GENERATOR
         LEGACY_HV_COMBUSTION_GENERATOR -> HV_COMBUSTION_GENERATOR
         else -> icon
     }
 
-    fun syncCombustionMachine(node: CoreModelNode?, targetTier: Voltage?): Boolean {
-        if (node == null || targetTier == null) return false
+    fun syncCombustionMachine(node: CoreModelNode, targetTier: Voltage?): Boolean {
+        if (targetTier == null) return false
         val targetMachine = getCombustionMachineForTier(targetTier) ?: return false
         val oldIcon = node.machineIcon
         node.targetTier = targetTier
@@ -499,8 +496,7 @@ object CompatGregtechCombustion {
         return true
     }
 
-    fun getCombustionPowerMultiplier(node: CoreModelNode?): Double {
-        if (node == null) return 1.0
+    fun getCombustionPowerMultiplier(node: CoreModelNode): Double {
         if (isLargeCombustionEngine(node)) return if (isOxygenBoosted(node)) 1.5 else 1.0
         if (isExtremeCombustionEngine(node)) return if (isLiquidOxygenBoosted(node)) 2.0 else 1.0
         if (isStarTModule(node)) {
@@ -510,15 +506,14 @@ object CompatGregtechCombustion {
         return if (isModularCombustionFrame(node)) getFrameCoolantMultiplier(node) else 1.0
     }
 
-    fun getCombustionParallelMultiplier(node: CoreModelNode?): Int {
-        if (node == null) return 1
+    fun getCombustionParallelMultiplier(node: CoreModelNode): Int {
         if (isLargeCombustionEngine(node) && isOxygenBoosted(node)) return 2
         if (isExtremeCombustionEngine(node) && isLiquidOxygenBoosted(node)) return 2
         return if (isStarTModule(node) && isStarTModuleBoosted(node)) 2 else 1
     }
 
-    fun getBaseCombustionVoltage(node: CoreModelNode?): Long {
-        val icon = node?.machineIcon
+    fun getBaseCombustionVoltage(node: CoreModelNode): Long {
+        val icon = node.machineIcon
         return if (!isCombustionEngine(icon) || START_MCF == icon) 0L else MACHINE_TIERS[icon]!!.voltage
     }
 
@@ -532,14 +527,12 @@ object CompatGregtechCombustion {
         fun next() = entries[(ordinal + 1) % entries.size]
     }
 
-    fun getMCFCoolantType(node: CoreModelNode?): Coolant {
-        if (node == null) return Coolant.NONE
+    fun getMCFCoolantType(node: CoreModelNode): Coolant {
         val mcf = node.properties.get(CompatGregtech.Properties.MCF_COOLANT_TYPE)
         return if (mcf != Coolant.NONE) mcf else node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE)
     }
 
-    fun setMCFCoolantType(node: CoreModelNode?, coolant: Coolant) {
-        if (node == null) return
+    fun setMCFCoolantType(node: CoreModelNode, coolant: Coolant) {
         setCoolant(node, coolant)
         syncCombustionInputs(node)
     }
@@ -549,14 +542,13 @@ object CompatGregtechCombustion {
         node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, coolant)
     }
 
-    fun getFrameCoolantMultiplier(node: CoreModelNode?) = when (getMCFCoolantType(node)) {
+    fun getFrameCoolantMultiplier(node: CoreModelNode) = when (getMCFCoolantType(node)) {
         Coolant.DEIONIZED_WATER -> 1.4
         Coolant.DISTILLED_WATER -> 1.2
         Coolant.NONE -> if (isModularCombustionFrame(node)) 0.9 else 1.0
     }
 
-    fun computeMCFTotalPower(node: CoreModelNode?): Double {
-        if (node == null) return 0.0
+    fun computeMCFTotalPower(node: CoreModelNode): Double {
         return Mcf.SlotConfig.readFromNode(node).activeSlots.sumOf { it.moduleType.tier.voltage.toDouble() * (if (it.oxidizerBoosted == Toggle.ON) it.moduleType.boostAmps else it.moduleType.baseAmps) } * getFrameCoolantMultiplier(node)
     }
 
@@ -570,23 +562,23 @@ object CompatGregtechCombustion {
         return LaserHatchRecommendation(chosenTier, amps, fmt("%s Laser Hatch, %.1fA", chosenTier.name, amps))
     }
 
-    fun getCentralCoolantDemandMbPerSec(node: CoreModelNode?): Double {
-        if (node == null || !isModularCombustionFrame(node) || getMCFCoolantType(node) == Coolant.NONE) return 0.0
+    fun getCentralCoolantDemandMbPerSec(node: CoreModelNode): Double {
+        if (!isModularCombustionFrame(node) || getMCFCoolantType(node) == Coolant.NONE) return 0.0
         val activeModules = Mcf.SlotConfig.readFromNode(node).activeSlotCount
         return if (activeModules <= 0) 0.0 else activeModules * (500000.0 / 3600.0)
     }
 
-    fun getMCFFuelDemandMbPerSec(node: CoreModelNode?): Map<Mcf.Fuel, Double> {
+    fun getMCFFuelDemandMbPerSec(node: CoreModelNode): Map<Mcf.Fuel, Double> {
         val demand = LinkedHashMap<Mcf.Fuel, Double>()
-        if (node == null || !isModularCombustionFrame(node)) return demand
+        if (!isModularCombustionFrame(node)) return demand
         for (slot in Mcf.SlotConfig.readFromNode(node).activeSlots) { demand.merge(slot.fuel, slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2 else 1) / slot.fuel.energyPerMb * TICKS_PER_SECOND) { a, b -> a + b } }
         return demand
     }
 
-    fun isOxygenBoosted(node: CoreModelNode?) = node != null && node.properties.get(CompatGregtech.Properties.OXYGEN_BOOST) == true
-    fun isLiquidOxygenBoosted(node: CoreModelNode?) = node != null && node.properties.get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST) == true
-    fun isOxidizerBoosted(node: CoreModelNode?) = node != null && isStarTModuleBoosted(node)
-    fun isCoolantBoosted(node: CoreModelNode?) = getMCFCoolantType(node) != Coolant.NONE
+    fun isOxygenBoosted(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.OXYGEN_BOOST) == true
+    fun isLiquidOxygenBoosted(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST) == true
+    fun isOxidizerBoosted(node: CoreModelNode) = isStarTModuleBoosted(node)
+    fun isCoolantBoosted(node: CoreModelNode) = getMCFCoolantType(node) != Coolant.NONE
 
     fun getOxidizerDisplayName(oxidizer: String?): String {
         if (oxidizer == null || "none".equals(oxidizer, ignoreCase = true)) return "None"
@@ -599,8 +591,8 @@ object CompatGregtechCombustion {
         }
     }
 
-    fun getCombustionAuxiliaryRate(node: CoreModelNode?, fluidId: ResourceLocation?): Double {
-        if (node == null || fluidId == null || fluidId !in COMBUSTION_AUXILIARY_FLUIDS || !isCombustionEngine(node)) return 0.0
+    fun getCombustionAuxiliaryRate(node: CoreModelNode, fluidId: ResourceLocation): Double {
+        if (fluidId !in COMBUSTION_AUXILIARY_FLUIDS || !isCombustionEngine(node)) return 0.0
         if (isLargeCombustionEngine(node)) return if (OXYGEN == fluidId && isOxygenBoosted(node)) 20.0 else 0.0
         if (isExtremeCombustionEngine(node)) return if (LIQUID_OXYGEN == fluidId && isLiquidOxygenBoosted(node)) 80.0 else 0.0
         if (isStarTModule(node)) return moduleAuxiliaryRate(ModuleType.fromMachineId(node.machineIcon), if (isStarTModuleBoosted(node)) Toggle.ON else Toggle.OFF, fluidId)
@@ -616,18 +608,17 @@ object CompatGregtechCombustion {
         return if (boosted == Toggle.ON && type.oxidizerFluid == fluidId) type.oxidizerMbPerPeriod / 3.6 else 0.0
     }
 
-    fun getExpectedOxidizerAddonId(node: CoreModelNode?) = moduleOfIcon(node)?.oxidizerAddonId
-    fun getExpectedOxidizerPropertyType(node: CoreModelNode?) = moduleOfIcon(node)?.oxidizerFluid?.path
-    fun moduleOfIcon(node: CoreModelNode?) = node?.let { ModuleType.fromMachineId(it.machineIcon) }
-    fun syncCombustionInputs(node: CoreModelNode?) { if (node != null && isCombustionFamily(node)) node.syncProjectedPorts() }
+    fun getExpectedOxidizerAddonId(node: CoreModelNode) = moduleOfIcon(node)?.oxidizerAddonId
+    fun getExpectedOxidizerPropertyType(node: CoreModelNode) = moduleOfIcon(node)?.oxidizerFluid?.path
+    fun moduleOfIcon(node: CoreModelNode) = ModuleType.fromMachineId(node.machineIcon)
+    fun syncCombustionInputs(node: CoreModelNode) { if (isCombustionFamily(node)) node.syncProjectedPorts() }
 
-    fun removeCombustionAuxiliaryInputs(node: CoreModelNode?) {
-        if (node == null) return
+    fun removeCombustionAuxiliaryInputs(node: CoreModelNode) {
         node.restoreBaseRecipe()
         node.syncProjectedPorts()
     }
 
-    fun ensureCombustionInputs(node: CoreModelNode?) { if (node != null && isCombustionEngine(node) && areCombustionInputsOutOfSync(node)) syncCombustionInputs(node) }
+    fun ensureCombustionInputs(node: CoreModelNode) { if (isCombustionEngine(node) && areCombustionInputsOutOfSync(node)) syncCombustionInputs(node) }
 
     fun areCombustionInputsOutOfSync(node: CoreModelNode): Boolean {
         if (isLargeCombustionEngine(node)) return isOxygenBoosted(node) != hasAuxiliaryFluid(node, OXYGEN)
@@ -655,9 +646,9 @@ object CompatGregtechCombustion {
 
     /** Combustion engine addons: oxygen boosts, frame coolants and the Star Technology module oxidizers. */
     object Addon {
-        fun isCombustionBoostAddon(addon: CoreCatalogAddon?) = addon != null && (addon.id == "gtceu:oxygen_boost" || addon.id == "gtceu:liquid_oxygen_boost" || isCoolantAddon(addon) || isOxidizerAddon(addon))
-        fun isCoolantAddon(addon: CoreCatalogAddon?) = addon != null && (Coolant.DISTILLED_WATER.addonId() == addon.id || Coolant.DEIONIZED_WATER.addonId() == addon.id)
-        fun isOxidizerAddon(addon: CoreCatalogAddon?) = addon != null && addon.id.matches(Regex("start_core:t[1-4]_oxidizer_boost"))
+        fun isCombustionBoostAddon(addon: CoreCatalogAddon) = addon.id == "gtceu:oxygen_boost" || addon.id == "gtceu:liquid_oxygen_boost" || isCoolantAddon(addon) || isOxidizerAddon(addon)
+        fun isCoolantAddon(addon: CoreCatalogAddon) = Coolant.DISTILLED_WATER.addonId() == addon.id || Coolant.DEIONIZED_WATER.addonId() == addon.id
+        fun isOxidizerAddon(addon: CoreCatalogAddon) = addon.id.matches(Regex("start_core:t[1-4]_oxidizer_boost"))
 
         fun isCombustionBoostCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
             if (isLargeCombustionEngine(node)) return addon.id == "gtceu:oxygen_boost"

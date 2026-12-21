@@ -383,7 +383,7 @@ object CoreModelRoles {
                 cachedOperationalGraph = null
                 return false
             }
-            val op = CoreMods.getAdapterForNode(owner).validateNode(owner, graph, null)
+            val op = CoreMods.getAdapterForNode(owner).validateNode(owner, graph, ArrayList())
             if (graph != null || !op) {
                 cachedOperational = op
                 cachedOperationalGraph = graph

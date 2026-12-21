@@ -45,6 +45,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Scrolling on the kit, flags into one state | The machine picker, Swap Ore, the recipe filter, the hotkey list, the per-page breakdown, the junction rows, the MCF slots and both recipe override lists use `Kit.list`; the Overview, the guide and both parts of the Pages tab use `Kit.area`, which scrolls content of any height. Five hand-drawn scroll bars and the "3/9" counters went, and every bar can be dragged. The guide's scrolling no longer stops at 300 pixels. The Overview keeps one `hover` value instead of 14 fields; the add-on scan is `Catalog.Scan`; the multiblock and shape scans share `CoreUtil.Once` (`Load`); `EnergyHatch` has `Kind` and `Direction` (saved as the same true / false tags; the unused `IsDualLowerTier` went); panning and the marquee are read from the input state; Boxes and notes share one carry (`ClientGuiCanvas.Carrying`); `CoreUtil.stackOf` turns an id into a stack |
 
+| Nulls in `compat` | `?` on about 550 parameters nothing passes null to (node, addon, stack, most tiers and ids), the checks for it, and 109 of the 128 lines with `!!`. The compiler found each caller that does pass null; those keep their `?` |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
@@ -77,6 +79,13 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 - Nothing big. `Integration.Vanilla` no longer exists, and module pins are gone.
 - **A second pass over the big files** (the user wants to keep this in mind): merge code across the large screen and GregTech files. Maybe 3,000 to 5,000 lines, but riskier and costly in tokens.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
+
+### Kotlin tightening: what is left (2026-12-21)
+`core` and the nulls in `compat` are done. Left, in this order:
+- `X.getInstance()` (about 300, mostly `client`): make them `object`s. The viewer bridges keep theirs, they are found by name.
+- `if (x) Toggle.ON else Toggle.OFF` (about 200): a named pair where one exists, else one helper.
+- `getX` / `setX` functions without other arguments: properties.
+- `CoreModelNode?` parameters in `core` (about 100), found the same way: take the `?` off, compile, put back what the compiler complains about.
 
 ## Traps
 
