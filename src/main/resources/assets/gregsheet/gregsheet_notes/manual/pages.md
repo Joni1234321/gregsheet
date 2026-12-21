@@ -35,6 +35,12 @@ position: 5
 - **More** > **Backups**: A copy of the whole board is made before its first save in each game session and before pages are removed for good; the newest 20 are kept. Click one to load it; your board now is backed up first.
 - **More** > **Copy flow as PNG**: A picture of the whole page, copied and also saved in the screenshots folder.
 
+## Pinned Pages
+
+- **Pin** beside Machines in the Overview, or **Pin Machines to Build** on a page's right-click menu in the Pages tab: The machines the page needs are listed at the top left of the screen while you play. You can pin several pages.
+- While a page is pinned, each machine in its Overview has a box. Tick it once those are built, and it leaves the list. If the page later needs more of them, the extra ones come back.
+- **Unpin** takes the list away and keeps the ticks.
+
 ## Tasks
 
 - **Tasks** on the top bar, or **K**: A board of what is left to build, in four columns: Blocked, To do, Doing and Done. A card shows its priority and how many of its things are ticked.

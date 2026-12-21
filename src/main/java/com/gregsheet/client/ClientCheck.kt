@@ -59,7 +59,8 @@ object ClientCheck {
             "oreroutes" -> oreRoutes(out)
             "poweroptions" -> powerOptions(out)
             "veins" -> veins(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes, poweroptions"
+            "pins" -> pins(out)
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes, poweroptions, pins"
         }
     }
 
@@ -778,6 +779,26 @@ object ClientCheck {
                 CoreTasks.tasks.filter { t -> t.things.any { th -> th.nodeIds.any(ids::contains) } }.forEach(CoreTasks::delete)
                 CoreStorage.saveForCurrentContext()
             }
+        }
+    }
+
+    /** A pinned page: the Overview with one machine ticked, and the list on the game screen, behind the chat so that the player does not move. */
+    fun pins(out: Path): String {
+        val g = CoreModelGraph()
+        val cen = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 3.0, 0.0, 0.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
+        val mac = machine(g, "gtceu:lv_macerator", "Iron Dust", 2.0, W + 100, 60.0, "minecraft:iron_ingot", "gtceu:iron_dust")
+        val report = StringBuilder()
+        return onTempPage("Check: pins", g, report, { board ->
+            board.dock.show(ClientGuiDock.Tab.OVERVIEW)
+            ClientPinned.flip(CoreStorage.pageManager.activePage)
+            ClientPinned.tick(CorePins.pins.last(), mac.machineDisplayName)
+        }, {
+            report.append("Left: ${CorePins.pins.last().left} (expected 3 ${cen.machineDisplayName}), ${ClientPinned.progress(CorePins.pins.last())} built (expected 2/5)\n")
+        }) { _, pictures ->
+            pictures.add(picture(out, "overview"))
+            onGame { Minecraft.getInstance().setScreen(net.minecraft.client.gui.screens.ChatScreen("")) }
+            Thread.sleep(500)
+            pictures.add(picture(out, "game"))
         }
     }
 

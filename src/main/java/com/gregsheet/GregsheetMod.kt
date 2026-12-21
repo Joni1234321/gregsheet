@@ -274,6 +274,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 while (Keys.OPEN_BOARD.consumeClick()) {} // drop presses made outside a world
                 return
             }
+            ClientPinned.tick()
             if (welcomeMessageDelayTicks > 0 && --welcomeMessageDelayTicks == 0) sendWelcomeChatMessage(mc)
             while (Keys.OPEN_BOARD.consumeClick()) { if (mc.screen == null) openBoard(null) }
         }

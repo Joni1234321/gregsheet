@@ -63,4 +63,28 @@ class TasksTest {
         CoreStorage.loadFromFile(board)
         assertTrue(CoreTasks.tasks.isEmpty())
     }
+
+    /** A pinned page and what is built come back from the board file, and a page that grows asks only for the extra machines. */
+    @Test
+    fun pins(@TempDir dir: Path) {
+        val board = dir.resolve("board.nbt").toFile()
+        val graph = CoreModelGraph()
+        val a = CoreModelNode.create("Centrifuge", 10.0, 30.0, Voltage.LV)
+        a.machineCount = 3.0
+        graph.addNode(a)
+        CoreStorage.pageManager.pageList.clear()
+        CoreStorage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
+        CorePins.pins.clear()
+        CorePins.flip("p1")
+        CorePins.tick(CorePins.pinned("p1")!!, a.machineDisplayName)
+        assertTrue(CorePins.pinned("p1")!!.left.isEmpty())
+        CoreStorage.saveToFile(board)
+        CorePins.pins.clear()
+        CoreStorage.loadFromFile(board)
+        val pin = CorePins.pinned("p1")!!
+        assertEquals(mapOf(a.machineDisplayName to 3), pin.built)
+        pin.page!!.graph.nodes[0].machineCount = 5.0
+        pin.page!!.graph.computeSummary()
+        assertEquals(mapOf(a.machineDisplayName to 2), pin.left)
+    }
 }

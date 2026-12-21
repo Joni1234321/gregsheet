@@ -26,6 +26,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
+    /** The mouse is on the Pin button of the Machines heading. */
+    var overPin = Toggle.OFF
 
     sealed interface Hover
     /** A line of the fixed header on top, or NONE when the mouse is on nothing. */
@@ -67,6 +69,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun clearHover() {
         highlightIds.clear()
         hover = Header.NONE
+        overPin = Toggle.OFF
     }
 
     fun inArea(mouseX: Double, mouseY: Double) = mouseX >= areaX && mouseX <= areaX + areaW && mouseY >= areaY && mouseY <= areaBottom
@@ -122,7 +125,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     Toggle.ON, Side.OUTPUT)
             }
             if (underused.isNotEmpty()) r = renderSlowSection(area, r, "underused", "gui.gregsheet.summary.underused", Theme.MUTED, underused)
-            renderMachinesSection(area, r, summary)
+            renderMachinesSection(k, area, r, summary)
         }
         updateHighlight()
     }
@@ -157,7 +160,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val tip = Tip()
         val summary = lastSummary
         val h = hover
-        if (h == Header.STRESS && summary != null) {
+        if (overPin == Toggle.ON) { tip.line(tr("summary.pin_tip")).hint(tr("summary.pin_hint")) }
+        else if (h == Header.STRESS && summary != null) {
             val amount = fmt("%,.0f", Math.abs(summary.totalSU))
             tip.line(tr("total_stress"))
             if (summary.totalSU >= 0) { tip.line(tr("summary.capacity_surplus", amount)) }
@@ -377,8 +381,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun powerText(pool: CoreSolverSummary.PowerPool, amount: Double, tier: Voltage) = if (pool.steam != null || !inAmps()) powerAmount(pool, amount)
         else (if (amount > EPS) "+" else "") + Numbers.formatAmps(amount / tier.voltage, null)
 
-    fun renderMachinesSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
+    /** Pin on the right of its heading puts the page's machines on the game screen; while it is pinned, each row has a box to tick once built. */
+    fun renderMachinesSection(k: ClientDialog.Kit, area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
+        val page = CoreStorage.pageManager.activePage
+        val pin = CorePins.pinned(page.id)
         var curY = renderSectionHeader(area, startY, "machines", Theme.TEXT, "gui.gregsheet.summary.machines", summary.totalMachineCount, "")
+        renderPinButton(k, area, startY + 2, page, pin)
         if (foldedSections.contains("machines")) return curY
         for ((name, n) in summary.machineBreakdown) {
             if (area.shows(curY)) {
@@ -388,12 +396,27 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                 }
                 val count = "×$n"
                 val countW = font.width(count)
-                area.graphics.drawString(font, font.plainSubstrByWidth(name, area.width - countW - 32), area.x + 18, curY + 2, Theme.TEXT, false)
+                val textX = area.x + (if (pin == null) 18 else 22)
+                val built = pin != null && name !in pin.left
+                area.graphics.drawString(font, font.plainSubstrByWidth(name, area.x + area.width - countW - 14 - textX), textX, curY + 2,
+                    if (built) Theme.MUTED else Theme.TEXT, false)
+                if (pin != null) renderTick(k, area, curY, pin, name, toggle(built))
                 area.graphics.drawString(font, count, area.x + area.width - 10 - countW, curY + 2, Theme.MUTED, false)
             }
             curY += 14
         }
         return curY + 2
+    }
+
+    fun renderPinButton(k: ClientDialog.Kit, area: Area, y: Int, page: CoreStoragePages.Page, pin: CorePins.Pin?) {
+        val name = tr(if (pin == null) "summary.pin" else "summary.unpin")
+        val x = area.x + area.width - 18 - font.width(name)
+        if (k.button(name, x, y, font.width(name) + 10, 13) { ClientPinned.flip(page) }) overPin = Toggle.ON
+        if (pin != null) k.textRight(ClientPinned.progress(pin), x - 6, y + 2, if (pin.left.isEmpty()) Theme.POWER else Theme.MUTED)
+    }
+
+    fun renderTick(k: ClientDialog.Kit, area: Area, y: Int, pin: CorePins.Pin, machine: String, built: Toggle) {
+        k.checkbox("", area.x + 2, y - 1, 18, 14, built) { ClientPinned.tick(pin, machine) }
     }
 
     companion object {

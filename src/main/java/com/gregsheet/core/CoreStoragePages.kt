@@ -516,3 +516,48 @@ object CoreTasks {
         }
     }
 }
+
+/** Pages whose machines are listed on the game screen while you play, and how many of each are built. Saved in the board file under "pins". */
+object CorePins {
+    /** built: how many are built by the Overview's machine name. It stays when the page is unpinned, for the next time. */
+    class Pin(val pageId: String, var shown: Toggle, val built: MutableMap<String, Int>) {
+        val page get() = CoreStorage.PageRegistry.resolvePage(pageId)
+        /** The machines to build, as the page's Overview counts them. */
+        val needed get() = page!!.graph.let { it.cachedSummary ?: it.computeSummary() }.machineBreakdown
+        /** Still to build. A page that asks for more after a tick has the extra ones here. */
+        val left get() = needed.mapValues { (name, n) -> n - built.getOrDefault(name, 0) }.filterValues { it > 0 }
+    }
+
+    val pins = ArrayList<Pin>()
+    /** The page's pin while it is pinned, or null. */
+    fun pinned(pageId: String) = pins.firstOrNull { it.pageId == pageId && it.shown == Toggle.ON }
+    /** The pinned pages, without deleted ones. */
+    val shown get() = pins.filter { p -> p.shown == Toggle.ON && p.page?.let { !CoreStoragePages.isArchived(it) } == true }
+
+    /** Pins the page, or takes it off the screen. */
+    fun flip(pageId: String) {
+        val pin = pins.firstOrNull { it.pageId == pageId }
+        if (pin == null) { pins.add(Pin(pageId, Toggle.ON, HashMap())) }
+        else { pin.shown = pin.shown.other() }
+    }
+
+    /** Marks all of these machines as built, or none when they already were. */
+    fun tick(pin: Pin, machine: String) { if (machine in pin.left) { pin.built[machine] = pin.needed.getValue(machine) } else { pin.built.remove(machine) } }
+
+    fun save() = listTag(pins.filter { it.page != null }) { p ->
+        CompoundTag().apply {
+            putString("pageId", p.pageId)
+            putBoolean("shown", p.shown == Toggle.ON)
+            put("built", CompoundTag().apply { for ((name, n) in p.built) putInt(name, n) })
+        }
+    }
+
+    fun load(list: ListTag) {
+        pins.clear()
+        for (tag in list) {
+            tag as CompoundTag
+            val built = tag.getCompound("built")
+            pins.add(Pin(tag.getString("pageId"), toggle(tag.getBoolean("shown")), built.allKeys.associateWithTo(HashMap()) { built.getInt(it) }))
+        }
+    }
+}

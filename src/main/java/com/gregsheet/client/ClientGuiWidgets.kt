@@ -10,6 +10,10 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.MultiLineEditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.ItemStack
+import net.minecraftforge.client.event.RenderGuiEvent
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.eventbus.api.SubscribeEvent
 import org.lwjgl.glfw.GLFW
 object ClientGuiWidgets {
     fun renderTooltip(graphics: GuiGraphics, screen: ClientGuiScreen, text: Component, mouseX: Int, mouseY: Int) {
@@ -721,5 +725,75 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         /** What the first input is; an item when there is none. */
         fun type() = widget.node.inputs.firstOrNull()?.type ?: CoreModelRecipe.Stack.Type.ITEM
         override fun idleText(): String = widget.node.targetBatchAmount.let { if (it <= 0) "" else ClientGuiFormat.formatBatchAmount(it, type()) }
+    }
+}
+
+/** The pinned pages on the game screen, top left: each page's name, how many of its machines are built, and the ones still to build. */
+object ClientPinned {
+    class Row(val icon: ItemStack, val text: String)
+    class Listing(val title: String, val progress: String, val color: Int, val rows: List<Row>)
+    const val ROW_H = 12
+    const val PAD = 4
+    var lists = listOf<Listing>()
+    var ticks = 0
+
+    /** Signs up here, not at mod start, so that a live push can bring it: the first game tick after it makes this object. */
+    init { MinecraftForge.EVENT_BUS.register(this) }
+
+    /** Every game tick; the list is worked out again once a second. */
+    fun tick() { if (ticks++ % 20 == 0) refresh() }
+
+    fun refresh() {
+        lists = CorePins.shown.map { pin ->
+            val left = pin.left
+            Listing(pin.page!!.name, progress(pin), if (left.isEmpty()) Theme.POWER else Theme.MUTED, left.map { (name, n) -> Row(icon(pin.page!!, name), "$n× $name") })
+        }
+    }
+
+    /** "3/7": the machines built, of all the page needs. */
+    fun progress(pin: CorePins.Pin) = pin.needed.values.sum().let { "${it - pin.left.values.sum()}/$it" }
+
+    /** The machine as an item, from the page or, for one inside a module, from any other page. */
+    fun icon(page: CoreStoragePages.Page, machine: String) =
+        stackOf((sequenceOf(page) + CoreStorage.pageManager.pages).flatMap { it.graph.nodes }.firstOrNull { !it.isModule && it.machineDisplayName == machine }?.machineIcon)
+
+    fun flip(page: CoreStoragePages.Page) {
+        CorePins.flip(page.id)
+        changed()
+    }
+
+    fun tick(pin: CorePins.Pin, machine: String) {
+        CorePins.tick(pin, machine)
+        changed()
+    }
+
+    fun changed() {
+        CoreStorage.saveForCurrentContext()
+        refresh()
+    }
+
+    /** Down to the middle of the screen at most, since the chat is under it. */
+    @SubscribeEvent
+    fun render(event: RenderGuiEvent.Post) {
+        val mc = Minecraft.getInstance()
+        if (mc.options.renderDebug || mc.screen is ClientGuiScreen) return
+        val g = event.guiGraphics
+        var y = PAD
+        for (list in lists) {
+            val fit = (event.window.guiScaledHeight / 2 - y - ROW_H - PAD) / ROW_H
+            if (fit < 1) return
+            val rows = if (list.rows.size <= fit) list.rows else list.rows.take(fit - 1) + Row(ItemStack.EMPTY, tr("pins.more", list.rows.size - fit + 1))
+            val w = max(font.width(list.title) + 8 + font.width(list.progress), (rows.maxOfOrNull { font.width(it.text) } ?: 0) + 14) + 2 * PAD
+            g.fill(PAD, y, PAD + w, y + ROW_H * (rows.size + 1) + PAD, Theme.alpha(Theme.PANEL, 0xB0))
+            g.drawString(font, list.title, 2 * PAD, y + 3, Theme.TEXT, false)
+            g.drawString(font, list.progress, w - font.width(list.progress), y + 3, list.color, false)
+            y += ROW_H
+            for (row in rows) {
+                g.at(2 * PAD, y + 1, 0.625f) { g.renderItem(row.icon, 0, 0) }
+                g.drawString(font, row.text, 2 * PAD + 14, y + 2, Theme.TEXT, false)
+                y += ROW_H
+            }
+            y += 2 * PAD
+        }
     }
 }

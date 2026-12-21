@@ -329,7 +329,8 @@ object ClientGuiPages {
                         screen.openPage(page.id)
                         screen.dialogManager.openPageSettingsDialog(page)
                     }
-                    .addDanger(tr(if (CoreStoragePages.isArchived(page)) "browser.delete_forever" else "browser.delete_page")) { deleteSelected() }
+                addPin(page)
+                menu.addDanger(tr(if (CoreStoragePages.isArchived(page)) "browser.delete_forever" else "browser.delete_page")) { deleteSelected() }
             }
             else if (folder == CoreStoragePages.ARCHIVE) { menu.addDanger(tr("browser.empty_archive")) { deleteSelected() } }
             else {
@@ -337,6 +338,10 @@ object ClientGuiPages {
                     .add(tr("browser.rename_folder")) { startRename(ref) }.addDanger(tr("browser.delete_folder")) { deleteSelected() }
             }
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
+        }
+
+        fun addPin(page: CoreStoragePages.Page) {
+            menu.add(tr(if (CorePins.pinned(page.id) == null) "browser.pin_page" else "browser.unpin_page")) { ClientPinned.flip(page) }
         }
 
         /** Right-click on the empty part of the list. */
