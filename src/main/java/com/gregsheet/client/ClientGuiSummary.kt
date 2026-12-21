@@ -656,7 +656,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             held = null
             dragging = Toggle.OFF
             if (dragged == Toggle.OFF) { screen.openModule(page) }
-            else if (overBoard(mouse)) { screen.actionHandler.placeModule(page, at = mouse) }
+            else if (overBoard(mouse)) { screen.actionHandler.placeModule(page, at = doubleArrayOf(screen.toCanvasX(mouse.x), screen.toCanvasY(mouse.y) - GRAB_Y)) }
             return true
         }
 

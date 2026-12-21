@@ -49,6 +49,19 @@ class Templates(val source: ClientSearch.Source) {
     }
 
     companion object {
+        var last: Templates? = null
+        var lastFrom = -1L
+
+        /** The templates for the recipes as they are now, kept until those change; null while they are still being read. */
+        fun current(): Templates? {
+            if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF) return null
+            if (last == null || lastFrom != ClientSearch.Cache.GLOBAL_VERSION) {
+                last = Templates(ClientSearch.Source())
+                lastFrom = ClientSearch.Cache.GLOBAL_VERSION
+            }
+            return last
+        }
+
         /** How much of a line for 1 a second goes on the board: as much as one of its busiest machine makes. */
         fun start(line: CoreModelGraph) = 1 / line.nodes.filter { !it.isJunction }.maxOf { it.machineCount }
 
@@ -99,7 +112,7 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
     fun load() {
         if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF || from == ClientSearch.Cache.GLOBAL_VERSION) return
         from = ClientSearch.Cache.GLOBAL_VERSION
-        templates = Templates(ClientSearch.Source())
+        templates = Templates.current()
         pick(templates!!.shown.firstOrNull { it.name == picked?.name } ?: templates!!.shown.firstOrNull())
     }
 

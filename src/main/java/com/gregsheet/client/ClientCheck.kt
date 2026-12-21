@@ -1322,10 +1322,20 @@ object ClientCheck {
         }
     }
 
-    /** Recipe search for "benzene": each row's time, power and tier label; then "oak log": fluid amounts on the icons. */
+    /**
+     * Recipe search for "benzene": each row's time, power and tier label; then "oak log": fluid amounts on the icons; then Benzene for two wires: a template
+     * picked from the first is a module of the player's for the second.
+     */
     fun search(out: Path): String {
         val report = StringBuilder()
-        return onTempPage("Check: search", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("benzene") }, { board ->
+        val g = CoreModelGraph()
+        val takers = List(2) { i ->
+            machine(g, "gtceu:hv_chemical_reactor", "Benzene user", 1.0, 0.0, 400.0 * i, "gtceu:wood_dust", "gtceu:iron_dust").apply {
+                clearInputs()
+                addInput(CoreModelRecipe.Stack.fluid(id("gtceu:benzene"), "Benzene", 1000.0))
+            }
+        }
+        return onTempPage("Check: search", g, report, { it.dialogManager.searchDialog!!.show("benzene") }, { board ->
             val dialog = board.dialogManager.searchDialog!!
             for (sr in dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(6)) {
                 report.append("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]\n")
@@ -1356,6 +1366,34 @@ object ClientCheck {
             pictures.add(picture(out, "search-filters"))
             onGame { board.dialogManager.searchDialog!!.filterDialog.visible = Toggle.OFF }
             onGame { board.dialogManager.searchDialog!!.hide() }
+            for ((i, taker) in takers.withIndex()) {
+                onGame {
+                    val dialog = board.dialogManager.searchDialog!!
+                    dialog.openForWire(OpenWire(Port(taker, Side.INPUT, 0), taker.posX - 80, taker.posY + 60, toggle(i == 1)))
+                    val lines = dialog.rows.takeWhile { it !is CoreModelRecipe.Searchable }.map {
+                        when (it) {
+                            is ClientSearch.Query.ModuleRow -> "Module ${it.page.name}"
+                            is ClientSearch.Query.TemplateRow -> "Template ${it.template.name} ${it.template.tier}"
+                            else -> it.javaClass.simpleName
+                        }
+                    }
+                    report.append("Wire ${i + 1}: ${lines.joinToString()}; lit row ${dialog.cursorIndex()}\n")
+                }
+                Thread.sleep(300)
+                pictures.add(picture(out, "search-wire-${i + 1}"))
+                onGame {
+                    val dialog = board.dialogManager.searchDialog!!
+                    val wanted = dialog.rows.firstOrNull { if (i == 0) it is ClientSearch.Query.TemplateRow else it is ClientSearch.Query.ModuleRow }
+                    if (wanted == null) { report.append("NOTHING TO PICK\n") } else { dialog.pick(wanted) }
+                    val card = board.graph.connections.firstOrNull { it.toNodeId == taker.id }?.let { board.graph.findNodeById(it.fromNodeId) }
+                    report.append("Picked: ${card?.name}, module ${card?.isModule}, ×${card?.machineCount}, " +
+                        "wires ${board.graph.connections.size}, search ${dialog.visible}\n")
+                }
+            }
+            report.append("Expected: a template first, its module second and balanced to the wire; ${takers.size} wires, search OFF\n")
+            onGame { board.actionHandler.fitToView() }
+            Thread.sleep(400)
+            pictures.add(picture(out, "search-wired"))
         }
     }
 

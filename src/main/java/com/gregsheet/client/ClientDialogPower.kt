@@ -133,7 +133,7 @@ object PowerLines {
         if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF) return false
         if (version == ClientSearch.Cache.GLOBAL_VERSION) return true
         val source = ClientSearch.Source()
-        val templates = Templates(source)
+        val templates = Templates.current()!!
         options.clear()
         fuels = PowerOptions.fuels(source)
         plain = fuels.map { it.inputs[0] }.distinct().map { Way(it, Voltage.LV, null) }

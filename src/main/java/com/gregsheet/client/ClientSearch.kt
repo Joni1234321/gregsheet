@@ -455,6 +455,13 @@ object ClientSearch {
         data class ProductRow(val id: ResourceLocation, val name: String, val recipes: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
         data class Machine(val categoryId: String, val name: String, val count: Int, val first: CoreModelRecipe.Searchable)
+        /** One of the player's modules that makes (or takes) what is looked for, shown above the recipes. card: how it would look on the page. */
+        class ModuleRow(val page: CoreStoragePages.Page, val card: CoreModelNode) {
+            val main = CoreSolverModules.main(card, Side.OUTPUT)
+            val search = lower(page.name + " " + card.outputs.joinToString(" ") { it.displayName })
+        }
+        /** A line from Templates that makes what is looked for: a pick makes it a module of the player's. */
+        class TemplateRow(val template: Templates.Template)
 
         /**
          * onlyCategory: the tab's category id, or null for all. family: list only this family's members. fold: matches of one family, three materials or more,

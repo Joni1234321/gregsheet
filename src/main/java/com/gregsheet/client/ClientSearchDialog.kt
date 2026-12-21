@@ -45,6 +45,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var showFavoritesOnly = Toggle.OFF
     /** The list as shown: the matching machines first, then the recipes and the folded families. */
     val rows = ArrayList<Any>()
+    /** Every module that can go on the open page, read when the search opens. */
+    var modules = listOf<ClientSearch.Query.ModuleRow>()
     /** The family whose members are listed, after a click on its row; null for the normal results. */
     var openFamily: CoreModelRecipe.Families.Family? = null
     /** What was typed before the family was opened: Back puts it back. */
@@ -147,6 +149,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         stickyHoverRecipe = null
         lastObservedGlobalVersion = ClientSearch.Cache.GLOBAL_VERSION
         scroll.toTop()
+        modules = CoreStorage.pageManager.pages.filter { it.isModuleSubPage && !CoreSolverModules.holds(it, CoreStorage.pageManager.activePage) }
+            .map { ClientSearch.Query.ModuleRow(it, CoreSolverModules.card(it)) }
         searchBox.value = prefill
         searchBox.isFocused = true
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(refreshIfVisible)
@@ -177,14 +181,41 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         productInfo.clear()
         rows.clear()
         rows.addAll(results.machines)
+        rows.addAll(findModules())
         openFamily?.let { rows.add(ClientSearch.Query.AnyMaterial(it)) }
         /** The ways to make the open product, fastest first. */
         if (openProduct != null && openFamily == null) { rows.addAll(results.recipes.sortedByDescending { productInfo(it).rate }) }
         else { rows.addAll(results.rows) }
         tabs = results.tabs
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
-        cursor = 0
+        /** Enter should not add a whole line nobody looked at. */
+        cursor = maxOf(0, rows.indexOfFirst { it !is ClientSearch.Query.TemplateRow })
         mouseCursor = Toggle.OFF
+    }
+
+    /**
+     * Up to three modules, then up to three templates, for the wire's slot and the plain words typed: what makes it, or from an output the modules that take
+     * it (a template only says what it makes). A module that mainly makes it goes before one that has it left over.
+     */
+    fun findModules(): List<Any> {
+        val typed = lower(searchBox.value.trim())
+        val from = wire?.port
+        val stack = from?.stack
+        if (switchTargetNode != null || showFavoritesOnly == Toggle.ON || selectedTab != null || openFamily != null || ClientTutorial.active == Toggle.ON
+            || stack == null && typed.length < 2 || typed.any { it in ":[]@#%|!<>^&\"" }) return listOf()
+        fun makes(made: CoreModelRecipe.Stack) = if (stack != null) made == stack || stack.matchesOrAlternative(made) else typed in lower(made.displayName)
+        val found = modules.filter { m ->
+            typed in m.search && when {
+                stack == null -> true
+                from.side == Side.INPUT -> m.card.outputs.any(::makes)
+                else -> m.card.inputs.any { it == stack || it.matchesOrAlternative(stack) }
+            }
+        }.sortedWith(compareByDescending<ClientSearch.Query.ModuleRow> { m -> m.main?.let(::makes) == true }.thenBy { it.page.name }).take(3)
+        val names = modules.mapTo(HashSet()) { it.page.name }
+        val lines = if (from?.side == Side.OUTPUT) listOf() else Templates.current()?.shown.orEmpty().filter {
+            it.name !in names && typed in lower(it.name + " " + it.icon!!.displayName) && (stack == null || makes(it.icon))
+        }
+        return found + lines.sortedBy { it.tier }.take(3).map { ClientSearch.Query.TemplateRow(it) }
     }
 
     /** Whether the search came from a wire's slot, so the Take from Outside / Send Out row shows above the results. */
@@ -278,6 +309,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             addRecipeAt(row.first, parent.width, parent.height).firstOrNull()?.let { parent.dialogManager.openRecipeSwitchDialog(it) }
             return
         }
+        if (row is ClientSearch.Query.ModuleRow || row is ClientSearch.Query.TemplateRow) return addModule(row)
         if (row is ClientSearch.Query.AnyMaterial) {
             /** Iron stands in when the family has it, as the plainest material; the card is marked, so it shows no material until a wire brings one. */
             val members = CoreModelRecipe.Families.members
@@ -304,14 +336,32 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         else { addRecipeAt(sr, parent.width, parent.height) }
     }
 
-    fun addRecipeAt(sr: CoreModelRecipe.Searchable, screenWidth: Int, screenHeight: Int): List<CoreModelNode> {
+    /** Puts a card of a module, or of a template made a module, where a recipe would go, wired like one. */
+    fun addModule(row: Any) {
+        val at = spawnPoint(parent.width, parent.height).also { it[0] += CoreModelNode.DEFAULT_CARD_WIDTH / 2.0 }
+        val card = if (row is ClientSearch.Query.ModuleRow) parent.actionHandler.placeModule(row.page, 1.0, at)
+            else Templates.current()!!.build((row as ClientSearch.Query.TemplateRow).template)?.let {
+                parent.actionHandler.placeTemplate(it, Templates.start(it.graph), at)
+            }
         val target = wire
-        val spawn = when {
-            target != null -> doubleArrayOf(if (target.port.side == Side.INPUT) target.x - CoreModelNode.DEFAULT_CARD_WIDTH else target.x,
-                target.y - 30)
+        if (card != null && target != null) { Spawner.linkContextualWire(parent, target, card) }
+        parent.rebuildWidgets()
+        hide()
+    }
+
+    /** Where a picked card goes: beside the wire's end, else where the search was opened. */
+    fun spawnPoint(screenWidth: Int, screenHeight: Int): DoubleArray {
+        val target = wire
+        return when {
+            target != null -> doubleArrayOf(if (target.port.side == Side.INPUT) target.x - CoreModelNode.DEFAULT_CARD_WIDTH else target.x, target.y - 30)
             hasTargetSpawnPos == Toggle.ON -> doubleArrayOf(targetSpawnCanvasX - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, targetSpawnCanvasY - 30)
             else -> ClientGuiScreen.getNextNodeCenterPosition(screenWidth, screenHeight)
         }
+    }
+
+    fun addRecipeAt(sr: CoreModelRecipe.Searchable, screenWidth: Int, screenHeight: Int): List<CoreModelNode> {
+        val target = wire
+        val spawn = spawnPoint(screenWidth, screenHeight)
         val nodes = Viewer.placeRecipe(sr.recipe, spawn[0], spawn[1])
         if (nodes.isEmpty()) { GregsheetMod.LOGGER.warn("[Gregsheet] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName) }
         else if (target != null) {
@@ -437,6 +487,10 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val lit = toggle(i == cursorIndex())
                 when (row) {
                     is ClientSearch.Query.Machine -> renderMachineRow(k, row, x, y, w, lit)
+                    is ClientSearch.Query.ModuleRow -> renderModuleRow(k, row, row.main, row.page.name, row.card.targetTier, tr("search.module_row",
+                        row.page.graph.nodes.count { !it.isJunction }, row.card.inputs.joinToString { it.tagName ?: it.displayName }), x, y, w, lit)
+                    is ClientSearch.Query.TemplateRow -> renderModuleRow(k, row, row.template.icon, row.template.name, row.template.tier,
+                        tr("search.template_row", row.template.recipes.size), x, y, w, lit)
                     is ClientSearch.Query.FamilyRow -> renderFamilyRow(k, row.family,
                         tr("search.family_row", row.family.members[0].categoryName.ifEmpty { row.family.members[0].categoryId.orEmpty() }, row.materials), x,
                         y, w, lit) { pick(row) }
@@ -556,6 +610,22 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             ?.let { ClientGui.TierLabel.draw(k.g, it, x + w - ClientGui.TierLabel.WIDTH - 24, y + 4) }
         k.text(k.fit(m.name, w - 40), x + 28, y + 5, Theme.TEXT)
         k.text(k.fit(tr("search.machine_row", m.count), w - 40), x + 28, y + 17, Theme.MUTED)
+    }
+
+    /** A module or a template above the recipes: what it mainly makes, its name, the tier it needs and what it is; a click places it, wired. */
+    fun renderModuleRow(k: ClientDialog.Kit, row: Any, main: CoreModelRecipe.Stack?, name: String, tier: Voltage?, note: String, x: Int, y: Int, w: Int,
+        lit: Toggle) {
+        k.hit(x, y, w, ROW_HEIGHT) { pick(row) }
+        if (lit == Toggle.ON) {
+            k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.ROW_HOVER)
+            k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
+        }
+        k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.MODULE)
+        if (main != null) ClientRender.Ingredients.render(k.g, main, x + 6, y + 8)
+        val textW = w - 56 - ClientGui.TierLabel.WIDTH
+        if (tier != null) ClientGui.TierLabel.draw(k.g, tier, x + w - ClientGui.TierLabel.WIDTH - 24, y + 4)
+        k.text(k.fit(name, textW), x + 28, y + 5, Theme.TEXT)
+        k.text(k.fit(note, w - 40), x + 28, y + 17, Theme.MUTED)
     }
 
     /** The machine tab row: All, then one chip per recipe type; the chosen one lit up. Scrolls sideways when too long. */

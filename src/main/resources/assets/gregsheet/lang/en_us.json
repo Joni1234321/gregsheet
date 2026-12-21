@@ -762,6 +762,8 @@
   "gui.gregsheet.search.tab_all": "All",
   "gui.gregsheet.search.help_btn": "Help",
   "gui.gregsheet.search.machine_row": "Machine · %s recipes · click to place it and pick a recipe",
+  "gui.gregsheet.search.module_row": "Module · %s machines · takes %s",
+  "gui.gregsheet.search.template_row": "Template · a ready-made line of %s machines",
   "gui.gregsheet.search.family_row": "%s · %s materials · click to pick one",
   "gui.gregsheet.search.family_back": "Back",
   "gui.gregsheet.search.product_row": "%s recipes · click to compare them",

@@ -84,15 +84,18 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.openModule(page)
     }
 
-    /** A card for the module where the mouse is, or in the middle of the view. Every card of a module shows the same page. */
-    fun placeModule(page: CoreStoragePages.Page, count: Double = 1.0, at: Mouse? = null) {
-        if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) return problem("message.gregsheet.module_inside_itself", page.name)
+    /** A card for the module, its top middle at a point on the board, or in the middle of the view. Every card of a module shows the same page. */
+    fun placeModule(page: CoreStoragePages.Page, count: Double = 1.0, at: DoubleArray? = null): CoreModelNode? {
+        if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) {
+            problem("message.gregsheet.module_inside_itself", page.name)
+            return null
+        }
         val module = CoreSolverModules.card(page)
         module.machineCount = count
-        val x = screen.toCanvasX(at?.x ?: ((screen.canvasLeft + screen.width) / 2.0)) - module.cardWidth / 2
-        val y = screen.toCanvasY(at?.y ?: (screen.height / 2.0)) - (if (at == null) 40 else ClientGuiDock.GRAB_Y)
+        val x = at?.get(0) ?: screen.toCanvasX((screen.canvasLeft + screen.width) / 2.0)
+        val y = at?.get(1) ?: (screen.toCanvasY(screen.height / 2.0) - 40)
         val grid = if (ClientGuiCanvas.snapping) ClientGuiCanvas.gridSize() else 1
-        module.setPos(ClientGuiCanvas.snap(x, grid), ClientGuiCanvas.snap(y, grid))
+        module.setPos(ClientGuiCanvas.snap(x - module.cardWidth / 2, grid), ClientGuiCanvas.snap(y, grid))
         // Below whatever card is already there.
         while (screen.graph.nodes.any {
             Math.abs(it.posX - module.posX) < it.cardWidth && module.posY + module.displayHeight > it.posY - 20 && module.posY < it.posY + it.displayHeight + 20
@@ -105,12 +108,13 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
+        return module
     }
 
     /** Lists a module made from a template and puts a card of it on the page, for that many a second of what it makes. */
-    fun placeTemplate(page: CoreStoragePages.Page, count: Double) {
+    fun placeTemplate(page: CoreStoragePages.Page, count: Double, at: DoubleArray? = null): CoreModelNode? {
         CoreStorage.pageManager.addPage(page)
-        placeModule(page, count)
+        return placeModule(page, count, at)
     }
 
     /** Puts a finished line of machines, on a graph of its own until now, under what is on the page, selected and in view. One undo step. */

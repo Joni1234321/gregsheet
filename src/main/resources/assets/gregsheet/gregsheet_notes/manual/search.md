@@ -14,6 +14,12 @@ position: 1
 - Hold **Ctrl** when you let go to get the small popup instead (junction, drain or void).
 - Or right-click a slot and choose **Find What Makes This**, **Find What Uses This**, **Take from Outside** or **Send Out**.
 
+## Your Modules and Templates
+
+- When one of your modules makes what you look for, it is listed above the recipes with a purple edge. Below it come ready-made lines from **Templates** that make it.
+- A click puts the module on the board, wired like a recipe would be. A template becomes a module of your own first, listed in the **Modules** tab.
+- From an output's wire you get the modules that use the item.
+
 ## Machine Tabs
 
 - The tabs under the search box show one recipe type each, with how many recipes matched.
