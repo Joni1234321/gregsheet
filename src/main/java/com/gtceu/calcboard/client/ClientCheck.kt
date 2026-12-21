@@ -1072,9 +1072,20 @@ object ClientCheck {
         }, { board ->
             val module = g.nodes.first { it.isModule }
             report.append("Module takes ${fmt("%.3f", module.getInputSlotRate(0, RateBasis.NOMINAL))}/s at ×${module.machineCount}, short\n")
-            board.dialogManager.openSlotRateDialog(Port(module, Side.INPUT, 0))
-            board.dialogManager.targetOutputRateDialog!!.rateEditBox.value = "8/s"
+            val menu = board.canvasHandler.ctx.contextMenu
+            menu.openForPort(board.width / 2.0, 60.0, board.findWidgetForNode(grower)!!, Side.OUTPUT, 0)
+            report.append("Output menu starts with \"${menu.items[0].label}\"\n")
+            menu.openForPort(board.width / 2.0, 60.0, board.findWidgetForNode(module)!!, Side.INPUT, 0)
+            report.append("Input menu starts with \"${menu.items[0].label}\"\n")
         }) { board, pictures ->
+            pictures.add(picture(out, "inputrate-menu"))
+            onGame {
+                val menu = board.canvasHandler.ctx.contextMenu
+                menu.items[0].action!!()
+                menu.close()
+                board.dialogManager.targetOutputRateDialog!!.rateEditBox.value = "8/s"
+            }
+            Thread.sleep(300)
             pictures.add(picture(out, "inputrate-dialog"))
             onGame {
                 val module = g.nodes.first { it.isModule }
