@@ -36,7 +36,6 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     var openMenu = Menu.MORE
     /** In the Pipes menu: the GT material list for fluid or item pipes, or null for the main rows. */
     var pipePick: Type? = null
-    var fitInMenu = Toggle.OFF
     /** Each dropdown button's x and width, by Menu. */
     val menuBtnX = IntArray(3)
     val menuBtnW = IntArray(3)
@@ -65,29 +64,27 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         }
     }
 
-    /** Lays out the bar. On a narrow window Fit View and Tasks move into More (Tasks is always there too). */
+    /** Lays out the bar. On a narrow window Tasks is only in More. */
     fun layoutButtons() {
         val rightStart = tbX + tbW - 70
         for (hide in 0..1) {
             buttons.clear()
-            fitInMenu = toggle(hide >= 1)
             var x = tbX + 2
             x = add(x, tr("arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
             x = add(x, tr("auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
             x = addPerSecond(x)
-            if (fitInMenu == Toggle.OFF) x = add(x, tr("fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
             x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
             val pipes = CoreStorage.settings.pipeMod
             x = addMenu(x, Menu.PIPES, (if (pipes == PipeMod.OFF) tr("settings.pipes") else pipes.displayName) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes",
                 if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
-            if (fitInMenu == Toggle.OFF) x = add(x, tr("toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, screen.dialogManager::openTasks)
-            x = add(x, tr("toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog)
+            if (hide == 0) x = add(x, tr("toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, { screen.dialogManager.openTasks() })
+            x = add(x, tr("toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, { screen.dialogManager.openSettingsDialog() })
             x = addMenu(x, Menu.MORE, tr("toolbar.more") + " ▼", "gui.gtcalcboard.toolbar.more_tooltip")
             if (x <= rightStart) break
         }
         var x = rightStart + 6
-        x = add(x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, screen.actionHandler::undo) - GAP + 2
-        x = add(x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, screen.actionHandler::redo) - GAP + 6
+        x = add(x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, { screen.actionHandler.undo() }) - GAP + 2
+        x = add(x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, { screen.actionHandler.redo() }) - GAP + 6
         add(x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, { screen.onClose() })
     }
 
@@ -224,9 +221,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
         menuItems.add(MenuItem(tr("max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
         menuItems.add(divider())
-        if (fitInMenu == Toggle.ON) {
-            menuItems.add(MenuItem(tr("fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF))
-        }
+        menuItems.add(MenuItem(tr("fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF))
         val fluidMode = ClientGuiFormat.activeFluidUnitMode
         menuItems.add(MenuItem(tr("toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", {
             val next = fluidMode.next()
