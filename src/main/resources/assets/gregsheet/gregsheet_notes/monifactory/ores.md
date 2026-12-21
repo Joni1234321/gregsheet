@@ -5,8 +5,6 @@ position: 1
 
 # Ore Processing
 
-> **The one rule:** put ore through a Macerator before you smelt it. That doubles the metal. Every later step only adds byproducts, but some metals, like gallium and arsenic, come no other way.
-
 ## The Steps
 
 | Item | Machine | Becomes | Byproduct |
@@ -38,14 +36,6 @@ All of them give 2 dust per ore. The numbers are the byproduct dust you get on t
 - **:hv: and up:** the orange route with :hv: Macerators.
 - **Thermal Centrifuge:** slow and hungry, so send only the ores whose byproducts you need through it.
 
-## Setting the Ore Washer
-
-| Setting | Water for one ore | Time at :lv: | Byproduct |
-| --- | --- | --- | --- |
-| Circuit 1 | 1,000 mB | 20 s | 33% |
-| Distilled water, no circuit | 100 mB | 10 s | 33% |
-| Circuit 2 | 100 mB | 0.4 s | {red none} |
-
 ## For Some Ores Only
 
 - :gtceu:lv_chemical_bath: **Chemical Bath:** washes with mercury, sodium persulfate or nitric acid, for a 70% chance of one certain byproduct.
@@ -53,9 +43,5 @@ All of them give 2 dust per ore. The numbers are the byproduct dust you get on t
 - :gtceu:lv_sifter: **Sifter:** turns purified gem ore into gems, up to exquisite ones.
 
 At :iv: the [large machines](multiblocks/iv) run many recipes at once, and the slow steps stop mattering.
-
-## On the Board
-
-Place one Macerator card with your ore, then pull wires from its outputs to add the steps. **Balance** works out how many of each you need. **Swap Ore...** in a slot's menu turns the finished line into one for another ore.
 
 {grey Chances and times from the code of GregTech 7.5.3, routes from the Monifactory 0.14.1 quest book, December 2026.}
