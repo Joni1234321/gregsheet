@@ -264,6 +264,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun addOreRoutes() {
         menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, Toggle.OFF))
         menuItems.add(MenuItem(tr("power_options.menu"), null, "gui.gregsheet.tooltip.btn_power_options", { screen.dialogManager.openPowerOptions() }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("fluid_veins.menu"), null, "gui.gregsheet.tooltip.btn_fluid_veins", { screen.dialogManager.openFluidVeins() }, Toggle.OFF))
     }
 
     fun menuTop() = tbY + tbH + 2

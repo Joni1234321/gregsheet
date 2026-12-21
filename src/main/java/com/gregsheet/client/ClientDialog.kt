@@ -39,6 +39,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var swapOreDialog: ClientDialogEdit.SwapOre? = null
     var oreRoutesDialog: ClientDialogOres? = null
     var powerDialog: ClientDialogPower? = null
+    var veinsDialog: ClientDialogVeins? = null
 
     fun init() {
         quickPageSwitcherDialog = quickPageSwitcherDialog ?: ClientDialogPages.QuickSwitcher(screen)
@@ -187,6 +188,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     /** Power Options, for what the page is short of. */
     fun openPowerOptions() { powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open() } }
+    fun openFluidVeins() { veinsDialog = show(veinsDialog, { ClientDialogVeins(screen) }) { it.open() } }
 
     fun openMachineConfigDialog(node: CoreModelNode?, initialCategory: CoreCatalogAddon.Category? = null, onCloseCallback: Runnable? = null) {
         if (node == null) return

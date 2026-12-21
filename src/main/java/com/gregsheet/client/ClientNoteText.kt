@@ -554,6 +554,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         const val ITEM_LINK = "item:"
         /** The link of a filter: this, its column, = and the cell's text. */
         const val PICK = "pick:"
+        /** A link that opens Fluid Veins. */
+        const val VEINS = "open:veins"
         /** A filter's tiles: the least width, the room between two, and a picture's box with the room after it. */
         const val TILE_W = 66
         const val GAP = 4

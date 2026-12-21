@@ -1,6 +1,8 @@
 package com.gregsheet.compat
 import com.gregtechceu.gtceu.api.machine.MachineDefinition
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
+import com.gregtechceu.gtceu.client.ClientProxy
+import com.gregtechceu.gtceu.common.machine.multiblock.electric.FluidDrillMachine
 import com.gregsheet.compat.CompatGregtech.Archetype
 import com.gregsheet.compat.CompatGregtechAddons.Hatch.HatchType
 import com.gregsheet.compat.CompatGregtechHatches.EnergyCalculator
@@ -13,6 +15,44 @@ import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
+/** The fluids under the ground, as the pack sets them, and what a Fluid Drilling Rig gets out of them. */
+object FluidVeins {
+    /** [strength]: how many times the vein's rate it pumps; it drains the vein once in [sparing] seconds. */
+    class Rig(val tier: Voltage, val strength: Int, val sparing: Int) {
+        /** One amp, as GregTech asks for it; with power of the next tier the rig pumps half as much again. */
+        fun power(boost: Toggle) = (if (boost == Toggle.ON) Voltage.entries[tier.ordinal + 1] else tier).voltage * 30 / 32
+    }
+    /** Rates in mB/s, the time until the vein gives no less than [lowest], and the mB pumped by then. */
+    class Pump(val now: Double, val lowest: Double, val seconds: Double, val pumped: Double)
+
+    /** [min] to [max] is a full vein's rate, in mB/s for the weakest rig. In [chance]% of the times a vein drains it loses [amount] of its [FULL] parts. */
+    class Vein(val fluid: CoreModelRecipe.Stack, val place: String, val min: Int, val max: Int, val lowest: Int, val chance: Int, val amount: Int) {
+        /** What the Prospector shows is the rate of the full vein and how much of it is left, so the rate falls evenly with what is left. */
+        fun pump(shown: Int, percent: Double, rig: Rig, boost: Toggle): Pump {
+            val times = rig.strength * (if (boost == Toggle.ON) 1.5 else 1.0)
+            val left = FULL * percent / 100
+            val end = Math.min(left, FULL * lowest / shown)
+            // GregTech lets a roll of 0 to 99 that equals the chance count too.
+            val loss = amount * (if (chance == 0) 0.0 else Math.min(1.0, (chance + 1) / 100.0)) / rig.sparing
+            val pumped = times * shown / FULL * (left * left - end * end) / 2 / loss
+            return Pump(Math.max(lowest.toDouble(), shown * left / FULL) * times, lowest * times, (left - end) / loss, pumped)
+        }
+    }
+
+    const val FULL = 100_000.0
+    fun rigs() = listOf(Voltage.MV, Voltage.HV, Voltage.EV).map {
+        Rig(it, FluidDrillMachine.getRigMultiplier(it.ordinal), FluidDrillMachine.getDepletionChance(it.ordinal))
+    }
+
+    /** Every vein of the pack, the Overworld's and the Nether's first. */
+    fun all() = ClientProxy.CLIENT_FLUID_VEINS.values.flatMap { d ->
+        d.dimensionFilter.orEmpty().map { it.location().path.removePrefix("the_") }.ifEmpty { listOf("everywhere") }.map { place ->
+            Vein(CoreModelRecipe.Stack.fluid(ForgeRegistries.FLUIDS.getKey(d.storedFluid.get()), null, 1.0), place, d.minimumYield, d.maximumYield, d.depletedYield,
+                d.depletionChance, d.depletionAmount)
+        }
+    }.sortedWith(compareBy<Vein> { v -> listOf("overworld", "nether").indexOf(v.place).let { if (it < 0) 2 else it } }.thenBy { it.place }.thenBy { -it.max })
+}
+
 object CompatGregtechMachines {
     /** Checks GregTech limits: reflector tier, coil heat, hatch tiers and slots, tanks, fusion tier. Every warning makes the node invalid. */
     object Validator {

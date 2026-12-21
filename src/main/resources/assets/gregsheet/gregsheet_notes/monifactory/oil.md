@@ -20,7 +20,7 @@ flow:
 
 ## Veins
 
-Rates for an :mv: rig, the number the Prospector shows. A vein is 8 by 8 chunks.
+Rates for an :mv: rig, the number the Prospector shows. A vein is 8 by 8 chunks. [Fluid Veins](open:veins) works out one vein for every rig.
 
 | Where | Vein | Full, mB/s | Lowest, mB/s |
 | --- | --- | --- | --- |

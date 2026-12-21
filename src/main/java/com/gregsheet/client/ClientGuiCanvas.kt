@@ -68,6 +68,7 @@ object ClientGuiCanvas {
             add("gui.gregsheet.menu.add_junction", "J") { screen.actionHandler.addJunctionAt(canvasX, canvasY) }
             addOreRoutes(null)
             addPowerOptions()
+            addFluidVeins()
             addSeparator()
             add("gui.gregsheet.menu.auto_connect", "Shift+C") { screen.toolbarWidget.actionHandler.performAutoConnect() }
             add("gui.gregsheet.menu.auto_ratio", "Alt+R") { screen.toolbarWidget.actionHandler.performDefaultBalance() }
@@ -362,6 +363,7 @@ object ClientGuiCanvas {
         }
 
         fun addPowerOptions() { add("gui.gregsheet.power_options.menu", null) { screen.dialogManager.openPowerOptions() } }
+        fun addFluidVeins() { add("gui.gregsheet.fluid_veins.menu", null) { screen.dialogManager.openFluidVeins() } }
         fun addOreRoutes(material: String?) { add("gui.gregsheet.ore_routes.menu", null) { screen.dialogManager.openOreRoutes(material) } }
 
         /** Makes the slot the one its module is named after, or, when it was picked before, lets the module pick by itself again. */

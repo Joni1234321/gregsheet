@@ -179,6 +179,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     /** A web address, a tick box, an item, a filter, or a page: beside this one, under it, by its full name, or by its own name in any folder. */
     fun follow(link: String) {
         if (link.startsWith("http://") || link.startsWith("https://")) { return Util.getPlatform().openUri(URI.create(link)) }
+        if (link == ClientNoteText.VEINS) { return parent.dialogManager.openFluidVeins() }
         val here = page
         if (link.startsWith(ClientNoteText.TICK)) { return tick(here, link.removePrefix(ClientNoteText.TICK).toInt()) }
         if (link.startsWith(ClientNoteText.PICK)) {

@@ -58,6 +58,7 @@ object ClientCheck {
             "multiblock" -> multiblock(out)
             "oreroutes" -> oreRoutes(out)
             "poweroptions" -> powerOptions(out)
+            "veins" -> veins(out)
             else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes, poweroptions"
         }
     }
@@ -1026,6 +1027,31 @@ object ClientCheck {
                 power ?: "").joinToString("\t")
         })
         return "OK: ${all.size} recipes in $file\n"
+    }
+
+    /** Fluid Veins, opened from the oil page: every vein of the pack with each rig, and pictures of a full one, a half empty one with more power and one that runs dry. */
+    fun veins(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: veins", CoreModelGraph(), report, { board ->
+            board.dialogManager.openNotes("monifactory/oil")
+            board.dialogManager.notesDialog!!.follow(ClientNoteText.VEINS)
+        }, { board ->
+            for (v in board.dialogManager.veinsDialog!!.veins) {
+                report.append("${v.place} ${v.fluid.displayName} ${v.min}-${v.max}, lowest ${v.lowest}: " + FluidVeins.rigs().joinToString { rig ->
+                    v.pump(v.max, 100.0, rig, Toggle.OFF).let { "${rig.tier} ${fmt("%.0f", it.now)} mB/s for ${fmt("%.1f", it.seconds / 3600)} h" }
+                } + "\n")
+            }
+        }) { board, pictures ->
+            val dialog = board.dialogManager.veinsDialog!!
+            pictures.add(picture(out, "full"))
+            onGame { dialog.shownBox.value = "275"; dialog.percentBox.value = "50"; dialog.boost = Toggle.ON }
+            Thread.sleep(300)
+            pictures.add(picture(out, "half"))
+            onGame { dialog.boost = Toggle.OFF; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "dry"))
+            onGame { dialog.close(); board.dialogManager.notesDialog!!.close() }
+        }
     }
 
     /** Power Options: every generator and fuel at LV, HV and EV, the pop-up on a page that makes benzene and lacks power, and generators put down, wired. */

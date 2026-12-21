@@ -210,3 +210,89 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         const val OPTION_H = 28
     }
 }
+
+/** Fluid Veins: what each Fluid Drilling Rig pumps out of a vein, from what the Prospector shows, and for how long. */
+class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 0) {
+    val shownBox = ClientGuiDock.newField(Component.empty(), 6)
+    val percentBox = ClientGuiDock.newField(Component.empty(), 5)
+    val veinScroll = ClientDialog.Scroll()
+    var veins = listOf<FluidVeins.Vein>()
+    var vein: FluidVeins.Vein? = null
+    var boost = Toggle.OFF
+
+    fun open() {
+        fitSize(620, 270)
+        visible = Toggle.ON
+        if (veins.isEmpty()) veins = FluidVeins.all()
+        if (vein == null) veins.firstOrNull()?.let(::pick)
+    }
+
+    /** Starts from a full vein of the middle size. */
+    fun pick(picked: FluidVeins.Vein) {
+        vein = picked
+        shownBox.value = ((picked.min + picked.max) / 2).toString()
+        percentBox.value = "100"
+    }
+
+    override fun draw(k: Kit, x: Int, y: Int) {
+        frame(k, x, y, tr("fluid_veins.title"))
+        val leftW = minOf(170, w / 3)
+        k.list(veinScroll, veins, x + 8, y + 26, leftW, h - 44, VEIN_H) { v, _, rx, ry, rw ->
+            k.row(rx, ry, rw, VEIN_H, toggle(v === vein)) { pick(v) }
+            ClientRender.Ingredients.render(k.g, v.fluid, rx + 5, ry + 4)
+            k.text(k.fit(v.fluid.displayName, rw - 30), rx + 26, ry + 3, Theme.TEXT)
+            k.text(k.fit("${placeName(v)}, ${tr("fluid_veins.range", v.min, v.max)}", rw - 30), rx + 26, ry + 13, Theme.FAINT)
+        }
+        val v = vein
+        if (v == null) { k.textCenter(tr("fluid_veins.none"), x + (leftW + w) / 2, y + h / 2, Theme.MUTED) }
+        else { drawVein(k, v, x + leftW + 18, y + 26, w - leftW - 28) }
+        hint(k, tr("fluid_veins.hint"))
+    }
+
+    fun placeName(v: FluidVeins.Vein) = v.place.split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+
+    /** The boxes for what the Prospector shows, and a row per rig. */
+    fun drawVein(k: Kit, v: FluidVeins.Vein, x: Int, y: Int, w: Int) {
+        ClientRender.Ingredients.render(k.g, v.fluid, x, y)
+        k.text(k.fit("${v.fluid.displayName}, ${placeName(v)}", w - 22), x + 22, y + 5, Theme.SELECTED)
+        var at = k.text(tr("fluid_veins.shown"), x, y + 30, Theme.MUTED) + 6
+        k.input(shownBox, at, y + 26, 44, 16)
+        at = k.text("mB/s", at + 49, y + 30, Theme.MUTED) + 14
+        k.input(percentBox, at, y + 26, 34, 16)
+        k.text(tr("fluid_veins.left"), at + 39, y + 30, Theme.MUTED)
+        k.checkbox(tr("fluid_veins.boost"), x - 4, y + 48, w, 16, boost) { boost = boost.other() }
+        val shown = Math.max(1.0, ClientGuiFormat.parseBatchAmount(shownBox.value, Stack.Type.ITEM)).toInt()
+        val percent = Math.min(100.0, ClientGuiFormat.parseBatchAmount(percentBox.value, Stack.Type.ITEM))
+        val columns = listOf("now", "after", "end", "pumped", "power")
+        val colW = (w - RIG_W) / columns.size
+        fun right(c: Int) = x + RIG_W + (c + 1) * colW - 6
+        k.box(x, y + 74, w, 16, Theme.BAR, Theme.LINE)
+        columns.forEachIndexed { c, name ->
+            k.textRight(tr("fluid_veins.$name"), right(c), y + 78, Theme.MUTED)
+            if (k.hover(right(c) - colW + 6, y + 74, colW, 16)) k.tooltip = listOf(line(tr("fluid_veins.$name.desc"), Theme.TEXT))
+        }
+        FluidVeins.rigs().forEachIndexed { r, rig ->
+            val p = v.pump(shown, percent, rig, boost)
+            val ry = y + 92 + r * RIG_H
+            k.box(x, ry, w, RIG_H - 2, Theme.CARD, Theme.CARD_LINE)
+            k.g.renderItem(stackOf(id("gtceu:${lower(rig.tier.name)}_fluid_drilling_rig")), x + 5, ry + 5)
+            ClientGui.TierLabel.draw(k.g, rig.tier, x + 26, ry + 8)
+            val dry = p.lowest == 0.0
+            k.textRight(rate(p.now), right(0), ry + 9, Theme.OUTPUT)
+            k.textRight(if (p.seconds > 0) ClientGuiFormat.formatETA(p.seconds) else tr("fluid_veins.already"), right(1), ry + 9, Theme.TEXT)
+            k.textRight(if (dry) tr("fluid_veins.dry") else rate(p.lowest), right(2), ry + 9, if (dry) Theme.PROBLEM else Theme.POWER)
+            k.textRight(fmt("%,.0f B", p.pumped / 1000), right(3), ry + 9, Theme.TEXT)
+            k.textRight(fmt("%,d EU/t", rig.power(boost)), right(4), ry + 9, Theme.MUTED)
+        }
+    }
+
+    fun rate(perSecond: Double) = fmt("%,.0f mB/s", perSecond)
+
+    override fun closesOnOutsideClick() = true
+
+    companion object {
+        const val VEIN_H = 24
+        const val RIG_W = 50
+        const val RIG_H = 28
+    }
+}
