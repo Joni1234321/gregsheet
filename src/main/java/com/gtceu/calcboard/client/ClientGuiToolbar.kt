@@ -74,10 +74,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             var x = tbX + 2
             x = add(x, tr("arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
             x = add(x, tr("auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
-            CoreStorage.pageManager.activePage.takeIf { it.isModuleSubPage }?.let {
-                x = add(x, tr("subpage.per_second"), "gui.gtcalcboard.subpage.per_second_tip", if (it.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT,
-                    { screen.actionHandler.togglePerSecond(it) })
-            }
+            x = addPerSecond(x)
             if (fitInMenu == Toggle.OFF) x = add(x, tr("fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
             x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
             val pipes = CoreStorage.settings.pipeMod
@@ -92,6 +89,14 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         x = add(x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, screen.actionHandler::undo) - GAP + 2
         x = add(x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, screen.actionHandler::redo) - GAP + 6
         add(x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, { screen.onClose() })
+    }
+
+    /** While a module is open. Apart from [layoutButtons], whose function references a live push can only swap while they keep their order. */
+    fun addPerSecond(x: Int): Int {
+        val page = CoreStorage.pageManager.activePage
+        if (!page.isModuleSubPage) return x
+        return add(x, tr("subpage.per_second"), "gui.gtcalcboard.subpage.per_second_tip", if (page.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT,
+            { screen.actionHandler.togglePerSecond(page) })
     }
 
     fun addMenu(x: Int, menu: Menu, label: String, tooltipKey: String, icon: ItemStack = ItemStack.EMPTY): Int {
