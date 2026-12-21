@@ -1,6 +1,7 @@
 package com.gtceu.calcboard.compat
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogAddons
+import com.gtceu.calcboard.client.ClientGuiCard
 import com.gtceu.calcboard.client.ClientDialogMachine
 import com.gtceu.calcboard.client.ClientDialogMachine.ChipRow.Chip
 import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
@@ -308,21 +309,13 @@ class CompatGregtechGui : CompatGui.Handler {
     /** A single block: the Machine row, then its tier, steam ones first. */
     fun singleHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         val steam = if (node.steamMode.isSteam || (node.supportsSteamMode() && node.recipeTier <= Voltage.LV)) listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF, { node.steamMode = m }) { listOf(line(Theme.TEXT, m.displayName), line(Theme.MUTED, text("gui.gtcalcboard.config.steam_speed", fmt("%.1fx", 1 / m.durationMultiplier)))) } } else listOf()
-        val tiers = Voltage.entries.filter { it == node.targetTier || it in d.tierMachines }.map { t -> Chip(t.name, toggle(!node.steamMode.isSteam && node.targetTier == t), Toggle.OFF, { setTier(d, node, t) }, null).apply { tier = t } }
+        val tiers = Voltage.entries.filter { it == node.targetTier || it in d.tierMachines }.map { t -> Chip(t.name, toggle(!node.steamMode.isSteam && node.targetTier == t), Toggle.OFF, { ClientGuiCard.TierChange.setTier(node, t, d.tierMachines[t]) }, null).apply { tier = t } }
         if (steam.isEmpty() && tiers.size <= 1) {
             controllerRow(d, k, node, x, y + 12, w, 16)
             return
         }
         controllerRow(d, k, node, x, y + 3, w, 15)
         labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.tier"), steam + tiers, "", x, y + 21, w, 15, 26)
-    }
-
-    /** An electric single block at this tier, as the Details panel's tier grid does. */
-    fun setTier(d: ClientDialogMachine, node: CoreModelNode, tier: Voltage) {
-        node.steamMode = SteamMode.NONE
-        node.targetTier = tier
-        d.tierMachines[tier]?.let { node.machineIcon = it }
-        CompatGregtechTurbines.syncTurbineMachineIcon(node)
     }
 
     // ---- large turbines ----

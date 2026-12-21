@@ -372,9 +372,24 @@ object ClientCheck {
             onGame { board.actionHandler.showNodes(listOf(asm.id)) }
             Thread.sleep(400)
             pictures.add(picture(out, "tiles-close"))
-            onGame { board.findWidgetForNode(asm)!!.let { w -> w.getLayoutBounds().powerTierBounds.let { b -> board.canvasHandler.ctx.contextMenu.openForPowerTier(board.toScreenX(b.x.toDouble()), board.toScreenY(b.y + b.height + 1.0), w) } } }
-            pictures.add(picture(out, "tiles-menu"))
-            onGame { board.canvasHandler.ctx.contextMenu.close() }
+            // Real clicks on the tier labels: the HV machine's power tier to LV, then the LV Macerator's power label, which lists machine tiers, to MV.
+            fun click(x: Double, y: Double) = onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
+            fun pick(node: CoreModelNode, tier: Voltage, name: String) {
+                val menu = board.canvasHandler.ctx.contextMenu
+                val b = board.findWidgetForNode(node)!!.getLayoutBounds().powerTierBounds
+                click(board.toScreenX(b.x + b.width / 2.0), board.toScreenY(b.y + b.height / 2.0))
+                Thread.sleep(200)
+                pictures.add(picture(out, name))
+                val row = menu.items.indexOfFirst { it.tier == tier }
+                report.append("$name: menu ${menu.open}, tiers ${menu.items.map { it.tier }}\n")
+                click(menu.left() + 20.0, menu.top(menu.menuHeight()) + 3 + row * 18 + 9.0)
+                report.append("  after picking $tier: machine ${node.targetTier} (${node.machineIcon}), power ${node.powerTier}\n")
+            }
+            pick(asm, Voltage.LV, "tiles-menu")
+            onGame { board.actionHandler.showNodes(listOf(mac.id)) }
+            Thread.sleep(400)
+            pick(mac, Voltage.MV, "tiles-machine-menu")
+            report.append("Expected: Assembler HV on LV power; Macerator gtceu:mv_macerator, MV on MV power\n")
             zoomFarOut(board)
             pictures.add(picture(out, "tiles-far"))
         }

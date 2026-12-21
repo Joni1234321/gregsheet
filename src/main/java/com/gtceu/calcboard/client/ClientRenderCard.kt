@@ -159,7 +159,11 @@ object ClientRenderCard {
         if (menuHover) { Theme.hoverBox(graphics, menu.x, menu.y, menu.width, menu.height) }
         if (!ClientRender.ExportScope.isActive && ClientTutorial.isNodeMenuGlowing(node.id)) { graphics.renderOutline(menu.x - 1, menu.y - 1, menu.width + 2, menu.height + 2, ClientTutorial.getGlowBorderColor(Theme.SELECTED)) }
         for (i in 0 until 3) { graphics.fill(menu.x + 3, menu.y + 3 + 3 * i, menu.x + menu.width - 3, menu.y + 4 + 3 * i, if (menuHover) Theme.TEXT else Theme.MUTED) }
-        if (ClientGuiLayout.showsTier(node)) { ClientGui.TierLabel.draw(graphics, node.targetTier!!, x + 4, y + 4) }
+        val tier = b.tierBounds
+        if (!tier.isEmpty) {
+            ClientGui.TierLabel.draw(graphics, node.targetTier!!, tier.x, tier.y)
+            if (tier.contains(mx, my)) { graphics.renderOutline(tier.x - 1, tier.y - 1, tier.width + 2, tier.height + 2, Theme.HOVER_LINE) }
+        }
         val right = menu.x - 4
         val nameEditor = widget.nameEditor
         if (nameEditor.editor.isEditing == Toggle.ON) {
@@ -273,7 +277,7 @@ object ClientRenderCard {
         val tier = bounds.powerTierBounds
         if (!tier.isEmpty) {
             ClientGui.TierLabel.draw(graphics, node.powerTier, tier.x, tier.y)
-            if (tier.contains(mx, my) && node.powerTiers().size > 1) { graphics.renderOutline(tier.x - 1, tier.y - 1, tier.width + 2, tier.height + 2, Theme.HOVER_LINE) }
+            if (tier.contains(mx, my) && !node.isModule) { graphics.renderOutline(tier.x - 1, tier.y - 1, tier.width + 2, tier.height + 2, Theme.HOVER_LINE) }
         }
         for (port in bounds.ports(Side.INPUT)) { renderTile(graphics, font, node, port, textCache, reason, mx, my) }
         for (port in bounds.ports(Side.OUTPUT)) { renderTile(graphics, font, node, port, textCache, reason, mx, my) }
@@ -337,19 +341,19 @@ object ClientRenderCard {
     fun tileText(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, smallColor: Int, tierW: Int = 0) {
         val room = t.width - 27
         val textX = if (iconLeft == Toggle.ON) t.x + 23 else t.x + t.width - 23
-        val line = fit(font, big, room)
+        val line = fit(font, big, room - tierW)
         graphics.drawString(font, line, if (iconLeft == Toggle.ON) textX else textX - font.width(line), t.y + 3, bigColor, false)
         graphics.pose().pushPose()
         graphics.pose().translate(textX.toFloat(), (t.y + 14).toFloat(), 0f)
         val scale = ClientGui.crisp(graphics, 0.75f)
         graphics.pose().scale(scale, scale, 1.0f)
-        val under = fit(font, small, ((room - tierW) / scale).toInt())
+        val under = fit(font, small, (room / scale).toInt())
         graphics.drawString(font, under, if (iconLeft == Toggle.ON) 0 else -font.width(under), 0, smallColor, false)
         graphics.pose().popPose()
     }
 
     /**
-     * A power tile like GTNH Planner's, with a yellow bolt: last on the input side "128 EU/t" over "4A", the steam it burns, or for a generator
+     * A power tile like GTNH Planner's, with a yellow bolt: last on the input side "4A" and the tier over "128 EU/t", the steam it burns, or for a generator
      * the EU it makes over its steam; on the output side the steam a boiler makes. Steam rates end in their pipe size when Pipes is on.
      */
     fun powerTile(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, edge: Int, tierW: Int = 0) {
@@ -620,7 +624,7 @@ object ClientRenderCard {
         var title = ""
         var titleColor = Theme.MUTED
         var shared: String? = null
-        /** The power tile's lines: "128 EU/t" or the steam rate, and "4A" or the steam's name. */
+        /** The power tile's lines: "4A" or the steam rate (a steam turbine's EU/t), and "128 EU/t" or the steam's name. */
         var power = ""
         var powerNote = ""
         var powerColor = Theme.WIRE_POWER
@@ -644,7 +648,7 @@ object ClientRenderCard {
             inputs.clear()
             outputs.clear()
             for (idx in node.visibleInputIndices) { inputs[idx] = inputView(widget, graph, node, idx, isOperational) }
-            // A generator's tile shows the EU it makes over the steam it burns; a steam machine's the steam; an EU machine's the EU and amps.
+            // A generator's tile shows the EU it makes over the steam it burns; a steam machine's the steam; an EU machine's the amps over the EU.
             val slot = node.powerSlot()
             val eut = Math.abs(node.effectiveTotalEUt)
             val eu = (if (node.isGenerator) "+" else "") + formatCompactNumber(eut) + " EU/t"
@@ -653,8 +657,8 @@ object ClientRenderCard {
                 power = if (node.isGenerator) eu else steam
                 powerNote = (if (node.isGenerator) "$steam " else "") + node.inputs[slot].displayName
             } else if (node.hasPowerTile()) {
-                power = eu
-                powerNote = CoreUtil.Numbers.formatAmps(eut / (node.powerTier ?: Voltage.LV).voltage, null)
+                power = (if (node.isGenerator) "+" else "") + CoreUtil.Numbers.formatAmps(eut / (node.powerTier ?: Voltage.LV).voltage, null)
+                powerNote = eu
             }
             powerColor = if (node.isGenerator) Theme.POWER else Theme.WIRE_POWER
             for (idx in node.visibleOutputIndices) { outputs[idx] = outputView(widget, graph, node, idx, isOperational) }

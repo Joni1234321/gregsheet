@@ -781,7 +781,7 @@ function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor) {
 }
 
 /**
- * A power tile with a yellow bolt: last on the input side "128 EU/t" over "4A" and the tier, the steam it burns, or for a generator the EU over its steam;
+ * A power tile with a yellow bolt: last on the input side "4A" and the tier over "128 EU/t", the steam it burns, or for a generator the EU over its steam;
  * on the output side the steam a boiler makes. Steam rates end in their pipe size when Pipes is on in the game. Like ClientRenderCard.powerTile.
  */
 function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
@@ -799,12 +799,13 @@ function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
     for (const [i, [px, py]] of [[10, 3], [5, 9], [8, 9], [6, 14], [11, 7], [8, 7]].entries()) ctx[i ? "lineTo" : "moveTo"](sx + px, sy + py);
     ctx.fill();
     const steam = steamPort && (isInput ? "" : "+") + formatRate(steamPort.ratePerSec, "FLUID") + (steamPort.pipeTag ? " " + steamPort.pipeTag : "");
-    const big = steamPort && (!maker || !isInput) ? steam : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
-    const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : trimZeros(p.amps.toFixed(2)) + "A";
+    const eu = (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
+    const big = !steamPort ? (maker ? "+" : "") + trimZeros(p.amps.toFixed(2)) + "A" : maker && isInput ? eu : steam;
+    const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : eu;
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
     if (!steamPort && p.tier) {
         ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
-        drawTierChip(p.tier, iconLeft ? x + tw - 14 - ctx.measureText(p.tier).width : x + 3, y + 17);
+        drawTierChip(p.tier, iconLeft ? x + tw - 14 - ctx.measureText(p.tier).width : x + 3, y + 7.5);
     }
 }
 

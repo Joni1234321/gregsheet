@@ -23,6 +23,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 /** Interactive card widget representing a single GregTech recipe machine node on the canvas. */
 class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
@@ -202,10 +203,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 clickSound(1.1f)
                 return true
             }
-            // The tier label on the power tile picks the power's tier.
-            if (button == 0 && parent != null && bounds.powerTierBounds.contains(mouseX, mouseY) && node.powerTiers().size > 1) {
+            // The tier labels list the tiers to pick from: the head's the machine's, the power tile's its power's.
+            val label = bounds.tierLabelAt(mouseX, mouseY)
+            if (button == 0 && parent != null && label != null && !node.isModule) {
                 parent.selectNode(node.id, Toggle.OFF)
-                parent.canvasHandler.ctx.contextMenu.openForPowerTier(parent.toScreenX(bounds.powerTierBounds.x.toDouble()), parent.toScreenY((bounds.powerTierBounds.y + bounds.powerTierBounds.height + 1).toDouble()), widget)
+                val x = parent.toScreenX(label.x.toDouble())
+                val y = parent.toScreenY((label.y + label.height + 1).toDouble())
+                if (label === bounds.powerTierBounds && node.powerTiers().size > 1) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
+                else { parent.canvasHandler.ctx.contextMenu.openForMachineTier(x, y, widget) }
                 clickSound(1.1f)
                 return true
             }
@@ -515,6 +520,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return appliedTier(widget, node, parent, oldTier, newTier)
         }
 
+        /** Makes a single block the electric machine of this tier. */
+        fun setTier(node: CoreModelNode, tier: Voltage, machine: ResourceLocation?) {
+            node.steamMode = SteamMode.NONE
+            node.targetTier = tier
+            if (machine != null) node.machineIcon = machine
+            CompatGregtechTurbines.syncTurbineMachineIcon(node)
+        }
+
         /** Copies a tier change to the other layers of a compound machine and to the recipes sharing its machine. */
         fun syncSharedHardware(parent: ClientGuiScreen?, node: CoreModelNode) {
             if (parent == null) return
@@ -611,6 +624,7 @@ object ClientGuiLayout {
         b.cardBounds = RectBounds(x, y, cardW, h)
         b.headerBounds = RectBounds(x, y, cardW, CARD_HEAD - 2)
         b.menuBtnBounds = RectBounds(x + cardW - 16, y + 3, 13, 12)
+        if (showsTier(node)) { b.tierBounds = RectBounds(x + 4, y + 4, ClientGui.TierLabel.width(node.targetTier!!), ClientGui.TierLabel.HEIGHT) }
         val nameX = x + ClientRenderCard.nameX(node)
         if (!node.isModule) {
             b.nameBtnBounds = RectBounds(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15)
@@ -630,7 +644,7 @@ object ClientGuiLayout {
             // At the tile's inner end, level with the amps.
             node.powerTier?.takeIf { steam < 0 }?.let {
                 val w = ClientGui.TierLabel.width(it)
-                b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3 else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 12, w, ClientGui.TierLabel.HEIGHT)
+                b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3 else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 2, w, ClientGui.TierLabel.HEIGHT)
             }
             // The steam a steam machine or a generator burns is its power tile.
             if (steam in visible) { b.inputPorts += port(steam, Side.INPUT, inputsRight, x, cardW, b.powerTileBounds) }
@@ -682,7 +696,9 @@ object ClientGuiLayout {
         var linkedBadgeBounds = RectBounds.EMPTY
         var hiddenPortsBadgeBounds = RectBounds.EMPTY
         var powerTileBounds = RectBounds.EMPTY
-        /** The power's tier label on that tile: picks a lower tier. */
+        /** The machine's tier label in the head row: picks another tier. */
+        var tierBounds = RectBounds.EMPTY
+        /** The power's tier label on the power tile: picks a lower tier, or another machine tier when there is none. */
         var powerTierBounds = RectBounds.EMPTY
         var reasonBarBounds = RectBounds.EMPTY
         var targetBatchBadgeBounds = RectBounds.EMPTY
@@ -697,6 +713,7 @@ object ClientGuiLayout {
             return null
         }
 
+        fun tierLabelAt(mouseX: Double, mouseY: Double) = if (tierBounds.contains(mouseX, mouseY)) tierBounds else powerTierBounds.takeIf { it.contains(mouseX, mouseY) }
         fun isPointInside(mouseX: Double, mouseY: Double) = cardBounds.contains(mouseX, mouseY) || hovered(inputPorts, mouseX, mouseY) != null || hovered(outputPorts, mouseX, mouseY) != null || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY)
         fun getHoveredInputPortIndex(mouseX: Double, mouseY: Double) = hovered(inputPorts, mouseX, mouseY)?.portIndex ?: -1
         fun getHoveredOutputPortIndex(mouseX: Double, mouseY: Double) = hovered(outputPorts, mouseX, mouseY)?.portIndex ?: -1
@@ -706,7 +723,7 @@ object ClientGuiLayout {
 
         /** A plain part of the card, where a press picks it up to drag: not a slot, button, count or badge. */
         fun isGrabArea(mouseX: Double, mouseY: Double): Boolean {
-            for (r in arrayOf(menuBtnBounds, nameBtnBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds, countPlusBtnBounds, circuitIconBounds, hiddenPortsBadgeBounds, targetBatchBadgeBounds)) { if (r.contains(mouseX, mouseY)) return false }
+            for (r in arrayOf(menuBtnBounds, nameBtnBounds, tierBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds, countPlusBtnBounds, circuitIconBounds, hiddenPortsBadgeBounds, targetBatchBadgeBounds)) { if (r.contains(mouseX, mouseY)) return false }
             return cardBounds.contains(mouseX, mouseY) && hovered(inputPorts, mouseX, mouseY) == null && hovered(outputPorts, mouseX, mouseY) == null
         }
 

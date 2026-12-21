@@ -196,20 +196,43 @@ object ClientGuiCanvas {
             show(screenX, screenY)
         }
 
-        /** The tiers a machine's power can have, each with one machine's EU/t and time at it. */
+        /** A tier with one machine's EU/t and time at it, worked out on a copy. */
+        fun addTier(node: CoreModelNode, tier: CoreModelTypes.Voltage, now: CoreModelTypes.Voltage?, change: (CoreModelNode) -> Unit, action: () -> Unit) {
+            val role = node.copy().also(change).role
+            items.add(Item(CoreUtil.Numbers.formatCompactNumber(role.singleMachinePower) + " EU/t · " + CoreUtil.Numbers.formatCompactNumber(role.effectiveDurationSeconds) + " s", if (tier == now) text("gui.gtcalcboard.menu.power_tier_now") else null, action, Toggle.OFF, tier))
+        }
+
+        /** The tiers a single block's machine comes in. A multiblock's tier hangs on its parts, so that opens Machine Settings. */
+        fun openForMachineTier(screenX: Double, screenY: Double, widget: ClientGuiCard) {
+            val node = widget.node
+            val machines = if (node.isMultiblock) mapOf() else ClientDialogMachine.findTierMachines(node)
+            if (machines.size < 2) {
+                screen.dialogManager.openMachineConfigDialog(node)
+                return
+            }
+            items.clear()
+            for ((tier, machine) in machines) {
+                addTier(node, tier, if (node.steamMode.isSteam) null else node.targetTier, { ClientGuiCard.TierChange.setTier(it, tier, machine) }) {
+                    val before = CoreHistory.SetNodes.save(screen.graph.sharedGroup(node) + node)
+                    ClientGuiCard.TierChange.setTier(node, tier, machine)
+                    ClientGuiCard.TierChange.applied(widget, node, screen)
+                    screen.recordCommand(CoreHistory.SetNodes.since(screen.graph, before, null, "Machine tier"))
+                }
+            }
+            show(screenX, screenY)
+        }
+
+        /** The tiers a machine's power can have. */
         fun openForPowerTier(screenX: Double, screenY: Double, widget: ClientGuiCard) {
             val node = widget.node
             items.clear()
-            for (tier in node.powerTiers().reversed()) {
-                val role = node.copy().also { it.powerTier = tier }.role
-                items.add(Item(CoreUtil.Numbers.formatCompactNumber(role.singleMachinePower) + " EU/t · " + CoreUtil.Numbers.formatCompactNumber(role.effectiveDurationSeconds) + " s", if (tier == node.powerTier) text("gui.gtcalcboard.menu.power_tier_now") else null, {
+            for (tier in node.powerTiers()) {
+                addTier(node, tier, node.powerTier, { it.powerTier = tier }) {
                     val old = node.powerTier
                     node.powerTier = tier
                     screen.recordCommand(CoreHistory.ModifyProperty.powerTier(node.id, old, tier))
-                    ClientGuiCard.TierChange.syncSharedHardware(screen, node)
-                    widget.invalidateCache()
-                    screen.markSummaryDirty()
-                }, Toggle.OFF, tier))
+                    ClientGuiCard.TierChange.applied(widget, node, screen)
+                }
             }
             show(screenX, screenY)
         }
