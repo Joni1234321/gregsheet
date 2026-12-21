@@ -37,7 +37,11 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
     class Placed(val word: Word, val x: Int, val y: Int, val scale: Float)
     data class Look(val style: Style = Style.EMPTY, val color: Int = Theme.TEXT, val link: String? = null)
 
+    /** A heading, and how far down the page it stands. */
+    class Section(val title: String, val level: Int, val y: Int)
+
     val placed = ArrayList<Placed>()
+    val sections = ArrayList<Section>()
     val height = layOut()
 
     fun layOut(): Int {
@@ -53,6 +57,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                 line.isBlank() -> y += 6
                 heading != null -> {
                     val level = heading.groupValues[1].length
+                    sections.add(Section(heading.groupValues[2], level, y))
                     val scale = when (level) { 1 -> 1.6f; 2 -> 1.3f; else -> 1.1f }
                     y = flow(words(heading.groupValues[2], Look(color = Theme.SELECTED)), 0, y + 4, width, scale) + 2
                     if (level <= 2) y = fill(0, y - 1, width, 1, Theme.LINE) + 4

@@ -34,7 +34,7 @@ object ClientCheck {
             "wires" -> wires(out)
             "power" -> power(out)
             "notes" -> notes(out)
-            "notesections" -> noteSections(out)
+            "notefolders" -> noteFolders(out)
             "reasons" -> reasons(out)
             "buildtier" -> buildTier(out)
             "drag" -> drag(out)
@@ -1263,15 +1263,15 @@ object ClientCheck {
         } finally { java.nio.file.Files.deleteIfExists(file) }
     }
 
-    /** Notes' sections: a note is dragged into a new one, which is then renamed and deleted; the note ends in My Notes. */
-    fun noteSections(out: Path): String {
+    /** Notes' folders: a note is dragged into a new one, which is then renamed and deleted; the note ends in My Notes. */
+    fun noteFolders(out: Path): String {
         val report = StringBuilder()
         val shelf = ClientNotebook.Shelf
         val note = shelf.write(null, "Check dragged note", "- [ ] one")
         val made = ArrayList<Path>()
         fun files() = java.nio.file.Files.walk(shelf.folder).use { all -> all.map { shelf.folder.relativize(it).toString().replace('\\', '/') }.toList() }
         try {
-            return onTempPage("Check: note sections", CoreModelGraph(), report, {}, {}) { board, pictures ->
+            return onTempPage("Check: note folders", CoreModelGraph(), report, {}, {}) { board, pictures ->
                 val notes = board.dialogManager.notesDialog!!
                 fun shot(name: String) {
                     Thread.sleep(400)
@@ -1280,7 +1280,7 @@ object ClientCheck {
                 fun rowY(key: String) = notes.listScroll.let { it.y - it.offset + notes.rows().indexOfFirst { row -> row.first.key == key } * ClientNotebook.ROW_H + 8.0 }
                 onGame {
                     board.dialogManager.openNotes(shelf.keyOf(note))
-                    notes.newSection()
+                    notes.newFolder()
                     made.add(notes.renaming!!.file!!)
                 }
                 shot("naming")
@@ -1289,7 +1289,7 @@ object ClientCheck {
                     notes.keyPressed(Key(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER))
                     made.add(shelf.folder.resolve("Check Steel"))
                 }
-                val steel = shelf.sectionKey(made[1])
+                val steel = shelf.folderKey(made[1])
                 report.append("Named: ${notes.pages.any { it.key == steel }} (expected true)\n")
                 shot("named")
                 val x = notes.listScroll.x + 60.0
@@ -1308,22 +1308,28 @@ object ClientCheck {
                 }
                 onGame { notes.mouseReleased(Mouse(x + 10, rowY(steel))) }
                 shot("dropped")
-                report.append("In the section: ${"Check Steel/check-dragged-note.md" in files()} (expected true), still open: ${notes.page.title}\n")
+                report.append("In the folder: ${"Check Steel/check-dragged-note.md" in files()} (expected true), still open: ${notes.page.title}\n")
                 onGame {
                     notes.mouseClicked(Mouse(x, rowY(steel)))
-                    notes.openSectionMenu(notes.ownSection(steel)!!)
+                    notes.openFolderMenu(notes.ownFolder(steel)!!)
                 }
                 shot("folded")
                 onGame {
                     notes.menu.open = Toggle.OFF
-                    notes.deleteSection(notes.ownSection(steel)!!)
+                    notes.deleteFolder(notes.ownFolder(steel)!!)
                 }
                 shot("delete")
                 onGame { board.dialogManager.confirmDialog!!.enter() }
-                report.append("Back in My Notes: ${"check-dragged-note.md" in files()} (expected true), section gone: ${"Check Steel" !in files()} (expected true)\n")
+                report.append("Back in My Notes: ${"check-dragged-note.md" in files()} (expected true), folder gone: ${"Check Steel" !in files()} (expected true)\n")
                 onGame { notes.go("manual") }
                 shot("manual")
                 report.append("The manual opens on: ${notes.page.key} (expected manual/basics)\n")
+                onGame { notes.go("manual/search") }
+                Thread.sleep(200)
+                val third = notes.laidOut!!.sections[2]
+                onGame { notes.mouseClicked(Mouse(notes.sectionScroll.x + 40.0, notes.sectionScroll.y + 2 * ClientNotebook.ROW_H + 8.0, 0)) }
+                shot("sections")
+                report.append("Sections: ${notes.laidOut!!.sections.size}, a click lights ${notes.jumped?.title} (expected ${third.title}), page scrolled to ${notes.pageScroll.offset} of ${third.y}\n")
                 onGame { notes.close() }
             }
         } finally {

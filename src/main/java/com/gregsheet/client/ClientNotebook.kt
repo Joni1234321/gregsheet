@@ -13,21 +13,21 @@ import net.minecraft.network.chat.Component
 import net.minecraftforge.fml.loading.FMLPaths
 import org.lwjgl.glfw.GLFW
 /**
- * The Notes pop-up: the pages in their sections in a list on the left, and beside it the open one, or its text with a live preview while it is edited. Our
- * own pages are the Markdown files in assets/gregsheet/gregsheet_notes, where one with only a title is a section; the player's are files in [Shelf.folder],
- * which any text editor can change too, and their sections are the folders in it.
+ * The Notes pop-up: the pages in their folders in a list on the left, and beside it the open one, or its text with a live preview while it is edited. Our
+ * own pages are the Markdown files in assets/gregsheet/gregsheet_notes, where one with only a title is a folder; the player's are files in [Shelf.folder],
+ * which any text editor can change too, and their folders are the folders in it.
  */
 class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
-    /** A section only holds pages: it folds and has nothing to read. */
-    enum class Kind { PAGE, SECTION }
+    /** A folder only holds pages: it folds and has nothing to read. */
+    enum class PageKind { PAGE, FOLDER }
 
-    /** One page or section, listed under its parent. The file (a section's folder) is null for ours. */
-    class Page(val key: String, val title: String, val parent: String, val position: Int, val text: String, val file: Path?, val kind: Kind = Kind.PAGE)
+    /** One page or folder, listed under its parent. The file (a folder's folder) is null for ours. */
+    class Page(val key: String, val title: String, val parent: String, val position: Int, val text: String, val file: Path?, val kind: PageKind = PageKind.PAGE)
 
     /** Reads and writes the pages. */
     object Shelf {
         const val OURS = "gregsheet_notes"
-        /** The key of the section for the player's notes that are in no other, and the start of their keys. */
+        /** The key of the folder for the player's notes that are in no other, and the start of their keys. */
         const val MINE = "my-notes"
         val folder: Path by lazy { Files.createDirectories(FMLPaths.GAMEDIR.get().resolve("gregsheet").resolve("notes")) }
         val HEAD = Regex("\\A---\\n(.*?)\\n---\\n", RegexOption.DOT_MATCHES_ALL)
@@ -37,16 +37,16 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
                 page(at.path.removePrefix("$OURS/").removeSuffix(".md"), file.open().use { String(it.readAllBytes()) }, null)
             }
             val all = Files.walk(folder).use { all -> all.filter { path -> folder.relativize(path).none { it.toString().startsWith(".") } }.toList() }
-            val sections = all.filter { it != folder && Files.isDirectory(it) }.map {
-                Page(sectionKey(it), it.fileName.toString(), if (it.parent == folder) "" else sectionKey(it.parent), SECTION_AT, "", it, Kind.SECTION)
+            val folders = all.filter { it != folder && Files.isDirectory(it) }.map {
+                Page(folderKey(it), it.fileName.toString(), if (it.parent == folder) "" else folderKey(it.parent), FOLDER_AT, "", it, PageKind.FOLDER)
             }
             val notes = all.filter { it.toString().endsWith(".md") && !Files.isDirectory(it) }.map { page(keyOf(it), String(Files.readAllBytes(it)), it) }
-            return (ours + sections + notes).sortedWith(compareBy({ it.position }, { lower(it.title) }))
+            return (ours + folders + notes).sortedWith(compareBy({ it.position }, { lower(it.title) }))
         }
 
         fun keyOf(file: Path) = MINE + "/" + folder.relativize(file).toString().replace('\\', '/').removeSuffix(".md")
         /** Ends in a slash, so it is never the key of a note with the same name. */
-        fun sectionKey(dir: Path) = if (dir == folder) MINE else keyOf(dir) + "/"
+        fun folderKey(dir: Path) = if (dir == folder) MINE else keyOf(dir) + "/"
         /** The first of name, name-2, name-3... that is not taken. */
         fun free(dir: Path, name: String, end: String = ""): Path =
             generateSequence(1) { it + 1 }.map { dir.resolve(if (it == 1) "$name$end" else "$name-$it$end") }.first { !Files.exists(it) }
@@ -67,8 +67,8 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             val body = text.substring(head?.value?.length ?: 0).trim()
             val title = if (body.startsWith("# ")) body.substringBefore('\n').substring(2).trim() else null
             val rest = if (title == null) body else body.substringAfter('\n', "").trim()
-            return Page(key, title ?: key.substringAfterLast('/'), if (file == null) field("parent") else sectionKey(file.parent),
-                field("position").toIntOrNull() ?: 0, rest, file, if (file == null && rest.isEmpty()) Kind.SECTION else Kind.PAGE)
+            return Page(key, title ?: key.substringAfterLast('/'), if (file == null) field("parent") else folderKey(file.parent),
+                field("position").toIntOrNull() ?: 0, rest, file, if (file == null && rest.isEmpty()) PageKind.FOLDER else PageKind.PAGE)
         }
 
         /** Writes a note, in a new file in that folder named after the title when it has none. */
@@ -86,8 +86,8 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     companion object {
         const val LIST_W = 170
         const val ROW_H = 16
-        /** Where the player's sections stand among ours: after My Notes, before the manual. */
-        const val SECTION_AT = 17
+        /** Where the player's folders stand among ours: after My Notes, before the manual. */
+        const val FOLDER_AT = 17
         /** The buttons over the text; what each types is in the lang key with .text after it. */
         val PIECES = listOf("notes.piece_heading", "notes.piece_bold", "notes.piece_list", "notes.piece_ticks", "notes.piece_table", "notes.piece_quote",
             "notes.piece_color")
@@ -105,15 +105,19 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     val listScroll = Scroll()
     val pageScroll = Scroll()
     val symbolScroll = Scroll()
+    val sectionScroll = Scroll()
+    /** The section clicked last, lit until the page is scrolled away from where the click put it. */
+    var jumped: ClientNoteText.Section? = null
+    var jumpedTo = 0
     val searchBox = ClientGuiDock.newField(label("notes.search"), 60)
     val titleBox = ClientGuiDock.newField(label("notes.title_hint"), 60)
     /** Narrows down the page's filtered table; what is typed and picked is kept per page. */
     val filterBox = ClientGuiDock.newField(label("notes.filter"), 60)
     val filters = HashMap<String, ClientNoteText.Filter>()
     val filter get() = filters[page.key] ?: ClientNoteText.Filter()
-    /** The section being named, and the box its new name is typed in. */
+    /** The folder being named, and the box its new name is typed in. */
     var renaming: Page? = null
-    val renameBox = ClientGuiDock.newField(label("notes.section_hint"), 60)
+    val renameBox = ClientGuiDock.newField(label("notes.folder_hint"), 60)
     /** The player's note under a held mouse button; it is dragged once the mouse goes past DRAG_SLOP, and dropped in [dropOn]. */
     var pressed: Page? = null
     var pressX = 0.0
@@ -147,10 +151,10 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         stamp = Shelf.stamp()
     }
 
-    /** Opens a page; for a section, unfolds it and opens its first one. */
+    /** Opens a page; for a folder, unfolds it and opens its first one. */
     fun go(key: String) {
         stopEditing()
-        if (pages.any { it.key == key && it.kind == Kind.SECTION }) {
+        if (pages.any { it.key == key && it.kind == PageKind.FOLDER }) {
             folded.remove(key)
             return pages.firstOrNull { it.parent == key }?.let { go(it.key) } ?: Unit
         }
@@ -172,7 +176,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         pageScroll.toTop()
     }
 
-    /** A web address, a tick box, an item, a filter, or a page: beside this one, under it, by its full name, or by its own name in any section. */
+    /** A web address, a tick box, an item, a filter, or a page: beside this one, under it, by its full name, or by its own name in any folder. */
     fun follow(link: String) {
         if (link.startsWith("http://") || link.startsWith("https://")) { return Util.getPlatform().openUri(URI.create(link)) }
         val here = page
@@ -199,13 +203,13 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         load()
     }
 
-    /** The section with that key when it is one of the player's. */
-    fun ownSection(key: String) = pages.firstOrNull { it.key == key && it.kind == Kind.SECTION && (it.file != null || key == Shelf.MINE) }
+    /** The folder with that key when it is one of the player's. */
+    fun ownFolder(key: String) = pages.firstOrNull { it.key == key && it.kind == PageKind.FOLDER && (it.file != null || key == Shelf.MINE) }
 
-    /** In the section of the open note, else in My Notes. */
-    fun newNote(section: Page? = ownSection(page.parent)) {
+    /** In the folder of the open note, else in My Notes. */
+    fun newNote(folder: Page? = ownFolder(page.parent)) {
         stopEditing()
-        val file = Shelf.write(null, tr("notes.untitled"), "", section?.file ?: Shelf.folder)
+        val file = Shelf.write(null, tr("notes.untitled"), "", folder?.file ?: Shelf.folder)
         load()
         go(Shelf.keyOf(file))
         edit()
@@ -214,47 +218,47 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         titleBox.setHighlightPos(0)
     }
 
-    fun newSection() {
+    fun newFolder() {
         searchBox.value = ""
-        val key = Shelf.sectionKey(Files.createDirectory(Shelf.free(Shelf.folder, tr("notes.untitled_section"))))
+        val key = Shelf.folderKey(Files.createDirectory(Shelf.free(Shelf.folder, tr("notes.untitled_folder"))))
         load()
         rename(pages.first { it.key == key })
         listScroll.total = rows().size * ROW_H
         listScroll.show(rows().indexOfFirst { it.first.key == key })
     }
 
-    fun rename(section: Page) {
-        renaming = section
-        renameBox.value = section.title
+    fun rename(folder: Page) {
+        renaming = folder
+        renameBox.value = folder.title
         renameBox.isFocused = true
         renameBox.moveCursorToEnd()
         renameBox.setHighlightPos(0)
     }
 
-    /** Gives the section the name typed. */
+    /** Gives the folder the name typed. */
     fun finishRename() {
-        val section = renaming ?: return
+        val folder = renaming ?: return
         renaming = null
         renameBox.isFocused = false
         val name = Shelf.folderName(renameBox.value) ?: return
-        if (name != section.title) moveFiles { rekey(section.key, Shelf.sectionKey(Files.move(section.file!!, Shelf.free(section.file.parent, name)))) }
+        if (name != folder.title) moveFiles { rekey(folder.key, Shelf.folderKey(Files.move(folder.file!!, Shelf.free(folder.file.parent, name)))) }
     }
 
-    /** Puts a note in another section. */
-    fun moveNote(note: Page, section: Page) { moveFiles { rekey(note.key, Shelf.keyOf(Shelf.move(note.file!!, section.file ?: Shelf.folder))) } }
+    /** Puts a note in another folder. */
+    fun moveNote(note: Page, folder: Page) { moveFiles { rekey(note.key, Shelf.keyOf(Shelf.move(note.file!!, folder.file ?: Shelf.folder))) } }
 
-    /** What is in the section goes to My Notes. */
-    fun deleteSection(section: Page) {
+    /** What is in the folder goes to My Notes. */
+    fun deleteFolder(folder: Page) {
         fun delete() = moveFiles {
-            for (file in Files.list(section.file!!).use { it.toList() }) {
-                val key = if (Files.isDirectory(file)) Shelf.sectionKey(file) else Shelf.keyOf(file)
+            for (file in Files.list(folder.file!!).use { it.toList() }) {
+                val key = if (Files.isDirectory(file)) Shelf.folderKey(file) else Shelf.keyOf(file)
                 val to = Shelf.move(file, Shelf.folder)
-                rekey(key, if (Files.isDirectory(to)) Shelf.sectionKey(to) else Shelf.keyOf(to))
+                rekey(key, if (Files.isDirectory(to)) Shelf.folderKey(to) else Shelf.keyOf(to))
             }
-            Files.delete(section.file)
+            Files.delete(folder.file)
         }
-        if (pages.none { it.parent == section.key }) return delete()
-        parent.dialogManager.openConfirm(tr("notes.delete_section"), tr("notes.delete_section_ask", section.title), tr("notes.delete_section"), ::delete)
+        if (pages.none { it.parent == folder.key }) return delete()
+        parent.dialogManager.openConfirm(tr("notes.delete_folder"), tr("notes.delete_folder_ask", folder.title), tr("notes.delete_folder"), ::delete)
     }
 
     /** Another program can hold a file, and Windows refuses some names. */
@@ -264,7 +268,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         load()
     }
 
-    /** A note, or everything in a section, has a new key: what is open, folded and gone back to follows. */
+    /** A note, or everything in a folder, has a new key: what is open, folded and gone back to follows. */
     fun rekey(from: String, to: String) {
         fun now(key: String) = if (key == from || from.endsWith("/") && key.startsWith(from)) to + key.removePrefix(from) else key
         openKey = now(openKey)
@@ -302,7 +306,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             load()
             if (openKey == gone.key) {
                 editing = Toggle.OFF
-                turnTo(pages.firstOrNull { it.parent == gone.parent && it.kind == Kind.PAGE }?.key ?: "power")
+                turnTo(pages.firstOrNull { it.parent == gone.parent && it.kind == PageKind.PAGE }?.key ?: "power")
             }
         }
     }
@@ -341,11 +345,14 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             if (Shelf.stamp() != stamp) load()
         }
         frame(k, x, y, tr("toolbar.notes"))
-        drawList(k, x + 10, y + 28, LIST_W, h - 38)
         val px = x + LIST_W + 24
         val pw = w - LIST_W - 36
         if (editing == Toggle.ON) { drawEditor(k, px, y + 28, pw, h - 38) }
         else { drawPage(k, px, y + 28, pw, h - 38) }
+        // After the page, which knows its sections once it is laid out.
+        val sectionsH = (h - 38) * 2 / 5
+        drawList(k, x + 10, y + 28, LIST_W, h - 46 - sectionsH)
+        drawSections(k, x + 10, y + h - 10 - sectionsH, LIST_W, sectionsH)
         if (dragging == Toggle.ON) {
             k.g.layer(300f) {
                 k.box(dragX.toInt() + 8, dragY.toInt() - 4, 120, ROW_H, Theme.CARD, Theme.SELECTED)
@@ -354,10 +361,10 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         }
     }
 
-    /** The pages and sections as a tree with their depth, or the pages that have the words typed over it. */
+    /** The pages and folders as a tree with their depth, or the pages that have the words typed over it. */
     fun rows(): List<Pair<Page, Int>> {
         val typed = lower(searchBox.value).trim()
-        if (typed.isNotEmpty()) { return pages.filter { it.kind == Kind.PAGE && (typed in lower(it.title) || typed in lower(it.text)) }.map { it to 0 } }
+        if (typed.isNotEmpty()) { return pages.filter { it.kind == PageKind.PAGE && (typed in lower(it.title) || typed in lower(it.text)) }.map { it to 0 } }
         fun under(parent: String, depth: Int): List<Pair<Page, Int>> = pages.filter { it.parent == parent }.flatMap {
             listOf(it to depth) + (if (it.key in folded) listOf() else under(it.key, depth + 1))
         }
@@ -367,7 +374,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     fun drawList(k: Kit, x: Int, y: Int, w: Int, h: Int) {
         k.input(searchBox, x, y, w, 16)
         k.list(listScroll, rows(), x, y + 20, w, h - 44, ROW_H) { (p, depth), _, rx, ry, rw ->
-            if (p.kind == Kind.SECTION) return@list drawSection(k, p, rx, ry, rw, depth)
+            if (p.kind == PageKind.FOLDER) return@list drawFolder(k, p, rx, ry, rw, depth)
             val open = p.key == page.key
             k.row(rx, ry, rw, ROW_H, toggle(open)) {
                 pressed = p.takeIf { it.file != null }
@@ -382,28 +389,46 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             ClientNoteText.title(k, p.title, textX, ry + 4, rx + rw - textX - 4, when { open -> Theme.SELECTED; depth == 0 -> Theme.TEXT; else -> Theme.MUTED })
         }
         k.button(tr("notes.new"), x, y + h - 18, w / 2 - 2, 18, Kit.Style.PRIMARY) { newNote() }
-        k.button(tr("notes.new_section"), x + w / 2 + 2, y + h - 18, w / 2 - 2, 18, ::newSection)
+        k.button(tr("notes.new_folder"), x + w / 2 + 2, y + h - 18, w / 2 - 2, 18, ::newFolder)
+    }
+
+    /** The headings of the open page, or of the preview: a click scrolls to one, and the one being read is lit. */
+    fun drawSections(k: Kit, x: Int, y: Int, w: Int, h: Int) {
+        val sections = laidOut?.sections.orEmpty()
+        k.text(tr("notes.sections"), x + 2, y + 2, Theme.MUTED)
+        val open = jumped?.takeIf { it in sections && pageScroll.offset == jumpedTo }
+            ?: sections.lastOrNull { it.y <= pageScroll.offset + 12 } ?: sections.firstOrNull()
+        k.list(sectionScroll, sections, x, y + 14, w, h - 14, ROW_H) { s, _, rx, ry, rw ->
+            k.row(rx, ry, rw, ROW_H, toggle(s === open)) {
+                pageScroll.moveTo(s.y)
+                jumped = s
+                jumpedTo = pageScroll.offset
+            }
+            val textX = rx + 7 + Math.max(0, s.level - 2) * 10
+            ClientNoteText.title(k, s.title, textX, ry + 4, rx + rw - textX - 4, if (s === open) Theme.SELECTED else Theme.MUTED)
+        }
+        if (sections.isEmpty()) k.text(k.fit(tr("notes.no_sections"), w - 14), x + 8, y + 19, Theme.FAINT)
     }
 
     /** A heading in the list: a click folds it, and a folded one says how many pages it holds. */
-    fun drawSection(k: Kit, p: Page, x: Int, y: Int, w: Int, depth: Int) {
+    fun drawFolder(k: Kit, p: Page, x: Int, y: Int, w: Int, depth: Int) {
         val textX = x + 16 + depth * 10
         k.g.fill(x, y, x + w, y + ROW_H, Theme.BAR)
         if (renaming?.key == p.key) return k.input(renameBox, textX - 3, y, x + w - textX + 3, ROW_H)
         val target = dragging == Toggle.ON && dropOn?.key == p.key && pressed!!.parent != p.key
         val hov = k.row(x, y, w, ROW_H, Toggle.OFF) { if (!folded.remove(p.key)) folded.add(p.key) }
         if (target) k.g.renderOutline(x, y, w, ROW_H, Theme.SELECTED)
-        if (ownSection(p.key) != null) k.rightHit(x, y, w, ROW_H) { openSectionMenu(p) }
+        if (ownFolder(p.key) != null) k.rightHit(x, y, w, ROW_H) { openFolderMenu(p) }
         k.text(if (p.key in folded) "▶" else "▼", textX - 11, y + 4, if (hov) Theme.TEXT else Theme.FAINT)
         val held = pages.count { it.parent == p.key }
         val right = if (p.key in folded || held == 0) k.textRight("$held", x + w - 5, y + 4, Theme.FAINT) else x + w
         k.text(k.fit(p.title.uppercase(Locale.ROOT), right - textX - 4), textX, y + 4, if (target) Theme.SELECTED else Theme.OUTPUT)
     }
 
-    fun openSectionMenu(section: Page) {
+    fun openFolderMenu(folder: Page) {
         openMenu { menu ->
-            menu.add(tr("notes.new")) { newNote(section) }
-            if (section.file != null) menu.add(tr("notes.rename_section")) { rename(section) }.addDanger(tr("notes.delete_section")) { deleteSection(section) }
+            menu.add(tr("notes.new")) { newNote(folder) }
+            if (folder.file != null) menu.add(tr("notes.rename_folder")) { rename(folder) }.addDanger(tr("notes.delete_folder")) { deleteFolder(folder) }
         }
     }
 
@@ -413,7 +438,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
                 go(note.key)
                 edit()
             }
-            for (s in pages) if (s.key != note.parent && ownSection(s.key) != null) menu.add(tr("notes.move_to", s.title)) { moveNote(note, s) }
+            for (s in pages) if (s.key != note.parent && ownFolder(s.key) != null) menu.add(tr("notes.move_to", s.title)) { moveNote(note, s) }
             menu.addDanger(tr("notes.delete")) { delete(note) }
         }
     }
@@ -529,7 +554,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = Toggle.ON
         val s = listScroll
         dropOn = if (ClientDialog.inside(mouse, s.x, s.y, s.w, s.h)) rows().getOrNull((mouse.y.toInt() - s.y + s.offset) / ROW_H)?.first
-            ?.let { ownSection(if (it.kind == Kind.SECTION) it.key else it.parent) } else null
+            ?.let { ownFolder(if (it.kind == PageKind.FOLDER) it.key else it.parent) } else null
         return true
     }
 
@@ -540,11 +565,11 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         dragging = Toggle.OFF
     }
 
-    /** A note dragged onto a section, or onto a note in it, goes there. */
+    /** A note dragged onto a folder, or onto a note in it, goes there. */
     override fun mouseReleased(mouse: Mouse): Boolean {
         val note = pressed
-        val section = dropOn
-        if (dragging == Toggle.ON && note != null && section != null && section.key != note.parent) moveNote(note, section)
+        val folder = dropOn
+        if (dragging == Toggle.ON && note != null && folder != null && folder.key != note.parent) moveNote(note, folder)
         letGo()
         return super.mouseReleased(mouse)
     }
