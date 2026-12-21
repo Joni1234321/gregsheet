@@ -605,9 +605,9 @@ object ClientGuiLayout {
         return b
     }
 
-    /** Whether the head row shows a tier label. Steam machines and boilers have no tier. */
-    fun showsTier(node: CoreModelNode) =
-        node.targetTier != null && !node.isModule && !node.steamMode.isSteam && node.energyType != Energy.NONE && node.energyType != Energy.HEAT_OR_SELF
+    /** Whether the head row shows a tier label. Steam machines and boilers have no tier; a module has one when a machine inside does. */
+    fun showsTier(node: CoreModelNode): Boolean = if (node.isModule) CoreSolverModules.inside(node).any { it.nodes.any(::showsTier) }
+        else node.targetTier != null && !node.steamMode.isSteam && node.energyType != Energy.NONE && node.energyType != Energy.HEAT_OR_SELF
 
     /**
      * A machine card like GTNH Planner's: a head row (tier, machine name, menu button), input tiles down the left edge and outputs down the right

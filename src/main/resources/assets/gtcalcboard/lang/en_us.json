@@ -422,6 +422,8 @@
   "gui.gtcalcboard.tooltip.power_tier_hint": "Click: pick the tier. A lower one underclocks the machine, a higher one upgrades it.",
   "gui.gtcalcboard.tooltip.machine_tier": "%s machine",
   "gui.gtcalcboard.tooltip.machine_tier_hint": "Click: change the machine's tier",
+  "gui.gtcalcboard.tooltip.module_tier": "Highest tier inside: %s",
+  "gui.gtcalcboard.tooltip.module_tier_hint": "Click: put every machine inside on one tier. A recipe that needs more keeps its own.",
   "gui.gtcalcboard.menu.power_tier_now": "now",
   "gui.gtcalcboard.menu.power_tier_upgrade": "upgrades machine",
   "gui.gtcalcboard.tooltip.inside_count": "%s on the module's page × %s, this card's count",

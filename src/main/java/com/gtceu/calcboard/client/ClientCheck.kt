@@ -158,6 +158,20 @@ object ClientCheck {
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-linked"))
+            // The module's tier moves the machines inside, and undo puts them back.
+            onGame {
+                val card = g.nodes.first { it.isModule }
+                fun tiers() = card.dedicatedSubPage!!.graph.nodes.map { it.targetTier }
+                report.append("Tiers inside: ${tiers()}, card ${card.targetTier}\n")
+                board.actionHandler.setModuleTier(card, Voltage.HV)
+                report.append("After picking HV: ${tiers()}, card ${card.targetTier} (expected all HV)\n")
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-tier"))
+            onGame {
+                board.actionHandler.undo()
+                report.append("After undo: ${g.nodes.first { it.isModule }.dedicatedSubPage!!.graph.nodes.map { it.targetTier }} (expected as at first)\n")
+            }
             onGame {
                 board.openModuleSubPage(g.nodes.first { it.isModule })
                 board.actionHandler.fitToView()

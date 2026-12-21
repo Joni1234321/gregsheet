@@ -20,21 +20,34 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         finishTier(applyTier(screen.graph, targetTier) ?: return, targetTier)
     }
 
-    /** Every machine on a module's page goes to the tier, from the module's card. One undo step. */
+    /** Every machine inside a module goes to the tier, from the module's card. One undo step. */
     fun setModuleTier(module: CoreModelNode, tier: Voltage) {
-        val page = module.dedicatedSubPage ?: return
-        val step = applyTier(page.graph, tier) ?: return notice("gui.gtcalcboard.page_settings.apply_none_toast", tier.name)
-        page.graph.markSummaryDirty()
-        CoreSolverModules.syncParentModule(page)
-        finishTier(CoreHistory.InModule(module.id, step), tier, step.before.size)
+        finishTier(applyTierInside(module, tier) ?: return notice("gui.gtcalcboard.page_settings.apply_none_toast", tier.name), tier)
     }
 
-    fun finishTier(step: CoreHistory.Command, tier: Voltage, changed: Int = (step as CoreHistory.SetNodes).before.size) {
+    /** The machines on the module's page and in the modules there. Null when nothing changed. */
+    fun applyTierInside(module: CoreModelNode, tier: Voltage): CoreHistory.Command? {
+        val page = module.dedicatedSubPage ?: return null
+        val steps = listOfNotNull(applyTier(page.graph, tier)) + page.graph.nodes.filter { it.isModule }.mapNotNull { applyTierInside(it, tier) }
+        if (steps.isEmpty()) return null
+        page.graph.markSummaryDirty()
+        CoreSolverModules.syncParentModule(page)
+        return CoreHistory.InModule(module.id, CoreHistory.Compound(steps, "Apply ${tier.name} inside ${module.name}"))
+    }
+
+    fun changedNodes(step: CoreHistory.Command): Int = when (step) {
+        is CoreHistory.SetNodes -> step.before.size
+        is CoreHistory.InModule -> changedNodes(step.onPage)
+        is CoreHistory.Compound -> step.commands.sumOf { changedNodes(it) }
+        else -> 0
+    }
+
+    fun finishTier(step: CoreHistory.Command, tier: Voltage) {
         screen.recordCommand(step)
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
-        notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changed)
+        notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changedNodes(step))
     }
 
     /** A card for the module in the middle of the view. Every card of a module shows the same page. */

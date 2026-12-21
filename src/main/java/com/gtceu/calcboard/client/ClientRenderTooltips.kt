@@ -128,12 +128,13 @@ object ClientRenderTooltips {
         fun renderWidgetHoverAction(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
             val b = widget.layoutBounds
             val node = widget.node
-            fun powerTierTip() = Tip().line(tr("tooltip.power_tier", node.powerTier!!.name)).apply {
-                if (!node.isModule) { hint(tr(if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint")) }
-            }
+            fun tierTip(key: String, tier: Voltage?, hint: String) =
+                if (node.isModule) Tip().line(tr("tooltip.module_tier", node.targetTier!!.name)).hint(tr("tooltip.module_tier_hint"))
+                else Tip().line(tr(key, tier!!.name)).hint(tr(hint))
             return b.menuBtnBounds.contains(cx, cy) && show(tr("tooltip.card_menu"))
-                || b.powerTierBounds.contains(cx, cy) && show(powerTierTip())
-                || b.tierBounds.contains(cx, cy) && show(Tip().line(tr("tooltip.machine_tier", node.targetTier!!.name)).hint(tr("tooltip.machine_tier_hint")))
+                || b.powerTierBounds.contains(cx, cy) && show(tierTip("tooltip.power_tier", node.powerTier,
+                    if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint"))
+                || b.tierBounds.contains(cx, cy) && show(tierTip("tooltip.machine_tier", node.targetTier, "tooltip.machine_tier_hint"))
                 || renderInsideTooltip(widget)
                 || renderJunctionTooltip(widget, graph)
                 || renderPortTooltip(widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT)

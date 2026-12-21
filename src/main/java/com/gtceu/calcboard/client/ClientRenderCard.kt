@@ -293,7 +293,7 @@ object ClientRenderCard {
             val tier = bounds.powerTierBounds
             if (!tier.isEmpty) {
                 ClientGui.TierLabel.draw(graphics, node.powerTier, tier.x, tier.y)
-                if (tier.contains(mx, my) && !node.isModule) { graphics.outline(tier.grow(1), Theme.HOVER_LINE) }
+                if (tier.contains(mx, my)) { graphics.outline(tier.grow(1), Theme.HOVER_LINE) }
             }
             for (port in bounds.ports(Side.INPUT)) { renderTile(port) }
             for (port in bounds.ports(Side.OUTPUT)) { renderTile(port) }
