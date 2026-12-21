@@ -42,7 +42,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
         layoutKey = key
-        return ClientGuiLayout.compute(node, font.width(countText), font.width(title), font.width(title.substringBefore(" (")),
+        return ClientGuiLayout.compute(node, font.width(countText), font.width(title),
             editing).also { cachedBounds = it }
     }
 
@@ -193,13 +193,6 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 if (node.isModule) { parent.canvasHandler.ctx.contextMenu.openForModuleTier(x, y, node) }
                 else if (label === bounds.powerTierBounds) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
                 else { parent.canvasHandler.ctx.contextMenu.openForMachineTier(x, y, widget) }
-                clickSound(1.1f)
-                return true
-            }
-            // The "(recipe) ▾" end of the name lists this machine's other recipes.
-            if (button == 0 && parent != null && widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.recipeBtnBounds.contains(mouseX, mouseY)) {
-                parent.selectNode(node.id, Toggle.OFF)
-                parent.dialogManager.openRecipeSwitchDialog(node)
                 clickSound(1.1f)
                 return true
             }
@@ -557,9 +550,9 @@ object ClientGuiLayout {
     const val COUNT_SCALE_NARROW = 1.5f
 
     /** countTextW and titleW are the pixel widths of the count and the card's title; they only place the count box and the name button. */
-    fun compute(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int, targetBatchEditing: Toggle) =
+    fun compute(node: CoreModelNode, countTextW: Int, titleW: Int, targetBatchEditing: Toggle) =
         if (node.isJunction) computeJunctionLayout(node, targetBatchEditing)
-        else computeStandardLayout(node, countTextW, titleW, machineW)
+        else computeStandardLayout(node, countTextW, titleW)
 
     /** The single slot on the left or right edge of a 32x32 junction. */
     fun sidePort(side: Side, x: Int, y: Int, onRight: Toggle): List<PortBounds> {
@@ -613,8 +606,7 @@ object ClientGuiLayout {
      * A machine card like GTNH Planner's: a head row (tier, machine name, menu button), input tiles down the left edge and outputs down the right
      * (swapped when flipped), the power tile last on the input side, and the machine with its count in the middle.
      */
-    /** machineW: the width of the title's machine part, before " (recipe)". */
-    fun computeStandardLayout(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int): Bounds {
+    fun computeStandardLayout(node: CoreModelNode, countTextW: Int, titleW: Int): Bounds {
         val x = node.posX.toInt()
         val y = node.posY.toInt()
         val cardW = node.cardWidth
@@ -629,12 +621,7 @@ object ClientGuiLayout {
         b.menuBtnBounds = Box(x + cardW - 16, y + 3, 13, 12)
         if (showsTier(node)) { b.tierBounds = Box(x + 4, y + 4, ClientGui.TierLabel.WIDTH, ClientGui.TierLabel.HEIGHT) }
         val nameX = x + ClientRenderCard.nameX(node)
-        if (!node.isModule) {
-            b.nameBtnBounds = Box(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15)
-            /** The "(recipe) ▾" end of the name; just the ▾ when the recipe part is cut off (as ClientRenderCard.renderHead draws it). */
-            val recipeX = nameX + Math.min(machineW, b.nameBtnBounds.width - 14)
-            b.recipeBtnBounds = Box(recipeX, y + 2, b.nameBtnBounds.x + b.nameBtnBounds.width - recipeX, 15)
-        }
+        if (!node.isModule) { b.nameBtnBounds = Box(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15) }
         b.reasonBarBounds = Box(x, y + h - foot, cardW, foot)
         val inputsRight = toggle(node.facing == Facing.FLIPPED)
         val steam = node.powerSlot()
@@ -683,8 +670,6 @@ object ClientGuiLayout {
         var headerBounds = Box.EMPTY
         var menuBtnBounds = Box.EMPTY
         var nameBtnBounds = Box.EMPTY
-        /** The recipe part of the name, inside nameBtnBounds: picks another recipe for the machine. */
-        var recipeBtnBounds = Box.EMPTY
         var machineIconBounds = Box.EMPTY
         var countMinusBtnBounds = Box.EMPTY
         var countBoxBounds = Box.EMPTY

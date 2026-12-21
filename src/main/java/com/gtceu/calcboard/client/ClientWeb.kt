@@ -629,7 +629,7 @@ object ClientWebJson {
         val size = CoreLayout.savedSize(node)
         val group = graph.sharedGroup(node)
         val o = obj("id" to node.id, "type" to when { node.isJunction -> "JUNCTION"; node.isModule -> "COMPOUND"; else -> node.role.roleType.name },
-            "title" to node.name, "machineId" to machineId(node), "tier" to node.targetTier?.name.takeIf { ClientGuiLayout.showsTier(node) },
+            "title" to node.name, "head" to CoreSolverOres.headName(node), "machineId" to machineId(node), "tier" to node.targetTier?.name.takeIf { ClientGuiLayout.showsTier(node) },
             "posX" to node.posX, "posY" to node.posY, "width" to size[0], "height" to size[1], "isFlipped" to (node.facing == Facing.FLIPPED))
         if (group.size > 1) {
             o.add("shared",
@@ -638,7 +638,7 @@ object ClientWebJson {
         o.add("metrics",
             obj("eut" to round3(if (node.isGenerator) node.role.totalPower else -node.role.totalPower), "durationSec" to round3(node.role.effectiveDurationSeconds), "parallel" to node.totalParallel, "efficiency" to node.efficiency, "machineCount" to node.machineCount, "overclockMode" to node.overclockMode.name, "isGenerator" to node.isGenerator))
         /** The card's parts, from its top left, laid out as in the game. Hidden slots are left out. */
-        val layout = ClientGuiLayout.compute(node, 0, 0, 0, Toggle.OFF)
+        val layout = ClientGuiLayout.compute(node, 0, 0, Toggle.OFF)
         val card = layout.cardBounds
         for (side in listOf(Side.INPUT, Side.OUTPUT)) {
             val stacks = node.slots(side)

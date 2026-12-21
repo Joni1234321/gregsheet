@@ -137,7 +137,6 @@ object ClientRenderTooltips {
                 || renderJunctionTooltip(widget, graph)
                 || renderPortTooltip(widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT)
                 || renderPortTooltip(widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT)
-                || b.recipeBtnBounds.contains(cx, cy) && show(Tip().line(tr("tooltip.switch_recipe")).hint(tr("tooltip.switch_recipe_hint")))
                 || renderMachineIconTooltip(widget)
                 || renderCountBoxTooltip(widget)
                 || renderCircuitBadgeTooltip(widget)
@@ -151,6 +150,7 @@ object ClientRenderTooltips {
             val graph = screen.graph
             val adapter = CoreMods.getAdapterForNode(n)
             val tip = Tip().line(n.machineDisplayName)
+            CoreSolverOres.cardName(graph, n)?.takeIf { it != n.machineDisplayName }?.let { tip.line(it) }
             if (n.isMultiblock) { tip.line(tr("tooltip.multiblock_structure")) }
             if (!n.role.isOperational(graph)) { tip.problems(n.getOperationalWarnings(graph)) }
             tip.addAll(adapter.buildEnergyTooltip(n))
@@ -268,6 +268,7 @@ object ClientRenderTooltips {
             }
             // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
             if (rates.showExact == Toggle.OFF) { return show(tip.keys("Shift", tr("tooltip.shift_more"))) }
+            if (ClientGuiWires.Interaction.swapsRecipe(node, side, idx)) { tip.keys("Click", tr(if (side == Side.INPUT) "tooltip.click_other_inputs" else "tooltip.click_other_outputs")) }
             tip.keys("Drag", tr("tooltip.drag_connect"))
             tip.keys("Shift+Drag", tr("tooltip.shift_auto_ratio"))
             if (side == Side.OUTPUT) { tip.keys("Ctrl+Click", tr("tooltip.port_target_rate")) }

@@ -121,11 +121,19 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         show("")
     }
 
-    fun openForSwitch(targetNode: CoreModelNode) {
+    /**
+     * clicked: the side of the tile that was clicked, to replace what is on it. An input tile lists the other ways this machine makes the card's main output;
+     * an output tile what else it makes from the card's inputs ("m:mixer in:wood_pulp").
+     */
+    fun openForSwitch(targetNode: CoreModelNode, clicked: Side? = null) {
         switchTargetNode = targetNode
         wire = null
         hasTargetSpawnPos = Toggle.OFF
-        show(targetNode.machineIcon?.let { "m:${it.path} " } ?: targetNode.recipeCategoryId?.let { "[${it.path}] " } ?: "")
+        val machine = targetNode.machineIcon?.let { "m:${it.path} " } ?: targetNode.recipeCategoryId?.let { "[${it.path}] " } ?: ""
+        val inputs = targetNode.inputs.filterIndexed { i, stack -> stack.id != null && !targetNode.isPowerPort(Side.INPUT, i) }
+        show(if (clicked == Side.OUTPUT) machine + inputs.joinToString("") { "in:${it.id!!.path} " } else machine)
+        val made = targetNode.outputs.withIndex().firstOrNull { (i, stack) -> stack.id != null && !targetNode.isPowerPort(Side.OUTPUT, i) }?.value
+        if (clicked == Side.INPUT && made != null) { pick(ClientSearch.Query.ProductRow(made.id!!, made.displayName, 0, 0)) }
     }
 
     override val isVisible get() = visible == Toggle.ON

@@ -783,6 +783,11 @@ object ClientCheck {
                 val told = dialog.productInfo(first).rate
                 val node = dialog.switchTargetNode!!
                 dialog.pick(first)
+                dialog.openForSwitch(node, Side.INPUT)
+                report.append("Input tile clicked: product ${dialog.openProduct?.name}, ${dialog.rows.size} ways (expected Benzene and its ways)\n")
+                dialog.openForSwitch(node, Side.OUTPUT)
+                report.append("Output tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.take(5).joinToString { (it as? ClientSearch.Query.ProductRow)?.name ?: it.javaClass.simpleName }} (expected what the inputs make)\n")
+                dialog.hide()
                 report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
             }
         }
@@ -801,7 +806,7 @@ object ClientCheck {
             dialog.pick(dialog.rows[0])
             val node = board.graph.nodes.first()
             report.append("Placed: ${node.name}; recipe list open for it: ${dialog.switchTargetNode === node} (expected true), ${dialog.rows.size} rows listed\n")
-            report.append("Recipe zone on the name: ${board.findWidgetForNode(node)!!.layoutBounds.recipeBtnBounds} (expected a box right of the machine name)\n")
+            report.append("Head row name: ${CoreSolverOres.headName(node)} (expected the machine alone)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "machine"))
             onGame { board.dialogManager.searchDialog!!.hide() }

@@ -394,6 +394,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
                 slotName(node, node.inputs.first { Items.mentions(it.id, node.genericMaterial) }, Side.INPUT))
         }
 
+        /** The head row's name: the machine alone ("Mixer"), since the tiles show the recipe; a renamed card or a module keeps its own. */
+        fun headName(node: CoreModelNode) = if (node.naming == Naming.CUSTOM || node.isModule) node.name else node.machineDisplayName
+
         /** A card named after one choice of an unwired slot that takes a whole tag reads the tag instead: "Pyrolyse Oven (Logs)", not "(Dark Oak Log)". */
         fun tagCardName(graph: CoreModelGraph, node: CoreModelNode): String? {
             val name = node.name ?: return null

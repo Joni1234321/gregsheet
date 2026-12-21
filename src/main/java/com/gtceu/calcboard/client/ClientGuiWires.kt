@@ -268,6 +268,9 @@ object ClientGuiWires {
         var wireStartNode: ClientGuiCard? = null
         var wireStartPortIdx = -1
         var wireStartSide = Side.OUTPUT
+        /** Where the mouse was pressed (GUI pixels): let go within DRAG_SLOP of it, the press was a click on the tile. */
+        var pressX = 0.0
+        var pressY = 0.0
         /** A slot that takes the wire in hand, and the cards they are on; worked out once when the drag starts. */
         data class Taker(val card: ClientGuiCard, val index: Int)
         val takers = ArrayList<Taker>()
@@ -367,6 +370,8 @@ object ClientGuiWires {
                 screen.selectionModel.selectPort(nodeId, side, idx, Toggle.OFF)
             }
             startWire(widget, idx, side)
+            pressX = screen.lastMouseX
+            pressY = screen.lastMouseY
             findTakers(screen)
             return true
         }
@@ -437,7 +442,12 @@ object ClientGuiWires {
             if (start == null || button != 0) return false
             val canvasMouseX = screen.toCanvasX(mouseX)
             val canvasMouseY = screen.toCanvasY(mouseY)
-            if (screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(start.node.id, wireStartSide, wireStartPortIdx)
+            if (!ClientGui.pastSlop(pressX, pressY, mouseX, mouseY) && swapsRecipe(start.node, wireStartSide, wireStartPortIdx)) {
+                screen.selectNode(start.node.id, Toggle.OFF)
+                screen.dialogManager.openRecipeSwitchDialog(start.node, wireStartSide)
+                clickSound(1.1f)
+            }
+            else if (screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(start.node.id, wireStartSide, wireStartPortIdx)
                 && screen.selectionModel.selectedPorts.size > 1) {
                 Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, start, screen)
             }
@@ -449,6 +459,10 @@ object ClientGuiWires {
         companion object {
             /** How near (board pixels) the mouse must come to a slot's middle for the wire to snap to it from off its card. */
             const val SNAP_RADIUS = 18.0
+
+            /** Whether a click on this tile lists the machine's recipes to replace what is on it: a recipe slot of a plain machine card. */
+            fun swapsRecipe(node: CoreModelNode, side: Side, idx: Int) =
+                !node.isModule && !node.isJunction && !node.isPowerPort(side, idx) && !node.isAuxiliaryPort(side, idx)
         }
     }
 }

@@ -680,7 +680,7 @@ function drawNodeCard(n) {
     // Head row: the tier, then the name. Like ClientRenderCard.renderHead, without the game's menu button.
     const nameX = x + (n.tier && !isModule ? drawTierChip(n.tier, x + 4, y + 10) + 8 : 6);
     ctx.font = font(10, 600);
-    drawText(truncateText(ctx, stripFormatting(n.title || "Machine"), x + w - 5 - nameX), nameX, y + 10, C.text, 10, 600);
+    drawText(truncateText(ctx, stripFormatting(n.head || n.title || "Machine"), x + w - 5 - nameX), nameX, y + 10, C.text, 10, 600);
 
     // Middle: the machine and how many.
     const iconY = y + (n.middleY || 22);

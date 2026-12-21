@@ -157,8 +157,7 @@ object ClientRenderCard {
         }
 
         /**
-         * The head row: the tier label, the name (click the machine part to pick another machine, "(recipe) ▾" for another recipe) or the name editor, and the menu
-         * button at the right.
+         * The head row: the tier label, the machine's name with ▾ (click to pick another machine) or the name editor, and the menu button at the right.
          */
         fun renderHead() {
             val menu = bounds.menuBtnBounds
@@ -189,12 +188,8 @@ object ClientRenderCard {
             }
             val name = bounds.nameBtnBounds
             val nameHover = name.contains(mx, my)
-            val recipe = bounds.recipeBtnBounds
-            if (recipe.contains(mx, my)) { Theme.hoverBox(graphics, recipe) }
-            else if (nameHover) { Theme.hoverBox(graphics, name.x, name.y, recipe.x - name.x, name.height) }
-            val room = if (name.isEmpty) right - x - nameX(node) else name.width - 14
-            val bracket = textCache.title.indexOf(" (")
-            val title = fit(if (font.width(textCache.title) > room && bracket > 0) textCache.title.substring(0, bracket) else textCache.title, room)
+            if (nameHover) { Theme.hoverBox(graphics, name) }
+            val title = fit(textCache.title, if (name.isEmpty) right - x - nameX(node) else name.width - 14)
             graphics.drawString(font, title, x + nameX(node), y + 5, if (nameHover) Theme.TEXT else textCache.titleColor, false)
             if (name.isEmpty) return
             val ax = x + nameX(node) + font.width(title) + 4
@@ -695,7 +690,7 @@ object ClientRenderCard {
             val snapshot = graph?.getNodeSnapshot(node.id) ?: CoreModelRoles.CalcSnapshot.EMPTY
             val isOperational = toggle(if (snapshot !== CoreModelRoles.CalcSnapshot.EMPTY) snapshot.isOperational == Toggle.ON
                 else node.role.isOperational(graph))
-            title = (if (isOperational == Toggle.OFF) "⚠ " else "") + CoreSolverOres.cardName(graph, node)
+            title = (if (isOperational == Toggle.OFF) "⚠ " else "") + CoreSolverOres.headName(node)
             titleColor = when {
                 isOperational == Toggle.OFF -> Theme.PROBLEM
                 node.anchoring == Anchoring.ANCHOR -> Theme.SELECTED
