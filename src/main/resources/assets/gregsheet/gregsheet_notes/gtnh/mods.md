@@ -83,6 +83,7 @@ graph: grid
 | Ztones |  | x | x | | | | | | | | | | | |  |
 | Chisel |  | x | | | | | | | | | | | | |  |
 | Cooking for Blockheads |  | x | | | | | | | | | | | | |  |
+| LittleTiles |  | x | | | | | | | | | | | | |  |
 | ArchitectureCraft |  | | x | | | | | | | | | | | |  |
 | Catwalks |  | | x | | | | | | | | | | | |  |
 | Flood Lights |  | | | x | | x | | | | | | | | |  |
