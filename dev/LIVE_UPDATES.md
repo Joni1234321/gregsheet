@@ -25,7 +25,7 @@ Push as soon as your change is merged into `main`, without asking: the user said
 
 1. Tell the user you are pushing. The push saves their world before it swaps anything, like Save and Quit (`ClientGuiScreen.beforeHotPush`), so they do not need to save it themselves. Its `OK` line says `World saved first.`; if it says the world was not saved, tell them.
 2. Push only from `gregsheet` on a clean `main`, holding the lock (`.git/folder-lock`, see `CLAUDE.md`). The build uses everything in the folder, including someone else's half-finished work. Work folders under `gregsheet-work` cannot push: they have no `.tools`.
-3. Run the tests. The command is in `CLAUDE.md`.
+3. The tests have passed in your work folder on this same code (`CLAUDE.md`, Branches), so they are not run again here.
 4. Run `powershell -ExecutionPolicy Bypass -File dev\push.ps1`.
 5. Read the result:
 
