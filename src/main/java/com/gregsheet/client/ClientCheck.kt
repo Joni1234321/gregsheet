@@ -115,6 +115,30 @@ object ClientCheck {
                     report.append("New page starts at ${fresh.take(2)} (expected 40, 40), back as left: $back, the other too: ${view().take(2) == listOf(7.0, 8.0)} (expected true, true)\n")
                     board.openPage(mine)
                 }
+                // The Pages tab: New Page with no folder picked, its name typed in the row, then the search.
+                val tab = board.pageBrowserDrawer
+                val folder = pages.activePage.folderPath
+                step { board.dock.show(ClientGuiDock.Tab.PAGES) }
+                pointTo(board, 60.0, tab.listTop() + 10.0)
+                Thread.sleep(300)
+                pictures.add(picture(out, "pages"))
+                step { press(tab.x + 6.0 + tab.searchW() + 11, tab.top + 12.0, 0) }
+                step { type("Check: new (temporary)") }
+                pictures.add(picture(out, "pages-new"))
+                step {
+                    type("\n")
+                    report.append("New page: ${pages.activePage.name}, in $folder: ${pages.activePage.folderPath == folder} (expected Check: new (temporary), true)\n")
+                    press(tab.x + 20.0, tab.top + 12.0, 0)
+                    type("check: new")
+                }
+                pictures.add(picture(out, "pages-search"))
+                step {
+                    report.append("Search shows ${tab.visibleRows().mapNotNull { it.page?.name }} (expected only the new page)\n")
+                    tab.searchBox.value = ""
+                    tab.clearSearchFocus()
+                    board.openPage(pages.pages.first { it.graph === g }.id)
+                    board.dock.show(ClientGuiDock.Tab.OVERVIEW)
+                }
                 step { board.dialogManager.openSlotRateDialog(Port(mac, Side.OUTPUT, 0)) }
                 step { retype("2/s") }
                 pictures.add(picture(out, "rate"))
@@ -164,7 +188,7 @@ object ClientCheck {
         } finally {
             onGame {
                 CoreTasks.tasks.filter { task -> task.things.any { mac.id in it.nodeIds } }.forEach(CoreTasks::delete)
-                pages.removePage(other)
+                pages.pages.filter { it === other || it.name == "Check: new (temporary)" }.forEach(pages::removePage)
             }
             Files.deleteIfExists(file)
         }

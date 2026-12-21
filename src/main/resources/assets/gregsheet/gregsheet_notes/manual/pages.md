@@ -17,9 +17,10 @@ position: 5
 
 - **Pages** at the top of the left panel, or **Tab**: All pages, sorted into folders.
 - **Click a Page**: Open it. **Click a Folder**: Fold or unfold it.
-- The buttons beside the search box: New Page, New Folder, Collapse All Folders. New ones go in the selected folder, and you type the name right in the list. Every page lives in a folder.
+- The buttons beside the search box: New Page and New Folder. New ones go in the selected folder, else a page goes in the folder of the page you are on. You type the name right in the list. Every page lives in a folder.
+- **+** on a folder: New page in it.
 - **Right-Click a Page**: Rename, clone with another recipe, page settings, move to the Archive.
-- **Right-Click a Folder**: New page, new subfolder, rename, move to the Archive.
+- **Right-Click a Folder**: New page, new subfolder, rename, collapse all folders, move to the Archive.
 - After a click in the list: **Arrow Keys** move, **Enter** opens, **F2** renames, **Delete** moves to the Archive.
 - **Archive**: Deleted pages wait here, at the bottom of the list. Drag one into a folder to bring it back. Deleting a page in the Archive, or **Empty Archive** on its right-click menu, removes it for good.
 - **Ctrl / Shift + Click**: Select several pages or folders.

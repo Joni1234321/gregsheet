@@ -280,7 +280,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             hover = Fold(key)
             Theme.hoverBox(g, area.x + 1, y - 2, area.width - 3, 13)
         }
-        g.drawString(font, if (foldedSections.contains(key)) "▶" else "▼", x, y, Theme.FAINT, false)
+        ClientGuiPages.Browser.drawChevron(g, x, y + 1, toggle(foldedSections.contains(key)), if (lit) Theme.TEXT else Theme.FAINT)
         val name = text(labelKey).uppercase()
         g.drawString(font, name, x + 10, y, if (lit) Theme.TEXT else color, false)
         if (count != null) g.drawString(font, count.toString(), x + 14 + font.width(name), y, Theme.FAINT, false)
@@ -505,7 +505,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
      */
     inner class Modules {
         val scroll = ClientDialog.Scroll()
-        val searchBox = newField(label("modules.search"), 40).apply { setResponder { scroll.toTop() } }
+        val searchBox = newField(label("dock.search"), 40).apply { setResponder { scroll.toTop() } }
         var hovered: CoreStoragePages.Page? = null
         var overAdd = false
         var overNew = false

@@ -45,15 +45,14 @@ object ClientGuiPages {
     fun tierText(tier: Voltage?) = if (tier == null) tr("page_settings.target_voltage_auto") else Numbers.formatCompactNumber(tier.voltage.toDouble()) + " EU/t"
 
     /**
-     * The Pages tab of the left dock ([ClientGuiDock]), laid out like the file list in VS Code: one-line rows,
-     * folders that fold, indent lines, renaming in the row itself, and New Page / New Folder / Collapse All beside the search box.
+     * The Pages tab of the left dock ([ClientGuiDock]), in the look of its Modules tab: folders are headings that fold, with their pages under them, not
+     * moved in; only a folder in a folder is, with a line. Names are typed in the row itself, and New Page and New Folder stand beside the search box.
      */
     class Browser(val screen: ClientGuiScreen) {
         data class TreeItemRef(val isFolder: Toggle, val idOrPath: String)
 
         /** A row: a folder (page == null) or a page. */
         class Row(val node: FolderTreeNode, val page: Page?) {
-            fun depth() = if (page == null) node.depth - 1 else node.depth
             fun ref() = if (page == null) TreeItemRef(Toggle.ON, node.folderPath) else TreeItemRef(Toggle.OFF, page.id)
         }
 
@@ -61,6 +60,8 @@ object ClientGuiPages {
             /** By name, with the Archive last. */
             val subFolders = TreeMap<String, FolderTreeNode>(compareBy<String>({ it == CoreStoragePages.ARCHIVE }, { it }))
             val pages = ArrayList<Page>()
+            /** The pages in it and in the folders inside it. */
+            fun count(): Int = pages.size + subFolders.values.sumOf { it.count() }
         }
 
         /** One scrolling part of the list: the pages, or the Archive below them. */
@@ -74,7 +75,7 @@ object ClientGuiPages {
         /** The Archive sits at the bottom edge of the panel with its own scroll, up to a third of the panel high. */
         val scroll = ClientDialog.Scroll()
         val archiveScroll = ClientDialog.Scroll()
-        val searchBox = ClientGuiDock.newField(label("browser.search_hint"), 64).apply { setResponder { this@Browser.scroll.toTop() } }
+        val searchBox = ClientGuiDock.newField(label("dock.search"), 64).apply { setResponder { this@Browser.scroll.toTop() } }
         /** Where the dock last drew this tab. */
         var x = 0
         var top = 0
@@ -118,9 +119,11 @@ object ClientGuiPages {
         fun inArea(mouseX: Double, mouseY: Double) = hit(mouseX, mouseY, x, top, w, bottom - top)
         fun listTop() = top + 24
         fun inList(mouseX: Double, mouseY: Double) = hit(mouseX, mouseY, x, listTop(), w, bottom - listTop())
-        fun searchW() = w - 12 - 3 * 17
+        fun searchW() = w - 48
         fun searchQuery() = lower(searchBox.value.trim())
-        fun badgeX(page: Page) = x + w - 8 - ClientGui.TierLabel.WIDTH
+        /** Where a row's tier or + ends, clear of the scroll bar. */
+        fun right() = x + w - 5 - ClientDialog.Scroll.BAR_W
+        fun badgeX() = right() - ClientGui.TierLabel.WIDTH
 
         // ---------------------------------------------------------------- tree
         fun addRows(node: FolderTreeNode, searching: Toggle, rows: MutableList<Row>) {
@@ -203,17 +206,12 @@ object ClientGuiPages {
             kit.begin(graphics, mx, my)
             ClientGuiDock.field(graphics, searchBox, x + 6, top + 4, searchW(), 16, mouseX, mouseY, partialTicks)
             val bx = x + 6 + searchW() + 3
-            var color = headerButton(bx, "gui.gregsheet.browser.new_page") { newPage(selectedFolder()) }
+            val color = headerButton(bx, "gui.gregsheet.browser.new_page") { newPage(selectedFolder()) }
             drawPageIcon(graphics, bx + 3, top + 7, color)
             drawPlus(graphics, bx + 8, top + 12, color)
-            color = headerButton(bx + 17, "gui.gregsheet.browser.new_folder") { newFolder(selectedFolder()) }
-            drawFolderIcon(graphics, bx + 19, top + 8, color)
-            drawPlus(graphics, bx + 26, top + 12, color)
-            color = headerButton(bx + 34, "gui.gregsheet.browser.collapse_all") { collapseAll() }
-            graphics.renderOutline(bx + 37, top + 7, 8, 8, Theme.FAINT)
-            graphics.fill(bx + 39, top + 9, bx + 47, top + 17, Theme.PANEL)
-            graphics.renderOutline(bx + 39, top + 9, 8, 8, color)
-            graphics.fill(bx + 41, top + 12, bx + 45, top + 13, color)
+            val folderColor = headerButton(bx + 17, "gui.gregsheet.browser.new_folder") { newFolder(selectedFolder()) }
+            drawFolderIcon(graphics, bx + 19, top + 8, folderColor)
+            drawPlus(graphics, bx + 26, top + 12, folderColor)
             renderTree(graphics, mx, my, partialTicks)
             renderDragGhost(graphics, mouseX, mouseY)
             menu.render(graphics, mouseX, mouseY)
@@ -240,7 +238,7 @@ object ClientGuiPages {
             for (sec in sections) {
                 if (sec.scroll === archiveScroll) graphics.fill(x, sec.top - 1, x + w, sec.top, Theme.LINE)
                 // The pages end in one free row, where a dragged page lands at the top level.
-                kit.area(sec.scroll, x, sec.top, w, sec.bottom - sec.top, 2 * ROW_H) { rowsTop ->
+                kit.area(sec.scroll, x, sec.top, w, sec.bottom - sec.top, ROW_H) { rowsTop ->
                     if (dropFolder == "" && sec.scroll === scroll) graphics.fill(x, sec.top, x + w, sec.bottom, Theme.ROW_HOVER)
                     var i = sec.scroll.offset() / ROW_H
                     while (i < sec.rows.size && rowsTop + i * ROW_H <= sec.bottom) {
@@ -255,51 +253,51 @@ object ClientGuiPages {
             }
         }
 
+        /** A folder is a heading with how many pages it holds, and a + under the mouse; a page is its icon, its bright name and its tier, faded in the Archive. */
         fun renderRow(graphics: GuiGraphics, row: Row, y: Int, active: Toggle, drop: Toggle, hover: Toggle, mouseX: Int, mouseY: Int, partialTicks: Float) {
             val ref = row.ref()
             val page = row.page
-            if (drop == Toggle.ON || isSelected(ref)) { graphics.fill(x, y, x + w, y + ROW_H, Theme.CARD_LINE) }
-            else if (active == Toggle.ON || hover == Toggle.ON) { graphics.fill(x, y, x + w, y + ROW_H, Theme.ROW_HOVER) }
+            val lit = hover == Toggle.ON
+            if (drop == Toggle.ON || active == Toggle.ON || isSelected(ref)) { graphics.fill(x, y, x + w, y + ROW_H, Theme.CARD_LINE) }
+            else if (lit) { graphics.fill(x, y, x + w, y + ROW_H, Theme.ROW_HOVER) }
             if (active == Toggle.ON) graphics.fill(x, y, x + 2, y + ROW_H, Theme.SELECTED)
             if (listFocused == Toggle.ON && ref == cursor) graphics.renderOutline(x, y, w, ROW_H, Theme.HOVER_LINE)
-            val left = x + 5
-            for (d in 0 until row.depth()) { graphics.fill(left + d * INDENT + 2, y, left + d * INDENT + 3, y + ROW_H, Theme.HOVER_LINE) }
-            val cx = left + row.depth() * INDENT
-            val ix = cx + 8
-            var nameX = ix + 14
-            var right = x + w - 6
-            val chevronColor = if (hover == Toggle.ON) Theme.TEXT else Theme.MUTED
-            if (page == null) {
-                drawChevron(graphics, cx, y + 4, toggle(collapsedFolders.contains(ref.idOrPath) && searchQuery().isEmpty()), chevronColor)
-            }
-            if (page == null) {
-                val iconColor = if (hover == Toggle.ON) Theme.MUTED else Theme.FAINT
-                if (ref.idOrPath == CoreStoragePages.ARCHIVE) { drawArchiveIcon(graphics, ix, y + 3, iconColor) }
-                else { drawFolderIcon(graphics, ix, y + 3, iconColor) }
-            }
-            else {
-                val icon = page.effectiveRepresentativeIcon
-                if (icon.isEmpty) { drawPageIcon(graphics, ix + 2, y + 2, Theme.FAINT) }
-                else { ClientGuiToolbar.drawIcon(graphics, icon, ix, y + 2, ICON_SCALE) }
-            }
+            for (d in 0 until row.node.depth - 1) { graphics.fill(x + 8 + d * INDENT, y, x + 9 + d * INDENT, y + ROW_H, Theme.HOVER_LINE) }
+            val left = x + 6 + Math.max(0, row.node.depth - 1) * INDENT
+            val color = if (lit || page != null && !inArchive(row)) Theme.TEXT else Theme.MUTED
+            val archive = ref.isFolder == Toggle.ON && ref.idOrPath == CoreStoragePages.ARCHIVE
+            var nameX = left + when { page != null -> 22; archive -> 24; else -> 10 }
+            var right = right()
+            if (page != null) { drawIcon(graphics, page, left, y + 2) }
+            else { drawChevron(graphics, left, y + 7, toggle(ref.idOrPath in collapsedFolders && searchQuery().isEmpty()), if (lit) Theme.TEXT else Theme.FAINT) }
+            if (archive) drawArchiveIcon(graphics, left + 10, y + 6, color)
             val box = renameBox
-            if (ref == renaming && box != null) return ClientGuiDock.field(graphics, box, nameX - 3, y, right - nameX + 3, ROW_H, mouseX, mouseY, partialTicks)
+            if (ref == renaming && box != null) {
+                return ClientGuiDock.field(graphics, box, nameX - 4, y + 1, right - nameX + 4, ROW_H - 2, mouseX, mouseY, partialTicks)
+            }
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
-            if (page != null && (page.defaultVoltageTier != null || hover == Toggle.ON)) {
-                val badgeX = badgeX(page)
-                val badgeW = ClientGui.TierLabel.WIDTH
-                val badgeHover = hover == Toggle.ON && hit(mouseX.toDouble(), mouseY.toDouble(), badgeX, y, badgeW, ROW_H)
-                drawTierBadge(graphics, page.defaultVoltageTier, badgeX, y + 1, badgeW, toggle(badgeHover))
+            if (page != null && (page.defaultVoltageTier != null || lit)) {
+                val badgeHover = lit && hit(mouseX.toDouble(), mouseY.toDouble(), badgeX(), y, ClientGui.TierLabel.WIDTH, ROW_H)
+                drawTierBadge(graphics, page.defaultVoltageTier, badgeX(), y + 4, ClientGui.TierLabel.WIDTH, toggle(badgeHover))
                 if (badgeHover) hoveredBadgePage = page
-                right = badgeX - 4
+                right = badgeX() - 6
+            }
+            if (page == null && lit && !inArchive(row)) {
+                if (kit.hit(right - 16, y + 2, 16, ROW_H - 4) { newPage(ref.idOrPath) }) {
+                    Theme.hoverBox(graphics, right - 16, y + 2, 16, ROW_H - 4)
+                    tip = label("browser.new_page")
+                }
+                graphics.drawString(font, "+", right - 11, y + 6, Theme.TEXT, false)
+                right -= 20
             }
             if (page != null && CompatAe2.Patterns.isPageBound(page.id) && !page.name.startsWith("[AE2]")) {
-                nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, Theme.INPUT, false)
+                nameX = graphics.drawString(font, "AE2 ", nameX, y + 6, Theme.INPUT, false)
             }
+            val count = if (page == null) row.node.count().toString() else ""
             val full = page?.name ?: row.node.simpleName
-            val name = if (font.width(full) <= right - nameX) full else font.plainSubstrByWidth(full, right - nameX - font.width("..")) + ".."
-            if (hover == Toggle.ON && name != full) tip = Component.literal(full)
-            graphics.drawString(font, name, nameX, y + 3, if (page == null || active == Toggle.ON || hover == Toggle.ON) Theme.TEXT else Theme.MUTED, false)
+            val name = kit.fit(full, right - nameX - font.width(count) - 4)
+            if (lit && name != full && tip == null) tip = Component.literal(full)
+            graphics.drawString(font, count, graphics.drawString(font, name, nameX, y + 6, color, false) + 4, y + 6, Theme.FAINT, false)
         }
 
         fun renderDragGhost(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
@@ -335,7 +333,8 @@ object ClientGuiPages {
             else if (folder == CoreStoragePages.ARCHIVE) { menu.addDanger(tr("browser.empty_archive")) { deleteSelected() } }
             else {
                 menu.add(tr("browser.new_page")) { newPage(folder) }.add(tr("browser.new_subfolder")) { newFolder(folder) }
-                    .add(tr("browser.rename_folder")) { startRename(ref) }.addDanger(tr("browser.delete_folder")) { deleteSelected() }
+                    .add(tr("browser.rename_folder")) { startRename(ref) }
+                    .add(tr("browser.collapse_all")) { collapseAll() }.addDanger(tr("browser.delete_folder")) { deleteSelected() }
             }
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
         }
@@ -344,7 +343,8 @@ object ClientGuiPages {
 
         /** Right-click on the empty part of the list. */
         fun openListMenu(mouseX: Double, mouseY: Double) {
-            menu.clear().add(tr("browser.new_folder")) { newFolder("") }.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
+            menu.clear().add(tr("browser.new_folder")) { newFolder("") }.add(tr("browser.collapse_all")) { collapseAll() }
+                .openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
         }
 
         /** Archives the selected pages and folders; those already archived are deleted, after asking. */
@@ -364,13 +364,14 @@ object ClientGuiPages {
             return if (isSelected(c)) visibleRows().firstOrNull { it.ref() == c }?.let { folderOf(it) } ?: "" else ""
         }
 
-        /** Pages live in folders, so a new page needs one that isn't the Archive. */
+        /** A page in that folder; without one, or with the Archive, in the open page's. */
         fun newPage(folder: String) {
-            if (folder.isEmpty() || folder == CoreStoragePages.ARCHIVE) return ClientGuiWidgets.Notice.problem(label("browser.pick_folder"))
             searchBox.value = ""
-            collapsedFolders.remove(folder)
-            screen.pageTabBar.addPage(folder)
-            startRename(TreeItemRef(Toggle.OFF, pages().activePage.id))
+            if (folder.isEmpty() || folder == CoreStoragePages.ARCHIVE) { screen.pageTabBar.addPage() }
+            else { screen.pageTabBar.addPage(folder) }
+            val made = pages().activePage
+            collapsedFolders.removeIf { "${made.folderPath}/".startsWith("$it/") }
+            startRename(TreeItemRef(Toggle.OFF, made.id))
         }
 
         /** A folder only exists while it holds a page, so a new folder starts with one. */
@@ -465,7 +466,7 @@ object ClientGuiPages {
         fun clickRow(row: Row, mouse: Mouse) {
             val ref = row.ref()
             val page = row.page
-            if (page != null && mouse.button <= 1 && mouse.x >= badgeX(page) && mouse.x <= x + w - 8) {
+            if (page != null && mouse.button <= 1 && mouse.x >= badgeX() && mouse.x <= right()) {
                 if (mouse.button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(mouse.x, mouse.y, page) }
                 else { screen.dialogManager.openPageSettingsDialog(page) }
                 clickSound()
@@ -601,9 +602,8 @@ object ClientGuiPages {
         }
 
         companion object {
-            const val ROW_H = 14
-            const val INDENT = 8
-            const val ICON_SCALE = 0.625f
+            const val ROW_H = ClientGuiDock.ROW_H
+            const val INDENT = 10
             val NUMBER = Regex("\\d+")
 
             /** By name, with "Page 10" after "Page 9". */
@@ -639,6 +639,14 @@ object ClientGuiPages {
             fun nameOf(ref: TreeItemRef) =
                 if (ref.isFolder == Toggle.ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1)
                 else CoreStorage.PageRegistry.resolvePage(ref.idOrPath)!!.name
+
+            /** The icon picked for the page, else what it makes, found as for a module; a drawn sheet when that is nothing. */
+            fun drawIcon(graphics: GuiGraphics, page: Page, x: Int, y: Int) {
+                val made = CoreSolverModules.main(CoreSolverModules.sample(page), Side.OUTPUT)
+                if (!page.representativeIcon.isEmpty) { graphics.renderItem(page.representativeIcon, x, y) }
+                else if (made != null) { ClientRender.Ingredients.render(graphics, made, x, y) }
+                else { drawPageIcon(graphics, x + 5, y + 4, Theme.FAINT) }
+            }
 
             fun drawPageIcon(g: GuiGraphics, ix: Int, iy: Int, color: Int) {
                 g.renderOutline(ix, iy, 7, 9, color)

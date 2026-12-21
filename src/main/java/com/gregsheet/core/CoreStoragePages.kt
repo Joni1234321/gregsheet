@@ -292,14 +292,6 @@ class CoreStoragePages {
         constructor(name: String?) : this(UUID.randomUUID().toString(), name, CoreModelGraph())
         val isModuleSubPage get() = pageType == CoreStorage.PageType.MODULE
 
-        /** The chosen icon, else the first output of the base machine, else of the first machine. */
-        val effectiveRepresentativeIcon: ItemStack get() {
-            if (!representativeIcon.isEmpty()) return representativeIcon
-            val base = firstOutputItem(graph.findBaseNode())
-            if (!base.isEmpty() || graph.nodes.isEmpty()) return base
-            return firstOutputItem(graph.nodes[0])
-        }
-
         /** Steps through the tiers, with "none" (null) between the last and the first. */
         fun cycleVoltageTier(forward: Toggle) {
             val tiers = Voltage.values()
@@ -335,14 +327,6 @@ class CoreStoragePages {
 
         companion object {
             fun createDefault(name: String?): Page = Page(name).also { it.folderPath = UNSORTED }
-
-            fun firstOutputItem(node: CoreModelNode?): ItemStack {
-                if (node == null || node.outputs.isEmpty()) return ItemStack.EMPTY
-                val out = node.outputs[0]
-                if (!out.isItem || out.id == null) return ItemStack.EMPTY
-                val item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(out.id)
-                return if (item == null || item === net.minecraft.world.item.Items.AIR) ItemStack.EMPTY else ItemStack(item)
-            }
 
             fun deserializeNBT(tag: CompoundTag): Page {
                 val page = Page(tag.getString("id"), tag.getString("name"),

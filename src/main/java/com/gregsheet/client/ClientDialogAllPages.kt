@@ -529,8 +529,7 @@ object ClientDialogPages {
         }
 
         override fun drawRow(k: Kit, item: CoreStoragePages.Page, x: Int, y: Int, w: Int) {
-            val icon = item.effectiveRepresentativeIcon
-            if (!icon.isEmpty) k.g.renderItem(icon, x + 5, y + 2)
+            ClientGuiPages.Browser.drawIcon(k.g, item, x + 5, y + 2)
             val ae2 = CompatAe2.Patterns.isPageBound(item.id) && !item.name.startsWith("[AE2]")
             drawName(k, (if (ae2) "[AE2] " else "") + item.name, if (item === CoreStorage.pageManager.activePage) Theme.POWER else Theme.TEXT, item.folderPath,
                 x + 26, y + 6, x + w - 6)

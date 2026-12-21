@@ -45,7 +45,7 @@ class CoreModelGraph {
 
     /** The machine types on this page, for the list on its module cards ([CoreSolverModules.inside]); null until worked out and after a change. */
     var machineTypes: List<CoreSolverModules.Inside>? = null
-    /** What the Modules tab shows of this module's page ([CoreSolverModules.sample]); null until asked for and after a change. */
+    /** What the left panel shows of this page ([CoreSolverModules.sample]); null until asked for and after a change. */
     var moduleSample: CoreModelNode? = null
 
     fun markSummaryDirty() {

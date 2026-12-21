@@ -360,7 +360,7 @@ object CoreSolverModules {
         return module
     }
 
-    /** A card that is never placed, for what the Modules tab shows of a module: its product, tier and size. Kept until the page changes; it renames nothing. */
+    /** A card that is never placed, for what the left panel shows of a module or page: its product, tier and size. Kept until the page changes; it renames nothing. */
     fun sample(page: Page) = page.graph.moduleSample ?: card(page, Naming.CUSTOM).also { page.graph.moduleSample = it }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
