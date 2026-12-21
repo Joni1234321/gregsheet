@@ -363,9 +363,7 @@ object CoreStorageNodes {
         if (!node.isJunction) tag.put("baseSpec", node.baseSpec.serializeNBT())
         if (!node.inputs.isEmpty()) tag.put("inputs", listTag(node.inputs) { it.serializeNBT() })
         if (!node.outputs.isEmpty()) tag.put("outputs", listTag(node.outputs) { it.serializeNBT() })
-        putIndices(tag, "hiddenInputs", node.portVisibility.hiddenInputIndices)
-        putIndices(tag, "hiddenOutputs", node.portVisibility.hiddenOutputIndices)
-        putIndices(tag, "voidedOutputs", node.portVisibility.voidedOutputIndices)
+        if (node.voidedOutputs.isNotEmpty()) tag.putIntArray("voidedOutputs", node.voidedOutputs.toIntArray())
         val role = node.role
         tag.putString("roleType", role.roleType.name)
         // Written flat on the node tag. Older saves also have a "roleData" copy, still read on load.
@@ -374,7 +372,6 @@ object CoreStorageNodes {
         return tag
     }
 
-    fun putIndices(tag: CompoundTag, key: String, indices: Set<Int>) { if (!indices.isEmpty()) tag.putIntArray(key, indices.toIntArray()) }
 
     fun deserialize(tag: CompoundTag): CoreModelNode? {
         val baseDuration = tag.getDouble("baseDuration")
@@ -419,8 +416,6 @@ object CoreStorageNodes {
             }
             node.syncProjectedPorts()
         }
-        for (idx in tag.getIntArray("hiddenInputs")) node.hideInputPort(idx)
-        for (idx in tag.getIntArray("hiddenOutputs")) node.hideOutputPort(idx)
         for (idx in tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, Toggle.ON)
         return node
     }

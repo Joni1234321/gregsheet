@@ -224,7 +224,7 @@ object ClientGuiCanvas {
             addSeparator()
             if (side == Side.INPUT && graph.getInputPortStats(node, portIndex)?.recirculating == Toggle.ON) { addSteadyState(node.id) }
             if (side == Side.OUTPUT) {
-                add(if (node.portVisibility.isOutputPortVoided(portIndex)) "gui.gtcalcboard.menu.unvoid_port" else "gui.gtcalcboard.menu.void_port", "Shift+R-Click") { widget.toggleOutputPortVoid(portIndex) }
+                add(if (portIndex in node.voidedOutputs) "gui.gtcalcboard.menu.unvoid_port" else "gui.gtcalcboard.menu.void_port", "Shift+R-Click") { widget.toggleOutputPortVoid(portIndex) }
                 add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click") { screen.dialogManager.openTargetOutputRateDialog(node, portIndex) }
             }
             if (side == Side.INPUT && portIndex in node.inputs.indices && node.inputs[portIndex].hasAlternatives()) { add("gui.gtcalcboard.menu.cycle_alternative", "Wheel") { ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1.0) } }
@@ -232,7 +232,6 @@ object ClientGuiCanvas {
             val oreSlot = if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex) else CoreSolverOres.findOreSlot(graph, node, side, portIndex)
             if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null) { screen.dialogManager.openSwapOreDialog(oreSlot, module) } }
             if (widget.isPortWired(side, portIndex)) { add("gui.gtcalcboard.menu.cut_port_wires", null) { widget.cutPortWires(side, portIndex) } }
-            add("gui.gtcalcboard.menu.hide_port", null, Toggle.ON) { widget.hidePortAndDisconnectWires(side, portIndex) }
             show(screenX, screenY)
         }
 
@@ -414,8 +413,8 @@ object ClientGuiCanvas {
                 val ratio = if (nw * nh > 0) interW * interH / (nw * nh) else 1.0
                 if (ratio >= 0.35 || n.isJunction) { screen.selectNode(n.id, Toggle.ON) }
                 else {
-                    val inputMatched = selectPorts(screen, w, Side.INPUT, n.visibleInputIndices, minX, minY, maxX, maxY)
-                    val outputMatched = selectPorts(screen, w, Side.OUTPUT, n.visibleOutputIndices, minX, minY, maxX, maxY)
+                    val inputMatched = selectPorts(screen, w, Side.INPUT, n.inputs.indices, minX, minY, maxX, maxY)
+                    val outputMatched = selectPorts(screen, w, Side.OUTPUT, n.outputs.indices, minX, minY, maxX, maxY)
                     if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, Toggle.ON)
                 }
             }
@@ -442,6 +441,6 @@ object ClientGuiCanvas {
             graphics.renderOutline(minX, minY, maxX - minX, maxY - minY, Theme.SELECTED)
         }
 
-        fun selectPorts(screen: ClientGuiScreen, w: ClientGuiCard, side: Side, indices: List<Int>, minX: Double, minY: Double, maxX: Double, maxY: Double) = indices.filter { w.isPortOverlapping(side, it, minX, minY, maxX, maxY) }.onEach { screen.selectionModel.selectPort(w.node.id, side, it, Toggle.ON) }.isNotEmpty()
+        fun selectPorts(screen: ClientGuiScreen, w: ClientGuiCard, side: Side, indices: IntRange, minX: Double, minY: Double, maxX: Double, maxY: Double) = indices.filter { w.isPortOverlapping(side, it, minX, minY, maxX, maxY) }.onEach { screen.selectionModel.selectPort(w.node.id, side, it, Toggle.ON) }.isNotEmpty()
     }
 }

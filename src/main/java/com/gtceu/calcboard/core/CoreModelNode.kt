@@ -47,7 +47,8 @@ class CoreModelNode {
     var anchoring = Anchoring.FREE
     val inputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
     val outputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
-    val portVisibility = CoreModelNodeLogic.PortVisibility()
+    /** The outputs that are thrown away, by slot index. */
+    val voidedOutputs: MutableSet<Int> = LinkedHashSet()
     val properties = CoreModelProps.Store()
     @Transient var parentGraph: CoreModelGraph? = null
         set(value) { field = value; markOverclockDirty() }
@@ -98,7 +99,8 @@ class CoreModelNode {
         cardHeight = other.cardHeight
         copyStacks(other.inputs, inputs)
         copyStacks(other.outputs, outputs)
-        portVisibility.copyFrom(other.portVisibility)
+        voidedOutputs.clear()
+        voidedOutputs.addAll(other.voidedOutputs)
         properties.copyFrom(other.properties)
         properties.changeListener = Runnable { markPortsDirty() }
         syncProjectedPorts()
@@ -209,8 +211,8 @@ class CoreModelNode {
     val autoCardHeight: Int
         get() {
             if (isJunction) return role.defaultCardHeight
-            val rows = max(visibleInputIndices.size - (if (powerSlot() in visibleInputIndices) 1 else 0) + (if (hasPowerTile()) 1 else 0), visibleOutputIndices.size)
-            return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + (if (portVisibility.totalHiddenCount > 0) 12 else 0) + (if (hasReasonBar()) 11 else 0)
+            val rows = max(inputs.size - (if (powerSlot() >= 0) 1 else 0) + (if (hasPowerTile()) 1 else 0), outputs.size)
+            return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + (if (hasReasonBar()) 11 else 0)
         }
 
     /** Whether the card ends in a bar saying why the machine runs below full speed ([CoreSolver.reason]). */
@@ -534,11 +536,7 @@ class CoreModelNode {
         markOverclockDirty()
     }
 
-    fun hideInputPort(index: Int) { portVisibility.hideInputPort(index, inputs.size) }
-    fun hideOutputPort(index: Int) { portVisibility.hideOutputPort(index, outputs.size) }
-    fun setOutputPortVoided(index: Int, voided: Toggle) { portVisibility.setOutputPortVoided(index, voided, outputs.size) }
-    val visibleInputIndices: MutableList<Int> get() = portVisibility.getVisibleInputIndices(inputs.size)
-    val visibleOutputIndices: MutableList<Int> get() = portVisibility.getVisibleOutputIndices(outputs.size)
+    fun setOutputPortVoided(index: Int, voided: Toggle) { if (voided == Toggle.OFF) voidedOutputs.remove(index) else if (index in outputs.indices) voidedOutputs.add(index) }
 
     var availableWorkstations: MutableList<ResourceLocation>
         get() = (role as? Machine)?.availableWorkstations ?: Collections.emptyList()

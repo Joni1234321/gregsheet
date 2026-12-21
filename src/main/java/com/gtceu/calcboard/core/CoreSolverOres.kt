@@ -241,7 +241,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         inputs[change.inputIndex] = indexOf(node.inputs, newId)
         val outputs = matchSlots(oldOutputs, node.outputs, material)
         changed[node.id] = SlotMoves(inputs, outputs)
-        moveVisibility(node, inputs, outputs)
+        moveVoided(node, outputs)
         for (edge in oldEdges) {
             if (edge.fromNodeId != node.id) { continue }
             val output = slotAfter(outputs, edge.outputIndex)
@@ -373,17 +373,10 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             return null
         }
 
-        fun moveVisibility(node: CoreModelNode, inputs: IntArray, outputs: IntArray) {
-            val old = CoreModelNodeLogic.PortVisibility()
-            old.copyFrom(node.portVisibility)
-            node.portVisibility.unhideAllPorts()
-            node.portVisibility.clearVoidedOutputPorts()
-            for (i in inputs.indices) { if (inputs[i] >= 0 && old.isInputPortHidden(i)) { node.hideInputPort(inputs[i]) } }
-            for (i in outputs.indices) {
-                if (outputs[i] < 0) { continue }
-                if (old.isOutputPortHidden(i)) { node.hideOutputPort(outputs[i]) }
-                if (old.isOutputPortVoided(i)) { node.setOutputPortVoided(outputs[i], Toggle.ON) }
-            }
+        fun moveVoided(node: CoreModelNode, outputs: IntArray) {
+            val old = node.voidedOutputs.toList()
+            node.voidedOutputs.clear()
+            for (i in old) { if (i in outputs.indices && outputs[i] >= 0) node.setOutputPortVoided(outputs[i], Toggle.ON) }
         }
 
         fun rate(node: CoreModelNode, inputIndex: Int, otherInputs: List<Stack>, recipe: CoreModelNode, newId: ResourceLocation, material: MaterialChange): Candidate {

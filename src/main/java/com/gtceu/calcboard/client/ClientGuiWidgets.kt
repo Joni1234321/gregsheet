@@ -4,7 +4,6 @@ import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Naming
-import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
@@ -154,70 +153,6 @@ object ClientGuiWidgets {
         fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean
         fun onHidden()
         fun isEmiLoading(): Boolean
-    }
-
-    /** Dropdown under a machine card listing its hidden slots; clicking one shows it again. */
-    class HiddenPortsPopup(val widget: ClientGuiCard) {
-        companion object {
-            const val WIDTH = 170
-            fun popupHeight(portCount: Int) = 22 + max(1, portCount) * 20 + 4
-        }
-
-        class HiddenPortEntry(val side: Side, val portIndex: Int, val stack: CoreModelRecipe.Stack)
-        val kit = Kit()
-        var visible = Toggle.OFF
-        fun toggle() { visible = visible.other() }
-        fun close() { visible = Toggle.OFF }
-        fun isPointInside(mouseX: Double, mouseY: Double) = visible == Toggle.ON && inside(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size))
-
-        fun hiddenPorts(): List<HiddenPortEntry> {
-            val node = widget.node
-            return node.portVisibility.hiddenInputIndices.filter { it in node.inputs.indices }.map { HiddenPortEntry(Side.INPUT, it, node.inputs[it]) } + node.portVisibility.hiddenOutputIndices.filter { it in node.outputs.indices }.map { HiddenPortEntry(Side.OUTPUT, it, node.outputs[it]) }
-        }
-
-        fun popupX() = widget.node.posX.toInt() + widget.node.cardWidth - WIDTH - 4
-        fun popupY() = widget.node.posY.toInt() + widget.height + 2
-
-        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-            if (visible == Toggle.OFF) return
-            val ports = hiddenPorts()
-            if (ports.isEmpty()) {
-                visible = Toggle.OFF
-                return
-            }
-            val px = popupX()
-            val py = popupY()
-            val k = kit.begin(graphics, mouseX, mouseY)
-            k.panel(px, py, WIDTH, popupHeight(ports.size))
-            k.text(text("gui.gtcalcboard.hidden_port_popup_title") + " (" + ports.size + ")", px + 6, py + 6, Theme.TEXT)
-            var rowY = py + 20
-            for (entry in ports) {
-                if (k.hit(px + 3, rowY, WIDTH - 6, 18) { unhide(entry) }) Theme.hoverBox(graphics, px + 3, rowY, WIDTH - 6, 18)
-                k.text(text(if (entry.side == Side.INPUT) "gui.gtcalcboard.input" else "gui.gtcalcboard.output"), px + 6, rowY + 5, if (entry.side == Side.INPUT) Theme.INPUT else Theme.OUTPUT)
-                ClientRender.Ingredients.render(graphics, entry.stack, px + 44, rowY + 1)
-                k.text(k.font.plainSubstrByWidth(entry.stack.displayName, WIDTH - 70), px + 64, rowY + 5, Theme.TEXT)
-                rowY += 20
-            }
-        }
-
-        fun unhide(entry: HiddenPortEntry) {
-            val node = widget.node
-            if (entry.side == Side.INPUT) { node.portVisibility.unhideInputPort(entry.portIndex) }
-            else { node.portVisibility.unhideOutputPort(entry.portIndex) }
-            widget.invalidateCache()
-            widget.parent?.markSummaryDirty()
-            if (node.portVisibility.totalHiddenCount <= 0) visible = Toggle.OFF
-        }
-
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-            if (visible == Toggle.OFF || button != 0) return false
-            if (!isPointInside(mouseX, mouseY)) {
-                visible = Toggle.OFF
-                return false
-            }
-            kit.click(mouseX, mouseY)
-            return true
-        }
     }
 
     /** Keyboard shortcut cheat sheet at the bottom left of the board. */

@@ -70,9 +70,7 @@ object ClientRenderCard {
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY)
         renderCount(widget, graphics, font, bounds, toggle(isCardHovered), activeMouseX, activeMouseY, isOperational)
         if (!bounds.circuitIconBounds.isEmpty) { renderCircuitIcon(graphics, font, node.circuitNumber, bounds.circuitIconBounds, activeMouseX, activeMouseY) }
-        if (node.portVisibility.totalHiddenCount > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY) }
         renderSharedTag(widget, graphics, font, mouseX, mouseY)
-        widget.hiddenPortsPopup.render(graphics, mouseX, mouseY)
         if (isCardHovered) {
             val c = if (bounds.resizeHandleBounds.contains(mouseX, mouseY)) Theme.TEXT else Theme.FAINT
             graphics.fill(x + cardW - 5, y + height - 2, x + cardW - 2, y + height - 1, c)
@@ -365,14 +363,6 @@ object ClientRenderCard {
         tileText(graphics, font, t, iconLeft, big, bigColor, small, Theme.MUTED, tierW)
     }
 
-    /** "+2" under the slots when some are hidden. Click it to show them. */
-    fun renderHiddenPortsBadge(widget: ClientGuiCard, graphics: GuiGraphics, font: Font, node: CoreModelNode, mx: Int, my: Int) {
-        val badge = widget.layoutBounds.hiddenPortsBadgeBounds
-        val hover = badge.contains(mx, my)
-        if (hover) { Theme.hoverBox(graphics, badge.x, badge.y, badge.width, badge.height) }
-        graphics.drawString(font, "+" + node.portVisibility.totalHiddenCount, badge.x + 1, badge.y + 1, if (hover) Theme.TEXT else Theme.FAINT, false)
-    }
-
     fun renderAlternativeBadge(graphics: GuiGraphics, font: Font, itemX: Int, itemY: Int) {
         val bx = itemX + 8
         val by = itemY + 8
@@ -410,8 +400,8 @@ object ClientRenderCard {
         graphics.drawString(font, count, -font.width(count) / 2, -4, Theme.TEXT, false)
         graphics.pose().popPose()
         val bounds = widget.layoutBounds
-        for (idx in node.visibleInputIndices) { lodDot(graphics, bounds.findPort(Side.INPUT, idx)) }
-        for (idx in node.visibleOutputIndices) { lodDot(graphics, bounds.findPort(Side.OUTPUT, idx)) }
+        for (idx in node.inputs.indices) { lodDot(graphics, bounds.findPort(Side.INPUT, idx)) }
+        for (idx in node.outputs.indices) { lodDot(graphics, bounds.findPort(Side.OUTPUT, idx)) }
     }
 
     fun lodDot(graphics: GuiGraphics, port: PortBounds?) {
@@ -645,7 +635,7 @@ object ClientRenderCard {
             shared = if (graph != null && graph.isShared(node)) sharedTagText(graph, node) else null
             inputs.clear()
             outputs.clear()
-            for (idx in node.visibleInputIndices) { inputs[idx] = inputView(widget, graph, node, idx, isOperational) }
+            for (idx in node.inputs.indices) { inputs[idx] = inputView(widget, graph, node, idx, isOperational) }
             // A generator's tile shows the EU it makes over the steam it burns; a steam machine's the steam; an EU machine's the amps over the EU.
             val slot = node.powerSlot()
             val eut = Math.abs(node.effectiveTotalEUt)
@@ -659,7 +649,7 @@ object ClientRenderCard {
                 powerNote = eu
             }
             powerColor = if (node.isGenerator) Theme.POWER else Theme.WIRE_POWER
-            for (idx in node.visibleOutputIndices) { outputs[idx] = outputView(widget, graph, node, idx, isOperational) }
+            for (idx in node.outputs.indices) { outputs[idx] = outputView(widget, graph, node, idx, isOperational) }
             dirty = Toggle.OFF
         }
 
@@ -682,7 +672,7 @@ object ClientRenderCard {
             val amount = if (batch) out.amount * out.chance else widget.getOutputRate(idx)
             val rate = ClientGuiFormat.formatRate(amount, out)
             if (node.isPowerOutput(idx)) { return PortView("+" + rate + (if (batch) "" else CompatPipes.fit(out, amount)?.tag?.let { " $it" } ?: ""), Theme.POWER, out.displayName, Theme.MUTED, 0, 0) }
-            if (node.portVisibility.isOutputPortVoided(idx)) { return PortView(rate, Theme.VOIDED, text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED, Theme.VOIDED, if (isOperational == Toggle.OFF) Theme.PROBLEM else Theme.VOIDED) }
+            if (idx in node.voidedOutputs) { return PortView(rate, Theme.VOIDED, text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED, Theme.VOIDED, if (isOperational == Toggle.OFF) Theme.PROBLEM else Theme.VOIDED) }
             val stats = if (graph == null) null else if (batch) graph.getBatchOutputPortStats(node, idx) else graph.getOutputPortStats(node, idx)
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && (batch || amount > 1e-9)) Theme.OUTPUT else 0

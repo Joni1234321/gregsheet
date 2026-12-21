@@ -123,7 +123,7 @@ class SolverSnapshotTest {
                 if (n.isJunction) out.append(" junction ").append(n.supplyMode).append(' ').append(n.junctionSplitMode).append(" supply ").append(num(n.externalSupplyRate)).append(" drain ").append(num(n.externalDrainRate))
                 out.append('\n')
                 for (p in n.inputs.indices) out.append("  in").append(p).append(' ').append(n.inputs[p].id).append(" x").append(num(n.inputs[p].amount)).append(" rate ").append(num(n.getInputSlotRate(p, RateBasis.NOMINAL))).append('\n')
-                for (p in n.outputs.indices) out.append("  out").append(p).append(' ').append(n.outputs[p].id).append(" x").append(num(n.outputs[p].amount)).append(" rate ").append(num(n.getOutputSlotRate(p, RateBasis.NOMINAL))).append(if (n.portVisibility.isOutputPortVoided(p)) " VOIDED" else "").append('\n')
+                for (p in n.outputs.indices) out.append("  out").append(p).append(' ').append(n.outputs[p].id).append(" x").append(num(n.outputs[p].amount)).append(" rate ").append(num(n.getOutputSlotRate(p, RateBasis.NOMINAL))).append(if (p in n.voidedOutputs) " VOIDED" else "").append('\n')
             }
             for (e in g.connections) {
                 out.append("wire n").append(nodes.indexOf(g.findNodeById(e.fromNodeId))).append('.').append(e.outputIndex).append(" -> n").append(nodes.indexOf(g.findNodeById(e.toNodeId))).append('.').append(e.inputIndex)

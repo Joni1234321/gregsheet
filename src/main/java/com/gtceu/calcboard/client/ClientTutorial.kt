@@ -425,7 +425,7 @@ object ClientTutorial {
         }
 
         fun hasDampedLoop(graph: CoreModelGraph) = graph.nodes.any { n -> !n.isJunction && n.inputs.indices.any { i -> graph.getInputPortStats(n, i).let { it.unfedDampedLoop == Toggle.ON || it.recirculating == Toggle.ON } } }
-        fun hasUnusedByproduct(graph: CoreModelGraph) = graph.nodes.any { n -> !n.isJunction && n.outputs.indices.any { i -> graph.getOutputPortStats(n, i).surplusRate() > 0.001 && !n.portVisibility.isOutputPortVoided(i) } }
+        fun hasUnusedByproduct(graph: CoreModelGraph) = graph.nodes.any { n -> !n.isJunction && n.outputs.indices.any { i -> graph.getOutputPortStats(n, i).surplusRate() > 0.001 && i !in n.voidedOutputs } }
     }
 
     /** The tip box in the bottom-right corner. */

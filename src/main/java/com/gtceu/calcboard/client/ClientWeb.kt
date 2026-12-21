@@ -585,7 +585,7 @@ object ClientWebJson {
                     val p = stack(stacks[i], if (side == Side.INPUT) CoreModelNodeLogic.Rates.getInputSlotRate(node, i, RateBasis.EFFECTIVE) else CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, RateBasis.EFFECTIVE))
                     p.addProperty("portId", "${dir}_$i")
                     p.addProperty("wired", "${node.id}|$dir|$i" in wired)
-                    if (side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(i)) p.addProperty("voided", true)
+                    if (side == Side.OUTPUT && i in node.voidedOutputs) p.addProperty("voided", true)
                     // Steam goes through the page's steam pool: no wire, a power tile, and the pipe its rate needs.
                     if (node.isPowerPort(side, i)) {
                         p.addProperty("power", true)

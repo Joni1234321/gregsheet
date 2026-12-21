@@ -66,7 +66,7 @@ object CoreSolverSummary {
             for (i in n.outputs.indices) { if (!n.isPowerOutput(i)) merge(made, n.outputs[i], n.getOutputSlotRate(i, RateBasis.EFFECTIVE)) }
             for (i in n.inputs.indices) { if (!n.isPowerInput(i)) merge(used, n.inputs[i], n.getInputSlotRate(i, RateBasis.EFFECTIVE)) }
             for (out in n.outputs.indices) {
-                if (!n.portVisibility.isOutputPortVoided(out)) { continue }
+                if (out !in n.voidedOutputs) { continue }
                 val rest = n.calculateSingleMachineOutputRate(n.outputs[out]) * n.machineCount * n.efficiency - takenFrom(graph, n.id, out)
                 if (rest > EPS) { merge(voided, n.outputs[out], rest) }
             }

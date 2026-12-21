@@ -336,46 +336,6 @@ object CoreModelNodeLogic {
         }
     }
 
-    /** Hidden slots and voided outputs of a node. */
-    class PortVisibility {
-        val hiddenInputIndices: MutableSet<Int> = LinkedHashSet()
-        val hiddenOutputIndices: MutableSet<Int> = LinkedHashSet()
-        val voidedOutputIndices: MutableSet<Int> = LinkedHashSet()
-        fun isInputPortHidden(index: Int) = hiddenInputIndices.contains(index)
-        fun isOutputPortHidden(index: Int) = hiddenOutputIndices.contains(index)
-        fun hideInputPort(index: Int, maxInputs: Int) { if (index >= 0 && index < maxInputs) hiddenInputIndices.add(index) }
-        fun unhideInputPort(index: Int) { hiddenInputIndices.remove(index) }
-        fun hideOutputPort(index: Int, maxOutputs: Int) { if (index >= 0 && index < maxOutputs) hiddenOutputIndices.add(index) }
-        fun unhideOutputPort(index: Int) { hiddenOutputIndices.remove(index) }
-
-        fun unhideAllPorts() {
-            hiddenInputIndices.clear()
-            hiddenOutputIndices.clear()
-        }
-
-        fun copyFrom(other: PortVisibility) {
-            unhideAllPorts()
-            voidedOutputIndices.clear()
-            hiddenInputIndices.addAll(other.hiddenInputIndices)
-            hiddenOutputIndices.addAll(other.hiddenOutputIndices)
-            voidedOutputIndices.addAll(other.voidedOutputIndices)
-        }
-
-        fun isOutputPortVoided(index: Int) = voidedOutputIndices.contains(index)
-
-        fun setOutputPortVoided(index: Int, voided: Toggle, maxOutputs: Int) {
-            if (index < 0 || index >= maxOutputs) return
-            if (voided == Toggle.ON) voidedOutputIndices.add(index)
-            else voidedOutputIndices.remove(index)
-        }
-
-        fun clearVoidedOutputPorts() { voidedOutputIndices.clear() }
-        val totalHiddenCount: Int get() = hiddenInputIndices.size + hiddenOutputIndices.size
-        fun getVisibleInputIndices(totalInputs: Int) = visible(hiddenInputIndices, totalInputs)
-        fun getVisibleOutputIndices(totalOutputs: Int) = visible(hiddenOutputIndices, totalOutputs)
-        companion object { fun visible(hidden: Set<Int>, total: Int): MutableList<Int> = (0 until total).filterTo(ArrayList()) { !hidden.contains(it) } }
-    }
-
     /** Flow rates of a node's inputs and outputs. */
     object Rates {
         fun slots(node: CoreModelNode, side: Side) = if (side == Side.INPUT) node.inputs else node.outputs

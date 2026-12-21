@@ -455,7 +455,7 @@ object CoreSolverModules {
     fun origins(subGraph: CoreModelGraph, stack: Stack, side: Side) = subGraph.nodes.filter { !it.isJunction }.flatMapTo(ArrayList()) { n ->
         val input = side == Side.INPUT
         val slots = if (input) n.inputs else n.outputs
-        slots.indices.filter { i -> stack == slots[i] && (input || !n.portVisibility.isOutputPortVoided(i)) }.filter { i ->
+        slots.indices.filter { i -> stack == slots[i] && (input || i !in n.voidedOutputs) }.filter { i ->
             val rate = if (input) n.getInputSlotRate(i, RateBasis.NOMINAL) else n.getOutputSlotRate(i, RateBasis.NOMINAL)
             val stats = if (input) CoreSolverSummary.getInputPortStats(subGraph, n, i) else CoreSolverSummary.getOutputPortStats(subGraph, n, i)
             rate - stats.connectedRate > EPS

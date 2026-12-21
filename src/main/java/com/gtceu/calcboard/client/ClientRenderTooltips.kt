@@ -227,7 +227,7 @@ object ClientRenderTooltips {
                 if (proj != null && !blank(proj.sourceAddonId)) { kind += " - " + proj.sourceAddonId }
             }
             val tip = Tip().line(stack.displayName).line(if (side == Side.INPUT) Theme.INPUT else Theme.OUTPUT, kind)
-            if (side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(idx)) { tip.line(Theme.VOIDED, text("gui.gtcalcboard.tooltip.voided_port")) }
+            if (side == Side.OUTPUT && idx in node.voidedOutputs) { tip.line(Theme.VOIDED, text("gui.gtcalcboard.tooltip.voided_port")) }
             tip.value(text(if (side == Side.INPUT) "gui.gtcalcboard.tooltip.demand" else "gui.gtcalcboard.tooltip.production"), rates.of(stats.requiredOrProducedRate))
             if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx) }
             else { appendOutputPortStats(tip, stats, rates) }

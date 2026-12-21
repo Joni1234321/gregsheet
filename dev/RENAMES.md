@@ -435,7 +435,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/widget/BoardMultiLineEditBox` | `ClientGuiWidgets.BoardEditBox` |
 | `client/gui/widget/BoardToast` | `ClientGuiWidgets.Notice` |
 | `client/gui/widget/FavoritesDockWidget` | `ClientGuiWidgets.FavoritesDock` (the Favorites tab of `ClientGuiDock`) |
-| `client/gui/widget/HiddenPortsPopup` | `ClientGuiWidgets.HiddenPortsPopup` |
+| `client/gui/widget/HiddenPortsPopup` | removed |
 | `client/gui/widget/HotkeyHudWidget` | `ClientGuiWidgets.HotkeyHud` |
 | `client/gui/widget/IFavoritesDockHandler` | `ClientGuiWidgets.FavoritesDockHandler` |
 | `client/gui/widget/ItemContributionPopup` | `ClientGuiWidgets.ContributionPopup` |

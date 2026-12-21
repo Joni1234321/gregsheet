@@ -370,7 +370,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             for (node in graph.nodes) {
                 if (node.isJunction) continue
                 for ((i, out) in node.outputs.withIndex()) {
-                    if (out == stack && node.portVisibility.isOutputPortVoided(i) != (voided == Toggle.ON)) {
+                    if (out == stack && i in node.voidedOutputs != (voided == Toggle.ON)) {
                         node.setOutputPortVoided(i, voided)
                         changed = true
                     }

@@ -139,7 +139,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 if (ctx.contextMenu.mouseClicked(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button)) return true
                 ctx.contextMenu.close()
             }
-            if (handleHiddenPortsPopupClick(ctx, canvasX, canvasY, button) || handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) { return true }
+            if (handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) { return true }
             if (screen.nodeWidgets.none { it.isPointInside(canvasX, canvasY) } && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true }
             commitActiveNodeWidgetEdits(screen)
             if (handleQuickAddButtonsClick(ctx, canvasX, canvasY, button)) return true
@@ -159,17 +159,6 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 ctx.panZoom.startPan(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY)
                 ctx.stateMachine.transitionTo(Panning())
                 return true
-            }
-            return false
-        }
-
-        fun handleHiddenPortsPopupClick(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
-            val nodeWidgets = ctx.screen.nodeWidgets
-            for (i in nodeWidgets.indices.reversed()) {
-                val popup = nodeWidgets[i].hiddenPortsPopup
-                if (popup.visible == Toggle.OFF) continue
-                if (popup.isPointInside(canvasX, canvasY)) return popup.mouseClicked(canvasX, canvasY, button)
-                if (button == 0) popup.close()
             }
             return false
         }
