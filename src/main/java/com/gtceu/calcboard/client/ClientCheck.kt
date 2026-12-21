@@ -139,7 +139,7 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, "wires-moved"))
                 onGame {
-                    while (CoreStorage.settings.wireStyle != WireStyle.RIGHT_ANGLES) CoreStorage.cycleWireStyle()
+                    CoreStorage.settings.wireStyle = WireStyle.RIGHT_ANGLES
                     CoreStorage.settings.pipeMod = PipeMod.GT
                 }
                 Thread.sleep(300)
@@ -154,7 +154,7 @@ object ClientCheck {
             }
         } finally {
             onGame {
-                while (CoreStorage.settings.wireStyle != style) CoreStorage.cycleWireStyle()
+                CoreStorage.settings.wireStyle = style
                 CoreStorage.settings.pipeMod = pipes
             }
         }
@@ -172,7 +172,7 @@ object ClientCheck {
         return try {
             onTempPage("Check: routing", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
                 for (s in WireStyle.values()) {
-                    onGame { while (CoreStorage.settings.wireStyle != s) CoreStorage.cycleWireStyle() }
+                    onGame { CoreStorage.settings.wireStyle = s }
                     Thread.sleep(300)
                     pictures.add(picture(out, "routing-${lower(s.name)}"))
                     report.append("$s: ${get { wireAgainst(board, middle) }} (expected clear of the card, more than 2 points)\n")
@@ -183,7 +183,7 @@ object ClientCheck {
                 report.append("Centrifuge moved off: ${get { wireAgainst(board, middle) }} (expected the plain shape again)\n")
             }
         } finally {
-            onGame { while (CoreStorage.settings.wireStyle != style) CoreStorage.cycleWireStyle() }
+            onGame { CoreStorage.settings.wireStyle = style }
         }
     }
 

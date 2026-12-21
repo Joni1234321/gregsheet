@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
+import java.util.function.Consumer
 import java.io.File
 import kotlin.reflect.KMutableProperty0
 import net.minecraft.Util
@@ -24,16 +25,30 @@ class ClientDialogTools {
         enum class SettingsTab(val key: String) { HUD("tab_hud"), UNITS("tab_units"), RATIO("tab_ratio"), PRESETS("tab_presets"), WEB("tab_web") }
         /** One checkbox setting: its label, current value and what a click does. */
         data class Check(val label: () -> String, val checked: () -> Boolean, val toggle: () -> Unit)
-        /** One "label ........ [value]" button that cycles a setting. */
-        data class Cycle(val labelKey: String, val text: () -> String, val action: () -> Unit)
+        /** One "label ........ [value ▾]" dropdown: its name, the value in use and the menu of values. */
+        class Choice(val labelKey: String, val text: () -> String, val fill: Consumer<ClientDialog.Menu>)
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.settings.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.settings.wireStyle.displayName }, { CoreStorage.settings.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), Check({ tr("font") + ": " + CoreStorage.typeface.family }, { CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL }, {
-            CoreStorage.cycleTypeface()
+        val hudChoices = listOf(choice("gui_scale_label", CoreModelTypes.GuiScale.entries, { it.displayName }, { CoreStorage.settings.boardGuiScale }) {
+            CoreStorage.settings.boardGuiScale = it
+            parent.onGuiScaleChanged()
+        }, choice("show_pulse_anim", CoreModelTypes.WireAnimation.entries, { it.displayName }, { CoreStorage.settings.wireAnimationMode }) { CoreStorage.settings.wireAnimationMode = it }, choice("wire_style", CoreModelTypes.WireStyle.entries, { it.displayName }, { CoreStorage.settings.wireStyle }) { CoreStorage.settings.wireStyle = it }, choice("font", CoreModelTypes.Typeface.entries, { it.family }, { CoreStorage.typeface }) {
+            CoreStorage.settings.typeface = it
             for (w in parent.nodeWidgets) w.invalidateCache()
-        }), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
-        val cycles = listOf(Cycle("time_unit_label", { CoreStorage.settings.timeUnit.suffix + " (" + text(CoreStorage.settings.timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = CoreStorage.cycleTimeUnit() }), Cycle("fluid_unit_label", { CoreStorage.settings.fluidUnitMode.label + " (" + text(CoreStorage.settings.fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = CoreStorage.cycleFluidUnitMode() }), Cycle("power_unit_label", { CoreStorage.settings.powerDisplayMode.label }, { CoreStorage.cyclePowerDisplayMode() }))
+        })
+
+        val hudChecks = listOf(check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
+        val unitChoices = listOf(choice("time_unit_label", CoreModelTypes.RateUnit.entries, { it.suffix + " (" + text(it.translationKey) + ")" }, { CoreStorage.settings.timeUnit }) {
+            CoreStorage.settings.timeUnit = it
+            ClientGuiFormat.activeTimeUnit = it
+        }, choice("fluid_unit_label", CoreModelTypes.FluidUnit.entries, { it.label + " (" + text(it.translationKey) + ")" }, { CoreStorage.settings.fluidUnitMode }) {
+            CoreStorage.settings.fluidUnitMode = it
+            ClientGuiFormat.activeFluidUnitMode = it
+        }, choice("power_unit_label", CoreModelTypes.PowerDisplay.entries, { it.label }, { CoreStorage.settings.powerDisplayMode }) { CoreStorage.settings.powerDisplayMode = it })
+
+        val ratioMode = listOf(choice("auto_ratio_default_mode", listOf(Toggle.OFF, Toggle.ON), { tr(if (it == Toggle.ON) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer") }, { CoreStorage.settings.balanceFractionalDefault }) { CoreStorage.settings.balanceFractionalDefault = it })
+        val tolerance = listOf(choice("surplus_tolerance_label", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20), { fmt("%.0f%% (%s)", it * 100.0, tr(if (it <= EPS) "exact_match_only" else "tolerance_allowed")) }, { CoreStorage.settings.harmonizeSurplusTolerance }) { CoreStorage.settings.harmonizeSurplusTolerance = it })
 
         val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
             val cur = ClientGui.Prefs.isPreserveUnitPreferences
@@ -95,45 +110,47 @@ class ClientDialogTools {
             }
         }
 
+        fun <T> choice(labelKey: String, values: List<T>, name: (T) -> String, current: () -> T, set: (T) -> Unit) = Choice(labelKey, { name(current()) }) { m -> for (v in values) m.add(name(v), changes { set(v) }) }
+
+        /** The choices one under another, 24 apart: the name on the left, and on the right a field that opens its menu under itself. */
+        fun drawChoices(k: Kit, choices: List<Choice>, x: Int, y: Int, w: Int) {
+            for ((i, c) in choices.withIndex()) {
+                val fy = y + i * 24
+                val hov = k.hit(x + w - 154, fy, 150, 18) { openMenu(x + w - 154, fy + 18, c.fill) }
+                k.text(tr(c.labelKey), x, fy + 5, Theme.TEXT)
+                k.box(x + w - 154, fy, 150, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
+                k.text(c.text(), x + w - 149, fy + 5, Theme.TEXT)
+                k.textRight("▾", x + w - 9, fy + 5, Theme.MUTED)
+            }
+        }
+
         fun drawChecks(k: Kit, checks: List<Check>, x: Int, y: Int, w: Int) { for ((i, c) in checks.withIndex()) k.checkbox(c.label(), x, y + i * 24, w, 22, toggle(c.checked()), changes(c.toggle)) }
 
         /** GUI scale, HUD overlays, animations and card layout. */
         fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("hud_desc"), x, y, Theme.MUTED)
-            k.text(tr("gui_scale_label"), x, y + 25, Theme.TEXT)
-            k.button(CoreStorage.settings.boardGuiScale.displayName, x + w - 124, y + 20, 120, 20) {
-                CoreStorage.cycleBoardGuiScale()
-                changed()
-                parent.onGuiScaleChanged()
-            }
-            drawChecks(k, hudChecks, x, y + 46, w)
+            drawChoices(k, hudChoices, x, y + 18, w)
+            drawChecks(k, hudChecks, x, y + 118, w)
         }
 
         /** Measurement units, rate display and game pause (singleplayer only). */
         fun drawUnits(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("units_desc"), x, y, Theme.MUTED)
-            for ((i, c) in cycles.withIndex()) {
-                k.text(tr(c.labelKey), x, y + 25 + i * 26, Theme.TEXT)
-                k.button(c.text(), x + w - 154, y + 20 + i * 26, 150, 20, changes(c.action))
-            }
+            drawChoices(k, unitChoices, x, y + 18, w)
             drawChecks(k, if (Minecraft.getInstance().hasSingleplayerServer()) listOf(preserveUnits, pause) else listOf(preserveUnits), x, y + 98, w)
         }
 
         /** Balance preferences, harmonize limits and tolerances. */
         fun drawRatio(k: Kit, x: Int, y: Int, w: Int) {
-            val btnX = x + w - 154
             k.text(tr("ratio_desc"), x, y, Theme.MUTED)
-            k.text(tr("auto_ratio_default_mode"), x, y + 18, Theme.TEXT)
-            k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.settings.balanceFractionalDefault = CoreStorage.settings.balanceFractionalDefault.other() })
+            drawChoices(k, ratioMode, x, y + 14, w)
             k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor), changes { CoreStorage.settings.preserveFractionalAnchor = CoreStorage.settings.preserveFractionalAnchor.other() })
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
             k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.settings.maxHarmonizeScale - 1)) }
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
             k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.settings.maxHarmonizeScale + 1)) }
             for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.settings.maxHarmonizeScale)) { setScale(scale) }
-            k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT)
-            val tol = CoreStorage.settings.harmonizeSurplusTolerance
-            k.button(fmt("%.0f%% (%s)", tol * 100.0, tr(if (tol <= EPS) "exact_match_only" else "tolerance_allowed")), btnX, y + 96, 150, 18, changes { CoreStorage.cycleHarmonizeSurplusTolerance() })
+            drawChoices(k, tolerance, x, y + 96, w)
             val hintY = y + 118
             k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE)
             k.text(tr("ratio_hint_title"), x + 8, hintY + 5, Theme.TEXT)

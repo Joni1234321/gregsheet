@@ -64,26 +64,13 @@ object CoreStorage {
 
     fun saveForCurrentContext() { saveToFile(defaultSaveFile) }
     // Settings
-    fun cyclePowerDisplayMode() = settings.powerDisplayMode.next().also { settings.powerDisplayMode = it }
-    fun cycleFluidUnitMode() = settings.fluidUnitMode.next().also { settings.fluidUnitMode = it }
-    fun cycleTimeUnit() = settings.timeUnit.next().also { settings.timeUnit = it }
     fun hasSeenWelcomePrompt() = settings.hasSeenWelcomePrompt == Toggle.ON
     val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
-    fun cycleWireAnimationMode() { settings.wireAnimationMode = settings.wireAnimationMode.next() }
-    val isShowWirePulseAnimation get() = settings.wireAnimationMode != CoreModelTypes.WireAnimation.DISABLED
-
-    fun cycleHarmonizeSurplusTolerance(): Double {
-        val steps = doubleArrayOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20)
-        val i = steps.indexOfFirst { Math.abs(it - settings.harmonizeSurplusTolerance) < EPS }
-        return (if (i < 0) steps[0] else steps[(i + 1) % steps.size]).also { settings.harmonizeSurplusTolerance = it }
-    }
 
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, CoreModelTypes.Typeface.CONSOLAS)
-    fun cycleTypeface() { settings.typeface = typeface.next() }
     val wireStyle get() = settings.wireStyle
-    fun cycleWireStyle() { settings.wireStyle = settings.wireStyle.next() }
     /** The GregTech material picked for fluid or item pipes, or "" for the weakest that fits. */
     fun getGtPipe(type: CoreModelRecipe.Stack.Type): String = if (type == CoreModelRecipe.Stack.Type.FLUID) settings.gtFluidPipe else settings.gtItemPipe
 
@@ -96,12 +83,6 @@ object CoreStorage {
     fun toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other() }
     val isBalanceFractionalDefault get() = settings.balanceFractionalDefault == Toggle.ON
     val isPreserveFractionalAnchor get() = settings.preserveFractionalAnchor == Toggle.ON
-
-    fun cycleBoardGuiScale(): CoreModelTypes.GuiScale {
-        settings.boardGuiScale = settings.boardGuiScale.next()
-        saveForCurrentContext()
-        return settings.boardGuiScale
-    }
 
     // Saving and loading
     fun saveToFile(file: File): Boolean {

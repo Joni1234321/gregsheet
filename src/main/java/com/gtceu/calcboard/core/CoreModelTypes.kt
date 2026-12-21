@@ -35,7 +35,6 @@ object CoreModelTypes {
     enum class GuiScale(val scaleFactor: Int, val translationKey: String) {
         AUTO(0, "gui.gtcalcboard.scale.auto"), SCALE_1X(1, "gui.gtcalcboard.scale.1x"), SCALE_2X(2, "gui.gtcalcboard.scale.2x"), SCALE_3X(3, "gui.gtcalcboard.scale.3x"), SCALE_4X(4, "gui.gtcalcboard.scale.4x");
         val displayName: String get() = text(translationKey)
-        fun next() = nextOf(this)
         /** Auto uses the game's own GUI scale, so the board is the same size as the rest of Minecraft. */
         fun resolveEffectiveScale(gameGuiScale: Int) = if (scaleFactor > 0) scaleFactor else max(1, gameGuiScale)
     }
@@ -199,7 +198,6 @@ object CoreModelTypes {
     enum class PowerDisplay(val label: String, val translatableKey: String) {
         EUT("EU/t", "gui.gtcalcboard.power_mode.eut"), AMPS("Amperes (A)", "gui.gtcalcboard.power_mode.amps"), BOTH("Both (EU/t + A)", "gui.gtcalcboard.power_mode.both");
         val displayName: String get() = text(translatableKey)
-        fun next() = nextOf(this)
 
         /** The power line of a machine card. */
         fun formatNodePower(node: CoreModelNode): String {
@@ -276,20 +274,17 @@ object CoreModelTypes {
     enum class WireAnimation(val translationKey: String) {
         RATE_MODULATED("gui.gtcalcboard.wire_anim.rate_modulated"), UNIFORM_LEGACY("gui.gtcalcboard.wire_anim.uniform"), DISABLED("gui.gtcalcboard.wire_anim.disabled");
         val displayName: String get() = text(translationKey)
-        fun next() = nextOf(this)
     }
 
     /** The font of the planner's text: Minecraft's own, or one of the PC's by family name, at a size in GUI pixels. */
     enum class Typeface(val family: String, val size: Float) {
         PIXEL("Minecraft", 0f), CONSOLAS("Consolas", 10f), CASCADIA("Cascadia Mono", 9.5f), BAHNSCHRIFT("Bahnschrift", 10f), SEGOE("Segoe UI", 10f);
-        fun next() = nextOf(this)
     }
 
     /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
     enum class WireStyle(val translationKey: String) {
         CURVED("gui.gtcalcboard.wire_style.curved"), RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"), CIRCUIT("gui.gtcalcboard.wire_style.circuit");
         val displayName: String get() = text(translationKey)
-        fun next() = nextOf(this)
     }
 
     /** The mod whose pipes a wire's tooltip and thickness follow (CompatPipes). */
