@@ -35,6 +35,9 @@ class Templates(val source: ClientSearch.Source) {
         page.perSecond = Toggle.ON
         if (!CoreSolverBalance.sizeLine(graph, t.makes, if (t.icon!!.isFluid) 1000.0 else 1.0, t.buys)) return null
         CoreLayout.arrange(graph, CoreLayout::savedSize, 16)
+        // Clear of the toolbar when the module is opened, with room for the wires that go round over the cards.
+        page.panX -= graph.nodes.minOf { it.posX }
+        page.panY += 60 - graph.nodes.minOf { it.posY }
         return page
     }
 
