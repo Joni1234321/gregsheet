@@ -21,6 +21,7 @@ import java.util.function.Supplier
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.nbt.*
 import org.lwjgl.glfw.GLFW
 /**
  * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
@@ -46,11 +47,12 @@ object ClientCheck {
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
             "export" -> export(out)
+            "gregtech" -> gregtech(out)
             "search" -> search(out)
             "machine" -> machine(out)
             "families" -> families(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, gregtech, search, machine, multiblock"
         }
     }
 
@@ -462,6 +464,48 @@ object ClientCheck {
             Thread.sleep(300)
             pictures.add(picture(out, "after"))
         }
+    }
+
+    /**
+     * Writes down what the mod knows about GregTech, sorted, one line each: every machine, category, structure and add-on, and three recipes per category as cards.
+     * Compare the file from before a change to the GregTech code with the one from after it.
+     */
+    fun gregtech(out: Path): String {
+        val lines = ArrayList<String>()
+        fun line(kind: String, key: Any?, value: () -> Any?) { lines.add("$kind $key = " + (try { value().toString() } catch (e: Throwable) { "threw $e" }).replace("\n", "\\n")) }
+        fun sorted(tag: Tag?): String = when (tag) {
+            is CompoundTag -> tag.allKeys.sorted().joinToString(",", "{", "}") { it + ":" + sorted(tag.get(it)) }
+            is ListTag -> tag.joinToString(",", "[", "]") { sorted(it) }
+            else -> tag.toString()
+        }
+        val reflection = CompatGregtechReflection
+        for (def in reflection.machinesRegistryIterable!!) {
+            val id = reflection.getMachineId(def) ?: continue
+            line("machine", id) { CompatGregtechMachines.Analyzer.analyze(id, def) }
+            line("traits", id) { listOf(reflection.getMachineTier(def), reflection.isGenerator(def), reflection.isSteamMachine(def), reflection.hasTurbineSignature(def), reflection.deductTurbineSpecs(def), reflection.getRecipeModifiers(def).map { reflection.getRecipeModifierName(it) }, reflection.getRecipeTypes(def).map { CoreCatalogMultiblocks.extractRecipeTypeId(it) }) }
+            line("coils", id) { CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id) }
+            line("energy hatch", id) { CompatGregtechHatches.EnergyHatches.getEnergyHatchStats(id) }
+            line("hatch", id) { CompatGregtechHatches.Hatches.extractStatsFromMachineDef(def, id)?.let { listOf(it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME, it.abilities.sorted()) } }
+            line("structure", id) { CoreCatalogParts.Structures.getStructure(id)?.let { listOf(it.copy(allowedAbilities = emptySet(), candidateBlocks = emptySet()), it.allowedAbilities.sorted(), it.candidateBlocks.map { b -> b.toString() }.sorted()) } }
+            line("pattern", id) { CompatGregtechMultiblocks.Patterns.layout(id) }
+        }
+        for ((id, capability) in CoreCatalogCapabilities.capabilities) line("category", id) { capability }
+        for (field in CoreCatalogMultiblocks::class.java.declaredFields) {
+            field.isAccessible = true
+            when (val known = field.get(null)) {
+                is Set<*> -> line("known", field.name) { known.map { it.toString() }.sorted() }
+                is Map<*, *> -> line("known", field.name) { known.map { it.toString() }.sorted() }
+            }
+        }
+        for (addon in CoreCatalogAddon.Catalog.allAddons) line("addon", addon.javaClass.simpleName + " " + addon.id) { sorted(addon.serializeNBT()) }
+        for ((category, recipes) in ClientSearch.Cache.globalRecipes.groupBy { it.categoryId }) {
+            for (recipe in recipes.sortedBy { it.recipeId.toString() }.let { all -> listOf(0, all.size / 2, all.size - 1).distinct().map(all::get) }) {
+                line("recipe", "$category ${recipe.recipeId}") { ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe)?.serializeNBT()?.let { sorted(it).replace(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "ID") } }
+            }
+        }
+        val file = out.resolve("gregtech.txt")
+        java.nio.file.Files.write(file, lines.sorted())
+        return "OK: ${lines.size} lines in $file\nLines that threw: ${lines.count { " = threw " in it }}\n"
     }
 
     /** Recipe search for "benzene": each row's time, power and tier label. */
