@@ -537,7 +537,9 @@ object ClientSearch {
                         if (words.isEmpty() || words.any { matchesOutputNameOrPath(name, id, it.text, it.spaced, it.under, Toggle.OFF) }) { made.merge(id, ProductRow(id, name, 1, scored.score)) { a, b -> a.copy(recipes = a.recipes + 1, score = maxOf(a.score, b.score)) } }
                     }
                 }
-                return Results((folded.sortedBy { it.family.title }.map { it.score to it } + made.values.sortedBy { it.name }.map { it.score to it }).sortedByDescending { it.first }.take(150).map { it.second }, tabs, listOf())
+                /** A generator burns its fuel for power alone: with no product to list it under, the recipe is a row of its own. */
+                val fuels = resolved.filter { it.recipe.outputIds.isNullOrEmpty() }.sortedBy { it.recipe.displayName }.map { it.score to it.recipe }
+                return Results((folded.sortedBy { it.family.title }.map { it.score to it } + made.values.sortedBy { it.name }.map { it.score to it } + fuels).sortedByDescending { it.first }.take(150).map { it.second }, tabs, listOf())
             }
             /** Families go first, so on equal scores they stay ahead of the plain rows and are not cut off. */
             return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe }).sortedByDescending { it.first }.take(150).map { it.second },

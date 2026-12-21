@@ -513,8 +513,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val iconW = Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
         /** Name first. Second line: recipe type (unless it is the open tab's name), time and power, matched output. */
         val made = if (openFamily == null) openProduct else null
-        /** A way to make the open product is named by what goes in, and says how much comes out and what a unit costs in power. */
-        val name = if (made == null) sr.displayName else sr.inputNames?.distinct()?.joinToString(" + ")?.ifEmpty { null } ?: sr.displayName
+        /** A way to make the open product is named by what goes in, and says how much comes out and what a unit costs in power. So is a generator's fuel. */
+        val byInputs = made != null || switchTargetNode != null && sr.outputIds.isNullOrEmpty()
+        val name = if (!byInputs) sr.displayName else sr.inputNames?.distinct()?.joinToString(" + ")?.ifEmpty { null } ?: sr.displayName
         val second = ArrayList<String>()
         val cat = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
         /** In Switch Recipe the machine is the card's own, so its name is left out. */

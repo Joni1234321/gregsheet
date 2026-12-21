@@ -25,6 +25,7 @@ object ClientCheck {
             "screenshot" -> "OK: " + picture(out, "screen")
             "shared" -> shared(out)
             "module" -> module(out)
+            "fuels" -> fuels(out)
             "moduleinside" -> moduleInside(out)
             "wires" -> wires(out)
             "power" -> power(out)
@@ -875,6 +876,27 @@ object ClientCheck {
                 report.append("Output tile clicked: product ${dialog.openProduct?.name}, ${dialog.rows.size} ways (expected Benzene and its ways)\n")
                 dialog.hide()
                 report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
+            }
+        }
+    }
+
+    /** Switch Recipe on a Combustion Generator, whose recipes make only power: a row per fuel, and a click on an input tile keeps its fuel. */
+    fun fuels(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: fuels", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("combustion generator") }, { board ->
+            val dialog = board.dialogManager.searchDialog!!
+            dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
+            report.append("Search \"${dialog.searchBox.value}\": ${dialog.rows.size} rows: ${dialog.rows.take(12).joinToString { (it as? CoreModelRecipe.Searchable)?.inputNames?.joinToString("+") ?: it.javaClass.simpleName }} (expected the fuels)\n")
+        }) { board, pictures ->
+            val dialog = board.dialogManager.searchDialog!!
+            pictures.add(picture(out, "fuels"))
+            onGame {
+                val node = dialog.switchTargetNode!!
+                dialog.pick(dialog.rows.last { it is CoreModelRecipe.Searchable })
+                report.append("Picked the last one: ${node.name}, burns ${node.inputs.map { it.displayName }}\n")
+                dialog.openForSwitch(node, Port(node, Side.INPUT, 0))
+                report.append("Input tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.size} rows (expected 1 or more)\n")
+                dialog.hide()
             }
         }
     }
