@@ -5,8 +5,6 @@ position: 0
 
 # Multiblocks
 
-You need only the {orange Main path} ones to finish the pack. Click a stage or a kind to see just those, and click a picture in the table for its recipe and shape.
-
 **At once** is how many recipes it runs together. For ×4 to ×4096 the Parallel Control Hatch decides: :iv: 4, :luv: 16, :zpm: 64, :uv: 256, :uhv: 1024, :uev: 4096. **Voltage** is where its recipes start, or what a generator gives. Two Energy Hatches of the same tier run recipes one tier higher.
 
 filter: Stage, Kind

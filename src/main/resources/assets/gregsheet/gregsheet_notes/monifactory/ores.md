@@ -43,5 +43,3 @@ All of them give 2 dust per ore. The numbers are the byproduct dust you get on t
 - :gtceu:lv_sifter: **Sifter:** turns purified gem ore into gems, up to exquisite ones.
 
 At :iv: the [large machines](multiblocks) run many recipes at once, and the slow steps stop mattering.
-
-{grey Chances and times from the code of GregTech 7.5.3, routes from the Monifactory 0.14.1 quest book, December 2026.}

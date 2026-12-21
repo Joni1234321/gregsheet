@@ -15,8 +15,8 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
- * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and three things of our own: {red coloured} text, :symbols:, and a line
- * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with.
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and four things of our own: {red coloured} text, :symbols:, a line
+ * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, and "chart:" over one, which frames its items.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
@@ -87,11 +87,12 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
                         .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
                     val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
-                    if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
+                    if (lines.getOrNull(i - 1)?.trim() == CHART) { y = chart(rows, y) }
+                    else if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
                     i = end - 1
                 }
-                FILTER.matches(line) && lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
+                (FILTER.matches(line) || line.trim() == CHART) && lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
                     val x = indent.length / 2 * 12 + 2
@@ -218,6 +219,35 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             words(tr("notes.show_all"), Look(color = Theme.INPUT, link = "$PICK=")), 0, y + 1, width) + 3
     }
 
+    /** A table with all columns but the first equally wide: an item in a frame of its text's colour, with the text small under it, like a page of achievements. */
+    fun chart(rows: List<List<String>>, top: Int): Int {
+        val headW = rows.maxOf { row -> words(row[0]).sumOf { it.width + it.space } } + 2 * CELL
+        val colW = (width - headW) / (rows.maxOf { it.size } - 1)
+        var y = top
+        for ((r, row) in rows.withIndex()) {
+            val framed = row.drop(1).any { cell -> words(cell).any { it.tip != null } }
+            val h = if (framed) FRAME + 14 else 16
+            fill(0, y, width, h, when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT })
+            flow(words(row[0]), CELL, y + (h - 8) / 2, headW)
+            for ((c, cell) in row.drop(1).withIndex()) {
+                val middle = headW + c * colW + colW / 2
+                val color = COLOR.find(cell)?.let { color(it.groupValues[1]) }
+                val (items, texts) = words(cell).partition { it.tip != null }
+                items.forEachIndexed { i, item -> put(Word(FRAME, 0, item.link, item.tip, FRAME) {
+                    it.fill(0, 0, FRAME, FRAME, if (color != null) Theme.alpha(color, 0x38) else Theme.ROW_HOVER)
+                    it.renderOutline(0, 0, FRAME, FRAME, color ?: Theme.HOVER_LINE)
+                    it.at(3, 5, 1.54f) { item.draw(it) }
+                }, middle + i * (FRAME + 2) - (items.size * (FRAME + 2) - 2) / 2, y + 2) }
+                val need = Math.max(1, texts.sumOf { it.width + it.space })
+                val scale = Math.min(if (framed) 0.85f else 1f, (colW - 4f) / need)
+                flow(texts, middle - Math.round(need * scale / 2), y + (if (framed) FRAME + 4 else 4), width, scale)
+            }
+            y += h
+        }
+        for (c in 0 until rows.maxOf { it.size } - 1) fill(headW + c * colW, top, 1, y - top, Theme.SLOT_LINE)
+        return y + 4
+    }
+
     /** The [shown] ones of the rows. Columns get the width all rows need; when that is too much, the narrow ones do and the others share the rest. */
     fun table(all: List<List<String>>, shown: List<List<String>>, top: Int): Int {
         val rows = all.map { row -> row.map { words(it) } }
@@ -258,7 +288,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             k.g.at(px, py, p.scale) { p.word.draw(k.g) }
             val link = p.word.link
             if (link != null && k.hit(px, py - 1, w, h + 2) { follow(link) }) {
-                if (link.startsWith(PICK) && p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
+                if (p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
                 else { k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT) }
             }
             if (p.word.tip != null && k.hover(px, py, w, h)) {
@@ -281,6 +311,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         const val TILE_W = 66
         const val GAP = 4
         const val ICON = 14
+        /** The frame round an item of a chart. */
+        const val FRAME = 22
+        const val CHART = "chart:"
         val FILTER = Regex("filter: *(.+)")
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
         /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */

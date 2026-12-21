@@ -4,8 +4,6 @@ position: 10
 
 # Power by Stage
 
-> **The main line in both packs:** wood to :benzene: benzene to :nitrobenzene: nitrobenzene in gas turbines, then fusion plasma, then naquadah.
-
 | Stage | Monifactory | GTNH |
 | --- | --- | --- |
 | Steam, :lv: | :gtceu:bronze_large_boiler: Large Bronze Boiler with Steam Turbines: one runs 12.5 :lv: turbines. Or :methane: methane from Rubber Logs in :gtceu:lv_gas_turbine: Gas Turbines. | High Pressure Coal Boilers, then a Large Bronze Boiler in late :lv:. Light fuel from oil from mid-:lv:. |
@@ -22,9 +20,3 @@ position: 10
 - Make nitrobenzene for power in the ExxonMobil Chemical Plant, not in the Large Chemical Reactor.
 - A boiler that ran dry while hot explodes when it gets water again.
 - An Extreme Combustion Engine explodes when its dynamo hatch is too small.
-
-## Compare for Your Own Base
-
-Put a fuel line and the generators that burn it on one page of the board. **Overview** > **Power** then shows Made, Used and Ratio: 4.4 : 1 means 4.4 EU made for each EU used.
-
-{grey From the Monifactory 0.14.1 quest book and the GTNH wiki, December 2026. The picks per stage are a reading of those, not an official ranking.}

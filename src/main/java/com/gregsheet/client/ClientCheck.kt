@@ -35,6 +35,7 @@ object ClientCheck {
             "power" -> power(out)
             "notes" -> notes(out)
             "notefolders" -> noteFolders(out)
+            "chart" -> chart(out)
             "reasons" -> reasons(out)
             "buildtier" -> buildTier(out)
             "drag" -> drag(out)
@@ -1220,6 +1221,13 @@ object ClientCheck {
                 report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
             }
         }
+    }
+
+    /** The circuits note, which is a chart. */
+    fun chart(out: Path) = onTempPage("Check: chart", CoreModelGraph(), StringBuilder(), { it.dialogManager.openNotes("monifactory/circuits") }, {}) { board, pictures ->
+        Thread.sleep(300)
+        pictures.add(picture(out, "circuits"))
+        onGame { board.dialogManager.notesDialog!!.close() }
     }
 
     /** Notes: the power guide, how to write, a manual page, and a note of the player's with a link and a ticked box, read, edited, and with the symbols. */
