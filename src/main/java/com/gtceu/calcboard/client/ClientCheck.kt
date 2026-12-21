@@ -36,13 +36,14 @@ object ClientCheck {
             "nonrecipe" -> nonrecipe(out)
             "export" -> export(out)
             "gregtech" -> gregtech(out)
+            "recipes" -> recipes(out)
             "search" -> search(out)
             "machine" -> machine(out)
             "families" -> families(out)
             "generic" -> generic(out)
             "products" -> products(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, gregtech, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, gregtech, recipes, search, machine, multiblock"
         }
     }
 
@@ -580,6 +581,17 @@ object ClientCheck {
         val file = out.resolve("gregtech.txt")
         java.nio.file.Files.write(file, lines.sorted())
         return "OK: ${lines.size} lines in $file\nLines that threw: ${lines.count { " = threw " in it }}\n"
+    }
+
+    /** Every recipe that search knows, one a line (type, id, name, inputs, outputs), to see which ones crowd the list. */
+    fun recipes(out: Path): String {
+        val all = ClientSearch.Cache.globalRecipes
+        val file = out.resolve("recipes.txt")
+        Files.write(file, all.map { r ->
+            listOf(r.categoryId, r.categoryName, r.isSupported, r.recipeId, r.displayName, r.inputIds.orEmpty().joinToString(","), r.outputIds.orEmpty().joinToString(","))
+                .joinToString("\t")
+        })
+        return "OK: ${all.size} recipes in $file\n"
     }
 
     /** Recipe search for "benzene": each row's time, power and tier label; then "oak log": fluid amounts on the icons. */
