@@ -520,9 +520,9 @@ object CoreCatalogParts {
 
     /** Which tier of input/output buses and hatches the parts list uses. */
     enum class HatchTierMode {
-        /** The machine's own tier (default). */
+        /** The machine's own tier. */
         MATCH_MACHINE,
-        /** The lowest tier that has enough slots for the recipe. */
+        /** The lowest tier with room for the recipe (default). */
         AUTO_MINIMUM, FORCE_LV, FORCE_MV, FORCE_HV;
 
         fun next() = entries[(ordinal + 1) % entries.size]

@@ -592,7 +592,7 @@ object CompatGregtechParts {
             }
             else if (path.contains("muffler")) {
                 list.add(if (equippedMuffler?.itemIcon != null) addonPart(equippedMuffler, part.amount)
-                    else named(tieredId(if (tier < Voltage.LV) Voltage.LV else tier, "_muffler_hatch"), part.amount))
+                    else named(tieredId(maxOf(Voltage.LV, determineHatchTier(tier, tierMode)), "_muffler_hatch"), part.amount))
             }
             else { list.add(part) }
         }
@@ -603,6 +603,13 @@ object CompatGregtechParts {
             else if (equippedEnergyHatches.isNotEmpty()) { appendCounted(list, equippedEnergyHatches) }
             else { return false }
             return true
+        }
+
+        /** The lowest tier (LV to HV) whose bus has that many slots, or whose tank holds a whole batch of the recipe's biggest fluid. */
+        fun lowestTier(kind: IoKind, slots: Int): Voltage {
+            if (kind.isBus) return when { slots <= 4 -> Voltage.LV; slots <= 9 -> Voltage.MV; else -> Voltage.HV }
+            val batch = (if (kind == IoKind.FLUID_IN) node.inputs else node.outputs).filter { it.isFluid }.maxOfOrNull { it.amount * node.totalParallel } ?: 0.0
+            return Voltage.entries.firstOrNull { it >= Voltage.LV && CompatGregtechHatches.Hatches.tankPerSlotMB(it, 1) >= batch } ?: Voltage.UHV
         }
 
         /**
@@ -619,9 +626,7 @@ object CompatGregtechParts {
             val id: ResourceLocation
             val amount: Int
             if (kind.isBus) {
-                val busTier =
-                    if (tierMode == HatchTierMode.AUTO_MINIMUM) when { count <= 4 -> Voltage.LV; count <= 9 -> Voltage.MV; else -> Voltage.HV }
-                    else determineHatchTier(tier, tierMode)
+                val busTier = if (tierMode == HatchTierMode.AUTO_MINIMUM) lowestTier(kind, count) else determineHatchTier(tier, tierMode)
                 val slotsPerBus = if (steam) 4 else Math.max(1, CompatGregtechHatches.Hatches.getBusSlotCount(busTier))
                 id = if (steam) (if (kind == IoKind.ITEM_IN) STEAM_INPUT_BUS_ID else STEAM_OUTPUT_BUS_ID) else tieredId(busTier, kind.idSuffix)
                 val buses = Math.ceil(count.toDouble() / slotsPerBus.toDouble()).toInt()
@@ -630,7 +635,7 @@ object CompatGregtechParts {
             else {
                 id =
                     if (steam) partId?.takeIf { isSteamInputHatchId(it) } ?: STEAM_INPUT_HATCH_ID
-                    else tieredId(determineHatchTier(tier, tierMode), kind.idSuffix)
+                    else tieredId(if (tierMode == HatchTierMode.AUTO_MINIMUM) lowestTier(kind, 1) else determineHatchTier(tier, tierMode), kind.idSuffix)
                 amount = if (exact) count else Math.max(part!!.amount, count)
             }
             if (!exact || amount > 0) list.add(named(id, amount))

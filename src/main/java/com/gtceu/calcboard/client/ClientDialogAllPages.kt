@@ -77,7 +77,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     lateinit var parts: CoreCatalogParts.Summary
     val prepared = HashSet<ResourceLocation>()
     var dualLowerTierEnergyHatches = Toggle.OFF
-    var hatchTierMode = CoreCatalogParts.HatchTierMode.MATCH_MACHINE
+    var hatchTierMode = CoreCatalogParts.HatchTierMode.AUTO_MINIMUM
     init { searchBox.setResponder { rowScroll.toTop() } }
 
     fun open(t: Tab) {
@@ -279,7 +279,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val modeX = dualX - modeW - 2
         k.rightHit(modeX, y - 1, modeW, 14) { switchHatchTierMode(hatchTierMode.previous()) }
         if (k.tab(tr(mode), modeX, y - 1, modeW, 14,
-            toggle(hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE)) { switchHatchTierMode(hatchTierMode.next()) }) {
+            toggle(hatchTierMode != CoreCatalogParts.HatchTierMode.AUTO_MINIMUM)) { switchHatchTierMode(hatchTierMode.next()) }) {
             k.tooltip = mutableListOf<Component>(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED),
                 line(tr("bom.hatch_tier.desc." + lower(hatchTierMode.name)), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT))
         }

@@ -129,11 +129,11 @@ object ClientDialogAddons {
             /** The recipe's items and fluids that go through it, for a bus or hatch. */
             var carries: List<CoreModelRecipe.Stack> = listOf()
         }
-        enum class Pick { TIER, KIND }
-        /** One choice: count of a part, and what that gives. */
-        class PartRow(val addon: CoreCatalogAddon, val count: Int, val info: String) { val tier = tierOf(addon) }
-        /** The open pop-over: what it changes, where it is and its rows. */
-        class Picker(val box: PartBox, val slot: Slot, val pick: Pick, val x: Int, val y: Int, val rows: List<PartRow>) {
+        /** One choice in a list: its tier, a short value ("4A"), the part's name, what it gives, and what picking it does. */
+        class PartRow(val tier: Voltage?, val info: String, val current: Toggle, val addon: CoreCatalogAddon? = null, val lead: String = "",
+            val name: String = "", val pick: () -> Unit)
+        /** The open list: its title, where it is, its rows, and what Remove does when there is one. */
+        class Picker(val title: String, val x: Int, val y: Int, val rows: List<PartRow>, val remove: (() -> Unit)? = null) {
             val scroll = ClientDialog.Scroll()
         }
 
@@ -165,7 +165,7 @@ object ClientDialogAddons {
             val chosen = node.addons.withIndex().filter { it.value.category !in ROW_CATEGORIES }.map { (i, a) -> PartBox(a, slotOf(a), Origin.CHOSEN, i) }
                 .filter { it.slot != Slot.ENERGY } + listOfNotNull(hatchBox(node))
             val auto = ArrayList<PartBox>()
-            for (part in CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF, CoreCatalogParts.HatchTierMode.MATCH_MACHINE)) {
+            for (part in CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM)) {
                 val addon = options(node).values.firstNotNullOfOrNull { list -> list.firstOrNull { it.itemIcon == part.itemId } } ?: continue
                 val slot = slotOf(addon)
                 // A missing energy hatch stops the machine, so it is not shown as if it were there
@@ -206,11 +206,34 @@ object ClientDialogAddons {
         fun variants(node: CoreModelNode, slot: Slot, addon: CoreCatalogAddon) =
             groupKey(addon).let { key -> options(node)[slot].orEmpty().filter { groupKey(it) == key } }
 
-        /** One more part: the same as the last one there, else the plainest kind at the machine's tier. */
+        /** One more part: the same as the last one there, else the plainest kind, an energy hatch at the machine's tier and others at the lowest. */
         fun add(node: CoreModelNode, slot: Slot) {
             val list = options(node).getValue(slot)
-            CoreMods.getAdapterForNode(node).handleInstallAddon(node,
-                node.addons.lastOrNull { slotOf(it) == slot } ?: nearest(variants(node, slot, list[0]), node.targetTier), Toggle.OFF)
+            CoreMods.getAdapterForNode(node).handleInstallAddon(node, node.addons.lastOrNull { slotOf(it) == slot }
+                ?: nearest(variants(node, slot, list[0]), if (slot == Slot.ENERGY) node.targetTier else Voltage.LV), Toggle.OFF)
+        }
+
+        /** The same kind of part at that tier, or at the first one above it with room for what goes through the box. */
+        fun fitting(node: CoreModelNode, box: PartBox, tier: Voltage) = variants(node, box.slot!!, box.addon).let { list ->
+            list.firstOrNull { tierOf(it)!! >= tier && holds(node, it as? CompatGregtechAddons.Hatch ?: return@firstOrNull true, box.carries) } ?: nearest(list, tier)
+        }
+        fun holds(node: CoreModelNode, hatch: CompatGregtechAddons.Hatch, stacks: List<CoreModelRecipe.Stack>) =
+            stacks.size <= hatch.slotCapacity && stacks.all { it.isItem || it.amount * node.totalParallel <= hatch.tankCapacityMB / hatch.slotCapacity }
+
+        /** The buses and hatches a column's own tier dropdown sets. */
+        fun group(node: CoreModelNode, column: Column) =
+            if (column != Column.INPUT && column != Column.OUTPUT) listOf()
+            else boxes(node).filter { columnOf(it) == column && tierOf(it.addon) != null }
+
+        /** The lowest tier that fits (AUTO parts already are), then every tier for the whole column. */
+        fun groupRows(node: CoreModelNode, column: Column): List<PartRow> {
+            val group = group(node, column)
+            val now = group.map { tierOf(it.addon) }.distinct().singleOrNull()
+            return listOf(PartRow(null, tr("parts.lowest"), Toggle.OFF) {
+                for (box in group) { if (box.origin == Origin.CHOSEN) change(node, box, fitting(node, box, Voltage.LV)) }
+            }) + group.flatMap { variants(node, it.slot!!, it.addon) }.mapNotNull { tierOf(it) }.distinct().sorted().map { tier ->
+                PartRow(tier, ClientGuiPages.tierText(tier), toggle(tier == now)) { for (box in group) change(node, box, fitting(node, box, tier)) }
+            }
         }
 
         /** Puts addon where the box is: a chosen part is replaced in its place, an AUTO one becomes chosen. Energy hatches all become count of it. */
@@ -230,24 +253,24 @@ object ClientDialogAddons {
          * The tiers that part comes in. Energy and parallel hatches show what the machine then does, and energy hatches too weak for the recipe are left out;
          * other parts show what they hold.
          */
-        fun tierRows(node: CoreModelNode, box: PartBox, slot: Slot) = variants(node, slot, box.addon).filter { tierOf(it) != null }.mapNotNull { addon ->
-            row(node, box, slot, addon, box.count).takeIf { addon.id == box.addon.id || it.info != tr("parts.too_weak") }
-        }
+        fun tierRows(node: CoreModelNode, box: PartBox, slot: Slot) = variants(node, slot, box.addon).filter { tierOf(it) != null }
+            .map { row(node, box, slot, it, box.count) }.filter { it.current == Toggle.ON || it.info != tr("parts.too_weak") }
 
-        /** The kinds of part that fit there, at the tier nearest to the one now. Energy hatches also by how many, from few amps to many. */
-        fun kindRows(node: CoreModelNode, box: PartBox, slot: Slot): List<PartRow> {
-            val kinds = options(node)[slot].orEmpty().distinctBy { groupKey(it) }.map { nearest(variants(node, slot, it), tierOf(box.addon) ?: node.targetTier) }
-            if (slot != Slot.ENERGY) return kinds.map { row(node, box, slot, it, 1) }
-            val most = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node)
-            return kinds.flatMap { addon -> listOf(1, 2, 4, 8, 16).filter { it <= most }.map { row(node, box, slot, addon, it) } }
-                .sortedWith(compareBy({ it.count * ((it.addon as? EnergyHatch)?.amperage ?: 1) }, { it.count }))
-        }
+        /** The kinds of part that fit there, at the tier nearest to the one now. */
+        fun kindRows(node: CoreModelNode, box: PartBox, slot: Slot) = options(node)[slot].orEmpty().distinctBy { groupKey(it) }
+            .map { nearest(variants(node, slot, it), tierOf(box.addon) ?: node.targetTier) }
+            .map { row(node, box, slot, it, box.count, if (it is EnergyHatch) "${it.amperage}A" else "", plainName(it)) }
+
+        /** How many energy hatches the machine can have. */
+        fun amountRows(node: CoreModelNode, box: PartBox) = (1..CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node).coerceIn(1, 16))
+            .map { row(node, box, Slot.ENERGY, box.addon, it, "$it") }
 
         /** One choice, worked out on a copy where it changes how the machine runs. */
-        fun row(node: CoreModelNode, box: PartBox, slot: Slot, addon: CoreCatalogAddon, count: Int): PartRow {
-            if (slot != Slot.ENERGY && slot != Slot.PARALLEL) return PartRow(addon, count, effect(node, addon))
-            val after = node.copy().also { change(it, box, addon, count) }
-            return PartRow(addon, count, (if (slot == Slot.PARALLEL) "${after.totalParallel}x · " else "") + result(after))
+        fun row(node: CoreModelNode, box: PartBox, slot: Slot, addon: CoreCatalogAddon, count: Int, lead: String = "", name: String = ""): PartRow {
+            val info =
+                if (slot != Slot.ENERGY && slot != Slot.PARALLEL) effect(node, addon)
+                else node.copy().also { change(it, box, addon, count) }.let { (if (slot == Slot.PARALLEL) "${it.totalParallel}x · " else "") + result(it) }
+            return PartRow(tierOf(addon), info, toggle(addon.id == box.addon.id && count == box.count), addon, lead, name) { change(node, box, addon, count) }
         }
 
         fun energyHatches(node: CoreModelNode) = node.addons.filter { slotOf(it) == Slot.ENERGY }
@@ -278,16 +301,31 @@ object ClientDialogAddons {
         }
 
         fun columnOf(box: PartBox) = box.slot?.column ?: Column.MACHINE
-        /** Two lines, and a row of icons when the recipe's items or fluids go through it. */
-        fun heightOf(box: PartBox) = if (box.carries.isEmpty()) 30 else 46
+        /** Two lines, and a row of icons when the recipe's items or fluids go through it; the energy box has three dropdowns under them. */
+        fun heightOf(box: PartBox) = when {
+            box.slot == Slot.ENERGY -> FIELDS_Y + 3 * FIELD_STEP + 2
+            box.carries.isEmpty() -> 30
+            else -> 46
+        }
 
-        /** The column's name, its boxes, then a + row for each part that can be added. Returns where it ends. */
+        /** The column's name and its tier dropdown, its boxes, then a + row for each part that can be added. Returns where it ends. */
         fun drawColumn(k: Kit, node: CoreModelNode, column: Column, x: Int, y: Int, w: Int): Int {
-            k.text(tr("parts.column." + lower(column.name)), x, y + 2, Theme.MUTED)
-            var cy = y + 14
+            k.text(tr("parts.column." + lower(column.name)), x, y + 4, Theme.MUTED)
+            val group = group(node, column)
+            if (group.isNotEmpty()) {
+                val fw = ClientGui.TierLabel.WIDTH + 20
+                val tier = group.map { tierOf(it.addon) }.distinct().singleOrNull()
+                if (dropdown(k, x + w - fw, y, fw, tier, tr("parts.mixed")) { picker = Picker(tr("parts.group_tip"), x, y + 17, groupRows(node, column)) }) {
+                    dialog.deferredTooltip = listOf(line(Theme.TEXT, tr("parts.group_tip")), line(Theme.MUTED, tr("parts.group_fits")))
+                }
+            }
+            var cy = y + 19
             for (box in boxes(node)) {
                 if (columnOf(box) != column) continue
-                drawBox(k, node, box, x, cy, w)
+                box.x = x
+                box.y = cy
+                if (box.slot == Slot.ENERGY) { drawEnergy(k, node, box, w) }
+                else { drawBox(k, node, box, w) }
                 cy += heightOf(box) + 4
             }
             for (slot in Slot.entries) {
@@ -303,15 +341,61 @@ object ClientDialogAddons {
             return cy
         }
 
-        fun drawBox(k: Kit, node: CoreModelNode, box: PartBox, x: Int, y: Int, w: Int) {
-            box.x = x
-            box.y = y
+        /** A field that opens a list: a tier's label, or text. */
+        fun dropdown(k: Kit, x: Int, y: Int, w: Int, tier: Voltage?, text: String, open: Runnable): Boolean {
+            val hover = k.hit(x, y, w, FIELD_H, open)
+            k.box(x, y, w, FIELD_H, if (hover) Theme.CARD_LINE else Theme.SLOT, if (hover) Theme.HOVER_LINE else Theme.SLOT_LINE)
+            if (tier != null) { ClientGui.TierLabel.draw(k.g, tier, x + 4, y + 3) }
+            else { k.text(k.fit(text, w - 18), x + 5, y + 4, Theme.TEXT) }
+            k.textRight("▾", x + w - 4, y + 4, Theme.MUTED)
+            return hover
+        }
+
+        /** The one box for all energy hatches: their amps and power together, then dropdowns for tier, type and amount. */
+        fun drawEnergy(k: Kit, node: CoreModelNode, box: PartBox, w: Int) {
+            val (x, y) = box.x to box.y
+            val auto = box.origin == Origin.AUTO
+            val hover = k.hover(x, y, w, heightOf(box))
+            k.box(x, y, w, heightOf(box), if (auto) Theme.SLOT else Theme.CARD, if (auto) Theme.LINE else Theme.CARD_LINE)
+            renderItem(k, box.addon.renderItemStack, x + 6, y + 7)
+            val onRemove = !auto && hover && k.closeBox(x + w - 16, y + 2) { removeHatches(node) }
+            k.text(k.fit((if (box.count > 1) "${box.count}× " else "") + plainName(box.addon), w - (if (auto || !hover) 32 else 47)), x + 28, y + 5,
+                if (auto) Theme.MUTED else Theme.TEXT)
+            k.text(k.fit(power(if (auto) List(box.count) { box.addon } else energyHatches(node)), w - 32), x + 28, y + 17, Theme.MUTED)
+            val (fx, fw) = x + FIELDS_X to w - FIELDS_X - 5
+            val open = { title: String, i: Int, rows: List<PartRow> -> picker = Picker(tr(title), fx, y + FIELDS_Y + i * FIELD_STEP + FIELD_H + 1, rows) }
+            for ((i, key) in listOf("parts.tier", "parts.type", "parts.amount").withIndex()) {
+                val fy = y + FIELDS_Y + i * FIELD_STEP
+                k.text(tr(key), x + 6, fy + 4, Theme.MUTED)
+                when (i) {
+                    0 -> if (dropdown(k, fx, fy, fw, tierOf(box.addon), "") { open(key, i, tierRows(node, box, Slot.ENERGY)) }) {
+                        dialog.wheel = DoubleConsumer { delta -> step(node, box, if (delta > 0) 1 else -1) }
+                        dialog.deferredTooltip = listOf(line(Theme.MUTED, tr("parts.tier_wheel")))
+                    }
+                    1 -> if (dropdown(k, fx, fy, fw, null, typeName(box.addon)) { open(key, i, kindRows(node, box, Slot.ENERGY)) }) {
+                        dialog.deferredTooltip = baseTooltip(node, box.addon, Toggle.ON).apply { ClientDialogMachine.addDebugInfo(this, box.addon) }
+                    }
+                    else -> dropdown(k, fx, fy, fw, null, "${box.count}") { open(key, i, amountRows(node, box)) }
+                }
+            }
+            if (onRemove) dialog.deferredTooltip = listOf(line(Theme.TEXT, tr("parts.remove")))
+        }
+
+        /** An energy hatch's amps, and what it is when it is not a plain one: "256A Laser". */
+        fun typeName(addon: CoreCatalogAddon) = if (addon !is EnergyHatch) plainName(addon) else "${addon.amperage}A" + when (addon.kind) {
+            EnergyHatch.Kind.NORMAL -> ""
+            EnergyHatch.Kind.SUBSTATION -> " Substation"
+            EnergyHatch.Kind.LASER -> " Laser"
+        }
+
+        fun drawBox(k: Kit, node: CoreModelNode, box: PartBox, w: Int) {
+            val (x, y) = box.x to box.y
             val auto = box.origin == Origin.AUTO
             val slot = box.slot
             val h = heightOf(box)
             val hover = k.hit(x, y, w, h) {
                 if (slot == null) { dialog.setSelectedCategory(box.addon.category) }
-                else { picker = Picker(box, slot, Pick.KIND, x, y + h, kindRows(node, box, slot)) }
+                else { picker = Picker(slot.label(), x, y + h, kindRows(node, box, slot), if (auto) null else ({ remove(node, box) })) }
             }
             k.box(x, y, w, h, when { hover -> Theme.CARD_LINE; auto -> Theme.SLOT; else -> Theme.CARD },
                 when { hover -> Theme.HOVER_LINE; auto -> Theme.LINE; else -> Theme.CARD_LINE })
@@ -321,7 +405,7 @@ object ClientDialogAddons {
             val tw = ClientGui.TierLabel.WIDTH + 4
             var onTier = false
             if (tier != null) {
-                onTier = slot != null && k.hit(x + 4, y + 3, tw, 14) { picker = Picker(box, slot, Pick.TIER, x, y + 19, tierRows(node, box, slot)) }
+                onTier = slot != null && k.hit(x + 4, y + 3, tw, 14) { picker = Picker(plainName(box.addon), x, y + 19, tierRows(node, box, slot)) }
                 if (onTier) {
                     k.g.renderOutline(x + 4, y + 3, tw, 14, Theme.HOVER_LINE)
                     dialog.wheel = DoubleConsumer { delta -> step(node, box, if (delta > 0) 1 else -1) }
@@ -335,8 +419,7 @@ object ClientDialogAddons {
             k.text(k.fit((if (box.count > 1) "${box.count}× " else "") + plainName(box.addon), x + w - (if (auto || !hover) 4 else 19) - nameX), nameX, y + 5,
                 if (auto) Theme.MUTED else Theme.TEXT)
             val spare = box.addon is CompatGregtechAddons.Hatch && box.carries.isEmpty()
-            val does = if (slot == Slot.ENERGY && !auto) power(energyHatches(node)) else effect(node, box.addon)
-            k.text(k.fit(if (spare) does + " · " + tr("parts.spare") else does, x + w - 4 - nameX), nameX, y + 17, if (spare) Theme.FAINT else Theme.MUTED)
+            k.text(k.fit(if (spare) tr("parts.spare") else effect(node, box.addon), x + w - 4 - nameX), nameX, y + 17, if (spare) Theme.FAINT else Theme.MUTED)
             var carried: List<Component>? = null
             if (box.carries.isNotEmpty()) {
                 val end = drawStacks(k, box.carries, nameX, y + 27, 5) { carried = it }
@@ -350,7 +433,7 @@ object ClientDialogAddons {
                     carried?.let { addAll(it) }
                     if (spare) add(line(Theme.MUTED, tr("parts.spare_tip")))
                     if (auto) add(line(Theme.MUTED, tr("parts.auto_tip")))
-                    add(line(Theme.POWER, tr(when (slot) { null -> "parts.open_tip"; Slot.ENERGY -> "parts.energy_tip"; else -> "parts.kind_tip" })))
+                    add(line(Theme.POWER, tr(if (slot == null) "parts.open_tip" else "parts.kind_tip")))
                     ClientDialogMachine.addDebugInfo(this, box.addon)
                 }
             }
@@ -384,9 +467,12 @@ object ClientDialogAddons {
             k.scrolls.clear()
             k.hit(-10000, -10000, 30000, 30000) { picker = null }
             val now = tr("menu.power_tier_now")
-            val foot = if (p.pick == Pick.KIND && p.box.origin == Origin.CHOSEN) 20 else 0
-            val rowH = if (p.pick == Pick.TIER) TIER_H else KIND_H
-            val w = if (p.pick == Pick.KIND) 330 else max(150, p.rows.maxOf { font.width(it.info) + TIER_W + font.width(now) + 32 })
+            val named = p.rows.any { it.name.isNotEmpty() }
+            val tierW = if (p.rows.any { it.tier != null }) TIER_W + 4 else 6
+            val leadW = p.rows.maxOf { font.width(it.lead) }.let { if (it > 0) it + 10 else 0 }
+            val foot = if (p.remove != null) 20 else 0
+            val rowH = if (named) KIND_H else TIER_H
+            val w = if (named) 330 else max(130, p.rows.maxOf { font.width(it.info) } + tierW + leadW + font.width(now) + 28)
             val h = min(26 + foot + p.rows.size * rowH, frame.h - 16)
             val x = min(p.x, frame.x + frame.w - w - 8)
             val y = min(p.y, frame.y + frame.h - h - 8)
@@ -394,34 +480,34 @@ object ClientDialogAddons {
                 k.panel(x, y, w, h)
                 // A press on the pop-over itself does nothing
                 k.hit(x, y, w, h) {}
-                k.text(k.fit(if (p.pick == Pick.TIER) plainName(p.box.addon) else p.slot.label(), w - 12), x + 6, y + 7, Theme.TEXT)
+                k.text(k.fit(p.title, w - 12), x + 6, y + 7, Theme.TEXT)
                 k.list(p.scroll, p.rows, x + 4, y + 20, w - 8, h - 24 - foot, rowH) { row, _, rx, ry, rw ->
-                    val current = row.addon.id == p.box.addon.id && row.count == p.box.count
-                    val hover = k.row(rx, ry, rw, rowH, toggle(current)) {
+                    val hover = k.row(rx, ry, rw, rowH, row.current) {
                         picker = null
-                        change(node, p.box, row.addon, row.count)
+                        row.pick()
                     }
-                    row.tier?.let { ClientGui.TierLabel.draw(k.g, it, rx + 5, ry + (rowH - 10) / 2) }
-                    if (hover) dialog.deferredTooltip = baseTooltip(node, row.addon, Toggle.OFF)
-                    if (p.pick == Pick.TIER) {
-                        k.text(row.info, rx + TIER_W + 4, ry + 5, Theme.TEXT)
-                        if (current) k.textRight(now, rx + rw - 5, ry + 5, Theme.FAINT)
+                    val textY = ry + (rowH - 8) / 2
+                    if (hover && row.addon != null) dialog.deferredTooltip = baseTooltip(node, row.addon, Toggle.OFF)
+                    row.tier?.let { ClientGui.TierLabel.draw(k.g, it, rx + 5, textY - 1) }
+                    var tx = rx + tierW
+                    if (named) {
+                        renderItem(k, row.addon!!.renderItemStack, rx + TIER_W, ry + 3)
+                        tx += 18
+                    }
+                    k.text(row.lead, tx, textY, Theme.TEXT)
+                    tx += leadW
+                    if (!named) {
+                        k.text(row.info, tx, textY, if (row.lead.isEmpty()) Theme.TEXT else Theme.MUTED)
+                        if (row.current == Toggle.ON) k.textRight(now, rx + rw - 5, textY, Theme.FAINT)
                         return@list
                     }
-                    renderItem(k, row.addon.renderItemStack, rx + TIER_W, ry + 3)
-                    var nameX = rx + TIER_W + 22
-                    if (row.addon is EnergyHatch) {
-                        k.text("${row.count * row.addon.amperage}A", nameX, ry + 7, Theme.TEXT)
-                        nameX += AMPS_W
-                    }
-                    val right = k.textRight(row.info, rx + rw - 5, ry + 7, if (row.info == tr("parts.too_weak")) Theme.FAINT else Theme.MUTED) - 5
-                    k.text(k.fit((if (row.count > 1) "${row.count}× " else "") + plainName(row.addon), right - nameX), nameX, ry + 7,
-                        when { current -> Theme.POWER; hover -> Theme.TEXT; else -> Theme.MUTED })
+                    val right = k.textRight(row.info, rx + rw - 5, textY, if (row.info == tr("parts.too_weak")) Theme.FAINT else Theme.MUTED) - 5
+                    k.text(k.fit(row.name, right - tx), tx, textY, when { row.current == Toggle.ON -> Theme.POWER; hover -> Theme.TEXT; else -> Theme.MUTED })
                 }
                 if (foot > 0) {
                     k.button(tr("config.remove"), x + 4, y + h - 20, w - 8, 16, Kit.Style.DANGER) {
                         picker = null
-                        remove(node, p.box)
+                        p.remove!!()
                     }
                 }
             }
@@ -431,8 +517,11 @@ object ClientDialogAddons {
             const val GAP = 6
             const val KIND_H = 22
             const val TIER_H = 18
-            /** Room for an energy setup's amps before its name. */
-            const val AMPS_W = 34
+            /** The dropdowns: their height, and in the energy box where they start and how far apart they are. */
+            const val FIELD_H = 16
+            const val FIELDS_X = 48
+            const val FIELDS_Y = 31
+            const val FIELD_STEP = 19
         }
     }
 

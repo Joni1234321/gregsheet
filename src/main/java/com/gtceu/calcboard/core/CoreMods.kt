@@ -308,7 +308,7 @@ object CoreMods {
             slots: CoreCatalogParts.Structures.StructureSlotCounts) {}
         fun populateExtraBOMParts(node: CoreModelNode, parts: MutableList<CoreCatalogParts.StructurePart>) {}
         fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle): List<CoreCatalogParts.StructurePart> =
-            resolveStructureParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.MATCH_MACHINE)
+            resolveStructureParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM)
 
         /** The controller (at the machine's tier) and one line per kind of installed addon. */
         fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle,

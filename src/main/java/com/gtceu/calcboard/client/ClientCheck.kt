@@ -778,9 +778,19 @@ object ClientCheck {
             val reveal = { slot: ClientDialogAddons.Slot, nth: Int ->
                 onGame { boxOf(slot, nth).let { parts.scroll.show(it.y - parts.scroll.y + parts.scroll.offset(), parts.heightOf(it)) } }
             }
+            // Opens the energy box's dropdown: 0 tier, 1 type, 2 amount
+            val energyField = { i: Int ->
+                reveal(ClientDialogAddons.Slot.ENERGY, 0)
+                click(0) { hits ->
+                    boxOf(ClientDialogAddons.Slot.ENERGY, 0).let { b -> hits.first {
+                        it.x == b.x + ClientDialogAddons.Parts.FIELDS_X && it.y == b.y + ClientDialogAddons.Parts.FIELDS_Y + i * ClientDialogAddons.Parts.FIELD_STEP
+                    } }
+                }
+            }
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
                 reveal(slot, nth)
-                click(0) { hits -> boxOf(slot, nth).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 3 } } }
+                if (slot == ClientDialogAddons.Slot.ENERGY) { energyField(0) }
+                else { click(0) { hits -> boxOf(slot, nth).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 3 } } } }
                 click(0) { hits ->
                     hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst { it.tier == tier }]
                 }
@@ -790,28 +800,29 @@ object ClientCheck {
                 click(1) { hits -> boxOf(slot, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } }
                 if (word == "me_input_bus") shot("kinds")
                 click(0) { hits ->
-                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst { it.addon.id.contains(word) }]
+                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst { it.addon!!.id.contains(word) }]
                 }
             }
             shot("before")
             report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
             click(0) { hits -> hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows -> rows.first { it.x > rows.minOf { r -> r.x } } } }
             report.append("An energy hatch added: ${stats(node)}\n  boxes: ${list()}\n")
-            // Picks an energy setup: this many hatches of this many amps
+            // Picks the energy hatches' type, then how many
             val setEnergy = { count: Int, amps: Int, name: String ->
-                reveal(ClientDialogAddons.Slot.ENERGY, 0)
-                click(0) { hits -> boxOf(ClientDialogAddons.Slot.ENERGY, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } }
-                shot(name)
-                onGame { for (r in parts.picker!!.rows) report.append("  ${r.tier} ${r.count}x ${ClientDialogAddons.plainName(r.addon)}: ${r.info}\n") }
-                click(0) { hits ->
-                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst {
-                        it.count == count && (it.addon as? com.gtceu.calcboard.compat.CompatGregtechAddons.EnergyHatch)?.amperage == amps
-                    }]
+                for (i in 1..2) {
+                    energyField(i)
+                    shot(name + (if (i == 1) "_type" else "_amount"))
+                    onGame { for (r in parts.picker!!.rows) report.append("  ${r.tier} ${r.lead} ${r.name}: ${r.info}\n") }
+                    click(0) { hits ->
+                        hits.filter { it.h == if (i == 1) ClientDialogAddons.Parts.KIND_H else ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst {
+                            it.lead == if (i == 1) "${amps}A" else "$count"
+                        }]
+                    }
                 }
             }
             setEnergy(2, 2, "energy")
             report.append("Two of 2A: ${stats(node)}\n  boxes: ${list()}\n")
-            click(0) { hits -> boxOf(ClientDialogAddons.Slot.ENERGY, 0).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 3 } } }
+            energyField(0)
             shot("tiers")
             onGame { dialog.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
             report.append("Esc closed only the picker: ${get { dialog.isVisible && parts.picker == null }} (expected true)\n")
@@ -825,6 +836,14 @@ object ClientCheck {
             setTier(ClientDialogAddons.Slot.MUFFLER, 0, Voltage.IV)
             report.append("ME input bus, configurable maintenance, IV muffler: ${stats(node)}\n  boxes: ${list()}\n  tabs: ${get { dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "PARTS" } }}\n")
             shot("after")
+            for ((i, name) in listOf("Lowest", "HV").withIndex()) {
+                onGame { parts.picker = ClientDialogAddons.Parts.Picker("", 60, 60, parts.groupRows(node, ClientDialogAddons.Column.OUTPUT)) }
+                shot("group_$name")
+                click(0) { hits ->
+                    hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst { if (i == 0) it.tier == null else it.tier == Voltage.HV }]
+                }
+                report.append("Outputs to $name: ${list()}\n")
+            }
             onGame {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
                 val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
@@ -984,7 +1003,7 @@ object ClientCheck {
             onGame {
                 val n = dialog.node!!
                 val b = parts.boxes(n).first { it.slot == ClientDialogAddons.Slot.ENERGY }
-                parts.picker = ClientDialogAddons.Parts.Picker(b, b.slot!!, ClientDialogAddons.Parts.Pick.KIND, 0, 0, parts.kindRows(n, b, b.slot!!))
+                parts.picker = ClientDialogAddons.Parts.Picker("", 0, 0, parts.kindRows(n, b, b.slot!!))
             }
             Thread.sleep(300)
             for (n in 1..2) {
