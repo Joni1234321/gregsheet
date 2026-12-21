@@ -1162,8 +1162,8 @@ object ClientCheck {
                 onGame { notes.close() }
             }
         } finally {
-            java.nio.file.Files.deleteIfExists(made.getOrNull(1)?.resolve(note.fileName) ?: note)
-            for (file in made + note) java.nio.file.Files.deleteIfExists(file)
+            // Never "made + note": a Path is a list of its folder names, and those would be deleted.
+            for (file in listOfNotNull(note, made.getOrNull(1)?.resolve(note.fileName)) + made) java.nio.file.Files.deleteIfExists(file)
         }
     }
 
