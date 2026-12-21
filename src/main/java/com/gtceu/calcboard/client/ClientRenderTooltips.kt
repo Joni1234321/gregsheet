@@ -279,7 +279,7 @@ object ClientRenderTooltips {
             }
             // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
             if (rates.showExact == Toggle.OFF) { return show(tip.keys("Shift", tr("tooltip.shift_more"))) }
-            if (ClientGuiWires.Interaction.swapsRecipe(node, side, idx)) { tip.keys("Click", tr(if (side == Side.INPUT) "tooltip.click_other_inputs" else "tooltip.click_other_outputs")) }
+            if (ClientGuiWires.Interaction.swapsRecipe(node, side, idx)) { tip.keys("Click", tr(if (side == Side.INPUT) "tooltip.click_input" else "tooltip.click_output")) }
             tip.keys("Drag", tr("tooltip.drag_connect"))
             tip.keys("Shift+Drag", tr("tooltip.shift_auto_ratio"))
             if (side == Side.OUTPUT) { tip.keys("Ctrl+Click", tr("tooltip.port_target_rate")) }

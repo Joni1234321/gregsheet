@@ -173,7 +173,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) }
     }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
-    fun openRecipeSwitchDialog(node: CoreModelNode, clicked: Side? = null) { show(searchDialog) { it.openForSwitch(node, clicked) } }
+    fun openRecipeSwitchDialog(node: CoreModelNode, clicked: Port? = null) { show(searchDialog) { it.openForSwitch(node, clicked) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */
     fun openSwapOreDialog(slot: CoreSolverOres.OreSlot, module: CoreModelNode?) { show(swapOreDialog) { it.open(slot, module) } }
 

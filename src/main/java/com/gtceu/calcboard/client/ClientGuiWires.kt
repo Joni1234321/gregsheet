@@ -450,7 +450,7 @@ object ClientGuiWires {
             /** How near (board pixels) the mouse must come to a slot's middle for the wire to snap to it from off its card. */
             const val SNAP_RADIUS = 18.0
 
-            /** Whether a click on this tile lists the machine's recipes to replace what is on it: a recipe slot of a plain machine card. */
+            /** Whether a click on this tile lists the machine's recipes with its item: a recipe slot of a plain machine card. */
             fun swapsRecipe(node: CoreModelNode, side: Side, idx: Int) =
                 !node.isModule && !node.isJunction && !node.isPowerPort(side, idx) && !node.isAuxiliaryPort(side, idx)
         }

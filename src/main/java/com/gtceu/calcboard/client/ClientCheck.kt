@@ -867,10 +867,10 @@ object ClientCheck {
                 val told = dialog.productInfo(first).rate
                 val node = dialog.switchTargetNode!!
                 dialog.pick(first)
-                dialog.openForSwitch(node, Side.INPUT)
-                report.append("Input tile clicked: product ${dialog.openProduct?.name}, ${dialog.rows.size} ways (expected Benzene and its ways)\n")
-                dialog.openForSwitch(node, Side.OUTPUT)
-                report.append("Output tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.take(5).joinToString { (it as? ClientSearch.Query.ProductRow)?.name ?: it.javaClass.simpleName }} (expected what the inputs make)\n")
+                dialog.openForSwitch(node, Port(node, Side.INPUT, 0))
+                report.append("Input tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.take(5).joinToString { (it as? ClientSearch.Query.ProductRow)?.name ?: it.javaClass.simpleName }} (expected what the first input makes)\n")
+                dialog.openForSwitch(node, Port(node, Side.OUTPUT, node.outputs.indexOfFirst { it.displayName == "Benzene" }))
+                report.append("Output tile clicked: product ${dialog.openProduct?.name}, ${dialog.rows.size} ways (expected Benzene and its ways)\n")
                 dialog.hide()
                 report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
             }

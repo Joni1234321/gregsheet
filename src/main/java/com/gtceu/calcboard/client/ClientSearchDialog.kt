@@ -122,18 +122,17 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /**
-     * clicked: the side of the tile that was clicked, to replace what is on it. An input tile lists the other ways this machine makes the card's main output;
-     * an output tile what else it makes from the card's inputs ("m:mixer in:wood_pulp").
+     * clicked: the tile that was clicked; its item stays and the rest may change. An input lists what the machine makes with it ("m:mixer in:wood_pulp"), an
+     * output the ways the machine makes it.
      */
-    fun openForSwitch(targetNode: CoreModelNode, clicked: Side? = null) {
+    fun openForSwitch(targetNode: CoreModelNode, clicked: Port? = null) {
         switchTargetNode = targetNode
         wire = null
         hasTargetSpawnPos = Toggle.OFF
         val machine = targetNode.machineIcon?.let { "m:${it.path} " } ?: targetNode.recipeCategoryId?.let { "[${it.path}] " } ?: ""
-        val inputs = targetNode.inputs.filterIndexed { i, stack -> stack.id != null && !targetNode.isPowerPort(Side.INPUT, i) }
-        show(if (clicked == Side.OUTPUT) machine + inputs.joinToString("") { "in:${it.id!!.path} " } else machine)
-        val made = targetNode.outputs.withIndex().firstOrNull { (i, stack) -> stack.id != null && !targetNode.isPowerPort(Side.OUTPUT, i) }?.value
-        if (clicked == Side.INPUT && made != null) { pick(ClientSearch.Query.ProductRow(made.id!!, made.displayName, 0, 0)) }
+        val kept = clicked?.stack
+        show(if (clicked?.side == Side.INPUT && kept?.id != null) "${machine}in:${kept.id!!.path} " else machine)
+        if (clicked?.side == Side.OUTPUT && kept?.id != null) { pick(ClientSearch.Query.ProductRow(kept.id!!, kept.displayName, 0, 0)) }
     }
 
     override val isVisible get() = visible == Toggle.ON

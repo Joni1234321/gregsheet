@@ -536,7 +536,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             if (button != 0) return false
             val screen = ctx.screen
             val start = ctx.wires.wireStartNode
-            // A click on a tile lists the recipes to replace what is on it; a wire put back on its own card wires nothing.
+            // A click on a tile lists the machine's recipes with its item; a wire put back on its own card wires nothing.
             if (ctx.pastSlop(canvasX, canvasY) && start?.isPointInside(canvasX, canvasY) == false) {
                 ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)
             }
@@ -544,7 +544,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 screen.selectionModel.clearPorts()
                 if (start != null && !ctx.pastSlop(canvasX, canvasY) && ClientGuiWires.Interaction.swapsRecipe(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx)) {
                     screen.selectNode(start.node.id, Toggle.OFF)
-                    screen.dialogManager.openRecipeSwitchDialog(start.node, ctx.wires.wireStartSide)
+                    screen.dialogManager.openRecipeSwitchDialog(start.node, Port(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx))
                     ClientGui.Safety.clickSound(1.1f)
                 }
             }
