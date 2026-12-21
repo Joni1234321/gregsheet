@@ -5,6 +5,35 @@ position: 2
 
 # Oil and Gas
 
+## What to Do When
+
+flow:
+| {grey Burn} | :lv: {yellow Steam}<br>:gtceu:bronze_large_boiler: Large Bronze Boiler and 12 :gtceu:lv_steam_turbine: Steam Turbines | :mv: {green Benzene}<br>in :gtceu:mv_gas_turbine: Gas Turbines, from Oilsands or logs | :hv: {green Nitrobenzene}<br>5 Benzene make 8, each worth 9 times more | :ev: {green Nitrobenzene}<br>in a :gtceu:gas_large_turbine: Large Gas Turbine | :iv: {green Wither-Doped Gas}<br>Nitrobenzene and LPG, 5 times the power | :luv: {purple Plasma}<br>from fusion, in a :gtceu:plasma_large_turbine: Large Plasma Turbine |
+| {grey Oil} | Mine :oilsands_dust: Oilsands and keep it. Don't burn oil as it is. | Oilsands into :oil_heavy: Heavy Oil, Heavy Fuel, then Benzene | :gtceu:distillation_tower: Distillation Tower, and the :mv: rig on a Heavy Oil vein | The :hv: rig: 16 times as much. Gasoline from spare Naphtha | Plastics, and LPG for the gas | The :ev: rig, for plastics |
+
+**No Oilsands yet?** Benzene from logs: :gtceu:pyrolyse_oven: Pyrolyse Oven, then an :mv: :gtceu:mv_distillery: Distillery. An :gtceu:lv_extractor: Extractor turns the Charcoal into :wood_tar: Wood Tar too, which more than doubles it.
+
+**Diesel** is for the Light Fuel that is left over. At :hv:, Tetranitromethane makes it worth 3 times as much.
+
+## What a Source Is Worth
+
+| From | As :benzene: Benzene | As :nitrobenzene: Nitrobenzene |
+| --- | --- | --- |
+| 1 Log | 12,000 EU | 170,000 EU |
+| 1 Log, with its Charcoal | 27,000 EU | 390,000 EU |
+| 1 :oilsands_dust: Oilsands Dust, as Heavy Oil | {green 700,000 EU} | {green 10,000,000 EU} |
+| :mv: rig, Heavy Oil vein of 150 mB/s | 2,600 EU/t | 38,000 EU/t |
+| The same vein at its lowest, forever | 350 EU/t | 5,100 EU/t |
+
+Without what the processing uses. An :lv: Centrifuge makes any oil from Oilsands Dust, by its circuit:
+
+| Circuit | From 1 Oilsands Dust | Power |
+| --- | --- | --- |
+| 2 | 2,000 mB :oil_heavy: Heavy Oil | {green 1,460,000 EU} |
+| 3 | 1,000 mB :oil: Oil | 850,000 EU |
+| 1 | 1,000 mB :oil_medium: Raw Oil | 560,000 EU |
+| 4 | 500 mB :oil_light: Light Oil | 215,000 EU |
+
 ## From Oil to Fuel
 
 flow:
@@ -16,7 +45,7 @@ flow:
 | ^ | ^ | ^ | :refinery_gas: Refinery Gas | :gtceu:lv_centrifuge: Centrifuge :lv: | :lpg: {green LPG}<br>320 EU/mB | | |
 | :natural_gas: Natural Gas | | ^ | ^ | ^ | :methane: {green Methane}<br>112 EU/mB | | |
 
-{orange Orange} burns in Combustion Generators, {green green} in Gas Turbines.
+{orange Orange} burns in Combustion Generators, {green green} in Gas Turbines. The Distillation Tower is made of :hv: parts; until then an :mv: Distillery does its step, one output at a time.
 
 ## Veins
 
@@ -37,11 +66,13 @@ Rates for an :mv: rig, the number the Prospector shows. A vein is 8 by 8 chunks.
 
 ## The Rigs
 
-| Rig | Pumps | A 275 mB/s vein is at its lowest after |
-| --- | --- | --- |
-| :gtceu:mv_fluid_drilling_rig: :mv: | 1× | about 1 day |
-| :gtceu:hv_fluid_drilling_rig: :hv: | 16× | about 2 days |
-| :gtceu:ev_fluid_drilling_rig: :ev: | 64× | about 8 days |
+Only the first is made of parts of its own tier.
+
+| Rig | Made of | Pumps | A 275 mB/s vein is at its lowest after |
+| --- | --- | --- | --- |
+| :gtceu:mv_fluid_drilling_rig: :mv: | :mv: parts, Vanadium Steel | 1× | about 1 day |
+| :gtceu:hv_fluid_drilling_rig: :hv: | :ev: parts, Titanium | 16× | about 2 days |
+| :gtceu:ev_fluid_drilling_rig: :ev: | :luv: parts, Tungstensteel | 64× | about 8 days |
 
 Power from one tier above the rig's own gives 50% more.
 
@@ -77,5 +108,5 @@ The tower is only worth it for the helium.
 | :diesel: Diesel | 480 | :lpg: LPG | 320 |
 | :cetane_boosted_diesel: Cetane-Boosted Diesel | 1,440 | :benzene: Benzene | 352 |
 | :gasoline: Gasoline | 1,600 | :nitrobenzene: **Nitrobenzene** | 3,200 |
-| :high_octane_gasoline: High Octane Gasoline | 3,200 | | |
+| :high_octane_gasoline: High Octane Gasoline | 3,200 | :wither_gas: Wither-Doped Gas | 16,384 |
 | :jean_gasoline: JEAN Gasoline | 20,480 | | |
