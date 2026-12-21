@@ -10,8 +10,8 @@ class HighVoltageOverclockTest {
         val barrel = CoreModelNode.create("Industrial Barrel", 80.0, 15.0, Voltage.LV)
         barrel.machineIcon = ResourceLocation.tryParse("gtceu:industrial_barrel")
         barrel.setMultiblock(Build.SINGLEBLOCK)
-        barrel.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0))
-        barrel.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:chloroplatinic_acid"), "Acid", 1000.0))
+        barrel.addInput(Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0))
+        barrel.addOutput(Stack.fluid(ResourceLocation.tryParse("gtceu:chloroplatinic_acid"), "Acid", 1000.0))
         barrel.targetTier = tier
         return barrel
     }
@@ -39,8 +39,8 @@ class HighVoltageOverclockTest {
         val multiblock = CoreModelNode.create("Cracking Unit", 80.0, 15.0, Voltage.LV)
         multiblock.machineIcon = ResourceLocation.tryParse("gtceu:cracker")
         multiblock.setMultiblock(Build.MULTIBLOCK)
-        multiblock.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0))
-        multiblock.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 1000.0))
+        multiblock.addInput(Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0))
+        multiblock.addOutput(Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 1000.0))
         multiblock.addAddon(CompatGregtechAddons.EnergyHatch("gtceu:zpm_energy_hatch", "ZPM Energy Hatch", "", ResourceLocation.tryParse("gtceu:zpm_energy_hatch"), Voltage.ZPM, 1))
         multiblock.targetTier = Voltage.ZPM
         assertEquals(1.0 / 20.0, multiblock.role.effectiveDurationSeconds, 1e-6)

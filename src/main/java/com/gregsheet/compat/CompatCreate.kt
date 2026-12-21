@@ -1,6 +1,5 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import java.lang.reflect.Method
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
@@ -17,7 +16,7 @@ import net.minecraftforge.registries.ForgeRegistries
 class CompatCreate : Compat.KineticAdapter() {
     override val modId get() = MOD_ID
     override val priority get() = 90
-    override val isLoaded get() = Compat.anyModLoaded(Toggle.ON, MOD_ID, MOD_ID_ADDITION)
+    override val isLoaded get() = Compat.anyModLoaded(ON, MOD_ID, MOD_ID_ADDITION)
 
     override fun handlesCategory(categoryId: ResourceLocation?): Boolean {
         if (categoryId == null) return false
@@ -40,8 +39,8 @@ class CompatCreate : Compat.KineticAdapter() {
         else listOf()
 
     override fun discoverAddons(collector: MutableList<CoreCatalogAddon>, recipeOutputStacks: List<ItemStack>) {
-        collector.add(newHeater(Toggle.OFF))
-        collector.add(newHeater(Toggle.ON))
+        collector.add(newHeater(OFF))
+        collector.add(newHeater(ON))
     }
 
     override fun canInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
@@ -61,7 +60,7 @@ class CompatCreate : Compat.KineticAdapter() {
         node.markOverclockDirty()
     }
 
-    override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
+    override fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 
     override fun populateExtraBOMParts(node: CoreModelNode, parts: MutableList<CoreCatalogParts.StructurePart>) {
         if (!Properties.isCreateBoiler(node)) return
@@ -106,9 +105,9 @@ class CompatCreate : Compat.KineticAdapter() {
 
         /** A blaze burner addon for the steam boiler: heated (1 heat) or superheated (2 heat). */
         fun newHeater(superheated: Toggle): HeaterAddon {
-            val key = if (superheated == Toggle.ON) "create_superheated_heater" else "create_heater"
-            return HeaterAddon(if (superheated == Toggle.ON) "create:blaze_burner_superheated" else "create:blaze_burner_heated", "gui.gregsheet.addon.$key",
-                "gui.gregsheet.addon.${key}_desc", ITEM_BLAZE_BURNER, if (superheated == Toggle.ON) 2 else 1)
+            val key = if (superheated == ON) "create_superheated_heater" else "create_heater"
+            return HeaterAddon(if (superheated == ON) "create:blaze_burner_superheated" else "create:blaze_burner_heated", "gui.gregsheet.addon.$key",
+                "gui.gregsheet.addon.${key}_desc", ITEM_BLAZE_BURNER, if (superheated == ON) 2 else 1)
         }
 
         fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? =
@@ -126,8 +125,8 @@ class CompatCreate : Compat.KineticAdapter() {
         val BOILER_HEAT_LEVEL: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_heat_level", 0))
         val BOILER_WATER_MB_TICK: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_water_mbt", 180))
         val BOILER_LEVEL: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("create_boiler_level", 0))
-        val BOILER_WATER_MODE: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("create_boiler_water_mode", Toggle.ON))
-        val IS_CREATE_BOILER: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("is_create_boiler", Toggle.OFF))
+        val BOILER_WATER_MODE: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("create_boiler_water_mode", ON))
+        val IS_CREATE_BOILER: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("is_create_boiler", OFF))
         val WINDMILL_SAILS: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("windmill_sails", 8))
         enum class BoilerBottleneck { NONE, SIZE, WATER, HEAT, INACTIVE }
         /** Loading the class registers the keys. */
@@ -283,19 +282,19 @@ class CompatCreate : Compat.KineticAdapter() {
         var RPM_VALUE_METHOD: Method? = null
 
         init {
-            try {
+            attempt {
                 val bsvClass = Class.forName("com.simibubi.create.api.stress.BlockStressValues")
                 GET_CAPACITY_METHOD = bsvClass.getMethod("getCapacity", Block::class.java)
                 GET_IMPACT_METHOD = bsvClass.getMethod("getImpact", Block::class.java)
                 RPM_REGISTRY = bsvClass.getField("RPM").get(null)
                 REGISTRY_GET_METHOD = Class.forName("com.simibubi.create.api.registry.SimpleRegistry").getMethod("get", Any::class.java)
                 RPM_VALUE_METHOD = Class.forName("com.simibubi.create.api.stress.BlockStressValues\$GeneratedRpm").getMethod("value")
-            } catch (ignored: Throwable) {}
+            }
         }
 
         val STEAM_ENGINE_CLASSES = listOf("com.simibubi.create.content.kinetics.steamEngine.SteamEngineBlock",
             "com.teammoeg.steampowered.content.engine.SteamEngineBlock", "com.teammoeg.steampowered.content.engine.SteamEngineFlywheelBlock").mapNotNull {
-            try { Class.forName(it) } catch (ignored: Throwable) { null }
+            attempt { Class.forName(it) }
         }
         @Suppress("DEPRECATION") fun findBlock(id: ResourceLocation?): Block? =
             if (id != null && BuiltInRegistries.BLOCK.containsKey(id)) BuiltInRegistries.BLOCK.get(id)
@@ -303,7 +302,7 @@ class CompatCreate : Compat.KineticAdapter() {
 
         fun invokePositive(method: Method?, block: Block?, fallback: Double): Double {
             if (block == null || method == null) return fallback
-            return try { (method.invoke(null, block) as Double).let { if (it > 0.0) it else fallback } } catch (ignored: Throwable) { fallback }
+            return attempt { (method.invoke(null, block) as Double).let { if (it > 0.0) it else fallback } } ?: fallback
         }
 
         fun getCapacity(block: Block?, fallback: Double) = invokePositive(GET_CAPACITY_METHOD, block, fallback)
@@ -311,8 +310,7 @@ class CompatCreate : Compat.KineticAdapter() {
 
         fun getGeneratedRpm(block: Block?, fallback: Int): Int {
             if (block == null || RPM_REGISTRY == null) return fallback
-            return try { REGISTRY_GET_METHOD?.invoke(RPM_REGISTRY,
-                block)?.let { RPM_VALUE_METHOD?.invoke(it) as Int? } ?: fallback } catch (ignored: Throwable) { fallback }
+            return attempt { REGISTRY_GET_METHOD?.invoke(RPM_REGISTRY, block)?.let { RPM_VALUE_METHOD?.invoke(it) as Int? } ?: fallback } ?: fallback
         }
 
         fun deduceGeneratorStats(itemId: ResourceLocation, fallbackCapacityPerRpm: Double, fallbackRpm: Int): KineticStats {
@@ -367,21 +365,20 @@ class CompatCreate : Compat.KineticAdapter() {
             return true
         }
 
-        fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? =
-            if (blank(stack)) null
+        fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? = if (blank(stack)) null
             else keyOf(stack!!.item)?.let { createKineticGeneratorNode(it, stack.hoverName.string) }
 
         /** The item's in-game name, else the fallback, else the id path. */
         fun getItemDisplayName(itemId: ResourceLocation, fallback: String?): String {
-            try {
+            attempt {
                 val item = item(itemId)
                 if (item != null && item !== Items.AIR) { ItemStack(item).hoverName.string.let { if (it.isNotEmpty()) return it } }
-            } catch (ignored: Throwable) {}
+            }
             return fallback ?: itemId.path
         }
 
         fun buildKineticNode(itemId: ResourceLocation, name: String, fallbackCap: Double, fallbackRpm: Int) =
-            Stress.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm).let { buildDynamicKineticNode(itemId, name, it.capacityPerRpm, it.rpm, Toggle.OFF) }
+            Stress.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm).let { buildDynamicKineticNode(itemId, name, it.capacityPerRpm, it.rpm, OFF) }
 
         fun buildDynamicKineticNode(itemId: ResourceLocation, name: String, capPerRpm: Double, rpm: Int, isSteam: Toggle): CoreModelNode {
             val totalSu = capPerRpm * rpm
@@ -391,13 +388,13 @@ class CompatCreate : Compat.KineticAdapter() {
             node.machineIcon = itemId
             node.recipeCategoryId = id("create:kinetic_generation")
             node.addOutput(Stack.stressUnit(totalSu))
-            if (isSteam == Toggle.ON) {
+            if (isSteam == ON) {
                 node.properties.set(Properties.IS_CREATE_BOILER, true)
                 node.properties.set(Properties.BOILER_LEVEL, 0)
                 node.properties.set(Properties.BOILER_WATER_MODE, true)
                 node.addInput(Stack.fluid(id("minecraft:water"), "Water", 200.0, 1.0))
             }
-            val nodeRpm = if (isSteam == Toggle.ON) 16 else rpm
+            val nodeRpm = if (isSteam == ON) 16 else rpm
             node.rpm = nodeRpm
             node.properties.set(Properties.BASE_GENERATOR_RPM, nodeRpm)
             return node
@@ -409,18 +406,18 @@ class CompatCreate : Compat.KineticAdapter() {
             val name = getItemDisplayName(itemId, displayName)
             val block = Stress.findBlock(itemId)
             if (Stress.isSteamEngine(block)) {
-                return buildDynamicKineticNode(itemId, name, Stress.STEAM_ENGINE_TOTAL_SU / Stress.STEAM_ENGINE_RPM, Stress.STEAM_ENGINE_RPM, Toggle.ON)
+                return buildDynamicKineticNode(itemId, name, Stress.STEAM_ENGINE_TOTAL_SU / Stress.STEAM_ENGINE_RPM, Stress.STEAM_ENGINE_RPM, ON)
             }
-            if ("create" == itemId.namespace && "windmill_bearing" == path) return buildDynamicKineticNode(itemId, name, 512.0, 1, Toggle.OFF).also {
+            if ("create" == itemId.namespace && "windmill_bearing" == path) return buildDynamicKineticNode(itemId, name, 512.0, 1, OFF).also {
                 Properties.applyWindmillSails(it, 8)
             }
             val cap = Stress.getCapacity(block, 0.0)
-            if (cap > 0.0) return buildDynamicKineticNode(itemId, name, cap, Stress.getGeneratedRpm(block, 16), Toggle.OFF)
+            if (cap > 0.0) return buildDynamicKineticNode(itemId, name, cap, Stress.getGeneratedRpm(block, 16), OFF)
             return when (itemId.namespace) {
                 "create" -> when (path) {
                     "large_water_wheel" -> buildKineticNode(itemId, name, 128.0, 4)
                     "water_wheel" -> buildKineticNode(itemId, name, 32.0, 8)
-                    "steam_engine" -> buildDynamicKineticNode(itemId, name, 32.0, 64, Toggle.ON)
+                    "steam_engine" -> buildDynamicKineticNode(itemId, name, 32.0, 64, ON)
                     "hand_crank" -> buildKineticNode(itemId, name, 16.0, 16)
                     "creative_motor" -> buildKineticNode(itemId, name, 1024.0, 16)
                     else -> null
@@ -446,7 +443,7 @@ class CompatCreate : Compat.KineticAdapter() {
             return node
         }
 
-        fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) {
+        fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) {
             if (!ModCompat.isCreateLoaded() && !ModCompat.isCreateAdditionsLoaded()) return
             addNativeRecipe(collector, "create", "large_water_wheel", "Large Water Wheel", Kinetic.SOURCE, ::createKineticGeneratorNode)
             addNativeRecipe(collector, "create", "water_wheel", "Water Wheel", Kinetic.SOURCE, ::createKineticGeneratorNode)
@@ -462,11 +459,11 @@ class CompatCreate : Compat.KineticAdapter() {
          * Adds one generator to recipe search. With the real mod loaded, missing or hidden items are skipped and the
          * in-game name is used. Shared by the Create, New Age and Diesel Generators adapters.
          */
-        fun addNativeRecipe(collector: MutableList<CoreModelRecipe.Searchable>, modId: String, path: String, defaultName: String, category: Kinetic,
+        fun addNativeRecipe(collector: MutableList<Searchable>, modId: String, path: String, defaultName: String, category: Kinetic,
             factory: (ResourceLocation, String) -> CoreModelNode?) {
             val itemId = id("$modId:$path")!!
             var name = defaultName
-            if (try { ModList.get()?.isLoaded(modId) == true } catch (t: Throwable) { false }) {
+            if (attempt { ModList.get()?.isLoaded(modId) == true } ?: false) {
                 val item = item(itemId)
                 if (item == null || item === Items.AIR || CoreCatalog.Crawler.isItemDisabledOrHidden(item, null)) return
                 ItemStack(item).hoverName.string.let { if (it.isNotEmpty()) name = it }
@@ -508,7 +505,7 @@ class CompatCreate : Compat.KineticAdapter() {
                 for (loop in 0 until loops) {
                     for (stepObj in rawSteps) {
                         if (stepObj == null) continue
-                        val subRecipe = (try { call(stepObj, "getRecipe") } catch (ignored: Throwable) { stepObj }) ?: continue
+                        val subRecipe = (attempt { call(stepObj, "getRecipe") } ?: stepObj) ?: continue
                         val stepInputs = ArrayList<Stack>()
                         if (stepNumber == 1 && baseIngredient != null && baseIngredient.items.isNotEmpty()) stepInputs.add(itemStack(baseIngredient.items[0]))
                         extractSubRecipeInputs(subRecipe, stepInputs)
@@ -561,20 +558,18 @@ class CompatCreate : Compat.KineticAdapter() {
     class Diesel : Compat.KineticAdapter() {
         override val modId get() = MOD_ID
         override val priority get() = 95
-        override val isLoaded get() = Compat.anyModLoaded(Toggle.ON, MOD_ID)
+        override val isLoaded get() = Compat.anyModLoaded(ON, MOD_ID)
         override fun handlesCategory(categoryId: ResourceLocation?) = categoryId != null && MOD_ID == categoryId.namespace
         override fun handlesNode(node: CoreModelNode) = node.machineIcon?.namespace == MOD_ID || handlesCategory(node.recipeCategoryId)
         override fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) =
             Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details)
-        override fun getEnergyType(node: CoreModelNode) =
-            if (node.recipeCategoryId?.let { PASSIVE_PATHS.contains(it.path) } == true) Energy.NONE
+        override fun getEnergyType(node: CoreModelNode) = if (node.recipeCategoryId?.let { PASSIVE_PATHS.contains(it.path) } == true) Energy.NONE
             else Energy.KINETIC_SU
-        override fun formatEnergyStats(node: CoreModelNode, displayMode: PowerDisplay) =
-            if (getEnergyType(node) == Energy.NONE) tr("energy_passive_stat")
+        override fun formatEnergyStats(node: CoreModelNode, displayMode: PowerDisplay) = if (getEnergyType(node) == Energy.NONE) tr("energy_passive_stat")
             else super.formatEnergyStats(node, displayMode)
         override fun buildEnergyTooltip(node: CoreModelNode): List<Component> =
             if (getEnergyType(node) == Energy.NONE) listOf(craftTime(node)) else super.buildEnergyTooltip(node)
-        override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
+        override fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 
         companion object {
             const val MOD_ID = "createdieselgenerators"
@@ -656,7 +651,7 @@ class CompatCreate : Compat.KineticAdapter() {
                 return node
             }
 
-            fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) {
+            fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) {
                 if (!ModCompat.isCreateDieselGeneratorsLoaded()) return
                 CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, "diesel_engine", "Diesel Engine", Kinetic.FUEL_ENGINE, ::createKineticGeneratorNode)
                 CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, "large_diesel_engine", "Modular Diesel Engine", Kinetic.FUEL_ENGINE,

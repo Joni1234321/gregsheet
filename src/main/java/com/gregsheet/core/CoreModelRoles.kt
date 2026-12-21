@@ -87,10 +87,10 @@ object CoreModelRoles {
             set(value) { field = Math.max(0.0, value) }
 
         // Kept here until attached; afterwards the owner's properties are the source of truth.
-        var buffering = Toggle.OFF
+        var buffering = OFF
         var storedBufferSize = 0.0
         var storedSplitMode = SplitMode.PROPORTIONAL
-        var boundIngredient: CoreModelRecipe.Stack? = null
+        var boundIngredient: Stack? = null
         val exportTargets = ArrayList<Ports.CrossPageTarget>()
 
         var linkedSourcePageId = ""
@@ -114,7 +114,7 @@ object CoreModelRoles {
 
         override fun attach(owner: CoreModelNode) {
             this.owner = owner
-            if (buffering == Toggle.ON) {
+            if (buffering == ON) {
                 owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, true)
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, storedBufferSize)
             }
@@ -123,7 +123,7 @@ object CoreModelRoles {
             else { owner.junctionIngredient?.let { boundIngredient = it.copy() } }
         }
 
-        val isExternalSupply get() = supplyMode.external == Toggle.ON
+        val isExternalSupply get() = supplyMode.external == ON
         val isInfiniteSupply get() = supplyMode == Supply.INFINITE
         val isVoidSink get() = supplyMode == Supply.VOID_SINK
         val isFixedDrain get() = supplyMode == Supply.FIXED_DRAIN
@@ -145,11 +145,11 @@ object CoreModelRoles {
             exportTargets.add(target)
         }
 
-        val isBuffer: Boolean get() = owner?.properties?.get(CoreModelProps.JUNCTION_IS_BUFFER) ?: (buffering == Toggle.ON)
+        val isBuffer: Boolean get() = owner?.properties?.get(CoreModelProps.JUNCTION_IS_BUFFER) ?: (buffering == ON)
 
         fun setBuffer(buffer: Toggle) {
             buffering = buffer
-            owner?.properties?.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer == Toggle.ON)
+            owner?.properties?.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer == ON)
         }
 
         var bufferSize: Double
@@ -166,7 +166,7 @@ object CoreModelRoles {
                 owner?.properties?.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode)
             }
 
-        fun bindIngredient(stack: CoreModelRecipe.Stack?) {
+        fun bindIngredient(stack: Stack?) {
             boundIngredient = stack?.copy()
             owner?.let { CoreModelNodeLogic.Junction.bindJunctionIngredient(it, stack) }
         }
@@ -195,7 +195,7 @@ object CoreModelRoles {
 
         override fun deserializeRoleNBT(tag: CompoundTag) {
             tag.readFields(saved)
-            if (tag.contains("boundIngredient")) boundIngredient = CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient"))
+            if (tag.contains("boundIngredient")) boundIngredient = Stack.deserializeNBT(tag.getCompound("boundIngredient"))
             if (tag.contains("exportTargets", Tag.TAG_LIST.toInt())) {
                 exportTargets.clear()
                 for (t in tag.getList("exportTargets", Tag.TAG_COMPOUND.toInt())) {
@@ -208,7 +208,7 @@ object CoreModelRoles {
         }
 
         override fun captureSnapshot(graph: CoreModelGraph) = owner?.let { CalcSnapshot(it.id, roleType, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, Energy.NONE,
-            Toggle.ON, Toggle.OFF, listOf(), inRates(it), outRates(it), mapOf(), mapOf()) } ?: CalcSnapshot.EMPTY
+            ON, OFF, listOf(), inRates(it), outRates(it), mapOf(), mapOf()) } ?: CalcSnapshot.EMPTY
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Junction {
             val cp = Junction()
@@ -433,7 +433,7 @@ object CoreModelRoles {
         /** The card's own copy of its machines, used only while its page is missing (a pasted card whose module was deleted). */
         var subGraph: CoreModelGraph? = null
         /** The module's machines: its page's, which every card of the module shares, else the card's own copy. */
-        val graph: CoreModelGraph? get() = (if (subPageId.isEmpty()) null else CoreStorage.pageManager.getPage(subPageId).orElse(null)?.graph) ?: subGraph
+        val graph: CoreModelGraph? get() = (if (subPageId.isEmpty()) null else CoreStorage.pageManager.getPage(subPageId)?.graph) ?: subGraph
 
         var containedMachineCount = 0
             set(value) { field = Math.max(0, value) }
@@ -493,7 +493,7 @@ object CoreModelRoles {
         val energyType: Energy?, val isOperational: Toggle, val isStarved: Toggle, val operationalWarnings: List<Component>, val inputPortRates: Map<Int,
         Double>, val outputPortRates: Map<Int, Double>, val effectiveInputChances: Map<Int, Double>, val effectiveOutputChances: Map<Int, Double>) {
         companion object {
-            val EMPTY = CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, Energy.ELECTRIC_EU, Toggle.ON, Toggle.OFF, listOf(), mapOf(), mapOf(),
+            val EMPTY = CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, Energy.ELECTRIC_EU, ON, OFF, listOf(), mapOf(), mapOf(),
                 mapOf(), mapOf())
         }
     }

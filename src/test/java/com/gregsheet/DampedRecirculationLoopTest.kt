@@ -54,7 +54,7 @@ class DampedRecirculationLoopTest {
         assertEquals(1.0, eff[separator.id]!!, 0.01)
         val stats = graph.getInputPortStats(extractor, 0)
         assertTrue(stats.isBalanced)
-        assertEquals(Toggle.OFF, stats.recirculating)
+        assertEquals(OFF, stats.recirculating)
     }
 
     /** Without a feed the ring stops and every input is flagged as an unfed loop. */
@@ -66,8 +66,8 @@ class DampedRecirculationLoopTest {
             val n = graph.named(name)
             assertEquals(0.0, eff[n.id]!!, 0.001)
             val st = graph.getInputPortStats(n, 0)
-            assertEquals(Toggle.ON, st.unfedDampedLoop)
-            assertEquals(Toggle.OFF, st.recirculating)
+            assertEquals(ON, st.unfedDampedLoop)
+            assertEquals(OFF, st.recirculating)
             assertTrue(st.isInputDeficit)
         }
     }
@@ -85,7 +85,7 @@ class DampedRecirculationLoopTest {
         val topStats = graph.getInputPortStats(top, 0)
         assertEquals(Wiring.WIRED, topStats.wiring)
         assertFalse(topStats.isInputDeficit)
-        assertEquals(Toggle.ON, topStats.recirculating)
+        assertEquals(ON, topStats.recirculating)
         assertEquals(3000.0, topStats.connectedRate, 1.0)
         assertEquals(1000.0, topStats.externalSupplyRate, 1.0)
         assertEquals(2000.0, topStats.loopSupplyRate, 1.0)
@@ -102,7 +102,7 @@ class DampedRecirculationLoopTest {
         assertEquals(0.20, fullEff[full.named("Bottom Left Machine").id]!!, 0.01)
         assertEquals(2.0 / 15.0, fullEff[full.named("Bottom Right Machine").id]!!, 0.01)
         val fullTop = full.getInputPortStats(full.named("Top Machine"), 0)
-        assertTrue(fullTop.isBalanced || fullTop.recirculating == Toggle.ON)
+        assertTrue(fullTop.isBalanced || fullTop.recirculating == ON)
         assertFalse(fullTop.isInputDeficit)
     }
 

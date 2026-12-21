@@ -10,7 +10,7 @@ class AtomicFileSaveTest {
     fun atomicSaveToFile(@TempDir tempDir: Path) {
         val saveFile = tempDir.resolve("gregsheet_save.nbt").toFile()
         val tmpFile = tempDir.resolve("gregsheet_save.nbt.tmp").toFile()
-        val testPage = CoreStoragePages.Page("page_atomic", "Atomic Test", CoreModelGraph())
+        val testPage = Page("page_atomic", "Atomic Test", CoreModelGraph())
         val node = CoreModelNode.create("Centrifuge", 10.0, 30.0, Voltage.LV)
         node.machineCount = 4.0
         testPage.graph.addNode(node)

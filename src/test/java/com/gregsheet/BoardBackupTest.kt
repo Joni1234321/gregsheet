@@ -19,7 +19,7 @@ class BoardBackupTest {
         val board = dir.resolve("board.nbt").toFile()
         val pages = CoreStorage.pageManager.pageList
         pages.clear()
-        for (i in 0 until 3) pages.add(CoreStoragePages.Page("p$i", "Page $i", CoreModelGraph()))
+        for (i in 0 until 3) pages.add(Page("p$i", "Page $i", CoreModelGraph()))
         CoreStorage.saveToFile(board)
         CoreStorage.saveToFile(board)
         assertEquals(listOf<Any>(), CoreStorage.Backups.list(board), "no file before the first save, and the second keeps every page")

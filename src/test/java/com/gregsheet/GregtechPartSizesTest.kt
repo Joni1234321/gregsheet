@@ -25,11 +25,11 @@ class GregtechPartSizesTest {
     /** Ticks, EU/t and batches per tick: Cupronickel (16 EU/t) and Naquadah (32 EU/t) overclock once per tier up to the hatch, and only Star Technology's GregTech goes below 1 tick. */
     @Test
     fun multiSmelter() {
-        assertEquals(listOf(128.0, 64.0, 1.0), smelter(16, Voltage.MV, Toggle.OFF))
-        assertEquals(listOf(64.0, 256.0, 1.0), smelter(16, Voltage.HV, Toggle.OFF))
-        assertEquals(listOf(8.0, 32768.0, 1.0), smelter(32, Voltage.LuV, Toggle.OFF))
-        assertEquals(listOf(1.0, 2097152.0, 1.0), smelter(32, Voltage.UEV, Toggle.OFF))
-        assertEquals(listOf(1.0, 8388608.0, 2.0), smelter(32, Voltage.UEV, Toggle.ON))
+        assertEquals(listOf(128.0, 64.0, 1.0), smelter(16, Voltage.MV, OFF))
+        assertEquals(listOf(64.0, 256.0, 1.0), smelter(16, Voltage.HV, OFF))
+        assertEquals(listOf(8.0, 32768.0, 1.0), smelter(32, Voltage.LuV, OFF))
+        assertEquals(listOf(1.0, 2097152.0, 1.0), smelter(32, Voltage.UEV, OFF))
+        assertEquals(listOf(1.0, 8388608.0, 2.0), smelter(32, Voltage.UEV, ON))
         CoreCatalogMultiblocks.registerCoilParallelMultiblock(ResourceLocation.tryParse("gtceu:multi_smelter")!!)
         val node = CoreModelNode("smelter", "Multi Smelter", 128.0, 4.0, Voltage.LV)
         node.setMultiblock(Build.MULTIBLOCK)

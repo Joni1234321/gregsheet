@@ -1,6 +1,5 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -12,7 +11,7 @@ import net.minecraftforge.registries.ForgeRegistries
 class CompatNewAge : CoreMods.Adapter {
     override val modId get() = MOD_ID
     override val priority get() = 105
-    override val isLoaded get() = Compat.anyModLoaded(Toggle.ON, MOD_ID)
+    override val isLoaded get() = Compat.anyModLoaded(ON, MOD_ID)
     override fun handlesCategory(categoryId: ResourceLocation?) = categoryId != null && categoryId.namespace == MOD_ID
     override fun handlesNode(node: CoreModelNode) = node.machineIcon?.namespace == MOD_ID || handlesCategory(node.recipeCategoryId)
 
@@ -40,7 +39,7 @@ class CompatNewAge : CoreMods.Adapter {
         else {
             val targetCount = node.countOf(addon)
             val totalMagnets = magnetCount(node)
-            if (shiftClick == Toggle.ON) {
+            if (shiftClick == ON) {
                 if (totalMagnets < MAX_MAGNETS) { repeat(MAX_MAGNETS - totalMagnets) { node.addAddon(addon.copy()) } }
                 else if (targetCount < MAX_MAGNETS) {
                     node.addons.removeIf { isMagnet(it) }
@@ -75,7 +74,7 @@ class CompatNewAge : CoreMods.Adapter {
         tooltip.add(Component.literal("§6⚡ ").append(label("addon.magnetic_force", addon.magneticForce)))
         val totalMagnets = magnetCount(node)
         val targetCount = node.countOf(addon)
-        if (isActiveAddon == Toggle.ON) {
+        if (isActiveAddon == ON) {
             tooltip.add(line("§7", "ring_slot", totalMagnets))
             tooltip.add(line("§c", "remove_magnet_simple"))
             return
@@ -96,9 +95,9 @@ class CompatNewAge : CoreMods.Adapter {
         }
     }
     override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) =
-        coilSuRate(node, stack, side, defaultRate, Toggle.OFF)
+        coilSuRate(node, stack, side, defaultRate, OFF)
     override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) =
-        coilSuRate(node, stack, side, defaultRate, Toggle.ON)
+        coilSuRate(node, stack, side, defaultRate, ON)
 
     override fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): Overclock.OverclockResult {
         val rpm = node.rpm
@@ -127,7 +126,7 @@ class CompatNewAge : CoreMods.Adapter {
         if (node.energyType == Energy.ELECTRIC_FE) energyLine(node, node.role.singleMachinePower * node.machineCount * node.efficiency, "FE/t")
         else Component.literal((if (node.isGenerator) "+" else "") + trim(node.effectiveTotalEUt) + " SU · " + node.rpm + " RPM"), craftTime(node))
 
-    override fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
+    override fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) { Recipes.collectNativeCatalogRecipes(collector) }
 
     companion object {
         const val MOD_ID = "create_new_age"
@@ -160,7 +159,7 @@ class CompatNewAge : CoreMods.Adapter {
             val baseAmount = stack.amount
             val scale = when {
                 baseAmount > EPS -> defaultRate / baseAmount
-                singleMachine == Toggle.ON -> node.totalParallel.toDouble()
+                singleMachine == ON -> node.totalParallel.toDouble()
                 else -> node.machineCount * node.totalParallel * node.efficiency
             }
             return calculateGeneratorCoilSuRequired(node) * scale
@@ -178,7 +177,7 @@ class CompatNewAge : CoreMods.Adapter {
 
         fun discoverMagnets(collector: MutableList<CoreCatalogAddon>) {
             val seenIds = collector.mapTo(HashSet()) { it.id }
-            try {
+            attempt {
                 val magnetTag = TagKey.create(Registries.ITEM, id("create_new_age:magnet"))
                 val customMagnetTag = TagKey.create(Registries.BLOCK, id("create_new_age:custom_magnet"))
                 for (item in ForgeRegistries.ITEMS) {
@@ -200,7 +199,7 @@ class CompatNewAge : CoreMods.Adapter {
                     collector.add(addon)
                     seenIds.add(itemId.toString())
                 }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         /** Strength from a getter on the block or item, then a strength tag on the block, then the item's NBT. */
@@ -226,8 +225,7 @@ class CompatNewAge : CoreMods.Adapter {
         }
 
         fun invokeGetStrength(obj: Any?) = STRENGTH_METHODS.firstNotNullOfOrNull { (Reflect.call(obj, it) as? Number)?.toInt()?.takeIf { v -> v > 0 } } ?: 0
-        fun formatDisplayName(path: String) =
-            if (path.isEmpty()) "Magnet"
+        fun formatDisplayName(path: String) = if (path.isEmpty()) "Magnet"
             else path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }
     }
 
@@ -259,8 +257,7 @@ class CompatNewAge : CoreMods.Adapter {
         /** The number a no-argument method gives, else the number in a field, else the fallback. */
         fun number(target: Any?, method: String, field: String, fallback: Double) =
             ((Reflect.call(target, method) as? Number) ?: (Reflect.get(target, field) as? Number))?.toDouble() ?: fallback
-        fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? =
-            if (blank(stack)) null
+        fun createKineticGeneratorNode(stack: ItemStack?): CoreModelNode? = if (blank(stack)) null
             else keyOf(stack!!.item)?.let { createKineticGeneratorNode(it, stack.hoverName.string) }
 
         fun createKineticGeneratorNode(itemId: ResourceLocation?, displayName: String?): CoreModelNode? {
@@ -294,7 +291,7 @@ class CompatNewAge : CoreMods.Adapter {
             return node
         }
 
-        fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) {
+        fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) {
             if (!ModCompat.isCreateNewAgeLoaded()) return
             addRecipe(collector, "generator_coil", "Generator Coil", CompatCreate.Kinetic.ALTERNATOR)
             addRecipe(collector, "carbon_brushes", "Carbon Brushes", CompatCreate.Kinetic.ALTERNATOR)
@@ -304,7 +301,7 @@ class CompatNewAge : CoreMods.Adapter {
             addRecipe(collector, "stirling_engine", "Stirling Engine", CompatCreate.Kinetic.FUEL_ENGINE)
         }
 
-        fun addRecipe(collector: MutableList<CoreModelRecipe.Searchable>, path: String, defaultName: String, category: CompatCreate.Kinetic) {
+        fun addRecipe(collector: MutableList<Searchable>, path: String, defaultName: String, category: CompatCreate.Kinetic) {
             CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, path, defaultName, category, ::createKineticGeneratorNode)
         }
     }

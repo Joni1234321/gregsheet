@@ -19,6 +19,9 @@ import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import org.lwjgl.glfw.GLFW
+/** A short message at the bottom of the board, by its full lang key; [problem] is red, for what did not work. */
+fun notice(key: String, vararg args: Any?) = ClientGuiWidgets.Notice.show(Component.translatable(key, *args))
+fun problem(key: String, vararg args: Any?) = ClientGuiWidgets.Notice.problem(Component.translatable(key, *args))
 object ClientGuiWidgets {
     fun renderTooltip(graphics: GuiGraphics, screen: ClientGuiScreen, text: Component, mouseX: Int, mouseY: Int) {
         ClientRenderTooltips.Board.renderTooltip(graphics, text, mouseX, mouseY, screen.width, screen.height)
@@ -118,7 +121,7 @@ object ClientGuiWidgets {
         }
 
         val kit = Kit()
-        var expanded = Toggle.OFF
+        var expanded = OFF
         val scroll = ClientDialog.Scroll()
         fun toggle() { expanded = expanded.other() }
         fun panelX() = screen.canvasLeft + 4
@@ -126,7 +129,7 @@ object ClientGuiWidgets {
         fun panelY() = screen.height - panelHeight() - BOTTOM_OFFSET
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-            if (expanded == Toggle.OFF) return
+            if (expanded == OFF) return
             val x = panelX()
             val y = panelY()
             val h = panelHeight()
@@ -138,7 +141,7 @@ object ClientGuiWidgets {
             val tutorial = tr("tutorial_btn")
             val tutW = font.width(tutorial) + 10
             k.button(tutorial, x + WIDTH - 20 - tutW, y + 2, tutW, 14) {
-                expanded = Toggle.OFF
+                expanded = OFF
                 ClientTutorial.startTutorial(screen)
             }
             k.list(scroll, KEYS, x, y + HEADER_HEIGHT, WIDTH, h - HEADER_HEIGHT, LINE_HEIGHT) { line, _, rx, ry, rw ->
@@ -147,7 +150,7 @@ object ClientGuiWidgets {
             }
         }
 
-        fun isMouseOver(mouse: Mouse) = expanded == Toggle.ON && inside(mouse, panelX(), panelY(), WIDTH, panelHeight())
+        fun isMouseOver(mouse: Mouse) = expanded == ON && inside(mouse, panelX(), panelY(), WIDTH, panelHeight())
         fun mouseScrolled(mouse: Mouse) = isMouseOver(mouse) && kit.scroll(mouse)
         fun mouseDragged(mouse: Mouse) = kit.drag(mouse.y)
         fun mouseReleased(mouse: Mouse) = kit.release()
@@ -168,29 +171,29 @@ object ClientGuiWidgets {
         }
 
         val kit = Kit()
-        var visible = Toggle.OFF
-        var targetStack: CoreModelRecipe.Stack? = null
+        var visible = OFF
+        var targetStack: Stack? = null
         var contributions: List<CoreSolverSummary.GlobalSummary.PageContribution> = listOf()
         var netRate = 0.0
         val scroll = ClientDialog.Scroll()
 
-        fun open(stack: CoreModelRecipe.Stack, contributions: List<CoreSolverSummary.GlobalSummary.PageContribution>, netRate: Double) {
+        fun open(stack: Stack, contributions: List<CoreSolverSummary.GlobalSummary.PageContribution>, netRate: Double) {
             targetStack = stack
             this.contributions = contributions
             this.netRate = netRate
             scroll.toTop()
-            visible = Toggle.ON
+            visible = ON
         }
 
         fun close() {
-            visible = Toggle.OFF
+            visible = OFF
             targetStack = null
             contributions = listOf()
         }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val stack = targetStack
-            if (visible == Toggle.OFF || stack == null) return
+            if (visible == OFF || stack == null) return
             val px = (parent.width - POPUP_WIDTH) / 2
             val py = (parent.height - POPUP_HEIGHT) / 2
             val right = px + POPUP_WIDTH
@@ -206,8 +209,7 @@ object ClientGuiWidgets {
                 // Each page's name, with what it makes and uses on the right
                 k.list(scroll, contributions, px + 6, listY, POPUP_WIDTH - 12, footerY - listY - 2, ROW_HEIGHT) { contrib, _, x, y, w ->
                     k.text(font.plainSubstrByWidth(contrib.pageName, 110), x + 3, y + 6, Theme.TEXT)
-                    val end =
-                        if (contrib.hasConsumption()) {
+                    val end = if (contrib.hasConsumption()) {
                             k.textRight("-" + ClientGuiFormat.formatRate(contrib.consumedRate, stack), x + w - 5, y + 6, Theme.INPUT) - 6
                         }
                         else x + w - 5
@@ -223,14 +225,14 @@ object ClientGuiWidgets {
 
         /** Swallows every click while open; the close button or a click outside closes it. */
         fun mouseClicked(mouse: Mouse): Boolean {
-            if (visible == Toggle.OFF) return false
+            if (visible == OFF) return false
             if (!inside(mouse, (parent.width - POPUP_WIDTH) / 2, (parent.height - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close() }
             else if (mouse.button == 0) { kit.click(mouse) }
             return true
         }
 
         fun keyPressed(key: Key): Boolean {
-            if (visible == Toggle.OFF) return false
+            if (visible == OFF) return false
             if (key.isEscape) close()
             return true
         }
@@ -255,7 +257,7 @@ object ClientGuiWidgets {
         var barX = 0
         var barY = 0
         var barWidth = 0
-        var visible = Toggle.OFF
+        var visible = OFF
         var hovered: BarAction? = null
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
@@ -299,7 +301,7 @@ object ClientGuiWidgets {
         }
 
         fun mouseClicked(mouse: Mouse): Boolean {
-            if (visible == Toggle.OFF || !inside(mouse, barX, barY, barWidth, BAR_HEIGHT)) return false
+            if (visible == OFF || !inside(mouse, barX, barY, barWidth, BAR_HEIGHT)) return false
             if (mouse.button == 0) kit.click(mouse)
             return true
         }
@@ -313,7 +315,7 @@ object ClientGuiWidgets {
     class DetailsPanel(val screen: ClientGuiScreen) {
         companion object { const val PANEL_WIDTH = 195 }
         @JvmField var targetWidget: ClientGuiCard? = null
-        var visible = Toggle.OFF
+        var visible = OFF
         var pendingTooltip: Component? = null
         val moduleSection = ClientDialogDetails.Module(screen)
         val junctionSection = ClientDialogDetails.Junction(screen)
@@ -321,15 +323,15 @@ object ClientGuiWidgets {
         /** Visible, and its machine is still on the page. */
         val isVisible: Boolean get() {
             val widget = targetWidget
-            if (visible == Toggle.OFF || widget == null) return false
+            if (visible == OFF || widget == null) return false
             return screen.graph.findNodeById(widget.node.id) != null
         }
 
         fun setTargetWidget(widget: ClientGuiCard?) {
-            val wasVisible = visible == Toggle.ON
+            val wasVisible = visible == ON
             targetWidget = widget
             visible = toggle(widget != null)
-            if (visible == Toggle.ON) {
+            if (visible == ON) {
                 activeSection?.bind(widget)
                 if (!wasVisible) screen.onDetailsOpened()
             } else {
@@ -339,8 +341,8 @@ object ClientGuiWidgets {
         }
 
         fun close() {
-            if (visible == Toggle.OFF) return
-            visible = Toggle.OFF
+            if (visible == OFF) return
+            visible = OFF
             targetWidget = null
             pendingTooltip = null
             unbindAllSections()
@@ -415,17 +417,17 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     val buffer = StringBuilder()
     var cursorPos = 0
     var highlightPos = 0
-    var isEditing = Toggle.OFF
+    var isEditing = OFF
 
     fun startEditing(initialText: String?) {
-        isEditing = Toggle.ON
+        isEditing = ON
         buffer.setLength(0)
         if (initialText != null) buffer.append(initialText)
         cursorPos = buffer.length
         highlightPos = cursorPos
     }
 
-    fun stopEditing() { isEditing = Toggle.OFF }
+    fun stopEditing() { isEditing = OFF }
     val text: String get() = buffer.toString()
     val selectionStart get() = min(cursorPos, highlightPos)
     val selectionEnd get() = max(cursorPos, highlightPos)
@@ -447,7 +449,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     }
 
     fun charTyped(char: Char): Boolean {
-        if (isEditing == Toggle.OFF || (char.code < 32 && char != '\t') || !charFilter(char)) return false
+        if (isEditing == OFF || (char.code < 32 && char != '\t') || !charFilter(char)) return false
         insertText(char.toString())
         return true
     }
@@ -465,14 +467,14 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
 
     fun onClick(relativeX: Double, shiftDown: Toggle) {
         cursorPos = charIndexAt(relativeX)
-        if (shiftDown == Toggle.OFF) highlightPos = cursorPos
+        if (shiftDown == OFF) highlightPos = cursorPos
     }
 
     fun onDrag(relativeX: Double) { cursorPos = charIndexAt(relativeX) }
 
     /** Always consumes the key while editing, so it does not reach the canvas shortcuts. */
     fun keyPressed(key: Key): Boolean {
-        if (isEditing == Toggle.OFF) return false
+        if (isEditing == OFF) return false
         val ctrl = key.ctrl || Screen.hasControlDown()
         val shift = key.shift || Screen.hasShiftDown()
         val keyboard = Minecraft.getInstance().keyboardHandler
@@ -532,7 +534,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         abstract fun idleText(): String
 
         open fun commit() {
-            if (editor.isEditing == Toggle.OFF) return
+            if (editor.isEditing == OFF) return
             val text = editor.text.trim()
             editor.stopEditing()
             apply(text)
@@ -540,7 +542,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         }
 
         val displayText: String get() {
-            if (editor.isEditing == Toggle.OFF) return idleText()
+            if (editor.isEditing == OFF) return idleText()
             val txt = editor.text
             val cursor = editor.cursorPos
             if ((System.currentTimeMillis() / 500) % 2 == 0L && !editor.hasSelection()) {
@@ -552,8 +554,8 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         open fun charTyped(char: Char) = editor.charTyped(char)
 
         fun keyPressed(key: Key): Boolean {
-            if (editor.isEditing == Toggle.OFF) return false
-            if (key.isEnter || (escapeCommits == Toggle.ON && key.isEscape)) {
+            if (editor.isEditing == OFF) return false
+            if (key.isEnter || (escapeCommits == ON && key.isEscape)) {
                 commit()
                 return true
             }
@@ -571,12 +573,12 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     /** Machine count, or how much a module kept at 1 a second makes ("100 mB/s"). */
     class Count(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(16) { c ->
         c.isDigit() || c == '.' || CoreSolverModules.ratedBy(widget.node) != null && (c.isLetter() || c == '/' || c == ' ')
-    }, Toggle.ON) {
+    }, ON) {
         companion object {
             fun formatCount(count: Double) = fmt("%.2f", count).replace(Regex("\\.?0+$"), "")
 
             /** A rate as text that can be typed over and read back. */
-            fun editableRate(rate: Double, stack: CoreModelRecipe.Stack): String {
+            fun editableRate(rate: Double, stack: Stack): String {
                 val unit = ClientGuiFormat.activeTimeUnit.takeIf { !it.isRecipeBatchMode } ?: RateUnit.PER_SECOND
                 return fmt("%.4f", rate * unit.factor).replace(Regex("\\.?0+$"), "") + (if (stack.isFluid) " mB" else "") + unit.suffix
             }
@@ -611,18 +613,18 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         }
 
         override fun charTyped(char: Char): Boolean {
-            if (editor.isEditing == Toggle.OFF) return false
+            if (editor.isEditing == OFF) return false
             if (char == '.' && editor.text.contains(".") && !editor.selectedText.contains(".")) { return false }
             return editor.charTyped(char)
         }
     }
 
     /** Node, group and module names. Escape cancels. */
-    class Name(widget: ClientGuiCard, val node: CoreModelNode) : Field(widget, ClientGuiEditors(48) { true }, Toggle.OFF) {
+    class Name(widget: ClientGuiCard, val node: CoreModelNode) : Field(widget, ClientGuiEditors(48) { true }, OFF) {
         fun startEditing() { editor.startEditing(node.name) }
 
         fun commitEdit() {
-            if (editor.isEditing == Toggle.OFF) return
+            if (editor.isEditing == OFF) return
             val text = editor.text.trim()
             editor.stopEditing()
             apply(text)
@@ -641,7 +643,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     }
 
     /** Machine parallel factor. */
-    class Parallel(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(8) { it.isDigit() }, Toggle.ON) {
+    class Parallel(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(8) { it.isDigit() }, ON) {
         fun startEditing() { editor.startEditing(widget.node.parallel.toString()) }
 
         override fun apply(text: String) {
@@ -665,7 +667,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     }
 
     /** Target batch amount on junctions and goal nodes. Escape cancels. */
-    class TargetBatch(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(24) { it.isDigit() || it == '.' || it == ' ' || it.isLetter() }, Toggle.OFF) {
+    class TargetBatch(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(24) { it.isDigit() || it == '.' || it == ' ' || it.isLetter() }, OFF) {
         fun startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.targetBatchAmount, type())) }
 
         override fun apply(text: String) {
@@ -678,7 +680,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         }
 
         /** What the first input is; an item when there is none. */
-        fun type() = widget.node.inputs.firstOrNull()?.type ?: CoreModelRecipe.Stack.Type.ITEM
+        fun type() = widget.node.inputs.firstOrNull()?.type ?: StackType.ITEM
         override fun idleText(): String = widget.node.targetBatchAmount.let { if (it <= 0) "" else ClientGuiFormat.formatBatchAmount(it, type()) }
     }
 }
@@ -717,7 +719,7 @@ object ClientPinned {
             if (playing) CoreTasks.forget(t)
         }
         lists = CoreTasks.tasks.filter(CoreTasks::shown).map { t ->
-            val left = t.things.filter { it.ticked == Toggle.OFF && CoreTasks.gone(it) == null }
+            val left = t.things.filter { it.ticked == OFF && CoreTasks.gone(it) == null }
             Listing(t.title, progress(t), if (left.isEmpty()) Theme.POWER else Theme.MUTED, left.map {
                 Row(CoreTasks.itemOf(it)?.let(::ItemStack) ?: ItemStack.EMPTY, "${(CoreTasks.count(it) ?: 0) - it.built}× ${it.machine}", t, it)
             })

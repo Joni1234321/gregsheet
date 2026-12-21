@@ -4,7 +4,6 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.viewer.Viewer
 import kotlin.math.ceil
 import net.minecraft.network.chat.Component
@@ -26,7 +25,7 @@ object PowerOptions {
     }
 
     /** A card for each recipe that makes EU. Of each recipe type one is tried first, since building all 80,000 would take minutes. */
-    fun fuels(source: ClientSearch.Source): List<CoreModelNode> = source.recipes.filter { it.isSupported == Toggle.ON && it.inputIds?.isNotEmpty() == true }.groupBy { it.categoryId }.values
+    fun fuels(source: ClientSearch.Source): List<CoreModelNode> = source.recipes.filter { it.isSupported == ON && it.inputIds?.isNotEmpty() == true }.groupBy { it.categoryId }.values
         .filter { recipes -> source.build(recipes[0])?.let(::makesEu) == true }.flatMap { recipes -> recipes.mapNotNull { source.build(it) } }
         .filter { makesEu(it) && it.inputs.isNotEmpty() }
     fun makesEu(node: CoreModelNode) = node.isGenerator && node.energyType == Energy.ELECTRIC_EU && node.baseEUt != 0.0
@@ -130,7 +129,7 @@ object PowerLines {
 
     /** Whether the recipes are read. */
     fun load(): Boolean {
-        if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF) return false
+        if (ClientSearch.Cache.GLOBAL_CACHED == OFF) return false
         if (version == ClientSearch.Cache.GLOBAL_VERSION) return true
         val source = ClientSearch.Source()
         val templates = Templates.current()!!
@@ -186,7 +185,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     /** Asks for what is short (null: on the page), or for one amp of the tier when that is nothing. A notes page gives the tier and a fuel to look for. */
     fun open(at: Voltage?, fuel: String, shortOf: Double?) {
         fitSize(620, 350)
-        visible = Toggle.ON
+        visible = ON
         tier = at ?: CoreStorage.pageManager.activePage.defaultVoltageTier ?: tier
         val short = shortOf ?: -(CoreSolverSummary.powerPools(parent.graph.nodes).firstOrNull { it.steam == null }?.left ?: 0.0)
         wantedBox.value = fmt("%.0f", if (short > EPS) ceil(short) else tier.voltage.toDouble())
@@ -199,7 +198,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
     }
 
-    fun wanted() = ClientGuiFormat.parseBatchAmount(wantedBox.value, Stack.Type.ITEM).takeIf { it > 0 } ?: tier.voltage.toDouble()
+    fun wanted() = ClientGuiFormat.parseBatchAmount(wantedBox.value, StackType.ITEM).takeIf { it > 0 } ?: tier.voltage.toDouble()
     /** How much of what it starts from the pages have left over. */
     fun mine(way: PowerLines.Way) = CoreSolverSummary.Global.rate(made, way.from)
 
@@ -243,8 +242,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             else {
                 ClientRender.Ingredients.render(k.g, plan.way.from, rx + 5, ry + 4)
                 k.text(k.fit(plan.way.from.displayName, rw - 30), rx + 26, ry + 3, if (plan.way.tier > tier) Theme.MUTED else Theme.TEXT)
-                k.text(if (plan.way.tier > tier) tr("power_options.from_tier", plan.way.tier.name) else feed(plan),
-                    rx + 26, ry + 13, Theme.FAINT)
+                k.text(if (plan.way.tier > tier) tr("power_options.from_tier", plan.way.tier.name) else feed(plan), rx + 26, ry + 13, Theme.FAINT)
             }
         }
         drawPlans(k, x + leftW + 16, y, w - leftW - 24)
@@ -268,7 +266,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     fun drawPlan(k: Kit, p: PowerLines.Plan, x: Int, y: Int, w: Int) {
         val later = p.way.tier > tier
         val mine = if (picked.shelf == Shelf.MINE) mine(p.way) / p.feed else 0.0
-        if (k.row(x, y, w, PLAN_H, Toggle.OFF) { place(p) }) k.tooltip = tip(p)
+        if (k.row(x, y, w, PLAN_H, OFF) { place(p) }) k.tooltip = tip(p)
         val right = x + w - 6
         ClientRender.Ingredients.render(k.g, p.way.from, x + 5, y + 4)
         val top = when {
@@ -362,7 +360,7 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     val veinScroll = ClientDialog.Scroll()
     var veins = listOf<FluidVeins.Vein>()
     var vein: FluidVeins.Vein? = null
-    var boost = Toggle.OFF
+    var boost = OFF
     /** The rig the graph is drawn for. */
     var rig = Voltage.MV
     /** What the fluid is turned into; null for the best at the page's tier. */
@@ -370,7 +368,7 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
 
     fun open() {
         fitSize(620, 350)
-        visible = Toggle.ON
+        visible = ON
         if (veins.isEmpty()) veins = FluidVeins.all()
         if (vein == null) veins.firstOrNull()?.let(::pick)
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
@@ -435,8 +433,8 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             }
             tx += font.width(text) + pad + 3
         }
-        val shown = Math.max(1.0, ClientGuiFormat.parseBatchAmount(shownBox.value, Stack.Type.ITEM)).toInt()
-        val percent = Math.min(100.0, ClientGuiFormat.parseBatchAmount(percentBox.value, Stack.Type.ITEM))
+        val shown = Math.max(1.0, ClientGuiFormat.parseBatchAmount(shownBox.value, StackType.ITEM)).toInt()
+        val percent = Math.min(100.0, ClientGuiFormat.parseBatchAmount(percentBox.value, StackType.ITEM))
         val yields = FluidVeins.rigs().map { rig ->
             val p = v.pump(shown, percent, rig, boost)
             fun worth(rate: Double) = if (burnt == null) rate else rate * burnt.second - rig.power(boost)

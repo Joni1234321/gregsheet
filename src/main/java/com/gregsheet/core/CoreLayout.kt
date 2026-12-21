@@ -167,13 +167,11 @@ object CoreLayout {
             }
             // Cards line up by their top edge, so the first slots of a chain sit on one straight line.
             val topOf = HashMap<Int, Double>()
-            for (c in columns.indices) {
-                stackColumn(items, columns[c], topOf) { v -> neighbourTop(v, ins[v], outs[v], column, column[v]!!, Toggle.ON, topOf) }
-            }
+            for (c in columns.indices) { stackColumn(items, columns[c], topOf) { v -> neighbourTop(v, ins[v], outs[v], column, column[v]!!, ON, topOf) } }
             for (c in columns.size - 2 downTo 0) {
                 stackColumn(items, columns[c], topOf) { v ->
                     if (ins[v].any { p -> column.containsKey(p) && column[p]!! < c }) topOf[v]
-                    else neighbourTop(v, ins[v], outs[v], column, c, Toggle.OFF, topOf)
+                    else neighbourTop(v, ins[v], outs[v], column, c, OFF, topOf)
                 }
             }
             var minY = Double.MAX_VALUE
@@ -226,7 +224,7 @@ object CoreLayout {
             for (side in listOf(ins, outs)) {
                 for (u in side) {
                     val uc = column[u]
-                    if (uc == null || !topOf.containsKey(u) || (if (earlier == Toggle.ON) uc >= col else uc <= col)) continue
+                    if (uc == null || !topOf.containsKey(u) || (if (earlier == ON) uc >= col else uc <= col)) continue
                     sum += topOf[u]!!
                     count++
                 }

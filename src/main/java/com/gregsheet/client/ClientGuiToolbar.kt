@@ -4,7 +4,6 @@ import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack.Type
 import com.gregsheet.viewer.Viewer
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
@@ -23,7 +22,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     /** A row in a menu. A null label draws a dividing line. A selected row is lit up. A tier, when given, is drawn before the shortcut. */
     class MenuItem(val label: String?, val shortcut: String?, val tooltipKey: String?, val action: () -> Unit, val keepOpen: Toggle,
-        val selected: Toggle = Toggle.OFF, val icon: ItemStack = ItemStack.EMPTY, val tier: Voltage? = null) {
+        val selected: Toggle = OFF, val icon: ItemStack = ItemStack.EMPTY, val tier: Voltage? = null) {
         fun height() = if (label == null) 5 else ROW_H
     }
 
@@ -34,10 +33,10 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     /** Where the lines between the groups stand. */
     val lines = ArrayList<Int>()
     val menuItems = ArrayList<MenuItem>()
-    var menuOpen = Toggle.OFF
+    var menuOpen = OFF
     var openMenu = Menu.MORE
     /** In the Pipes menu: the GT material list for fluid or item pipes, or null for the main rows. */
-    var pipePick: Type? = null
+    var pipePick: StackType? = null
     /** Each dropdown button's x and width, by Menu. */
     val menuBtnX = IntArray(3)
     val menuBtnW = IntArray(3)
@@ -49,7 +48,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     var tbY = 0
     var tbH = 18
 
-    fun closeDropdown() { menuOpen = Toggle.OFF }
+    fun closeDropdown() { menuOpen = OFF }
 
     fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         graphics.layer(300.0f) {
@@ -59,7 +58,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             layoutBar()
             for (x in lines) graphics.fill(x, tbY + 4, x + 1, tbY + tbH - 4, Theme.CARD_LINE)
             for (b in buttons) drawButton(graphics, b, mouseX, mouseY)
-            if (menuOpen == Toggle.ON) renderMenu(graphics, mouseX, mouseY)
+            if (menuOpen == ON) renderMenu(graphics, mouseX, mouseY)
         }
     }
 
@@ -128,17 +127,17 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         val page = CoreStorage.pageManager.activePage
         if (!page.isModuleSubPage) return x
         return add(x, tr(if (hide > 2) "subpage.per_second_short" else "subpage.per_second"), "gui.gregsheet.subpage.per_second_tip",
-            if (page.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT, { screen.actionHandler.togglePerSecond(page) })
+            if (page.perSecond == ON) Theme.SELECTED else Theme.TEXT, { screen.actionHandler.togglePerSecond(page) })
     }
 
     /** Settings in More, while its button has no room. */
     fun addSettingsRow() {
-        menuItems.add(MenuItem(tr("toolbar.settings"), null, "gui.gregsheet.tooltip.btn_settings", { screen.dialogManager.openSettingsDialog() }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("toolbar.settings"), null, "gui.gregsheet.tooltip.btn_settings", { screen.dialogManager.openSettingsDialog() }, OFF))
     }
 
     fun addMenu(x: Int, menu: Menu, label: String, tooltipKey: String, icon: ItemStack = ItemStack.EMPTY): Int {
         menuBtnX[menu.ordinal] = x
-        val end = add(x, label, tooltipKey, if (menuOpen == Toggle.ON && openMenu == menu) Theme.SELECTED else Theme.TEXT, { toggleMenu(menu) }, icon)
+        val end = add(x, label, tooltipKey, if (menuOpen == ON && openMenu == menu) Theme.SELECTED else Theme.TEXT, { toggleMenu(menu) }, icon)
         menuBtnW[menu.ordinal] = end - GAP - x
         return end
     }
@@ -152,7 +151,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun buttonW(label: String) = Math.max(18, font.width(label) + 10)
 
     fun drawButton(graphics: GuiGraphics, b: Button, mouseX: Int, mouseY: Int) {
-        val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), b.x, b.w) || (menuOpen == Toggle.ON && b.x == anchorX())
+        val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), b.x, b.w) || (menuOpen == ON && b.x == anchorX())
         val close = "✕" == b.label
         graphics.fill(b.x, tbY + 1, b.x + b.w, tbY + tbH - 1, when { !hovered -> Theme.PANEL; close -> 0xFF4A2224.toInt(); else -> 0xFF29292D.toInt() })
         graphics.renderOutline(b.x, tbY + 1, b.w, tbH - 2, when { !hovered -> Theme.LINE; close -> Theme.PROBLEM; else -> Theme.HOVER_LINE })
@@ -176,21 +175,21 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     fun hintIfTiny(unit: RateUnit) {
         val summary = screen.cachedSummary
-        if (summary == null || unit == RateUnit.PER_RECIPE || CoreStorage.settings.slowRatesAsTime == Toggle.ON) return
+        if (summary == null || unit == RateUnit.PER_RECIPE || CoreStorage.settings.slowRatesAsTime == ON) return
         val rates = ArrayList(summary.rawInputs.values)
         rates.addAll(summary.netOutputs.values)
         if (rates.isEmpty() || !mostlyTiny(rates, unit)) return
         val bigger = RateUnit.entries.firstOrNull { it != RateUnit.PER_RECIPE && it.factor > unit.factor && !mostlyTiny(rates, it) } ?: return
-        ClientGuiWidgets.Notice.show(label("toast.small_numbers", unit.suffix, bigger.suffix))
+        notice("gui.gregsheet.toast.small_numbers", unit.suffix, bigger.suffix)
     }
 
     /** Opens a dropdown, or closes it when it is already open. */
     fun toggleMenu(menu: Menu) {
-        menuOpen = toggle(!(menuOpen == Toggle.ON && openMenu == menu))
+        menuOpen = toggle(!(menuOpen == ON && openMenu == menu))
         openMenu = menu
         menuScroll = 0
         pipePick = null
-        if (menuOpen == Toggle.ON) buildMenu()
+        if (menuOpen == ON) buildMenu()
     }
 
     fun anchorX() = menuBtnX[openMenu.ordinal]
@@ -202,15 +201,15 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             Menu.RATE -> {
                 val active = ClientGuiFormat.activeTimeUnit
                 for (unit in RateUnit.entries) {
-                    menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, Toggle.OFF, toggle(unit == active)))
+                    menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, OFF, toggle(unit == active)))
                 }
                 menuItems.add(divider())
                 val slow = CoreStorage.settings.slowRatesAsTime
-                menuItems.add(MenuItem(tr("settings.slow_rates"), if (slow == Toggle.ON) "ON" else "OFF", "gui.gregsheet.tooltip.slow_rates", {
+                menuItems.add(MenuItem(tr("settings.slow_rates"), if (slow == ON) "ON" else "OFF", "gui.gregsheet.tooltip.slow_rates", {
                     CoreStorage.settings.slowRatesAsTime = slow.other()
                     CoreStorage.saveForCurrentContext()
                     screen.markSummaryDirty()
-                }, Toggle.ON, slow))
+                }, ON, slow))
             }
             Menu.PIPES -> pipePick.let { if (it != null) buildPipeMaterials(it) else buildPipesMenu() }
             Menu.MORE -> buildMoreMenu()
@@ -237,39 +236,39 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         }
         if (CoreStorage.settings.pipeMod != PipeMod.GT) return
         menuItems.add(divider())
-        for (type in Type.entries) {
+        for (type in StackType.entries) {
             val picked = CompatPipes.materials(type).firstOrNull { it.id == CoreStorage.getGtPipe(type) }
-            val label = tr(if (type == Type.FLUID) "pipes.gt_fluid" else "pipes.gt_item", picked?.name ?: tr("pipes.auto"))
-            menuItems.add(MenuItem(label, "▸", "gui.gregsheet.tooltip.pipes_pick_material", { pipePick = type }, Toggle.ON, Toggle.OFF,
+            val label = tr(if (type == StackType.FLUID) "pipes.gt_fluid" else "pipes.gt_item", picked?.name ?: tr("pipes.auto"))
+            menuItems.add(MenuItem(label, "▸", "gui.gregsheet.tooltip.pipes_pick_material", { pipePick = type }, ON, OFF,
                 picked?.let { CompatPipes.icon(it, type) } ?: ItemStack.EMPTY))
         }
     }
 
     /** The GT materials for the fluid or item pipe, weakest first, after Back and Auto. */
-    fun buildPipeMaterials(type: Type) {
+    fun buildPipeMaterials(type: StackType) {
         val picked = CoreStorage.getGtPipe(type)
-        menuItems.add(MenuItem(tr("pipes.back"), null, null, { pipePick = null }, Toggle.ON))
-        menuItems.add(MenuItem(tr("pipes.gt_auto"), null, "gui.gregsheet.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, toggle(picked.isEmpty())))
+        menuItems.add(MenuItem(tr("pipes.back"), null, null, { pipePick = null }, ON))
+        menuItems.add(MenuItem(tr("pipes.gt_auto"), null, "gui.gregsheet.tooltip.pipes_gt_auto", { pickPipe(type, "") }, ON, toggle(picked.isEmpty())))
         for (m in CompatPipes.materials(type)) {
-            menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gregsheet.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON,
+            menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gregsheet.tooltip.pipes_material", { pickPipe(type, m.id) }, ON,
                 toggle(m.id == picked), CompatPipes.icon(m, type), Viewer.activeAdapter.earliestTier(CompatPipes.pipeId(m, type))))
         }
     }
 
-    fun pickPipe(type: Type, material: String) {
+    fun pickPipe(type: StackType, material: String) {
         CoreStorage.setGtPipe(type, material)
         CoreStorage.saveForCurrentContext()
         pipePick = null
     }
 
     fun buildMoreMenu() {
-        menuItems.add(MenuItem(tr("auto_connect"), "Shift+C", "gui.gregsheet.tooltip.btn_auto_connect", actionHandler::performAutoConnect, Toggle.OFF))
+        menuItems.add(MenuItem(tr("auto_connect"), "Shift+C", "gui.gregsheet.tooltip.btn_auto_connect", actionHandler::performAutoConnect, OFF))
         menuItems.add(MenuItem(tr("auto_ratio_fractional"), "Shift+Alt+R", "gui.gregsheet.tooltip.btn_auto_ratio_exact",
-            { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
-        menuItems.add(MenuItem(tr("max_flow"), null, "gui.gregsheet.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
+            { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, OFF))
+        menuItems.add(MenuItem(tr("max_flow"), null, "gui.gregsheet.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, OFF))
         menuItems.add(divider())
         addOreRoutes()
-        menuItems.add(MenuItem(tr("fit_view"), "Home", "gui.gregsheet.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF))
+        menuItems.add(MenuItem(tr("fit_view"), "Home", "gui.gregsheet.tooltip.btn_fit_view", screen.actionHandler::fitToView, OFF))
         val fluidMode = ClientGuiFormat.activeFluidUnitMode
         menuItems.add(MenuItem(tr("toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gregsheet.tooltip.btn_fluid_unit", {
             val next = fluidMode.next()
@@ -277,41 +276,41 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             CoreStorage.settings.fluidUnitMode = next
             CoreStorage.saveForCurrentContext()
             screen.markSummaryDirty()
-        }, Toggle.ON))
+        }, ON))
         menuItems.add(MenuItem(tr("toolbar.grid_snap") + ": " + (if (CoreStorage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gregsheet.tooltip.btn_grid_snap", {
             CoreStorage.settings.gridSnapEnabled = CoreStorage.settings.gridSnapEnabled.other()
             CoreStorage.saveForCurrentContext()
-        }, Toggle.ON))
+        }, ON))
         menuItems.add(divider())
-        menuItems.add(MenuItem(tr("png.copy"), null, "gui.gregsheet.tooltip.btn_png", screen::copyFlowAsPng, Toggle.OFF))
-        menuItems.add(MenuItem(tr("web.open"), null, "gui.gregsheet.web.open.tooltip", screen::openWebDashboard, Toggle.OFF))
+        menuItems.add(MenuItem(tr("png.copy"), null, "gui.gregsheet.tooltip.btn_png", screen::copyFlowAsPng, OFF))
+        menuItems.add(MenuItem(tr("web.open"), null, "gui.gregsheet.web.open.tooltip", screen::openWebDashboard, OFF))
         if (ModCompat.isAe2Loaded()) {
             val activePage = CoreStorage.pageManager.activePage
             menuItems.add(MenuItem(tr("ae2.btn_bind"), null, "gui.gregsheet.tooltip.btn_ae2_bind",
-                { screen.dialogManager.patternBindingDialog?.open(activePage) }, Toggle.OFF))
+                { screen.dialogManager.patternBindingDialog?.open(activePage) }, OFF))
         }
         menuItems.add(divider())
-        menuItems.add(MenuItem(tr("toolbar.tasks"), "K", "gui.gregsheet.tooltip.btn_tasks", screen.dialogManager::openTasks, Toggle.OFF))
-        menuItems.add(MenuItem(tr("toolbar.notes"), "N", "gui.gregsheet.tooltip.btn_notes", { screen.dialogManager.openNotes() }, Toggle.OFF))
-        menuItems.add(MenuItem(tr("backups.title"), null, "gui.gregsheet.tooltip.btn_backups", screen.dialogManager::openBackups, Toggle.OFF))
+        menuItems.add(MenuItem(tr("toolbar.tasks"), "K", "gui.gregsheet.tooltip.btn_tasks", screen.dialogManager::openTasks, OFF))
+        menuItems.add(MenuItem(tr("toolbar.notes"), "N", "gui.gregsheet.tooltip.btn_notes", { screen.dialogManager.openNotes() }, OFF))
+        menuItems.add(MenuItem(tr("backups.title"), null, "gui.gregsheet.tooltip.btn_backups", screen.dialogManager::openBackups, OFF))
         if (ModCompat.isBoMSupported()) {
             menuItems.add(MenuItem(tr("toolbar.parts_list"), "M", "gui.gregsheet.tooltip.btn_parts_list",
-                { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS) }, Toggle.OFF))
+                { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS) }, OFF))
         }
         menuItems.add(MenuItem(tr("toolbar.totals"), "B", "gui.gregsheet.tooltip.btn_totals",
-            { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS) }, Toggle.OFF))
+            { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS) }, OFF))
         menuItems.add(divider())
-        menuItems.add(MenuItem(tr("guide.modal_title"), null, "gui.gregsheet.tooltip.btn_guide", { screen.dialogManager.openNotes("manual") }, Toggle.OFF))
-        menuItems.add(MenuItem(tr("tutorial_btn"), null, "gui.gregsheet.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, Toggle.OFF))
-        menuItems.add(MenuItem(tr("toolbar.hotkeys"), "H", "gui.gregsheet.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, Toggle.OFF))
+        menuItems.add(MenuItem(tr("guide.modal_title"), null, "gui.gregsheet.tooltip.btn_guide", { screen.dialogManager.openNotes("manual") }, OFF))
+        menuItems.add(MenuItem(tr("tutorial_btn"), null, "gui.gregsheet.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, OFF))
+        menuItems.add(MenuItem(tr("toolbar.hotkeys"), "H", "gui.gregsheet.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, OFF))
         if (buttons.none { it.label == tr("toolbar.settings") }) { addSettingsRow() }
     }
 
     /** Apart from [buildMoreMenu] for the same reason as [addPerSecond]. */
     fun addOreRoutes() {
-        menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, Toggle.OFF))
-        menuItems.add(MenuItem(tr("power_options.menu"), null, "gui.gregsheet.tooltip.btn_power_options", { screen.dialogManager.openPowerOptions() }, Toggle.OFF))
-        menuItems.add(MenuItem(tr("fluid_veins.menu"), null, "gui.gregsheet.tooltip.btn_fluid_veins", { screen.dialogManager.openFluidVeins() }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, OFF))
+        menuItems.add(MenuItem(tr("power_options.menu"), null, "gui.gregsheet.tooltip.btn_power_options", { screen.dialogManager.openPowerOptions() }, OFF))
+        menuItems.add(MenuItem(tr("fluid_veins.menu"), null, "gui.gregsheet.tooltip.btn_fluid_veins", { screen.dialogManager.openFluidVeins() }, OFF))
     }
 
     fun menuTop() = tbY + tbH + 2
@@ -320,7 +319,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     /** The menu row under the mouse, or -1. */
     fun rowAt(mouseX: Double, mouseY: Double): Int {
-        if (menuOpen == Toggle.OFF || !overMenu(mouseX, mouseY)) return -1
+        if (menuOpen == OFF || !overMenu(mouseX, mouseY)) return -1
         var y = menuTop() + 2 - menuScroll
         for ((i, row) in menuItems.withIndex()) {
             if (mouseY >= y && mouseY < y + row.height()) return if (row.label != null) i else -1
@@ -342,7 +341,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
                 else {
                     if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H)
                     if (!row.icon.isEmpty) drawIcon(graphics, row.icon, menuX + 5, y + 2, 0.625f)
-                    graphics.drawString(font, row.label, menuX + 6 + (if (row.icon.isEmpty) 0 else ICON_W), y + 3, if (row.selected == Toggle.ON) Theme.SELECTED
+                    graphics.drawString(font, row.label, menuX + 6 + (if (row.icon.isEmpty) 0 else ICON_W), y + 3, if (row.selected == ON) Theme.SELECTED
                         else if (i == hoveredRow) Theme.TEXT else Theme.MUTED, false)
                     if (row.shortcut != null) {
                         graphics.drawString(font, row.shortcut, menuX + menuW - font.width(row.shortcut) - 6, y + 3, Theme.FAINT, false)
@@ -365,7 +364,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        if (menuOpen == Toggle.ON) {
+        if (menuOpen == ON) {
             val row = rowAt(mouseX.toDouble(), mouseY.toDouble())
             val tip = text((if (row < 0) null else menuItems[row].tooltipKey) ?: return)
             // Beside the menu rather than at the cursor, so it does not cover the other rows: on its left when the right has no room.
@@ -383,17 +382,17 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     fun mouseClicked(mouse: Mouse): Boolean {
         if (mouse.button != 0) return false
-        if (menuOpen == Toggle.ON) {
+        if (menuOpen == ON) {
             val row = rowAt(mouse.x, mouse.y)
             if (row >= 0) {
                 clickSound()
-                if (menuItems[row].keepOpen == Toggle.OFF) menuOpen = Toggle.OFF
+                if (menuItems[row].keepOpen == OFF) menuOpen = OFF
                 menuItems[row].action()
-                if (menuOpen == Toggle.ON) buildMenu()
+                if (menuOpen == ON) buildMenu()
                 return true
             }
             if (overMenu(mouse.x, mouse.y)) return true
-            if (!isHovered(mouse.x, mouse.y, anchorX(), menuBtnW[openMenu.ordinal])) menuOpen = Toggle.OFF
+            if (!isHovered(mouse.x, mouse.y, anchorX(), menuBtnW[openMenu.ordinal])) menuOpen = OFF
         }
         val b = buttons.firstOrNull { isHovered(mouse.x, mouse.y, it.x, it.w) } ?: return false
         clickSound()
@@ -402,7 +401,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     fun mouseScrolled(mouse: Mouse): Boolean {
-        if (menuOpen == Toggle.OFF || !overMenu(mouse.x, mouse.y)) return false
+        if (menuOpen == OFF || !overMenu(mouse.x, mouse.y)) return false
         menuScroll = clamp(menuScroll - Math.signum(mouse.scroll).toInt() * ROW_H * 2, 0, contentHeight() - menuH)
         return true
     }
@@ -414,7 +413,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         const val ICON_W = 13
         /** The item shown for each Pipes choice: the first of its ids the pack has. */
         val PIPE_ICONS = EnumMap<PipeMod, ItemStack>(PipeMod::class.java)
-        fun divider() = MenuItem(null, null, null, {}, Toggle.OFF)
+        fun divider() = MenuItem(null, null, null, {}, OFF)
 
         fun pipeIcon(mod: PipeMod): ItemStack = PIPE_ICONS.computeIfAbsent(mod) { m ->
             val ids = when (m) {
@@ -448,8 +447,7 @@ object ClientGuiHotkeys {
         if (tabs.isEditing) return tabs.keyPressed(key)
         if (screen.dock.keyPressed(key) || tabs.keyPressed(key)) return true
         if (Viewer.isAnySearchFocused()) return false
-        if (ClientTutorial.active == Toggle.ON && ClientTutorial.stepActionCompleted == Toggle.ON
-            && (key.code == GLFW.GLFW_KEY_SPACE || key.isEnter)) {
+        if (ClientTutorial.active == ON && ClientTutorial.stepActionCompleted == ON && (key.code == GLFW.GLFW_KEY_SPACE || key.isEnter)) {
             ClientTutorial.nextStep()
             return true
         }
@@ -566,25 +564,25 @@ object ClientGuiHotkeys {
     fun closeTopmost(screen: ClientGuiScreen): Boolean {
         val canvas = screen.canvasHandler
         when {
-            canvas.ctx.contextMenu.open == Toggle.ON -> canvas.ctx.contextMenu.close()
-            screen.toolbarWidget.menuOpen == Toggle.ON -> screen.toolbarWidget.closeDropdown()
+            canvas.ctx.contextMenu.open == ON -> canvas.ctx.contextMenu.close()
+            screen.toolbarWidget.menuOpen == ON -> screen.toolbarWidget.closeDropdown()
             canvas.isDraggingWire -> canvas.cancelWireDrag()
             CoreStorage.pageManager.activePage.isModuleSubPage -> screen.returnToParentPage()
-            ClientTutorial.active == Toggle.ON -> ClientTutorial.stopTutorial()
+            ClientTutorial.active == ON -> ClientTutorial.stopTutorial()
             else -> return false
         }
         return true
     }
 
     fun cycleUnit(fluid: Toggle) {
-        if (fluid == Toggle.ON) {
+        if (fluid == ON) {
             val next = ClientGuiFormat.activeFluidUnitMode.next()
             ClientGuiFormat.activeFluidUnitMode = next
-            ClientGuiWidgets.Notice.show(label("toast.fluid_unit_changed", text(next.translationKey)))
+            notice("gui.gregsheet.toast.fluid_unit_changed", text(next.translationKey))
         } else {
             val next = ClientGuiFormat.activeTimeUnit.next()
             ClientGuiFormat.activeTimeUnit = next
-            ClientGuiWidgets.Notice.show(label("toast.time_unit_changed", next.suffix, text(next.translationKey)))
+            notice("gui.gregsheet.toast.time_unit_changed", next.suffix, text(next.translationKey))
             ClientTutorial.onRateUnitToggled()
         }
         CoreStorage.saveForCurrentContext()
@@ -596,7 +594,7 @@ object ClientGuiHotkeys {
                 closePopups(screen)
                 screen.dialogManager.openQuickPageSwitcher()
             }
-            GLFW.GLFW_KEY_Z -> if (shift == Toggle.ON) screen.actionHandler.redo() else screen.actionHandler.undo()
+            GLFW.GLFW_KEY_Z -> if (shift == ON) screen.actionHandler.redo() else screen.actionHandler.undo()
             GLFW.GLFW_KEY_Y -> screen.actionHandler.redo()
             GLFW.GLFW_KEY_W -> if (!screen.pageTabBar.closeActiveTab()) return false
             GLFW.GLFW_KEY_X -> screen.cutSelection()
@@ -604,8 +602,8 @@ object ClientGuiHotkeys {
             GLFW.GLFW_KEY_V -> screen.pasteSelection(screen.toCanvasX(screen.lastMouseX), screen.toCanvasY(screen.lastMouseY))
             GLFW.GLFW_KEY_D -> screen.duplicateSelection()
             GLFW.GLFW_KEY_A -> screen.selectAll()
-            GLFW.GLFW_KEY_G -> if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performGroupIntoModule() else return false
-            GLFW.GLFW_KEY_S -> if (shift == Toggle.ON) screen.actionHandler.shareSelection() else return false
+            GLFW.GLFW_KEY_G -> if (shift == ON) screen.toolbarWidget.actionHandler.performGroupIntoModule() else return false
+            GLFW.GLFW_KEY_S -> if (shift == ON) screen.actionHandler.shareSelection() else return false
             GLFW.GLFW_KEY_F3 -> {
                 CoreStorage.toggleDebugInfo()
                 CoreStorage.saveForCurrentContext()
@@ -621,7 +619,7 @@ object ClientGuiHotkeys {
         when (keyCode) {
             GLFW.GLFW_KEY_R -> {
                 closePopups(screen)
-                if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL)
+                if (shift == ON) screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL)
                 else screen.toolbarWidget.actionHandler.performDefaultBalance()
             }
             GLFW.GLFW_KEY_P -> {
@@ -635,7 +633,7 @@ object ClientGuiHotkeys {
 
     fun closePopups(screen: ClientGuiScreen) {
         screen.toolbarWidget.closeDropdown()
-        if (screen.canvasHandler.ctx.contextMenu.open == Toggle.ON) { screen.canvasHandler.ctx.contextMenu.close() }
+        if (screen.canvasHandler.ctx.contextMenu.open == ON) { screen.canvasHandler.ctx.contextMenu.close() }
     }
 
     fun recipeLookup(widget: ClientGuiCard, canvasX: Double, canvasY: Double, keyCode: Int): Boolean {

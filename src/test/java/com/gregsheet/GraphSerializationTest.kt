@@ -1,7 +1,5 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
-import com.gregsheet.core.CoreModelRecipe.Stack
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** Saving and loading pages, modules, All-Page Totals, and the one-time spread of old layouts. */
@@ -23,12 +21,12 @@ class GraphSerializationTest {
         val l1 = loaded.findNodeById(node1.id)!!
         assertEquals(2.5, l1.machineCount, 0.001)
         assertEquals(listOf<Any?>(Voltage.HV, Overclock.PERFECT, 4, Anchoring.ANCHOR, 1, 1), listOf<Any?>(l1.targetTier, l1.overclockMode, l1.parallel, l1.anchoring, l1.inputs.size, l1.outputs.size))
-        val page = CoreStoragePages.Page("Moved").apply {
+        val page = Page("Moved").apply {
             panX = 120.0
             panY = 80.0
             zoom = 1.5
         }
-        assertEquals(listOf(120.0, 80.0, 1.5), CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).let { listOf(it.panX, it.panY, it.zoom) })
+        assertEquals(listOf(120.0, 80.0, 1.5), Page.deserializeNBT(page.serializeNBT()).let { listOf(it.panX, it.panY, it.zoom) })
     }
 
     @Test
@@ -64,16 +62,16 @@ class GraphSerializationTest {
         val compressor = graph.machine("Compressor", 300.0, listOf(item("minecraft:oak_sapling", 8.0)))
         val macerator = graph.machine("Macerator", 200.0, outs = listOf(logs(), logs()))
         macerator.recipeCategoryId = rl("gtceu:macerator")
-        greenhouse.setOutputPortVoided(2, Toggle.ON)
+        greenhouse.setOutputPortVoided(2, ON)
         graph.addConnection(greenhouse.id, 0, oven.id, 0)
         graph.addConnection(greenhouse.id, 1, oven.id, 0)
         graph.addConnection(greenhouse.id, 3, compressor.id, 0)
-        assertEquals(Toggle.ON, graph.mergeDoubleOutputs())
+        assertEquals(ON, graph.mergeDoubleOutputs())
         assertEquals(listOf(128.0, 8.0, 4.0), greenhouse.outputs.map { it.amount })
         assertEquals(setOf(1), greenhouse.voidedOutputs)
         assertEquals(listOf(0 to oven.id, 2 to compressor.id), graph.connections.map { it.outputIndex to it.toNodeId })
         assertEquals(2, macerator.outputs.size)
-        assertEquals(Toggle.OFF, graph.mergeDoubleOutputs())
+        assertEquals(OFF, graph.mergeDoubleOutputs())
         val loaded = CoreModelGraph.deserializeNBT(graph.serializeNBT())
         assertEquals(listOf(128.0, 8.0, 4.0), loaded.named("Greenhouse").outputs.map { it.amount })
     }
@@ -106,14 +104,14 @@ class GraphSerializationTest {
         CoreStorage.PageRegistry.addModuleSubPage("cardless", "New Module", CoreModelGraph(), null, null)
         val page = CoreStorage.PageRegistry.resolvePage("cardless")!!
         try {
-            page.naming = CoreModelNode.Naming.AUTO
+            page.naming = Naming.AUTO
             CoreSolverModules.syncParentModule(page)
             assertEquals("New Module", page.name)
             page.graph.machine("Plant", 100.0, listOf(item("minecraft:sand", 1.0)), listOf(item("minecraft:dirt", 1.0)), 1.0)
             CoreSolverModules.syncParentModule(page)
             assertEquals(CoreSolverModules.autoName(CoreSolverModules.card(page)), page.name)
             assertTrue(page.name != "New Module")
-            assertEquals(CoreModelNode.Naming.AUTO, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).naming)
+            assertEquals(Naming.AUTO, Page.deserializeNBT(page.serializeNBT()).naming)
             CoreSolverModules.rename(page, "Mine")
             CoreSolverModules.syncParentModule(page)
             assertEquals(listOf("Mine", "Mine"), listOf(page.name, CoreSolverModules.card(page).name))
@@ -135,7 +133,7 @@ class GraphSerializationTest {
             assertEquals(rl("gtceu:benzene"), main())
             page.mainOutput = rl("minecraft:charcoal")
             assertEquals(rl("minecraft:charcoal"), main())
-            assertEquals(page.mainOutput, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).mainOutput)
+            assertEquals(page.mainOutput, Page.deserializeNBT(page.serializeNBT()).mainOutput)
             page.mainOutput = rl("minecraft:gone")
             assertEquals(rl("gtceu:benzene"), main())
         } finally { CoreStorage.pageManager.removePage(page) }
@@ -163,9 +161,9 @@ class GraphSerializationTest {
     @Test
     fun multiPagePresetSerialization() {
         for ((page, machine) in listOf("Sulfuric Acid Line" to "Distillation", "Polyethylene Line" to "Polymerization")) {
-            val p = CoreStoragePages.Page.createDefault(page)
+            val p = Page.createDefault(page)
             p.graph.addNode(CoreModelNode.create(machine, 100.0, 120.0, Voltage.MV))
-            val loaded = CoreStoragePages.Page.deserializeNBT(p.serializeNBT())!!
+            val loaded = Page.deserializeNBT(p.serializeNBT())!!
             assertEquals(page, loaded.name)
             assertEquals(listOf(machine), loaded.graph.nodes.map { it.name })
         }
@@ -176,16 +174,16 @@ class GraphSerializationTest {
     fun globalBalanceMultiPageMaterialAndPowerAggregation() {
         val ethylene = fluid("gtceu:ethylene", 500.0)
         val polyethylene = item("gtceu:polyethylene_plate", 100.0)
-        val refinery = CoreStoragePages.Page.createDefault("Oil Refinery")
+        val refinery = Page.createDefault("Oil Refinery")
         val cracker = CoreModelNode.create("Steam Cracker", 20.0, 2000.0, Voltage.HV)
         cracker.addOutput(ethylene)
         refinery.graph.addNode(cracker)
-        val plastics = CoreStoragePages.Page.createDefault("Plastics Plant")
+        val plastics = Page.createDefault("Plastics Plant")
         val poly = CoreModelNode.create("Polymerizer", 20.0, 5000.0, Voltage.EV)
         poly.addInput(fluid("gtceu:ethylene", 300.0))
         poly.addOutput(polyethylene)
         plastics.graph.addNode(poly)
-        val power = CoreStoragePages.Page.createDefault("Turbine Power Station")
+        val power = Page.createDefault("Turbine Power Station")
         val turbine = CoreModelNode.create("Large Gas Turbine", 20.0, 30000.0, Voltage.EV)
         turbine.setMultiblock(Build.MULTIBLOCK)
         turbine.setGenerator(PowerFlow.GENERATOR)

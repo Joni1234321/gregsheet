@@ -1,6 +1,5 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** How a junction shares its flow over its wires: by priority (a full higher tier first), equally, and with capped wires. */

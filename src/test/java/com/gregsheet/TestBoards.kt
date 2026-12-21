@@ -1,6 +1,5 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import net.minecraft.resources.ResourceLocation
 /** Short ways to build test boards: stacks named after their id, and machines wired with addInput / addOutput. */
 fun rl(id: String) = ResourceLocation.tryParse(id)!!

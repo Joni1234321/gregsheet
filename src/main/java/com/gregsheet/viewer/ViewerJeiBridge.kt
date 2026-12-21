@@ -13,12 +13,12 @@ object ViewerJeiBridge : CoreMods.ViewerBridge {
 
     override fun discoverCategoryWorkstations(workstationConsumer: BiConsumer<ResourceLocation, ResourceLocation>) {
         val runtime = (if (isAvailable) ViewerJeiAdapter.jeiRuntime else null) ?: return
-        try {
+        attempt {
             for (cat in runtime.recipeManager.createRecipeCategoryLookup().get().toList()) {
                 val catId = cat?.recipeType?.uid ?: continue
                 for (stack in ViewerJei.Converter.catalystItems(runtime, cat)) { keyOf(stack.item)?.let { workstationConsumer.accept(catId, it) } }
             }
-        } catch (ignored: Throwable) {}
+        }
     }
 
     override fun invalidateTextCaches() { ViewerJei.Indexer.clearCaches() }

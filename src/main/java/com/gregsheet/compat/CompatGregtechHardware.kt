@@ -86,7 +86,7 @@ object CompatGregtechHardware {
         fun formatCoilDescription(stats: CoilStats): String {
             val desc = fmt("Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature, stats.smelterParallel,
                 stats.pyrolyseSpeedPercent, stats.crackingEnergyPercent)
-            return if (ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) desc + fmt("\nChemical Reactor: %d%% Spd, %d%% Energy",
+            return if (ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == ON) desc + fmt("\nChemical Reactor: %d%% Spd, %d%% Energy",
                 stats.chemicalSpeedPercent, stats.chemicalEnergyPercent)
                 else desc
         }
@@ -190,10 +190,9 @@ object CompatGregtechHardware {
             id("gtceu:industrial_chemical_reactor"))
 
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
-        fun isStarTCoilReactor() = ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON
+        fun isStarTCoilReactor() = ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == ON
             || Reflect.get(Reflect.get(Reflect.getStatic(CONFIG_HOLDER_CLS, "INSTANCE"), "machines"), "lcrCoilBenefits") == true
-        fun getCoilMachineKind(machineId: ResourceLocation?) =
-            if (machineId == null) CoilMachineKind.GENERIC
+        fun getCoilMachineKind(machineId: ResourceLocation?) = if (machineId == null) CoilMachineKind.GENERIC
             else KIND_CACHE.computeIfAbsent(machineId) { readMachineKind(it) }
         fun clearCache() { KIND_CACHE.clear() }
 
@@ -206,7 +205,7 @@ object CompatGregtechHardware {
 
         /** A modifier's toString can throw. */
         fun inspectRecipeModifiers(def: MachineDefinition) =
-            try { CompatGregtechReflection.getRecipeModifiers(def).firstNotNullOfOrNull { classifyModifierObject(it) } } catch (ignored: Throwable) { null }
+            attempt { CompatGregtechReflection.getRecipeModifiers(def).firstNotNullOfOrNull { classifyModifierObject(it) } }
 
         /** By the modifier's name, else its text (KubeJS modifiers are wrapped in Rhino objects). */
         fun classifyModifierObject(modifier: Any): CoilMachineKind? {
@@ -218,14 +217,14 @@ object CompatGregtechHardware {
         fun collectDescriptor(obj: Any, sb: StringBuilder, depth: Int) {
             sb.append(obj.javaClass.name).append(' ').append(obj).append(' ')
             for (f in obj.javaClass.declaredFields) {
-                try {
+                attempt {
                     f.setAccessible(true)
                     val v = f.get(obj)
                     if (v != null && v !== obj) {
                         sb.append(v.javaClass.name).append(' ').append(v).append(' ')
                         if (depth < 1 && has(v.javaClass.name, "rhino", "kubejs")) collectDescriptor(v, sb, depth + 1)
                     }
-                } catch (ignored: Throwable) {}
+                }
             }
         }
 
@@ -296,7 +295,7 @@ object CompatGregtechHardware {
             }
             val discountAmount = (totalMachineTemp - reqTemp) / 900
             coilAddon.eutMultiplier = Math.pow(0.95, discountAmount.toDouble())
-            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, if (isBlastFurnace == Toggle.ON) discountAmount / 2 else 0)
+            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, if (isBlastFurnace == ON) discountAmount / 2 else 0)
         }
     }
 
@@ -439,7 +438,7 @@ object CompatGregtechHardware {
         }
 
         fun parallelAddon(id: ResourceLocation, name: String, stats: ParallelStats, sample: ItemStack?, source: String) = CompatGregtechAddons.ParallelHatch(id.toString(),
-            name, tr(if (stats.isAbsolute == Toggle.ON) "addon.absolute_parallel_hatch_desc" else "addon.parallel_hatch_desc", stats.maxParallel.toString()),
+            name, tr(if (stats.isAbsolute == ON) "addon.absolute_parallel_hatch_desc" else "addon.parallel_hatch_desc", stats.maxParallel.toString()),
             id, stats.maxParallel, stats.isAbsolute).also {
             if (sample != null) it.itemStackSample = sample
             it.discoverySource = source

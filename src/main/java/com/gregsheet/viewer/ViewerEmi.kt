@@ -40,9 +40,7 @@ import net.minecraftforge.registries.ForgeRegistries
 class ViewerEmi : EmiPlugin {
     override fun register(registry: EmiRegistry) {
         registry.addDragDropHandler(ClientGuiScreen::class.java, DragDrop())
-        if (ViewerEmiMenu.Types.BOARD_MENU.isPresent) {
-            try { registry.addRecipeHandler(ViewerEmiMenu.Types.BOARD_MENU.get(), RecipeHandler()) } catch (ignored: Throwable) {}
-        }
+        if (ViewerEmiMenu.Types.BOARD_MENU.isPresent) { attempt { registry.addRecipeHandler(ViewerEmiMenu.Types.BOARD_MENU.get(), RecipeHandler()) } }
         CoreCatalogAddon.Catalog.markDirty()
         ClientSearch.Cache.clearGlobalCache()
     }
@@ -88,7 +86,7 @@ class ViewerEmi : EmiPlugin {
             Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "Gregsheet-EmiWatcher").apply { isDaemon = true } }
         }
         var CURRENT_POLL_TASK: ScheduledFuture<*>? = null
-        fun isEmiRecipeBakingComplete() = try { EmiReloadManager.isLoaded() && !blank(EmiApi.getRecipeManager()?.recipes) } catch (ignored: Throwable) { false }
+        fun isEmiRecipeBakingComplete() = attempt { EmiReloadManager.isLoaded() && !blank(EmiApi.getRecipeManager()?.recipes) } ?: false
 
         /** Runs the action on a background thread now if EMI is ready, else once it is (the same action is queued once). */
         fun runWhenEmiReady(action: Runnable?) {
@@ -140,7 +138,7 @@ class ViewerEmi : EmiPlugin {
 
     /** EMI's default recipes (the ones set in its recipe tree) for the search list. */
     object Search {
-        fun resolveContextualDefaultRecipeId(sourceStack: CoreModelRecipe.Stack): ResourceLocation? {
+        fun resolveContextualDefaultRecipeId(sourceStack: Stack): ResourceLocation? {
             try {
                 val id = sourceStack.id ?: return null
                 return BoM.getRecipe(if (sourceStack.isFluid) EmiStack.of(fluid(id) ?: return null) else EmiStack.of(item(id) ?: return null))?.id
@@ -150,8 +148,8 @@ class ViewerEmi : EmiPlugin {
         /** Default for an output matching any positive term of the query. */
         fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle,
             parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out ->
-            hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups.any { group ->
-                group.terms.any { it.negated == Toggle.OFF && matches(out, it.text) }
+            hasQuery == OFF || parsedQuery == null || parsedQuery.orGroups.any { group ->
+                group.terms.any { it.negated == OFF && matches(out, it.text) }
             }
         }
 
@@ -164,14 +162,14 @@ class ViewerEmi : EmiPlugin {
 
         fun isDefault(recipeObj: Any?, hasContext: Toggle, contextualDefaultId: ResourceLocation?, queryMatch: (EmiStack) -> Boolean): Boolean {
             if (recipeObj !is EmiRecipe) return false
-            if (hasContext == Toggle.ON && contextualDefaultId != null) return recipeObj.id == contextualDefaultId
-            return try {
+            if (hasContext == ON && contextualDefaultId != null) return recipeObj.id == contextualDefaultId
+            return attempt {
                 recipeObj.outputs.any { out ->
                     val def = BoM.getRecipe(out)
                     ((def != null && (def == recipeObj || (def.id != null && def.id == recipeObj.id))) || BoM.isDefaultRecipe(out, recipeObj))
                         && queryMatch(out)
                 }
-            } catch (ignored: Throwable) { false }
+            } ?: false
         }
 
         /** Name or ID contains the (lower-case) text. */
@@ -184,7 +182,7 @@ class ViewerEmi : EmiPlugin {
         val FLUID_EMI_CACHE: MutableMap<ResourceLocation, EmiStack> = ConcurrentHashMap()
 
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */
-        fun toEmiStack(ingredient: CoreModelRecipe.Stack): EmiStack {
+        fun toEmiStack(ingredient: Stack): EmiStack {
             val stackId = ingredient.id ?: return EmiStack.EMPTY
             if (ingredient.isFluid) {
                 FLUID_EMI_CACHE[stackId]?.let { return it }
@@ -193,7 +191,7 @@ class ViewerEmi : EmiPlugin {
                     .map { fluid(it) }.firstOrNull { it != null && it !== Fluids.EMPTY } ?: return EmiStack.EMPTY
                 return EmiStack.of(found, max(1L, ingredient.amount.toLong())).also { FLUID_EMI_CACHE[stackId] = it }
             }
-            try {
+            attempt {
                 if (ingredient.isStressUnit) {
                     val cog = item(id("create:cogwheel"))
                     if (cog != null && cog !== Items.AIR) return EmiStack.of(cog, 1)
@@ -203,7 +201,7 @@ class ViewerEmi : EmiPlugin {
                 if (found != null && found !== Items.AIR) return EmiStack.of(found, max(1L, Math.round(ingredient.amount))).also {
                     ITEM_EMI_CACHE[stackId] = it
                 }
-            } catch (ignored: Throwable) {}
+            }
             return EmiStack.EMPTY
         }
     }
@@ -242,13 +240,13 @@ class ViewerEmi : EmiPlugin {
             graphics.pose().pushPose()
             graphics.pose().translate(originX.toFloat(), originY.toFloat(), 0f)
             for (widget in widgets) {
-                try {
+                attempt {
                     widget.render(graphics, localMouseX, localMouseY, 0f)
                     val b = widget.bounds
                     if (widget is SlotWidget && b != null && b.contains(localMouseX, localMouseY)) {
                         graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0x55FFFFFF)
                     }
-                } catch (ignored: Throwable) {} // Other mods' widgets can throw while drawing outside their own screen.
+                } // Other mods' widgets can throw while drawing outside their own screen.
             }
             graphics.pose().popPose()
         }
@@ -297,7 +295,7 @@ class ViewerEmi : EmiPlugin {
         fun extractRecipeDetails(recipe: EmiRecipe): CoreModelRecipe.Details {
             val details = CoreModelRecipe.Details()
             val catId = recipe.category?.id
-            try {
+            attempt {
                 val backing = unwrapBackingRecipe(recipe)
                 val adapter = CoreMods.getAdapterForCategory(catId)
                 if (!adapter.adaptRecipeDetails(recipe, backing, details) && backing != null) {
@@ -307,7 +305,7 @@ class ViewerEmi : EmiPlugin {
                         details.durationTicks = backing.cookingTime.toDouble()
                     }
                 }
-            } catch (ignored: Throwable) {}
+            }
             if (details.powerFlow == PowerFlow.CONSUMER && catId != null && isGeneratorCategory(catId)) details.powerFlow = PowerFlow.GENERATOR
             return details
         }
@@ -331,26 +329,23 @@ class ViewerEmi : EmiPlugin {
             val recipeId = recipe.id ?: return null
             val rm = Minecraft.getInstance().level?.recipeManager ?: return null
             // EMI's auto-generated packing recipes: try the plain recipe ID.
-            val plainId =
-                if (recipeId.path.contains("automatic_packing/")) id(recipeId.namespace + ":" + recipeId.path.replace("automatic_packing/", ""))
+            val plainId = if (recipeId.path.contains("automatic_packing/")) id(recipeId.namespace + ":" + recipeId.path.replace("automatic_packing/", ""))
                 else null
             return (rm.byKey(recipeId).getOrNull() ?: plainId?.let { rm.byKey(it).getOrNull() })?.let { unwrapInnerRecipe(it) }
         }
 
         fun scanClass(recipe: EmiRecipe, cur: Class<*>): Any? {
             for (name in arrayOf("recipe", "gtRecipe", "backingRecipe", "originalRecipe", "target", "source", "value", "delegate")) {
-                try {
+                attempt {
                     cur.getDeclaredField(name).also { it.setAccessible(true) }.get(recipe)?.let { if (it !== recipe) return it }
-                } catch (ignored: Throwable) {}
+                }
             }
             for (name in arrayOf("getRecipe", "recipe", "getGTRecipe", "gtRecipe", "getOriginalRecipe", "originalRecipe", "getValue", "value")) {
-                try {
+                attempt {
                     cur.getDeclaredMethod(name).also { it.setAccessible(true) }.invoke(recipe)?.let { if (it !== recipe) return it }
-                } catch (ignored: Throwable) {}
+                }
             }
-            for (f in cur.declaredFields) {
-                try { f.also { it.setAccessible(true) }.get(recipe).let { if (it !== recipe && it is Recipe<*>) return it } } catch (ignored: Throwable) {}
-            }
+            for (f in cur.declaredFields) { attempt { f.also { it.setAccessible(true) }.get(recipe).let { if (it !== recipe && it is Recipe<*>) return it } } }
             return null
         }
 
@@ -368,8 +363,8 @@ class ViewerEmi : EmiPlugin {
      * Output chances (and GregTech's per-tier chance boost) for each slot, read from the recipe behind the EMI recipe, as stacks for [Viewer.applySlotChance].
      */
     object Chances {
-        fun extractSlotChances(recipe: EmiRecipe, side: Side): List<CoreModelRecipe.Stack> {
-            val list = ArrayList<CoreModelRecipe.Stack>()
+        fun extractSlotChances(recipe: EmiRecipe, side: Side): List<Stack> {
+            val list = ArrayList<Stack>()
             val backing = Details.unwrapBackingRecipe(recipe) ?: return list
             val key = if (side == Side.INPUT) "inputs" else "outputs"
             if (ModCompat.isGTLoaded() && CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
@@ -384,7 +379,7 @@ class ViewerEmi : EmiPlugin {
                 for (po in rollables) {
                     val stack = Reflect.call(po, "getStack") as? ItemStack ?: continue
                     val chance = Reflect.call(po, "getChance") as? Number ?: continue
-                    keyOf(stack.item)?.let { list.add(CoreModelRecipe.Stack.item(it, null, 1.0, clamp(chance.toDouble(), 0.0, 1.0))) }
+                    keyOf(stack.item)?.let { list.add(Stack.item(it, null, 1.0, clamp(chance.toDouble(), 0.0, 1.0))) }
                 }
                 if (list.isNotEmpty()) return list
             }
@@ -397,7 +392,7 @@ class ViewerEmi : EmiPlugin {
                     val chance = readNumber(content, "chance", 1.0).let { if (it > 1.0) it / 10000.0 else it }
                     val boost = readNumber(content, "tierChanceBoost", 0.0).let { if (abs(it) > 1.0) it / 10000.0 else it }
                     contentResourceId(content)?.let {
-                        list.add(CoreModelRecipe.Stack.item(it, null, 1.0, clamp(chance, 0.0, 1.0)).apply { tierChanceBoost = boost })
+                        list.add(Stack.item(it, null, 1.0, clamp(chance, 0.0, 1.0)).apply { tierChanceBoost = boost })
                     }
                 }
             }
@@ -410,13 +405,13 @@ class ViewerEmi : EmiPlugin {
 
         /** Digs through content wrappers (up to five levels) for the item or fluid ID. */
         fun contentResourceId(content: Any): ResourceLocation? {
-            try {
+            attempt {
                 var inner: Any = content
                 for (depth in 0 until 5) {
                     directResourceId(inner)?.let { return it }
                     inner = (if (inner is List<*> && inner.isNotEmpty()) inner[0] else probe(inner)) ?: break
                 }
-            } catch (ignored: Throwable) {}
+            }
             return null
         }
 
@@ -446,7 +441,7 @@ class ViewerEmi : EmiPlugin {
         val CATEGORY_WS_TEXT_CACHE: MutableMap<EmiRecipeCategory, String> = ConcurrentHashMap()
         val CATEGORY_NAME_CACHE: MutableMap<EmiRecipeCategory, String> = ConcurrentHashMap()
 
-        fun buildIndex(recipe: Any?): CoreModelRecipe.Searchable? {
+        fun buildIndex(recipe: Any?): Searchable? {
             if (recipe !is EmiRecipe) return null
             val recipeId = recipe.id
             val cat = recipe.category
@@ -458,18 +453,16 @@ class ViewerEmi : EmiPlugin {
             if (catResId != null && ModCompat.isCreateFamilyNamespace(catResId.namespace)) ins.addStressUnits()
             // Generators and boilers: index the fuel and output that their mod adapter adds.
             if (catResId != null && Compat.Categories.isGeneratorOrBoilerCategory(catResId)) {
-                try {
+                attempt {
                     val details = Details.extractRecipeDetails(recipe)
-                    if (details.overrideOutputs == Toggle.ON) details.customOutputs.forEach { outs.addBoard(it) }
+                    if (details.overrideOutputs == ON) details.customOutputs.forEach { outs.addBoard(it) }
                     details.extraInputs.forEach { ins.addBoard(it) }
-                } catch (ignored: Throwable) {}
+                }
             }
             val wsText = if (cat != null) workstationText(cat) else ""
             ins.text.append(wsText)
-            val categoryName =
-                if (cat == null) ""
-                else CATEGORY_NAME_CACHE.computeIfAbsent(cat) { c -> (try { c.name?.string?.intern() } catch (ignored: Throwable) { null }) ?: "" }
-            val displayName = (try { recipe.outputs?.firstOrNull()?.let { stackName(it) }?.takeIf { it.isNotEmpty() } } catch (ignored: Throwable) { null }) ?: recipe.id?.let { RecipeConversion.formatName(it.path.substringAfterLast('/')) } ?: "Unknown Recipe"
+            val categoryName = if (cat == null) "" else CATEGORY_NAME_CACHE.computeIfAbsent(cat) { c -> attempt { c.name?.string?.intern() } ?: "" }
+            val displayName = attempt { recipe.outputs?.firstOrNull()?.let { stackName(it) }?.takeIf { it.isNotEmpty() } } ?: recipe.id?.let { RecipeConversion.formatName(it.path.substringAfterLast('/')) } ?: "Unknown Recipe"
             return Viewer.searchable(recipe, recipeId, displayName, (recipeId ?: catResId)?.let { lower(it.namespace).intern() } ?: "",
                 catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
         }
@@ -477,22 +470,22 @@ class ViewerEmi : EmiPlugin {
         /** IDs and names of the category's machines, so searching a machine finds its recipes. */
         fun workstationText(cat: EmiRecipeCategory): String = CATEGORY_WS_TEXT_CACHE.computeIfAbsent(cat) { c ->
             val sb = StringBuilder()
-            try {
+            attempt {
                 EmiApi.getRecipeManager()?.getWorkstations(c)?.forEach { wsIng ->
                     wsIng?.emiStacks?.forEach { ws ->
                         if (ws != null) {
                             ws.id?.let { sb.append(Viewer.idText(it)) }
-                            try { ws.name?.let { sb.append(' ').append(lower(it.string)) } } catch (ignored: Throwable) {}
+                            attempt { ws.name?.let { sb.append(' ').append(lower(it.string)) } }
                         }
                     }
                 }
-            } catch (ignored: Throwable) {}
+            }
             sb.toString()
         }
 
         fun stackName(stack: EmiStack): String {
             val id = stack.id ?: return ""
-            return STACK_NAME_CACHE.computeIfAbsent(id) { (try { stack.name?.string } catch (ignored: Throwable) { null }) ?: id.path }
+            return STACK_NAME_CACHE.computeIfAbsent(id) { attempt { stack.name?.string } ?: id.path }
         }
 
         fun indexStack(stack: EmiStack?, side: Viewer.IndexSide) {
@@ -512,7 +505,7 @@ class ViewerEmi : EmiPlugin {
             if (catId != null) {
                 node.recipeCategoryId = catId
                 val cap = CoreCatalogCapabilities.getCapability(catId)
-                if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) node.setMultiblock(Build.MULTIBLOCK)
+                if (cap.hasMultiblockOption == ON && cap.hasSingleblockOption == OFF) node.setMultiblock(Build.MULTIBLOCK)
             }
             assignWorkstationsAndIcon(node, recipe, details)
             val backing = Details.unwrapBackingRecipe(recipe)
@@ -552,8 +545,7 @@ class ViewerEmi : EmiPlugin {
             workstations.clear()
             workstations.addAll(findAllWorkstations(recipe).filter { !RecipeConversion.isIgnoredWorkstation(it) })
             val tieredWs = node.getWorkstationForTier(node.adapter.sanitizeTargetTier(node, details.tier))
-            val icon =
-                if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
+            val icon = if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
                 else findMachineIcon(recipe)
             if (icon != null && !RecipeConversion.isIgnoredWorkstation(icon)) {
                 node.machineIcon = icon
@@ -586,7 +578,7 @@ class ViewerEmi : EmiPlugin {
             }
             addMissingTickIngredients(tickOutputs, node.outputs, node::addOutput)
             // Composite recipes from mod adapters (e.g. Systeams water + fuel -> steam)
-            if (details.overrideOutputs == Toggle.ON && details.customOutputs.isNotEmpty()) {
+            if (details.overrideOutputs == ON && details.customOutputs.isNotEmpty()) {
                 node.outputs.clear()
                 details.customOutputs.forEach { node.addOutput(it.copy()) }
             }
@@ -594,7 +586,7 @@ class ViewerEmi : EmiPlugin {
             details.extraOutputs.forEach { node.addOutput(it.copy()) }
         }
 
-        fun addMissingTickIngredients(tick: List<CoreModelRecipe.Stack?>?, existing: List<CoreModelRecipe.Stack?>, add: (CoreModelRecipe.Stack) -> Unit) {
+        fun addMissingTickIngredients(tick: List<Stack?>?, existing: List<Stack?>, add: (Stack) -> Unit) {
             for (t in tick ?: return) { if (t?.id != null && existing.none { it != null && it.id == t.id && it.isFluid == t.isFluid }) add(t.copy()) }
         }
 
@@ -602,10 +594,10 @@ class ViewerEmi : EmiPlugin {
          * One input slot: the first usable stack, scaled to its per-tick GregTech amount, with every usable stack (and fluid tag member) as an alternative.
          * Also picks up the programmed circuit number.
          */
-        fun convertInput(node: CoreModelNode, input: EmiIngredient, tickInputs: List<CoreModelRecipe.Stack>?): CoreModelRecipe.Stack? {
+        fun convertInput(node: CoreModelNode, input: EmiIngredient, tickInputs: List<Stack>?): Stack? {
             val reqAmount = input.amount
             val reqChance = input.chance
-            var primary: CoreModelRecipe.Stack? = null
+            var primary: Stack? = null
             val altIds = ArrayList<ResourceLocation>()
             for (stack in input.emiStacks) {
                 if (stack == null || stack.isEmpty) continue
@@ -634,7 +626,7 @@ class ViewerEmi : EmiPlugin {
                 val cap = CoreCatalogCapabilities.getCapability(catId)
                 if (cap.availableWorkstations.isNotEmpty()) {
                     node.availableWorkstations = ArrayList(cap.availableWorkstations)
-                    if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) {
+                    if (cap.hasMultiblockOption == ON && cap.hasSingleblockOption == OFF) {
                         node.setMultiblock(Build.MULTIBLOCK)
                         node.availableWorkstations.removeIf { !CoreCatalogMultiblocks.isMultiblock(it) }
                     }
@@ -658,7 +650,7 @@ class ViewerEmi : EmiPlugin {
             addWorkstations(Reflect.call(recipe, "getWorkstations"), list)
             val cat = recipe.category ?: return list
             addWorkstations(Reflect.call(cat, "getWorkstations"), list)
-            try { EmiApi.getRecipeManager()?.let { addWorkstations(it.getWorkstations(cat), list) } } catch (ignored: Throwable) {}
+            attempt { EmiApi.getRecipeManager()?.let { addWorkstations(it.getWorkstations(cat), list) } }
             return list
         }
 
@@ -681,14 +673,14 @@ class ViewerEmi : EmiPlugin {
             }
         }
 
-        fun convertEmiStack(stack: EmiStack, amount: Double, chance: Double): CoreModelRecipe.Stack? {
+        fun convertEmiStack(stack: EmiStack, amount: Double, chance: Double): Stack? {
             if (stack.isEmpty) return null
             val id = stack.id
             val displayName = stack.name.string
             val key = stack.key
-            if (key is Fluid && key !== Fluids.EMPTY) return CoreModelRecipe.Stack.fluid(keyOf(key) ?: id, displayName, amount, chance)
+            if (key is Fluid && key !== Fluids.EMPTY) return Stack.fluid(keyOf(key) ?: id, displayName, amount, chance)
             if (key != null && key.javaClass.name.contains("FluidStack")) {
-                return CoreModelRecipe.Stack.fluid((Reflect.call(key, "getFluid") as? Fluid)?.takeIf { it !== Fluids.EMPTY }?.let { keyOf(it) } ?: id,
+                return Stack.fluid((Reflect.call(key, "getFluid") as? Fluid)?.takeIf { it !== Fluids.EMPTY }?.let { keyOf(it) } ?: id,
                     displayName, amount, chance)
             }
             val fluidId = when {
@@ -696,8 +688,7 @@ class ViewerEmi : EmiPlugin {
                 ForgeRegistries.FLUIDS.containsKey(id) -> id
                 else -> firstFluidInTag(id)
             }
-            return if (fluidId != null) CoreModelRecipe.Stack.fluid(fluidId, displayName, amount, chance)
-                else CoreModelRecipe.Stack.item(id, displayName, amount, chance)
+            return if (fluidId != null) Stack.fluid(fluidId, displayName, amount, chance) else Stack.item(id, displayName, amount, chance)
         }
 
         /** The first fluid of the fluid tag with this id (the tag id itself if that is the empty fluid), or null when there is no such tag or it is empty. */
@@ -709,7 +700,7 @@ class ViewerEmi : EmiPlugin {
             return if (first !== Fluids.EMPTY) keyOf(first) else tagId
         }
 
-        fun scaleToTickIngredient(stack: CoreModelRecipe.Stack, tickList: List<CoreModelRecipe.Stack>?): CoreModelRecipe.Stack {
+        fun scaleToTickIngredient(stack: Stack, tickList: List<Stack>?): Stack {
             if (tickList.isNullOrEmpty()) return stack
             val matchingTick = CompatGregtechRecipes.Handler.findMatchingTickIngredient(tickList, stack) ?: return stack
             return stack.withAmount(matchingTick.amount).apply {

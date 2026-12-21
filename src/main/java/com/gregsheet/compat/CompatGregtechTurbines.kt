@@ -109,12 +109,9 @@ object CompatGregtechTurbines {
     fun supportsTurbineBoost(node: CoreModelNode) = isTurbine(node) && node.adapter.supportsBoosterControl(node)
     fun isLubricantBoost(node: CoreModelNode) = supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST)
     fun isCoolantBoost(node: CoreModelNode) = supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.COOLANT_BOOST)
-    fun getTurbineBoostMultiplier(node: CoreModelNode) =
-        if (node.adapter is CompatStarTech) CompatStarTech.Turbines.getTurbineBoostMultiplier(node)
-        else 1.0
+    fun getTurbineBoostMultiplier(node: CoreModelNode) = if (node.adapter is CompatStarTech) CompatStarTech.Turbines.getTurbineBoostMultiplier(node) else 1.0
     /** +10% efficiency per rotor holder tier above the turbine's own tier. */
-    fun getTurbineHolderEfficiencyBonus(node: CoreModelNode) =
-        if (!isLargeTurbine(node)) 0
+    fun getTurbineHolderEfficiencyBonus(node: CoreModelNode) = if (!isLargeTurbine(node)) 0
         else maxOf(0, (getRotorHolderTier(node).ordinal - getTurbineBaseTier(node).ordinal) * 10)
 
     /** max(100, rotor efficiency * (100 + holder bonus) / 100), as in GTCEu Modern. */
@@ -146,8 +143,7 @@ object CompatGregtechTurbines {
     /** Dynamo hatch capacity: voltage times amps. */
     fun getDynamoMaxCapacity(node: CoreModelNode) = getDynamoTier(node).voltage.toDouble() * getDynamoAmperage(node)
     /** Generator ceiling: the smaller of rotor holder and dynamo capacity. */
-    fun getGeneratorMaxEUt(node: CoreModelNode) =
-        if (!node.isGenerator || !isLargeTurbine(node)) Double.MAX_VALUE
+    fun getGeneratorMaxEUt(node: CoreModelNode) = if (!node.isGenerator || !isLargeTurbine(node)) Double.MAX_VALUE
         else minOf(getRotorHolderCapacity(node), getDynamoMaxCapacity(node))
 
     /** Rotor holder capacity with the fitted rotor's power, ignoring the dynamo. */
@@ -235,8 +231,7 @@ object CompatGregtechTurbines {
             return STATS_CACHE.computeIfAbsent(key) { computeRotorStats(it) } ?: RotorStats.DEFAULT
         }
 
-        fun getRotorStats(stack: ItemStack): RotorStats? =
-            behaviourStats(stack, Toggle.ON) ?: materialOf(stack)?.takeIf { it.isNotEmpty() }?.let { getRotorStats(it) }
+        fun getRotorStats(stack: ItemStack): RotorStats? = behaviourStats(stack, ON) ?: materialOf(stack)?.takeIf { it.isNotEmpty() }?.let { getRotorStats(it) }
 
         fun materialOf(stack: ItemStack) = stack.tag?.takeIf { it.contains("GT.PartStats") }?.getCompound("GT.PartStats")?.getString("Material")
         fun tagMaterial(stack: ItemStack, matName: String) {
@@ -249,7 +244,7 @@ object CompatGregtechTurbines {
             val eff = (Reflect.call(behaviour, "getRotorEfficiency", stack) as? Number)?.toInt()?.takeIf { it > 0 } ?: 0
             val power = (Reflect.call(behaviour, "getRotorPower", stack) as? Number)?.toInt()?.takeIf { it > 0 } ?: 0
             val dur = (Reflect.call(behaviour, "getPartMaxDurability", stack) as? Number)?.toDouble()?.takeIf { it > 0 } ?: 1600.0
-            if (eff <= 0 || (powerRequired == Toggle.ON && power <= 0)) return null
+            if (eff <= 0 || (powerRequired == ON && power <= 0)) return null
             return RotorStats(eff, if (power > 0) power else 100, dur)
         }
 
@@ -257,7 +252,7 @@ object CompatGregtechTurbines {
             item(id("gtceu:turbine_rotor"))?.let { rotorItem ->
                 val stack = ItemStack(rotorItem)
                 tagMaterial(stack, matName)
-                behaviourStats(stack, Toggle.OFF)?.let { return it }
+                behaviourStats(stack, OFF)?.let { return it }
             }
             return queryFromMaterialRegistry(matName)
         }
@@ -343,7 +338,7 @@ object CompatGregtechTurbines {
             val clean = matName.substringAfter(':')
             if (listOf("standard", "none", "dummy").any { clean.equals(it, ignoreCase = true) }) return
             val stack = rotorStack(rotorItem, mat, matName)
-            val stats = (if (stack.isEmpty) null else behaviourStats(stack, Toggle.ON)) ?: propertyStats(prop) ?: return
+            val stats = (if (stack.isEmpty) null else behaviourStats(stack, ON)) ?: propertyStats(prop) ?: return
             val matDisplay = (Reflect.call(mat, "getLocalizedName") as? Component)?.string ?: formatMatName(clean)
             val rotor = CompatGregtechAddons.Rotor("gtceu:rotor_$clean", pattern.format(matDisplay),
                 tr("addon.turbine_efficiency_desc", stats.efficiency.toString()), id("gtceu:turbine_rotor"), stats.efficiency, stats.power, stats.durability)
@@ -578,7 +573,7 @@ object CompatGregtechCombustion {
     }
 
     fun computeMCFTotalPower(node: CoreModelNode): Double {
-        return Mcf.SlotConfig.readFromNode(node).activeSlots.sumOf { it.moduleType.tier.voltage.toDouble() * (if (it.oxidizerBoosted == Toggle.ON) it.moduleType.boostAmps else it.moduleType.baseAmps) } * getFrameCoolantMultiplier(node)
+        return Mcf.SlotConfig.readFromNode(node).activeSlots.sumOf { it.moduleType.tier.voltage.toDouble() * (if (it.oxidizerBoosted == ON) it.moduleType.boostAmps else it.moduleType.baseAmps) } * getFrameCoolantMultiplier(node)
     }
 
     data class LaserHatchRecommendation(val tier: Voltage, val amps: Double, val label: String)
@@ -602,7 +597,7 @@ object CompatGregtechCombustion {
         if (!isModularCombustionFrame(node)) return demand
         for (slot in Mcf.SlotConfig.readFromNode(node).activeSlots) {
             demand.merge(slot.fuel,
-                slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2 else 1) / slot.fuel.energyPerMb * TICKS_PER_SECOND) { a, b -> a + b }
+                slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == ON) 2 else 1) / slot.fuel.energyPerMb * TICKS_PER_SECOND) { a, b -> a + b }
         }
         return demand
     }
@@ -638,7 +633,7 @@ object CompatGregtechCombustion {
     fun moduleAuxiliaryRate(type: ModuleType?, boosted: Toggle, fluidId: ResourceLocation): Double {
         if (type == null) return 0.0
         if (type.lubricantFluid == fluidId) return type.lubricantMbPerPeriod / 3.6
-        return if (boosted == Toggle.ON && type.oxidizerFluid == fluidId) type.oxidizerMbPerPeriod / 3.6 else 0.0
+        return if (boosted == ON && type.oxidizerFluid == fluidId) type.oxidizerMbPerPeriod / 3.6 else 0.0
     }
 
     fun getExpectedOxidizerAddonId(node: CoreModelNode) = moduleOfIcon(node)?.oxidizerAddonId
@@ -668,7 +663,7 @@ object CompatGregtechCombustion {
             if (getCentralCoolantDemandMbPerSec(node) > 0.0) expected.add(getMCFCoolantType(node).fluid)
             for (slot in Mcf.SlotConfig.readFromNode(node).activeSlots) {
                 expected.add(slot.moduleType.lubricantFluid)
-                if (slot.oxidizerBoosted == Toggle.ON) expected.add(slot.moduleType.oxidizerFluid)
+                if (slot.oxidizerBoosted == ON) expected.add(slot.moduleType.oxidizerFluid)
             }
             return expected != node.inputs.filter { it.isFluid && it.id != null }.mapTo(HashSet()) { it.id }
         }

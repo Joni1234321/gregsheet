@@ -29,7 +29,7 @@ class ModuleSlotsTest {
     @Test
     fun voidedLeftoverIsNotASlot() {
         val line = Line()
-        line.crusher.setOutputPortVoided(1, Toggle.ON)
+        line.crusher.setOutputPortVoided(1, ON)
         assertEquals(listOf("iron_plate"), names(line.group().outputs))
     }
 
@@ -61,8 +61,8 @@ class ModuleSlotsTest {
         val saved = CompoundTag()
         pages.serializeNBT(saved)
         pages.deserializeNBT(saved)
-        val board = pages.getPage(parent.id).orElseThrow().graph
-        val page = pages.getPage(board.findNodeById(module.id)!!.subPageId).orElseThrow().graph
+        val board = pages.getPage(parent.id)!!.graph
+        val page = pages.getPage(board.findNodeById(module.id)!!.subPageId)!!.graph
         machine(page, "Kiln", listOf(item("gtceu:slag", "Slag")), listOf(item("minecraft:brick", "Brick")))
         assertEquals(3, CoreSolverSummary.computeSummary(board).totalMachineCount)
     }
@@ -174,7 +174,7 @@ class ModuleSlotsTest {
         val graph = CoreModelGraph()
         val crusher = machine(graph, "Crusher", listOf(item("minecraft:iron_ore", "Ore").withAmount(0.005)),
             listOf(item("gtceu:slag", "Slag").withAmount(0.005)))
-        crusher.setOutputPortVoided(0, Toggle.ON)
+        crusher.setOutputPortVoided(0, ON)
         crusher.machineCount = 0.01
         val summary = CoreSolverSummary.computeSummary(graph)
         assertTrue(crusher.getOutputSlotRate(0, RateBasis.NOMINAL) < EPS)
@@ -192,16 +192,16 @@ class ModuleSlotsTest {
         pin.putString("name", "Dust")
         pin.putString("roleType", "BOUNDARY_PIN")
         tag.getList("nodes", Tag.TAG_COMPOUND.toInt()).add(pin)
-        tag.put("connections", ListTag().apply { add(CoreModelGraph.ConnectionEdge("old-pin", 0, press.id, 0).serializeNBT()) })
+        tag.put("connections", ListTag().apply { add(ConnectionEdge("old-pin", 0, press.id, 0).serializeNBT()) })
         val loaded = CoreModelGraph.deserializeNBT(tag)
         assertEquals(1, loaded.nodes.size)
         assertTrue(loaded.connections.isEmpty())
     }
 
     companion object {
-        fun item(id: String, name: String) = CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, 1.0)
+        fun item(id: String, name: String) = Stack.item(ResourceLocation.tryParse(id), name, 1.0)
 
-        fun machine(graph: CoreModelGraph, name: String, ins: List<CoreModelRecipe.Stack>, outs: List<CoreModelRecipe.Stack>): CoreModelNode {
+        fun machine(graph: CoreModelGraph, name: String, ins: List<Stack>, outs: List<Stack>): CoreModelNode {
             val node = CoreModelNode.create(name, 20.0, 30.0, Voltage.LV)
             ins.forEach { node.addInput(it) }
             outs.forEach { node.addOutput(it) }
@@ -209,7 +209,7 @@ class ModuleSlotsTest {
             return node
         }
 
-        fun names(stacks: List<CoreModelRecipe.Stack>) = stacks.map { it.id!!.path }
+        fun names(stacks: List<Stack>) = stacks.map { it.id!!.path }
     }
 
     /** ×1 = 1 per second: the page makes 1 a second, the card keeps its rate through the change, a reload and undo. */
@@ -225,14 +225,14 @@ class ModuleSlotsTest {
         val before = rate()
         val factor = CoreSolverModules.toOnePerSecond(page)!!
         val inside = page.graph.nodes.map { CoreHistory.ModifyProperty.count(it, it.machineCount * factor) }
-        val step = CoreHistory.PerSecond(page.id, Toggle.ON, inside, mapOf(module.id to (3.0 to 3.0 / factor)))
+        val step = CoreHistory.PerSecond(page.id, ON, inside, mapOf(module.id to (3.0 to 3.0 / factor)))
         step.redo(parent.graph)
         assertEquals(1.0, CoreSolverModules.main(module, Side.OUTPUT)!!.amount, 1e-6)
         assertEquals(before, rate(), 1e-6)
         assertTrue(CoreSolverModules.keepPerSecond(page).isEmpty())
         page.note = "Goes round"
-        assertEquals(Toggle.ON, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).perSecond)
-        assertEquals("Goes round", CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).note)
+        assertEquals(ON, Page.deserializeNBT(page.serializeNBT()).perSecond)
+        assertEquals("Goes round", Page.deserializeNBT(page.serializeNBT()).note)
         step.undo(parent.graph)
         assertEquals(3.0, module.machineCount, 1e-9)
         assertEquals(before, rate(), 1e-6)

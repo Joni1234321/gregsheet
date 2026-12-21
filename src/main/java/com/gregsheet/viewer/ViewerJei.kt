@@ -61,8 +61,7 @@ class ViewerJei : IModPlugin {
                 val rootOutput = summary.aggregatedItems.firstOrNull { it.category == CoreCatalogParts.Category.CONTROLLER }?.resolveItemStack()?.copy()
                     ?.takeIf { !it.isEmpty } ?: summary.aggregatedItems[0].resolveItemStack().copy()
                 rootOutput.count = 1
-                val primaryCategory =
-                    try { jeiRuntime.recipeManager?.createRecipeCategoryLookup()?.get()?.findFirst()?.orElse(null) } catch (ignored: Throwable) { null }
+                val primaryCategory = attempt { jeiRuntime.recipeManager?.createRecipeCategoryLookup()?.get()?.findFirst()?.orElse(null) }
                 val bomId = "gregsheet:multiblock_bom"
                 val refObj = recipeRefCls.getConstructor(IRecipeCategory::class.java, Any::class.java, String::class.java,
                     String::class.java).newInstance(primaryCategory, bomId, bomId, bomId)
@@ -87,8 +86,8 @@ class ViewerJei : IModPlugin {
 
     /** Puts the parts list into a bookmark group of JEI Unofficial (by StardustMINUS), through reflection. */
     object Unofficial {
-        fun isJeiUnofficialLoaded(jeiRuntime: IJeiRuntime?) = try { bookmarkList(jeiRuntime)?.javaClass?.getMethod("createGroupForBookmarks",
-            String::class.java, List::class.java) != null } catch (ignored: Throwable) { false }
+        fun isJeiUnofficialLoaded(jeiRuntime: IJeiRuntime?) = attempt { bookmarkList(jeiRuntime)?.javaClass?.getMethod("createGroupForBookmarks",
+            String::class.java, List::class.java) != null } ?: false
 
         fun registerBoMGroup(jeiRuntime: IJeiRuntime?, summary: CoreCatalogParts.Summary?): Boolean {
             if (summary == null) return false
@@ -112,8 +111,7 @@ class ViewerJei : IModPlugin {
                     createdBookmarks.add(bookmark)
                 }
                 if (createdBookmarks.isEmpty()) return false
-                val groupTitle =
-                    if (!primaryControllerStack.isEmpty) "GTCalc: " + primaryControllerStack.hoverName.string
+                val groupTitle = if (!primaryControllerStack.isEmpty) "GTCalc: " + primaryControllerStack.hoverName.string
                     else "GTCalc: Multiblock BOM (" + summary.totalUniqueItemTypes + ")"
                 val groupId = createGroup.invoke(bookmarkList, groupTitle, createdBookmarks)
                 // Crafting mode for the group, and opening the bookmark panel, where this JEI build has them.
@@ -133,7 +131,7 @@ class ViewerJei : IModPlugin {
 
     data class Wrapper<T>(val category: IRecipeCategory<T>?, val recipe: T?) {
         val recipeId: ResourceLocation? get() {
-            if (category != null && recipe != null) { try { category.getRegistryName(recipe)?.let { return it } } catch (ignored: Throwable) {} }
+            if (category != null && recipe != null) { attempt { category.getRegistryName(recipe)?.let { return it } } }
             return if (recipe is Recipe<*>) recipe.id else Reflect.call(recipe, "getId") as? ResourceLocation
         }
     }
@@ -145,15 +143,15 @@ class ViewerJei : IModPlugin {
         fun buildIndex(wrapper: Wrapper<*>?, jeiRuntime: IJeiRuntime?) = if (wrapper == null) null else buildIndex(wrapper.category, wrapper.recipe, jeiRuntime)
 
         @Suppress("UNCHECKED_CAST")
-        fun buildIndex(category: IRecipeCategory<*>?, recipe: Any?, jeiRuntime: IJeiRuntime?): CoreModelRecipe.Searchable? {
+        fun buildIndex(category: IRecipeCategory<*>?, recipe: Any?, jeiRuntime: IJeiRuntime?): Searchable? {
             if (category == null || recipe == null) return null
             val cat = category as IRecipeCategory<Any>
             val catResId = Converter.categoryId(cat)
             val categoryName = Converter.title(cat).intern()
-            val recipeId = try { cat.getRegistryName(recipe) } catch (ignored: Throwable) { null }
+            val recipeId = attempt { cat.getRegistryName(recipe) }
             val collector = Layouts(cat, recipe)
-            val inputs = ArrayList<CoreModelRecipe.Stack>()
-            val outputs = ArrayList<CoreModelRecipe.Stack>()
+            val inputs = ArrayList<Stack>()
+            val outputs = ArrayList<Stack>()
             if (Converter.isGT(recipe, catResId)) {
                 CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "inputs")?.let { inputs.addAll(it) }
                 CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "outputs")?.let { outputs.addAll(it) }
@@ -198,7 +196,7 @@ class ViewerJei : IModPlugin {
     class Layouts(category: IRecipeCategory<Any>, recipe: Any) : IRecipeLayoutBuilder {
         val slots = ArrayList<CollectedSlot>()
 
-        init { try { category.setRecipe(proxy(), recipe, EmptyFocusGroup) } catch (ignored: Throwable) {} }
+        init { attempt { category.setRecipe(proxy(), recipe, EmptyFocusGroup) } }
 
         object EmptyFocusGroup : IFocusGroup {
             override fun isEmpty() = true
@@ -255,7 +253,7 @@ class ViewerJei : IModPlugin {
             val fs = slot.fluidStacks.firstOrNull()
             when {
                 fs != null -> keyOf(fs.fluid)?.let { id ->
-                    CoreModelRecipe.Stack.fluid(id, Converter.displayName(fs.displayName, id), fs.amount.toDouble()).also { stack ->
+                    Stack.fluid(id, Converter.displayName(fs.displayName, id), fs.amount.toDouble()).also { stack ->
                         slot.fluidStacks.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.fluid)) }
                     }
                 }
@@ -265,7 +263,7 @@ class ViewerJei : IModPlugin {
         }
 
         /** A builder forwarding to this collector, with harmless defaults for methods it lacks. */
-        fun proxy(): IRecipeLayoutBuilder = try {
+        fun proxy(): IRecipeLayoutBuilder = attempt {
             Proxy.newProxyInstance(IRecipeLayoutBuilder::class.java.classLoader, arrayOf(IRecipeLayoutBuilder::class.java)) { _, method, args ->
                 val name = method.name
                 if (name == "addSlot" || name == "addInputSlot" || name == "addOutputSlot" || name == "addSlotToWidget") {
@@ -283,9 +281,9 @@ class ViewerJei : IModPlugin {
                     }
                 }
             } as IRecipeLayoutBuilder
-        } catch (t: Throwable) { this }
+        } ?: this
 
-        fun slotProxy(slot: CollectedSlot): IRecipeSlotBuilder = try {
+        fun slotProxy(slot: CollectedSlot): IRecipeSlotBuilder = attempt {
             Proxy.newProxyInstance(IRecipeSlotBuilder::class.java.classLoader, arrayOf(IRecipeSlotBuilder::class.java)) { proxy, method, args ->
                 try { CollectedSlot::class.java.getMethod(method.name,
                     *method.parameterTypes).invoke(slot, *(args ?: arrayOf())).let { if (it === slot) proxy else it } } catch (e: NoSuchMethodException) {
@@ -299,7 +297,7 @@ class ViewerJei : IModPlugin {
                     }
                 }
             } as IRecipeSlotBuilder
-        } catch (t: Throwable) { slot }
+        } ?: slot
 
         /** Role of a slot added by an addSlot-like method: a role argument, else output for addOutputSlot, else input. */
         fun slotRole(methodName: String, args: Array<out Any?>?) = args?.lastOrNull { it is RecipeIngredientRole } as RecipeIngredientRole? ?: if (methodName == "addOutputSlot") RecipeIngredientRole.OUTPUT else RecipeIngredientRole.INPUT
@@ -313,7 +311,7 @@ class ViewerJei : IModPlugin {
             id("minecraft:" + it.key) to id("minecraft:" + it.value)
         }
         fun categoryId(category: IRecipeCategory<*>): ResourceLocation? = category.recipeType?.uid
-        fun title(category: IRecipeCategory<*>) = (try { category.title?.string } catch (ignored: Throwable) { null }) ?: ""
+        fun title(category: IRecipeCategory<*>) = attempt { category.title?.string } ?: ""
         fun isGT(recipe: Any, catId: ResourceLocation?) =
             CompatGregtechRecipes.Handler.isGTRecipe(recipe) || (catId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(catId.namespace))
 
@@ -325,8 +323,8 @@ class ViewerJei : IModPlugin {
             val catId = categoryId(category)
             val catName = title(category).ifEmpty { catId?.let { RecipeConversion.formatName(it.path) } ?: "" }
             val collector = Layouts(category, recipe)
-            val inputs = ArrayList<CoreModelRecipe.Stack>()
-            val outputs = ArrayList<CoreModelRecipe.Stack>()
+            val inputs = ArrayList<Stack>()
+            val outputs = ArrayList<Stack>()
             val isGT = isGT(recipe, catId)
             val details = CoreModelRecipe.Details()
             if (isGT) {
@@ -370,7 +368,7 @@ class ViewerJei : IModPlugin {
                 details.eut = 0.0
                 details.energyType = Energy.NONE
             }
-            if (details.overrideOutputs == Toggle.ON && details.customOutputs.isNotEmpty()) {
+            if (details.overrideOutputs == ON && details.customOutputs.isNotEmpty()) {
                 outputs.clear()
                 outputs.addAll(details.customOutputs)
             }
@@ -387,7 +385,7 @@ class ViewerJei : IModPlugin {
                 val cap = CoreCatalogCapabilities.getCapability(catId)
                 if (cap.availableWorkstations.isNotEmpty()) {
                     workstations.addAll(cap.availableWorkstations)
-                    if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) {
+                    if (cap.hasMultiblockOption == ON && cap.hasSingleblockOption == OFF) {
                         node.setMultiblock(Build.MULTIBLOCK)
                         workstations.removeIf { !CoreCatalogMultiblocks.isMultiblock(it) }
                     }
@@ -396,16 +394,14 @@ class ViewerJei : IModPlugin {
             val runtime = ViewerJeiAdapter.jeiRuntime
             if (runtime != null && category.recipeType != null) { for (stack in catalystItems(runtime, category)) addUnique(workstations, keyOf(stack.item)) }
             if (recipe is Recipe<*>) {
-                try {
+                attempt {
                     val toast = recipe.toastSymbol
                     if (!blank(toast)) addUnique(workstations, keyOf(toast.item))
-                } catch (ignored: Throwable) {}
+                }
             }
             val icon = when {
                 workstations.isNotEmpty() -> {
-                    val tieredWs =
-                        if (node.isMultiblock) null
-                        else node.getWorkstationForTier(node.adapter.sanitizeTargetTier(node, details.tier))
+                    val tieredWs = if (node.isMultiblock) null else node.getWorkstationForTier(node.adapter.sanitizeTargetTier(node, details.tier))
                     if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
                     else workstations.firstOrNull { !CoreCatalogMultiblocks.isMultiblock(it) } ?: workstations[0]
                 }
@@ -435,9 +431,9 @@ class ViewerJei : IModPlugin {
         }
 
         /** Fills whichever of the lists is empty from a plain Minecraft recipe (smelting, crafting, stonecutting...). */
-        fun extractVanillaRecipeContents(recipe: Any, inputs: MutableList<CoreModelRecipe.Stack>, outputs: MutableList<CoreModelRecipe.Stack>) {
+        fun extractVanillaRecipeContents(recipe: Any, inputs: MutableList<Stack>, outputs: MutableList<Stack>) {
             if (recipe !is Recipe<*>) return
-            try {
+            attempt {
                 if (inputs.isEmpty()) {
                     for (ing in recipe.ingredients) {
                         if (ing == null || ing.isEmpty) continue
@@ -450,23 +446,23 @@ class ViewerJei : IModPlugin {
                     val result = resultItem(recipe)
                     if (!result.isEmpty) itemStack(listOf(result), max(1, result.count).toDouble())?.let { outputs.add(it) }
                 }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         /** The recipe's result for this world's registries, else the empty ones, else an old getResultItem() without them. */
         fun resultItem(recipe: Recipe<*>): ItemStack {
-            try {
+            attempt {
                 Minecraft.getInstance().level?.let { level -> recipe.getResultItem(level.registryAccess()).let { if (!it.isEmpty) return it } }
-            } catch (ignored: Throwable) {}
-            try { recipe.getResultItem(RegistryAccess.EMPTY).let { if (!it.isEmpty) return it } } catch (ignored: Throwable) {}
+            }
+            attempt { recipe.getResultItem(RegistryAccess.EMPTY).let { if (!it.isEmpty) return it } }
             return Reflect.call(recipe, "getResultItem") as? ItemStack ?: ItemStack.EMPTY
         }
 
         /** A stack for the first item, with the others as alternatives; null if the item has no id. */
-        fun itemStack(items: List<ItemStack>, amount: Double): CoreModelRecipe.Stack? {
+        fun itemStack(items: List<ItemStack>, amount: Double): Stack? {
             val primary = items[0]
             val id = keyOf(primary.item) ?: return null
-            return CoreModelRecipe.Stack.item(id, displayName(primary.hoverName, id), amount).also { stack ->
+            return Stack.item(id, displayName(primary.hoverName, id), amount).also { stack ->
                 items.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.item)) }
             }
         }
@@ -476,13 +472,13 @@ class ViewerJei : IModPlugin {
         /** The item catalysts JEI lists for a category (the machines that run it). */
         fun catalystItems(runtime: IJeiRuntime, category: IRecipeCategory<*>): List<ItemStack> {
             val items = ArrayList<ItemStack>()
-            try {
+            attempt {
                 for (typed in (runtime.recipeManager.createRecipeCatalystLookup(category.recipeType) ?: return items).get().toList()) {
                     if (typed == null) continue
                     val stack = typed.itemStack.orElse(ItemStack.EMPTY).let { if (it.isEmpty) typed.ingredient as? ItemStack ?: it else it }
                     if (!stack.isEmpty) items.add(stack)
                 }
-            } catch (ignored: Throwable) {}
+            }
             return items
         }
 

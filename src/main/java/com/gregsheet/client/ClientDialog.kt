@@ -109,9 +109,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun renderModals(graphics: GuiGraphics, width: Int, height: Int, mouseX: Int, mouseY: Int, partialTicks: Float) {
         syncActiveModals()
         if (active.isEmpty()) return
-        if (active.any { it.requiresBackdropDim() }) {
-            graphics.layer(500.0f) { graphics.fill(0, 0, width, height, Theme.SHADE) }
-        }
+        if (active.any { it.requiresBackdropDim() }) { graphics.layer(500.0f) { graphics.fill(0, 0, width, height, Theme.SHADE) } }
         val context = ModalContext(graphics, width, height, mouseX, mouseY, partialTicks)
         // Only the top one sees the mouse, so nothing under it lights up or shows a tooltip.
         val covered = ModalContext(graphics, width, height, OFF_SCREEN, OFF_SCREEN, partialTicks)
@@ -169,22 +167,19 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openDeletePagesDialog(pageIds: List<String>) {
         val (archived, rest) = pageIds.partition { CoreStoragePages.isArchived(CoreStorage.PageRegistry.resolvePage(it)!!) }
         if (rest.isNotEmpty()) {
-            ClientDialogPages.delete(screen, rest, Toggle.OFF)
-            ClientGuiWidgets.Notice.show(label("toast.archived", rest.size))
+            ClientDialogPages.delete(screen, rest, OFF)
+            notice("gui.gregsheet.toast.archived", rest.size)
         }
         if (archived.isEmpty()) return
-        val message =
-            if (archived.size == 1) tr("page_delete.desc", CoreStorage.PageRegistry.resolvePage(archived[0])?.name)
+        val message = if (archived.size == 1) tr("page_delete.desc", CoreStorage.PageRegistry.resolvePage(archived[0])?.name)
             else tr("dialog.delete_multiple_pages_desc", archived.size)
-        openConfirm(tr("page_delete.title"), message, tr("page_delete.confirm")) { ClientDialogPages.delete(screen, archived, Toggle.ON) }
+        openConfirm(tr("page_delete.title"), message, tr("page_delete.confirm")) { ClientDialogPages.delete(screen, archived, ON) }
     }
 
     fun openJunctionSupplyDialog(node: CoreModelNode) { show(junctionSupplyDialog) { it.open(node) } }
     fun openTutorialExitDialog(targetPageIndex: Int) { show(tutorialExitDialog) { it.openForSwitch(targetPageIndex) } }
     fun openQuickPageSwitcher() { quickPageSwitcherDialog = show(quickPageSwitcherDialog, { ClientDialogPages.QuickSwitcher(screen) }) { it.open() } }
-    fun openTemplateCloneDialog(page: CoreStoragePages.Page) {
-        templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) }
-    }
+    fun openTemplateCloneDialog(page: Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) } }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
     fun openRecipeSwitchDialog(node: CoreModelNode, clicked: Port? = null) { show(searchDialog) { it.openForSwitch(node, clicked) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */
@@ -198,7 +193,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open(tier, fuel, short) }
     }
     fun openTemplates() { templatesDialog = show(templatesDialog, { ClientDialogTemplates(screen) }) { it.open() } }
-    fun openModuleNote(module: CoreStoragePages.Page) { moduleNoteDialog = show(moduleNoteDialog, { ClientDialogModuleNote(screen) }) { it.open(module) } }
+    fun openModuleNote(module: Page) { moduleNoteDialog = show(moduleNoteDialog, { ClientDialogModuleNote(screen) }) { it.open(module) } }
     fun openFluidVeins() { veinsDialog = show(veinsDialog, { ClientDialogVeins(screen) }) { it.open() } }
 
     fun openMachineConfigDialog(node: CoreModelNode?, initialCategory: CoreCatalogAddon.Category? = null, onCloseCallback: Runnable? = null) {
@@ -214,12 +209,10 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
     }
 
-    fun openSlotRateDialog(port: Port) {
-        targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(port) }
-    }
+    fun openSlotRateDialog(port: Port) { targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(port) } }
 
     /** Asks for the rate the page should make (or take) of a thing; every machine count is scaled to give it. */
-    fun openPageRateDialog(stack: CoreModelRecipe.Stack, rate: Double) {
+    fun openPageRateDialog(stack: Stack, rate: Double) {
         targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(null, stack, rate, rate) }
     }
 
@@ -229,9 +222,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     }
 
     fun openTutorialLauncher() { show(tutorialLauncherDialog) { it.open() } }
-    fun openPageSettingsDialog(page: CoreStoragePages.Page) {
-        pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) }
-    }
+    fun openPageSettingsDialog(page: Page) { pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) } }
     fun openCrossPageSourceSearchDialog(consumerNode: CoreModelNode, initialPageId: String?, initialNodeId: String?, onSelect: BiConsumer<String, String>) {
         crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, { ClientDialogPages.SourceSearch(screen) }) {
             it.open(consumerNode, initialPageId, initialNodeId, onSelect)
@@ -427,10 +418,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
         /** A button that is lit while it is the current choice: tabs, chips and toggles. */
         fun tab(label: String, x: Int, y: Int, w: Int, h: Int, selected: Toggle, action: Runnable?): Boolean {
             val hov = hit(x, y, w, h, action)
-            box(x, y, w, h, if (selected == Toggle.ON || hov) Theme.CARD_LINE else Theme.CARD, if (selected == Toggle.ON) Theme.SELECTED
+            box(x, y, w, h, if (selected == ON || hov) Theme.CARD_LINE else Theme.CARD, if (selected == ON) Theme.SELECTED
                 else if (hov) Theme.HOVER_LINE else Theme.CARD_LINE)
-            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2,
-                when { selected == Toggle.ON -> Theme.SELECTED; hov -> Theme.TEXT; else -> Theme.MUTED })
+            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, when { selected == ON -> Theme.SELECTED; hov -> Theme.TEXT; else -> Theme.MUTED })
             return hov
         }
 
@@ -453,8 +443,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun checkbox(label: String, x: Int, y: Int, w: Int, h: Int, checked: Toggle, action: Runnable?): Boolean {
             val hov = hit(x, y, w, h, action)
             val by = y + (h - 12) / 2
-            box(x + 4, by, 12, 12, Theme.SLOT, when { checked == Toggle.ON -> Theme.POWER; hov -> Theme.HOVER_LINE; else -> Theme.SLOT_LINE })
-            if (checked == Toggle.ON) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER)
+            box(x + 4, by, 12, 12, Theme.SLOT, when { checked == ON -> Theme.POWER; hov -> Theme.HOVER_LINE; else -> Theme.SLOT_LINE })
+            if (checked == ON) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER)
             g.drawString(font, label, x + 22, y + (h - 8) / 2, if (hov) Theme.TEXT else Theme.MUTED, false)
             return hov
         }
@@ -462,8 +452,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
         /** A list row background: lit when selected, lighter when hovered. */
         fun row(x: Int, y: Int, w: Int, h: Int, selected: Toggle, action: Runnable?): Boolean {
             val hov = hit(x, y, w, h, action)
-            if (selected == Toggle.ON || hov) g.fill(x, y, x + w, y + h, if (selected == Toggle.ON) Theme.CARD_LINE else Theme.ROW_HOVER)
-            if (selected == Toggle.ON) g.fill(x, y, x + 2, y + h, Theme.SELECTED)
+            if (selected == ON || hov) g.fill(x, y, x + w, y + h, if (selected == ON) Theme.CARD_LINE else Theme.ROW_HOVER)
+            if (selected == ON) g.fill(x, y, x + 2, y + h, Theme.SELECTED)
             return hov
         }
 
@@ -541,7 +531,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         lateinit var parent: ClientGuiScreen
         val kit = Kit()
         val menu = Menu()
-        var visible = Toggle.OFF
+        var visible = OFF
         init { if (parent != null) this.parent = parent }
         open fun x() = (parent.width - w) / 2
         open fun y() = (parent.height - h) / 2
@@ -552,16 +542,16 @@ class ClientDialog(val screen: ClientGuiScreen) {
             h = Math.min(maxH, parent.height - 16)
         }
 
-        override val isVisible get() = visible == Toggle.ON
+        override val isVisible get() = visible == ON
 
         override fun close() {
-            visible = Toggle.OFF
-            menu.open = Toggle.OFF
+            visible = OFF
+            menu.open = OFF
         }
 
         override fun renderModal(context: ModalContext) {
-            if (visible == Toggle.OFF) return
-            val busy = menu.open == Toggle.ON
+            if (visible == OFF) return
+            val busy = menu.open == ON
             draw(kit.begin(context.graphics, if (busy) OFF_SCREEN else context.mouseX, if (busy) OFF_SCREEN else context.mouseY), x(), y())
             kit.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(kit.g, it, kit.mouseX, kit.mouseY) }
             menu.render(kit.g, context.mouseX, context.mouseY)
@@ -615,7 +605,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
         /** Clicks go to the menu, the big text box or the parts drawn; any click inside the pop-up is swallowed. */
         override fun mouseClicked(mouse: Mouse) =
-            visible == Toggle.ON && (menu.mouseClicked(mouse) || clickTextArea(mouse) || kit.click(mouse) || inside(mouse, x(), y(), w, h))
+            visible == ON && (menu.mouseClicked(mouse) || clickTextArea(mouse) || kit.click(mouse) || inside(mouse, x(), y(), w, h))
 
         /** Its scroll bar is beside the box, so the box itself is asked first. */
         fun clickTextArea(mouse: Mouse): Boolean {
@@ -626,7 +616,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
 
         override fun mouseScrolled(mouse: Mouse): Boolean {
-            if (menu.open == Toggle.OFF) { textArea?.takeIf { it.isMouseOver(mouse) }?.mouseScrolled(mouse) ?: kit.scroll(mouse) }
+            if (menu.open == OFF) { textArea?.takeIf { it.isMouseOver(mouse) }?.mouseScrolled(mouse) ?: kit.scroll(mouse) }
             return true
         }
 
@@ -639,7 +629,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
         override fun keyPressed(key: Key): Boolean {
             when {
-                key.isEscape && menu.open == Toggle.ON -> menu.open = Toggle.OFF
+                key.isEscape && menu.open == ON -> menu.open = OFF
                 key.isEscape -> close()
                 key.isEnter && writing == null -> enter()
                 else -> focusedWidget?.keyPressed(key)
@@ -663,7 +653,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
             this.button = button
             this.action = action
             fitSize(320, 115)
-            visible = Toggle.ON
+            visible = ON
         }
 
         override fun enter() {
@@ -697,17 +687,17 @@ class ClientDialog(val screen: ClientGuiScreen) {
         var x = 0
         var y = 0
         var w = 0
-        var open = Toggle.OFF
+        var open = OFF
 
         fun clear(): Menu {
             items.clear()
-            open = Toggle.OFF
+            open = OFF
             return this
         }
 
-        fun add(label: String, action: Runnable) = apply { items.add(Item(label, Toggle.OFF, action)) }
-        fun add(picture: Picture, action: Runnable) = apply { items.add(Item("", Toggle.OFF, action, picture)) }
-        fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, Toggle.ON, action)) }
+        fun add(label: String, action: Runnable) = apply { items.add(Item(label, OFF, action)) }
+        fun add(picture: Picture, action: Runnable) = apply { items.add(Item("", OFF, action, picture)) }
+        fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, ON, action)) }
 
         fun openAt(mouseX: Double, mouseY: Double, left: Int, right: Int, bottom: Int) {
             w = Math.max(100, items.maxOfOrNull { (it.picture?.width ?: font.width(it.label)) + 16 } ?: 0)
@@ -725,7 +715,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-            if (open == Toggle.OFF) return
+            if (open == OFF) return
             graphics.layer(420.0f) {
                 graphics.fill(x, y, x + w, y + height(), Theme.PANEL)
                 graphics.renderOutline(x, y, w, height(), Theme.CARD_LINE)
@@ -735,7 +725,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
                     if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H)
                     if (item.picture != null) { item.picture.draw(graphics, x + 6, ry + 2) }
                     else {
-                        graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == Toggle.ON) Theme.PROBLEM
+                        graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == ON) Theme.PROBLEM
                             else if (i == hovered) Theme.TEXT else Theme.MUTED, false)
                     }
                 }
@@ -744,9 +734,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
         /** While open it takes every click: a row runs, anything else just closes the menu. */
         fun mouseClicked(mouse: Mouse): Boolean {
-            if (open == Toggle.OFF) return false
+            if (open == OFF) return false
             val row = rowAt(mouse.x, mouse.y)
-            open = Toggle.OFF
+            open = OFF
             if (row >= 0) {
                 clickSound(1.0f)
                 items[row].action.run()

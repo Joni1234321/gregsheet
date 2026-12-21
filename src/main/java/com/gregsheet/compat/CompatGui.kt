@@ -162,17 +162,15 @@ object CompatGui {
                 k.text(bottleneckText(node.properties.get(Properties.BOILER_SIZE_BLOCKS), node.properties.get(Properties.BOILER_HEAT_LEVEL), node.properties.get(Properties.BOILER_WATER_MB_TICK)),
                     x + font.width(title) + 10, y + 4, Theme.PROBLEM)
                 for (lvl in BOILER_LEVEL_PRESETS) bx = option(boilerLevelName(lvl), bx, 32, toggle(cur == lvl)) { Properties.applyBoilerLevel(node, lvl) }
-                bx = option("-", bx, 20, Toggle.OFF) { Properties.cycleBoilerLevel(node, -1) }
-                option("+", bx, 20, Toggle.OFF) { Properties.cycleBoilerLevel(node, 1) }
+                bx = option("-", bx, 20, OFF) { Properties.cycleBoilerLevel(node, -1) }
+                option("+", bx, 20, OFF) { Properties.cycleBoilerLevel(node, 1) }
             } else if (Properties.isWindmill(node)) {
                 val stored = node.properties.get(Properties.WINDMILL_SAILS)
                 val cur = if (stored <= 0) 8 else stored
                 titleLine(tr("create.windmill_title") + ": " + tr("create.sails", cur), stress(node.baseEUt) + ", " + node.rpm + " RPM")
-                for (s in WINDMILL_SAIL_PRESETS) {
-                    bx = option(tr("create.sails", s), bx, 38, toggle(cur == s)) { Properties.applyWindmillSails(node, s) }
-                }
-                bx = option("-8", bx, 24, Toggle.OFF) { Properties.applyWindmillSails(node, cur - 8) }
-                option("+8", bx, 24, Toggle.OFF) { Properties.applyWindmillSails(node, cur + 8) }
+                for (s in WINDMILL_SAIL_PRESETS) { bx = option(tr("create.sails", s), bx, 38, toggle(cur == s)) { Properties.applyWindmillSails(node, s) } }
+                bx = option("-8", bx, 24, OFF) { Properties.applyWindmillSails(node, cur - 8) }
+                option("+8", bx, 24, OFF) { Properties.applyWindmillSails(node, cur + 8) }
             } else {
                 val gen = node.isGenerator
                 titleLine(tr(if (gen) "kinetic_generator" else "rotation_speed_controller") + ": " + node.rpm + " RPM",
@@ -215,32 +213,32 @@ object CompatGui {
                 drawSummary(k, node, size, heat, water, x, y, w)
                 var by = y + 38
                 var bx = row(k, tr("create.boiler_size_value", size, Properties.getSizeLevel(size)), x, by, w)
-                bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerSize(node, size - 4) }
-                bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerSize(node, size + 4) }
+                bx = button(k, "-", bx, by, OFF) { Properties.setBoilerSize(node, size - 4) }
+                bx = button(k, "+", bx, by, OFF) { Properties.setBoilerSize(node, size + 4) }
                 for (p in SIZE_PRESETS) bx = button(k, p.toString(), bx, by, toggle(size == p)) { Properties.setBoilerSize(node, p) }
                 by += 30
                 bx = row(k, tr("create.boiler_heat") + ": " + boilerLevelName(heat), x, by, w)
-                bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerHeat(node, heat - 1) }
-                bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerHeat(node, heat + 1) }
+                bx = button(k, "-", bx, by, OFF) { Properties.setBoilerHeat(node, heat - 1) }
+                bx = button(k, "+", bx, by, OFF) { Properties.setBoilerHeat(node, heat + 1) }
                 for (p in BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, toggle(heat == p)) { Properties.setBoilerHeat(node, p) }
                 by += 30
                 bx = row(k, tr("create.boiler_water_supply") + fmt(": %d mB/t (%,d mB/s)", water, water * 20), x, by, w)
-                bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerWater(node, water - 10) }
-                bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerWater(node, water + 10) }
-                button(k, tr("create.boiler_auto_match"), bx, by, Toggle.OFF) {
+                bx = button(k, "-", bx, by, OFF) { Properties.setBoilerWater(node, water - 10) }
+                bx = button(k, "+", bx, by, OFF) { Properties.setBoilerWater(node, water + 10) }
+                button(k, tr("create.boiler_auto_match"), bx, by, OFF) {
                     Properties.setBoilerWater(node, clamp(if (heat > 0) heat else 1, 1, Properties.getSizeLevel(size)) * 10)
                 }
                 by += 30
-                val heated = burners(node, Toggle.OFF)
-                val superheated = burners(node, Toggle.ON)
+                val heated = burners(node, OFF)
+                val superheated = burners(node, ON)
                 val room = heated + superheated < 9
                 val any = heated + superheated > 0
                 bx = row(k, tr("create.boiler_burners_value", heated + superheated, heated, superheated), x, by, w)
-                bx = button(k, tr("create.add_heated"), bx, by, Toggle.OFF, if (room) Runnable { installHeater(node, Toggle.OFF) } else null)
-                bx = button(k, tr("create.add_superheated"), bx, by, Toggle.OFF, if (room) Runnable { installHeater(node, Toggle.ON) } else null)
-                bx = button(k, "-1", bx, by, Toggle.OFF,
+                bx = button(k, tr("create.add_heated"), bx, by, OFF, if (room) Runnable { installHeater(node, OFF) } else null)
+                bx = button(k, tr("create.add_superheated"), bx, by, OFF, if (room) Runnable { installHeater(node, ON) } else null)
+                bx = button(k, "-1", bx, by, OFF,
                     if (any) Runnable { adapter(node).onAddonRemoved(node, node.addons.removeAt(node.addons.size - 1)) } else null)
-                button(k, tr("create.clear_burners"), bx, by, Toggle.OFF, if (any) Runnable {
+                button(k, tr("create.clear_burners"), bx, by, OFF, if (any) Runnable {
                     node.addons.clear()
                     Properties.setBoilerHeat(node, 0)
                 } else null)
@@ -256,13 +254,13 @@ object CompatGui {
             /** A button in a settings row; without an action it is switched off. Returns where the next one starts. */
             fun button(k: Kit, label: String, x: Int, y: Int, selected: Toggle, action: Runnable?): Int {
                 val w = Math.max(18, font.width(label) + 8)
-                if (selected == Toggle.ON) k.tab(label, x, y + 5, w, 16, Toggle.ON, action)
+                if (selected == ON) k.tab(label, x, y + 5, w, 16, ON, action)
                 else k.button(label, x, y + 5, w, 16, action)
                 return x + w + 4
             }
 
             fun burners(node: CoreModelNode, superheated: Toggle) =
-                node.addons.count { it is CompatCreate.HeaterAddon && it.isSuperheated == (superheated == Toggle.ON) }
+                node.addons.count { it is CompatCreate.HeaterAddon && it.isSuperheated == (superheated == ON) }
             fun adapter(node: CoreModelNode) = node.adapter as CompatCreate
 
             fun installHeater(node: CoreModelNode, superheated: Toggle) {

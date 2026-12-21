@@ -2,8 +2,6 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelNode.Facing
 import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.viewer.*
 import com.mojang.blaze3d.systems.RenderSystem
@@ -132,9 +130,7 @@ object ClientRender {
             var topZ = nodeWidgets.size * 0.5f + 1.0f
             if (deferredSelected.isNotEmpty()) {
                 val selectedBaseZ = topZ + 50.0f
-                for (i in deferredSelected.indices) {
-                    if (f.shows(deferredSelected[i])) { renderSingleNode(f, deferredSelected[i], selectedBaseZ + i * 0.5f) }
-                }
+                for (i in deferredSelected.indices) { if (f.shows(deferredSelected[i])) { renderSingleNode(f, deferredSelected[i], selectedBaseZ + i * 0.5f) } }
                 topZ = selectedBaseZ + deferredSelected.size * 0.5f
             }
             return topZ
@@ -153,7 +149,7 @@ object ClientRender {
         init { ACTIVE.set(true) }
 
         override fun close() {
-            if (previous == Toggle.ON) { ACTIVE.set(true) }
+            if (previous == ON) { ACTIVE.set(true) }
             else { ACTIVE.remove() }
         }
 
@@ -171,8 +167,7 @@ object ClientRender {
         fun getBatchMultiplier(node: CoreModelNode): Int = BATCH_MULTIPLIER_CACHE.computeIfAbsent(node.id) {
             node.role.effectiveDurationSeconds.let { if (it <= EPS || it >= 1.0) 1 else Math.ceil(1.0 / it).toInt() }
         }
-        fun computeBufferAnimationPeriodMs(chargeDurationSec: Double) =
-            if (chargeDurationSec <= EPS) BASE_TRAVEL_PERIOD_MS.toFloat()
+        fun computeBufferAnimationPeriodMs(chargeDurationSec: Double) = if (chargeDurationSec <= EPS) BASE_TRAVEL_PERIOD_MS.toFloat()
             else Math.max(1000.0, chargeDurationSec * 1000.0).toFloat()
         fun computeDeratedTravelPeriodMs(machineEfficiency: Float) = (BASE_TRAVEL_PERIOD_MS / clamp(machineEfficiency, 0.05f, 1.0f)).toFloat()
     }
@@ -212,31 +207,29 @@ object ClientRender {
         val FLUID_RENDER_CACHE = ConcurrentHashMap<ResourceLocation, CachedFluid?>()
         val ITEM_RENDER_CACHE = ConcurrentHashMap<ResourceLocation, CachedItem?>()
         val PROGRAMMED_CIRCUIT_STACK_CACHE = ConcurrentHashMap<Int, ItemStack>()
-        val INT_CIRCUIT_STACK_METHOD: Method? = try { Class.forName("com.gregtechceu.gtceu.common.item.IntCircuitBehaviour").getMethod("stack",
-            Int::class.javaPrimitiveType).also { it.isAccessible = true } } catch (ignored: Throwable) { null }
+        val INT_CIRCUIT_STACK_METHOD: Method? = attempt { Class.forName("com.gregtechceu.gtceu.common.item.IntCircuitBehaviour").getMethod("stack",
+            Int::class.javaPrimitiveType).also { it.isAccessible = true } }
 
         fun getProgrammedCircuitStack(circuit: Int): ItemStack {
             if (circuit < 0) return ItemStack.EMPTY
             return PROGRAMMED_CIRCUIT_STACK_CACHE.computeIfAbsent(circuit) { c ->
-                try {
+                attempt {
                     (INT_CIRCUIT_STACK_METHOD?.invoke(null, c) as? ItemStack)?.takeIf { !it.isEmpty }?.let { return@computeIfAbsent it }
-                } catch (ignored: Throwable) {}
+                }
                 ItemStack(item(id("gtceu:programmed_circuit"))?.takeIf { it !== Items.AIR } ?: Items.REPEATER).also {
                     it.orCreateTag.putInt("Configuration", c)
                 }
             }
         }
 
-        fun render(graphics: GuiGraphics, stack: CoreModelRecipe.Stack, x: Int, y: Int) {
-            try {
+        fun render(graphics: GuiGraphics, stack: Stack, x: Int, y: Int) {
+            attempt {
                 // A fluid is a solid square, so it sits 1px in to leave the slot frame showing, as an item's transparent edge does.
                 if (if (stack.isFluid) renderFluid(graphics, stack.id, x + 1, y + 1, 14) else renderItem(graphics, stack.id, x, y)) { return }
-                if (ModCompat.isEmiLoaded()) {
-                    try { if (EmiRenderHelper.renderEmi(graphics, stack, x, y)) { return } } catch (ignored: Throwable) {}
-                }
+                if (ModCompat.isEmiLoaded()) { attempt { if (EmiRenderHelper.renderEmi(graphics, stack, x, y)) { return } } }
                 if (stack.isFluid) { graphics.fill(x + 1, y + 1, x + 15, y + 15, Theme.WIRE_FLUID) }
                 else { graphics.fill(x, y, x + 16, y + 16, Theme.WIRE_ITEM) }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         fun renderItem(graphics: GuiGraphics, id: ResourceLocation?, x: Int, y: Int): Boolean {
@@ -260,8 +253,7 @@ object ClientRender {
                 val stack = ItemStack(item)
                 val mc = Minecraft.getInstance()
                 val model = mc.itemRenderer.getModel(stack, null, null, 0)
-                val sprite =
-                    if (model == null || model.isGui3d || model.isCustomRenderer) null
+                val sprite = if (model == null || model.isGui3d || model.isCustomRenderer) null
                     else model.getParticleIcon(net.minecraftforge.client.model.data.ModelData.EMPTY)
                 if (sprite == null
                     || hasMultipleTintLayers(model.getQuads(null, null, net.minecraft.util.RandomSource.create(42), net.minecraftforge.client.model.data.ModelData.EMPTY, null))) {
@@ -304,7 +296,7 @@ object ClientRender {
         }
 
         object EmiRenderHelper {
-            fun renderEmi(graphics: GuiGraphics, stack: CoreModelRecipe.Stack, x: Int, y: Int): Boolean {
+            fun renderEmi(graphics: GuiGraphics, stack: Stack, x: Int, y: Int): Boolean {
                 val emiStack = ViewerEmi.Stacks.toEmiStack(stack)
                 if (emiStack.isEmpty) return false
                 emiStack.render(graphics, x, y, 0f, dev.emi.emi.api.stack.EmiIngredient.RENDER_ICON)
@@ -420,24 +412,22 @@ object ClientRender {
         }
 
         fun renderCentralLoadingCard(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, anyModalOpen: Toggle) {
-            if (anyModalOpen == Toggle.ON) return
+            if (anyModalOpen == ON) return
             val tasks = ArrayList<LoadingTask>()
             val recipesTitle = tr("status.task_recipes")
             val inProgress = tr("status.in_progress")
-            if (ClientSearch.Cache.IS_CACHING == Toggle.ON) {
+            if (ClientSearch.Cache.IS_CACHING == ON) {
                 val phase = ClientSearch.Cache.CACHING_PROGRESS.phase
                 val pct = phase.number() * 100 / ClientSearch.Cache.LoadPhase.entries.size
-                tasks.add(LoadingTask(recipesTitle, pct, Toggle.OFF, "$pct%", Component.translatable(phase.key()).string))
+                tasks.add(LoadingTask(recipesTitle, pct, OFF, "$pct%", Component.translatable(phase.key()).string))
             }
-            else if (!Viewer.activeAdapter.isRecipeBakingComplete) {
-                tasks.add(LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, tr("status.loading_recipes")))
-            }
+            else if (!Viewer.activeAdapter.isRecipeBakingComplete) { tasks.add(LoadingTask(recipesTitle, 30, ON, inProgress, tr("status.loading_recipes"))) }
             if (CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING) {
                 val pct = Math.round(CoreCatalogAddon.Catalog.exhaustiveProgress * 100.0).toInt()
-                tasks.add(LoadingTask(tr("status.task_addons"), pct, Toggle.OFF, "$pct%", tr("status.indexing_addons", pct)))
+                tasks.add(LoadingTask(tr("status.task_addons"), pct, OFF, "$pct%", tr("status.indexing_addons", pct)))
             }
             if (CoreCatalogParts.Structures.load.state != Load.DONE) {
-                tasks.add(LoadingTask(tr("status.task_multiblocks"), 50, Toggle.ON, inProgress, tr("status.indexing_multiblocks")))
+                tasks.add(LoadingTask(tr("status.task_multiblocks"), 50, ON, inProgress, tr("status.indexing_multiblocks")))
             }
             if (tasks.isEmpty()) return
             val cardW = 340
@@ -462,7 +452,7 @@ object ClientRender {
                     graphics.fill(barX, barY, barX + barW, barY + 3, Theme.CARD_LINE)
                     var fillX = barX
                     var fillW = (barW * clamp(task.percent / 100.0f, 0.05f, 1.0f)).toInt()
-                    if (task.indeterminate == Toggle.ON) {
+                    if (task.indeterminate == ON) {
                         fillW = 45
                         fillX += ((System.currentTimeMillis() % 1500) / 1500.0f * (barW - fillW)).toInt()
                     }
@@ -493,7 +483,7 @@ object ClientRender {
         data class PortAnchor(val x: Float, val y: Float, val dirX: Float)
         /** One wire before its path: its ends, what it carries, and from where. Wires from the same output share a source. */
         data class Resolved(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode,
-            val carried: CoreModelRecipe.Stack?, val source: String, val rate: Double)
+            val carried: Stack?, val source: String, val rate: Double)
         /**
          * A route kept from an earlier frame: what it was worked out for (its ends, the Wire Style and the cards near it) and its points, null where no way was
          * found.
@@ -507,11 +497,11 @@ object ClientRender {
         var colors = IntArray(0)
         var thick = FloatArray(0)
         var stamp: Stamp? = null
-        var dirty = Toggle.ON
+        var dirty = ON
         val routes = HashMap<ConnectionEdge, Route>()
 
         fun markDirty() {
-            dirty = Toggle.ON
+            dirty = ON
             Particles.clearCache()
         }
 
@@ -532,7 +522,7 @@ object ClientRender {
             }
             val now = Stamp(graph, CoreSolver.flow(graph), CoreStorage.settings.wireStyle, CoreStorage.settings.pipeMod, ClientGuiFormat.activeTimeUnit,
                 ClientGuiFormat.activeFluidUnitMode, cards)
-            var same = dirty == Toggle.OFF && now == stamp
+            var same = dirty == OFF && now == stamp
             var i = 0
             for (edge in graph.connections) {
                 if (!same) break
@@ -542,7 +532,7 @@ object ClientRender {
             }
             if (same && i == wires.size) return
             stamp = now
-            dirty = Toggle.OFF
+            dirty = OFF
             rebuild(graph, widgets)
         }
 
@@ -658,7 +648,7 @@ object ClientRender {
                 if (kept == null || !kept.key.contentEquals(key)) {
                     if (router.tired()) {
                         kept = null
-                        dirty = Toggle.ON
+                        dirty = ON
                     } else {
                         val found = router.route(e.x1, e.y1, e.fromDirX, e.x2, e.y2, e.toDirX, Connections.STUB,
                             CoreLayout.Router.near(e.x1, e.y1, e.x2, e.y2, cards), taken, wire.source)
@@ -723,7 +713,7 @@ object ClientRender {
             }
             if (zoom < 0.28) return
             for (w in visible) {
-                if (w.showPriority == Toggle.OFF) continue
+                if (w.showPriority == OFF) continue
                 graphics.at(w.mid[0], w.mid[1], ClientGui.crisp(graphics, 0.65f)) {
                     val badge = "P" + w.edge.priority
                     val tw = font.width(badge)
@@ -753,8 +743,7 @@ object ClientRender {
             }
 
             /** Five thickness steps, like GregTech's tiny to huge pipes, against the page's biggest flow of that kind. */
-            fun thicknessFor(rate: Double, max: Double) =
-                if (max <= 0) 1.5f
+            fun thicknessFor(rate: Double, max: Double) = if (max <= 0) 1.5f
                 else 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max)))
 
             fun calculateSaturationRatio(graph: CoreModelGraph, toNode: CoreModelNode, inputIndex: Int): Float {
@@ -782,9 +771,7 @@ object ClientRender {
                     return
                 }
                 val target = wires.target(f.cx, f.cy)
-                val end =
-                    if (target != null) resolvePortAnchor(f.cardOf, Port(target.card.node, wires.targetSide(), target.index))
-                    else mouse(side)
+                val end = if (target != null) resolvePortAnchor(f.cardOf, Port(target.card.node, wires.targetSide(), target.index)) else mouse(side)
                 addDragWire(f, Port(wireStart.node, side, portIdx), end, if (Screen.hasShiftDown()) Theme.POWER else Theme.SELECTED, 3.0f)
             }
 
@@ -816,8 +803,7 @@ object ClientRender {
         }
 
         /** How far a control point sits from its end: half the span, or a short loop when the wire runs backwards. */
-        fun controlOffset(proj: Float) =
-            if (proj >= 0.0f) Math.max(30.0f, proj * 0.5f)
+        fun controlOffset(proj: Float) = if (proj >= 0.0f) Math.max(30.0f, proj * 0.5f)
             else Math.min(65.0f, Math.max(30.0f, 20.0f + Math.sqrt(-proj.toDouble()).toFloat() * 2.2f))
 
         /**
@@ -854,7 +840,7 @@ object ClientRender {
             if (forward(a, b, d1, d2)) {
                 // The input lies ahead of the output: across, up or down at the lane, across.
                 val m = if (lane.isNaN()) (x1 + x2) * 0.5f else lane
-                if (circuit == Toggle.OFF) {
+                if (circuit == OFF) {
                     n = put(o, n, m, y1)
                     n = put(o, n, m, y2)
                 } else {

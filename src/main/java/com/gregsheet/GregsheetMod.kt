@@ -149,7 +149,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             CoreStorage.worldFile = null
             CoreStorage.reloadForCurrentContext()
             CoreStorage.worldFile = CoreStorage.defaultSaveFile
-            try { ClientWeb.SyncBus.publishCurrentBoard() } catch (ignored: Throwable) {}
+            attempt { ClientWeb.SyncBus.publishCurrentBoard() }
             ClientGui.Prefs.ensureLoaded()
             ClientGui.Prefs.applyPreferences()
             welcomeMessageDelayTicks = if (Config.SHOW_WELCOME_CHAT_MESSAGE.get() && !ClientGui.Prefs.isWelcomeMessageSeen) 50 else -1 // ~2.5 s after logging in
@@ -172,12 +172,12 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             if (mc.screen is ClientGuiScreen) mc.setScreen(null)
             LOGGER.info("[Gregsheet] [Lifecycle] Client logged out. Saving local context and retaining catalogs.")
             try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[Gregsheet] Error saving board on logout: {}", t.message) }
-            try { CoreStorage.resetToDefault() } catch (ignored: Throwable) {}
+            attempt { CoreStorage.resetToDefault() }
             // This event comes again on the next join, and twice after a crash: the cleared board must not be saved over a file then
             CoreStorage.worldFile = null
             CoreStorage.unread = CoreStorage.defaultSaveFile
             if (ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
-            try { ClientWeb.SyncBus.reset() } catch (ignored: Throwable) {}
+            attempt { ClientWeb.SyncBus.reset() }
         }
 
         @SubscribeEvent @JvmStatic
@@ -244,15 +244,12 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             if (!listener.isFocused || listener is AbstractButton) return false
             // Other mods' text fields: anything with canConsumeInput(), or named like a search/text box.
             val canConsume = CAN_CONSUME_INPUT.get(listener.javaClass)
-            if (canConsume != null) {
-                try { if (canConsume.invoke(listener) == true) return true } catch (ignored: Throwable) {}
-            }
+            if (canConsume != null) { attempt { if (canConsume.invoke(listener) == true) return true } }
             return TYPING_CLASS_NAME.get(listener.javaClass)
         }
 
         val CAN_CONSUME_INPUT = object : ClassValue<Method?>() {
-            override fun computeValue(type: Class<*>): Method? =
-                try { type.getMethod("canConsumeInput").apply { isAccessible = true } } catch (ignored: Throwable) { null }
+            override fun computeValue(type: Class<*>): Method? = attempt { type.getMethod("canConsumeInput").apply { isAccessible = true } }
         }
 
         val TYPING_CLASS_NAME = object : ClassValue<Boolean>() {

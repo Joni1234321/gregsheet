@@ -26,7 +26,7 @@ import net.minecraftforge.registries.ForgeRegistries
  */
 class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var node: CoreModelNode? = null
-    var visible = Toggle.OFF
+    var visible = OFF
     val kit = Kit()
     /** The mouse button of the click being handled: a right click steps back, removes, or opens the machine picker. */
     var button = 0
@@ -50,7 +50,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var pressedRow: ChipRow? = null
     var pressedChip: Runnable? = null
     var dragged = 0.0
-    var wasReady = Toggle.OFF
+    var wasReady = OFF
     var seenScan = CoreCatalogAddon.Catalog.Scan.NONE
     var lastObservedCatalogVersion = -1L
     var deferredTooltip: List<Component>? = null
@@ -76,7 +76,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         var scroll = 0.0
         var max = 0.0
         /** Scroll to the selected chip at the next draw. */
-        var reveal = Toggle.OFF
+        var reveal = OFF
         fun scrollBy(by: Double) { scroll = clamp(scroll + by, 0.0, max) }
 
         fun draw(d: ClientDialogMachine, k: Kit, chips: List<Chip>, x: Int, y: Int, w: Int, h: Int, minW: Int) {
@@ -86,13 +86,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             val left = x + (if (arrows) 14 else 0)
             val areaW = w - (if (arrows) 28 else 0)
             max = Math.max(0, total - areaW).toDouble()
-            if (reveal == Toggle.ON) {
+            if (reveal == ON) {
                 var at = 0
                 for (i in widths.indices) {
-                    if (chips[i].selected == Toggle.ON) scroll = clamp(at.toDouble(), (at + widths[i] - areaW).toDouble(), scroll)
+                    if (chips[i].selected == ON) scroll = clamp(at.toDouble(), (at + widths[i] - areaW).toDouble(), scroll)
                     at += widths[i] + 4
                 }
-                reveal = Toggle.OFF
+                reveal = OFF
             }
             scrollBy(0.0)
             if (arrows) {
@@ -107,9 +107,9 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val to = Math.min(cx + widths[i], left + areaW)
                 if (to > from) {
                     val hov = k.hit(from, y, to - from, h) { d.press(this, c.pick) }
-                    if (c.tier != null) { ClientDialogDetails.Sections.tierChip(k.g, c.tier, cx, y, widths[i], h, c.selected, toggle(hov), Toggle.OFF) }
-                    else if (c.problem == Toggle.ON) {
-                        k.box(cx, y, widths[i], h, if (hov) Theme.CARD_LINE else Theme.CARD, if (c.selected == Toggle.ON) Theme.SELECTED else Theme.PROBLEM)
+                    if (c.tier != null) { ClientDialogDetails.Sections.tierChip(k.g, c.tier, cx, y, widths[i], h, c.selected, toggle(hov), OFF) }
+                    else if (c.problem == ON) {
+                        k.box(cx, y, widths[i], h, if (hov) Theme.CARD_LINE else Theme.CARD, if (c.selected == ON) Theme.SELECTED else Theme.PROBLEM)
                         k.textCenter(c.label, cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM)
                     }
                     else { k.tab(c.label, cx, y, widths[i], h, c.selected, null) }
@@ -125,17 +125,17 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         selectedCategory = category
         partsView.picker = null
         addonCatalogView.invalidateCache()
-        categoryChips.reveal = Toggle.ON
+        categoryChips.reveal = ON
     }
 
     fun open(node: CoreModelNode, initialCategory: Category?, onCloseCallback: Runnable?) {
         this.onCloseCallback = onCloseCallback
-        visible = Toggle.ON
+        visible = ON
         selectedCategory = initialCategory ?: getDefaultCategoryForNode(node)
         pressedRow = null
         pressedChip = null
         lastObservedCatalogVersion = CoreCatalogAddon.Catalog.catalogVersion
-        wasReady = toggle(CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked)
+        wasReady = toggle(CoreCatalogAddon.Catalog.isFastLoaded == ON && CoreCatalogCapabilities.isBaked)
         seenScan = CoreCatalogAddon.Catalog.scan
         rebind(node)
         rememberState()
@@ -161,8 +161,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         addonCatalogView.init()
         customAddonBuilderView.init()
         recipeOverrideView.init(node)
-        categoryChips.reveal = Toggle.ON
-        for (row in headerChips) row.reveal = Toggle.ON
+        categoryChips.reveal = ON
+        for (row in headerChips) row.reveal = ON
         CompatStarTech.syncThreadingAddons(node)
     }
 
@@ -181,7 +181,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     override fun close() {
         syncCompoundIfApplicable()
-        visible = Toggle.OFF
+        visible = OFF
         onCloseCallback?.let {
             it.run()
             onCloseCallback = null
@@ -190,23 +190,23 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         parent.rebuildWidgets()
     }
 
-    override val isVisible get() = visible == Toggle.ON
+    override val isVisible get() = visible == ON
 
     /** Rebuilds the add-on lists once the catalog changes or finishes loading. */
     fun watchCatalog() {
-        val ready = wasReady == Toggle.OFF && CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked
+        val ready = wasReady == OFF && CoreCatalogAddon.Catalog.isFastLoaded == ON && CoreCatalogCapabilities.isBaked
         if (CoreCatalogAddon.Catalog.catalogVersion != lastObservedCatalogVersion || ready
             || (seenScan != CoreCatalogAddon.Catalog.scan && CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.DONE)) {
             addonCatalogView.invalidateCache()
         }
         lastObservedCatalogVersion = CoreCatalogAddon.Catalog.catalogVersion
-        if (ready) wasReady = Toggle.ON
+        if (ready) wasReady = ON
         seenScan = CoreCatalogAddon.Catalog.scan
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
         val node = node
-        if (visible == Toggle.OFF || node == null) return
+        if (visible == OFF || node == null) return
         val g = context.graphics
         val screenWidth = context.screenWidth
         val screenHeight = context.screenHeight
@@ -247,7 +247,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
             categoryChips.draw(this, k,
                 tabs.map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gregsheet.addon_cat.parts"
-                    else "gui.gregsheet.addon_cat.all"), toggle(selectedCategory === cat), Toggle.OFF, { setSelectedCategory(cat) }, null) },
+                    else "gui.gregsheet.addon_cat.all"), toggle(selectedCategory === cat), OFF, { setSelectedCategory(cat) }, null) },
                 innerX, top + 2, innerW, 16, 0)
             top += 24
             k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
@@ -259,10 +259,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, body)
                 selectedCategory === Category.STRUCTURE -> structureView.draw(k, node, body)
                 selectedCategory === Category.THREADING -> threadingHelixView.draw(k, node, body)
-                selectedCategory === Category.HEATER
-                    && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, body)
-                selectedCategory === Category.MCF_MODULE
-                    && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, body)
+                selectedCategory === Category.HEATER && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, body)
+                selectedCategory === Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, body)
                 selectedCategory === Category.BACTERIA_STATS
                     && CompatStarTech.Reflection.isBacterialHarvester(node) -> ClientDialogMachineViews.Bacteria.draw(k, node, body)
                 selectedCategory == null && boxed -> partsView.draw(k, node, body)
@@ -317,8 +315,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** The steam one machine burns, in mB a tick. */
-    fun steamPerTick(node: CoreModelNode) =
-        if (node.isMultiblock) CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, node.steamMode)
+    fun steamPerTick(node: CoreModelNode) = if (node.isMultiblock) CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, node.steamMode)
         else (if (node.baseEUt > 0) node.baseEUt else 4.0) * 2.0
 
     /** Machine name, then from the right: close, switch recipe, category preset. */
@@ -409,7 +406,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** Any mouse button reaches the parts drawn; their actions read [button]. False beside the pop-up, which closes it; an open part list closes first. */
     override fun mouseClicked(mouse: Mouse): Boolean {
-        if (visible == Toggle.OFF || node == null) return false
+        if (visible == OFF || node == null) return false
         this.button = mouse.button
         val f = frame(mouse.x, mouse.y)
         if (kit.click(Mouse(f.mX.toDouble(), f.mY.toDouble()))) {
@@ -500,7 +497,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val entries = ArrayList<MachineEntry>()
         val scroll = ClientDialog.Scroll()
         /** The machine in use. */
-        fun current() = entries.firstOrNull { it.isCurrent == Toggle.ON }
+        fun current() = entries.firstOrNull { it.isCurrent == ON }
 
         fun refresh(node: CoreModelNode) {
             entries.clear()
@@ -528,7 +525,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             }
             // Fallback when nothing resolved (e.g. empty registries): list the raw IDs
             if (entries.isEmpty()) { for (ws in wsSet) entries.add(entry(ws, ItemStack.EMPTY, CoreModelNodeLogic.Workstations.formatId(ws), currentIcon)) }
-            entries.sortWith(compareBy<MachineEntry>({ it.build == Build.SINGLEBLOCK }, { it.isSteam == Toggle.OFF },
+            entries.sortWith(compareBy<MachineEntry>({ it.build == Build.SINGLEBLOCK }, { it.isSteam == OFF },
                 { it.tier?.ordinal ?: -1 }).thenBy(String.CASE_INSENSITIVE_ORDER) { it.displayName }.thenBy { it.id.toString() })
             groupTiers(node)
         }
@@ -538,7 +535,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             for ((key,
                 group) in entries.filter { it.build == Build.SINGLEBLOCK && (it.tier != null || steamLabel(it.id) != null) }.groupBy { singleKey(it.id) }) {
                 if (group.size < 2) continue
-                val shown = group.firstOrNull { it.isCurrent == Toggle.ON } ?: group.firstOrNull { it.tier == node.targetTier } ?: group.firstOrNull { it.tier != null } ?: group[0]
+                val shown = group.firstOrNull { it.isCurrent == ON } ?: group.firstOrNull { it.tier == node.targetTier } ?: group.firstOrNull { it.tier != null } ?: group[0]
                 val at = entries.indexOf(group[0])
                 entries.removeAll(group.toSet())
                 entries.add(at,
@@ -570,15 +567,15 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                     val cw = if (c.tier != null) ClientGui.TierLabel.WIDTH + 2 else font.width(steamLabel(c.id).orEmpty()) + 4
                     badgeRight -= cw
                     val over = k.hit(badgeRight, ry + 5, cw, 14) { select(node, c) }
-                    if (over || c.isCurrent == Toggle.ON) {
-                        k.g.renderOutline(badgeRight, ry + 5, cw, 14, if (c.isCurrent == Toggle.ON) Theme.SELECTED else Theme.HOVER_LINE)
+                    if (over || c.isCurrent == ON) {
+                        k.g.renderOutline(badgeRight, ry + 5, cw, 14, if (c.isCurrent == ON) Theme.SELECTED else Theme.HOVER_LINE)
                     }
                     if (c.tier != null) { ClientGui.TierLabel.draw(k.g, c.tier, badgeRight + 1, ry + 7) }
                     else { k.text(steamLabel(c.id).orEmpty(), badgeRight + 2, ry + 8, if (over) Theme.TEXT else Theme.MUTED) }
                     if (over) dialog.deferredTooltip = c.tooltip
                     badgeRight--
                 }
-                k.text(k.fit(e.displayName, badgeRight - nameX - 6), nameX, ry + 8, if (e.isCurrent == Toggle.ON) Theme.POWER
+                k.text(k.fit(e.displayName, badgeRight - nameX - 6), nameX, ry + 8, if (e.isCurrent == ON) Theme.POWER
                     else if (hov) Theme.TEXT else Theme.MUTED)
             }
         }
@@ -595,8 +592,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             fun extractTier(ws: ResourceLocation) = Voltage.entries.firstOrNull { hasWord(lower(ws.path), lower(it.name)) }
 
             /** LP or HP for a GregTech steam single block, else null. */
-            fun steamLabel(ws: ResourceLocation) =
-                if (CoreCatalogMultiblocks.isMultiblock(ws)) null
+            fun steamLabel(ws: ResourceLocation) = if (CoreCatalogMultiblocks.isMultiblock(ws)) null
                 else lower(ws.path).let { when { it.startsWith("lp_steam_") -> "LP"; it.startsWith("hp_steam_") -> "HP"; else -> null } }
             /** What all tiers of one single block have in common: "macerator" for hv_macerator and lp_steam_macerator. */
             fun singleKey(ws: ResourceLocation) = lower(ws.path).removePrefix("lp_steam_").removePrefix("hp_steam_").split("_")
@@ -634,7 +630,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
             /** A tag after the name, with what it means as a tooltip line. */
             fun tag(badges: MutableList<MachineBadge>, tooltip: MutableList<Component>, applies: Toggle, label: String, meaning: String) {
-                if (applies == Toggle.OFF) return
+                if (applies == OFF) return
                 badges.add(MachineBadge(label, Theme.MUTED))
                 tooltip.add(line(Theme.MUTED, meaning))
             }

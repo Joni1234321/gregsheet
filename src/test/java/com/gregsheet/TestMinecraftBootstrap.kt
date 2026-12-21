@@ -1,4 +1,5 @@
 package com.gregsheet
+import com.gregsheet.core.*
 import java.util.concurrent.atomic.AtomicBoolean
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
@@ -14,13 +15,13 @@ class TestMinecraftBootstrap : BeforeAllCallback {
 
         fun ensureBootstrapped() {
             if (!BOOTSTRAPPED.compareAndSet(false, true)) return
-            try {
+            attempt {
                 SharedConstants.tryDetectVersion()
                 val field = Bootstrap::class.java.getDeclaredField("isBootstrapped")
                 field.isAccessible = true
                 if (!field.getBoolean(null)) Bootstrap.bootStrap()
-            } catch (ignored: Throwable) {}
-            try { MinecraftForge.EVENT_BUS.start() } catch (ignored: Throwable) {}
+            }
+            attempt { MinecraftForge.EVENT_BUS.start() }
             TestMultiblockFixtures.initTestEnvironmentDefaults()
         }
     }

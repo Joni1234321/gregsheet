@@ -1,8 +1,5 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreModelProps.Divergence
-import com.gregsheet.core.CoreModelRecipe.Stack
 import java.util.ArrayDeque
 import java.util.Collections
 import kotlin.math.abs
@@ -26,13 +23,13 @@ object CoreSolverBalance {
 
     /** divergentNodeIds get a warning badge; clampedBySafetyLimit means a count hit MAX_BALANCE_COUNT. */
     data class Result(val totalNodesUpdated: Int, val divergentNodeIds: Set<String>, val clampedBySafetyLimit: Toggle) {
-        fun hasDivergence() = divergentNodeIds.isNotEmpty() || clampedBySafetyLimit == Toggle.ON
-        companion object { val EMPTY = Result(0, setOf(), Toggle.OFF) }
+        fun hasDivergence() = divergentNodeIds.isNotEmpty() || clampedBySafetyLimit == ON
+        companion object { val EMPTY = Result(0, setOf(), OFF) }
     }
 
     /** Whole machines are rounded up (or down), shared machines, modules whose count is a rate and the exact mode keep four decimals. */
     fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) =
-        if (countMode == Counts.FRACTIONAL || graph.isShared(node) || node.isModule && node.dedicatedSubPage?.perSecond == Toggle.ON) round4(raw)
+        if (countMode == Counts.FRACTIONAL || graph.isShared(node) || node.isModule && node.dedicatedSubPage?.perSecond == ON) round4(raw)
         else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
 
     fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {
@@ -180,7 +177,7 @@ object CoreSolverBalance {
      */
     fun fitSideBranches(graph: CoreModelGraph, anchor: CoreModelNode, part: Set<String>?, countMode: Counts, warnings: MutableMap<String, Divergence>,
         clamped: BooleanArray) {
-        for (branch in Spread(graph, anchor, Toggle.OFF, warnings, clamped, part).sideBranches()) {
+        for (branch in Spread(graph, anchor, OFF, warnings, clamped, part).sideBranches()) {
             val machines = branch.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
             val start = machines.associate { it.id to it.machineCount }
             fun sized(from: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
@@ -204,10 +201,10 @@ object CoreSolverBalance {
     fun spread(graph: CoreModelGraph, anchor: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray,
         part: Set<String>? = null): Map<String, Double> {
         val start = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
-        val s = Spread(graph, anchor, Toggle.OFF, warnings, clamped, part)
+        val s = Spread(graph, anchor, OFF, warnings, clamped, part)
         if (s.run()) { return s.counts }
         start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
-        val again = Spread(graph, anchor, Toggle.ON, warnings, clamped, part).apply { run() }
+        val again = Spread(graph, anchor, ON, warnings, clamped, part).apply { run() }
         for (id in again.counts.keys) {
             if (again.loop.containsKey(id) && !again.anchors.contains(id)) { warnings.putIfAbsent(id, Divergence.RECIRCULATION_LOOP) }
         }
@@ -220,7 +217,7 @@ object CoreSolverBalance {
      */
     class Spread(val g: CoreModelGraph, anchor: CoreModelNode, ignoreLoops: Toggle, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray,
         val part: Set<String>? = null) {
-        val f = CoreSolver.Flow(g, Toggle.ON)
+        val f = CoreSolver.Flow(g, ON)
         val ins = HashMap<String, MutableList<ConnectionEdge>>()
         val outs = HashMap<String, MutableList<ConnectionEdge>>()
         val counts = LinkedHashMap<String, Double>()
@@ -239,16 +236,16 @@ object CoreSolverBalance {
                 if (part.size > 1 || outs(part.first()).any { part.contains(it.toNodeId) }) { for (id in part) { loop[id] = part } }
             }
             anchors = groupOf(g, anchor)
-            if (ignoreLoops == Toggle.ON) {
+            if (ignoreLoops == ON) {
                 for (e in g.connections) {
                     if (loop.containsKey(e.fromNodeId) && loop.getValue(e.fromNodeId).contains(e.toNodeId) && !anchors.contains(e.toNodeId)) { f.skip.add(e) }
                 }
             }
             val suppliers = HashSet<String>()
-            for (id in anchors) { feeders(id, null, suppliers, Toggle.OFF) }
-            down = reach(anchors, Toggle.ON) { !anchors.contains(it) && !suppliers.contains(it) }
+            for (id in anchors) { feeders(id, null, suppliers, OFF) }
+            down = reach(anchors, ON) { !anchors.contains(it) && !suppliers.contains(it) }
             val from = anchors + down
-            up.addAll(reach(from, Toggle.OFF) { !anchors.contains(it) && !down.contains(it) })
+            up.addAll(reach(from, OFF) { !anchors.contains(it) && !down.contains(it) })
             f.noVoid.addAll(from)
             for (id in anchors) { counts[id] = g.findNodeById(id)!!.machineCount }
         }
@@ -311,7 +308,7 @@ object CoreSolverBalance {
                     val from = HashSet<String>()
                     val p = node(e.fromNodeId)
                     if (p.isJunction) {
-                        feeders(p.id, 0, from, Toggle.ON)
+                        feeders(p.id, 0, from, ON)
                         from.add(p.id)
                     }
                     else { from.addAll(groupOf(g, p)) }
@@ -365,7 +362,7 @@ object CoreSolverBalance {
                         out.addAll(groupOf(g, p))
                         continue
                     }
-                    if (junctionSources == Toggle.ON && (p.isExternalSupply || p.isInfiniteSupply || p.anchoring == Anchoring.ANCHOR)) { out.add(p.id) }
+                    if (junctionSources == ON && (p.isExternalSupply || p.isInfiniteSupply || p.anchoring == Anchoring.ANCHOR)) { out.add(p.id) }
                     if (seen.add(p.id)) { todo.add(p.id + ":0") }
                 }
             }
@@ -397,8 +394,8 @@ object CoreSolverBalance {
             val todo = ArrayDeque(start)
             while (!todo.isEmpty()) {
                 val id = todo.poll()
-                for (e in if (forward == Toggle.ON) outs(id) else ins(id)) {
-                    for (next in groupOf(g, node(if (forward == Toggle.ON) e.toNodeId else e.fromNodeId))) {
+                for (e in if (forward == ON) outs(id) else ins(id)) {
+                    for (next in groupOf(g, node(if (forward == ON) e.toNodeId else e.fromNodeId))) {
                         if ((part == null || part.contains(next)) && keep(next) && found.add(next)) { todo.add(next) }
                     }
                 }
@@ -409,7 +406,7 @@ object CoreSolverBalance {
 
     /** Whether a machine (or a draining junction) gets less than it needs at the current counts, with every machine at full speed. */
     fun hasUnmetDemand(graph: CoreModelGraph, n: CoreModelNode): Boolean {
-        val f = CoreSolver.Flow(graph, Toggle.ON)
+        val f = CoreSolver.Flow(graph, ON)
         f.computeWires()
         if (n.isJunction) { return n.isFixedDrain && n.externalDrainRate > 0.0 && f.supply(f.ins(n.id, 0)) < n.externalDrainRate - 2e-4 }
         for (i in n.inputs.indices) {
@@ -463,8 +460,7 @@ object CoreSolverBalance {
     fun calculateConsumerMatchCount(graph: CoreModelGraph, producer: CoreModelNode, out: Int, consumer: CoreModelNode, input: Int): Double {
         if (consumer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
-        val made =
-            if (producer.isJunction) CoreSolver.output(graph, producer, out)
+        val made = if (producer.isJunction) CoreSolver.output(graph, producer, out)
             else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
         val single = consumer.calculateSingleMachineInputRate(consumer.inputs[input])
         if (single <= EPS) { return 1.0 }
@@ -475,8 +471,7 @@ object CoreSolverBalance {
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
     fun calculateProducerMatchCount(graph: CoreModelGraph, producer: CoreModelNode, out: Int, consumer: CoreModelNode, input: Int): Double {
         if (producer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
-        val need =
-            if (consumer.isJunction) CoreSolver.demand(graph, consumer, input)
+        val need = if (consumer.isJunction) CoreSolver.demand(graph, consumer, input)
             else consumer.calculateSingleMachineInputRate(consumer.inputs[input]) * consumer.machineCount
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
         val single = producer.calculateSingleMachineOutputRate(producer.outputs[out]) * speed

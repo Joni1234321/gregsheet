@@ -1,8 +1,5 @@
 package com.gregsheet.core
 import com.gregsheet.GregsheetMod
-import com.gregsheet.core.CoreModelNode.Anchoring
-import com.gregsheet.core.CoreModelNode.Facing
-import com.gregsheet.core.CoreModelNode.Naming
 import java.io.*
 import java.nio.file.*
 import java.time.LocalDateTime
@@ -38,9 +35,9 @@ object CoreStorage {
 
     fun saveForCurrentContext() { saveToFile(defaultSaveFile) }
     // Settings
-    fun hasSeenWelcomePrompt() = settings.hasSeenWelcomePrompt == Toggle.ON
-    val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
-    val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
+    fun hasSeenWelcomePrompt() = settings.hasSeenWelcomePrompt == ON
+    val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == ON
+    val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == ON
 
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
     /** The settings of a game this was pushed into have none yet. */
@@ -51,17 +48,17 @@ object CoreStorage {
         get() = Voltage.fromName(settings.myTier)
         set(value) { settings.myTier = value?.name.orEmpty() }
     /** The GregTech material picked for fluid or item pipes, or "" for the weakest that fits. */
-    fun getGtPipe(type: CoreModelRecipe.Stack.Type): String = if (type == CoreModelRecipe.Stack.Type.FLUID) settings.gtFluidPipe else settings.gtItemPipe
+    fun getGtPipe(type: StackType): String = if (type == StackType.FLUID) settings.gtFluidPipe else settings.gtItemPipe
 
-    fun setGtPipe(type: CoreModelRecipe.Stack.Type, material: String) {
-        if (type == CoreModelRecipe.Stack.Type.FLUID) { settings.gtFluidPipe = material }
+    fun setGtPipe(type: StackType, material: String) {
+        if (type == StackType.FLUID) { settings.gtFluidPipe = material }
         else { settings.gtItemPipe = material }
     }
-    val isGridSnapEnabled get() = settings.gridSnapEnabled == Toggle.ON
-    val isShowDebugInfo get() = settings.showDebugInfo == Toggle.ON
+    val isGridSnapEnabled get() = settings.gridSnapEnabled == ON
+    val isShowDebugInfo get() = settings.showDebugInfo == ON
     fun toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other() }
-    val isBalanceFractionalDefault get() = settings.balanceFractionalDefault == Toggle.ON
-    val isPreserveFractionalAnchor get() = settings.preserveFractionalAnchor == Toggle.ON
+    val isBalanceFractionalDefault get() = settings.balanceFractionalDefault == ON
+    val isPreserveFractionalAnchor get() = settings.preserveFractionalAnchor == ON
 
     // Saving and loading
     fun saveToFile(file: File): Boolean {
@@ -141,7 +138,7 @@ object CoreStorage {
 
     val defaultSaveFile: File get() {
         worldFile?.let { return it }
-        try { SaveFile.provider?.invoke(saveDirectory)?.let { return it } } catch (ignored: Throwable) {}
+        attempt { SaveFile.provider?.invoke(saveDirectory)?.let { return it } }
         return File(saveDirectory, "gregsheet_save.nbt")
     }
 
@@ -194,15 +191,15 @@ object CoreStorage {
     /** Looks up board pages and manages the subpages that hold module contents. */
     object PageRegistry {
         /** @return the page with this ID, or null if there is none */
-        fun resolvePage(pageId: String?): CoreStoragePages.Page? = CoreStorage.pageManager.getPage(pageId).orElse(null)
+        fun resolvePage(pageId: String?): Page? = CoreStorage.pageManager.getPage(pageId)
 
         /** @return the page that owns the graph, or the active page if none does */
-        fun findPageForGraph(graph: CoreModelGraph): CoreStoragePages.Page? {
+        fun findPageForGraph(graph: CoreModelGraph): Page? {
             return CoreStorage.pageManager.pages.stream().filter { it.graph === graph }.findFirst().orElse(CoreStorage.pageManager.activePage)
         }
 
         fun addModuleSubPage(subPageId: String?, title: String?, subGraph: CoreModelGraph?, parentPageId: String?, parentModuleNodeId: String?) {
-            val subPage = CoreStoragePages.Page(subPageId, title, subGraph)
+            val subPage = Page(subPageId, title, subGraph)
             subPage.pageType = PageType.MODULE
             subPage.parentPageId = parentPageId ?: ""
             subPage.parentModuleNodeId = parentModuleNodeId ?: ""
@@ -212,21 +209,21 @@ object CoreStorage {
         fun removeModuleSubPage(subPageId: String?) { CoreStorage.pageManager.removePage(subPageId) }
 
         /** Puts a removed subpage back, for undo. */
-        fun restoreModuleSubPage(page: CoreStoragePages.Page?) {
-            if (page != null && CoreStorage.pageManager.getPage(page.id).isEmpty()) { CoreStorage.pageManager.addPage(page) }
+        fun restoreModuleSubPage(page: Page?) {
+            if (page != null && CoreStorage.pageManager.getPage(page.id) == null) { CoreStorage.pageManager.addPage(page) }
         }
     }
 
     /** User preferences and display settings for the board. [CoreStorage] reads and writes the fields. */
     class Settings {
-        var hasSeenWelcomePrompt = Toggle.OFF
+        var hasSeenWelcomePrompt = OFF
         var powerDisplayMode = PowerDisplay.EUT
         var fluidUnitMode = FluidUnit.AUTO
         var timeUnit = RateUnit.PER_SECOND
         /** A rate below one per time unit shows as "1/15s" instead of "0.067/s". */
-        var slowRatesAsTime = Toggle.ON
-        var pauseGameInSingleplayer = Toggle.OFF
-        var summaryOverlayCollapsed = Toggle.OFF
+        var slowRatesAsTime = ON
+        var pauseGameInSingleplayer = OFF
+        var summaryOverlayCollapsed = OFF
         /** The left dock's open tab (a ClientGuiDock.Tab name). Folded or not is summaryOverlayCollapsed. */
         var dockTab = "OVERVIEW"
         var boardGuiScale = GuiScale.AUTO
@@ -238,7 +235,7 @@ object CoreStorage {
         var harmonizeSurplusTolerance = 0.02
             set(value) { field = clamp(value, 0.0, 0.5) }
 
-        var gridSnapEnabled = Toggle.OFF
+        var gridSnapEnabled = OFF
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
         var wireStyle = WireStyle.CURVED
@@ -248,9 +245,9 @@ object CoreStorage {
         /** How far the player is (a Voltage name), for recipe search; "" for any. */
         var myTier = ""
         var gridSnapSize = 16
-        var showDebugInfo = Toggle.OFF
-        var balanceFractionalDefault = Toggle.OFF
-        var preserveFractionalAnchor = Toggle.ON
+        var showDebugInfo = OFF
+        var balanceFractionalDefault = OFF
+        var preserveFractionalAnchor = ON
         /** Kept as one set for good: the page list screen holds on to it. */
         val collapsedFolders = LinkedHashSet<String>()
 
@@ -355,9 +352,7 @@ object CoreStorageNodes {
         node.posY = tag.getDouble("posY")
         readStacks(tag, "inputs", node.inputs)
         readStacks(tag, "outputs", node.outputs)
-        if (tag.contains("steamMode")) {
-            try { node.steamMode = SteamMode.valueOf(tag.getString("steamMode")) } catch (ignored: Throwable) {}
-        }
+        if (tag.contains("steamMode")) { attempt { node.steamMode = SteamMode.valueOf(tag.getString("steamMode")) } }
         if (node.isJunction) {
             val bound = node.junction?.boundIngredient
             if (bound != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(node, bound) }
@@ -371,7 +366,7 @@ object CoreStorageNodes {
             }
             node.syncProjectedPorts()
         }
-        for (idx in tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, Toggle.ON)
+        for (idx in tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, ON)
         // Machine cards could be renamed once: they get their machine's name back.
         if (node.isMachine && node.naming == Naming.CUSTOM) {
             node.naming = Naming.AUTO
@@ -407,15 +402,15 @@ object CoreStorageNodes {
         return node
     }
 
-    fun readStacks(tag: CompoundTag, key: String, into: MutableList<CoreModelRecipe.Stack>) {
+    fun readStacks(tag: CompoundTag, key: String, into: MutableList<Stack>) {
         if (!tag.contains(key, Tag.TAG_LIST.toInt())) return
         into.clear()
         val list = tag.getList(key, Tag.TAG_COMPOUND.toInt())
-        for (i in list.indices) into.add(CoreModelRecipe.Stack.deserializeNBT(list.getCompound(i)))
+        for (i in list.indices) into.add(Stack.deserializeNBT(list.getCompound(i)))
     }
 
     object Clipboard {
-        class PasteResult(val nodes: List<CoreModelNode>, val edges: List<CoreModelGraph.ConnectionEdge>)
+        class PasteResult(val nodes: List<CoreModelNode>, val edges: List<ConnectionEdge>)
         var clipboardData: CompoundTag? = null
 
         /** Selecting one layer of a compound machine copies all its layers. */
@@ -482,14 +477,13 @@ object CoreStorageNodes {
                 }
                 graph.addNode(newNode)
             }
-            val newEdges = ArrayList<CoreModelGraph.ConnectionEdge>()
+            val newEdges = ArrayList<ConnectionEdge>()
             for (i in edgeList.indices) {
-                val orig = CoreModelGraph.ConnectionEdge.deserializeNBT(edgeList.getCompound(i))
+                val orig = ConnectionEdge.deserializeNBT(edgeList.getCompound(i))
                 val newFrom = idMap[orig.fromNodeId]
                 val newTo = idMap[orig.toNodeId]
                 if (newFrom == null || newTo == null) continue
-                val edge = CoreModelGraph.ConnectionEdge(newFrom.id, orig.outputIndex, newTo.id, orig.inputIndex, orig.fixedFlowLimit, orig.priority,
-                    orig.weight)
+                val edge = ConnectionEdge(newFrom.id, orig.outputIndex, newTo.id, orig.inputIndex, orig.fixedFlowLimit, orig.priority, orig.weight)
                 graph.addConnection(edge)
                 newEdges.add(edge)
             }

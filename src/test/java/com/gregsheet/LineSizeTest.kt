@@ -1,6 +1,5 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** Lines sized for 1 a second as a whole, as module templates are. */

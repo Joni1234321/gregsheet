@@ -1,5 +1,4 @@
 package com.gregsheet.core
-import java.util.Optional
 import java.util.UUID
 import net.minecraft.nbt.*
 import net.minecraft.resources.ResourceLocation
@@ -84,26 +83,26 @@ class CoreStoragePages {
     fun cleanupOrphanSubpages() {
         if (pageList.none { !it.isModuleSubPage }) pageList.add(Page.createDefault("Page 1").also { it.folderPath = UNSORTED })
         if (activeIndex < 0 || activeIndex >= pageList.size) activeIndex = 0
-        openPageIds.removeIf { !getPage(it).isPresent }
+        openPageIds.removeIf { getPage(it) == null }
         if (openPageIds.isEmpty()) openPageIds.add(activePage.id)
     }
 
     /** What to show once a page's tab, the [tab]-th, is gone: for a module the page it was opened from while that is open, else the tab now in its place. */
     fun tabAfter(gone: Page, tab: Int): Page =
         getPage(gone.parentPageId.takeIf { it in openPageIds } ?: openPageIds.getOrNull(clamp(tab, 0, openPageIds.size - 1)))
-            .orElse(null) ?: pageList.firstOrNull { !it.isModuleSubPage && !isArchived(it) } ?: pageList[0]
+            ?: pageList.firstOrNull { !it.isModuleSubPage && !isArchived(it) } ?: pageList[0]
 
     /** The normal page a module page was opened from, through any modules in between (else the first normal page); a normal page is its own. */
     fun rootOf(page: Page): Page {
         var p = page
         for (i in 0 until 16) {
             if (!p.isModuleSubPage) break
-            p = getPage(p.parentPageId).orElse(null) ?: break
+            p = getPage(p.parentPageId) ?: break
         }
         return if (p.isModuleSubPage) pageList.firstOrNull { !it.isModuleSubPage && !isArchived(it) } ?: pageList.firstOrNull { !it.isModuleSubPage } ?: p else p
     }
 
-    fun removePage(pageId: String?): Boolean = getPage(pageId).map { removePage(pageList.indexOf(it)) }.orElse(false)
+    fun removePage(pageId: String?): Boolean = removePage(pageList.indexOfFirst { it.id == pageId })
     fun removePage(page: Page): Boolean = removePage(pageList.indexOf(page))
 
     fun switchPage(index: Int) {
@@ -112,10 +111,10 @@ class CoreStoragePages {
         openTab(pageList[index])
     }
 
-    fun getPage(pageId: String?): Optional<Page> = if (blank(pageId)) Optional.empty() else Optional.ofNullable(pageList.firstOrNull { it.id == pageId })
+    fun getPage(pageId: String?): Page? = if (blank(pageId)) null else pageList.firstOrNull { it.id == pageId }
 
     val openPages: List<Page> get() {
-        val list = openPageIds.mapNotNullTo(ArrayList()) { getPage(it).orElse(null) }
+        val list = openPageIds.mapNotNullTo(ArrayList()) { getPage(it) }
         if (list.isEmpty()) {
             list.add(activePage)
             openPageIds.add(activePage.id)
@@ -124,7 +123,7 @@ class CoreStoragePages {
     }
 
     fun openPage(pageId: String?): Boolean {
-        val page = getPage(pageId).orElse(null) ?: return false
+        val page = getPage(pageId) ?: return false
         openTab(page)
         switchPage(pageList.indexOf(page))
         return true
@@ -136,7 +135,7 @@ class CoreStoragePages {
         val idx = openPageIds.indexOf(pageId)
         if (idx < 0) return
         openPageIds.removeAt(idx)
-        if (openPageIds.isEmpty() || activePage.id == pageId) { openPage(tabAfter(getPage(pageId).orElse(activePage), idx)) }
+        if (openPageIds.isEmpty() || activePage.id == pageId) { openPage(tabAfter(getPage(pageId) ?: activePage, idx)) }
     }
 
     val allFolders: List<String> get() = pageList.map { it.folderPath.trim() }.filter { !it.isEmpty() }.distinct().sorted().toCollection(ArrayList())
@@ -171,7 +170,7 @@ class CoreStoragePages {
     /** Moves pages into the Archive folder and closes their tabs. */
     fun archive(pageIds: Collection<String>) {
         for (id in pageIds.toList()) {
-            getPage(id).filter { !it.isModuleSubPage }.ifPresent { p ->
+            getPage(id)?.takeIf { !it.isModuleSubPage }?.let { p ->
                 p.folderPath = ARCHIVE
                 closeTab(p.id)
             }
@@ -206,7 +205,7 @@ class CoreStoragePages {
         }
         openPageIds.clear()
         val openTabsList = rootTag.getList("openTabs", Tag.TAG_COMPOUND.toInt())
-        openTabsList.indices.map { openTabsList.getCompound(it).getString("id") }.filterTo(openPageIds) { getPage(it).isPresent }
+        openTabsList.indices.map { openTabsList.getCompound(it).getString("id") }.filterTo(openPageIds) { getPage(it) != null }
         cleanupOrphanSubpages()
         upgradePages()
         for (sub in pageList) { if (sub.isModuleSubPage) { for ((_, module) in CoreSolverModules.users(sub.id)) { CoreSolverModules.applyAutoName(module, sub) } } }
@@ -216,7 +215,7 @@ class CoreStoragePages {
 
     /** Double outputs become one slot; modules whose page that changed, or saved with pin cards, get their slots worked out again, innermost first. */
     fun upgradePages() {
-        val merged = pageList.filter { it.graph.mergeDoubleOutputs() == Toggle.ON }
+        val merged = pageList.filter { it.graph.mergeDoubleOutputs() == ON }
         for (sub in pageList.filter { it.isModuleSubPage }) {
             if (sub in merged || CoreSolverModules.users(sub.id).any { CoreSolverModules.pointsAtMissingNodes(it.second, sub.graph) }) { CoreSolverModules.syncParentModule(sub) }
         }
@@ -232,22 +231,22 @@ class CoreStoragePages {
             set(value) { field = value.trim() }
 
         var representativeIcon: ItemStack = ItemStack.EMPTY
-        var isFolderCollapsed = Toggle.OFF
+        var isFolderCollapsed = OFF
         var pageType = CoreStorage.PageType.STANDARD
         var parentPageId = ""
         var parentModuleNodeId = ""
         /** AUTO: a module's page is named after what it makes, also while no card of it is on a page. */
-        var naming = CoreModelNode.Naming.CUSTOM
+        var naming = Naming.CUSTOM
         /** The main input and product somebody picked for a module, by item or fluid id; null picks by itself ([CoreSolverModules.main]). */
         var mainInput: ResourceLocation? = null
         var mainOutput: ResourceLocation? = null
         /** A module kept at 1 a second (1 B for a fluid) of its main product for a card at ×1, so that a card's count is its rate ([CoreSolverModules.toOnePerSecond]). */
-        var perSecond = Toggle.OFF
+        var perSecond = OFF
         /** What somebody wrote about a module, in Markdown; its card gets a button that shows it. */
         var note = ""
         fun mainSlot(side: Side) = if (side == Side.INPUT) mainInput else mainOutput
         var defaultVoltageTier: Voltage? = null
-        var autoEquipEnergyHatches = Toggle.ON
+        var autoEquipEnergyHatches = ON
         val graph: CoreModelGraph = graph ?: CoreModelGraph()
         var panX = 40.0
         var panY = 40.0
@@ -265,7 +264,7 @@ class CoreStoragePages {
         /** Steps through the tiers, with "none" (null) between the last and the first. */
         fun cycleVoltageTier(forward: Toggle) {
             val tiers = Voltage.values()
-            val next = (defaultVoltageTier?.ordinal ?: if (forward == Toggle.ON) -1 else tiers.size) + (if (forward == Toggle.ON) 1 else -1)
+            val next = (defaultVoltageTier?.ordinal ?: if (forward == ON) -1 else tiers.size) + (if (forward == ON) 1 else -1)
             defaultVoltageTier = if (next >= 0 && next < tiers.size) tiers[next] else null
         }
 
@@ -275,7 +274,7 @@ class CoreStoragePages {
             tag.putFields(saved)
             if (isModuleSubPage) {
                 tag.putFields(moduleSaved)
-                tag.putBoolean("autoName", naming == CoreModelNode.Naming.AUTO)
+                tag.putBoolean("autoName", naming == Naming.AUTO)
                 if (note.isNotEmpty()) tag.putString("note", note)
                 mainInput?.let { tag.putString("mainInput", it.toString()) }
                 mainOutput?.let { tag.putString("mainOutput", it.toString()) }
@@ -293,7 +292,7 @@ class CoreStoragePages {
                 val page = Page(tag.getString("id"), tag.getString("name"),
                     if (tag.contains("graph")) CoreModelGraph.deserializeNBT(tag.getCompound("graph")) else CoreModelGraph())
                 tag.readFields(page.saved + page.moduleSaved)
-                if (tag.getBoolean("autoName")) { page.naming = CoreModelNode.Naming.AUTO }
+                if (tag.getBoolean("autoName")) { page.naming = Naming.AUTO }
                 page.note = tag.getString("note")
                 if (tag.contains("mainInput")) { page.mainInput = id(tag.getString("mainInput")) }
                 if (tag.contains("mainOutput")) { page.mainOutput = id(tag.getString("mainOutput")) }
@@ -342,7 +341,7 @@ object CoreTasks {
         /** The page all of whose machines this task is for, made by Make Task on that page; its things follow the page ([follow]). Empty for other tasks. */
         var pageId = ""
         /** Listed on the game screen while you play. */
-        var pinned = Toggle.OFF
+        var pinned = OFF
     }
 
     /** What a tick stands for when the count is not known. */
@@ -374,11 +373,11 @@ object CoreTasks {
         return cards
     }
 
-    fun ticked(task: Task) = task.things.count { it.ticked == Toggle.ON }
+    fun ticked(task: Task) = task.things.count { it.ticked == ON }
 
     /** By hand: all of them built, or none. Ticking the last thing moves the task to Done. */
     fun tick(task: Task, thing: Thing) {
-        if (thing.ticked == Toggle.ON) {
+        if (thing.ticked == ON) {
             thing.built = 0
             thing.placed.clear()
             return
@@ -389,20 +388,20 @@ object CoreTasks {
 
     // ---------------------------------------------------------------- tasks of a page, on the game screen, and placed machines
     /** A task made from the board, "Build Centrifuge": in Doing and on the game screen. */
-    fun make(name: String) = newTask(Status.DOING, tr("tasks.build", name)).also { it.pinned = Toggle.ON }
+    fun make(name: String) = newTask(Status.DOING, tr("tasks.build", name)).also { it.pinned = ON }
     fun ofPage(pageId: String) = tasks.firstOrNull { it.pageId == pageId }
     /** On the game screen: pinned, not done, and its page not deleted. */
-    fun shown(task: Task) = task.pinned == Toggle.ON && task.status != Status.DONE
+    fun shown(task: Task) = task.pinned == ON && task.status != Status.DONE
         && (task.pageId.isEmpty() || CoreStorage.PageRegistry.resolvePage(task.pageId)?.let { !CoreStoragePages.isArchived(it) } == true)
 
     /** Pins the task, back in Doing if it was done, or takes it off the screen. */
     fun flipPin(task: Task) {
         task.pinned = toggle(!shown(task))
-        if (task.pinned == Toggle.ON && task.status == Status.DONE) move(task, Status.DOING)
+        if (task.pinned == ON && task.status == Status.DONE) move(task, Status.DOING)
     }
 
     /** The page's own task, for all of its machines; made the first time. */
-    fun forPage(page: CoreStoragePages.Page) = ofPage(page.id) ?: make(page.name).also {
+    fun forPage(page: Page) = ofPage(page.id) ?: make(page.name).also {
         it.pageId = page.id
         follow(it)
     }
@@ -434,8 +433,8 @@ object CoreTasks {
     fun place(item: Item, spot: String): Task? {
         // Broken and placed again before that was noticed
         for (t in tasks) for (th in t.things) { if (spot in th.placed) takeAway(th, spot) }
-        for (t in tasks.filter { it.status != Status.DONE }.sortedBy { it.pinned != Toggle.ON }) {
-            val thing = t.things.firstOrNull { gone(it) == null && it.ticked == Toggle.OFF && itemOf(it) === item } ?: continue
+        for (t in tasks.filter { it.status != Status.DONE }.sortedBy { it.pinned != ON }) {
+            val thing = t.things.firstOrNull { gone(it) == null && it.ticked == OFF && itemOf(it) === item } ?: continue
             thing.built++
             thing.placed.add(spot)
             if (ticked(t) == t.things.size) move(t, Status.DONE)
@@ -532,7 +531,7 @@ object CoreTasks {
                 putLong("made", t.made)
                 putLong("statusSince", t.statusSince)
                 putString("wholePage", t.pageId)
-                putBoolean("pinned", t.pinned == Toggle.ON)
+                putBoolean("pinned", t.pinned == ON)
             }
         }
     }

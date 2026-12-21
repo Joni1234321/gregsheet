@@ -3,9 +3,7 @@ import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.client.ClientGui.Safety.playSound
 import com.gregsheet.compat.CompatSteam
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 /** A wire from a slot let go at (x, y) on empty board, or a slot to search a recipe for; with shift the counts are matched when it is wired. */
 class OpenWire(val port: Port, val x: Double, val y: Double, val shift: Toggle)
@@ -48,10 +46,10 @@ object ClientGuiWires {
             }
             if (createdNodes.isNotEmpty()) {
                 screen.rebuildWidgets()
-                for (junction in createdNodes) { screen.selectNode(junction.id, Toggle.ON) }
+                for (junction in createdNodes) { screen.selectNode(junction.id, ON) }
                 screen.recordCommand(CoreHistory.AddNodes(createdNodes, createdEdges, "Create $count Junction Hubs"))
                 screen.markSummaryDirty()
-                ClientGuiWidgets.Notice.show(label("toast.bundle_junctions_created", count))
+                notice("gui.gregsheet.toast.bundle_junctions_created", count)
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
         }
@@ -74,7 +72,7 @@ object ClientGuiWires {
         fun linkWire(screen: ClientGuiScreen, from: Port, to: Port, shiftDown: Toggle, subCmds: MutableList<CoreHistory.Command>) {
             val edge = ConnectionEdge(from.node.id, from.index, to.node.id, to.index)
             screen.graph.addConnection(edge)
-            if (shiftDown == Toggle.OFF) {
+            if (shiftDown == OFF) {
                 subCmds.add(CoreHistory.ConnectWire(edge))
                 return
             }
@@ -160,14 +158,12 @@ object ClientGuiWires {
             val oldMachineCount = if (shiftDown) adjusted.machineCount else null
             var newMachineCount: Double? = null
             if (shiftDown && outIdx < fromNode.outputs.size && inIdx < toNode.inputs.size) {
-                val matchedCount =
-                    if (startSide == Side.INPUT) CoreSolverBalance.calculateProducerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
+                val matchedCount = if (startSide == Side.INPUT) CoreSolverBalance.calculateProducerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
                     else CoreSolverBalance.calculateConsumerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
                 newMachineCount = matchedCount
                 adjusted.machineCount = matchedCount
                 targetWidget.invalidateCache()
-                ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.shift_connect_matched", adjusted.name,
-                    ClientGuiEditors.Count.formatCount(matchedCount)))
+                notice("message.gregsheet.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount))
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
             }
             else { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f) }
@@ -206,7 +202,7 @@ object ClientGuiWires {
 
     object Connection {
         /** Same ingredient, or a shared alternative; a matching alternative becomes the selected one. */
-        fun matchesIngredient(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack): Boolean {
+        fun matchesIngredient(out: Stack, inp: Stack): Boolean {
             if (out.id == inp.id) return true
             if (out.id in inp.alternatives) {
                 inp.selectAlternative(out.id)
@@ -245,10 +241,10 @@ object ClientGuiWires {
         fun unwired(graph: CoreModelGraph, node: CoreModelNode) = graph.connections.none { it.fromNodeId == node.id || it.toNodeId == node.id }
 
         /** The slot's own ingredient, or on a card for any material the same kind of item of another material. */
-        fun takes(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack, to: CoreModelNode) = fits(out, inp, to) || CoreSolverOres.adoptable(to, inp, out)
+        fun takes(out: Stack, inp: Stack, to: CoreModelNode) = fits(out, inp, to) || CoreSolverOres.adoptable(to, inp, out)
 
         /** matchesIngredient without picking the alternative, plus stress and the boiler case. */
-        fun fits(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack, to: CoreModelNode): Boolean {
+        fun fits(out: Stack, inp: Stack, to: CoreModelNode): Boolean {
             if (out.isFluid != inp.isFluid) return false
             if (out.id == inp.id || (out.isStressUnit && inp.isStressUnit) || out.id in inp.alternatives || inp.id in out.alternatives
                 || inp.alternatives.any { it in out.alternatives }) {
@@ -335,7 +331,7 @@ object ClientGuiWires {
                 if (side == Side.INPUT && ClientGui.Safety.isShiftDown) {
                     // Shift+right-click on a loop input scales the loop to its steady state.
                     val graph = screen.graph
-                    if (graph.getInputPortStats(widget.node, idx).recirculating == Toggle.ON || CoreSolver.loopOf(graph, widget.node) != null) {
+                    if (graph.getInputPortStats(widget.node, idx).recirculating == ON || CoreSolver.loopOf(graph, widget.node) != null) {
                         screen.actionHandler.scaleLoopToSteadyState(widget.node.id)
                     }
                     return true
@@ -362,7 +358,7 @@ object ClientGuiWires {
             if (widget.node.isPowerPort(side, idx)) return true
             if (!screen.selectionModel.isPortSelected(nodeId, side, idx) || screen.selectionModel.selectedPorts.size <= 1) {
                 screen.selectionModel.clearPorts()
-                screen.selectionModel.selectPort(nodeId, side, idx, Toggle.OFF)
+                screen.selectionModel.selectPort(nodeId, side, idx, OFF)
             }
             startWire(widget, idx, side)
             findTakers(screen)
@@ -391,7 +387,7 @@ object ClientGuiWires {
                 graph.removeConnection(edge)
                 screen.recordCommand(CoreHistory.DisconnectWire(edge))
                 screen.markSummaryDirty()
-                ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.disconnect_wire"))
+                notice("message.gregsheet.disconnect_wire")
                 playSound(SoundEvents.ITEM_BREAK, 1.2f)
                 if (ClientTutorial.isTutorialGraph(graph)) screen.rebuildWidgets()
                 return true
@@ -424,7 +420,7 @@ object ClientGuiWires {
                 screen.wireRenderer.markDirty()
                 ClientTutorial.onWirePriorityChanged(hoveredEdge, newPri)
                 clickSound(Math.min(2.0, 1.0 + (newPri * 0.05)).toFloat())
-                ClientGuiWidgets.Notice.show(label("toast.priority_changed", newPri.toString()))
+                notice("gui.gregsheet.toast.priority_changed", newPri.toString())
             }
             return true
         }

@@ -37,7 +37,7 @@ infix fun Fields.unlike(new: Fields) = filter { (name, field) -> field.get() != 
 fun CompoundTag.putFields(fields: Fields) {
     for ((name, field) in fields) {
         when (val value = field.get()) {
-            is Toggle -> putBoolean(name, value == Toggle.ON)
+            is Toggle -> putBoolean(name, value == ON)
             is Enum<*> -> putString(name, value.name)
             is String -> putString(name, value)
             is Int -> putInt(name, value)
@@ -66,8 +66,21 @@ fun copyFields(from: Fields, to: Fields) { for ((name, field) in from) (to[name]
 fun <T> listTag(items: Collection<T>, save: Function<in T, out Tag>) = ListTag().apply { for (item in items) add(save.apply(item)) }
 fun lower(text: String) = text.lowercase()
 fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)
+/** `ON` and `OFF`, and the classes used most, by their short names. */
+inline val ON get() = Toggle.ON
+inline val OFF get() = Toggle.OFF
+typealias Stack = CoreModelRecipe.Stack
+typealias StackType = CoreModelRecipe.Stack.Type
+typealias Searchable = CoreModelRecipe.Searchable
+typealias Page = CoreStoragePages.Page
+typealias ConnectionEdge = CoreModelGraph.ConnectionEdge
+typealias Anchoring = CoreModelNode.Anchoring
+typealias Facing = CoreModelNode.Facing
+typealias Naming = CoreModelNode.Naming
+/** What [block] gives, or null when it throws: for calls into other mods, files and saved text. */
+inline fun <T> attempt(block: () -> T): T? = try { block() } catch (ignored: Throwable) { null }
 /** ON for a yes, OFF for a no. */
-fun toggle(yes: Boolean) = if (yes) Toggle.ON else Toggle.OFF
+fun toggle(yes: Boolean) = if (yes) ON else OFF
 fun clamp(value: Int, low: Int, high: Int) = Math.max(low, Math.min(high, value))
 fun clamp(value: Long, low: Long, high: Long) = Math.max(low, Math.min(high, value))
 fun clamp(value: Float, low: Float, high: Float) = Math.max(low, Math.min(high, value))
@@ -107,8 +120,7 @@ class Once {
         }
     }
 
-    fun runAsync(work: () -> Unit): CompletableFuture<Void> =
-        if (state != Load.NOT_STARTED) CompletableFuture.completedFuture(null)
+    fun runAsync(work: () -> Unit): CompletableFuture<Void> = if (state != Load.NOT_STARTED) CompletableFuture.completedFuture(null)
         else CompletableFuture.runAsync({ run(work) }, net.minecraft.Util.backgroundExecutor())
 }
 
@@ -118,7 +130,7 @@ object ModCompat {
     val CREATE_NAMESPACES = setOf("create", "createaddition", "createdieselgenerators", "vintageimprovements", "vintage_improvements", "vintage",
         "createbigcannons", "createsifter", "sliceanddice")
     val NOT_CREATE = setOf("minecraft", "emi", "gtceu", "start_core", "gtceu_start")
-    fun setTestOverride(modId: String, loaded: Toggle) { TEST_OVERRIDES[modId] = loaded == Toggle.ON }
+    fun setTestOverride(modId: String, loaded: Toggle) { TEST_OVERRIDES[modId] = loaded == ON }
     fun clearTestOverrides() { TEST_OVERRIDES.clear() }
     fun isGTLoaded() = isModLoaded("gtceu")
     fun isThermalLoaded() = isModLoaded("thermal") || isModLoaded("thermal_expansion") || isModLoaded("thermal_foundation")
@@ -209,8 +221,7 @@ object Numbers {
 object RecipeConversion {
     val CREATE_BASIN_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.basin.BasinBlock")
     val CREATE_BLAZE_BURNER_BLOCK_CLASS = Reflect.cls("com.simibubi.create.content.processing.burner.BlazeBurnerBlock")
-    fun formatName(raw: String?): String =
-        if (raw.isNullOrEmpty()) "Unknown Machine"
+    fun formatName(raw: String?): String = if (raw.isNullOrEmpty()) "Unknown Machine"
         else raw.split(Regex("[_\\-.\\s]")).filter { it.isNotEmpty() }.joinToString(" ") { it[0].uppercaseChar() + it.substring(1) }.trim()
     fun isIgnoredInput(id: ResourceLocation?, chance: Double) = id == null || isDummyConditionMarker(id) || isProgrammedCircuit(id)
 
@@ -270,10 +281,10 @@ object Reflect {
             for (c in generateSequence<Class<*>>(type) { it.superclass }) {
                 for (m in c.declaredMethods) {
                     if (!fits(m, name, args)) continue
-                    try {
+                    attempt {
                         m.setAccessible(true)
                         return@computeIfAbsent Optional.of(m)
-                    } catch (ignored: Throwable) {}
+                    }
                 }
             }
             Optional.empty()
@@ -290,18 +301,18 @@ object Reflect {
     /** Calls target.name(args). Null when the target is null, the method is missing or it throws. */
     fun call(target: Any?, name: String, vararg args: Any?): Any? = if (target == null) null else invoke(method(target.javaClass, name, *args), target, args)
     fun callStatic(type: Class<*>?, name: String, vararg args: Any?): Any? = invoke(method(type, name, *args), null, args)
-    fun invoke(m: Method?, target: Any?, args: Array<out Any?>): Any? = try { m?.invoke(target, *args) } catch (e: Throwable) { null }
+    fun invoke(m: Method?, target: Any?, args: Array<out Any?>): Any? = attempt { m?.invoke(target, *args) }
 
     /** A field by name, hidden or not, looked for up the class chain. */
     fun field(type: Class<*>?, name: String): Field? {
         if (type == null) return null
         return FIELDS.computeIfAbsent(type.name + "#" + name) {
             for (c in generateSequence<Class<*>>(type) { it.superclass }) {
-                try {
+                attempt {
                     val f = c.getDeclaredField(name)
                     f.setAccessible(true)
                     return@computeIfAbsent Optional.of(f)
-                } catch (ignored: Throwable) {}
+                }
             }
             Optional.empty()
         }.orElse(null)
@@ -317,5 +328,5 @@ object Reflect {
     fun getStatic(type: Class<*>?, name: String): Any? =
         try { field(type, name)?.get(null) } catch (e: LinkageError) { FIELDS[type!!.name + "#" + name] = Optional.empty(); null } catch (e: Throwable) { null }
 
-    fun read(f: Field?, target: Any?): Any? = try { f?.get(target) } catch (e: Throwable) { null }
+    fun read(f: Field?, target: Any?): Any? = attempt { f?.get(target) }
 }

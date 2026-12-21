@@ -4,17 +4,14 @@ import com.gregsheet.client.ClientGui.Safety.playSound
 import com.gregsheet.client.ClientGuiLayout.Bounds.*
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreModelNode.Companion.CARD_HEAD
 import com.gregsheet.core.CoreModelNode.Companion.INSIDE_HEAD
 import com.gregsheet.core.CoreModelNode.Companion.INSIDE_PITCH
 import com.gregsheet.core.CoreModelNode.Companion.TILE_H
 import com.gregsheet.core.CoreModelNode.Companion.TILE_PITCH
 import com.gregsheet.core.CoreModelNode.Companion.TILE_W
-import com.gregsheet.core.CoreModelNode.Facing
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 /** Interactive card widget representing a single GregTech recipe machine node on the canvas. */
@@ -44,8 +41,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
         layoutKey = key
-        return ClientGuiLayout.compute(node, font.width(countText), font.width(title),
-            editing).also { cachedBounds = it }
+        return ClientGuiLayout.compute(node, font.width(countText), font.width(title), editing).also { cachedBounds = it }
     }
 
     fun invalidateCache() {
@@ -57,9 +53,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     /** A click at this board point: a name, count or amount being typed on the card is done, unless the click is in its box. */
     fun commitEditOutside(canvasX: Double, canvasY: Double) {
         val b = layoutBounds
-        if (nameEditor.editor.isEditing == Toggle.ON && !b.headerBounds.contains(canvasX, canvasY)
-            || countEditor.editor.isEditing == Toggle.ON && !b.countBoxBounds.contains(canvasX, canvasY)
-            || targetBatchEditor.editor.isEditing == Toggle.ON && !b.targetBatchBadgeBounds.contains(canvasX, canvasY)) { commitCountEdit() }
+        if (nameEditor.editor.isEditing == ON && !b.headerBounds.contains(canvasX, canvasY)
+            || countEditor.editor.isEditing == ON && !b.countBoxBounds.contains(canvasX, canvasY)
+            || targetBatchEditor.editor.isEditing == ON && !b.targetBatchBadgeBounds.contains(canvasX, canvasY)) { commitCountEdit() }
     }
 
     fun commitCountEdit() {
@@ -117,7 +113,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         clickSound(if (voided) 0.8f else 1.3f)
     }
 
-    fun getHoveredIngredient(canvasMouseX: Double, canvasMouseY: Double): CoreModelRecipe.Stack? {
+    fun getHoveredIngredient(canvasMouseX: Double, canvasMouseY: Double): Stack? {
         val inIdx = getHoveredInputPortIndex(canvasMouseX, canvasMouseY)
         if (inIdx >= 0 && inIdx < node.inputs.size) return node.inputs[inIdx]
         val outIdx = getHoveredOutputPortIndex(canvasMouseX, canvasMouseY)
@@ -152,21 +148,18 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     fun mouseDragged(mouse: Mouse): Boolean {
         if (mouse.button != 0) return false
         val x = node.posX.toInt()
-        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(mouse.x, (x + ClientRenderCard.nameX(node)).toDouble()) }
-        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(mouse.x, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
-        else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(mouse.x, (x + 6).toDouble()) }
-        else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(mouse.x, (x - 10).toDouble()) }
+        if (nameEditor.editor.isEditing == ON) { nameEditor.onDrag(mouse.x, (x + ClientRenderCard.nameX(node)).toDouble()) }
+        else if (countEditor.editor.isEditing == ON) { countEditor.onDrag(mouse.x, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
+        else if (parallelEditor.editor.isEditing == ON) { parallelEditor.onDrag(mouse.x, (x + 6).toDouble()) }
+        else if (targetBatchEditor.editor.isEditing == ON) { targetBatchEditor.onDrag(mouse.x, (x - 10).toDouble()) }
         else { return false }
         return true
     }
 
-    val isAnyEditorActive get() = nameEditor.editor.isEditing == Toggle.ON || countEditor.editor.isEditing == Toggle.ON
-        || parallelEditor.editor.isEditing == Toggle.ON || targetBatchEditor.editor.isEditing == Toggle.ON
-    fun keyPressed(key: Key) = nameEditor.keyPressed(key)
-        || countEditor.keyPressed(key) || parallelEditor.keyPressed(key)
-        || targetBatchEditor.keyPressed(key)
-    fun charTyped(char: Char) = nameEditor.charTyped(char) || countEditor.charTyped(char)
-        || parallelEditor.charTyped(char) || targetBatchEditor.charTyped(char)
+    val isAnyEditorActive get() = nameEditor.editor.isEditing == ON || countEditor.editor.isEditing == ON
+        || parallelEditor.editor.isEditing == ON || targetBatchEditor.editor.isEditing == ON
+    fun keyPressed(key: Key) = nameEditor.keyPressed(key) || countEditor.keyPressed(key) || parallelEditor.keyPressed(key) || targetBatchEditor.keyPressed(key)
+    fun charTyped(char: Char) = nameEditor.charTyped(char) || countEditor.charTyped(char) || parallelEditor.charTyped(char) || targetBatchEditor.charTyped(char)
 
     companion object {
         val isVoidToggleModifier get() = Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown()
@@ -183,7 +176,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val bounds = layoutBounds
         // The menu button opens the card's menu below it.
         if (mouse.button == 0 && parent != null && bounds.menuBtnBounds.contains(mouse)) {
-            parent.selectNode(node.id, Toggle.OFF)
+            parent.selectNode(node.id, OFF)
             parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()),
                 parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), this)
             clickSound(1.1f)
@@ -197,7 +190,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         // The tier labels list the tiers to pick from: the head's the machine's, the power tile's its power's.
         val label = bounds.tierLabelAt(mouse.x, mouse.y)
         if (mouse.button == 0 && parent != null && label != null) {
-            parent.selectNode(node.id, Toggle.OFF)
+            parent.selectNode(node.id, OFF)
             val x = parent.toScreenX(label.x.toDouble())
             val y = parent.toScreenY((label.y + label.height + 1).toDouble())
             if (node.isModule) { parent.canvasHandler.ctx.contextMenu.openForModuleTier(x, y, node) }
@@ -220,9 +213,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return true
         }
         // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
-        if (mouse.button == 0 && parent != null
-            && (bounds.machineIconBounds.contains(mouse) || bounds.nameBtnBounds.contains(mouse))) {
-            parent.selectNode(node.id, Toggle.OFF)
+        if (mouse.button == 0 && parent != null && (bounds.machineIconBounds.contains(mouse) || bounds.nameBtnBounds.contains(mouse))) {
+            parent.selectNode(node.id, OFF)
             parent.dialogManager.openMachineConfigDialog(node, CoreCatalogAddon.Category.MACHINE)
             clickSound(1.1f)
             return true
@@ -246,7 +238,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     fun scaleLoopOnShiftClick(inPort: Int) {
         if (parent == null) return
-        if (parent.graph.getInputPortStats(node, inPort).recirculating == Toggle.ON || CoreSolver.loopOf(parent.graph, node) != null) {
+        if (parent.graph.getInputPortStats(node, inPort).recirculating == ON || CoreSolver.loopOf(parent.graph, node) != null) {
             parent.actionHandler.scaleLoopToSteadyState(node.id)
         }
     }
@@ -254,12 +246,12 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     fun handleCountButtonsAndEditors(mouse: Mouse): Boolean {
         val bounds = layoutBounds
         if (bounds.countMinusBtnBounds.contains(mouse)) return adjustMachineCount(-1, shiftToggle())
-        if (mouse.button == 0 && nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouse)) {
+        if (mouse.button == 0 && nameEditor.editor.isEditing == ON && bounds.headerBounds.contains(mouse)) {
             nameEditor.onClick(mouse.x, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())
             return true
         }
         if (bounds.countBoxBounds.contains(mouse)) {
-            if (countEditor.editor.isEditing == Toggle.OFF) { countEditor.startEditing() }
+            if (countEditor.editor.isEditing == OFF) { countEditor.startEditing() }
             else { countEditor.onClick(mouse.x, (bounds.countBoxBounds.x + 2).toDouble(), shiftToggle()) }
             return true
         }
@@ -273,7 +265,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         commitCountEdit()
         val oldVal = node.machineCount
         val step = when {
-            shift == Toggle.ON -> 0.1
+            shift == ON -> 0.1
             sign > 0 -> if (oldVal < 1.0) 0.05 else 1.0
             oldVal <= 1.0 -> 0.05
             else -> 1.0
@@ -303,8 +295,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             clickSound(1.1f)
             return true
         }
-        if (mouse.button == 0 && layoutBounds.linkedBadgeBounds.contains(mouse) && node.isLinkedJunction && parent != null
-            && !blank(node.linkedSourcePageId)) {
+        if (mouse.button == 0 && layoutBounds.linkedBadgeBounds.contains(mouse) && node.isLinkedJunction && parent != null && !blank(node.linkedSourcePageId)) {
             parent.openPageAndFocusNode(node.linkedSourcePageId, node.linkedSourceNodeId)
             clickSound(1.1f)
             return true
@@ -319,8 +310,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val bounds = layoutBounds
         val inIdx = bounds.getHoveredInputPortIndex(mouse.x, mouse.y)
         if (inIdx >= 0 && inIdx < node.inputs.size) return handleInputPortScroll(inIdx, mouse.scroll)
-        return bounds.countBoxBounds.contains(mouse) && (node.isMachine || node.isModule)
-            && adjustMachineCount(if (mouse.scroll > 0) 1 else -1, shiftToggle())
+        return bounds.countBoxBounds.contains(mouse) && (node.isMachine || node.isModule) && adjustMachineCount(if (mouse.scroll > 0) 1 else -1, shiftToggle())
     }
 
     fun handleInputPortScroll(inIdx: Int, delta: Double): Boolean {
@@ -379,10 +369,10 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             parent.edit(step)
             if (now == Anchoring.ANCHOR) {
                 ClientTutorial.onAnchorConfigured()
-                ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.base_set", getBaseDisplayName(node)))
+                notice("message.gregsheet.base_set", getBaseDisplayName(node))
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
             }
-            else { ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.base_cleared")) }
+            else { notice("message.gregsheet.base_cleared") }
         }
 
         /** Also records the machine that loses the marker, so that undo gives it back. */
@@ -418,8 +408,8 @@ object ClientGuiLayout {
 
     /** The single slot on the left or right edge of a 32x32 junction. */
     fun sidePort(side: Side, x: Int, y: Int, onRight: Toggle): List<PortBounds> {
-        val box = Box(if (onRight == Toggle.ON) x + 22 else x - 4, y + 6, 14, 20)
-        return listOf(PortBounds(0, side, box, box, (if (onRight == Toggle.ON) x + 32 else x).toFloat(), y + 16f))
+        val box = Box(if (onRight == ON) x + 22 else x - 4, y + 6, 14, 20)
+        return listOf(PortBounds(0, side, box, box, (if (onRight == ON) x + 32 else x).toFloat(), y + 16f))
     }
 
     /** A card of the given size whose header is the whole card. */
@@ -435,7 +425,7 @@ object ClientGuiLayout {
         val y = node.posY.toInt()
         if (node.isSupplyTile()) { return supplyTile(node, x, y, targetBatchEditing) }
         val b = plainCard(x, y, JUNCTION_SIZE, JUNCTION_SIZE)
-        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = Box(x - 16, y + 18, 64, 28) }
+        if (node.hasTargetBatch() || targetBatchEditing == ON) { b.targetBatchBadgeBounds = Box(x - 16, y + 18, 64, 28) }
         b.inputPorts = sidePort(Side.INPUT, x, y, toggle(node.facing == Facing.FLIPPED))
         b.outputPorts = sidePort(Side.OUTPUT, x, y, toggle(node.facing == Facing.NORMAL))
         if (node.isLinkedJunction) { b.linkedBadgeBounds = Box(x - 12, y - 13, 56, 12) }
@@ -450,7 +440,7 @@ object ClientGuiLayout {
         val w = node.cardWidth
         val h = node.displayHeight
         val b = plainCard(x, y, w, h)
-        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = Box(x + w / 2 - 32, y + h + 1, 64, 12) }
+        if (node.hasTargetBatch() || targetBatchEditing == ON) { b.targetBatchBadgeBounds = Box(x + w / 2 - 32, y + h + 1, 64, 12) }
         val side = node.supplyMode.tile
         val edge = if ((side == Side.OUTPUT) == (node.facing == Facing.NORMAL)) x + w else x
         val box = Box(edge - 7, y, 14, h)
@@ -495,7 +485,7 @@ object ClientGuiLayout {
             // At the tile's inner end, level with the amps.
             node.powerTier?.takeIf { steam < 0 }?.let {
                 val w = ClientGui.TierLabel.WIDTH
-                b.powerTierBounds = Box(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3
+                b.powerTierBounds = Box(if (inputsRight == ON) b.powerTileBounds.x + 3
                     else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 2, w, ClientGui.TierLabel.HEIGHT)
             }
             // The steam a steam machine or a generator burns is its power tile.
@@ -529,11 +519,11 @@ object ClientGuiLayout {
 
     /** A tile on the card's left or right edge. */
     fun tileAt(onRight: Toggle, x: Int, cardW: Int, tileY: Int) =
-        Box(if (onRight == Toggle.ON) x + cardW - TILE_INSET - TILE_W else x + TILE_INSET, tileY, TILE_W, TILE_H)
+        Box(if (onRight == ON) x + cardW - TILE_INSET - TILE_W else x + TILE_INSET, tileY, TILE_W, TILE_H)
     /** The slot on a tile. The wire meets the card edge level with the tile's middle, and the hit box reaches over the edge to the wire's dot. */
     fun port(index: Int, side: Side, onRight: Toggle, x: Int, cardW: Int, tile: Box) = PortBounds(index, side,
-        Box(if (onRight == Toggle.ON) tile.x else x - 6, tile.y, TILE_W + TILE_INSET + 6, TILE_H), tile,
-        (if (onRight == Toggle.ON) x + cardW else x).toFloat(), tile.y + TILE_H / 2f)
+        Box(if (onRight == ON) tile.x else x - 6, tile.y, TILE_W + TILE_INSET + 6, TILE_H), tile,
+        (if (onRight == ON) x + cardW else x).toFloat(), tile.y + TILE_H / 2f)
     fun tiles(visible: List<Int>, side: Side, onRight: Toggle, x: Int, cardW: Int, top: Int) =
         visible.mapIndexed { r, i -> port(i, side, onRight, x, cardW, tileAt(onRight, x, cardW, top + r * TILE_PITCH)) }
 
@@ -576,8 +566,7 @@ object ClientGuiLayout {
             return null
         }
 
-        fun tierLabelAt(mouseX: Double, mouseY: Double) =
-            if (tierBounds.contains(mouseX, mouseY)) tierBounds
+        fun tierLabelAt(mouseX: Double, mouseY: Double) = if (tierBounds.contains(mouseX, mouseY)) tierBounds
             else powerTierBounds.takeIf { it.contains(mouseX, mouseY) }
         fun isPointInside(mouseX: Double, mouseY: Double) = cardBounds.contains(mouseX, mouseY) || hovered(inputPorts, mouseX, mouseY) != null
             || hovered(outputPorts, mouseX, mouseY) != null || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY)

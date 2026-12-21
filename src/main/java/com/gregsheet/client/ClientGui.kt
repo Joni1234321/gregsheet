@@ -672,39 +672,39 @@ object ClientGui {
     /** Off-screen full-page export. The live screen is never panned, resized, or deselected. */
     object PngExporter {
         /** Accessed only on the Minecraft thread; also prevents queued captures retaining large images. */
-        var busy = Toggle.OFF
+        var busy = OFF
 
         fun request(screen: ClientGuiScreen) {
-            if (busy == Toggle.ON) {
-                toast("gui.gregsheet.png.busy")
+            if (busy == ON) {
+                notice("gui.gregsheet.png.busy")
                 return
             }
             // Run at the start of a subsequent frame, outside the toolbar's active render batch.
             screen.requestPngCapture()
-            toast("gui.gregsheet.png.working")
+            notice("gui.gregsheet.png.working")
         }
 
         fun capture(screen: ClientGuiScreen) {
-            if (busy == Toggle.ON) return
-            busy = Toggle.ON
+            if (busy == ON) return
+            busy = ON
             try {
                 RenderSystem.assertOnRenderThread()
                 val (image, plan) = draw(screen)
                 CompletableFuture.runAsync { finish(image, plan) }
             } catch (e: IllegalArgumentException) {
-                busy = Toggle.OFF
+                busy = OFF
                 if (e.message == "empty" || e.message == "too_large") {
-                    toast(if (e.message == "empty") "gui.gregsheet.png.empty" else "gui.gregsheet.png.too_large")
+                    notice(if (e.message == "empty") "gui.gregsheet.png.empty" else "gui.gregsheet.png.too_large")
                 }
                 else {
                     GregsheetMod.LOGGER.error("Invalid flow geometry during PNG capture", e)
-                    toast("gui.gregsheet.png.failed")
+                    notice("gui.gregsheet.png.failed")
                 }
             } catch (e: Throwable) {
                 if (e !is Exception && e !is OutOfMemoryError) throw e
-                busy = Toggle.OFF
+                busy = OFF
                 GregsheetMod.LOGGER.error("Flow PNG capture failed", e)
-                toast("gui.gregsheet.png.failed")
+                notice("gui.gregsheet.png.failed")
             }
         }
 
@@ -736,9 +736,7 @@ object ClientGui {
                 // A mouse outside the content avoids hover effects, including negative-position boards.
                 ClientRender.Wires().renderWires(BoardFrame(g, screen, Int.MIN_VALUE, Int.MIN_VALUE, ImageBounds.SCALE.toDouble(), plan.left, plan.top, right, bottom)
                     { widgets[it.id] })
-                for (i in nodes.indices) {
-                    g.layer(1 + i * min(0.5f, 1000.0f / nodes.size)) { nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE) }
-                }
+                for (i in nodes.indices) { g.layer(1 + i * min(0.5f, 1000.0f / nodes.size)) { nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE) } }
                 g.flush()
                 Screenshot.takeScreenshot(target)
             }
@@ -767,35 +765,34 @@ object ClientGui {
                 if (e !is Exception && e !is OutOfMemoryError) throw e
                 GregsheetMod.LOGGER.error("Flow PNG encoding/copy failed", e)
                 notifyResult("gui.gregsheet.png.failed")
-            } finally { Minecraft.getInstance().execute { busy = Toggle.OFF } }
+            } finally { Minecraft.getInstance().execute { busy = OFF } }
         }
 
-        fun toast(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.show(Component.translatable(key, *args)) }
-        fun notifyResult(key: String, vararg args: Any?) { Minecraft.getInstance().execute { toast(key, *args) } }
+        fun notifyResult(key: String, vararg args: Any?) { Minecraft.getInstance().execute { notice(key, *args) } }
     }
 
     /** Manages persistent client-wide preferences and one-time state flags across worlds and servers. */
     object Prefs {
         val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
-        var hasSeenWelcomeMessage = Toggle.OFF
-        var preserveUnits = Toggle.ON
+        var hasSeenWelcomeMessage = OFF
+        var preserveUnits = ON
         var preferredTimeUnit = RateUnit.PER_SECOND
         var preferredFluidUnitMode = FluidUnit.AUTO
-        var loaded = Toggle.OFF
+        var loaded = OFF
         /** getSaveDirectory() creates the folder, so save() needs no mkdirs. */
         val preferencesFile get() = File(CoreStorage.saveDirectory, "client_preferences.json")
-        @Synchronized fun ensureLoaded() { if (loaded == Toggle.OFF) load() }
+        @Synchronized fun ensureLoaded() { if (loaded == OFF) load() }
 
         val isWelcomeMessageSeen: Boolean
             @Synchronized get() {
                 ensureLoaded()
-                return hasSeenWelcomeMessage == Toggle.ON
+                return hasSeenWelcomeMessage == ON
             }
 
         @Synchronized fun markWelcomeMessageSeen() {
             ensureLoaded()
-            if (hasSeenWelcomeMessage == Toggle.OFF) {
-                hasSeenWelcomeMessage = Toggle.ON
+            if (hasSeenWelcomeMessage == OFF) {
+                hasSeenWelcomeMessage = ON
                 save()
             }
         }
@@ -803,7 +800,7 @@ object ClientGui {
         val isPreserveUnitPreferences: Boolean
             @Synchronized get() {
                 ensureLoaded()
-                return preserveUnits == Toggle.ON
+                return preserveUnits == ON
             }
 
         @Synchronized fun setPreserveUnitPreferences(preserve: Toggle) {
@@ -814,7 +811,7 @@ object ClientGui {
 
         @Synchronized fun onTimeUnitChanged(unit: RateUnit) {
             ensureLoaded()
-            if (preserveUnits == Toggle.ON) {
+            if (preserveUnits == ON) {
                 preferredTimeUnit = unit
                 save()
             }
@@ -822,7 +819,7 @@ object ClientGui {
 
         @Synchronized fun onFluidUnitModeChanged(mode: FluidUnit?) {
             ensureLoaded()
-            if (preserveUnits == Toggle.ON && mode != null) {
+            if (preserveUnits == ON && mode != null) {
                 preferredFluidUnitMode = mode
                 save()
             }
@@ -830,7 +827,7 @@ object ClientGui {
 
         @Synchronized fun applyPreferences() {
             ensureLoaded()
-            if (preserveUnits == Toggle.ON) {
+            if (preserveUnits == ON) {
                 CoreStorage.settings.timeUnit = preferredTimeUnit
                 CoreStorage.settings.fluidUnitMode = preferredFluidUnitMode
             }
@@ -839,7 +836,7 @@ object ClientGui {
         }
 
         fun load() {
-            loaded = Toggle.ON
+            loaded = ON
             val file = preferencesFile
             if (!file.exists()) return
             try {
@@ -855,8 +852,8 @@ object ClientGui {
 
         fun save() {
             val json = JsonObject()
-            json.addProperty("hasSeenWelcomeMessage", hasSeenWelcomeMessage == Toggle.ON)
-            json.addProperty("preserveUnitPreferences", preserveUnits == Toggle.ON)
+            json.addProperty("hasSeenWelcomeMessage", hasSeenWelcomeMessage == ON)
+            json.addProperty("preserveUnitPreferences", preserveUnits == ON)
             json.addProperty("preferredTimeUnit", preferredTimeUnit.name)
             json.addProperty("preferredFluidUnitMode", preferredFluidUnitMode.name)
             try {
@@ -879,7 +876,7 @@ object ClientGui {
         fun size() = selectedNodeIds.size + selectedPorts.size
 
         fun select(id: String?, multi: Toggle) {
-            if (multi == Toggle.OFF) clear()
+            if (multi == OFF) clear()
             if (id != null) selectedNodeIds.add(id)
         }
 
@@ -892,7 +889,7 @@ object ClientGui {
         fun toggle(id: String?) { if (id != null && !selectedNodeIds.remove(id)) selectedNodeIds.add(id) }
 
         fun selectPort(nodeId: String?, side: Side, portIndex: Int, multi: Toggle) {
-            if (multi == Toggle.OFF) clear()
+            if (multi == OFF) clear()
             if (nodeId == null) return
             val ref = PortKey(nodeId, side, portIndex)
             lastSelectedPort = ref
@@ -915,7 +912,7 @@ object ClientGui {
             if (last != null && last.nodeId == nodeId && last.side == side) {
                 for (i in min(last.portIndex, targetPortIndex)..max(last.portIndex, targetPortIndex)) selectedPorts.add(PortKey(nodeId, side, i))
             }
-            else { selectPort(nodeId, side, targetPortIndex, Toggle.ON) }
+            else { selectPort(nodeId, side, targetPortIndex, ON) }
         }
 
         fun clearPorts() {
@@ -940,13 +937,13 @@ object ClientGui {
             val result = CoreHistory.Deleter.delete(screen.graph, selectedNodeIds)
             clear()
             screen.edit(result.command)
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.deleted_components", count.toString()))
+            notice("message.gregsheet.deleted_components", count.toString())
         }
 
         fun copySelection(screen: ClientGuiScreen) {
             if (isEmpty) return
             CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds)
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.copied_components", size().toString()))
+            notice("message.gregsheet.copied_components", size().toString())
         }
 
         fun pasteSelection(screen: ClientGuiScreen, canvasX: Double, canvasY: Double) {
@@ -955,12 +952,12 @@ object ClientGui {
             val looping = res.nodes.firstOrNull { n -> n.isModule && n.dedicatedSubPage?.let { CoreSolverModules.holds(it, here) } == true }
             if (looping != null) {
                 CoreHistory.AddNodes(res.nodes, res.edges, "").undo(screen.graph)
-                return ClientGuiWidgets.Notice.problem(Component.translatable("message.gregsheet.module_inside_itself", looping.name))
+                return problem("message.gregsheet.module_inside_itself", looping.name)
             }
             clear()
             res.nodes.forEach { selectedNodeIds.add(it.id) }
             screen.edit(CoreHistory.AddNodes(res.nodes, res.edges, "Paste ${res.nodes.size} machines"))
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.pasted_components", res.nodes.size.toString()))
+            notice("message.gregsheet.pasted_components", res.nodes.size.toString())
         }
 
         fun cutSelection(screen: ClientGuiScreen) {
@@ -970,7 +967,7 @@ object ClientGui {
             val step = CoreHistory.Deleter.delete(screen.graph, selectedNodeIds).command
             clear()
             screen.edit(step)
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.cut_components", count.toString()))
+            notice("message.gregsheet.cut_components", count.toString())
         }
 
         fun duplicateSelection(screen: ClientGuiScreen, mouseX: Double, mouseY: Double) {
@@ -996,14 +993,14 @@ object ClientGui {
                 tell(mc, Component.literal("§e⚠ ").append(label("web.disabled_hint")))
                 return 0
             }
-            if (ClientWeb.running == Toggle.OFF) ClientWeb.start()
-            if (ClientWeb.running == Toggle.OFF) {
+            if (ClientWeb.running == OFF) ClientWeb.start()
+            if (ClientWeb.running == OFF) {
                 tell(mc, Component.literal("§c⚠ ").append(label("web.bind_failed")))
                 return 0
             }
             val url = ClientWeb.url
             mc.tell {
-                try { Util.getPlatform().openUri(URI.create(url)) } catch (ignored: Throwable) {}
+                attempt { Util.getPlatform().openUri(URI.create(url)) }
                 mc.keyboardHandler.clipboard = url
                 tell(mc, label("web.opened", url))
             }
@@ -1017,7 +1014,7 @@ object ClientGui {
         fun getClientSaveFile(defaultSaveDir: File): File? {
             val mc = Minecraft.getInstance()
             mc.singleplayerServer?.let { server ->
-                try { return boardFile(File(server.getWorldPath(LevelResource.ROOT).toFile(), "gregsheet")) } catch (ignored: Throwable) {}
+                attempt { return boardFile(File(server.getWorldPath(LevelResource.ROOT).toFile(), "gregsheet")) }
             }
             val current = mc.currentServer
             if (current != null && !blank(current.ip)) { return boardFile(File(defaultSaveDir, "servers/" + current.ip.replace(Regex("[^a-zA-Z0-9.-]"), "_"))) }

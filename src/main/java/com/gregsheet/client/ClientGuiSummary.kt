@@ -29,7 +29,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
     /** The mouse is on the Make Task button of the Machines heading. */
-    var overTask = Toggle.OFF
+    var overTask = OFF
 
     sealed interface Hover
     /** A line of the fixed header on top, or NONE when the mouse is on nothing. */
@@ -40,7 +40,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     class Power(val pool: CoreSolverSummary.PowerPool) : Hover
     class Machine(val name: String) : Hover
     /** An item or fluid row; onButton when the mouse is on its void or restore button. */
-    class Row(val stack: CoreModelRecipe.Stack, val section: String, val rate: Double, val side: Side, val voided: Toggle, val onButton: Toggle) : Hover
+    class Row(val stack: Stack, val section: String, val rate: Double, val side: Side, val voided: Toggle, val onButton: Toggle) : Hover
     /** A machine that can't run, or runs below full speed (then reason is set, the same as its card's reason bar). */
     class Problem(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
 
@@ -71,7 +71,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun clearHover() {
         highlightIds.clear()
         hover = Header.NONE
-        overTask = Toggle.OFF
+        overTask = OFF
     }
 
     fun inArea(mouseX: Double, mouseY: Double) = mouseX >= areaX && mouseX <= areaX + areaW && mouseY >= areaY && mouseY <= areaBottom
@@ -118,15 +118,14 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             if (stopped.isNotEmpty()) r = renderSlowSection(area, r, "stopped", "gui.gregsheet.summary.stopped", Theme.PROBLEM, stopped)
             if (powerPools.isNotEmpty()) r = renderPowerSection(area, r, summary)
             r = renderStackSection(area, r, "inputs", "gui.gregsheet.raw_inputs", "gui.gregsheet.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT,
-                Toggle.OFF, Toggle.OFF, Side.INPUT)
+                OFF, OFF, Side.INPUT)
             r = renderStackSection(area, r, "outputs", "gui.gregsheet.net_outputs", "gui.gregsheet.summary.no_outputs", summary.netOutputs, 1.0,
-                Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT)
+                Theme.OUTPUT, OFF, ON, Side.OUTPUT)
             // Rows here can't open the batch calculator: nothing enters or leaves the page.
             r = renderStackSection(area, r, "inside", "gui.gregsheet.summary.used_inside", "gui.gregsheet.summary.none_inside", summary.usedInside(), 1.0,
-                Theme.MUTED, Toggle.OFF, Toggle.OFF, Side.OUTPUT)
+                Theme.MUTED, OFF, OFF, Side.OUTPUT)
             if (summary.hasVoidedOutputs()) {
-                r = renderStackSection(area, r, "voided", "gui.gregsheet.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, Toggle.ON,
-                    Toggle.ON, Side.OUTPUT)
+                r = renderStackSection(area, r, "voided", "gui.gregsheet.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, ON, ON, Side.OUTPUT)
             }
             if (underused.isNotEmpty()) r = renderSlowSection(area, r, "underused", "gui.gregsheet.summary.underused", Theme.MUTED, underused)
             renderMachinesSection(k, area, r, summary)
@@ -134,8 +133,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         updateHighlight()
     }
 
-    fun renderSummaryRow(area: Area, key: String, y: Int, stack: CoreModelRecipe.Stack, rate: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle,
-        side: Side) {
+    fun renderSummaryRow(area: Area, key: String, y: Int, stack: Stack, rate: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side) {
         val graphics = area.graphics
         val x = area.x
         val panelW = area.width
@@ -147,15 +145,15 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         ClientRender.Ingredients.render(graphics, stack, x + 18, y)
         val rateStr = (if (rate > 0) "+" else "") + withoutTimeUnit(ClientGuiFormat.formatRate(rate, stack))
         val rateW = font.width(rateStr)
-        val padRight = if (hasActionButton == Toggle.ON) 18 else 0
+        val padRight = if (hasActionButton == ON) 18 else 0
         graphics.drawString(font, rateStr, x + panelW - 10 - rateW - padRight, y + 4, rateColor, false)
         graphics.drawString(font, font.plainSubstrByWidth(stack.displayName, Math.max(20, panelW - rateW - 56 - padRight)), x + 38, y + 4, Theme.TEXT, false)
         var onButton = false
-        if (hasActionButton == Toggle.ON) {
+        if (hasActionButton == ON) {
             val btnX = x + panelW - 22
             onButton = inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 15
             if (onButton) Theme.hoverBox(graphics, btnX - 1, y + 1, 15, 14)
-            graphics.drawString(font, if (voided == Toggle.ON) "↩" else "✖", btnX + 2, y + 4, if (voided == Toggle.ON) Theme.POWER else Theme.VOIDED, false)
+            graphics.drawString(font, if (voided == ON) "↩" else "✖", btnX + 2, y + 4, if (voided == ON) Theme.POWER else Theme.VOIDED, false)
         }
         if (rowHover) hover = Row(stack, key, rate, side, voided, toggle(onButton))
     }
@@ -164,7 +162,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val tip = Tip()
         val summary = lastSummary
         val h = hover
-        if (overTask == Toggle.ON) { tip.line(tr("summary.task_tip")).hint(tr("summary.task_hint")) }
+        if (overTask == ON) { tip.line(tr("summary.task_tip")).hint(tr("summary.task_hint")) }
         else if (h == Header.STRESS && summary != null) {
             val amount = fmt("%,.0f", Math.abs(summary.totalSU))
             tip.line(tr("total_stress"))
@@ -184,7 +182,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             }
             tip.hint(tr("fusion_start_buffer_desc"))
         }
-        else if (h is Row && h.onButton == Toggle.ON) { tip.line(tr(if (h.voided == Toggle.ON) "tooltip.unmark_void" else "tooltip.mark_as_void")) }
+        else if (h is Row && h.onButton == ON) { tip.line(tr(if (h.voided == ON) "tooltip.unmark_void" else "tooltip.mark_as_void")) }
         else if (h is ProblemRow) {
             val p = h.machine
             tip.line(p.node.machineDisplayName)
@@ -223,10 +221,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             clickSound(1.1f)
             return true
         }
-        if (h is Row && h.onButton == Toggle.ON && mouse.button == 0) {
+        if (h is Row && h.onButton == ON && mouse.button == 0) {
             if (setVoided(screen.graph, h.stack, h.voided.other())) {
                 screen.markSummaryDirty()
-                clickSound(if (h.voided == Toggle.ON) 1.4f else 0.9f)
+                clickSound(if (h.voided == ON) 1.4f else 0.9f)
             }
             return true
         }
@@ -259,10 +257,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     fun keyPressed(key: Key): Boolean {
         val r = hover as? Row ?: return false
-        if (r.onButton == Toggle.ON || key.ctrl || Screen.hasControlDown() || key.alt
-            || Screen.hasAltDown()) {
-            return false
-        }
+        if (r.onButton == ON || key.ctrl || Screen.hasControlDown() || key.alt || Screen.hasAltDown()) { return false }
         if (key.code != GLFW.GLFW_KEY_R && key.code != GLFW.GLFW_KEY_U) return false
         val adapter = Viewer.activeAdapter
         return if (key.code == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
@@ -286,7 +281,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return y + 14
     }
 
-    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<CoreModelRecipe.Stack, Double>, sign: Double,
+    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<Stack, Double>, sign: Double,
         rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side): Int {
         var curY = renderSectionHeader(area, startY, key, rateColor, labelKey, stacks.size, ClientGuiFormat.activeTimeUnit.suffix)
         if (foldedSections.contains(key)) return curY
@@ -422,7 +417,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
                 }
                 val thing = task?.things?.firstOrNull { it.machine == name }
-                val built = thing?.ticked == Toggle.ON
+                val built = thing?.ticked == ON
                 val count = if (thing != null && thing.built > 0 && !built) "${thing.built}/${CoreTasks.count(thing)}" else "×$n"
                 val countW = font.width(count)
                 val textX = area.x + (if (thing == null) 18 else 22)
@@ -436,10 +431,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
-    fun renderTaskButton(k: ClientDialog.Kit, area: Area, y: Int, page: CoreStoragePages.Page, task: CoreTasks.Task?) {
+    fun renderTaskButton(k: ClientDialog.Kit, area: Area, y: Int, page: Page, task: CoreTasks.Task?) {
         val name = ClientDialogTasks.buttonName(page)
         val x = area.x + area.width - 18 - font.width(name)
-        if (k.button(name, x, y, font.width(name) + 10, 13) { ClientDialogTasks.openForPage(screen, page) }) overTask = Toggle.ON
+        if (k.button(name, x, y, font.width(name) + 10, 13) { ClientDialogTasks.openForPage(screen, page) }) overTask = ON
         if (task != null) k.textRight(ClientPinned.progress(task), x - 6, y + 2, if (CoreTasks.ticked(task) == task.things.size) Theme.POWER else Theme.MUTED)
     }
 
@@ -455,7 +450,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             if (warnings.isNotEmpty() || reason != null || !node.role.isOperational(graph)) Problem(node, reason, warnings) else null
         }.sortedBy { if (it.reason == null) 0 else 3 - it.reason.kind.ordinal }
 
-        fun has(stacks: List<CoreModelRecipe.Stack?>, stack: CoreModelRecipe.Stack) = stacks.any { it != null && it == stack }
+        fun has(stacks: List<Stack?>, stack: Stack) = stacks.any { it != null && it == stack }
 
         /** "+224 EU/t" or "-64 mB/t". */
         fun powerAmount(pool: CoreSolverSummary.PowerPool, amount: Double) = (when { amount > EPS -> "+"; amount < -EPS -> "-"; else -> "" }) + (if (pool.steam == null) Numbers.formatCompactNumber(Math.abs(amount)) + " EU/t" else ClientGuiFormat.formatRate(Math.abs(amount),
@@ -468,12 +463,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         }
 
         /** Marks every matching machine output on the page as voided, or not. Returns whether anything changed. */
-        fun setVoided(graph: CoreModelGraph, stack: CoreModelRecipe.Stack, voided: Toggle): Boolean {
+        fun setVoided(graph: CoreModelGraph, stack: Stack, voided: Toggle): Boolean {
             var changed = false
             for (node in graph.nodes) {
                 if (node.isJunction) continue
                 for ((i, out) in node.outputs.withIndex()) {
-                    if (out == stack && i in node.voidedOutputs != (voided == Toggle.ON)) {
+                    if (out == stack && i in node.voidedOutputs != (voided == ON)) {
                         node.setOutputPortVoided(i, voided)
                         changed = true
                     }
@@ -504,20 +499,20 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     inner class Modules {
         val scroll = ClientDialog.Scroll()
         val searchBox = newField(label("dock.search"), 40).apply { setResponder { scroll.toTop() } }
-        var hovered: CoreStoragePages.Page? = null
+        var hovered: Page? = null
         var overAdd = false
         var overNew = false
         /** The module being renamed in its row, and the box it is typed in. */
-        var renaming: CoreStoragePages.Page? = null
+        var renaming: Page? = null
         var renameBox: EditBox? = null
         /** Where the mouse went down, the row it went down on, and whether it has moved far enough to drag that module instead of opening it. */
         var pressed = Mouse(0.0, 0.0)
-        var held: CoreStoragePages.Page? = null
-        var dragging = Toggle.OFF
+        var held: Page? = null
+        var dragging = OFF
         /** The text box with the keyboard. */
         val focused get() = renameBox ?: searchBox.takeIf { it.isFocused }
 
-        fun startRename(page: CoreStoragePages.Page) {
+        fun startRename(page: Page) {
             searchBox.isFocused = false
             renaming = page
             renameBox = newField(Component.empty(), 64).apply {
@@ -533,17 +528,17 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             val name = renameBox!!.value.trim()
             renaming = null
             renameBox = null
-            if (keep == Toggle.OFF || name.isEmpty() || name == page.name) return
+            if (keep == OFF || name.isEmpty() || name == page.name) return
             CoreSolverModules.rename(page, name)
             screen.markSummaryDirty()
         }
 
         /** The dock switched to another tab or folded. */
         fun onHidden() {
-            finishRename(Toggle.ON)
+            finishRename(ON)
             searchBox.isFocused = false
             held = null
-            dragging = Toggle.OFF
+            dragging = OFF
         }
 
         /** Every key goes to the text being typed. Enter and Esc end it; Esc drops a new name. */
@@ -598,15 +593,15 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
                 }
                 rowY
             }
-            if (dragging == Toggle.ON) { renderDragged(k) }
+            if (dragging == ON) { renderDragged(k) }
         }
 
         /** What the module makes, its name and the highest tier inside; under the mouse a + in place of the tier. */
-        fun renderRow(k: ClientDialog.Kit, page: CoreStoragePages.Page, x: Int, y: Int, w: Int) {
+        fun renderRow(k: ClientDialog.Kit, page: Page, x: Int, y: Int, w: Int) {
             val card = CoreSolverModules.sample(page)
             val open = page === CoreStorage.pageManager.activePage
             val right = x + w - 4 - ClientDialog.Scroll.BAR_W
-            if (k.row(x, y, w, ROW_H, toggle(open)) { held = page } && dragging == Toggle.OFF) hovered = page
+            if (k.row(x, y, w, ROW_H, toggle(open)) { held = page } && dragging == OFF) hovered = page
             if (hovered === page && !open) {
                 overAdd = k.hit(right - 16, y + 2, 16, ROW_H - 4) { screen.actionHandler.placeModule(page) }
                 if (overAdd) Theme.hoverBox(k.g, right - 16, y + 2, 16, ROW_H - 4)
@@ -646,7 +641,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
         fun mouseDragged(mouse: Mouse): Boolean {
             if (held == null) return false
-            if (ClientGui.pastSlop(pressed.x, pressed.y, mouse.x, mouse.y)) dragging = Toggle.ON
+            if (ClientGui.pastSlop(pressed.x, pressed.y, mouse.x, mouse.y)) dragging = ON
             return true
         }
 
@@ -655,8 +650,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             val page = held ?: return false
             val dragged = dragging
             held = null
-            dragging = Toggle.OFF
-            if (dragged == Toggle.OFF) { screen.openModule(page) }
+            dragging = OFF
+            if (dragged == OFF) { screen.openModule(page) }
             else if (overBoard(mouse)) { screen.actionHandler.placeModule(page, at = doubleArrayOf(screen.toCanvasX(mouse.x), screen.toCanvasY(mouse.y) - GRAB_Y)) }
             return true
         }
@@ -688,36 +683,36 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     var tab = tabs().lastOrNull { it.name == CoreStorage.settings.dockTab } ?: Tab.OVERVIEW
     @JvmField var folded = toggle(CoreStorage.isSummaryOverlayCollapsed)
     /** Folded only to make room for the Details panel on a narrow window: unfolds again when it closes. */
-    var foldedForDetails = Toggle.OFF
+    var foldedForDetails = OFF
     var hoveredTab: Tab? = null
 
     // ---------------------------------------------------------------- state
     fun tab() = tab
-    val isFolded get() = folded == Toggle.ON
+    val isFolded get() = folded == ON
     /** Open on this tab. */
-    fun shows(t: Tab) = folded == Toggle.OFF && tab == t
+    fun shows(t: Tab) = folded == OFF && tab == t
 
     /** Written out, not Tab.entries: after a live push that still holds a removed tab. */
     fun tabs() = listOf(Tab.OVERVIEW, Tab.PAGES, Tab.MODULES)
 
     fun setFolded(folded: Toggle) {
         if (this.folded == folded) return
-        if (folded == Toggle.ON) leave(tab)
+        if (folded == ON) leave(tab)
         this.folded = folded
         CoreStorage.settings.summaryOverlayCollapsed = folded
-        if (folded == Toggle.OFF) enter(tab)
+        if (folded == OFF) enter(tab)
     }
 
     /** Unfolds the dock on this tab. */
     fun show(t: Tab) {
-        foldedForDetails = Toggle.OFF
-        if (t != tab && folded == Toggle.OFF) leave(tab)
-        val changed = t != tab || folded == Toggle.ON
+        foldedForDetails = OFF
+        if (t != tab && folded == OFF) leave(tab)
+        val changed = t != tab || folded == ON
         tab = t
         CoreStorage.settings.dockTab = t.name
-        if (folded == Toggle.ON) {
-            folded = Toggle.OFF
-            CoreStorage.settings.summaryOverlayCollapsed = Toggle.OFF
+        if (folded == ON) {
+            folded = OFF
+            CoreStorage.settings.summaryOverlayCollapsed = OFF
         }
         if (changed) enter(t)
     }
@@ -728,8 +723,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     /** A click on the open tab folds the dock; a click on another one switches to it. */
     fun clickTab(t: Tab) {
         if (tab == t) {
-            foldedForDetails = Toggle.OFF
-            setFolded(Toggle.ON)
+            foldedForDetails = OFF
+            setFolded(ON)
         }
         else { show(t) }
     }
@@ -743,15 +738,15 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     fun onDetailsOpened() {
-        if (screen.width < 760 && folded == Toggle.OFF) {
-            setFolded(Toggle.ON)
-            foldedForDetails = Toggle.ON
+        if (screen.width < 760 && folded == OFF) {
+            setFolded(ON)
+            foldedForDetails = ON
         }
     }
 
     fun onDetailsClosed() {
-        if (foldedForDetails == Toggle.ON) setFolded(Toggle.OFF)
-        foldedForDetails = Toggle.OFF
+        if (foldedForDetails == ON) setFolded(OFF)
+        foldedForDetails = OFF
     }
 
     // ---------------------------------------------------------------- geometry
@@ -760,7 +755,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     /** Width when open. */
     fun width() = Math.min(MAX_W, Math.max(160, screen.width / 3))
     /** How much of the left edge the dock covers, open or folded. */
-    fun reservedWidth() = if (folded == Toggle.ON) STRIP_W else width()
+    fun reservedWidth() = if (folded == ON) STRIP_W else width()
     /** Where the open tab's content starts, under the tab buttons. */
     fun contentTop() = top() + HEADER_H
     fun isMouseOver(mouse: Mouse) = mouse.x >= 0 && mouse.x <= reservedWidth() && mouse.y >= top() && mouse.y <= bottom()
@@ -773,9 +768,9 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         RenderSystem.disableDepthTest()
         val top = top()
         val bottom = bottom()
-        if (folded == Toggle.ON) {
+        if (folded == ON) {
             screen.summaryOverlay.clearHover()
-            val hover = kit.hit(0, top, STRIP_W, bottom - top) { setFolded(Toggle.OFF) }
+            val hover = kit.hit(0, top, STRIP_W, bottom - top) { setFolded(OFF) }
             graphics.fill(0, top, STRIP_W, bottom, if (hover) Theme.ROW_HOVER else Theme.PANEL)
             graphics.fill(STRIP_W - 1, top, STRIP_W, bottom, Theme.LINE)
             graphics.drawString(font, "»", 4, top + 8, if (hover) Theme.TEXT else Theme.MUTED, false)
@@ -818,9 +813,9 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     /** Draws the dock's tooltips. True when the mouse is on the dock, so the board shows none. */
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean {
-        if (modules.dragging == Toggle.ON) return true
+        if (modules.dragging == ON) return true
         if (!isMouseOver(Mouse(mouseX.toDouble(), mouseY.toDouble()))) return false
-        if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.unfold_hint"), mouseX, mouseY) }
+        if (folded == ON) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.unfold_hint"), mouseX, mouseY) }
         else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.fold_hint"), mouseX, mouseY) }
         else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, mouseX, mouseY) }
         else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, mouseX, mouseY) }
@@ -831,7 +826,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     // ---------------------------------------------------------------- input
     fun mouseClicked(mouse: Mouse): Boolean {
         if (modules.renameBox?.mouseClicked(mouse) == true) return true
-        modules.finishRename(Toggle.ON)
+        modules.finishRename(ON)
         modules.searchBox.isFocused = false
         modules.pressed = mouse
         if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouse)) return true
@@ -853,8 +848,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     fun keyPressed(key: Key) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(key)) || modules.keyPressed(key)
-    fun charTyped(char: Char) = modules.focused?.charTyped(char)
-        ?: (shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(char))
+    fun charTyped(char: Char) = modules.focused?.charTyped(char) ?: (shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(char))
     /** The Pages tab's search or name box, or the Modules tab's, while it has the keyboard, else null. */
     val focusedEditBox: EditBox? get() = modules.focused ?: if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
 

@@ -53,7 +53,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         var rightClickStartMouseY = 0.0
         var rightClickStartCanvasX = 0.0
         var rightClickStartCanvasY = 0.0
-        var potentialRightClick = Toggle.OFF
+        var potentialRightClick = OFF
         /** Whether the mouse at this board point has gone [ClientGui.DRAG_SLOP] from where it was pressed. */
         fun pastSlop(canvasX: Double, canvasY: Double) =
             ClientGui.pastSlop(screen.toScreenX(dragStartMouseX), screen.toScreenY(dragStartMouseY), screen.toScreenX(canvasX), screen.toScreenY(canvasY))
@@ -116,7 +116,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             }
             handler.finishBoxSelection(screen, toggle(ClientGui.Safety.isShiftDown))
             val selection = screen.selectionModel
-            if (selection.selectedNodeIds.size == 1) { screen.selectNode(selection.selectedNodeIds.first(), Toggle.OFF) }
+            if (selection.selectedNodeIds.size == 1) { screen.selectNode(selection.selectedNodeIds.first(), OFF) }
         }
     }
 
@@ -127,12 +127,12 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.dragStartPositions.clear()
             ctx.draggingNode = null
             ctx.resizingNode = null
-            ctx.potentialRightClick = Toggle.OFF
+            ctx.potentialRightClick = OFF
         }
 
         override fun onMouseDown(ctx: Context, mouse: Mouse): Boolean {
             val screen = ctx.screen
-            if (ctx.contextMenu.open == Toggle.ON) {
+            if (ctx.contextMenu.open == ON) {
                 if (ctx.contextMenu.mouseClicked(mouse.at(screen.toScreenX(mouse.x), screen.toScreenY(mouse.y)))) return true
                 ctx.contextMenu.close()
             }
@@ -187,8 +187,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 if (mouse.button == 0) {
                     val id = widget.node.id
                     if (ClientGui.Safety.isShiftDown) { screen.selectionModel.toggle(id) }
-                    else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, Toggle.OFF) }
-                    if (widget.layoutBounds.isGrabArea(mouse.x, mouse.y) && widget.nameEditor.editor.isEditing == Toggle.OFF) {
+                    else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, OFF) }
+                    if (widget.layoutBounds.isGrabArea(mouse.x, mouse.y) && widget.nameEditor.editor.isEditing == OFF) {
                         startNodeDrag(ctx, widget, mouse.x, mouse.y)
                     }
                     return true
@@ -265,8 +265,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
      * gliding there instead of jumping. A card already on another when the drag began may leave it.
      */
     class NodeDragging : State {
-        var moving = Toggle.OFF
-        var gliding = Toggle.OFF
+        var moving = OFF
+        var gliding = OFF
         /**
          * The carried cards, the cards in the way and those of them near the mouse, as {x, y, w, h} when the drag began; block is the carried cards' bounds,
          * the same way.
@@ -294,9 +294,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         override fun onMouseDrag(ctx: Context, mouse: Mouse): Boolean {
             val dragging = ctx.draggingNode
             if (dragging == null || mouse.button != 0) return false
-            if (moving == Toggle.OFF) {
+            if (moving == OFF) {
                 if (!ctx.pastSlop(mouse.x, mouse.y)) return true
-                moving = Toggle.ON
+                moving = ON
                 glideNanos = System.nanoTime()
                 collectRects(ctx)
             }
@@ -313,7 +313,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             }
             val to = nearestClear(wantDx, wantDy, step)
             // With the grid every new spot glides; without it only a jump away from the mouse does, like coming out the far side of a card.
-            if ((grid && (to[0] != targetDx || to[1] != targetDy)) || hypot(to[0] - wantDx - offDx, to[1] - wantDy - offDy) > JUMP) gliding = Toggle.ON
+            if ((grid && (to[0] != targetDx || to[1] != targetDy)) || hypot(to[0] - wantDx - offDx, to[1] - wantDy - offDy) > JUMP) gliding = ON
             targetDx = to[0]
             targetDy = to[1]
             offDx = to[0] - wantDx
@@ -364,16 +364,16 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         /** Moves the carried things a step of their glide toward the target spot; called on every move and every frame. */
         fun glide(ctx: Context) {
-            if (moving == Toggle.OFF) return
+            if (moving == OFF) return
             val now = System.nanoTime()
             val k = 1 - exp(-min(0.05, (now - glideNanos) / 1e9) / EASE_SECONDS)
             glideNanos = now
-            if (gliding == Toggle.ON) {
+            if (gliding == ON) {
                 glideDx += (targetDx - glideDx) * k
                 glideDy += (targetDy - glideDy) * k
-                if (abs(targetDx - glideDx) < 0.5 && abs(targetDy - glideDy) < 0.5) { gliding = Toggle.OFF }
+                if (abs(targetDx - glideDx) < 0.5 && abs(targetDy - glideDy) < 0.5) { gliding = OFF }
             }
-            if (gliding == Toggle.OFF) {
+            if (gliding == OFF) {
                 glideDx = targetDx
                 glideDy = targetDy
             }
@@ -386,7 +386,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
             if (mouse.button != 0 || ctx.draggingNode == null) return false
-            gliding = Toggle.OFF
+            gliding = OFF
             glide(ctx)
             recordMove(ctx.screen, ctx.dragStartPositions)
             ctx.stateMachine.returnToIdle()
@@ -460,7 +460,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
     /** Dragging with the right or middle button to pan; a right click without moving opens the menu. */
     class Panning : State {
-        override fun onExit(ctx: Context) { ctx.potentialRightClick = Toggle.OFF }
+        override fun onExit(ctx: Context) { ctx.potentialRightClick = OFF }
 
         override fun onMouseDrag(ctx: Context, mouse: Mouse): Boolean {
             ctx.panZoom.panTo(ctx.screen.toScreenX(mouse.x), ctx.screen.toScreenY(mouse.y), ctx.screen)
@@ -469,8 +469,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
             if (mouse.button != 1 && mouse.button != 2) return false
-            if (mouse.button == 1 && ctx.potentialRightClick == Toggle.ON) {
-                ctx.potentialRightClick = Toggle.OFF
+            if (mouse.button == 1 && ctx.potentialRightClick == ON) {
+                ctx.potentialRightClick = OFF
                 val screenX = ctx.screen.toScreenX(mouse.x)
                 val screenY = ctx.screen.toScreenY(mouse.y)
                 if (!ClientGui.pastSlop(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY, screenX, screenY)) {
@@ -522,13 +522,11 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             val screen = ctx.screen
             val start = ctx.wires.wireStartNode
             // A click on a tile lists the machine's recipes with its item; a wire put back on its own card wires nothing.
-            if (ctx.pastSlop(mouse.x, mouse.y) && start?.isPointInside(mouse.x, mouse.y) == false) {
-                ctx.wires.handleWireReleased(mouse, screen)
-            }
+            if (ctx.pastSlop(mouse.x, mouse.y) && start?.isPointInside(mouse.x, mouse.y) == false) { ctx.wires.handleWireReleased(mouse, screen) }
             else {
                 screen.selectionModel.clearPorts()
                 if (start != null && !ctx.pastSlop(mouse.x, mouse.y) && ClientGuiWires.Interaction.swapsRecipe(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx)) {
-                    screen.selectNode(start.node.id, Toggle.OFF)
+                    screen.selectNode(start.node.id, OFF)
                     screen.dialogManager.openRecipeSwitchDialog(start.node, Port(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx))
                     ClientGui.Safety.clickSound(1.1f)
                 }

@@ -3,7 +3,6 @@ import com.google.gson.*
 import com.gregsheet.compat.CompatGregtechTurbines.Plasma
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
-import com.gregsheet.core.CoreModelRecipe.Stack
 import java.lang.reflect.Modifier
 import java.util.EnumMap
 import java.util.IdentityHashMap
@@ -27,9 +26,9 @@ class CompatStarTech : CompatGregtech() {
     override val priority get() = 105
 
     override val isLoaded: Boolean get() {
-        try {
+        attempt {
             ModList.get()?.let { mods -> return listOf("start_core", "gtceu_start", "start", "star_technology").any { mods.isLoaded(it) } }
-        } catch (ignored: Throwable) {}
+        }
         return true
     }
 
@@ -83,8 +82,7 @@ class CompatStarTech : CompatGregtech() {
         if (addon.description.isNotEmpty()) tooltip.add(Component.literal("§7" + addon.description))
     }
 
-    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) =
-        if (addon.category == Category.THREADING) addon.description
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = if (addon.category == Category.THREADING) addon.description
         else super.formatAddonSubtitle(node, addon)
 
     // ---- plasma turbine boosters (Supreme and Nyinsane turbines) ----
@@ -170,7 +168,7 @@ class CompatStarTech : CompatGregtech() {
                 }
                 val addon = CoreCatalogAddon(helix.id.toString(), "${count}x " + helix.englishName, Category.THREADING, desc.trim(), helix.id)
                 addon.parallelMultiplier = 1
-                try { item(helix.id)?.let { addon.itemStackSample = ItemStack(it, count) } } catch (ignored: Throwable) {} // the item registry isn't there in unit tests
+                attempt { item(helix.id)?.let { addon.itemStackSample = ItemStack(it, count) } } // the item registry isn't there in unit tests
                 addon.discoverySource = "Star Technology Threading Helix [" + helix.tier.name + "]"
                 node.addons.add(addon)
             }
@@ -185,7 +183,7 @@ class CompatStarTech : CompatGregtech() {
         fun discoverAddons(collector: MutableList<CoreCatalogAddon>) {
             val seenIds = collector.mapTo(HashSet()) { it.id }
             addBuiltinStarTTraits(collector, seenIds)
-            try {
+            attempt {
                 for (item in ForgeRegistries.ITEMS) {
                     val itemId = keyOf(item)
                     if (itemId == null || (itemId.namespace != "start_core" && itemId.namespace != "gtceu_start")) continue
@@ -196,7 +194,7 @@ class CompatStarTech : CompatGregtech() {
                         { if (STAR_T_MAINTENANCE_IDS.contains(itemId)) builtin(itemId.path, Category.MAINTENANCE, itemId, "Star Technology Maintenance Hatch Specification [$itemId]") else null })
                         .firstNotNullOfOrNull { parse -> parse()?.takeIf { seenIds.add(it.id) } }?.let { collector.add(it) }
                 }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         /** A start_core add-on whose name and description are the lang keys gui.gregsheet.addon.[path](.desc). */
@@ -328,8 +326,7 @@ class CompatStarTech : CompatGregtech() {
         }
 
         fun computeInfernalParallelForTemp(requiredTempMK: Int, operatingTempMK: Int) = 1 shl Math.min(20, computeExcessTiers(requiredTempMK, operatingTempMK))
-        fun computeExcessTiers(requiredTempMK: Int, operatingTempMK: Int) =
-            if (requiredTempMK <= 0 || operatingTempMK < requiredTempMK) 0
+        fun computeExcessTiers(requiredTempMK: Int, operatingTempMK: Int) = if (requiredTempMK <= 0 || operatingTempMK < requiredTempMK) 0
             else (operatingTempMK - requiredTempMK) / 450
 
         fun fluidName(fluidId: ResourceLocation?): String? {
@@ -353,7 +350,7 @@ class CompatStarTech : CompatGregtech() {
             cfg.toJson().toString()) }, { tag ->
             val cfg = ThreadingConfig()
             val json = if (tag.contains("threading_config")) tag.getString("threading_config") else tag.getString("threadingJson")
-            if (json.isNotEmpty()) { try { cfg.fromJson(JsonParser.parseString(json).asJsonObject) } catch (ignored: Throwable) {} }
+            if (json.isNotEmpty()) { attempt { cfg.fromJson(JsonParser.parseString(json).asJsonObject) } }
             cfg
         }, { tag -> tag.contains("threading_config") || tag.contains("threadingJson") }))
     }
@@ -483,8 +480,7 @@ class CompatStarTech : CompatGregtech() {
         fun isNptTraitId(id: String) = id.startsWith("start_core:npt_") || id.startsWith("gtceu:npt_")
         fun isStarTTrait(addon: CoreCatalogAddon) = isSptTraitId(addon.id) || isNptTraitId(addon.id)
         /** SPT traits fit only Supreme turbines, NPT traits only Nyinsane ones. */
-        fun isCompatibleStarTTrait(node: CoreModelNode, addon: CoreCatalogAddon) =
-            if (isSptIcon(node.machineIcon)) isSptTraitId(addon.id)
+        fun isCompatibleStarTTrait(node: CoreModelNode, addon: CoreCatalogAddon) = if (isSptIcon(node.machineIcon)) isSptTraitId(addon.id)
             else isNptIcon(node.machineIcon) && isNptTraitId(addon.id)
     }
 
@@ -505,8 +501,8 @@ class CompatStarTech : CompatGregtech() {
 
         /** Turning on switches to a threading controller; turning off clears helixes and switches back. */
         fun setThreadingActive(node: CoreModelNode, active: Toggle) {
-            if (active == Toggle.ON) {
-                getThreadingConfig(node).active = Toggle.ON
+            if (active == ON) {
+                getThreadingConfig(node).active = ON
                 node.availableWorkstations.firstOrNull { CoreCatalogMultiblocks.isThreadingMultiblock(it) }?.let { node.machineIcon = it }
                 return
             }
@@ -530,7 +526,7 @@ class CompatStarTech : CompatGregtech() {
         @JvmField var assignedEfficiency = 0
         @JvmField var assignedParallels = 0
         @JvmField var assignedThreading = 0
-        var active = Toggle.OFF
+        var active = OFF
         /** The four point pools, by their saved names. */
         val pools get() = listOf("speed" to ::assignedSpeed, "efficiency" to ::assignedEfficiency, "parallels" to ::assignedParallels,
             "threading" to ::assignedThreading)
@@ -605,17 +601,17 @@ class CompatStarTech : CompatGregtech() {
         val effectiveParallels: Int get() = 1 + (baseParallels + assignedParallels) / 20
         val effectiveThreads: Int get() = 1 + (baseThreading + assignedThreading) / 5
         val finalDurationMultiplier: Double get() = calculateDurationMultiplier() * Math.sqrt(effectiveParallels.toDouble())
-        val isActive: Boolean get() = active == Toggle.ON || helixCounts.isNotEmpty() || totalAssignedGeneral > 0
+        val isActive: Boolean get() = active == ON || helixCounts.isNotEmpty() || totalAssignedGeneral > 0
 
         fun reset() {
             helixCounts.clear()
             pools.forEach { it.second.set(0) }
-            active = Toggle.OFF
+            active = OFF
         }
 
         fun toJson(): JsonObject {
             val json = JsonObject()
-            if (active == Toggle.ON) json.addProperty("active", true)
+            if (active == ON) json.addProperty("active", true)
             if (helixCounts.isNotEmpty()) {
                 json.add("helixes", JsonObject().also { counts -> helixCounts.forEach { (helix, count) -> counts.addProperty(helix.name, count) } })
             }
@@ -648,8 +644,8 @@ class CompatStarTech : CompatGregtech() {
             val metabolism = Bacteria.getMetabolism(node)
             return project(baseSpec.baseInputs, node.inputs) {
                 when {
-                    it.type == Stack.Type.ITEM && SUGAR_ID == it.id -> it.withAmount((1 shl metabolism).toDouble())
-                    it.type == Stack.Type.FLUID && BIOMASS_ID == it.id -> it.withAmount((100 shl metabolism).toDouble())
+                    it.type == StackType.ITEM && SUGAR_ID == it.id -> it.withAmount((1 shl metabolism).toDouble())
+                    it.type == StackType.FLUID && BIOMASS_ID == it.id -> it.withAmount((100 shl metabolism).toDouble())
                     else -> it.copy()
                 }
             }

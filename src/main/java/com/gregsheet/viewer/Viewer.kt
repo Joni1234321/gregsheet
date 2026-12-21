@@ -8,7 +8,6 @@ import kotlin.math.min
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 
@@ -31,7 +30,7 @@ object Viewer {
     }
 
     val activeAdapter get() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
-    fun isAnySearchFocused() = adapters.any { try { it.isAvailable && it.isSearchFieldFocused } catch (ignored: Throwable) { false } }
+    fun isAnySearchFocused() = adapters.any { attempt { it.isAvailable && it.isSearchFieldFocused } ?: false }
 
     /** Puts a recipe on the page as one undo step (a multi-step recipe is several cards). Returns the new machines. */
     fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
@@ -51,24 +50,21 @@ object Viewer {
 
     /** "Recipe added" notice and sound; refreshes the board if it is open. */
     fun announceRecipeAdded(name: String?, screen: ClientGuiScreen? = Minecraft.getInstance().screen as? ClientGuiScreen) {
-        ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.recipe_added", name))
+        notice("message.gregsheet.recipe_added", name)
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
-        if (screen != null) {
-            screen.rebuildWidgets()
-        }
+        if (screen != null) { screen.rebuildWidgets() }
     }
 
     /** Search row icon for a recipe already turned into a board node: inputs, arrow, outputs. */
     fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics,
         listX, rowY, rn.inputs, if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs,
-        { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) },
-        { s, x ->
+        { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) }, { s, x ->
             ClientRender.Ingredients.render(graphics, s, x, rowY + 8)
             if (s.isFluid || s.amount > 1) drawAmount(graphics, s.amount, s.type, x, rowY + 8)
         })
 
     /** The amount small in an icon's bottom right corner ("24B", "144mB"), shrunk to stay inside the icon. */
-    fun drawAmount(graphics: GuiGraphics, amount: Double, type: CoreModelRecipe.Stack.Type, x: Int, y: Int) {
+    fun drawAmount(graphics: GuiGraphics, amount: Double, type: StackType, x: Int, y: Int) {
         val label = ClientGuiFormat.formatRecipeBatchAmount(amount, type).replace(" ", "")
         graphics.at(x + 16, y + 16, min(0.75f, 16f / font.width(label)), 200f) {
             graphics.drawString(font, label, -font.width(label), -8, 0xFFFFFFFF.toInt(), true)
@@ -137,10 +133,9 @@ object Viewer {
     }
 
     /** Gives the stack the unused chance for its slot index, else the first unused chance with the same id. */
-    fun applySlotChance(stack: CoreModelRecipe.Stack, index: Int, chances: List<CoreModelRecipe.Stack?>, used: BooleanArray) {
+    fun applySlotChance(stack: Stack, index: Int, chances: List<Stack?>, used: BooleanArray) {
         val id = stack.id ?: return
-        val match =
-            if (index < chances.size && !used[index] && id == chances[index]?.id) index
+        val match = if (index < chances.size && !used[index] && id == chances[index]?.id) index
             else chances.indices.firstOrNull { !used[it] && id == chances[it]?.id } ?: return
         chances[match]?.let {
             stack.chance = it.chance
@@ -175,7 +170,7 @@ object Viewer {
         }
 
         /** A board stack added by a mod adapter. */
-        fun addBoard(stack: CoreModelRecipe.Stack) {
+        fun addBoard(stack: Stack) {
             val id = stack.id ?: return
             ids.add(id)
             names.add(stack.displayName)
@@ -192,7 +187,7 @@ object Viewer {
     }
 
     /** The search index entry for a recipe from its two sides and its machines' search text. */
-    fun searchable(recipe: Any, recipeId: ResourceLocation?, displayName: String, modId: String, categoryId: String, categoryName: String, inputs: IndexSide, outputs: IndexSide, wsText: String, catResId: ResourceLocation?) = CoreModelRecipe.Searchable(recipe,
+    fun searchable(recipe: Any, recipeId: ResourceLocation?, displayName: String, modId: String, categoryId: String, categoryName: String, inputs: IndexSide, outputs: IndexSide, wsText: String, catResId: ResourceLocation?) = Searchable(recipe,
         recipeId, displayName, modId, categoryId, categoryName, inputs.text.toString().trim(), outputs.text.toString().trim(),
         inputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(),
         inputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(),
@@ -208,17 +203,17 @@ object Viewer {
         val isRecipeBakingComplete: Boolean
         fun runWhenReady(callback: Runnable?)
         fun computeFingerprint(): CoreModelRecipe.Fingerprint = CoreModelRecipe.Fingerprint.EMPTY
-        fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable>
+        fun collectSearchableRecipes(): List<Searchable>
         fun convertToNode(viewerRecipe: Any?): CoreModelNode?
-        fun displayRecipes(ingredient: CoreModelRecipe.Stack): Boolean
-        fun displayUses(ingredient: CoreModelRecipe.Stack): Boolean
+        fun displayRecipes(ingredient: Stack): Boolean
+        fun displayUses(ingredient: Stack): Boolean
         val favoriteRecipeIds: Set<ResourceLocation>
         fun isFavorite(viewerRecipe: Any?): Boolean
         fun toggleFavorite(viewerRecipe: Any?)
 
         /** Clicking an ingredient in the search preview: put its name in the search box. */
         fun handleHoveredIngredientClick(hoveredIngredient: Any?, searchBox: EditBox?): Boolean {
-            val name = (hoveredIngredient as? CoreModelRecipe.Stack)?.displayName
+            val name = (hoveredIngredient as? Stack)?.displayName
             if (searchBox == null || blank(name)) return false
             searchBox.value = ClientSearch.stripFormatting(name).trim()
             searchBox.isFocused = true
@@ -249,10 +244,10 @@ object Viewer {
             return fingerprint(viewerId, recipes.size, recipes.map { it?.id })
         }
 
-        override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> = emptyList()
+        override fun collectSearchableRecipes(): List<Searchable> = emptyList()
         override fun convertToNode(viewerRecipe: Any?) = (viewerRecipe as? CoreModelNode)?.copy()?.also { Presets.applyPresetIfPresent(it) }
-        override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = false
-        override fun displayUses(ingredient: CoreModelRecipe.Stack) = false
+        override fun displayRecipes(ingredient: Stack) = false
+        override fun displayUses(ingredient: Stack) = false
         override val favoriteRecipeIds: Set<ResourceLocation> get() = emptySet()
         override fun isFavorite(viewerRecipe: Any?) = false
         override fun toggleFavorite(viewerRecipe: Any?) {}

@@ -37,8 +37,8 @@ class CoreModelNode {
         set(value) { field = if (role.isFixedSize) role.defaultCardHeight else value.coerceIn(0, 600) }
     var facing = Facing.NORMAL
     var anchoring = Anchoring.FREE
-    val inputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
-    val outputs: MutableList<CoreModelRecipe.Stack> = ArrayList()
+    val inputs: MutableList<Stack> = ArrayList()
+    val outputs: MutableList<Stack> = ArrayList()
     /** The outputs that are thrown away, by slot index. */
     val voidedOutputs: MutableSet<Int> = LinkedHashSet()
     val properties = CoreModelProps.Store()
@@ -51,7 +51,7 @@ class CoreModelNode {
     @set:JvmName("assignRole") lateinit var role: CoreModelRoles.Role
     /** The spec as stored, null until [baseSpec] first builds it. */
     var storedSpec: CoreModelRecipe.Spec? = null
-    @Transient var portsDirty = Toggle.ON
+    @Transient var portsDirty = ON
     /** The card's slots, rebuilt from the base recipe first when they are stale. */
     @Transient var projectedInputs: List<Ports.Projected> = Collections.emptyList()
         get() { ensurePortsProjected(); return field }
@@ -177,8 +177,7 @@ class CoreModelNode {
         set(overclockMode) { machine?.overclockMode = overclockMode }
 
     /** The tiers a single block can be powered at: from its recipe's tier (LV at least) up to its own. Empty for anything else, which runs at its own tier. */
-    fun powerTiers(): List<Voltage> =
-        if (role !is Machine || isMultiblock || isGenerator || steamMode.isSteam || energyType != Energy.ELECTRIC_EU) listOf()
+    fun powerTiers(): List<Voltage> = if (role !is Machine || isMultiblock || isGenerator || steamMode.isSteam || energyType != Energy.ELECTRIC_EU) listOf()
         else Voltage.entries.subList(max(recipeTier.ordinal, Voltage.LV.ordinal), Voltage.entries.size).filter { it <= (targetTier ?: Voltage.ULV) }
     /**
      * Set on a card for any material ("Crushed Ore → Purified Ore"): the material its recipe stands in with until a wire brings a real one. Empty on a normal
@@ -278,9 +277,9 @@ class CoreModelNode {
         get() = machine?.customParallel ?: 0
         set(customParallel) { machine?.customParallel = customParallel }
 
-    fun bindJunctionIngredient(stack: CoreModelRecipe.Stack?) { junction?.bindIngredient(stack) }
+    fun bindJunctionIngredient(stack: Stack?) { junction?.bindIngredient(stack) }
     fun unbindJunctionIngredient() { junction?.unbindIngredient() }
-    val junctionIngredient: CoreModelRecipe.Stack? get() = junction?.boundIngredient ?: outputs.firstOrNull()
+    val junctionIngredient: Stack? get() = junction?.boundIngredient ?: outputs.firstOrNull()
 
     var targetBatchAmount: Double
         get() = properties.get(CoreModelProps.TARGET_BATCH_AMOUNT)
@@ -290,9 +289,7 @@ class CoreModelNode {
     // Junction settings live in the role; any other node keeps them in its properties.
     val isJunctionBuffer: Boolean get() = junction?.isBuffer ?: properties.get(CoreModelProps.JUNCTION_IS_BUFFER)
 
-    fun setJunctionBuffer(buffering: Toggle) {
-        junction?.setBuffer(buffering) ?: properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffering == Toggle.ON)
-    }
+    fun setJunctionBuffer(buffering: Toggle) { junction?.setBuffer(buffering) ?: properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffering == ON) }
 
     var junctionBufferSize: Double
         get() = junction?.bufferSize ?: properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE)
@@ -305,7 +302,7 @@ class CoreModelNode {
         get() = junction?.splitMode ?: properties.get(CoreModelProps.JUNCTION_SPLIT_MODE)
         set(mode) { junction?.let { it.splitMode = mode } ?: properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode) }
 
-    fun setOutputPort(isOutput: Toggle) { properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput == Toggle.ON) }
+    fun setOutputPort(isOutput: Toggle) { properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput == ON) }
 
     /** Turns a machine into a module, which keeps its duration, EU/t, tier and generator flag. */
     fun makeModule() {
@@ -330,16 +327,16 @@ class CoreModelNode {
         get() = module?.subPageId ?: ""
         set(subPageId) { module?.subPageId = subPageId }
 
-    val dedicatedSubPage: CoreStoragePages.Page? get() = subPageId.let { if (it.isEmpty()) null else CoreStorage.pageManager.getPage(it).orElse(null) }
+    val dedicatedSubPage: Page? get() = subPageId.let { if (it.isEmpty()) null else CoreStorage.pageManager.getPage(it) }
     // Anything but a module gets a throwaway list.
     val moduleInputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().inputOrigins
     val moduleOutputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().outputOrigins
     fun portOrigins() = module?.portOriginManager ?: CoreModelNodeLogic.PortOrigins()
-    fun addInput(stack: CoreModelRecipe.Stack) { addStack(stack, Side.INPUT) }
-    fun addOutput(stack: CoreModelRecipe.Stack) { addStack(stack, Side.OUTPUT) }
+    fun addInput(stack: Stack) { addStack(stack, Side.INPUT) }
+    fun addOutput(stack: Stack) { addStack(stack, Side.OUTPUT) }
 
     /** With hardware slots on the card the stack goes into the base recipe and the slots are rebuilt from it. */
-    fun addStack(stack: CoreModelRecipe.Stack, side: Side) {
+    fun addStack(stack: Stack, side: Side) {
         if (hasAuxiliaryPorts(projected(side))) {
             val ins = extractCore(Side.INPUT)
             val outs = extractCore(Side.OUTPUT)
@@ -375,7 +372,7 @@ class CoreModelNode {
         extractCore(Side.OUTPUT)).also { storedSpec = it }
 
     /** The base-recipe stacks: from the spec, else the core projected slots, else the plain slot list. */
-    fun extractCore(side: Side): MutableList<CoreModelRecipe.Stack> {
+    fun extractCore(side: Side): MutableList<Stack> {
         storedSpec?.let { return ArrayList(it.slots(side)) }
         val projected = projected(side)
         if (projected.isEmpty()) return ArrayList(slots(side))
@@ -408,7 +405,7 @@ class CoreModelNode {
     fun mergeDoubleOutputs(): List<Int>? {
         if (isJunction || isModule || adapter.tierUnlocksOutputs(this)) { return null }
         val spec = baseSpec
-        val merged = ArrayList<CoreModelRecipe.Stack>()
+        val merged = ArrayList<Stack>()
         val moved = spec.baseOutputs.map { out ->
             val same = merged.indexOfFirst { it.matches(out) && it.chance == out.chance && it.tierChanceBoost == out.tierChanceBoost }
             if (same < 0) { merged.add(out) }
@@ -439,7 +436,7 @@ class CoreModelNode {
     }
 
     val isManualOverride by CoreModelProps.IS_MANUAL_OVERRIDE
-    fun setManualOverride(manual: Toggle) { properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual == Toggle.ON) }
+    fun setManualOverride(manual: Toggle) { properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual == ON) }
     fun hasOriginalRecipeSpec() = !properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC).isEmpty
 
     /** Saves the recipe as it was before the first manual override, so it can be reset later. */
@@ -455,7 +452,7 @@ class CoreModelNode {
     fun overrideDurationTicks(ticks: Double) {
         captureOriginalRecipeSpec()
         baseDurationTicks = max(1.0, ticks)
-        setManualOverride(Toggle.ON)
+        setManualOverride(ON)
         markOverclockDirty()
     }
 
@@ -463,7 +460,7 @@ class CoreModelNode {
         captureOriginalRecipeSpec()
         val absEUt = abs(eut)
         baseEUt = absEUt
-        setGenerator(if (isGen == Toggle.ON) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
+        setGenerator(if (isGen == ON) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
         if (absEUt > 0.0) {
             val minTier = Voltage.getTierForVoltage(absEUt.toLong())
             recipeTier = minTier
@@ -471,7 +468,7 @@ class CoreModelNode {
             if (energyType == Energy.NONE) energyType = Energy.ELECTRIC_EU
         }
         else { energyType = Energy.NONE }
-        setManualOverride(Toggle.ON)
+        setManualOverride(ON)
         markOverclockDirty()
     }
 
@@ -496,7 +493,7 @@ class CoreModelNode {
         if (target >= changed.size) return
         changed[target] = changed[target].withAmount(max(EPS, amount))
         storedSpec = respec(spec, ins, outs)
-        setManualOverride(Toggle.ON)
+        setManualOverride(ON)
         syncProjectedPorts()
     }
 
@@ -508,12 +505,8 @@ class CoreModelNode {
         baseDurationTicks = originalSpec.baseDurationTicks
         baseEUt = originalSpec.baseEUt
         if (origTag.contains("isGenerator")) setGenerator(if (origTag.getBoolean("isGenerator")) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
-        if (origTag.contains("energyType")) {
-            try { energyType = Energy.valueOf(origTag.getString("energyType")) } catch (ignored: Throwable) {}
-        }
-        if (origTag.contains("recipeTier")) {
-            try { recipeTier = Voltage.valueOf(origTag.getString("recipeTier")) } catch (ignored: Throwable) {}
-        }
+        if (origTag.contains("energyType")) { attempt { energyType = Energy.valueOf(origTag.getString("energyType")) } }
+        if (origTag.contains("recipeTier")) { attempt { recipeTier = Voltage.valueOf(origTag.getString("recipeTier")) } }
         else if (originalSpec.baseEUt > 0.0) { recipeTier = Voltage.getTierForVoltage(originalSpec.baseEUt.toLong()) }
         setBaseSpec(originalSpec)
         properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, false)
@@ -523,19 +516,19 @@ class CoreModelNode {
     }
 
     fun markPortsDirty() {
-        portsDirty = Toggle.ON
+        portsDirty = ON
         markOverclockDirty()
     }
 
     /** Rebuilds the card's slots from the base recipe; a mod extension or adapter may add hardware slots. */
     fun ensurePortsProjected() {
-        if (portsDirty == Toggle.OFF) return
+        if (portsDirty == OFF) return
         // Off first, so reading the slots while they are rebuilt gives the old ones instead of looping.
-        portsDirty = Toggle.OFF
+        portsDirty = OFF
         val spec = baseSpec
         projectedInputs = adapter.projectInputPorts(this, spec)
         projectedOutputs = adapter.projectOutputPorts(this, spec)
-        portsDirty = Toggle.OFF
+        portsDirty = OFF
     }
 
     /** The recipe's slots on one side; [projected] adds what hardware brings (steam, coolant...). */
@@ -560,7 +553,7 @@ class CoreModelNode {
     }
 
     fun setOutputPortVoided(index: Int, voided: Toggle) {
-        if (voided == Toggle.OFF) voidedOutputs.remove(index) else if (index in outputs.indices) voidedOutputs.add(index)
+        if (voided == OFF) voidedOutputs.remove(index) else if (index in outputs.indices) voidedOutputs.add(index)
     }
 
     var availableWorkstations: MutableList<ResourceLocation>
@@ -692,8 +685,8 @@ class CoreModelNode {
     fun calculateOutputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.NOMINAL)
     fun calculateEffectiveInputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.EFFECTIVE)
     fun calculateEffectiveOutputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.EFFECTIVE)
-    fun calculateSingleMachineOutputRate(out: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
-    fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
+    fun calculateSingleMachineOutputRate(out: Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
+    fun calculateSingleMachineInputRate(input: Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
     val isCompoundNode: Boolean get() = compoundGroupId.isNotEmpty()
     val isCompoundMaster: Boolean get() = isCompoundNode && compoundLayerIndex == 0
     val compoundGroupId by CoreModelProps.COMPOUND_GROUP_ID
@@ -763,17 +756,17 @@ class CoreModelNode {
         }
 
         /** Replaces `into` with copies of `from`. */
-        fun copyStacks(from: List<CoreModelRecipe.Stack>, into: MutableList<CoreModelRecipe.Stack>) {
+        fun copyStacks(from: List<Stack>, into: MutableList<Stack>) {
             into.clear()
             for (s in from) into.add(s.copy())
         }
 
-        fun respec(spec: CoreModelRecipe.Spec, ins: List<CoreModelRecipe.Stack>, outs: List<CoreModelRecipe.Stack>) =
+        fun respec(spec: CoreModelRecipe.Spec, ins: List<Stack>, outs: List<Stack>) =
             CoreModelRecipe.Spec(spec.recipeId, spec.categoryId, spec.baseDurationTicks, spec.baseEUt, ins, outs)
         fun hasAuxiliaryPorts(ports: List<Ports.Projected>) = ports.any { it.isAuxiliary }
 
         /** The recipe only knows each slot's first ingredient, so a slot keeps the alternative it had picked. */
-        fun refill(ports: MutableList<CoreModelRecipe.Stack>, projected: List<Ports.Projected>) {
+        fun refill(ports: MutableList<Stack>, projected: List<Ports.Projected>) {
             val old = ArrayList(ports)
             ports.clear()
             for (p in projected) ports.add(p.stack.copy())

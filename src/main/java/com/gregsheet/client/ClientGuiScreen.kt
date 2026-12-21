@@ -20,7 +20,6 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.opengl.GL11
@@ -53,15 +52,15 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     var cachedSummary: CoreSolverSummary.Balance? = null
     var cachedSelectionSummary: CoreSolverSummary.Balance? = null
     var lastSelectedNodeIds: Set<String> = emptySet()
-    var summaryDirty = Toggle.ON
+    var summaryDirty = ON
     var lastMouseX = 0.0
     var lastMouseY = 0.0
     var nudgeScanTicks = 0
-    var pngCaptureRequested = Toggle.OFF
+    var pngCaptureRequested = OFF
     var wasdVelX = 0.0
     var wasdVelY = 0.0
     var lastFrameTimeNano = 0L
-    var returningToPreviousScreen = Toggle.OFF
+    var returningToPreviousScreen = OFF
     val graph: CoreModelGraph get() = CoreStorage.pageManager.activeGraph
     /** Where the top bars start. Other mods' buttons are cleared every frame, so nothing sits left of them. */
     val dynamicLeftMargin = 6
@@ -102,7 +101,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         }
         font = ClientGui.BoardFont.font
         super.init()
-        if (CoreStorage.unread != null) ClientGuiWidgets.Notice.problem(Component.translatable("message.gregsheet.board_unread"))
+        if (CoreStorage.unread != null) problem("message.gregsheet.board_unread")
         clearForeignWidgets()
         applyViewportSize()
         dialogManager.init()
@@ -116,8 +115,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         dock.setFolded(toggle(CoreStorage.isSummaryOverlayCollapsed || width < 640))
         if (!CoreStorage.hasSeenWelcomePrompt() && graph.nodes.isEmpty()) {
             dialogManager.welcomeDialog.show()
-            dock.setFolded(Toggle.ON)
-            CoreStorage.settings.hasSeenWelcomePrompt = Toggle.ON
+            dock.setFolded(ON)
+            CoreStorage.settings.hasSeenWelcomePrompt = ON
             CoreStorage.saveToFile(CoreStorage.defaultSaveFile)
         }
         clearForeignWidgets()
@@ -128,7 +127,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     override fun removed() {
         dialogManager.destroy()
-        if (returningToPreviousScreen == Toggle.OFF) { super.removed() }
+        if (returningToPreviousScreen == OFF) { super.removed() }
     }
 
     fun clearForeignWidgets() { clearWidgets() }
@@ -149,7 +148,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     fun markSummaryDirty() {
-        summaryDirty = Toggle.ON
+        summaryDirty = ON
         graph.invalidatePortStatsCache()
         wireRenderer.markDirty()
         dialogManager.markDirty()
@@ -188,8 +187,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastMouseY = localMouseY.toDouble()
         if (showDebug) Profiler.startSection("Summary Solver")
         updateGraphSummaryIfDirty()
-        if (pngCaptureRequested == Toggle.ON) {
-            pngCaptureRequested = Toggle.OFF
+        if (pngCaptureRequested == ON) {
+            pngCaptureRequested = OFF
             graphics.flush()
             ClientGui.PngExporter.capture(this)
         }
@@ -233,7 +232,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen))
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
-        if (mouseY >= headerBottomY && toolbarWidget.menuOpen == Toggle.OFF && canvasHandler.ctx.contextMenu.open == Toggle.OFF
+        if (mouseY >= headerBottomY && toolbarWidget.menuOpen == OFF && canvasHandler.ctx.contextMenu.open == OFF
             && !dock.renderTooltips(graphics, mouseX, mouseY)) {
             ClientRenderTooltips.Hover(graphics, this, mouseX, mouseY).renderTooltips()
         }
@@ -262,12 +261,12 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     fun updateGraphSummaryIfDirty() {
-        if (summaryDirty == Toggle.OFF && cachedSummary != null) return
+        if (summaryDirty == OFF && cachedSummary != null) return
         graph.cleanupInvalidConnections()
         val pages = CoreStorage.pageManager.pages
         if (pages.isNotEmpty()) { CoreSolverWorkspace.coordinate(pages) }
         cachedSummary = CoreSolverSummary.computeSummary(graph)
-        summaryDirty = Toggle.OFF
+        summaryDirty = OFF
         ClientTutorial.Nudges.checkTriggers(CoreStorage.pageManager.activePage)
     }
 
@@ -301,7 +300,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         // One edit at a time: whatever is clicked, what was typed on a card is done first. The Details panel edits a junction's amount in its own box.
         if (m.x < width - summaryRightOffset) { nodeWidgets.toList().forEach { it.commitEditOutside(toCanvasX(m.x), toCanvasY(m.y)) } }
         return dialogManager.handleMouseClicked(m) || canvasHandler.ctx.contextMenu.mouseClicked(m)
-            || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(m)) || ClientTutorialUi.Overlay.mouseClicked(m)
+            || (toolbarWidget.menuOpen == ON && toolbarWidget.mouseClicked(m)) || ClientTutorialUi.Overlay.mouseClicked(m)
             || ClientTutorial.NudgeToast.mouseClicked(m) || pageTabBar.mouseClicked(m) || dock.mouseClicked(m) || hotkeyHudWidget.mouseClicked(m)
             || detailsPanel.mouseClicked(m) || toolbarWidget.mouseClicked(m) || m.y < headerBottomY || selectionToolbarWidget.mouseClicked(m)
             || emptyStartClicked(m) || canvasHandler.mouseClicked(m) || super.mouseClicked(mouseX, mouseY, button)
@@ -351,7 +350,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     fun selectNode(id: String?, multi: Toggle) {
         selectionModel.select(id, multi)
-        if (multi == Toggle.OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId[id]?.takeIf { it.node.isJunction || it.node.isModule }) }
+        if (multi == OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId[id]?.takeIf { it.node.isJunction || it.node.isModule }) }
     }
 
     fun deselectNode(id: String) {
@@ -385,29 +384,29 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     fun openWebDashboard() {
         if (!GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
-            ClientGuiWidgets.Notice.problem(label("web.disabled_hint"))
+            problem("gui.gregsheet.web.disabled_hint")
             dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.WEB)
             return
         }
-        if (ClientWeb.running == Toggle.OFF) { ClientWeb.start() }
-        if (ClientWeb.running == Toggle.OFF) {
-            ClientGuiWidgets.Notice.problem(label("web.bind_failed"))
+        if (ClientWeb.running == OFF) { ClientWeb.start() }
+        if (ClientWeb.running == OFF) {
+            problem("gui.gregsheet.web.bind_failed")
             return
         }
         val url = ClientWeb.url
         try {
             Util.getPlatform().openUri(URI.create(url))
         } catch (t: Throwable) { GregsheetMod.LOGGER.warn("[Gregsheet] Failed to open system browser for web dashboard: {}", t.message) }
-        try { Minecraft.getInstance().keyboardHandler.clipboard = url } catch (ignored: Throwable) {}
-        ClientGuiWidgets.Notice.show(label("web.opened", url))
+        attempt { Minecraft.getInstance().keyboardHandler.clipboard = url }
+        notice("gui.gregsheet.web.opened", url)
     }
 
-    fun requestPngCapture() { pngCaptureRequested = Toggle.ON }
+    fun requestPngCapture() { pngCaptureRequested = ON }
 
     val activeSummary: CoreSolverSummary.Balance? get() {
         val selected = selectionModel.selectedNodeIds
         if (selected.isEmpty()) return cachedSummary
-        if (cachedSelectionSummary == null || summaryDirty == Toggle.ON || selected != lastSelectedNodeIds) {
+        if (cachedSelectionSummary == null || summaryDirty == ON || selected != lastSelectedNodeIds) {
             cachedSelectionSummary = CoreSolverSummary.computeSubsetSummary(graph, selected)
             lastSelectedNodeIds = HashSet(selected)
         }
@@ -426,7 +425,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     /** Leaving a module's page: it goes back to 1 a second when it is kept there, and its cards, on every page, take on what changed. */
-    fun leaveModule(page: CoreStoragePages.Page) {
+    fun leaveModule(page: Page) {
         val steps = CoreSolverModules.keepPerSecond(page)
         if (steps.isNotEmpty()) { page.historyManager.record(CoreHistory.Compound(steps, "Keep module at 1 per second")) }
         CoreSolverModules.syncParentModule(page)
@@ -466,7 +465,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     /** Opens a module's page from the Modules list; Esc returns to the page that was open. */
-    fun openModule(page: CoreStoragePages.Page) {
+    fun openModule(page: Page) {
         val from = CoreStorage.pageManager.rootOf(CoreStorage.pageManager.activePage)
         if (page === CoreStorage.pageManager.activePage || !openPage(page.id)) return
         page.parentPageId = from.id
@@ -549,7 +548,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         val mc = minecraft ?: return
         val prev = previousScreen
         if (prev != null && mc.player?.isAlive == true) {
-            returningToPreviousScreen = Toggle.ON
+            returningToPreviousScreen = ON
             previousScreen = null
             mc.setScreen(prev)
         }
@@ -582,7 +581,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         @JvmStatic fun afterHotPush(textChanged: Toggle) {
             val mc = Minecraft.getInstance()
             mc.execute {
-                if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
+                if (textChanged == ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
                 CoreStorage.settings.fillMissing()
                 ClientGui.TierLabel.Textures.names.clear()
                 ClientGui.BoardFont.smooth.clear()
@@ -595,7 +594,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 CoreStorage.pageManager.upgradePages()
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)
                 /** Restarted, so a web address added by the push (/api/...) answers; open web pages reconnect by themselves. */
-                if (ClientWeb.running == Toggle.ON) {
+                if (ClientWeb.running == ON) {
                     ClientWeb.stop()
                     ClientWeb.start()
                 }

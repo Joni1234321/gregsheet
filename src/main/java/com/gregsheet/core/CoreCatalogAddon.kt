@@ -29,8 +29,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
     var parallelMultiplier = 1
         set(value) { field = Math.max(1, value) }
 
-    var powerConstant = Toggle.OFF
-    var upgradeTierKit = Toggle.OFF
+    var powerConstant = OFF
+    var upgradeTierKit = OFF
     var magneticForce = 0
     var discoverySource: String? = null
     @Transient var cachedResolvedName: String? = null
@@ -102,7 +102,7 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
 
     val renderItemStack: ItemStack get() = storedSample?.takeIf { !it.isEmpty } ?: iconItem()
         ?.let { ItemStack(it).also { s -> storedSample = s } } ?: ItemStack.EMPTY
-    val isThermalUpgradeKit get() = upgradeTierKit == Toggle.ON || (category === Category.THERMAL_AUGMENT && parallelMultiplier > 1)
+    val isThermalUpgradeKit get() = upgradeTierKit == ON || (category === Category.THERMAL_AUGMENT && parallelMultiplier > 1)
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
     open fun forMachine(node: CoreModelNode): CoreCatalogAddon = node.adapter.tailorAddon(this, node)
     fun isCompatibleWith(node: CoreModelNode) = category == Category.CUSTOM || node.adapter.isAddonCompatible(node, this)
@@ -131,9 +131,7 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
 
     open fun deserializeAdditionalNBT(tag: CompoundTag) {
         tag.readFields(saved)
-        if (tag.contains("itemStackSample")) {
-            try { itemStackSample = ItemStack.of(tag.getCompound("itemStackSample")) } catch (ignored: Throwable) {}
-        }
+        if (tag.contains("itemStackSample")) { attempt { itemStackSample = ItemStack.of(tag.getCompound("itemStackSample")) } }
         if (!tag.contains("upgradeTierKit") && tag.contains("isUpgradeKit")) upgradeTierKit = toggle(tag.getBoolean("isUpgradeKit"))
         if (tag.contains("discoverySource")) discoverySource = tag.getString("discoverySource")
     }
@@ -192,7 +190,7 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         /** @return null when there is no factory or it fails */
         fun create(category: Category, id: String, name: String, description: String, icon: ResourceLocation?, tag: CompoundTag): CoreCatalogAddon? {
             val factory = FACTORIES[category] ?: return null
-            return try { factory.create(id, name, description, icon, tag) } catch (ignored: Throwable) { null }
+            return attempt { factory.create(id, name, description, icon, tag) }
         }
     }
 
@@ -202,25 +200,25 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         enum class Scan { NONE, RUNNING, DONE }
         val loadedAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         val customAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
-        @Volatile var isDirty = Toggle.ON
-        @Volatile var isFastLoaded = Toggle.OFF
+        @Volatile var isDirty = ON
+        @Volatile var isFastLoaded = OFF
         @Volatile var scan = Scan.NONE
         @Volatile var exhaustiveProgress = 0.0
         @Volatile var exhaustiveFuture: CompletableFuture<Void>? = null
         @Volatile var catalogVersion = 0L
         var lastLanguageCode = ""
-        var wasRecipeReady = Toggle.OFF
-        val isLoading get() = isFastLoaded == Toggle.OFF || scan == Scan.RUNNING
-        fun markDirty() { isDirty = Toggle.ON }
+        var wasRecipeReady = OFF
+        val isLoading get() = isFastLoaded == OFF || scan == Scan.RUNNING
+        fun markDirty() { isDirty = ON }
 
         @Synchronized fun reset() {
             synchronized(loadedAddons) {
                 loadedAddons.clear()
                 customAddons.clear()
-                isFastLoaded = Toggle.OFF
+                isFastLoaded = OFF
                 scan = Scan.NONE
                 exhaustiveProgress = 0.0
-                isDirty = Toggle.ON
+                isDirty = ON
             }
         }
 
@@ -233,33 +231,31 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
 
         /** Fast pass: the addons the registries know about. */
         @Synchronized fun ensureFastLoaded() {
-            if (isFastLoaded == Toggle.ON && isDirty == Toggle.OFF) return
+            if (isFastLoaded == ON && isDirty == OFF) return
             val currentLang = currentLanguage()
             if (!blank(currentLang)) lastLanguageCode = currentLang
             val fastList = CoreCatalog.Crawler.crawlFastRegistries()
             synchronized(loadedAddons) {
                 replaceAll(fastList)
-                isFastLoaded = Toggle.ON
-                isDirty = Toggle.OFF
+                isFastLoaded = ON
+                isDirty = OFF
             }
         }
 
         fun ensureFastLoadedAsync(): CompletableFuture<Void> {
-            if (isFastLoaded == Toggle.ON && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null)
+            if (isFastLoaded == ON && isDirty == OFF) return CompletableFuture.completedFuture(null)
             return CompletableFuture.runAsync({ ensureFastLoaded() }, Util.backgroundExecutor())
         }
 
         /** Slow pass in the background: every recipe output that could be an addon. */
         @Synchronized fun startExhaustiveScanAsync(): CompletableFuture<Void> {
             exhaustiveFuture?.let { if (scan == Scan.RUNNING && !it.isDone) return it }
-            if (scan == Scan.DONE && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null)
+            if (scan == Scan.DONE && isDirty == OFF) return CompletableFuture.completedFuture(null)
             scan = Scan.RUNNING
             exhaustiveProgress = 0.0
             return CompletableFuture.supplyAsync({ CoreCatalog.Crawler.crawlExhaustiveRecipesParallel { p -> exhaustiveProgress = p } },
                 Util.backgroundExecutor()).thenAccept { extraList ->
-                if (!extraList.isEmpty()) {
-                    synchronized(loadedAddons) { replaceAll(extraList) }
-                }
+                if (!extraList.isEmpty()) { synchronized(loadedAddons) { replaceAll(extraList) } }
                 scan = Scan.DONE
                 exhaustiveProgress = 1.0
                 catalogVersion++
@@ -272,20 +268,20 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
 
         /** Runs the fast pass now and starts the slow one. Once recipes are loaded, both run again. */
         @Synchronized fun preloadAsync(): CompletableFuture<Void> {
-            try {
-                if (CoreCatalog.Crawler.isRecipeBakingComplete() && wasRecipeReady == Toggle.OFF) {
-                    wasRecipeReady = Toggle.ON
-                    isDirty = Toggle.ON
+            attempt {
+                if (CoreCatalog.Crawler.isRecipeBakingComplete() && wasRecipeReady == OFF) {
+                    wasRecipeReady = ON
+                    isDirty = ON
                     if (scan == Scan.DONE) scan = Scan.NONE
                 }
-            } catch (ignored: Throwable) {}
+            }
             ensureFastLoaded()
             if (scan == Scan.NONE) startExhaustiveScanAsync()
             return exhaustiveFuture ?: CompletableFuture.completedFuture(null)
         }
 
         @Synchronized fun refresh() {
-            isDirty = Toggle.ON
+            isDirty = ON
             ensureFastLoaded()
         }
 
@@ -293,10 +289,10 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         val allAddons: MutableList<CoreCatalogAddon> get() {
             val currentLang = currentLanguage()
             if (!blank(currentLang) && currentLang != lastLanguageCode) {
-                if (!lastLanguageCode.isEmpty()) isDirty = Toggle.ON
+                if (!lastLanguageCode.isEmpty()) isDirty = ON
                 lastLanguageCode = currentLang
             }
-            if (isDirty == Toggle.ON || isFastLoaded == Toggle.OFF) ensureFastLoaded()
+            if (isDirty == ON || isFastLoaded == OFF) ensureFastLoaded()
             synchronized(loadedAddons) {
                 if (loadedAddons.isEmpty()) {
                     loadedAddons.addAll(CoreCatalog.Crawler.builtinTraits)
@@ -344,7 +340,7 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         fun isCombustionMachine(node: CoreModelNode) = node.adapter.isCombustionMachine(node)
         fun getRelevantCategories(node: CoreModelNode) = node.adapter.getApplicableAddonCategories(node)
         /** Values that are not saved. */
-        val NO_EFFECT = setOf<Any>("", 0, 0.0, 1.0, Toggle.OFF)
+        val NO_EFFECT = setOf<Any>("", 0, 0.0, 1.0, OFF)
 
         /** Builds the mod's subclass when a factory is registered for the category. */
         fun deserializeNBT(tag: CompoundTag): CoreCatalogAddon? {
@@ -439,9 +435,7 @@ object CoreCatalogParts {
         if (node.isMultiblock || CoreCatalogMultiblocks.isMultiblock(node.machineIcon)
             || CoreCatalogMultiblocks.isMultiblock(node.multiblockWorkstation)) { return true }
         val groupId = node.compoundGroupId
-        for (other in nodes) {
-            if (groupId == other.compoundGroupId && other.isCompoundMaster) { return node.machineIcon == other.machineIcon }
-        }
+        for (other in nodes) { if (groupId == other.compoundGroupId && other.isCompoundMaster) { return node.machineIcon == other.machineIcon } }
         return false
     }
 
@@ -586,7 +580,7 @@ object CoreCatalogParts {
         fun initializeAsync(): CompletableFuture<Void> = load.runAsync(::scan)
 
         fun scan() {
-            try {
+            attempt {
                 for (adapter in CoreMods.allLoadedAdapters) {
                     try { adapter.scanMultiblockStructures() } catch (t: Throwable) {
                         GregsheetMod.LOGGER.warn("[Gregsheet] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.modId, t.message)
@@ -595,7 +589,7 @@ object CoreCatalogParts {
                 CoreMods.ViewerBridges.activeBridges.forEach { b ->
                     b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) }
                 }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         /** Registers under the controller id and under its "multiblock_info/" alias. */
@@ -623,13 +617,13 @@ object CoreCatalogParts {
             getStructureCached(machineId)?.let { return it }
             if (NEGATIVE_CACHE.contains(machineId)) return null
             for (adapter in CoreMods.allLoadedAdapters) {
-                try {
+                attempt {
                     val scanned = adapter.scanMultiblockStructure(machineId)
                     if (scanned != null) {
                         STRUCTURES[machineId] = scanned
                         return scanned
                     }
-                } catch (ignored: Throwable) {}
+                }
             }
             NEGATIVE_CACHE.add(machineId)
             return null

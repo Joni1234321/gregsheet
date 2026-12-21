@@ -126,12 +126,12 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     var pressY = 0.0
     var dragX = 0.0
     var dragY = 0.0
-    var dragging = Toggle.OFF
+    var dragging = OFF
     var dropOn: Page? = null
     val symbolBox = ClientGuiDock.newField(label("notes.symbol_hint"), 60)
-    var editing = Toggle.OFF
+    var editing = OFF
     /** Whether the symbols to pick from show in place of the preview. */
-    var picking = Toggle.OFF
+    var picking = OFF
     var text: ClientGuiWidgets.BoardEditBox? = null
     var laidOut: ClientNoteText? = null
     var stamp = 0L
@@ -143,7 +143,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
 
     /** Opens on that page, or the one read last. */
     fun open(key: String?) {
-        visible = Toggle.ON
+        visible = ON
         load()
         if (key != null) { go(key) }
     }
@@ -274,7 +274,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     /** Another program can hold a file, and Windows refuses some names. */
     fun moveFiles(work: () -> Unit) {
         stopEditing()
-        try { work() } catch (e: IOException) { ClientGuiWidgets.Notice.problem(label("notes.move_failed", or(e.message, ""))) }
+        try { work() } catch (e: IOException) { problem("gui.gregsheet.notes.move_failed", or(e.message, "")) }
         load()
     }
 
@@ -293,14 +293,14 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         titleBox.value = page.title
         titleBox.isFocused = false
         text = null
-        picking = Toggle.OFF
-        editing = Toggle.ON
+        picking = OFF
+        editing = ON
     }
 
     /** Saves the note being edited and goes back to reading it. */
     fun stopEditing() {
-        if (editing == Toggle.OFF) return
-        editing = Toggle.OFF
+        if (editing == OFF) return
+        editing = OFF
         val now = page
         val title = titleBox.value.trim().ifEmpty { now.title }
         val written = text?.value ?: now.text
@@ -315,7 +315,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             before.removeAll { it == gone.key }
             load()
             if (openKey == gone.key) {
-                editing = Toggle.OFF
+                editing = OFF
                 turnTo(pages.firstOrNull { it.parent == gone.parent && it.kind == PageKind.PAGE }?.key ?: "power")
             }
         }
@@ -350,20 +350,20 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
 
     override fun draw(k: Kit, x: Int, y: Int) {
         if (!renameBox.isFocused) finishRename()
-        if (editing == Toggle.OFF && renaming == null && System.currentTimeMillis() > nextLook) {
+        if (editing == OFF && renaming == null && System.currentTimeMillis() > nextLook) {
             nextLook = System.currentTimeMillis() + 1000
             if (Shelf.stamp() != stamp) load()
         }
         frame(k, x, y, tr("toolbar.notes"))
         val px = x + LIST_W + 24
         val pw = w - LIST_W - 36
-        if (editing == Toggle.ON) { drawEditor(k, px, y + 28, pw, h - 38) }
+        if (editing == ON) { drawEditor(k, px, y + 28, pw, h - 38) }
         else { drawPage(k, px, y + 28, pw, h - 38) }
         // After the page, which knows its sections once it is laid out.
         val sectionsH = (h - 38) * 2 / 5
         drawList(k, x + 10, y + 28, LIST_W, h - 46 - sectionsH)
         drawSections(k, x + 10, y + h - 10 - sectionsH, LIST_W, sectionsH)
-        if (dragging == Toggle.ON) {
+        if (dragging == ON) {
             k.g.layer(300f) {
                 k.box(dragX.toInt() + 8, dragY.toInt() - 4, 120, ROW_H, Theme.CARD, Theme.SELECTED)
                 ClientNoteText.title(k, pressed!!.title, dragX.toInt() + 13, dragY.toInt(), 110, Theme.TEXT)
@@ -425,8 +425,8 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         val textX = x + 16 + depth * 10
         k.g.fill(x, y, x + w, y + ROW_H, Theme.BAR)
         if (renaming?.key == p.key) return k.input(renameBox, textX - 3, y, x + w - textX + 3, ROW_H)
-        val target = dragging == Toggle.ON && dropOn?.key == p.key && pressed!!.parent != p.key
-        val hov = k.row(x, y, w, ROW_H, Toggle.OFF) { if (!folded.remove(p.key)) folded.add(p.key) }
+        val target = dragging == ON && dropOn?.key == p.key && pressed!!.parent != p.key
+        val hov = k.row(x, y, w, ROW_H, OFF) { if (!folded.remove(p.key)) folded.add(p.key) }
         if (target) k.g.renderOutline(x, y, w, ROW_H, Theme.SELECTED)
         if (ownFolder(p.key) != null) k.rightHit(x, y, w, ROW_H) { openFolderMenu(p) }
         k.text(if (p.key in folded) "▶" else "▼", textX - 11, y + 4, if (hov) Theme.TEXT else Theme.FAINT)
@@ -511,7 +511,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         val px = x + boxW + 10
         val pw = w - boxW - 10
         k.panel(px, y + 45, pw, boxH)
-        if (picking == Toggle.ON) { drawSymbols(k, px + 6, y + 51, pw - 12, boxH - 12) }
+        if (picking == ON) { drawSymbols(k, px + 6, y + 51, pw - 12, boxH - 12) }
         else { drawText(k, box.value, px + 6, y + 47, pw - 8, boxH - 4) {} }
         k.hint(tr("notes.hint"), x, y + h - 10, w)
     }
@@ -548,7 +548,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     }
 
     // ---------------------------------------------------------------- mouse and keys
-    override val textArea get() = text?.takeIf { editing == Toggle.ON }
+    override val textArea get() = text?.takeIf { editing == ON }
 
     override fun mouseClicked(mouse: Mouse): Boolean {
         letGo()
@@ -561,7 +561,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         if (pressed == null) return super.mouseDragged(mouse)
         dragX = mouse.x
         dragY = mouse.y
-        if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = Toggle.ON
+        if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = ON
         val s = listScroll
         dropOn = if (ClientDialog.inside(mouse, s.x, s.y, s.w, s.h)) rows().getOrNull((mouse.y.toInt() - s.y + s.offset) / ROW_H)?.first
             ?.let { ownFolder(if (it.kind == PageKind.FOLDER) it.key else it.parent) } else null
@@ -572,14 +572,14 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     fun letGo() {
         pressed = null
         dropOn = null
-        dragging = Toggle.OFF
+        dragging = OFF
     }
 
     /** A note dragged onto a folder, or onto a note in it, goes there. */
     override fun mouseReleased(mouse: Mouse): Boolean {
         val note = pressed
         val folder = dropOn
-        if (dragging == Toggle.ON && note != null && folder != null && folder.key != note.parent) moveNote(note, folder)
+        if (dragging == ON && note != null && folder != null && folder.key != note.parent) moveNote(note, folder)
         letGo()
         return super.mouseReleased(mouse)
     }
@@ -589,8 +589,8 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         when {
             renaming != null && key.isEscape -> renaming = null
             renaming != null && key.isEnter -> finishRename()
-            editing == Toggle.ON && (key.isEscape || key.code == GLFW.GLFW_KEY_S && key.ctrl) -> stopEditing()
-            editing == Toggle.ON && titleBox.isFocused && (key.code == GLFW.GLFW_KEY_TAB || key.isEnter) -> {
+            editing == ON && (key.isEscape || key.code == GLFW.GLFW_KEY_S && key.ctrl) -> stopEditing()
+            editing == ON && titleBox.isFocused && (key.code == GLFW.GLFW_KEY_TAB || key.isEnter) -> {
                 titleBox.isFocused = false
                 text?.isFocused = true
             }

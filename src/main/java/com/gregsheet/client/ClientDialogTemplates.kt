@@ -2,7 +2,6 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.viewer.Viewer
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
@@ -23,23 +22,23 @@ class Templates(val source: ClientSearch.Source) {
     val works = all.filter { t -> t.icon != null && missing(t).isEmpty() }
     /** One machine is no module: it is there for Power Options. */
     val shown = works.filter { it.recipes.size > 1 }
-    fun missing(t: Template) = t.recipes.filter { byId[it]?.isSupported != Toggle.ON }
+    fun missing(t: Template) = t.recipes.filter { byId[it]?.isSupported != ON }
 
     /**
      * The line wired, at its tier or a lower one, and sized for 1 a second (1 B for a fluid) of what it makes; null when a recipe can't be made into a card.
      * A machine is never under its recipe's own tier.
      */
-    fun build(t: Template, tier: Voltage = t.tier): CoreStoragePages.Page? {
+    fun build(t: Template, tier: Voltage = t.tier): Page? {
         val graph = CoreModelGraph()
         for (recipe in t.recipes) graph.addNode(source.build(byId[recipe]!!) ?: return null)
         graph.nodes.flatMap { it.inputs }.forEach { it.selectAlternative(t.from) }
         ClientGuiActions.applyTier(graph, tier)
         ClientGuiActions.Toolbar.autoConnect(graph, ArrayList(), null, null)
-        val page = CoreStoragePages.Page(null, t.name, graph)
+        val page = Page(null, t.name, graph)
         page.pageType = CoreStorage.PageType.MODULE
         page.note = t.note
         page.mainOutput = t.makes
-        page.perSecond = Toggle.ON
+        page.perSecond = ON
         if (!CoreSolverBalance.sizeLine(graph, t.makes, if (t.icon!!.isFluid) 1000.0 else 1.0, t.buys)) return null
         CoreLayout.arrange(graph, CoreLayout::savedSize, 16)
         // Clear of the toolbar when the module is opened, with room for the wires that go round over the cards.
@@ -54,7 +53,7 @@ class Templates(val source: ClientSearch.Source) {
 
         /** The templates for the recipes as they are now, kept until those change; null while they are still being read. */
         fun current(): Templates? {
-            if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF) return null
+            if (ClientSearch.Cache.GLOBAL_CACHED == OFF) return null
             if (last == null || lastFrom != ClientSearch.Cache.GLOBAL_VERSION) {
                 last = Templates(ClientSearch.Source())
                 lastFrom = ClientSearch.Cache.GLOBAL_VERSION
@@ -95,7 +94,7 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
     var from = -1L
     var picked: Templates.Template? = null
     /** The picked one, built to show its numbers; it goes on the board as it is. */
-    var built: CoreStoragePages.Page? = null
+    var built: Page? = null
     var summary = CoreSolverSummary.Balance.EMPTY
     /** What all numbers are multiplied by: the line is built for 1 a second. */
     var share = 1.0
@@ -103,14 +102,14 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
 
     fun open() {
         fitSize(620, 360)
-        visible = Toggle.ON
+        visible = ON
         searchBox.isFocused = true
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
         load()
     }
 
     fun load() {
-        if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF || from == ClientSearch.Cache.GLOBAL_VERSION) return
+        if (ClientSearch.Cache.GLOBAL_CACHED == OFF || from == ClientSearch.Cache.GLOBAL_VERSION) return
         from = ClientSearch.Cache.GLOBAL_VERSION
         templates = Templates.current()
         pick(templates!!.shown.firstOrNull { it.name == picked?.name } ?: templates!!.shown.firstOrNull())
@@ -194,16 +193,16 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
 
 /** A module's note, opened from the button on its card: Markdown like in Notes, shown until Edit is pressed. An empty one opens to be written. */
 class ClientDialogModuleNote(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 0) {
-    var page: CoreStoragePages.Page? = null
+    var page: Page? = null
     /** The text while it is edited, else null. */
     var box: ClientGuiWidgets.BoardEditBox? = null
     var shown: ClientNoteText? = null
     val scroll = ClientDialog.Scroll()
     override val textArea get() = box
 
-    fun open(page: CoreStoragePages.Page) {
+    fun open(page: Page) {
         fitSize(380, 240)
-        visible = Toggle.ON
+        visible = ON
         this.page = page
         box = null
         shown = null

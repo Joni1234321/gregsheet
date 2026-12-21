@@ -23,7 +23,7 @@ object CoreCatalog {
 
     object NativeSearch {
         fun createRecipe(templateNode: CoreModelNode, itemId: ResourceLocation, categoryId: String, categoryName: String,
-            nodeSupplier: Supplier<CoreModelNode>): CoreModelRecipe.Searchable {
+            nodeSupplier: Supplier<CoreModelNode>): Searchable {
             val displayName = templateNode.name!!
             val inputNames = ArrayList<String>()
             val inputIds = ArrayList<ResourceLocation>()
@@ -36,15 +36,15 @@ object CoreCatalog {
             val ws = StringBuilder()
             templateNode.machineIcon?.let { appendId(ws, it) }
             for (wsId in templateNode.availableWorkstations) { appendId(ws, wsId) }
-            return CoreModelRecipe.Searchable(nodeSupplier, id("gregsheet:native/" + itemId.namespace + "/" + itemId.path), displayName,
+            return Searchable(nodeSupplier, id("gregsheet:native/" + itemId.namespace + "/" + itemId.path), displayName,
                 itemId.namespace.intern(), categoryId.intern(), categoryName.intern(), buildSearchIndex(inputNames, inputIds, displayName, templateNode),
                 buildSearchIndex(outputNames, outputIds, displayName, templateNode), inputIds.toTypedArray(), outputIds.toTypedArray(),
-                inputNames.toTypedArray(), outputNames.toTypedArray(), Toggle.ON, ws.toString().trim())
+                inputNames.toTypedArray(), outputNames.toTypedArray(), ON, ws.toString().trim())
         }
 
         fun appendId(sb: StringBuilder, rl: ResourceLocation) { sb.append(rl.toString().lowercase()).append(' ').append(rl.path.lowercase()).append(' ') }
 
-        fun populateStackMetadata(stacks: List<CoreModelRecipe.Stack?>, names: MutableList<String>, ids: MutableList<ResourceLocation>) {
+        fun populateStackMetadata(stacks: List<Stack?>, names: MutableList<String>, ids: MutableList<ResourceLocation>) {
             for (stack in stacks) {
                 if (stack == null) continue
                 stack.id?.let { ids.add(it) }
@@ -187,8 +187,7 @@ object CoreCatalog {
         @Volatile var levelRecipeProvider: LevelRecipes = object : LevelRecipes {
             override val isRecipeBakingComplete get() = true
             override fun collectClientRecipes(collector: Consumer<ItemStack>) {}
-            override fun getRecipeResultItem(recipe: Recipe<*>?): ItemStack =
-                if (recipe != null) recipe.getResultItem(RegistryAccess.EMPTY)
+            override fun getRecipeResultItem(recipe: Recipe<*>?): ItemStack = if (recipe != null) recipe.getResultItem(RegistryAccess.EMPTY)
                 else ItemStack.EMPTY
             override val selectedLanguage get() = "en_us"
         }
@@ -336,7 +335,7 @@ object CoreCatalog {
 
 object CoreCatalogCapabilities {
     val capabilities: MutableMap<ResourceLocation, Capability> = ConcurrentHashMap()
-    var baked = Toggle.OFF
+    var baked = OFF
     var currentBuilders: MutableMap<ResourceLocation, CategoryBuilder>? = null
     init { initTestDefaults() }
 
@@ -345,11 +344,11 @@ object CoreCatalogCapabilities {
         return capabilities[categoryId] ?: buildFallback(categoryId)
     }
 
-    val isBaked get() = baked == Toggle.ON || !capabilities.isEmpty()
+    val isBaked get() = baked == ON || !capabilities.isEmpty()
 
     @Synchronized fun reset() {
         capabilities.clear()
-        baked = Toggle.OFF
+        baked = OFF
         initTestDefaults()
     }
 
@@ -372,10 +371,10 @@ object CoreCatalogCapabilities {
                 b.addWorkstation(ws,
                     toggle(CoreCatalogMultiblocks.inspectAndRegisterMachine(ws, Reflect.call(Reflect.getStatic(CoreCatalogMultiblocks.GT_REGISTRIES_CLS, "MACHINES"), "get", ws), catId)))
                 if (CoreCatalogMultiblocks.isCoilMultiblock(ws)) {
-                    b.canUseCoils = Toggle.ON
+                    b.canUseCoils = ON
                     CoreCatalogMultiblocks.registerCoilCategory(catId)
                 }
-                if (CoreCatalogMultiblocks.isTurbineMachine(ws) && CoreCatalogMultiblocks.isTurbineRecipeCategory(catId)) b.isTurbine = Toggle.ON
+                if (CoreCatalogMultiblocks.isTurbineMachine(ws) && CoreCatalogMultiblocks.isTurbineRecipeCategory(catId)) b.isTurbine = ON
             }
         }
         for (adapter in CoreMods.allLoadedAdapters) {
@@ -385,13 +384,13 @@ object CoreCatalogCapabilities {
         }
         for (catId in CoreCatalogMultiblocks.allCoilCategories) {
             val b = getOrCreateBuilder(catId)
-            b.canUseCoils = Toggle.ON
-            b.hasMultiblockOption = Toggle.ON
+            b.canUseCoils = ON
+            b.hasMultiblockOption = ON
         }
         for (catId in CoreCatalogMultiblocks.allTurbineCategories) {
             val b = getOrCreateBuilder(catId)
-            b.isTurbine = Toggle.ON
-            b.hasMultiblockOption = Toggle.ON
+            b.isTurbine = ON
+            b.hasMultiblockOption = ON
             CoreCatalogMultiblocks.getTurbineBaseTier(catId)?.let { b.turbineBaseTier = it }
             CoreCatalogMultiblocks.getTurbineBaseProduction(catId)?.let { if (it > 0) b.turbineBaseProduction = it }
         }
@@ -403,7 +402,7 @@ object CoreCatalogCapabilities {
         }
         capabilities.clear()
         capabilities.putAll(newMap)
-        baked = Toggle.ON
+        baked = ON
         GregsheetMod.LOGGER.info("[Gregsheet] [CoreCatalogCapabilities] Pre-baking completed successfully. Total baked categories: {}", capabilities.size)
     }
 
@@ -412,59 +411,55 @@ object CoreCatalogCapabilities {
         val isCoil = CoreCatalogMultiblocks.isCoilRecipeCategory(categoryId)
         val isTurbine = CoreCatalogMultiblocks.isTurbineRecipeCategory(categoryId)
         val prod = if (isTurbine) CoreCatalogMultiblocks.getTurbineBaseProduction(categoryId) else null
-        return Capability(categoryId, emptyList(), null, Toggle.ON, toggle(isCoil || isTurbine), toggle(isCoil), toggle(isTurbine),
-            toggle(isThermalNamespace(categoryId)), Toggle.OFF, Toggle.OFF, null, null,
+        return Capability(categoryId, emptyList(), null, ON, toggle(isCoil || isTurbine), toggle(isCoil), toggle(isTurbine),
+            toggle(isThermalNamespace(categoryId)), OFF, OFF, null, null,
             if (isTurbine) CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) else null, prod ?: 0.0)
     }
 
     /** Built-in categories, used in tests and until the recipe viewers have been read. Plain names are gtceu ids. */
     fun initTestDefaults() {
-        for (cat in listOf("electric_blast_furnace", "pyrolyse_oven", "cracker", "multi_smelter")) {
-            gt(cat, cat, Toggle.OFF, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, cat)
-        }
-        gt("large_chemical_reactor", "large_chemical_reactor", Toggle.OFF, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, "large_chemical_reactor",
+        for (cat in listOf("electric_blast_furnace", "pyrolyse_oven", "cracker", "multi_smelter")) { gt(cat, cat, OFF, ON, ON, OFF, null, 0.0, cat) }
+        gt("large_chemical_reactor", "large_chemical_reactor", OFF, ON, ON, OFF, null, 0.0, "large_chemical_reactor",
             "extreme_chemical_reactor", "incomprehensible_chemical_reactor")
-        gt("chemical_reactor", "chemical_reactor", Toggle.ON, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, "chemical_reactor", "large_chemical_reactor",
+        gt("chemical_reactor", "chemical_reactor", ON, ON, ON, OFF, null, 0.0, "chemical_reactor", "large_chemical_reactor",
             "extreme_chemical_reactor", "incomprehensible_chemical_reactor")
-        gt("alloy_blast_smelter", "alloy_blast_smelter", Toggle.OFF, Toggle.ON, Toggle.ON, Toggle.OFF, null, 0.0, "alloy_blast_smelter", "super_abs",
-            "mega_abs", "ultimate_abs")
+        gt("alloy_blast_smelter", "alloy_blast_smelter", OFF, ON, ON, OFF, null, 0.0, "alloy_blast_smelter", "super_abs", "mega_abs", "ultimate_abs")
         for (cat in listOf("steam_turbine", "steam_turbine_fuels")) {
-            gt(cat, "steam_large_turbine", Toggle.ON, Toggle.ON, Toggle.OFF, Toggle.ON, Voltage.HV, 1024.0, "lv_steam_turbine", "mv_steam_turbine",
+            gt(cat, "steam_large_turbine", ON, ON, OFF, ON, Voltage.HV, 1024.0, "lv_steam_turbine", "mv_steam_turbine",
                 "hv_steam_turbine", "steam_large_turbine", "large_steam_turbine")
         }
         for (cat in listOf("gas_turbine", "gas_turbine_fuels")) {
-            gt(cat, "gas_large_turbine", Toggle.ON, Toggle.ON, Toggle.OFF, Toggle.ON, Voltage.EV, 4096.0, "lv_gas_turbine", "mv_gas_turbine", "hv_gas_turbine",
+            gt(cat, "gas_large_turbine", ON, ON, OFF, ON, Voltage.EV, 4096.0, "lv_gas_turbine", "mv_gas_turbine", "hv_gas_turbine",
                 "gas_large_turbine", "large_gas_turbine")
         }
         for (cat in listOf("combustion_generator", "combustion_generator_fuels")) {
-            gt(cat, "large_combustion_engine", Toggle.ON, Toggle.ON, Toggle.OFF, Toggle.OFF, Voltage.EV, 4096.0, "lv_combustion", "mv_combustion",
+            gt(cat, "large_combustion_engine", ON, ON, OFF, OFF, Voltage.EV, 4096.0, "lv_combustion", "mv_combustion",
                 "hv_combustion", "large_combustion_engine", "extreme_combustion_engine")
         }
         for (cat in listOf("plasma_turbine", "plasma_generator_fuels")) {
-            gt(cat, "plasma_large_turbine", Toggle.OFF, Toggle.ON, Toggle.OFF, Toggle.ON, Voltage.IV, 16384.0, "plasma_large_turbine", "large_plasma_turbine",
+            gt(cat, "plasma_large_turbine", OFF, ON, OFF, ON, Voltage.IV, 16384.0, "plasma_large_turbine", "large_plasma_turbine",
                 "supreme_plasma_turbine", "nyinsane_plasma_turbine")
         }
         val lapidary = id("thermal:dynamo_lapidary")!!
-        add(Capability(id("thermal:lapidary_fuel"), listOf(lapidary), lapidary, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.ON, Toggle.OFF,
-            Toggle.OFF, null, null, null, 0.0))
-        gt("rock_filtrator", "rock_filtrator", Toggle.OFF, Toggle.ON, Toggle.OFF, Toggle.OFF, null, 0.0, "rock_filtrator")
-        for (cat in listOf("macerator", "ore_crushing", "macerator_recycling")) steam(cat, "macerator", Toggle.ON, "large_macerator")
-        steam("compressor", "compressor", Toggle.OFF)
-        steam("alloy_smelter", "alloy_smelter", Toggle.ON, "combination_smelter")
-        for (machine in listOf("extractor", "forge_hammer", "ore_washer", "rock_breaker")) steam(machine, machine, Toggle.OFF)
-        gt("thermal_centrifuge", "lv_thermal_centrifuge", Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, 0.0, "lv_thermal_centrifuge",
+        add(Capability(id("thermal:lapidary_fuel"), listOf(lapidary), lapidary, ON, OFF, OFF, OFF, ON, OFF, OFF, null, null, null, 0.0))
+        gt("rock_filtrator", "rock_filtrator", OFF, ON, OFF, OFF, null, 0.0, "rock_filtrator")
+        for (cat in listOf("macerator", "ore_crushing", "macerator_recycling")) steam(cat, "macerator", ON, "large_macerator")
+        steam("compressor", "compressor", OFF)
+        steam("alloy_smelter", "alloy_smelter", ON, "combination_smelter")
+        for (machine in listOf("extractor", "forge_hammer", "ore_washer", "rock_breaker")) steam(machine, machine, OFF)
+        gt("thermal_centrifuge", "lv_thermal_centrifuge", ON, OFF, OFF, OFF, null, 0.0, "lv_thermal_centrifuge",
             "mv_thermal_centrifuge", "hv_thermal_centrifuge")
-        gt("centrifuge", "mv_centrifuge", Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, 0.0, "mv_centrifuge", "hv_centrifuge")
+        gt("centrifuge", "mv_centrifuge", ON, OFF, OFF, OFF, null, 0.0, "mv_centrifuge", "hv_centrifuge")
     }
 
     fun gt(cat: String, defWs: String, single: Toggle, multi: Toggle, coil: Toggle, turbine: Toggle, tier: Voltage?, prod: Double, vararg ws: String) {
-        add(Capability(gtId(cat), ws.map { gtId(it) }, gtId(defWs), single, multi, coil, turbine, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, tier, prod))
+        add(Capability(gtId(cat), ws.map { gtId(it) }, gtId(defWs), single, multi, coil, turbine, OFF, OFF, OFF, null, null, tier, prod))
     }
 
     /** A machine line with low and high pressure steam versions: lp_steam_X, hp_steam_X, lv_X, then extras. */
     fun steam(cat: String, machine: String, multi: Toggle, vararg extra: String) {
         add(Capability(gtId(cat), listOf(gtId("lp_steam_$machine"), gtId("hp_steam_$machine"), gtId("lv_$machine")) + extra.map { gtId(it) },
-            gtId("lv_$machine"), Toggle.ON, multi, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.ON, Toggle.ON, gtId("lp_steam_$machine"),
+            gtId("lv_$machine"), ON, multi, OFF, OFF, OFF, ON, ON, gtId("lp_steam_$machine"),
             gtId("hp_steam_$machine"), null, 0.0))
     }
 
@@ -474,13 +469,13 @@ object CoreCatalogCapabilities {
     class CategoryBuilder(val categoryId: ResourceLocation?) {
         val workstations = ArrayList<ResourceLocation>()
         var defaultWorkstation: ResourceLocation? = null
-        var hasSingleblockOption = Toggle.OFF
-        var hasMultiblockOption = Toggle.OFF
-        var canUseCoils = Toggle.OFF
-        var isTurbine = Toggle.OFF
+        var hasSingleblockOption = OFF
+        var hasMultiblockOption = OFF
+        var canUseCoils = OFF
+        var isTurbine = OFF
         var isThermal = toggle(isThermalNamespace(categoryId))
-        var hasLowPressureSteamOption = Toggle.OFF
-        var hasHighPressureSteamOption = Toggle.OFF
+        var hasLowPressureSteamOption = OFF
+        var hasHighPressureSteamOption = OFF
         var lowPressureWorkstation: ResourceLocation? = null
         var highPressureWorkstation: ResourceLocation? = null
         var turbineBaseTier: Voltage? = null
@@ -495,8 +490,8 @@ object CoreCatalogCapabilities {
                 defaultWorkstation = ws
             }
             else if (!workstations.contains(ws)) { workstations.add(ws) }
-            if (isMb == Toggle.ON) hasMultiblockOption = Toggle.ON
-            else hasSingleblockOption = Toggle.ON
+            if (isMb == ON) hasMultiblockOption = ON
+            else hasSingleblockOption = ON
             if (defaultWorkstation == null) defaultWorkstation = ws
         }
 
@@ -525,14 +520,13 @@ object CoreCatalogCapabilities {
         /** The addon tabs to show for this node. */
         fun getActiveCategoriesForNode(node: CoreModelNode): List<CoreCatalogAddon.Category> {
             val cats = ArrayList<CoreCatalogAddon.Category>()
-            if (isThermal == Toggle.ON) {
+            if (isThermal == ON) {
                 cats.add(CoreCatalogAddon.Category.THERMAL_AUGMENT)
                 cats.add(CoreCatalogAddon.Category.CUSTOM)
                 return cats
             }
-            val isMb = node.isMultiblock || node.hasMultiblockOption() || hasMultiblockOption == Toggle.ON
-            val isTurbineNode = (isTurbine == Toggle.ON && (node.machineIcon == null || CoreCatalogMultiblocks.isTurbineMachine(node.machineIcon)))
-                || node.isTurbine
+            val isMb = node.isMultiblock || node.hasMultiblockOption() || hasMultiblockOption == ON
+            val isTurbineNode = (isTurbine == ON && (node.machineIcon == null || CoreCatalogMultiblocks.isTurbineMachine(node.machineIcon))) || node.isTurbine
             if (isTurbineNode) {
                 if (!isMb) return listOf(CoreCatalogAddon.Category.CUSTOM)
                 cats.add(CoreCatalogAddon.Category.ROTOR)
@@ -554,11 +548,10 @@ object CoreCatalogCapabilities {
                 if (!isSteamMb && !node.isTurbine && energy != Energy.NONE && energy != Energy.KINETIC_SU) { cats.add(CoreCatalogAddon.Category.ENERGY_HATCH) }
                 cats.add(CoreCatalogAddon.Category.HATCH_BUS)
                 if (node.adapter.canUseCoils(node) && !node.isGenerator
-                    && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || (mbId == null && canUseCoils == Toggle.ON) || node.recipeTemperature > 0)) {
+                    && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || (mbId == null && canUseCoils == ON) || node.recipeTemperature > 0)) {
                     cats.add(CoreCatalogAddon.Category.COIL)
                 }
-                val supportsPar =
-                    if (mbId != null) CoreCatalogMultiblocks.supportsParallelHatch(mbId) || (def != null && def.supportsAbility("PARALLEL_HATCH"))
+                val supportsPar = if (mbId != null) CoreCatalogMultiblocks.supportsParallelHatch(mbId) || (def != null && def.supportsAbility("PARALLEL_HATCH"))
                     else CoreCatalogMultiblocks.supportsParallelHatch(null, node.availableWorkstations, node.recipeCategoryId)
                 if (!isSteamMb && supportsPar) cats.add(CoreCatalogAddon.Category.PARALLEL)
                 if (!isSteamMb && (def == null || def.supportsAbility("MAINTENANCE") || def.maintenanceSlotCount > 0 || energy != Energy.NONE)) {
@@ -576,8 +569,7 @@ object CoreCatalogCapabilities {
         fun supportsSteamMode() = listOfNotNull(lowPressureWorkstation, highPressureWorkstation).any { !CoreCatalogMultiblocks.isMultiblock(it) }
 
         companion object {
-            val DEFAULT = Capability(null, emptyList(), null, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null,
-                null, 0.0)
+            val DEFAULT = Capability(null, emptyList(), null, ON, OFF, OFF, OFF, OFF, OFF, OFF, null, null, null, 0.0)
         }
     }
 

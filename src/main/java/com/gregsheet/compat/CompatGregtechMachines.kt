@@ -20,16 +20,16 @@ object FluidVeins {
     /** [strength]: how many times the vein's rate it pumps; it drains the vein once in [sparing] seconds. */
     class Rig(val tier: Voltage, val strength: Int, val sparing: Int) {
         /** One amp, as GregTech asks for it; with power of the next tier the rig pumps half as much again. */
-        fun power(boost: Toggle) = (if (boost == Toggle.ON) Voltage.entries[tier.ordinal + 1] else tier).voltage * 30 / 32
+        fun power(boost: Toggle) = (if (boost == ON) Voltage.entries[tier.ordinal + 1] else tier).voltage * 30 / 32
     }
     /** Rates in mB/s, the time until the vein gives no less than [lowest], and the mB pumped by then. */
     class Pump(val now: Double, val lowest: Double, val seconds: Double, val pumped: Double)
 
     /** [min] to [max] is a full vein's rate, in mB/s for the weakest rig. In [chance]% of the times a vein drains it loses [amount] of its [FULL] parts. */
-    class Vein(val fluid: CoreModelRecipe.Stack, val place: String, val min: Int, val max: Int, val lowest: Int, val chance: Int, val amount: Int) {
+    class Vein(val fluid: Stack, val place: String, val min: Int, val max: Int, val lowest: Int, val chance: Int, val amount: Int) {
         /** What the Prospector shows is the rate of the full vein and how much of it is left, so the rate falls evenly with what is left. */
         fun pump(shown: Int, percent: Double, rig: Rig, boost: Toggle): Pump {
-            val times = rig.strength * (if (boost == Toggle.ON) 1.5 else 1.0)
+            val times = rig.strength * (if (boost == ON) 1.5 else 1.0)
             val left = FULL * percent / 100
             val end = Math.min(left, FULL * lowest / shown)
             // GregTech lets a roll of 0 to 99 that equals the chance count too.
@@ -47,7 +47,7 @@ object FluidVeins {
     /** Every vein of the pack, the Overworld's and the Nether's first. */
     fun all() = ClientProxy.CLIENT_FLUID_VEINS.values.flatMap { d ->
         d.dimensionFilter.orEmpty().map { it.location().path.removePrefix("the_") }.ifEmpty { listOf("everywhere") }.map { place ->
-            Vein(CoreModelRecipe.Stack.fluid(ForgeRegistries.FLUIDS.getKey(d.storedFluid.get()), null, 1.0), place, d.minimumYield, d.maximumYield, d.depletedYield,
+            Vein(Stack.fluid(ForgeRegistries.FLUIDS.getKey(d.storedFluid.get()), null, 1.0), place, d.minimumYield, d.maximumYield, d.depletedYield,
                 d.depletionChance, d.depletionAmount)
         }
     }.sortedWith(compareBy<Vein> { v -> listOf("overworld", "nether").indexOf(v.place).let { if (it < 0) 2 else it } }.thenBy { it.place }.thenBy { -it.max })
@@ -72,8 +72,7 @@ object CompatGregtechMachines {
             val reqTemp = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).takeIf { it > 0 } ?: node.recipeTemperature
             if (reqTemp > 0) {
                 val hellForge = CompatStarTech.HellForge.isHellForge(node)
-                val curTemp =
-                    if (hellForge) CompatStarTech.HellForge.getOperatingTemperature(node)
+                val curTemp = if (hellForge) CompatStarTech.HellForge.getOperatingTemperature(node)
                     else CompatGregtechHardware.Coils.getInstalledCoilTemperature(node)
                 if (curTemp < reqTemp) {
                     warn(if (hellForge) "gui.gregsheet.node_warning.hellforge_temp_deficit"
@@ -422,24 +421,23 @@ object CompatGregtechMachines {
         }
 
         /** Steam and combustion boost fluid input rates, which do not come from the recipe; for all machines or for one. */
-        fun ingredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double, allMachines: Toggle): Double {
+        fun ingredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double, allMachines: Toggle): Double {
             val id = stack.id
             if (side == Side.OUTPUT || !stack.isFluid || id == null) return defaultRate
             if (node.steamMode.isSteam && id.toString() == "gtceu:steam") {
                 // GregTech steam machines burn 2 mB of steam per EU.
-                val perMachine =
-                    if (node.isMultiblock || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) {
+                val perMachine = if (node.isMultiblock || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) {
                         CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, node.steamMode) * 20.0
                     }
                     else node.baseEUt * 2.0 * TICKS_PER_SECOND
-                val steamRate = if (allMachines == Toggle.ON) perMachine * node.machineCount else perMachine
+                val steamRate = if (allMachines == ON) perMachine * node.machineCount else perMachine
                 if (steamRate >= 0.0) return steamRate
             }
             if (id !in CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS) return defaultRate
             val boostRate = CompatGregtechCombustion.getCombustionAuxiliaryRate(node, id)
             if (boostRate <= 0.0) return defaultRate
             if (!node.role.isOperational(null)) return 0.0
-            return if (allMachines == Toggle.ON) boostRate * node.machineCount else boostRate
+            return if (allMachines == ON) boostRate * node.machineCount else boostRate
         }
     }
 
@@ -500,18 +498,16 @@ object CompatGregtechMachines {
             if (tier == null) return null
             val catId = node.recipeCategoryId
             val cap = CoreCatalogCapabilities.getCapability(catId)
-            if (cap.hasSingleblockOption == Toggle.OFF) return null
+            if (cap.hasSingleblockOption == OFF) return null
             if (CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)) return null
             if (CompatGregtechCombustion.isCombustionFamily(node)) CompatGregtechCombustion.getCombustionMachineForTier(tier)?.let { return it }
             val fromList = node.getWorkstationForTierFromList(tier)
             if (fromList != null || catId == null) return fromList
             val tierMap = DEDUCTED_TIER_WORKSTATIONS.computeIfAbsent(catId) { ConcurrentHashMap() }
             tierMap[tier]?.let { return it }
-            CompatGregtechReflection.machines
-                ?.firstOrNull {
+            CompatGregtechReflection.machines?.firstOrNull {
                     !CoreCatalogMultiblocks.isMultiblock(it.id) && CompatGregtechReflection.getMachineTier(it) == tier && matchesRecipeType(it, catId)
-                }
-                ?.let {
+                }?.let {
                 tierMap[tier] = it.id
                 return it.id
             }
@@ -570,20 +566,20 @@ object CompatGregtechMachines {
             val isTurbine = CoreCatalogMultiblocks.isTurbineMachine(mId)
             val b = CoreCatalogCapabilities.getOrCreateBuilder(catId)
             b.addWorkstation(mId, toggle(isMb))
-            if (usesCoils) b.canUseCoils = Toggle.ON
+            if (usesCoils) b.canUseCoils = ON
             // Single blocks only: a steam multiblock is a machine of its own, not the HP version of another
             if (!isMb && isSteamDefinition(mId)) {
                 if (isHighPressureDefinition(mId)) {
-                    b.hasHighPressureSteamOption = Toggle.ON
+                    b.hasHighPressureSteamOption = ON
                     b.highPressureWorkstation = mId
                 }
                 else {
-                    b.hasLowPressureSteamOption = Toggle.ON
+                    b.hasLowPressureSteamOption = ON
                     b.lowPressureWorkstation = mId
                 }
             }
             if (isTurbine && CoreCatalogMultiblocks.isTurbineRecipeCategory(catId)) {
-                b.isTurbine = Toggle.ON
+                b.isTurbine = ON
                 val turbineTier = CoreCatalogMultiblocks.getTurbineBaseTier(mId)
                 val turbineBaseEnergy = CoreCatalogMultiblocks.getTurbineBaseProduction(mId) ?: 4096.0
                 if (turbineTier != null) b.turbineBaseTier = turbineTier
@@ -593,8 +589,8 @@ object CompatGregtechMachines {
             val relatedCatId = if (isMb) getRelatedRecipeCategory(catId) else null
             if (relatedCatId != null && relatedCatId != catId) {
                 val relB = CoreCatalogCapabilities.getOrCreateBuilder(relatedCatId)
-                relB.addWorkstation(mId, Toggle.ON)
-                if (usesCoils) relB.canUseCoils = Toggle.ON
+                relB.addWorkstation(mId, ON)
+                if (usesCoils) relB.canUseCoils = ON
             }
         }
 
@@ -648,10 +644,10 @@ object CompatGregtechMachines {
             val sb = StringBuilder().append(modifier.javaClass.name).append(' ').append(modifier).append(' ')
             for (f in modifier.javaClass.declaredFields) {
                 if (Modifier.isStatic(f.modifiers) || !(f.type == String::class.java || ResourceLocation::class.java.isAssignableFrom(f.type))) continue
-                try {
+                attempt {
                     f.isAccessible = true
                     f.get(modifier)?.let { sb.append(it).append(' ') }
-                } catch (ignored: Throwable) {}
+                }
             }
             return sb.toString()
         }

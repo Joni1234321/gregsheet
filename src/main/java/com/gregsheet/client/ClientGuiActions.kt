@@ -2,13 +2,10 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Safety.playSound
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import com.gregsheet.core.CoreSolverBalance.Mode
 import java.util.UUID
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.nbt.CompoundTag
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 /** Board edits: adding and removing elements, modules, tiers, undo/redo and the view. */
@@ -48,19 +45,19 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     /** Turns "×1 makes 1 a second" on or off for a module. Its cards' counts change with it, so each keeps making what it makes. */
-    fun togglePerSecond(page: CoreStoragePages.Page) {
-        val on = toggle(page.perSecond != Toggle.ON)
-        val factor = if (on == Toggle.ON) CoreSolverModules.toOnePerSecond(page) ?: return problem("message.gregsheet.per_second_nothing", page.name) else 1.0
+    fun togglePerSecond(page: Page) {
+        val on = toggle(page.perSecond != ON)
+        val factor = if (on == ON) CoreSolverModules.toOnePerSecond(page) ?: return problem("message.gregsheet.per_second_nothing", page.name) else 1.0
         val inside = page.graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.count(it, it.machineCount * factor) }
         val step = CoreHistory.PerSecond(page.id, on, inside, CoreSolverModules.users(page.id).associate { (_, card) -> card.id to (card.machineCount to card.machineCount / factor) })
         step.redo(screen.graph)
         screen.edit(step)
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
-        notice(if (on == Toggle.ON) "message.gregsheet.per_second_on" else "message.gregsheet.per_second_off", page.name)
+        notice(if (on == ON) "message.gregsheet.per_second_on" else "message.gregsheet.per_second_off", page.name)
     }
 
     /** Picks the item or fluid a module is named after and shown by; null lets it pick by itself again. All its cards follow. */
-    fun setModuleMain(page: CoreStoragePages.Page, side: Side, id: ResourceLocation?) {
+    fun setModuleMain(page: Page, side: Side, id: ResourceLocation?) {
         if (side == Side.INPUT) { page.mainInput = id }
         else { page.mainOutput = id }
         CoreSolverModules.syncParentModule(page)
@@ -73,12 +70,12 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val id = UUID.randomUUID().toString()
         CoreStorage.PageRegistry.addModuleSubPage(id, tr("modules.new"), CoreModelGraph(), null, null)
         val page = CoreStorage.PageRegistry.resolvePage(id)!!
-        page.naming = CoreModelNode.Naming.AUTO
+        page.naming = Naming.AUTO
         screen.openModule(page)
     }
 
     /** A card for the module, its top middle at a point on the board, or in the middle of the view. Every card of a module shows the same page. */
-    fun placeModule(page: CoreStoragePages.Page, count: Double = 1.0, at: DoubleArray? = null): CoreModelNode? {
+    fun placeModule(page: Page, count: Double = 1.0, at: DoubleArray? = null): CoreModelNode? {
         if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) {
             problem("message.gregsheet.module_inside_itself", page.name)
             return null
@@ -96,14 +93,14 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             module.setPos(module.posX, module.posY + 20)
         }
         screen.graph.addNode(module)
-        screen.selectNode(module.id, Toggle.OFF)
+        screen.selectNode(module.id, OFF)
         screen.edit(CoreHistory.AddNodes(listOf(module), listOf(), "Add module " + page.name))
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
         return module
     }
 
     /** Lists a module made from a template and puts a card of it on the page, for that many a second of what it makes. */
-    fun placeTemplate(page: CoreStoragePages.Page, count: Double, at: DoubleArray? = null): CoreModelNode? {
+    fun placeTemplate(page: Page, count: Double, at: DoubleArray? = null): CoreModelNode? {
         CoreStorage.pageManager.addPage(page)
         return placeModule(page, count, at)
     }
@@ -116,7 +113,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     /** Puts a line that makes power on the page, fed by whatever makes [from] there and has no wire yet. */
-    fun placePower(line: CoreModelGraph, from: CoreModelRecipe.Stack) {
+    fun placePower(line: CoreModelGraph, from: Stack) {
         val takers = line.nodes.filter { !it.isJunction }.flatMap { taker ->
             taker.inputs.indices.filter { i -> taker.inputs[i].matchesOrAlternative(from) && !taker.isPowerInput(i) && line.connections.none { it.toNodeId == taker.id && it.inputIndex == i } }
                 .map { taker.id to it }
@@ -151,7 +148,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val id = UUID.randomUUID().toString()
         CoreStorage.PageRegistry.addModuleSubPage(id, shared.name, graph, CoreStorage.pageManager.activePage.id, module.id)
         module.subPageId = id
-        module.dedicatedSubPage!!.perSecond = toggle(shared.perSecond == Toggle.ON)
+        module.dedicatedSubPage!!.perSecond = toggle(shared.perSecond == ON)
         module.dedicatedSubPage!!.note = shared.note
         module.dedicatedSubPage!!.mainInput = shared.mainInput
         module.dedicatedSubPage!!.mainOutput = shared.mainOutput
@@ -161,7 +158,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     /** Deletes a module from the Modules list for good, after asking. One that a card still uses stays. */
-    fun deleteModule(page: CoreStoragePages.Page) {
+    fun deleteModule(page: Page) {
         val users = CoreSolverModules.users(page.id)
         if (users.isNotEmpty()) return problem("message.gregsheet.module_in_use", page.name, users.map { it.first.name }.distinct().joinToString(", "))
         screen.dialogManager.openConfirm(tr("modules.delete_title"), tr("modules.delete_message", page.name), tr("modules.delete")) {
@@ -172,7 +169,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     /** Every machine count on the page times [factor], so the page makes that much more of everything. One undo step. */
     fun scalePage(factor: Double) {
-        if (CoreStorage.pageManager.activePage.perSecond == Toggle.ON) return problem("message.gregsheet.per_second_locked")
+        if (CoreStorage.pageManager.activePage.perSecond == ON) return problem("message.gregsheet.per_second_locked")
         val graph = screen.graph
         val step = CoreHistory.Compound(CoreSolverModules.scale(graph, factor), "Set page rate")
         if (isModuleSubPage) CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(graph))
@@ -192,11 +189,11 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val graph = screen.graph
         val steps = ArrayList<CoreHistory.Command>()
         steps.add(CoreHistory.ModifyProperty.count(node, count))
-        if (balance == Toggle.ON && node.anchoring == Anchoring.FREE) {
+        if (balance == ON && node.anchoring == Anchoring.FREE) {
             steps.add(ClientGuiCard.Interaction.createBaseToggleCommand(graph.findBaseNode(), node, Anchoring.ANCHOR))
         }
         steps.forEach { it.redo(graph) }
-        if (balance == Toggle.ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
+        if (balance == ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
         else { screen.recordCommand(CoreHistory.Compound(steps, step)) }
         screen.rebuildWidgets()
     }
@@ -238,8 +235,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val before = CoreHistory.SetNodes.save(listOf(node))
         CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, newWs)
         ClientTutorial.onMachineSwitched(node, newWs)
-        val machineDisplayName =
-            if (!newMachineDisplayName.isNullOrBlank()) newMachineDisplayName
+        val machineDisplayName = if (!newMachineDisplayName.isNullOrBlank()) newMachineDisplayName
             else CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs)
         val graph = screen.graph
         node.name = computeSwitchedNodeName(node.name, machineDisplayName)
@@ -297,7 +293,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.edit(command)
         if (picked.isEmpty()) return notice("message.gregsheet.ore_swapped", oreName, changed)
         screen.clearSelection()
-        picked.forEach { screen.selectNode(it, Toggle.ON) }
+        picked.forEach { screen.selectNode(it, ON) }
         notice(partlyKey, oreName, changed, picked.size)
     }
 
@@ -380,14 +376,14 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (i >= 0) screen.nodeWidgets.add(screen.nodeWidgets.removeAt(i))
     }
 
-    fun undo() { undoOrRedo(Toggle.ON) }
-    fun redo() { undoOrRedo(Toggle.OFF) }
+    fun undo() { undoOrRedo(ON) }
+    fun redo() { undoOrRedo(OFF) }
 
     fun undoOrRedo(undo: Toggle) {
         val history = CoreStorage.pageManager.activePage.historyManager
-        val cmd = (if (undo == Toggle.ON) history.undo(screen.graph) else history.redo(screen.graph)) ?: return
+        val cmd = (if (undo == ON) history.undo(screen.graph) else history.redo(screen.graph)) ?: return
         screen.rebuildWidgets()
-        notice(if (undo == Toggle.ON) "message.gregsheet.undo" else "message.gregsheet.redo", cmd.description)
+        notice(if (undo == ON) "message.gregsheet.undo" else "message.gregsheet.redo", cmd.description)
     }
 
     /** Lays the page out along its wires, then fits it on screen. One undo puts it back. */
@@ -468,8 +464,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     companion object {
-        fun notice(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.show(Component.translatable(key, *args)) }
-        fun problem(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.problem(Component.translatable(key, *args)) }
         fun isTierCandidate(node: CoreModelNode) = node.energyType == Energy.ELECTRIC_EU && !node.isModule
 
         /** Grows the bounds {minX, minY, maxX, maxY} round the card. */
@@ -556,7 +550,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     object Provisioning {
         fun atLeast(tier: Voltage, minimum: Voltage?) = if (minimum != null && minimum.ordinal > tier.ordinal) minimum else tier
 
-        fun provision(node: CoreModelNode, page: CoreStoragePages.Page) {
+        fun provision(node: CoreModelNode, page: Page) {
             val targetTier = page.defaultVoltageTier ?: return
             if (node.energyType != Energy.ELECTRIC_EU) return
             val effectiveTier = atLeast(targetTier,
@@ -565,8 +559,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             else { provisionSingleblock(node, node.adapter.sanitizeTargetTier(node, effectiveTier)) }
         }
 
-        fun provisionMultiblock(node: CoreModelNode, page: CoreStoragePages.Page, effectiveTier: Voltage) {
-            if (page.autoEquipEnergyHatches == Toggle.OFF) return
+        fun provisionMultiblock(node: CoreModelNode, page: Page, effectiveTier: Voltage) {
+            if (page.autoEquipEnergyHatches == OFF) return
             if (node.addons.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH }) return
             if (Presets.getPreset(node.recipeCategoryId)?.addons?.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH } == true) return
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier)
@@ -604,7 +598,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         fun performDefaultBalance(first: List<CoreHistory.Command>) {
             // Tutorial steps wait for the whole-number version.
-            performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL, first)
+            performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL, first)
         }
 
         /**
@@ -614,7 +608,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         fun performBalance(asked: Mode, first: List<CoreHistory.Command> = listOf()) {
             val graph = screen.graph
             val page = CoreStorage.pageManager.activePage
-            val perSecond = page.isModuleSubPage && page.perSecond == Toggle.ON
+            val perSecond = page.isModuleSubPage && page.perSecond == ON
             val mode = if (perSecond) Mode.FRACTIONAL else asked
             val baseNode = anchorNode(graph)
             val baseName = if (baseNode != null) baseNode.name else "Graph"
@@ -697,13 +691,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         companion object {
             fun performAutoConnectWithFilter(screen: ClientGuiScreen?, allowedItemIds: Set<ResourceLocation>?) {
-                if (screen != null) {
-                    runAutoConnect(screen, allowedItemIds, null, "Auto Connect ", "gui.gregsheet.dialog.auto_connect.no_connections")
-                }
+                if (screen != null) { runAutoConnect(screen, allowedItemIds, null, "Auto Connect ", "gui.gregsheet.dialog.auto_connect.no_connections") }
             }
 
-            fun runAutoConnect(screen: ClientGuiScreen, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?, label: String,
-                noneKey: String) {
+            fun runAutoConnect(screen: ClientGuiScreen, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?, label: String, noneKey: String) {
                 val subCommands = ArrayList<CoreHistory.Command>()
                 val addedEdges = autoConnect(screen.graph, subCommands, allowedItemIds, targetNodeIds)
                 if (addedEdges.isNotEmpty()) subCommands.add(CoreHistory.AddNodes(listOf(), addedEdges, label + addedEdges.size + " wires"))
@@ -759,8 +750,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 return addedEdges
             }
 
-            fun canConnectPort(graph: CoreModelGraph, index: AutoConnectGraphIndex, from: CoreModelNode, out: CoreModelRecipe.Stack, to: CoreModelNode,
-                inIdx: Int, input: CoreModelRecipe.Stack): Boolean {
+            fun canConnectPort(graph: CoreModelGraph, index: AutoConnectGraphIndex, from: CoreModelNode, out: Stack, to: CoreModelNode,
+                inIdx: Int, input: Stack): Boolean {
                 val isExactMatch = out == input || out.id == input.id
                 if (isExactMatch || index.isInputPortFed(to.id, inIdx)) return isExactMatch
                 return input.matchesOrAlternative(out) && !graph.reaches(to.id, from.id)

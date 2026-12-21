@@ -1,5 +1,4 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelNode.Naming
 import com.gregsheet.core.CoreModelNode.PortOrigin
 import com.gregsheet.core.CoreSolver.Wiring
 import kotlin.math.max
@@ -50,9 +49,9 @@ object CoreModelNodeLogic {
         fun getCombinedEutMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).fold(1.0) { a, b -> a * b.eutMultiplier }
         fun getCombinedParallelMultiplier(addons: List<CoreCatalogAddon>) = counted(addons).fold(1) { a, b -> a * b.parallelMultiplier }
         fun getPowerConsumingParallelMultiplier(addons: List<CoreCatalogAddon>) =
-            counted(addons).filter { it.powerConstant == Toggle.OFF }.fold(1) { a, b -> a * b.parallelMultiplier }
+            counted(addons).filter { it.powerConstant == OFF }.fold(1) { a, b -> a * b.parallelMultiplier }
         fun getPowerConstantParallelMultiplier(addons: List<CoreCatalogAddon>) =
-            counted(addons).filter { it.powerConstant == Toggle.ON && it.parallelMultiplier > 1 }.fold(1) { a, b -> a * b.parallelMultiplier }
+            counted(addons).filter { it.powerConstant == ON && it.parallelMultiplier > 1 }.fold(1) { a, b -> a * b.parallelMultiplier }
     }
 
     /** Brings addons, voltage tier and parallels back in line after the machine or recipe changes. */
@@ -151,7 +150,7 @@ object CoreModelNodeLogic {
 
     /** Junction binding and buffer charging. */
     object Junction {
-        fun bindJunctionIngredient(node: CoreModelNode, stack: CoreModelRecipe.Stack?) {
+        fun bindJunctionIngredient(node: CoreModelNode, stack: Stack?) {
             if (stack == null) return
             node.inputs.clear()
             node.outputs.clear()
@@ -320,8 +319,7 @@ object CoreModelNodeLogic {
 
     /** Flow rates of a node's inputs and outputs. */
     object Rates {
-        fun chance(node: CoreModelNode, index: Int, side: Side) =
-            if (side == Side.INPUT) getEffectiveInputChance(node, index)
+        fun chance(node: CoreModelNode, index: Int, side: Side) = if (side == Side.INPUT) getEffectiveInputChance(node, index)
             else getEffectiveOutputChance(node, index)
 
         /** Rate of one slot at the given cycles per second, after the mod adapter's adjustments. */
@@ -332,18 +330,17 @@ object CoreModelNodeLogic {
         }
 
         /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
-        fun sumRates(node: CoreModelNode, side: Side, basis: RateBasis): MutableMap<CoreModelRecipe.Stack, Double> {
-            val rates = LinkedHashMap<CoreModelRecipe.Stack, Double>()
+        fun sumRates(node: CoreModelNode, side: Side, basis: RateBasis): MutableMap<Stack, Double> {
+            val rates = LinkedHashMap<Stack, Double>()
             if (node.isJunction && (basis == RateBasis.EFFECTIVE || side == Side.OUTPUT)) {
-                val rate =
-                    if (side == Side.INPUT) if (node.isFixedDrain) node.externalDrainRate else 0.0
+                val rate = if (side == Side.INPUT) if (node.isFixedDrain) node.externalDrainRate else 0.0
                     else if (node.isExternalSupply) node.externalSupplyRate else 0.0
                 if (rate > 0.0) node.junctionIngredient?.let { rates[it] = rate }
                 return rates
             }
             val cps = if (basis == RateBasis.EFFECTIVE) node.effectiveCyclesPerSecond else node.role.cyclesPerSecond
             val slots = node.slots(side)
-            for (i in slots.indices) { rates.merge(slots[i], slotRate(node, i, side, cps, basis, Toggle.OFF)) { a, b -> a + b } }
+            for (i in slots.indices) { rates.merge(slots[i], slotRate(node, i, side, cps, basis, OFF)) { a, b -> a + b } }
             return rates
         }
 
@@ -359,7 +356,7 @@ object CoreModelNodeLogic {
             if (index < 0 || index >= node.outputs.size) return 0.0
             if (node.isJunction) return if (node.isExternalSupply) node.externalSupplyRate else 0.0
             val cps = if (basis == RateBasis.EFFECTIVE) node.effectiveCyclesPerSecond else node.role.cyclesPerSecond
-            return slotRate(node, index, Side.OUTPUT, cps, basis, Toggle.OFF)
+            return slotRate(node, index, Side.OUTPUT, cps, basis, OFF)
         }
 
         fun getEffectiveInputChance(node: CoreModelNode, inputIndex: Int): Double {
@@ -376,16 +373,14 @@ object CoreModelNodeLogic {
             return node.adapter.computeEffectiveOutputChance(node, outputIndex, out.getEffectiveChance(node.tierDelta))
         }
 
-        fun calculateSingleMachineOutputRate(node: CoreModelNode, out: CoreModelRecipe.Stack): Double {
+        fun calculateSingleMachineOutputRate(node: CoreModelNode, out: Stack): Double {
             if (!node.role.isOperational(null)) return 0.0
             return singleMachineRate(node, out, Side.OUTPUT)
         }
 
-        fun calculateSingleMachineInputRate(node: CoreModelNode, input: CoreModelRecipe.Stack): Double {
-            return singleMachineRate(node, input, Side.INPUT)
-        }
+        fun calculateSingleMachineInputRate(node: CoreModelNode, input: Stack): Double = singleMachineRate(node, input, Side.INPUT)
 
-        fun singleMachineRate(node: CoreModelNode, s: CoreModelRecipe.Stack, side: Side): Double {
+        fun singleMachineRate(node: CoreModelNode, s: Stack, side: Side): Double {
             val baseRate = if (s.isStressUnit) { if (node.energyType == Energy.KINETIC_SU) node.role.singleMachinePower else s.amount * node.totalParallel }
             else {
                 val singleCps = Performance.computeSingleMachineCyclesPerSecond(node) * node.totalParallel
@@ -396,16 +391,16 @@ object CoreModelNodeLogic {
         }
 
         /** The slot holding this exact stack, else the first equal one. */
-        fun findSlot(slots: List<CoreModelRecipe.Stack>, target: CoreModelRecipe.Stack): Int {
+        fun findSlot(slots: List<Stack>, target: Stack): Int {
             for (i in slots.indices) { if (slots[i] === target) return i }
             return slots.indexOf(target)
         }
 
-        fun computeStressRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, basis: RateBasis, nominal: Toggle): Double {
-            if (nominal == Toggle.OFF && !node.role.isOperational(null)) return 0.0
+        fun computeStressRate(node: CoreModelNode, stack: Stack, basis: RateBasis, nominal: Toggle): Double {
+            if (nominal == OFF && !node.role.isOperational(null)) return 0.0
             val eff = if (basis == RateBasis.EFFECTIVE) node.efficiency else 1.0
             if (node.energyType == Energy.KINETIC_SU) {
-                return (if (nominal == Toggle.ON) (node.role.singleMachinePower * node.machineCount) else node.role.totalPower) * eff
+                return (if (nominal == ON) (node.role.singleMachinePower * node.machineCount) else node.role.totalPower) * eff
             }
             return stack.amount * node.machineCount * node.totalParallel * eff
         }
@@ -437,7 +432,7 @@ object CoreModelNodeLogic {
         fun isMultiblockOnly(node: CoreModelNode): Boolean {
             if (node.isModule) return false
             val cap = CoreCatalogCapabilities.getCapability(node.recipeCategoryId)
-            return cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF
+            return cap.hasMultiblockOption == ON && cap.hasSingleblockOption == OFF
         }
 
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? {
@@ -463,7 +458,7 @@ object CoreModelNodeLogic {
         fun hasMultiblockOption(node: CoreModelNode): Boolean {
             if (node.isModule) return false
             if (node.isMultiblock || canUseCoils(node)) return true
-            if (CoreCatalogCapabilities.getCapability(node.recipeCategoryId).hasMultiblockOption == Toggle.ON) return true
+            if (CoreCatalogCapabilities.getCapability(node.recipeCategoryId).hasMultiblockOption == ON) return true
             return node.availableWorkstations.any { CoreCatalogMultiblocks.isMultiblock(it) }
         }
 
@@ -475,8 +470,7 @@ object CoreModelNodeLogic {
 
         fun getMultiblockWorkstation(node: CoreModelNode): ResourceLocation? {
             val mbList = getMultiblockWorkstations(node)
-            return node.adapter.getPreferredMultiblockWorkstation(node,
-                if (mbList.isEmpty()) node.availableWorkstations else mbList) ?: mbList.firstOrNull()
+            return node.adapter.getPreferredMultiblockWorkstation(node, if (mbList.isEmpty()) node.availableWorkstations else mbList) ?: mbList.firstOrNull()
         }
 
         fun getSingleblockWorkstation(node: CoreModelNode): ResourceLocation? {
@@ -501,7 +495,7 @@ object CoreModelNodeLogic {
             if (!node.adapter.canUseCoils(node)) return false
             if (node.recipeTemperature > 0) return true
             val catId = node.recipeCategoryId
-            if (CoreCatalogCapabilities.getCapability(catId).canUseCoils == Toggle.ON) return true
+            if (CoreCatalogCapabilities.getCapability(catId).canUseCoils == ON) return true
             if (CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isCoilRecipeCategory(catId)) return true
             return node.availableWorkstations.any { CoreCatalogMultiblocks.isCoilMultiblock(it) }
         }
@@ -516,7 +510,7 @@ object CoreModelNodeLogic {
             id.path.split("_").filter { it.isNotEmpty() }.joinToString(" ") { part -> part.replaceFirstChar { it.uppercaseChar() } }
 
         fun getWorkstationDisplayName(id: ResourceLocation): String {
-            try {
+            attempt {
                 if (!ForgeRegistries.ITEMS.isEmpty()) {
                     val item = item(id)
                     val name = if (item == null || item === Items.AIR) null else usableName(item.description)
@@ -527,7 +521,7 @@ object CoreModelNodeLogic {
                     val name = if (block == null || block.asItem() === Items.AIR) null else usableName(block.name)
                     if (name != null) return name
                 }
-            } catch (ignored: Throwable) {}
+            }
             return formatId(id)
         }
 

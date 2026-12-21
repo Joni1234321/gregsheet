@@ -4,8 +4,6 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.CompatGregtechRecipes
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelRecipe.Stack
 import kotlin.math.ceil
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -99,7 +97,7 @@ class OreRoutes(val source: ClientSearch.Source, val material: String, val tier:
             Move(Stage.PURE, Stage.DUST, listOf("centrifuge")), Move(Stage.PURE, Stage.DUST, listOf("electromagnetic_separator")))
 
         fun recipes(source: ClientSearch.Source, move: Move) =
-            move.types.flatMap { source.inCategory(id("gtceu:$it")) }.filter { it.isSupported == Toggle.ON && it.inputIds != null && it.outputIds != null }
+            move.types.flatMap { source.inCategory(id("gtceu:$it")) }.filter { it.isSupported == ON && it.inputIds != null && it.outputIds != null }
         fun whole(node: CoreModelNode) = ceil(node.machineCount - EPS).toInt()
         /** "Macerator" for an Advanced Macerator II: the tier is picked above the list. */
         fun machineName(node: CoreModelNode) = CompatGregtechRecipes.Handler.machineOfCategory[node.recipeCategoryId?.path]?.second ?: node.machineDisplayName ?: ""
@@ -149,7 +147,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
     /** Opens on the ore of a clicked slot, or on the one looked at last. */
     fun open(material: String?) {
         fitSize(600, 330)
-        visible = Toggle.ON
+        visible = ON
         tier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: tier
         if (rateBox.value.isEmpty()) rateBox.value = "1/s"
         searchBox.value = ""
@@ -163,7 +161,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
 
     /** The list of ores, narrower in a small window. */
     fun leftW() = minOf(170, w / 3)
-    fun load() { if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.ON) ores = OreRoutes.ores(ClientSearch.Source()) }
+    fun load() { if (ClientSearch.Cache.GLOBAL_CACHED == ON) ores = OreRoutes.ores(ClientSearch.Source()) }
 
     override fun tick() {
         if (ores.isNotEmpty()) return
@@ -245,7 +243,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
      */
     fun drawRoute(k: Kit, route: OreRoutes.Route, x: Int, y: Int, w: Int, best: Double) {
         val cost = tr("ore_routes.cost", route.machines, fmt("%,.0f", route.eut))
-        val hover = k.row(x, y, w, ROUTE_H, Toggle.OFF) { place(route) }
+        val hover = k.row(x, y, w, ROUTE_H, OFF) { place(route) }
         k.g.fill(x + 1, y + ROUTE_H - 3, x + 1 + ((w - 2) * worth(route) / best).toInt(), y + ROUTE_H - 1, if (wanted != null) Theme.SELECTED else Theme.OUTPUT)
         val title = route.graph.nodes.joinToString(" → ") { OreRoutes.machineName(it) }
         if (hover) { k.tooltip = listOf(line(title, Theme.TEXT), line(cost, Theme.MUTED)) }
@@ -289,7 +287,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
 
     /** Up and down step through the ores. */
     override fun keyPressed(key: Key): Boolean {
-        if (menu.open == Toggle.ON || key.code != GLFW.GLFW_KEY_UP && key.code != GLFW.GLFW_KEY_DOWN) return super.keyPressed(key)
+        if (menu.open == ON || key.code != GLFW.GLFW_KEY_UP && key.code != GLFW.GLFW_KEY_DOWN) return super.keyPressed(key)
         val shown = shownOres()
         if (shown.isEmpty()) return true
         val next = clamp(shown.indexOf(ore) + if (key.code == GLFW.GLFW_KEY_UP) -1 else 1, 0, shown.size - 1)

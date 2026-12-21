@@ -4,7 +4,6 @@ import com.gregsheet.client.ClientGui.Safety.playSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.ClientTutorial.Step
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.gui.*
@@ -18,25 +17,25 @@ import net.minecraft.sounds.SoundEvents
  */
 object ClientTutorial {
     val ELECTRIC_BLAST_FURNACE_ID = id("gtceu:electric_blast_furnace")!!
-    var active = Toggle.OFF
+    var active = OFF
     var currentStep = Step.STEP_1_ADD_RECIPE
     var currentScreen: ClientGuiScreen? = null
     var tutorialPageId: String? = null
-    var fastTrackActive = Toggle.OFF
+    var fastTrackActive = OFF
     var fastTrackStepIndex = 0
     var activeChapterId: String? = null
     var activeChapterStepIndex = 0
     var makerNodeId: String? = null
     var washerNodeId: String? = null
     var selectorNodeId: String? = null
-    var stepActionCompleted = Toggle.OFF
+    var stepActionCompleted = OFF
     var stepResultDescKey: String? = null
 
     /** The user did what the step asks: show its result text, or move on when no board is open. */
     fun markStepActionCompleted(resultDescKey: String) {
-        if (active == Toggle.OFF || stepActionCompleted == Toggle.ON) return
+        if (active == OFF || stepActionCompleted == ON) return
         val screen = currentScreen ?: return nextStep()
-        stepActionCompleted = Toggle.ON
+        stepActionCompleted = ON
         stepResultDescKey = resultDescKey
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
         screen.rebuildWidgets()
@@ -59,52 +58,52 @@ object ClientTutorial {
     }
 
     fun completeFastTrack(index: Int): Boolean {
-        if (fastTrackActive == Toggle.OFF || fastTrackStepIndex != index) return false
+        if (fastTrackActive == OFF || fastTrackStepIndex != index) return false
         markStepActionCompleted(Tracks.fastTrackSteps[index].resultDescKey)
         return true
     }
 
-    fun isTutorialPage(pageId: String?) = active == Toggle.ON && tutorialPageId != null && tutorialPageId == pageId
+    fun isTutorialPage(pageId: String?) = active == ON && tutorialPageId != null && tutorialPageId == pageId
 
     /** The tutorial's page. If it was deleted, the tutorial stops and this returns null. */
-    val tutorialPage: CoreStoragePages.Page? get() {
-        if (active == Toggle.OFF || tutorialPageId == null) return null
+    val tutorialPage: Page? get() {
+        if (active == OFF || tutorialPageId == null) return null
         CoreStorage.pageManager.pages.firstOrNull { it.id == tutorialPageId }?.let { return it }
         stopTutorial()
         return null
     }
 
-    fun isTutorialGraph(graph: CoreModelGraph?) = active == Toggle.ON && graph != null && tutorialPage?.graph === graph
+    fun isTutorialGraph(graph: CoreModelGraph?) = active == ON && graph != null && tutorialPage?.graph === graph
 
     fun startTutorial(screen: ClientGuiScreen?) {
-        begin(screen, Toggle.OFF, null, tr("tutorial.page_name"))
+        begin(screen, OFF, null, tr("tutorial.page_name"))
         onStepEnter(currentStep)
     }
 
     fun startFastTrack(screen: ClientGuiScreen?) {
-        begin(screen, Toggle.ON, null, tr("tutorial.fast_track.page_name"))
+        begin(screen, ON, null, tr("tutorial.fast_track.page_name"))
         setupTrackStep(Tracks.fastTrackSteps, 0)
     }
 
     fun startChapter(screen: ClientGuiScreen?, chapterId: String) {
-        begin(screen, Toggle.OFF, chapterId, Tracks.chapterById[chapterId]?.title?.string ?: "Academy Chapter")
+        begin(screen, OFF, chapterId, Tracks.chapterById[chapterId]?.title?.string ?: "Academy Chapter")
         setupTrackStep(Tracks.getChapterSteps(chapterId), 0)
     }
 
     /** Resets progress and makes a new page for the tutorial, so the user's own pages are never touched. */
     fun begin(screen: ClientGuiScreen?, fastTrack: Toggle, chapterId: String?, pageName: String) {
         currentScreen = screen
-        active = Toggle.ON
+        active = ON
         fastTrackActive = fastTrack
         fastTrackStepIndex = 0
         activeChapterId = chapterId
         activeChapterStepIndex = 0
         currentStep = Step.STEP_1_ADD_RECIPE
-        stepActionCompleted = Toggle.OFF
+        stepActionCompleted = OFF
         stepResultDescKey = null
         tutorialPageId = CoreStorage.pageManager.addPage(pageName).id
         if (screen != null) {
-            screen.dock.setFolded(Toggle.ON)
+            screen.dock.setFolded(ON)
             screen.setView(screen.width / 2.0, screen.height / 2.0, 1.0)
             screen.rebuildWidgets()
         }
@@ -112,8 +111,8 @@ object ClientTutorial {
     }
 
     fun stopTutorial() {
-        active = Toggle.OFF
-        fastTrackActive = Toggle.OFF
+        active = OFF
+        fastTrackActive = OFF
         fastTrackStepIndex = 0
         activeChapterId = null
         activeChapterStepIndex = 0
@@ -122,17 +121,17 @@ object ClientTutorial {
         washerNodeId = null
         selectorNodeId = null
         tutorialPageId = null
-        stepActionCompleted = Toggle.OFF
+        stepActionCompleted = OFF
         stepResultDescKey = null
     }
 
     fun nextStep() {
-        stepActionCompleted = Toggle.OFF
+        stepActionCompleted = OFF
         stepResultDescKey = null
         when {
-            fastTrackActive == Toggle.ON || activeChapterId != null -> {
+            fastTrackActive == ON || activeChapterId != null -> {
                 val steps = trackSteps()
-                val index = if (fastTrackActive == Toggle.ON) ++fastTrackStepIndex else ++activeChapterStepIndex
+                val index = if (fastTrackActive == ON) ++fastTrackStepIndex else ++activeChapterStepIndex
                 if (index >= steps.size) { completeTutorial() }
                 else {
                     playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
@@ -149,22 +148,22 @@ object ClientTutorial {
         }
     }
 
-    fun trackSteps() = if (fastTrackActive == Toggle.ON) Tracks.fastTrackSteps else Tracks.getChapterSteps(activeChapterId)
+    fun trackSteps() = if (fastTrackActive == ON) Tracks.fastTrackSteps else Tracks.getChapterSteps(activeChapterId)
 
     fun hasPreviousStep() = when {
-        active == Toggle.OFF || currentStep == Step.COMPLETED -> false
-        fastTrackActive == Toggle.ON -> fastTrackStepIndex > 0
+        active == OFF || currentStep == Step.COMPLETED -> false
+        fastTrackActive == ON -> fastTrackStepIndex > 0
         activeChapterId != null -> activeChapterStepIndex > 0
         else -> currentStep.ordinal > Step.STEP_1_ADD_RECIPE.ordinal
     }
 
     fun previousStep() {
         if (!hasPreviousStep()) return
-        stepActionCompleted = Toggle.OFF
+        stepActionCompleted = OFF
         stepResultDescKey = null
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f)
-        if (fastTrackActive == Toggle.ON || activeChapterId != null) {
-            setupTrackStep(trackSteps(), if (fastTrackActive == Toggle.ON) --fastTrackStepIndex else --activeChapterStepIndex)
+        if (fastTrackActive == ON || activeChapterId != null) {
+            setupTrackStep(trackSteps(), if (fastTrackActive == ON) --fastTrackStepIndex else --activeChapterStepIndex)
         }
         else {
             currentStep = Step.values()[currentStep.ordinal - 1]
@@ -173,7 +172,7 @@ object ClientTutorial {
     }
 
     fun completeTutorial() {
-        stepActionCompleted = Toggle.OFF
+        stepActionCompleted = OFF
         stepResultDescKey = null
         currentStep = Step.COMPLETED
         playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f)
@@ -218,8 +217,8 @@ object ClientTutorial {
                         val furnace = CoreModelNode.create(id("gtceu:lv_electric_blast_furnace"), "Iron Ingot to Steel", 200.0, 120.0, Voltage.LV)
                         furnace.recipeCategoryId = ELECTRIC_BLAST_FURNACE_ID
                         furnace.availableWorkstations = mutableListOf(id("gtceu:lv_electric_blast_furnace")!!, ELECTRIC_BLAST_FURNACE_ID)
-                        furnace.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "Iron Ingot", 1.0))
-                        furnace.addOutput(CoreModelRecipe.Stack.item(id("gtceu:steel_ingot"), "Steel Ingot", 1.0))
+                        furnace.addInput(Stack.item(id("minecraft:iron_ingot"), "Iron Ingot", 1.0))
+                        furnace.addOutput(Stack.item(id("gtceu:steel_ingot"), "Steel Ingot", 1.0))
                         furnace.setPos(850.0, -50.0)
                         furnace.machineCount = 1.0
                         furnace.setMultiblock(Build.SINGLEBLOCK)
@@ -257,7 +256,7 @@ object ClientTutorial {
     // --- What the user did. Each may complete the current step. ---
 
     fun onNodeAdded(node: CoreModelNode) {
-        if (active == Toggle.OFF || stepActionCompleted == Toggle.ON || completeFastTrack(0)) return
+        if (active == OFF || stepActionCompleted == ON || completeFastTrack(0)) return
         when {
             currentStep == Step.STEP_1_ADD_RECIPE -> complete(Step.STEP_1_ADD_RECIPE)
             // The card added next to the maker becomes the washer.
@@ -276,7 +275,7 @@ object ClientTutorial {
     fun onFractionalRatioTriggered() { if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3) }
     fun onAnchorConfigured() { completeChapter("ch1_solver", 0) }
     fun onLoopScaled() { completeChapter("ch1_solver", 3) }
-    fun onWirePriorityChanged(edge: CoreModelGraph.ConnectionEdge, priority: Int) { completeChapter("ch2_wiring", 1) }
+    fun onWirePriorityChanged(edge: ConnectionEdge, priority: Int) { completeChapter("ch2_wiring", 1) }
     fun onPortVoidConfigured() { completeChapter("ch2_wiring", 2) }
     fun onPortTagCycled() { completeChapter("ch2_wiring", 3) }
     fun onSubpageExited() { completeChapter("ch3_packaging", 2) }
@@ -292,11 +291,11 @@ object ClientTutorial {
     fun onShared() { completeChapter("ch3_packaging", 0) }
     fun onBOMOpened() { completeChapter("ch3_packaging", 3) }
     fun onPagesTabOpened() { completeChapter("ch4_workspace", 1) }
-    val isFastTrackActive get() = active == Toggle.ON && fastTrackActive == Toggle.ON
-    val isChapterActive get() = active == Toggle.ON && activeChapterId != null
+    val isFastTrackActive get() = active == ON && fastTrackActive == ON
+    val isChapterActive get() = active == ON && activeChapterId != null
     val activeChapter get() = activeChapterId?.let { Tracks.chapterById[it] }
     // --- Highlights ---
-    fun waiting() = active == Toggle.ON && stepActionCompleted == Toggle.OFF
+    fun waiting() = active == ON && stepActionCompleted == OFF
     /** The menu button of the card to balance around, whose menu holds Balance Around This. */
     fun isNodeMenuGlowing(nodeId: String?) =
         waiting() && nodeId != null && inChapter("ch1_solver", 0) && tutorialPage?.let { findNode(it.graph, "Plate Bender") }?.id == nodeId
@@ -308,7 +307,7 @@ object ClientTutorial {
 
     fun isWireGlowing(fromNodeId: String?, toNodeId: String?) = when {
         !waiting() -> false
-        fastTrackActive == Toggle.ON && (fastTrackStepIndex == 2 || fastTrackStepIndex == 3) -> true
+        fastTrackActive == ON && (fastTrackStepIndex == 2 || fastTrackStepIndex == 3) -> true
         inChapter("ch2_wiring", 0) || inChapter("ch2_wiring", 1) -> true
         currentStep == Step.STEP_3_JUNCTION -> washerNodeId != null && washerNodeId == toNodeId || makerNodeId != null && makerNodeId == fromNodeId
         else -> currentStep == Step.STEP_4_SHIFT_WIRING && washerNodeId != null && washerNodeId == toNodeId
@@ -318,7 +317,7 @@ object ClientTutorial {
         if (!waiting() || nodeId == null) return false
         val firstOutput = side == Side.OUTPUT && portIdx == 0
         val firstInput = side == Side.INPUT && portIdx == 0
-        if (fastTrackActive == Toggle.ON && fastTrackStepIndex == 1 && firstOutput && nodeId == makerNodeId) return true
+        if (fastTrackActive == ON && fastTrackStepIndex == 1 && firstOutput && nodeId == makerNodeId) return true
         if (inChapter("ch1_solver", 3)) {
             tutorialPage?.let { page ->
                 val bath = findNode(page.graph, "Chemical Bath")
@@ -377,10 +376,10 @@ object ClientTutorial {
             Nudge("nudge_module_subpage", label("nudge.module_subpage"), "Double-Click", "ch3_packaging") { g -> g.nodes.any { it.isModule } })
         val seenNudges = HashSet<String>()
 
-        var nudgesEnabled = Toggle.ON
+        var nudgesEnabled = ON
             set(enabled) {
                 field = enabled
-                if (enabled == Toggle.OFF) dismissActiveNudge()
+                if (enabled == OFF) dismissActiveNudge()
             }
 
         /** The tip on screen, until it has shown for NUDGE_DISPLAY_DURATION_MS. */
@@ -398,8 +397,8 @@ object ClientTutorial {
         }
 
         /** Shows the first tip not seen yet whose situation is on the page. */
-        fun checkTriggers(page: CoreStoragePages.Page) {
-            if (nudgesEnabled == Toggle.OFF || active == Toggle.ON || activeNudge != null) return
+        fun checkTriggers(page: Page) {
+            if (nudgesEnabled == OFF || active == ON || activeNudge != null) return
             val nudge = nudges.firstOrNull { it.id !in seenNudges && it.trigger(page.graph) } ?: return
             seenNudges.add(nudge.id)
             activeNudge = nudge
@@ -414,7 +413,7 @@ object ClientTutorial {
 
         fun hasDampedLoop(graph: CoreModelGraph) = graph.nodes.any { n ->
             !n.isJunction && n.inputs.indices.any { i ->
-                graph.getInputPortStats(n, i).let { it.unfedDampedLoop == Toggle.ON || it.recirculating == Toggle.ON }
+                graph.getInputPortStats(n, i).let { it.unfedDampedLoop == ON || it.recirculating == ON }
             }
         }
         fun hasUnusedByproduct(graph: CoreModelGraph) = graph.nodes.any { n ->
@@ -457,7 +456,7 @@ object ClientTutorial {
     data class Chapter(val id: String, val title: Component, val description: Component)
 
     /** One step of the fast track or a chapter: its lang keys and what to put on the page first. */
-    data class StepDef(val titleKey: String, val descKey: String, val resultDescKey: String, val setupAction: (CoreStoragePages.Page) -> Unit) {
+    data class StepDef(val titleKey: String, val descKey: String, val resultDescKey: String, val setupAction: (Page) -> Unit) {
         val title: Component get() = Component.translatable(titleKey)
         val description: Component get() = Component.translatable(descKey)
         val resultDescription: Component get() = Component.translatable(resultDescKey)
@@ -484,21 +483,21 @@ object ClientTutorial {
         val chapters get() = ArrayList(chapterById.values)
         fun getChapterSteps(chapterId: String?) = chapterId?.let { chapterStepDefs[it] } ?: emptyList()
 
-        fun chapter(id: String, keyPrefix: String, title: Component, description: Component, vararg setups: (CoreStoragePages.Page) -> Unit) {
+        fun chapter(id: String, keyPrefix: String, title: Component, description: Component, vararg setups: (Page) -> Unit) {
             chapterStepDefs[id] = steps(keyPrefix, *setups)
             chapterById[id] = Chapter(id, title, description)
         }
 
         /** Step n uses the lang keys PREFIX.stepN_title, PREFIX.stepN_desc and PREFIX.stepN_result. */
-        fun steps(keyPrefix: String, vararg setups: (CoreStoragePages.Page) -> Unit) =
+        fun steps(keyPrefix: String, vararg setups: (Page) -> Unit) =
             setups.mapIndexed { i, setup -> "$keyPrefix.step${i + 1}".let { StepDef("${it}_title", "${it}_desc", "${it}_result", setup) } }
         // --- Small builders for the practice boards ---
-        fun item(key: String, name: String, amount: Double) = CoreModelRecipe.Stack.item(id(key), name, amount)
-        fun fluid(key: String, name: String, amount: Double) = CoreModelRecipe.Stack.fluid(id(key), name, amount)
+        fun item(key: String, name: String, amount: Double) = Stack.item(id(key), name, amount)
+        fun fluid(key: String, name: String, amount: Double) = Stack.fluid(id(key), name, amount)
 
         /** An LV machine at (x, y) with these slots, and its machine count when one is given. */
-        fun machine(name: String, duration: Double, eut: Double, x: Double, y: Double, count: Double? = null, ins: List<CoreModelRecipe.Stack> = listOf(),
-            outs: List<CoreModelRecipe.Stack> = listOf()) = CoreModelNode.create(name, duration, eut, Voltage.LV).also { node ->
+        fun machine(name: String, duration: Double, eut: Double, x: Double, y: Double, count: Double? = null, ins: List<Stack> = listOf(),
+            outs: List<Stack> = listOf()) = CoreModelNode.create(name, duration, eut, Voltage.LV).also { node ->
             node.setPos(x, y)
             ins.forEach(node::addInput)
             outs.forEach(node::addOutput)
@@ -506,7 +505,7 @@ object ClientTutorial {
         }
 
         /** Empties the page and puts these machines on it. */
-        fun fresh(page: CoreStoragePages.Page, vararg nodes: CoreModelNode): CoreModelGraph {
+        fun fresh(page: Page, vararg nodes: CoreModelNode): CoreModelGraph {
             page.graph.clear()
             for (node in nodes) page.graph.addNode(node)
             return page.graph
@@ -514,11 +513,11 @@ object ClientTutorial {
 
         fun wire(graph: CoreModelGraph, from: CoreModelNode, to: CoreModelNode) { graph.addConnection(from.id, 0, to.id, 0) }
         // --- Fast track ---
-        fun setupFastTrackStep2(page: CoreStoragePages.Page) {
+        fun setupFastTrackStep2(page: Page) {
             makerNodeId = (page.graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-400.0, -40.0).also { fresh(page, it) }).id
         }
 
-        fun setupFastTrackStep3(page: CoreStoragePages.Page) {
+        fun setupFastTrackStep3(page: Page) {
             if (page.graph.findNodeById(makerNodeId) != null && page.graph.findNodeById(washerNodeId) != null
                 && connected(page.graph, makerNodeId, washerNodeId)) {
                 return
@@ -530,14 +529,14 @@ object ClientTutorial {
             washerNodeId = washer.id
         }
 
-        fun setupFastTrackStep4(page: CoreStoragePages.Page) {
+        fun setupFastTrackStep4(page: Page) {
             if (page.graph.findNodeById(washerNodeId)?.let { Math.abs(it.machineCount - 5.0) < 0.001 } == true) return
             setupFastTrackStep3(page)
             page.graph.findNodeById(washerNodeId)?.machineCount = 5.0
         }
 
         // --- Chapter 1: the solver ---
-        fun setupCh1Step1(page: CoreStoragePages.Page) {
+        fun setupCh1Step1(page: Page) {
             val smelter = machine("Iron Smelter", 20.0, 32.0, -400.0, -40.0, 1.0, listOf(item("minecraft:iron_ore", "Iron Ore", 1.0)),
                 listOf(item("minecraft:iron_ingot", "Iron Ingot", 1.0)))
             val bender = machine("Plate Bender", 20.0, 32.0, 300.0, -40.0, 2.0, listOf(item("minecraft:iron_ingot", "Iron Ingot", 1.0)),
@@ -545,12 +544,12 @@ object ClientTutorial {
             wire(fresh(page, smelter, bender), smelter, bender)
         }
 
-        fun setupCh1Step2(page: CoreStoragePages.Page) {
+        fun setupCh1Step2(page: Page) {
             if (findNode(page.graph, "Plate Bender") == null) setupCh1Step1(page)
             findNode(page.graph, "Plate Bender")?.anchoring = Anchoring.ANCHOR
         }
 
-        fun setupCh1Step3(page: CoreStoragePages.Page) {
+        fun setupCh1Step3(page: Page) {
             val wiremill = machine("Wire Mill", 40.0, 30.0, -400.0, -40.0, 2.0, listOf(item("minecraft:copper_ingot", "Copper Ingot", 1.0)),
                 listOf(item("gtceu:copper_single_wire", "Copper Wire", 2.0)))
             val assembler = machine("Cable Assembler", 40.0, 30.0, 300.0, -40.0, 1.0, listOf(item("gtceu:copper_single_wire", "Copper Wire", 3.0)),
@@ -559,7 +558,7 @@ object ClientTutorial {
             wire(fresh(page, wiremill, assembler), wiremill, assembler)
         }
 
-        fun setupCh1Step4(page: CoreStoragePages.Page) {
+        fun setupCh1Step4(page: Page) {
             val feed = machine("Acid Supply Tank", 20.0, 30.0, -600.0, 40.0, 1.0, outs = listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 10.0)))
             val bath = machine("Chemical Bath", 20.0, 30.0, -50.0, -70.0, 1.0,
                 listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 100.0), item("minecraft:raw_iron", "Raw Iron", 1.0)),
@@ -573,13 +572,13 @@ object ClientTutorial {
         }
 
         // --- Chapter 2: wiring ---
-        fun setupCh2Step1(page: CoreStoragePages.Page) {
+        fun setupCh2Step1(page: Page) {
             val pump = machine("Primary Pump", 20.0, 16.0, -600.0, -40.0, outs = listOf(fluid("gtceu:water", "Water", 1000.0)))
             val consumer = machine("Main Consumer", 20.0, 16.0, 500.0, -40.0, ins = listOf(fluid("gtceu:water", "Water", 1000.0)))
             wire(fresh(page, pump, consumer), pump, consumer)
         }
 
-        fun setupCh2Step2(page: CoreStoragePages.Page) {
+        fun setupCh2Step2(page: Page) {
             val pump = machine("Primary Pump", 20.0, 16.0, -500.0, -40.0, outs = listOf(fluid("gtceu:water", "Water", 1000.0)))
             val junction = CoreModelNode.createJunction(0.0, -40.0).also { it.bindJunctionIngredient(fluid("gtceu:water", "Water", 1000.0)) }
             val lineA = machine("Line A (Priority)", 20.0, 16.0, 500.0, -90.0, ins = listOf(fluid("gtceu:water", "Water", 600.0)))
@@ -590,14 +589,14 @@ object ClientTutorial {
             wire(graph, junction, lineB)
         }
 
-        fun setupCh2Step3(page: CoreStoragePages.Page) {
+        fun setupCh2Step3(page: Page) {
             val separator = machine("Air Separator", 20.0, 30.0, -400.0, -40.0, null, listOf(fluid("gtceu:air", "Air", 200.0)),
                 listOf(fluid("gtceu:nitrogen", "Nitrogen", 150.0), fluid("gtceu:oxygen", "Oxygen", 50.0)))
             val consumer = machine("Nitrogen Consumer", 20.0, 30.0, 350.0, -40.0, ins = listOf(fluid("gtceu:nitrogen", "Nitrogen", 150.0)))
             wire(fresh(page, separator, consumer), separator, consumer)
         }
 
-        fun setupCh2Step4(page: CoreStoragePages.Page) {
+        fun setupCh2Step4(page: Page) {
             val ingot = item("minecraft:iron_ingot", "Iron Ingot", 1.0)
             ingot.addAlternative(id("gtceu:aluminium_ingot"))
             ingot.addAlternative(id("minecraft:copper_ingot"))
@@ -605,7 +604,7 @@ object ClientTutorial {
         }
 
         // --- Chapter 3: packaging ---
-        fun setupCh3Step1(page: CoreStoragePages.Page) {
+        fun setupCh3Step1(page: Page) {
             val counts = doubleArrayOf(0.15, 0.20, 0.10)
             fresh(page, *Array(3) { i ->
                 CoreModelNode.create(id("gtceu:lv_cutter"), "Cutter ${i + 1}", 20.0, 30.0, Voltage.LV).also {
@@ -615,13 +614,13 @@ object ClientTutorial {
             })
         }
 
-        fun setupCh3Step2(page: CoreStoragePages.Page) {
+        fun setupCh3Step2(page: Page) {
             val a = machine("Module Step A", 20.0, 30.0, -300.0, -40.0)
             val b = machine("Module Step B", 20.0, 30.0, 300.0, -40.0)
             fresh(page, a, b)
         }
 
-        fun setupCh3Step3(page: CoreStoragePages.Page) {
+        fun setupCh3Step3(page: Page) {
             page.graph.clear()
             val pages = CoreStorage.pageManager
             val subPage = pages.pages.firstOrNull { it.isModuleSubPage && page.id == it.parentPageId }
@@ -638,7 +637,7 @@ object ClientTutorial {
             page.graph.addNode(moduleNode)
         }
 
-        fun setupCh3Step4(page: CoreStoragePages.Page) {
+        fun setupCh3Step4(page: Page) {
             fresh(page, CoreModelNode.create(id("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, Voltage.LV).also {
                 it.setMultiblock(Build.MULTIBLOCK)
                 it.machineCount = 1.0
@@ -647,15 +646,13 @@ object ClientTutorial {
         }
 
         // --- Chapter 4: workspace ---
-        fun setupCh4Step1(page: CoreStoragePages.Page) {
+        fun setupCh4Step1(page: Page) {
             page.graph.clear()
             page.defaultVoltageTier = Voltage.LV
             page.graph.addNode(machine("LV Wiremill", 20.0, 30.0, 0.0, -40.0))
         }
 
-        fun setupCh4Step3(page: CoreStoragePages.Page) {
-            fresh(page, machine("Page A Pump", 20.0, 100.0, 0.0, -40.0, outs = listOf(fluid("minecraft:water", "Water", 500.0))))
-        }
+        fun setupCh4Step3(page: Page) { fresh(page, machine("Page A Pump", 20.0, 100.0, 0.0, -40.0, outs = listOf(fluid("minecraft:water", "Water", 500.0)))) }
     }
 }
 
@@ -683,9 +680,9 @@ object ClientTutorialUi {
         val KIT = Kit()
 
         fun render(graphics: GuiGraphics, screen: ClientGuiScreen, screenW: Int, screenH: Int, mouseX: Int, mouseY: Int) {
-            if (ClientTutorial.active == Toggle.OFF) return
+            if (ClientTutorial.active == OFF) return
             val k = KIT.begin(graphics, mouseX, mouseY)
-            val done = ClientTutorial.stepActionCompleted == Toggle.ON
+            val done = ClientTutorial.stepActionCompleted == ON
             val hasPrev = ClientTutorial.currentStep != Step.COMPLETED && ClientTutorial.hasPreviousStep()
             val nextText = text(if (ClientTutorial.currentStep == Step.COMPLETED) "gui.gregsheet.tutorial.finish"
                 else if (done) "gui.gregsheet.tutorial.continue_btn" else "gui.gregsheet.tutorial.next")
@@ -713,7 +710,7 @@ object ClientTutorialUi {
             if (hasPrev) k.button(prevText, skipX - prevW - 6, btnY, prevW, 18) { ClientTutorial.previousStep() }
         }
 
-        fun mouseClicked(mouse: Mouse) = ClientTutorial.active == Toggle.ON && mouse.button == 0 && KIT.click(mouse)
+        fun mouseClicked(mouse: Mouse) = ClientTutorial.active == ON && mouse.button == 0 && KIT.click(mouse)
 
         /** The card's title, with progress such as "Fast Track 2/4", "Chapter - 1/4" or "Step 3/13", and its text. */
         fun titleAndText(): Pair<String, String> {
@@ -733,15 +730,15 @@ object ClientTutorialUi {
                 listOf(label + stepNum + "/" + defs.size, def.title.string, def.description.string, def.resultDescription.string)
             }
             else { listOf("Step " + step.stepNumber + "/" + (Step.entries.size - 1), text(step.titleKey), text(step.descKey), text(step.resultKey)) }
-            if (ClientTutorial.stepActionCompleted == Toggle.OFF) return Pair("▶ [$progress] $title", desc)
+            if (ClientTutorial.stepActionCompleted == OFF) return Pair("▶ [$progress] $title", desc)
             return Pair(tr("tutorial.action_completed_tag") + " [" + progress + "] " + title, ClientTutorial.stepResultDescKey?.let { text(it) } ?: result)
         }
     }
 
     /** Shown the first time the board is opened: start the fast track or skip. */
     class Welcome : Fitted(null, 380, 180) {
-        fun show() { visible = Toggle.ON }
-        fun hide() { visible = Toggle.OFF }
+        fun show() { visible = ON }
+        fun hide() { visible = OFF }
 
         override fun draw(k: Kit, x: Int, y: Int) {
             k.g.fill(0, 0, k.g.guiWidth(), k.g.guiHeight(), 0xAA000000.toInt())
@@ -766,7 +763,7 @@ object ClientTutorialUi {
 
         fun openForSwitch(targetPageIndex: Int) {
             this.targetPageIndex = targetPageIndex
-            visible = Toggle.ON
+            visible = ON
         }
 
         override fun closesOnOutsideClick() = true
@@ -793,7 +790,7 @@ object ClientTutorialUi {
 
     /** Picks the fast track or one of the academy chapters. */
     class Launcher : Fitted(null, 500, 320) {
-        fun open() { visible = Toggle.ON }
+        fun open() { visible = ON }
 
         override fun draw(k: Kit, x: Int, y: Int) {
             k.frame(x, y, w, h, tr("tutorial.launcher.title"))

@@ -19,7 +19,7 @@ class TasksTest {
         a.machineCount = 2.4
         graph.addNode(a)
         CoreStorage.pageManager.pageList.clear()
-        CoreStorage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
+        CoreStorage.pageManager.pageList.add(Page("p1", "Page 1", graph))
         CoreTasks.tasks.clear()
         val ore = CoreTasks.newTask(Status.BLOCKED, "Find ore")
         val built = CoreTasks.newTask(Status.TODO, "Build Centrifuge")
@@ -42,7 +42,7 @@ class TasksTest {
         val t = CoreTasks.tasks[1]
         val th = t.things[0]
         assertEquals(listOf(built.id, "Build Centrifuge", Status.DONE, Priority.HIGH, "two lines\nof notes", listOf(ore.id), built.made, built.statusSince), listOf(t.id, t.title, t.status, t.priority, t.notes, t.waitingOn, t.made, t.statusSince))
-        assertEquals(listOf(1, "p1", a.machineDisplayName, listOf(a.id), Toggle.ON), listOf(t.things.size, th.pageId, th.machine, th.nodeIds, th.ticked))
+        assertEquals(listOf(1, "p1", a.machineDisplayName, listOf(a.id), ON), listOf(t.things.size, th.pageId, th.machine, th.nodeIds, th.ticked))
         val first = CoreTasks.tasks[0]
         assertEquals(listOf("Find ore", Status.BLOCKED, Priority.MEDIUM, 0), listOf(first.title, first.status, first.priority, first.things.size))
         val old = CompoundTag()
@@ -59,7 +59,7 @@ class TasksTest {
         NbtIo.writeCompressed(root, board)
         CoreStorage.loadFromFile(board)
         val up = CoreTasks.tasks[0]
-        assertEquals(listOf(Status.DOING, Priority.MEDIUM, 1, "p1", "Centrifuge", listOf(a.id), Toggle.ON), listOf(up.status, up.priority, up.things.size, up.things[0].pageId, up.things[0].machine, up.things[0].nodeIds, up.things[0].ticked))
+        assertEquals(listOf(Status.DOING, Priority.MEDIUM, 1, "p1", "Centrifuge", listOf(a.id), ON), listOf(up.status, up.priority, up.things.size, up.things[0].pageId, up.things[0].machine, up.things[0].nodeIds, up.things[0].ticked))
         assertFalse(up.title.isEmpty(), "an old task without a title is named after its machine")
         root.remove("tasks")
         NbtIo.writeCompressed(root, board)
@@ -76,7 +76,7 @@ class TasksTest {
         a.machineCount = 2.0
         graph.addNode(a)
         CoreStorage.pageManager.pageList.clear()
-        CoreStorage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
+        CoreStorage.pageManager.pageList.add(Page("p1", "Page 1", graph))
         CoreTasks.tasks.clear()
         CoreTasks.forPage(CoreStorage.pageManager.pageList[0])
         val furnace = net.minecraft.world.item.Items.FURNACE
@@ -89,11 +89,11 @@ class TasksTest {
         CoreTasks.tasks.clear()
         CoreStorage.loadFromFile(board)
         val task = CoreTasks.ofPage("p1")!!
-        assertEquals(listOf(Toggle.ON, 2, listOf("w 1", "w 2")), listOf(task.pinned, task.things[0].built, task.things[0].placed))
+        assertEquals(listOf(ON, 2, listOf("w 1", "w 2")), listOf(task.pinned, task.things[0].built, task.things[0].placed))
         val page = CoreStorage.pageManager.pageList[0]
         page.graph.nodes[0].machineCount = 5.0
         page.graph.computeSummary()
-        assertEquals(listOf(Toggle.OFF, 5), listOf(task.things[0].ticked, CoreTasks.count(task.things[0])))
+        assertEquals(listOf(OFF, 5), listOf(task.things[0].ticked, CoreTasks.count(task.things[0])))
         val root = NbtIo.readCompressed(board)
         root.put("tasks", ListTag())
         root.put("pins", ListTag().apply {
@@ -106,6 +106,6 @@ class TasksTest {
         NbtIo.writeCompressed(root, board)
         CoreStorage.loadFromFile(board)
         val old = CoreTasks.ofPage("p1")!!
-        assertEquals(listOf(Toggle.ON, 1), listOf(old.pinned, old.things[0].built), "a page pinned before pins were tasks gets its task")
+        assertEquals(listOf(ON, 1), listOf(old.pinned, old.things[0].built), "a page pinned before pins were tasks gets its task")
     }
 }

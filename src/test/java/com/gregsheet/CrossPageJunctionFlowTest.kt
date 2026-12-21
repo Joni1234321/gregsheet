@@ -9,20 +9,20 @@ class CrossPageJunctionFlowTest {
         val node = CoreModelNode.create(rl("gtceu:junction"), name, 20.0, 0.0, Voltage.LV)
         node.id = id
         node.setRole(CoreModelRoles.Junction())
-        node.bindJunctionIngredient(CoreModelRecipe.Stack.item(rl("minecraft:oak_log"), "Oak Log", 1.0))
+        node.bindJunctionIngredient(Stack.item(rl("minecraft:oak_log"), "Oak Log", 1.0))
         return node
     }
 
     fun consumer(id: String, name: String, rate: Double): CoreModelNode {
         val node = CoreModelNode.create(rl("gtceu:consumer"), name, 20.0, 30.0, Voltage.LV)
         node.id = id
-        node.inputs.add(CoreModelRecipe.Stack.item(rl("minecraft:oak_log"), "Oak Log", rate))
+        node.inputs.add(Stack.item(rl("minecraft:oak_log"), "Oak Log", rate))
         return node
     }
 
     /** A source junction on its own page, giving a fixed rate. */
-    fun source(rate: Double, vararg targets: CrossPageTarget): Pair<CoreStoragePages.Page, CoreModelNode> {
-        val page = CoreStoragePages.Page("page_a", "Supply", CoreModelGraph())
+    fun source(rate: Double, vararg targets: CrossPageTarget): Pair<Page, CoreModelNode> {
+        val page = Page("page_a", "Supply", CoreModelGraph())
         val junction = junction("prod_junc", "Wood Out")
         junction.supplyMode = Supply.FIXED_RATE
         junction.externalSupplyRate = rate
@@ -32,15 +32,15 @@ class CrossPageJunctionFlowTest {
     }
 
     /** A page whose junction takes from the source and feeds one machine. */
-    fun taker(pageId: String, junctionId: String, rate: Double): Pair<CoreStoragePages.Page, CoreModelNode> {
-        val page = CoreStoragePages.Page(pageId, pageId, CoreModelGraph())
+    fun taker(pageId: String, junctionId: String, rate: Double): Pair<Page, CoreModelNode> {
+        val page = Page(pageId, pageId, CoreModelGraph())
         val junction = junction(junctionId, "Wood In")
         junction.supplyMode = Supply.LINKED_JUNCTION
         junction.setLinkedSource("page_a", "prod_junc")
         val machine = consumer("mach_$pageId", "Machine", rate)
         page.graph.addNode(junction)
         page.graph.addNode(machine)
-        page.graph.addConnection(CoreModelGraph.ConnectionEdge(junction.id, 0, machine.id, 0))
+        page.graph.addConnection(ConnectionEdge(junction.id, 0, machine.id, 0))
         return page to junction
     }
 
@@ -72,8 +72,8 @@ class CrossPageJunctionFlowTest {
     /** Two pages taking from each other are a loop: both are marked and get nothing. */
     @Test
     fun circularDependencyDetection() {
-        fun linked(page: String, id: String, fromPage: String, fromId: String): CoreStoragePages.Page {
-            val p = CoreStoragePages.Page(page, page, CoreModelGraph())
+        fun linked(page: String, id: String, fromPage: String, fromId: String): Page {
+            val p = Page(page, page, CoreModelGraph())
             val j = junction(id, id)
             j.supplyMode = Supply.LINKED_JUNCTION
             j.setLinkedSource(fromPage, fromId)
@@ -96,7 +96,7 @@ class CrossPageJunctionFlowTest {
         val (a, producer) = source(100.0, CrossPageTarget("page_b", 2, 0.0))
         val local = consumer("local_mach", "Local Machine", 50.0)
         a.graph.addNode(local)
-        val localEdge = CoreModelGraph.ConnectionEdge(producer.id, 0, local.id, 0, 0.0, 1, 1.0)
+        val localEdge = ConnectionEdge(producer.id, 0, local.id, 0, 0.0, 1, 1.0)
         a.graph.addConnection(localEdge)
         val (b, consB) = taker("page_b", "cons_b", 80.0)
         val result = CoreSolverWorkspace.coordinate(listOf(a, b))
@@ -109,7 +109,7 @@ class CrossPageJunctionFlowTest {
     @Test
     fun crossPageJunctionIngredientPersistenceOnReload() {
         val (a, producer) = source(4.0)
-        producer.bindJunctionIngredient(CoreModelRecipe.Stack.item(rl("minecraft:sand"), "Sand", 1.0))
+        producer.bindJunctionIngredient(Stack.item(rl("minecraft:sand"), "Sand", 1.0))
         val (b, sync) = taker("page_b", "sync_junc", 2.0)
         CoreSolverWorkspace.coordinate(listOf(a, b))
         assertEquals("Sand", sync.junctionIngredient?.displayName)

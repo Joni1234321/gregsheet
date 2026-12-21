@@ -1,5 +1,4 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelNode.Anchoring
 import java.util.Collections
 import java.util.Locale
 import java.util.Objects
@@ -57,23 +56,23 @@ enum class BoilerTier(val displayName: String, val formatCode: String, val speed
     LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, id("gtceu:lp_steam_solid_boiler"), id("gtceu:lp_steam_liquid_boiler"), Build.SINGLEBLOCK), HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, id("gtceu:hp_steam_solid_boiler"), id("gtceu:hp_steam_liquid_boiler"), Build.SINGLEBLOCK), LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, id("gtceu:bronze_large_boiler"), id("gtceu:bronze_large_boiler"), Build.MULTIBLOCK), LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, id("gtceu:steel_large_boiler"), id("gtceu:steel_large_boiler"), Build.MULTIBLOCK), LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, id("gtceu:titanium_large_boiler"), id("gtceu:titanium_large_boiler"), Build.MULTIBLOCK), LARGE_TUNGSTENSTEEL("L-Tungsten",
         "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, id("gtceu:tungstensteel_large_boiler"), id("gtceu:tungstensteel_large_boiler"),
         Build.MULTIBLOCK);
-    fun getSpeedMultiplier(isLiquid: Toggle) = if (isLiquid == Toggle.ON) speedMultiplierLiquid else speedMultiplierSolid
+    fun getSpeedMultiplier(isLiquid: Toggle) = if (isLiquid == ON) speedMultiplierLiquid else speedMultiplierSolid
 
     /** For a large boiler recipe the speed is relative to the bronze large boiler. */
     fun getSpeedMultiplier(isLiquid: Toggle, isLargeBoiler: Toggle): Double {
-        if (isLargeBoiler == Toggle.OFF) return getSpeedMultiplier(isLiquid)
+        if (isLargeBoiler == OFF) return getSpeedMultiplier(isLiquid)
         return when (this) {
             LARGE_BRONZE -> 1.0
             LARGE_STEEL -> 1800.0 / 800.0
             LARGE_TITANIUM -> 3200.0 / 800.0
             LARGE_TUNGSTENSTEEL -> 6400.0 / 800.0
-            LP_BRONZE -> (if (isLiquid == Toggle.ON) 15.0 else 6.0) / 800.0
-            HP_STEEL -> (if (isLiquid == Toggle.ON) 30.0 else 15.0) / 800.0
+            LP_BRONZE -> (if (isLiquid == ON) 15.0 else 6.0) / 800.0
+            HP_STEEL -> (if (isLiquid == ON) 30.0 else 15.0) / 800.0
         }
     }
 
-    fun getSteamRatePerSec(isLiquid: Toggle) = if (isLiquid == Toggle.ON) steamRatePerSecLiquid else steamRatePerSecSolid
-    fun getDefaultIcon(isLiquid: Toggle) = if (isLiquid == Toggle.ON) defaultLiquidIcon else defaultSolidIcon
+    fun getSteamRatePerSec(isLiquid: Toggle) = if (isLiquid == ON) steamRatePerSecLiquid else steamRatePerSecSolid
+    fun getDefaultIcon(isLiquid: Toggle) = if (isLiquid == ON) defaultLiquidIcon else defaultSolidIcon
 
     companion object {
         val EXACT_MAP = HashMap<ResourceLocation?, BoilerTier>()
@@ -132,18 +131,17 @@ enum class ThreadingHelix(id: String, val englishName: String, val tier: Voltage
 
     val displayName: Component
         get() {
-            try {
+            attempt {
                 val item = ForgeRegistries.ITEMS.getValue(id)
                 if (item != null && item !== Items.AIR) return item.description
-            } catch (ignored: Throwable) {} // no registry in tests or without Star Technology
+            } // no registry in tests or without Star Technology
             return label("threading.helix." + name.lowercase())
         }
 
     companion object {
         fun fromId(id: ResourceLocation?): ThreadingHelix? = entries.firstOrNull { it.id == id }
         /** By item id or by constant name. */
-        fun fromId(idStr: String?): ThreadingHelix? =
-            if (idStr == null) null
+        fun fromId(idStr: String?): ThreadingHelix? = if (idStr == null) null
             else entries.firstOrNull { it.id.toString() == idStr || it.name.equals(idStr, ignoreCase = true) }
     }
 }
@@ -200,8 +198,7 @@ enum class Overclock(val displayName: String, val energyFactor: Double, val spee
 
 /** Power shown as EU/t, Amperes or both. */
 enum class PowerDisplay(val label: String, val translatableKey: String) {
-    EUT("EU/t", "gui.gregsheet.power_mode.eut"), AMPS("Amperes (A)", "gui.gregsheet.power_mode.amps"), BOTH("Both (EU/t + A)",
-        "gui.gregsheet.power_mode.both");
+    EUT("EU/t", "gui.gregsheet.power_mode.eut"), AMPS("Amperes (A)", "gui.gregsheet.power_mode.amps"), BOTH("Both (EU/t + A)", "gui.gregsheet.power_mode.both");
     val displayName: String get() = text(translatableKey)
 
     /** The power line of a machine card. */
@@ -266,8 +263,8 @@ enum class Side { INPUT, OUTPUT; fun other() = if (this == INPUT) OUTPUT else IN
 
 /** Where a junction gets its supply from, or whether it drains. */
 enum class Supply(val translationKey: String, val external: Toggle) {
-    NONE("gui.gregsheet.junction.supply_mode.none", Toggle.OFF), INFINITE("gui.gregsheet.junction.supply_mode.infinite", Toggle.ON), FIXED_RATE("gui.gregsheet.junction.supply_mode.fixed_rate", Toggle.ON), VOID_SINK("gui.gregsheet.junction.supply_mode.void_sink", Toggle.OFF), FIXED_DRAIN("gui.gregsheet.junction.supply_mode.fixed_drain", Toggle.OFF), LINKED_JUNCTION("gui.gregsheet.junction.supply_mode.linked_junction",
-        Toggle.ON);
+    NONE("gui.gregsheet.junction.supply_mode.none", OFF), INFINITE("gui.gregsheet.junction.supply_mode.infinite", ON), FIXED_RATE("gui.gregsheet.junction.supply_mode.fixed_rate", ON), VOID_SINK("gui.gregsheet.junction.supply_mode.void_sink", OFF), FIXED_DRAIN("gui.gregsheet.junction.supply_mode.fixed_drain", OFF), LINKED_JUNCTION("gui.gregsheet.junction.supply_mode.linked_junction",
+        ON);
     /** The one slot a source or sink is drawn with as a tile: a source's output, a sink's input; null for a plain or linked junction. */
     val tile: Side? get() = when (this) { INFINITE, FIXED_RATE -> Side.OUTPUT; VOID_SINK, FIXED_DRAIN -> Side.INPUT; else -> null }
 }
@@ -307,13 +304,13 @@ object Ports {
     /** Marks the steam slot of a machine in steam mode. */
     const val STEAM_MODE = "gtceu:steam_mode"
     /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
-    data class Projected(val stack: CoreModelRecipe.Stack, val role: Role, val coreIndex: Int, val sourceAddonId: String?) {
+    data class Projected(val stack: Stack, val role: Role, val coreIndex: Int, val sourceAddonId: String?) {
         val isCore: Boolean get() = role == Role.CORE_RECIPE
         val isAuxiliary: Boolean get() = role != Role.CORE_RECIPE
 
         companion object {
-            fun ofCore(stack: CoreModelRecipe.Stack, coreIndex: Int) = Projected(stack, Role.CORE_RECIPE, coreIndex, null)
-            fun ofAuxInput(stack: CoreModelRecipe.Stack, sourceAddonId: String?) = Projected(stack, Role.AUXILIARY_INPUT, -1, sourceAddonId)
+            fun ofCore(stack: Stack, coreIndex: Int) = Projected(stack, Role.CORE_RECIPE, coreIndex, null)
+            fun ofAuxInput(stack: Stack, sourceAddonId: String?) = Projected(stack, Role.AUXILIARY_INPUT, -1, sourceAddonId)
         }
     }
 
@@ -459,9 +456,9 @@ object CoreModelProps {
     val REGISTRY = HashMap<String, Key<*>>()
     val TARGET_BATCH_AMOUNT: Key<Double> = register(Key.ofDouble("target_batch_amount", 0.0))
     val TARGET_BATCH_TIME_SEC: Key<Double> = register(Key.ofDouble("target_batch_time_sec", 0.0))
-    val IS_OUTPUT_PORT: Key<Boolean> = register(Key.ofBoolean("is_output_port", Toggle.OFF))
+    val IS_OUTPUT_PORT: Key<Boolean> = register(Key.ofBoolean("is_output_port", OFF))
     /** Marks a recipe the calculator can only show, not compute. */
-    val IS_GENERIC_UNSUPPORTED: Key<Boolean> = register(Key.ofBoolean("is_generic_unsupported", Toggle.OFF))
+    val IS_GENERIC_UNSUPPORTED: Key<Boolean> = register(Key.ofBoolean("is_generic_unsupported", OFF))
     val CIRCUIT_NUMBER: Key<Int> = register(Key.ofInt("circuit_number", -1))
     val STEAM_MODE: Key<SteamMode> = register(Key.ofEnum("steam_mode", SteamMode::class.java, SteamMode.NONE))
     // Compound (layered) recipes
@@ -474,15 +471,15 @@ object CoreModelProps {
     // A card for any material: the material its recipe stands in with
     val GENERIC_MATERIAL: Key<String> = register(Key.ofString("generic_material", ""))
     // Junction split and buffer
-    val JUNCTION_IS_BUFFER: Key<Boolean> = register(Key.ofBoolean("junction_is_buffer", Toggle.OFF))
+    val JUNCTION_IS_BUFFER: Key<Boolean> = register(Key.ofBoolean("junction_is_buffer", OFF))
     val JUNCTION_BUFFER_SIZE: Key<Double> = register(Key.ofDouble("junction_buffer_size", 0.0))
     val JUNCTION_SPLIT_MODE: Key<SplitMode> = register(Key.ofEnum("junction_split_mode", SplitMode::class.java, SplitMode.PROPORTIONAL))
     // Balance warnings about loops that don't settle
-    val DIVERGENCE_WARNING: Key<Boolean> = register(Key.ofBoolean("divergence_warning", Toggle.OFF))
+    val DIVERGENCE_WARNING: Key<Boolean> = register(Key.ofBoolean("divergence_warning", OFF))
     val DIVERGENCE_REASON: Key<Divergence> = register(Key.ofEnumLowerCase("divergence_reason", Divergence::class.java, Divergence.NONE))
     val DIVERGENCE_DETAIL: Key<String> = register(Key.ofString("divergence_detail", ""))
     // Manual recipe overrides
-    val IS_MANUAL_OVERRIDE: Key<Boolean> = register(Key.ofBoolean("is_manual_override", Toggle.OFF))
+    val IS_MANUAL_OVERRIDE: Key<Boolean> = register(Key.ofBoolean("is_manual_override", OFF))
     val ORIGINAL_RECIPE_SPEC: Key<CompoundTag> = register(Key.ofCompoundTag("original_recipe_spec"))
 
     fun <T> register(key: Key<T>): Key<T> {
@@ -522,9 +519,9 @@ object CoreModelProps {
                 { tag -> (tag.get(id) as? NumericTag)?.asLong ?: defaultValue })
             fun ofDouble(id: String, defaultValue: Double) = Key(id, Double::class.javaObjectType, defaultValue, { tag, v -> tag.putDouble(id, v) },
                 { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getDouble(id) else defaultValue })
-            fun ofBoolean(id: String, defaultValue: Toggle) = Key(id, Boolean::class.javaObjectType, defaultValue == Toggle.ON,
+            fun ofBoolean(id: String, defaultValue: Toggle) = Key(id, Boolean::class.javaObjectType, defaultValue == ON,
                 { tag, v -> tag.putBoolean(id, v) },
-                { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getBoolean(id) else defaultValue == Toggle.ON })
+                { tag -> if (tag.contains(id, Tag.TAG_ANY_NUMERIC.toInt())) tag.getBoolean(id) else defaultValue == ON })
             fun ofString(id: String, defaultValue: String) = Key(id, String::class.java, defaultValue, { tag, v -> tag.putString(id, v) },
                 { tag -> if (tag.contains(id, Tag.TAG_STRING.toInt())) tag.getString(id) else defaultValue })
             /** Like ofEnum, for values that were saved as lower-case text before they became an enum. */
@@ -612,16 +609,16 @@ object CoreModelProps {
 
         fun extractAll(backingRecipe: Any?, recipeDataTag: CompoundTag?, categoryId: ResourceLocation?, store: Store) {
             for (extractor in EXTRACTORS) {
-                try {
+                attempt {
                     if (extractor.matches(backingRecipe, categoryId)) extractor.extract(backingRecipe, recipeDataTag, categoryId, store)
-                } catch (ignored: Throwable) {}
+                }
             }
         }
     }
 
     /** A label on a machine card; `warning` marks a failed requirement, `onClick` is optional. */
     data class Badge(val text: String, val textColor: Int, val bgColor: Int, val outlineColor: Int, val tooltipLines: List<Component>,
-        val warning: Toggle = Toggle.OFF, val onClick: Runnable? = null)
+        val warning: Toggle = OFF, val onClick: Runnable? = null)
 
     object Badges {
         val PROVIDERS = ArrayList<BadgeProvider>()
@@ -670,7 +667,7 @@ object CoreModelProps {
 
         fun hasUnfedDampedLoop(graph: CoreModelGraph, node: CoreModelNode): Boolean {
             if (node.isJunction) return false
-            return node.inputs.indices.any { graph.getInputPortStats(node, it)?.unfedDampedLoop == Toggle.ON }
+            return node.inputs.indices.any { graph.getInputPortStats(node, it)?.unfedDampedLoop == ON }
         }
 
         fun hasSteadyStateRecirculatingLoop(graph: CoreModelGraph, node: CoreModelNode): Boolean {
@@ -685,34 +682,31 @@ object CoreModelProps {
                 listOf(Component.literal(color + "§l[⚠ " + tr("node_badge." + name + "_title") + "]"), line("§7", name + "_desc"),
                     line("§e💡 ", name + "_hint_1"), if (anchored) line("§e💡 ", "divergence_warning_hint_2_anchored") else line("§e💡 ", name + "_hint_2"),
                     if (anchored) line("§e⚓ ", "divergence_warning_already_anchor") else Component.literal("§b§n[" + tr("node_badge.divergence_warning_action") + "]")),
-                Toggle.ON, if (anchored) Runnable {} else Runnable { clearWarning(node, store, Toggle.ON) })
+                ON, if (anchored) Runnable {} else Runnable { clearWarning(node, store, ON) })
         }
 
         fun anchorConflictBadge(node: CoreModelNode, store: Store) = Badge(tr("node_badge.anchor_conflict"), 0xFFEF4444.toInt(), 0xEE450A0A.toInt(),
             0xFFDC2626.toInt(),
             listOf(Component.literal("§c§l[⚠ " + tr("node_badge.anchor_conflict_title") + "]"), line("§7", "anchor_conflict_desc"),
                 line("§e💡 ", "anchor_conflict_hint_1"), line("§e💡 ", "anchor_conflict_hint_2"),
-                Component.literal("§b§n[" + tr("node_badge.anchor_conflict_action") + "]")),
-            Toggle.ON) {
-            clearWarning(node, store, Toggle.OFF)
+                Component.literal("§b§n[" + tr("node_badge.anchor_conflict_action") + "]")), ON) {
+            clearWarning(node, store, OFF)
         }
 
         fun clearWarning(node: CoreModelNode, store: Store, anchor: Toggle) {
-            node.anchoring = if (anchor == Toggle.ON) Anchoring.ANCHOR else Anchoring.FREE
+            node.anchoring = if (anchor == ON) Anchoring.ANCHOR else Anchoring.FREE
             store.set(DIVERGENCE_WARNING, false)
             store.set(DIVERGENCE_REASON, Divergence.NONE)
         }
 
         fun dampedLoopBadge() = Badge(tr("node_badge.damped_loop"), 0xFFF59E0B.toInt(), 0xEE451A03.toInt(), 0xFFD97706.toInt(),
             listOf(Component.literal("§6§l[⚠ " + tr("node_badge.damped_loop_title") + "]"), line("§7", "damped_loop_desc"), line("§e💡 ", "damped_loop_hint_1"),
-                line("§e💡 ", "damped_loop_hint_2"), line("§7", "damped_loop_action")),
-            Toggle.ON) {}
+                line("§e💡 ", "damped_loop_hint_2"), line("§7", "damped_loop_action")), ON) {}
 
         fun steadyStateLoopBadge(node: CoreModelNode, graph: CoreModelGraph) = Badge(tr("node_badge.steady_state_loop"), 0xFF38BDF8.toInt(),
             0xEE082F49.toInt(), 0xFF0284C7.toInt(),
             listOf(Component.literal("§b§l[🔄 " + tr("node_badge.steady_state_loop_title") + "]"), line("§7", "steady_state_loop_desc"),
-                Component.literal("§b§n[" + tr("node_badge.steady_state_loop_action") + "]")),
-            Toggle.OFF) {
+                Component.literal("§b§n[" + tr("node_badge.steady_state_loop_action") + "]")), OFF) {
             CoreSolver.fitLoop(graph, node)
             loopScaledListener?.accept(node)
         }
@@ -724,10 +718,10 @@ object CoreModelProps {
             val effectiveGraph = graph ?: node.parentGraph
             val list = ArrayList<Badge>()
             for (provider in PROVIDERS) {
-                try {
+                attempt {
                     val badges = provider.createBadges(node, node.properties, effectiveGraph)
                     if (badges != null) list.addAll(badges)
-                } catch (ignored: Throwable) {}
+                }
             }
             return list
         }

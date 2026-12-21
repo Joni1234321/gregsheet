@@ -1,6 +1,4 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelNode.Anchoring
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.Deque
@@ -50,9 +48,7 @@ class CoreHistory {
             }
             val removedNodes = graph.nodes.filter { allTargetNodeIds.contains(it.id) }
             val removedEdges = graph.connections.filter { allTargetNodeIds.contains(it.fromNodeId) || allTargetNodeIds.contains(it.toNodeId) }
-            for (n in removedNodes) {
-                graph.removeNode(n.id)
-            }
+            for (n in removedNodes) { graph.removeNode(n.id) }
             removedEdges.forEach { graph.removeConnection(it) }
             return Result(if (removedNodes.isEmpty()) null else RemoveNodes(removedNodes, removedEdges, "Delete ${removedNodes.size} machines"), removedNodes)
         }
@@ -128,11 +124,11 @@ class CoreHistory {
 
     /** Grouping into a module and unpacking it: the card on one side, its contents on the other. */
     abstract class ModuleSwap(val moduleNode: CoreModelNode, innerNodes: List<CoreModelNode>, innerEdges: List<ConnectionEdge>,
-        moduleEdges: List<ConnectionEdge>, capturedSubPage: CoreStoragePages.Page?) : Command {
+        moduleEdges: List<ConnectionEdge>, capturedSubPage: Page?) : Command {
         val innerNodes = ArrayList(innerNodes)
         val innerEdges = ArrayList(innerEdges)
         val moduleEdges = ArrayList(moduleEdges)
-        val capturedSubPage: CoreStoragePages.Page? = capturedSubPage ?: CoreStorage.PageRegistry.resolvePage(moduleNode.subPageId)
+        val capturedSubPage: Page? = capturedSubPage ?: CoreStorage.PageRegistry.resolvePage(moduleNode.subPageId)
 
         fun showInside(graph: CoreModelGraph) {
             graph.removeNode(moduleNode)
@@ -222,8 +218,8 @@ class CoreHistory {
     }
 
     /** Swap Ore on a module card, its slots and outer wires, as one undo step. */
-    class SwapModuleOre(val moduleId: String, val onPage: Command, val inputsBefore: List<CoreModelRecipe.Stack>,
-        val outputsBefore: List<CoreModelRecipe.Stack>, val inputsAfter: List<CoreModelRecipe.Stack>, val outputsAfter: List<CoreModelRecipe.Stack>,
+    class SwapModuleOre(val moduleId: String, val onPage: Command, val inputsBefore: List<Stack>,
+        val outputsBefore: List<Stack>, val inputsAfter: List<Stack>, val outputsAfter: List<Stack>,
         val edgesBefore: List<ConnectionEdge>, val edgesAfter: List<ConnectionEdge>) : TwoWay {
         override val description get() = "Swap ore in module"
 
@@ -247,7 +243,7 @@ class CoreHistory {
 
     /** A module kept at 1 a second, or no longer: its page's counts go one way ([inside]) and its cards' the other, so every card makes what it made. */
     class PerSecond(val pageId: String, val on: Toggle, val inside: List<Command>, val cards: Map<String, Pair<Double, Double>>) : TwoWay {
-        override val description get() = if (on == Toggle.ON) "Module makes 1 per second" else "Module makes any rate"
+        override val description get() = if (on == ON) "Module makes 1 per second" else "Module makes any rate"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             val page = CoreStorage.PageRegistry.resolvePage(pageId) ?: return
@@ -309,8 +305,7 @@ class CoreHistory {
 
             /** Adds the node, and a compound machine's other layers, unless they are saved already. */
             fun save(saved: MutableMap<String, CompoundTag>, node: CoreModelNode) {
-                val layers =
-                    if (node.isCompoundNode && node.parentGraph != null) node.parentGraph!!.findCompoundSiblingNodes(node.compoundGroupId)
+                val layers = if (node.isCompoundNode && node.parentGraph != null) node.parentGraph!!.findCompoundSiblingNodes(node.compoundGroupId)
                     else listOf(node)
                 for (n in layers) saved.computeIfAbsent(n.id) { n.serializeNBT() }
             }

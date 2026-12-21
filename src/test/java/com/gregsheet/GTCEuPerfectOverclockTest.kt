@@ -9,8 +9,8 @@ import org.junit.jupiter.api.extension.ExtendWith
 class GTCEuPerfectOverclockTest {
     @BeforeEach
     fun setup() {
-        ModCompat.setTestOverride("start_core", Toggle.OFF)
-        ModCompat.setTestOverride("start", Toggle.OFF)
+        ModCompat.setTestOverride("start_core", OFF)
+        ModCompat.setTestOverride("start", OFF)
         CompatGregtechHardware.CoilModifiers.clearCache()
         CoreCatalogMultiblocks.reinitialize()
         TestMultiblockFixtures.initTestEnvironmentDefaults()

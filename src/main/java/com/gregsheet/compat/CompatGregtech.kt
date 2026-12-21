@@ -130,8 +130,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
     override fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double,
         startY: Double): List<CoreModelNode>? {
         if (!CompatGregtechRecipes.Layered.isLayeredRecipe(backingRecipe, recipeObj)) return null
-        val machineName =
-            if (preferredWorkstation != null) formatName(preferredWorkstation.path)
+        val machineName = if (preferredWorkstation != null) formatName(preferredWorkstation.path)
             else CompatGregtechRecipes.Handler.extractRecipeCategoryId(recipeObj, backingRecipe)
                 ?.let { formatName(it.path) } ?: (recipeObj as? dev.emi.emi.api.recipe.EmiRecipe)?.category?.id?.let { formatName(it.path) } ?: "Machine"
         val icon = preferredWorkstation ?: CoreMods.ViewerBridges.activeBridge?.findMachineIcon(recipeObj)
@@ -161,10 +160,10 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
     override fun onSteamModeChanged(node: CoreModelNode, oldMode: SteamMode, newMode: SteamMode) {
         CompatGregtechMachines.Lifecycle.onSteamModeChanged(node, oldMode, newMode)
     }
-    override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) =
-        CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, Toggle.ON)
-    override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) =
-        CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, Toggle.OFF)
+    override fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) =
+        CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, ON)
+    override fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) =
+        CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, OFF)
     override fun isBoilerRecipe(node: CoreModelNode) = CompatGregtechPower.Boilers.isBoilerRecipe(node)
     override fun isLiquidBoilerRecipe(node: CoreModelNode) = CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)
 
@@ -177,8 +176,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
     }
 
     /** A Modular Combustion Frame counts as itself plus one multiblock per docked module. */
-    override fun getMultiblockCount(node: CoreModelNode, baseMachineCount: Int) =
-        if (!CompatGregtechCombustion.isModularCombustionFrame(node)) baseMachineCount
+    override fun getMultiblockCount(node: CoreModelNode, baseMachineCount: Int) = if (!CompatGregtechCombustion.isModularCombustionFrame(node)) baseMachineCount
         else baseMachineCount * (1 + CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).activeSlotCount)
     override fun isFusion(node: CoreModelNode) = CompatGregtechHardware.Fusion.isFusion(node)
     override fun getFusionTier(node: CoreModelNode) = CompatGregtechHardware.Fusion.getFusionTier(node)
@@ -238,12 +236,12 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
         val DYNAMO_HATCH_TIER: CoreModelProps.Key<Voltage> = CoreModelProps.register(CoreModelProps.Key.ofEnum("dynamo_hatch_tier", Voltage::class.java,
             Voltage::class.java.cast(null)))
         val DYNAMO_AMPERAGE: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("dynamo_amperage", 16))
-        val LUBRICANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", Toggle.OFF))
-        val COOLANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", Toggle.OFF))
+        val LUBRICANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", OFF))
+        val COOLANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", OFF))
         val ROTOR_WEAR_PER_SEC: CoreModelProps.Key<Double> = CoreModelProps.register(CoreModelProps.Key.ofDouble("rotor_wear_per_sec", 0.0))
         val EBF_PERFECT_OC_COUNT: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_perfect_oc_count", 0))
-        val OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", Toggle.OFF))
-        val LIQUID_OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", Toggle.OFF))
+        val OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", OFF))
+        val LIQUID_OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", OFF))
         val COMBUSTION_COOLANT_TYPE: CoreModelProps.Key<CompatGregtechCombustion.Coolant> = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("combustion_coolant_type",
             CompatGregtechCombustion.Coolant::class.java, CompatGregtechCombustion.Coolant.NONE))
         val COMBUSTION_OXIDIZER_TYPE: CoreModelProps.Key<String> = CoreModelProps.register(CoreModelProps.Key.ofString("combustion_oxidizer_type", "none"))
@@ -304,12 +302,11 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             if (!steamMode.isSteam) return
             val durTicks = node.baseDurationTicks * steamMode.durationMultiplier
             // Singleblock steam machines burn 2 steam per EU.
-            val batchAmount =
-                if (node.isMultiblock || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) {
+            val batchAmount = if (node.isMultiblock || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) {
                     (CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, steamMode) * durTicks) / Math.max(1, node.parallel)
                 }
                 else ((if (node.baseEUt > 0) node.baseEUt else 4.0) * 2.0) * durTicks
-            ports.add(Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(STEAM_ID, "Steam", batchAmount), Ports.STEAM_MODE))
+            ports.add(Projected.ofAuxInput(Stack.fluid(STEAM_ID, "Steam", batchAmount), Ports.STEAM_MODE))
         }
 
         fun appendCombustionInputs(node: CoreModelNode, ports: MutableList<Projected>, durSec: Double) {
@@ -333,8 +330,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
         }
 
         fun addAux(ports: MutableList<Projected>, fluid: ResourceLocation?, ratePerSec: Double, durSec: Double, parallel: Int, sourceAddonId: String?) {
-            ports.add(Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(fluid, FLUID_NAMES[fluid] ?: fluid?.path, (ratePerSec * durSec) / parallel),
-                sourceAddonId))
+            ports.add(Projected.ofAuxInput(Stack.fluid(fluid, FLUID_NAMES[fluid] ?: fluid?.path, (ratePerSec * durSec) / parallel), sourceAddonId))
         }
 
         /** Fuels are the frame's own recipe; coolant and each module's lubricant/oxidizer come on top. */
@@ -342,8 +338,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             val parallel = Math.max(1, CompatGregtechPower.computeEffectiveParallel(node))
             var coreIdx = 0
             for ((fuel, rate) in CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node)) {
-                ports.add(Projected(CoreModelRecipe.Stack.fluid(fuel.fluidId, fuel.displayName, (rate * durSec) / parallel), Ports.Role.CORE_RECIPE, coreIdx++,
-                    null))
+                ports.add(Projected(Stack.fluid(fuel.fluidId, fuel.displayName, (rate * durSec) / parallel), Ports.Role.CORE_RECIPE, coreIdx++, null))
             }
             val coolantRate = CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node)
             if (coolantRate > 0.0) CompatGregtechCombustion.getMCFCoolantType(node).let { addAux(ports, it.fluid, coolantRate, durSec, parallel, it.addonId()) }
@@ -351,13 +346,13 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             for (slot in CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).activeSlots) {
                 val type = slot.moduleType
                 auxRates.merge(type.lubricantFluid, type.lubricantMbPerPeriod / 3.6) { a, b -> a + b }
-                if (slot.oxidizerBoosted == Toggle.ON) auxRates.merge(type.oxidizerFluid, type.oxidizerMbPerPeriod / 3.6) { a, b -> a + b }
+                if (slot.oxidizerBoosted == ON) auxRates.merge(type.oxidizerFluid, type.oxidizerMbPerPeriod / 3.6) { a, b -> a + b }
             }
             auxRates.forEach { (fluid, rate) -> addAux(ports, fluid, rate, durSec, parallel, "start_core:mcf_auxiliary") }
         }
 
         /** Drops the steam and combustion extras that older boards saved as normal recipe inputs. */
-        override fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<CoreModelRecipe.Stack>): List<CoreModelRecipe.Stack> {
+        override fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<Stack>): List<Stack> {
             val isSteam = node.steamMode.isSteam
             val isCombustion = CompatGregtechCombustion.isCombustionEngine(node) || CompatGregtechCombustion.isModularCombustionFrame(node)
             return savedInputs.filter { !(it.isFluid && ((isSteam && STEAM_ID == it.id) || (isCombustion && it.id in CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS))) }.map { it.copy() }
@@ -378,10 +373,10 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
 
         fun line(prefix: String, key: String, vararg args: Any?): Component = Component.literal(prefix).append(Component.translatable(key, *args))
         /** A badge whose text and outline share one colour, unless an outline is given. */
-        fun badge(text: String, color: Long, bg: Long, tooltip: List<Component>, warning: Toggle = Toggle.OFF, onClick: Runnable? = null,
+        fun badge(text: String, color: Long, bg: Long, tooltip: List<Component>, warning: Toggle = OFF, onClick: Runnable? = null,
             outline: Long = color) = Badge(text, color.toInt(), bg.toInt(), outline.toInt(), tooltip, warning, onClick)
         /** A red warning badge from plain translated lines. */
-        fun warning(text: String, vararg lines: String) = listOf(badge(text, 0xFFFF5555, 0xEE3D1E1E, lines.map { Component.literal(it) }, Toggle.ON))
+        fun warning(text: String, vararg lines: String) = listOf(badge(text, 0xFFFF5555, 0xEE3D1E1E, lines.map { Component.literal(it) }, ON))
 
         /** Fusion reactor Mk level and the energy needed to start it. */
         fun fusionBadges(node: CoreModelNode, store: CoreModelProps.Store): List<Badge> {
@@ -401,8 +396,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             }
             val tierBadge = badge("⚛ $mkLabel", 0xFFFFFFFF, 0xEE3D1B5E,
                 listOf(line("§d⚛ ", "gui.gregsheet.badge.fusion_reactor_title", mkLabel),
-                    line("§7", "gui.gregsheet.badge.operating_voltage_tier", "§f" + node.targetTier!!.name)),
-                outline = 0xFFCC44FF)
+                    line("§7", "gui.gregsheet.badge.operating_voltage_tier", "§f" + node.targetTier!!.name)), outline = 0xFFCC44FF)
             if (startEU <= 0) return listOf(tierBadge)
             val compact = Numbers.formatCompactNumber(startEU.toDouble())
             return listOf(tierBadge,
@@ -427,8 +421,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
                 return listOf(badge(tr("node_badge.reflector_required", reqTier), 0xFFFF5555, 0xEE3D1E1E,
                     listOf(line("§c⚠ ", "gui.gregsheet.reflector_missing_title"), line("§7", "gui.gregsheet.badge.required_reflector", reqTier),
                         line("§7", "gui.gregsheet.badge.installed_reflector", if (instTier > 0) "§eTier $instTier" else tr("reflector.none")),
-                        line("§c❌ ", "gui.gregsheet.reflector_missing_desc", reqTier)),
-                    Toggle.ON))
+                        line("§c❌ ", "gui.gregsheet.reflector_missing_desc", reqTier)), ON))
             }
             val tooltip = mutableListOf(line("§b✦ ", "gui.gregsheet.reflector_valid_title"),
                 line("§7", "gui.gregsheet.badge.installed_reflector", "§aTier $instTier"), line("§7", "gui.gregsheet.badge.required_reflector", reqTier))
@@ -462,8 +455,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             }
             return listOf(badge(fmt("♨ ⚠ %,dK", instTemp), 0xFFFF5555, 0xEE3D1E1E,
                 listOf(line("§c⚠ ", "gui.gregsheet.coil_missing_title"), line("§7", "gui.gregsheet.badge.required_temp", fmt("§c%,d", reqTemp)),
-                    line("§7", "gui.gregsheet.badge.installed_coil", fmt("§e%,d", instTemp)), line("§c❌ ", "gui.gregsheet.coil_missing_desc", reqTemp)),
-                Toggle.ON))
+                    line("§7", "gui.gregsheet.badge.installed_coil", fmt("§e%,d", instTemp)), line("§c❌ ", "gui.gregsheet.coil_missing_desc", reqTemp)), ON))
         }
 
         /** Oxygen, oxidizer and coolant boosts on combustion engines. */
@@ -502,8 +494,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
                 return listOf(badge(fmt("🔥 ⚠ %,dMK", curTemp), 0xFFFF5555, 0xEE3D1E1E,
                     listOf(line("§c⚠ ", "gui.gregsheet.hellforge.temp_deficit_title"),
                         line("§7", "gui.gregsheet.badge.hellforge_required_temp", fmt("§c%,d", reqTemp)), fluidLine,
-                        line("§c❌ ", "gui.gregsheet.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine),
-                    Toggle.ON, cycleAction))
+                        line("§c❌ ", "gui.gregsheet.node_warning.hellforge_temp_deficit", curTemp, reqTemp), cycleLine), ON, cycleAction))
             }
             val tooltip = mutableListOf(line("§6🔥 ", "gui.gregsheet.hellforge.crucible_heat"), fluidLine)
             if (reqTemp > 0) {
@@ -512,7 +503,7 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
                     CompatStarTech.HellForge.computeExcessTiers(reqTemp, curTemp)))
             }
             tooltip.add(cycleLine)
-            return listOf(badge(fmt("🔥 %,dMK", curTemp), 0xFFFF8833, 0xEE3D2418, tooltip, Toggle.OFF, cycleAction))
+            return listOf(badge(fmt("🔥 %,dMK", curTemp), 0xFFFF8833, 0xEE3D2418, tooltip, OFF, cycleAction))
         }
     }
 
@@ -602,7 +593,7 @@ object CompatGregtechReflection {
         }
     }
     /** GregTech's machines, or null where GregTech can't start (tests). */
-    val machines by lazy { try { GTRegistries.MACHINES } catch (e: Throwable) { null } }
+    val machines by lazy { attempt { GTRegistries.MACHINES } }
     fun getMachineDefinition(id: ResourceLocation?): MachineDefinition? = if (id == null) null else machines?.get(id)
     /** The machine's tier; null for ULV, which is also what one without a tier says. */
     fun getMachineTier(def: MachineDefinition): Voltage? = Voltage.entries.getOrNull(def.tier)?.takeIf { it != Voltage.ULV }

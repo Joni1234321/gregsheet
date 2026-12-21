@@ -1,7 +1,4 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelNode.Naming
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.core.CoreSolverOres.Items.MaterialChange
 import java.util.ArrayDeque
 import java.util.TreeMap
@@ -18,8 +15,8 @@ import net.minecraft.resources.ResourceLocation
  */
 class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     interface RecipeSource {
-        fun inCategory(categoryId: ResourceLocation?): List<CoreModelRecipe.Searchable>
-        fun build(recipe: CoreModelRecipe.Searchable): CoreModelNode?
+        fun inCategory(categoryId: ResourceLocation?): List<Searchable>
+        fun build(recipe: Searchable): CoreModelNode?
     }
 
     /** A slot that takes an ore. */
@@ -48,7 +45,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         val current = first.ore()
         val byMaterial = TreeMap<String, ResourceLocation>()
         for (recipe in recipes.inCategory(first.machine.recipeCategoryId)) {
-            if (recipe.isSupported == Toggle.OFF || recipe.inputIds == null) { continue }
+            if (recipe.isSupported == OFF || recipe.inputIds == null) { continue }
             for (id in recipe.inputIds) {
                 val ore = Items.parse(id)
                 if (ore == null || ore.form != current!!.form || ore.material == current.material) { continue }
@@ -275,9 +272,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     fun chooseRecipe(node: CoreModelNode, inputIndex: Int, newId: ResourceLocation, material: MaterialChange): CoreModelNode? {
         val otherInputs = ArrayList(node.inputs)
         otherInputs.removeAt(inputIndex)
-        val matches = ArrayList<CoreModelRecipe.Searchable>()
+        val matches = ArrayList<Searchable>()
         for (recipe in recipes.inCategory(node.recipeCategoryId)) {
-            if (recipe.isSupported == Toggle.ON && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) { matches.add(recipe) }
+            if (recipe.isSupported == ON && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) { matches.add(recipe) }
         }
         matches.sortBy { recipe -> -otherInputs.count { recipe.hasExactInput(it.id) } }
         val candidates = ArrayList<Candidate>()
@@ -292,7 +289,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             candidates.removeIf { it.inputMismatch > 0 }
             if (candidates.map { outputIds(it.recipe) }.distinct().size > 1) { candidates.removeIf { it.keptOutputs == 0 } }
         }
-        return candidates.minWithOrNull(compareBy<Candidate> { it.inputMismatch }.thenBy { it.sameCircuit == Toggle.OFF }.thenBy { -it.keptOutputs }.thenBy { it.distance })?.recipe
+        return candidates.minWithOrNull(compareBy<Candidate> { it.inputMismatch }.thenBy { it.sameCircuit == OFF }.thenBy { -it.keptOutputs }.thenBy { it.distance })?.recipe
     }
 
     // ---------------------------------------------------------------- slots and wires
@@ -425,8 +422,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             val input = if (into) movedSlot(inputsBefore, edge.inputIndex, module.inputs, change) else edge.inputIndex
             val output = if (outOf) movedSlot(outputsBefore, edge.outputIndex, module.outputs, change) else edge.outputIndex
             if (input < 0 || output < 0) { return null }
-            val renamed =
-                if (into) !inputsBefore[edge.inputIndex].matches(module.inputs[input])
+            val renamed = if (into) !inputsBefore[edge.inputIndex].matches(module.inputs[input])
                 else !outputsBefore[edge.outputIndex].matches(module.outputs[output])
             if (renamed
                 && !accepts(outer.findNodeById(edge.toNodeId), input, stackAt(outer.findNodeById(edge.fromNodeId), Side.OUTPUT, output))) { return null }
@@ -441,8 +437,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         }
 
         /** A machine that makes ore from something else (a miner) is stuck on its ore. */
-        fun canFollow(node: CoreModelNode, material: String) =
-            if (isRelay(node)) !node.isLinkedJunction
+        fun canFollow(node: CoreModelNode, material: String) = if (isRelay(node)) !node.isLinkedJunction
             else isPlainMachine(node) && findOreInput(node, material) >= 0
 
         /** Follows a wire through junctions to the first machine that takes the ore. */
@@ -467,7 +462,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         fun moveVoided(node: CoreModelNode, outputs: IntArray) {
             val old = node.voidedOutputs.toList()
             node.voidedOutputs.clear()
-            for (i in old) { if (i in outputs.indices && outputs[i] >= 0) node.setOutputPortVoided(outputs[i], Toggle.ON) }
+            for (i in old) { if (i in outputs.indices && outputs[i] >= 0) node.setOutputPortVoided(outputs[i], ON) }
         }
 
         fun rate(node: CoreModelNode, inputIndex: Int, otherInputs: List<Stack>, recipe: CoreModelNode, newId: ResourceLocation,
@@ -489,8 +484,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         fun ratio(a: Double, b: Double) = abs(ln((abs(a) + 1.0) / (abs(b) + 1.0)))
 
         /** A recipe continues the line only if it makes the counterpart of an old output; else any copper recipe would match. */
-        fun keepsAnOutput(node: CoreModelNode, recipe: CoreModelRecipe.Searchable, material: MaterialChange) = !namesItsOutputs(node, material)
-            || node.outputs.any {
+        fun keepsAnOutput(node: CoreModelNode, recipe: Searchable, material: MaterialChange) = !namesItsOutputs(node, material) || node.outputs.any {
             Items.mentions(it.id, material.from) && (recipe.hasExactOutput(it.id) || recipe.hasOutputPath(Items.rename(it.id!!.path, material)))
         }
         fun namesItsOutputs(node: CoreModelNode, material: MaterialChange) = node.outputs.any { Items.mentions(it.id, material.from) }

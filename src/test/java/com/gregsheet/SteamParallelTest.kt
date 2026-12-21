@@ -19,8 +19,8 @@ class SteamParallelTest {
         node.recipeCategoryId = ResourceLocation.tryParse("gtceu:macerator")
         node.machineIcon = ResourceLocation.tryParse("gtceu:steam_grinder")
         node.steamMode = SteamMode.HIGH_PRESSURE // 1.0x duration
-        node.inputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:iron_ore"), "Iron Ore", 1.0))
-        node.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0))
+        node.inputs.add(Stack.item(ResourceLocation.tryParse("gtceu:iron_ore"), "Iron Ore", 1.0))
+        node.outputs.add(Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0))
         assertEquals(8, (node.adapter as CompatGregtech).computeEffectiveParallel(node))
         // 5 s a cycle with 8 parallels: 1.6 ore/s in, 3.2 crushed/s out, and a flat 64 mB/t (1280 mB/s) of HP steam.
         for ((stack, rate) in node.calculateEffectiveInputRates()) {

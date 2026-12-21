@@ -1,5 +1,4 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreSolverBalance.Counts
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -187,14 +186,14 @@ class CoreModelGraph {
         invalidatePortStatsCache()
     }
 
-    @Transient var syncingCompound = Toggle.OFF
+    @Transient var syncingCompound = OFF
     fun markCompoundGroupRolesDirty(compoundGroupId: String) { for (n in nodeList) { if (compoundGroupId == n.compoundGroupId) { n.role.markDirty() } } }
 
     fun syncCompoundParameters(sourceNode: CoreModelNode) {
-        if (syncingCompound == Toggle.ON || !sourceNode.isCompoundNode) { return }
+        if (syncingCompound == ON || !sourceNode.isCompoundNode) { return }
         val groupId = sourceNode.compoundGroupId
         val siblings = findCompoundSiblingNodes(groupId)
-        syncingCompound = Toggle.ON
+        syncingCompound = ON
         try {
             for (sibling in siblings) {
                 if (sibling.id == sourceNode.id) { continue }
@@ -208,7 +207,7 @@ class CoreModelGraph {
                 copyHardware(sourceNode, sibling)
             }
             for (sibling in siblings) { sibling.syncProjectedPorts() }
-        } finally { syncingCompound = Toggle.OFF }
+        } finally { syncingCompound = OFF }
         invalidatePortStatsCache()
     }
 
@@ -313,16 +312,16 @@ class CoreModelGraph {
 
     /** Merges the double outputs of every card and moves their wires; two wires to the same slot become one. ON when a card changed. */
     fun mergeDoubleOutputs(): Toggle {
-        var changed = Toggle.OFF
+        var changed = OFF
         for (n in nodeList) {
             val moved = n.mergeDoubleOutputs() ?: continue
-            changed = Toggle.ON
+            changed = ON
             edgeList.replaceAll { e ->
                 if (e.fromNodeId != n.id) e
                 else ConnectionEdge(e.fromNodeId, moved.getOrElse(e.outputIndex) { it }, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight)
             }
         }
-        if (changed == Toggle.ON) {
+        if (changed == ON) {
             val seen = HashSet<Pair<PortKey, PortKey>>()
             edgeList.removeIf { !seen.add(PortKey(it.fromNodeId, Side.OUTPUT, it.outputIndex) to PortKey(it.toNodeId, Side.INPUT, it.inputIndex)) }
             invalidatePortStatsCache()
@@ -493,7 +492,7 @@ class CoreModelGraph {
             return graph
         }
 
-        fun findMatchingPortIndex(ports: List<CoreModelRecipe.Stack>, target: CoreModelRecipe.Stack): Int {
+        fun findMatchingPortIndex(ports: List<Stack>, target: Stack): Int {
             if (target.id == null) { return -1 }
             return ports.indexOfFirst { target.id == it.id && it.isFluid == target.isFluid }
         }

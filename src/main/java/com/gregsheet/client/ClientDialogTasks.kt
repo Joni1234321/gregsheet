@@ -37,18 +37,18 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         fun addToTask(task: Task, cards: Map<String, List<String>>) {
             for ((machine, ids) in cards) CoreTasks.addMachines(task, CoreStorage.pageManager.activePage.id, machine, ids)
             ClientPinned.changed()
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.task_added", cards.keys.joinToString(", "), task.title))
+            notice("message.gregsheet.task_added", cards.keys.joinToString(", "), task.title)
         }
 
         /** Opens the page's own task; the first time, that makes it. */
-        fun openForPage(screen: ClientGuiScreen, page: CoreStoragePages.Page) {
+        fun openForPage(screen: ClientGuiScreen, page: Page) {
             val task = CoreTasks.forPage(page)
             ClientPinned.changed()
             screen.dialogManager.openTask(task)
         }
 
         /** "Make Task", or "Open Task" for a page that has one. */
-        fun buttonName(page: CoreStoragePages.Page) = tr(if (CoreTasks.ofPage(page.id) == null) "tasks.make" else "tasks.open")
+        fun buttonName(page: Page) = tr(if (CoreTasks.ofPage(page.id) == null) "tasks.make" else "tasks.open")
 
         /** Saves the board and tells open web pages, whose Task board then reads it again. */
         fun save() {
@@ -84,10 +84,10 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     /** Its notes, made when its page is first drawn. */
     var notes: ClientGuiWidgets.BoardEditBox? = null
     override val textArea get() = notes
-    var renaming = Toggle.OFF
+    var renaming = OFF
     /** The card under a held mouse button, or null; it is dragged once the mouse goes past DRAG_SLOP. */
     var pressed: Task? = null
-    var dragging = Toggle.OFF
+    var dragging = OFF
     var pressX = 0.0
     var pressY = 0.0
     var dragX = 0.0
@@ -98,12 +98,12 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     fun open() {
         CoreTasks.reloadIfOld()
-        visible = Toggle.ON
+        visible = ON
         shown = null
         notes = null
-        renaming = Toggle.OFF
+        renaming = OFF
         pressed = null
-        dragging = Toggle.OFF
+        dragging = OFF
     }
 
     override fun close() {
@@ -118,7 +118,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     }
 
     override fun draw(k: Kit, x: Int, y: Int) {
-        if (renaming == Toggle.ON && !titleBox.isFocused) finishRename()
+        if (renaming == ON && !titleBox.isFocused) finishRename()
         shown?.let { if (it !in CoreTasks.tasks) back() }
         shown?.let {
             drawTask(k, it, x, y)
@@ -130,7 +130,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             colX[s.ordinal] = x + 10 + s.ordinal * (colW + GAP)
             drawColumn(k, s, colX[s.ordinal], y + 26, colW, h - 26 - 18)
         }
-        if (dragging == Toggle.ON) {
+        if (dragging == ON) {
             val gx = dragX.toInt() - colW / 2
             val gy = dragY.toInt() - 8
             k.box(gx, gy, colW - 6, CARD_H - 6, Theme.CARD, Theme.SELECTED)
@@ -150,12 +150,12 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             save()
         }
         k.list(scrolls[s]!!, tasks, x, y + HEAD_H + 2, w, h - HEAD_H - 2, CARD_H) { t, _, rx, ry, rw -> drawCard(k, t, rx + 3, ry + 3, rw - 6, CARD_H - 6) }
-        if (dragging == Toggle.ON && column(dragX) == s && s != pressed!!.status) k.g.renderOutline(x, y, w, h, Theme.SELECTED)
+        if (dragging == ON && column(dragX) == s && s != pressed!!.status) k.g.renderOutline(x, y, w, h, Theme.SELECTED)
     }
 
     /** Title and priority on top; below, a waiting mark while it waits on an unfinished task, and the ticked things. */
     fun drawCard(k: Kit, t: Task, x: Int, y: Int, w: Int, h: Int) {
-        if (dragging == Toggle.ON && t === pressed) {
+        if (dragging == ON && t === pressed) {
             k.g.renderOutline(x, y, w, h, Theme.CARD_LINE)
             return
         }
@@ -182,7 +182,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         val lx = x + 14
         val lw = sx - 14 - lx
         val top = y + 30
-        if (renaming == Toggle.ON) { k.input(titleBox, lx, top, lw, 18) }
+        if (renaming == ON) { k.input(titleBox, lx, top, lw, 18) }
         else {
             val hov = k.hit(lx, top, lw, 18, ::startRename)
             k.g.at(lx, top + 3, 1.5f) { k.text(k.fit(t.title, lw * 2 / 3), 0, 0, if (hov) Theme.SELECTED else Theme.TEXT) }
@@ -219,8 +219,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         val textX = x + 44
         val showX = x + w - 44
         val name = when { count == null -> th.machine; th.built in 1 until count -> "${th.built}/$count ${th.machine}"; else -> "$count× ${th.machine}" }
-        k.text(k.fit(name, showX - textX - 4), textX, y + 3, if (gone != null) Theme.FAINT
-            else if (th.ticked == Toggle.ON) Theme.MUTED else Theme.TEXT)
+        k.text(k.fit(name, showX - textX - 4), textX, y + 3, if (gone != null) Theme.FAINT else if (th.ticked == ON) Theme.MUTED else Theme.TEXT)
         val where = if (gone != null) tr("tasks.gone_" + lower(gone.name)) else tr("tasks.on_page", CoreStorage.PageRegistry.resolvePage(th.pageId)!!.name)
         k.text(k.fit(where, showX - textX - 4), textX, y + 14, if (gone != null) Theme.CAUTION else Theme.FAINT)
         k.button(tr("tasks.show"), showX, y + 6, 40, 14, if (gone == null) Runnable { show(th) } else null)
@@ -357,7 +356,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     /** Keeps the typed title and notes of the open task page. */
     fun leaveTask() {
-        if (renaming == Toggle.ON) finishRename()
+        if (renaming == ON) finishRename()
         keepNotes()
         notes = null
     }
@@ -371,7 +370,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     }
 
     fun startRename() {
-        renaming = Toggle.ON
+        renaming = ON
         titleBox.value = shown!!.title
         titleBox.isFocused = true
         titleBox.moveCursorToEnd()
@@ -383,7 +382,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             CoreTasks.rename(shown!!, titleBox.value)
             save()
         }
-        renaming = Toggle.OFF
+        renaming = OFF
         titleBox.isFocused = false
     }
 
@@ -398,7 +397,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     fun column(mx: Double) = Status.entries.firstOrNull { mx >= colX[it.ordinal] && mx < colX[it.ordinal] + colW + GAP }
 
     // ---------------------------------------------------------------- mouse and keys
-    override fun enter() { if (renaming == Toggle.ON) finishRename() }
+    override fun enter() { if (renaming == ON) finishRename() }
 
     override fun tick() {
         titleBox.tick()
@@ -411,7 +410,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         dragX = mouse.x
         pressY = mouse.y
         dragY = mouse.y
-        if (menu.open == Toggle.OFF && notes?.isMouseOver(mouse) == false) keepNotes()
+        if (menu.open == OFF && notes?.isMouseOver(mouse) == false) keepNotes()
         return super.mouseClicked(mouse)
     }
 
@@ -419,7 +418,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         if (pressed == null) return super.mouseDragged(mouse)
         dragX = mouse.x
         dragY = mouse.y
-        if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = Toggle.ON
+        if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = ON
         return true
     }
 
@@ -428,9 +427,9 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         val t = pressed ?: return super.mouseReleased(mouse)
         pressed = null
         val target = column(mouse.x)
-        if (dragging == Toggle.OFF) { openTask(t) }
+        if (dragging == OFF) { openTask(t) }
         else if (target != null && target != t.status) { moveTo(t, target) }
-        dragging = Toggle.OFF
+        dragging = OFF
         return true
     }
 
@@ -441,12 +440,12 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
                 keepNotes()
                 writing?.isFocused = false
             }
-            key.isEscape && renaming == Toggle.ON -> {
-                renaming = Toggle.OFF
+            key.isEscape && renaming == ON -> {
+                renaming = OFF
                 titleBox.isFocused = false
             }
-            key.isEscape && shown != null && menu.open == Toggle.OFF -> back()
-            key.code == GLFW.GLFW_KEY_K && writing == null && renaming == Toggle.OFF -> close()
+            key.isEscape && shown != null && menu.open == OFF -> back()
+            key.code == GLFW.GLFW_KEY_K && writing == null && renaming == OFF -> close()
             else -> return super.keyPressed(key)
         }
         return true

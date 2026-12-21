@@ -1,14 +1,13 @@
 package com.gregsheet
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreModelRecipe.Families
-import com.gregsheet.core.CoreModelRecipe.Searchable
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 /** Recipes that repeat per material are one family, told by item names alone. */
 @ExtendWith(TestMinecraftBootstrap::class)
 class RecipeFamiliesTest {
-    fun recipe(category: String, inputs: List<String>, outputs: List<String>) = Searchable(null, null, inputs[0], "gtceu", category, category, null, null, inputs.map { id("gtceu:$it")!! }.toTypedArray(), outputs.map { id("gtceu:$it")!! }.toTypedArray(), null, null, Toggle.ON)
+    fun recipe(category: String, inputs: List<String>, outputs: List<String>) = Searchable(null, null, inputs[0], "gtceu", category, category, null, null, inputs.map { id("gtceu:$it")!! }.toTypedArray(), outputs.map { id("gtceu:$it")!! }.toTypedArray(), null, null, ON)
     fun wash(material: String, water: String, byproduct: String) = recipe("ore_washer", listOf("crushed_${material}_ore", water), listOf("purified_${material}_ore", "${byproduct}_dust", "stone_dust"))
 
     @Test

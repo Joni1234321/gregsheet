@@ -1,7 +1,6 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.core.Numbers.formatCompactNumber
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.core.registries.Registries
@@ -19,8 +18,7 @@ import net.minecraftforge.registries.ForgeRegistries
 class CompatThermal : CoreMods.Adapter {
     override val modId get() = "thermal"
     override val priority get() = 101
-    override val isLoaded get() =
-        try { ModList.get() == null || ModCompat.isThermalLoaded() || ModList.get().isLoaded("cofh_core") } catch (ignored: Throwable) { true }
+    override val isLoaded get() = attempt { ModList.get() == null || ModCompat.isThermalLoaded() || ModList.get().isLoaded("cofh_core") } ?: true
     override fun handlesCategory(categoryId: ResourceLocation?) =
         categoryId != null && categoryId.namespace.let { it == "thermal" || it == "thermal_expansion" || it == "cofh_core" }
 
@@ -99,7 +97,7 @@ class CompatThermal : CoreMods.Adapter {
 
         /** The badge on an installed augment. Also used by the Systeams adapter. */
         fun augmentBadge(addon: CoreCatalogAddon): String {
-            if ((addon is AugmentAddon && addon.isUpgradeKit == Toggle.ON) || addon.parallelMultiplier > 1) {
+            if ((addon is AugmentAddon && addon.isUpgradeKit == ON) || addon.parallelMultiplier > 1) {
                 return String.format("§d⚡%dx", addon.parallelMultiplier)
             }
             val eut = addon.eutMultiplier != 1.0
@@ -148,7 +146,7 @@ class CompatThermal : CoreMods.Adapter {
                 if (s.hasTag()) nbtItemSamples[s.item] = s
                 addAugment(collector, seenIds, s, id)
             }
-            try {
+            attempt {
                 for (item in ForgeRegistries.ITEMS) {
                     val id = keyOf(item) ?: continue
                     // Once recipes are scanned, only items that some recipe makes.
@@ -157,12 +155,12 @@ class CompatThermal : CoreMods.Adapter {
                     if (CoreCatalog.Crawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue
                     addAugment(collector, seenIds, nbtItemSamples.getOrDefault(item, ItemStack(item)), id)
                 }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         /** Reads the stack by reflection on its item, so anything can fail. */
         fun addAugment(collector: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>, stack: ItemStack, id: ResourceLocation) {
-            try { Augments.parseThermalAugment(stack, id)?.let { if (seenIds.add(it.id)) collector.add(it) } } catch (ignored: Throwable) {}
+            attempt { Augments.parseThermalAugment(stack, id)?.let { if (seenIds.add(it.id)) collector.add(it) } }
         }
     }
 
@@ -196,7 +194,7 @@ class CompatThermal : CoreMods.Adapter {
     class AugmentAddon(id: String, name: String?, description: String?,
         itemIcon: ResourceLocation?) : CoreCatalogAddon(id, name, Category.THERMAL_AUGMENT, description, itemIcon) {
         enum class AugmentTarget { ALL, DYNAMO, MACHINE }
-        var isUpgradeKit = Toggle.OFF
+        var isUpgradeKit = OFF
         var target = AugmentTarget.ALL
         init { modId = "thermal" }
 
@@ -208,7 +206,7 @@ class CompatThermal : CoreMods.Adapter {
             parallelMultiplier = parallel
             this.durationMultiplier = durationMultiplier
             this.eutMultiplier = eutMultiplier
-            powerConstant = Toggle.ON // Thermal keeps its scaled base power instead of GregTech overclocking
+            powerConstant = ON // Thermal keeps its scaled base power instead of GregTech overclocking
         }
 
         override fun copy(): CoreCatalogAddon {
@@ -220,7 +218,7 @@ class CompatThermal : CoreMods.Adapter {
         }
 
         override fun serializeNBT(): CompoundTag = super.serializeNBT().also {
-            it.putBoolean("isUpgradeKit", isUpgradeKit == Toggle.ON)
+            it.putBoolean("isUpgradeKit", isUpgradeKit == ON)
             it.putString("augmentTarget", target.name)
         }
 
@@ -301,7 +299,7 @@ class CompatThermal : CoreMods.Adapter {
             val durMult = calculateDurationMultiplier(augTag)
             if (parallel <= 1 && eutMult == 1.0 && durMult == 1.0) return null
             val isKit = toggle(parallel > 1)
-            val addon = AugmentAddon(id.toString() + (if (isKit == Toggle.ON) "_scale_$parallel" else ""), if (blank(name)) id.path else name,
+            val addon = AugmentAddon(id.toString() + (if (isKit == ON) "_scale_$parallel" else ""), if (blank(name)) id.path else name,
                 formatAugmentDescription(isKit, parallel, eutMult, durMult), id, parallel, durMult, eutMult, isKit, resolveAugmentTarget(augTag, id, isKit))
             addon.discoverySource = "AugmentData NBT Tag [$id]"
             return addon
@@ -327,7 +325,7 @@ class CompatThermal : CoreMods.Adapter {
         }
 
         fun resolveAugmentTarget(augTag: CompoundTag, id: ResourceLocation, isKit: Toggle): AugmentAddon.AugmentTarget {
-            if (isKit == Toggle.ON) return AugmentAddon.AugmentTarget.ALL
+            if (isKit == ON) return AugmentAddon.AugmentTarget.ALL
             val typeStr = augTag.getString("Type").lowercase()
             val path = lower(id.path)
             if (listOf("DynamoPower", "DynPower", "DynamoEnergy", "DynEnergy", "FuelMod").any { augTag.contains(it) } || DYNAMO_AUGMENT_TYPES.contains(typeStr)
@@ -342,7 +340,7 @@ class CompatThermal : CoreMods.Adapter {
         }
 
         fun formatAugmentDescription(isKit: Toggle, parallel: Int, eutMult: Double, durMult: Double) = when {
-            isKit == Toggle.ON -> fmt("⚡ %dx Scale", parallel)
+            isKit == ON -> fmt("⚡ %dx Scale", parallel)
             eutMult != 1.0 && durMult != 1.0 -> fmt("⚡%+d%% · ⏱%+d%%", Math.round((eutMult - 1.0) * 100).toInt(), Math.round((durMult - 1.0) * 100).toInt())
             durMult != 1.0 -> fmt("⏱ Fuel: %+d%%", Math.round((durMult - 1.0) * 100).toInt())
             eutMult != 1.0 -> fmt("⚡ Output: %+d%%", Math.round((eutMult - 1.0) * 100).toInt())
@@ -435,7 +433,7 @@ class CompatThermal : CoreMods.Adapter {
         }
 
         fun isThermalUpgradeKit(addon: CoreCatalogAddon): Boolean {
-            if ((addon is AugmentAddon && addon.isUpgradeKit == Toggle.ON) || addon.upgradeTierKit == Toggle.ON) return true
+            if ((addon is AugmentAddon && addon.isUpgradeKit == ON) || addon.upgradeTierKit == ON) return true
             return addon.category === Category.THERMAL_AUGMENT && addon.parallelMultiplier > 1
         }
 
@@ -461,7 +459,7 @@ class CompatThermal : CoreMods.Adapter {
                 return
             }
             val free = MAX_AUGMENTS - augmentCount(node)
-            repeat(if (shiftClick == Toggle.ON) free else Math.min(1, free)) { onThermalAddonInstalled(node, addon.copy()) }
+            repeat(if (shiftClick == ON) free else Math.min(1, free)) { onThermalAddonInstalled(node, addon.copy()) }
         }
 
         fun handleUninstallThermalAddon(node: CoreModelNode, addon: CoreCatalogAddon, onRemovedCallback: (CoreModelNode, CoreCatalogAddon) -> Unit) {
@@ -477,7 +475,7 @@ class CompatThermal : CoreMods.Adapter {
         fun buildThermalAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) {
             if (isThermalUpgradeKit(addon)) {
                 tooltip.add(line("§6", "upgrade_desc", addon.parallelMultiplier))
-                tooltip.add(if (isActiveAddon == Toggle.ON || node.countOf(addon) > 0) line("§c", "remove_kit") else line("§a", "install_kit"))
+                tooltip.add(if (isActiveAddon == ON || node.countOf(addon) > 0) line("§c", "remove_kit") else line("§a", "install_kit"))
                 return
             }
             val powerFlow = if (node.isGenerator || isDynamoNode(node)) PowerFlow.GENERATOR else PowerFlow.CONSUMER
@@ -505,7 +503,7 @@ class CompatThermal : CoreMods.Adapter {
             tooltip.add(line("§7", "slots", totalRegAugs))
             if (targetCount > 0) {
                 tooltip.add(line("§a", "installed", targetCount))
-                if (isActiveAddon == Toggle.OFF) {
+                if (isActiveAddon == OFF) {
                     if (totalRegAugs < MAX_AUGMENTS) tooltip.add(line("§a", "add_copy"))
                     tooltip.add(line("§c", "remove_copy"))
                 }
@@ -519,7 +517,7 @@ class CompatThermal : CoreMods.Adapter {
 class CompatSteam : CoreMods.Adapter {
     override val modId get() = "systeams"
     override val priority get() = 110
-    override val isLoaded get() = Compat.anyModLoaded(Toggle.OFF, "systeams")
+    override val isLoaded get() = Compat.anyModLoaded(OFF, "systeams")
 
     override fun handlesCategory(categoryId: ResourceLocation?): Boolean {
         if (categoryId == null) return false
@@ -638,21 +636,20 @@ class CompatSteam : CoreMods.Adapter {
             details.eut = basePowerRF
             details.durationTicks = Math.max(1.0, energyRF.toDouble() / basePowerRF)
             details.tier = Voltage.LV
-            details.overrideOutputs = Toggle.OFF
+            details.overrideOutputs = OFF
             return true
         }
 
         fun adaptBoilerRecipe(backing: Any?, details: CoreModelRecipe.Details, catId: ResourceLocation): Boolean {
             val energyRF = CompatThermal.extractEnergyRF(backing)
             if (energyRF <= 0) return false
-            val effectiveCat =
-                if (CompatGregtechPower.Boilers.isBoilerCategory(catId)) {
+            val effectiveCat = if (CompatGregtechPower.Boilers.isBoilerCategory(catId)) {
                     KNOWN_BOILER_CATEGORY_MAP[catId] ?: (backing as? Recipe<*>)?.let { KNOWN_BOILER_CATEGORY_MAP[it.id] } ?: catId
                 }
                 else catId
             val totalSteam = energyRF.toDouble() * getSteamRatio(effectiveCat)
             val totalWater = totalSteam * waterToSteamRatio
-            details.overrideOutputs = Toggle.ON
+            details.overrideOutputs = ON
             details.customOutputs.clear()
             details.customOutputs.add(Stack.fluid(GT_STEAM, "Steam", totalSteam))
             details.extraInputs.add(Stack.fluid(WATER, "Water", totalWater).also { it.setAlternatives(allBoilingFluidInputs) })
@@ -757,8 +754,7 @@ class CompatSteam : CoreMods.Adapter {
         /** "stirling_fuel", "dynamo_stirling", "stirling_boiler" and so on all become "stirling". */
         fun boilerType(catId: ResourceLocation) =
             lower(catId.path).replace("_fuel", "").replace("dynamo_", "").replace("_boiler", "").replace("boiler_", "").replace("dynamo", "")
-        fun getSteamRatio(catId: ResourceLocation?) =
-            if (catId == null) DEFAULT_STEAM_RATIO
+        fun getSteamRatio(catId: ResourceLocation?) = if (catId == null) DEFAULT_STEAM_RATIO
             else STEAM_RATIO_SUPPLIERS.computeIfAbsent(boilerType(catId)) { configValue("STEAM_RATIO_" + it.uppercase(), DEFAULT_STEAM_RATIO) }()
 
         fun getSpeedMultiplier(catId: ResourceLocation?): Double {

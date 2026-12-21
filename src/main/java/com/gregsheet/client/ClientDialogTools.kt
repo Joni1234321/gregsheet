@@ -47,8 +47,8 @@ class ClientDialogTools {
             ClientGuiFormat.activeFluidUnitMode = it
         }, choice("power_unit_label", PowerDisplay.entries, { it.label }, { CoreStorage.settings.powerDisplayMode }) { CoreStorage.settings.powerDisplayMode = it })
 
-        val ratioMode = listOf(choice("auto_ratio_default_mode", listOf(Toggle.OFF, Toggle.ON),
-            { tr(if (it == Toggle.ON) "settings.auto_ratio_mode_fractional" else "settings.auto_ratio_mode_integer") },
+        val ratioMode = listOf(choice("auto_ratio_default_mode", listOf(OFF, ON),
+            { tr(if (it == ON) "settings.auto_ratio_mode_fractional" else "settings.auto_ratio_mode_integer") },
             { CoreStorage.settings.balanceFractionalDefault }) { CoreStorage.settings.balanceFractionalDefault = it })
         val tolerance = listOf(choice("surplus_tolerance_label", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20),
             { fmt("%.0f%% (%s)", it * 100.0, tr(if (it <= EPS) "settings.exact_match_only" else "settings.tolerance_allowed")) },
@@ -77,7 +77,7 @@ class ClientDialogTools {
 
         fun openTab(tab: SettingsTab?) {
             if (tab != null) activeTab = tab
-            visible = Toggle.ON
+            visible = ON
             maxScaleInput.value = CoreStorage.settings.maxHarmonizeScale.toString()
             maxScaleInput.setFocused(false)
         }
@@ -192,7 +192,7 @@ class ClientDialogTools {
             }
             k.button(tr("settings.clear_all_presets"), x + w - 68, y - 2, 64, 16, Kit.Style.DANGER, changes { Presets.clearAll() })
             k.list(presetScroll, presets.entries.toList(), x, y + 18, w - 4, h - 18, 24) { (catId, preset), _, rx, ry, rw ->
-                k.row(rx, ry, rw, 24, Toggle.OFF, null)
+                k.row(rx, ry, rw, 24, OFF, null)
                 preset.machineIcon?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 4, ry + 4) }
                 k.text(k.fit(catId.toString(), 124), rx + 26, ry + 8, Theme.TEXT)
                 val parts = ArrayList<String>()
@@ -230,15 +230,15 @@ class ClientDialogTools {
             const val TAB_BTN_H = 24
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
             fun check(key: String, setting: KMutableProperty0<Toggle>) =
-                Check({ tr("settings." + key) }, { setting.get() == Toggle.ON }) { setting.set(setting.get().other()) }
+                Check({ tr("settings." + key) }, { setting.get() == ON }) { setting.set(setting.get().other()) }
         }
     }
 
     /** What auto-connect would wire, by resource, so common ones (water, steam...) can be left out. */
     class AutoConnect(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 360, 280) {
-        class ResourceEntry(val stack: CoreModelRecipe.Stack) {
+        class ResourceEntry(val stack: Stack) {
             var wires = 0
-            var selected = Toggle.ON
+            var selected = ON
         }
 
         var entries: List<ResourceEntry> = listOf()
@@ -247,15 +247,15 @@ class ClientDialogTools {
         fun open() {
             val candidates = scanCandidates(parent.graph)
             if (candidates.isEmpty()) {
-                ClientGuiWidgets.Notice.show(label("dialog.auto_connect.no_connections"))
+                notice("gui.gregsheet.dialog.auto_connect.no_connections")
                 return
             }
             entries = candidates
             scroll.toTop()
-            visible = Toggle.ON
+            visible = ON
         }
 
-        val selectedWireCount get() = entries.filter { it.selected == Toggle.ON }.sumOf { it.wires }
+        val selectedWireCount get() = entries.filter { it.selected == ON }.sumOf { it.wires }
         fun selectAll(selected: Toggle) { for (e in entries) e.selected = selected }
 
         override fun renderModal(context: ClientDialog.ModalContext) {
@@ -266,15 +266,15 @@ class ClientDialogTools {
         override fun draw(k: Kit, x: Int, y: Int) {
             frame(k, x, y, tr("dialog.auto_connect.title"))
             k.text(tr("dialog.auto_connect.desc"), x + 10, y + 30, Theme.MUTED)
-            k.button(tr("dialog.auto_connect.select_all"), x + w - 170, y + 26, 74, 16) { selectAll(Toggle.ON) }
-            k.button(tr("dialog.auto_connect.deselect_all"), x + w - 92, y + 26, 82, 16) { selectAll(Toggle.OFF) }
+            k.button(tr("dialog.auto_connect.select_all"), x + w - 170, y + 26, 74, 16) { selectAll(ON) }
+            k.button(tr("dialog.auto_connect.deselect_all"), x + w - 92, y + 26, 82, 16) { selectAll(OFF) }
             k.list(scroll, entries, x + 10, y + 46, w - 20, h - 80, ROW_H) { entry, _, rx, ry, rw ->
-                k.row(rx, ry, rw, ROW_H, Toggle.OFF, null)
+                k.row(rx, ry, rw, ROW_H, OFF, null)
                 k.checkbox("", rx, ry, rw, ROW_H, entry.selected) { entry.selected = entry.selected.other() }
                 ClientRender.Ingredients.render(k.g, entry.stack, rx + 22, ry + 2)
                 val wiresX = k.textRight(tr("dialog.auto_connect.wire_count", entry.wires), rx + rw - 6, ry + 6,
-                    if (entry.selected == Toggle.ON) Theme.MUTED else Theme.FAINT)
-                k.text(k.fit(entry.stack.displayName, wiresX - rx - 50), rx + 42, ry + 6, if (entry.selected == Toggle.ON) Theme.TEXT else Theme.FAINT)
+                    if (entry.selected == ON) Theme.MUTED else Theme.FAINT)
+                k.text(k.fit(entry.stack.displayName, wiresX - rx - 50), rx + 42, ry + 6, if (entry.selected == ON) Theme.TEXT else Theme.FAINT)
             }
             val wires = selectedWireCount
             k.button(tr("cancel"), x + 10, y + h - 28, 80, 20, ::close)
@@ -286,7 +286,7 @@ class ClientDialogTools {
         override fun enter() { if (selectedWireCount > 0) executeConnect() }
 
         fun executeConnect() {
-            val allowedIds = entries.filter { it.selected == Toggle.ON }.mapNotNullTo(HashSet()) { it.stack.id }
+            val allowedIds = entries.filter { it.selected == ON }.mapNotNullTo(HashSet()) { it.stack.id }
             close()
             ClientGuiActions.Toolbar.performAutoConnectWithFilter(parent, allowedIds)
         }
@@ -328,7 +328,7 @@ class ClientDialogTools {
         var files: List<File> = listOf()
 
         fun open() {
-            visible = Toggle.ON
+            visible = ON
             scroll.toTop()
             files = CoreStorage.Backups.list(CoreStorage.defaultSaveFile)
         }
@@ -344,7 +344,7 @@ class ClientDialogTools {
             frame(k, x, y, tr("backups.title"))
             k.list(scroll, files, x + 10, y + 24, w - 20, h - 44, 20) { file, _, rx, ry, rw ->
                 k.rightHit(rx, ry, rw, 20) { openMenu { menu -> menu.add(tr("backups.open_folder")) { Util.getPlatform().openFile(file.parentFile) } } }
-                k.row(rx, ry, rw, 20, Toggle.OFF) {
+                k.row(rx, ry, rw, 20, OFF) {
                     parent.dialogManager.openConfirm(tr("backups.load_title"), tr("backups.load_desc"), tr("backups.load")) { restore(file) }
                 }
                 val sizeX = k.textRight(fmt("%.0f KB", Math.ceil(file.length() / 1024.0)), rx + rw - 6, ry + 6, Theme.FAINT)
@@ -359,11 +359,11 @@ class ClientDialogTools {
         /** Loads a backup in place of the board (backing the board up first) and reopens the screen on it. */
         fun restore(backup: File) {
             try { CoreStorage.restoreBackup(backup) } catch (e: Exception) {
-                ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.backup_load_fail"))
+                notice("message.gregsheet.backup_load_fail")
                 return
             }
             ClientGui.Prefs.applyPreferences()
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.backup_loaded", CoreStorage.Backups.`when`(backup)))
+            notice("message.gregsheet.backup_loaded", CoreStorage.Backups.`when`(backup))
             ClientGuiScreen.openScreen(parent)
         }
     }

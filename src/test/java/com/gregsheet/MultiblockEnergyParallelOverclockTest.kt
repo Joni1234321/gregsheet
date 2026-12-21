@@ -12,7 +12,7 @@ class MultiblockEnergyParallelOverclockTest {
         val node = CoreModelNode.create(rl(machine), name, ticks, eut, recipeTier)
         node.setMultiblock(Build.MULTIBLOCK)
         node.targetTier = tier
-        node.addons.add(CompatGregtechAddons.ParallelHatch(parallelHatch, "Parallel Hatch", "${parallels}x Parallel", rl(parallelHatch), parallels, Toggle.OFF))
+        node.addons.add(CompatGregtechAddons.ParallelHatch(parallelHatch, "Parallel Hatch", "${parallels}x Parallel", rl(parallelHatch), parallels, OFF))
         node.addons.add(CompatGregtechAddons.EnergyHatch(energyHatch, "Energy Hatch", "Energy Hatch", rl(energyHatch), tier, amps))
         return node
     }
@@ -69,7 +69,7 @@ class MultiblockEnergyParallelOverclockTest {
         CoreCatalogMultiblocks.registerMultiblock(rl("gtceu:large_centrifuge"))
         CoreCatalogMultiblocks.registerParallelHatchMultiblock(rl("gtceu:large_centrifuge"))
         val node = multiblock("gtceu:large_centrifuge", "Sea Water Centrifuging", 50.0, 15.0, Voltage.LV, Voltage.HV, "gtceu:advanced_parallel_hatch", 16, "gtceu:hv_energy_input_hatch_2a", 2)
-        node.outputs.add(CoreModelRecipe.Stack.item(rl("minecraft:sand"), "Mineral Sand", 1.0, 1.0))
+        node.outputs.add(Stack.item(rl("minecraft:sand"), "Mineral Sand", 1.0, 1.0))
         node.markOverclockDirty()
         assertEquals(16, node.totalParallel, "Should run 16 parallels")
         assertEquals(0, node.overclockResult.overclocks, "Overclocks must be 0 because 960 EU/t exceeds 1A HV limit (512 EU/t)")

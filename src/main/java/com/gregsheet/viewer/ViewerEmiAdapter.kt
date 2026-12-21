@@ -29,12 +29,11 @@ class ViewerEmiAdapter : Viewer.Adapter {
     /** EMI's recipes once it has baked them, else none. */
     fun bakedRecipes(): List<EmiRecipe?> = if (!ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) listOf() else EmiApi.getRecipeManager()?.recipes ?: listOf()
 
-    override fun computeFingerprint() = try { bakedRecipes().let { if (it.isEmpty()) CoreModelRecipe.Fingerprint.EMPTY
-        else Viewer.fingerprint(viewerId, it.size, it.map { r -> r?.id }) } } catch (t: Throwable) {
-        CoreModelRecipe.Fingerprint.EMPTY
-    }
-    override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> =
-        try { bakedRecipes().mapNotNull { r -> try { ClientSearch.buildIndex(r) } catch (ignored: Throwable) { null } } } catch (t: Throwable) { emptyList() }
+    override fun computeFingerprint() =
+        attempt { bakedRecipes().takeIf { it.isNotEmpty() }?.let { Viewer.fingerprint(viewerId, it.size, it.map { r -> r?.id }) } } ?: CoreModelRecipe.Fingerprint.EMPTY
+
+    override fun collectSearchableRecipes(): List<Searchable> =
+        attempt { bakedRecipes().mapNotNull { r -> attempt { ClientSearch.buildIndex(r) } } } ?: emptyList()
 
     override fun convertToNode(viewerRecipe: Any?) = when (viewerRecipe) {
         is EmiRecipe -> ViewerEmi.Converter.convert(viewerRecipe)
@@ -42,16 +41,15 @@ class ViewerEmiAdapter : Viewer.Adapter {
         else -> null
     }
 
-    override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = display(ingredient, Toggle.ON)
-    override fun displayUses(ingredient: CoreModelRecipe.Stack) = display(ingredient, Toggle.OFF)
-    fun display(ingredient: CoreModelRecipe.Stack, recipes: Toggle) =
-        try { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } catch (ignored: Throwable) { false }
+    override fun displayRecipes(ingredient: Stack) = display(ingredient, ON)
+    override fun displayUses(ingredient: Stack) = display(ingredient, OFF)
+    fun display(ingredient: Stack, recipes: Toggle) = attempt { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } ?: false
     override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = lookUp(hoveredIngredient as? EmiIngredient, isRecipes)
 
     /** Opens EMI on the recipes making the ingredient (recipes on), or using it. */
     fun lookUp(ingredient: EmiIngredient?, recipes: Toggle): Boolean {
         if (ingredient == null || ingredient.isEmpty) return false
-        if (recipes == Toggle.ON) EmiApi.displayRecipes(ingredient)
+        if (recipes == ON) EmiApi.displayRecipes(ingredient)
         else EmiApi.displayUses(ingredient)
         return true
     }
@@ -59,7 +57,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
     /** Recipes favourited in EMI, plus every recipe making a favourited stack. */
     override val favoriteRecipeIds: Set<ResourceLocation> get() {
         val ids = HashSet<ResourceLocation>()
-        try {
+        attempt {
             val rm = EmiApi.getRecipeManager()
             for (favs in listOf(EmiFavorites.favorites, EmiFavorites.favoriteSidebar)) {
                 for (fav in favs ?: continue) {
@@ -69,7 +67,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
                     else if (rm != null) { for (stack in fav.emiStacks) { rm.getRecipesByOutput(stack)?.forEach { r -> r?.id?.let { ids.add(it) } } } }
                 }
             }
-        } catch (ignored: Throwable) {}
+        }
         return ids
     }
 
@@ -77,7 +75,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
 
     override fun toggleFavorite(viewerRecipe: Any?) {
         if (viewerRecipe !is EmiRecipe) return
-        try {
+        attempt {
             val stack = viewerRecipe.outputs.firstOrNull()
             val favorites = EmiFavorites.favorites
             if (stack == null || favorites == null) return
@@ -85,7 +83,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
             if (existing != null) EmiFavorites.removeFavorite(existing)
             else EmiFavorites.addFavorite(stack, viewerRecipe)
             ClientSearch.Cache.notifyFavoritesChanged()
-        } catch (ignored: Throwable) {}
+        }
     }
 
     override fun handleHoveredIngredientClick(hoveredIngredient: Any?, searchBox: EditBox?): Boolean {
@@ -107,7 +105,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
             { s, x ->
                 s.render(graphics, x, rowY + 8, 0f)
                 /** EMI draws a count on items only. */
-                if (s.key is Fluid && s.amount > 0) Viewer.drawAmount(graphics, s.amount.toDouble(), CoreModelRecipe.Stack.Type.FLUID, x, rowY + 8)
+                if (s.key is Fluid && s.amount > 0) Viewer.drawAmount(graphics, s.amount.toDouble(), StackType.FLUID, x, rowY + 8)
             })
         is CoreModelNode -> Viewer.renderNodeRowIcon(graphics, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName)
         else -> 58
@@ -143,11 +141,11 @@ class ViewerEmiAdapter : Viewer.Adapter {
     }
 
     override val isSearchFieldFocused: Boolean get() {
-        try { if (EmiApi.isSearchFocused()) return true } catch (ignored: Throwable) {}
-        return try {
+        attempt { if (EmiApi.isSearchFocused()) return true }
+        return attempt {
             val search = EmiScreenManager.search
             search != null
                 && (search.isFocused || search.canConsumeInput() || Reflect.get(search, "isFocused") == true || Reflect.get(search, "highlight") == true)
-        } catch (ignored: Throwable) { false }
+        } ?: false
     }
 }

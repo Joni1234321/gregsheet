@@ -79,7 +79,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /** Makes a module of these cards. */
     fun group(vararg cards: CoreModelNode) {
-        for (n in cards) board.selectNode(n.id, Toggle.ON)
+        for (n in cards) board.selectNode(n.id, ON)
         board.toolbarWidget.actionHandler.performGroupIntoModule()
         board.clearSelection()
     }
@@ -91,7 +91,7 @@ class ClientCheck(val name: String, val out: Path) {
         val mac = machine("gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
         val source = supplyTile(mac.inputs[0], Supply.FIXED_RATE, -300.0, 0.0)
         val pages = CoreStorage.pageManager
-        val other = CoreStoragePages.Page(UUID.randomUUID().toString(), "Check: typing, other page (temporary)", CoreModelGraph())
+        val other = Page(UUID.randomUUID().toString(), "Check: typing, other page (temporary)", CoreModelGraph())
         val file = ClientNotebook.Shelf.write(null, "Check typing", "Start")
         try {
             onPage {
@@ -228,8 +228,8 @@ class ClientCheck(val name: String, val out: Path) {
         val b = machine("gtceu:lv_assembler", "Vacuum Tube", 0.3, 0.0, 140.0, "gtceu:glass_tube", "gtceu:vacuum_tube")
         machine("gtceu:lv_macerator", "Iron Dust", 0.4, W + 100, 60.0, "minecraft:iron_ingot", "gtceu:iron_dust")
         onPage({
-            board.selectNode(a.id, Toggle.OFF)
-            board.selectNode(b.id, Toggle.ON)
+            board.selectNode(a.id, OFF)
+            board.selectNode(b.id, ON)
             board.actionHandler.shareSelection()
             board.clearSelection()
             board.actionHandler.fitToView()
@@ -377,7 +377,7 @@ class ClientCheck(val name: String, val out: Path) {
             shot("module-rename") { board.dock.modules.startRename(moduleCard.dedicatedSubPage!!) }
             onGame {
                 board.dock.modules.renameBox!!.value = "My Module"
-                board.dock.modules.finishRename(Toggle.ON)
+                board.dock.modules.finishRename(ON)
                 expect("Renamed cards", g.nodes.filter { it.isModule }.map { it.name }, "[My Module, My Module]")
             }
             // The module's tier moves the machines inside, and undo puts them back.
@@ -542,11 +542,11 @@ class ClientCheck(val name: String, val out: Path) {
      */
     fun power() {
         val boiler = machine("gtceu:bronze_large_boiler", "Steam", 1.0, 0.0, 0.0, "minecraft:coal", "gtceu:tiny_ash_dust")
-        boiler.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 16000.0))
+        boiler.addOutput(Stack.fluid(id("gtceu:steam"), "Steam", 16000.0))
         val turbine = machine("gtceu:lv_steam_turbine", "Steam Turbine", 2.0, 0.0, 420.0, "minecraft:stick", "minecraft:stick")
         turbine.clearInputs()
         turbine.clearOutputs()
-        turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 640.0))
+        turbine.addInput(Stack.fluid(id("gtceu:steam"), "Steam", 640.0))
         turbine.setGenerator(PowerFlow.GENERATOR)
         val takers = ArrayList<CoreModelNode>()
         val steps = arrayOf("minecraft:raw_iron", "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore", "gtceu:iron_dust")
@@ -602,19 +602,19 @@ class ClientCheck(val name: String, val out: Path) {
         val wash = machine("gtceu:lv_ore_washer", "Purified Iron", 3.0, W + 80, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         wire(mac, wash)
         val a = machine("gtceu:lv_electrolyzer", "Loop A", 1.0, 0.0, 180.0, "gtceu:iron_dust", "minecraft:iron_ingot")
-        a.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
+        a.addOutput(Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
         val spare = machine("gtceu:lv_centrifuge", "Rounded up", 2.0, 2 * W + 160, 0.0, "gtceu:purified_iron_ore", "gtceu:iron_dust")
         spare.clearInputs()
-        spare.addInput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "gtceu:purified_iron_ore", 1.25))
+        spare.addInput(Stack.item(id("gtceu:purified_iron_ore"), "gtceu:purified_iron_ore", 1.25))
         wire(wash, spare)
         val b = machine("gtceu:lv_macerator", "Loop B", 1.0, W + 80, 180.0, "minecraft:iron_ingot", "gtceu:iron_dust")
         b.clearInputs()
-        b.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2.0))
+        b.addInput(Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2.0))
         val starved = machine("gtceu:lv_centrifuge", "After the loop", 1.0, 2 * W + 160, 260.0, "gtceu:tiny_ash_dust", "gtceu:tiny_carbon_dust")
         wire(a, b, a)
         g.addConnection(a.id, 1, starved.id, 0)
         onPage({
-            CoreSolverSummary.computeSummary(g, Toggle.ON)
+            CoreSolverSummary.computeSummary(g, ON)
             board.actionHandler.fitToView()
         }) {
             onGame {
@@ -705,8 +705,8 @@ class ClientCheck(val name: String, val out: Path) {
         val ids = setOf(a.id, b.id, mac.id)
         try {
             onPage({
-                board.selectNode(a.id, Toggle.OFF)
-                board.selectNode(b.id, Toggle.ON)
+                board.selectNode(a.id, OFF)
+                board.selectNode(b.id, ON)
                 board.actionHandler.shareSelection()
                 board.clearSelection()
                 ClientDialogTasks.make(board, a.machineDisplayName, CoreTasks.cards(listOf(a)))
@@ -732,7 +732,7 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("After the tick", centrifuge.status, "DONE")
                 shot("selection-menu") {
                     dialogs.closeAllDialogs()
-                    for (node in g.nodes) board.selectNode(node.id, Toggle.ON)
+                    for (node in g.nodes) board.selectNode(node.id, ON)
                     menu.openForSelection(500.0, 60.0)
                 }
                 shot("selection-task") {
@@ -827,9 +827,9 @@ class ClientCheck(val name: String, val out: Path) {
     fun tiles() {
         val mac = machine("gtceu:lv_macerator", "Copper Plate", 1.0, 0.0, 0.0, "minecraft:copper_ingot", "gtceu:copper_plate")
         val asm = machine("gtceu:lv_assembler", "Circuit Board", 1.0, W + 80, 0.0, "gtceu:copper_plate", "gtceu:basic_circuit_board")
-        asm.addInput(CoreModelRecipe.Stack.item(id("gtceu:resistor"), "gtceu:resistor", 2.0))
-        asm.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
-        asm.setOutputPortVoided(1, Toggle.ON)
+        asm.addInput(Stack.item(id("gtceu:resistor"), "gtceu:resistor", 2.0))
+        asm.addOutput(Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
+        asm.setOutputPortVoided(1, ON)
         wire(mac, asm)
         // An HV machine on MV power, and its power tier menu.
         asm.targetTier = Voltage.HV
@@ -896,21 +896,21 @@ class ClientCheck(val name: String, val out: Path) {
             CoreStorage.settings.slowRatesAsTime = setting
             board.markSummaryDirty()
             report.append("${units.suffix}, setting $setting: ")
-            report.append(listOf(0.2, 1.0 / 48, 8.0 / 15, 32.0, 1.0 / 7200, -0.1).joinToString { ClientGuiFormat.formatRate(it, CoreModelRecipe.Stack.Type.ITEM) })
-            say(" · fluid ${ClientGuiFormat.formatRate(0.5, CoreModelRecipe.Stack.Type.FLUID)}")
+            report.append(listOf(0.2, 1.0 / 48, 8.0 / 15, 32.0, 1.0 / 7200, -0.1).joinToString { ClientGuiFormat.formatRate(it, StackType.ITEM) })
+            say(" · fluid ${ClientGuiFormat.formatRate(0.5, StackType.FLUID)}")
         }
         onPage {
-            onGame { show(RateUnit.PER_SECOND, Toggle.ON) }
+            onGame { show(RateUnit.PER_SECOND, ON) }
             say("Expected: 1/5s, 1/48s, 1/1.88s, 32/s, 1/2h, -1/10s · fluid 1 mB/2s")
             pointAt(W + 50, (CoreModelNode.CARD_HEAD + CoreModelNode.TILE_H / 2).toDouble())
             shot("slow-on")
             shot("slow-minute-menu") {
-                show(RateUnit.PER_MINUTE, Toggle.ON)
+                show(RateUnit.PER_MINUTE, ON)
                 board.toolbarWidget.toggleMenu(ClientGuiToolbar.Menu.RATE)
             }
             shot("slow-off") {
                 board.toolbarWidget.toggleMenu(ClientGuiToolbar.Menu.RATE)
-                show(RateUnit.PER_SECOND, Toggle.OFF)
+                show(RateUnit.PER_SECOND, OFF)
             }
         }
     }
@@ -1053,7 +1053,7 @@ class ClientCheck(val name: String, val out: Path) {
                 val graph = templates.build(t)?.graph
                 if (graph == null) { say("FAILED ${t.name}: a recipe makes no card"); continue }
                 val sum = CoreSolverSummary.computeSummary(graph)
-                fun list(stacks: Map<CoreModelRecipe.Stack, Double>) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate) + " " + stack.id!!.path }
+                fun list(stacks: Map<Stack, Double>) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate) + " " + stack.id!!.path }
                 val alone = graph.nodes.filter { node -> graph.nodes.size > 1 && graph.connections.none { it.fromNodeId == node.id || it.toNodeId == node.id } }
                 val slow = graph.nodes.filter { !it.isJunction && it.efficiency < 0.999 }
                 val dropped = t.recipes.size - graph.nodes.count { !it.isJunction }
@@ -1084,7 +1084,7 @@ class ClientCheck(val name: String, val out: Path) {
             val dialog = dialogs.veinsDialog!!
             for (v in dialog.veins) {
                 say("${v.place} ${v.fluid.displayName} ${v.min}-${v.max}, lowest ${v.lowest}: " + FluidVeins.rigs().joinToString { rig ->
-                    v.pump(v.max, 100.0, rig, Toggle.OFF).let { "${rig.tier} ${fmt("%.0f", it.now)} mB/s for ${fmt("%.1f", it.seconds / 3600)} h" }
+                    v.pump(v.max, 100.0, rig, OFF).let { "${rig.tier} ${fmt("%.0f", it.now)} mB/s for ${fmt("%.1f", it.seconds / 3600)} h" }
                 } + dialog.ways(v).joinToString("") { (plan, worth) -> " | ${plan.fuels} ${plan.way.tier}: ${fmt("%.2f", worth)} EU/t for 1 mB/s" })
             }
         }
@@ -1092,8 +1092,8 @@ class ClientCheck(val name: String, val out: Path) {
         shot("full")
         // As big as it gets in a small game window.
         shot("small") { dialog.fitSize(325, 240) }
-        shot("half") { dialog.fitSize(620, 350); dialog.pick(dialog.veins.first { it.fluid.id?.path == "oil_heavy" }); dialog.percentBox.value = "50"; dialog.boost = Toggle.ON; dialog.rig = Voltage.EV }
-        shot("dry") { dialog.boost = Toggle.OFF; dialog.rig = Voltage.MV; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }
+        shot("half") { dialog.fitSize(620, 350); dialog.pick(dialog.veins.first { it.fluid.id?.path == "oil_heavy" }); dialog.percentBox.value = "50"; dialog.boost = ON; dialog.rig = Voltage.EV }
+        shot("dry") { dialog.boost = OFF; dialog.rig = Voltage.MV; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }
         onGame { dialog.close(); dialogs.notesDialog!!.close() }
     }
 
@@ -1101,7 +1101,7 @@ class ClientCheck(val name: String, val out: Path) {
     fun powerOptions() {
         val maker = machine("gtceu:hv_distillery", "Benzene", 1.0, 0.0, 0.0, "gtceu:wood_dust", "gtceu:iron_dust")
         maker.clearOutputs()
-        maker.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:benzene"), "Benzene", 400.0))
+        maker.addOutput(Stack.fluid(id("gtceu:benzene"), "Benzene", 400.0))
         onPage({
             val start = System.nanoTime()
             PowerLines.version = -1
@@ -1110,7 +1110,7 @@ class ClientCheck(val name: String, val out: Path) {
             dialogs.openPowerOptions(Voltage.MV)
         }) {
             onGame {
-                fun rates(stacks: Map<CoreModelRecipe.Stack, Double>, scale: Double) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate * scale) + " " + stack.id!!.path }
+                fun rates(stacks: Map<Stack, Double>, scale: Double) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate * scale) + " " + stack.id!!.path }
                 for (way in PowerLines.ways) {
                     val plan = PowerLines.plan(way, 1000.0, way.tier)
                     if (plan == null) { say("NO POWER ${way.tier} ${way.from.id}: uses ${way.uses}, gives ${rates(way.gives, 1.0)}"); continue }
@@ -1188,13 +1188,13 @@ class ClientCheck(val name: String, val out: Path) {
         val takers = List(2) { i ->
             machine("gtceu:hv_chemical_reactor", "Benzene user", 1.0, 0.0, 400.0 * i, "gtceu:wood_dust", "gtceu:iron_dust").apply {
                 clearInputs()
-                addInput(CoreModelRecipe.Stack.fluid(id("gtceu:benzene"), "Benzene", 1000.0))
+                addInput(Stack.fluid(id("gtceu:benzene"), "Benzene", 1000.0))
             }
         }
         onPage({ searchDialog.show("benzene") }) {
             onGame {
                 val dialog = searchDialog
-                for (sr in dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(6)) {
+                for (sr in dialog.rows.filterIsInstance<Searchable>().take(6)) {
                     say("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]")
                 }
                 say("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)")
@@ -1209,16 +1209,16 @@ class ClientCheck(val name: String, val out: Path) {
                 val dialog = searchDialog
                 val tiers = ClientSearch.Cache.globalRecipes.filter { it.categoryId == "macerator" }.take(500).mapNotNull { dialog.rowInfo(it).tier }.groupingBy { it }.eachCount()
                 say("Macerator recipes by tier label: ${tiers.toSortedMap()} (expected no ULV: the lowest Macerator is LV)")
-                say("oak log: ${dialog.queryEngine.computeSearchResults("oak log", null, Toggle.OFF, null, null, Toggle.ON).tabs.joinToString { "${it.name} ${it.count}" }}")
-                val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == Toggle.ON }
+                say("oak log: ${dialog.queryEngine.computeSearchResults("oak log", null, OFF, null, null, ON).tabs.joinToString { "${it.name} ${it.count}" }}")
+                val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == ON }
                 say("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected about 25,000, none of them for a real product)")
                 val (hidden, kept) = all.partition { ClientSearchFilter.Decoration.hides(it) }
                 val made = kept.flatMapTo(HashSet()) { it.outputIds.orEmpty().asList() }
                 val lost = hidden.flatMap { it.outputIds.orEmpty().asList() }.filter { it !in made }.distinct()
                 say("Things only hidden recipes make, by mod: ${lost.groupingBy { it.namespace }.eachCount()}")
-                dialog.filterDialog.visible = Toggle.ON
+                dialog.filterDialog.visible = ON
             }
-            onGame { searchDialog.filterDialog.visible = Toggle.OFF }
+            onGame { searchDialog.filterDialog.visible = OFF }
             /** With My tier on MV: what can be built first, the rest under Later with its reason. */
             val mine = CoreStorage.myTier
             for ((words, tier) in listOf("benzene" to Voltage.MV, "purified ore" to Voltage.ULV)) {
@@ -1236,11 +1236,11 @@ class ClientCheck(val name: String, val out: Path) {
                     say("My tier $tier, \"$words\": $split rows, then Later with ${dialog.rows.size - split - 1} (expected some under Later)")
                     for (row in dialog.rows.drop(split + 1).take(8)) {
                         val need = dialog.queryEngine.later(row)
-                        val name = (row as? CoreModelRecipe.Searchable)?.let { "${it.recipeId} [${dialog.rowInfo(it).tier}]" }
+                        val name = (row as? Searchable)?.let { "${it.recipeId} [${dialog.rowInfo(it).tier}]" }
                             ?: (row as? ClientSearch.Query.FamilyRow)?.family?.title ?: row.javaClass.simpleName
                         say("  $name: ${need?.tier} ${need?.input ?: "power"}")
                     }
-                    val wrong = dialog.rows.take(maxOf(split, 0)).filterIsInstance<CoreModelRecipe.Searchable>()
+                    val wrong = dialog.rows.take(maxOf(split, 0)).filterIsInstance<Searchable>()
                         .filter { maxOf(Voltage.LV, tier) < (dialog.rowInfo(it).tier ?: Voltage.LV) }
                     say("  Above the line but over $tier: ${wrong.size} (expected 0) ${wrong.take(3).joinToString { it.recipeId.toString() }}")
                     dialog.scroll.show(minOf(split + 2, dialog.rows.size - 1))
@@ -1261,7 +1261,7 @@ class ClientCheck(val name: String, val out: Path) {
                 shot("search-wire-${i + 1}") {
                     val dialog = searchDialog
                     dialog.openForWire(OpenWire(Port(taker, Side.INPUT, 0), taker.posX - 80, taker.posY + 60, toggle(i == 1)))
-                    val lines = dialog.rows.takeWhile { it !is CoreModelRecipe.Searchable }.map {
+                    val lines = dialog.rows.takeWhile { it !is Searchable }.map {
                         when (it) {
                             is ClientSearch.Query.ModuleRow -> "Module ${it.page.name}"
                             is ClientSearch.Query.TemplateRow -> "Template ${it.template.name} ${it.template.tier}"
@@ -1296,11 +1296,11 @@ class ClientCheck(val name: String, val out: Path) {
         onGame {
             val dialog = searchDialog
             for (row in dialog.rows.take(8)) {
-                say(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials" else "Row: ${(row as? CoreModelRecipe.Searchable)?.displayName ?: row}")
+                say(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials" else "Row: ${(row as? Searchable)?.displayName ?: row}")
             }
             say("Families in all: ${CoreModelRecipe.Families.members.values.distinctBy { it.family }.size} over ${CoreModelRecipe.Families.members.size} recipes, from ${CoreModelRecipe.Families.materials.size} material names")
             say("Expected: family rows such as Crushed Ore → Purified Ore [Ore Washer]")
-            (dialog.rows.firstOrNull { it is CoreModelRecipe.Searchable } as? CoreModelRecipe.Searchable)?.let { sr ->
+            (dialog.rows.firstOrNull { it is Searchable } as? Searchable)?.let { sr ->
                 say("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialsIn(it) }}")
             }
         }
@@ -1319,10 +1319,10 @@ class ClientCheck(val name: String, val out: Path) {
             say("Opened: ${dialog.openFamily?.title}, ${dialog.rows.size} rows listed")
             dialog.searchBox.value = "iron"
             dialog.updateSearchResultsSynchronously("iron")
-            say("After typing iron: ${dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(4).joinToString { it.displayName }}")
+            say("After typing iron: ${dialog.rows.filterIsInstance<Searchable>().take(4).joinToString { it.displayName }}")
         }
         onGame {
-            dialog.pick(dialog.rows.first { it is CoreModelRecipe.Searchable })
+            dialog.pick(dialog.rows.first { it is Searchable })
             say("Placed: ${g.nodes.joinToString { it.name + ": " + it.inputs.joinToString { s -> s.displayName } }} (expected one card taking Crushed Iron Ore)")
         }
     }
@@ -1346,8 +1346,7 @@ class ClientCheck(val name: String, val out: Path) {
             shot("generic-any")
             shot("generic-gold") {
                 val node = g.nodes.first()
-                val source = supplyTile(CoreModelRecipe.Stack.item(id("gtceu:crushed_gold_ore"), "Crushed Gold Ore", 1.0), Supply.FIXED_RATE,
-                    node.posX - 260, node.posY + 40)
+                val source = supplyTile(Stack.item(id("gtceu:crushed_gold_ore"), "Crushed Gold Ore", 1.0), Supply.FIXED_RATE, node.posX - 260, node.posY + 40)
                 board.rebuildWidgets()
                 expect("Slot takes the wire", ClientGuiWires.Connection.canWire(g, source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) }))
                 board.actionHandler.wireIntoGeneric(source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) },
@@ -1375,12 +1374,12 @@ class ClientCheck(val name: String, val out: Path) {
         }
         shot("products-benzene") {
             dialog.pick(benzene)
-            val ways = dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>()
+            val ways = dialog.rows.filterIsInstance<Searchable>()
             for (sr in ways.take(6)) say("${sr.inputNames?.joinToString(" + ")}: ${dialog.productInfo(sr).text}")
             expect("Fastest first", ways.map { dialog.productInfo(it).rate }.let { it == it.sortedDescending() })
         }
         onGame {
-            val first = dialog.rows.first { it is CoreModelRecipe.Searchable } as CoreModelRecipe.Searchable
+            val first = dialog.rows.first { it is Searchable } as Searchable
             val told = dialog.productInfo(first).rate
             val node = dialog.switchTargetNode!!
             dialog.pick(first)
@@ -1472,11 +1471,9 @@ class ClientCheck(val name: String, val out: Path) {
                         notes.edit()
                     }, "symbols" to {
                         notes.type("Typed :benzene: ")
-                        notes.picking = Toggle.ON
+                        notes.picking = ON
                     }, "symbols-found" to { notes.symbolBox.value = "turbine" })
-                for ((name, step) in shots) {
-                    shot(name) { step() }
-                }
+                for ((name, step) in shots) { shot(name) { step() } }
                 onGame {
                     notes.stopEditing()
                     expect("Saved", "Typed :benzene:" in Files.readString(file))
@@ -1519,7 +1516,7 @@ class ClientCheck(val name: String, val out: Path) {
                 // A click while the drag still hangs, as when its release went missing: this crashed the game once.
                 onGame { notes.mouseClicked(Mouse(x, rowY("monifactory/ores"))) }
                 Thread.sleep(200)
-                expect("A click ends a stuck drag", notes.dragging == Toggle.OFF)
+                expect("A click ends a stuck drag", notes.dragging == OFF)
                 onGame {
                     notes.mouseClicked(Mouse(x, rowY(shelf.keyOf(note))))
                     notes.mouseDragged(Mouse(x + 10, rowY(steel)))
@@ -1532,7 +1529,7 @@ class ClientCheck(val name: String, val out: Path) {
                     notes.openFolderMenu(notes.ownFolder(steel)!!)
                 }
                 shot("delete") {
-                    notes.menu.open = Toggle.OFF
+                    notes.menu.open = OFF
                     notes.deleteFolder(notes.ownFolder(steel)!!)
                 }
                 onGame { dialogs.confirmDialog!!.enter() }
@@ -1588,7 +1585,7 @@ class ClientCheck(val name: String, val out: Path) {
                 dialogs.targetOutputRateDialog!!.rateEditBox.value = "8/s"
             }
             shot("inputrate-after") {
-                dialogs.targetOutputRateDialog!!.applyRate(Toggle.ON)
+                dialogs.targetOutputRateDialog!!.applyRate(ON)
                 report.append("After: takes ${fmt("%.4f", moduleCard.getInputSlotRate(0, RateBasis.NOMINAL))}/s (expected 8), ×${moduleCard.machineCount}; the grower makes ")
                 say("${fmt("%.4f", grower.getOutputSlotRate(0, RateBasis.NOMINAL))}/s with ×${grower.machineCount} (expected 8 or just over)")
             }
@@ -1603,10 +1600,10 @@ class ClientCheck(val name: String, val out: Path) {
     fun modulemain() {
         // Not a Macerator: its second output is locked at LV.
         val oven = machine("gtceu:lv_chemical_reactor", "Oven", 1.0, 0.0, 0.0, "minecraft:oak_log", "minecraft:charcoal")
-        oven.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
+        oven.addOutput(Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
         val still = CoreModelNode.create(id("gtceu:lv_ore_washer"), "Still", 100.0, 30.0, Voltage.LV)
-        still.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
-        still.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:benzene"), "Benzene", 40.0))
+        still.addInput(Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
+        still.addOutput(Stack.fluid(id("gtceu:benzene"), "Benzene", 40.0))
         still.setPos(W + 100, 0.0)
         g.addNode(still)
         g.addConnection(oven.id, 1, still.id, 0)
@@ -1642,13 +1639,13 @@ class ClientCheck(val name: String, val out: Path) {
         onGame {
             val dialog = searchDialog
             dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
-            say("Search \"${dialog.searchBox.value}\": ${dialog.rows.size} rows: ${dialog.rows.take(12).joinToString { (it as? CoreModelRecipe.Searchable)?.inputNames?.joinToString("+") ?: it.javaClass.simpleName }} (expected the fuels)")
+            say("Search \"${dialog.searchBox.value}\": ${dialog.rows.size} rows: ${dialog.rows.take(12).joinToString { (it as? Searchable)?.inputNames?.joinToString("+") ?: it.javaClass.simpleName }} (expected the fuels)")
         }
         val dialog = searchDialog
         shot("fuels")
         onGame {
             val node = dialog.switchTargetNode!!
-            dialog.pick(dialog.rows.last { it is CoreModelRecipe.Searchable })
+            dialog.pick(dialog.rows.last { it is Searchable })
             say("Picked the last one: ${node.name}, burns ${node.inputs.map { it.displayName }}")
             dialog.openForSwitch(node, Port(node, Side.INPUT, 0))
             say("Input tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.size} rows (expected 1 or more)")
@@ -1662,7 +1659,7 @@ class ClientCheck(val name: String, val out: Path) {
             val dialog = searchDialog
             for (row in dialog.rows.take(4)) {
                 say(if (row is ClientSearch.Query.Machine) "Machine: ${row.name} (${row.count} recipes, first ${row.first.displayName})"
-                    else "Recipe: ${(row as CoreModelRecipe.Searchable).displayName}")
+                    else "Recipe: ${(row as Searchable).displayName}")
             }
             say("Expected: Electric Blast Furnace as the first row")
             dialog.pick(dialog.rows[0])
@@ -1738,7 +1735,7 @@ class ClientCheck(val name: String, val out: Path) {
                 }
             }
             shot("before")
-            say("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { node.adapter.resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}")
+            say("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { node.adapter.resolveStructureParts(node, OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}")
             click(0) { hits -> hits.first { it.h == 18 && it.y >= parts.scroll.y } }
             say("An energy hatch added: ${stats(node)}\n  boxes: ${list()}")
             // Picks the energy hatches' type, then how many
@@ -1781,9 +1778,7 @@ class ClientCheck(val name: String, val out: Path) {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
                 val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
                 say("Pattern slices: ${layout?.slices?.joinToString(" | ") { it.joinToString("/") }}")
-                for (l in layout?.legend.orEmpty()) {
-                    say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}")
-                }
+                for (l in layout?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}") }
             }
             for (name in listOf("distillation tower", "centrifuge", "macerator")) {
                 onGame {
@@ -1795,7 +1790,7 @@ class ClientCheck(val name: String, val out: Path) {
                     openFirst()
                     val n = dialog.node!!
                     if (n.isMultiblock) {
-                        for (i in 1..12) n.addOutput(CoreModelRecipe.Stack.fluid(id("minecraft:water"), "Water", 10.0 * i))
+                        for (i in 1..12) n.addOutput(Stack.fluid(id("minecraft:water"), "Water", 10.0 * i))
                         dialog.changed()
                     }
                     say("${n.name}: multiblock ${n.isMultiblock}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes, steam single block ${n.supportsSteamMode()} (expected only for the macerator), tabs ${dialog.addonCatalogView.categories(n).joinToString { it?.name() ?: "PARTS/ALL" }.ifEmpty { "none" }}")
@@ -1892,7 +1887,7 @@ class ClientCheck(val name: String, val out: Path) {
                 say("Picked IV, which said ${iv.label}: ${stats(node)}, hatches ${parts.energyHatches(node).joinToString { it.id }} (expected two of IV)")
                 board.actionHandler.undo()
                 say("Undone: ${stats(node)}")
-                board.selectNode(macerator.id, Toggle.OFF)
+                board.selectNode(macerator.id, OFF)
                 expect("Side panel for a machine", board.detailsPanel.isVisible, false)
                 val single = machine("gtceu:lv_combustion_generator", "Combustion", 3.0, 0.0, 0.0, "minecraft:coal", "minecraft:charcoal")
                 single.setGenerator(PowerFlow.GENERATOR)
@@ -1948,7 +1943,7 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /** A source or drain junction of one item at a fixed 0.4/s. */
-    fun supplyTile(item: CoreModelRecipe.Stack, mode: Supply, x: Double, y: Double) = CoreModelNode.createJunction(x, y).also {
+    fun supplyTile(item: Stack, mode: Supply, x: Double, y: Double) = CoreModelNode.createJunction(x, y).also {
         it.bindJunctionIngredient(item)
         it.targetBatchAmount = 0.0
         it.supplyMode = mode
@@ -1958,7 +1953,7 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /** Overview rows as "Raw Iron 0.40/s". */
-    fun rows(rates: Map<CoreModelRecipe.Stack, Double>) = rates.map { (stack, rate) -> "${stack.displayName} ${fmt("%.2f/s", rate)}" }
+    fun rows(rates: Map<Stack, Double>) = rates.map { (stack, rate) -> "${stack.displayName} ${fmt("%.2f/s", rate)}" }
 
     // ---- Helpers ----
     /** Zooms the board to 0.25 round the window's middle, where cards show only their machine and count. */
@@ -1979,7 +1974,7 @@ class ClientCheck(val name: String, val out: Path) {
         var pageBefore = 0
         val settingsBefore = CoreStorage.Settings().also { copyFields(CoreStorage.settings.saved, it.saved) }
         val unitBefore = ClientGuiFormat.activeTimeUnit
-        val temp = CoreStoragePages.Page(UUID.randomUUID().toString(), "Check: $name (temporary)", g)
+        val temp = Page(UUID.randomUUID().toString(), "Check: $name (temporary)", g)
         // Modules stay in the Modules list when their cards go, so the ones a check makes are taken out again.
         val modulesBefore = get { pages.pages.filter { it.isModuleSubPage }.map { it.id } }
         val filtersBefore = HashMap(ClientNotebook.Kept.filters)
@@ -2018,8 +2013,8 @@ class ClientCheck(val name: String, val out: Path) {
 
     fun machine(machine: String, name: String, count: Double, x: Double, y: Double, input: String, output: String, graph: CoreModelGraph = g) =
         CoreModelNode.create(id(machine), name, 100.0, 30.0, Voltage.LV).also {
-            it.addInput(CoreModelRecipe.Stack.item(id(input), input, 1.0))
-            it.addOutput(CoreModelRecipe.Stack.item(id(output), output, 1.0))
+            it.addInput(Stack.item(id(input), input, 1.0))
+            it.addOutput(Stack.item(id(output), output, 1.0))
             it.machineCount = count
             it.setPos(x, y)
             graph.addNode(it)

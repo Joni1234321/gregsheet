@@ -1,5 +1,4 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.TreeMap
@@ -22,12 +21,12 @@ object CoreSolver {
         val effectiveRate: Double, val upstreamThrottled: Toggle, val recirculating: Toggle, val externalSupplyRate: Double, val loopSupplyRate: Double,
         val recirculationRatio: Double, val unfedDampedLoop: Toggle) {
         constructor(requiredOrProducedRate: Double, connectedRate: Double, connectionCount: Int, wiring: Wiring) : this(requiredOrProducedRate, connectedRate,
-            connectionCount, wiring, requiredOrProducedRate, Toggle.OFF, Toggle.OFF, 0.0, 0.0, 0.0, Toggle.OFF)
+            connectionCount, wiring, requiredOrProducedRate, OFF, OFF, 0.0, 0.0, 0.0, OFF)
         @get:JvmName("getRatio") val ratio: Double get() = if (requiredOrProducedRate <= EPS) 1.0 else connectedRate / requiredOrProducedRate
         @get:JvmName("getPercent") val percent: Double get() = ratio * 100.0
         fun surplusRate() = max(0.0, requiredOrProducedRate - connectedRate)
         val isBalanced: Boolean get() = wiring == Wiring.WIRED && abs(connectedRate - requiredOrProducedRate) <= 0.001
-        val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != Toggle.ON && connectedRate < requiredOrProducedRate - 0.001
+        val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != ON && connectedRate < requiredOrProducedRate - 0.001
             && connectedRate <= (if (effectiveRate > EPS) effectiveRate else requiredOrProducedRate) + 0.001
         val isOutputSurplus: Boolean get() = wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - 0.001
         val isOutputDeficit: Boolean get() = wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + 0.001
@@ -70,12 +69,12 @@ object CoreSolver {
 
     /** Why a machine runs below full speed, or null when it runs at full speed. */
     fun reason(g: CoreModelGraph, n: CoreModelNode): Reason? = flow(g).reasons()[n.id]
-    fun flow(g: CoreModelGraph): Flow = g.flow ?: Flow(g, Toggle.OFF).settle().also { g.flow = it }
+    fun flow(g: CoreModelGraph): Flow = g.flow ?: Flow(g, OFF).settle().also { g.flow = it }
 
     /** Works out every machine's speed from scratch and stores it on the machines. */
     fun solve(g: CoreModelGraph): Map<String, Double> {
         g.cleanupInvalidConnections()
-        return Flow(g, Toggle.ON).settle().also { g.invalidatePortStatsCache(); g.flow = it }.eff
+        return Flow(g, ON).settle().also { g.invalidatePortStatsCache(); g.flow = it }.eff
     }
 
     fun edgeFlow(g: CoreModelGraph, e: ConnectionEdge): Double = flow(g).flow.getOrDefault(e, 0.0)
@@ -111,7 +110,7 @@ object CoreSolver {
     }
 
     /** What of an item goes round inside loops on a board, and the total flow into the loops' machines. */
-    fun circulation(g: CoreModelGraph, item: CoreModelRecipe.Stack): DoubleArray {
+    fun circulation(g: CoreModelGraph, item: Stack): DoubleArray {
         var inside = 0.0
         var total = 0.0
         for (loop in loops(g)) {
@@ -127,8 +126,7 @@ object CoreSolver {
     }
 
     /** Finds a buffer junction feeding a consumer slot. */
-    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode, inputIndex: Int) =
-        if (graph == null) null
+    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode, inputIndex: Int) = if (graph == null) null
         else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
 
     /** Wires by slot; with solving, every machine at full speed until [settle] or Balance moves them. */
@@ -154,16 +152,16 @@ object CoreSolver {
                 ins.getOrPut(PortKey(e.toNodeId, Side.INPUT, e.inputIndex)) { ArrayList() }.add(e)
                 outs.getOrPut(PortKey(e.fromNodeId, Side.OUTPUT, e.outputIndex)) { ArrayList() }.add(e)
             }
-            for (n in g.nodes) { eff[n.id] = if (solving == Toggle.ON || n.isJunction) 1.0 else n.efficiency }
+            for (n in g.nodes) { eff[n.id] = if (solving == ON || n.isJunction) 1.0 else n.efficiency }
         }
 
         /** Wire flows, then (when solving) speeds again and again until they stop moving, then the loops. */
         fun settle(): Flow {
             for (pass in 0 until 5000) {
                 computeWires()
-                if (solving == Toggle.OFF || !updateSpeeds()) { break }
+                if (solving == OFF || !updateSpeeds()) { break }
             }
-            if (solving == Toggle.ON) {
+            if (solving == ON) {
                 for (n in g.nodes) {
                     val e = eff.getValue(n.id)
                     n.efficiency = if (e < 1e-9) 0.0 else e
@@ -304,7 +302,7 @@ object CoreSolver {
          * is short would make a starved machine ask for ever less, until it gets nothing.
          */
         fun allowed(c: CoreModelNode, input: Int): Double {
-            if (solving == Toggle.OFF) { return speed(c) }
+            if (solving == OFF) { return speed(c) }
             var limit = 1.0
             fed[c.id]?.forEachIndexed { j, r -> if (j != input) { limit = min(limit, r) } }
             return limit
@@ -625,11 +623,10 @@ object CoreSolver {
 
         companion object {
             fun close(a: Double, b: Double) = abs(a - b) <= 1e-9 * max(1.0, abs(b))
-            fun want(e: ConnectionEdge, asked: Map<ConnectionEdge, Double>) =
-                if (e.hasFixedLimit()) min(asked.getValue(e), e.fixedFlowLimit)
+            fun want(e: ConnectionEdge, asked: Map<ConnectionEdge, Double>) = if (e.hasFixedLimit()) min(asked.getValue(e), e.fixedFlowLimit)
                 else asked.getValue(e)
             fun mode(p: CoreModelNode): SplitMode? = if (p.isJunction) p.junctionSplitMode else SplitMode.PROPORTIONAL
-            fun key(s: CoreModelRecipe.Stack) = "${s.type}:${s.id}"
+            fun key(s: Stack) = "${s.type}:${s.id}"
         }
     }
 

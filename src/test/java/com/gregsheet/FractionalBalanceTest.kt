@@ -1,6 +1,5 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreSolverBalance.Counts
 import net.minecraft.resources.ResourceLocation
 import org.junit.jupiter.api.Assertions.*
@@ -11,8 +10,8 @@ class FractionalBalanceTest {
 
     fun machine(graph: CoreModelGraph, id: String, name: String, ticks: Double, tier: Voltage, input: Pair<String, Double>?, output: Pair<String, Double>?): CoreModelNode {
         val n = CoreModelNode.create(id(id), name, ticks, 30.0, tier)
-        input?.let { n.inputs.add(CoreModelRecipe.Stack.item(id(it.first), it.first, it.second)) }
-        output?.let { n.outputs.add(CoreModelRecipe.Stack.item(id(it.first), it.first, it.second)) }
+        input?.let { n.inputs.add(Stack.item(id(it.first), it.first, it.second)) }
+        output?.let { n.outputs.add(Stack.item(id(it.first), it.first, it.second)) }
         graph.addNode(n)
         return n
     }
@@ -38,8 +37,8 @@ class FractionalBalanceTest {
         val electromagnet = CoreModelNode.create(id("electromagnet"), "Large Electromagnet", 20.0, 30.0, Voltage.LuV)
         electromagnet.anchoring = Anchoring.ANCHOR
         electromagnet.machineCount = 1.0
-        electromagnet.outputs.add(CoreModelRecipe.Stack.item(id("dust_a"), "Dust A", 2.4))
-        electromagnet.outputs.add(CoreModelRecipe.Stack.item(id("dust_b"), "Dust B", 1.2))
+        electromagnet.outputs.add(Stack.item(id("dust_a"), "Dust A", 2.4))
+        electromagnet.outputs.add(Stack.item(id("dust_b"), "Dust B", 1.2))
         graph.addNode(electromagnet)
         val centrifugal = machine(graph, "centrifugal", "Large Centrifugal Unit", 20.0, Voltage.ZPM, "dust_a" to 9.6, "dust_c" to 4.2667)
         val electrolysis = machine(graph, "electrolysis", "Large Electrolysis Chamber", 20.0, Voltage.ZPM, "dust_c" to 4.2667, "dust_d" to 2.1333)

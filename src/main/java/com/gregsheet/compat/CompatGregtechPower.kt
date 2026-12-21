@@ -14,8 +14,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
     }
 
     fun isSteam(node: CoreModelNode) = node.steamMode.isSteam
-    fun threadingPowerMultiplier(node: CoreModelNode) =
-        if (node.hasThreading()) CompatStarTech.Threading.getThreadingConfig(node).calculateEnergyMultiplier()
+    fun threadingPowerMultiplier(node: CoreModelNode) = if (node.hasThreading()) CompatStarTech.Threading.getThreadingConfig(node).calculateEnergyMultiplier()
         else 1.0
     /** How many recipes of [perRecipe] EU/t fit into [capacity], at least 1. */
     fun fit(capacity: Double, perRecipe: Double) = Math.max(1.0, Math.floor(capacity / perRecipe)).toInt()
@@ -62,9 +61,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
         }
         val baseRes = if (powerFlow == PowerFlow.GENERATOR) OverclockResult(node.baseDurationTicks, node.baseEUt, 1.0, 0) else calculateElectricOverclock(node)
         val turbine = powerFlow == PowerFlow.GENERATOR && CompatGregtechTurbines.isLargeTurbine(node)
-        val duration =
-            if (turbine) calculateLargeTurbineDuration(node, baseRes)
-            else calculatePreBatchDuration(node, baseRes).let {
+        val duration = if (turbine) calculateLargeTurbineDuration(node, baseRes) else calculatePreBatchDuration(node, baseRes).let {
                 Math.max(1.0, if (hasBatchModeAddon(node)) it * computeBatchMultiplierFromDuration(it) else it)
             }
         var eut = if (turbine) baseRes.eut else Math.max(1.0, baseRes.eut * node.combinedEutMultiplier)
@@ -138,7 +135,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
         var done = 0
         while (done < ocs && stepEUt * 4 <= voltage) {
             if (duration >= 2.0) { duration /= 2.0 }
-            else if (subtick == Toggle.ON) { batches *= 2.0 }
+            else if (subtick == ON) { batches *= 2.0 }
             else { break }
             done++
             stepEUt *= 4
@@ -160,8 +157,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
 
     fun resolvePreOverclockBaseDuration(node: CoreModelNode): Double {
         val maintDurationMult = durationProduct(node) { it.category === Category.MAINTENANCE }
-        val maintDuration =
-            if (maintDurationMult != 1.0) Math.max(1.0, Math.round(node.baseDurationTicks * maintDurationMult).toDouble())
+        val maintDuration = if (maintDurationMult != 1.0) Math.max(1.0, Math.round(node.baseDurationTicks * maintDurationMult).toDouble())
             else node.baseDurationTicks
         return Math.max(1.0, Math.floor(maintDuration * durationProduct(node) { it.category === Category.COIL } + 1e-9))
     }
@@ -179,8 +175,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
         return dur
     }
 
-    fun computeBatchMultiplier(node: CoreModelNode) =
-        if (!hasBatchModeAddon(node)) 1
+    fun computeBatchMultiplier(node: CoreModelNode) = if (!hasBatchModeAddon(node)) 1
         else computeBatchMultiplierFromDuration(calculatePreBatchDuration(node, calculateElectricOverclock(node)))
 
     fun calculateLargeTurbineDuration(node: CoreModelNode, baseRes: OverclockResult): Double {
@@ -219,7 +214,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
             var nonCoilPowerConsumingMult = 1
             for (a in node.addons) {
                 coilPar = Math.max(coilPar, extractCoilSmelterParallel(a))
-                if (a.category !== Category.COIL && a.powerConstant == Toggle.OFF) nonCoilPowerConsumingMult *= a.parallelMultiplier
+                if (a.category !== Category.COIL && a.powerConstant == OFF) nonCoilPowerConsumingMult *= a.parallelMultiplier
             }
             par = Math.max(1, (if (coilPar > 0) coilPar else effectiveBase) * nonCoilPowerConsumingMult)
         }
@@ -229,8 +224,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
     }
 
     /** Today's number for the coil before the saved one, so boards saved with the old coil table load right. */
-    fun extractCoilSmelterParallel(addon: CoreCatalogAddon) =
-        if (addon.category !== Category.COIL) 0
+    fun extractCoilSmelterParallel(addon: CoreCatalogAddon) = if (addon.category !== Category.COIL) 0
         else CompatGregtechHardware.Coils.getCoilStats(addon.id)?.smelterParallel ?: addon.smelterParallel
 
     /** A non-coil machine's parallel count, capped by what its energy hatches can power. */

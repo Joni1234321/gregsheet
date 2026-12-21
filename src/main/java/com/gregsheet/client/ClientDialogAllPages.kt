@@ -21,12 +21,12 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         TOTALS, PARTS;
         companion object {
             /** B is Totals; M and Shift+B are Parts. */
-            fun forKey(keyCode: Int, shift: Toggle) = if (keyCode == GLFW.GLFW_KEY_M || shift == Toggle.ON) PARTS else TOTALS
+            fun forKey(keyCode: Int, shift: Toggle) = if (keyCode == GLFW.GLFW_KEY_M || shift == ON) PARTS else TOTALS
         }
     }
 
     enum class Status { DEFICIT, SURPLUS, BALANCED }
-    class TotalsRow(val stack: CoreModelRecipe.Stack, val net: Double, val made: Double, val used: Double, val status: Status)
+    class TotalsRow(val stack: Stack, val net: Double, val made: Double, val used: Double, val status: Status)
 
     companion object {
         const val PAGE_ROW_H = 17
@@ -38,7 +38,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         /** Pages ticked by the user, kept while the game runs. Null until then: Totals counts every page, Parts the open one. */
         var chosen: Set<String>? = null
         fun pages() = CoreStorage.pageManager.pages.filter { !it.isModuleSubPage }
-        fun rateOf(rates: Map<CoreModelRecipe.Stack, Double>, stack: CoreModelRecipe.Stack) =
+        fun rateOf(rates: Map<Stack, Double>, stack: Stack) =
             rates.entries.firstOrNull { it.key == stack || it.key.matchesOrAlternative(stack) || stack.matchesOrAlternative(it.key) }?.value ?: 0.0
 
         fun listAsMarkdown(all: CoreCatalogParts.Summary, preparedIds: Set<ResourceLocation>): String {
@@ -67,7 +67,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     var tab = Tab.TOTALS
     var included: Set<String> = setOf()
-    var dirty = Toggle.ON
+    var dirty = ON
     var filter = 0
     val searchBox: EditBox = ClientGuiDock.newField(label("search.placeholder"), 256)
     val pageScroll = ClientDialog.Scroll()
@@ -76,14 +76,14 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     val contributions = ClientGuiWidgets.ContributionPopup(parent)
     lateinit var parts: CoreCatalogParts.Summary
     val prepared = HashSet<ResourceLocation>()
-    var dualLowerTierEnergyHatches = Toggle.OFF
+    var dualLowerTierEnergyHatches = OFF
     var hatchTierMode = CoreCatalogParts.HatchTierMode.AUTO_MINIMUM
     init { searchBox.setResponder { rowScroll.toTop() } }
 
     fun open(t: Tab) {
         if (t == Tab.PARTS && !ModCompat.isBoMSupported()) return
         chosen?.let { c -> if (pages().none { c.contains(it.id) }) chosen = null }
-        visible = Toggle.ON
+        visible = ON
         pageScroll.toTop()
         contributions.close()
         searchBox.value = ""
@@ -95,12 +95,12 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         tab = t
         filter = 0
         rowScroll.toTop()
-        dirty = Toggle.ON
+        dirty = ON
         if (t == Tab.TOTALS) ClientTutorial.onGlobalBalanceOpened()
         else ClientTutorial.onBOMOpened()
     }
 
-    fun markDirty() { dirty = Toggle.ON }
+    fun markDirty() { dirty = ON }
 
     fun includedPages(): Set<String> {
         chosen?.let { return it }
@@ -110,11 +110,11 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     fun choose(pageIds: Collection<String>) {
         chosen = HashSet(pageIds)
-        dirty = Toggle.ON
+        dirty = ON
     }
 
     fun update() {
-        dirty = Toggle.OFF
+        dirty = OFF
         included = includedPages()
         val shown = pages().filter { included.contains(it.id) }
         if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown) }
@@ -127,8 +127,8 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     // ---------------------------------------------------------------- drawing
     override fun renderModal(context: ClientDialog.ModalContext) {
         fitSize(580, 320)
-        if (dirty == Toggle.ON) update()
-        val covered = contributions.visible == Toggle.ON
+        if (dirty == ON) update()
+        val covered = contributions.visible == ON
         super.renderModal(if (covered) ClientDialog.ModalContext(context.graphics, context.screenWidth, context.screenHeight, -1000, -1000,
             context.partialTicks) else context)
         if (covered) contributions.render(context.graphics, context.mouseX, context.mouseY)
@@ -230,7 +230,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     /** Name, then what is made and used, then the net rate in red, green or blue. */
     fun drawTotalsRow(k: Kit, row: TotalsRow, x: Int, y: Int, w: Int) {
         val stack = row.stack
-        val hov = k.row(x, y, w, ROW_H, Toggle.OFF) { contributions.open(stack, totals.getContributionsFor(stack), row.net) }
+        val hov = k.row(x, y, w, ROW_H, OFF) { contributions.open(stack, totals.getContributionsFor(stack), row.net) }
         ClientRender.Ingredients.render(k.g, stack, x + 4, y + 2)
         val color = when (row.status) {
             Status.DEFICIT -> Theme.PROBLEM
@@ -248,7 +248,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     }
 
     /** How much of the item goes round inside loops, if any. */
-    fun addRecirculation(tooltip: MutableList<Component>, stack: CoreModelRecipe.Stack) {
+    fun addRecirculation(tooltip: MutableList<Component>, stack: Stack) {
         var internal = 0.0
         var total = 0.0
         for (page in totals.selectedPages) {
@@ -265,12 +265,12 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun drawParts(k: Kit, b: Box) {
         val (x, y, w, h) = b
         drawPartsButtons(k, x + w, y - 20)
-        val dual = tr(if (dualLowerTierEnergyHatches == Toggle.ON) "bom.dual_hatch_2x" else "bom.dual_hatch_1x")
+        val dual = tr(if (dualLowerTierEnergyHatches == ON) "bom.dual_hatch_2x" else "bom.dual_hatch_1x")
         val dualW = font.width(dual) + 8
         val dualX = x + w - dualW
         k.tab(dual, dualX, y - 1, dualW, 14, dualLowerTierEnergyHatches) {
             dualLowerTierEnergyHatches = dualLowerTierEnergyHatches.other()
-            dirty = Toggle.ON
+            dirty = ON
         }
         val mode = "bom.hatch_tier." + lower(hatchTierMode.name)
         val modeW = font.width(tr(mode)) + 8
@@ -303,7 +303,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     fun switchHatchTierMode(mode: CoreCatalogParts.HatchTierMode) {
         hatchTierMode = mode
-        dirty = Toggle.ON
+        dirty = ON
     }
 
     /** Copy List, Register in EMI/JEI and Export to AE2, from the right. */
@@ -329,7 +329,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     /** Clicking a row ticks the block off as prepared. */
     fun drawPartsRow(k: Kit, entry: BOMItemEntry, x: Int, y: Int, w: Int, amountRight: Int, stacksX: Int, usedX: Int) {
         val done = prepared.contains(entry.itemId)
-        val hov = k.row(x, y, w, ROW_H, Toggle.OFF) { if (!prepared.remove(entry.itemId)) prepared.add(entry.itemId) }
+        val hov = k.row(x, y, w, ROW_H, OFF) { if (!prepared.remove(entry.itemId)) prepared.add(entry.itemId) }
         k.checkbox("", x - 2, y, 16, ROW_H, toggle(done), null)
         val item = entry.resolveItemStack()
         if (!item.isEmpty) k.g.renderItem(item, x + 17, y + 2)
@@ -355,18 +355,18 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     fun copyList() {
         Minecraft.getInstance().keyboardHandler.clipboard = listAsMarkdown(parts, prepared)
-        ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.bom_copied"))
+        notice("message.gregsheet.bom_copied")
     }
 
     fun registerGoal() {
         val remaining = parts.filterPrepared(prepared)
         if (remaining.totalUniqueItemTypes > 0) Viewer.activeAdapter.registerBoMGoal(remaining)
-        else ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.bom_all_prepared"))
+        else notice("message.gregsheet.bom_all_prepared")
     }
 
     fun exportToAe2() {
         if (!CompatAe2Gui.Transfer.transferBoMToPatternTerminal(parent.previousScreen, parts, prepared)) {
-            ClientGuiWidgets.Notice.show(label("bom.export_ae2_empty"))
+            notice("gui.gregsheet.bom.export_ae2_empty")
             return
         }
         Minecraft.getInstance().player?.displayClientMessage(label("bom.export_ae2_success"), true)
@@ -376,26 +376,21 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     // ---------------------------------------------------------------- input
     override fun closesOnOutsideClick() = true
-    override fun mouseClicked(mouse: Mouse) =
-        if (contributions.visible == Toggle.ON) contributions.mouseClicked(mouse)
-        else super.mouseClicked(mouse)
+    override fun mouseClicked(mouse: Mouse) = if (contributions.visible == ON) contributions.mouseClicked(mouse) else super.mouseClicked(mouse)
 
     override fun mouseScrolled(mouse: Mouse): Boolean {
-        if (contributions.visible == Toggle.OFF) return super.mouseScrolled(mouse)
+        if (contributions.visible == OFF) return super.mouseScrolled(mouse)
         contributions.kit.scroll(mouse)
         return true
     }
 
-    override fun mouseDragged(mouse: Mouse) =
-        contributions.kit.drag(mouse.y) || super.mouseDragged(mouse)
+    override fun mouseDragged(mouse: Mouse) = contributions.kit.drag(mouse.y) || super.mouseDragged(mouse)
     override fun mouseReleased(mouse: Mouse) = contributions.kit.release() || super.mouseReleased(mouse)
 
     /** The key of the open tab closes the pop-up; the other tab's key switches to it. */
     override fun keyPressed(key: Key): Boolean {
-        if (contributions.visible == Toggle.ON) return contributions.keyPressed(key)
-        if (!((key.code == GLFW.GLFW_KEY_B || key.code == GLFW.GLFW_KEY_M) && !key.ctrl) || kit.focused() != null) {
-            return super.keyPressed(key)
-        }
+        if (contributions.visible == ON) return contributions.keyPressed(key)
+        if (!((key.code == GLFW.GLFW_KEY_B || key.code == GLFW.GLFW_KEY_M) && !key.ctrl) || kit.focused() != null) { return super.keyPressed(key) }
         val t = Tab.forKey(key.code, toggle(key.shift))
         if (t == tab) close()
         else if (t == Tab.TOTALS || ModCompat.isBoMSupported()) showTab(t)
@@ -420,7 +415,7 @@ object ClientDialogPages {
 
         fun open() {
             fitSize(fullW, 220)
-            visible = Toggle.ON
+            visible = ON
             scroll.toTop()
             searchBox.value = ""
         }
@@ -471,9 +466,8 @@ object ClientDialogPages {
 
     /** Picks a source junction on another page; filters by page, folder, junction or resource name. */
     class SourceSearch(parent: ClientGuiScreen) : PickList<SourceSearch.SourceCandidate>(parent, "gui.gregsheet.cross_page_search.", 400) {
-        class SourceCandidate(val page: CoreStoragePages.Page, val junctionNode: CoreModelNode, val resource: CoreModelRecipe.Stack?, val surplus: Double,
-            val matchesTargetResource: Toggle)
-        var target: CoreModelRecipe.Stack? = null
+        class SourceCandidate(val page: Page, val junctionNode: CoreModelNode, val resource: Stack?, val surplus: Double, val matchesTargetResource: Toggle)
+        var target: Stack? = null
         var selectedPageId: String? = null
         var selectedNodeId: String? = null
         var onSelect: BiConsumer<String, String>? = null
@@ -500,12 +494,12 @@ object ClientDialogPages {
 
         override fun fillResults(query: String) {
             for (c in allCandidates) {
-                if (target != null && query.isEmpty() && c.matchesTargetResource == Toggle.OFF) continue
+                if (target != null && query.isEmpty() && c.matchesTargetResource == OFF) continue
                 if (query.isEmpty() || contains(c.page.name, query) || contains(c.page.folderPath, query) || contains(c.junctionNode.name, query)
                     || c.resource?.let { contains(it.displayName, query) } == true) { results.add(c) }
             }
             // Candidates carrying the wanted resource come first; the sort keeps the order otherwise.
-            results.sortBy { it.matchesTargetResource == Toggle.OFF }
+            results.sortBy { it.matchesTargetResource == OFF }
         }
 
         override fun drawRow(k: Kit, item: SourceCandidate, x: Int, y: Int, w: Int) {
@@ -523,28 +517,28 @@ object ClientDialogPages {
     }
 
     /** Jumps to a page by typing part of its name or folder. */
-    class QuickSwitcher(parent: ClientGuiScreen) : PickList<CoreStoragePages.Page>(parent, "gui.gregsheet.quick_switcher.", 340) {
+    class QuickSwitcher(parent: ClientGuiScreen) : PickList<Page>(parent, "gui.gregsheet.quick_switcher.", 340) {
         override fun fillResults(query: String) {
             CoreStorage.pageManager.pages.filterTo(results) { contains(it.name, query) || contains(it.folderPath, query) }
         }
 
-        override fun drawRow(k: Kit, item: CoreStoragePages.Page, x: Int, y: Int, w: Int) {
+        override fun drawRow(k: Kit, item: Page, x: Int, y: Int, w: Int) {
             ClientGuiPages.Browser.drawIcon(k.g, item, x + 5, y + 2)
             val ae2 = CompatAe2.Patterns.isPageBound(item.id) && !item.name.startsWith("[AE2]")
             drawName(k, (if (ae2) "[AE2] " else "") + item.name, if (item === CoreStorage.pageManager.activePage) Theme.POWER else Theme.TEXT, item.folderPath,
                 x + 26, y + 6, x + w - 6)
         }
 
-        override fun onPick(item: CoreStoragePages.Page) {
+        override fun onPick(item: Page) {
             parent.openPage(item.id)
-            ClientGuiWidgets.Notice.show(label("toast.switched_to_page", item.name))
+            notice("gui.gregsheet.toast.switched_to_page", item.name)
         }
     }
 
     /** Moves pages to the Archive, or deletes them for good, and shows the page that is open after it. */
     fun delete(screen: ClientGuiScreen, pageIds: List<String>, forGood: Toggle) {
         val pages = CoreStorage.pageManager
-        if (forGood == Toggle.ON) pageIds.forEach { pages.removePage(it) }
+        if (forGood == ON) pageIds.forEach { pages.removePage(it) }
         else pages.archive(pageIds)
         screen.pageBrowserDrawer.onPagesDeleted(pageIds)
         screen.rebuildWidgets()
@@ -561,11 +555,11 @@ object ClientDialogPages {
                 g.drawString(font, ClientGuiPages.tierText(tier), px + ClientGui.TierLabel.WIDTH + 6, py + 1, Theme.TEXT, false)
             }
         }
-        lateinit var targetPage: CoreStoragePages.Page
+        lateinit var targetPage: Page
 
-        fun open(page: CoreStoragePages.Page) {
+        fun open(page: Page) {
             targetPage = page
-            visible = Toggle.ON
+            visible = ON
         }
 
         fun changed() {
@@ -604,12 +598,12 @@ object ClientDialogPages {
     /** Shows and removes the link between a page and an AE2 autocrafting pattern. */
     class PatternBinding(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 280, 130) {
         companion object { const val BTN_W = 80 }
-        lateinit var targetPage: CoreStoragePages.Page
+        lateinit var targetPage: Page
 
-        fun open(page: CoreStoragePages.Page) {
+        fun open(page: Page) {
             targetPage = page
             w = min(280, parent.width - 24)
-            visible = Toggle.ON
+            visible = ON
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {

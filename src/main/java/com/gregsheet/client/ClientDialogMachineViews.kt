@@ -23,9 +23,9 @@ object ClientDialogMachineViews {
             val prod = CompatStarTech.Bacteria.getProduction(node)
             val meta = CompatStarTech.Bacteria.getMetabolism(node)
             k.text(tr("bacteria_stats.title"), x, startY + 6, Theme.TEXT)
-            statControl(k, "gui.gregsheet.bacteria_stats.production", prod, Toggle.ON, x, startY + 20) { setStats(node, it, meta) }
+            statControl(k, "gui.gregsheet.bacteria_stats.production", prod, ON, x, startY + 20) { setStats(node, it, meta) }
             k.text(tr("bacteria_stats.production_desc", fmt("%,dx", prod)), x, startY + 37, Theme.MUTED)
-            statControl(k, "gui.gregsheet.bacteria_stats.metabolism", meta, Toggle.OFF, x, startY + 50) { setStats(node, prod, it) }
+            statControl(k, "gui.gregsheet.bacteria_stats.metabolism", meta, OFF, x, startY + 50) { setStats(node, prod, it) }
             val saving = if (meta == 5) "" else fmt(" (-%.1f%%)", 100.0 - 100.0 / (1 shl (5 - meta)))
             k.text(fmt("%s: %d, %s: %,d mB%s", tr("bacteria_stats.sugar"), 1 shl meta, tr("bacteria_stats.biomass"), 100L shl meta, saving), x, startY + 67,
                 Theme.MUTED)
@@ -71,7 +71,7 @@ object ClientDialogMachineViews {
 
         /** A stat of 1 to 5 as five small squares, green when it is good and red when it is bad. Also used by Details. */
         fun drawStat(k: Kit, stat: Int, highIsGood: Toggle, x: Int, y: Int) {
-            val good = if (highIsGood == Toggle.ON) stat else 6 - stat
+            val good = if (highIsGood == ON) stat else 6 - stat
             val color = when {
                 good >= 4 -> Theme.POWER
                 good == 3 -> Theme.SELECTED
@@ -103,7 +103,7 @@ object ClientDialogMachineViews {
                 val typeX = rx + 36
                 val fuelX = typeX + 71
                 val oxX = fuelX + 97
-                k.g.fill(rx + 2, rowY, rx + rw - 2, rowY + 13, if (slot.enabled == Toggle.ON) Theme.CARD else Theme.PANEL)
+                k.g.fill(rx + 2, rowY, rx + rw - 2, rowY + 13, if (slot.enabled == ON) Theme.CARD else Theme.PANEL)
                 k.checkbox("#" + (idx + 1), rx, rowY, 34, 13, slot.enabled) { edit(node) { it.getSlot(idx).enabled = it.getSlot(idx).enabled.other() } }
                 k.button(font.plainSubstrByWidth(slot.moduleType.displayName, 66), typeX, rowY + 1, 68, 11) {
                     editSlot(node, idx) { it.moduleType = if (dialog.button == 1) previous(it.moduleType) else it.moduleType.next() }
@@ -111,12 +111,12 @@ object ClientDialogMachineViews {
                 val fuelHover = k.button(font.plainSubstrByWidth(slot.fuel.displayName, 92), fuelX, rowY + 1, 94, 11) {
                     editSlot(node, idx) { it.fuel = it.moduleType.stepFuel(it.fuel, if (dialog.button == 1) -1 else 1) }
                 }
-                k.tab(tr("mcf.oxidizer_amps", if (slot.oxidizerBoosted == Toggle.ON) slot.moduleType.boostAmps else slot.moduleType.baseAmps), oxX, rowY + 1,
+                k.tab(tr("mcf.oxidizer_amps", if (slot.oxidizerBoosted == ON) slot.moduleType.boostAmps else slot.moduleType.baseAmps), oxX, rowY + 1,
                     rx + rw - 4 - oxX, 11, slot.oxidizerBoosted) {
                     editSlot(node, idx) { it.oxidizerBoosted = it.oxidizerBoosted.other() }
                 }
-                if (slot.enabled == Toggle.ON && fuelHover) {
-                    val demandPerTick = (slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2.0 else 1.0)) / slot.fuel.energyPerMb
+                if (slot.enabled == ON && fuelHover) {
+                    val demandPerTick = (slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == ON) 2.0 else 1.0)) / slot.fuel.energyPerMb
                     dialog.deferredTooltip = listOf(line(Theme.TEXT, slot.fuel.displayName),
                         line(Theme.MUTED, tr("mcf.coolant_demand", fmt("%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * TICKS_PER_SECOND))))
                 }
@@ -137,8 +137,7 @@ object ClientDialogMachineViews {
                         CompatGregtechCombustion.setMCFCoolantType(node, coolant)
                     }
                 }
-                val demandText =
-                    if (currentCoolant == CompatGregtechCombustion.Coolant.NONE) "0 B/hr"
+                val demandText = if (currentCoolant == CompatGregtechCombustion.Coolant.NONE) "0 B/hr"
                     else fmt("%,d B/hr (%.1f mB/s)", activeModules.toLong() * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node))
                 k.text(font.plainSubstrByWidth(tr("mcf.coolant_demand", demandText), w), x, startY + 62, Theme.MUTED)
                 k.g.fill(x, startY + 75, startX + LEFT_W - 4, startY + 76, Theme.LINE)
@@ -165,7 +164,7 @@ object ClientDialogMachineViews {
             fun editSlot(node: CoreModelNode, i: Int, change: (CompatGregtechMultiblocks.Mcf.Slot) -> Unit) {
                 edit(node) {
                     change(it.getSlot(i))
-                    it.getSlot(i).enabled = Toggle.ON
+                    it.getSlot(i).enabled = ON
                 }
             }
 
@@ -300,7 +299,7 @@ object ClientDialogMachineViews {
         var selectedIngredientIndex = 0
         val inputScroll = ClientDialog.Scroll()
         val outputScroll = ClientDialog.Scroll()
-        var isSyncing = Toggle.OFF
+        var isSyncing = OFF
         val durationButtons = listOf(Btn("-20t", 24) { setDuration(Math.max(1.0, node.baseDurationTicks - 20.0)) },
             Btn("+20t", 24) { setDuration(Math.max(1.0, node.baseDurationTicks + 20.0)) }, Btn("1s", 18) { setDuration(20.0) },
             Btn("5s", 18) { setDuration(100.0) })
@@ -309,9 +308,9 @@ object ClientDialogMachineViews {
         val amountButtons = listOf(Btn("-1", 16) { stepAmount(selectedSide, selectedIngredientIndex, -1.0) },
             Btn("+1", 16) { stepAmount(selectedSide, selectedIngredientIndex, 1.0) }, Btn("/2", 16) { scaleSelectedAmount(0.5) },
             Btn("x2", 16) { scaleSelectedAmount(2.0) })
-        val durationBox = numberBox(DUR_BOX_W, 8, "gui.gregsheet.config.override.duration", Toggle.OFF) { node.overrideDurationTicks(it) }
-        val powerBox = numberBox(PWR_BOX_W, 10, "gui.gregsheet.config.override.power", Toggle.ON) { node.overrideBaseEUt(it, toggle(node.isGenerator)) }
-        val amountBox = numberBox(AMT_BOX_W, 10, "gui.gregsheet.config.override.amount", Toggle.OFF) {
+        val durationBox = numberBox(DUR_BOX_W, 8, "gui.gregsheet.config.override.duration", OFF) { node.overrideDurationTicks(it) }
+        val powerBox = numberBox(PWR_BOX_W, 10, "gui.gregsheet.config.override.power", ON) { node.overrideBaseEUt(it, toggle(node.isGenerator)) }
+        val amountBox = numberBox(AMT_BOX_W, 10, "gui.gregsheet.config.override.amount", OFF) {
             if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary) overrideAmount(selectedSide, selectedIngredientIndex, it)
         }
 
@@ -320,10 +319,10 @@ object ClientDialogMachineViews {
             onValue: (Double) -> Unit) = EditBox(font, 0, 0, w, 14, Component.translatable(key)).apply {
             setMaxLength(maxLength)
             setResponder { typed ->
-                if (isSyncing == Toggle.ON) return@setResponder
+                if (isSyncing == ON) return@setResponder
                 try {
                     val v = typed.trim().toDouble()
-                    if (!(v > 0.0 || (allowZero == Toggle.ON && v == 0.0))) return@setResponder
+                    if (!(v > 0.0 || (allowZero == ON && v == 0.0))) return@setResponder
                     onValue(v)
                     dialog.changed()
                 } catch (ignored: NumberFormatException) {}
@@ -354,9 +353,9 @@ object ClientDialogMachineViews {
 
         /** Sets a box without firing its responder. */
         fun setQuietly(box: EditBox, value: String) {
-            isSyncing = Toggle.ON
+            isSyncing = ON
             box.value = value
-            isSyncing = Toggle.OFF
+            isSyncing = OFF
         }
 
         val selectedStack get() = node.slots(selectedSide).getOrNull(selectedIngredientIndex)
@@ -395,7 +394,7 @@ object ClientDialogMachineViews {
             dialog.place(powerBox, pwrBoxX, by, PWR_BOX_W)
             val genX = pwrBoxX + PWR_BOX_W + 4
             val gen = toggle(node.isGenerator)
-            k.tab(tr(if (gen == Toggle.ON) "config.override.generator" else "config.override.consumer"), genX, by, GEN_W, 14, gen) {
+            k.tab(tr(if (gen == ON) "config.override.generator" else "config.override.consumer"), genX, by, GEN_W, 14, gen) {
                 node.overrideBaseEUt(node.baseEUt, toggle(!node.isGenerator))
             }
             buttons(k, powerButtons, genX + GEN_W + 4, by)
@@ -546,8 +545,7 @@ object ClientDialogMachineViews {
                 }
                 rowY += ROW_HEIGHT
             }
-            val helixCapStr =
-                if (maxHelix > 0) tr("threading.helixes_cap", cfg.totalHelixCount, maxHelix)
+            val helixCapStr = if (maxHelix > 0) tr("threading.helixes_cap", cfg.totalHelixCount, maxHelix)
                 else tr("threading.helixes_count", cfg.totalHelixCount)
             k.text(font.plainSubstrByWidth(helixCapStr, LEFT_W - 8), startX + 4, startY + height - 22, Theme.TEXT)
             k.text(font.plainSubstrByWidth(tr("threading.base_stats", cfg.baseSpeed, cfg.baseEfficiency, cfg.baseParallels, cfg.baseThreading), LEFT_W - 8),

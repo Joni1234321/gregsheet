@@ -22,13 +22,13 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
 
     /** Recipes in EMI's multiblock preview categories (GregTech's "multiblock_info" and the like). */
     fun forEachMultiblockRecipe(action: (EmiRecipe) -> Unit) {
-        try {
+        attempt {
             val rm = EmiApi.getRecipeManager() ?: return
             for (cat in rm.categories ?: return) {
                 if (cat?.id == null || !lower(cat.id.path).contains("multiblock")) continue
                 for (r in rm.getRecipes(cat) ?: continue) { if (r != null) action(r) }
             }
-        } catch (ignored: Throwable) {}
+        }
     }
 
     override fun discoverMultiblockStructures(consumer: Consumer<CoreCatalogParts.StructureDef>) {
@@ -110,7 +110,7 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
 
     override fun discoverCategoryWorkstations(workstationConsumer: BiConsumer<ResourceLocation, ResourceLocation>) {
         if (!ready()) return
-        try {
+        attempt {
             val rm = EmiApi.getRecipeManager() ?: return
             for (category in rm.categories ?: return) {
                 if (category?.id == null) continue
@@ -120,14 +120,14 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
                     }
                 }
             }
-        } catch (ignored: Throwable) {}
+        }
     }
 
     override fun discoverRecipeOutputs(outputConsumer: Consumer<ItemStack>) {
         if (!ready()) return
-        try {
+        attempt {
             EmiApi.getRecipeManager()?.recipes?.forEach { if (it != null) addOutputs(it.outputs) { stack -> outputConsumer.accept(stack) } }
-        } catch (ignored: Throwable) {}
+        }
     }
 
     override fun extractRecipeOutputs(recipe: Any?, outputs: MutableList<ItemStack>): Boolean {

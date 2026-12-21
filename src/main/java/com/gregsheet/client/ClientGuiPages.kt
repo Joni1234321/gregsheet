@@ -3,7 +3,6 @@ import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.CompatAe2
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreStoragePages.Page
 import com.mojang.blaze3d.systems.RenderSystem
 import java.util.Objects
 import java.util.TreeMap
@@ -19,7 +18,7 @@ object ClientGuiPages {
     /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
     fun drawTierBadge(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int, w: Int, hover: Toggle) {
         ClientGui.TierLabel.draw(graphics, tier, x, y + 1)
-        if (hover == Toggle.ON) graphics.renderOutline(x - 1, y, w + 2, 12, Theme.HOVER_LINE)
+        if (hover == ON) graphics.renderOutline(x - 1, y, w + 2, 12, Theme.HOVER_LINE)
     }
 
     fun renderTierTooltip(graphics: GuiGraphics, page: Page, mouseX: Int, mouseY: Int, screen: ClientGuiScreen) {
@@ -53,7 +52,7 @@ object ClientGuiPages {
 
         /** A row: a folder (page == null) or a page. */
         class Row(val node: FolderTreeNode, val page: Page?) {
-            fun ref() = if (page == null) TreeItemRef(Toggle.ON, node.folderPath) else TreeItemRef(Toggle.OFF, page.id)
+            fun ref() = if (page == null) TreeItemRef(ON, node.folderPath) else TreeItemRef(OFF, page.id)
         }
 
         class FolderTreeNode(val folderPath: String, val simpleName: String, val depth: Int) {
@@ -86,11 +85,11 @@ object ClientGuiPages {
         var renameBox: EditBox? = null
         /** The row the keyboard is on. The list takes keys after a click in it, until a click somewhere else. */
         var cursor: TreeItemRef? = null
-        var listFocused = Toggle.OFF
+        var listFocused = OFF
         var dragging: TreeItemRef? = null
         var dragStartX = 0.0
         var dragStartY = 0.0
-        var isDragging = Toggle.OFF
+        var isDragging = OFF
         var hoveredBadgePage: Page? = null
         var tip: Component? = null
         /** The tree's rows as last worked out, and what they were worked out for. */
@@ -99,12 +98,12 @@ object ClientGuiPages {
 
         /** The dock switched to another tab or folded. */
         fun onHidden() {
-            finishRename(Toggle.ON)
+            finishRename(ON)
             searchBox.setFocused(false)
-            listFocused = Toggle.OFF
+            listFocused = OFF
             menu.clear()
             dragging = null
-            isDragging = Toggle.OFF
+            isDragging = OFF
         }
 
         val focusedEditBox: EditBox? get() = renameBox ?: if (searchBox.isFocused) searchBox else null
@@ -113,7 +112,7 @@ object ClientGuiPages {
         fun onPagesDeleted(pageIds: Collection<String>) {
             selectedPageIds.removeAll(pageIds)
             val c = cursor
-            if (c != null && c.isFolder == Toggle.OFF && c.idOrPath in pageIds) cursor = null
+            if (c != null && c.isFolder == OFF && c.idOrPath in pageIds) cursor = null
         }
 
         fun inArea(mouseX: Double, mouseY: Double) = hit(mouseX, mouseY, x, top, w, bottom - top)
@@ -129,7 +128,7 @@ object ClientGuiPages {
         fun addRows(node: FolderTreeNode, searching: Toggle, rows: MutableList<Row>) {
             if (node.depth > 0) {
                 rows.add(Row(node, null))
-                if (collapsedFolders.contains(node.folderPath) && searching == Toggle.OFF) return
+                if (collapsedFolders.contains(node.folderPath) && searching == OFF) return
             }
             for (sub in node.subFolders.values) addRows(sub, searching, rows)
             for (page in node.pages) rows.add(Row(node, page))
@@ -163,9 +162,9 @@ object ClientGuiPages {
             return s.rows.getOrNull(Math.floor((mouseY - s.top + s.scroll.offset()) / ROW_H).toInt())
         }
 
-        fun isSelected(ref: TreeItemRef) = (if (ref.isFolder == Toggle.ON) selectedFolderPaths else selectedPageIds).contains(ref.idOrPath)
+        fun isSelected(ref: TreeItemRef) = (if (ref.isFolder == ON) selectedFolderPaths else selectedPageIds).contains(ref.idOrPath)
         fun selectedCount() = selectedFolderPaths.size + selectedPageIds.size
-        fun addToSelection(ref: TreeItemRef) { (if (ref.isFolder == Toggle.ON) selectedFolderPaths else selectedPageIds).add(ref.idOrPath) }
+        fun addToSelection(ref: TreeItemRef) { (if (ref.isFolder == ON) selectedFolderPaths else selectedPageIds).add(ref.idOrPath) }
 
         fun selectOnly(ref: TreeItemRef) {
             selectedFolderPaths.clear()
@@ -201,8 +200,8 @@ object ClientGuiPages {
             this.bottom = bottom
             hoveredBadgePage = null
             tip = null
-            val mx = if (menu.open == Toggle.ON) -1 else mouseX
-            val my = if (menu.open == Toggle.ON) -1 else mouseY
+            val mx = if (menu.open == ON) -1 else mouseX
+            val my = if (menu.open == ON) -1 else mouseY
             kit.begin(graphics, mx, my)
             ClientGuiDock.field(graphics, searchBox, x + 6, top + 4, searchW(), 16, mouseX, mouseY, partialTicks)
             val bx = x + 6 + searchW() + 3
@@ -234,7 +233,7 @@ object ClientGuiPages {
             val active = pages().activePage
             val overList = inList(mouseX.toDouble(), mouseY.toDouble())
             val under = if (overList) rowAt(mouseY.toDouble()) else null
-            val dropFolder = if (isDragging == Toggle.ON && overList) folderOf(under) else null
+            val dropFolder = if (isDragging == ON && overList) folderOf(under) else null
             for (sec in sections) {
                 if (sec.scroll === archiveScroll) graphics.fill(x, sec.top - 1, x + w, sec.top, Theme.LINE)
                 // The pages end in one free row, where a dragged page lands at the top level.
@@ -257,15 +256,15 @@ object ClientGuiPages {
         fun renderRow(graphics: GuiGraphics, row: Row, y: Int, active: Toggle, drop: Toggle, hover: Toggle, mouseX: Int, mouseY: Int, partialTicks: Float) {
             val ref = row.ref()
             val page = row.page
-            val lit = hover == Toggle.ON
-            if (drop == Toggle.ON || active == Toggle.ON || isSelected(ref)) { graphics.fill(x, y, x + w, y + ROW_H, Theme.CARD_LINE) }
+            val lit = hover == ON
+            if (drop == ON || active == ON || isSelected(ref)) { graphics.fill(x, y, x + w, y + ROW_H, Theme.CARD_LINE) }
             else if (lit) { graphics.fill(x, y, x + w, y + ROW_H, Theme.ROW_HOVER) }
-            if (active == Toggle.ON) graphics.fill(x, y, x + 2, y + ROW_H, Theme.SELECTED)
-            if (listFocused == Toggle.ON && ref == cursor) graphics.renderOutline(x, y, w, ROW_H, Theme.HOVER_LINE)
+            if (active == ON) graphics.fill(x, y, x + 2, y + ROW_H, Theme.SELECTED)
+            if (listFocused == ON && ref == cursor) graphics.renderOutline(x, y, w, ROW_H, Theme.HOVER_LINE)
             for (d in 0 until row.node.depth - 1) { graphics.fill(x + 8 + d * INDENT, y, x + 9 + d * INDENT, y + ROW_H, Theme.HOVER_LINE) }
             val left = x + 6 + Math.max(0, row.node.depth - 1) * INDENT
             val color = if (lit || page != null && !inArchive(row)) Theme.TEXT else Theme.MUTED
-            val archive = ref.isFolder == Toggle.ON && ref.idOrPath == CoreStoragePages.ARCHIVE
+            val archive = ref.isFolder == ON && ref.idOrPath == CoreStoragePages.ARCHIVE
             var nameX = left + when { page != null -> 22; archive -> 24; else -> 10 }
             var right = right()
             if (page != null) { drawIcon(graphics, page, left, y + 2) }
@@ -302,7 +301,7 @@ object ClientGuiPages {
 
         fun renderDragGhost(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val d = dragging
-            if (isDragging == Toggle.OFF || d == null) return
+            if (isDragging == OFF || d == null) return
             val total = selectedCount()
             val ghost = if (total > 1 && isSelected(d)) tr("browser.drag_multiple_ghost", nameOf(d), total - 1, total) else nameOf(d)
             val gw = font.width(ghost) + 12
@@ -339,7 +338,7 @@ object ClientGuiPages {
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
         }
 
-        fun addTask(page: CoreStoragePages.Page) { menu.add(ClientDialogTasks.buttonName(page)) { ClientDialogTasks.openForPage(screen, page) } }
+        fun addTask(page: Page) { menu.add(ClientDialogTasks.buttonName(page)) { ClientDialogTasks.openForPage(screen, page) } }
 
         /** Right-click on the empty part of the list. */
         fun openListMenu(mouseX: Double, mouseY: Double) {
@@ -371,7 +370,7 @@ object ClientGuiPages {
             else { screen.pageTabBar.addPage(folder) }
             val made = pages().activePage
             collapsedFolders.removeIf { "${made.folderPath}/".startsWith("$it/") }
-            startRename(TreeItemRef(Toggle.OFF, made.id))
+            startRename(TreeItemRef(OFF, made.id))
         }
 
         /** A folder only exists while it holds a page, so a new folder starts with one. */
@@ -384,7 +383,7 @@ object ClientGuiPages {
             var n = 2
             while (path in taken) path = base + " " + n++
             screen.pageTabBar.addPage(path)
-            startRename(TreeItemRef(Toggle.ON, path))
+            startRename(TreeItemRef(ON, path))
         }
 
         fun collapseAll() {
@@ -399,7 +398,7 @@ object ClientGuiPages {
         }
 
         fun startRename(ref: TreeItemRef) {
-            if (ref == TreeItemRef(Toggle.ON, CoreStoragePages.ARCHIVE)) return
+            if (ref == TreeItemRef(ON, CoreStoragePages.ARCHIVE)) return
             renaming = ref
             renameBox = ClientGuiDock.newField(Component.empty(), 64).apply {
                 value = nameOf(ref)
@@ -408,7 +407,7 @@ object ClientGuiPages {
                 setFocused(true)
             }
             searchBox.setFocused(false)
-            listFocused = Toggle.ON
+            listFocused = ON
             reveal(ref)
         }
 
@@ -417,16 +416,16 @@ object ClientGuiPages {
             val name = renameBox!!.value.trim()
             renaming = null
             renameBox = null
-            if (keep == Toggle.OFF || name.isEmpty()) return
+            if (keep == OFF || name.isEmpty()) return
             val id = ref.idOrPath
-            if (ref.isFolder == Toggle.OFF) {
+            if (ref.isFolder == OFF) {
                 CoreStorage.PageRegistry.resolvePage(id)!!.name = name
                 return
             }
             val path = id.substring(0, id.lastIndexOf('/') + 1) + name
             if (path == id) return
             pages().renameFolder(id, path)
-            selectOnly(TreeItemRef(Toggle.ON, path))
+            selectOnly(TreeItemRef(ON, path))
         }
 
         // ---------------------------------------------------------------- mouse and keys
@@ -435,7 +434,7 @@ object ClientGuiPages {
             val box = renameBox
             if (box != null) {
                 if (box.mouseClicked(mouse)) return true
-                finishRename(Toggle.ON)
+                finishRename(ON)
             }
             if (menu.mouseClicked(mouse)) return true
             searchBox.setFocused(false)
@@ -447,7 +446,7 @@ object ClientGuiPages {
                 else { searchBox.mouseClicked(mouse) }
                 searchBox.setFocused(true)
             }
-            else if (listFocused == Toggle.ON) {
+            else if (listFocused == ON) {
                 val row = rowAt(mouse.y)
                 if (row != null) { clickRow(row, mouse) }
                 else {
@@ -473,7 +472,7 @@ object ClientGuiPages {
             }
             else if (mouse.button == 0) {
                 if (Screen.hasControlDown()) {
-                    flip(if (ref.isFolder == Toggle.ON) selectedFolderPaths else selectedPageIds, ref.idOrPath)
+                    flip(if (ref.isFolder == ON) selectedFolderPaths else selectedPageIds, ref.idOrPath)
                     cursor = ref
                 }
                 else if (Screen.hasShiftDown() && cursor != null) { selectRange(ref) }
@@ -492,7 +491,7 @@ object ClientGuiPages {
         fun mouseDragged(mouse: Mouse): Boolean {
             if (kit.drag(mouse.y)) return true
             if (dragging == null) return false
-            if (ClientGui.pastSlop(dragStartX, dragStartY, mouse.x, mouse.y)) isDragging = Toggle.ON
+            if (ClientGui.pastSlop(dragStartX, dragStartY, mouse.x, mouse.y)) isDragging = ON
             return true
         }
 
@@ -500,10 +499,10 @@ object ClientGuiPages {
         fun mouseReleased(mouse: Mouse): Boolean {
             if (kit.release()) return true
             val d = dragging ?: return false
-            if (isDragging == Toggle.OFF) {
+            if (isDragging == OFF) {
                 // A plain click selects just that row once the mouse is released, and folds or unfolds a folder.
                 selectOnly(d)
-                if (d.isFolder == Toggle.ON) flip(collapsedFolders, d.idOrPath)
+                if (d.isFolder == ON) flip(collapsedFolders, d.idOrPath)
             }
             else if (inList(mouse.x, mouse.y)) {
                 val target = folderOf(rowAt(mouse.y))
@@ -516,7 +515,7 @@ object ClientGuiPages {
                 clickSound()
             }
             dragging = null
-            isDragging = Toggle.OFF
+            isDragging = OFF
             return true
         }
 
@@ -538,8 +537,8 @@ object ClientGuiPages {
                 else { box.keyPressed(key) }
                 return true
             }
-            if (menu.open == Toggle.ON && key.isEscape) {
-                menu.open = Toggle.OFF
+            if (menu.open == ON && key.isEscape) {
+                menu.open = OFF
                 return true
             }
             if (searchBox.isFocused) {
@@ -547,7 +546,7 @@ object ClientGuiPages {
                 else { searchBox.keyPressed(key) }
                 return true
             }
-            return listFocused == Toggle.ON && key.modifiers == 0 && listKey(key.code, toggle(enter))
+            return listFocused == ON && key.modifiers == 0 && listKey(key.code, toggle(enter))
         }
 
         /** Arrows move through the rows and fold folders, Enter opens, F2 renames and Delete deletes. */
@@ -557,15 +556,15 @@ object ClientGuiPages {
             val i = rows.map { it.ref() }.indexOf(c)
             if (i < 0) return false
             val folder = rows[i].node.folderPath
-            val onFolder = c.isFolder == Toggle.ON
+            val onFolder = c.isFolder == ON
             when (keyCode) {
                 GLFW.GLFW_KEY_UP -> reveal(rows[Math.max(0, i - 1)].ref())
                 GLFW.GLFW_KEY_DOWN -> reveal(rows[Math.min(rows.size - 1, i + 1)].ref())
                 GLFW.GLFW_KEY_RIGHT -> { if (onFolder) collapsedFolders.remove(folder) }
                 GLFW.GLFW_KEY_LEFT -> {
                     if (onFolder && !collapsedFolders.contains(folder)) { collapsedFolders.add(folder) }
-                    else if (onFolder && folder.contains("/")) { reveal(TreeItemRef(Toggle.ON, folder.substring(0, folder.lastIndexOf('/')))) }
-                    else if (!onFolder && folder.isNotEmpty()) { reveal(TreeItemRef(Toggle.ON, folder)) }
+                    else if (onFolder && folder.contains("/")) { reveal(TreeItemRef(ON, folder.substring(0, folder.lastIndexOf('/')))) }
+                    else if (!onFolder && folder.isNotEmpty()) { reveal(TreeItemRef(ON, folder)) }
                 }
                 GLFW.GLFW_KEY_F2 -> startRename(c)
                 GLFW.GLFW_KEY_DELETE -> {
@@ -574,7 +573,7 @@ object ClientGuiPages {
                     deleteSelected()
                 }
                 else -> {
-                    if (enter == Toggle.OFF || rows[i].page === pages().activePage) return false
+                    if (enter == OFF || rows[i].page === pages().activePage) return false
                     if (onFolder) { flip(collapsedFolders, folder) }
                     else { screen.openPage(c.idOrPath) }
                 }
@@ -582,8 +581,7 @@ object ClientGuiPages {
             return true
         }
 
-        fun charTyped(char: Char) =
-            renameBox?.charTyped(char) ?: (searchBox.isFocused && searchBox.charTyped(char))
+        fun charTyped(char: Char) = renameBox?.charTyped(char) ?: (searchBox.isFocused && searchBox.charTyped(char))
 
         fun tick() {
             searchBox.tick()
@@ -594,7 +592,7 @@ object ClientGuiPages {
             val page = hoveredBadgePage
             val t = tip
             if (page != null) { renderTierTooltip(graphics, page, mouseX, mouseY, screen) }
-            else if (t != null && isDragging == Toggle.OFF) { ClientRenderTooltips.Board.renderTooltip(graphics, t, mouseX, mouseY) }
+            else if (t != null && isDragging == OFF) { ClientRenderTooltips.Board.renderTooltip(graphics, t, mouseX, mouseY) }
         }
 
         companion object {
@@ -632,8 +630,7 @@ object ClientGuiPages {
             fun flip(set: MutableSet<String>, id: String) { if (!set.remove(id)) set.add(id) }
             /** The folder a new or dropped page goes in when it lands on this row. */
             fun folderOf(row: Row?) = row?.node?.folderPath ?: ""
-            fun nameOf(ref: TreeItemRef) =
-                if (ref.isFolder == Toggle.ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1)
+            fun nameOf(ref: TreeItemRef) = if (ref.isFolder == ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1)
                 else CoreStorage.PageRegistry.resolvePage(ref.idOrPath)!!.name
 
             /**
@@ -688,7 +685,7 @@ object ClientGuiPages {
             fun drawChevron(g: GuiGraphics, cx: Int, cy: Int, folded: Toggle, color: Int) {
                 for (i in 0 until 5) {
                     val d = 2 - Math.abs(i - 2)
-                    if (folded == Toggle.ON) { g.fill(cx + 1 + d, cy + i, cx + 2 + d, cy + i + 1, color) }
+                    if (folded == ON) { g.fill(cx + 1 + d, cy + i, cx + 2 + d, cy + i + 1, color) }
                     else { g.fill(cx + i, cy + 1 + d, cx + i + 1, cy + 2 + d, color) }
                 }
             }
@@ -707,7 +704,7 @@ object ClientGuiPages {
         var renameBox: EditBox? = null
         var scrollX = 0.0
         var maxScrollX = 0.0
-        var isDraggingTabBar = Toggle.OFF
+        var isDraggingTabBar = OFF
         var dragStartX = 0.0
         var initialScrollX = 0.0
         var lastClickTime = 0L
@@ -773,21 +770,21 @@ object ClientGuiPages {
             val w = tab.w
             val hover = hit(virtualMouseX, mouseY.toDouble(), x, tabY, w, TAB_HEIGHT)
             // Active tab: a raised panel joined to the bar below, amber (a module's purple) along its top. Others are flat text.
-            if (tab.active == Toggle.ON) {
+            if (tab.active == ON) {
                 graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT + 2, Theme.PANEL)
                 graphics.fill(x, tabY, x + 1, tabY + TAB_HEIGHT + 2, Theme.LINE)
                 graphics.fill(x + w - 1, tabY, x + w, tabY + TAB_HEIGHT + 2, Theme.LINE)
                 graphics.fill(x, tabY, x + w, tabY + 2, if (tab.module != null) Theme.MODULE else Theme.SELECTED)
             }
             else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.ROW_HOVER) }
-            if (tab.module != null) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.alpha(Theme.MODULE, if (tab.active == Toggle.ON) 0x38 else 0x1C)) }
+            if (tab.module != null) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.alpha(Theme.MODULE, if (tab.active == ON) 0x38 else 0x1C)) }
             val box = renameBox
             if (editingPageIndex == tab.index && box != null) {
                 return ClientGuiDock.field(graphics, box, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, virtualMouseX.toInt(), mouseY, partialTicks)
             }
             if (tab.module != null) { Browser.drawModuleIcon(graphics, x + 5, tabY + 5, Theme.MODULE) }
             else { drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY))) }
-            val cut = drawName(graphics, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED)
+            val cut = drawName(graphics, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == ON || hover) Theme.TEXT else Theme.MUTED)
             if (hover) {
                 val cards = tab.module?.let { CoreSolverModules.users(it.id).size } ?: 0
                 tip = if (cards > 1) tab.name + " · " + tr("subpage.linked", cards) else tab.name.takeIf { cut }
@@ -835,7 +832,7 @@ object ClientGuiPages {
             if (maxScrollX > 0 && mouse.x <= addX + 38 && (mouse.button == 0 || mouse.button == 2)) {
                 commitRename()
                 resetCanvasInteraction()
-                isDraggingTabBar = Toggle.ON
+                isDraggingTabBar = ON
                 dragStartX = mouse.x
                 initialScrollX = scrollX
                 return true
@@ -926,7 +923,7 @@ object ClientGuiPages {
             val pm = CoreStorage.pageManager
             val target = pm.openPages.getOrNull(index)
             // Going in and out of a module is part of the tutorial.
-            if (ClientTutorial.active == Toggle.ON && index != activeIndex() && !pm.activePage.isModuleSubPage && target?.isModuleSubPage != true) {
+            if (ClientTutorial.active == ON && index != activeIndex() && !pm.activePage.isModuleSubPage && target?.isModuleSubPage != true) {
                 screen.dialogManager.openTutorialExitDialog(index)
                 return true
             }
@@ -954,13 +951,13 @@ object ClientGuiPages {
         }
 
         fun mouseReleased(mouse: Mouse): Boolean {
-            if (isDraggingTabBar == Toggle.OFF) return false
-            isDraggingTabBar = Toggle.OFF
+            if (isDraggingTabBar == OFF) return false
+            isDraggingTabBar = OFF
             return true
         }
 
         fun mouseDragged(mouse: Mouse): Boolean {
-            if (isDraggingTabBar == Toggle.OFF || maxScrollX <= 0) return false
+            if (isDraggingTabBar == OFF || maxScrollX <= 0) return false
             scrollX = clamp(initialScrollX + dragStartX - mouse.x, 0.0, maxScrollX)
             return true
         }
@@ -1046,7 +1043,7 @@ object ClientGuiPages {
             /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
             fun drawName(graphics: GuiGraphics, tab: Tab, maxX: Int, y: Int, color: Int): Boolean {
                 var x = tab.x + (if (tab.module != null) 18 else 8 + ClientGui.TierLabel.WIDTH)
-                if (tab.ae2 == Toggle.ON) x = graphics.drawString(font, "AE2 ", x, y, Theme.INPUT, false)
+                if (tab.ae2 == ON) x = graphics.drawString(font, "AE2 ", x, y, Theme.INPUT, false)
                 val cut = font.width(tab.name) > maxX - x
                 graphics.drawString(font, if (cut) font.plainSubstrByWidth(tab.name, maxX - x - font.width("..")) + ".." else tab.name, x, y, color, false)
                 return cut

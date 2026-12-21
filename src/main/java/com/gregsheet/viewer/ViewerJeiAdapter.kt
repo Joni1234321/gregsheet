@@ -37,7 +37,7 @@ class ViewerJeiAdapter : Viewer.Adapter {
     /** Recipe count, and a hash of the category ids. */
     override fun computeFingerprint(): CoreModelRecipe.Fingerprint {
         val runtime = jeiRuntime ?: return CoreModelRecipe.Fingerprint.EMPTY
-        return try {
+        return attempt {
             val recipeManager = runtime.recipeManager
             val categories = recipeManager.createRecipeCategoryLookup()?.get()?.toList() ?: return CoreModelRecipe.Fingerprint.EMPTY
             var totalCount = 0
@@ -48,12 +48,12 @@ class ViewerJeiAdapter : Viewer.Adapter {
                 uids.add(cat.recipeType.uid)
             }
             Viewer.fingerprint(viewerId, totalCount, uids)
-        } catch (t: Throwable) { CoreModelRecipe.Fingerprint.EMPTY }
+        } ?: CoreModelRecipe.Fingerprint.EMPTY
     }
 
-    override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> {
+    override fun collectSearchableRecipes(): List<Searchable> {
         val runtime = jeiRuntime ?: return emptyList()
-        val list = ArrayList<CoreModelRecipe.Searchable>()
+        val list = ArrayList<Searchable>()
         try {
             val recipeManager = runtime.recipeManager
             val categories = recipeManager.createRecipeCategoryLookup()?.get()?.toList() ?: return list
@@ -76,14 +76,14 @@ class ViewerJeiAdapter : Viewer.Adapter {
         else -> null
     }
 
-    override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = showFocus(ingredient, RecipeIngredientRole.OUTPUT)
-    override fun displayUses(ingredient: CoreModelRecipe.Stack) = showFocus(ingredient, RecipeIngredientRole.INPUT)
+    override fun displayRecipes(ingredient: Stack) = showFocus(ingredient, RecipeIngredientRole.OUTPUT)
+    override fun displayUses(ingredient: Stack) = showFocus(ingredient, RecipeIngredientRole.INPUT)
 
     /** Opens JEI on the recipes making (OUTPUT) or using (INPUT) the stack. */
-    fun showFocus(ingredient: CoreModelRecipe.Stack, role: RecipeIngredientRole): Boolean {
+    fun showFocus(ingredient: Stack, role: RecipeIngredientRole): Boolean {
         val runtime = jeiRuntime
         if (runtime == null) return false
-        return try {
+        return attempt {
             val focusFactory = runtime.jeiHelpers.focusFactory
             val focus: IFocus<*> = if (ingredient.isFluid) {
                 val f = fluid(ingredient.id)
@@ -97,7 +97,7 @@ class ViewerJeiAdapter : Viewer.Adapter {
             }
             runtime.recipesGui.show(listOf(focus))
             true
-        } catch (ignored: Throwable) { false }
+        } ?: false
     }
 
     /** JEI has no recipe favourites of its own; these live only for the session. */
@@ -115,8 +115,8 @@ class ViewerJeiAdapter : Viewer.Adapter {
         else -> null
     }
 
-    override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = hoveredIngredient is CoreModelRecipe.Stack
-        && showFocus(hoveredIngredient, if (isRecipes == Toggle.ON) RecipeIngredientRole.OUTPUT else RecipeIngredientRole.INPUT)
+    override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = hoveredIngredient is Stack
+        && showFocus(hoveredIngredient, if (isRecipes == ON) RecipeIngredientRole.OUTPUT else RecipeIngredientRole.INPUT)
 
     override fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?,
         matchedOutputName: String?): Int {
@@ -132,8 +132,7 @@ class ViewerJeiAdapter : Viewer.Adapter {
 
     override fun registerBoMGoal(summary: CoreCatalogParts.Summary?) {
         if (summary == null) return
-        val success =
-            if (ViewerJei.PlusPlus.isJeiPlusPlusLoaded()) ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary)
+        val success = if (ViewerJei.PlusPlus.isJeiPlusPlusLoaded()) ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary)
             else ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary)
         if (success) {
             Minecraft.getInstance().player?.displayClientMessage(Component.translatable("message.gregsheet.bom_registered_jei", summary.totalUniqueItemTypes),
@@ -144,11 +143,11 @@ class ViewerJeiAdapter : Viewer.Adapter {
     /** Whether JEI's ingredient search or bookmark panel has the keyboard (its methods looked up by name). */
     override val isSearchFieldFocused: Boolean get() {
         val runtime = jeiRuntime ?: return false
-        return try {
+        return attempt {
             val overlay = runtime.ingredientListOverlay
             Reflect.call(overlay, "hasKeyboardFocus") == true || Reflect.call(overlay, "isFilterFocused") == true
                 || Reflect.call(runtime.bookmarkOverlay, "hasKeyboardFocus") == true
-        } catch (ignored: Throwable) { false }
+        } ?: false
     }
 
     companion object {
@@ -160,7 +159,7 @@ class ViewerJeiAdapter : Viewer.Adapter {
             synchronized(READY_CALLBACKS) {
                 jeiRuntime = runtime
                 if (runtime == null) return
-                for (cb in READY_CALLBACKS) { try { cb.run() } catch (ignored: Throwable) {} }
+                for (cb in READY_CALLBACKS) { attempt { cb.run() } }
                 READY_CALLBACKS.clear()
             }
         }

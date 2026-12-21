@@ -32,7 +32,7 @@ class CombustionAndGeneratorOverclockTest {
     /** A generator burning 1 mB of High Octane Gasoline a cycle; the Star Technology modules get their fuel before their machine is set. */
     fun generator(id: String, tier: Voltage, icon: ResourceLocation?, build: Build?): CoreModelNode {
         val node = CoreModelNode(id, id, 100.0, -32.0, tier)
-        val fuel = CoreModelRecipe.Stack.fluid(rl("gtceu:high_octane_gasoline"), "High Octane Gasoline", 1.0)
+        val fuel = Stack.fluid(rl("gtceu:high_octane_gasoline"), "High Octane Gasoline", 1.0)
         val fuelFirst = icon == CompatGregtechCombustion.START_T1_COMBUSTION || icon == CompatGregtechCombustion.START_T2_COMBUSTION
         if (fuelFirst) node.inputs.add(fuel)
         node.machineIcon = icon

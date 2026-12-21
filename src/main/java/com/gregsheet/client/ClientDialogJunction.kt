@@ -3,8 +3,6 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientDialogMachine.Companion.line
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
-import com.gregsheet.core.CoreModelNode.Naming
 import kotlin.math.max
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
@@ -23,15 +21,14 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         /** Factor from per-second rates to the rate unit shown on screen. */
         fun timeFactor() = ClientGuiFormat.activeTimeUnit.let { if (!it.isRecipeBatchMode) it.factor else 1.0 }
         fun nameOr(name: String?, fallback: String) = name?.takeIf { it.isNotBlank() } ?: fallback
-        fun formatRate(rate: Double) =
-            if (rate <= 0.0) "0.0"
+        fun formatRate(rate: Double) = if (rate <= 0.0) "0.0"
             else fmt(when { rate >= 100.0 -> "%.2f"; rate >= 1.0 -> "%.3f"; else -> "%.4f" }, rate).replace(Regex("\\.?0+$"), "")
         /** The number in a box, or 0 when it is not one. */
         fun num(box: EditBox) = box.value.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
     }
 
     /** One line of the allocation list: an outgoing wire, or a target on another page when edge is null. */
-    class Row(val edge: CoreModelGraph.ConnectionEdge?, var pageId: String?, priority: Int, weight: Double, limit: Double) {
+    class Row(val edge: ConnectionEdge?, var pageId: String?, priority: Int, weight: Double, limit: Double) {
         val priority = newBox(6, "priority_label", priority.toString())
         val weight = newBox(8, "weight_label", ClientRenderTooltips.Board.formatWeight(weight))
         val limit = newBox(16, "fixed_limit", if (limit > EPS) fmt("%.2f", limit) else "0.0")
@@ -41,8 +38,8 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     var activeTab = Tab.SUPPLY
     lateinit var selectedMode: Supply
     lateinit var splitMode: SplitMode
-    var isAnchor = Toggle.OFF
-    var buffering = Toggle.OFF
+    var isAnchor = OFF
+    var buffering = OFF
     lateinit var nameEditBox: EditBox
     lateinit var rateEditBox: EditBox
     lateinit var bufferSizeEditBox: EditBox
@@ -63,7 +60,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         isAnchor = toggle(node.anchoring == Anchoring.ANCHOR)
         activeTab = Tab.SUPPLY
         scroll.toTop()
-        visible = Toggle.ON
+        visible = ON
         nameEditBox = EditBox(font, 0, 0, w - 42, 16, label("junction.name_hint"))
         nameEditBox.setMaxLength(48)
         nameEditBox.value = if (node.naming == Naming.CUSTOM) node.name else ""
@@ -164,7 +161,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         k.button("▶", x + w - 24, rowY, 14, 14) { cycle(1) }
     }
 
-    fun drawSourceStatus(k: Kit, sx: Int, sy: Int, page: CoreStoragePages.Page?, junction: CoreModelNode?) {
+    fun drawSourceStatus(k: Kit, sx: Int, sy: Int, page: Page?, junction: CoreModelNode?) {
         if (page == null || junction == null) return
         val stack = junction.junctionIngredient
         val metrics = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, junction)
@@ -191,27 +188,27 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     }
 
     /** Pages a linked junction can draw from: every page except the active one. */
-    fun candidatePages(): List<CoreStoragePages.Page> {
+    fun candidatePages(): List<Page> {
         val pages = CoreStorage.pageManager
         val activeId = pages.activePage.id
         return pages.pages.filter { it.id != activeId }
     }
 
     /** Junctions on the page that carry the same ingredient (or any junction if either side is unbound). */
-    fun candidateJunctions(page: CoreStoragePages.Page?): List<CoreModelNode> {
+    fun candidateJunctions(page: Page?): List<CoreModelNode> {
         if (page == null) return listOf()
         val bound = targetNode.junctionIngredient
         return page.graph.nodes.filter { it.isJunction && (bound == null || it.junctionIngredient == null || bound.matches(it.junctionIngredient)) }
     }
 
     /** The linked source page, falling back to the first candidate. */
-    fun sourcePage(): CoreStoragePages.Page? {
+    fun sourcePage(): Page? {
         val pages = candidatePages()
         return pages.firstOrNull { it.id == linkedSourcePageId } ?: pages.firstOrNull()?.also { linkedSourcePageId = it.id }
     }
 
     /** The linked source junction on the page, falling back to the first candidate. */
-    fun sourceJunction(page: CoreStoragePages.Page?): CoreModelNode? {
+    fun sourceJunction(page: Page?): CoreModelNode? {
         val junctions = candidateJunctions(page)
         return junctions.firstOrNull { it.id == linkedSourceNodeId } ?: junctions.firstOrNull()?.also { linkedSourceNodeId = it.id }
     }
@@ -244,10 +241,10 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun drawAllocationTab(k: Kit, x: Int, y: Int) {
         val inflow = CoreSolver.output(parent.graph, targetNode, 0)
         k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.junctionIngredient)), x + 14, y + 68, Theme.MUTED)
-        k.checkbox(tr(if (buffering == Toggle.ON) "junction.mode_buffer" else "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering) {
+        k.checkbox(tr(if (buffering == ON) "junction.mode_buffer" else "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering) {
             buffering = buffering.other()
         }
-        if (buffering == Toggle.ON) {
+        if (buffering == ON) {
             k.input(bufferSizeEditBox, x + w - 90, y + 83, 75, bufferSizeEditBox.height)
             val size = num(bufferSizeEditBox)
             k.text(tr("junction.charge_duration", fmt("%.2fs", if (inflow > EPS && size > 0.0) size / inflow else 0.0)), x + 175, y + 68, Theme.MUTED)
@@ -389,7 +386,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         }
         targetNode.setJunctionBuffer(buffering)
         targetNode.junctionBufferSize = max(0.0, num(bufferSizeEditBox))
-        if (isAnchor == Toggle.ON && isRateMode(selectedMode)) { graph.setBaseNode(targetNode) }
+        if (isAnchor == ON && isRateMode(selectedMode)) { graph.setBaseNode(targetNode) }
         else if (targetNode.anchoring == Anchoring.ANCHOR) { graph.setBaseNode(null) }
         val targets = ArrayList<Ports.CrossPageTarget>()
         for (row in rows) {

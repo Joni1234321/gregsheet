@@ -8,7 +8,6 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientDialogMachine.Companion.line
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import java.util.Objects
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
@@ -30,7 +29,7 @@ object CompatAe2 {
     /** Estimates how long an AE2 crafting plan takes, using the board pages linked to its patterns. */
     object PlanEvaluator {
         /** Crafts needed of one page (or of one unlinked pattern), summed over the plan. */
-        class PagePlanDemand(val page: CoreStoragePages.Page?, val patternId: PatternId) {
+        class PagePlanDemand(val page: Page?, val patternId: PatternId) {
             var maxBatches = 0L
             var totalCount = 0L
         }
@@ -78,8 +77,7 @@ object CompatAe2 {
             val steps = ArrayList<PlanStep>()
             for (demand in demandMap.values) {
                 if (demand.maxBatches <= 0) continue
-                val spec =
-                    if (demand.page != null) PageDuration.evaluate(demand.page)
+                val spec = if (demand.page != null) PageDuration.evaluate(demand.page)
                     else ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.displayName)
                 val batches = Math.ceil(demand.maxBatches.toDouble() / spec.effectiveParallel).toInt()
                 demands.add(demand)
@@ -93,8 +91,7 @@ object CompatAe2 {
         fun netNeeded(count: Long, outId: ResourceLocation?, byproductPool: Map<ResourceLocation, Double>) =
             Math.max(0.0, count - (if (outId != null) byproductPool.getOrDefault(outId, 0.0) else 0.0))
 
-        fun addDemand(demandMap: MutableMap<String, PagePlanDemand>, key: String, page: CoreStoragePages.Page, pid: PatternId, netNeeded: Double,
-            batchAmount: Double): Long {
+        fun addDemand(demandMap: MutableMap<String, PagePlanDemand>, key: String, page: Page, pid: PatternId, netNeeded: Double, batchAmount: Double): Long {
             val batches = Math.ceil(netNeeded / Math.max(1.0, batchAmount)).toLong()
             val demand = demandMap.computeIfAbsent(key) { PagePlanDemand(page, pid) }
             demand.maxBatches += batches
@@ -146,14 +143,13 @@ object CompatAe2 {
             return if (hours > 0) fmt("~%dh %dm %ds", hours, mins, secs) else fmt("~%dm %ds", mins, secs)
         }
 
-        fun demandProducesInput(demand: PagePlanDemand, reqIn: ResourceLocation) =
-            if (demand.page != null) Patterns.pageProducesOutput(demand.page, reqIn)
+        fun demandProducesInput(demand: PagePlanDemand, reqIn: ResourceLocation) = if (demand.page != null) Patterns.pageProducesOutput(demand.page, reqIn)
             else demand.patternId.primaryOutputId == reqIn
     }
 
     /** How long one run of a page takes and how many run at once: its slowest machine decides. */
     object PageDuration {
-        fun evaluate(page: CoreStoragePages.Page): ProcessingSpec {
+        fun evaluate(page: Page): ProcessingSpec {
             if (page.graph.nodes.isEmpty()) return ProcessingSpec(20.0, 1, "", "Standard Crafting", "Item")
             val criticalNode = page.graph.nodes.filter { !it.isJunction }.maxByOrNull { unitTicks(it) / parallel(it) } ?: return ProcessingSpec(20.0, 1,
                 page.id, page.name, page.name)
@@ -168,7 +164,7 @@ object CompatAe2 {
 
     /** Makes a board page for a pattern, with input and output slots, in the "ae2" folder, and links it. */
     object PageGenerator {
-        fun createPageFromPatternStack(stack: ItemStack, level: Level?): CoreStoragePages.Page? {
+        fun createPageFromPatternStack(stack: ItemStack, level: Level?): Page? {
             if (blank(stack)) return null
             val decoded = PatternDetailsHelper.decodePattern(stack, level)
             if (decoded != null) {
@@ -207,9 +203,9 @@ object CompatAe2 {
             slots?.forEach { if (it != null && it.hasItem()) convertGenericStack(GenericStack.fromItemStack(it.item))?.let { s -> targetList.add(s) } }
         }
 
-        fun buildAndRegisterPage(patternId: PatternId, inputs: List<Stack>, outputs: List<Stack>): CoreStoragePages.Page {
+        fun buildAndRegisterPage(patternId: PatternId, inputs: List<Stack>, outputs: List<Stack>): Page {
             val name = patternId.displayName.let { if (it.isEmpty() || it == "AE2 Pattern") outputs.firstOrNull()?.displayName ?: "Pattern" else it }
-            val page = CoreStoragePages.Page.createDefault("[AE2] $name")
+            val page = Page.createDefault("[AE2] $name")
             page.folderPath = "ae2"
             if (!patternId.storedIcon.isEmpty) page.representativeIcon = patternId.outputIcon
             // Input slots down the left, output slots down the right.
@@ -218,7 +214,7 @@ object CompatAe2 {
                 val junction = CoreModelNode.createJunction(if (side == Side.OUTPUT) 560.0 else 60.0,
                     60.0 + (if (side == Side.OUTPUT) i - inputs.size else i) * 45.0)
                 junction.bindJunctionIngredient(stack.copy())
-                if (side == Side.OUTPUT) junction.setOutputPort(Toggle.ON)
+                if (side == Side.OUTPUT) junction.setOutputPort(ON)
                 junction.targetBatchAmount = stack.amount
                 page.graph.addNode(junction)
             }
@@ -336,8 +332,7 @@ object CompatAe2 {
                 return pattern.definition?.toString() ?: ("pattern:" + pattern.hashCode())
             }
 
-            fun resolveClientLevel(): Level? =
-                if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            fun resolveClientLevel(): Level? = if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
                     net.minecraft.client.Minecraft.getInstance().level
                 }
                 else null
@@ -367,7 +362,7 @@ object CompatAe2 {
         }
 
         /** Links the pattern to the page, dropping any older link of either. */
-        fun bind(patternId: PatternId, page: CoreStoragePages.Page) {
+        fun bind(patternId: PatternId, page: Page) {
             if (blank(page.id)) return
             bindingsByPatternKey[patternId.key]?.let { pageIdToPatternKey.remove(it.pageId) }
             pageIdToPatternKey[page.id]?.let { bindingsByPatternKey.remove(it) }
@@ -381,22 +376,21 @@ object CompatAe2 {
         }
 
         /** The page linked to this pattern, or else to another pattern with the same main output. */
-        fun getDirectBoundPage(patternId: PatternId): CoreStoragePages.Page? {
+        fun getDirectBoundPage(patternId: PatternId): Page? {
             val entry = bindingsByPatternKey[patternId.key] ?: patternId.primaryOutputId?.let { out -> bindingsByPatternKey.values.firstOrNull { it.patternId.primaryOutputId == out } } ?: return null
-            return CoreStorage.pageManager.getPage(entry.pageId).orElse(null)
+            return CoreStorage.pageManager.getPage(entry.pageId)
         }
 
         /** As [getDirectBoundPage], or else any linked page that makes the main output. */
-        fun getBoundPage(patternId: PatternId): CoreStoragePages.Page? {
+        fun getBoundPage(patternId: PatternId): Page? {
             getDirectBoundPage(patternId)?.let { return it }
             val outId = patternId.primaryOutputId ?: return null
             return bindingsByPatternKey.values.firstNotNullOfOrNull { b ->
-                CoreStorage.pageManager.getPage(b.pageId).orElse(null)?.takeIf { pageProducesOutput(it, outId) }
+                CoreStorage.pageManager.getPage(b.pageId)?.takeIf { pageProducesOutput(it, outId) }
             }
         }
 
-        fun getBindingForPage(pageId: String?): Optional<Binding> =
-            if (pageId.isNullOrEmpty()) Optional.empty()
+        fun getBindingForPage(pageId: String?): Optional<Binding> = if (pageId.isNullOrEmpty()) Optional.empty()
             else Optional.ofNullable(pageIdToPatternKey[pageId]?.let { bindingsByPatternKey[it] })
         fun isPageBound(pageId: String?) = !pageId.isNullOrEmpty() && pageIdToPatternKey.containsKey(pageId)
 
@@ -410,11 +404,11 @@ object CompatAe2 {
             node.isJunction && graph.connections.any { it.toNodeId == node.id } && graph.connections.none { it.fromNodeId == node.id }
         fun isOutputSlotFor(graph: CoreModelGraph, node: CoreModelNode, outputId: ResourceLocation) =
             node.isJunction && node.junctionIngredient?.id == outputId && isOutputJunction(graph, node)
-        fun pageProducesOutput(page: CoreStoragePages.Page, outputId: ResourceLocation) =
+        fun pageProducesOutput(page: Page, outputId: ResourceLocation) =
             page.graph.nodes.any { node -> if (node.isJunction) isOutputSlotFor(page.graph, node, outputId) else node.outputs.any { outputId == it.id } }
 
         /** How much one run of the page makes: from its output slot, else from the machine making it, else 1. */
-        fun findPageBatchOutputAmount(page: CoreStoragePages.Page, outputId: ResourceLocation?): Double {
+        fun findPageBatchOutputAmount(page: Page, outputId: ResourceLocation?): Double {
             if (outputId == null) return 1.0
             for (node in page.graph.nodes) {
                 if (!isOutputSlotFor(page.graph, node, outputId)) continue
@@ -428,7 +422,7 @@ object CompatAe2 {
         }
 
         /** The page's output slots, or when it has none, everything its machines make. */
-        fun extractAllPageOutputs(page: CoreStoragePages.Page): Map<ResourceLocation, Double> {
+        fun extractAllPageOutputs(page: Page): Map<ResourceLocation, Double> {
             val junctionOutputs = HashMap<ResourceLocation, Double>()
             val machineOutputs = HashMap<ResourceLocation, Double>()
             for (node in page.graph.nodes) {
@@ -444,7 +438,7 @@ object CompatAe2 {
         }
 
         /** Everything the machine making this output makes, or the whole page's outputs. */
-        fun extractPageOutputsForPrimary(page: CoreStoragePages.Page, primaryId: ResourceLocation?): Map<ResourceLocation, Double> {
+        fun extractPageOutputsForPrimary(page: Page, primaryId: ResourceLocation?): Map<ResourceLocation, Double> {
             val node = page.graph.nodes.firstOrNull { !it.isJunction && it.outputs.any { out -> out.id == primaryId } } ?: return extractAllPageOutputs(page)
             val outputs = HashMap<ResourceLocation, Double>()
             for (out in node.outputs) out.id?.let { outputs[it] = Math.max(1.0, out.amount) }
@@ -452,7 +446,7 @@ object CompatAe2 {
         }
 
         /** The page's input slots and everything its machines use. */
-        fun extractAllPageInputs(page: CoreStoragePages.Page): Set<ResourceLocation> {
+        fun extractAllPageInputs(page: Page): Set<ResourceLocation> {
             val inputs = HashSet<ResourceLocation>()
             for (node in page.graph.nodes) {
                 if (node.isJunction) { node.junctionIngredient?.id?.let { if (!isOutputJunction(page.graph, node)) inputs.add(it) } }
@@ -523,7 +517,7 @@ object CompatAe2Gui {
         }
 
         fun addEntry(entry: Any, map: MutableMap<CompatAe2.PatternId, Long>) {
-            try {
+            attempt {
                 val craftAmountMethod = getCraftAmountMethod ?: entry.javaClass.getMethod("getCraftAmount")
                 val whatMethod = getWhatMethod ?: entry.javaClass.getMethod("getWhat")
                 val craftAmount = craftAmountMethod.invoke(entry) as Long
@@ -541,7 +535,7 @@ object CompatAe2Gui {
                     null -> {}
                     else -> map[CompatAe2.PatternId.ofKey(aeKey.toString(), aeKey.toString(), null)] = craftAmount
                 }
-            } catch (ignored: Throwable) {}
+            }
         }
 
         fun isLinked(pageId: String) = pageId.isNotEmpty() && CompatAe2.Patterns.isPageBound(pageId)
@@ -573,7 +567,7 @@ object CompatAe2Gui {
         /** The slowest step's name; a click opens its linked page, if it has one. */
         fun renderSlowestStep(k: Kit, x: Int, y: Int, w: Int, eta: CompatAe2.PlanResult) {
             val label = ClientDialogAddons.ellipsize(tr("ae2.eta.slowest", eta.bottleneckName.ifEmpty { tr("ae2.eta.standard") }), w - 4)
-            val page = if (isLinked(eta.bottleneckPageId)) CoreStorage.pageManager.getPage(eta.bottleneckPageId).orElse(null) else null
+            val page = if (isLinked(eta.bottleneckPageId)) CoreStorage.pageManager.getPage(eta.bottleneckPageId) else null
             if (page == null) {
                 k.text(label, x + 2, y + 2, Theme.MUTED)
                 return
@@ -616,13 +610,13 @@ object CompatAe2Gui {
             return true
         }
 
-        fun switchToPage(page: CoreStoragePages.Page, screen: Screen) {
+        fun switchToPage(page: Page, screen: Screen) {
             CoreStorage.pageManager.openPage(page.id)
             announce(page, screen, "gui.gregsheet.toast.switched_to_page")
         }
 
         /** Clicks, says in chat which page it is, and opens the board. */
-        fun announce(page: CoreStoragePages.Page, screen: Screen, messageKey: String) {
+        fun announce(page: Page, screen: Screen, messageKey: String) {
             val mc = Minecraft.getInstance()
             mc.player?.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.6f, 1.0f)
             mc.player?.sendSystemMessage(Component.translatable(messageKey, page.name))

@@ -1,6 +1,5 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreSolverBalance.Counts
 import java.nio.file.*
 import java.util.Locale
@@ -130,9 +129,9 @@ class SolverSnapshotTest {
             return out.toString()
         }
 
-        fun stats(st: CoreSolver.PortFlowStats) = num(st.requiredOrProducedRate) + " " + num(st.connectedRate) + " " + st.connectionCount + " " + num(st.effectiveRate) + (if (st.recirculating == Toggle.ON) " loop" else "") + (if (st.unfedDampedLoop == Toggle.ON) " unfed" else "")
+        fun stats(st: CoreSolver.PortFlowStats) = num(st.requiredOrProducedRate) + " " + num(st.connectedRate) + " " + st.connectionCount + " " + num(st.effectiveRate) + (if (st.recirculating == ON) " loop" else "") + (if (st.unfedDampedLoop == ON) " unfed" else "")
 
-        fun stacks(map: Map<CoreModelRecipe.Stack, Double>): String {
+        fun stacks(map: Map<Stack, Double>): String {
             val sorted = TreeMap<String, String>()
             map.forEach { (k, v) -> sorted.merge("${k.type}:${k.id}", num(v)) { a, b -> "$a+$b" } }
             return sorted.toString()
@@ -160,7 +159,7 @@ class SolverSnapshotTest {
                 val c = machines[i]
                 for (input in c.inputs.indices) {
                     for (j in 0 until count) {
-                        if (j == i || (loops == Toggle.OFF && j > i) || r.nextInt(3) == 0) continue
+                        if (j == i || (loops == OFF && j > i) || r.nextInt(3) == 0) continue
                         val p = machines[j]
                         for (out in p.outputs.indices) {
                             if (p.outputs[out].id != c.inputs[input].id) continue
@@ -178,7 +177,7 @@ class SolverSnapshotTest {
             }
             for (m in machines) {
                 for (out in m.outputs.indices) {
-                    if (r.nextInt(6) == 0) m.setOutputPortVoided(out, Toggle.ON)
+                    if (r.nextInt(6) == 0) m.setOutputPortVoided(out, ON)
                     if (r.nextInt(8) == 0) {
                         val sink = junction(g, r, m.outputs[out])
                         sink.supplyMode = Supply.VOID_SINK
@@ -195,7 +194,7 @@ class SolverSnapshotTest {
             return g
         }
 
-        fun junction(g: CoreModelGraph, r: Random, stack: CoreModelRecipe.Stack): CoreModelNode {
+        fun junction(g: CoreModelGraph, r: Random, stack: Stack): CoreModelNode {
             val j = CoreModelNode.createJunction(0.0, 0.0)
             j.bindJunctionIngredient(stack.copy())
             val modes = listOf(Supply.NONE, Supply.NONE, Supply.NONE, Supply.FIXED_RATE, Supply.INFINITE, Supply.FIXED_DRAIN)
@@ -207,11 +206,11 @@ class SolverSnapshotTest {
             return j
         }
 
-        fun stack(r: Random): CoreModelRecipe.Stack {
+        fun stack(r: Random): Stack {
             val id = ITEMS[r.nextInt(ITEMS.size)]
             val chance = if (r.nextInt(6) == 0) 0.5 else 1.0
-            return if (id.endsWith("e") || id.endsWith("f")) CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse(id), id, (100 * (1 + r.nextInt(10))).toDouble(), chance)
-            else CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), id, (1 + r.nextInt(8)).toDouble(), chance)
+            return if (id.endsWith("e") || id.endsWith("f")) Stack.fluid(ResourceLocation.tryParse(id), id, (100 * (1 + r.nextInt(10))).toDouble(), chance)
+            else Stack.item(ResourceLocation.tryParse(id), id, (1 + r.nextInt(8)).toDouble(), chance)
         }
     }
 }

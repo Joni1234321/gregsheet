@@ -1,6 +1,5 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack.Type
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -30,7 +29,7 @@ object CompatPipes {
     val CACHE = HashMap<String, Fit?>()
 
     /** The pipe for this flow per second, or null with Pipes off, for stress, or when the mod has no pipe for it. */
-    fun fit(stack: CoreModelRecipe.Stack?, rate: Double): Fit? {
+    fun fit(stack: Stack?, rate: Double): Fit? {
         val mod = CoreStorage.settings.pipeMod
         if (mod == PipeMod.OFF || stack == null || stack.isStressUnit || !(rate > 0)) return null
         val key = "$mod|${stack.id}|${stack.isFluid}|${Math.round(rate * 1000)}|${CoreStorage.getGtPipe(stack.type)}"
@@ -54,13 +53,13 @@ object CompatPipes {
      * The material picked in the Pipes menu, at its smallest size that carries it; else the weakest material that can, then smaller pipes of stronger
      * materials.
      */
-    fun gregtech(stack: CoreModelRecipe.Stack, rate: Double): Fit? {
+    fun gregtech(stack: Stack, rate: Double): Fit? {
         val gtFluid = if (stack.isFluid) fluid(stack.id) else null
         val state = Reflect.call(gtFluid, "getState")
         val gas = if (state != null) "LIQUID" != state.toString() else gtFluid?.fluidType?.isLighterThanAir == true
         val temp = gtFluid?.fluidType?.temperature ?: 300
         val usable = materials(stack.type).filter {
-            !stack.isFluid || ((it.gasProof == Toggle.ON || !gas) && it.maxTemp >= temp && (it.cryoProof == Toggle.ON || temp >= 120))
+            !stack.isFluid || ((it.gasProof == ON || !gas) && it.maxTemp >= temp && (it.cryoProof == ON || temp >= 120))
         }
         val pickedId = CoreStorage.getGtPipe(stack.type)
         val picked = materials(stack.type).firstOrNull { it.id == pickedId }
@@ -71,7 +70,7 @@ object CompatPipes {
     }
 
     /** This material at its smallest size that carries the flow, or as many Huge pipes as it takes. */
-    fun sized(m: Material, rate: Double, type: Type): Fit {
+    fun sized(m: Material, rate: Double, type: StackType): Fit {
         for (size in smallest(type) until GT_SIZES.size) {
             if (capacity(m, size, type) >= rate - 1e-6) return Fit(size, 1, pipe(size, m), "[" + GT_LETTERS[size] + "]")
         }
@@ -79,7 +78,7 @@ object CompatPipes {
         return Fit(4, count, tr("pipes.gt.many", count, pipe(4, m)), "[${count}×H]")
     }
 
-    fun weakest(usable: List<Material>, rate: Double, type: Type): Fit {
+    fun weakest(usable: List<Material>, rate: Double, type: StackType): Fit {
         val main = usable.firstOrNull { capacity(it, 4, type) >= rate - 1e-6 } ?: return sized(usable.last(), rate, type)
         val fit = sized(main, rate, type)
         val options = arrayListOf(fit.text)
@@ -91,25 +90,24 @@ object CompatPipes {
     }
 
     /** Item pipes have no Tiny size. */
-    fun smallest(type: Type) = if (type == Type.FLUID) 0 else 1
+    fun smallest(type: StackType) = if (type == StackType.FLUID) 0 else 1
     fun pipe(size: Int, m: Material) = tr("pipes.gt.pipe", tr("pipes.gt." + GT_SIZES[size]), m.name)
     /** Per second: mB for fluid pipes, items for item pipes. */
-    fun capacity(m: Material, size: Int, type: Type) = if (type == Type.FLUID) m.base * GT_FLUID_MULT[size] * 20 else m.base * GT_ITEM_MULT[size] * 64
+    fun capacity(m: Material, size: Int, type: StackType) = if (type == StackType.FLUID) m.base * GT_FLUID_MULT[size] * 20 else m.base * GT_ITEM_MULT[size] * 64
 
     /** Every GregTech fluid or item pipe material, weakest first. */
-    fun materials(type: Type): List<Material> {
+    fun materials(type: StackType): List<Material> {
         loadGregtech()
-        return if (type == Type.FLUID) fluidPipes else itemPipes
+        return if (type == StackType.FLUID) fluidPipes else itemPipes
     }
 
     /** What a Normal pipe of this material carries, as GregTech shows it: mB/t for fluids, items/s for items. */
-    fun normalRate(m: Material, type: Type) =
-        if (type == Type.FLUID) "${Math.round(m.base * GT_FLUID_MULT[2])} mB/t"
+    fun normalRate(m: Material, type: StackType) = if (type == StackType.FLUID) "${Math.round(m.base * GT_FLUID_MULT[2])} mB/t"
         else "${Math.round(capacity(m, 2, type))}/s"
     /** The id of this material's Normal pipe item. */
-    fun pipeId(m: Material, type: Type): ResourceLocation? = id("gtceu:" + m.id + "_normal_" + (if (type == Type.FLUID) "fluid" else "item") + "_pipe")
+    fun pipeId(m: Material, type: StackType): ResourceLocation? = id("gtceu:" + m.id + "_normal_" + (if (type == StackType.FLUID) "fluid" else "item") + "_pipe")
     /** The Normal pipe item of this material, or empty if the pack has none. */
-    fun icon(m: Material, type: Type): ItemStack = item(pipeId(m, type)).let { if (it == null || it === Items.AIR) ItemStack.EMPTY else ItemStack(it) }
+    fun icon(m: Material, type: StackType): ItemStack = item(pipeId(m, type)).let { if (it == null || it === Items.AIR) ItemStack.EMPTY else ItemStack(it) }
 
     fun registered() =
         Reflect.call(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.GTCEuAPI"), "materialManager"), "getRegisteredMaterials") as? Collection<*>
@@ -139,7 +137,7 @@ object CompatPipes {
             }
             if (Reflect.call(material, "hasProperty", itemKey) == true) {
                 (Reflect.call(Reflect.call(material, "getProperty", itemKey), "getTransferRate") as? Float)?.let {
-                    items.add(Material(id, name, it.toDouble(), Toggle.ON, Toggle.ON, Int.MAX_VALUE))
+                    items.add(Material(id, name, it.toDouble(), ON, ON, Int.MAX_VALUE))
                 }
             }
         }

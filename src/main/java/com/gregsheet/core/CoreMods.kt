@@ -9,14 +9,14 @@ object CoreMods {
     val ADAPTERS: MutableList<Adapter> = CopyOnWriteArrayList()
     val ADAPTER_MAP: MutableMap<String, Adapter> = ConcurrentHashMap()
     var fallbackAdapter: Adapter = DefaultFallbackAdapter()
-    var initialized = Toggle.OFF
+    var initialized = OFF
     init { init() }
 
     @Synchronized fun init() {
-        if (initialized == Toggle.ON) return
-        initialized = Toggle.ON
+        if (initialized == ON) return
+        initialized = ON
         register(fallbackAdapter)
-        try { Class.forName("com.gregsheet.compat.Compat").getMethod("registerBuiltinAdapters").invoke(null) } catch (ignored: Throwable) {}
+        attempt { Class.forName("com.gregsheet.compat.Compat").getMethod("registerBuiltinAdapters").invoke(null) }
     }
 
     @Synchronized fun register(adapter: Adapter?) {
@@ -25,7 +25,7 @@ object CoreMods {
         ADAPTERS.add(adapter)
         ADAPTERS.sortWith { a, b -> Integer.compare(b.priority, a.priority) }
         ADAPTER_MAP[adapter.modId] = adapter
-        try { adapter.initialize() } catch (ignored: Throwable) {} // an adapter's mod may be missing or broken
+        attempt { adapter.initialize() } // an adapter's mod may be missing or broken
     }
 
     val allLoadedAdapters: List<Adapter> get() {
@@ -93,9 +93,7 @@ object CoreMods {
         fun initialize() {}
         fun invalidateTextCaches() {}
 
-        fun calculateTierDelta(node: CoreModelNode, targetTier: Voltage, recipeTier: Voltage): Int {
-            return Math.max(0, targetTier.ordinal - recipeTier.ordinal)
-        }
+        fun calculateTierDelta(node: CoreModelNode, targetTier: Voltage, recipeTier: Voltage): Int = Math.max(0, targetTier.ordinal - recipeTier.ordinal)
 
         fun isMultiblock(machineId: ResourceLocation) = false
         fun isCoilMultiblock(machineId: ResourceLocation) = false
@@ -116,7 +114,7 @@ object CoreMods {
         fun onMachineIconChanged(node: CoreModelNode, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) {}
         fun hasNativePerfectOverclock(machineId: ResourceLocation) = false
         fun validateNode(node: CoreModelNode, warnings: MutableList<Component>): Boolean = true
-        fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) {}
+        fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) {}
     }
 
     /** Booster, catalyst and oxidizer controls in the machine settings (Star Technology turbines use them). */
@@ -162,8 +160,8 @@ object CoreMods {
         fun autoTuneParallel(node: CoreModelNode) {}
         fun supportsSteamMode(node: CoreModelNode) = false
         fun onSteamModeChanged(node: CoreModelNode, oldMode: SteamMode, newMode: SteamMode) {}
-        fun computeEffectiveIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) = defaultRate
-        fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) = defaultRate
+        fun computeEffectiveIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) = defaultRate
+        fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double) = defaultRate
         fun getMaxParallelCapacity(node: CoreModelNode) = 1
         fun computeEffectiveOutputChance(node: CoreModelNode, outputIndex: Int, defaultChance: Double) = defaultChance
         fun computeEffectiveInputChance(node: CoreModelNode, inputIndex: Int, defaultChance: Double) = defaultChance
@@ -239,9 +237,7 @@ object CoreMods {
 
         fun isAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) = getAddonInstalledCount(node, addon) > 0
 
-        fun getAddonInstalledCount(node: CoreModelNode, addon: CoreCatalogAddon): Int {
-            return node.addons.count { it.id == addon.id }
-        }
+        fun getAddonInstalledCount(node: CoreModelNode, addon: CoreCatalogAddon): Int = node.addons.count { it.id == addon.id }
 
         fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon): String {
             if (addon.category == CoreCatalogAddon.Category.MAGNET) return String.format("Magnetic Force: %dx", addon.magneticForce)
@@ -325,10 +321,10 @@ object CoreMods {
         fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Ports.Projected> = asIs(baseSpec.baseInputs)
         fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Ports.Projected> = asIs(baseSpec.baseOutputs)
 
-        fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<CoreModelRecipe.Stack>): List<CoreModelRecipe.Stack> = savedInputs.map { it.copy() }
+        fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<Stack>): List<Stack> = savedInputs.map { it.copy() }
 
         companion object {
-            fun asIs(stacks: List<CoreModelRecipe.Stack>): List<Ports.Projected> =
+            fun asIs(stacks: List<Stack>): List<Ports.Projected> =
                 java.util.Collections.unmodifiableList(stacks.mapIndexed { i, s -> Ports.Projected.ofCore(s, i) })
         }
     }
@@ -353,13 +349,13 @@ object CoreMods {
     object ViewerBridges {
         val BRIDGES: MutableList<ViewerBridge> = CopyOnWriteArrayList()
         val BRIDGE_MAP: MutableMap<String, ViewerBridge> = ConcurrentHashMap()
-        var initialized = Toggle.OFF
+        var initialized = OFF
 
         @Synchronized fun init() {
-            if (initialized == Toggle.ON) return
-            initialized = Toggle.ON
+            if (initialized == ON) return
+            initialized = ON
             for (name in arrayOf("com.gregsheet.viewer.ViewerEmiBridge", "com.gregsheet.viewer.ViewerJeiBridge")) {
-                try { (Class.forName(name).getMethod("getInstance").invoke(null) as? ViewerBridge)?.let { register(it) } } catch (ignored: Throwable) {} // that viewer is not installed
+                attempt { (Class.forName(name).getMethod("getInstance").invoke(null) as? ViewerBridge)?.let { register(it) } } // that viewer is not installed
             }
         }
 

@@ -4,7 +4,6 @@ import com.gregsheet.client.ClientGui.SmoothTexture
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.ClientGui.TierLabel
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import java.io.InputStream
 import java.nio.file.*
 import javax.imageio.ImageIO
@@ -158,8 +157,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
 
     fun tickBox(ticked: Toggle, line: Int) = Word(9, 0, TICK + line) {
         it.fill(0, 0, 9, 9, Theme.SLOT)
-        it.renderOutline(0, 0, 9, 9, if (ticked == Toggle.ON) Theme.POWER else Theme.HOVER_LINE)
-        if (ticked == Toggle.ON) it.drawString(font, "✔", 1, 0, Theme.POWER, false)
+        it.renderOutline(0, 0, 9, 9, if (ticked == ON) Theme.POWER else Theme.HOVER_LINE)
+        if (ticked == ON) it.drawString(font, "✔", 1, 0, Theme.POWER, false)
     }
 
     /** The words in runs that must stay together: up to one with a space after it. */
@@ -374,9 +373,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         }
         val bottoms = IntArray(rows.size)
         fun topOf(r: Int) = if (r == 0) top else bottoms[r - 1] + GAP
-        for (r in rows.indices) {
-            bottoms[r] = Math.max(topOf(r) + 18, steps.filter { it.to == r }.maxOfOrNull { topOf(it.from) + heights[it]!! + 6 } ?: 0)
-        }
+        for (r in rows.indices) { bottoms[r] = Math.max(topOf(r) + 18, steps.filter { it.to == r }.maxOfOrNull { topOf(it.from) + heights[it]!! + 6 } ?: 0) }
         val arrows = rows.indices.flatMap { r -> steps.filter { r in it.from..it.to }.zipWithNext { a, b -> (a to b) to r } }.groupBy({ it.first }, { it.second })
         for ((ends, at) in arrows) {
             val x = lefts[ends.first.c] + widths[ends.first.c] + 2 * CELL
@@ -949,8 +946,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                 val used = CoreStorage.pageManager.activePage.graph.nodes.flatMap { n -> listOfNotNull(n.machineIcon) + (n.outputs + n.inputs).mapNotNull { it.id } }
                 return (own + used.map(::shortName)).distinct()
             }
-            val ids = (ForgeRegistries.FLUIDS.keys + ForgeRegistries.ITEMS.keys)
-                .filter { id -> words.all { it in id.path } && !id.path.startsWith("flowing_") }
+            val ids = (ForgeRegistries.FLUIDS.keys + ForgeRegistries.ITEMS.keys).filter { id -> words.all { it in id.path } && !id.path.startsWith("flowing_") }
             return own.filter { name -> words.all { it in name } } + ids.sortedBy { it.path.length }.take(200).map(::shortName).distinct()
         }
 

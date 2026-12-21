@@ -24,7 +24,7 @@ object ClientGuiCanvas {
     }
 
     class ContextMenu(val screen: ClientGuiScreen) {
-        var open = Toggle.OFF
+        var open = OFF
         var menuX = 0
         var menuY = 0
         var menuW = 160
@@ -33,27 +33,25 @@ object ClientGuiCanvas {
 
         /** A menu row. A null label draws a dividing line, a null action makes it a title, and one that upgrades the machine is tinted. */
         class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: Voltage? = null,
-            val upgrade: Toggle = Toggle.OFF, val tierLabel: Toggle = toggle(tier != null)) {
+            val upgrade: Toggle = OFF, val tierLabel: Toggle = toggle(tier != null)) {
             /** Where the label starts: after the tier label, if any. */
-            fun textX() = if (tierLabel == Toggle.OFF) 8 else 40
+            fun textX() = if (tierLabel == OFF) 8 else 40
             fun height() = if (label == null) 5 else 18
         }
 
-        fun add(labelKey: String, shortcut: String?, danger: Toggle = Toggle.OFF, action: () -> Unit) {
-            items.add(Item(text(labelKey), shortcut, action, danger))
-        }
+        fun add(labelKey: String, shortcut: String?, danger: Toggle = OFF, action: () -> Unit) { items.add(Item(text(labelKey), shortcut, action, danger)) }
         /** A row whose text is not a lang key, such as a task's name. */
-        fun addText(label: String, action: () -> Unit) { items.add(Item(label, null, action, Toggle.OFF)) }
-        fun addSeparator() { items.add(Item(null, null, null, Toggle.OFF)) }
+        fun addText(label: String, action: () -> Unit) { items.add(Item(label, null, action, OFF)) }
+        fun addSeparator() { items.add(Item(null, null, null, OFF)) }
 
         fun show(screenX: Double, screenY: Double) {
             menuX = screenX.toInt()
             menuY = screenY.toInt()
-            open = Toggle.ON
+            open = ON
         }
 
         fun close() {
-            open = Toggle.OFF
+            open = OFF
             items.clear()
         }
 
@@ -113,19 +111,19 @@ object ClientGuiCanvas {
                 addFlip(widget)
                 if (screen.graph.isShared(node)) { add("gui.gregsheet.menu.unshare", null) { screen.actionHandler.unshare(listOf(node)) } }
             }
-            add("gui.gregsheet.menu.delete_node", "Del", Toggle.ON) { screen.actionHandler.removeNode(widget) }
+            add("gui.gregsheet.menu.delete_node", "Del", ON) { screen.actionHandler.removeNode(widget) }
             show(screenX, screenY)
         }
 
         fun addInspect(widget: ClientGuiCard) {
             add("gui.gregsheet.menu.inspect_node", null) {
-                screen.selectNode(widget.node.id, Toggle.OFF)
+                screen.selectNode(widget.node.id, OFF)
                 screen.detailsPanel.setTargetWidget(widget)
             }
         }
 
         /** A module's menu, on its row in the Modules tab and on its page tab. */
-        fun openForModule(screenX: Double, screenY: Double, page: CoreStoragePages.Page, rename: () -> Unit) {
+        fun openForModule(screenX: Double, screenY: Double, page: Page, rename: () -> Unit) {
             items.clear()
             if (page !== CoreStorage.pageManager.activePage) {
                 add("gui.gregsheet.modules.add_here", null) { screen.actionHandler.placeModule(page) }
@@ -134,15 +132,15 @@ object ClientGuiCanvas {
             add("gui.gregsheet.menu.rename", null, action = rename)
             addNote(page)
             addPerSecond(page)
-            add("gui.gregsheet.modules.delete", null, Toggle.ON) { screen.actionHandler.deleteModule(page) }
+            add("gui.gregsheet.modules.delete", null, ON) { screen.actionHandler.deleteModule(page) }
             show(screenX, screenY)
         }
 
-        fun addNote(module: CoreStoragePages.Page) { add("gui.gregsheet.menu.module_note", null) { screen.dialogManager.openModuleNote(module) } }
+        fun addNote(module: Page) { add("gui.gregsheet.menu.module_note", null) { screen.dialogManager.openModuleNote(module) } }
 
         /** Keeps a module at 1 a second of its main product for a card at ×1, or stops that. */
-        fun addPerSecond(page: CoreStoragePages.Page) {
-            add(if (page.perSecond == Toggle.ON) "gui.gregsheet.menu.per_second_stop" else "gui.gregsheet.menu.per_second", null) { screen.actionHandler.togglePerSecond(page) }
+        fun addPerSecond(page: Page) {
+            add(if (page.perSecond == ON) "gui.gregsheet.menu.per_second_stop" else "gui.gregsheet.menu.per_second", null) { screen.actionHandler.togglePerSecond(page) }
         }
 
         fun addBaseAnchorToggle(node: CoreModelNode) {
@@ -151,7 +149,7 @@ object ClientGuiCanvas {
 
         fun addDuplicate(node: CoreModelNode) {
             add("gui.gregsheet.menu.duplicate_node", "Ctrl+D") {
-                screen.selectNode(node.id, Toggle.OFF)
+                screen.selectNode(node.id, OFF)
                 screen.duplicateSelection()
             }
         }
@@ -192,12 +190,11 @@ object ClientGuiCanvas {
         /** A tier with one machine's EU/t and time at it, worked out on a copy. */
         fun addTier(node: CoreModelNode, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit, upgrade: Toggle, action: () -> Unit) {
             items.add(Item(ClientDialogAddons.result(node.copy().also(change)),
-                when { tier == now -> tr("menu.power_tier_now"); upgrade == Toggle.ON -> tr("menu.power_tier_upgrade"); else -> null },
-                action, Toggle.OFF, tier, upgrade))
+                when { tier == now -> tr("menu.power_tier_now"); upgrade == ON -> tr("menu.power_tier_upgrade"); else -> null }, action, OFF, tier, upgrade))
         }
 
         /** A tier of the machine or its power; picking it is one undo step. */
-        fun addMachineTier(widget: ClientGuiCard, tier: Voltage, now: Voltage?, upgrade: Toggle = Toggle.OFF, change: (CoreModelNode) -> Unit) {
+        fun addMachineTier(widget: ClientGuiCard, tier: Voltage, now: Voltage?, upgrade: Toggle = OFF, change: (CoreModelNode) -> Unit) {
             val node = widget.node
             addTier(node, tier, now, change, upgrade) {
                 val before = CoreHistory.SetNodes.save(screen.graph.sharedGroup(node) + node)
@@ -234,7 +231,7 @@ object ClientGuiCanvas {
             val parts = ClientDialogAddons.Parts(screen.dialogManager.machineConfigDialog!!)
             val main = parts.mainHatch(node) ?: return
             val now = parts.energyHatches(node).map { ClientDialogAddons.tierOf(it) }.distinct().singleOrNull()
-            items.add(Item((if (main.count > 1) "${main.count}× " else "") + ClientDialogAddons.plainName(main.addon), null, null, Toggle.OFF))
+            items.add(Item((if (main.count > 1) "${main.count}× " else "") + ClientDialogAddons.plainName(main.addon), null, null, OFF))
             for (row in parts.tierRows(node, main, ClientDialogAddons.Slot.ENERGY)) addMachineTier(widget, row.tier!!, now) { parts.change(it, main, row.addon!!) }
         }
 
@@ -249,8 +246,8 @@ object ClientGuiCanvas {
             fun numbers(b: CoreSolverSummary.Balance) = (main?.let { b.netOutputs[it] } ?: 0.0) * module.machineCount to b.totalEUt * module.machineCount
             fun same(a: Double, b: Double) = Math.abs(a - b) <= 0.005 * Math.abs(a)
             val now = numbers(CoreSolverSummary.computeSummaryPreservingEfficiencies(page))
-            if (main != null) { items.add(Item(main.displayName, null, null, Toggle.OFF)) }
-            val perSecond = module.dedicatedSubPage?.perSecond == Toggle.ON
+            if (main != null) { items.add(Item(main.displayName, null, null, OFF)) }
+            val perSecond = module.dedicatedSubPage?.perSecond == ON
             var below: Pair<Double, Double>? = null
             for (tier in Voltage.entries.drop(1)) {
                 val then = numbers(ClientGuiActions.summaryAtTier(page, tier)).let { if (perSecond && it.first > 0) now.first to it.second * now.first / it.first else it }
@@ -261,17 +258,17 @@ object ClientGuiCanvas {
                 val power = (if (then.second < 0) "+" else "") + Numbers.formatCompactNumber(Math.abs(then.second)) + " EU/t"
                 items.add(Item(listOfNotNull(main?.let { ClientGuiFormat.formatRate(then.first, it) }, power).joinToString(" · "),
                     when { current && same(times, 1.0) -> tr("menu.power_tier_now"); perSecond -> null; else -> "×" + Numbers.formatCompactNumber(times) },
-                    { screen.actionHandler.setModuleTier(module, tier) }, Toggle.OFF, tier))
+                    { screen.actionHandler.setModuleTier(module, tier) }, OFF, tier))
             }
             show(screenX, screenY)
         }
 
         /** The tiers new machines on a page can get, Auto (each recipe's own) first, then Page Settings. */
-        fun openForPageTier(screenX: Double, screenY: Double, page: CoreStoragePages.Page) {
+        fun openForPageTier(screenX: Double, screenY: Double, page: Page) {
             items.clear()
             for (tier in listOf(null) + Voltage.entries) {
                 items.add(Item(ClientGuiPages.tierText(tier), if (tier == page.defaultVoltageTier) tr("menu.power_tier_now") else null,
-                    { ClientGuiPages.setTier(screen, page, tier) }, Toggle.OFF, tier, tierLabel = Toggle.ON))
+                    { ClientGuiPages.setTier(screen, page, tier) }, OFF, tier, tierLabel = ON))
             }
             addSeparator()
             add("gui.gregsheet.menu.page_settings", null) { screen.dialogManager.openPageSettingsDialog(page) }
@@ -319,7 +316,7 @@ object ClientGuiCanvas {
             addSeparator()
             add("gui.gregsheet.menu.copy_selection", "Ctrl+C") { screen.copySelection() }
             add("gui.gregsheet.menu.duplicate_selection", "Ctrl+D") { screen.duplicateSelection() }
-            add("gui.gregsheet.menu.delete_selection", "Del", Toggle.ON) { screen.deleteSelection() }
+            add("gui.gregsheet.menu.delete_selection", "Del", ON) { screen.deleteSelection() }
             show(screenX, screenY)
         }
 
@@ -341,7 +338,7 @@ object ClientGuiCanvas {
                 }
             }
             addSeparator()
-            if (side == Side.INPUT && graph.getInputPortStats(node, portIndex)?.recirculating == Toggle.ON) { addSteadyState(node.id) }
+            if (side == Side.INPUT && graph.getInputPortStats(node, portIndex)?.recirculating == ON) { addSteadyState(node.id) }
             if (side == Side.OUTPUT) {
                 add(if (portIndex in node.voidedOutputs) "gui.gregsheet.menu.unvoid_port" else "gui.gregsheet.menu.void_port", "Shift+R-Click") {
                     widget.toggleOutputPortVoid(portIndex)
@@ -351,8 +348,7 @@ object ClientGuiCanvas {
                 add("gui.gregsheet.menu.cycle_alternative", "Wheel") { widget.handleInputPortScroll(portIndex, -1.0) }
             }
             val module = if (node.isModule) node else null
-            val oreSlot =
-                if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex)
+            val oreSlot = if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex)
                 else CoreSolverOres.findOreSlot(graph, node, side, portIndex)
             if (oreSlot != null) { add("gui.gregsheet.menu.swap_ore", null) { screen.dialogManager.openSwapOreDialog(oreSlot, module) } }
             if (oreSlot != null) { addOreRoutes(oreSlot.ore()!!.material) }
@@ -375,7 +371,7 @@ object ClientGuiCanvas {
         fun addOreRoutes(material: String?) { add("gui.gregsheet.ore_routes.menu", null) { screen.dialogManager.openOreRoutes(material) } }
 
         /** Makes the slot the one its module is named after, or, when it was picked before, lets the module pick by itself again. */
-        fun addMainSlot(module: CoreStoragePages.Page, side: Side, stack: CoreModelRecipe.Stack, key: String) {
+        fun addMainSlot(module: Page, side: Side, stack: Stack, key: String) {
             val picked = module.mainSlot(side) == stack.id
             add("gui.gregsheet." + if (!picked) key else if (side == Side.INPUT) "menu.main_input_auto" else "menu.main_product_auto", null) {
                 screen.actionHandler.setModuleMain(module, side, if (picked) null else stack.id)
@@ -386,12 +382,11 @@ object ClientGuiCanvas {
         fun openSearchFromSlot(widget: ClientGuiCard, side: Side, portIndex: Int) {
             val search = screen.dialogManager.searchDialog ?: return
             val port = Port(widget.node, side, portIndex)
-            if (port.stack != null) { search.openForWire(OpenWire(port, besideX(widget.node, side), widget.portY(side, portIndex).toDouble(), Toggle.OFF)) }
+            if (port.stack != null) { search.openForWire(OpenWire(port, besideX(widget.node, side), widget.portY(side, portIndex).toDouble(), OFF)) }
         }
 
         /** Where something wired to a slot goes: a column gap left of the card for an input, right of it for an output. */
-        fun besideX(node: CoreModelNode, side: Side) =
-            if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP
+        fun besideX(node: CoreModelNode, side: Side) = if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP
             else node.posX + node.cardWidth + CoreLayout.COLUMN_GAP
 
         fun left() = min(menuX, screen.width - menuW - 8)
@@ -399,7 +394,7 @@ object ClientGuiCanvas {
         fun menuHeight() = 6 + items.sumOf { it.height() }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-            if (open == Toggle.OFF || items.isEmpty()) return
+            if (open == OFF || items.isEmpty()) return
             menuW = 160
             for (item in items) {
                 if (item.label != null) {
@@ -421,10 +416,10 @@ object ClientGuiCanvas {
                             item.action()
                         }
                         if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
-                        if (item.upgrade == Toggle.ON) graphics.fill(mx + 2, curY, mx + menuW - 2, curY + 17, Theme.alpha(Theme.INPUT, 0x20))
-                        if (item.tierLabel == Toggle.ON) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
+                        if (item.upgrade == ON) graphics.fill(mx + 2, curY, mx + menuW - 2, curY + 17, Theme.alpha(Theme.INPUT, 0x20))
+                        if (item.tierLabel == ON) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
                         k.text(item.label, mx + item.textX(), curY + 5,
-                            when { item.danger == Toggle.ON -> Theme.PROBLEM; item.action == null -> Theme.MUTED; else -> Theme.TEXT })
+                            when { item.danger == ON -> Theme.PROBLEM; item.action == null -> Theme.MUTED; else -> Theme.TEXT })
                         if (item.shortcut != null) k.textRight(item.shortcut, mx + menuW - 8, curY + 5, Theme.FAINT)
                     }
                     curY += item.height()
@@ -433,7 +428,7 @@ object ClientGuiCanvas {
         }
 
         fun mouseClicked(mouse: Mouse): Boolean {
-            if (open == Toggle.OFF) return false
+            if (open == OFF) return false
             val menuH = menuHeight()
             val mx = left()
             val my = top(menuH)
@@ -477,7 +472,7 @@ object ClientGuiCanvas {
 
     /** The + marker for adding a recipe, from a double-click or a wire dropped on empty board. */
     class QuickAdd {
-        var markerShown = Toggle.OFF
+        var markerShown = OFF
         var quickAddMarkerCanvasX = 0.0
         var quickAddMarkerCanvasY = 0.0
         var quickAddMarkerTime = 0L
@@ -487,12 +482,12 @@ object ClientGuiCanvas {
 
         /** The marker disappears on its own after four seconds. */
         fun hasQuickAddMarker(): Boolean {
-            if (markerShown == Toggle.ON && System.currentTimeMillis() - quickAddMarkerTime > 4000) clearQuickAddMarker()
-            return markerShown == Toggle.ON
+            if (markerShown == ON && System.currentTimeMillis() - quickAddMarkerTime > 4000) clearQuickAddMarker()
+            return markerShown == ON
         }
 
         fun checkMarkerCursorDistance(canvasMouseX: Double, canvasMouseY: Double) {
-            if (markerShown == Toggle.OFF) return
+            if (markerShown == OFF) return
             // Distance from the mouse to the marker's 96x28 box.
             val dist = hypot(max(0.0, max(quickAddMarkerCanvasX - 48 - canvasMouseX, canvasMouseX - (quickAddMarkerCanvasX + 48))),
                 max(0.0, max(quickAddMarkerCanvasY - 14 - canvasMouseY, canvasMouseY - (quickAddMarkerCanvasY + 14))))
@@ -502,12 +497,12 @@ object ClientGuiCanvas {
         }
 
         fun clearQuickAddMarker() {
-            markerShown = Toggle.OFF
+            markerShown = OFF
             wire = null
         }
 
         fun showFor(wire: OpenWire) {
-            markerShown = Toggle.ON
+            markerShown = ON
             quickAddMarkerCanvasX = wire.x
             quickAddMarkerCanvasY = wire.y
             quickAddMarkerTime = System.currentTimeMillis()
@@ -538,7 +533,7 @@ object ClientGuiCanvas {
             val maxX = max(boxSelectStartX, boxSelectCurX)
             val minY = min(boxSelectStartY, boxSelectCurY)
             val maxY = max(boxSelectStartY, boxSelectCurY)
-            if (shiftOrCtrlDown == Toggle.OFF) screen.clearSelection()
+            if (shiftOrCtrlDown == OFF) screen.clearSelection()
             // A machine is selected when the box covers enough of it; otherwise only the slots inside the box are.
             for (w in screen.nodeWidgets) {
                 val n = w.node
@@ -548,11 +543,11 @@ object ClientGuiCanvas {
                 val interH = min(maxY, n.posY + nh) - max(minY, n.posY)
                 if (interW <= 0 || interH <= 0) continue
                 val ratio = if (nw * nh > 0) interW * interH / (nw * nh) else 1.0
-                if (ratio >= 0.35 || n.isJunction) { screen.selectNode(n.id, Toggle.ON) }
+                if (ratio >= 0.35 || n.isJunction) { screen.selectNode(n.id, ON) }
                 else {
                     val inputMatched = selectPorts(screen, w, Side.INPUT, n.inputs.indices, minX, minY, maxX, maxY)
                     val outputMatched = selectPorts(screen, w, Side.OUTPUT, n.outputs.indices, minX, minY, maxX, maxY)
-                    if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, Toggle.ON)
+                    if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, ON)
                 }
             }
         }
@@ -580,6 +575,6 @@ object ClientGuiCanvas {
 
         fun selectPorts(screen: ClientGuiScreen, w: ClientGuiCard, side: Side, indices: IntRange, minX: Double, minY: Double, maxX: Double, maxY: Double) =
             indices.filter { w.isPortOverlapping(side, it, minX, minY, maxX, maxY) }
-            .onEach { screen.selectionModel.selectPort(w.node.id, side, it, Toggle.ON) }.isNotEmpty()
+            .onEach { screen.selectionModel.selectPort(w.node.id, side, it, ON) }.isNotEmpty()
     }
 }

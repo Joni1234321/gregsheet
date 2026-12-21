@@ -35,7 +35,7 @@ class CompatGregtechGui : CompatGui.Handler {
             CoreCatalogMultiblocks.isSteamMultiblock(node) -> {
                 machineRow(2)
                 labeledRow(1, tr("config.row.steam"),
-                    listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF,
+                    listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), OFF,
                         { node.steamMode = m }, null) },
                     "", 21, 54)
             }
@@ -80,7 +80,7 @@ class CompatGregtechGui : CompatGui.Handler {
     /** Last line of a chip's tooltip: why it can't run the recipe, or that it is in use. */
     fun chipState(problem: String?, current: Toggle, currentText: String): Component? = when {
         problem != null -> line(Theme.PROBLEM, problem)
-        current == Toggle.ON -> line(Theme.POWER, currentText)
+        current == ON -> line(Theme.POWER, currentText)
         else -> null
     }
     fun chipTooltip(name: String, description: String, state: Component?) =
@@ -179,8 +179,7 @@ class CompatGregtechGui : CompatGui.Handler {
             val current = toggle(coilTemp(coil) == installed)
             val weak = required > 0 && coilTemp(coil) < required
             Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) {
-                chipTooltip(coil.name, coil.description,
-                    chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
+                chipTooltip(coil.name, coil.description, chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
             }
         }, "", 21, 54)
     }
@@ -216,7 +215,7 @@ class CompatGregtechGui : CompatGui.Handler {
         val power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name)
         k.textRight(power, resetX - 8, y + 5, Theme.POWER)
         labeledRow(0, tr("config.row.tier"),
-            CompatGregtechCombustion.availableCombustionTiers.map { t -> Chip(t.name, toggle(node.targetTier == t), Toggle.OFF,
+            CompatGregtechCombustion.availableCombustionTiers.map { t -> Chip(t.name, toggle(node.targetTier == t), OFF,
                 { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } },
             "", 2, 26, resetX - 16 - font.width(power) - x)
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) {
@@ -249,10 +248,10 @@ class CompatGregtechGui : CompatGui.Handler {
     /** The oxygen toggle of a Large or Extreme Combustion Engine. */
     fun Header.oxygenBoost(key: String, addonId: String, prop: CoreModelProps.Key<Boolean>, on: Toggle) {
         val hov = k.checkbox(text(key), x - 4, y + 20, 260, 16, on) {
-            val addon = if (on == Toggle.ON) null else CoreCatalogAddon.Catalog.getAddon(addonId)
-            if (on == Toggle.ON || addon != null) node.addons.removeIf { addonId == it.id }
+            val addon = if (on == ON) null else CoreCatalogAddon.Catalog.getAddon(addonId)
+            if (on == ON || addon != null) node.addons.removeIf { addonId == it.id }
             if (addon != null) node.addons.add(addon)
-            node.properties.set(prop, on == Toggle.OFF)
+            node.properties.set(prop, on == OFF)
             CompatGregtechCombustion.syncCombustionInputs(node)
         }
         if (hov) d.deferredTooltip = listOf(line(Theme.TEXT, text(key)), line(Theme.MUTED, text("$key.desc")))
@@ -349,7 +348,7 @@ class CompatGregtechGui : CompatGui.Handler {
         val resetX = resetButton(x + w - pmaxW - 4) { resetRotor(node) }
         rotorSummary(resetX - 8 - x)
         val by = y + 20
-        stepper(tr("config.turbine_holder_tier"), CompatGregtechTurbines.getRotorHolderTier(node), x, by, 96, Toggle.OFF) {
+        stepper(tr("config.turbine_holder_tier"), CompatGregtechTurbines.getRotorHolderTier(node), x, by, 96, OFF) {
             CompatGregtechTurbines.cycleRotorHolderTier(node, it)
         }
         val dynamoHover = stepper(tr("config.turbine_dynamo_tier"), CompatGregtechTurbines.getDynamoTier(node), x + 100, by, 96, toggle(bottleneck)) { CompatGregtechTurbines.cycleDynamoTier(node, it) } or stepper(tr("config.turbine_dynamo_amps", CompatGregtechTurbines.getDynamoAmperage(node)),
@@ -364,7 +363,7 @@ class CompatGregtechGui : CompatGui.Handler {
         if (adapter.supportsBoosterControl(node)) {
             val boost = adapter.getBoosterDisplayComponent(node)!!.string
             if (stepper(boost, null, x + 280, by, font.width(boost) + 12,
-                Toggle.OFF) { adapter.cycleBooster(node, it) }) d.deferredTooltip = ArrayList<Component>().also {
+                OFF) { adapter.cycleBooster(node, it) }) d.deferredTooltip = ArrayList<Component>().also {
                 adapter.buildBoosterTooltip(node, it)
             }
         }
@@ -396,11 +395,11 @@ class CompatGregtechGui : CompatGui.Handler {
 
     /** A button that steps on click, back on right-click, and both ways with the wheel; it may end in a tier label. */
     fun Header.stepper(label: String, tier: Voltage?, x: Int, y: Int, w: Int, problem: Toggle, step: (Int) -> Unit): Boolean {
-        val hov = k.button(if (tier == null) label else "", x, y, w, 16, if (problem == Toggle.ON) Kit.Style.DANGER else Kit.Style.NORMAL) {
+        val hov = k.button(if (tier == null) label else "", x, y, w, 16, if (problem == ON) Kit.Style.DANGER else Kit.Style.NORMAL) {
             step(if (d.button == 1) -1 else 1)
         }
         if (tier != null) {
-            k.text(label, x + 6, y + 4, if (problem == Toggle.ON && !hov) Theme.PROBLEM else Theme.TEXT)
+            k.text(label, x + 6, y + 4, if (problem == ON && !hov) Theme.PROBLEM else Theme.TEXT)
             ClientGui.TierLabel.draw(k.g, tier, x + w - 5 - ClientGui.TierLabel.WIDTH, y + 3)
         }
         if (hov) {
@@ -416,7 +415,7 @@ class CompatGregtechGui : CompatGui.Handler {
 
     fun pmaxTooltip(node: CoreModelNode, pmax: Int, bottleneck: Toggle): List<Component> {
         val title = line(Theme.TEXT, tr("config.pmax_title") + ": " + pmax + "x")
-        if (bottleneck == Toggle.OFF) {
+        if (bottleneck == OFF) {
             return listOf(title, line(Theme.POWER, tr("tooltip.pmax_fully_utilized")),
                 line(Theme.MUTED, tr("tooltip.pmax_max_cap", compact(CompatGregtechTurbines.getGeneratorMaxEUt(node)))))
         }

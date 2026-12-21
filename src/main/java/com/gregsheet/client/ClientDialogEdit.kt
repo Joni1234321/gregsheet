@@ -24,11 +24,11 @@ object ClientDialogEdit {
     class SwapOre(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 440, 250) {
         data class Row(val choice: OreChoice, val icon: ItemStack, val name: String)
         /** What the line makes after swapping to an ore, biggest first; failed when the line can't take it. */
-        data class Preview(val outputs: List<Map.Entry<CoreModelRecipe.Stack, Double>>, val failed: Toggle)
+        data class Preview(val outputs: List<Map.Entry<Stack, Double>>, val failed: Toggle)
         val ores = ArrayList<Row>()
         val previews = HashMap<String, Preview>()
         val results = ArrayList<Row>()
-        var loading = Toggle.OFF
+        var loading = OFF
         lateinit var slot: OreSlot
         var module: CoreModelNode? = null
         lateinit var searchBox: EditBox
@@ -40,22 +40,22 @@ object ClientDialogEdit {
         fun open(slot: OreSlot, module: CoreModelNode?) {
             this.slot = slot
             this.module = module
-            visible = Toggle.ON
+            visible = ON
             ores.clear()
             previews.clear()
             searchBox = input(w - 24, 16, 64, "")
             searchBox.setHint(label("swap_ore.hint"))
             searchBox.setResponder { updateResults() }
-            loading = Toggle.ON
+            loading = ON
             ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
             loadWhenReady()
         }
 
-        override fun tick() { if (loading == Toggle.ON) loadWhenReady() }
+        override fun tick() { if (loading == ON) loadWhenReady() }
 
         fun loadWhenReady() {
-            if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.ON) {
-                loading = Toggle.OFF
+            if (ClientSearch.Cache.GLOBAL_CACHED == ON) {
+                loading = OFF
                 for (choice in CoreSolverOres(pageGraph!!, ClientSearch.Source()).listOres(slot)) {
                     val icon = stackOf(choice.itemId)
                     ores.add(Row(choice, icon, if (icon.isEmpty) choice.material.replace('_', ' ') else icon.hoverName.string))
@@ -79,7 +79,7 @@ object ClientDialogEdit {
             frame(k, x, y, tr("swap_ore.title"))
             searchBox.isFocused = true
             k.input(searchBox, x + 12, y + 28, w - 24, 16)
-            var worked = Toggle.OFF
+            var worked = OFF
             k.list(scroll, results, x + 10, y + LIST_TOP, w - 20, LIST_HEIGHT, ROW_HEIGHT) { row, index, rx, ry, rw ->
                 k.row(rx, ry, rw, ROW_HEIGHT, toggle(index == selectedIndex)) {
                     selectedIndex = index
@@ -89,15 +89,15 @@ object ClientDialogEdit {
                 k.text(font.plainSubstrByWidth(row.name, NAME_W - 26), rx + 24, ry + 6, Theme.TEXT)
                 // One preview is worked out per frame, so the list stays smooth while the rest fill in.
                 var shown = previews[row.choice.material]
-                if (shown == null && worked == Toggle.OFF) {
+                if (shown == null && worked == OFF) {
                     shown = preview(row.choice)
                     previews[row.choice.material] = shown
-                    worked = Toggle.ON
+                    worked = ON
                 }
                 drawOutputs(k, shown, rx + NAME_W - 1, ry, rx + rw - 6)
             }
             if (results.isEmpty()) {
-                k.g.drawCenteredString(font, tr(if (loading == Toggle.ON) "swap_ore.loading" else "swap_ore.no_results"), x + w / 2,
+                k.g.drawCenteredString(font, tr(if (loading == ON) "swap_ore.loading" else "swap_ore.no_results"), x + w / 2,
                     y + LIST_TOP + LIST_HEIGHT / 2 - 4, Theme.MUTED)
             }
             k.text(tr("swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT)
@@ -109,7 +109,7 @@ object ClientDialogEdit {
                 k.text("...", x, rowY + 6, Theme.FAINT)
                 return
             }
-            if (preview.failed == Toggle.ON) {
+            if (preview.failed == ON) {
                 k.text(tr("swap_ore.cannot"), x, rowY + 6, Theme.FAINT)
                 return
             }
@@ -134,12 +134,12 @@ object ClientDialogEdit {
                 val copy = pageGraph!!.copy()!!
                 val machine = copy.findNodeById(slot.machine.id)
                 if (machine == null || CoreSolverOres(copy, ClientSearch.Source()).swap(OreSlot(machine, slot.inputIndex), choice.material) == null) {
-                    return Preview(listOf(), Toggle.ON)
+                    return Preview(listOf(), ON)
                 }
-                return Preview(CoreSolverSummary.computeSummary(copy, Toggle.ON).netOutputs.entries.sortedByDescending { it.value }, Toggle.OFF)
+                return Preview(CoreSolverSummary.computeSummary(copy, ON).netOutputs.entries.sortedByDescending { it.value }, OFF)
             } catch (e: RuntimeException) {
                 GregsheetMod.LOGGER.warn("[Gregsheet] Swap Ore preview failed for {}", choice.material, e)
-                return Preview(listOf(), Toggle.ON)
+                return Preview(listOf(), ON)
             }
         }
 
@@ -184,7 +184,7 @@ object ClientDialogEdit {
     class TargetRate(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 300, 155) {
         /** The machine whose count is set, or null to scale the whole page. */
         var targetNode: CoreModelNode? = null
-        lateinit var stack: CoreModelRecipe.Stack
+        lateinit var stack: Stack
         var side = Side.OUTPUT
         /** What one machine makes or takes at full speed, or what the page makes or takes now. */
         var baseRate = 0.0
@@ -197,11 +197,11 @@ object ClientDialogEdit {
             open(port.node, stack, rate / Math.max(EPS, port.node.machineCount), rate)
         }
 
-        fun open(node: CoreModelNode?, stack: CoreModelRecipe.Stack, baseRate: Double, currentRate: Double) {
+        fun open(node: CoreModelNode?, stack: Stack, baseRate: Double, currentRate: Double) {
             targetNode = node
             this.stack = stack
             this.baseRate = baseRate
-            visible = Toggle.ON
+            visible = ON
             rateEditBox = input(w - 32, 16, 32, "")
             rateEditBox.value = when {
                 currentRate <= EPS -> "1.0/s"
@@ -233,17 +233,17 @@ object ClientDialogEdit {
             }
             else { k.text(tr("editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT) }
             if (node == null) {
-                k.button(tr("apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY) { applyRate(Toggle.OFF) }
+                k.button(tr("apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY) { applyRate(OFF) }
                 k.button(tr("cancel_btn"), x + w - 60, y + h - 26, 48, 18, ::close)
             }
             else {
                 val half = (w - 30) / 2
-                k.button(tr("inside_count.set"), x + 12, y + h - 26, half, 18, if (count == null) null else Runnable { applyRate(Toggle.OFF) })
-                k.button(tr("inside_count.balance"), x + 18 + half, y + h - 26, half, 18, Kit.Style.PRIMARY, if (count == null) null else Runnable { applyRate(Toggle.ON) })
+                k.button(tr("inside_count.set"), x + 12, y + h - 26, half, 18, if (count == null) null else Runnable { applyRate(OFF) })
+                k.button(tr("inside_count.balance"), x + 18 + half, y + h - 26, half, 18, Kit.Style.PRIMARY, if (count == null) null else Runnable { applyRate(ON) })
             }
         }
 
-        override fun enter() { applyRate(Toggle.ON) }
+        override fun enter() { applyRate(ON) }
 
         /** Sets the count; with [balance] the page is then balanced around the card. */
         fun applyRate(balance: Toggle) {
@@ -277,7 +277,7 @@ object ClientDialogEdit {
         fun open(module: CoreModelNode, type: CoreSolverModules.Inside) {
             this.module = module
             this.type = type
-            visible = Toggle.ON
+            visible = ON
             box.value = "1"
             box.moveCursorToEnd()
             box.setHighlightPos(0)
@@ -293,7 +293,7 @@ object ClientDialogEdit {
             clickSound(1.1f)
         }
 
-        override fun enter() { apply(Toggle.ON) }
+        override fun enter() { apply(ON) }
 
         override fun draw(k: Kit, x: Int, y: Int) {
             frame(k, x, y, k.fit(tr("inside_count.title", type.name), w - 40))
@@ -309,7 +309,7 @@ object ClientDialogEdit {
             }, x + 12, y + 65, if (count == null) Theme.FAINT else Theme.POWER)
             k.hint(tr("inside_count.others"), x + 12, y + 77, w - 24)
             val half = (w - 30) / 2
-            k.button(tr("inside_count.set"), x + 12, y + h - 28, half, 18, if (count == null) null else Runnable { apply(Toggle.OFF) })
+            k.button(tr("inside_count.set"), x + 12, y + h - 28, half, 18, if (count == null) null else Runnable { apply(OFF) })
             k.button(tr("inside_count.balance"), x + 18 + half, y + h - 28, half, 18, Kit.Style.PRIMARY, if (count == null) null else Runnable(::enter))
         }
     }
@@ -320,17 +320,17 @@ object ClientDialogEdit {
         val folderBox: EditBox = ClientGuiDock.newField(label("template_clone.folder_hint"), 64)
         val pageNameBox: EditBox = ClientGuiDock.newField(label("template_clone.name_hint"), 64)
         lateinit var template: CoreCatalog.Template
-        var selectedRecipe: CoreModelRecipe.Searchable? = null
-        val searchResults = ArrayList<CoreModelRecipe.Searchable>()
+        var selectedRecipe: Searchable? = null
+        val searchResults = ArrayList<Searchable>()
         val scroll = ClientDialog.Scroll()
         init { recipeSearchBox.setResponder { updateRecipeSearch() } }
 
         /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
-        fun open(page: CoreStoragePages.Page?) {
+        fun open(page: Page?) {
             val basePage = page ?: CoreStorage.pageManager.activePage
             template = (basePage.graph.findBaseNode() ?: basePage.graph.nodes.firstOrNull())?.let { CoreCatalog.Template.fromNode(it) } ?: CoreCatalog.Template(null,
                 "Standard", null, null, null, 1, null, Build.SINGLEBLOCK)
-            visible = Toggle.ON
+            visible = ON
             selectedRecipe = null
             scroll.toTop()
             recipeSearchBox.value = ""
@@ -346,17 +346,15 @@ object ClientDialogEdit {
             searchResults.clear()
             scroll.toTop()
             val query = lower(recipeSearchBox.value.trim())
-            ClientSearch.Cache.globalRecipes.asSequence()
-                .filter {
+            ClientSearch.Cache.globalRecipes.asSequence().filter {
                     query.isEmpty() || lower(it.displayName).contains(query) || lower(it.categoryName).contains(query)
                         || lower(it.modId.orEmpty()).contains(query)
-                }
-                .take(100).toCollection(searchResults)
+                }.take(100).toCollection(searchResults)
         }
 
         fun canCreate() = selectedRecipe != null && pageNameBox.value.trim().isNotEmpty()
 
-        fun select(recipe: CoreModelRecipe.Searchable) {
+        fun select(recipe: Searchable) {
             selectedRecipe = recipe
             if (pageNameBox.value.trim().isEmpty()) pageNameBox.value = recipe.displayName + " Line"
         }
@@ -395,7 +393,7 @@ object ClientDialogEdit {
             if (templateNode != null) newPage.graph.addNode(template.applyToRecipe(templateNode, 40.0, 40.0))
             parent.rebuildWidgets()
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F)
-            ClientGuiWidgets.Notice.show(label("toast.template_cloned", pageName))
+            notice("gui.gregsheet.toast.template_cloned", pageName)
             close()
         }
     }

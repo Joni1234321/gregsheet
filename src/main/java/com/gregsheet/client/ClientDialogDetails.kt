@@ -7,7 +7,6 @@ import com.gregsheet.client.ClientDialogDetails.Sections.wideButton
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelRecipe.Stack
 import net.minecraft.client.gui.*
 import net.minecraft.network.chat.Component
 object ClientDialogDetails {
@@ -79,7 +78,7 @@ object ClientDialogDetails {
                 else Runnable { ClientRender.Ingredients.render(k.g, boundStack, px + 4, py + 3) })
             val x = px + 8
             var y = py + 28
-            val type = boundStack?.type ?: Stack.Type.ITEM
+            val type = boundStack?.type ?: StackType.ITEM
             val mode = node.supplyMode
             var supply = text(mode.translationKey)
             val supplyCol = when (mode) {
@@ -98,10 +97,9 @@ object ClientDialogDetails {
             labeledValue(k, x, y, tr("inspector.supply_mode"), supply, supplyCol)
             y += 36
             val buffering = toggle(node.isJunctionBuffer)
-            val buffer =
-                if (buffering == Toggle.ON) tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.junctionBufferSize, type) + ")"
+            val buffer = if (buffering == ON) tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.junctionBufferSize, type) + ")"
                 else tr("junction.mode_passthrough")
-            labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, if (buffering == Toggle.ON) Theme.INPUT else Theme.MUTED)
+            labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, if (buffering == ON) Theme.INPUT else Theme.MUTED)
             y += 36
             drawBatch(k, x, y, node, type)
             y += 40
@@ -121,7 +119,7 @@ object ClientDialogDetails {
             return null
         }
 
-        fun drawBatch(k: Kit, x: Int, y: Int, node: CoreModelNode, type: Stack.Type) {
+        fun drawBatch(k: Kit, x: Int, y: Int, node: CoreModelNode, type: StackType) {
             k.text(tr("inspector.target_batch"), x, y, Theme.MUTED)
             field(k, x, y + 12, CONTENT_W, 24) { targetWidget?.targetBatchEditor?.startEditing() }
             val targetAmount = node.targetBatchAmount
@@ -133,8 +131,7 @@ object ClientDialogDetails {
             val graph = screen.graph
             // Source junctions show when the stock runs out, others when the target is reached.
             val source = ClientRenderCard.isInputSourceJunction(graph, node)
-            val badge =
-                if (source) {
+            val badge = if (source) {
                     "DT: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, node, targetAmount,
                         CoreSolverSummary.Eta.calculateNetOutflowRate(graph, node)))
                 }
@@ -166,11 +163,11 @@ object ClientDialogDetails {
 
         /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */
         fun tierChip(g: GuiGraphics, tier: Voltage?, x: Int, y: Int, w: Int, h: Int, cur: Toggle, hov: Toggle, locked: Toggle) {
-            val lit = hov == Toggle.ON && locked == Toggle.OFF
-            g.fill(x, y, x + w, y + h, if (cur == Toggle.ON || lit) Theme.CARD_LINE else Theme.CARD)
-            g.renderOutline(x, y, w, h, when { cur == Toggle.ON -> Theme.SELECTED; lit -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
+            val lit = hov == ON && locked == OFF
+            g.fill(x, y, x + w, y + h, if (cur == ON || lit) Theme.CARD_LINE else Theme.CARD)
+            g.renderOutline(x, y, w, h, when { cur == ON -> Theme.SELECTED; lit -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
             ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.WIDTH) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2)
-            if (locked == Toggle.ON && cur == Toggle.OFF) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170))
+            if (locked == ON && cur == OFF) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170))
         }
 
         /** A dark value box. With an action it is clickable and lights up when hovered. */

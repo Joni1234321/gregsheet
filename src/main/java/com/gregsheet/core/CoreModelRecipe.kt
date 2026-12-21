@@ -89,7 +89,7 @@ object CoreModelRecipe {
             val find = { path: String -> found.getOrPut(path) { materialsIn(path) } }
             val byKey = LinkedHashMap<String, ArrayList<Pair<Searchable, String>>>()
             for (sr in recipes) {
-                val material = (if (sr.isSupported == Toggle.ON) material(sr, find) else null) ?: continue
+                val material = (if (sr.isSupported == ON) material(sr, find) else null) ?: continue
                 byKey.getOrPut(key(sr, material, find)) { ArrayList() }.add(sr to material)
             }
             val out = IdentityHashMap<Searchable, Member>()
@@ -129,8 +129,7 @@ object CoreModelRecipe {
                     mark + CoreSolverOres.Items.ORE_SUFFIX
                 }
                 else blanked(id.path, material, mark)
-            }
-            .distinct()
+            }.distinct()
         fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
         /** "Crushed Ore → Purified Ore": the input with the shortest name and the first output that name the material, with the material left out. */
         fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(inputShapes(sr, material, "", find).minBy { it.length },
@@ -165,9 +164,7 @@ object CoreModelRecipe {
 
         fun setAlternatives(alts: List<ResourceLocation?>?) {
             alternatives.clear()
-            if (alts != null) {
-                for (r in alts) { if (r != null && !alternatives.contains(r)) alternatives.add(r) }
-            }
+            if (alts != null) { for (r in alts) { if (r != null && !alternatives.contains(r)) alternatives.add(r) } }
             keepIdFirst()
         }
 
@@ -210,8 +207,7 @@ object CoreModelRecipe {
         /**
          * What an item slot with several choices takes, as one name: the smallest item tag that holds them all ("Logs"). Null with one choice or no such tag.
          */
-        val tagName: String? get() =
-            if (type != Type.ITEM || alternatives.size < 2) null
+        val tagName: String? get() = if (type != Type.ITEM || alternatives.size < 2) null
             else (TagNames.found[alternatives] ?: try { findTagName() } catch (e: RuntimeException) { "" }?.also { TagNames.found[alternatives.toList()] = it })?.ifEmpty { null }
 
         /**
@@ -310,7 +306,7 @@ object CoreModelRecipe {
         var circuitNumber = -1
         var extraInputs: MutableList<Stack> = ArrayList()
         var extraOutputs: MutableList<Stack> = ArrayList()
-        var overrideOutputs = Toggle.OFF
+        var overrideOutputs = OFF
         var customOutputs: MutableList<Stack> = ArrayList()
     }
 

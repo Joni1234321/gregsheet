@@ -1,8 +1,6 @@
 package com.gregsheet
 import com.gregsheet.compat.CompatGregtechAddons
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.core.CoreSolverBalance.Counts
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

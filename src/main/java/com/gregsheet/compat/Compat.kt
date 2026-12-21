@@ -30,10 +30,10 @@ object Compat {
     }
 
     /** Whether one of the mods is loaded, or with orDev also in a dev run. Tests have no mod list and count as loaded. */
-    fun anyModLoaded(orDev: Toggle, vararg modIds: String): Boolean = try {
+    fun anyModLoaded(orDev: Toggle, vararg modIds: String): Boolean = attempt {
         val list = net.minecraftforge.fml.ModList.get()
-        list == null || modIds.any { list.isLoaded(it) } || orDev == Toggle.ON && !net.minecraftforge.fml.loading.FMLLoader.isProduction()
-    } catch (t: Throwable) { true }
+        list == null || modIds.any { list.isLoaded(it) } || orDev == ON && !net.minecraftforge.fml.loading.FMLLoader.isProduction()
+    } ?: true
 
     /** Reads an EMI recipe's category. Its own class, so EMI classes load only when it is used. */
     object EmiCategory {
@@ -95,8 +95,7 @@ object Compat {
                 if (rawDuration < 1.0 && rawDuration > 0.0) batchesPerTick = 1.0 / rawDuration
                 Math.max(1.0, rawDuration)
             }
-            val effectivePower =
-                if (powerFlow == PowerFlow.GENERATOR) node.properties.get(CompatCreate.Properties.BASE_GENERATOR_RPM).let {
+            val effectivePower = if (powerFlow == PowerFlow.GENERATOR) node.properties.get(CompatCreate.Properties.BASE_GENERATOR_RPM).let {
                     if (it > 0 && rpm > 0) basePower * (rpm.toDouble() / it) else basePower
                 }
                 else basePower * speedFactor

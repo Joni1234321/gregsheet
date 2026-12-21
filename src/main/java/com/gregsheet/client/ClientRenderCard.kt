@@ -3,10 +3,7 @@ import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.ClientGuiLayout.Bounds.*
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreModelNode.Companion.INSIDE_INDENT
-import com.gregsheet.core.CoreModelNode.Facing
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.core.Numbers.formatCompactNumber
 import java.util.concurrent.ConcurrentHashMap
@@ -22,12 +19,10 @@ object ClientRenderCard {
     /** Where the name starts in the head row, right of the tier label. */
     fun nameX(node: CoreModelNode) = if (ClientGuiLayout.showsTier(node)) 8 + ClientGui.TierLabel.WIDTH else 6
     val BOLT = arrayOf("....XX", "...XX.", "..XX..", ".XXXXX", "XXXXX.", "..XX..", ".XX...", "XX....")
-    fun getOrCreateMachineIcon(iconId: ResourceLocation?): ItemStack =
-        if (iconId == null) ItemStack.EMPTY
+    fun getOrCreateMachineIcon(iconId: ResourceLocation?): ItemStack = if (iconId == null) ItemStack.EMPTY
         else MACHINE_ICON_CACHE.computeIfAbsent(iconId) { stackOf(it) }
     /** The picture a machine goes by: a module's is its main output, empty when it makes nothing solid. */
-    fun iconOf(node: CoreModelNode): ItemStack =
-        if (!node.isModule) getOrCreateMachineIcon(node.machineIcon)
+    fun iconOf(node: CoreModelNode): ItemStack = if (!node.isModule) getOrCreateMachineIcon(node.machineIcon)
         else CoreSolverModules.main(node, Side.OUTPUT)?.let { if (it.isFluid) null else getOrCreateMachineIcon(it.id) } ?: ItemStack.EMPTY
     /** The highest tier among a module's machines of one type, or null when they show none (steam). */
     fun tierOf(inside: CoreSolverModules.Inside) = inside.nodes.filter { ClientGuiLayout.showsTier(it) }.mapNotNull { it.targetTier }.maxOrNull()
@@ -94,8 +89,8 @@ object ClientRenderCard {
         val graph = graphOf(widget)
         val reason = if (graph == null || node.isJunction) null else CoreSolver.reason(graph, node)
         val hovered = toggle(!ClientRender.ExportScope.isActive && bounds.isPointInside(mouseX.toDouble(), mouseY.toDouble()))
-        val mx = if (hovered == Toggle.ON) mouseX else -9999
-        val my = if (hovered == Toggle.ON) mouseY else -9999
+        val mx = if (hovered == ON) mouseX else -9999
+        val my = if (hovered == ON) mouseY else -9999
         val isOperational by lazy(LazyThreadSafetyMode.NONE) { toggle(node.role.isOperational(graph)) }
 
         fun draw() {
@@ -112,7 +107,7 @@ object ClientRenderCard {
             renderCount()
             renderCircuitIcon()
             renderSharedTag()
-            if (hovered == Toggle.ON) {
+            if (hovered == ON) {
                 val c = if (bounds.resizeHandleBounds.contains(mouseX, mouseY)) Theme.TEXT else Theme.FAINT
                 graphics.fill(x + cardW - 5, y + height - 2, x + cardW - 2, y + height - 1, c)
                 graphics.fill(x + cardW - 2, y + height - 5, x + cardW - 1, y + height - 1, c)
@@ -126,7 +121,7 @@ object ClientRenderCard {
         fun renderCardBorder() {
             graphics.fill(x + 2, y + height, x + cardW, y + height + 2, 0x55000000)
             graphics.fill(x + cardW, y + 2, x + cardW + 2, y + height, 0x55000000)
-            graphics.fill(x + 1, y + 1, x + cardW - 1, y + height - 1, if (isOperational == Toggle.ON) Theme.CARD else Theme.PROBLEM_FILL)
+            graphics.fill(x + 1, y + 1, x + cardW - 1, y + height - 1, if (isOperational == ON) Theme.CARD else Theme.PROBLEM_FILL)
             val accent = when {
                 node.anchoring == Anchoring.ANCHOR -> Theme.SELECTED
                 node.isModule -> Theme.MODULE
@@ -144,8 +139,8 @@ object ClientRenderCard {
                 outline = Theme.TEXT
                 cutOutline(x - 1, y - 1, x + cardW + 1, y + height + 1, Theme.alpha(Theme.TEXT, 0x88))
             }
-            else if (isOperational == Toggle.OFF || reason != null && reason.kind != CoreSolver.Reason.Kind.SHORT) { outline = Theme.PROBLEM }
-            else { outline = if (hovered == Toggle.ON) Theme.HOVER_LINE else Theme.CARD_LINE }
+            else if (isOperational == OFF || reason != null && reason.kind != CoreSolver.Reason.Kind.SHORT) { outline = Theme.PROBLEM }
+            else { outline = if (hovered == ON) Theme.HOVER_LINE else Theme.CARD_LINE }
             cutOutline(x, y, x + cardW, y + height, outline)
             if (reason != null && reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) {
                 cutOutline(x - 2, y - 2, x + cardW + 2, y + height + 2, Theme.alpha(Theme.PROBLEM, pulse()))
@@ -190,13 +185,11 @@ object ClientRenderCard {
             }
             val right = (if (note.isEmpty) menu.x else note.x) - 4
             val nameEditor = widget.nameEditor
-            if (nameEditor.editor.isEditing == Toggle.ON) {
+            if (nameEditor.editor.isEditing == ON) {
                 graphics.fill(x + nameX(node) - 2, y + 3, right, y + 15, Theme.BAR)
                 graphics.renderOutline(x + nameX(node) - 2, y + 3, right - x - nameX(node) + 2, 12, Theme.SELECTED)
                 val editor = nameEditor.editor
-                if (editor.hasSelection()) {
-                    drawSelectedText(editor, x + nameX(node), y + 4)
-                }
+                if (editor.hasSelection()) { drawSelectedText(editor, x + nameX(node), y + 4) }
                 else { graphics.drawString(font, nameEditor.displayText, x + nameX(node), y + 5, Theme.TEXT, false) }
                 return
             }
@@ -256,24 +249,22 @@ object ClientRenderCard {
         fun renderCount() {
             val countEditor = widget.countEditor
             val box = bounds.countBoxBounds
-            if (countEditor.editor.isEditing == Toggle.ON) {
+            if (countEditor.editor.isEditing == ON) {
                 graphics.fill(box, Theme.BAR)
                 graphics.outline(box, Theme.SELECTED)
                 val editor = countEditor.editor
                 val text = countEditor.displayText
                 val textX = box.x + (box.width - font.width(text)) / 2
-                if (editor.hasSelection()) {
-                    drawSelectedText(editor, textX, box.y + 2)
-                }
+                if (editor.hasSelection()) { drawSelectedText(editor, textX, box.y + 2) }
                 else { graphics.drawString(font, text, textX, box.y + 3, Theme.TEXT, false) }
                 return
             }
             if (box.contains(mx, my)) { Theme.hoverBox(graphics, box) }
             val text = (if (CoreSolverModules.ratedBy(node) == null) "×" else "") + countEditor.displayText
             graphics.at(box.x + box.width / 2.0f, box.y + box.height / 2.0f, ClientGui.crisp(graphics, bounds.countScale)) {
-                graphics.drawString(font, text, -font.width(text) / 2, -4, if (isOperational == Toggle.ON) Theme.TEXT else Theme.PROBLEM, false)
+                graphics.drawString(font, text, -font.width(text) / 2, -4, if (isOperational == ON) Theme.TEXT else Theme.PROBLEM, false)
             }
-            if (hovered == Toggle.ON) {
+            if (hovered == ON) {
                 smallButton(bounds.countMinusBtnBounds, "-")
                 smallButton(bounds.countPlusBtnBounds, "+")
             }
@@ -374,7 +365,7 @@ object ClientRenderCard {
             else {
                 tileBox(t, tint, edge)
                 val stack = node.slots(side)[idx]
-                val ix = if (iconLeft == Toggle.ON) t.x + 4 else t.x + t.width - 20
+                val ix = if (iconLeft == ON) t.x + 4 else t.x + t.width - 20
                 val iy = t.y + 4
                 ClientRender.Ingredients.render(graphics, stack, ix, iy)
                 if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(ix, iy) }
@@ -383,7 +374,7 @@ object ClientRenderCard {
             if (reason != null && reason.spare == 0.0 && side == Side.INPUT && reason.port == idx) {
                 val color = reasonColor(reason)
                 graphics.fill(t.x + 1, t.y + 1, t.x + t.width - 1, t.y + t.height - 1, Theme.alpha(color, 0x26))
-                graphics.fill(if (iconLeft == Toggle.ON) t.x else t.x + t.width - 2, t.y + 1, if (iconLeft == Toggle.ON) t.x + 2 else t.x + t.width,
+                graphics.fill(if (iconLeft == ON) t.x else t.x + t.width - 2, t.y + 1, if (iconLeft == ON) t.x + 2 else t.x + t.width,
                     t.y + t.height - 1, color)
             }
             if (power) return
@@ -421,13 +412,13 @@ object ClientRenderCard {
         /** The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. */
         fun tileText(t: Box, iconLeft: Toggle, lines: Lines, tierW: Int = 0) {
             val room = t.width - 27
-            val textX = if (iconLeft == Toggle.ON) t.x + 23 else t.x + t.width - 23
+            val textX = if (iconLeft == ON) t.x + 23 else t.x + t.width - 23
             val line = fit(lines.big, room - tierW)
-            graphics.drawString(font, line, if (iconLeft == Toggle.ON) textX else textX - font.width(line), t.y + 3, lines.bigColor, false)
+            graphics.drawString(font, line, if (iconLeft == ON) textX else textX - font.width(line), t.y + 3, lines.bigColor, false)
             val scale = ClientGui.crisp(graphics, 0.75f)
             graphics.at(textX, t.y + 14, scale) {
                 val under = fit(lines.small, (room / scale).toInt())
-                graphics.drawString(font, under, if (iconLeft == Toggle.ON) 0 else -font.width(under), 0, lines.smallColor, false)
+                graphics.drawString(font, under, if (iconLeft == ON) 0 else -font.width(under), 0, lines.smallColor, false)
             }
         }
 
@@ -437,7 +428,7 @@ object ClientRenderCard {
          */
         fun powerTile(t: Box, iconLeft: Toggle, lines: Lines, edge: Int, tierW: Int = 0) {
             tileBox(t, Theme.WIRE_POWER, edge)
-            val sx = if (iconLeft == Toggle.ON) t.x + 4 else t.x + t.width - 20
+            val sx = if (iconLeft == ON) t.x + 4 else t.x + t.width - 20
             val sy = t.y + 4
             graphics.fill(sx, sy, sx + 16, sy + 16, Theme.alpha(Theme.WIRE_POWER, 0x30))
             graphics.fill(sx + 1, sy + 1, sx + 15, sy + 15, Theme.SLOT)
@@ -494,9 +485,7 @@ object ClientRenderCard {
                 lodGroup(x + half, half, y + room / 2f, scale, made.big, made.bigColor, 2f) {
                     if (main != null) { ClientRender.Ingredients.render(graphics, main, 0, 0) }
                     else {
-                        for (r in BOLT.indices) {
-                            for (c in 0 until 6) { if (BOLT[r][c] == 'X') graphics.fill(5 + c, 4 + r, 6 + c, 5 + r, Theme.WIRE_POWER) }
-                        }
+                        for (r in BOLT.indices) { for (c in 0 until 6) { if (BOLT[r][c] == 'X') graphics.fill(5 + c, 4 + r, 6 + c, 5 + r, Theme.WIRE_POWER) } }
                     }
                 }
             }
@@ -541,7 +530,7 @@ object ClientRenderCard {
             graphics.renderOutline(x + 2, y + 2, 28, 28, when { accent != 0 -> accent; isHovered -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
             if (accent != 0) { graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, when { isGlow -> 0xFF; marked -> 0x88; else -> 0x44 })) }
             val stack = node.inputs.firstOrNull()
-            val type = stack?.type ?: Stack.Type.ITEM
+            val type = stack?.type ?: StackType.ITEM
             if (node.isInfiniteSupply) {
                 graphics.fill(x + 19, y + 1, x + 31, y + 10, Theme.BAR)
                 graphics.renderOutline(x + 19, y + 1, 12, 9, Theme.INPUT)
@@ -558,10 +547,8 @@ object ClientRenderCard {
                 graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED)
                 graphics.drawString(font, "⌖", x + 3, y + 22, Theme.SELECTED, false)
             }
-            renderSmallDot(if (facing == Facing.FLIPPED) x + 28 else x,
-                toggle(widget.getHoveredInputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
-            renderSmallDot(if (facing == Facing.FLIPPED) x else x + 28,
-                toggle(widget.getHoveredOutputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
+            renderSmallDot(if (facing == Facing.FLIPPED) x + 28 else x, toggle(widget.getHoveredInputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
+            renderSmallDot(if (facing == Facing.FLIPPED) x else x + 28, toggle(widget.getHoveredOutputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
             if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8) }
             else { graphics.drawString(font, if (facing == Facing.FLIPPED) "⬅" else "➔", x + 12, y + 12, Theme.MUTED, false) }
             renderTargetAmount(x + 16, y + 19)
@@ -570,7 +557,7 @@ object ClientRenderCard {
 
         fun renderSmallDot(dotX: Int, hover: Toggle) {
             graphics.fill(dotX - 1, y + 13, dotX + 5, y + 19, Theme.CANVAS)
-            graphics.fill(dotX, y + 14, dotX + 4, y + 18, if (hover == Toggle.ON) Theme.TEXT else Theme.WIRE_ITEM)
+            graphics.fill(dotX, y + 14, dotX + 4, y + 18, if (hover == ON) Theme.TEXT else Theme.WIRE_ITEM)
         }
 
         /** Small rate text centred above a junction. */
@@ -603,7 +590,7 @@ object ClientRenderCard {
             val stack = node.junctionIngredient!!
             val iconLeft = toggle(port.anchorX <= x)
             val iy = y + (t.height - 24) / 2
-            ClientRender.Ingredients.render(graphics, stack, if (iconLeft == Toggle.ON) x + 4 else x + t.width - 20, iy + 4)
+            ClientRender.Ingredients.render(graphics, stack, if (iconLeft == ON) x + 4 else x + t.width - 20, iy + 4)
             val mark = when (node.supplyMode) {
                 Supply.INFINITE -> "∞"
                 Supply.FIXED_RATE -> "= " + ClientGuiFormat.formatRate(node.externalSupplyRate, stack)
@@ -611,8 +598,8 @@ object ClientRenderCard {
                 else -> tr("junction.tile_drain", ClientGuiFormat.formatRate(node.externalDrainRate, stack))
             }
             val markW = font.width(mark) * 3 / 4 + 4
-            graphics.at(if (iconLeft == Toggle.ON) x + t.width - markW else x + 4, iy + 4, 0.75f) { graphics.drawString(font, mark, 0, 0, tint, false) }
-            tileText(Box(if (iconLeft == Toggle.ON) x else x + markW, iy, t.width - markW, 24), iconLeft,
+            graphics.at(if (iconLeft == ON) x + t.width - markW else x + 4, iy + 4, 0.75f) { graphics.drawString(font, mark, 0, 0, tint, false) }
+            tileText(Box(if (iconLeft == ON) x else x + markW, iy, t.width - markW, 24), iconLeft,
                 Lines(ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.displayName))
             val ax = Math.round(port.anchorX)
             val ay = Math.round(port.anchorY)
@@ -626,7 +613,7 @@ object ClientRenderCard {
          */
         fun renderTargetAmount(cx: Int, by: Int) {
             val batchEditor = widget.targetBatchEditor
-            if (batchEditor.editor.isEditing == Toggle.ON) {
+            if (batchEditor.editor.isEditing == ON) {
                 val editStr = batchEditor.displayText
                 val textW = font.width(editStr)
                 val boxW = Math.max(28, textW + 6)
@@ -637,7 +624,7 @@ object ClientRenderCard {
                     graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, by + 1, Theme.TEXT, false)
                 }
             } else if (node.hasTargetBatch()) {
-                val amountStr = ClientGuiFormat.formatBatchAmount(node.targetBatchAmount, node.inputs.firstOrNull()?.type ?: Stack.Type.ITEM)
+                val amountStr = ClientGuiFormat.formatBatchAmount(node.targetBatchAmount, node.inputs.firstOrNull()?.type ?: StackType.ITEM)
                 val textW = font.width(amountStr)
                 graphics.layer(200f) {
                     if (widget.layoutBounds.targetBatchBadgeBounds.contains(mouseX, mouseY)) {
@@ -651,7 +638,7 @@ object ClientRenderCard {
                     else { graphics.drawString(font, amountStr, cx - textW / 2, by + 2, Theme.TEXT, true) }
                 }
             }
-            if (node.hasTargetBatch() || batchEditor.editor.isEditing == Toggle.ON) { renderJunctionTimeBadge(cx, by + 14) }
+            if (node.hasTargetBatch() || batchEditor.editor.isEditing == ON) { renderJunctionTimeBadge(cx, by + 14) }
         }
 
         /** Badge above a junction linked to another page: link, broken link, loop, or short supply. */
@@ -717,7 +704,7 @@ object ClientRenderCard {
         /** A tile's rate and name lines, its tint (0 for none: wired, or nothing to show) and its wire dot colour. */
         data class PortView(val rate: String, val rateColor: Int, val name: String, val nameColor: Int, val tint: Int, val pinColor: Int)
         fun slots(side: Side) = if (side == Side.INPUT) inputs else outputs
-        var dirty = Toggle.ON
+        var dirty = ON
         var title = ""
         var titleColor = Theme.MUTED
         var shared: String? = null
@@ -728,7 +715,7 @@ object ClientRenderCard {
         val powerLines get() = Lines(power, powerColor, powerNote)
         val inputs = HashMap<Int, PortView>()
         val outputs = HashMap<Int, PortView>()
-        fun markDirty() { dirty = Toggle.ON }
+        fun markDirty() { dirty = ON }
 
         /** The card's title, for its name button. */
         fun title(widget: ClientGuiCard, graph: CoreModelGraph?, node: CoreModelNode): String {
@@ -737,13 +724,12 @@ object ClientRenderCard {
         }
 
         fun update(widget: ClientGuiCard, graph: CoreModelGraph?, node: CoreModelNode) {
-            if (dirty == Toggle.OFF) return
+            if (dirty == OFF) return
             val snapshot = graph?.getNodeSnapshot(node.id) ?: CoreModelRoles.CalcSnapshot.EMPTY
-            val isOperational = toggle(if (snapshot !== CoreModelRoles.CalcSnapshot.EMPTY) snapshot.isOperational == Toggle.ON
-                else node.role.isOperational(graph))
-            title = (if (isOperational == Toggle.OFF) "⚠ " else "") + CoreSolverOres.headName(node)
+            val isOperational = toggle(if (snapshot !== CoreModelRoles.CalcSnapshot.EMPTY) snapshot.isOperational == ON else node.role.isOperational(graph))
+            title = (if (isOperational == OFF) "⚠ " else "") + CoreSolverOres.headName(node)
             titleColor = when {
-                isOperational == Toggle.OFF -> Theme.PROBLEM
+                isOperational == OFF -> Theme.PROBLEM
                 node.anchoring == Anchoring.ANCHOR -> Theme.SELECTED
                 else -> Theme.TEXT
             }
@@ -766,7 +752,7 @@ object ClientRenderCard {
             }
             powerColor = if (node.isGenerator) Theme.POWER else Theme.WIRE_POWER
             for (idx in node.outputs.indices) { outputs[idx] = outputView(widget, graph, node, idx, isOperational) }
-            dirty = Toggle.OFF
+            dirty = OFF
         }
 
         /**
@@ -785,10 +771,10 @@ object ClientRenderCard {
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && amount > 1e-9) Theme.INPUT else 0
             val pin = when {
-                isOperational == Toggle.OFF -> Theme.PROBLEM
+                isOperational == OFF -> Theme.PROBLEM
                 wiring == Wiring.UNWIRED -> Theme.INPUT
                 stats!!.isBalanced -> Theme.POWER
-                stats.recirculating == Toggle.ON -> Theme.WIRE_FLUID
+                stats.recirculating == ON -> Theme.WIRE_FLUID
                 stats.isInputDeficit -> if (!batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null) Theme.CAUTION else Theme.OUTPUT
                 else -> Theme.WIRE_FLUID
             }
@@ -807,8 +793,7 @@ object ClientRenderCard {
                     else CompatPipes.fit(out, amount)?.tag?.let { " $it" } ?: ""), Theme.POWER, out.displayName, Theme.MUTED, 0, 0)
             }
             if (idx in node.voidedOutputs) {
-                return PortView(rate, Theme.VOIDED, tr("voided_outputs"), Theme.VOIDED, Theme.VOIDED,
-                    if (isOperational == Toggle.OFF) Theme.PROBLEM else Theme.VOIDED)
+                return PortView(rate, Theme.VOIDED, tr("voided_outputs"), Theme.VOIDED, Theme.VOIDED, if (isOperational == OFF) Theme.PROBLEM else Theme.VOIDED)
             }
             val stats = when {
                 graph == null -> null
@@ -818,7 +803,7 @@ object ClientRenderCard {
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && (batch || amount > 1e-9)) Theme.OUTPUT else 0
             val pin = when {
-                isOperational == Toggle.OFF -> Theme.PROBLEM
+                isOperational == OFF -> Theme.PROBLEM
                 wiring == Wiring.UNWIRED -> if (tint != 0) Theme.OUTPUT else Theme.FAINT
                 stats!!.isBalanced -> Theme.POWER
                 stats.isOutputDeficit -> Theme.OUTPUT

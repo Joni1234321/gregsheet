@@ -1,9 +1,5 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelNode.Naming
 import com.gregsheet.core.CoreModelNode.PortOrigin
-import com.gregsheet.core.CoreModelRecipe.Stack
-import com.gregsheet.core.CoreStoragePages.Page
 import com.gregsheet.core.Ports.CrossPageTarget
 import java.util.ArrayDeque
 import java.util.Collections
@@ -64,7 +60,7 @@ object CoreSolverWorkspace {
         return best
     }
 
-    fun getPage(pageId: String?): Page? = if (pageId == null) null else lastPageMap[pageId] ?: CoreStorage.pageManager.getPage(pageId).orElse(null)
+    fun getPage(pageId: String?): Page? = if (pageId == null) null else lastPageMap[pageId] ?: CoreStorage.pageManager.getPage(pageId)
 
     fun findPageIdForGraph(graph: CoreModelGraph): String? {
         return lastPageMap.entries.firstOrNull { it.value.graph === graph }?.key ?: CoreStorage.pageManager.pages.firstOrNull { it.graph === graph }?.id
@@ -229,8 +225,7 @@ object CoreSolverWorkspace {
                     continue
                 }
                 val consumer = findConsumerNode(dst, page.id, node.id)
-                val target =
-                    if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) {
+                val target = if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) {
                         CrossPageTarget(t.targetPageId, getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit)
                     }
                     else t
@@ -550,7 +545,7 @@ object CoreSolverModules {
     }
 
     /** The main product of a card whose module is kept at 1 a second: such a card shows and takes a rate of it instead of a count. Null on any other card. */
-    fun ratedBy(card: CoreModelNode): Stack? = if (card.isModule && card.dedicatedSubPage?.perSecond == Toggle.ON) main(card, Side.OUTPUT)?.takeIf { it.amount > 0 } else null
+    fun ratedBy(card: CoreModelNode): Stack? = if (card.isModule && card.dedicatedSubPage?.perSecond == ON) main(card, Side.OUTPUT)?.takeIf { it.amount > 0 } else null
 
     fun scale(graph: CoreModelGraph, factor: Double): List<CoreHistory.Command> {
         val steps = graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.count(it, it.machineCount * factor) }
@@ -561,7 +556,7 @@ object CoreSolverModules {
 
     /** Brings a module that is kept at 1 a second back to it after a change. The steps done, none when it is there already. */
     fun keepPerSecond(page: Page): List<CoreHistory.Command> {
-        val factor = (if (page.isModuleSubPage && page.perSecond == Toggle.ON) toOnePerSecond(page) else null) ?: return listOf()
+        val factor = (if (page.isModuleSubPage && page.perSecond == ON) toOnePerSecond(page) else null) ?: return listOf()
         return if (abs(factor - 1) < 1e-6) listOf() else scale(page.graph, factor)
     }
 

@@ -4,8 +4,6 @@ import com.gregsheet.GregsheetMod
 import com.gregsheet.client.ClientWeb.obj
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreModelNode.Facing
-import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.core.CoreTasks.Priority
 import com.gregsheet.core.CoreTasks.Status
 import com.mojang.blaze3d.pipeline.TextureTarget
@@ -48,7 +46,7 @@ object ClientWeb {
     const val MAX_RECIPE_RESULTS = 50
     var server: HttpServer? = null
     var boundPort = 0
-    @Volatile var running = Toggle.OFF
+    @Volatile var running = OFF
     var executor: ExecutorService? = null
     /** Needed for edits. Made new each time the server starts. */
     @Volatile var editKey = ""
@@ -56,9 +54,9 @@ object ClientWeb {
 
     @Synchronized fun start() {
         var port = 8080
-        try { if (GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER?.get() == false) return } catch (ignored: Throwable) {}
-        try { GregsheetMod.Config.LOCAL_WEB_SERVER_PORT?.let { port = it.get() } } catch (ignored: Throwable) {}
-        if (running == Toggle.ON) return
+        attempt { if (GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER?.get() == false) return }
+        attempt { GregsheetMod.Config.LOCAL_WEB_SERVER_PORT?.let { port = it.get() } }
+        if (running == ON) return
         val bound = (port..port + 9).firstNotNullOfOrNull { p ->
             try { HttpServer.create(InetSocketAddress("127.0.0.1", p), 0).also { boundPort = p } } catch (ignored: IOException) { null }
         }
@@ -67,8 +65,7 @@ object ClientWeb {
             return
         }
         server = bound
-        executor = Executors.newCachedThreadPool { runnable -> Thread(runnable,
-            "Gregsheet-WebDaemon").apply { isDaemon = true } }.also { bound.executor = it }
+        executor = Executors.newCachedThreadPool { runnable -> Thread(runnable, "Gregsheet-WebDaemon").apply { isDaemon = true } }.also { bound.executor = it }
         editKey = HexFormat.of().formatHex(ByteArray(24).also { SecureRandom().nextBytes(it) })
         val assets = get(::serveAsset)
         bound.createContext("/", assets)
@@ -92,13 +89,13 @@ object ClientWeb {
         bound.createContext("/api/recipes", get(::serveRecipes))
         bound.createContext("/api/edit") { ex -> if (checkRequest(ex, "POST")) handleEdit(ex) }
         bound.start()
-        running = Toggle.ON
+        running = ON
         GregsheetMod.LOGGER.info("[Gregsheet] Local Web Server started at http://127.0.0.1:{}/", boundPort)
     }
 
     @Synchronized fun stop() {
-        if (running == Toggle.OFF) return
-        running = Toggle.OFF
+        if (running == OFF) return
+        running = OFF
         SyncBus.reset()
         server?.stop(0)
         server = null
@@ -206,7 +203,7 @@ object ClientWeb {
     }
 
     /** ?pageId= for that page, else the open one. */
-    fun boardJson(pageId: String?): String = CoreStorage.pageManager.let { ClientWebJson.serialize(it.getPage(pageId).orElse(null) ?: it.activePage) }
+    fun boardJson(pageId: String?): String = CoreStorage.pageManager.let { ClientWebJson.serialize(it.getPage(pageId) ?: it.activePage) }
 
     fun pagesJson(): String {
         val pages = CoreStorage.pageManager
@@ -225,20 +222,20 @@ object ClientWeb {
             return sendError(exchange, 503, "The game is busy. Try again.")
         }
         val recipes = JsonArray()
-        ClientSearch.Query().computeSearchResults(params["q"] ?: "", context, Toggle.OFF, null, null, Toggle.OFF).recipes.asSequence()
+        ClientSearch.Query().computeSearchResults(params["q"] ?: "", context, OFF, null, null, OFF).recipes.asSequence()
             .filter { it.recipeId != null }.take(MAX_RECIPE_RESULTS).forEach { sr ->
             recipes.add(obj("id" to sr.recipeId.toString(), "name" to sr.displayName,
-                "machine" to (if (sr.categoryName.isEmpty()) sr.categoryId else sr.categoryName), "supported" to (sr.isSupported == Toggle.ON),
+                "machine" to (if (sr.categoryName.isEmpty()) sr.categoryId else sr.categoryName), "supported" to (sr.isSupported == ON),
                 "inputs" to stackIcons(sr.inputIds), "outputs" to stackIcons(sr.outputIds)))
         }
         sendJson(exchange, 200, obj("loading" to (ClientSearch.Cache.cachedRecipeCount == 0), "recipes" to recipes))
     }
 
     fun searchContext(params: Map<String, String>): OpenWire? {
-        val node = CoreStorage.pageManager.getPage(params["page"] ?: "").orElse(null)?.graph?.findNodeById(params["node"] ?: "") ?: return null
+        val node = CoreStorage.pageManager.getPage(params["page"] ?: "")?.graph?.findNodeById(params["node"] ?: "") ?: return null
         val side = if ("in" == params["side"]) Side.INPUT else Side.OUTPUT
         val port = params["port"]?.toIntOrNull() ?: return null
-        return node.slots(side).getOrNull(port)?.let { OpenWire(Port(node, side, port), 0.0, 0.0, Toggle.OFF) }
+        return node.slots(side).getOrNull(port)?.let { OpenWire(Port(node, side, port), 0.0, 0.0, OFF) }
     }
 
     /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
@@ -250,7 +247,7 @@ object ClientWeb {
 
     fun sendIcon(exchange: HttpExchange, result: ClientWebIcons.DiskCache.IconResult) {
         val headers = exchange.responseHeaders
-        if (result.isPlaceholder == Toggle.ON) {
+        if (result.isPlaceholder == ON) {
             headers.set("X-Icon-Placeholder", "true")
             headers.set("Cache-Control", "no-cache")
         }
@@ -284,10 +281,10 @@ object ClientWeb {
                 if (body.size > MAX_EDIT_BYTES) return sendError(exchange, 413, "Too much at once.")
                 JsonParser.parseString(String(body)).asJsonObject
             }
-        } catch (ignored: RuntimeException) { return sendJson(exchange, 400, editAnswer(Toggle.OFF, "That edit could not be read.")) }
+        } catch (ignored: RuntimeException) { return sendJson(exchange, 400, editAnswer(OFF, "That edit could not be read.")) }
         val answer = try { GameThread.call { applyEdit(edit) } } catch (e: Exception) {
             GregsheetMod.LOGGER.warn("[Gregsheet] Web edit failed", e)
-            return sendJson(exchange, 500, editAnswer(Toggle.OFF, "The game could not make this change. See the game log."))
+            return sendJson(exchange, 500, editAnswer(OFF, "The game could not make this change. See the game log."))
         }
         sendJson(exchange, if (answer.get("ok").asBoolean) 200 else 400, answer)
     }
@@ -295,33 +292,31 @@ object ClientWeb {
     /** A Task board edit has "task" and no page; see Edits.task. */
     fun applyEdit(edit: JsonObject): JsonObject {
         if (edit.has("task")) return applyTaskEdit(edit)
-        val page = CoreStorage.pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "").orElse(null) ?: return editAnswer(Toggle.OFF,
+        val page = CoreStorage.pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "") ?: return editAnswer(OFF,
             "That page no longer exists. Reload the page.")
-        val message = try { Edits.apply(page, edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
+        val message = try { Edits.apply(page, edit) } catch (e: Edits.EditException) { return editAnswer(OFF, e.message) }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         val screen = GameThread.gameOrNull()?.screen as? ClientGuiScreen
-        if (screen != null && screen.graph === page.graph) {
-            screen.rebuildWidgets()
-        }
+        if (screen != null && screen.graph === page.graph) { screen.rebuildWidgets() }
         CoreStorage.saveForCurrentContext()
         SyncBus.publishPageChanged(page.id)
-        return editAnswer(Toggle.ON, message).apply {
+        return editAnswer(ON, message).apply {
             add("board", ClientWebJson.serializeToJson(page))
         }
     }
 
     /** Answers with the new Task board, and the task's id (a new one's, to open it). */
     fun applyTaskEdit(edit: JsonObject): JsonObject {
-        val task = try { Edits.task(edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
+        val task = try { Edits.task(edit) } catch (e: Edits.EditException) { return editAnswer(OFF, e.message) }
         CoreStorage.saveForCurrentContext()
         SyncBus.publishTasksChanged()
-        return editAnswer(Toggle.ON, null).apply {
+        return editAnswer(ON, null).apply {
             addProperty("id", task.id)
             add("tasks", ClientWebJson.tasks())
         }
     }
 
-    fun editAnswer(ok: Toggle, message: String?) = obj("ok" to (ok == Toggle.ON), "message" to message)
+    fun editAnswer(ok: Toggle, message: String?) = obj("ok" to (ok == ON), "message" to message)
 
     /** Applies one web edit to a page and records it in the page's undo history. Main thread only. */
     object Edits {
@@ -335,7 +330,7 @@ object ClientWeb {
         const val MAX_MACHINE_COUNT = 1_000_000.0
 
         /** Returns what was done, for example "Move 2 components". */
-        fun apply(page: CoreStoragePages.Page, edit: JsonObject): String {
+        fun apply(page: Page, edit: JsonObject): String {
             val graph = page.graph
             val history = page.historyManager
             val command = when (text(edit,
@@ -434,7 +429,7 @@ object ClientWeb {
          * Adds a machine for a recipe from `/api/recipes` at x, y, the way the in-game search does.
          * With node, port and side ("in" or "out") it is also wired to that slot. One undo removes both.
          */
-        fun add(page: CoreStoragePages.Page, edit: JsonObject): CoreHistory.Command {
+        fun add(page: Page, edit: JsonObject): CoreHistory.Command {
             val graph = page.graph
             val recipeId = text(edit, "recipe")
             val recipe = ClientSearch.Cache.globalRecipes.firstOrNull { it.recipeId != null && it.recipeId.toString() == recipeId } ?: throw EditException("That recipe is not in the game's recipe list.")
@@ -449,14 +444,13 @@ object ClientWeb {
             ClientGuiActions.Provisioning.provision(node, page)
             graph.addNode(node)
             ClientWebIcons.Prewarmer.enqueue(node)
-            val edges = ArrayList<CoreModelGraph.ConnectionEdge>()
+            val edges = ArrayList<ConnectionEdge>()
             if (source != null) {
                 val stack = source.slots(side)[port]
-                val match =
-                    if (side == Side.INPUT) ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack)
+                val match = if (side == Side.INPUT) ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack)
                     else ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack)
                 if (match >= 0) {
-                    val edge = CoreModelGraph.ConnectionEdge.at(side, source.id, port, node.id, match)
+                    val edge = ConnectionEdge.at(side, source.id, port, node.id, match)
                     addWire(graph, edge)
                     edges.add(edge)
                 }
@@ -465,7 +459,7 @@ object ClientWeb {
         }
 
         /** Wires two slots the way dropping a wire on the board does. */
-        fun addWire(graph: CoreModelGraph, edge: CoreModelGraph.ConnectionEdge) {
+        fun addWire(graph: CoreModelGraph, edge: ConnectionEdge) {
             val from = graph.findNodeById(edge.fromNodeId)!!
             val to = graph.findNodeById(edge.toNodeId)!!
             ClientGuiWires.Single.bindJunctionStacks(from, to, edge.outputIndex, edge.inputIndex)
@@ -473,16 +467,16 @@ object ClientWeb {
             graph.addConnection(edge)
         }
 
-        fun wire(graph: CoreModelGraph, edit: JsonObject): CoreModelGraph.ConnectionEdge {
+        fun wire(graph: CoreModelGraph, edit: JsonObject): ConnectionEdge {
             val from = node(graph, text(edit, "from"))
             val to = node(graph, text(edit, "to"))
             val output = index(edit, "out", from.outputs.size)
             val input = index(edit, "in", to.inputs.size)
             if (from === to) throw EditException("A machine cannot be wired to itself.")
-            return CoreModelGraph.ConnectionEdge(from.id, output, to.id, input)
+            return ConnectionEdge(from.id, output, to.id, input)
         }
 
-        fun findWire(graph: CoreModelGraph, wanted: CoreModelGraph.ConnectionEdge) = graph.connections.firstOrNull {
+        fun findWire(graph: CoreModelGraph, wanted: ConnectionEdge) = graph.connections.firstOrNull {
             it.fromNodeId == wanted.fromNodeId && it.outputIndex == wanted.outputIndex && it.toNodeId == wanted.toNodeId && it.inputIndex == wanted.inputIndex
         }
         fun node(graph: CoreModelGraph, id: String) = graph.findNodeById(id) ?: throw EditException("That machine is no longer on this page. Reload the page.")
@@ -508,15 +502,14 @@ object ClientWeb {
             return try { mc.submit(Supplier { work() }).get(5, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw (e.cause as? Exception) ?: e }
         }
 
-        fun gameOrNull(): Minecraft? =
-            try { if (java.awt.GraphicsEnvironment.isHeadless()) null else Minecraft.getInstance() } catch (notInGame: Throwable) { null }
+        fun gameOrNull(): Minecraft? = attempt { if (java.awt.GraphicsEnvironment.isHeadless()) null else Minecraft.getInstance() }
     }
 
     /** Sends live board updates to open web pages (Server-Sent Events). */
     object SyncBus {
         class SseClient(val exchange: HttpExchange, val queue: BlockingQueue<String>)
         val clients = CopyOnWriteArrayList<SseClient>()
-        @Volatile var active = Toggle.ON
+        @Volatile var active = ON
         /** When the board first changed since open web pages last heard of it; 0 when they are up to date. Game thread only. */
         var changedAt = 0L
 
@@ -531,7 +524,7 @@ object ClientWeb {
 
         fun publishCurrentBoard() {
             changedAt = 0
-            if (ClientWeb.running == Toggle.OFF) return
+            if (ClientWeb.running == OFF) return
             val page = CoreStorage.pageManager.activePage
             ClientWebIcons.Prewarmer.enqueue(page.graph)
             publishPageChanged(page.id)
@@ -542,7 +535,7 @@ object ClientWeb {
         fun tick() { if (changedAt != 0L && System.currentTimeMillis() - changedAt > 300) { publishCurrentBoard() } }
 
         fun handleSseConnection(exchange: HttpExchange) {
-            active = Toggle.ON
+            active = ON
             exchange.responseHeaders.apply {
                 set("Content-Type", "text/event-stream; charset=UTF-8")
                 set("Cache-Control", "no-cache, no-transform")
@@ -556,7 +549,7 @@ object ClientWeb {
             os.write("event: connected\ndata: {\"status\":\"connected\",\"timestamp\":${System.currentTimeMillis()}}\n\n".toByteArray())
             os.flush()
             try {
-                while (active == Toggle.ON) {
+                while (active == ON) {
                     val msg = client.queue.poll(10, TimeUnit.SECONDS)
                     if ("__CLOSE__" == msg) break
                     os.write((msg ?: ": ping\n\n").toByteArray())
@@ -566,15 +559,15 @@ object ClientWeb {
             } catch (ignored: InterruptedException) {
             } finally {
                 clients.remove(client)
-                try { exchange.close() } catch (ignored: Throwable) {}
+                attempt { exchange.close() }
             }
         }
 
         fun reset() {
-            active = Toggle.OFF
+            active = OFF
             for (client in clients) {
                 client.queue.offer("__CLOSE__")
-                try { client.exchange.close() } catch (ignored: Throwable) {}
+                attempt { client.exchange.close() }
             }
             clients.clear()
             ClientWebIcons.Prewarmer.clear()
@@ -586,9 +579,9 @@ object ClientWeb {
 /** Turns a board page into the JSON the web dashboard reads. */
 object ClientWebJson {
     val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
-    fun serialize(page: CoreStoragePages.Page): String = GSON.toJson(serializeToJson(page))
+    fun serialize(page: Page): String = GSON.toJson(serializeToJson(page))
 
-    fun serializeToJson(page: CoreStoragePages.Page): JsonObject {
+    fun serializeToJson(page: Page): JsonObject {
         val graph = page.graph
         val root = obj("version" to 1, "pageId" to page.id, "pageTitle" to page.name,
             "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name,
@@ -599,8 +592,7 @@ object ClientWebJson {
         root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })
         root.add("connections", JsonArray().apply { graph.connections.forEach { add(connection(it, graph)) } })
         val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
-        overview.add("power",
-            JsonArray().apply { CoreSolverSummary.powerPools(graph.nodes).forEach { add(power(it)) } })
+        overview.add("power", JsonArray().apply { CoreSolverSummary.powerPools(graph.nodes).forEach { add(power(it)) } })
         overview.add("powerTiers", JsonArray().apply {
             for (pool in CoreSolverSummary.powerByTier(graph.nodes)) {
                 add(power(pool).apply { addProperty("tier", pool.tier!!.name); addProperty("voltage", pool.tier.voltage) })
@@ -618,7 +610,7 @@ object ClientWebJson {
     fun overview(balance: CoreSolverSummary.Balance) = obj("inputs" to totals(balance.rawInputs, -1), "outputs" to totals(balance.netOutputs, 1),
         "inside" to totals(balance.usedInside(), 1), "voided" to totals(balance.voidedOutputs, 1), "tier" to balance.highestVoltageTier.name,
         "tierVoltage" to balance.highestVoltageTier.voltage)
-    fun totals(rates: Map<CoreModelRecipe.Stack, Double>, sign: Int) =
+    fun totals(rates: Map<Stack, Double>, sign: Int) =
         JsonArray().apply { rates.entries.sortedByDescending { abs(it.value) }.forEach { add(stack(it.key, sign * abs(it.value))) } }
 
     fun node(node: CoreModelNode, graph: CoreModelGraph, wired: Set<String>): JsonObject {
@@ -634,7 +626,7 @@ object ClientWebJson {
         o.add("metrics",
             obj("eut" to round3(if (node.isGenerator) node.role.totalPower else -node.role.totalPower), "durationSec" to round3(node.role.effectiveDurationSeconds), "parallel" to node.totalParallel, "efficiency" to node.efficiency, "machineCount" to node.machineCount, "overclockMode" to node.overclockMode.name, "isGenerator" to node.isGenerator))
         /** The card's parts, from its top left, laid out as in the game. Hidden slots are left out. */
-        val layout = ClientGuiLayout.compute(node, 0, 0, Toggle.OFF)
+        val layout = ClientGuiLayout.compute(node, 0, 0, OFF)
         val card = layout.cardBounds
         for (side in listOf(Side.INPUT, Side.OUTPUT)) {
             val stacks = node.slots(side)
@@ -695,8 +687,7 @@ object ClientWebJson {
     }
 
     /** A tile {x, y, w, h} from the card's top left. */
-    fun rect(r: Box, card: Box) =
-        JsonArray().apply { for (v in intArrayOf(r.x - card.x, r.y - card.y, r.width, r.height)) add(v) }
+    fun rect(r: Box, card: Box) = JsonArray().apply { for (v in intArrayOf(r.x - card.x, r.y - card.y, r.width, r.height)) add(v) }
 
     fun linkedSource(node: CoreModelNode, graph: CoreModelGraph): JsonObject {
         val srcPageId = node.linkedSourcePageId
@@ -717,7 +708,7 @@ object ClientWebJson {
         return link
     }
 
-    fun pageName(page: CoreStoragePages.Page?, fallbackId: String?): String = page?.name?.takeIf { !blank(it) } ?: or(fallbackId, "")
+    fun pageName(page: Page?, fallbackId: String?): String = page?.name?.takeIf { !blank(it) } ?: or(fallbackId, "")
 
     fun machineId(node: CoreModelNode): String {
         if (node.isModule) return CoreSolverModules.main(node, Side.OUTPUT)?.takeIf { !it.isFluid && it.id != null }?.id?.toString() ?: ""
@@ -726,10 +717,10 @@ object ClientWebJson {
         return node.recipeCategoryId?.toString() ?: ""
     }
 
-    fun stack(stack: CoreModelRecipe.Stack, rate: Double) = obj("type" to when { stack.isFluid -> "FLUID"; stack.isStressUnit -> "STRESS"; else -> "ITEM" },
+    fun stack(stack: Stack, rate: Double) = obj("type" to when { stack.isFluid -> "FLUID"; stack.isStressUnit -> "STRESS"; else -> "ITEM" },
         "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "amount" to stack.amount, "ratePerSec" to round3(rate))
 
-    fun connection(edge: CoreModelGraph.ConnectionEdge, graph: CoreModelGraph): JsonObject {
+    fun connection(edge: ConnectionEdge, graph: CoreModelGraph): JsonObject {
         val out = graph.findNodeById(edge.fromNodeId)?.outputs?.getOrNull(edge.outputIndex)
         val rate = if (out != null) flowRate(graph, edge) else 0.0
         val o = obj("fromNode" to edge.fromNodeId, "fromPort" to "out_${edge.outputIndex}", "toNode" to edge.toNodeId, "toPort" to "in_${edge.inputIndex}",
@@ -742,7 +733,7 @@ object ClientWebJson {
     }
 
     /** What a wire carries, as the rate math shares it out; into a machine, no more than the machine uses. */
-    fun flowRate(graph: CoreModelGraph, edge: CoreModelGraph.ConnectionEdge): Double {
+    fun flowRate(graph: CoreModelGraph, edge: ConnectionEdge): Double {
         val flow = CoreSolver.edgeFlow(graph, edge)
         val to = graph.findNodeById(edge.toNodeId)
         return if (to != null && !to.isJunction) minOf(flow, CoreSolver.demand(graph, to, edge.inputIndex)) else flow
@@ -759,7 +750,7 @@ object ClientWebJson {
                 add(obj("id" to t.id, "title" to t.title, "status" to t.status.name, "priority" to t.priority.name, "notes" to t.notes, "made" to t.made,
                     "statusSince" to t.statusSince, "waiting" to CoreTasks.waiting(t), "waitingOn" to strings(t.waitingOn),
                     "candidates" to strings(CoreTasks.candidates(t).map { it.id }),
-                    "things" to JsonArray().apply { for (th in t.things) add(obj("pageId" to th.pageId, "pageName" to CoreStorage.PageRegistry.resolvePage(th.pageId)?.name, "machine" to th.machine, "icon" to CoreTasks.firstNode(th)?.let(::machineId), "count" to CoreTasks.count(th), "gone" to CoreTasks.gone(th)?.name, "ticked" to (th.ticked == Toggle.ON), "nodeIds" to strings(th.nodeIds))) }))
+                    "things" to JsonArray().apply { for (th in t.things) add(obj("pageId" to th.pageId, "pageName" to CoreStorage.PageRegistry.resolvePage(th.pageId)?.name, "machine" to th.machine, "icon" to CoreTasks.firstNode(th)?.let(::machineId), "count" to CoreTasks.count(th), "gone" to CoreTasks.gone(th)?.name, "ticked" to (th.ticked == ON), "nodeIds" to strings(th.nodeIds))) }))
             }
         })
     }
@@ -805,12 +796,12 @@ object ClientWebIcons {
             if (memoryCache.containsKey(key)) return true
             val file = cacheDir().resolve(fileName)
             if (!Files.isRegularFile(file)) return false
-            try {
+            attempt {
                 Files.newInputStream(file).use {
                     if (isPng(it.readNBytes(4))) return true
                     Files.deleteIfExists(file)
                 }
-            } catch (ignored: Throwable) {}
+            }
             return false
         }
 
@@ -824,12 +815,11 @@ object ClientWebIcons {
         }
 
         fun getOrRender(key: String, fileName: String, render: () -> ByteArray?, placeholder: () -> ByteArray): IconResult {
-            val data = memoryCache[key] ?: readFromDisk(fileName)?.also { memoryCache[key] = it } ?: (render() ?: return IconResult(placeholder(), Toggle.ON))
-                .also {
+            val data = memoryCache[key] ?: readFromDisk(fileName)?.also { memoryCache[key] = it } ?: (render() ?: return IconResult(placeholder(), ON)).also {
                 memoryCache[key] = it
                 writeToDisk(fileName, it)
             }
-            return IconResult(data, Toggle.OFF)
+            return IconResult(data, OFF)
         }
 
         fun placeholderIcon(label: String, bgColor: Int, fgColor: Int): ByteArray {
@@ -849,20 +839,20 @@ object ClientWebIcons {
         }
 
         fun readFromDisk(fileName: String): ByteArray? {
-            try {
+            attempt {
                 val file = cacheDir().resolve(fileName)
                 if (Files.isRegularFile(file)) {
                     val bytes = Files.readAllBytes(file)
                     if (bytes.size >= 8 && isPng(bytes)) return bytes
                     Files.deleteIfExists(file)
                 }
-            } catch (ignored: Throwable) {}
+            }
             return null
         }
 
         fun writeToDisk(fileName: String, data: ByteArray) {
             if (data.isEmpty()) return
-            try { Files.write(cacheDir().also { Files.createDirectories(it) }.resolve(fileName), data) } catch (ignored: Throwable) {}
+            attempt { Files.write(cacheDir().also { Files.createDirectories(it) }.resolve(fileName), data) }
         }
 
         fun initials(id: String?): String {
@@ -877,9 +867,9 @@ object ClientWebIcons {
 
     /** Renders icons the web page will need a few per tick, so the game does not stall. */
     object Prewarmer {
-        class Request(val id: String, val type: Stack.Type) {
-            val key = if (type == Stack.Type.FLUID) DiskCache.fluidKey(id, null) else DiskCache.itemKey(id, null)
-            val file = if (type == Stack.Type.FLUID) DiskCache.fluidFile(id, null) else DiskCache.itemFile(id, null)
+        class Request(val id: String, val type: StackType) {
+            val key = if (type == StackType.FLUID) DiskCache.fluidKey(id, null) else DiskCache.itemKey(id, null)
+            val file = if (type == StackType.FLUID) DiskCache.fluidFile(id, null) else DiskCache.itemFile(id, null)
         }
 
         val queue = ConcurrentLinkedQueue<Request>()
@@ -887,19 +877,19 @@ object ClientWebIcons {
         val failedKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         fun enqueue(graph: CoreModelGraph) {
-            if (ClientWeb.running == Toggle.OFF) return
+            if (ClientWeb.running == OFF) return
             for (node in graph.nodes) enqueue(node)
         }
 
         fun enqueue(node: CoreModelNode) {
-            if (ClientWeb.running == Toggle.OFF) return
-            enqueue(ClientWebJson.machineId(node), Stack.Type.ITEM)
+            if (ClientWeb.running == OFF) return
+            enqueue(ClientWebJson.machineId(node), StackType.ITEM)
             for (stack in node.inputs + node.outputs) enqueue(stack)
         }
 
-        fun enqueue(stack: CoreModelRecipe.Stack) { if (stack.id != null) enqueue(stack.id.toString(), stack.type) }
+        fun enqueue(stack: Stack) { if (stack.id != null) enqueue(stack.id.toString(), stack.type) }
 
-        fun enqueue(id: String, type: Stack.Type) {
+        fun enqueue(id: String, type: StackType) {
             if (id.isBlank()) return
             val req = Request(id, type)
             if (failedKeys.contains(req.key) || DiskCache.isCached(req.key, req.file)) return
@@ -907,7 +897,7 @@ object ClientWebIcons {
         }
 
         fun tick() {
-            if (ClientWeb.running == Toggle.OFF) {
+            if (ClientWeb.running == OFF) {
                 if (!queue.isEmpty()) clear()
                 return
             }
@@ -921,7 +911,7 @@ object ClientWebIcons {
                 queuedKeys.remove(req.key)
                 if (DiskCache.isCached(req.key, req.file)) continue
                 processed++
-                val image = if (req.type == Stack.Type.FLUID) Renderer.renderFluidImageDirect(mc, req.id) else Renderer.renderItemImageDirect(mc, req.id, null)
+                val image = if (req.type == StackType.FLUID) Renderer.renderFluidImageDirect(mc, req.id) else Renderer.renderItemImageDirect(mc, req.id, null)
                 if (image == null) {
                     GregsheetMod.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", req.key)
                     failedKeys.add(req.key)
@@ -929,7 +919,7 @@ object ClientWebIcons {
                 }
                 try {
                     // PNG compression is slow, so it runs off the game thread.
-                    Util.ioPool().execute { try { image.use { DiskCache.save(req.key, req.file, it.asByteArray()) } } catch (ignored: Throwable) {} }
+                    Util.ioPool().execute { attempt { image.use { DiskCache.save(req.key, req.file, it.asByteArray()) } } }
                 } catch (t: Throwable) { image.close() }
             }
         }
@@ -993,7 +983,7 @@ object ClientWebIcons {
                     GregsheetMod.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: $itemId")
                     return null
                 }
-                return renderOffscreen("item: $itemId", Toggle.ON) {
+                return renderOffscreen("item: $itemId", ON) {
                     ClientRender.Ingredients.renderItemStack(it, stack, 0, 0)
                     true
                 }
@@ -1006,7 +996,7 @@ object ClientWebIcons {
         fun renderFluidImageDirect(mc: Minecraft, fluidId: String?): NativeImage? {
             if (fluidId.isNullOrBlank()) return null
             return id(fluidId)?.let { location ->
-                renderOffscreen("fluid: $fluidId", Toggle.OFF) { ClientRender.Ingredients.renderFluid(it, location, 0, 0, 16) }
+                renderOffscreen("fluid: $fluidId", OFF) { ClientRender.Ingredients.renderFluid(it, location, 0, 0, 16) }
             }
         }
 
@@ -1014,7 +1004,7 @@ object ClientWebIcons {
         fun renderOffscreen(what: String, itemLighting: Toggle, draw: (GuiGraphics) -> Boolean): NativeImage? = try {
             ClientGui.OffScreen.draw({ sharedTarget ?: TextureTarget(32, 32, true, Minecraft.ON_OSX).also { it.setClearColor(0f, 0f, 0f, 0f); sharedTarget = it } },
                 {}) { g, target ->
-                if (itemLighting == Toggle.ON) Lighting.setupFor3DItems()
+                if (itemLighting == ON) Lighting.setupFor3DItems()
                 g.pose().scale(2.0f, 2.0f, 1.0f)
                 val drawn = draw(g)
                 g.flush()
@@ -1023,7 +1013,7 @@ object ClientWebIcons {
         } catch (t: Throwable) {
             GregsheetMod.LOGGER.error("Renderer failed to render $what", t)
             null
-        } finally { if (itemLighting == Toggle.ON) Lighting.setupForFlatItems() }
+        } finally { if (itemLighting == ON) Lighting.setupForFlatItems() }
 
         fun resolveItemStack(itemId: String?, nbt: String?): ItemStack? {
             if (itemId.isNullOrBlank()) return null
@@ -1033,7 +1023,7 @@ object ClientWebIcons {
             val location = id(itemId) ?: return null
             val item = item(location)?.takeIf { it !== Items.AIR } ?: block(location)?.asItem()?.takeIf { it !== Items.AIR } ?: return null
             val stack = ItemStack(item)
-            if (!nbt.isNullOrEmpty()) { try { stack.tag = TagParser.parseTag(nbt) } catch (ignored: Throwable) {} }
+            if (!nbt.isNullOrEmpty()) { attempt { stack.tag = TagParser.parseTag(nbt) } }
             return stack
         }
     }
