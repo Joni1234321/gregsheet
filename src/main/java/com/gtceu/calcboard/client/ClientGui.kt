@@ -43,6 +43,8 @@ import net.minecraft.client.gui.font.FontSet
 import net.minecraft.client.gui.font.GlyphRenderTypes
 import net.minecraft.client.gui.font.glyphs.BakedGlyph
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.renderer.LightTexture
+import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.commands.*
@@ -68,6 +70,25 @@ object ClientGui {
     /** The text scale nearest s at which each pixel of Minecraft's font covers whole screen pixels, so it stays sharp; s itself when that is under one pixel, or for a smooth font. */
     fun crisp(graphics: GuiGraphics, s: Float) = pixels(graphics).let { px -> if (px * s < 1 || CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL) s else (Math.round(px * s) / px).toFloat() }
 
+    /** A picture drawn with Java 2D as a texture that is smooth at every zoom: it holds smaller copies of itself, whatever the drawing asks for. */
+    class SmoothTexture(image: BufferedImage, name: ResourceLocation, smallerCopies: Int) : AbstractTexture() {
+        init {
+            TextureUtil.prepareImage(getId(), smallerCopies, image.width, image.height)
+            NativeImage(image.width, image.height, false).use { pixels ->
+                // Minecraft wants red and blue the other way round.
+                for (y in 0 until image.height) { for (x in 0 until image.width) image.getRGB(x, y).let { pixels.setPixelRGBA(x, y, (it and 0xFF00FF00.toInt()) or (it shr 16 and 0xFF) or (it and 0xFF shl 16)) } }
+                pixels.upload(0, 0, 0, false)
+            }
+            GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
+            // Leans to the larger copy, which is sharper.
+            GL11.glTexParameterf(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_LOD_BIAS, -0.6f)
+            Minecraft.getInstance().textureManager.register(name, this)
+        }
+
+        override fun load(resources: ResourceManager) {}
+        override fun setFilter(blur: Boolean, mipmap: Boolean) = super.setFilter(true, true)
+    }
+
     /**
      * One font object that asks the setting for each letter, so a change shows at once. A PC font's letters are drawn once with Java's 2D drawing
      * into one texture with smaller copies of itself, which keeps them smooth at every zoom. Symbols it leaves out come from Minecraft's font.
@@ -87,12 +108,6 @@ object ClientGui {
             var drawn: BakedGlyph? = null
             override fun getAdvance() = wide
             override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = drawn!!
-        }
-
-        /** Always smoothed, whatever the text drawing asks for. */
-        class Sheet : AbstractTexture() {
-            override fun load(resources: ResourceManager) {}
-            override fun setFilter(blur: Boolean, mipmap: Boolean) = super.setFilter(true, true)
         }
 
         class SmoothFont(face: CoreModelTypes.Typeface) : FontSet(Minecraft.getInstance().textureManager, id("gtcalcboard:font/" + lower(face.name))!!) {
@@ -136,15 +151,9 @@ object ClientGui {
                     l.drawn = BakedGlyph(types, l.sheetX / SHEET_W.toFloat(), (l.sheetX + l.width) / SHEET_W.toFloat(), l.sheetY / sheetH.toFloat(), (l.sheetY + rowH) / sheetH.toFloat(), -PAD / RES.toFloat(), (l.width - PAD) / RES.toFloat(), top, top + rowH / RES.toFloat())
                 }
                 g.dispose()
-                val sheet = Sheet()
-                TextureUtil.prepareImage(sheet.id, 3, SHEET_W, sheetH)
-                NativeImage(SHEET_W, sheetH, false).use { pixels ->
-                    // White everywhere, so smoothing does not darken the edges.
-                    for (py in 0 until sheetH) { for (px in 0 until SHEET_W) pixels.setPixelRGBA(px, py, image.getRGB(px, py) or 0xFFFFFF) }
-                    pixels.upload(0, 0, 0, false)
-                }
-                GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
-                Minecraft.getInstance().textureManager.register(texture, sheet)
+                // White everywhere, so smoothing does not darken the edges.
+                for (py in 0 until sheetH) { for (px in 0 until SHEET_W) image.setRGB(px, py, image.getRGB(px, py) or 0xFFFFFF) }
+                SmoothTexture(image, texture, 3)
             }
 
             override fun getGlyphInfo(c: Int, notFishy: Boolean): GlyphInfo = letters[c] ?: minecrafts(Style.DEFAULT_FONT).getGlyphInfo(c, notFishy)
@@ -290,27 +299,23 @@ object ClientGui {
 
     /**
      * Tier labels as on the GTNH wiki, or the Chinese one (Tier Labels in Settings), from their CSS. Each tier's label is drawn once
-     * as a picture with Java's own 2D drawing, then shown as plain coloured blocks. Not as text or a texture: the Dark Mode Everywhere mod
-     * recolours both, which turned the dark name white. A null tier is "Auto", striped with every tier's colour.
+     * as a picture with Java's own 2D drawing and shown the way text is, in white: the Dark Mode Everywhere mod recolours plain textures and
+     * dark text colours, but not that. A null tier is "Auto", striped with every tier's colour.
      */
     object TierLabel {
         val WIDTH get() = CoreStorage.tierLabels.width
         const val HEIGHT = 10
         /** Picture pixels per board pixel, so the label stays sharp when the board is zoomed or scaled up. */
-        const val RES = 4
-        class Run(val y: Int, val x0: Int, val x1: Int, val argb: Int)
-        class Picture(val runs: List<Run>)
-        val CACHE = ConcurrentHashMap<String, Picture>()
-        fun picture(tier: Voltage?): Picture = CACHE.computeIfAbsent(CoreStorage.tierLabels.name + tier) { make(tier) }
+        const val RES = 16
+        object Textures { val names = HashMap<String, ResourceLocation>() }
 
         /** Draws the label with its top left at x, y. Returns its width. */
         fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int): Int {
-            val picture = picture(tier)
-            graphics.pose().pushPose()
-            graphics.pose().translate(x.toFloat(), y.toFloat(), 0f)
-            graphics.pose().scale(1.0f / RES, 1.0f / RES, 1.0f)
-            graphics.drawManaged { for (run in picture.runs) graphics.fill(run.x0, run.y, run.x1, run.y + 1, run.argb) }
-            graphics.pose().popPose()
+            val texture = Textures.names.getOrPut(CoreStorage.tierLabels.name + tier) { id("gtcalcboard:tier/" + lower(CoreStorage.tierLabels.name + "_" + tier))!!.also { SmoothTexture(make(tier), it, 4) } }
+            graphics.drawManaged {
+                val quad = graphics.bufferSource().getBuffer(RenderType.text(texture))
+                for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) { quad.vertex(graphics.pose().last().pose(), (x + u * WIDTH).toFloat(), (y + v * HEIGHT).toFloat(), 0f).color(-1).uv(u.toFloat(), v.toFloat()).uv2(LightTexture.FULL_BRIGHT).endVertex() }
+            }
             return WIDTH
         }
 
@@ -367,6 +372,8 @@ object ClientGui {
                 Voltage.OpV -> listOf(0xFF5555)
                 else -> listOf(Theme.tier(tier) and 0xFFFFFF)
             }.map { java.awt.Color(it) }
+            /** The wiki's pixels, of which a label is 24.3 high with the line under it. */
+            fun px(css: Double) = (css * h / 24.3).roundToInt()
             /** Fills a box with the colours, each times part plus base; several run from its top left corner to its bottom right. */
             fun fill(x: Int, y: Int, width: Int, height: Int, part: Double, base: Int) {
                 val shades = colors.map { c -> java.awt.Color((c.red * part + base).toInt(), (c.green * part + base).toInt(), (c.blue * part + base).toInt()) }
@@ -379,19 +386,22 @@ object ClientGui {
                 }
                 g.fillRect(x, y, width, height)
             }
+            val line = px(1.0)
+            val edge = px(2.0)
+            val inner = px(4.0)
             g.color = java.awt.Color(0x1E1E1F)
-            g.fillRect(0, h - 2, w, 2)
-            fill(0, 0, w, h - 2, 0.5, 37)
-            fill(3, 3, w - 6, h - 8, 0.1, 211)
+            g.fillRect(0, h - line, w, line)
+            fill(0, 0, w, h - line, 0.5, 37)
+            fill(edge, edge, w - 2 * edge, h - line - 2 * edge, 0.1, 211)
             g.color = java.awt.Color.WHITE
-            g.fillRect(6, 6, w - 12, h - 14)
-            fill(6, 6, 10, h - 14, 1.0, 0)
-            g.font = java.awt.Font("Arial", java.awt.Font.BOLD, 6 * RES)
+            g.fillRect(inner, inner, w - 2 * inner, h - line - 2 * inner)
+            fill(inner, inner, px(6.0), h - line - 2 * inner, 1.0, 0)
+            g.font = java.awt.Font("Arial", java.awt.Font.BOLD, px(14.4))
             g.color = java.awt.Color.BLACK
-            g.drawString(name, ((w + 12 - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), 27.5f)
+            g.drawString(name, ((w + px(7.0) - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), px(16.8).toFloat())
         }
 
-        fun make(tier: Voltage?): Picture {
+        fun make(tier: Voltage?): BufferedImage {
             val w = WIDTH * RES
             val h = HEIGHT * RES
             val image = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
@@ -404,20 +414,7 @@ object ClientGui {
                 CoreModelTypes.TierLabels.CHINESE -> drawChinese(g, tier, tier?.name ?: "Auto", w, h)
             }
             g.dispose()
-            // Row by row, one block for each stretch of the same colour.
-            val runs = ArrayList<Run>()
-            for (py in 0 until h) {
-                var start = 0
-                var current = image.getRGB(0, py)
-                for (px in 1..w) {
-                    val argb = if (px < w) image.getRGB(px, py) else 0
-                    if (px < w && argb == current) continue
-                    if ((current ushr 24) != 0) runs.add(Run(py, start, px, current))
-                    start = px
-                    current = argb
-                }
-            }
-            return Picture(runs.toList())
+            return image
         }
     }
 
