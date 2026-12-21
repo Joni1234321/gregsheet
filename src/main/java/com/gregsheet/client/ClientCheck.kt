@@ -1587,6 +1587,8 @@ object ClientCheck {
         try {
             onGame {
                 screenBefore = mc.screen
+                // A check cut short, by a crash say, leaves its page on the board.
+                pages.pages.filter { it.name.startsWith("Check: ") && it.name.endsWith(" (temporary)") }.forEach(pages::removePage)
                 pageBefore = pages.activePageIndex
                 pages.addPage(temp)
                 ClientGuiScreen.openScreen(mc.screen.let { if (it is ClientGuiScreen) it.previousScreen else it })
