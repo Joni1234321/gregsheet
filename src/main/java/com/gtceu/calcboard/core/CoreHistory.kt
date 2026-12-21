@@ -273,6 +273,7 @@ class CoreHistory {
         companion object {
             fun machineCount(nodeId: String, oldVal: Double, newVal: Double) = ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
             fun targetTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
+            fun powerTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "power tier", oldVal, newVal) { _, n, v -> n.powerTier = v }
             fun overclockMode(nodeId: String, oldVal: CoreModelTypes.Overclock?, newVal: CoreModelTypes.Overclock?) = ModifyProperty<CoreModelTypes.Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
             fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
             fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }

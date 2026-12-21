@@ -29,8 +29,8 @@ object ClientRenderCard {
     val MACHINE_ICON_CACHE = ConcurrentHashMap<ResourceLocation, ItemStack>()
     /** The shared machine group whose tag is under the mouse, so its cards light up. Set by the tooltip pass. */
     var hoveredSharedGroup = ""
-    /** Where the name starts in the head row, right of the menu button. */
-    const val NAME_X = 20
+    /** Where the name starts in the head row, right of the tier label. */
+    fun nameX(node: CoreModelNode) = if (ClientGuiLayout.showsTier(node)) 8 + ClientGui.TierLabel.width(node.targetTier!!) else 6
     val BOLT = arrayOf("....XX", "...XX.", "..XX..", ".XXXXX", "XXXXX.", "..XX..", ".XX...", "XX....")
     fun getOrCreateMachineIcon(iconId: ResourceLocation?): ItemStack = if (iconId == null) ItemStack.EMPTY else MACHINE_ICON_CACHE.computeIfAbsent(iconId) { CoreUtil.stackOf(it) }
     fun graphOf(widget: ClientGuiCard) = widget.parent?.graph ?: (Minecraft.getInstance().screen as? ClientGuiScreen)?.graph
@@ -150,22 +150,22 @@ object ClientRenderCard {
     /** Text cut with ".." to fit the room. */
     fun fit(font: Font, text: String, room: Int) = if (font.width(text) <= room) text else font.plainSubstrByWidth(text, Math.max(0, room - font.width(".."))) + ".."
 
-    /** The head row: the menu button, the name (click the machine part to pick another machine, "(recipe) ▾" for another recipe) or the name editor, and the tier label at the right. */
+    /** The head row: the tier label, the name (click the machine part to pick another machine, "(recipe) ▾" for another recipe) or the name editor, and the menu button at the right. */
     fun renderHead(widget: ClientGuiCard, graphics: GuiGraphics, font: Font, node: CoreModelNode, b: Bounds, x: Int, y: Int, cardW: Int, textCache: TextCache, mx: Int, my: Int) {
         val menu = b.menuBtnBounds
         val menuHover = menu.contains(mx, my)
         if (menuHover) { Theme.hoverBox(graphics, menu.x, menu.y, menu.width, menu.height) }
         if (!ClientRender.ExportScope.isActive && ClientTutorial.isNodeMenuGlowing(node.id)) { graphics.renderOutline(menu.x - 1, menu.y - 1, menu.width + 2, menu.height + 2, ClientTutorial.getGlowBorderColor(Theme.SELECTED)) }
         for (i in 0 until 3) { graphics.fill(menu.x + 3, menu.y + 3 + 3 * i, menu.x + menu.width - 3, menu.y + 4 + 3 * i, if (menuHover) Theme.TEXT else Theme.MUTED) }
-        var right = x + cardW - 4
-        if (ClientGuiLayout.showsTier(node)) { right -= ClientGui.TierLabel.draw(graphics, node.targetTier!!, right - ClientGui.TierLabel.width(node.targetTier!!), y + 4) + 4 }
+        if (ClientGuiLayout.showsTier(node)) { ClientGui.TierLabel.draw(graphics, node.targetTier!!, x + 4, y + 4) }
+        val right = menu.x - 4
         val nameEditor = widget.nameEditor
         if (nameEditor.editor.isEditing == Toggle.ON) {
-            graphics.fill(x + NAME_X - 2, y + 3, right, y + 15, Theme.BAR)
-            graphics.renderOutline(x + NAME_X - 2, y + 3, right - x - NAME_X + 2, 12, Theme.SELECTED)
+            graphics.fill(x + nameX(node) - 2, y + 3, right, y + 15, Theme.BAR)
+            graphics.renderOutline(x + nameX(node) - 2, y + 3, right - x - nameX(node) + 2, 12, Theme.SELECTED)
             val editor = nameEditor.editor
-            if (editor.hasSelection()) { drawSelectedText(graphics, font, editor.text, editor.selectionStart, editor.selectionEnd, x + NAME_X, y + 4, y + 14, y + 5) }
-            else { graphics.drawString(font, nameEditor.displayText, x + NAME_X, y + 5, Theme.TEXT, false) }
+            if (editor.hasSelection()) { drawSelectedText(graphics, font, editor.text, editor.selectionStart, editor.selectionEnd, x + nameX(node), y + 4, y + 14, y + 5) }
+            else { graphics.drawString(font, nameEditor.displayText, x + nameX(node), y + 5, Theme.TEXT, false) }
             return
         }
         val name = b.nameBtnBounds
@@ -173,12 +173,12 @@ object ClientRenderCard {
         val recipe = b.recipeBtnBounds
         if (recipe.contains(mx, my)) { Theme.hoverBox(graphics, recipe.x, recipe.y, recipe.width, recipe.height) }
         else if (nameHover) { Theme.hoverBox(graphics, name.x, name.y, recipe.x - name.x, name.height) }
-        val room = if (name.isEmpty) right - x - NAME_X else name.width - 14
+        val room = if (name.isEmpty) right - x - nameX(node) else name.width - 14
         val bracket = textCache.title.indexOf(" (")
         val title = fit(font, if (font.width(textCache.title) > room && bracket > 0) textCache.title.substring(0, bracket) else textCache.title, room)
-        graphics.drawString(font, title, x + NAME_X, y + 5, if (nameHover) Theme.TEXT else textCache.titleColor, false)
+        graphics.drawString(font, title, x + nameX(node), y + 5, if (nameHover) Theme.TEXT else textCache.titleColor, false)
         if (name.isEmpty) return
-        val ax = x + NAME_X + font.width(title) + 4
+        val ax = x + nameX(node) + font.width(title) + 4
         val color = if (nameHover) Theme.TEXT else Theme.FAINT
         for (r in 0 until 3) { graphics.fill(ax + r, y + 8 + r, ax + 5 - r, y + 9 + r, color) }
     }
@@ -267,7 +267,12 @@ object ClientRenderCard {
     /** The slot tiles down both edges, each with its wire dot on the card edge (not steam, which takes no wire), and the power tile when it is no slot. */
     fun renderTiles(graphics: GuiGraphics, font: Font, node: CoreModelNode, bounds: Bounds, textCache: TextCache, reason: CoreSolver.Reason?, mx: Int, my: Int) {
         val power = bounds.powerTileBounds
-        if (!power.isEmpty && bounds.findPort(Side.INPUT, node.powerSlot()) == null) { powerTile(graphics, font, power, if (node.facing == Facing.NORMAL) Toggle.ON else Toggle.OFF, textCache.power, textCache.powerColor, textCache.powerNote, Theme.alpha(Theme.WIRE_POWER, 0x88)) }
+        if (!power.isEmpty && bounds.findPort(Side.INPUT, node.powerSlot()) == null) { powerTile(graphics, font, power, if (node.facing == Facing.NORMAL) Toggle.ON else Toggle.OFF, textCache.power, textCache.powerColor, textCache.powerNote, Theme.alpha(Theme.WIRE_POWER, 0x88), bounds.powerTierBounds.width) }
+        val tier = bounds.powerTierBounds
+        if (!tier.isEmpty) {
+            ClientGui.TierLabel.draw(graphics, node.powerTier, tier.x, tier.y)
+            if (tier.contains(mx, my) && node.powerTiers().size > 1) { graphics.renderOutline(tier.x - 1, tier.y - 1, tier.width + 2, tier.height + 2, Theme.HOVER_LINE) }
+        }
         for (port in bounds.ports(Side.INPUT)) { renderTile(graphics, font, node, port, textCache, reason, mx, my) }
         for (port in bounds.ports(Side.OUTPUT)) { renderTile(graphics, font, node, port, textCache, reason, mx, my) }
     }
@@ -327,7 +332,7 @@ object ClientRenderCard {
     }
 
     /** The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. */
-    fun tileText(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, smallColor: Int) {
+    fun tileText(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, smallColor: Int, tierW: Int = 0) {
         val room = t.width - 27
         val textX = if (iconLeft == Toggle.ON) t.x + 23 else t.x + t.width - 23
         val line = fit(font, big, room)
@@ -336,7 +341,9 @@ object ClientRenderCard {
         graphics.pose().translate(textX.toFloat(), (t.y + 14).toFloat(), 0f)
         val scale = ClientGui.crisp(graphics, 0.75f)
         graphics.pose().scale(scale, scale, 1.0f)
-        val under = fit(font, small, (room / scale).toInt())
+        val smallRoom = ((room - tierW) / scale).toInt()
+        // Beside a tier label "Power · 4A" that does not fit is just "4A".
+        val under = fit(font, if (tierW > 0 && font.width(small) > smallRoom) small.substringAfter(" · ") else small, smallRoom)
         graphics.drawString(font, under, if (iconLeft == Toggle.ON) 0 else -font.width(under), 0, smallColor, false)
         graphics.pose().popPose()
     }
@@ -345,7 +352,7 @@ object ClientRenderCard {
      * A power tile like GTNH Planner's, with a yellow bolt: last on the input side "128 EU/t" over "Power · 4A", the steam it burns, or for a generator
      * the EU it makes over its steam; on the output side the steam a boiler makes. Steam rates end in their pipe size when Pipes is on.
      */
-    fun powerTile(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, edge: Int) {
+    fun powerTile(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, edge: Int, tierW: Int = 0) {
         tileBox(graphics, t, Theme.WIRE_POWER, edge)
         val sx = if (iconLeft == Toggle.ON) t.x + 4 else t.x + t.width - 20
         val sy = t.y + 4
@@ -353,7 +360,7 @@ object ClientRenderCard {
         graphics.fill(sx + 1, sy + 1, sx + 15, sy + 15, Theme.SLOT)
         graphics.renderOutline(sx, sy, 16, 16, Theme.WIRE_POWER)
         for (r in BOLT.indices) { for (c in 0 until 6) { if (BOLT[r][c] == 'X') graphics.fill(sx + 5 + c, sy + 4 + r, sx + 6 + c, sy + 5 + r, Theme.WIRE_POWER) } }
-        tileText(graphics, font, t, iconLeft, big, bigColor, small, Theme.MUTED)
+        tileText(graphics, font, t, iconLeft, big, bigColor, small, Theme.MUTED, tierW)
     }
 
     /** "+2" under the slots when some are hidden. Click it to show them. */
@@ -647,7 +654,7 @@ object ClientRenderCard {
                 powerNote = (if (node.isGenerator) "$steam " else "") + node.inputs[slot].displayName
             } else if (node.hasPowerTile()) {
                 power = eu
-                powerNote = text("gui.gtcalcboard.summary.power") + " · " + CoreUtil.Numbers.formatAmps(eut / (node.targetTier ?: Voltage.LV).voltage, null)
+                powerNote = text("gui.gtcalcboard.summary.power") + " · " + CoreUtil.Numbers.formatAmps(eut / (node.powerTier ?: Voltage.LV).voltage, null)
             }
             powerColor = if (node.isGenerator) Theme.POWER else Theme.WIRE_POWER
             for (idx in node.visibleOutputIndices) { outputs[idx] = outputView(widget, graph, node, idx, isOperational) }

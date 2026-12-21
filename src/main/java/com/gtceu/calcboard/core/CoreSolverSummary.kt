@@ -179,7 +179,7 @@ object CoreSolverSummary {
                         usedEUt += now
                         peakUsedEUt += full
                     }
-                    n.targetTier!!.takeIf { it.ordinal > tier.ordinal }?.let { tier = it }
+                    n.powerTier!!.takeIf { it.ordinal > tier.ordinal }?.let { tier = it }
                 }
                 else -> {}
             }

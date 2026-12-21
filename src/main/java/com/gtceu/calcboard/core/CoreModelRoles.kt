@@ -232,6 +232,8 @@ object CoreModelRoles {
         @JvmField var parallel = 1
         @JvmField var customParallel = 0
         @JvmField var overclockMode = CoreModelTypes.Overclock.STANDARD
+        /** The tier picked for its power when that is below its own ([CoreModelNode.powerTier]). */
+        var powerLimit: CoreModelTypes.Voltage? = null
         var powerFlow = PowerFlow.CONSUMER
         @JvmField var efficiency = 1.0
         @JvmField var energyType: CoreModelTypes.Energy? = null
@@ -427,6 +429,7 @@ object CoreModelRoles {
             if (parallel > 1) tag.putInt("parallel", parallel)
             if (customParallel > 0) tag.putInt("customParallel", customParallel)
             tag.putString("overclockMode", overclockMode.name)
+            powerLimit?.let { tag.putString("powerTier", it.name) }
             if (powerFlow == PowerFlow.GENERATOR) tag.putBoolean("isGenerator", true)
             if (build == Build.MULTIBLOCK) tag.putBoolean("isMultiblock", true)
             energyType?.let { tag.putString("energyType", it.name) }
@@ -449,6 +452,7 @@ object CoreModelRoles {
             if (tag.contains("parallel")) parallel = Math.max(1, tag.getInt("parallel"))
             if (tag.contains("customParallel")) customParallel = Math.max(0, tag.getInt("customParallel"))
             overclockMode = readEnum(tag, "overclockMode", CoreModelTypes.Overclock::class.java, overclockMode)
+            powerLimit = readEnum(tag, "powerTier", CoreModelTypes.Voltage::class.java, powerLimit)
             if (tag.contains("isGenerator")) powerFlow = if (tag.getBoolean("isGenerator")) PowerFlow.GENERATOR else PowerFlow.CONSUMER
             if (tag.contains("isMultiblock")) build = if (tag.getBoolean("isMultiblock")) Build.MULTIBLOCK else Build.SINGLEBLOCK
             energyType = readEnum(tag, "energyType", CoreModelTypes.Energy::class.java, energyType)
@@ -483,6 +487,7 @@ object CoreModelRoles {
             cp.parallel = parallel
             cp.customParallel = customParallel
             cp.overclockMode = overclockMode
+            cp.powerLimit = powerLimit
             cp.powerFlow = powerFlow
             cp.efficiency = efficiency
             cp.energyType = energyType

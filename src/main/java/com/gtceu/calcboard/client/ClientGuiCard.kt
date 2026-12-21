@@ -160,7 +160,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         if (button != 0) return false
         val font = Minecraft.getInstance().font
         val x = node.posX.toInt()
-        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(font, canvasMouseX, (x + ClientRenderCard.NAME_X).toDouble()) }
+        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(font, canvasMouseX, (x + ClientRenderCard.nameX(node)).toDouble()) }
         else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(font, canvasMouseX, (getLayoutBounds().countBoxBounds.x + 2).toDouble()) }
         else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(font, canvasMouseX, (x + 6).toDouble()) }
         else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(font, canvasMouseX, (x - 10).toDouble()) }
@@ -198,6 +198,13 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             if (button == 0 && parent != null && bounds.menuBtnBounds.contains(mouseX, mouseY)) {
                 parent.selectNode(node.id, Toggle.OFF)
                 parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()), parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), widget)
+                clickSound(1.1f)
+                return true
+            }
+            // The tier label on the power tile picks the power's tier.
+            if (button == 0 && parent != null && bounds.powerTierBounds.contains(mouseX, mouseY) && node.powerTiers().size > 1) {
+                parent.selectNode(node.id, Toggle.OFF)
+                parent.canvasHandler.ctx.contextMenu.openForPowerTier(parent.toScreenX(bounds.powerTierBounds.x.toDouble()), parent.toScreenY((bounds.powerTierBounds.y + bounds.powerTierBounds.height + 1).toDouble()), widget)
                 clickSound(1.1f)
                 return true
             }
@@ -288,7 +295,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             val font = Minecraft.getInstance().font
             if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) return adjustMachineCount(widget, parent, node, -1, shiftToggle())
             if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouseX, mouseY)) {
-                widget.nameEditor.onClick(font, mouseX, (node.posX.toInt() + ClientRenderCard.NAME_X).toDouble(), shiftToggle())
+                widget.nameEditor.onClick(font, mouseX, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())
                 return true
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
@@ -586,7 +593,7 @@ object ClientGuiLayout {
     fun showsTier(node: CoreModelNode) = node.targetTier != null && !node.isModule && node.energyType != CoreModelTypes.Energy.NONE
 
     /**
-     * A machine card like GTNH Planner's: a head row (menu button, machine name, tier), input tiles down the left edge and outputs down the right
+     * A machine card like GTNH Planner's: a head row (tier, machine name, menu button), input tiles down the left edge and outputs down the right
      * (swapped when flipped), the power tile last on the input side, and the machine with its count in the middle.
      */
     /** machineW: the width of the title's machine part, before " (recipe)". */
@@ -602,12 +609,13 @@ object ClientGuiLayout {
         val top = y + CARD_HEAD
         b.cardBounds = RectBounds(x, y, cardW, h)
         b.headerBounds = RectBounds(x, y, cardW, CARD_HEAD - 2)
-        b.menuBtnBounds = RectBounds(x + 3, y + 3, 13, 12)
+        b.menuBtnBounds = RectBounds(x + cardW - 16, y + 3, 13, 12)
+        val nameX = x + ClientRenderCard.nameX(node)
         if (!node.isModule) {
-            b.nameBtnBounds = RectBounds(x + 18, y + 2, Math.min(titleW + 14, cardW - 22 - (if (showsTier(node)) ClientGui.TierLabel.width(node.targetTier!!) + 4 else 0)), 15)
+            b.nameBtnBounds = RectBounds(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15)
             /** The "(recipe) ▾" end of the name; just the ▾ when the recipe part is cut off (as ClientRenderCard.renderHead draws it). */
-            val recipeX = x + ClientRenderCard.NAME_X + Math.min(machineW, b.nameBtnBounds.width - 14)
-            b.recipeBtnBounds = RectBounds(recipeX, y + 2, x + 18 + b.nameBtnBounds.width - recipeX, 15)
+            val recipeX = nameX + Math.min(machineW, b.nameBtnBounds.width - 14)
+            b.recipeBtnBounds = RectBounds(recipeX, y + 2, b.nameBtnBounds.x + b.nameBtnBounds.width - recipeX, 15)
         }
         b.reasonBarBounds = RectBounds(x, y + h - foot, cardW, foot)
         val inputsRight = if (node.facing == Facing.FLIPPED) Toggle.ON else Toggle.OFF
@@ -618,6 +626,11 @@ object ClientGuiLayout {
         b.inputPorts = tiles(visInputs, Side.INPUT, inputsRight, x, cardW, top)
         if (node.hasPowerTile()) {
             b.powerTileBounds = tileAt(inputsRight, x, cardW, top + visInputs.size * TILE_PITCH)
+            // At the tile's inner end, level with the amps.
+            node.powerTier?.takeIf { steam < 0 }?.let {
+                val w = ClientGui.TierLabel.width(it)
+                b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3 else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 12, w, ClientGui.TierLabel.HEIGHT)
+            }
             // The steam a steam machine or a generator burns is its power tile.
             if (steam in visible) { b.inputPorts += port(steam, Side.INPUT, inputsRight, x, cardW, b.powerTileBounds) }
         }
@@ -668,6 +681,8 @@ object ClientGuiLayout {
         var linkedBadgeBounds = RectBounds.EMPTY
         var hiddenPortsBadgeBounds = RectBounds.EMPTY
         var powerTileBounds = RectBounds.EMPTY
+        /** The power's tier label on that tile: picks a lower tier. */
+        var powerTierBounds = RectBounds.EMPTY
         var reasonBarBounds = RectBounds.EMPTY
         var targetBatchBadgeBounds = RectBounds.EMPTY
         var autoHeight = 0
@@ -690,7 +705,7 @@ object ClientGuiLayout {
 
         /** A plain part of the card, where a press picks it up to drag: not a slot, button, count or badge. */
         fun isGrabArea(mouseX: Double, mouseY: Double): Boolean {
-            for (r in arrayOf(menuBtnBounds, nameBtnBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds, countPlusBtnBounds, circuitIconBounds, hiddenPortsBadgeBounds, targetBatchBadgeBounds)) { if (r.contains(mouseX, mouseY)) return false }
+            for (r in arrayOf(menuBtnBounds, nameBtnBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds, countPlusBtnBounds, circuitIconBounds, hiddenPortsBadgeBounds, targetBatchBadgeBounds)) { if (r.contains(mouseX, mouseY)) return false }
             return cardBounds.contains(mouseX, mouseY) && hovered(inputPorts, mouseX, mouseY) == null && hovered(outputPorts, mouseX, mouseY) == null
         }
 

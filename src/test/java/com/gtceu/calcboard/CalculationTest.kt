@@ -231,6 +231,24 @@ class CalculationTest {
         assertEquals(1.00, byproduct.getEffectiveChance(centrifuge.tierDelta), 0.001)
     }
 
+    /** An HV machine on MV power runs like an MV one; the setting is saved, and its own tier takes it off again. */
+    @Test
+    fun powerTierUnderclocks() {
+        val node = CoreModelNode.create("Centrifuge", 80.0, 30.0, Voltage.LV)
+        node.targetTier = Voltage.HV
+        assertEquals(listOf(Voltage.LV, Voltage.MV, Voltage.HV), node.powerTiers())
+        node.powerTier = Voltage.MV
+        val loaded = CoreModelNode.deserializeNBT(node.serializeNBT())!!
+        for (n in listOf(node, loaded, node.copy())) {
+            assertEquals(Voltage.HV, n.targetTier)
+            assertEquals(Voltage.MV, n.powerTier)
+            assertEquals(120.0, n.role.singleMachinePower, 0.001)
+            assertEquals(2.0, n.role.effectiveDurationSeconds, 0.001)
+        }
+        node.powerTier = Voltage.HV
+        assertEquals(480.0, node.role.singleMachinePower, 0.001)
+    }
+
     /** A ULV recipe runs the same on ULV and LV, and overclocks from MV on. */
     @Test
     fun ulvOverclockAndChanceBoost() {

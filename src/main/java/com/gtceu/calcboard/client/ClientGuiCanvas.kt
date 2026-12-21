@@ -73,7 +73,11 @@ object ClientGuiCanvas {
         val kit = ClientDialog.Kit()
 
         /** A menu row. A null label draws a dividing line. */
-        class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle) { fun height() = if (label == null) 5 else 18 }
+        class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: CoreModelTypes.Voltage? = null) {
+            /** Where the label starts: after the tier label, if any. */
+            fun textX() = if (tier == null) 8 else 40
+            fun height() = if (label == null) 5 else 18
+        }
 
         fun add(labelKey: String, shortcut: String?, danger: Toggle = Toggle.OFF, action: () -> Unit) { items.add(Item(text(labelKey), shortcut, action, danger)) }
         /** A row whose text is not a lang key, such as a task's name. */
@@ -192,6 +196,24 @@ object ClientGuiCanvas {
             show(screenX, screenY)
         }
 
+        /** The tiers a machine's power can have, each with one machine's EU/t and time at it. */
+        fun openForPowerTier(screenX: Double, screenY: Double, widget: ClientGuiCard) {
+            val node = widget.node
+            items.clear()
+            for (tier in node.powerTiers().reversed()) {
+                val role = node.copy().also { it.powerTier = tier }.role
+                items.add(Item(CoreUtil.Numbers.formatCompactNumber(role.singleMachinePower) + " EU/t · " + CoreUtil.Numbers.formatCompactNumber(role.effectiveDurationSeconds) + " s", if (tier == node.powerTier) text("gui.gtcalcboard.menu.power_tier_now") else null, {
+                    val old = node.powerTier
+                    node.powerTier = tier
+                    screen.recordCommand(CoreHistory.ModifyProperty.powerTier(node.id, old, tier))
+                    ClientGuiCard.TierChange.syncSharedHardware(screen, node)
+                    widget.invalidateCache()
+                    screen.markSummaryDirty()
+                }, Toggle.OFF, tier))
+            }
+            show(screenX, screenY)
+        }
+
         fun openForSelection(screenX: Double, screenY: Double) {
             items.clear()
             if (screen.effectiveSelectedNodeIds.size >= 2) { add("gui.gtcalcboard.menu.auto_connect", "Shift+C") { screen.performAutoConnectForSelection() } }
@@ -259,7 +281,7 @@ object ClientGuiCanvas {
         fun render(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
             if (open == Toggle.OFF || items.isEmpty()) return
             menuW = 160
-            for (item in items) { if (item.label != null) menuW = max(menuW, 16 + font.width(item.label) + (if (item.shortcut != null) 16 + font.width(item.shortcut) else 0)) }
+            for (item in items) { if (item.label != null) menuW = max(menuW, 8 + item.textX() + font.width(item.label) + (if (item.shortcut != null) 16 + font.width(item.shortcut) else 0)) }
             val menuH = menuHeight()
             val mx = left()
             val my = top(menuH)
@@ -276,7 +298,8 @@ object ClientGuiCanvas {
                         item.action?.invoke()
                     }
                     if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
-                    k.text(item.label, mx + 8, curY + 5, if (item.danger == Toggle.ON) Theme.PROBLEM else Theme.TEXT)
+                    if (item.tier != null) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
+                    k.text(item.label, mx + item.textX(), curY + 5, if (item.danger == Toggle.ON) Theme.PROBLEM else Theme.TEXT)
                     if (item.shortcut != null) k.textRight(item.shortcut, mx + menuW - 8, curY + 5, Theme.FAINT)
                 }
                 curY += item.height()

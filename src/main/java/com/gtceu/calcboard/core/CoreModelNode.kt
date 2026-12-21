@@ -175,6 +175,16 @@ class CoreModelNode {
         get() = (role as? Machine)?.overclockMode ?: CoreModelTypes.Overclock.STANDARD
         set(overclockMode) { (role as? Machine)?.setOverclockMode(overclockMode) }
 
+    /** The tiers a single block can be powered at: from its recipe's tier (LV at least) up to its own. Empty for anything else, which runs at its own tier. */
+    fun powerTiers(): List<Voltage> = if (role !is Machine || isMultiblock || isGenerator || steamMode.isSteam || energyType != CoreModelTypes.Energy.ELECTRIC_EU) listOf() else Voltage.entries.subList(max(recipeTier.ordinal, Voltage.LV.ordinal), Voltage.entries.size).filter { it <= (targetTier ?: Voltage.ULV) }
+    /** The tier of the power it gets. Below its own tier it overclocks less, like GregTech's overclock setting. */
+    var powerTier: Voltage?
+        get() = (role as? Machine)?.powerLimit?.let { limit -> powerTiers().let { tiers -> tiers.lastOrNull { it <= limit } ?: tiers.firstOrNull() } } ?: targetTier
+        set(powerTier) {
+            (role as? Machine)?.powerLimit = powerTier.takeIf { it != targetTier }
+            markOverclockDirty()
+        }
+
     val isGenerator: Boolean get() = when (val r = role) { is Machine -> r.isGenerator; is SubPage -> r.powerFlow == PowerFlow.GENERATOR; else -> false }
 
     fun setGenerator(powerFlow: PowerFlow) {
@@ -662,7 +672,7 @@ class CoreModelNode {
     val isTurbine: Boolean get() = CoreMods.getAdapterForNode(this).isTurbine(this)
     val generatorMaxEUt: Double get() = CoreMods.getAdapterForNode(this).getGeneratorMaxPower(this)
     fun autoCalculateTurbineParallel() { CoreMods.getAdapterForNode(this).autoTuneParallel(this) }
-    val tierDelta: Int get() = targetTier?.let { CoreMods.getAdapterForNode(this).calculateTierDelta(this, it, recipeTier) } ?: 0
+    val tierDelta: Int get() = powerTier?.let { CoreMods.getAdapterForNode(this).calculateTierDelta(this, it, recipeTier) } ?: 0
 
     /** Also dirties the other layers of a compound machine, which share one calculation. */
     fun markOverclockDirty() {

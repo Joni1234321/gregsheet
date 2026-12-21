@@ -357,6 +357,9 @@ object ClientCheck {
         asm.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
         asm.setOutputPortVoided(1, Toggle.ON)
         g.addConnection(mac.id, 0, asm.id, 0)
+        // An HV machine on MV power, and its power tier menu.
+        asm.targetTier = Voltage.HV
+        asm.powerTier = Voltage.MV
         val report = StringBuilder()
         return onTempPage("Check: tiles", g, report, { it.actionHandler.fitToView() }, { board ->
             val b = board.findWidgetForNode(asm)!!.getLayoutBounds()
@@ -365,6 +368,9 @@ object ClientCheck {
             report.append("Wire ends on the card edges: ${wire.x1.toDouble() == mac.posX + W && wire.x2.toDouble() == asm.posX} (expected true)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "tiles"))
+            onGame { board.findWidgetForNode(asm)!!.let { w -> w.getLayoutBounds().powerTierBounds.let { b -> board.canvasHandler.ctx.contextMenu.openForPowerTier(board.toScreenX(b.x.toDouble()), board.toScreenY(b.y + b.height + 1.0), w) } } }
+            pictures.add(picture(out, "tiles-menu"))
+            onGame { board.canvasHandler.ctx.contextMenu.close() }
             zoomFarOut(board)
             pictures.add(picture(out, "tiles-far"))
         }

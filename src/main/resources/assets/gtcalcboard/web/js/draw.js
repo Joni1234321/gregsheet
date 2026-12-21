@@ -711,14 +711,10 @@ function drawNodeCard(n) {
         return;
     }
 
-    // Head row: name, and the tier at the right. Like ClientRenderCard.renderHead, without the game's menu button.
-    let right = x + w - 5;
-    if (n.tier && !isModule) {
-        ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
-        right -= drawTierChip(n.tier, right - ctx.measureText(n.tier).width - 11, y + 10) + 5;
-    }
+    // Head row: the tier, then the name. Like ClientRenderCard.renderHead, without the game's menu button.
+    const nameX = x + (n.tier && !isModule ? drawTierChip(n.tier, x + 4, y + 10) + 8 : 6);
     ctx.font = font(10, 600);
-    drawText(truncateText(ctx, stripFormatting(n.title || "Machine"), right - x - 6), x + 6, y + 10, C.text, 10, 600);
+    drawText(truncateText(ctx, stripFormatting(n.title || "Machine"), x + w - 5 - nameX), nameX, y + 10, C.text, 10, 600);
 
     // Middle: the machine and how many.
     const iconY = y + (n.middleY || 22);
@@ -804,8 +800,12 @@ function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
     ctx.fill();
     const steam = steamPort && (isInput ? "" : "+") + formatRate(steamPort.ratePerSec, "FLUID") + (steamPort.pipeTag ? " " + steamPort.pipeTag : "");
     const big = steamPort && (!maker || !isInput) ? steam : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
-    const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : "Power · " + trimZeros(p.amps.toFixed(2)) + "A";
+    const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : (p.amps < 100 ? "Power · " : "") + trimZeros(p.amps.toFixed(2)) + "A";
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
+    if (!steamPort && p.tier) {
+        ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
+        drawTierChip(p.tier, iconLeft ? x + tw - 14 - ctx.measureText(p.tier).width : x + 3, y + 17);
+    }
 }
 
 /** "Shared 1/3 · 45%" under a card whose recipe takes turns in one machine with others. */

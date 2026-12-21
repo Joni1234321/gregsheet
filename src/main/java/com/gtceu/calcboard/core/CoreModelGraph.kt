@@ -451,6 +451,7 @@ class CoreModelGraph {
             to.addons.clear()
             for (addon in from.addons) { to.addons.add(addon.copy()) }
             to.targetTier = from.targetTier
+            to.powerTier = from.powerTier
             to.steamMode = from.steamMode
             to.overclockMode = from.overclockMode
             to.parallel = from.parallel
