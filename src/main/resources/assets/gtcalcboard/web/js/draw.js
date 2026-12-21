@@ -696,9 +696,9 @@ function drawNodeCard(n) {
     if (n.shared) drawSharedTag(n, x, y + h);
 }
 
-/** A module's list of the machines inside it: tier, machine, name and how many its page has, times the card's count in the row above. Like ClientRenderCard.renderInside. */
+/** A module's list of the machines inside it: tier, machine, name and how many the card stands for. Like ClientRenderCard.renderInside. */
 function drawInside(n, cards) {
-    const headY = n.posY + n.countTile[1], alone = Math.abs(cards - 1) < 1e-6;
+    const headY = n.posY + n.countTile[1];
     ctx.fillStyle = C.slotLine;
     ctx.fillRect(n.posX + 4, headY - 3, n.width - 8, 1);
     drawText("Machines inside", n.posX + 6, headY + 9, C.faint, 9.5);
@@ -707,13 +707,11 @@ function drawInside(n, cards) {
         const [tx, ty, tw, th] = m.tile, x = n.posX + tx, mid = n.posY + ty + th / 2, iconX = x + 6 + chipW();
         if (m.tier) drawTierChip(m.tier, x + 2, mid);
         drawMachineIcon({ machineId: m.machineId, title: m.name }, iconX, mid - 6, 12);
-        const count = "×" + trimZeros(m.count.toFixed(4)), total = alone ? "" : " = " + trimZeros((m.count * cards).toFixed(4));
+        const count = "×" + trimZeros((m.count * cards).toFixed(4));
         ctx.font = font(9.5);
-        const totalW = ctx.measureText(total).width;
-        const room = tw - 6 - chipW() - 26 - ctx.measureText(count).width - totalW;
+        const room = tw - 6 - chipW() - 26 - ctx.measureText(count).width;
         drawText(truncateText(ctx, stripFormatting(m.name), room), iconX + 16, mid + 0.5, C.muted, 9.5);
-        drawText(count, x + tw - 4 - totalW, mid + 0.5, alone ? C.text : C.muted, 9.5, 400, "right");
-        if (total) drawText(total, x + tw - 4, mid + 0.5, C.text, 9.5, 400, "right");
+        drawText(count, x + tw - 4, mid + 0.5, C.text, 9.5, 400, "right");
     }
 }
 

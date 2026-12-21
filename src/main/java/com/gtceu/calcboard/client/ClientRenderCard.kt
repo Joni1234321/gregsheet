@@ -300,7 +300,7 @@ object ClientRenderCard {
             for (port in bounds.ports(Side.OUTPUT)) { renderTile(port) }
         }
 
-        /** A module's list of the machines inside it: tier, machine, name and how many its page has, times the card's count in the row above. */
+        /** A module's list of the machines inside it: tier, machine, name and how many this card stands for (its page's count times the card's own). */
         fun renderInside() {
             val rows = bounds.insideBounds
             if (rows.isEmpty()) return
@@ -314,13 +314,9 @@ object ClientRenderCard {
                 val iconX = row.x + 6 + ClientGui.TierLabel.WIDTH
                 val icon = iconOf(type.nodes[0])
                 if (!icon.isEmpty) { graphics.at(iconX, row.y + 1, 0.75f) { ClientRender.Ingredients.renderItemStack(graphics, icon, 0, 0) } }
-                val alone = Math.abs(node.machineCount - 1) < EPS
-                val total = if (alone) "" else "= " + ClientGuiFormat.formatExactNumber(type.count * node.machineCount)
-                val count = "×" + ClientGuiFormat.formatExactNumber(type.count) + (if (alone) "" else " ")
-                val totalX = row.x + row.width - 4 - font.width(total)
-                val countX = totalX - font.width(count)
-                graphics.drawString(font, count, countX, row.y + 3, if (alone) Theme.TEXT else Theme.MUTED, false)
-                graphics.drawString(font, total, totalX, row.y + 3, Theme.TEXT, false)
+                val count = "×" + ClientGuiFormat.formatExactNumber(type.count * node.machineCount)
+                val countX = row.x + row.width - 4 - font.width(count)
+                graphics.drawString(font, count, countX, row.y + 3, Theme.TEXT, false)
                 graphics.drawString(font, fit(type.name, countX - iconX - 22), iconX + 16, row.y + 3, if (hover) Theme.TEXT else Theme.MUTED, false)
             }
         }
