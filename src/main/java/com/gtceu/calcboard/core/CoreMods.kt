@@ -148,7 +148,6 @@ object CoreMods {
         fun onMachineIconChanged(node: CoreModelNode, oldIcon: ResourceLocation?, newIcon: ResourceLocation?) {}
         fun hasNativePerfectOverclock(machineId: ResourceLocation) = false
         fun validateNode(node: CoreModelNode, warnings: MutableList<Component>): Boolean = true
-        fun validateNode(node: CoreModelNode, graph: CoreModelGraph?, warnings: MutableList<Component>): Boolean = validateNode(node, warnings)
         fun collectNativeCatalogRecipes(collector: MutableList<CoreModelRecipe.Searchable>) {}
     }
 

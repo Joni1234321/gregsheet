@@ -3,7 +3,6 @@ import com.gtceu.calcboard.compat.CompatGregtechMultiblocks.Mcf
 import com.gtceu.calcboard.compat.CompatGregtechMultiblocks.Mcf.ModuleType
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
-import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.Voltage.*
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.core.registries.BuiltInRegistries
@@ -12,8 +11,10 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraftforge.registries.ForgeRegistries
-/** GregTech turbines: rotor holders, dynamo tier and amps, rotor wear, flow deficits. */
+/** GregTech turbines: rotor holders, dynamo tier and amps, rotor wear. */
 object CompatGregtechTurbines {
+    /** A rotor gains 1 speed per working tick and loses 3 per idle tick, so with fuel for less of the time than this it slows down. */
+    const val ROTOR_KEEPS_SPEED = 0.75
     val STANDARD_AMPERAGES = intArrayOf(1, 2, 4, 16)
     val LASER_TURBINE_AMPERAGES = intArrayOf(1, 2, 4, 16, 256, 1024, 4096)
     fun rotor(node: CoreModelNode) = node.addons.firstOrNull { it.category === Category.ROTOR }
@@ -208,10 +209,6 @@ object CompatGregtechTurbines {
         val lifespanHours = calculateRotorLifespanHours(node)
         return if (lifespanHours <= 0.0 || lifespanHours.isInfinite()) 0.0 else (1.0 / lifespanHours) * node.machineCount
     }
-
-    /** A connected input of the turbine gets less than it needs. The node must be a turbine. */
-    fun hasTurbineFlowDeficit(node: CoreModelNode, graph: CoreModelGraph) =
-        node.inputs.indices.any { i -> graph.getInputPortStats(node, i)?.let { it.wiring == Wiring.WIRED && it.isNominalDeficit } == true }
 
     /** Turbine rotors, read from GregTech by reflection. */
     object Rotors {

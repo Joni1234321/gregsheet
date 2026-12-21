@@ -302,7 +302,6 @@ object CoreModelRoles {
         @Transient var cachedNominalCps = -1.0
         @Transient var cachedSingleMachinePower = -1.0
         @Transient var cachedOperational: Boolean? = null
-        @Transient var cachedOperationalGraph: CoreModelGraph? = null
         constructor() : this(20.0, 0.0, Voltage.ULV)
         override val roleType get() = Type.MACHINE
 
@@ -323,7 +322,6 @@ object CoreModelRoles {
             cachedSingleMachinePower = -1.0
             cachedModAdapter = null
             cachedOperational = null
-            cachedOperationalGraph = null
         }
 
         override val defaultCardWidth get() = CoreModelNode.DEFAULT_CARD_WIDTH
@@ -390,19 +388,7 @@ object CoreModelRoles {
 
         override fun isOperational(graph: CoreModelGraph?): Boolean {
             val owner = owner ?: return true
-            if (cachedOperational == false) return false
-            if (cachedOperational == true && (graph == null || cachedOperationalGraph === graph)) return true
-            if (!owner.hasValidReflector()) {
-                cachedOperational = false
-                cachedOperationalGraph = null
-                return false
-            }
-            val op = CoreMods.getAdapterForNode(owner).validateNode(owner, graph, ArrayList())
-            if (graph != null || !op) {
-                cachedOperational = op
-                cachedOperationalGraph = graph
-            }
-            return op
+            return cachedOperational ?: (owner.hasValidReflector() && CoreMods.getAdapterForNode(owner).validateNode(owner, ArrayList())).also { cachedOperational = it }
         }
 
         override val singleMachinePower: Double get() {

@@ -37,6 +37,22 @@ class BalanceBottleneckTest {
         for (n in listOf(press, autoclave, extractor)) assertEquals(1.0, eff[n.id] ?: 0.0, 1e-3, n.name + " must run at full speed")
     }
 
+    /** Balance rounds turbines up, so they run part of the time: together they give the power of the fuel that arrives, not nothing. */
+    @Test
+    fun turbinesShortOfFuelStillGivePower() {
+        val g = CoreModelGraph()
+        val well = g.node("well", "Well", Voltage.LV, outs = listOf(fluid("gtceu:benzene", 5.0)), count = 1.0, anchor = Anchoring.ANCHOR)
+        val turbine = g.node("lv_gas_turbine", "Basic Gas Turbine Generator", Voltage.LV, listOf(fluid("gtceu:benzene", 2.0)))
+        turbine.recipeCategoryId = rl("gtceu:gas_turbine")
+        turbine.setGenerator(PowerFlow.GENERATOR)
+        g.wire(well, 0, turbine, 0)
+        CoreSolverBalance.balanceFromAnchor(g, well, Counts.WHOLE)
+        CoreSolver.solve(g)
+        assertTrue(turbine.isTurbine && turbine.role.isOperational(g))
+        assertEquals(3.0, turbine.machineCount)
+        assertEquals(2.5 * 30.0, Math.abs(turbine.effectiveTotalEUt), 0.01)
+    }
+
     /** Two chanced outputs feed one machine: the 45% one decides, so 3 producers. */
     @Test
     fun multiSlotLimitingReagentBottleneckResolution() {

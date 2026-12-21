@@ -402,7 +402,7 @@ object CompatGregtechPower {
             lines.add(line("§7Current: §a+%,.4fA %s", amps, tier.name))
             lines.add(durationLine(node, "%.4f",
                 if (CompatGregtechCombustion.isCombustionEngine(node)) (1.0 / Math.max(0.05, node.role.effectiveDurationSeconds)) * node.machineCount else node.effectiveCyclesPerSecond))
-            if (CompatGregtechTurbines.isTurbine(node)) {
+            if (CompatGregtechTurbines.isLargeTurbine(node)) {
                 lines.add(line("§7Holder: §b%s §7| Dynamo: §e%s §7(%dA)", CompatGregtechTurbines.getRotorHolderTier(node).name,
                     CompatGregtechTurbines.getDynamoTier(node).name, CompatGregtechTurbines.getDynamoAmperage(node)))
                 if (CompatGregtechTurbines.isCoolantBoost(node)) { lines.add(Component.literal("§b❄ " + tr("boost_coolant_active") + " §a(+50%)")) }
@@ -416,7 +416,7 @@ object CompatGregtechPower {
                         if (replacementRate > 0) lines.add(line("§7" + tr("tooltip.rotor_replacement_rate") + ": §6%,.4f /h", replacementRate))
                     }
                 }
-                if (node.efficiency < 0.999) lines.add(line("§e⚡ Rotor Efficiency: §f%.1f%%", node.efficiency * 100.0))
+                if (node.efficiency < CompatGregtechTurbines.ROTOR_KEEPS_SPEED) { lines.add(Component.literal("§e⚠ " + tr("tooltip.rotor_slows"))) }
             }
             else if (CompatGregtechCombustion.isCombustionEngine(node)) {
                 if (CompatGregtechCombustion.isOxygenBoosted(node)) {

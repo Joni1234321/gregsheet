@@ -7,7 +7,6 @@ import com.gtceu.calcboard.compat.CompatGregtechHatches.EnergyCalculator
 import com.gtceu.calcboard.compat.CompatGregtechParts.IoKind
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
-import com.gtceu.calcboard.core.CoreSolver.Wiring
 import java.lang.reflect.Modifier
 import java.util.EnumMap
 import java.util.concurrent.ConcurrentHashMap
@@ -15,9 +14,9 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
 object CompatGregtechMachines {
-    /** Checks GregTech limits: reflector tier, coil heat, hatch tiers and slots, turbine fuel, tanks, fusion tier. Every warning makes the node invalid. */
+    /** Checks GregTech limits: reflector tier, coil heat, hatch tiers and slots, tanks, fusion tier. Every warning makes the node invalid. */
     object Validator {
-        fun validateNode(node: CoreModelNode, graph: CoreModelGraph?, warnings: MutableList<Component>): Boolean {
+        fun validateNode(node: CoreModelNode, warnings: MutableList<Component>): Boolean {
             var valid = true
             fun warn(key: String, vararg args: Any?) {
                 warnings.add(Component.translatable(key, *args))
@@ -51,14 +50,6 @@ object CompatGregtechMachines {
             else if (!node.isMultiblock && !node.isGenerator && !node.isModule && node.energyType == Energy.ELECTRIC_EU && !node.steamMode.isSteam) {
                 val curTier = node.targetTier
                 if (curTier != null && curTier < node.recipeTier) warn("gui.gtcalcboard.node_warning.voltage_tier_deficit", node.recipeTier.name, curTier.name)
-            }
-            if (graph != null && CompatGregtechTurbines.isTurbine(node)) {
-                for (inIdx in node.inputs.indices) {
-                    val stats = graph.getInputPortStats(node, inIdx)
-                    if (stats.wiring == Wiring.WIRED && stats.isNominalDeficit) {
-                        warn("gui.gtcalcboard.turbine_flow_deficit_warning", node.inputs[inIdx].displayName, Math.round(stats.percent).toInt())
-                    }
-                }
             }
             // Hatches and buses the player equipped must offer enough slots for the recipe; a kind is checked only when the player added a hatch of it.
             val equipped = EnumMap<IoKind, Int>(IoKind::class.java)

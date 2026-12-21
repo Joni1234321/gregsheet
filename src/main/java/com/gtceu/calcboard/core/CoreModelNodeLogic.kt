@@ -223,7 +223,7 @@ object CoreModelNodeLogic {
 
         fun getOperationalWarnings(node: CoreModelNode, graph: CoreModelGraph?): List<Component> {
             val warnings = ArrayList<Component>()
-            CoreMods.getAdapterForNode(node).validateNode(node, graph, warnings)
+            CoreMods.getAdapterForNode(node).validateNode(node, warnings)
             if (!node.hasValidReflector() && warnings.isEmpty()) {
                 val inst = node.installedReflectorTier
                 warnings.add(label("node_warning.reflector_detail", node.requiredReflectorTier.toString(), if (inst > 0) "Tier $inst" else tr("none_plain")))

@@ -119,9 +119,7 @@ open class CompatGregtech : CoreMods.Adapter {
         return list
     }
 
-    override fun validateNode(node: CoreModelNode, warnings: MutableList<Component>): Boolean = validateNode(node, null, warnings)
-    override fun validateNode(node: CoreModelNode, graph: CoreModelGraph?, warnings: MutableList<Component>): Boolean =
-        CompatGregtechMachines.Validator.validateNode(node, graph, warnings)
+    override fun validateNode(node: CoreModelNode, warnings: MutableList<Component>) = CompatGregtechMachines.Validator.validateNode(node, warnings)
     override fun tailorAddon(addon: CoreCatalogAddon, targetNode: CoreModelNode): CoreCatalogAddon =
         if (addon.category === Category.COIL) CompatGregtechHardware.Coils.tailorCoilAddon(addon, targetNode)
         else addon
@@ -384,7 +382,6 @@ open class CompatGregtech : CoreMods.Adapter {
             CoreModelProps.Badges.register(::fusionBadges)
             CoreModelProps.Badges.register(::cleanroomBadges)
             CoreModelProps.Badges.register(::reflectorBadges)
-            CoreModelProps.Badges.register(::turbineDeficitBadges)
             CoreModelProps.Badges.register(::missingEnergyHatchBadges)
             CoreModelProps.Badges.register(::coilBadges)
             CoreModelProps.Badges.register(::combustionBoostBadges)
@@ -451,15 +448,6 @@ open class CompatGregtech : CoreMods.Adapter {
             if (boost > 0) tooltip.add(line("§e⚡ ", "gui.gtcalcboard.reflector_boost_tooltip", boost, 1 shl boost))
             tooltip.add(line("§a✔ ", "gui.gtcalcboard.reflector_met"))
             return listOf(badge("✦ T$instTier", 0xFF55FFFF, 0xEE1E3D3D, tooltip))
-        }
-
-        /** A turbine that does not get enough fuel. */
-        fun turbineDeficitBadges(node: CoreModelNode, store: CoreModelProps.Store): List<Badge> {
-            if (!CompatGregtechTurbines.isTurbine(node) || !CompatGregtechTurbines.hasTurbineFlowDeficit(node, CoreStorage.pageManager.activeGraph)) {
-                return listOf()
-            }
-            return warning(tr("node_badge.turbine_deficit"), "§c⚠ " + tr("turbine_deficit_title"), "§7" + tr("turbine_deficit_desc"),
-                "§c❌ " + tr("node_warning.inactive"))
         }
 
         /** A multiblock that needs an energy hatch but has none. */
