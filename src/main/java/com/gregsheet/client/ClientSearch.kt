@@ -450,7 +450,7 @@ object ClientSearch {
         /** The first row of an open family: a card for any material, which takes its material from the first item wired into it. */
         data class AnyMaterial(val family: Family)
         /** One row for a recipe that repeats per material: a click lists its members. materials: how many of them match the search. */
-        data class FamilyRow(val family: Family, val materials: Int, val score: Int)
+        data class FamilyRow(val family: Family, val materials: Int, val score: Int, val need: Viewer.Need?)
         /** One row for something the listed recipes make, in Switch Recipe: a click lists the recipes that give it. */
         data class ProductRow(val id: ResourceLocation, val name: String, val recipes: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
@@ -462,6 +462,19 @@ object ClientSearch {
         }
         /** A line from Templates that makes what is looked for: a pick makes it a module of the player's. */
         class TemplateRow(val template: Templates.Template)
+        /** The line above the rows that can't be built yet at My tier. */
+        object Later
+
+        /** What keeps a row from being built at My tier; null when nothing does, no tier is set or nobody knows. A family waits for its first material. */
+        fun later(row: Any): Viewer.Need? {
+            val mine = CoreStorage.myTier ?: return null
+            return when (row) {
+                is CoreModelRecipe.Searchable -> Viewer.activeAdapter.need(row.recipeId)
+                is TemplateRow -> row.template.recipes.mapNotNull { Viewer.activeAdapter.need(it) }.maxByOrNull { it.tier }
+                is FamilyRow -> row.need
+                else -> null
+            }?.takeIf { it.tier > mine }
+        }
 
         /**
          * onlyCategory: the tab's category id, or null for all. family: list only this family's members. fold: matches of one family, three materials or more,
@@ -504,6 +517,7 @@ object ClientSearch {
                 var totalScore = contextualScore + when { cat?.contains("recycling") == true -> -100; cat in VANILLA_CATEGORIES -> 0; else -> 100 }
                 if (hasQuery == Toggle.ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
+                if (later(sr) != null) { totalScore += LATER }
                 ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds))
             }.filter { target == null || it.contextualScore > 0 }.toList()
             val counts = HashMap<String?, Int>()
@@ -523,9 +537,11 @@ object ClientSearch {
             val folded =
                 if (fold == Toggle.OFF || family != null || showFavoritesOnly == Toggle.ON) listOf()
                 else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }
-                    .map { (f, matches) -> FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score }) }.filter {
-                    it.materials >= CoreModelRecipe.Families.MIN_MATERIALS
-                }
+                    .map { (f, matches) ->
+                        val needs = matches.map { later(it.recipe) }
+                        FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score },
+                            if (null in needs) null else needs.minBy { it!!.tier })
+                    }.filter { it.materials >= CoreModelRecipe.Families.MIN_MATERIALS }
             val foldedFamilies = folded.mapTo(HashSet()) { it.family }
             val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map {
                 it.copy(isDefault = toggle(ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null),
@@ -537,9 +553,10 @@ object ClientSearch {
                 val made = LinkedHashMap<ResourceLocation, ProductRow>()
                 for (scored in listed) {
                     if (members[scored.recipe]?.family in foldedFamilies) { continue }
+                    val score = if (scored.score < LATER / 2) scored.score - LATER else scored.score
                     scored.recipe.outputIds?.forEachIndexed { i, id ->
                         val name = scored.recipe.outputNames?.getOrNull(i) ?: id.path
-                        if (words.isEmpty() || words.any { matchesOutputNameOrPath(name, id, it.text, it.spaced, it.under, Toggle.OFF) }) { made.merge(id, ProductRow(id, name, 1, scored.score)) { a, b -> a.copy(recipes = a.recipes + 1, score = maxOf(a.score, b.score)) } }
+                        if (words.isEmpty() || words.any { matchesOutputNameOrPath(name, id, it.text, it.spaced, it.under, Toggle.OFF) }) { made.merge(id, ProductRow(id, name, 1, score)) { a, b -> a.copy(recipes = a.recipes + 1, score = maxOf(a.score, b.score)) } }
                     }
                 }
                 /** A generator burns its fuel for power alone: with no product to list it under, the recipe is a row of its own. */
@@ -585,6 +602,9 @@ object ClientSearch {
         }
 
         companion object {
+            /** Added to the score of a recipe that can't be built yet, so it comes after every one that can. */
+            const val LATER = -10_000_000
+
             val SEARCH_SCHEDULER: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
                 Thread(r, "Gregsheet-SearchScheduler").apply { isDaemon = true }
             }

@@ -23,6 +23,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
     override val isRecipeBakingComplete get() = ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()
     override fun runWhenReady(callback: Runnable?) { ViewerEmi.Lifecycle.runWhenEmiReady(callback) }
     override fun earliestTier(id: ResourceLocation?) = ViewerEmi.Progression.of(id)
+    override fun need(recipeId: ResourceLocation?) = ViewerEmi.Progression.known()?.recipes?.get(recipeId)
     override fun buildTier(id: ResourceLocation) = ViewerEmi.BuildLevel.of(id)
 
     /** EMI's recipes once it has baked them, else none. */

@@ -554,13 +554,15 @@ object ClientDialogPages {
 
     /** Page settings: target voltage tier, energy hatch auto-provisioning, and applying the tier to existing machines. */
     class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 320, 152) {
-        companion object { const val TIER_W = 190 }
-        lateinit var targetPage: CoreStoragePages.Page
-        /** A tier's label and what it gives, in the field and in its list. */
-        fun tierPicture(tier: Voltage?) = ClientDialog.Menu.Picture(TIER_W - 16) { g, px, py ->
-            ClientGui.TierLabel.draw(g, tier, px, py)
-            g.drawString(font, ClientGuiPages.tierText(tier), px + ClientGui.TierLabel.WIDTH + 6, py + 1, Theme.TEXT, false)
+        companion object {
+            const val TIER_W = 190
+            /** A tier's label and what it gives, in the field and in its list. */
+            fun tierPicture(tier: Voltage?) = ClientDialog.Menu.Picture(TIER_W - 16) { g, px, py ->
+                ClientGui.TierLabel.draw(g, tier, px, py)
+                g.drawString(font, ClientGuiPages.tierText(tier), px + ClientGui.TierLabel.WIDTH + 6, py + 1, Theme.TEXT, false)
+            }
         }
+        lateinit var targetPage: CoreStoragePages.Page
 
         fun open(page: CoreStoragePages.Page) {
             targetPage = page

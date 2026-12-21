@@ -20,6 +20,12 @@ position: 1
 - A click puts the module on the board, wired like a recipe would be. A template becomes a module of your own first, listed in the **Modules** tab.
 - From an output's wire you get the modules that use the item.
 
+## What You Can Build Now
+
+- Set **My tier** in the title bar, like MV: recipes you can build come first. The rest go to the bottom under **Later**, greyed, with what is missing: "needs HV power" or "needs Toluene, from HV". You can still add them.
+- **Any** lists everything alike again. Each world keeps its own tier.
+- It looks at power and ingredients, not at the multiblocks you have built or the quests you have done.
+
 ## Machine Tabs
 
 - The tabs under the search box show one recipe type each, with how many recipes matched.

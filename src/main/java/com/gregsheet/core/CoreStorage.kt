@@ -69,6 +69,10 @@ object CoreStorage {
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
+    /** The tier recipe search lists first up to; null lists everything alike. */
+    var myTier: Voltage?
+        get() = Voltage.fromName(settings.myTier)
+        set(value) { settings.myTier = value?.name.orEmpty() }
     /** The GregTech material picked for fluid or item pipes, or "" for the weakest that fits. */
     fun getGtPipe(type: CoreModelRecipe.Stack.Type): String = if (type == CoreModelRecipe.Stack.Type.FLUID) settings.gtFluidPipe else settings.gtItemPipe
 
@@ -288,6 +292,8 @@ object CoreStorage {
         var pipeMod = PipeMod.OFF
         var gtFluidPipe = ""
         var gtItemPipe = ""
+        /** How far the player is (a Voltage name), for recipe search; "" for any. */
+        var myTier = ""
         var gridSnapSize = 16
         var showDebugInfo = Toggle.OFF
         var balanceFractionalDefault = Toggle.OFF
@@ -304,7 +310,7 @@ object CoreStorage {
         val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault,
-            ::preserveFractionalAnchor, ::slowRatesAsTime)
+            ::preserveFractionalAnchor, ::slowRatesAsTime, ::myTier)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 

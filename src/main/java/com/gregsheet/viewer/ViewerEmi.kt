@@ -763,21 +763,31 @@ class ViewerEmi : EmiPlugin {
     }
 
     /**
-     * The earliest voltage tier each item or fluid can be made at, from EMI's recipes. What no recipe makes is ULV; a recipe runs at the highest of
-     * its own tier (GregTech's EU/t; ULV for others) and its inputs' tiers, taking the earliest choice of each input. Worked out once, in the background.
+     * The earliest voltage tier each item or fluid can be made at and each recipe run at, from EMI's recipes. What no recipe makes is ULV; a recipe runs
+     * at the highest of its own tier (GregTech's EU/t; ULV for others) and its inputs' tiers, taking the earliest choice of each input. Worked out once, in
+     * the background.
      */
     object Progression {
-        @Volatile var tiers: Map<ResourceLocation, Voltage>? = null
+        class Known(val items: Map<ResourceLocation, Voltage>, val recipes: Map<ResourceLocation, Viewer.Need>)
+        @Volatile var known: Known? = null
         val STARTED = AtomicBoolean()
 
-        /** The tier, or null while it is still being worked out or when nothing makes it. */
-        fun of(id: ResourceLocation?): Voltage? {
-            if (STARTED.compareAndSet(false, true)) Lifecycle.runWhenEmiReady { tiers = work() }
-            return tiers?.get(id)
+        /** Null while it is still being worked out; an open recipe search lists again once it is done. */
+        fun known(): Known? {
+            if (STARTED.compareAndSet(false, true)) {
+                Lifecycle.runWhenEmiReady {
+                    known = work()
+                    Minecraft.getInstance().execute { (Minecraft.getInstance().screen as? ClientGuiScreen)?.dialogManager?.searchDialog?.refreshIfVisible?.run() }
+                }
+            }
+            return known
         }
+        /** The tier, or null while it is still being worked out or when nothing makes it. */
+        fun of(id: ResourceLocation?): Voltage? = known()?.items?.get(id)
 
-        fun work(): Map<ResourceLocation, Voltage> {
+        fun work(): Known {
             val recipeTier = ArrayList<Int>()
+            val recipeIds = ArrayList<ResourceLocation?>()
             val recipeOutputs = ArrayList<List<ResourceLocation>>()
             val missing = ArrayList<Int>()
             /** Each id's uses: recipe index and input slot. */
@@ -788,13 +798,14 @@ class ViewerEmi : EmiPlugin {
                 val cat = r.category?.id
                 if (cat == null || cat.path.endsWith("_diagram") || cat.path.startsWith("multiblock")) continue
                 val outs = r.outputs.mapNotNull { it.id }
-                if (outs.isEmpty()) continue
                 val index = recipeTier.size
                 val slots = r.inputs.filter { it != null && !it.isEmpty }
                 slots.forEachIndexed { j, slot ->
                     for (st in slot.emiStacks) { st.id?.let { uses.computeIfAbsent(it) { ArrayList() }.add(intArrayOf(index, j)) } }
                 }
-                recipeTier.add(if (CompatGregtechRecipes.Handler.isGTCategoryNamespace(cat.namespace)) CoreModelRecipe.Details().also { CompatGregtechRecipes.Details.extractGTRecipeDetails(Details.unwrapBackingRecipe(r),
+                recipeIds.add(r.id)
+                /** A generator's fuel makes nothing but power, so it only waits for what goes in. */
+                recipeTier.add(if (outs.isNotEmpty() && CompatGregtechRecipes.Handler.isGTCategoryNamespace(cat.namespace)) CoreModelRecipe.Details().also { CompatGregtechRecipes.Details.extractGTRecipeDetails(Details.unwrapBackingRecipe(r),
                     it) }.tier.ordinal else 0)
                 recipeOutputs.add(outs)
                 missing.add(slots.size)
@@ -802,11 +813,16 @@ class ViewerEmi : EmiPlugin {
                 made.addAll(outs)
             }
             val best = HashMap<ResourceLocation, Voltage>()
+            val needs = HashMap<ResourceLocation, Viewer.Need>()
             val voltages = Voltage.values()
             val later = List(voltages.size) { ArrayList<Int>() }
             val now = ArrayDeque<ResourceLocation>()
             for (id in uses.keys) { if (!made.contains(id)) now.add(id) }
-            for (i in missing.indices) { if (missing[i] == 0) later[recipeTier[i]].add(i) }
+            for (i in missing.indices) {
+                if (missing[i] > 0) continue
+                later[recipeTier[i]].add(i)
+                recipeIds[i]?.let { needs[it] = Viewer.Need(voltages[recipeTier[i]], null) }
+            }
             for (t in later.indices) {
                 val ready = ArrayDeque(later[t])
                 while (!now.isEmpty() || !ready.isEmpty()) {
@@ -819,12 +835,13 @@ class ViewerEmi : EmiPlugin {
                         slotDone[i][use[1]] = true
                         missing[i]--
                         if (missing[i] > 0) continue
+                        recipeIds[i]?.let { needs[it] = if (recipeTier[i] >= t) Viewer.Need(voltages[recipeTier[i]], null) else Viewer.Need(voltages[t], id) }
                         if (recipeTier[i] <= t) ready.add(i)
                         else later[recipeTier[i]].add(i)
                     }
                 }
             }
-            return best
+            return Known(best, needs)
         }
     }
 }

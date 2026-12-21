@@ -200,6 +200,9 @@ object Viewer {
         inputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(),
         toggle(CoreMods.isCategorySupported(catResId)), wsText.trim())
 
+    /** The earliest tier a recipe can be run at, and why not before: the input that is first made then, or its own power (null). */
+    class Need(val tier: Voltage, val input: ResourceLocation?)
+
     /** What the board needs from a recipe viewer (EMI, JEI, or the vanilla fallback). */
     interface Adapter {
         val viewerId: String
@@ -231,6 +234,8 @@ object Viewer {
         val isSearchFieldFocused: Boolean get() = false
         /** The earliest voltage tier this item or fluid can be made at, or null when unknown. */
         fun earliestTier(id: ResourceLocation?): Voltage? = null
+        /** What a recipe has to wait for before it can be run, or null when unknown. */
+        fun need(recipeId: ResourceLocation?): Need? = null
         /** The level it takes to build this multiblock, by the circuits and parts in its controller's recipe, or null when unknown. */
         fun buildTier(id: ResourceLocation): Voltage? = null
     }
