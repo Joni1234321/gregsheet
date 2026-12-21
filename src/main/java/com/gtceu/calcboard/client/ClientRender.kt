@@ -345,6 +345,11 @@ object ClientRender {
             endQuads()
         }
 
+        /** The board of a module's page has a frame in the module colour, so it never looks like an ordinary page. */
+        fun renderModuleFrame(graphics: GuiGraphics, board: Box) {
+            graphics.layer(290.0f) { for (i in 0..1) { graphics.outline(board.grow(-i), Theme.MODULE) } }
+        }
+
         fun emptyStartWidth(): Int {
             var w = 150
             for (row in EmptyRow.entries) { w = Math.max(w, font.width(Component.translatable(row.key)) + 20) }

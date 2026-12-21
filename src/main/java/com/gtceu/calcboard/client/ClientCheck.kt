@@ -159,6 +159,13 @@ object ClientCheck {
             Thread.sleep(500)
             pictures.add(picture(out, "module-linked"))
             onGame {
+                board.openModuleSubPage(g.nodes.first { it.isModule })
+                board.actionHandler.fitToView()
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-inside"))
+            onGame { board.returnToParentPage() }
+            onGame {
                 val cards = g.nodes.filter { it.isModule }
                 report.append("Cards of the module: ${cards.size} (expected 2), on one page: ${cards.map { it.subPageId }.distinct().size == 1} (expected true)\n")
                 report.append("Output rates after tripling inside: ${cards.map { it.outputs.map { o -> o.amount } }} (expected both the same, 3x before)\n")

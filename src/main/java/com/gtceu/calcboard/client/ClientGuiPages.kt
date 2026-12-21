@@ -1049,6 +1049,10 @@ object ClientGuiPages {
             graphics.layer(300.0f) {
                 RenderSystem.disableDepthTest()
                 var curX = screen.dynamicLeftMargin
+                val right = screen.width - 8
+                graphics.fill(curX, tabY, right, tabY + TAB_HEIGHT, Theme.BAR)
+                graphics.fill(curX, tabY, right, tabY + TAB_HEIGHT, Theme.alpha(Theme.MODULE, 0x38))
+                graphics.fill(curX, tabY, right, tabY + 1, Theme.MODULE)
                 val backLabel = tr("subpage.back")
                 val backW = font.width(backLabel) + 10
                 val backHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, backW, TAB_HEIGHT)
@@ -1061,24 +1065,35 @@ object ClientGuiPages {
                 val parentHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, parentW, TAB_HEIGHT)
                 if (parentHover) graphics.fill(curX, tabY + 14, curX + parentW, tabY + 15, Theme.TEXT)
                 graphics.drawString(font, parentText, curX, tabY + 5, if (parentHover) Theme.TEXT else Theme.MUTED, false)
-                graphics.drawString(font, activePage.name, curX + parentW, tabY + 5, Theme.TEXT, false)
+                curX += parentW
+                val tag = tr("subpage.inside")
+                val tagW = font.width(tag) + 22
+                graphics.fill(curX, tabY + 3, curX + tagW, tabY + TAB_HEIGHT - 2, Theme.MODULE)
+                Browser.drawModuleIcon(graphics, curX + 4, tabY + 5, Theme.BAR)
+                graphics.drawString(font, tag, curX + 17, tabY + 5, Theme.BAR, false)
+                curX += tagW + 6
+                graphics.drawString(font, activePage.name, curX, tabY + 5, Theme.TEXT, false)
+                val cards = CoreSolverModules.users(activePage.id).size
+                val note = tr("subpage.linked", cards)
+                if (cards > 1 && curX + font.width(activePage.name) + font.width(note) + 16 < right) {
+                    graphics.drawString(font, note, right - 6 - font.width(note), tabY + 5, Theme.MUTED, false)
+                }
             }
         }
 
         fun handleBreadcrumbClick(activePage: Page, mouseX: Double, button: Int): Boolean {
-            if (button != 0) return false
             // The back link and the parent's name both go back to the parent page.
             val backX = screen.dynamicLeftMargin
             val backW = font.width(tr("subpage.back")) + 10
             val parentX = backX + backW + 8
-            if ((mouseX < backX || mouseX > backX + backW) && (mouseX < parentX || mouseX > parentX + font.width(parentText(activePage)))) return false
-            screen.returnToParentPage()
+            val overLink = mouseX >= backX && mouseX <= backX + backW || mouseX >= parentX && mouseX <= parentX + font.width(parentText(activePage))
+            if (button == 0 && overLink) { screen.returnToParentPage() }
             return true
         }
 
         fun hoveredBadgePage(mouseX: Double, mouseY: Double): Page? {
             val tabY = screen.pageTabY
-            if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return null
+            if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2 || CoreStorage.pageManager.activePage.isModuleSubPage) return null
             val tab = layoutTabs().firstOrNull { overBadge(it, mouseX + scrollX, mouseY, tabY) } ?: return null
             return CoreStorage.pageManager.openPages.getOrNull(tab.index)
         }

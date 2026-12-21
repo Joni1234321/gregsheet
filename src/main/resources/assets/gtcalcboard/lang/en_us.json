@@ -811,6 +811,8 @@
   "gui.gtcalcboard.recipes_count": "Producing Recipes: %s",
   "gui.gtcalcboard.hotkey_hud.junction": "Junction",
   "gui.gtcalcboard.subpage.back": "Back",
+  "gui.gtcalcboard.subpage.inside": "Inside module",
+  "gui.gtcalcboard.subpage.linked": "Changes reach all %s cards of it",
   "gui.gtcalcboard.subpage.open_canvas": "Open Module",
   "gui.gtcalcboard.menu.cut_port_wires": "Cut Wires",
   "gui.gtcalcboard.catalog.deep_scan_running": "Deep Scan: %s%%",
