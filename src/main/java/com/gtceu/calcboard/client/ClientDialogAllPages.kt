@@ -560,14 +560,14 @@ object ClientDialogPages {
     }
 
     /** Page settings: target voltage tier, energy hatch auto-provisioning, and applying the tier to existing machines. */
-    class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 320, 230) {
-        companion object {
-            const val CHIP_COLS = 4
-            const val CHIP_GAP = 6
-            const val CHIP_H = 16
-        }
-
+    class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 320, 152) {
+        companion object { const val TIER_W = 190 }
         lateinit var targetPage: CoreStoragePages.Page
+        /** A tier's label and what it gives, in the field and in its list. */
+        fun tierPicture(tier: Voltage?) = ClientDialog.Menu.Picture(TIER_W - 16) { g, px, py ->
+            ClientGui.TierLabel.draw(g, tier, px, py)
+            g.drawString(font, ClientGuiPages.tierText(tier), px + ClientGui.TierLabel.WIDTH + 6, py + 1, Theme.TEXT, false)
+        }
 
         fun open(page: CoreStoragePages.Page) {
             targetPage = page
@@ -586,35 +586,25 @@ object ClientDialogPages {
             k.box(innerX, y + 28, innerW, 26, Theme.CARD, Theme.CARD_LINE)
             k.text(k.fit(targetPage.name, innerW - 12), innerX + 6, y + 32, Theme.TEXT)
             k.text(k.fit(targetPage.folderPath.ifEmpty { "/" }, innerW - 12), innerX + 6, y + 43, Theme.FAINT)
-            // Chip 0 is Auto; chip i is voltage tier i - 1.
-            k.text(tr("page_settings.target_voltage"), innerX, y + 57, Theme.MUTED)
-            val chipW = (innerW - CHIP_GAP * (CHIP_COLS - 1)) / CHIP_COLS
-            for (i in 0 until 16) {
-                val tier = if (i == 0) null else Voltage.getByIndex(i - 1)
-                val cx = innerX + (i % CHIP_COLS) * (chipW + CHIP_GAP)
-                val cy = y + 68 + (i / CHIP_COLS) * (CHIP_H + 4)
-                val hov = k.hit(cx, cy, chipW, CHIP_H) {
-                    targetPage.defaultVoltageTier = tier
-                    parent.rebuildWidgets()
-                    changed()
-                }
-                ClientDialogDetails.Sections.tierChip(k.g, tier, cx, cy, chipW, CHIP_H, toggle(targetPage.defaultVoltageTier == tier), toggle(hov), Toggle.OFF)
-                if (hov) {
-                    k.tooltip = mutableListOf<Component>(if (tier == null) label("page_settings.target_voltage_auto")
-                        else ClientDialog.line(tier.name, fmt("%,d EU/t", tier.voltage), Theme.TEXT))
-                }
+            k.text(tr("page_settings.target_voltage"), innerX, y + 66, Theme.MUTED)
+            val fieldX = innerX + innerW - TIER_W
+            val hov = k.hit(fieldX, y + 61, TIER_W, 18) {
+                openMenu(fieldX, y + 79) { m -> for (tier in listOf(null) + Voltage.entries) m.add(tierPicture(tier)) { ClientGuiPages.setTier(parent, targetPage, tier) } }
             }
-            if (k.checkbox(tr("page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches) {
+            k.box(fieldX, y + 61, TIER_W, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
+            tierPicture(targetPage.defaultVoltageTier).draw(k.g, fieldX + 5, y + 65)
+            k.textRight("▾", fieldX + TIER_W - 5, y + 66, Theme.MUTED)
+            if (k.checkbox(tr("page_settings.autohatch_toggle"), innerX, y + 88, innerW, 16, targetPage.autoEquipEnergyHatches) {
                 targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other()
                 changed()
             }) { k.tooltip = mutableListOf<Component>(label("page_settings.autohatch_tooltip")) }
             val applicable = ClientGuiActions.countBatchApplicableNodes(parent.graph, targetPage.defaultVoltageTier)
             k.button(tr("page_settings.apply_to_existing",
-                applicable), innerX, y + 188, innerW, 22, Kit.Style.PRIMARY, if (targetPage.defaultVoltageTier == null || applicable == 0) null else Runnable {
+                applicable), innerX, y + 114, innerW, 22, Kit.Style.PRIMARY, if (targetPage.defaultVoltageTier == null || applicable == 0) null else Runnable {
                 parent.actionHandler.batchApplyPageTargetVoltage()
                 ClientTutorial.onPageSettingsConfigured()
             })
-            if (k.hover(innerX, y + 188, innerW, 22)) k.tooltip = mutableListOf<Component>(label("page_settings.apply_to_existing_tooltip"))
+            if (k.hover(innerX, y + 114, innerW, 22)) k.tooltip = mutableListOf<Component>(label("page_settings.apply_to_existing_tooltip"))
         }
 
         override fun closesOnOutsideClick() = true

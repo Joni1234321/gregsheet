@@ -141,6 +141,8 @@ object CompatGregtechMachines {
     /** Checks compatibility and structure support for muffler hatches and maintenance addons. */
     object Muffler {
         val MUFFLER_ADDON_IDS = Voltage.entries.mapTo(hashSetOf("gtceu:muffler_hatch")) { "gtceu:" + lower(it.name) + "_muffler_hatch" }
+        /** The chance in percent to give back a recipe's ash, as in GregTech's MufflerPartMachine. */
+        fun ashChance(tier: Voltage) = clamp(tier.ordinal * 10, 1, 100)
         fun isMufflerAddon(addon: CoreCatalogAddon) = addon.id in MUFFLER_ADDON_IDS
 
         fun isMaintenanceAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {

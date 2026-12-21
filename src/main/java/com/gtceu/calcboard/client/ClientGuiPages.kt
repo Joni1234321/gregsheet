@@ -32,9 +32,18 @@ object ClientGuiPages {
 
     fun cycleTier(screen: ClientGuiScreen, page: Page, forward: Toggle) {
         page.cycleVoltageTier(forward)
+        setTier(screen, page, page.defaultVoltageTier)
+    }
+
+    fun setTier(screen: ClientGuiScreen, page: Page, tier: Voltage?) {
+        page.defaultVoltageTier = tier
         CoreStorage.saveForCurrentContext()
         screen.rebuildWidgets()
+        ClientTutorial.onPageSettingsConfigured()
     }
+
+    /** What a tier list says next to the tier's label. */
+    fun tierText(tier: Voltage?) = if (tier == null) tr("page_settings.target_voltage_auto") else Numbers.formatCompactNumber(tier.voltage.toDouble()) + " EU/t"
 
     /**
      * The Pages tab of the left dock ([ClientGuiDock]), laid out like the file list in VS Code: one-line rows,
@@ -481,7 +490,7 @@ object ClientGuiPages {
                 clickSound()
             }
             else if (page != null && !row.isModule && button <= 1 && mouseX >= badgeX(page) && mouseX <= x + w - 8) {
-                if (button == 0) { cycleTier(screen, page, Toggle.ON) }
+                if (button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(mouseX, mouseY, page) }
                 else { screen.dialogManager.openPageSettingsDialog(page) }
                 clickSound()
             }
@@ -875,7 +884,7 @@ object ClientGuiPages {
             val page = open.getOrNull(index)
             if (overBadge(tab, virtualMouseX, mouseY, tabY)) {
                 if (page == null || (button != 0 && button != 1)) return false
-                if (button == 0) { cycleTier(screen, page, Toggle.ON) }
+                if (button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(screen.lastMouseX, tabY + TAB_HEIGHT + 2.0, page) }
                 else {
                     performTabSwitch(index)
                     screen.dialogManager.openPageSettingsDialog(page)

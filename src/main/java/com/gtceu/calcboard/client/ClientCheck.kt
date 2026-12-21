@@ -737,56 +737,54 @@ object ClientCheck {
                 }
                 Thread.sleep(300)
             }
-            // The box of the nth part of a slot, in drawing order
-            val box = { slot: ClientDialogAddons.Slot, nth: Int, hits: List<ClientDialog.Kit.Hit> ->
-                val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
-                val x = hits.filter { (it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18) && it.y >= parts.scroll.y }.map { it.x }.distinct()
-                    .sorted()[slot.column.ordinal]
-                hits.first {
-                    it.h == ClientDialogAddons.Parts.BOX_H && it.x == x
-                        && it.y == parts.scroll.y - parts.scroll.offset() + 14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4)
-                }
-            }
+            // The box of the nth part of a slot; it knows where it was drawn
+            val boxOf = { slot: ClientDialogAddons.Slot, nth: Int -> parts.boxes(node).filter { it.slot == slot }[nth] }
             // Scrolls the columns so that box is whole
             val reveal = { slot: ClientDialogAddons.Slot, nth: Int ->
-                onGame {
-                    val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
-                    parts.scroll.show(14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4),
-                        ClientDialogAddons.Parts.BOX_H)
-                }
+                onGame { boxOf(slot, nth).let { parts.scroll.show(it.y - parts.scroll.y + parts.scroll.offset(), parts.heightOf(it)) } }
             }
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
                 reveal(slot, nth)
-                click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
+                click(0) { hits -> boxOf(slot, nth).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 3 } } }
                 click(0) { hits ->
-                    hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.tiers.indexOfFirst { it.tier == tier }]
+                    hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst { it.tier == tier }]
                 }
             }
             val setKind = { slot: ClientDialogAddons.Slot, word: String ->
                 reveal(slot, 0)
-                click(1) { hits -> box(slot, 0, hits) }
+                click(1) { hits -> boxOf(slot, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } }
                 if (word == "me_input_bus") shot("kinds")
                 click(0) { hits ->
-                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.options(node).getValue(slot).distinctBy { ClientDialogAddons.groupKey(it) }.indexOfFirst { it.id.contains(word) }]
+                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst { it.addon.id.contains(word) }]
                 }
             }
             shot("before")
             report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
-            for (i in 0 until 2) click(0) { hits ->
-                hits.filter { it.y >= parts.scroll.y }.let { inside ->
-                    inside.first { it.h == 18 && it.x > inside.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } }
+            click(0) { hits -> hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows -> rows.first { it.x > rows.minOf { r -> r.x } } } }
+            report.append("An energy hatch added: ${stats(node)}\n  boxes: ${list()}\n")
+            // Picks an energy setup: this many hatches of this many amps
+            val setEnergy = { count: Int, amps: Int, name: String ->
+                reveal(ClientDialogAddons.Slot.ENERGY, 0)
+                click(0) { hits -> boxOf(ClientDialogAddons.Slot.ENERGY, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } }
+                shot(name)
+                onGame { for (r in parts.picker!!.rows) report.append("  ${r.tier} ${r.count}x ${ClientDialogAddons.plainName(r.addon)}: ${r.info}\n") }
+                click(0) { hits ->
+                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst {
+                        it.count == count && (it.addon as? com.gtceu.calcboard.compat.CompatGregtechAddons.EnergyHatch)?.amperage == amps
+                    }]
                 }
             }
-            report.append("Two energy hatches added: ${stats(node)}\n  boxes: ${list()}\n")
-            click(0) { hits -> box(ClientDialogAddons.Slot.ENERGY, 0, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
+            setEnergy(2, 2, "energy")
+            report.append("Two of 2A: ${stats(node)}\n  boxes: ${list()}\n")
+            click(0) { hits -> boxOf(ClientDialogAddons.Slot.ENERGY, 0).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 3 } } }
             shot("tiers")
             onGame { dialog.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
             report.append("Esc closed only the picker: ${get { dialog.isVisible && parts.picker == null }} (expected true)\n")
             setTier(ClientDialogAddons.Slot.ENERGY, 0, Voltage.HV)
-            setTier(ClientDialogAddons.Slot.ENERGY, 1, Voltage.HV)
             report.append("Both HV: ${stats(node)} (expected EV, 2 OC, 1920 EU/t)\n")
-            setTier(ClientDialogAddons.Slot.ENERGY, 1, Voltage.MV)
-            report.append("Second to MV: ${stats(node)}\n  boxes: ${list()}\n  expected: hv then mv energy hatch\n")
+            setEnergy(1, 2, "energy_hv")
+            report.append("Back to one: ${stats(node)}, ${get { parts.energyHatches(node).size }} hatch (expected HV, 1)\n")
+            setEnergy(2, 2, "energy_hv2")
             setKind(ClientDialogAddons.Slot.ITEM_IN, "me_input_bus")
             setKind(ClientDialogAddons.Slot.MAINTENANCE, "configurable")
             setTier(ClientDialogAddons.Slot.MUFFLER, 0, Voltage.IV)
@@ -868,10 +866,7 @@ object ClientCheck {
             onGame {
                 val n = dialog.node!!
                 val hatches = parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty()
-                val row = dialog.kit.hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows ->
-                    rows.filter { it.x == rows.map { r -> r.x }.distinct().sorted().let { xs -> xs[xs.size / 2] } }.maxBy { it.y }
-                }
-                row.action.run()
+                parts.add(n, ClientDialogAddons.Slot.PARALLEL)
                 dialog.changed()
                 report.append("${n.machineIcon}: parallel hatches ${hatches.joinToString(" ") { "${ClientDialogAddons.tierOf(it)}=${it.parallelMultiplier}x" }}; the + row put in ${n.addons.lastOrNull()?.id}, parallel ${n.totalParallel}\n")
                 parts.boxes(n).firstOrNull { it.slot == ClientDialogAddons.Slot.PARALLEL }?.let { b -> parts.change(n, b, hatches.last()) }
@@ -893,6 +888,20 @@ object ClientCheck {
                 board.canvasHandler.ctx.contextMenu.openForMachineTier(board.width / 3.0, 60.0, widget)
             }
             shot("card_tiers")
+            onGame {
+                val page = CoreStorage.pageManager.activePage
+                board.canvasHandler.ctx.contextMenu.openForPageTier(board.width / 3.0, 40.0, page)
+            }
+            shot("page_tiers")
+            onGame {
+                board.canvasHandler.ctx.contextMenu.close()
+                board.dialogManager.openPageSettingsDialog(CoreStorage.pageManager.activePage)
+            }
+            shot("page_settings")
+            onGame {
+                board.dialogManager.closeAllDialogs()
+                board.canvasHandler.ctx.contextMenu.openForMachineTier(board.width / 3.0, 60.0, board.findWidgetForNode(node)!!)
+            }
             onGame {
                 val menu = board.canvasHandler.ctx.contextMenu
                 report.append("Tier list on the card, now ${stats(node)}:\n")
@@ -940,7 +949,7 @@ object ClientCheck {
             onGame {
                 val n = dialog.node!!
                 val b = parts.boxes(n).first { it.slot == ClientDialogAddons.Slot.ENERGY }
-                parts.picker = ClientDialogAddons.Parts.Picker(b, b.slot!!, ClientDialogAddons.Parts.Pick.KIND, 0, 0)
+                parts.picker = ClientDialogAddons.Parts.Picker(b, b.slot!!, ClientDialogAddons.Parts.Pick.KIND, 0, 0, parts.kindRows(n, b, b.slot!!))
             }
             Thread.sleep(300)
             for (n in 1..2) {

@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Theme
-import com.gtceu.calcboard.compat.CompatGregtechHatches
 import com.gtceu.calcboard.core.*
 import kotlin.math.*
 import net.minecraft.client.gui.*
@@ -38,9 +37,9 @@ object ClientGuiCanvas {
 
         /** A menu row. A null label draws a dividing line, a null action makes it a title, and one that upgrades the machine is tinted. */
         class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: Voltage? = null,
-            val upgrade: Toggle = Toggle.OFF) {
+            val upgrade: Toggle = Toggle.OFF, val tierLabel: Toggle = toggle(tier != null)) {
             /** Where the label starts: after the tier label, if any. */
-            fun textX() = if (tier == null) 8 else 40
+            fun textX() = if (tierLabel == Toggle.OFF) 8 else 40
             fun height() = if (label == null) 5 else 18
         }
 
@@ -210,15 +209,21 @@ object ClientGuiCanvas {
             val node = widget.node
             val parts = ClientDialogAddons.Parts(screen.dialogManager.machineConfigDialog!!)
             val main = parts.mainHatch(node) ?: return
-            val hatches = parts.energyHatches(node)
-            val now = hatches.map { ClientDialogAddons.tierOf(it) }.distinct().singleOrNull()
-            items.add(Item((if (hatches.size > 1) "${hatches.size}× " else "") + ClientDialogAddons.plainName(main), null, null, Toggle.OFF))
-            for (tier in parts.variants(node, ClientDialogAddons.Slot.ENERGY, main).mapNotNull { ClientDialogAddons.tierOf(it) }) {
-                val change = { n: CoreModelNode -> parts.setHatchTier(n, tier) }
-                if (tier == now || CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node.copy().also(change))) {
-                    addMachineTier(widget, tier, now, change = change)
-                }
+            val now = parts.energyHatches(node).map { ClientDialogAddons.tierOf(it) }.distinct().singleOrNull()
+            items.add(Item((if (main.count > 1) "${main.count}× " else "") + ClientDialogAddons.plainName(main.addon), null, null, Toggle.OFF))
+            for (row in parts.tierRows(node, main, ClientDialogAddons.Slot.ENERGY)) addMachineTier(widget, row.tier!!, now) { parts.change(it, main, row.addon) }
+        }
+
+        /** The tiers new machines on a page can get, Auto (each recipe's own) first, then Page Settings. */
+        fun openForPageTier(screenX: Double, screenY: Double, page: CoreStoragePages.Page) {
+            items.clear()
+            for (tier in listOf(null) + Voltage.entries) {
+                items.add(Item(ClientGuiPages.tierText(tier), if (tier == page.defaultVoltageTier) tr("menu.power_tier_now") else null,
+                    { ClientGuiPages.setTier(screen, page, tier) }, Toggle.OFF, tier, tierLabel = Toggle.ON))
             }
+            addSeparator()
+            add("gui.gtcalcboard.menu.page_settings", null) { screen.dialogManager.openPageSettingsDialog(page) }
+            show(screenX, screenY)
         }
 
         /**
@@ -332,7 +337,7 @@ object ClientGuiCanvas {
                         }
                         if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
                         if (item.upgrade == Toggle.ON) graphics.fill(mx + 2, curY, mx + menuW - 2, curY + 17, Theme.alpha(Theme.INPUT, 0x20))
-                        if (item.tier != null) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
+                        if (item.tierLabel == Toggle.ON) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
                         k.text(item.label, mx + item.textX(), curY + 5,
                             when { item.danger == Toggle.ON -> Theme.PROBLEM; item.action == null -> Theme.MUTED; else -> Theme.TEXT })
                         if (item.shortcut != null) k.textRight(item.shortcut, mx + menuW - 8, curY + 5, Theme.FAINT)
