@@ -640,12 +640,15 @@ object ClientGuiPages {
                 if (ref.isFolder == Toggle.ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1)
                 else CoreStorage.PageRegistry.resolvePage(ref.idOrPath)!!.name
 
-            /** The icon picked for the page, else its biggest generator when it makes power, else what it makes, found as for a module; a drawn sheet when that is nothing. */
+            /**
+             * The icon picked for the page, else its biggest generator when most of the power it makes leaves the page, else what it makes, found as for a
+             * module; a drawn sheet when that is nothing.
+             */
             fun drawIcon(graphics: GuiGraphics, page: Page, x: Int, y: Int) {
                 val card = CoreSolverModules.sample(page)
                 val made = CoreSolverModules.main(card, Side.OUTPUT)
-                val generator = if (!card.isGenerator) null
-                    else page.graph.nodes.filter { it.isGenerator && !it.isModule }.maxByOrNull { it.baseEUt * it.machineCount }
+                val power = if (card.isGenerator) CoreSolverSummary.powerPools(page.graph.nodes).firstOrNull { it.steam == null && it.left > it.made / 2 } else null
+                val generator = power?.shares?.filterKeys { !it.isModule }?.maxByOrNull { it.value }?.key
                 when {
                     !page.representativeIcon.isEmpty -> graphics.renderItem(page.representativeIcon, x, y)
                     generator != null -> graphics.renderItem(ClientRenderCard.getOrCreateMachineIcon(generator.machineIcon), x, y)

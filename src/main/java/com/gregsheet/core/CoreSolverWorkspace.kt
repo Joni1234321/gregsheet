@@ -525,7 +525,8 @@ object CoreSolverModules {
     /**
      * The slot a module is mostly about: the one picked for it, else items before fluids, then the biggest rate. Of its outputs first what no machine
      * inside uses, then what the end of the line makes (a machine none of whose outputs go on: Benzene, not the Charcoal made on the way), then a product
-     * before a leftover: an output is a leftover when an earlier output of its machine is wired on, like the saplings of a Greenhouse whose logs are.
+     * before a leftover: an output is a leftover when an earlier output of its machine is wired on, like the saplings of a Greenhouse whose logs are,
+     * and so is what a module inside makes besides its own main product.
      */
     fun main(module: CoreModelNode, side: Side): Stack? {
         val slots = module.slots(side).filterIndexed { i, _ -> !module.isPowerPort(side, i) }
@@ -535,7 +536,8 @@ object CoreSolverModules {
         // A wire into a drain or void tile leaves the page, so it does not make its machine a step on the way.
         val onward = page?.connections.orEmpty().filter { page!!.findNodeById(it.toNodeId)?.isSupplyTile() != true }
         fun isEnd(s: Stack) = machines.any { m -> s in m.outputs && onward.none { it.fromNodeId == m.id } }
-        fun isProduct(s: Stack) = machines.any { m -> s in m.outputs && onward.none { it.fromNodeId == m.id && it.outputIndex < m.outputs.indexOf(s) } }
+        fun isProduct(s: Stack) = machines.any { m -> s in m.outputs && (!m.isModule || main(m, Side.OUTPUT) == s)
+            && onward.none { it.fromNodeId == m.id && it.outputIndex < m.outputs.indexOf(s) } }
         return slots.maxWithOrNull(compareBy({ s -> side == Side.INPUT || machines.none { s in it.inputs } }, { side == Side.INPUT || isEnd(it) },
             { side == Side.INPUT || isProduct(it) }, { !it.isFluid }, { it.amount }))
     }
