@@ -2,6 +2,7 @@ package com.gregsheet.core
 import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreModelProps.Divergence
+import com.gregsheet.core.CoreModelRecipe.Stack
 import java.util.ArrayDeque
 import java.util.Collections
 import kotlin.math.abs
@@ -92,8 +93,7 @@ object CoreSolverBalance {
     /**
      * Sizes a whole line to make [rate] a second of one thing, loops and byproducts included, which [balanceFromAnchor] can't when a loop gives back only part of
      * what it uses. It is a linear program: nothing bought that the line makes itself but the [common] things, like an acid, then as little as can be left over
-     * half done, so every byproduct is worked on. What has to be bought gets a fixed source at the machine that uses most of it, and a machine with nothing to
-     * do goes. False when the line can't make it.
+     * half done, so every byproduct is worked on. What has to be bought gets a fixed source, and a machine with nothing to do goes. False when the line can't make it.
      */
     fun sizeLine(graph: CoreModelGraph, makes: ResourceLocation, rate: Double, common: Set<ResourceLocation> = setOf()): Boolean {
         val machines = graph.nodes.filter { !it.isJunction }
@@ -139,20 +139,30 @@ object CoreSolverBalance {
         fun value(c: Int) = basis.indexOf(c).let { if (it < 0) 0.0 else table[it][unmade + 1] }
         if (value(unmade) > EPS * rate) return false
         machines.forEachIndexed { m, node -> setCount(graph, node, value(m) / size[m]) }
+        fun tile(stack: Stack) = CoreModelNode.createJunction(0.0, 0.0).also {
+            it.bindJunctionIngredient(stack)
+            it.targetBatchAmount = 0.0
+            graph.addNode(it)
+        }
         for ((i, stack) in inside.withIndex()) {
+            // Slots without a wire take what they need by themselves, as when a machine gives back its own solution.
+            val wires = graph.connections.filter { graph.findNodeById(it.fromNodeId)!!.outputs.getOrNull(it.outputIndex)?.id == stack.id }
+            val makers = wires.map { it.fromNodeId to it.outputIndex }.distinct()
+            val users = wires.map { it.toNodeId to it.inputIndex }.distinct()
             val short = value(bought + i) / (if (stack.isFluid) 1.0 else 1000.0)
-            if (short <= EPS * rate) continue
-            val user = machines.maxByOrNull { m -> m.inputs.indices.filter { m.inputs[it].id == stack.id }.sumOf { m.getInputSlotRate(it, RateBasis.NOMINAL) } }!!
-            val slot = user.inputs.indexOfFirst { it.id == stack.id }
-            // A slot without a wire takes what it needs by itself, as when a machine gives back its own solution.
-            if (graph.connections.none { it.toNodeId == user.id && it.inputIndex == slot }) continue
-            val source = CoreModelNode.createJunction(0.0, 0.0)
-            source.bindJunctionIngredient(stack)
-            source.targetBatchAmount = 0.0
-            source.supplyMode = Supply.FIXED_RATE
-            source.externalSupplyRate = short * (1 + 1e-6)
-            graph.addNode(source)
-            graph.addConnection(CoreModelGraph.ConnectionEdge(source.id, 0, user.id, slot))
+            val source = if (value(bought + i) <= 1e-3 || users.isEmpty()) null else tile(stack).also {
+                it.supplyMode = Supply.FIXED_RATE
+                it.externalSupplyRate = short * (1 + 1e-6)
+            }
+            val feeds = makers + listOfNotNull(source?.let { it.id to 0 })
+            if (feeds.size < 2 || users.size < 2) { source?.let { graph.addConnection(it.id, 0, users[0].first, users[0].second) } }
+            else {
+                // Shared out from one place: wired across, one user could take the other's part, and a loop behind that one would die out.
+                val shared = tile(stack)
+                wires.forEach { graph.removeConnection(it) }
+                for ((from, slot) in feeds) graph.addConnection(from, slot, shared.id, 0)
+                for ((to, slot) in users) graph.addConnection(shared.id, 0, to, slot)
+            }
         }
         machines.filterIndexed { m, _ -> value(m) <= 1e-9 }.forEach { graph.removeNode(it) }
         graph.markSummaryDirty()

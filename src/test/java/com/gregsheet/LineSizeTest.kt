@@ -25,6 +25,23 @@ class LineSizeTest {
         assertTrue(listOf(mixer, reactor, still).all { it.efficiency > 0.9999 })
     }
 
+    /** The acid that comes back feeds two machines, and more is bought: all of them get their part and keep running. */
+    @Test
+    fun loopThatFeedsTwoMachines() {
+        val g = CoreModelGraph()
+        val first = g.machine("First", 40.0, listOf(fluid("t:glycerol", 1000.0), fluid("t:acid", 2000.0)), listOf(fluid("t:half", 1000.0)))
+        val second = g.machine("Second", 160.0, listOf(fluid("t:phenol", 2000.0), fluid("t:acid", 1000.0)), listOf(fluid("t:other", 1000.0), fluid("t:dilute", 1000.0)))
+        val last = g.machine("Last", 20.0, listOf(fluid("t:half", 1000.0), fluid("t:other", 1000.0), item("t:dust", 1.0)), listOf(fluid("t:resin", 1000.0), item("t:scrap", 1.0)))
+        val still = g.machine("Distillery", 20.0, listOf(fluid("t:dilute", 2000.0)), listOf(fluid("t:acid", 1000.0)))
+        val press = g.machine("Press", 20.0, listOf(item("t:scrap", 40.0)), listOf(item("t:dust", 39.0)))
+        for ((from, out, to) in listOf(Triple(first, 0, last to 0), Triple(second, 0, last to 1), Triple(second, 1, still to 0), Triple(still, 0, first to 1),
+            Triple(still, 0, second to 1), Triple(last, 1, press to 0), Triple(press, 0, last to 2))) g.addConnection(ConnectionEdge(from.id, out, to.first.id, to.second))
+        assertTrue(CoreSolverBalance.sizeLine(g, rl("t:resin"), 1000.0, setOf(rl("t:acid"), rl("t:dust"))))
+        val sum = CoreSolverSummary.computeSummary(g)
+        assertEquals(mapOf("glycerol" to 1000.0, "phenol" to 2000.0, "acid" to 2500.0, "dust" to 0.025), sum.rawInputs.entries.associate { (s, rate) -> s.id!!.path to Math.round(rate * 1000) / 1000.0 })
+        for (m in listOf(first, second, last, still, press)) assertEquals(1.0, m.efficiency, 1e-3, m.name)
+    }
+
     /** All the chlorine and magnesium goes round, and a side branch takes the leftover that the main way does not use. */
     @Test
     fun closedLoopAndSideBranch() {
