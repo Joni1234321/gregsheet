@@ -192,6 +192,11 @@ object CompatGregtechHatches {
             return maxOf(Voltage.ULV, hatches.maxOf { it.tier })
         }
 
+        /** Whether the hatches there are run the recipe. A generator's dynamo hatches only need to carry its output. */
+        fun hatchesSuffice(node: CoreModelNode) =
+            if (node.isGenerator) getMaxEUtCapacity(node) >= Math.ceil(node.baseEUt * node.combinedEutMultiplier).toLong()
+            else (getPrimaryEnergyHatchTier(node) ?: node.recipeTier) >= node.recipeTier
+
         fun requiresEnergyHatch(node: CoreModelNode): Boolean {
             if (!node.isMultiblock || node.isModule) return false
             if (node.isTurbine || CompatGregtechTurbines.isTurbine(node) || node.isFusion || CompatGregtechHardware.Fusion.isFusion(node)) return false

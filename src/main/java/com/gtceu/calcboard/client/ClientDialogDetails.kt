@@ -3,7 +3,6 @@ import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogDetails.Sections.field
 import com.gtceu.calcboard.client.ClientDialogDetails.Sections.panelHeader
 import com.gtceu.calcboard.client.ClientDialogDetails.Sections.statRow
-import com.gtceu.calcboard.client.ClientDialogDetails.Sections.tierGrid
 import com.gtceu.calcboard.client.ClientDialogDetails.Sections.wideButton
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
@@ -172,20 +171,6 @@ object ClientDialogDetails {
             g.renderOutline(x, y, w, h, when { cur == Toggle.ON -> Theme.SELECTED; lit -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
             ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.WIDTH) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2)
             if (locked == Toggle.ON && cur == Toggle.OFF) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170))
-        }
-
-        /** Four columns of 16-high tier chips, 4 apart. A null pick locks them. Returns the hovered chip's index, or -1. */
-        fun tierGrid(k: Kit, tiers: List<Voltage?>, x: Int, y: Int, w: Int, current: Voltage?, pick: ((Voltage?) -> Unit)?): Int {
-            val cw = (w - 12) / 4
-            var hovered = -1
-            for ((i, t) in tiers.withIndex()) {
-                val cx = x + (i % 4) * (cw + 4)
-                val cy = y + (i / 4) * 20
-                val hov = k.hit(cx, cy, cw, 16, if (pick == null) null else Runnable { pick(t) })
-                tierChip(k.g, t, cx, cy, cw, 16, toggle(t == current), toggle(hov), toggle(pick == null))
-                if (hov) hovered = i
-            }
-            return hovered
         }
 
         /** A dark value box. With an action it is clickable and lights up when hovered. */

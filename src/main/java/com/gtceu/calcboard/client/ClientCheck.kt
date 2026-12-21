@@ -759,8 +759,7 @@ object ClientCheck {
                 reveal(slot, nth)
                 click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
                 click(0) { hits ->
-                    hits.filter { it.h == 16 }[parts.picker!!.let { p -> parts.variants(node, p.slot,
-                        p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) }]
+                    hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.tiers.indexOfFirst { it.tier == tier }]
                 }
             }
             val setKind = { slot: ClientDialogAddons.Slot, word: String ->
@@ -891,6 +890,19 @@ object ClientCheck {
                 widget.checkDoubleClick(spot.first, spot.second)
                 report.append("Double-click on the card opens its settings: ${dialog.isVisible && dialog.node === node} (expected true)\n")
                 dialog.close()
+                board.canvasHandler.ctx.contextMenu.openForMachineTier(board.width / 3.0, 60.0, widget)
+            }
+            shot("card_tiers")
+            onGame {
+                val menu = board.canvasHandler.ctx.contextMenu
+                report.append("Tier list on the card, now ${stats(node)}:\n")
+                for (i in menu.items) report.append("  ${i.tier ?: "title"} ${i.label} ${i.shortcut.orEmpty()}\n")
+                val iv = menu.items.first { it.tier == Voltage.IV }
+                menu.close()
+                iv.action!!()
+                report.append("Picked IV, which said ${iv.label}: ${stats(node)}, hatches ${parts.energyHatches(node).joinToString { it.id }} (expected two of IV)\n")
+                board.actionHandler.undo()
+                report.append("Undone: ${stats(node)}\n")
                 board.selectNode(macerator.id, Toggle.OFF)
                 report.append("Side panel for a machine: ${board.detailsPanel.isVisible} (expected false)\n")
                 val single = machine(board.graph, "gtceu:lv_combustion_generator", "Combustion", 3.0, 0.0, 0.0, "minecraft:coal", "minecraft:charcoal")

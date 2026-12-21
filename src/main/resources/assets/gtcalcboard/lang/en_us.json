@@ -95,6 +95,7 @@
   "gui.gtcalcboard.parts.slot.item_out": "Output bus",
   "gui.gtcalcboard.parts.slot.fluid_out": "Output hatch",
   "gui.gtcalcboard.parts.needed": "needed",
+  "gui.gtcalcboard.parts.too_weak": "too weak for this recipe",
   "gui.gtcalcboard.parts.auto": "Auto",
   "gui.gtcalcboard.parts.auto_tip": "Auto: the parts list counts this one by itself. Change it to pick your own.",
   "gui.gtcalcboard.parts.spare": "Not needed by this recipe",

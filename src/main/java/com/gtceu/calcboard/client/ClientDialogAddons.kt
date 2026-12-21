@@ -85,6 +85,13 @@ object ClientDialogAddons {
         tierOf(addon)?.let { n.replace(Regex("^${it.name} | ${it.name}$", RegexOption.IGNORE_CASE), "") } ?: n
     }
 
+    /** One machine's EU/t and time, as the tier lists show them. A stopped machine uses nothing, so what it would use is shown. */
+    fun result(node: CoreModelNode): String {
+        if (node.isMultiblock && !CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node)) return tr("parts.too_weak")
+        val power = node.role.singleMachinePower.takeIf { it != 0.0 } ?: (node.overclockResult.eut * CompatGregtechPower.computePowerEffectiveParallel(node))
+        return Numbers.formatCompactNumber(power) + " EU/t · " + Numbers.formatCompactNumber(node.role.effectiveDurationSeconds) + " s"
+    }
+
     enum class Column { INPUT, MACHINE, OUTPUT }
     /** What a part of a multiblock is for, and the column its box is in. */
     enum class Slot(val column: Column) {
@@ -120,8 +127,12 @@ object ClientDialogAddons {
             var carries: List<CoreModelRecipe.Stack> = listOf()
         }
         enum class Pick { TIER, KIND }
-        /** The open pop-over: what it changes and where it is. */
-        class Picker(val box: Box, val slot: Slot, val pick: Pick, val x: Int, val y: Int) { val scroll = ClientDialog.Scroll() }
+        /** A part at one tier, and what it gives. */
+        class TierRow(val addon: CoreCatalogAddon, val tier: Voltage, val info: String)
+        /** The open pop-over: what it changes and where it is; tiers are the rows of a TIER one. */
+        class Picker(val box: Box, val slot: Slot, val pick: Pick, val x: Int, val y: Int, val tiers: List<TierRow> = listOf()) {
+            val scroll = ClientDialog.Scroll()
+        }
 
         val scroll = ClientDialog.Scroll()
         var picker: Picker? = null
@@ -202,6 +213,33 @@ object ClientDialogAddons {
             if (box.at >= 0 && box.at < node.addons.size) node.addons.add(box.at, node.addons.removeAt(node.addons.size - 1))
         }
 
+        /**
+         * The tiers that part comes in. Energy and parallel hatches show what the machine then does, worked out on a copy, and energy hatches too weak for the
+         * recipe are left out; other parts show what they hold.
+         */
+        fun tierRows(node: CoreModelNode, box: Box, slot: Slot) = variants(node, slot, box.addon).mapNotNull { addon ->
+            val tier = tierOf(addon) ?: return@mapNotNull null
+            val after = node.copy().also { change(it, box, addon) }
+            if (slot == Slot.ENERGY && addon.id != box.addon.id && !CompatGregtechHatches.EnergyCalculator.hatchesSuffice(after)) return@mapNotNull null
+            TierRow(addon, tier, when (slot) {
+                Slot.ENERGY -> result(after)
+                Slot.PARALLEL -> "${after.totalParallel}x · " + result(after)
+                else -> effect(node, addon)
+            })
+        }
+
+        fun energyHatches(node: CoreModelNode) = node.addons.filter { slotOf(it) == Slot.ENERGY }
+        /** The energy hatch whose kind the card's tier list goes by: the first one there, else the plainest that fits. */
+        fun mainHatch(node: CoreModelNode) = energyHatches(node).firstOrNull() ?: options(node)[Slot.ENERGY]?.first()
+
+        /** Moves every energy hatch to that tier, each staying its kind, or puts in a first one. */
+        fun setHatchTier(node: CoreModelNode, tier: Voltage) {
+            val hatches = node.addons.withIndex().filter { slotOf(it.value) == Slot.ENERGY }.map { (i, a) -> Box(a, Slot.ENERGY, Origin.CHOSEN, i) }
+            for (box in hatches.ifEmpty { listOf(Box(mainHatch(node) ?: return, Slot.ENERGY, Origin.AUTO, -1)) }) {
+                change(node, box, nearest(variants(node, Slot.ENERGY, box.addon).ifEmpty { listOf(box.addon) }, tier))
+            }
+        }
+
         /** One tier up or down among the tiers that part has. */
         fun step(node: CoreModelNode, box: Box, by: Int) {
             val list = variants(node, box.slot ?: return, box.addon)
@@ -251,7 +289,7 @@ object ClientDialogAddons {
             var onTier = false
             if (tier != null) {
                 val tw = ClientGui.TierLabel.WIDTH + 4
-                onTier = slot != null && k.hit(x + 4, y + 16, tw, 14) { picker = Picker(box, slot, Pick.TIER, x, y + 32) }
+                onTier = slot != null && k.hit(x + 4, y + 16, tw, 14) { picker = Picker(box, slot, Pick.TIER, x, y + 32, tierRows(node, box, slot)) }
                 if (onTier) {
                     k.g.renderOutline(x + 4, y + 16, tw, 14, Theme.HOVER_LINE)
                     dialog.wheel = DoubleConsumer { delta -> step(node, box, if (delta > 0) 1 else -1) }
@@ -298,10 +336,10 @@ object ClientDialogAddons {
             k.scrolls.clear()
             k.hit(-10000, -10000, 30000, 30000) { picker = null }
             val kinds = options(node)[p.slot].orEmpty().distinctBy { groupKey(it) }
-            val tiers = variants(node, p.slot, p.box.addon).mapNotNull { tierOf(it) }
-            val w = if (p.pick == Pick.TIER) 180 else 280
+            val now = tr("menu.power_tier_now")
+            val w = if (p.pick == Pick.TIER) max(150, p.tiers.maxOfOrNull { font.width(it.info) + TIER_W + font.width(now) + 32 } ?: 0) else 280
             val foot = if (p.pick == Pick.KIND && p.box.origin == Origin.CHOSEN) 20 else 0
-            val h = 22 + foot + if (p.pick == Pick.TIER) (tiers.size + 3) / 4 * 20 else min(kinds.size * KIND_H + 2, 194) + 4
+            val h = if (p.pick == Pick.TIER) min(24 + p.tiers.size * TIER_H, frame.h - 16) else 26 + foot + min(kinds.size * KIND_H + 2, 194)
             val x = min(p.x, frame.x + frame.w - w - 8)
             val y = min(p.y, frame.y + frame.h - h - 8)
             k.g.layer(200f) {
@@ -310,8 +348,12 @@ object ClientDialogAddons {
                 k.hit(x, y, w, h) {}
                 k.text(k.fit(if (p.pick == Pick.TIER) plainName(p.box.addon) else p.slot.label(), w - 12), x + 6, y + 7, Theme.TEXT)
                 if (p.pick == Pick.TIER) {
-                    ClientDialogDetails.Sections.tierGrid(k, tiers, x + 6, y + 22, w - 12, tierOf(p.box.addon)) { t ->
-                        pick(node, p, variants(node, p.slot, p.box.addon).first { tierOf(it) == t })
+                    k.list(p.scroll, p.tiers, x + 4, y + 20, w - 8, h - 24, TIER_H) { row, _, rx, ry, rw ->
+                        val current = row.addon.id == p.box.addon.id
+                        if (k.row(rx, ry, rw, TIER_H, toggle(current)) { pick(node, p, row.addon) }) dialog.deferredTooltip = baseTooltip(node, row.addon, Toggle.OFF)
+                        ClientGui.TierLabel.draw(k.g, row.tier, rx + 5, ry + 4)
+                        k.text(row.info, rx + TIER_W + 4, ry + 5, Theme.TEXT)
+                        if (current) k.textRight(now, rx + rw - 5, ry + 5, Theme.FAINT)
                     }
                 }
                 else {
@@ -345,6 +387,7 @@ object ClientDialogAddons {
             const val BOX_H = 46
             const val GAP = 6
             const val KIND_H = 22
+            const val TIER_H = 18
         }
     }
 

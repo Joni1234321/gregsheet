@@ -42,14 +42,9 @@ object CompatGregtechMachines {
                 }
             }
             if (EnergyCalculator.requiresEnergyHatch(node)) {
-                // A generator's dynamo hatches only need to carry its output.
                 if (!EnergyCalculator.hasEnergyHatch(node)) { warn("gui.gtcalcboard.node_warning.energy_hatch_missing") }
-                else if (!(node.isGenerator && EnergyCalculator.getMaxEUtCapacity(node) >= Math.ceil(node.baseEUt * node.combinedEutMultiplier).toLong())) {
-                    val hatchTier = EnergyCalculator.getPrimaryEnergyHatchTier(node)
-                    if (node.isGenerator) { warn("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", node.recipeTier.name, hatchTier?.name ?: "?") }
-                    else if (hatchTier != null && hatchTier < node.recipeTier) {
-                        warn("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", node.recipeTier.name, hatchTier.name)
-                    }
+                else if (!EnergyCalculator.hatchesSuffice(node)) {
+                    warn("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", node.recipeTier.name, EnergyCalculator.getPrimaryEnergyHatchTier(node)?.name ?: "?")
                 }
             }
             else if (!node.isMultiblock && !node.isGenerator && !node.isModule && node.energyType == Energy.ELECTRIC_EU && !node.steamMode.isSteam) {

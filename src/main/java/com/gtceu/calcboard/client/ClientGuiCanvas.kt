@@ -1,5 +1,6 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Theme
+import com.gtceu.calcboard.compat.CompatGregtechHatches
 import com.gtceu.calcboard.core.*
 import kotlin.math.*
 import net.minecraft.client.gui.*
@@ -35,7 +36,7 @@ object ClientGuiCanvas {
         val items = ArrayList<Item>()
         val kit = ClientDialog.Kit()
 
-        /** A menu row. A null label draws a dividing line. */
+        /** A menu row. A null label draws a dividing line, a null action makes it a title. */
         class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: Voltage? = null) {
             /** Where the label starts: after the tier label, if any. */
             fun textX() = if (tier == null) 8 else 40
@@ -166,29 +167,53 @@ object ClientGuiCanvas {
 
         /** A tier with one machine's EU/t and time at it, worked out on a copy. */
         fun addTier(node: CoreModelNode, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit, action: () -> Unit) {
-            val role = node.copy().also(change).role
-            items.add(Item(Numbers.formatCompactNumber(role.singleMachinePower) + " EU/t · " + Numbers.formatCompactNumber(role.effectiveDurationSeconds) + " s",
-                if (tier == now) tr("menu.power_tier_now") else null, action, Toggle.OFF, tier))
+            items.add(Item(ClientDialogAddons.result(node.copy().also(change)), if (tier == now) tr("menu.power_tier_now") else null, action, Toggle.OFF, tier))
         }
 
-        /** The tiers a single block's machine comes in. A multiblock's tier hangs on its parts, so that opens Machine Settings. */
+        /** A tier of the machine itself; picking it is one undo step. */
+        fun addMachineTier(widget: ClientGuiCard, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit) {
+            val node = widget.node
+            addTier(node, tier, now, change) {
+                val before = CoreHistory.SetNodes.save(screen.graph.sharedGroup(node) + node)
+                change(node)
+                if (node.isCompoundNode) screen.graph.syncCompoundParameters(node)
+                ClientGuiCard.TierChange.applied(widget, node, screen)
+                screen.recordCommand(CoreHistory.SetNodes.since(screen.graph, before, null, "Machine tier"))
+            }
+        }
+
+        /**
+         * The tiers a single block's machine comes in, or those of a multiblock's energy hatches, which decide its tier. Machine Settings opens when there is no
+         * choice here.
+         */
         fun openForMachineTier(screenX: Double, screenY: Double, widget: ClientGuiCard) {
             val node = widget.node
-            val machines = if (node.isMultiblock) mapOf() else ClientDialogMachine.findTierMachines(node)
-            if (machines.size < 2) {
-                screen.dialogManager.openMachineConfigDialog(node)
-                return
-            }
             items.clear()
-            for ((tier, machine) in machines) {
-                addTier(node, tier, if (node.steamMode.isSteam) null else node.targetTier, { ClientGuiCard.TierChange.setTier(it, tier, machine) }) {
-                    val before = CoreHistory.SetNodes.save(screen.graph.sharedGroup(node) + node)
-                    ClientGuiCard.TierChange.setTier(node, tier, machine)
-                    ClientGuiCard.TierChange.applied(widget, node, screen)
-                    screen.recordCommand(CoreHistory.SetNodes.since(screen.graph, before, null, "Machine tier"))
+            if (node.isMultiblock) { addHatchTiers(widget) }
+            else {
+                for ((tier, machine) in ClientDialogMachine.findTierMachines(node)) {
+                    addMachineTier(widget, tier, if (node.steamMode.isSteam) null else node.targetTier) { ClientGuiCard.TierChange.setTier(it, tier, machine) }
                 }
             }
-            show(screenX, screenY)
+            if (items.count { it.tier != null } >= 2) { show(screenX, screenY) }
+            else {
+                items.clear()
+                screen.dialogManager.openMachineConfigDialog(node)
+            }
+        }
+
+        /** What the hatches are ("2× Energy Hatch"), then the tiers they can have. Picking one moves them all, or puts the first one in. */
+        fun addHatchTiers(widget: ClientGuiCard) {
+            val node = widget.node
+            val parts = ClientDialogAddons.Parts(screen.dialogManager.machineConfigDialog!!)
+            val main = parts.mainHatch(node) ?: return
+            val hatches = parts.energyHatches(node)
+            val now = hatches.map { ClientDialogAddons.tierOf(it) }.distinct().singleOrNull()
+            items.add(Item((if (hatches.size > 1) "${hatches.size}× " else "") + ClientDialogAddons.plainName(main), null, null, Toggle.OFF))
+            for (tier in parts.variants(node, ClientDialogAddons.Slot.ENERGY, main).mapNotNull { ClientDialogAddons.tierOf(it) }) {
+                val change = { n: CoreModelNode -> parts.setHatchTier(n, tier) }
+                if (tier == now || CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node.copy().also(change))) addMachineTier(widget, tier, now, change)
+            }
         }
 
         /** The tiers a machine's power can have. */
@@ -292,13 +317,14 @@ object ClientGuiCanvas {
                 for (item in items) {
                     if (item.label == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE) }
                     else {
-                        val hovered = k.hit(mx + 2, curY, menuW - 4, 17) {
+                        val hovered = item.action != null && k.hit(mx + 2, curY, menuW - 4, 17) {
                             close()
-                            item.action?.invoke()
+                            item.action()
                         }
                         if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
                         if (item.tier != null) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
-                        k.text(item.label, mx + item.textX(), curY + 5, if (item.danger == Toggle.ON) Theme.PROBLEM else Theme.TEXT)
+                        k.text(item.label, mx + item.textX(), curY + 5,
+                            when { item.danger == Toggle.ON -> Theme.PROBLEM; item.action == null -> Theme.MUTED; else -> Theme.TEXT })
                         if (item.shortcut != null) k.textRight(item.shortcut, mx + menuW - 8, curY + 5, Theme.FAINT)
                     }
                     curY += item.height()
