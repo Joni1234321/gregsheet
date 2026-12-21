@@ -667,11 +667,12 @@ object ClientWebJson {
             o.add("inside", JsonArray().apply {
                 for ((row, type) in layout.insideBounds.zip(CoreSolverModules.inside(node))) {
                     add(obj("name" to type.name, "machineId" to machineId(type.nodes[0]), "tier" to ClientRenderCard.tierOf(type)?.name,
-                        "count" to type.count * node.machineCount, "tile" to rect(row, card)))
+                        "count" to type.count, "tile" to rect(row, card)))
                 }
             })
+            o.add("countTile", rect(layout.countBoxBounds, card))
         }
-        if (!node.isJunction) o.addProperty("middleY", layout.countBoxBounds.y - 34 - card.y)
+        if (!node.isJunction) o.addProperty("middleY", layout.iconY - card.y)
         if (node.hasPowerTile()) {
             o.add("powerTile",
                 obj("port" to node.powerSlot(), "tile" to rect(layout.powerTileBounds, card), "eut" to round3(abs(node.effectiveTotalEUt)), "amps" to round3(abs(node.effectiveTotalEUt) / or(node.powerTier, Voltage.LV).voltage), "tier" to or(node.powerTier, Voltage.LV).name))

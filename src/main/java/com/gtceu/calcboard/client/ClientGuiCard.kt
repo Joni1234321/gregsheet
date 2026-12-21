@@ -6,6 +6,7 @@ import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelNode.Companion.CARD_HEAD
+import com.gtceu.calcboard.core.CoreModelNode.Companion.INSIDE_HEAD
 import com.gtceu.calcboard.core.CoreModelNode.Companion.INSIDE_PITCH
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_H
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_PITCH
@@ -647,7 +648,9 @@ object ClientGuiLayout {
         }
         b.outputPorts = tiles(node.outputs.indices.toList(), Side.OUTPUT, inputsRight.other(), x, cardW, top)
         val mid = x + cardW / 2
-        val iconY = top + Math.max(0, (h - CARD_HEAD - foot - node.insideHeight - 54) / 2)
+        val insideH = node.insideHeight
+        val iconY = top + Math.max(0, (h - CARD_HEAD - foot - insideH - (if (insideH > 0) 34 else 54)) / 2)
+        b.iconY = iconY
         if (!node.isModule && node.machineIcon != null) { b.machineIconBounds = Box(mid - 16, iconY, 32, 32) }
         b.countScale = if ((countTextW + 6) * COUNT_SCALE + 32 <= cardW - 2 * (TILE_INSET + TILE_W) - 4) COUNT_SCALE else COUNT_SCALE_NARROW
         val countBoxW = ((countTextW + 6) * b.countScale).toInt() + 6
@@ -657,8 +660,12 @@ object ClientGuiLayout {
         b.countMinusBtnBounds = Box(countBoxX - 13, countY + 3, 12, 12)
         b.countPlusBtnBounds = Box(countBoxX + countBoxW + 1, countY + 3, 12, 12)
         if (node.circuitNumber >= 0) { b.circuitIconBounds = Box(mid + 24, top + 1, 16, 16) }
-        if (node.isModule) {
-            val listY = y + h - foot - 2 - node.insideHeight + 4
+        if (insideH > 0) {
+            // A module's count heads the list of machines it multiplies, over their numbers, with both buttons left of it.
+            val listY = y + h - foot - 2 - insideH + 4 + INSIDE_HEAD
+            b.countBoxBounds = Box(x + cardW - 5 - countBoxW, listY - INSIDE_HEAD, countBoxW, 18)
+            b.countPlusBtnBounds = Box(b.countBoxBounds.x - 13, listY - INSIDE_HEAD + 3, 12, 12)
+            b.countMinusBtnBounds = Box(b.countBoxBounds.x - 26, listY - INSIDE_HEAD + 3, 12, 12)
             b.insideBounds = CoreSolverModules.inside(node).indices.map { Box(x + 4, listY + it * INSIDE_PITCH, cardW - 8, INSIDE_PITCH) }
         }
         b.resizeHandleBounds = Box(x + cardW - 8, y + h - 8, 8, 8)
@@ -700,6 +707,8 @@ object ClientGuiLayout {
         var autoHeight = 0
         var cardHeight = 0
         var countScale = COUNT_SCALE
+        /** The top of the machine drawn in the middle. */
+        var iconY = 0
         var inputPorts: List<PortBounds> = listOf()
         var outputPorts: List<PortBounds> = listOf()
 

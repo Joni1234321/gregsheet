@@ -426,6 +426,7 @@
   "gui.gtcalcboard.tooltip.module_tier_hint": "Click: put every machine inside on one tier. A recipe that needs more keeps its own.",
   "gui.gtcalcboard.menu.power_tier_now": "now",
   "gui.gtcalcboard.menu.power_tier_upgrade": "upgrades machine",
+  "gui.gtcalcboard.card.machines_inside": "Machines inside",
   "gui.gtcalcboard.tooltip.inside_count": "%s on the module's page × %s, this card's count",
   "gui.gtcalcboard.tooltip.inside_hint": "Click: show on the module's page",
   "gui.gtcalcboard.tooltip.card_menu": "Menu: Switch Recipe, Balance Around This, Flip Sides, Delete and more",
