@@ -734,6 +734,8 @@ object ClientPinned {
     class Listing(val title: String, val progress: String, val color: Int, val rows: List<Row>)
     const val ROW_H = 12
     const val PAD = 4
+    /** Under the FPS counter in the corner. */
+    const val TOP = 16
     var lists = listOf<Listing>()
     var ticks = 0
 
@@ -778,7 +780,7 @@ object ClientPinned {
         val mc = Minecraft.getInstance()
         if (mc.options.renderDebug || mc.screen is ClientGuiScreen) return
         val g = event.guiGraphics
-        var y = PAD
+        var y = TOP
         for (list in lists) {
             val fit = (event.window.guiScaledHeight / 2 - y - ROW_H - PAD) / ROW_H
             if (fit < 1) return
