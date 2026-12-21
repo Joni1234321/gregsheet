@@ -24,11 +24,11 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     var areaW = 0
     var areaBottom = 0
     val scroll = ClientDialog.Scroll()
-    val foldedSections = HashSet(setOf("inside"))
+    val foldedSections = HashSet(setOf("inside", "underused"))
     var lastSummary: CoreSolverSummary.Balance? = null
     /** Machines lit up on the board by the row under the mouse. Clicking the row moves the view to them. */
     val highlightIds = HashSet<String>()
-    var problems: List<Problem> = listOf()
+    var slowMachines: List<SlowMachine> = listOf()
     var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
@@ -38,13 +38,13 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     enum class Header : Hover { NONE, STRESS, FUSION }
     /** A section heading, which folds on click. */
     class Fold(val section: String) : Hover
-    class ProblemRow(val problem: Problem) : Hover
+    class SlowRow(val machine: SlowMachine) : Hover
     class Power(val pool: CoreSolverSummary.PowerPool) : Hover
     class Machine(val name: String) : Hover
     /** An item or fluid row; onButton when the mouse is on its void or restore button. Rows that only pass through the page open no Batch Run. */
     class Row(val stack: CoreModelRecipe.Stack, val section: String, val rate: Double, val side: Side, val noBatchRun: Toggle, val onButton: Toggle) : Hover
     /** A machine that can't run, or runs below full speed (then reason is set, the same as its card's reason bar). */
-    class Problem(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
+    class SlowMachine(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
 
     /** What the scrolling part of the panel needs to draw a row. */
     class Area(val graphics: GuiGraphics, val font: Font, val x: Int, val width: Int, val top: Int, val height: Int, val mouseX: Int, val mouseY: Int) {
@@ -56,7 +56,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun updateHighlight() {
         highlightIds.clear()
         val h = hover
-        if (h is ProblemRow) highlightIds.add(h.problem.node.id)
+        if (h is SlowRow) highlightIds.add(h.machine.node.id)
         if (h is Power) { for (node in h.pool.shares.keys) highlightIds.add(node.id) }
         for (node in screen.graph.nodes) {
             if (node.isJunction) continue
@@ -85,7 +85,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         areaBottom = bottom
         clearHover()
         if (summary !== lastSummary) {
-            problems = findProblems(screen.graph)
+            slowMachines = findSlowMachines(screen.graph)
             powerPools = CoreSolverSummary.powerPools(screen.graph.nodes.filter { it.id in screen.selectionModel.selectedNodeIds }.ifEmpty { screen.graph.nodes })
         }
         lastSummary = summary
@@ -107,13 +107,15 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val area = Area(graphics, font, x, w, headerBottom + 4, bottom - headerBottom - 8, mouseX, mouseY)
         k.area(scroll, x + 1, area.top, w - 2, area.height, 18) { rowY ->
             var r = rowY
-            if (problems.isNotEmpty()) r = renderProblemsSection(area, r)
+            val (underused, stopped) = slowMachines.partition { it.reason?.kind == CoreSolver.Reason.Kind.SHORT && it.warnings.isEmpty() }
+            if (stopped.isNotEmpty()) r = renderSlowSection(area, r, "stopped", "gui.gtcalcboard.summary.stopped", Theme.PROBLEM, stopped)
             if (powerPools.isNotEmpty()) r = renderPowerSection(area, r, summary)
             r = renderStackSection(area, r, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT, Toggle.OFF, Toggle.OFF, Side.INPUT)
             r = renderStackSection(area, r, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs, 1.0, Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT)
             // Rows here can't open the batch calculator: nothing enters or leaves the page.
             r = renderStackSection(area, r, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1.0, Theme.MUTED, Toggle.ON, Toggle.OFF, Side.OUTPUT)
             if (summary.hasVoidedOutputs()) { r = renderStackSection(area, r, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, Toggle.ON, Toggle.ON, Side.OUTPUT) }
+            if (underused.isNotEmpty()) r = renderSlowSection(area, r, "underused", "gui.gtcalcboard.summary.underused", Theme.MUTED, underused)
             renderMachinesSection(area, r, summary)
         }
         updateHighlight()
@@ -166,8 +168,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"))
         }
         else if (h is Row && h.onButton == Toggle.ON) { tip.line(text(if (h.noBatchRun == Toggle.ON) "gui.gtcalcboard.tooltip.unmark_void" else "gui.gtcalcboard.tooltip.mark_as_void")) }
-        else if (h is ProblemRow) {
-            val p = h.problem
+        else if (h is SlowRow) {
+            val p = h.machine
             tip.line(p.node.machineDisplayName)
             if (p.reason != null) { tip.line(ClientRenderCard.reasonColor(p.reason), p.reason.text(p.node)) }
             if (p.reason != null && p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) { tip.line(text("gui.gtcalcboard.reason.dead_loop_desc")) }
@@ -220,7 +222,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             return true
         }
         // A row click shows its machines on the board; right-click opens the batch run calculator.
-        if ((h is ProblemRow || h is Power || h is Row) && button == 0) {
+        if ((h is SlowRow || h is Power || h is Row) && button == 0) {
             screen.actionHandler.showNodes(highlightIds)
             clickSound(1.0f)
             return true
@@ -276,14 +278,15 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
-    fun renderProblemsSection(area: Area, startY: Int): Int {
-        var curY = renderSectionHeader(area, startY, "problems", Theme.PROBLEM, "gui.gtcalcboard.summary.problems", problems.size, "")
-        if (foldedSections.contains("problems")) return curY
+    /** Not Running (stopped machines, on top) or Underused (slower than they could be, above Machines). */
+    fun renderSlowSection(area: Area, startY: Int, key: String, labelKey: String, color: Int, machines: List<SlowMachine>): Int {
+        var curY = renderSectionHeader(area, startY, key, color, labelKey, machines.size, "")
+        if (foldedSections.contains(key)) return curY
         val font = area.font
-        for (p in problems) {
+        for (p in machines) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 14)) {
-                    hover = ProblemRow(p)
+                    hover = SlowRow(p)
                     Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 18)
                 }
                 val right = if (p.reason == null) "" else if (p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) text("gui.gtcalcboard.reason.loop") else p.reason.percent().toString() + "%"
@@ -350,10 +353,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     companion object {
         /** Machines that can't run first, then dead loops, stopped machines and short ones. */
-        fun findProblems(graph: CoreModelGraph) = graph.nodes.filter { !it.isJunction }.mapNotNull { node ->
+        fun findSlowMachines(graph: CoreModelGraph) = graph.nodes.filter { !it.isJunction }.mapNotNull { node ->
             val warnings = node.getOperationalWarnings(graph)
             val reason = CoreSolver.reason(graph, node)
-            if (warnings.isNotEmpty() || reason != null || !node.role.isOperational(graph)) Problem(node, reason, warnings) else null
+            if (warnings.isNotEmpty() || reason != null || !node.role.isOperational(graph)) SlowMachine(node, reason, warnings) else null
         }.sortedBy { if (it.reason == null) 0 else 3 - it.reason.kind.ordinal }
 
         fun has(stacks: List<CoreModelRecipe.Stack?>, stack: CoreModelRecipe.Stack) = stacks.any { it != null && it == stack }

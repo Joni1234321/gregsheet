@@ -208,7 +208,7 @@ object ClientCheck {
         }
     }
 
-    /** Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Problems. */
+    /** Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Not Running and Underused. */
     fun reasons(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
