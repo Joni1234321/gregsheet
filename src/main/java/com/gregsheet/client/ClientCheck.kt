@@ -1016,13 +1016,14 @@ object ClientCheck {
         return "OK: ${lines.size} lines in $file\nLines that threw: ${lines.count { " = threw " in it }}\n"
     }
 
-    /** Every recipe that search knows, one a line (type, id, name, inputs, outputs), to see which ones crowd the list. */
+    /** Every recipe that search knows, one a line (type, id, name, inputs, outputs, the EU/t of GregTech's), to see which ones crowd the list or need which tier. */
     fun recipes(out: Path): String {
         val all = ClientSearch.Cache.globalRecipes
         val file = out.resolve("recipes.txt")
         Files.write(file, all.map { r ->
-            listOf(r.categoryId, r.categoryName, r.isSupported, r.recipeId, r.displayName, r.inputIds.orEmpty().joinToString(","), r.outputIds.orEmpty().joinToString(","))
-                .joinToString("\t")
+            val power = if (r.recipeId?.namespace == "gtceu") { ClientSearchDialog.Spawner.convertRecipeToNode(r.recipe)?.baseEUt } else null
+            listOf(r.categoryId, r.categoryName, r.isSupported, r.recipeId, r.displayName, r.inputIds.orEmpty().joinToString(","), r.outputIds.orEmpty().joinToString(","),
+                power ?: "").joinToString("\t")
         })
         return "OK: ${all.size} recipes in $file\n"
     }
