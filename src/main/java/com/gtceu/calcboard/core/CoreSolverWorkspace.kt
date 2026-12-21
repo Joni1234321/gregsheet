@@ -504,15 +504,21 @@ object CoreSolverModules {
     }
 
     /**
-     * The slot a module is mostly about: items before fluids, then the biggest rate. Of its outputs first what no machine inside uses, then a product
+     * The slot a module is mostly about: the one picked for it, else items before fluids, then the biggest rate. Of its outputs first what no machine
+     * inside uses, then what the end of the line makes (a machine none of whose outputs go on: Benzene, not the Charcoal made on the way), then a product
      * before a leftover: an output is a leftover when an earlier output of its machine is wired on, like the saplings of a Greenhouse whose logs are.
      */
     fun main(module: CoreModelNode, side: Side): Stack? {
+        val slots = module.slots(side).filterIndexed { i, _ -> !module.isPowerPort(side, i) }
+        module.dedicatedSubPage?.mainSlot(side)?.let { picked -> slots.firstOrNull { it.id == picked } }?.let { return it }
         val page = pageGraph(module)
         val machines = page?.nodes.orEmpty().filter { !it.isJunction }
-        fun isProduct(s: Stack) = machines.any { m -> s in m.outputs && page!!.connections.none { it.fromNodeId == m.id && it.outputIndex < m.outputs.indexOf(s) } }
-        return module.slots(side).filterIndexed { i, _ -> !module.isPowerPort(side, i) }
-            .maxWithOrNull(compareBy({ s -> side == Side.INPUT || machines.none { s in it.inputs } }, { side == Side.INPUT || isProduct(it) }, { !it.isFluid }, { it.amount }))
+        // A wire into a drain or void tile leaves the page, so it does not make its machine a step on the way.
+        val onward = page?.connections.orEmpty().filter { page!!.findNodeById(it.toNodeId)?.isSupplyTile() != true }
+        fun isEnd(s: Stack) = machines.any { m -> s in m.outputs && onward.none { it.fromNodeId == m.id } }
+        fun isProduct(s: Stack) = machines.any { m -> s in m.outputs && onward.none { it.fromNodeId == m.id && it.outputIndex < m.outputs.indexOf(s) } }
+        return slots.maxWithOrNull(compareBy({ s -> side == Side.INPUT || machines.none { s in it.inputs } }, { side == Side.INPUT || isEnd(it) },
+            { side == Side.INPUT || isProduct(it) }, { !it.isFluid }, { it.amount }))
     }
 
     /** A name typed for a module goes to its page and to every card of it, and stays when the module changes. */

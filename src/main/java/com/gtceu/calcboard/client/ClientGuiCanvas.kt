@@ -321,8 +321,26 @@ object ClientGuiCanvas {
                 if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex)
                 else CoreSolverOres.findOreSlot(graph, node, side, portIndex)
             if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null) { screen.dialogManager.openSwapOreDialog(oreSlot, module) } }
+            val stack = stacks.getOrNull(portIndex)
+            if (stack != null && !node.isPowerPort(side, portIndex)) {
+                node.dedicatedSubPage?.let { addMainSlot(it, side, stack, if (side == Side.INPUT) "menu.main_input" else "menu.main_product") }
+                /** On a module's page: a slot that is one of the module's own. */
+                val here = CoreStorage.pageManager.activePage
+                val summary = if (here.isModuleSubPage) CoreSolverSummary.computeSummaryPreservingEfficiencies(graph) else null
+                if (summary != null && stack in (if (side == Side.INPUT) summary.rawInputs else summary.netOutputs)) {
+                    addMainSlot(here, side, stack, if (side == Side.INPUT) "menu.main_input_here" else "menu.main_product_here")
+                }
+            }
             if (widget.isPortWired(side, portIndex)) { add("gui.gtcalcboard.menu.cut_port_wires", null) { widget.cutPortWires(side, portIndex) } }
             show(screenX, screenY)
+        }
+
+        /** Makes the slot the one its module is named after, or, when it was picked before, lets the module pick by itself again. */
+        fun addMainSlot(module: CoreStoragePages.Page, side: Side, stack: CoreModelRecipe.Stack, key: String) {
+            val picked = module.mainSlot(side) == stack.id
+            add("gui.gtcalcboard." + if (!picked) key else if (side == Side.INPUT) "menu.main_input_auto" else "menu.main_product_auto", null) {
+                screen.actionHandler.setModuleMain(module, side, if (picked) null else stack.id)
+            }
         }
 
         /** Searches recipes for one slot. The pick lands beside the card, already wired. */

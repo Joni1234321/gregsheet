@@ -50,6 +50,16 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changedNodes(step))
     }
 
+    /** Picks the item or fluid a module is named after and shown by; null lets it pick by itself again. All its cards follow. */
+    fun setModuleMain(page: CoreStoragePages.Page, side: Side, id: ResourceLocation?) {
+        if (side == Side.INPUT) { page.mainInput = id }
+        else { page.mainOutput = id }
+        CoreSolverModules.syncParentModule(page)
+        screen.rebuildWidgets()
+        screen.markSummaryDirty()
+        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
+    }
+
     /** Starts an empty module and opens its page. It is named after what it makes once it has machines, and waits in the Modules tab for a card. */
     fun newModule() {
         val id = UUID.randomUUID().toString()
@@ -84,6 +94,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val id = UUID.randomUUID().toString()
         CoreStorage.PageRegistry.addModuleSubPage(id, shared.name, graph, CoreStorage.pageManager.activePage.id, module.id)
         module.subPageId = id
+        module.dedicatedSubPage!!.mainInput = shared.mainInput
+        module.dedicatedSubPage!!.mainOutput = shared.mainOutput
         CoreSolverModules.syncModule(screen.graph, module, graph)
         screen.recordCommand(CoreHistory.ModifyProperty.moduleLink(module.id, shared.id, id))
         screen.rebuildWidgets()

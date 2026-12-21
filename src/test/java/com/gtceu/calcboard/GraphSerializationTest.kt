@@ -115,6 +115,27 @@ class GraphSerializationTest {
         } finally { CoreStorage.pageManager.removePage(page) }
     }
 
+    /** A module is named after the end of its line, not a side product, unless one is picked; the pick is saved. */
+    @Test
+    fun moduleMainProduct() {
+        val graph = CoreModelGraph()
+        val oven = graph.machine("Oven", 100.0, listOf(item("minecraft:oak_log", 1.0)), listOf(item("minecraft:charcoal", 5.0), fluid("gtceu:wood_tar", 100.0)), 1.0)
+        val still = graph.machine("Still", 100.0, listOf(fluid("gtceu:wood_tar", 100.0)), listOf(fluid("gtceu:benzene", 40.0)), 1.0)
+        graph.addConnection(oven.id, 1, still.id, 0)
+        CoreStorage.PageRegistry.addModuleSubPage("mainslot", "Line", graph, null, null)
+        val page = CoreStorage.PageRegistry.resolvePage("mainslot")!!
+        try {
+            val card = CoreSolverModules.card(page)
+            fun main() = CoreSolverModules.main(card, Side.OUTPUT)!!.id
+            assertEquals(rl("gtceu:benzene"), main())
+            page.mainOutput = rl("minecraft:charcoal")
+            assertEquals(rl("minecraft:charcoal"), main())
+            assertEquals(page.mainOutput, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).mainOutput)
+            page.mainOutput = rl("minecraft:gone")
+            assertEquals(rl("gtceu:benzene"), main())
+        } finally { CoreStorage.pageManager.removePage(page) }
+    }
+
     @Test
     fun groupIntoModuleAndExpand() {
         val graph = CoreModelGraph()

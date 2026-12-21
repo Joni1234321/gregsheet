@@ -26,6 +26,7 @@ object ClientCheck {
             "screenshot" -> "OK: " + picture(out, "screen")
             "shared" -> shared(out)
             "module" -> module(out)
+            "modulemain" -> modulemain(out)
             "fuels" -> fuels(out)
             "moduleinside" -> moduleInside(out)
             "modulenested" -> moduleNested(out)
@@ -997,6 +998,49 @@ object ClientCheck {
         }) { board, pictures ->
             pictures.add(picture(out, "switch"))
             onGame { board.dialogManager.searchDialog!!.hide() }
+        }
+    }
+
+    /** What a module is named after: the end of its line by itself, another slot when picked in the slot menu, on its card and on its page. */
+    fun modulemain(out: Path): String {
+        val g = CoreModelGraph()
+        val oven = machine(g, "gtceu:lv_macerator", "Oven", 1.0, 0.0, 0.0, "minecraft:oak_log", "minecraft:charcoal")
+        oven.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
+        val still = CoreModelNode.create(id("gtceu:lv_ore_washer"), "Still", 100.0, 30.0, Voltage.LV)
+        still.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
+        still.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:benzene"), "Benzene", 40.0))
+        still.setPos(W + 100, 0.0)
+        g.addNode(still)
+        g.addConnection(oven.id, 1, still.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: modulemain", g, report, { board ->
+            board.selectNode(oven.id, Toggle.OFF)
+            board.selectNode(still.id, Toggle.ON)
+            board.toolbarWidget.actionHandler.performGroupIntoModule()
+            board.clearSelection()
+            board.actionHandler.fitToView()
+        }, { report.append("By itself: ${g.nodes.single().name} (expected -> Benzene)\n") }) { board, pictures ->
+            val menu = board.canvasHandler.ctx.contextMenu
+            val card = g.nodes.single()
+            fun open(node: CoreModelNode, item: String) = menu.openForPort(board.width / 2.0, 60.0, board.findWidgetForNode(node)!!, Side.OUTPUT, node.outputs.indexOfFirst { it.id?.path == item })
+            fun pick(): String = menu.items.last { it.label?.contains("Main") == true }.let { row -> row.action!!(); menu.close(); row.label!! }
+            onGame { open(card, "charcoal") }
+            Thread.sleep(300)
+            pictures.add(picture(out, "modulemain-menu"))
+            onGame {
+                report.append("\"${pick()}\" on Charcoal: ${card.name} (expected -> Charcoal)\n")
+                open(card, "charcoal")
+                report.append("\"${pick()}\": ${card.name} (expected -> Benzene)\n")
+                board.openModuleSubPage(card)
+                board.actionHandler.fitToView()
+                open(oven, "charcoal")
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "modulemain-page"))
+            onGame {
+                report.append("On its page \"${pick()}\": ${CoreStorage.pageManager.activePage.name}, card ${card.name} (expected -> Charcoal)\n")
+                board.returnToParentPage()
+            }
         }
     }
 

@@ -5,6 +5,7 @@ import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.Consumer
 import net.minecraft.nbt.*
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 /** Manages pages, open tabs, folders, and page lifecycle events for the Calculator Board. */
 class CoreStoragePages {
@@ -268,6 +269,10 @@ class CoreStoragePages {
         var parentModuleNodeId = ""
         /** AUTO: a module's page is named after what it makes, also while no card of it is on a page. */
         var naming = CoreModelNode.Naming.CUSTOM
+        /** The main input and product somebody picked for a module, by item or fluid id; null picks by itself ([CoreSolverModules.main]). */
+        var mainInput: ResourceLocation? = null
+        var mainOutput: ResourceLocation? = null
+        fun mainSlot(side: Side) = if (side == Side.INPUT) mainInput else mainOutput
         var defaultVoltageTier: Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
         val graph: CoreModelGraph = graph ?: CoreModelGraph()
@@ -307,6 +312,8 @@ class CoreStoragePages {
                 tag.putString("parentPageId", parentPageId)
                 tag.putString("parentModuleNodeId", parentModuleNodeId)
                 tag.putBoolean("autoName", naming == CoreModelNode.Naming.AUTO)
+                mainInput?.let { tag.putString("mainInput", it.toString()) }
+                mainOutput?.let { tag.putString("mainOutput", it.toString()) }
             }
             if (!representativeIcon.isEmpty()) tag.put("icon", representativeIcon.save(CompoundTag()))
             defaultVoltageTier?.let { tag.putString("defaultVoltageTier", it.name) }
@@ -336,6 +343,8 @@ class CoreStoragePages {
                 page.parentPageId = tag.getString("parentPageId")
                 page.parentModuleNodeId = tag.getString("parentModuleNodeId")
                 if (tag.getBoolean("autoName")) { page.naming = CoreModelNode.Naming.AUTO }
+                if (tag.contains("mainInput")) { page.mainInput = id(tag.getString("mainInput")) }
+                if (tag.contains("mainOutput")) { page.mainOutput = id(tag.getString("mainOutput")) }
                 page.folderPath = tag.getString("folderPath")
                 page.isFolderCollapsed = toggle(tag.getBoolean("isFolderCollapsed"))
                 if (tag.contains("icon", Tag.TAG_COMPOUND.toInt())) page.representativeIcon = ItemStack.of(tag.getCompound("icon"))
