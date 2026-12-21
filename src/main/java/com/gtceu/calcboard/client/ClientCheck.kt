@@ -617,7 +617,11 @@ object ClientCheck {
                 report.append("Macerator recipes by tier label: ${tiers.toSortedMap()} (expected no ULV: the lowest Macerator is LV)\n")
                 report.append("oak log: ${dialog.queryEngine.computeSearchResults("oak log", null, Toggle.OFF, null, null, Toggle.ON).tabs.joinToString { "${it.name} ${it.count}" }}\n")
                 val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == Toggle.ON }
-                report.append("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected over 20,000, none of them for a real product)\n")
+                report.append("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected about 25,000, none of them for a real product)\n")
+                val (hidden, kept) = all.partition { ClientSearchFilter.Decoration.hides(it) }
+                val made = kept.flatMapTo(HashSet()) { it.outputIds.orEmpty().asList() }
+                val lost = hidden.flatMap { it.outputIds.orEmpty().asList() }.filter { it !in made }.distinct()
+                report.append("Things only hidden recipes make, by mod: ${lost.groupingBy { it.namespace }.eachCount()}\n")
                 dialog.filterDialog.visible = Toggle.ON
             }
             Thread.sleep(300)

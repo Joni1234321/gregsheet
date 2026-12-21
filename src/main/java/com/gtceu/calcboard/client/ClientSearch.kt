@@ -486,8 +486,9 @@ object ClientSearch {
             val candidates = sourceList.parallelStream()
                 .filter { sr ->
                     (family == null || members[sr]?.family === family) && (product == null || sr.hasExactOutput(product)) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
-                        && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && !ClientSearchFilter.Decoration.hides(sr)
+                        && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON)
                         && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery)
+                        && !ClientSearchFilter.Decoration.hides(sr)
                 }
                 .map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
@@ -803,7 +804,10 @@ class ClientSearchFilter {
 
     fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && searchBox.charTyped(codePoint, modifiers)
 
-    /** Recipes for blocks that only look different. There are over 20,000 (a cable facade per block, every Chipped pattern), so search hides them. */
+    /**
+     * Recipes for blocks that only look different. There are about 25,000 (a cable facade per block, every Chipped pattern, every dyed chest), so search
+     * hides them.
+     */
     object Decoration {
         val MODS = setOf("chipped", "chisel_chipped_integration", "rechiseled", "antiblocksrechiseled", "xtonesreworked", "framedblocks")
         val FUELS = setOf("large_boiler", "steam_boiler", "stirling_fuel")
@@ -819,7 +823,28 @@ class ClientSearchFilter {
             val made = sr.outputIds?.firstOrNull()
             val type = sr.categoryId?.substringAfter(':')
             return made != null && (made.namespace in MODS || made.namespace == "ae2" && made.path == "facade" || type == "stonecutting" && sr.hasExactInput(made))
-                || type in FUELS && sr.inputIds.orEmpty().any { it.namespace in MODS }
+                || type in FUELS && sr.inputIds.orEmpty().any { it.namespace in MODS || it.namespace == "quark" }
+                || made != null && Variants.holds(sr, made, type)
+        }
+    }
+
+    /** The same thing in another colour or wood: dyeing it, Sophisticated Storage's list of every chest it can upgrade, and Quark's building blocks. */
+    object Variants {
+        val COLOUR = Regex("(^|_)(white|orange|magenta|light_blue|yellow|lime|pink|light_gray|gray|cyan|purple|blue|brown|green|red|black)(?=_|$)")
+        /** What Quark makes that is more than a building block. */
+        val QUARK_TOOLS = setOf("abacus", "backpack", "crafter", "ender_watcher", "feeding_trough", "grate", "gravisand", "gunpowder_sack", "iron_rod",
+            "obsidian_pressure_plate", "pickarang", "redstone_randomizer", "rope", "seed_pouch", "trowel")
+
+        fun holds(sr: CoreModelRecipe.Searchable, made: ResourceLocation, type: String?) = when (made.namespace) {
+            "quark" -> (type == "crafting" || type == "stonecutting") && made.path !in QUARK_TOOLS
+            "sophisticatedstorage" -> has(sr.recipeId?.path.orEmpty(), "maincolor_", "woodname_")
+            else -> type == "crafting" && isRecolour(sr, made)
+        }
+
+        fun isRecolour(sr: CoreModelRecipe.Searchable, made: ResourceLocation): Boolean {
+            val plain = COLOUR.replace(made.path, "")
+            val inputs = sr.inputIds.orEmpty()
+            return plain != made.path && inputs.any { "dye" in it.path } && inputs.any { it.namespace == made.namespace && COLOUR.replace(it.path, "") == plain }
         }
     }
 

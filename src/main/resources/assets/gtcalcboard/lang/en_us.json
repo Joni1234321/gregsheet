@@ -740,7 +740,7 @@
   "gui.gtcalcboard.filter.done": "Done",
   "gui.gtcalcboard.filter.include_unsupported": "Include Unsupported Recipes",
   "gui.gtcalcboard.filter.include_decoration": "Include Decoration Blocks",
-  "gui.gtcalcboard.filter.include_decoration.desc": "Show recipes for blocks that only look different: cable facades, Chipped, Xtones, AntiBlocks and FramedBlocks.",
+  "gui.gtcalcboard.filter.include_decoration.desc": "Show recipes for blocks that only look different: cable facades, Chipped, Xtones, AntiBlocks, FramedBlocks, Quark's building blocks, and dyed or other-wood versions of a thing.",
   "gui.gtcalcboard.filter.include_unsupported.desc": "Show recipes from mods not yet officially supported by GTCalcBoard. (Will be created with default 20t / 0 EU/t)",
   "gui.gtcalcboard.search.badge.unsupported": "Generic",
   "gui.gtcalcboard.search.preview.unsupported_title": "Generic / Unsupported Recipe",
