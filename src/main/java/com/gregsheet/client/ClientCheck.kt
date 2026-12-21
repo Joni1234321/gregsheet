@@ -123,8 +123,10 @@ object ClientCheck {
                 report.append("Source typed: ${fmt("%.3f", source.externalSupplyRate)}/s, closed: ${!board.dialogManager.isAnyModalOpen} (expected 0.900/s, true)\n")
                 val ores = board.dialogManager.swapOreDialog!!
                 step {
-                    mac.recipeCategoryId = id("gtceu:macerator")
-                    board.dialogManager.openSwapOreDialog(CoreSolverOres.OreSlot(mac, 0), null)
+                    val real = ClientSearch.Cache.globalRecipes.first { it.recipeId?.namespace == "gtceu" && it.recipeId.path.contains("macerate_raw_iron") }
+                    val grinder = ClientSearchDialog.Spawner.convertRecipeToNode(real.recipe)!!
+                    board.graph.addNode(grinder)
+                    board.dialogManager.openSwapOreDialog(CoreSolverOres.OreSlot(grinder, 0), null)
                 }
                 Thread.sleep(500)
                 step { type("gold") }
