@@ -251,13 +251,21 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
             ClientRender.Ingredients.render(k.g, item, tx + 1, ty + 1)
             tx += 21
         }
-        k.list(routeScroll, sorted(), x, ty + 22, w, y + h - 18 - ty - 22, ROUTE_H) { route, _, rx, ry, rw -> drawRoute(k, route, rx, ry, rw) }
+        val best = Math.max(EPS, routes.maxOf(::worth))
+        k.list(routeScroll, sorted(), x, ty + 22, w, y + h - 18 - ty - 22, ROUTE_H) { route, _, rx, ry, rw -> drawRoute(k, route, rx, ry, rw, best) }
     }
 
-    /** The machines by name, their icons with how many of each and the power, then what one ore gives and what it uses up. */
-    fun drawRoute(k: Kit, route: OreRoutes.Route, x: Int, y: Int, w: Int) {
+    /** What the bar under a route measures: the byproduct picked, else all of them. */
+    fun worth(route: OreRoutes.Route) = wanted?.let(route::gives) ?: route.byproducts
+
+    /**
+     * The machines by name, their icons with how many of each and the power, then what one ore gives and what it uses up. The bar along the bottom is its
+     * byproducts against [best], the most of any route.
+     */
+    fun drawRoute(k: Kit, route: OreRoutes.Route, x: Int, y: Int, w: Int, best: Double) {
         val cost = tr("ore_routes.cost", route.machines, fmt("%,.0f", route.eut))
         val hover = k.row(x, y, w, ROUTE_H, Toggle.OFF) { place(route) }
+        k.g.fill(x + 1, y + ROUTE_H - 3, x + 1 + ((w - 2) * worth(route) / best).toInt(), y + ROUTE_H - 1, if (wanted != null) Theme.SELECTED else Theme.OUTPUT)
         val title = route.graph.nodes.joinToString(" → ") { OreRoutes.machineName(it) }
         if (hover) { k.tooltip = listOf(line(title, Theme.TEXT), line(cost, Theme.MUTED)) }
         k.text(k.fit(title, w - 12), x + 6, y + 4, Theme.TEXT)

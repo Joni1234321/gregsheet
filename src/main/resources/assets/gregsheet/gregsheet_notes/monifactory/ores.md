@@ -7,34 +7,41 @@ position: 1
 
 ## The Steps
 
-| Item | Machine | Becomes | Byproduct |
-| --- | --- | --- | --- |
-| :minecraft:raw_iron: Raw ore | :gtceu:lv_macerator: Macerator | 2 :gtceu:crushed_iron_ore: Crushed ore | 14% first |
-| :gtceu:crushed_iron_ore: Crushed ore | :gtceu:lv_ore_washer: Ore Washer | :gtceu:purified_iron_ore: Purified ore | 33% first |
-| :gtceu:crushed_iron_ore: Crushed ore | :gtceu:lv_macerator: Macerator | :gtceu:impure_iron_dust: Impure pile | 14% first |
-| :gtceu:purified_iron_ore: Purified ore | :gtceu:lv_macerator: Macerator | :gtceu:pure_iron_dust: Purified pile | 14% second |
-| :gtceu:purified_iron_ore: Purified or crushed ore | :gtceu:lv_thermal_centrifuge: Thermal Centrifuge | :gtceu:refined_iron_ore: Refined ore | 33% second |
-| :gtceu:refined_iron_ore: Refined ore | :gtceu:lv_macerator: Macerator | :gtceu:iron_dust: Dust | 14% third |
-| :gtceu:impure_iron_dust: Impure pile | :gtceu:lv_centrifuge: Centrifuge | :gtceu:iron_dust: Dust | 11% first |
-| :gtceu:pure_iron_dust: Purified pile | :gtceu:lv_centrifuge: Centrifuge | :gtceu:iron_dust: Dust | 11% second |
+flow:
+| [:minecraft:raw_iron: Raw ore](open:ores:iron) | :gtceu:lv_macerator: Macerator<br>{orange 14% first} | :gtceu:crushed_iron_ore: 2 Crushed ore | :gtceu:lv_ore_washer: Ore Washer<br>{orange 33% first} | :gtceu:purified_iron_ore: Purified ore | :gtceu:lv_macerator: Macerator<br>{orange 14% second} | :gtceu:pure_iron_dust: Purified pile | :gtceu:lv_centrifuge: Centrifuge<br>{orange 11% second} | :gtceu:iron_dust: {green Dust}<br>2 per ore |
+| ^ | ^ | ^ | ^ | ^ | :gtceu:lv_thermal_centrifuge: Thermal Centrifuge<br>{orange 33% second}<br>takes crushed ore too | :gtceu:refined_iron_ore: Refined ore | :gtceu:lv_macerator: Macerator<br>{orange 14% third} | ^ |
+| ^ | ^ | ^ | :gtceu:lv_macerator: Macerator<br>{orange 14% first} | :gtceu:impure_iron_dust: Impure pile | | | :gtceu:lv_centrifuge: Centrifuge<br>{orange 11% first} | ^ |
 
-Each ore has up to three byproducts of its own; EMI shows which. A Macerator gives them only from :hv: on. The other machines give them at any tier.
+{orange Orange} is the chance of a byproduct, and which of the ore's three it is. A Macerator gives them only from :hv: on. The other machines give them at any tier. [Ore Routes](open:ores:iron) lists every ore's byproducts.
 
 ## Which Route
 
-All of them give 2 dust per ore. The numbers are the byproduct dust you get on top, per ore. [Ore Routes](open:ores:iron) has them for every ore and tier.
+Byproduct dust on top of the 2 dust per ore. All start with a Macerator.
 
-| Route | Macerators below :hv: | :hv: Macerators |
-| --- | --- | --- |
-| Macerator, Macerator, Centrifuge | 0.22 | 0.64 |
-| {orange Macerator, Ore Washer, Macerator, Centrifuge} | 0.89 | 1.31 |
-| Macerator, Thermal Centrifuge, Macerator | 0.67 | 1.09 |
-| Macerator, Ore Washer, Thermal Centrifuge, Macerator | 1.33 | 1.75 |
+graph: bars
+| Route | per ore |
+| --- | --- |
+| Ore Washer, Thermal Centrifuge, Macerator | 1.33 |
+| {orange Ore Washer, Macerator, Centrifuge} | 0.89 |
+| Thermal Centrifuge, Macerator | 0.67 |
+| Macerator, Centrifuge | 0.22 |
 
-- **Steam:** Steam Grinder twice, then the Steam Separator. That is the first route.
+With :hv: Macerators:
+
+graph: bars
+| Route | per ore |
+| --- | --- |
+| Ore Washer, Thermal Centrifuge, Macerator | 1.75 |
+| {orange Ore Washer, Macerator, Centrifuge} | 1.31 |
+| Thermal Centrifuge, Macerator | 1.09 |
+| Macerator, Centrifuge | 0.64 |
+
+- **Steam:** Steam Grinder twice, then the Steam Separator. That is the last route.
 - **:lv: and :mv::** the orange route, with a :gtceu:lv_forge_hammer: **Forge Hammer** in place of the second Macerator. It takes half a second instead of 20 and loses nothing yet. Never hammer the raw ore itself: that gives half the crushed ore.
 - **:hv: and up:** the orange route with :hv: Macerators.
 - **Thermal Centrifuge:** slow and hungry, so send only the ores whose byproducts you need through it.
+
+[Ore Routes](open:ores:iron) has the routes for every ore and tier, with machines and power.
 
 ## For Some Ores Only
 
