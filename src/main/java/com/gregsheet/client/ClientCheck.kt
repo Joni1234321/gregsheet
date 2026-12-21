@@ -1217,7 +1217,7 @@ object ClientCheck {
                 val plan = PowerLines.plan(way, 1000.0, way.tier)
                 if (plan == null) { report.append("NO POWER ${way.tier} ${way.from.id}: uses ${way.uses}, gives ${rates(way.gives, 1.0)}\n"); continue }
                 report.append("${way.tier} ${rates(way.takes, plan.scale)} -> ${rates(way.gives, plan.scale)} | makes ${fmt("%.0f", plan.made)}, uses ${fmt("%.0f", plan.made - 1000)} | " +
-                    (plan.machines.toList() + plan.generators).joinToString { (icon, count) -> "${icon.path} x$count" } + "\n")
+                    (plan.machines + plan.generators).entries.joinToString { (icon, count) -> "${icon.path} x$count" } + "\n")
             }
             for (tier in listOf(Voltage.LV, Voltage.HV, Voltage.EV, Voltage.LuV, Voltage.UHV)) {
                 report.append("$tier: ${PowerLines.optionsAt(tier).groupBy { it.machine }.entries.joinToString { (machine, list) -> "${machine.path} ${fmt("%.0f", list.maxOf { it.eut })} EU/t, ${list.size} fuels" }}\n")
@@ -1227,12 +1227,17 @@ object ClientCheck {
             onGame { dialog.wantedBox.value = "500" }
             Thread.sleep(400)
             pictures.add(picture(out, "mv"))
+            onGame { dialog.planScroll.moveTo(dialog.planScroll.max()) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "mv-next-tier"))
             for ((name, shelf) in listOf("mine" to ClientDialogPower.Shelf.MINE, "fuels" to ClientDialogPower.Shelf.FUELS)) {
                 onGame { dialog.picked = ClientDialogPower.Pick(shelf, null) }
                 Thread.sleep(300)
                 pictures.add(picture(out, name))
             }
             onGame { dialog.tier = Voltage.EV; dialog.wantedBox.value = "8000"; dialog.picked = ClientDialogPower.Pick(ClientDialogPower.Shelf.FROM, PowerLines.ways.first { it.from.id?.path == "oak_log" }.from) }
+            Thread.sleep(300)
+            pointTo(board, dialog.planScroll.x + 150.0, dialog.planScroll.y + 12.0)
             Thread.sleep(300)
             pictures.add(picture(out, "ev-logs"))
             onGame {

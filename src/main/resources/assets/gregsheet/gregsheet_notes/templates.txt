@@ -153,23 +153,23 @@ Each mB burns for nine times as much as Benzene, and more comes out than goes in
 ## Nitrobenzene from Wood
 makes: nitrobenzene
 power: minecraft:oak_log
-recipes: pyrolyse_oven/log_to_wood_tar extractor/charcoal_extraction distillery/distill_wood_tar_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_ammonia chemical_reactor/ammonia_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
+recipes: pyrolyse_oven/log_to_wood_tar extractor/charcoal_extraction distillery/distill_wood_tar_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
 buys: sulfuric_acid minecraft:water
 From logs, air and water. A third of the Sulfuric Acid is used up.
 
 ## Nitrobenzene from Oilsands
 makes: nitrobenzene
 power: oilsands_dust
-recipes: centrifuge/oilsands_to_heavy_oil distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/sulfuric_acid_from_sulfide electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_ammonia chemical_reactor/ammonia_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
+recipes: centrifuge/oilsands_to_heavy_oil distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
 buys: sulfuric_acid minecraft:water
-The sulfur of the oil becomes part of the Sulfuric Acid the line uses up.
+From oil, air and water. A third of the Sulfuric Acid is used up: the Sulfur left over can become new acid.
 
 ## Nitrobenzene from Heavy Oil
 makes: nitrobenzene
 power: oil_heavy
-recipes: distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/sulfuric_acid_from_sulfide electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_ammonia chemical_reactor/ammonia_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
+recipes: distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
 buys: sulfuric_acid minecraft:water
-The sulfur of the oil becomes part of the Sulfuric Acid the line uses up.
+From oil, air and water. A third of the Sulfuric Acid is used up: the Sulfur left over can become new acid.
 
 ## Cetane-Boosted Diesel
 makes: cetane_boosted_diesel

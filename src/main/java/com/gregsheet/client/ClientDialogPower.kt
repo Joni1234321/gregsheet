@@ -94,8 +94,8 @@ object PowerLines {
         val feed = way.feed * scale
         val machines = way.line?.nodes.orEmpty().filter { !it.isJunction }.groupBy { it.machineIcon!! }
             .mapValues { (_, same) -> same.sumOf { ceil(it.machineCount * scale - EPS).toInt() } }
-        val generators = burners.map { it.option.machine to count(it) }
-        val total = machines.values.sum() + generators.sumOf { it.second }
+        val generators = burners.groupBy { it.option.machine }.mapValues { (_, same) -> same.sumOf(::count) }
+        val total = machines.values.sum() + generators.values.sum()
         val fuels = burners.joinToString(", ") { it.option.fuel.displayName }
         fun exact(burner: Burner) = burner.eut * scale / burner.option.eut
         fun count(burner: Burner) = ceil(exact(burner) - EPS).toInt()
@@ -136,10 +136,11 @@ object PowerLines {
         val templates = Templates(source)
         options.clear()
         fuels = PowerOptions.fuels(source)
-        plain = fuels.map { it.inputs[0] }.distinct().map { Way(it, Voltage.ULV, null) }
+        plain = fuels.map { it.inputs[0] }.distinct().map { Way(it, Voltage.LV, null) }
         ways = templates.works.filter { it.from != null }.mapNotNull { t ->
             val from = ClientNoteText.Symbols.itemOf(t.from) ?: ClientNoteText.Symbols.fluidOf(t.from) ?: return@mapNotNull null
-            templates.build(t)?.let { Way(from, t.tier, it.graph) }
+            // Overclocked, a line eats several times as much of its own power, and needs more generators than it saves machines.
+            templates.build(t, Voltage.LV)?.let { Way(from, t.tier, it.graph) }
         }.filter { it.feed > 0 }
         version = ClientSearch.Cache.GLOBAL_VERSION
         return true
@@ -242,7 +243,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             else {
                 ClientRender.Ingredients.render(k.g, plan.way.from, rx + 5, ry + 4)
                 k.text(k.fit(plan.way.from.displayName, rw - 30), rx + 26, ry + 3, if (plan.way.tier > tier) Theme.MUTED else Theme.TEXT)
-                k.text(if (plan.way.tier > tier) tr("power_options.from_tier", plan.way.tier.name) else ClientGuiFormat.formatRate(plan.feed, plan.way.from),
+                k.text(if (plan.way.tier > tier) tr("power_options.from_tier", plan.way.tier.name) else feed(plan),
                     rx + 26, ry + 13, Theme.FAINT)
             }
         }
@@ -287,7 +288,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             else -> tr("power_options.makes", eu(p.made))
         }
         val edge = k.textRight(top, right, y + 8, if (mine > 0) Theme.POWER else Theme.TEXT) - 6
-        var at = k.text(ClientGuiFormat.formatRate(p.feed, p.way.from), x + 26, y + 8, Theme.INPUT) + 6
+        var at = k.text(feed(p), x + 26, y + 8, Theme.INPUT) + 6
         at = k.text(k.fit(p.way.from.displayName, edge - at), at, y + 8, Theme.TEXT) + 4
         for ((stack, _) in extras(p)) {
             if (at + 26 > edge) break
@@ -320,6 +321,13 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     /** What the line needs beside the thing it is fed: not water, or the air of the place it stands in. */
     fun extras(p: PowerLines.Plan) = p.way.takes.filterKeys { it.id != p.way.from.id && it.id?.path != "water" && it.id?.path?.endsWith("_marker") != true }
 
+    /** The rate to feed it at. Fewer than one item a second is told by the minute or the hour, which is easier to picture than 0.007/s. */
+    fun feed(p: PowerLines.Plan) = when {
+        p.way.from.isFluid || p.feed >= 1 -> ClientGuiFormat.formatRate(p.feed, p.way.from)
+        p.feed * 60 >= 1 -> ClientGuiFormat.formatWithTrimmedZeros(p.feed * 60, 1, "/min", "")
+        else -> ClientGuiFormat.formatWithTrimmedZeros(p.feed * 3600, 1, "/h", "")
+    }
+
     fun eu(eut: Double) = if (eut >= 100_000) Numbers.formatCompactNumber(eut) else fmt("%,.0f", eut)
 
     fun tip(p: PowerLines.Plan): List<Component> {
@@ -328,7 +336,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val burnt = p.burners.map { it.option.fuel }
         val left = if (p.way.line == null) listOf() else p.way.gives.filterKeys { g -> burnt.none { it.matchesOrAlternative(g) } }.toList()
         val vein = FluidVeins.all().filter { it.fluid.id == p.way.from.id && p.way.from.isFluid }
-        return listOf(line(rate(p.way.from, p.way.feed), Theme.TEXT)) + extras(p).map { (stack, rate) -> line("+ " + rate(stack, rate), Theme.TEXT) } +
+        return listOf(line("${feed(p)} ${p.way.from.displayName}", Theme.TEXT)) + extras(p).map { (stack, rate) -> line("+ " + rate(stack, rate), Theme.TEXT) } +
             vein.map { line(tr("power_options.vein", placeName(it), it.min, it.max), Theme.MUTED) } +
             p.way.line?.nodes.orEmpty().filter { !it.isJunction }.map {
                 line("${OreRoutes.machineName(it)} ${times(it.machineCount * p.scale)}: ${it.outputs.firstOrNull()?.displayName.orEmpty()}", Theme.MUTED)

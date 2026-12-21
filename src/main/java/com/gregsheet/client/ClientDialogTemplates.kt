@@ -25,12 +25,15 @@ class Templates(val source: ClientSearch.Source) {
     val shown = works.filter { it.recipes.size > 1 }
     fun missing(t: Template) = t.recipes.filter { byId[it]?.isSupported != Toggle.ON }
 
-    /** The line wired, at the tier, and sized for 1 a second (1 B for a fluid) of what it makes; null when a recipe can't be made into a card. */
-    fun build(t: Template): CoreStoragePages.Page? {
+    /**
+     * The line wired, at its tier or a lower one, and sized for 1 a second (1 B for a fluid) of what it makes; null when a recipe can't be made into a card.
+     * A machine is never under its recipe's own tier.
+     */
+    fun build(t: Template, tier: Voltage = t.tier): CoreStoragePages.Page? {
         val graph = CoreModelGraph()
         for (recipe in t.recipes) graph.addNode(source.build(byId[recipe]!!) ?: return null)
         graph.nodes.flatMap { it.inputs }.forEach { it.selectAlternative(t.from) }
-        ClientGuiActions.applyTier(graph, t.tier)
+        ClientGuiActions.applyTier(graph, tier)
         ClientGuiActions.Toolbar.autoConnect(graph, ArrayList(), null, null)
         val page = CoreStoragePages.Page(null, t.name, graph)
         page.pageType = CoreStorage.PageType.MODULE
