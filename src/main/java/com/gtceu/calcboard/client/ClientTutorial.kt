@@ -274,7 +274,6 @@ object ClientTutorial {
     // --- What the user did. Each may complete the current step. ---
     fun onPanOrZoom() {}
     fun onRecipeLookup() {}
-    fun onNodeRenamed() {}
     fun onNodeRemoved(node: CoreModelNode) {}
     fun onSubpageEntered() {}
     fun onSelectAll() {}

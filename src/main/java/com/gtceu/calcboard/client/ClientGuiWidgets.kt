@@ -3,7 +3,6 @@ import com.gtceu.calcboard.client.ClientDialog.Companion.inside
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelNode.Naming
 import com.gtceu.calcboard.viewer.ViewerEmiFavorites
 import kotlin.math.max
 import kotlin.math.min
@@ -699,11 +698,8 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         override fun apply(text: String) {
             val oldName = node.name
             if (text.isEmpty() || text == oldName) return
-            if (node.isModule) CoreSolverModules.rename(node, text)
-            else node.name = text
-            node.naming = Naming.CUSTOM
+            CoreSolverModules.rename(node, text)
             widget.parent?.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text))
-            ClientTutorial.onNodeRenamed()
         }
 
         override fun idleText() = node.name.orEmpty()

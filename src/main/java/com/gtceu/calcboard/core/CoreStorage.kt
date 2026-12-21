@@ -435,6 +435,11 @@ object CoreStorageNodes {
             node.syncProjectedPorts()
         }
         for (idx in tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, Toggle.ON)
+        // Machine cards could be renamed once: they get their machine's name back.
+        if (node.isMachine && node.naming == Naming.CUSTOM) {
+            node.naming = Naming.AUTO
+            node.name = node.machineDisplayName + (node.outputs.firstOrNull()?.let { " (" + it.displayName + ")" } ?: "")
+        }
         return node
     }
 

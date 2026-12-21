@@ -248,11 +248,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         val material = Items.changeBetween(change.from.id!!, newId)
         val recipe = chooseRecipe(node, change.inputIndex, newId, material) ?: return
         remember(node)
-        val name = node.rawName
         node.circuitNumber = recipe.circuitNumber
         node.recipeTemperature = recipe.recipeTemperature
         graph.switchNodeRecipe(node, withSelected(recipe, newId))
-        if (node.naming == Naming.CUSTOM) { node.name = name }
         if (node.genericMaterial.isNotEmpty()) { node.genericMaterial = Items.rename(node.genericMaterial, material) }
         val inputs = matchSlots(oldInputs, node.inputs, material)
         inputs[change.inputIndex] = indexOf(node.inputs, newId)
@@ -386,7 +384,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             }
         }
 
-        /** "Ore Washer (any Crushed Ore)" for a card that shows as generic and was not renamed; else its own name. */
+        /** "Ore Washer (any Crushed Ore)" for a card that shows as generic; else its own name. */
         fun cardName(graph: CoreModelGraph?, node: CoreModelNode): String? {
             if (graph == null || node.naming == Naming.CUSTOM) { return node.name }
             if (!showsGeneric(graph, node)) { return tagCardName(graph, node) }
@@ -394,8 +392,8 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
                 slotName(node, node.inputs.first { Items.mentions(it.id, node.genericMaterial) }, Side.INPUT))
         }
 
-        /** The head row's name: the machine alone ("Mixer"), since the tiles show the recipe; a renamed card or a module keeps its own. */
-        fun headName(node: CoreModelNode) = if (node.naming == Naming.CUSTOM || node.isModule) node.name else node.machineDisplayName
+        /** The head row's name: the machine alone ("Mixer"), since the tiles show the recipe; a module has its own. */
+        fun headName(node: CoreModelNode) = if (node.isModule) node.name else node.machineDisplayName
 
         /** A card named after one choice of an unwired slot that takes a whole tag reads the tag instead: "Pyrolyse Oven (Logs)", not "(Dark Oak Log)". */
         fun tagCardName(graph: CoreModelGraph, node: CoreModelNode): String? {

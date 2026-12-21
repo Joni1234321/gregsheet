@@ -4,7 +4,6 @@ import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Facing
-import com.gtceu.calcboard.core.CoreModelNode.Naming
 import com.gtceu.calcboard.core.CoreSolverBalance.Mode
 import java.util.UUID
 import net.minecraft.client.gui.screens.Screen
@@ -150,13 +149,11 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             if (!newMachineDisplayName.isNullOrBlank()) newMachineDisplayName
             else CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs)
         val graph = screen.graph
-        if (node.naming == Naming.AUTO) {
-            node.name = computeSwitchedNodeName(node.name, machineDisplayName)
-            if (node.isCompoundNode) {
-                graph.syncCompoundParameters(node)
-                for (sibling in graph.findCompoundSiblingNodes(node.compoundGroupId)) {
-                    if (sibling.id != node.id && sibling.naming == Naming.AUTO) sibling.name = computeSwitchedNodeName(sibling.name, machineDisplayName)
-                }
+        node.name = computeSwitchedNodeName(node.name, machineDisplayName)
+        if (node.isCompoundNode) {
+            graph.syncCompoundParameters(node)
+            for (sibling in graph.findCompoundSiblingNodes(node.compoundGroupId)) {
+                if (sibling.id != node.id) sibling.name = computeSwitchedNodeName(sibling.name, machineDisplayName)
             }
         }
         screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Switch machine to $machineDisplayName"))

@@ -123,7 +123,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = Interaction.mouseScrolled(this, mouseX, mouseY, delta)
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = Interaction.mouseClicked(this, mouseX, mouseY, button)
 
-    /** On the head row it renames (or opens a module); on the rest of a machine's card it opens Machine Settings. */
+    /** Opens Machine Settings from any plain part of a machine's card, or a module's page from its head row. */
     fun checkDoubleClick(canvasMouseX: Double, canvasMouseY: Double): Boolean {
         val header = layoutBounds.isHeaderHovered(canvasMouseX, canvasMouseY)
         if (!header && (node.isModule || node.isJunction || parent == null || !layoutBounds.isGrabArea(canvasMouseX, canvasMouseY))) return false
@@ -133,13 +133,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return false
         }
         commitCountEdit()
-        if (!header) { parent?.dialogManager?.openMachineConfigDialog(node) }
-        else if (node.isModule && node.subPageId.isNotEmpty() && parent != null) { parent.openModuleSubPage(node) }
-        else if (node.isJunction) {
-            targetBatchEditor.startEditing()
-            clickSound(1.1f)
+        when {
+            node.isModule -> parent?.openModuleSubPage(node)
+            node.isJunction -> {
+                targetBatchEditor.startEditing()
+                clickSound(1.1f)
+            }
+            else -> parent?.dialogManager?.openMachineConfigDialog(node)
         }
-        else { nameEditor.startEditing() }
         return true
     }
 
@@ -208,7 +209,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             }
             // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
             if (button == 0 && parent != null
-                && (bounds.machineIconBounds.contains(mouseX, mouseY) || widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.nameBtnBounds.contains(mouseX, mouseY))) {
+                && (bounds.machineIconBounds.contains(mouseX, mouseY) || bounds.nameBtnBounds.contains(mouseX, mouseY))) {
                 parent.selectNode(node.id, Toggle.OFF)
                 parent.dialogManager.openMachineConfigDialog(node, CoreCatalogAddon.Category.MACHINE)
                 clickSound(1.1f)
