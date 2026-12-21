@@ -124,7 +124,7 @@ object ClientCheck {
         }) { _, pictures -> pictures.add(picture(out, "module")) }
     }
 
-    /** A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, after a card moves, in Right Angles with GT pipes, and on wire hover. */
+    /** A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, after a card moves, in Right Angles with GT pipes, on wire hover, and the gap between the cards close up. */
     fun wires(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 80.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -154,6 +154,13 @@ object ClientCheck {
                 Thread.sleep(500)
                 pictures.add(picture(out, "wires-hover"))
                 report.append("Hovered wire found: ${get { board.wireRenderer.findHoveredWire(mx, my, 8.0) != null }} (expected true)\n")
+                // The gap between the cards close up, where the rates show.
+                onGame { board.actionHandler.fitBounds(doubleArrayOf(W - 20, 80.0, W + 80, 200.0), 1.0) }
+                for (close in listOf(WireStyle.RIGHT_ANGLES, WireStyle.CURVED)) {
+                    onGame { CoreStorage.settings.wireStyle = close }
+                    Thread.sleep(400)
+                    pictures.add(picture(out, "wires-close-" + lower(close.name)))
+                }
             }
         } finally {
             onGame {
