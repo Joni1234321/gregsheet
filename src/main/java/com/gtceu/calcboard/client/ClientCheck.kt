@@ -461,12 +461,16 @@ object ClientCheck {
     /** Recipe search for "crushed ore": recipes that repeat per material are one row each; a click lists the materials, "iron" narrows them and the pick lands on the board. */
     fun families(out: Path): String {
         val report = StringBuilder()
-        return onTempPage("Check: families", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("crushed ore") }, { board ->
+        return onTempPage("Check: families", CoreModelGraph(), report, {
+            /** A live push keeps the families the old code worked out. */
+            CoreModelRecipe.Families.builtFor = -1
+            it.dialogManager.searchDialog!!.show("crushed ore")
+        }, { board ->
             val dialog = board.dialogManager.searchDialog!!
             for (row in dialog.rows.take(8)) report.append(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials\n" else "Row: ${(row as? CoreModelRecipe.Searchable)?.displayName ?: row}\n")
             report.append("Families in all: ${CoreModelRecipe.Families.members.values.distinctBy { it.family }.size} over ${CoreModelRecipe.Families.members.size} recipes, from ${CoreModelRecipe.Families.materials.size} material names\n")
             report.append("Expected: family rows such as Crushed … Ore → Purified … Ore [Ore Washer]\n")
-            (dialog.rows.firstOrNull { it is CoreModelRecipe.Searchable } as? CoreModelRecipe.Searchable)?.let { sr -> report.append("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialIn(it) }}\n") }
+            (dialog.rows.firstOrNull { it is CoreModelRecipe.Searchable } as? CoreModelRecipe.Searchable)?.let { sr -> report.append("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialsIn(it) }}\n") }
         }) { board, pictures ->
             val dialog = board.dialogManager.searchDialog!!
             pictures.add(picture(out, "families-folded"))

@@ -56,7 +56,7 @@ object CoreModelRecipe {
 
     /**
      * Recipes that are one recipe repeated per material ("Crushed X Ore + Water → Purified X Ore"), so search can show them as one row.
-     * Found by item name: a recipe's material is the one named on both sides, and recipes of one machine whose
+     * Found by item name: a recipe's material is the one an output is made of and an input names too, and recipes of one machine whose
      * names match once the material is taken out are a family. Outputs without the material (byproducts) are not compared.
      */
     object Families {
@@ -80,8 +80,8 @@ object CoreModelRecipe {
         }
 
         fun build(recipes: List<Searchable>): Map<Searchable, Member> {
-            val found = HashMap<String, String>()
-            val find = { path: String -> found.getOrPut(path) { materialIn(path).orEmpty() }.ifEmpty { null } }
+            val found = HashMap<String, List<String>>()
+            val find = { path: String -> found.getOrPut(path) { materialsIn(path) } }
             val byKey = LinkedHashMap<String, ArrayList<Pair<Searchable, String>>>()
             for (sr in recipes) {
                 val material = (if (sr.isSupported == Toggle.ON) material(sr, find) else null) ?: continue
@@ -97,23 +97,22 @@ object CoreModelRecipe {
             return out
         }
 
-        /** The longest material name standing as whole words in an item name: "nether_quartz" in crushed_nether_quartz_ore, nothing in platinum for "tin". */
-        fun materialIn(path: String): String? {
+        /** Every material name standing as whole words in an item name, longest first: "nether_quartz" then "quartz" in crushed_nether_quartz_ore, the rock and the ore in red_granite_almandine_ore, nothing in platinum for "tin". */
+        fun materialsIn(path: String): List<String> {
             val words = path.split('_')
-            for (length in words.size downTo 1) { for (start in 0..words.size - length) { words.subList(start, start + length).joinToString("_").let { if (it in materials) return it } } }
-            return null
+            return (words.size downTo 1).flatMap { length -> (0..words.size - length).map { words.subList(it, it + length).joinToString("_") } }.filter { it in materials }
         }
 
-        /** The material named by an input and by an output; the one most inputs name, then the first. */
-        fun material(sr: Searchable, find: (String) -> String?): String? {
-            val outputs = sr.outputIds?.mapNotNullTo(HashSet()) { find(it.path) } ?: return null
-            return sr.inputIds?.mapNotNull { find(it.path) }?.filter { it in outputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
+        /** What an output is made of (its longest material name) that an input names too; the one most outputs are made of, then the first. */
+        fun material(sr: Searchable, find: (String) -> List<String>): String? {
+            val inputs = sr.inputIds?.flatMapTo(HashSet()) { find(it.path) } ?: return null
+            return sr.outputIds?.mapNotNull { find(it.path).firstOrNull() }?.filter { it in inputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
         }
 
-        fun key(sr: Searchable, material: String, find: (String) -> String?) = sr.categoryId + "|" + sr.inputIds!!.joinToString(",") { if (find(it.path) == material) blanked(it.path, material, "*") else it.path } + "|" + sr.outputIds!!.filter { find(it.path) == material }.joinToString(",") { blanked(it.path, material, "*") }
+        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + sr.inputIds!!.joinToString(",") { if (material in find(it.path)) blanked(it.path, material, "*") else it.path } + "|" + sr.outputIds!!.filter { material in find(it.path) }.joinToString(",") { blanked(it.path, material, "*") }
         fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
         /** "Crushed … Ore → Purified … Ore", from the first input and output that name the material. */
-        fun title(sr: Searchable, material: String, find: (String) -> String?) = listOf(sr.inputIds!!, sr.outputIds!!).joinToString(" → ") { ids -> blanked(ids.first { find(it.path) == material }.path, material, "…").split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
+        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(sr.inputIds!!, sr.outputIds!!).joinToString(" → ") { ids -> blanked(ids.first { material in find(it.path) }.path, material, "…").split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
     }
 
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */

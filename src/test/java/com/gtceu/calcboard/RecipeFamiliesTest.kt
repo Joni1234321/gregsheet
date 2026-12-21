@@ -14,11 +14,14 @@ class RecipeFamiliesTest {
 
     @Test
     fun foldsPerMaterial() {
-        Families.materials = setOf("iron", "gold", "copper", "tin", "platinum", "quartz", "nether_quartz", "nickel", "water", "distilled_water", "stone", "bronze")
+        Families.materials = setOf("iron", "gold", "copper", "tin", "platinum", "quartz", "nether_quartz", "nickel", "water", "distilled_water", "stone", "bronze", "granite", "granite_red", "almandine", "red_garnet")
         val washes = listOf(wash("iron", "water", "nickel"), wash("gold", "water", "copper"), wash("nether_quartz", "water", "quartz"), wash("platinum", "water", "nickel"))
         val distilled = listOf(wash("iron", "distilled_water", "nickel"), wash("gold", "distilled_water", "copper"), wash("tin", "distilled_water", "iron"))
         val loners = listOf(recipe("alloy_smelter", listOf("copper_ingot", "tin_dust"), listOf("bronze_ingot")), recipe("bender", listOf("iron_ingot"), listOf("iron_plate")), recipe("bender", listOf("gold_ingot"), listOf("gold_plate")))
-        val members = Families.build(washes + distilled + loners)
+        val grinds = listOf("almandine", "iron", "gold").map { recipe("macerator", listOf("red_granite_${it}_ore"), listOf("crushed_${it}_ore", "red_garnet_gem", "granite_red_dust")) }
+        val members = Families.build(washes + distilled + loners + grinds)
+        assertEquals(listOf("almandine", "iron", "gold"), grinds.map { members[it]?.material }, "the ore counts, not the rock it sits in")
+        assertEquals("Red Granite … Ore → Crushed … Ore", members[grinds[0]]!!.family.title)
         val family = members[washes[0]]!!.family
         assertTrue(washes.all { members[it]?.family === family }, "washing with water is one family, whatever the byproduct")
         assertEquals(4, family.materialCount)
