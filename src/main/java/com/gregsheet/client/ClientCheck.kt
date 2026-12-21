@@ -1441,7 +1441,8 @@ object ClientCheck {
                         notes.follow("open:power:hv:nitrobenzene")
                         val power = board.dialogManager.powerDialog!!
                         report.append("Power link: ${power.tier}, \"${power.searchBox.value}\", ${power.shown().size} fuels (expected HV, nitrobenzene, 1 or more)\n")
-                    }, "writing" to { board.dialogManager.powerDialog!!.close(); notes.go("writing") }, "oil" to { notes.go("monifactory/oil") }, "ores" to { notes.go("monifactory/ores") }, "parts" to { notes.go("monifactory/parts") },
+                    }, "writing" to { board.dialogManager.powerDialog!!.close(); notes.go("writing") }, "oil" to { notes.go("monifactory/oil") }, "ores" to { notes.go("monifactory/ores") },
+                    "ores-routes" to { notes.pageScroll.offset = 200 }, "parts" to { notes.go("monifactory/parts") },
                     "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },
                     "multiblocks-power" to { notes.follow(ClientNoteText.PICK + "Kind={yellow Power}") },
                     "multiblocks-ev" to { notes.follow(ClientNoteText.PICK + "Stage=:ev:") }, "multiblocks-typed" to {

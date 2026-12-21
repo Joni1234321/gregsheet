@@ -580,25 +580,36 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             return top + rows.size * ROW_H + 4
         }
 
-        /** A row per thing with one number: a bar as long as the number against the biggest, in the colour of the row's text, then the number and the heading. */
+        /**
+         * A row per thing: a bar as long as its number against the biggest, in the colour of the row's text, then the number and the heading.
+         * What further columns add goes on the end of the bar and of the text, in the column's colour.
+         */
         fun bars(top: Int): Int {
             val things = rows.drop(1)
             val names = things.map { words(it[0]) }
-            val values = things.map { NUMBER.find(it.getOrElse(1) { "" }.replace(",", ""))?.value?.toDouble() ?: 0.0 }
-            val texts = things.map { plain(shown(it.getOrElse(1) { "" }) + " " + shown(heads[1]), Look(color = Theme.MUTED), 0) }
+            val values = things.map { row -> (1 until heads.size).map { NUMBER.find(row.getOrElse(it) { "" }.replace(",", ""))?.value?.toDouble() ?: 0.0 } }
+            val texts = things.map { row ->
+                listOf(plain(shown(row.getOrElse(1) { "" }) + " " + shown(heads[1]), Look(color = Theme.MUTED), CELL)) +
+                    (2 until heads.size).filter { !row.getOrNull(it).isNullOrEmpty() }.flatMap { c -> words(row[c] + " " + heads[c], Look(color = color(c))) + plain("", Look(), CELL) }
+            }
             val left = names.maxOf(::wide) + 2 * CELL
-            val room = Math.min(BARS_W, page.width - left - texts.maxOf { it.width } - 2 * CELL)
+            val room = Math.min(BARS_W, page.width - left - texts.maxOf(::wide) - CELL)
             things.forEachIndexed { r, row ->
                 val y = top + r * ROW_H
-                val w = Math.max(2, Math.round(room * values[r] / Math.max(EPS, values.max())).toInt())
-                val color = COLOR.find(row[0])?.let { color(it.groupValues[1]) } ?: Theme.INPUT
-                page.fill(0, y, left + room + texts.maxOf { it.width } + 2 * CELL, ROW_H, if (r % 2 == 0) Theme.CARD else Theme.SLOT)
+                val tip = shown(row[0]) + (1 until Math.min(row.size, heads.size)).joinToString("") { "\n" + shown(row[it]) + " " + shown(heads[it]) }
+                page.fill(0, y, left + room + texts.maxOf(::wide) + CELL, ROW_H, if (r % 2 == 0) Theme.CARD else Theme.SLOT)
                 page.flow(names[r], CELL, y + 4, page.width)
-                page.put(Word(w, 0, tip = shown(row[0]) + "\n" + shown(row.getOrElse(1) { "" }) + " " + shown(heads[1]), height = ROW_H - 6) {
-                    it.fill(0, 0, w, ROW_H - 6, Theme.alpha(color, 0x60))
-                    it.fill(0, ROW_H - 8, w, ROW_H - 6, color)
-                }, left, y + 3)
-                page.put(texts[r], left + w + CELL, y + 4)
+                var x = left
+                values[r].forEachIndexed { i, value ->
+                    val w = Math.round(room * value / Math.max(EPS, values.maxOf { it.sum() })).toInt().coerceAtLeast(if (i == 0) 2 else 0)
+                    val color = if (i > 0) color(i + 1) else COLOR.find(row[0])?.let { color(it.groupValues[1]) } ?: Theme.INPUT
+                    page.put(Word(w, 0, tip = tip, height = ROW_H - 6) {
+                        it.fill(0, 0, w, ROW_H - 6, Theme.alpha(color, 0x60))
+                        it.fill(0, ROW_H - 8, w, ROW_H - 6, color)
+                    }, x, y + 3)
+                    x += w
+                }
+                page.flow(texts[r], x + CELL, y + 4, page.width)
             }
             return top + things.size * ROW_H + 4
         }

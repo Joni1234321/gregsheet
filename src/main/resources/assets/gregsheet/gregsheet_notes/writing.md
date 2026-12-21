@@ -93,7 +93,7 @@ graph: grid
 | :benzene: Benzene | | x | x |
 | :nitrobenzene: Nitrobenzene | | | best |
 
-`graph: bars` draws a bar per row, as long as its number and in the colour of its text. [Power by Stage](power) has some.
+`graph: bars` draws a bar per row, as long as its number and in the colour of its text. [Power by Stage](power) has some. One more column adds to the bars, in its own colour: [Ore Processing](monifactory/ores).
 
 graph: bars
 | Fuel | EU/mB |

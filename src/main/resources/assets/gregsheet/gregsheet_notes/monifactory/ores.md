@@ -16,25 +16,15 @@ flow:
 
 ## Which Route
 
-Byproduct dust on top of the 2 dust per ore. All start with a Macerator.
+Byproduct dust on top of the 2 dust per ore, and what :hv: Macerators add. All start with a Macerator.
 
 graph: bars
-| Route | per ore |
-| --- | --- |
-| Ore Washer, Thermal Centrifuge, Macerator | 1.33 |
-| {orange Ore Washer, Macerator, Centrifuge} | 0.89 |
-| Thermal Centrifuge, Macerator | 0.67 |
-| Macerator, Centrifuge | 0.22 |
-
-With :hv: Macerators:
-
-graph: bars
-| Route | per ore |
-| --- | --- |
-| Ore Washer, Thermal Centrifuge, Macerator | 1.75 |
-| {orange Ore Washer, Macerator, Centrifuge} | 1.31 |
-| Thermal Centrifuge, Macerator | 1.09 |
-| Macerator, Centrifuge | 0.64 |
+| Route | per ore | :hv: |
+| --- | --- | --- |
+| Ore Washer, Thermal Centrifuge, Macerator | 1.33 | +0.42 |
+| {orange Ore Washer, Macerator, Centrifuge} | 0.89 | +0.42 |
+| Thermal Centrifuge, Macerator | 0.67 | +0.42 |
+| Macerator, Centrifuge | 0.22 | +0.42 |
 
 - **Steam:** Steam Grinder twice, then the Steam Separator. That is the last route.
 - **:lv: and :mv::** the orange route, with a :gtceu:lv_forge_hammer: **Forge Hammer** in place of the second Macerator. It takes half a second instead of 20 and loses nothing yet. Never hammer the raw ore itself: that gives half the crushed ore.
