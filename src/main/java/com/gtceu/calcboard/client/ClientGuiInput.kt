@@ -143,7 +143,6 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             }
             if (handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) { return true }
             if (screen.nodeWidgets.none { it.isPointInside(canvasX, canvasY) } && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true }
-            commitActiveNodeWidgetEdits(screen)
             if (handleQuickAddButtonsClick(ctx, canvasX, canvasY, button)) return true
             if (button == 0) {
                 ctx.quickAdd.clearQuickAddMarker()
@@ -216,15 +215,6 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 captureNodePositions(graph, it, ctx.dragStartPositions)
             }
             ctx.stateMachine.transitionTo(NodeDragging())
-        }
-
-        /** Commits open count edits one by one, stopping at an editor that stays open. */
-        fun commitActiveNodeWidgetEdits(screen: ClientGuiScreen) {
-            while (true) {
-                val active = screen.nodeWidgets.firstOrNull { it.isAnyEditorActive } ?: return
-                active.commitCountEdit()
-                if (active.isAnyEditorActive) return
-            }
         }
 
         /** The quick-add marker's buttons: search, then junction. */

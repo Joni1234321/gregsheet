@@ -97,6 +97,25 @@ object ClientCheck {
             pointAt(board, a.posX + 20, a.posY + a.displayHeight + 5)
             Thread.sleep(500)
             pictures.add(picture(out, "shared-hover"))
+            // A click on another card's count finishes the first one.
+            onGame {
+                val mac = g.nodes.first { it !== a && it !== b }
+                fun clickCount(node: CoreModelNode) = board.findWidgetForNode(node)!!.layoutBounds.countBoxBounds.let {
+                    val x = board.viewportTransform.toGameX(board.toScreenX(it.x + it.width / 2.0))
+                    val y = board.viewportTransform.toGameY(board.toScreenY(it.y + it.height / 2.0))
+                    board.mouseClicked(x, y, 0)
+                    board.mouseReleased(x, y, 0)
+                }
+                fun open() = board.nodeWidgets.count { it.isAnyEditorActive }
+                clickCount(a)
+                board.keyPressed(GLFW.GLFW_KEY_END, 0, 0)
+                board.charTyped('5', 0)
+                clickCount(mac)
+                report.append("Counts open after clicking a second one: ${open()} (expected 1), the first is now ${a.machineCount} (expected 0.25)\n")
+                board.mouseClicked(board.viewportTransform.toGameX(board.canvasLeft + 5.0), board.viewportTransform.toGameY(board.height / 2.0), 0)
+                board.mouseReleased(board.viewportTransform.toGameX(board.canvasLeft + 5.0), board.viewportTransform.toGameY(board.height / 2.0), 0)
+                report.append("After a click on empty board: ${open()} (expected 0)\n")
+            }
         }
     }
 

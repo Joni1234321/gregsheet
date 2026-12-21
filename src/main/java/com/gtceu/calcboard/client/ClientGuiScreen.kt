@@ -295,6 +295,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val vx = viewportTransform.toVirtualX(mouseX)
         val vy = viewportTransform.toVirtualY(mouseY)
+        // One edit at a time: whatever is clicked, what was typed on a card is done first. The Details panel edits a junction's amount in its own box.
+        if (vx < width - summaryRightOffset) { nodeWidgets.toList().forEach { it.commitEditOutside(toCanvasX(vx), toCanvasY(vy)) } }
         return dialogManager.handleMouseClicked(vx, vy, button, width, height) || canvasHandler.ctx.contextMenu.mouseClicked(vx, vy, button)
             || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(vx, vy, button))
             || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button)

@@ -54,6 +54,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         parent?.markSummaryDirty()
     }
 
+    /** A click at this board point: a name, count or amount being typed on the card is done, unless the click is in its box. */
+    fun commitEditOutside(canvasX: Double, canvasY: Double) {
+        val b = layoutBounds
+        if (nameEditor.editor.isEditing == Toggle.ON && !b.headerBounds.contains(canvasX, canvasY)
+            || countEditor.editor.isEditing == Toggle.ON && !b.countBoxBounds.contains(canvasX, canvasY)
+            || targetBatchEditor.editor.isEditing == Toggle.ON && !b.targetBatchBadgeBounds.contains(canvasX, canvasY)) { commitCountEdit() }
+    }
+
     fun commitCountEdit() {
         countEditor.commit()
         parallelEditor.commit()
