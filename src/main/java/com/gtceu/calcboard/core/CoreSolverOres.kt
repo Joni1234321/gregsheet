@@ -60,12 +60,20 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     }
 
     /** Swaps the line. Returns null, with the board untouched, when no machine could take the new ore. */
-    fun swap(clicked: OreSlot, material: String): Result? {
+    fun swap(clicked: OreSlot, material: String) = carry(findRoots(clicked).mapNotNull { createRootChange(it, material) }, "Swap ore") { listOf() }
+
+    /**
+     * Wires an item into a generic card: the card moves to its recipe for that item, the line after it follows as in a swap, and the wire is made.
+     * Returns null, with the board untouched, when its machine has no recipe for the item.
+     */
+    fun adopt(source: CoreModelNode, outputIndex: Int, node: CoreModelNode, inputIndex: Int) = carry(listOf(Change(node, inputIndex, node.inputs[inputIndex].copy(), createStack(stackAt(source, Side.OUTPUT, outputIndex)!!.id!!, node.inputs[inputIndex]))), "Wire into a card for any material") { listOf(ConnectionEdge(source.id, outputIndex, node.id, slotAfter(changed[node.id]!!.inputs, inputIndex))) }
+
+    /** Carries the changes down the line. newWires: wires to add at the end, part of the same undo step. */
+    fun carry(roots: List<Change>, description: String, newWires: () -> List<ConnectionEdge>): Result? {
         before.clear()
         changed.clear()
         pending.clear()
         oldEdges = graph.connections.toList()
-        val roots = findRoots(clicked).mapNotNull { createRootChange(it, material) }
         line = findDownstream(roots)
         for (root in roots) { apply(root) }
         while (!pending.isEmpty()) {
@@ -80,9 +88,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         val leftBehind = LinkedHashSet<String>()
         val newEdges = rewire(leftBehind)
         graph.clearConnections()
-        graph.addConnections(newEdges)
+        graph.addConnections(newEdges + newWires())
         graph.invalidatePortStatsCache()
-        return Result(CoreHistory.SetNodes.since(graph, before, oldEdges, "Swap ore"), machines, leftBehind)
+        return Result(CoreHistory.SetNodes.since(graph, before, oldEdges, description), machines, leftBehind)
     }
 
     // ---------------------------------------------------------------- modules
@@ -237,6 +245,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         node.recipeTemperature = recipe.recipeTemperature
         graph.switchNodeRecipe(node, withSelected(recipe, newId))
         if (node.naming == Naming.CUSTOM) { node.name = name }
+        if (node.genericMaterial.isNotEmpty()) { node.genericMaterial = Items.rename(node.genericMaterial, material) }
         val inputs = matchSlots(oldInputs, node.inputs, material)
         inputs[change.inputIndex] = indexOf(node.inputs, newId)
         val outputs = matchSlots(oldOutputs, node.outputs, material)
@@ -309,6 +318,8 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     companion object {
         /** Building a machine from a recipe is slow, so only the closest recipes are built and compared. */
         const val MAX_BUILT_CANDIDATES = 16
+        /** How far back a generic card looks for a real item before it gives up (a loop of generic cards). */
+        const val GENERIC_DEPTH = 32
 
         /** The ore slot behind a clicked slot, or null. An output leads to its machine's ore input or its target. */
         fun findOreSlot(graph: CoreModelGraph, node: CoreModelNode, side: Side, portIndex: Int): OreSlot? {
@@ -320,6 +331,35 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             val ownInput = findOreInput(node, ore.material)
             if (ownInput >= 0) { return OreSlot(node, ownInput) }
             return findConsumer(graph, node, portIndex, ore.material)
+        }
+
+        /** Whether a generic card's slot would take this item by moving to its recipe for it: the same kind of item of another material (Crushed Gold Ore into "Crushed Ore"). */
+        fun adoptable(node: CoreModelNode, slot: Stack, item: Stack): Boolean {
+            val material = node.genericMaterial
+            if (material.isEmpty() || slot.id == null || item.id == null || slot.type != item.type || slot.id == item.id || !Items.mentions(slot.id, material)) { return false }
+            val ore = oreOf(slot)
+            val other = oreOf(item)
+            if (ore != null || other != null) { return ore?.form == other?.form }
+            val change = Items.changeBetween(slot.id!!, item.id!!)
+            return change.from.isNotEmpty() && change.to.isNotEmpty() && "_${material}_".contains("_${change.from}_") && Items.rename(slot.id!!.path, change) == item.id!!.path
+        }
+
+        /** A generic card shows as one until a real item is wired in: every wire into a slot that names its material must come from another generic card. */
+        fun showsGeneric(graph: CoreModelGraph, node: CoreModelNode, depth: Int = 0): Boolean = node.genericMaterial.isNotEmpty() && (depth > GENERIC_DEPTH || graph.connections.none { it.toNodeId == node.id && Items.mentions(node.inputs.getOrNull(it.inputIndex)?.id, node.genericMaterial) && !passesGeneric(graph, graph.findNodeById(it.fromNodeId), depth + 1) })
+        /** A junction passes on what it gets; one with nothing wired in is a real supply. */
+        fun passesGeneric(graph: CoreModelGraph, source: CoreModelNode?, depth: Int): Boolean = source != null && if (isRelay(source)) depth <= GENERIC_DEPTH && graph.connections.any { it.toNodeId == source.id } && graph.connections.none { it.toNodeId == source.id && !passesGeneric(graph, graph.findNodeById(it.fromNodeId), depth + 1) } else showsGeneric(graph, source, depth)
+
+        /** What a card's slot is called: on a card that shows as generic the material is left out ("Crushed Ore"), and an output without it is a byproduct that depends on the material. */
+        fun slotName(node: CoreModelNode, stack: Stack, side: Side): String {
+            val graph = node.parentGraph
+            if (graph == null || stack.id == null || !showsGeneric(graph, node)) { return stack.displayName }
+            return if (Items.mentions(stack.id, node.genericMaterial)) CoreModelRecipe.Families.words(CoreModelRecipe.Families.blanked(stack.id!!.path, node.genericMaterial, "")) else if (side == Side.OUTPUT) CoreUtil.text("gui.gtcalcboard.generic.byproduct") else stack.displayName
+        }
+
+        /** "Ore Washer (any Crushed Ore)" for a card that shows as generic and was not renamed; else its own name. */
+        fun cardName(graph: CoreModelGraph?, node: CoreModelNode): String? {
+            if (graph == null || node.naming == Naming.CUSTOM || !showsGeneric(graph, node)) { return node.name }
+            return CoreUtil.text("gui.gtcalcboard.generic.card_name", node.machineDisplayName, slotName(node, node.inputs.first { Items.mentions(it.id, node.genericMaterial) }, Side.INPUT))
         }
 
         /** A machine on a module's page taking the ore on a module slot, or null. */

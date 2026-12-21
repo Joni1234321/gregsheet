@@ -402,6 +402,8 @@ object ClientSearch {
             companion object { val EMPTY = Results(listOf(), listOf(), listOf()) }
         }
 
+        /** The first row of an open family: a card for any material, which takes its material from the first item wired into it. */
+        data class AnyMaterial(val family: Family)
         /** One row for a recipe that repeats per material: a click lists its members. materials: how many of them match the search. */
         data class FamilyRow(val family: Family, val materials: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */

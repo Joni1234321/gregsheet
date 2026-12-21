@@ -163,6 +163,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         rowInfo.clear()
         rows.clear()
         rows.addAll(results.machines)
+        openFamily?.let { if (switchTargetNode == null) rows.add(ClientSearch.Query.AnyMaterial(it)) }
         rows.addAll(results.rows)
         tabs = results.tabs
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
@@ -250,6 +251,14 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         if (row is ClientSearch.Query.Machine) {
             addRecipeAt(row.first, parent.width, parent.height).firstOrNull()?.let { parent.dialogManager.openRecipeSwitchDialog(it) }
+            return
+        }
+        if (row is ClientSearch.Query.AnyMaterial) {
+            /** Iron stands in when the family has it, as the plainest material; the card is marked, so it shows no material until a wire brings one. */
+            val members = CoreModelRecipe.Families.members
+            val standIn = row.family.members.firstOrNull { members[it]?.material == "iron" } ?: row.family.members[0]
+            addRecipeAt(standIn, parent.width, parent.height).singleOrNull()?.let { it.genericMaterial = members[standIn]!!.material }
+            parent.rebuildWidgets()
             return
         }
         val sr = row as CoreModelRecipe.Searchable
@@ -382,7 +391,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             val lit = toggle(i == cursorIndex())
             when (row) {
                 is ClientSearch.Query.Machine -> renderMachineRow(k, row, x, y, w, lit)
-                is ClientSearch.Query.FamilyRow -> renderFamilyRow(k, row, x, y, w, lit)
+                is ClientSearch.Query.FamilyRow -> renderFamilyRow(k, row.family, text("gui.gtcalcboard.search.family_row", row.family.members[0].categoryName.ifEmpty { row.family.members[0].categoryId.orEmpty() }, row.materials), x, y, w, lit) { pick(row) }
+                is ClientSearch.Query.AnyMaterial -> renderFamilyRow(k, row.family, text("gui.gtcalcboard.search.family_any"), x, y, w, lit) { pick(row) }
                 else -> renderRow(k, row as CoreModelRecipe.Searchable, x, y, w, lit)
             }
         }
@@ -484,17 +494,17 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** The machine tab row: All, then one chip per recipe type; the chosen one lit up. Scrolls sideways when too long. */
     /** A recipe that repeats per material, folded into one row: "Crushed Ore → Purified Ore", its icons stepping through the materials each second; a click lists them. */
-    fun renderFamilyRow(k: ClientDialog.Kit, row: ClientSearch.Query.FamilyRow, x: Int, y: Int, w: Int, lit: Toggle) {
-        k.hit(x, y, w, ROW_HEIGHT) { pick(row) }
+    fun renderFamilyRow(k: ClientDialog.Kit, family: CoreModelRecipe.Families.Family, note: String, x: Int, y: Int, w: Int, lit: Toggle, action: Runnable) {
+        k.hit(x, y, w, ROW_HEIGHT, action)
         if (lit == Toggle.ON) {
             k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.ROW_HOVER)
             k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
         }
         k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.OUTPUT)
-        val members = row.family.members
+        val members = family.members
         val textX = x - 1 + maxOf(58, Viewer.activeAdapter.renderRowIcon(k.g, k.font, members[((System.currentTimeMillis() / 1000L) % members.size).toInt()].recipe, x - 1, y - 1, null, null) + 4)
-        k.text(k.fit(row.family.title, x + w - 24 - textX), textX, y + 5, Theme.TEXT)
-        k.text(k.fit(text("gui.gtcalcboard.search.family_row", members[0].categoryName.ifEmpty { members[0].categoryId.orEmpty() }, row.materials), x + w - 24 - textX), textX, y + 17, Theme.MUTED)
+        k.text(k.fit(family.title, x + w - 24 - textX), textX, y + 5, Theme.TEXT)
+        k.text(k.fit(note, x + w - 24 - textX), textX, y + 17, Theme.MUTED)
         k.text("▶", x + w - 16, y + 12, if (lit == Toggle.ON) Theme.TEXT else Theme.FAINT)
     }
 

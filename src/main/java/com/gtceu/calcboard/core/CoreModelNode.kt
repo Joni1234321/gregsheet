@@ -179,6 +179,11 @@ class CoreModelNode {
 
     /** The tiers a single block can be powered at: from its recipe's tier (LV at least) up to its own. Empty for anything else, which runs at its own tier. */
     fun powerTiers(): List<Voltage> = if (role !is Machine || isMultiblock || isGenerator || steamMode.isSteam || energyType != CoreModelTypes.Energy.ELECTRIC_EU) listOf() else Voltage.entries.subList(max(recipeTier.ordinal, Voltage.LV.ordinal), Voltage.entries.size).filter { it <= (targetTier ?: Voltage.ULV) }
+    /** Set on a card for any material ("Crushed Ore → Purified Ore"): the material its recipe stands in with until a wire brings a real one. Empty on a normal card. */
+    var genericMaterial: String
+        get() = properties.get(CoreModelProps.GENERIC_MATERIAL)
+        set(value) { properties.set(CoreModelProps.GENERIC_MATERIAL, value) }
+
     /** The tier of the power it gets. Below its own tier it overclocks less, like GregTech's overclock setting. */
     var powerTier: Voltage?
         get() = (role as? Machine)?.powerLimit?.let { limit -> powerTiers().let { tiers -> tiers.lastOrNull { it <= limit } ?: tiers.firstOrNull() } } ?: targetTier

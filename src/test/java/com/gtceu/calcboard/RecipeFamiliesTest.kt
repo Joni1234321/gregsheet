@@ -1,6 +1,8 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.CoreModelRecipe.Families
 import com.gtceu.calcboard.core.CoreModelRecipe.Searchable
+import com.gtceu.calcboard.core.CoreModelGraph
+import com.gtceu.calcboard.core.CoreSolverOres
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.id
 import org.junit.jupiter.api.Assertions.*
@@ -33,5 +35,17 @@ class RecipeFamiliesTest {
         assertEquals("platinum", members[washes[3]]!!.material, "tin is not found inside platinum")
         assertTrue(distilled.all { members[it] != null && members[it]!!.family !== family } && members[distilled[0]]!!.family === members[distilled[2]]!!.family, "distilled water is a family of its own")
         assertTrue(loners.none { it in members }, "an alloy has no material on both sides, and two materials are too few")
+    }
+
+    @Test
+    fun genericCardTakesTheSameKindOfItem() {
+        val washer = CoreModelGraph().machine("Ore Washer", 20.0, listOf(item("gtceu:crushed_iron_ore", 1.0), fluid("minecraft:water", 100.0)))
+        val slot = washer.inputs[0]
+        val gold = item("gtceu:crushed_gold_ore", 1.0)
+        assertFalse(CoreSolverOres.adoptable(washer, slot, gold), "a normal card takes only its own item")
+        washer.genericMaterial = "iron"
+        assertTrue(CoreSolverOres.adoptable(washer, slot, gold))
+        assertFalse(CoreSolverOres.adoptable(washer, slot, item("gtceu:purified_gold_ore", 1.0)), "another stage does not fit")
+        assertFalse(CoreSolverOres.adoptable(washer, washer.inputs[1], fluid("gtceu:distilled_water", 100.0)), "a slot without the material stays as it is")
     }
 }

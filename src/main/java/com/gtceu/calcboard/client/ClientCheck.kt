@@ -51,6 +51,7 @@ object ClientCheck {
             "search" -> search(out)
             "machine" -> machine(out)
             "families" -> families(out)
+            "generic" -> generic(out)
             "multiblock" -> multiblock(out)
             else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, gregtech, search, machine, multiblock"
         }
@@ -565,13 +566,40 @@ object ClientCheck {
                 report.append("Opened: ${dialog.openFamily?.title}, ${dialog.rows.size} rows listed\n")
                 dialog.searchBox.value = "iron"
                 dialog.updateSearchResultsSynchronously("iron")
-                report.append("After typing iron: ${dialog.rows.take(4).joinToString { (it as CoreModelRecipe.Searchable).displayName }}\n")
+                report.append("After typing iron: ${dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(4).joinToString { it.displayName }}\n")
             }
             pictures.add(picture(out, "families-iron"))
             onGame {
-                dialog.pick(dialog.rows[0])
+                dialog.pick(dialog.rows.first { it is CoreModelRecipe.Searchable })
                 report.append("Placed: ${board.graph.nodes.joinToString { it.name + ": " + it.inputs.joinToString { s -> s.displayName } }} (expected one card taking Crushed Iron Ore)\n")
             }
+        }
+    }
+
+    /** A card for any material from recipe search, then a source of Crushed Gold Ore wired into it: the card's names before and after. */
+    fun generic(out: Path): String {
+        val report = StringBuilder()
+        val names = { n: CoreModelNode -> "${CoreSolverOres.cardName(n.parentGraph, n)}: in ${n.inputs.joinToString { CoreSolverOres.slotName(n, it, Side.INPUT) }}, out ${n.outputs.joinToString { CoreSolverOres.slotName(n, it, Side.OUTPUT) }}" }
+        return onTempPage("Check: generic", CoreModelGraph(), report, {
+            CoreModelRecipe.Families.builtFor = -1
+            it.dialogManager.searchDialog!!.show("crushed ore")
+        }, { board ->
+            val dialog = board.dialogManager.searchDialog!!
+            dialog.pick(dialog.rows.first { it is ClientSearch.Query.FamilyRow && it.family.title == "Crushed Ore → Purified Ore" })
+            dialog.pick(dialog.rows.first { it is ClientSearch.Query.AnyMaterial })
+            report.append("Placed: ${names(board.graph.nodes.first())}\n")
+            report.append("Expected: Ore Washer (any Crushed Ore), in Crushed Ore and Water, out Purified Ore and byproducts\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "generic-any"))
+            onGame {
+                val node = board.graph.nodes.first()
+                val source = supplyTile(board.graph, CoreModelRecipe.Stack.item(id("gtceu:crushed_gold_ore"), "Crushed Gold Ore", 1.0), Supply.FIXED_RATE, node.posX - 260, node.posY + 40)
+                board.rebuildWidgets()
+                report.append("Slot takes the wire: ${ClientGuiWires.Connection.canWire(board.graph, source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) })} (expected true)\n")
+                board.actionHandler.wireIntoGeneric(source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) }, "Crushed Gold Ore")
+                report.append("After the wire: ${names(node)}; wires ${board.graph.connections.size} (expected the gold recipe with its own byproducts, 1 wire)\n")
+            }
+            pictures.add(picture(out, "generic-gold"))
         }
     }
 

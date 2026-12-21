@@ -152,6 +152,9 @@ object ClientGuiWires {
             val toNode = if (startSide == Side.INPUT) startWidget.node else targetWidget.node
             val outIdx = if (startSide == Side.INPUT) targetIdx else startIdx
             val inIdx = if (startSide == Side.INPUT) startIdx else targetIdx
+            val slot = toNode.inputs.getOrNull(inIdx)
+            val item = CoreSolverOres.stackAt(fromNode, Side.OUTPUT, outIdx)
+            if (slot != null && item != null && !toNode.isJunction && !Connection.fits(item, slot, toNode) && CoreSolverOres.adoptable(toNode, slot, item)) return screen.actionHandler.wireIntoGeneric(fromNode, outIdx, toNode, inIdx, item.displayName)
             bindJunctionStacks(fromNode, toNode, outIdx, inIdx)
             alignAlternativeFluids(fromNode, toNode, outIdx, inIdx, targetWidget, startWidget)
             val newEdge = ConnectionEdge(fromNode.id, outIdx, toNode.id, inIdx)
@@ -234,12 +237,15 @@ object ClientGuiWires {
             val out = stackAt(from, Side.OUTPUT, outIdx)
             val inp = stackAt(to, Side.INPUT, inIdx)
             // The same order as Single.bindJunctionStacks: the output end rebinds first.
-            if (from.isJunction && inp != null) return unwired(graph, from) || out == null || fits(out, inp, to)
-            if (to.isJunction && out != null) return unwired(graph, to) || inp == null || fits(out, inp, to)
-            return if (out == null || inp == null) from.isJunction && to.isJunction else fits(out, inp, to)
+            if (from.isJunction && inp != null) return unwired(graph, from) || out == null || takes(out, inp, to)
+            if (to.isJunction && out != null) return unwired(graph, to) || inp == null || takes(out, inp, to)
+            return if (out == null || inp == null) from.isJunction && to.isJunction else takes(out, inp, to)
         }
 
         fun unwired(graph: CoreModelGraph, node: CoreModelNode) = graph.connections.none { it.fromNodeId == node.id || it.toNodeId == node.id }
+
+        /** The slot's own ingredient, or on a card for any material the same kind of item of another material. */
+        fun takes(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack, to: CoreModelNode) = fits(out, inp, to) || CoreSolverOres.adoptable(to, inp, out)
 
         /** matchesIngredient without picking the alternative, plus stress and the boiler case. */
         fun fits(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack, to: CoreModelNode): Boolean {

@@ -630,7 +630,7 @@ object ClientRenderCard {
             if (dirty == Toggle.OFF) return
             val snapshot = graph?.getNodeSnapshot(node.id) ?: CoreModelRoles.CalcSnapshot.EMPTY
             val isOperational = toggle(if (snapshot !== CoreModelRoles.CalcSnapshot.EMPTY) snapshot.isOperational == Toggle.ON else node.role.isOperational(graph))
-            title = (if (isOperational == Toggle.OFF) "⚠ " else "") + node.name
+            title = (if (isOperational == Toggle.OFF) "⚠ " else "") + CoreSolverOres.cardName(graph, node)
             titleColor = if (isOperational == Toggle.OFF) Theme.PROBLEM else if (node.anchoring == Anchoring.ANCHOR) Theme.SELECTED else Theme.TEXT
             shared = if (graph != null && graph.isShared(node)) sharedTagText(graph, node) else null
             inputs.clear()
@@ -662,7 +662,7 @@ object ClientRenderCard {
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && amount > 1e-9) Theme.INPUT else 0
             val pin = if (isOperational == Toggle.OFF) Theme.PROBLEM else if (wiring == Wiring.UNWIRED) Theme.INPUT else if (stats!!.isBalanced) Theme.POWER else if (stats.recirculating == Toggle.ON) Theme.WIRE_FLUID else if (stats.isInputDeficit) (if (!batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null) Theme.CAUTION else Theme.OUTPUT) else Theme.WIRE_FLUID
-            return PortView(ClientGuiFormat.formatRate(amount, inp), if (tint != 0) tint else Theme.TEXT, inp.displayName, Theme.MUTED, tint, pin)
+            return PortView(ClientGuiFormat.formatRate(amount, inp), if (tint != 0) tint else Theme.TEXT, CoreSolverOres.slotName(node, inp, Side.INPUT), Theme.MUTED, tint, pin)
         }
 
         /** Amber tint: what an unwired output makes that nothing uses. A voided output is purple and says "Voided". */
@@ -677,7 +677,7 @@ object ClientRenderCard {
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED
             val tint = if (wiring == Wiring.UNWIRED && (batch || amount > 1e-9)) Theme.OUTPUT else 0
             val pin = if (isOperational == Toggle.OFF) Theme.PROBLEM else if (wiring == Wiring.UNWIRED) (if (tint != 0) Theme.OUTPUT else Theme.FAINT) else if (stats!!.isBalanced) Theme.POWER else if (stats.isOutputDeficit) Theme.OUTPUT else Theme.WIRE_FLUID
-            return PortView(rate, if (tint != 0) tint else if (wiring == Wiring.UNWIRED) Theme.FAINT else Theme.TEXT, out.displayName, Theme.MUTED, tint, pin)
+            return PortView(rate, if (tint != 0) tint else if (wiring == Wiring.UNWIRED) Theme.FAINT else Theme.TEXT, CoreSolverOres.slotName(node, out, Side.OUTPUT), Theme.MUTED, tint, pin)
         }
     }
 }

@@ -588,6 +588,8 @@ object CoreModelProps {
     val COMPOUND_MASTER_NODE_ID: Key<String> = register(Key.ofString("compound_master_node_id", ""))
     // Recipes that take turns in one machine share this id
     val SHARED_GROUP: Key<String> = register(Key.ofString("shared_group", ""))
+    // A card for any material: the material its recipe stands in with
+    val GENERIC_MATERIAL: Key<String> = register(Key.ofString("generic_material", ""))
     // Junction split and buffer
     val JUNCTION_IS_BUFFER: Key<Boolean> = register(Key.ofBoolean("junction_is_buffer", Toggle.OFF))
     val JUNCTION_BUFFER_SIZE: Key<Double> = register(Key.ofDouble("junction_buffer_size", 0.0))

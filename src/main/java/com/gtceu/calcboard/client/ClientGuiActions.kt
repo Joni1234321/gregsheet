@@ -123,6 +123,12 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         finishSwap(result.command, oreName, result.changedMachines, result.leftBehind, "message.gtcalcboard.ore_swapped_partly")
     }
 
+    /** A wire into a card for any material: the card, and the line after it, move to the item's material and the wire is made; one undo step. */
+    fun wireIntoGeneric(from: CoreModelNode, outputIndex: Int, to: CoreModelNode, inputIndex: Int, itemName: String) {
+        val result = CoreSolverOres(screen.graph, ClientSearch.Source()).adopt(from, outputIndex, to, inputIndex) ?: return problem("message.gtcalcboard.generic_no_recipe", to.machineDisplayName, itemName)
+        finishSwap(result.command, itemName, result.changedMachines, result.leftBehind, "message.gtcalcboard.ore_swapped_partly")
+    }
+
     /** Swap Ore on a module card: every machine on its page follows, or nothing changes. */
     fun swapModuleOre(module: CoreModelNode, slot: CoreSolverOres.OreSlot, ore: CoreSolverOres.OreChoice, oreName: String) {
         val page = CoreSolverModules.pageGraph(module) ?: return
