@@ -180,8 +180,8 @@ class ViewerEmi : EmiPlugin {
         val FLUID_EMI_CACHE: MutableMap<ResourceLocation, EmiStack> = ConcurrentHashMap()
 
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */
-        fun toEmiStack(ingredient: CoreModelRecipe.Stack?): EmiStack {
-            val stackId = ingredient?.id ?: return EmiStack.EMPTY
+        fun toEmiStack(ingredient: CoreModelRecipe.Stack): EmiStack {
+            val stackId = ingredient.id ?: return EmiStack.EMPTY
             if (ingredient.isFluid) {
                 FLUID_EMI_CACHE[stackId]?.let { return it }
                 // GregTech fluids may live under another namespace in some packs.

@@ -8,7 +8,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.ThreadingHelix
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fluid
 import com.gtceu.calcboard.core.CoreUtil.id
@@ -610,6 +609,6 @@ class CompatStarTech : CompatGregtech() {
             return project(baseSpec.baseOutputs, node.outputs) { it.withAmount(it.amount / 5.0 * production) }
         }
 
-        fun project(fromSpec: List<Stack>?, fromNode: List<Stack>, scale: (Stack) -> Stack) = (if (!blank(fromSpec)) fromSpec!! else fromNode).mapIndexed { i, s -> CoreModelTypes.Ports.Projected.ofCore(scale(s), i) }
+        fun project(fromSpec: List<Stack>, fromNode: List<Stack>, scale: (Stack) -> Stack) = fromSpec.ifEmpty { fromNode }.mapIndexed { i, s -> CoreModelTypes.Ports.Projected.ofCore(scale(s), i) }
     }
 }

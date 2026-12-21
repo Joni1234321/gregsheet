@@ -31,7 +31,7 @@ object CoreModelRoles {
         val isFixedSize: Boolean
         fun serializeRoleNBT(tag: CompoundTag, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int)
         fun deserializeRoleNBT(tag: CompoundTag)
-        fun captureSnapshot(graph: CoreModelGraph?): CalcSnapshot
+        fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot
         fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Role
     }
 
@@ -53,7 +53,7 @@ object CoreModelRoles {
         fun outRates(owner: CoreModelNode): Map<Int, Double> = java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getOutputSlotRate(it, RateBasis.EFFECTIVE) })
 
         /** Snapshot of a working card (machine or module); the caller computes the numbers in its own order. */
-        fun workingSnapshot(graph: CoreModelGraph?, op: Toggle, nomCps: Double, efficiency: Double, singlePower: Double, totPower: Double, durSec: Double, totPar: Int, et: CoreModelTypes.Energy?): CalcSnapshot {
+        fun workingSnapshot(graph: CoreModelGraph, op: Toggle, nomCps: Double, efficiency: Double, singlePower: Double, totPower: Double, durSec: Double, totPar: Int, et: CoreModelTypes.Energy?): CalcSnapshot {
             val owner = owner!!
             val effCps = if (op == Toggle.ON) nomCps * efficiency else 0.0
             return CalcSnapshot(owner.id, roleType, nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, toggle(effCps < nomCps * 0.999 && op == Toggle.ON), java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner), outRates(owner), java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getEffectiveInputChance(it) }), java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getEffectiveOutputChance(it) }))
@@ -87,12 +87,12 @@ object CoreModelRoles {
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize)
             }
             if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode) }
-            if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, boundIngredient) }
+            if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, boundIngredient!!) }
             else { owner.junctionIngredient?.let { boundIngredient = it.copy() } }
         }
 
-        fun setSupplyMode(supplyMode: CoreModelTypes.Supply?) {
-            this.supplyMode = supplyMode ?: CoreModelTypes.Supply.NONE
+        fun setSupplyMode(supplyMode: CoreModelTypes.Supply) {
+            this.supplyMode = supplyMode
             if (this.supplyMode != CoreModelTypes.Supply.LINKED_JUNCTION) allocatedInputRate = 0.0
         }
 
@@ -142,8 +142,8 @@ object CoreModelRoles {
 
         fun getSplitMode(): CoreModelTypes.SplitMode = owner?.properties?.get(CoreModelProps.JUNCTION_SPLIT_MODE) ?: splitMode
 
-        fun setSplitMode(splitMode: CoreModelTypes.SplitMode?) {
-            this.splitMode = splitMode ?: CoreModelTypes.SplitMode.PROPORTIONAL
+        fun setSplitMode(splitMode: CoreModelTypes.SplitMode) {
+            this.splitMode = splitMode
             owner?.properties?.set(CoreModelProps.JUNCTION_SPLIT_MODE, this.splitMode)
         }
 
@@ -157,7 +157,7 @@ object CoreModelRoles {
             owner?.let { CoreModelNodeLogic.Junction.unbindJunctionIngredient(it) }
         }
 
-        fun getChargeDuration(graph: CoreModelGraph?) = owner?.let { CoreModelNodeLogic.Junction.getJunctionChargeDuration(it, graph) } ?: 0.0
+        fun getChargeDuration(graph: CoreModelGraph) = owner?.let { CoreModelNodeLogic.Junction.getJunctionChargeDuration(it, graph) } ?: 0.0
 
         override fun serializeRoleNBT(tag: CompoundTag, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int) {
             tag.putBoolean("isReroute", true)
@@ -200,7 +200,7 @@ object CoreModelRoles {
             }
         }
 
-        override fun captureSnapshot(graph: CoreModelGraph?) = owner?.let { CalcSnapshot(it.id, roleType, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, Toggle.ON, Toggle.OFF, listOf(), inRates(it), outRates(it), mapOf(), mapOf()) } ?: CalcSnapshot.EMPTY
+        override fun captureSnapshot(graph: CoreModelGraph) = owner?.let { CalcSnapshot(it.id, roleType, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, Toggle.ON, Toggle.OFF, listOf(), inRates(it), outRates(it), mapOf(), mapOf()) } ?: CalcSnapshot.EMPTY
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Junction {
             val cp = Junction()
@@ -308,8 +308,8 @@ object CoreModelRoles {
         fun setBaseDurationTicks(baseDurationTicks: Double) { this.baseDurationTicks = Math.max(0.0, baseDurationTicks); markDirty() }
         fun setBaseEUt(baseEUt: Double) { this.baseEUt = Math.abs(baseEUt); markDirty() }
 
-        fun setRecipeTier(recipeTier: CoreModelTypes.Voltage?) {
-            this.recipeTier = recipeTier ?: CoreModelTypes.Voltage.ULV
+        fun setRecipeTier(recipeTier: CoreModelTypes.Voltage) {
+            this.recipeTier = recipeTier
             markDirty()
         }
 
@@ -472,7 +472,7 @@ object CoreModelRoles {
             markDirty()
         }
 
-        override fun captureSnapshot(graph: CoreModelGraph?): CalcSnapshot {
+        override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
             if (owner == null) return CalcSnapshot.EMPTY
             val op = isOperational(graph)
             return workingSnapshot(graph, toggle(op), nominalCyclesPerSecond, efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, totalParallel, getEnergyType())
@@ -561,7 +561,7 @@ object CoreModelRoles {
             if (tag.contains("subGraph")) subGraph = CoreModelGraph.deserializeNBT(tag.getCompound("subGraph"))
         }
 
-        override fun captureSnapshot(graph: CoreModelGraph?): CalcSnapshot {
+        override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
             val owner = owner ?: return CalcSnapshot.EMPTY
             val op = isOperational(graph)
             return workingSnapshot(graph, toggle(op), cyclesPerSecond, owner.efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, 1, energyType)

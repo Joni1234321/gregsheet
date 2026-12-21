@@ -116,8 +116,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         show("")
     }
 
-    fun openForSwitch(targetNode: CoreModelNode?) {
-        if (targetNode == null) return
+    fun openForSwitch(targetNode: CoreModelNode) {
         switchTargetNode = targetNode
         contextualWireTarget = null
         hasTargetSpawnPos = Toggle.OFF
@@ -286,9 +285,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** R / U look up the recipes or uses of the ingredient hovered in the preview card. */
     fun lookUpPreviewIngredient(keyCode: Int): Boolean {
-        if ((keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) || stickyHoverRecipe == null) return false
+        if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
         val l = layout()
-        val ingredient = ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, l.x, l.y, l.w, l.h, stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height)
+        val ingredient = stickyHoverRecipe?.let { ClientSearchPreview.getHoveredIngredient(it, l.x, l.y, l.w, l.h, stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height) }
         return ingredient != null && Viewer.getActiveAdapter().handleHoveredIngredientLookup(ingredient, toggle(keyCode == GLFW.GLFW_KEY_R))
     }
 
@@ -605,8 +604,8 @@ object ClientSearchPreview {
     /** The recipe as a board machine, for recipes that are not EMI ones. */
     fun nodeOf(recipe: Any?) = recipe as? CoreModelNode ?: (recipe as? ViewerJei.Wrapper<*>)?.let { ViewerJei.Converter.convert(it) }
 
-    fun calculatePreviewBounds(sr: CoreModelRecipe.Searchable?, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, screenW: Int, screenH: Int): IntArray? {
-        val recipe = sr?.recipe ?: return null
+    fun calculatePreviewBounds(sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, screenW: Int, screenH: Int): IntArray? {
+        val recipe = sr.recipe ?: return null
         var contentW = 140
         var contentH = 80
         if (isEmi(recipe)) {
@@ -629,15 +628,15 @@ object ClientSearchPreview {
         return intArrayOf(cardX, clamp(screenH - cardH - 4, 4, hoveredRowY - 10), cardW, cardH)
     }
 
-    fun getHoveredIngredient(sr: CoreModelRecipe.Searchable?, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int): Any? {
-        val recipe = sr?.recipe ?: return null
+    fun getHoveredIngredient(sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int): Any? {
+        val recipe = sr.recipe ?: return null
         val bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH)!!
         if (isEmi(recipe)) { return EmiPreviewRendererImpl.hoveredIngredient(recipe, bounds[0] + 8, bounds[1] + 22, mouseX, mouseY) }
         return nodeOf(recipe)?.let { rn -> slots(rn, bounds).firstOrNull { it.hovered(mouseX, mouseY) }?.stack }
     }
 
-    fun renderPreview(graphics: GuiGraphics, sr: CoreModelRecipe.Searchable?, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, mouseX: Int, mouseY: Int, partialTick: Float, screenW: Int, screenH: Int) {
-        val recipe = sr?.recipe ?: return
+    fun renderPreview(graphics: GuiGraphics, sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, mouseX: Int, mouseY: Int, partialTick: Float, screenW: Int, screenH: Int) {
+        val recipe = sr.recipe ?: return
         val font = Minecraft.getInstance().font
         val bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH)!!
         if (isEmi(recipe)) { EmiPreviewRendererImpl.renderCard(graphics, font, recipe, bounds, title(sr, sr.displayName), sr.isSupported.other(), mouseX, mouseY, partialTick, screenW, screenH) }

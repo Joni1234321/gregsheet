@@ -112,7 +112,7 @@ object CoreModelRecipe {
         }
 
         fun matches(other: Stack?) = other != null && type == other.type && id == other.id
-        fun matchesOrAlternative(other: Stack?) = matches(other) || other != null && other.type == type && other.id != null && alternatives.contains(other.id)
+        fun matchesOrAlternative(other: Stack) = matches(other) || other.type == type && other.id != null && alternatives.contains(other.id)
         val displayName: String get() = (if (id == null) null else resolveRegistryDisplayName()) ?: savedName ?: ""
 
         /** The name from the item or fluid registry, or null when there is no usable one. */
@@ -247,8 +247,8 @@ object CoreModelRecipe {
                 return out
             }
 
-            fun deserializeNBT(tag: CompoundTag?): Spec? {
-                if (tag == null || tag.isEmpty) return null
+            fun deserializeNBT(tag: CompoundTag): Spec? {
+                if (tag.isEmpty) return null
                 return Spec(if (tag.contains("recipeId")) tag.getString("recipeId") else null, if (tag.contains("categoryId")) CoreUtil.id(tag.getString("categoryId")) else null, tag.getDouble("duration"), tag.getDouble("eut"), readStacks(tag, "baseInputs"), readStacks(tag, "baseOutputs"))
             }
         }

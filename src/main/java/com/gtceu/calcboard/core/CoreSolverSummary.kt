@@ -17,29 +17,27 @@ import kotlin.math.min
 /** The Overview: inputs, outputs, power and machines; per-cycle slot amounts; time estimates; all-page totals. */
 object CoreSolverSummary {
     const val MAX_MODULE_DEPTH = 16
-    fun getInputPortStats(graph: CoreModelGraph, node: CoreModelNode?, input: Int) = CoreSolver.flow(graph).inputStats(node, input)
-    fun getOutputPortStats(graph: CoreModelGraph, node: CoreModelNode?, out: Int) = CoreSolver.flow(graph).outputStats(node, out)
+    fun getInputPortStats(graph: CoreModelGraph, node: CoreModelNode, input: Int) = CoreSolver.flow(graph).inputStats(node, input)
+    fun getOutputPortStats(graph: CoreModelGraph, node: CoreModelNode, out: Int) = CoreSolver.flow(graph).outputStats(node, out)
     /** Sums with the machines' current speeds, for a selection or module page that must not slow itself. */
-    fun computeSummaryPreservingEfficiencies(graph: CoreModelGraph?) = computeSummary(graph, Toggle.OFF)
+    fun computeSummaryPreservingEfficiencies(graph: CoreModelGraph) = computeSummary(graph, Toggle.OFF)
 
-    fun computeSubsetSummary(graph: CoreModelGraph, ids: Set<String>?): Balance {
-        if (ids.isNullOrEmpty() || ids.size == graph.nodes.size) { return computeSummaryPreservingEfficiencies(graph) }
+    fun computeSubsetSummary(graph: CoreModelGraph, ids: Set<String>): Balance {
+        if (ids.isEmpty() || ids.size == graph.nodes.size) { return computeSummaryPreservingEfficiencies(graph) }
         val sub = graph.subset(ids)
         return computeSummaryPreservingEfficiencies(if (sub.nodes.isEmpty()) graph else sub)
     }
 
     /** With recomputeEfficiencies (the default), works out every machine's speed again, then sums up the board. */
-    fun computeSummary(graph: CoreModelGraph?, recomputeEfficiencies: Toggle = Toggle.ON): Balance {
+    fun computeSummary(graph: CoreModelGraph, recomputeEfficiencies: Toggle = Toggle.ON): Balance {
         val summary = sum(graph, recomputeEfficiencies, 0, Collections.newSetFromMap(IdentityHashMap()))
-        if (graph != null) {
-            if (recomputeEfficiencies == Toggle.ON) { graph.setCachedSummary(summary) }
-            graph.captureSnapshot()
-        }
+        if (recomputeEfficiencies == Toggle.ON) { graph.setCachedSummary(summary) }
+        graph.captureSnapshot()
         return summary
     }
 
-    fun sum(graph: CoreModelGraph?, solve: Toggle, depth: Int, visited: MutableSet<CoreModelGraph>): Balance {
-        if (graph == null || depth > MAX_MODULE_DEPTH || !visited.add(graph)) { return Balance.EMPTY }
+    fun sum(graph: CoreModelGraph, solve: Toggle, depth: Int, visited: MutableSet<CoreModelGraph>): Balance {
+        if (depth > MAX_MODULE_DEPTH || !visited.add(graph)) { return Balance.EMPTY }
         if (solve == Toggle.ON) { CoreSolver.solve(graph) }
         val t = Totals()
         val shared = HashSet<String>()
@@ -60,7 +58,7 @@ object CoreSolverSummary {
                 if (!shared.contains(n.id)) {
                     if (!n.isModule) { t.machines(n.machineDisplayName, count) }
                     else if (n.subGraph == null) { t.machines(n.machineDisplayName, max(1, n.containedMachineCount) * count) }
-                    else { t.add(sum(n.subGraph, Toggle.OFF, depth + 1, visited), count) }
+                    else { t.add(sum(n.subGraph!!, Toggle.OFF, depth + 1, visited), count) }
                 }
                 t.fusion(n, count)
                 t.power(n)
@@ -126,7 +124,7 @@ object CoreSolverSummary {
         if (n.allocatedExportRate > 0.0) { merge(used, item, n.allocatedExportRate) }
     }
 
-    fun merge(map: MutableMap<Stack, Double>, stack: Stack?, rate: Double) { if (stack != null) { map.merge(stack, rate) { a, b -> a + b } } }
+    fun merge(map: MutableMap<Stack, Double>, stack: Stack, rate: Double) { map.merge(stack, rate) { a, b -> a + b } }
 
     /** Running totals for one board: power by kind, machines by name, and fusion start-up energy. */
     class Totals {
@@ -260,8 +258,8 @@ object CoreSolverSummary {
     /** Time estimates for a junction or slot: how long until a target amount has come in, or a stock has run out. */
     object Eta {
         /** What comes into a slot per second; infinite if a source behind it is infinite. */
-        fun calculateNetInflowRate(graph: CoreModelGraph?, node: CoreModelNode?, input: Int): Double {
-            if (graph == null || node == null) { return 0.0 }
+        fun calculateNetInflowRate(graph: CoreModelGraph?, node: CoreModelNode, input: Int): Double {
+            if (graph == null) { return 0.0 }
             if (node.isInfiniteSupply) { return Double.POSITIVE_INFINITY }
             var total = if (node.isJunction && node.isExternalSupply) node.externalSupplyRate else 0.0
             for (e in graph.connections) {
@@ -278,17 +276,17 @@ object CoreSolverSummary {
         }
 
         /** What leaves a node per second: its drain plus its wires. */
-        fun calculateNetOutflowRate(graph: CoreModelGraph?, node: CoreModelNode?): Double {
-            if (graph == null || node == null) { return 0.0 }
+        fun calculateNetOutflowRate(graph: CoreModelGraph?, node: CoreModelNode): Double {
+            if (graph == null) { return 0.0 }
             var total = if (node.isFixedDrain) node.externalDrainRate else 0.0
             for (e in graph.connections) { if (e.fromNodeId == node.id) { total += CoreSolver.edgeFlow(graph, e) } }
             return total
         }
 
         /** Seconds until the target amount has come in, in whole cycles of the slowest machine feeding it. */
-        fun calculateETA(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF))
+        fun calculateETA(graph: CoreModelGraph?, node: CoreModelNode, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF))
         /** Seconds until a stock runs out, in whole cycles of the slowest machine using it. */
-        fun calculateDepletionTime(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON))
+        fun calculateDepletionTime(graph: CoreModelGraph?, node: CoreModelNode, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON))
 
         fun wholeCycles(amount: Double, rate: Double, cycle: Double): Double {
             if (amount <= 0.0) { return 0.0 }
@@ -298,8 +296,8 @@ object CoreSolverSummary {
         }
 
         /** The longest recipe time among the nearest machines before (or after) a node, looking through junctions. */
-        fun slowestCycle(graph: CoreModelGraph?, start: CoreModelNode?, after: Toggle): Double {
-            if (graph == null || start == null) { return 0.0 }
+        fun slowestCycle(graph: CoreModelGraph?, start: CoreModelNode, after: Toggle): Double {
+            if (graph == null) { return 0.0 }
             var longest = 0.0
             val seen = hashSetOf(start.id)
             val todo = ArrayDeque(listOf(start.id))
@@ -317,8 +315,8 @@ object CoreSolverSummary {
         }
 
         /** EU the machines before a node use while the target amount comes in. */
-        fun calculateTotalEnergyForBatch(graph: CoreModelGraph?, node: CoreModelNode?, amount: Double): Double {
-            if (graph == null || node == null || amount <= 0.0) { return 0.0 }
+        fun calculateTotalEnergyForBatch(graph: CoreModelGraph, node: CoreModelNode, amount: Double): Double {
+            if (amount <= 0.0) { return 0.0 }
             val seconds = calculateETA(graph, node, amount, calculateNetInflowRate(graph, node, 0))
             if (seconds.isInfinite() || seconds <= 0.0) { return 0.0 }
             var eut = 0.0
@@ -339,8 +337,8 @@ object CoreSolverSummary {
 
     /** Totals over many pages, and which page makes or uses each item. */
     object Global {
-        fun compute(pages: Collection<CoreStoragePages.Page>?): GlobalSummary {
-            if (pages.isNullOrEmpty()) { return GlobalSummary.empty() }
+        fun compute(pages: Collection<CoreStoragePages.Page>): GlobalSummary {
+            if (pages.isEmpty()) { return GlobalSummary.empty() }
             var madeEUt = 0.0
             var usedEUt = 0.0
             var tier = Voltage.ULV
@@ -350,7 +348,7 @@ object CoreSolverSummary {
             val used = LinkedHashMap<Stack, Double>()
             val byItem = LinkedHashMap<Stack, MutableList<GlobalSummary.PageContribution>>()
             for (page in pages) {
-                if (page == null || page.graph == null || page.isModuleSubPage) { continue }
+                if (page.isModuleSubPage) { continue }
                 val graph = page.graph
                 val s = graph.cachedSummary ?: computeSummary(graph)
                 machines += s.totalMachineCount
@@ -404,7 +402,7 @@ object CoreSolverSummary {
         val isPowerSurplus: Boolean get() = totalGeneratedEUt >= totalConsumedEUt
         val isPowerDeficit: Boolean get() = totalConsumedEUt > totalGeneratedEUt
         @get:JvmName("getNetPower") val netPower: Double get() = totalGeneratedEUt - totalConsumedEUt
-        fun getContributionsFor(stack: Stack?): List<PageContribution> = if (stack == null) listOf() else itemContributions.entries.firstOrNull { Global.same(it.key, stack) }?.value ?: listOf()
+        fun getContributionsFor(stack: Stack): List<PageContribution> = itemContributions.entries.firstOrNull { Global.same(it.key, stack) }?.value ?: listOf()
         companion object { fun empty() = GlobalSummary(listOf(), 0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf()) }
     }
 }

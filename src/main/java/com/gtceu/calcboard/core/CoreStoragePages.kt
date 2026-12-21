@@ -58,8 +58,7 @@ class CoreStoragePages {
         }
     }
 
-    fun addPage(page: Page?) {
-        if (page == null) return
+    fun addPage(page: Page) {
         if (!page.isModuleSubPage && page.folderPath.isEmpty()) page.setFolderPath(UNSORTED)
         pageList.add(page)
         val idx = pageList.size - 1
@@ -142,7 +141,7 @@ class CoreStoragePages {
     }
 
     fun removePage(pageId: String?): Boolean = getPage(pageId).map { removePage(pageList.indexOf(it)) }.orElse(false)
-    fun removePage(page: Page?): Boolean = removePage(pageList.indexOf(page))
+    fun removePage(page: Page): Boolean = removePage(pageList.indexOf(page))
 
     fun switchPage(index: Int) {
         if (index < 0 || index >= pageList.size || index == activeIndex) return
@@ -174,7 +173,7 @@ class CoreStoragePages {
         return true
     }
 
-    fun openPage(page: Page?): Boolean = page != null && openPage(page.id)
+    fun openPage(page: Page): Boolean = openPage(page.id)
 
     fun closeTab(pageId: String) {
         val idx = openPageIds.indexOf(pageId)
@@ -370,7 +369,7 @@ class CoreStoragePages {
             fun firstOutputItem(node: CoreModelNode?): ItemStack {
                 if (node == null || node.outputs.isEmpty()) return ItemStack.EMPTY
                 val out = node.outputs[0]
-                if (out == null || !out.isItem || out.id == null) return ItemStack.EMPTY
+                if (!out.isItem || out.id == null) return ItemStack.EMPTY
                 val item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(out.id)
                 return if (item == null || item === net.minecraft.world.item.Items.AIR) ItemStack.EMPTY else ItemStack(item)
             }

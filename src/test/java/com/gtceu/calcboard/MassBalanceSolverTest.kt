@@ -10,12 +10,12 @@ class MassBalanceSolverTest {
     fun closedLoopSulfuricAcid() {
         val graph = CoreModelGraph()
         // A: 2 SO2 + 1 O2 -> 2 SO3, one cycle a second
-        val nodeA = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Oxidizer", 20.0, 30.0, null)
+        val nodeA = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Oxidizer", 20.0, 30.0, CoreModelTypes.Voltage.ULV)
         nodeA.inputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:sulfur_dioxide"), "SO2", 2000.0))
         nodeA.inputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:oxygen"), "O2", 1000.0))
         nodeA.outputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:sulfur_trioxide"), "SO3", 2000.0))
         // B: 1 SO3 + 1 H2O -> 1 H2SO4, and half the SO2 back
-        val nodeB = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Hydrator", 20.0, 30.0, null)
+        val nodeB = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Hydrator", 20.0, 30.0, CoreModelTypes.Voltage.ULV)
         nodeB.inputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:sulfur_trioxide"), "SO3", 2000.0))
         nodeB.inputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0))
         nodeB.outputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:sulfuric_acid"), "H2SO4", 1000.0))

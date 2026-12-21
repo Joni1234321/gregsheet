@@ -571,9 +571,9 @@ object ClientGuiFormat {
         return if (isWhole(rawAmount)) fmt("%.0f mB", rawAmount) else formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), " mB", "")
     }
 
-    fun formatExactRate(rate: Double, stack: CoreModelRecipe.Stack?): String {
-        if (stack != null && stack.isStressUnit) { return formatExactStress(rate) }
-        return formatExactRate(rate, stack?.type ?: Stack.Type.ITEM)
+    fun formatExactRate(rate: Double, stack: CoreModelRecipe.Stack): String {
+        if (stack.isStressUnit) { return formatExactStress(rate) }
+        return formatExactRate(rate, stack.type)
     }
 
     fun formatExactStress(rate: Double) = if (isWhole(rate)) fmt("%,.0f SU", rate) else fmt("%,.2f SU", rate).replace(Regex("\\.?0+ SU"), " SU")

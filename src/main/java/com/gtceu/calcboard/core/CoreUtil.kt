@@ -89,8 +89,7 @@ object CoreUtil {
             return CREATE_NAMESPACES.contains(lower) || lower.startsWith("create_") || lower.startsWith("create-")
         }
 
-        fun isCreateMachine(node: CoreModelNode?): Boolean {
-            if (node == null) return false
+        fun isCreateMachine(node: CoreModelNode): Boolean {
             if (node.energyTypeOverride == CoreModelTypes.Energy.KINETIC_SU) return true
             for (id in arrayOf(node.machineIcon, node.recipeCategoryId)) {
                 if (id == null) continue

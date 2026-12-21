@@ -713,7 +713,7 @@ object ClientGuiCanvas {
             setWire(null, -1, Side.OUTPUT, null, Toggle.OFF)
         }
 
-        fun triggerContextualMarker(canvasX: Double, canvasY: Double, srcNode: CoreModelNode?, portIdx: Int, side: Side, stack: CoreModelRecipe.Stack?, shiftBalance: Toggle) {
+        fun triggerContextualMarker(canvasX: Double, canvasY: Double, srcNode: CoreModelNode, portIdx: Int, side: Side, stack: CoreModelRecipe.Stack?, shiftBalance: Toggle) {
             markerShown = Toggle.ON
             quickAddMarkerCanvasX = canvasX
             quickAddMarkerCanvasY = canvasY

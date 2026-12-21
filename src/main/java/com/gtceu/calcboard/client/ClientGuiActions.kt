@@ -10,7 +10,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolverBalance.Mode
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.text
 import java.util.UUID
@@ -84,8 +83,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         notice("message.gtcalcboard.flipped_nodes", newStates.size)
     }
 
-    fun switchMachineWorkstation(node: CoreModelNode?, newWs: ResourceLocation?, newMachineDisplayName: String? = null) {
-        if (node == null || newWs == null || node.machineIcon == newWs) return
+    fun switchMachineWorkstation(node: CoreModelNode, newWs: ResourceLocation?, newMachineDisplayName: String? = null) {
+        if (newWs == null || node.machineIcon == newWs) return
         val before = CoreHistory.SetNodes.save(listOf(node))
         CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, newWs)
         ClientTutorial.onMachineSwitched(node, newWs)
@@ -114,8 +113,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         dialog.rememberState()
     }
 
-    fun switchNodeRecipe(targetNode: CoreModelNode?, newRecipeTemplate: CoreModelNode?) {
-        if (targetNode == null || newRecipeTemplate == null) return
+    fun switchNodeRecipe(targetNode: CoreModelNode, newRecipeTemplate: CoreModelNode) {
         screen.recordCommand(screen.graph.switchNodeRecipe(targetNode, newRecipeTemplate))
         screen.markSummaryDirty()
         for (widget in screen.nodeWidgets) { if (widget.node.id == targetNode.id) widget.invalidateCache() }
@@ -258,16 +256,15 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
-    fun groupNodesIntoModule(targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox?) {
-        if (blank(targetNodeIds)) return
+    fun groupNodesIntoModule(targetNodeIds: Set<String>, moduleName: String?, primaryBox: CoreModelBox) {
+        if (targetNodeIds.isEmpty()) return
         val graph = screen.graph
         val origNodes = ArrayList(graph.nodes)
         val origEdges = ArrayList(graph.connections)
         graph.groupIntoModule(targetNodeIds, moduleName?.trim()?.takeIf { it.isNotEmpty() } ?: text("gui.gtcalcboard.default_compound_name"), primaryBox)?.let { recordModuleGrouping(screen, graph, origNodes, origEdges, it) }
     }
 
-    fun collapseBoxIntoModule(box: CoreModelBox?) {
-        if (box == null) return
+    fun collapseBoxIntoModule(box: CoreModelBox) {
         val nodeIds = box.getEnclosedNodes(screen.graph).mapTo(HashSet()) { it.id }
         if (nodeIds.isEmpty()) nodeIds.addAll(box.containedNodeIds)
         if (nodeIds.isNotEmpty()) groupNodesIntoModule(nodeIds, box.title, box)
@@ -275,8 +272,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     val isModuleSubPage get() = CoreStorage.PageRegistry.findPageForGraph(screen.graph)?.isModuleSubPage == true
 
-    fun bringNodeToFront(node: CoreModelNode?) {
-        if (node == null) return
+    fun bringNodeToFront(node: CoreModelNode) {
         screen.graph.bringNodeToFront(node)
         val i = screen.nodeWidgets.indexOfFirst { it.node === node }
         if (i >= 0) screen.nodeWidgets.add(screen.nodeWidgets.removeAt(i))
@@ -402,8 +398,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             return hatches.size != 1 || hatches[0].tier != effectiveTier
         }
 
-        fun countBatchApplicableNodes(graph: CoreModelGraph?, targetTier: Voltage?): Int {
-            if (graph == null || targetTier == null) return 0
+        fun countBatchApplicableNodes(graph: CoreModelGraph, targetTier: Voltage?): Int {
+            if (targetTier == null) return 0
             return graph.nodes.count { isTierCandidate(it) && needsTierChange(it, resolveEffectiveTier(it, targetTier)) }
         }
 
@@ -440,17 +436,16 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     object Provisioning {
         fun atLeast(tier: Voltage, minimum: Voltage?) = if (minimum != null && minimum.ordinal > tier.ordinal) minimum else tier
 
-        fun provision(node: CoreModelNode?, page: CoreStoragePages.Page?) {
-            if (node == null) return
-            val targetTier = (if (page != null) page.defaultVoltageTier else Voltage.LV) ?: return
+        fun provision(node: CoreModelNode, page: CoreStoragePages.Page) {
+            val targetTier = page.defaultVoltageTier ?: return
             if (node.energyType != CoreModelTypes.Energy.ELECTRIC_EU) return
             val effectiveTier = atLeast(targetTier, if (node.isGenerator && node.isMultiblock && node.baseEUt > 0) Voltage.getTierForVoltage(Math.ceil(node.baseEUt / 2.0).toLong()) else node.recipeTier)
             if (node.isMultiblock) { provisionMultiblock(node, page, effectiveTier) }
             else { provisionSingleblock(node, CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, effectiveTier)) }
         }
 
-        fun provisionMultiblock(node: CoreModelNode, page: CoreStoragePages.Page?, effectiveTier: Voltage) {
-            if (page != null && page.autoEquipEnergyHatches == Toggle.OFF) return
+        fun provisionMultiblock(node: CoreModelNode, page: CoreStoragePages.Page, effectiveTier: Voltage) {
+            if (page.autoEquipEnergyHatches == Toggle.OFF) return
             if (node.addons.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH }) return
             if (CoreModelTypes.Presets.getPreset(node.recipeCategoryId)?.addons?.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH } == true) return
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier)

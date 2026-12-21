@@ -97,8 +97,7 @@ object CoreModelTypes {
                 EXACT_MAP[id("gtceu:large_tungstensteel_boiler")] = LARGE_TUNGSTENSTEEL
             }
 
-            fun getBoilerTier(node: CoreModelNode?): BoilerTier {
-                if (node == null) return LP_BRONZE
+            fun getBoilerTier(node: CoreModelNode): BoilerTier {
                 val icon = node.machineIcon
                 if (icon != null) {
                     EXACT_MAP[icon]?.let { return it }
@@ -203,8 +202,7 @@ object CoreModelTypes {
         fun next() = nextOf(this)
 
         /** The power line of a machine card. */
-        fun formatNodePower(node: CoreModelNode?): String {
-            if (node == null) return "0 EU/t"
+        fun formatNodePower(node: CoreModelNode): String {
             if (node.energyType == Energy.NONE) return text("gui.gtcalcboard.energy_passive_stat")
             if (node.energyType == Energy.HEAT_OR_SELF) return "§6♨"
             if (node.steamMode.isSteam) return String.format(Locale.ROOT, "§b♨ %,.0f mB/s", node.baseEUt * 2.0 * TICKS_PER_SECOND * node.machineCount)
@@ -466,9 +464,9 @@ object CoreModelTypes {
             return root
         }
 
-        @Synchronized fun deserializeNBT(root: CompoundTag?) {
+        @Synchronized fun deserializeNBT(root: CompoundTag) {
             presets.clear()
-            if (root == null || !root.contains("presets", Tag.TAG_LIST.toInt())) return
+            if (!root.contains("presets", Tag.TAG_LIST.toInt())) return
             val list = root.getList("presets", Tag.TAG_COMPOUND.toInt())
             for (i in 0 until list.size) setPreset(Preset.deserializeNBT(list.getCompound(i)))
         }
@@ -673,9 +671,9 @@ object CoreModelProps {
             return tag
         }
 
-        fun deserializeNBT(tag: CompoundTag?) {
+        fun deserializeNBT(tag: CompoundTag) {
             values.clear()
-            if (tag == null || tag.isEmpty) return
+            if (tag.isEmpty) return
             for (key in REGISTRY.values) { if (key.presenceChecker.test(tag)) readAndPutKey(tag, key) }
         }
 
@@ -784,8 +782,7 @@ object CoreModelProps {
         @Synchronized fun register(provider: BadgeProvider) { if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider) }
 
         /** All badges for the node; a null graph means the node's own page. A failing provider is skipped. */
-        fun getBadgesForNode(node: CoreModelNode?, graph: CoreModelGraph? = null): List<Badge> {
-            if (node == null) return listOf()
+        fun getBadgesForNode(node: CoreModelNode, graph: CoreModelGraph? = null): List<Badge> {
             val effectiveGraph = graph ?: node.parentGraph
             val list = ArrayList<Badge>()
             for (provider in PROVIDERS) {

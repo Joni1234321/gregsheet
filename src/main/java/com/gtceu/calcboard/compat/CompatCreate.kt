@@ -450,7 +450,7 @@ class CompatCreate : Compat.KineticAdapter() {
         fun call(target: Any, method: String): Any? = target.javaClass.getMethod(method).invoke(target)
         fun itemStack(st: ItemStack) = Stack.item(keyOf(st.item), st.hoverName.string, (if (st.count > 0) st.count else 1).toDouble())
 
-        fun buildCompoundCluster(backingRecipe: Any?, defaultMachineName: String?, defaultMachineIcon: ResourceLocation?, tier: Voltage?, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? {
+        fun buildCompoundCluster(backingRecipe: Any?, defaultMachineName: String?, defaultMachineIcon: ResourceLocation?, tier: Voltage, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? {
             if (backingRecipe == null) return null
             try {
                 if (!Class.forName(SEQUENCED_RECIPE_CLASS).isInstance(backingRecipe)) return null
@@ -480,7 +480,7 @@ class CompatCreate : Compat.KineticAdapter() {
                     }
                 }
                 if (layers.isEmpty()) return null
-                return CoreModelRecipe.CompoundBuilder.build(defaultMachineName ?: "Sequenced Assembly", defaultMachineIcon ?: id("create:sequenced_assembly"), totalDurationTicks, baseSU, tier ?: Voltage.ULV, layers, startX, startY)
+                return CoreModelRecipe.CompoundBuilder.build(defaultMachineName ?: "Sequenced Assembly", defaultMachineIcon ?: id("create:sequenced_assembly"), totalDurationTicks, baseSU, tier, layers, startX, startY)
             } catch (ignored: Throwable) { return null }
         }
 

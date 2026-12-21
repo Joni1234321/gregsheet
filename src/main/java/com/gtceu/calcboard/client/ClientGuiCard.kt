@@ -425,7 +425,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return true
         }
 
-        fun appliedTier(widget: ClientGuiCard, node: CoreModelNode, parent: ClientGuiScreen?, oldTier: Voltage?, newTier: Voltage?): Boolean {
+        fun appliedTier(widget: ClientGuiCard, node: CoreModelNode, parent: ClientGuiScreen?, oldTier: Voltage?, newTier: Voltage): Boolean {
             syncSharedHardware(parent, node)
             if (parent != null) {
                 parent.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, newTier))

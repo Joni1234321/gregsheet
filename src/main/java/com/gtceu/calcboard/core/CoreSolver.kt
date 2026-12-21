@@ -41,7 +41,7 @@ object CoreSolver {
 
     /** A loop on the board: its members, how much comes back round, and its slowest machine's speed. */
     data class Loop(val nodeIds: Set<String>, val gain: Double, val speed: Double) {
-        fun contains(n: CoreModelNode?) = n != null && nodeIds.contains(n.id)
+        fun contains(n: CoreModelNode) = nodeIds.contains(n.id)
         /** Runs below full speed: Fit Loop scales its machines down to that speed. */
         val isDamped: Boolean get() = speed > EPS && speed < 1.0 - EPS
     }
@@ -67,7 +67,7 @@ object CoreSolver {
     }
 
     /** Why a machine runs below full speed, or null when it runs at full speed. */
-    fun reason(g: CoreModelGraph, n: CoreModelNode?): Reason? = n?.let { flow(g).reasons()[it.id] }
+    fun reason(g: CoreModelGraph, n: CoreModelNode): Reason? = flow(g).reasons()[n.id]
     fun flow(g: CoreModelGraph): Flow = g.flow ?: Flow(g, Toggle.OFF).settle().also { g.flow = it }
 
     /** Works out every machine's speed from scratch and stores it on the machines. */
@@ -80,18 +80,18 @@ object CoreSolver {
     /** What flows through a source or sink tile's one slot: out of a source, into a sink. */
     fun tileFlow(g: CoreModelGraph, n: CoreModelNode) = g.connections.filter { if (n.supplyMode.tile == Side.OUTPUT) it.fromNodeId == n.id else it.toNodeId == n.id }.sumOf { edgeFlow(g, it) }
     /** What a producer slot sends out (a junction: what passes through it). */
-    fun output(g: CoreModelGraph, n: CoreModelNode?, out: Int) = flow(g).output(n, out)
+    fun output(g: CoreModelGraph, n: CoreModelNode, out: Int) = flow(g).output(n, out)
     /** What one consumer slot takes at its current speed; through a junction, what the machines after it take. */
-    fun demand(g: CoreModelGraph, n: CoreModelNode?, input: Int) = flow(g).demand(n, input, RateBasis.EFFECTIVE)
+    fun demand(g: CoreModelGraph, n: CoreModelNode, input: Int) = flow(g).demand(n, input, RateBasis.EFFECTIVE)
     /** What all consumers on an output slot take, at their current speed or at full speed. */
     fun portDemand(g: CoreModelGraph, n: CoreModelNode, out: Int, basis: RateBasis) = flow(g).portDemand(n, out, basis)
-    fun loopOf(g: CoreModelGraph, n: CoreModelNode?) = flow(g).loops.firstOrNull { it.contains(n) }
+    fun loopOf(g: CoreModelGraph, n: CoreModelNode) = flow(g).loops.firstOrNull { it.contains(n) }
     fun loops(g: CoreModelGraph): List<Loop> = flow(g).loops
     /** How a producer slot's output would be shared over its wires, by the split rules. */
     fun share(g: CoreModelGraph, p: CoreModelNode, out: Int, total: Double) = flow(g).allocate(p, flow(g).outs(p.id, out), total, mapOf())
 
     /** Fit Loop: slows a loop's machines to the speed it can keep. Returns old and new counts. */
-    fun fitLoop(g: CoreModelGraph, n: CoreModelNode?): Map<String, DoubleArray> {
+    fun fitLoop(g: CoreModelGraph, n: CoreModelNode): Map<String, DoubleArray> {
         val changed = LinkedHashMap<String, DoubleArray>()
         val loop = loopOf(g, n)
         if (loop == null || !loop.isDamped) { return changed }
@@ -123,7 +123,7 @@ object CoreSolver {
     }
 
     /** Finds a buffer junction feeding a consumer slot. */
-    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode?, inputIndex: Int) = if (graph == null || consumer == null) null else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
+    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode, inputIndex: Int) = if (graph == null) null else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
 
     /** Wires by slot; with solving, every machine at full speed until [settle] or Balance moves them. */
     class Flow(val g: CoreModelGraph, val solving: Toggle) {
@@ -533,8 +533,8 @@ object CoreSolver {
         }
 
         /** Input slot numbers: need at full and current speed, what wires bring, and what comes round a loop. */
-        fun inputStats(n: CoreModelNode?, input: Int): PortFlowStats {
-            if (n == null || input < 0 || (if (n.isJunction) input != 0 else input >= n.inputs.size)) { return PortFlowStats.NONE }
+        fun inputStats(n: CoreModelNode, input: Int): PortFlowStats {
+            if (input < 0 || (if (n.isJunction) input != 0 else input >= n.inputs.size)) { return PortFlowStats.NONE }
             val drain = if (n.isFixedDrain) n.externalDrainRate else 0.0
             val nominal = if (n.isJunction) portDemand(n, 0, RateBasis.NOMINAL) + drain else n.getInputSlotRate(input, RateBasis.NOMINAL)
             val wanted = if (n.isJunction) portDemand(n, 0, RateBasis.EFFECTIVE) + drain else n.getInputSlotRate(input, RateBasis.EFFECTIVE)
@@ -555,8 +555,8 @@ object CoreSolver {
             return PortFlowStats(nominal, got, count, if (connected) Wiring.WIRED else Wiring.UNWIRED, min(wanted, got), toggle(throttled), toggle(recirculating), if (recirculating) got - fromLoop else 0.0, if (recirculating) fromLoop else 0.0, if (recirculating || unfed) loop!!.gain else 0.0, toggle(unfed))
         }
 
-        fun outputStats(n: CoreModelNode?, out: Int): PortFlowStats {
-            if (n == null || out < 0 || (if (n.isJunction) out != 0 else out >= n.outputs.size)) { return PortFlowStats.NONE }
+        fun outputStats(n: CoreModelNode, out: Int): PortFlowStats {
+            if (out < 0 || (if (n.isJunction) out != 0 else out >= n.outputs.size)) { return PortFlowStats.NONE }
             val made = output(n, out)
             var taken = 0.0
             var count = 0
@@ -619,8 +619,8 @@ object CoreSolver {
 
     /** A finite batch run from the board's steady state: time, ins and outs, and energy. */
     object Batch {
-        fun calculate(summary: CoreSolverSummary.Balance?, ref: CoreModelRecipe.Stack?, amount: Double, refSide: Side): Result {
-            if (summary == null || ref == null || !(amount > 0.0) || amount.isInfinite()) { return Result.empty(summary, ref, amount, refSide, 0.0) }
+        fun calculate(summary: CoreSolverSummary.Balance, ref: CoreModelRecipe.Stack, amount: Double, refSide: Side): Result {
+            if (!(amount > 0.0) || amount.isInfinite()) { return Result.empty(summary, ref, amount, refSide, 0.0) }
             val pool = if (refSide == Side.INPUT) summary.rawInputs else summary.netOutputs
             val rate = pool[ref] ?: pool.entries.firstOrNull { CoreSolverSummary.Global.same(it.key, ref) }?.value ?: 0.0
             if (!(rate > 1e-9) || rate.isInfinite()) { return Result.empty(summary, ref, amount, refSide, Double.POSITIVE_INFINITY) }

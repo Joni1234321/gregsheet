@@ -600,8 +600,8 @@ object ClientRenderCard {
     }
 
     /** A plain junction with outgoing wires and none coming in. */
-    fun isInputSourceJunction(graph: CoreModelGraph?, node: CoreModelNode?): Boolean {
-        if (graph == null || node == null || !node.isJunction) return false
+    fun isInputSourceJunction(graph: CoreModelGraph?, node: CoreModelNode): Boolean {
+        if (graph == null || !node.isJunction) return false
         if (node.isExternalSupply || node.isInfiniteSupply || node.isVoidSink || node.isFixedDrain) return false
         var hasIncoming = false
         var hasOutgoing = false
@@ -701,12 +701,11 @@ object ClientRenderBox {
     /** Header buttons, right to left. */
     val BUTTONS = arrayOf(BoxAction.DELETE, BoxAction.COLLAPSE, BoxAction.AUTOFIT, BoxAction.COLOR, BoxAction.BALANCE)
 
-    fun renderBoxes(graphics: GuiGraphics, graph: CoreModelGraph?, canvasMouseX: Double, canvasMouseY: Double, activeEditingBoxId: String?, selectedBoxIds: Set<String>?, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
-        if (graph == null) return
+    fun renderBoxes(graphics: GuiGraphics, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, activeEditingBoxId: String?, selectedBoxIds: Set<String>, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
         val font = Minecraft.getInstance().font
         for (box in graph.boxes) {
             if (box.posX + box.width < screenLeft || box.posX > screenRight || box.posY + box.height < screenTop || box.posY > screenBottom) { continue }
-            renderSingleBox(graphics, font, box, canvasMouseX, canvasMouseY, toggle(selectedBoxIds != null && box.id in selectedBoxIds))
+            renderSingleBox(graphics, font, box, canvasMouseX, canvasMouseY, toggle(box.id in selectedBoxIds))
         }
     }
 
@@ -757,8 +756,7 @@ object ClientRenderBox {
         renderResizeHighlight(graphics, x, y, w, h, color, getResizeDirection(box, mouseX, mouseY))
     }
 
-    fun renderBoxTooltips(graphics: GuiGraphics, font: Font, graph: CoreModelGraph?, canvasMouseX: Double, canvasMouseY: Double, mouseX: Int, mouseY: Int) {
-        if (graph == null) return
+    fun renderBoxTooltips(graphics: GuiGraphics, font: Font, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, mouseX: Int, mouseY: Int) {
         for (box in graph.boxes) {
             val x = box.posX.toInt()
             val y = box.posY.toInt()
@@ -828,8 +826,7 @@ object ClientRenderBox {
         }
     }
 
-    fun getResizeDirection(box: CoreModelBox?, mouseX: Double, mouseY: Double): ResizeDirection {
-        if (box == null) return ResizeDirection.NONE
+    fun getResizeDirection(box: CoreModelBox, mouseX: Double, mouseY: Double): ResizeDirection {
         val x = box.posX
         val y = box.posY
         val w = box.width
@@ -854,8 +851,7 @@ object ClientRenderBox {
         }
     }
 
-    fun getClickedAction(box: CoreModelBox?, mouseX: Double, mouseY: Double): BoxAction {
-        if (box == null) return BoxAction.NONE
+    fun getClickedAction(box: CoreModelBox, mouseX: Double, mouseY: Double): BoxAction {
         val x = box.posX.toInt()
         val y = box.posY.toInt()
         if (mouseY >= y && mouseY <= y + CoreModelBox.HEADER_HEIGHT.toInt() && mouseX >= x && mouseX <= x + box.width.toInt()) { hoveredButton(box, mouseX, mouseY).let { if (it >= 0) return BUTTONS[it] } }

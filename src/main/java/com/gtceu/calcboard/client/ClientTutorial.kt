@@ -292,7 +292,7 @@ object ClientTutorial {
     fun onPanOrZoom() {}
     fun onRecipeLookup() {}
     fun onNodeRenamed() {}
-    fun onNodeRemoved(node: CoreModelNode?) {}
+    fun onNodeRemoved(node: CoreModelNode) {}
     fun onSubpageEntered() {}
     fun onSelectAll() {}
     fun onPasted() {}
@@ -300,13 +300,13 @@ object ClientTutorial {
     fun onUndo() {}
     fun onRedo() {}
 
-    fun onNodeAdded(node: CoreModelNode?) {
+    fun onNodeAdded(node: CoreModelNode) {
         if (active == Toggle.OFF || stepActionCompleted == Toggle.ON || completeFastTrack(0)) return
         when {
             currentStep == Step.STEP_1_ADD_RECIPE -> complete(Step.STEP_1_ADD_RECIPE)
             // The card added next to the maker becomes the washer.
-            currentStep == Step.STEP_2_DRAG_TO_SEARCH -> { if (node != null && node.id != makerNodeId) washerNodeId = node.id }
-            node != null && node.isJunction -> complete(Step.STEP_3_JUNCTION)
+            currentStep == Step.STEP_2_DRAG_TO_SEARCH -> { if (node.id != makerNodeId) washerNodeId = node.id }
+            node.isJunction -> complete(Step.STEP_3_JUNCTION)
         }
     }
 
@@ -318,14 +318,14 @@ object ClientTutorial {
     fun onFractionalRatioTriggered() { if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3) }
     fun onAnchorConfigured() { completeChapter("ch1_solver", 0) }
     fun onLoopScaled() { completeChapter("ch1_solver", 3) }
-    fun onWirePriorityChanged(edge: CoreModelGraph.ConnectionEdge?, priority: Int) { completeChapter("ch2_wiring", 1) }
+    fun onWirePriorityChanged(edge: CoreModelGraph.ConnectionEdge, priority: Int) { completeChapter("ch2_wiring", 1) }
     fun onPortVoidConfigured() { completeChapter("ch2_wiring", 2) }
     fun onPortTagCycled() { completeChapter("ch2_wiring", 3) }
     fun onSubpageExited() { completeChapter("ch3_packaging", 2) }
     fun onPageSettingsConfigured() { completeChapter("ch4_workspace", 0) }
     fun onGlobalBalanceOpened() { completeChapter("ch4_workspace", 2) }
-    fun onTargetBatchConfigured(node: CoreModelNode?, amount: Double) { complete(Step.STEP_5_JUNCTION_ETA) }
-    fun onMachineSwitched(node: CoreModelNode?, newWs: ResourceLocation?) { if (node != null && (node.isMultiblock || ELECTRIC_BLAST_FURNACE_ID == newWs)) complete(Step.STEP_6_MACHINE_SELECTOR) }
+    fun onTargetBatchConfigured(node: CoreModelNode, amount: Double) { complete(Step.STEP_5_JUNCTION_ETA) }
+    fun onMachineSwitched(node: CoreModelNode, newWs: ResourceLocation?) { if (node.isMultiblock || ELECTRIC_BLAST_FURNACE_ID == newWs) complete(Step.STEP_6_MACHINE_SELECTOR) }
     fun onMachineConfigOpened() { complete(Step.STEP_7_MACHINE_CONFIG) }
     fun onBoxCreated() { complete(Step.STEP_8_GROUP_BOX) }
     fun onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_9_COMPOUND_MODULE) }
@@ -427,8 +427,8 @@ object ClientTutorial {
         }
 
         /** Shows the first tip not seen yet whose situation is on the page. */
-        fun checkTriggers(page: CoreStoragePages.Page?) {
-            if (nudgesEnabled == Toggle.OFF || page == null || active == Toggle.ON || activeNudge != null) return
+        fun checkTriggers(page: CoreStoragePages.Page) {
+            if (nudgesEnabled == Toggle.OFF || active == Toggle.ON || activeNudge != null) return
             val nudge = nudges.firstOrNull { it.id !in seenNudges && it.trigger(page.graph) } ?: return
             seenNudges.add(nudge.id)
             activeNudge = nudge

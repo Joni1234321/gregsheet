@@ -84,8 +84,8 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 `core` and the nulls in `compat` are done. Left, in this order:
 - (Done) One-of-a-kind classes are `object`s: `CoreStorage`, `CoreCatalogAddon.Catalog`, `CoreCatalogCapabilities`, `CoreModelTypes.Presets`, `ClientSearchFilter.Config`. `getInstance()` is left only on the two viewer bridges, which are found by name.
 - (Done) `if (x) Toggle.ON else Toggle.OFF` is `toggle(x)`, and "is it a fluid" is passed as `Stack.Type`.
-- `getX` / `setX` functions without other arguments: properties.
-- `CoreModelNode?` parameters in `core` (about 100), found the same way: take the `?` off, compile, put back what the compiler complains about.
+- `getX` / `setX` functions without other arguments: properties. Install, do not push: it removes functions from many loaded classes.
+- (Done) The same for our own types (node, graph, page, box, stack, tier...) in `core`, `client` and `viewer`. `AddonRegister.register` keeps its `?`: other mods and KubeJS call it. `ResourceLocation?` and `String?` were not gone through in `core` and `client`.
 
 ## Traps
 

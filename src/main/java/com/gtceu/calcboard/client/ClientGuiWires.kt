@@ -294,8 +294,7 @@ object ClientGuiWires {
 
     object Connection {
         /** Same ingredient, or a shared alternative; a matching alternative becomes the selected one. */
-        fun matchesIngredient(out: CoreModelRecipe.Stack?, inp: CoreModelRecipe.Stack?): Boolean {
-            if (out == null || inp == null) return false
+        fun matchesIngredient(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack): Boolean {
             if (out.id == inp.id) return true
             if (out.id in inp.alternatives) {
                 inp.selectAlternative(out.id)

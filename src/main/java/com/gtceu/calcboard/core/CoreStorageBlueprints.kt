@@ -68,13 +68,12 @@ object CoreStorageBlueprints {
     object Codec {
         const val PREFIX = "GTBOARD:"
 
-        fun exportToString(graph: CoreModelGraph?, title: String?, description: String?, author: String?, panX: Double, panY: Double, zoom: Double): String {
-            if (graph == null) return ""
+        fun exportToString(graph: CoreModelGraph, title: String?, description: String?, author: String?, panX: Double, panY: Double, zoom: Double): String {
             val cleanTitle = title?.replace("\r", "")?.replace("\n", " ")?.trim() ?: ""
             return CoreStorageBlueprints.encode(PREFIX, cleanTitle) { Bundle(Metadata.fromGraph(graph, if (cleanTitle.isEmpty()) "Factory Blueprint" else cleanTitle, description, author), graph, panX, panY, zoom).serializeNBT() }
         }
 
-        fun exportToString(graph: CoreModelGraph?, panX: Double, panY: Double, zoom: Double) = exportToString(graph, "Factory Blueprint", "", "", panX, panY, zoom)
+        fun exportToString(graph: CoreModelGraph, panX: Double, panY: Double, zoom: Double) = exportToString(graph, "Factory Blueprint", "", "", panX, panY, zoom)
 
         /** The "GTBOARD:" prefix is optional. A title in the code fills in a missing or generic title. */
         fun importPackageFromString(code: String?): Bundle? {
@@ -172,12 +171,12 @@ object CoreStorageBlueprints {
             }
         }
 
-        fun loadFolderBlueprint(file: File?): FolderBundle? = load(file, { FolderBundle.deserializeNBT(it) }, { FolderCodec.importPackageFromString(it) })
-        fun loadBlueprint(file: File?): Bundle? = load(file, { Bundle.deserializeNBT(it) }, { Codec.importPackageFromString(it) })
+        fun loadFolderBlueprint(file: File): FolderBundle? = load(file, { FolderBundle.deserializeNBT(it) }, { FolderCodec.importPackageFromString(it) })
+        fun loadBlueprint(file: File): Bundle? = load(file, { Bundle.deserializeNBT(it) }, { Codec.importPackageFromString(it) })
 
         /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text, or a picture with the code in its chunk. */
-        fun <T> load(file: File?, fromTag: (CompoundTag) -> T?, fromText: (String) -> T?): T? {
-            if (file == null || !file.isFile) return null
+        fun <T> load(file: File, fromTag: (CompoundTag) -> T?, fromText: (String) -> T?): T? {
+            if (!file.isFile) return null
             return try { fromTag(NbtIo.readCompressed(file)) } catch (notNbt: Exception) {
                 try { (if (file.name.lowercase().endsWith(".png")) Png.read(file) else Files.readString(file.toPath()))?.takeIf { it.isNotEmpty() }?.let { fromText(it.trim()) } } catch (ignored: Exception) { null }
             }
@@ -211,7 +210,7 @@ object CoreStorageBlueprints {
             }.sortedByDescending { it.lastModified }
         }
 
-        fun deleteBlueprint(file: File?) = file != null && file.exists() && file.delete()
+        fun deleteBlueprint(file: File) = file.exists() && file.delete()
 
         fun openBlueprintsFolder() {
             try { Util.getPlatform().openFile(getBlueprintsDirectory()) } catch (t: Throwable) { t.printStackTrace() }
@@ -254,22 +253,20 @@ object CoreStorageBlueprints {
         }
 
         companion object {
-            fun fromGraph(graph: CoreModelGraph?, title: String?, description: String?, author: String?): Metadata {
+            fun fromGraph(graph: CoreModelGraph, title: String?, description: String?, author: String?): Metadata {
                 val meta = Metadata()
                 meta.title = title?.trim()?.ifEmpty { null } ?: "Factory Blueprint"
                 meta.description = description?.trim() ?: ""
                 meta.author = author?.trim() ?: ""
-                if (graph != null) {
-                    meta.nodeCount = graph.nodes.size
-                    meta.connectionCount = graph.connections.size
-                    val summary = CoreSolverSummary.computeSummary(graph)
-                    meta.machineCount = summary.totalMachineCount
-                    meta.netEuPerTick = summary.totalEUt
-                    meta.netFePerTick = summary.totalFE
-                    meta.netSuPerTick = summary.totalSU
-                    addTopSix(summary.rawInputs, meta.primaryInputs)
-                    addTopSix(summary.netOutputs, meta.primaryOutputs)
-                }
+                meta.nodeCount = graph.nodes.size
+                meta.connectionCount = graph.connections.size
+                val summary = CoreSolverSummary.computeSummary(graph)
+                meta.machineCount = summary.totalMachineCount
+                meta.netEuPerTick = summary.totalEUt
+                meta.netFePerTick = summary.totalFE
+                meta.netSuPerTick = summary.totalSU
+                addTopSix(summary.rawInputs, meta.primaryInputs)
+                addTopSix(summary.netOutputs, meta.primaryOutputs)
                 return meta
             }
 
@@ -317,8 +314,7 @@ object CoreStorageBlueprints {
         companion object {
             const val CURRENT_VERSION = 2
 
-            fun deserializeNBT(root: CompoundTag?): Bundle {
-                if (root == null) return Bundle(Metadata(), CoreModelGraph(), 40.0, 40.0, 1.0)
+            fun deserializeNBT(root: CompoundTag): Bundle {
                 val panX = if (root.contains("panX")) root.getDouble("panX") else 40.0
                 val panY = if (root.contains("panY")) root.getDouble("panY") else 40.0
                 val zoom = if (root.contains("zoom")) root.getDouble("zoom") else 1.0
@@ -434,8 +430,8 @@ object CoreStorageBlueprints {
             const val CURRENT_VERSION = 1
 
             /** @return null unless the tag is a folder blueprint */
-            fun deserializeNBT(tag: CompoundTag?): FolderBundle? {
-                if (tag == null || FORMAT != tag.getString("format")) return null
+            fun deserializeNBT(tag: CompoundTag): FolderBundle? {
+                if (FORMAT != tag.getString("format")) return null
                 val pkg = FolderBundle(tag.getString("rootFolder"), tag.getString("desc"), tag.getString("author"), tag.getLong("created"))
                 val pagesList = tag.getList("pages", Tag.TAG_COMPOUND.toInt())
                 for (i in pagesList.indices) {

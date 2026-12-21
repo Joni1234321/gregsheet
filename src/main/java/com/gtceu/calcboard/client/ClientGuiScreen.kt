@@ -321,7 +321,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun toScreenX(canvasX: Double) = canvasX * zoom + panX
     fun toScreenY(canvasY: Double) = canvasY * zoom + panY
     fun recordCommand(cmd: CoreHistory.Command?) { CoreStorage.pageManager.activePage.historyManager.record(cmd) }
-    fun findWidgetForNode(node: CoreModelNode?) = if (node == null) null else widgetByNode[node] ?: widgetByNodeId[node.id]
+    fun findWidgetForNode(node: CoreModelNode) = widgetByNode[node] ?: widgetByNodeId[node.id]
 
     /** Selected machines plus every machine inside a selected Box. */
     val effectiveSelectedNodeIds: MutableSet<String> get() {
@@ -439,8 +439,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         setPanY(height / 2.0 - (node.posY + 16.0) * zoom)
     }
 
-    fun openModuleSubPage(moduleNode: CoreModelNode?) {
-        if (moduleNode == null || !moduleNode.isModule || !openPage(moduleNode.subPageId)) return
+    fun openModuleSubPage(moduleNode: CoreModelNode) {
+        if (!moduleNode.isModule || !openPage(moduleNode.subPageId)) return
         ClientTutorial.onSubpageEntered()
         clickSound(1.1f)
     }

@@ -124,9 +124,9 @@ object CompatGregtechAddons {
             this.isME = isME
         }
 
-        fun setAbilities(newAbilities: Collection<String>?) {
+        fun setAbilities(newAbilities: Collection<String>) {
             abilities.clear()
-            newAbilities?.forEach { addAbility(it) }
+            newAbilities.forEach { addAbility(it) }
         }
 
         fun addAbility(ability: String?) { if (ability != null && !ability.isBlank()) abilities.add(ability.trim().uppercase()) }

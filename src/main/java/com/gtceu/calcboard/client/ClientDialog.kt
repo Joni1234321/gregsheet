@@ -178,12 +178,12 @@ class ClientDialog(val screen: ClientGuiScreen) {
         openConfirm(text("gui.gtcalcboard.page_delete.title"), message, text("gui.gtcalcboard.page_delete.confirm")) { ClientDialogPages.delete(screen, archived, Toggle.ON) }
     }
 
-    fun openJunctionSupplyDialog(node: CoreModelNode?) { if (node != null) show(junctionSupplyDialog) { it.open(node) } }
+    fun openJunctionSupplyDialog(node: CoreModelNode) { show(junctionSupplyDialog) { it.open(node) } }
     fun openTutorialExitDialog(targetPageIndex: Int) { show(tutorialExitDialog) { it.openForSwitch(targetPageIndex) } }
     fun openTutorialExitDialogForNewPage() { show(tutorialExitDialog) { it.openForCreateNewPage() } }
     fun openQuickPageSwitcher() { quickPageSwitcherDialog = show(quickPageSwitcherDialog, { ClientDialogPages.QuickSwitcher(screen) }) { it.open() } }
     fun openTemplateCloneDialog(page: CoreStoragePages.Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogBlueprints.TemplateClone(screen) }) { it.open(page) } }
-    fun openMachineSelectorDialog(node: CoreModelNode?) { if (node != null) machineSelectorDialog = show(machineSelectorDialog, { ClientDialogMachine.Picker(screen) }) { it.open(node) } }
+    fun openMachineSelectorDialog(node: CoreModelNode) { machineSelectorDialog = show(machineSelectorDialog, { ClientDialogMachine.Picker(screen) }) { it.open(node) } }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
     fun openRecipeSwitchDialog(node: CoreModelNode) { show(searchDialog) { it.openForSwitch(node) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */
@@ -203,11 +203,11 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
     }
 
-    fun openBoxEditDialog(box: CoreModelBox?) { if (box != null) boxEditDialog = show(boxEditDialog, { ClientDialogEdit.Box(screen) }) { it.open(box) } }
-    fun openNoteEditDialog(note: CoreModelBox.Note?) { if (note != null) noteEditDialog = show(noteEditDialog, { ClientDialogEdit.Note(screen) }) { it.open(note) } }
-    fun openTargetOutputRateDialog(node: CoreModelNode?, outputIndex: Int) { if (node != null) targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) } }
+    fun openBoxEditDialog(box: CoreModelBox) { boxEditDialog = show(boxEditDialog, { ClientDialogEdit.Box(screen) }) { it.open(box) } }
+    fun openNoteEditDialog(note: CoreModelBox.Note) { noteEditDialog = show(noteEditDialog, { ClientDialogEdit.Note(screen) }) { it.open(note) } }
+    fun openTargetOutputRateDialog(node: CoreModelNode, outputIndex: Int) { targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) } }
     fun openTutorialLauncher() { show(tutorialLauncherDialog) { it.open() } }
-    fun openPageSettingsDialog(page: CoreStoragePages.Page?) { if (page != null) pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) } }
+    fun openPageSettingsDialog(page: CoreStoragePages.Page) { pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) } }
     fun openBatchRunCalculator(preselected: CoreModelRecipe.Stack?, side: Side) { batchRunDialog = show(batchRunDialog, { ClientDialogTools.BatchRun(screen) }) { it.open(preselected, side) } }
     fun openCrossPageSourceSearchDialog(consumerNode: CoreModelNode, initialPageId: String?, initialNodeId: String?, onSelect: BiConsumer<String, String>) { crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, { ClientDialogPages.SourceSearch(screen) }) { it.open(consumerNode, initialPageId, initialNodeId, onSelect) } }
 

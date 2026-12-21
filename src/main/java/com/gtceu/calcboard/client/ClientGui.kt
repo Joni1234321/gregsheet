@@ -94,7 +94,7 @@ object ClientGui {
         val FRACTION_PATTERN = Regex("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*/\\s*([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$")
         val STANDARD_PATTERN = Regex("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*(mb|b|su)?\\s*(?:/\\s*([a-zA-Z]+))?$")
 
-        fun parseRate(input: String?, defaultUnit: RateUnit?): OptionalDouble {
+        fun parseRate(input: String?, defaultUnit: RateUnit): OptionalDouble {
             val trimmed = lower((input ?: return OptionalDouble.empty()).trim { it <= ' ' })
             if (trimmed.isEmpty()) return OptionalDouble.empty()
             FRACTION_PATTERN.matchEntire(trimmed)?.groupValues?.let { g ->
@@ -108,8 +108,8 @@ object ClientGui {
             return OptionalDouble.of(max(EPS, value * (if (standard[2] == "b") 1000.0 else 1.0) / resolveTimeFactor(standard[3], defaultUnit)))
         }
 
-        fun resolveTimeFactor(unit: String, defaultUnit: RateUnit?) = when (unit) {
-            "" -> if (defaultUnit == null || defaultUnit.isRecipeBatchMode) 1.0 else defaultUnit.factor
+        fun resolveTimeFactor(unit: String, defaultUnit: RateUnit) = when (unit) {
+            "" -> if (defaultUnit.isRecipeBatchMode) 1.0 else defaultUnit.factor
             "min", "m", "minute" -> 60.0
             "h", "hr", "hour" -> 3600.0
             "d", "day" -> 86400.0
@@ -163,7 +163,7 @@ object ClientGui {
         fun alpha(color: Int, alpha: Int) = (alpha shl 24) or (color and 0x00FFFFFF)
 
         /** Tier colours as on the GTNH wiki's tier labels. */
-        fun tier(tier: Voltage?) = when (tier) {
+        fun tier(tier: Voltage) = when (tier) {
             null -> MUTED
             Voltage.ULV -> 0xFFC8C8C8.toInt()
             Voltage.LV -> 0xFF8C8C8C.toInt()
@@ -676,9 +676,9 @@ object ClientGui {
             save()
         }
 
-        @Synchronized fun onTimeUnitChanged(unit: RateUnit?) {
+        @Synchronized fun onTimeUnitChanged(unit: RateUnit) {
             ensureLoaded()
-            if (preserveUnits == Toggle.ON && unit != null) {
+            if (preserveUnits == Toggle.ON) {
                 preferredTimeUnit = unit
                 save()
             }

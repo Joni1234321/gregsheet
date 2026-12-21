@@ -135,14 +135,13 @@ object CoreStorage {
     fun setPageRemovalListener(listener: Consumer<CoreStoragePages.Page>?) { pageManager.pageRemovalListener = listener }
 
     // Saving and loading
-    fun saveToFile(file: File?): Boolean {
+    fun saveToFile(file: File): Boolean {
         val active = pageManager.activePage
         return saveToFile(file, active.panX, active.panY, active.zoom)
     }
 
-    fun saveToFile(file: File?, panX: Double, panY: Double, zoom: Double): Boolean {
+    fun saveToFile(file: File, panX: Double, panY: Double, zoom: Double): Boolean {
         try {
-            if (file == null) return false
             val parent = file.parentFile
             if (parent != null && !parent.exists()) parent.mkdirs()
             val active = pageManager.activePage
@@ -167,9 +166,9 @@ object CoreStorage {
         }
     }
 
-    fun loadFromFile(file: File?): Boolean {
+    fun loadFromFile(file: File): Boolean {
         try {
-            if (file == null || !file.exists()) return false
+            if (!file.exists()) return false
             val rootTag = NbtIo.readCompressed(file)
             Backups.pagesOnDisk[file] = rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size
             settings.deserializeNBT(rootTag)
@@ -258,7 +257,7 @@ object CoreStorage {
     interface PageListener {
         fun onPageAdded(page: CoreStoragePages.Page, index: Int) {}
         /** previousPage is null when there was none. */
-        fun onPageSwitched(previousPage: CoreStoragePages.Page?, newPage: CoreStoragePages.Page, newIndex: Int) {}
+        fun onPageSwitched(previousPage: CoreStoragePages.Page, newPage: CoreStoragePages.Page, newIndex: Int) {}
         fun onPageRemoved(removedPage: CoreStoragePages.Page, oldIndex: Int) {}
         fun onPageFolderChanged(page: CoreStoragePages.Page, oldFolderPath: String?, newFolderPath: String?) {}
         fun onTabOpened(page: CoreStoragePages.Page, pageId: String) {}
@@ -274,8 +273,7 @@ object CoreStorage {
         fun resolvePage(pageId: String?): CoreStoragePages.Page? = CoreStorage.pageManager.getPage(pageId).orElse(null)
 
         /** @return the page that owns the graph, or the active page if none does */
-        fun findPageForGraph(graph: CoreModelGraph?): CoreStoragePages.Page? {
-            if (graph == null) return null
+        fun findPageForGraph(graph: CoreModelGraph): CoreStoragePages.Page? {
             return CoreStorage.pageManager.pages.stream().filter { it.graph === graph }.findFirst().orElse(CoreStorage.pageManager.activePage)
         }
 
@@ -379,11 +377,10 @@ object CoreStorage {
 }
 
 object CoreStorageNodes {
-    fun serialize(node: CoreModelNode?): CompoundTag = serialize(node, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()), 0)
+    fun serialize(node: CoreModelNode): CompoundTag = serialize(node, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()), 0)
 
-    fun serialize(node: CoreModelNode?, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): CompoundTag {
+    fun serialize(node: CoreModelNode, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): CompoundTag {
         val tag = CompoundTag()
-        if (node == null) return tag
         tag.putString("id", node.id)
         if (!blank(node.name)) tag.putString("name", node.name)
         if (node.naming == Naming.CUSTOM) tag.putBoolean("hasCustomName", true)
@@ -402,19 +399,16 @@ object CoreStorageNodes {
         putIndices(tag, "hiddenOutputs", node.portVisibility.hiddenOutputIndices)
         putIndices(tag, "voidedOutputs", node.portVisibility.voidedOutputIndices)
         val role = node.role
-        if (role != null) {
-            tag.putString("roleType", role.roleType.name)
-            // Written flat on the node tag. Older saves also have a "roleData" copy, still read on load.
-            role.serializeRoleNBT(tag, visitedGraphs, depth)
-        }
+        tag.putString("roleType", role.roleType.name)
+        // Written flat on the node tag. Older saves also have a "roleData" copy, still read on load.
+        role.serializeRoleNBT(tag, visitedGraphs, depth)
         node.steamMode?.let { if (it != CoreModelTypes.SteamMode.NONE) { tag.putString("steamMode", it.name) } }
         return tag
     }
 
     fun putIndices(tag: CompoundTag, key: String, indices: Set<Int>) { if (!indices.isEmpty()) tag.putIntArray(key, indices.toIntArray()) }
 
-    fun deserialize(tag: CompoundTag?): CoreModelNode? {
-        if (tag == null) return null
+    fun deserialize(tag: CompoundTag): CoreModelNode? {
         val baseDuration = tag.getDouble("baseDuration")
         val baseEUt = tag.getDouble("baseEUt")
         val recipeTier = (if (tag.contains("recipeTier")) readEnum(tag, "recipeTier", CoreModelTypes.Voltage::class.java, null as CoreModelTypes.Voltage?) else null) ?: CoreModelTypes.Voltage.getTierForVoltage(baseEUt.toLong())
@@ -540,8 +534,8 @@ object CoreStorageNodes {
             clipboardData = tag
         }
 
-        fun paste(graph: CoreModelGraph?, targetCanvasX: Double, targetCanvasY: Double): PasteResult {
-            if (graph == null || !hasContent()) return PasteResult(listOf(), listOf(), listOf(), listOf())
+        fun paste(graph: CoreModelGraph, targetCanvasX: Double, targetCanvasY: Double): PasteResult {
+            if (!hasContent()) return PasteResult(listOf(), listOf(), listOf(), listOf())
             val data = clipboardData!!
             val offsetX = targetCanvasX - data.getDouble("centerX")
             val offsetY = targetCanvasY - data.getDouble("centerY")

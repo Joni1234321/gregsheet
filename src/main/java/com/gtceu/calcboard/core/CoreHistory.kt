@@ -22,8 +22,8 @@ class CoreHistory {
         while (undoStack.size > MAX_HISTORY) undoStack.removeLast()
     }
 
-    fun undo(graph: CoreModelGraph?): Command? = if (undoStack.isEmpty() || graph == null) null else undoStack.pop().also { it.undo(graph); redoStack.push(it) }
-    fun redo(graph: CoreModelGraph?): Command? = if (redoStack.isEmpty() || graph == null) null else redoStack.pop().also { it.redo(graph); undoStack.push(it) }
+    fun undo(graph: CoreModelGraph): Command? = if (undoStack.isEmpty()) null else undoStack.pop().also { it.undo(graph); redoStack.push(it) }
+    fun redo(graph: CoreModelGraph): Command? = if (redoStack.isEmpty()) null else redoStack.pop().also { it.redo(graph); undoStack.push(it) }
 
     fun clear() {
         undoStack.clear()
@@ -175,7 +175,7 @@ class CoreHistory {
         val moduleEdges = ArrayList(moduleEdges)
         val boxes = ArrayList(boxes)
         val notes = ArrayList(notes)
-        val capturedSubPage: CoreStoragePages.Page? = if (capturedSubPage != null || moduleNode.subPageId == null) capturedSubPage else CoreStorage.PageRegistry.resolvePage(moduleNode.subPageId)
+        val capturedSubPage: CoreStoragePages.Page? = capturedSubPage ?: CoreStorage.PageRegistry.resolvePage(moduleNode.subPageId)
 
         fun showInside(graph: CoreModelGraph) {
             graph.removeNode(moduleNode)
@@ -273,7 +273,7 @@ class CoreHistory {
         companion object {
             fun machineCount(nodeId: String, oldVal: Double, newVal: Double) = ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
             fun targetTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
-            fun powerTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "power tier", oldVal, newVal) { _, n, v -> n.powerTier = v }
+            fun powerTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "power tier", oldVal, newVal) { _, n, v -> n.powerTier = v }
             fun overclockMode(nodeId: String, oldVal: CoreModelTypes.Overclock?, newVal: CoreModelTypes.Overclock?) = ModifyProperty<CoreModelTypes.Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
             fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
             fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }

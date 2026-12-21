@@ -60,8 +60,7 @@ object ClientRender {
 
     /** Draws the board: Boxes, notes, wires, then cards with selected cards on top. */
     class Canvas {
-        fun renderCanvasScene(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph?, nodeWidgets: List<ClientGuiCard>, wireRenderer: Wires, canvasHandler: ClientGuiInput?, panX: Double, panY: Double, zoom: Double, width: Int, height: Int, mouseX: Double, mouseY: Double, partialTicks: Float) {
-            if (graph == null) return
+        fun renderCanvasScene(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph, nodeWidgets: List<ClientGuiCard>, wireRenderer: Wires, canvasHandler: ClientGuiInput?, panX: Double, panY: Double, zoom: Double, width: Int, height: Int, mouseX: Double, mouseY: Double, partialTicks: Float) {
             RenderSystem.enableDepthTest()
             RenderSystem.depthFunc(GL11.GL_LEQUAL)
             graphics.pose().pushPose()
@@ -220,8 +219,7 @@ object ClientRender {
             }
         }
 
-        fun render(graphics: GuiGraphics, stack: CoreModelRecipe.Stack?, x: Int, y: Int) {
-            if (stack == null) return
+        fun render(graphics: GuiGraphics, stack: CoreModelRecipe.Stack, x: Int, y: Int) {
             try {
                 // A fluid is a solid square, so it sits 1px in to leave the slot frame showing, as an item's transparent edge does.
                 if (if (stack.isFluid) renderFluid(graphics, stack.id, x + 1, y + 1, 14) else renderItem(graphics, stack.id, x, y)) { return }
@@ -304,12 +302,11 @@ object ClientRender {
         enum class NoteAction { NONE, COLOR, DELETE, RESIZE }
         const val BTN_SIZE = 14
 
-        fun renderNotes(graphics: GuiGraphics, graph: CoreModelGraph?, canvasMouseX: Double, canvasMouseY: Double, selectedNoteIds: Set<String>?, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
-            if (graph == null) return
+        fun renderNotes(graphics: GuiGraphics, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, selectedNoteIds: Set<String>, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
             val font = Minecraft.getInstance().font
             for (note in graph.stickyNotes) {
                 if (note.posX + note.width < screenLeft || note.posX > screenRight || note.posY + note.height < screenTop || note.posY > screenBottom) { continue }
-                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, toggle(selectedNoteIds != null && note.id in selectedNoteIds))
+                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, toggle(note.id in selectedNoteIds))
             }
         }
 
@@ -355,8 +352,7 @@ object ClientRender {
 
         fun onHeader(note: CoreModelBox.Note, mx: Double, my: Double) = my >= note.posY.toInt() && my <= note.posY.toInt() + CoreModelBox.Note.HEADER_HEIGHT.toInt() && mx >= note.posX.toInt() && mx <= note.posX.toInt() + note.width.toInt()
 
-        fun renderNoteTooltips(graphics: GuiGraphics, font: Font, graph: CoreModelGraph?, canvasMouseX: Double, canvasMouseY: Double, mouseX: Int, mouseY: Int) {
-            if (graph == null) return
+        fun renderNoteTooltips(graphics: GuiGraphics, font: Font, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, mouseX: Int, mouseY: Int) {
             for (note in graph.stickyNotes) {
                 if (!onHeader(note, canvasMouseX, canvasMouseY)) continue
                 if (overButton(note, 0, canvasMouseX, canvasMouseY)) {
@@ -370,8 +366,7 @@ object ClientRender {
             }
         }
 
-        fun getClickedAction(note: CoreModelBox.Note?, mouseX: Double, mouseY: Double): NoteAction {
-            if (note == null) return NoteAction.NONE
+        fun getClickedAction(note: CoreModelBox.Note, mouseX: Double, mouseY: Double): NoteAction {
             val x = note.posX.toInt()
             val y = note.posY.toInt()
             val w = note.width.toInt()
@@ -447,7 +442,7 @@ object ClientRender {
             }
         }
 
-        fun renderQuickAddMarker(graphics: GuiGraphics, font: Font, qx: Double, qy: Double, canvasMouseX: Double, canvasMouseY: Double, markerHandler: ClientGuiCanvas.QuickAdd?, graph: CoreModelGraph?) {
+        fun renderQuickAddMarker(graphics: GuiGraphics, font: Font, qx: Double, qy: Double, canvasMouseX: Double, canvasMouseY: Double, markerHandler: ClientGuiCanvas.QuickAdd?, graph: CoreModelGraph) {
             graphics.fill((qx - 47).toInt(), (qy - 13).toInt(), (qx + 48).toInt(), (qy + 13).toInt(), Theme.PANEL)
             graphics.renderOutline((qx - 47).toInt(), (qy - 13).toInt(), 95, 26, Theme.LINE)
             hudButton(graphics, font, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", Theme.TEXT)
@@ -460,7 +455,7 @@ object ClientRender {
             val srcNode = markerHandler.quickAddWireSourceNode
             val portIdx = markerHandler.quickAddWirePortIdx
             val side = markerHandler.quickAddWireSide
-            val stats = if (graph != null && srcNode != null) (if (side == Side.INPUT) graph.getInputPortStats(srcNode, portIdx) else graph.getOutputPortStats(srcNode, portIdx)) else null
+            val stats = if (srcNode != null) (if (side == Side.INPUT) graph.getInputPortStats(srcNode, portIdx) else graph.getOutputPortStats(srcNode, portIdx)) else null
             // A missing (input) or spare (output) amount adds a supply or drain button below.
             val twoButtons = stats != null && Math.max(0.0, stats.requiredOrProducedRate - stats.connectedRate) > EPS
             val top = if (twoButtons) 60 else 36
@@ -757,8 +752,7 @@ object ClientRender {
         }
 
         companion object {
-            fun resolvePortAnchor(widgets: (CoreModelNode) -> ClientGuiCard?, node: CoreModelNode?, portIndex: Int, side: Side): PortAnchor {
-                if (node == null) { return PortAnchor(0f, 0f, if (side == Side.INPUT) -1.0f else 1.0f) }
+            fun resolvePortAnchor(widgets: (CoreModelNode) -> ClientGuiCard?, node: CoreModelNode, portIndex: Int, side: Side): PortAnchor {
                 val widget = widgets(node) ?: ClientGuiCard(node, null)
                 // Inputs point left and outputs right, mirrored when the card is flipped.
                 return PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex), if ((side == Side.INPUT) == (node.facing == Facing.FLIPPED)) 1.0f else -1.0f)

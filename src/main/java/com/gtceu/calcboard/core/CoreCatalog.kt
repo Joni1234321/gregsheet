@@ -43,7 +43,7 @@ object CoreCatalog {
             outputNames.add(displayName.lowercase())
             val ws = StringBuilder()
             templateNode.machineIcon?.let { appendId(ws, it) }
-            for (wsId in templateNode.availableWorkstations) { if (wsId != null) appendId(ws, wsId) }
+            for (wsId in templateNode.availableWorkstations) { appendId(ws, wsId) }
             return CoreModelRecipe.Searchable(nodeSupplier, id("gtcalcboard:native/" + itemId.namespace + "/" + itemId.path), displayName, itemId.namespace.intern(), categoryId.intern(), categoryName.intern(), buildSearchIndex(inputNames, inputIds, displayName, templateNode), buildSearchIndex(outputNames, outputIds, displayName, templateNode), inputIds.toTypedArray(), outputIds.toTypedArray(), inputNames.toTypedArray(), outputNames.toTypedArray(), Toggle.ON, ws.toString().trim())
         }
 
@@ -192,7 +192,7 @@ object CoreCatalog {
             for (adapter in CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(list, emptyList()) }
             val event = CoreModelTypes.Events.AddonRegister()
             MinecraftForge.EVENT_BUS.post(event)
-            for (custom in event.getRegisteredAddons()) { if (custom != null) list.add(custom) }
+            for (custom in event.getRegisteredAddons()) { list.add(custom) }
             return list
         }
 
@@ -469,8 +469,7 @@ object CoreCatalogCapabilities {
     /** What a recipe category can run on: its machines, single/multiblock, coils, turbine, steam and thermal options. */
     data class Capability(val categoryId: ResourceLocation?, val availableWorkstations: List<ResourceLocation>, val defaultWorkstation: ResourceLocation?, val hasSingleblockOption: Toggle, val hasMultiblockOption: Toggle, val canUseCoils: Toggle, val isTurbine: Toggle, val isThermal: Toggle, val hasLowPressureSteamOption: Toggle, val hasHighPressureSteamOption: Toggle, val lowPressureWorkstation: ResourceLocation?, val highPressureWorkstation: ResourceLocation?, val turbineBaseTier: CoreModelTypes.Voltage?, val turbineBaseProduction: Double) {
         /** The addon tabs to show for this node. */
-        fun getActiveCategoriesForNode(node: CoreModelNode?): List<CoreCatalogAddon.Category> {
-            if (node == null) return ArrayList(CoreCatalogAddon.Category.values())
+        fun getActiveCategoriesForNode(node: CoreModelNode): List<CoreCatalogAddon.Category> {
             val cats = ArrayList<CoreCatalogAddon.Category>()
             if (isThermal == Toggle.ON) {
                 cats.add(CoreCatalogAddon.Category.THERMAL_AUGMENT)

@@ -55,7 +55,7 @@ class CoreModelGraph {
         flow = null
     }
 
-    fun setCachedSummary(cachedSummary: CoreSolverSummary.Balance?) { this.cachedSummary = cachedSummary }
+    fun setCachedSummary(cachedSummary: CoreSolverSummary.Balance) { this.cachedSummary = cachedSummary }
 
     /** A wire. A plain class, not a record, because the constructor tidies its numbers; equals, hashCode and toString are a record's. */
     class ConnectionEdge constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
@@ -311,31 +311,30 @@ class CoreModelGraph {
     }
 
     // ---------------------------------------------------------------- solver calls
-    fun balanceFromAnchor(anchor: CoreModelNode?, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
+    fun balanceFromAnchor(anchor: CoreModelNode, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
     fun computeNodeEfficiencies() = CoreSolver.solve(this)
-    fun balanceHarmonized(anchor: CoreModelNode?) = CoreSolverBalance.balanceHarmonized(this, anchor)
+    fun balanceHarmonized(anchor: CoreModelNode) = CoreSolverBalance.balanceHarmonized(this, anchor)
     fun getEdgeFlow(edge: ConnectionEdge) = CoreSolver.edgeFlow(this, edge)
     /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
     /** Steam goes through the page's steam pool, like EU, so no wire may carry it into a power slot or out of a boiler. */
     fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true || findNodeById(edge.fromNodeId)?.isPowerOutput(edge.outputIndex) == true
     /** Drops steam wires that older versions made: on load, and on pages already open when new code is pushed. */
     fun dropPowerWires() { if (edgeList.removeIf { isPowerWire(it) }) invalidatePortStatsCache() }
-    fun getInputPortStats(node: CoreModelNode?, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)
-    fun getOutputPortStats(node: CoreModelNode?, outputIndex: Int) = cachedPortStats(node, Side.OUTPUT, outputIndex)
+    fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)
+    fun getOutputPortStats(node: CoreModelNode, outputIndex: Int) = cachedPortStats(node, Side.OUTPUT, outputIndex)
 
-    fun cachedPortStats(node: CoreModelNode?, side: Side, index: Int): CoreSolver.PortFlowStats {
-        if (node == null) { return CoreSolver.PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) }
+    fun cachedPortStats(node: CoreModelNode, side: Side, index: Int): CoreSolver.PortFlowStats {
         return portStatsCache.getOrPut(PortKey(node.id, side, index)) { if (side == Side.INPUT) CoreSolverSummary.getInputPortStats(this, node, index) else CoreSolverSummary.getOutputPortStats(this, node, index) }
     }
 
-    fun getBatchInputPortStats(node: CoreModelNode?, inputIndex: Int) = if (node == null) CoreSolver.PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) else CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex)
-    fun getBatchOutputPortStats(node: CoreModelNode?, outputIndex: Int) = if (node == null) CoreSolver.PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) else CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex)
+    fun getBatchInputPortStats(node: CoreModelNode, inputIndex: Int) = CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex)
+    fun getBatchOutputPortStats(node: CoreModelNode, outputIndex: Int) = CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex)
 
     fun computeSummary() = CoreSolverSummary.computeSummary(this).also { setCachedSummary(it) }
 
     // ---------------------------------------------------------------- modules
     fun groupIntoModule(moduleName: String?) = CoreSolverModules.groupIntoModule(this, null, moduleName)
-    fun groupIntoModule(targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox)
+    fun groupIntoModule(targetNodeIds: Set<String>, moduleName: String?, primaryBox: CoreModelBox? = null) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox)
 
     // ---------------------------------------------------------------- saving
     fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0, visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
@@ -522,7 +521,7 @@ class CoreModelBox(val id: String, var title: String, color: Int, var posX: Doub
     }
 
     /** Whatever sits inside the box. */
-    fun getEnclosedNodes(graph: CoreModelGraph?): List<CoreModelNode> = if (graph == null) listOf() else getEnclosedNodes(graph.nodes)
+    fun getEnclosedNodes(graph: CoreModelGraph): List<CoreModelNode> = getEnclosedNodes(graph.nodes)
 
     fun getEnclosedNotes(graph: CoreModelGraph): MutableList<Note> {
         val result = ArrayList<Note>()

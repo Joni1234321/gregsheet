@@ -172,10 +172,9 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         rememberState()
     }
 
-    fun rebind(node: CoreModelNode?) {
+    fun rebind(node: CoreModelNode) {
         this.node = node
         partsView.picker = null
-        if (node == null) return
         tierMachines = findTierMachines(node)
         addonCatalogView.invalidateCache()
         keepTab(node)

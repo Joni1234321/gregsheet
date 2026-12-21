@@ -549,22 +549,20 @@ object ClientWeb {
 /** Turns a board page into the JSON the web dashboard reads. */
 object ClientWebJson {
     val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
-    fun serialize(page: CoreStoragePages.Page?) = if (page == null) "{}" else serialize(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)
-    fun serialize(graph: CoreModelGraph?, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String = GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
+    fun serialize(page: CoreStoragePages.Page) = serialize(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)
+    fun serialize(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String = GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
 
-    fun serializeToJson(graph: CoreModelGraph?, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
+    fun serializeToJson(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
         val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.wireStyle.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
         val wired = HashSet<String>()
-        graph?.connections?.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
-        root.add("nodes", JsonArray().apply { graph?.nodes?.forEach { add(node(it, graph, wired)) } })
-        root.add("connections", JsonArray().apply { graph?.connections?.forEach { add(connection(it, graph)) } })
-        root.add("frames", JsonArray().apply { graph?.boxes?.forEach { add(obj("id" to it.id, "title" to it.title, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
-        root.add("stickyNotes", JsonArray().apply { graph?.stickyNotes?.forEach { add(obj("id" to it.id, "title" to it.title, "content" to it.content, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
-        if (graph != null) {
-            val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
-            overview.add("power", JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
-            root.add("overview", overview)
-        }
+        graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
+        root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })
+        root.add("connections", JsonArray().apply { graph.connections.forEach { add(connection(it, graph)) } })
+        root.add("frames", JsonArray().apply { graph.boxes.forEach { add(obj("id" to it.id, "title" to it.title, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
+        root.add("stickyNotes", JsonArray().apply { graph.stickyNotes.forEach { add(obj("id" to it.id, "title" to it.title, "content" to it.content, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
+        val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
+        overview.add("power", JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
+        root.add("overview", overview)
         return root
     }
 
@@ -784,18 +782,18 @@ object ClientWebIcons {
         val queuedKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val failedKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-        fun enqueue(graph: CoreModelGraph?) {
-            if (graph == null || ClientWeb.running == Toggle.OFF) return
+        fun enqueue(graph: CoreModelGraph) {
+            if (ClientWeb.running == Toggle.OFF) return
             for (node in graph.nodes) enqueue(node)
         }
 
-        fun enqueue(node: CoreModelNode?) {
-            if (node == null || ClientWeb.running == Toggle.OFF) return
+        fun enqueue(node: CoreModelNode) {
+            if (ClientWeb.running == Toggle.OFF) return
             enqueue(ClientWebJson.machineId(node), Stack.Type.ITEM)
             for (stack in node.inputs + node.outputs) enqueue(stack)
         }
 
-        fun enqueue(stack: CoreModelRecipe.Stack?) { if (stack?.id != null) enqueue(stack.id.toString(), stack.type) }
+        fun enqueue(stack: CoreModelRecipe.Stack) { if (stack.id != null) enqueue(stack.id.toString(), stack.type) }
 
         fun enqueue(id: String, type: Stack.Type) {
             if (id.isBlank()) return

@@ -77,13 +77,13 @@ class ViewerJeiAdapter : Viewer.Adapter {
         else -> null
     }
 
-    override fun displayRecipes(ingredient: CoreModelRecipe.Stack?) = showFocus(ingredient, RecipeIngredientRole.OUTPUT)
-    override fun displayUses(ingredient: CoreModelRecipe.Stack?) = showFocus(ingredient, RecipeIngredientRole.INPUT)
+    override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = showFocus(ingredient, RecipeIngredientRole.OUTPUT)
+    override fun displayUses(ingredient: CoreModelRecipe.Stack) = showFocus(ingredient, RecipeIngredientRole.INPUT)
 
     /** Opens JEI on the recipes making (OUTPUT) or using (INPUT) the stack. */
-    fun showFocus(ingredient: CoreModelRecipe.Stack?, role: RecipeIngredientRole): Boolean {
+    fun showFocus(ingredient: CoreModelRecipe.Stack, role: RecipeIngredientRole): Boolean {
         val runtime = jeiRuntime
-        if (ingredient == null || runtime == null) return false
+        if (runtime == null) return false
         return try {
             val focusFactory = runtime.jeiHelpers.focusFactory
             val focus: IFocus<*> = if (ingredient.isFluid) {

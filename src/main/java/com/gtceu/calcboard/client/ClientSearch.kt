@@ -81,8 +81,8 @@ object ClientSearch {
     }
 
     /** A recipe using inputId in the template's machine, preferring ones that share its other inputs. */
-    fun findRecipeForInput(templateNode: CoreModelNode?, inputId: ResourceLocation?): CoreModelRecipe.Searchable? {
-        if (templateNode == null || inputId == null) return null
+    fun findRecipeForInput(templateNode: CoreModelNode, inputId: ResourceLocation?): CoreModelRecipe.Searchable? {
+        if (inputId == null) return null
         val allRecipes = Cache.globalRecipes
         if (allRecipes.isEmpty()) return null
         val targetKeys = HashSet<String>()
@@ -210,8 +210,7 @@ object ClientSearch {
     fun outputId(recipe: CoreModelRecipe.Searchable, i: Int) = recipe.outputIds?.getOrNull(i)
 
     /** The output matching the wire target (id, then name) or the query; shown first in the row. */
-    fun findMatchedOutput(recipe: CoreModelRecipe.Searchable?, query: ParsedQuery?, contextId: ResourceLocation?, contextName: String?): MatchedOutputResult? {
-        if (recipe == null) return null
+    fun findMatchedOutput(recipe: CoreModelRecipe.Searchable, query: ParsedQuery?, contextId: ResourceLocation?, contextName: String?): MatchedOutputResult? {
         if (contextId != null) {
             recipe.outputIds?.forEachIndexed { i, outId -> if (outId == contextId || outId.path.equals(contextId.path, ignoreCase = true)) { return MatchedOutputResult(outId, recipe.outputNames?.getOrNull(i), i) } }
         }

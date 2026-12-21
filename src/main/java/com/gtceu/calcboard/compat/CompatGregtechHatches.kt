@@ -769,7 +769,7 @@ object CompatGregtechParts {
 
     /** The GTCEu item `<tier><suffix>`, e.g. `gtceu:hv_input_bus`; no tier means LV. */
     fun tieredId(tier: Voltage, suffix: String): ResourceLocation = id("gtceu:" + lower(tier.name) + suffix)!!
-    fun resolveEnergyHatchId(tier: Voltage, dualLowerTier: Toggle?) = tieredId(if (dualLowerTier == Toggle.ON && tier.ordinal > 0) Voltage.getByIndex(tier.ordinal - 1) else tier, "_energy_input_hatch")
+    fun resolveEnergyHatchId(tier: Voltage, dualLowerTier: Toggle) = tieredId(if (dualLowerTier == Toggle.ON && tier.ordinal > 0) Voltage.getByIndex(tier.ordinal - 1) else tier, "_energy_input_hatch")
 
     fun isReplaceableCasing(itemId: ResourceLocation?): Boolean {
         if (itemId == null) return false

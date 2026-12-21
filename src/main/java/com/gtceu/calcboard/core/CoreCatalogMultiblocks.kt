@@ -136,7 +136,7 @@ object CoreCatalogMultiblocks {
     }
 
     /** Steam use per tick; low pressure uses half. */
-    fun getSteamMultiblockConsumption(machineId: ResourceLocation?, mode: CoreModelTypes.SteamMode?): Double {
+    fun getSteamMultiblockConsumption(machineId: ResourceLocation?, mode: CoreModelTypes.SteamMode): Double {
         if (machineId == null) return 32.0
         val customRate = STEAM_MULTIBLOCK_CONSUMPTIONS[machineId]
         if (customRate != null) return if (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) customRate / 2.0 else customRate

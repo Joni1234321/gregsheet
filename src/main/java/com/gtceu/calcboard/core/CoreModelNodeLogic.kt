@@ -187,8 +187,8 @@ object CoreModelNodeLogic {
             node.setBaseSpecOnly(null)
         }
 
-        fun getJunctionChargeDuration(node: CoreModelNode, graph: CoreModelGraph?): Double {
-            if (!node.isJunctionBuffer || graph == null) return 0.0
+        fun getJunctionChargeDuration(node: CoreModelNode, graph: CoreModelGraph): Double {
+            if (!node.isJunctionBuffer) return 0.0
             val bufferSize = node.junctionBufferSize
             if (bufferSize <= EPS) return 0.0
             val stats = graph.getInputPortStats(node, 0)
@@ -438,13 +438,12 @@ object CoreModelNodeLogic {
             return CoreMods.getAdapterForNode(node).computeEffectiveOutputChance(node, outputIndex, out.getEffectiveChance(node.tierDelta))
         }
 
-        fun calculateSingleMachineOutputRate(node: CoreModelNode, out: CoreModelRecipe.Stack?): Double {
-            if (out == null || !node.role.isOperational(null)) return 0.0
+        fun calculateSingleMachineOutputRate(node: CoreModelNode, out: CoreModelRecipe.Stack): Double {
+            if (!node.role.isOperational(null)) return 0.0
             return singleMachineRate(node, out, Side.OUTPUT)
         }
 
-        fun calculateSingleMachineInputRate(node: CoreModelNode, input: CoreModelRecipe.Stack?): Double {
-            if (input == null) return 0.0
+        fun calculateSingleMachineInputRate(node: CoreModelNode, input: CoreModelRecipe.Stack): Double {
             return singleMachineRate(node, input, Side.INPUT)
         }
 
@@ -474,11 +473,10 @@ object CoreModelNodeLogic {
 
     /** Steam mode changes, handed to the mod adapter that supports steam. */
     object Steam {
-        fun setSteamMode(node: CoreModelNode, steamMode: CoreModelTypes.SteamMode?) {
+        fun setSteamMode(node: CoreModelNode, steamMode: CoreModelTypes.SteamMode) {
             val oldMode = node.steamMode
-            val newMode = steamMode ?: CoreModelTypes.SteamMode.NONE
-            node.properties.set(CoreModelProps.STEAM_MODE, newMode)
-            steamAdapter(node)?.onSteamModeChanged(node, oldMode, newMode)
+            node.properties.set(CoreModelProps.STEAM_MODE, steamMode)
+            steamAdapter(node)?.onSteamModeChanged(node, oldMode, steamMode)
             node.markOverclockDirty()
         }
 
@@ -507,8 +505,8 @@ object CoreModelNodeLogic {
             return CoreMods.getAdapterForNode(node).getWorkstationForTier(node, tier) ?: getWorkstationForTierFromList(node, tier)
         }
 
-        fun getWorkstationForTierFromList(node: CoreModelNode, tier: CoreModelTypes.Voltage?): ResourceLocation? {
-            if (tier == null || isMultiblockOnly(node)) return null
+        fun getWorkstationForTierFromList(node: CoreModelNode, tier: CoreModelTypes.Voltage): ResourceLocation? {
+            if (isMultiblockOnly(node)) return null
             val prefix = tier.name.lowercase() + "_"
             val catName = node.recipeCategoryId?.path?.lowercase()
             var bestMatch: ResourceLocation? = null

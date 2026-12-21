@@ -42,25 +42,23 @@ object CoreSolverWorkspace {
     @Volatile var lastPageMap: Map<String, Page> = mapOf()
     @Volatile var lastLinks: List<InterPageLink> = listOf()
 
-    fun calculateSourceJunctionMetrics(page: Page?, node: CoreModelNode?): SourceJunctionMetrics {
-        if (page == null || node == null || page.graph == null) { return SourceJunctionMetrics.EMPTY }
+    fun calculateSourceJunctionMetrics(page: Page, node: CoreModelNode): SourceJunctionMetrics {
         val made = calculateJunctionProduction(node, page.graph)
         val local = CoreSolver.portDemand(page.graph, node, 0, RateBasis.EFFECTIVE) + (if (node.isFixedDrain) node.externalDrainRate else 0.0)
         val used = local + node.allocatedExportRate
         return SourceJunctionMetrics(made, local, node.allocatedExportRate, used, if (made.isInfinite()) Double.POSITIVE_INFINITY else max(0.0, made - used))
     }
 
-    fun calculateJunctionProduction(node: CoreModelNode?, graph: CoreModelGraph?): Double = when {
-        node == null -> 0.0
+    fun calculateJunctionProduction(node: CoreModelNode, graph: CoreModelGraph): Double = when {
         node.isInfiniteSupply -> Double.POSITIVE_INFINITY
         node.isExternalSupply -> node.externalSupplyRate
-        graph == null || graph.connections.none { it.toNodeId == node.id && it.inputIndex == 0 } -> 0.0
+        graph.connections.none { it.toNodeId == node.id && it.inputIndex == 0 } -> 0.0
         else -> CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0)
     }
 
     /** The highest wire priority after a node, looking through junctions on unprioritised wires. */
-    fun getOutgoingMaxPriority(graph: CoreModelGraph?, node: CoreModelNode?, seen: MutableSet<String> = HashSet()): Int {
-        if (graph == null || node == null || !seen.add(node.id)) { return 0 }
+    fun getOutgoingMaxPriority(graph: CoreModelGraph, node: CoreModelNode, seen: MutableSet<String> = HashSet()): Int {
+        if (!seen.add(node.id)) { return 0 }
         var best = 0
         for (e in graph.connections) {
             if (e.fromNodeId != node.id || e.outputIndex != 0) { continue }
@@ -73,8 +71,7 @@ object CoreSolverWorkspace {
 
     fun getPage(pageId: String?): Page? = if (pageId == null) null else lastPageMap[pageId] ?: CoreStorage.pageManager.getPage(pageId).orElse(null)
 
-    fun findPageIdForGraph(graph: CoreModelGraph?): String? {
-        if (graph == null) { return null }
+    fun findPageIdForGraph(graph: CoreModelGraph): String? {
         return lastPageMap.entries.firstOrNull { it.value.graph === graph }?.key ?: CoreStorage.pageManager.pages.firstOrNull { it.graph === graph }?.id
     }
 
@@ -105,7 +102,7 @@ object CoreSolverWorkspace {
 
     fun coordinate(pages: List<Page?>?): WorkspaceFlowResult {
         val pageMap = LinkedHashMap<String, Page>()
-        if (pages != null) { for (p in pages) { if (p != null && p.id != null) { pageMap[p.id] = p } } }
+        if (pages != null) { for (p in pages) { if (p != null) { pageMap[p.id] = p } } }
         lastPageMap = Collections.unmodifiableMap(pageMap)
         val broken = HashSet<String>()
         val brokenPages = HashSet<String>()
@@ -142,7 +139,7 @@ object CoreSolverWorkspace {
         val starved = HashSet<String>()
         for (id in order) {
             val page = pageMap[id]
-            if (page == null || page.graph == null) { continue }
+            if (page == null) { continue }
             page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph))
             for (n in page.graph.nodes) { if (n.isJunction) { shareOut(page, n, pageMap, links, circular, broken, allocated, demands, starved) } }
         }
@@ -154,7 +151,7 @@ object CoreSolverWorkspace {
         // Worked out again now that the source pages know what their links ask for.
         for (id in involved) {
             val page = pageMap[id]
-            if (page != null && page.graph != null) { page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph)) }
+            if (page != null) { page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph)) }
         }
         return lastResult
     }
@@ -181,7 +178,6 @@ object CoreSolverWorkspace {
     fun collectLinks(pageMap: Map<String, Page>, broken: MutableSet<String>, brokenPages: MutableSet<String>): MutableList<InterPageLink> {
         val links = ArrayList<InterPageLink>()
         for (page in pageMap.values) {
-            if (page.graph == null) { continue }
             for (n in page.graph.nodes) {
                 if (!n.isJunction) { continue }
                 for (t in n.exportTargets) {
@@ -192,7 +188,7 @@ object CoreSolverWorkspace {
                         continue
                     }
                     val consumer = findConsumerNode(dst, page.id, n.id)
-                    val priority = if (consumer != null && dst.graph != null) max(t.priority, getOutgoingMaxPriority(dst.graph, consumer)) else t.priority
+                    val priority = if (consumer != null) max(t.priority, getOutgoingMaxPriority(dst.graph, consumer)) else t.priority
                     links.add(InterPageLink(page.id, n.id, t.targetPageId, consumer?.id ?: "", priority, t.fixedLimit))
                 }
                 if (!n.isLinkedJunction || n.linkedSourcePageId.isBlank()) { continue }
@@ -285,7 +281,7 @@ object CoreSolverWorkspace {
 
     /** The linked junction on a page that takes from this source junction; one without a source node set is a fallback. */
     fun findConsumerNode(page: Page?, srcPageId: String?, srcNodeId: String?): CoreModelNode? {
-        if (page == null || page.graph == null) { return null }
+        if (page == null) { return null }
         var fallback: CoreModelNode? = null
         for (n in page.graph.nodes) {
             if (!n.isJunction || n.supplyMode != Supply.LINKED_JUNCTION) { continue }
@@ -298,7 +294,7 @@ object CoreSolverWorkspace {
     }
 
     fun resetRates(page: Page?) {
-        if (page == null || page.graph == null) { return }
+        if (page == null) { return }
         for (n in page.graph.nodes) {
             if (!n.isJunction) { continue }
             if (n.isLinkedJunction) { n.asJunction().setAllocatedInputRate(0.0) }
@@ -321,8 +317,7 @@ object CoreSolverModules {
     fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
-    fun groupIntoModule(graph: CoreModelGraph?, targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null): CoreModelNode? {
-        if (graph == null) { return null }
+    fun groupIntoModule(graph: CoreModelGraph, targetNodeIds: Set<String>?, moduleName: String?, primaryBox: CoreModelBox? = null): CoreModelNode? {
         val parentPage = CoreStorage.PageRegistry.findPageForGraph(graph)
         if (nestingDepth(parentPage) >= 3) { return null }
         val module = pack(graph, graph.nodes.filter { targetNodeIds.isNullOrEmpty() || it.id in targetNodeIds }, moduleName, primaryBox, Toggle.ON) ?: return null
@@ -333,7 +328,7 @@ object CoreSolverModules {
     }
 
     /** A module that only lives for one calculation, used by Balance on a Box. It gets no page of its own. */
-    fun compressToVirtualModule(graph: CoreModelGraph?, targetNodeIds: Set<String>?, moduleName: String?) = if (graph == null || targetNodeIds.isNullOrEmpty()) null else pack(graph, graph.nodes.filter { it.id in targetNodeIds }, moduleName, null, Toggle.OFF)
+    fun compressToVirtualModule(graph: CoreModelGraph, targetNodeIds: Set<String>, moduleName: String?) = if (targetNodeIds.isEmpty()) null else pack(graph, graph.nodes.filter { it.id in targetNodeIds }, moduleName, null, Toggle.OFF)
 
     /** Replaces the nodes with one module card; crossing wires move to the slot with their item. */
     fun pack(graph: CoreModelGraph, nodes: List<CoreModelNode>, moduleName: String?, primaryBox: CoreModelBox?, takeBoxes: Toggle): CoreModelNode? {
@@ -394,10 +389,10 @@ object CoreSolverModules {
     }
 
     fun inside(a: CoreModelBox, b: CoreModelBox, margin: Double) = a.posX >= b.posX - margin && a.posY >= b.posY - margin && a.posX + a.width <= b.posX + b.width + margin && a.posY + a.height <= b.posY + b.height + margin
-    fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page?) { if (module != null && subPage != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
+    fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page) { if (module != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
 
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
-    fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph?) {
+    fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph) {
         val inputsBefore = module.inputs.toList()
         val outputsBefore = module.outputs.toList()
         syncModulePortsFromSubGraph(module, subGraph)
@@ -433,8 +428,7 @@ object CoreSolverModules {
      * Sets the module's slots from its page: inputs are what the page needs from outside, outputs what is left over
      * (voided slots excluded), as the Overview shows them. Slots already on the card keep their place.
      */
-    fun syncModulePortsFromSubGraph(module: CoreModelNode?, subGraph: CoreModelGraph?) {
-        if (module == null || subGraph == null) { return }
+    fun syncModulePortsFromSubGraph(module: CoreModelNode, subGraph: CoreModelGraph) {
         val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph)
         val inputs = slotOrder(module.inputs, summary.rawInputs, subGraph, Side.INPUT)
         val outputs = slotOrder(module.outputs, summary.netOutputs, subGraph, Side.OUTPUT)
@@ -501,8 +495,8 @@ object CoreSolverModules {
     fun pageGraph(module: CoreModelNode): CoreModelGraph? = if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
 
     /** Expands a Compound Module back into its constituent sub-graph nodes, Boxes, and N:N connections. */
-    fun expandModule(graph: CoreModelGraph?, module: CoreModelNode?): Boolean {
-        if (graph == null || module == null || !module.isModule) { return false }
+    fun expandModule(graph: CoreModelGraph, module: CoreModelNode): Boolean {
+        if (!module.isModule) { return false }
         val subGraph = module.subGraph?.takeIf { it.nodes.isNotEmpty() } ?: return false
         removeModuleSubPageSafely(module.subPageId)
         val nodes = subGraph.nodes

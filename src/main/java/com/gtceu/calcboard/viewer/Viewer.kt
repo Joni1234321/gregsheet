@@ -125,8 +125,8 @@ object Viewer {
     }
 
     /** Gives the stack the unused chance for its slot index, else the first unused chance with the same id. */
-    fun applySlotChance(stack: CoreModelRecipe.Stack?, index: Int, chances: List<CoreModelRecipe.Stack?>, used: BooleanArray) {
-        val id = stack?.id ?: return
+    fun applySlotChance(stack: CoreModelRecipe.Stack, index: Int, chances: List<CoreModelRecipe.Stack?>, used: BooleanArray) {
+        val id = stack.id ?: return
         val match = if (index < chances.size && !used[index] && id == chances[index]?.id) index else chances.indices.firstOrNull { !used[it] && id == chances[it]?.id } ?: return
         chances[match]?.let {
             stack.chance = it.chance
@@ -156,8 +156,8 @@ object Viewer {
         }
 
         /** A board stack added by a mod adapter. */
-        fun addBoard(stack: CoreModelRecipe.Stack?) {
-            val id = stack?.id ?: return
+        fun addBoard(stack: CoreModelRecipe.Stack) {
+            val id = stack.id ?: return
             ids.add(id)
             names.add(stack.displayName)
             text.append(' ').append(lower(stack.displayName)).append(idText(id))
@@ -184,8 +184,8 @@ object Viewer {
         fun computeFingerprint(): CoreModelRecipe.Fingerprint = CoreModelRecipe.Fingerprint.EMPTY
         fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable>
         fun convertToNode(viewerRecipe: Any?): CoreModelNode?
-        fun displayRecipes(ingredient: CoreModelRecipe.Stack?): Boolean
-        fun displayUses(ingredient: CoreModelRecipe.Stack?): Boolean
+        fun displayRecipes(ingredient: CoreModelRecipe.Stack): Boolean
+        fun displayUses(ingredient: CoreModelRecipe.Stack): Boolean
         val favoriteRecipeIds: Set<ResourceLocation>
         fun isFavorite(viewerRecipe: Any?): Boolean
         fun toggleFavorite(viewerRecipe: Any?)
@@ -221,8 +221,8 @@ object Viewer {
 
         override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> = emptyList()
         override fun convertToNode(viewerRecipe: Any?) = (viewerRecipe as? CoreModelNode)?.copy()?.also { CoreModelTypes.Presets.applyPresetIfPresent(it) }
-        override fun displayRecipes(ingredient: CoreModelRecipe.Stack?) = false
-        override fun displayUses(ingredient: CoreModelRecipe.Stack?) = false
+        override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = false
+        override fun displayUses(ingredient: CoreModelRecipe.Stack) = false
         override val favoriteRecipeIds: Set<ResourceLocation> get() = emptySet()
         override fun isFavorite(viewerRecipe: Any?) = false
         override fun toggleFavorite(viewerRecipe: Any?) {}

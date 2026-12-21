@@ -37,9 +37,9 @@ class ViewerEmiAdapter : Viewer.Adapter {
         else -> null
     }
 
-    override fun displayRecipes(ingredient: CoreModelRecipe.Stack?) = display(ingredient, Toggle.ON)
-    override fun displayUses(ingredient: CoreModelRecipe.Stack?) = display(ingredient, Toggle.OFF)
-    fun display(ingredient: CoreModelRecipe.Stack?, recipes: Toggle) = ingredient != null && try { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } catch (ignored: Throwable) { false }
+    override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = display(ingredient, Toggle.ON)
+    override fun displayUses(ingredient: CoreModelRecipe.Stack) = display(ingredient, Toggle.OFF)
+    fun display(ingredient: CoreModelRecipe.Stack, recipes: Toggle) = try { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } catch (ignored: Throwable) { false }
     override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = lookUp(hoveredIngredient as? EmiIngredient, isRecipes)
 
     /** Opens EMI on the recipes making the ingredient (recipes on), or using it. */

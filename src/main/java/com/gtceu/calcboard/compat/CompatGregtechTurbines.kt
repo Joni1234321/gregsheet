@@ -68,12 +68,12 @@ object CompatGregtechTurbines {
     fun getTurbineBaseTier(node: CoreModelNode): Voltage = CoreCatalogMultiblocks.getTurbineBaseTier(node)
     /** Rotor holders start at HV, or at the turbine's own tier when that is higher. */
     fun holderMin(baseTier: Voltage) = if (baseTier.ordinal >= HV.ordinal) baseTier else HV
-    fun atLeast(tier: Voltage?, min: Voltage) = if (tier == null || tier.ordinal < min.ordinal) min else tier
+    fun atLeast(tier: Voltage, min: Voltage) = if (tier.ordinal < min.ordinal) min else tier
     /** The next tier from min up to the last one, wrapping around. */
     fun step(cur: Voltage, min: Voltage, direction: Int) = Voltage.entries[min.ordinal + Math.floorMod(maxOf(0, cur.ordinal - min.ordinal) + direction, Voltage.entries.size - min.ordinal)]
     fun getRotorHolderTier(node: CoreModelNode) = atLeast(node.targetTier ?: node.properties.get(CompatGregtech.Properties.ROTOR_HOLDER_TIER), holderMin(getTurbineBaseTier(node)))
 
-    fun setRotorHolderTier(node: CoreModelNode, tier: Voltage?) {
+    fun setRotorHolderTier(node: CoreModelNode, tier: Voltage) {
         val clamped = atLeast(tier, holderMin(getTurbineBaseTier(node)))
         node.properties.set(CompatGregtech.Properties.ROTOR_HOLDER_TIER, clamped)
         node.targetTier = clamped
@@ -483,8 +483,7 @@ object CompatGregtechCombustion {
         else -> icon
     }
 
-    fun syncCombustionMachine(node: CoreModelNode, targetTier: Voltage?): Boolean {
-        if (targetTier == null) return false
+    fun syncCombustionMachine(node: CoreModelNode, targetTier: Voltage): Boolean {
         val targetMachine = getCombustionMachineForTier(targetTier) ?: return false
         val oldIcon = node.machineIcon
         node.targetTier = targetTier

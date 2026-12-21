@@ -311,15 +311,15 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         const val MAX_BUILT_CANDIDATES = 16
 
         /** The ore slot behind a clicked slot, or null. An output leads to its machine's ore input or its target. */
-        fun findOreSlot(graph: CoreModelGraph?, node: CoreModelNode?, side: Side, portIndex: Int): OreSlot? {
-            if (node == null || !isPlainMachine(node)) { return null }
+        fun findOreSlot(graph: CoreModelGraph, node: CoreModelNode, side: Side, portIndex: Int): OreSlot? {
+            if (!isPlainMachine(node)) { return null }
             val ports = if (side == Side.INPUT) node.inputs else node.outputs
             if (portIndex < 0 || portIndex >= ports.size) { return null }
             val ore = oreOf(ports[portIndex]) ?: return null
             if (side == Side.INPUT) { return OreSlot(node, portIndex) }
             val ownInput = findOreInput(node, ore.material)
             if (ownInput >= 0) { return OreSlot(node, ownInput) }
-            return if (graph != null) findConsumer(graph, node, portIndex, ore.material) else null
+            return findConsumer(graph, node, portIndex, ore.material)
         }
 
         /** A machine on a module's page taking the ore on a module slot, or null. */

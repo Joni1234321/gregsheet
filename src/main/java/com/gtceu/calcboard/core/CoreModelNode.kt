@@ -160,7 +160,7 @@ class CoreModelNode {
         set(targetTier) { when (val r = role) { is Machine -> r.setTargetTier(targetTier); is SubPage -> r.setTargetTier(targetTier) } }
 
     fun getWorkstationForTier(tier: Voltage?) = CoreModelNodeLogic.Workstations.getWorkstationForTier(this, tier)
-    fun getWorkstationForTierFromList(tier: Voltage?) = CoreModelNodeLogic.Workstations.getWorkstationForTierFromList(this, tier)
+    fun getWorkstationForTierFromList(tier: Voltage) = CoreModelNodeLogic.Workstations.getWorkstationForTierFromList(this, tier)
 
     /** A module's count is its scale multiplier. */
     var machineCount: Double
@@ -306,7 +306,7 @@ class CoreModelNode {
             }
         }
 
-    fun getJunctionChargeDuration(graph: CoreModelGraph?) = (role as? Junction)?.getChargeDuration(graph) ?: CoreModelNodeLogic.Junction.getJunctionChargeDuration(this, graph)
+    fun getJunctionChargeDuration(graph: CoreModelGraph) = (role as? Junction)?.getChargeDuration(graph) ?: CoreModelNodeLogic.Junction.getJunctionChargeDuration(this, graph)
 
     var junctionSplitMode: CoreModelTypes.SplitMode
         get() = (role as? Junction)?.getSplitMode() ?: properties.get(CoreModelProps.JUNCTION_SPLIT_MODE)
@@ -355,12 +355,11 @@ class CoreModelNode {
     val moduleInputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().inputOrigins
     val moduleOutputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().outputOrigins
     fun portOrigins() = (role as? SubPage)?.portOriginManager ?: CoreModelNodeLogic.PortOrigins()
-    fun addInput(stack: CoreModelRecipe.Stack?) { addStack(stack, Side.INPUT) }
-    fun addOutput(stack: CoreModelRecipe.Stack?) { addStack(stack, Side.OUTPUT) }
+    fun addInput(stack: CoreModelRecipe.Stack) { addStack(stack, Side.INPUT) }
+    fun addOutput(stack: CoreModelRecipe.Stack) { addStack(stack, Side.OUTPUT) }
 
     /** With hardware slots on the card the stack goes into the base recipe and the slots are rebuilt from it. */
-    fun addStack(stack: CoreModelRecipe.Stack?, side: Side) {
-        if (stack == null) return
+    fun addStack(stack: CoreModelRecipe.Stack, side: Side) {
         if (hasAuxiliaryPorts(if (side == Side.INPUT) projectedInputs else projectedOutputs)) {
             val ins = extractCore(Side.INPUT)
             val outs = extractCore(Side.OUTPUT)
@@ -703,8 +702,8 @@ class CoreModelNode {
     fun calculateOutputRates() = CoreModelNodeLogic.Rates.calculateOutputRates(this)
     fun calculateEffectiveInputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveInputRates(this, notify)
     fun calculateEffectiveOutputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.calculateEffectiveOutputRates(this, notify)
-    fun calculateSingleMachineOutputRate(out: CoreModelRecipe.Stack?) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
-    fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack?) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
+    fun calculateSingleMachineOutputRate(out: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
+    fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
     val isCompoundNode: Boolean get() = compoundGroupId.isNotEmpty()
     val isCompoundMaster: Boolean get() = isCompoundNode && compoundLayerIndex == 0
     val compoundGroupId: String get() = properties.get(CoreModelProps.COMPOUND_GROUP_ID)
@@ -745,7 +744,7 @@ class CoreModelNode {
         const val MIDDLE_HEIGHT = 56
         const val STANDARD_ROTOR = "Standard (100%)"
 
-        fun create(machineId: ResourceLocation?, name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?): CoreModelNode {
+        fun create(machineId: ResourceLocation?, name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage): CoreModelNode {
             val node = CoreModelNode(UUID.randomUUID().toString(), name, baseDurationTicks, baseEUt, recipeTier)
             if (machineId != null) {
                 node.machineIcon = machineId
@@ -756,7 +755,7 @@ class CoreModelNode {
             return node
         }
 
-        fun create(name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) = create(CoreModelNodeLogic.Workstations.resolveLocationFromName(name), name, baseDurationTicks, baseEUt, recipeTier)
+        fun create(name: String?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage) = create(CoreModelNodeLogic.Workstations.resolveLocationFromName(name), name, baseDurationTicks, baseEUt, recipeTier)
 
         fun createJunction(posX: Double, posY: Double): CoreModelNode {
             val node = CoreModelNode(UUID.randomUUID().toString(), "Junction", 0.0, 0.0, Voltage.ULV)

@@ -35,10 +35,10 @@ object CoreSolverBalance {
     }
 
     /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
-    fun quantize(graph: CoreModelGraph?, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) = if (countMode == Counts.FRACTIONAL || graph != null && graph.isShared(node)) round4(raw) else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
+    fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) = if (countMode == Counts.FRACTIONAL || graph.isShared(node)) round4(raw) else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
 
-    fun balanceFromAnchor(graph: CoreModelGraph?, anchor: CoreModelNode?, countMode: Counts): Result {
-        if (graph == null || anchor == null || graph.nodes.isEmpty()) { return Result.EMPTY }
+    fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {
+        if (graph.nodes.isEmpty()) { return Result.EMPTY }
         post(CoreModelTypes.Events.Graph.PreSolve(graph))
         graph.cleanupInvalidConnections()
         for (n in graph.nodes) {
@@ -276,8 +276,7 @@ object CoreSolverBalance {
     }
 
     /** No waste: the smallest anchor count (up to the limit) where every machine is whole, within tolerance. */
-    fun balanceHarmonized(graph: CoreModelGraph?, anchor: CoreModelNode?): Result {
-        if (graph == null || anchor == null) { return Result.EMPTY }
+    fun balanceHarmonized(graph: CoreModelGraph, anchor: CoreModelNode): Result {
         val before = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
         anchor.machineCount = 1.0
         balanceFromAnchor(graph, anchor, Counts.FRACTIONAL)
@@ -316,8 +315,8 @@ object CoreSolverBalance {
     }
 
     /** How many consumers a new wire from this slot keeps busy, counting existing feeds. Rounded down. */
-    fun calculateConsumerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
-        if (graph == null || producer == null || consumer == null || consumer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
+    fun calculateConsumerMatchCount(graph: CoreModelGraph, producer: CoreModelNode, out: Int, consumer: CoreModelNode, input: Int): Double {
+        if (consumer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
         val made = if (producer.isJunction) CoreSolver.output(graph, producer, out) else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
         val single = consumer.calculateSingleMachineInputRate(consumer.inputs[input])
@@ -326,8 +325,8 @@ object CoreSolverBalance {
     }
 
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
-    fun calculateProducerMatchCount(graph: CoreModelGraph?, producer: CoreModelNode?, out: Int, consumer: CoreModelNode?, input: Int): Double {
-        if (graph == null || producer == null || consumer == null || producer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
+    fun calculateProducerMatchCount(graph: CoreModelGraph, producer: CoreModelNode, out: Int, consumer: CoreModelNode, input: Int): Double {
+        if (producer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
         val need = if (consumer.isJunction) CoreSolver.demand(graph, consumer, input) else consumer.calculateSingleMachineInputRate(consumer.inputs[input]) * consumer.machineCount
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
         val single = producer.calculateSingleMachineOutputRate(producer.outputs[out]) * speed
@@ -348,8 +347,8 @@ object CoreSolverBalance {
 
     /** Balances a Box as one piece against what is wired to it from outside: only the machines outside it change. */
     object Group {
-        fun balanceGroup(graph: CoreModelGraph?, box: CoreModelBox?, mode: Mode?): Int {
-            if (graph == null || box == null || graph.nodes.isEmpty()) { return 0 }
+        fun balanceGroup(graph: CoreModelGraph, box: CoreModelBox, mode: Mode?): Int {
+            if (graph.nodes.isEmpty()) { return 0 }
             val inside = LinkedHashSet<String>()
             for (n in box.getEnclosedNodes(graph)) { if (!n.isJunction && n.role.isOperational(graph)) { inside.add(n.id) } }
             if (inside.isEmpty() || graph.connections.none { inside.contains(it.fromNodeId) != inside.contains(it.toNodeId) }) { return 0 }
