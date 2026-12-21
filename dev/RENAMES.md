@@ -439,9 +439,9 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/widget/ItemContributionPopup` | `ClientGuiWidgets.ContributionPopup` |
 | `client/gui/widget/LeftActivityBarWidget` | removed: its buttons are in **More**, pages are a tab of `ClientGuiDock` |
 | `client/gui/widget/NodeInspectorPanel` | `ClientGuiWidgets.DetailsPanel` |
-| `client/gui/widget/NodeTierChangeHandler` | `ClientGuiCard.TierChange` |
+| `client/gui/widget/NodeTierChangeHandler` | `ClientGuiCard.machineChanged`; the tier steps are gone |
 | `client/gui/widget/NodeWidget` | `ClientGuiCard` |
-| `client/gui/widget/NodeWidgetInteractionHandler` | `ClientGuiCard.Interaction` |
+| `client/gui/widget/NodeWidgetInteractionHandler` | `ClientGuiCard` (its menu actions in `Interaction`) |
 | `client/gui/widget/PageBrowserDrawer` | `ClientGuiPages.Browser` (the Pages tab of `ClientGuiDock`) |
 | `client/gui/widget/PageBrowserDrawerRenderer` | `ClientGuiPages.BrowserRenderer` |
 | `client/gui/widget/PageBrowserTreeModel` | `ClientGuiPages.Tree` |
