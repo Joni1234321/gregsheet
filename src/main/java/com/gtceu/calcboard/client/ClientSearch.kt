@@ -486,7 +486,7 @@ object ClientSearch {
             val candidates = sourceList.parallelStream()
                 .filter { sr ->
                     (family == null || members[sr]?.family === family) && (product == null || sr.hasExactOutput(product)) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
-                        && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON)
+                        && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && !ClientSearchFilter.Decoration.hides(sr)
                         && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery)
                 }
                 .map { sr ->
@@ -566,9 +566,14 @@ object ClientSearch {
             }
             if (fit.isEmpty()) return listOf()
             val first = HashMap<String, CoreModelRecipe.Searchable>()
-            for (sr in sourceList) { if (sr.isSupported == Toggle.ON && sr.categoryId in fit) first.putIfAbsent(sr.categoryId!!, sr) }
-            return first.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { cats[it]!!.count }).take(3).map {
-                Machine(it, cats[it]!!.displayName, cats[it]!!.count, first[it]!!)
+            val counts = HashMap<String, Int>()
+            for (sr in sourceList) {
+                if (sr.isSupported == Toggle.OFF || sr.categoryId !in fit || ClientSearchFilter.Decoration.hides(sr)) continue
+                first.putIfAbsent(sr.categoryId!!, sr)
+                counts.merge(sr.categoryId, 1) { a, b -> a + b }
+            }
+            return first.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { counts[it]!! }).take(3).map {
+                Machine(it, cats[it]!!.displayName, counts[it]!!, first[it]!!)
             }
         }
 
@@ -655,6 +660,7 @@ class ClientSearchFilter {
     class Layout(val x: Int, val y: Int, val w: Int, val h: Int, val btnX: IntArray, val btnW: IntArray, val listX: Int, val listY: Int, val listW: Int,
         val listH: Int) {
         val unsuppY get() = listY + listH + 4
+        val decoY get() = unsuppY + 16
         val doneX get() = x + (w - 60) / 2
         val doneY get() = y + h - 20
     }
@@ -704,7 +710,7 @@ class ClientSearchFilter {
         val x = (screenW - w) / 2
         val y = (screenH - h) / 2
         val btnW = IntArray(3) { font.width(PRESETS[it].string) + 8 }
-        return Layout(x, y, w, h, IntArray(3) { i -> x + 8 + (0 until i).sumOf { btnW[it] + 4 } }, btnW, x + 8, y + 44, w - 16, h - 90)
+        return Layout(x, y, w, h, IntArray(3) { i -> x + 8 + (0 until i).sumOf { btnW[it] + 4 } }, btnW, x + 8, y + 44, w - 16, h - 106)
     }
 
     fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) {
@@ -742,8 +748,14 @@ class ClientSearchFilter {
                 Config.changed()
                 changed()
             }
+            val decoHover = k.checkbox(tr("filter.include_decoration"), l.listX, l.decoY, l.listW, 14, Decoration.shown) {
+                Decoration.shown = Decoration.shown.other()
+                Config.changed()
+                changed()
+            }
             k.button(tr("filter.done"), l.doneX, l.doneY, 60, 16, ClientDialog.Kit.Style.PRIMARY) { close() }
             if (unsuppHover) { ClientRenderTooltips.Board.renderTooltip(graphics, label("filter.include_unsupported.desc"), mouseX, mouseY, screenW, screenH) }
+            if (decoHover) { ClientRenderTooltips.Board.renderTooltip(graphics, label("filter.include_decoration.desc"), mouseX, mouseY, screenW, screenH) }
         }
     }
 
@@ -790,6 +802,26 @@ class ClientSearchFilter {
     }
 
     fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && searchBox.charTyped(codePoint, modifiers)
+
+    /** Recipes for blocks that only look different. There are over 20,000 (a cable facade per block, every Chipped pattern), so search hides them. */
+    object Decoration {
+        val MODS = setOf("chipped", "chisel_chipped_integration", "rechiseled", "antiblocksrechiseled", "xtonesreworked", "framedblocks")
+        val FUELS = setOf("large_boiler", "steam_boiler", "stirling_fuel")
+        /** Saved with Config. */
+        var shown = Toggle.OFF
+
+        /**
+         * A recipe that makes decoration, burns it, or cuts a block back from its own patterns. One that only accepts it stays: a decorated Block of Steel
+         * is one of the choices for every recipe that takes the plain block.
+         */
+        fun hides(sr: CoreModelRecipe.Searchable): Boolean {
+            if (shown == Toggle.ON) return false
+            val made = sr.outputIds?.firstOrNull()
+            val type = sr.categoryId?.substringAfter(':')
+            return made != null && (made.namespace in MODS || made.namespace == "ae2" && made.path == "facade" || type == "stonecutting" && sr.hasExactInput(made))
+                || type in FUELS && sr.inputIds.orEmpty().any { it.namespace in MODS }
+        }
+    }
 
     /** Which recipe categories are hidden, saved to a JSON file in the config folder. */
     object Config {
@@ -839,6 +871,7 @@ class ClientSearchFilter {
             excluded.clear()
             excluded.addAll(DEFAULT_EXCLUSIONS)
             includeUnsupported = Toggle.OFF
+            Decoration.shown = Toggle.OFF
             changed()
         }
 
@@ -855,6 +888,7 @@ class ClientSearchFilter {
         class ConfigData {
             var excludedCategories: MutableSet<String>? = null
             var includeUnsupported: Boolean? = null
+            var includeDecoration: Boolean? = null
         }
 
         fun load() {
@@ -868,6 +902,7 @@ class ClientSearchFilter {
                         GSON.fromJson(element, ConfigData::class.java)?.let { data ->
                             loaded = data.excludedCategories
                             data.includeUnsupported?.let { includeUnsupported = toggle(it) }
+                            data.includeDecoration?.let { Decoration.shown = toggle(it) }
                         }
                     }
                     else if (element.isJsonArray) { loaded = GSON.fromJson<MutableSet<String?>>(element, object : TypeToken<MutableSet<String?>>() {}.type) }
@@ -884,8 +919,11 @@ class ClientSearchFilter {
             try {
                 file.parentFile?.let { if (!it.exists()) it.mkdirs() }
                 FileWriter(file).use { writer ->
-                    GSON.toJson(ConfigData().apply { excludedCategories = HashSet(excluded); includeUnsupported = this@Config.includeUnsupported == Toggle.ON },
-                        writer)
+                    GSON.toJson(ConfigData().apply {
+                        excludedCategories = HashSet(excluded)
+                        includeUnsupported = this@Config.includeUnsupported == Toggle.ON
+                        includeDecoration = Decoration.shown == Toggle.ON
+                    }, writer)
                 }
             } catch (t: Throwable) { t.printStackTrace() }
         }

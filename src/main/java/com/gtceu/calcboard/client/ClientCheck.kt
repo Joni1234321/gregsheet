@@ -611,6 +611,16 @@ object ClientCheck {
                 board.dialogManager.searchDialog!!.updateSearchResultsSynchronously("oak log")
             }
             pictures.add(picture(out, "search-fluids"))
+            onGame {
+                val dialog = board.dialogManager.searchDialog!!
+                report.append("oak log: ${dialog.queryEngine.computeSearchResults("oak log", null, Toggle.OFF, null, null, Toggle.ON).tabs.joinToString { "${it.name} ${it.count}" }}\n")
+                val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == Toggle.ON }
+                report.append("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected over 20,000, none of them for a real product)\n")
+                dialog.filterDialog.visible = Toggle.ON
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "search-filters"))
+            onGame { board.dialogManager.searchDialog!!.filterDialog.visible = Toggle.OFF }
             onGame { board.dialogManager.searchDialog!!.hide() }
         }
     }
