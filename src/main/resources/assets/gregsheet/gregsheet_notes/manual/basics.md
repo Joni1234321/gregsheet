@@ -25,7 +25,7 @@ position: 0
 - Click the machine icon in the middle, or the machine's name, to pick another machine, multiblocks included.
 - Scroll on the big count to change how many machines there are.
 - **Arrange** on the top bar lays the page out neatly along its wires.
-- **Power Options...** under **More** compares fuels and generators for the power you need: how many machines, and how much fuel a second. **Fuels I make** shows only what your pages have left over.
-- **Fluid Veins...** under **More** takes what the Prospector shows of an oil or gas vein, and tells what each Fluid Drilling Rig pumps, how long until the vein is at its lowest, and what it gives after that.
+- **Power Options...** under **More** takes the EU/t you need and shows, for each thing you could feed, the whole line to build: machines, fuel and generators. Its bar is green for the power that is left for you and orange for what the line eats. A click puts the line on the board.
+- **Fluid Veins...** under **More** takes what the Prospector shows of an oil or gas vein, and draws the power each Fluid Drilling Rig gets out of it over time.
 - **Guide** at the top of these three opens the Notes page that goes with them, and those pages have links back.
 - **Ore Routes...** under **More** compares the ways to process an ore, each with its byproducts, machines and power. A click on one puts the whole line on the board.

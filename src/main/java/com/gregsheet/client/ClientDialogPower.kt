@@ -9,6 +9,7 @@ import com.gregsheet.viewer.Viewer
 import kotlin.math.ceil
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.phys.Vec2
 /** Every fuel of every generator that can be built at a tier, from the game's own recipes and with the board's own power math. */
 object PowerOptions {
     /** One fuel in one generator: [node] is a card of one machine at full power, on a graph of its own. */
@@ -65,93 +66,196 @@ object PowerOptions {
     }
 }
 
-/** Power Options: type how much EU/t is needed, compare what gives it at a tier, and put the generators on the board with a click. */
+/**
+ * What Power Options and Fluid Veins count with, kept until the recipes change: the lines that make a fuel out of something, which are module templates, and
+ * every fuel by itself.
+ */
+object PowerLines {
+    /** Something to feed and the fuels that come of it: a [line] of machines sized for 1 a second of its main fuel, or a fuel by itself. Rates are a second. */
+    class Way(val from: Stack, val tier: Voltage, val line: CoreModelGraph?) {
+        val sum = line?.let { CoreSolverSummary.computeSummary(it) }
+        /** The EU/t its own machines use. */
+        val uses = sum?.totalEUt ?: 0.0
+        val takes = sum?.rawInputs ?: mapOf(from to 1.0)
+        val feed = takes.entries.firstOrNull { it.key.id == from.id }?.value ?: 0.0
+        /** A boiler's steam is power on the board and no output, so it is read from its card. */
+        val gives = if (sum == null) takes else sum.netOutputs + line!!.nodes.flatMap { n ->
+            n.outputs.indices.filter(n::isPowerOutput).map { n.outputs[it] to n.getOutputSlotRate(it, RateBasis.NOMINAL) }
+        }
+    }
+
+    /** The generators of one kind and what they burn, for the way as it is built. */
+    class Burner(val option: PowerOptions.Option, val rate: Double) { val eut = rate * option.perUnit / TICKS_PER_SECOND }
+
+    /** A way with the generators for its fuels, sized to have [wanted] EU/t left when its own machines have taken theirs. */
+    class Plan(val way: Way, val burners: List<Burner>, val wanted: Double) {
+        val scale = wanted / (burners.sumOf { it.eut } - way.uses)
+        val made = wanted + way.uses * scale
+        val feed = way.feed * scale
+        val machines = way.line?.nodes.orEmpty().filter { !it.isJunction }.groupBy { it.machineIcon!! }
+            .mapValues { (_, same) -> same.sumOf { ceil(it.machineCount * scale - EPS).toInt() } }
+        val generators = burners.map { it.option.machine to count(it) }
+        val total = machines.values.sum() + generators.sumOf { it.second }
+        val fuels = burners.joinToString(", ") { it.option.fuel.displayName }
+        fun exact(burner: Burner) = burner.eut * scale / burner.option.eut
+        fun count(burner: Burner) = ceil(exact(burner) - EPS).toInt()
+
+        /** The line with its generators wired to it, ready for the board. */
+        fun build(): CoreModelGraph {
+            val graph = CoreModelGraph()
+            way.line?.let { CoreStorageNodes.Clipboard.copyInto(it, graph) }
+            for (n in graph.nodes) {
+                if (n.isJunction) { n.externalSupplyRate *= scale }
+                else { n.machineCount *= scale }
+            }
+            for (burner in burners) {
+                val makers = graph.nodes.flatMap { n ->
+                    n.outputs.indices.filter { i -> burner.option.fuel.matchesOrAlternative(n.outputs[i]) && graph.connections.none { it.fromNodeId == n.id && it.outputIndex == i } }
+                        .map { n to it }
+                }
+                val generator = burner.option.node.copy()
+                graph.addNode(generator)
+                generator.machineCount = round4(exact(burner))
+                for ((n, i) in makers) graph.addConnection(n.id, i, generator.id, 0)
+            }
+            return graph
+        }
+    }
+
+    var version = -1L
+    var ways = listOf<Way>()
+    var plain = listOf<Way>()
+    var fuels = listOf<CoreModelNode>()
+    val options = HashMap<Voltage, List<PowerOptions.Option>>()
+
+    /** Whether the recipes are read. */
+    fun load(): Boolean {
+        if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF) return false
+        if (version == ClientSearch.Cache.GLOBAL_VERSION) return true
+        val source = ClientSearch.Source()
+        val templates = Templates(source)
+        options.clear()
+        fuels = PowerOptions.fuels(source)
+        plain = fuels.map { it.inputs[0] }.distinct().map { Way(it, Voltage.ULV, null) }
+        ways = templates.works.filter { it.from != null }.mapNotNull { t ->
+            val from = ClientNoteText.Symbols.itemOf(t.from) ?: ClientNoteText.Symbols.fluidOf(t.from) ?: return@mapNotNull null
+            templates.build(t)?.let { Way(from, t.tier, it.graph) }
+        }.filter { it.feed > 0 }
+        version = ClientSearch.Cache.GLOBAL_VERSION
+        return true
+    }
+
+    fun optionsAt(tier: Voltage) = options.getOrPut(tier) { fuels.flatMap { PowerOptions.options(it, tier) } }
+
+    /** A way for that much power with the generators of a tier, or of its own when that is higher. Null when nothing burns, or the line eats all it makes. */
+    fun plan(way: Way, wanted: Double, tier: Voltage): Plan? {
+        val fitting = way.gives.mapNotNull { (stack, rate) ->
+            optionsAt(maxOf(tier, way.tier)).filter { it.fuel.matchesOrAlternative(stack) }.ifEmpty { null }?.let { rate to it }
+        }
+        fun eut(rate: Double, option: PowerOptions.Option) = rate * option.perUnit / TICKS_PER_SECOND
+        val best = fitting.map { (rate, burners) -> burners.maxOf { eut(rate, it) } }
+        val left = best.sum() - way.uses
+        if (left <= EPS) return null
+        // No generator for a trickle: a byproduct that gives under 3% of the power is left over.
+        val burners = fitting.filterIndexed { i, _ -> best[i] > best.sum() * 0.03 }.map { (rate, all) ->
+            Burner(all.minWith(compareBy<PowerOptions.Option> { it.count(eut(rate, it) * wanted / left) }.thenBy { -round4(it.perUnit) }.thenBy { it.eut }), rate)
+        }
+        return if (burners.sumOf { it.eut } - way.uses > EPS) Plan(way, burners, wanted) else null
+    }
+}
+
+/** Power Options: type how much EU/t is needed and see, for each thing you could feed, what to build for it and how much of the power the line eats itself. */
 class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 0) {
-    enum class Sort { FUEL, MACHINES, MINE }
+    enum class Shelf { ALL, MINE, FROM, FUELS }
+    /** A row of the list on the left; [from] is the thing to feed on [Shelf.FROM]. */
+    data class Pick(val shelf: Shelf, val from: Stack?)
     val searchBox = ClientGuiDock.newField(label("power_options.search"), 40)
     val wantedBox = ClientGuiDock.newField(Component.empty(), 16)
-    val machineScroll = ClientDialog.Scroll()
-    val optionScroll = ClientDialog.Scroll()
-    var fuels = listOf<CoreModelNode>()
-    var fuelsFrom = -1L
+    val fromScroll = ClientDialog.Scroll()
+    val planScroll = ClientDialog.Scroll()
     var tier = Voltage.LV
-    /** Empty until worked out for the tier. */
-    var options = listOf<PowerOptions.Option>()
-    /** The generator whose fuels are shown, or null for all. */
-    var machine: ResourceLocation? = null
-    var sort = Sort.FUEL
+    var picked = Pick(Shelf.ALL, null)
     /** What the pages have left over, a second. */
     var made = mapOf<Stack, Double>()
+    /** The rows on show, and what they were worked out for. */
+    var plans = listOf<PowerLines.Plan>()
+    var picks = listOf<Pair<Pick, PowerLines.Plan?>>()
+    var plansFor = listOf<Any?>()
 
     /** Asks for what the page is short of, or for one amp of the tier when it is short of nothing. A notes page gives the tier and a fuel to look for. */
     fun open(at: Voltage?, fuel: String) {
-        fitSize(600, 330)
+        fitSize(620, 350)
         visible = Toggle.ON
         tier = at ?: CoreStorage.pageManager.activePage.defaultVoltageTier ?: tier
-        if (fuel.isNotEmpty()) machine = null
         val short = -(CoreSolverSummary.powerPools(parent.graph.nodes).firstOrNull { it.steam == null }?.left ?: 0.0)
         wantedBox.value = fmt("%.0f", if (short > EPS) ceil(short) else tier.voltage.toDouble())
         searchBox.value = fuel
         searchBox.isFocused = false
         wantedBox.isFocused = true
+        picked = Pick(Shelf.ALL, null)
         made = CoreSolverSummary.Global.compute(CoreStorage.pageManager.pages.filter { !CoreStoragePages.isArchived(it) }).netOutputs
-        options = listOf()
+        plansFor = listOf()
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
-        load()
-        sort = if (fuel.isEmpty() && options.any { mine(it) > EPS }) Sort.MINE else Sort.FUEL
     }
-
-    fun load() {
-        if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.OFF || options.isNotEmpty()) return
-        if (fuelsFrom != ClientSearch.Cache.GLOBAL_VERSION) {
-            fuels = PowerOptions.fuels(ClientSearch.Source())
-            fuelsFrom = ClientSearch.Cache.GLOBAL_VERSION
-        }
-        options = fuels.flatMap { PowerOptions.options(it, tier) }
-        if (options.none { it.machine == machine }) machine = null
-    }
-
-    override fun tick() { load() }
 
     fun wanted() = ClientGuiFormat.parseBatchAmount(wantedBox.value, Stack.Type.ITEM).takeIf { it > 0 } ?: tier.voltage.toDouble()
-    /** The fuel's rate left over on the pages. */
-    fun mine(option: PowerOptions.Option) = CoreSolverSummary.Global.rate(made, option.fuel)
+    /** How much of what it starts from the pages have left over. */
+    fun mine(way: PowerLines.Way) = CoreSolverSummary.Global.rate(made, way.from)
 
-    fun shown(): List<PowerOptions.Option> {
-        val query = lower(searchBox.value.trim())
-        val fitting = options.filter { (machine == null || it.machine == machine) && lower(it.fuel.displayName).contains(query) && (sort != Sort.MINE || mine(it) > EPS) }
-        val fluidsFirst = compareBy<PowerOptions.Option> { it.fuel.isItem }
-        return fitting.sortedWith(when (sort) {
-            Sort.FUEL -> fluidsFirst.thenBy { -round4(it.perUnit) }.thenBy { it.count(wanted()) }
-            Sort.MACHINES -> compareBy<PowerOptions.Option> { it.count(wanted()) }.thenBy { it.fuel.isItem }.thenBy { -it.perUnit }
-            Sort.MINE -> compareBy { -mine(it) * it.perUnit }
-        })
+    fun refresh() {
+        val asked = listOf(tier, wantedBox.value, searchBox.value, picked, PowerLines.version)
+        if (asked == plansFor) return
+        plansFor = asked
+        val typed = lower(searchBox.value.trim())
+        val lines = PowerLines.ways.filter { it.tier <= next() }.mapNotNull { PowerLines.plan(it, wanted(), tier) }
+        val plain = PowerLines.plain.mapNotNull { PowerLines.plan(it, wanted(), tier) }
+        fun best(plans: List<PowerLines.Plan>) = plans.groupBy { it.way.from }.values.map { same -> same.minBy { it.feed } }
+        val ready = lines.filter { it.way.tier <= tier }
+        // With the tier after this one only what beats what can be built now is worth showing.
+        val later = best(lines.filter { it.way.tier > tier }).filter { l -> ready.none { it.way.from == l.way.from && it.feed <= l.feed } }
+        val mine = (ready + plain).filter { mine(it.way) > EPS }
+        picks = listOf(Pick(Shelf.ALL, null) to null) + (if (mine.isEmpty()) listOf() else listOf(Pick(Shelf.MINE, null) to null)) +
+            lines.map { it.way.from }.distinct().map { from -> Pick(Shelf.FROM, from) to (best(ready) + later).first { it.way.from == from } } + (Pick(Shelf.FUELS, null) to null)
+        if (picks.none { it.first == picked }) picked = Pick(Shelf.ALL, null)
+        val byWorth = compareBy<PowerLines.Plan> { it.way.from.isItem }.thenBy { it.feed }
+        plans = when {
+            picked.shelf == Shelf.MINE -> mine.sortedBy { it.feed / mine(it.way) }
+            picked.shelf == Shelf.FUELS -> plain.sortedWith(byWorth)
+            picked.shelf == Shelf.FROM -> ready.filter { it.way.from == picked.from }.sortedBy { it.feed } + later.filter { it.way.from == picked.from }
+            typed.isEmpty() -> best(ready).sortedBy { it.total } + later.sortedBy { it.total }
+            else -> ready.sortedBy { it.total } + later.sortedBy { it.total } + plain.sortedWith(byWorth)
+        }.filter { p -> typed in lower("${p.way.from.displayName} ${p.fuels} ${p.burners.joinToString { it.option.name }}") }
     }
 
+    /** The tier after the picked one: what it would bring is shown too. */
+    fun next() = Voltage.entries[tier.ordinal + 1]
+
     override fun draw(k: Kit, x: Int, y: Int) {
+        if (PowerLines.load()) refresh()
         frame(k, x, y, tr("power_options.title"))
         guide(k, x, y, "power")
         val leftW = minOf(170, w / 3)
         k.input(searchBox, x + 8, y + 26, leftW, 16)
-        k.list(machineScroll, listOf(null) + options.distinctBy { it.machine }, x + 8, y + 46, leftW, h - 64, MACHINE_H) { o, _, rx, ry, rw ->
-            k.row(rx, ry, rw, MACHINE_H, toggle(o?.machine == machine)) { machine = o?.machine; optionScroll.toTop() }
-            if (o == null) { k.text(tr("power_options.all"), rx + 26, ry + 8, Theme.TEXT) }
+        k.list(fromScroll, picks, x + 8, y + 46, leftW, h - 64, PICK_H) { (pick, plan), _, rx, ry, rw ->
+            k.row(rx, ry, rw, PICK_H, toggle(pick == picked)) { picked = pick; planScroll.toTop() }
+            if (plan == null) { k.text(tr("power_options.shelf_" + lower(pick.shelf.name)), rx + 26, ry + 8, Theme.TEXT) }
             else {
-                k.g.renderItem(stackOf(o.machine), rx + 5, ry + 4)
-                k.text(k.fit(o.name, rw - 30), rx + 26, ry + 3, Theme.TEXT)
-                k.text(tr("power_options.each", fmt("%,.0f", options.filter { it.machine == o.machine }.maxOf { it.eut })), rx + 26, ry + 13, Theme.FAINT)
+                ClientRender.Ingredients.render(k.g, plan.way.from, rx + 5, ry + 4)
+                k.text(k.fit(plan.way.from.displayName, rw - 30), rx + 26, ry + 3, if (plan.way.tier > tier) Theme.MUTED else Theme.TEXT)
+                k.text(if (plan.way.tier > tier) tr("power_options.from_tier", plan.way.tier.name) else ClientGuiFormat.formatRate(plan.feed, plan.way.from),
+                    rx + 26, ry + 13, Theme.FAINT)
             }
         }
-        drawOptions(k, x + leftW + 16, y, w - leftW - 24)
+        drawPlans(k, x + leftW + 16, y, w - leftW - 24)
         hint(k, tr("power_options.hint"))
     }
 
-    fun drawOptions(k: Kit, x: Int, y: Int, w: Int) {
+    fun drawPlans(k: Kit, x: Int, y: Int, w: Int) {
         val fieldW = ClientGui.TierLabel.WIDTH + 20
         val hover = k.hit(x, y + 26, fieldW, 16) {
             openMenu(x, y + 42) { m ->
                 for (t in Voltage.entries.subList(Voltage.LV.ordinal, Voltage.UHV.ordinal + 1)) {
-                    m.add(ClientDialog.Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }) { tier = t; options = listOf(); load() }
+                    m.add(ClientDialog.Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }) { tier = t }
                 }
             }
         }
@@ -163,90 +267,131 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val boxW = minOf(60, x + w - boxX - 30)
         k.input(wantedBox, boxX, y + 26, boxW, 16)
         k.text("EU/t", boxX + boxW + 5, y + 30, Theme.MUTED)
-        var tx = x
-        var ty = y + 46
-        for (s in Sort.entries) {
-            val text = tr("power_options.sort_" + lower(s.name))
-            if (tx > x && tx + font.width(text) + 10 > x + w) { tx = x; ty += 21 }
-            k.tab(text, tx, ty, font.width(text) + 10, 18, toggle(sort == s)) { sort = s; optionScroll.toTop() }
-            tx += font.width(text) + 13
-        }
-        val shown = shown()
-        val best = shown.groupBy { it.fuel.isItem }.mapValues { (_, kind) -> kind.maxOf { it.perUnit } }
-        k.list(optionScroll, shown, x, ty + 22, w, y + h - 18 - ty - 22, OPTION_H) { o, _, rx, ry, rw -> drawOption(k, o, rx, ry, rw, best[o.fuel.isItem]!!) }
-        if (shown.isEmpty()) {
-            k.textCenter(tr(when { options.isEmpty() && fuels.isEmpty() -> "swap_ore.loading"; sort == Sort.MINE -> "power_options.none_mine"; else -> "power_options.none" }),
-                x + w / 2, y + h / 2, Theme.MUTED)
-        }
+        k.list(planScroll, plans, x, y + 46, w, h - 64, PLAN_H) { p, _, rx, ry, rw -> drawPlan(k, p, rx, ry, rw) }
+        if (plans.isEmpty()) { k.textCenter(tr(if (PowerLines.version < 0) "swap_ore.loading" else "power_options.none"), x + w / 2, y + h / 2, Theme.MUTED) }
     }
 
     /**
-     * The fuel with what the pages make of it, the generators for the wanted power, and the fuel that takes. The bar along the bottom is its EU per mB against
-     * [best], the most on the list; under Fuels I make it is how much of the wanted power the leftover gives, yellow until it is enough.
+     * What to feed and the fuel it becomes, and under it the machines to build. The bar is all the power that is made: green is left for you, orange is what the
+     * line eats. Under My leftovers it is how much of the power needed they give, yellow until it is enough.
      */
-    fun drawOption(k: Kit, o: PowerOptions.Option, x: Int, y: Int, w: Int, best: Double) {
-        val wanted = wanted()
-        val burns = ClientGuiFormat.formatRate(o.burns(wanted), o.fuel)
-        val perUnit = tr(if (o.fuel.isFluid) "power_options.per_mb" else "power_options.per_item", Numbers.formatCompactNumber(o.perUnit))
-        val mine = mine(o)
-        val covers = tr("power_options.you_make", ClientGuiFormat.formatRate(mine, o.fuel), Numbers.formatCompactNumber(mine * o.perUnit / TICKS_PER_SECOND))
-        if (k.row(x, y, w, OPTION_H, Toggle.OFF) { place(o) }) {
-            k.tooltip = listOf(line(o.fuel.displayName, Theme.TEXT), line("${o.name} ×${ClientGuiFormat.formatExactNumber(round4(wanted / o.eut))}", Theme.MUTED),
-                line(tr("power_options.each", fmt("%,.0f", o.eut)), Theme.MUTED)) + (if (mine > EPS) listOf(line(covers, Theme.POWER)) else listOf()) +
-                (if (CompatGregtechTurbines.isLargeTurbine(o.node)) listOf(line(tr("power_options.rotor"), Theme.MUTED)) else listOf())
-        }
-        val part = if (sort == Sort.MINE) Math.min(1.0, mine * o.perUnit / TICKS_PER_SECOND / wanted) else o.perUnit / best
-        k.g.fill(x + 1, y + OPTION_H - 3, x + 1 + Math.max(2, ((w - 2) * part).toInt()), y + OPTION_H - 1,
-            if (part < 1 && sort == Sort.MINE) Theme.WIRE_POWER else Theme.POWER)
-        ClientRender.Ingredients.render(k.g, o.fuel, x + 5, y + 6)
+    fun drawPlan(k: Kit, p: PowerLines.Plan, x: Int, y: Int, w: Int) {
+        val later = p.way.tier > tier
+        val mine = if (picked.shelf == Shelf.MINE) mine(p.way) / p.feed else 0.0
+        if (k.row(x, y, w, PLAN_H, Toggle.OFF) { place(p) }) k.tooltip = tip(p)
         val right = x + w - 6
-        val edge = minOf(k.textRight(burns, right, y + 5, Theme.INPUT), k.textRight(perUnit, right, y + 16, Theme.FAINT)) - 6
-        val count = "×" + o.count(wanted)
-        val countX = minOf(x + w * 6 / 10, edge - font.width(count))
-        k.text(count, countX, y + 10, Theme.TEXT)
-        k.g.renderItem(stackOf(o.machine), countX - 18, y + 6)
-        val room = countX - 24 - (x + 26)
-        k.text(k.fit(o.fuel.displayName, room), x + 26, y + 5, Theme.TEXT)
-        k.text(k.fit(if (mine > EPS) covers else o.name, room), x + 26, y + 16, if (mine > EPS) Theme.POWER else Theme.FAINT)
+        ClientRender.Ingredients.render(k.g, p.way.from, x + 5, y + 4)
+        val top = when {
+            mine > 0 -> tr("power_options.you_have", eu(mine * p.wanted))
+            p.way.line == null -> tr(if (p.way.from.isFluid) "power_options.per_mb" else "power_options.per_item", Numbers.formatCompactNumber(p.burners[0].option.perUnit))
+            else -> tr("power_options.makes", eu(p.made))
+        }
+        val edge = k.textRight(top, right, y + 8, if (mine > 0) Theme.POWER else Theme.TEXT) - 6
+        var at = k.text(ClientGuiFormat.formatRate(p.feed, p.way.from), x + 26, y + 8, Theme.INPUT) + 6
+        at = k.text(k.fit(p.way.from.displayName, edge - at), at, y + 8, Theme.TEXT) + 4
+        for ((stack, _) in extras(p)) {
+            if (at + 26 > edge) break
+            k.text("+", at, y + 8, Theme.MUTED)
+            ClientRender.Ingredients.render(k.g, stack, at + 8, y + 4)
+            at += 28
+        }
+        if (p.way.line != null && edge - at > 40) k.text(k.fit("→ " + p.fuels, edge - at), at, y + 8, Theme.MUTED)
+        if (later) { ClientGui.TierLabel.draw(k.g, p.way.tier, x + 4, y + 28) }
+        val used = if (p.way.line == null) right else k.textRight(tr("power_options.uses", eu(p.made - p.wanted)), right, y + 29, Theme.MUTED) - 6
+        val start = x + 26 + (if (later) ClientGui.TierLabel.WIDTH - 14 else 0)
+        val step = minOf(ICON_W, (used - start - 14) / maxOf(1, p.machines.size + p.generators.size))
+        at = start
+        for ((machine, count) in p.machines) { machine(k, machine, count, at, y + 24); at += step }
+        if (p.way.line != null) { k.text("→", at, y + 29, Theme.MUTED); at += 12 }
+        for ((machine, count) in p.generators) { machine(k, machine, count, at, y + 24); at += step }
+        val full = w - 2
+        val kept = Math.round(full * (if (mine > 0) minOf(1.0, mine) else p.wanted / p.made)).toInt().coerceAtLeast(2)
+        k.g.fill(x + 1, y + PLAN_H - 4, x + 1 + kept, y + PLAN_H - 2, if (mine > 0 && mine < 1) Theme.WIRE_POWER else Theme.POWER)
+        if (mine == 0.0 && kept < full - 1) k.g.fill(x + 2 + kept, y + PLAN_H - 4, x + 1 + full, y + PLAN_H - 2, Theme.OUTPUT)
     }
 
-    fun place(option: PowerOptions.Option) {
+    /** A machine with how many of it in the corner, like a stack of items. */
+    fun machine(k: Kit, id: ResourceLocation, count: Int, x: Int, y: Int) {
+        val stack = stackOf(id)
+        k.g.renderItem(stack, x, y)
+        k.g.renderItemDecorations(font, stack, x, y, if (count > 1) Numbers.formatCompactNumber(count.toDouble()) else null)
+    }
+
+    /** What the line needs beside the thing it is fed: not water, or the air of the place it stands in. */
+    fun extras(p: PowerLines.Plan) = p.way.takes.filterKeys { it.id != p.way.from.id && it.id?.path != "water" && it.id?.path?.endsWith("_marker") != true }
+
+    fun eu(eut: Double) = if (eut >= 100_000) Numbers.formatCompactNumber(eut) else fmt("%,.0f", eut)
+
+    fun tip(p: PowerLines.Plan): List<Component> {
+        fun rate(stack: Stack, perSecond: Double) = ClientGuiFormat.formatRate(perSecond * p.scale, stack) + " " + stack.displayName
+        fun times(count: Double) = "×" + ClientGuiFormat.formatExactNumber(round4(count))
+        val burnt = p.burners.map { it.option.fuel }
+        val left = if (p.way.line == null) listOf() else p.way.gives.filterKeys { g -> burnt.none { it.matchesOrAlternative(g) } }.toList()
+        val vein = FluidVeins.all().filter { it.fluid.id == p.way.from.id && p.way.from.isFluid }
+        return listOf(line(rate(p.way.from, p.way.feed), Theme.TEXT)) + extras(p).map { (stack, rate) -> line("+ " + rate(stack, rate), Theme.TEXT) } +
+            vein.map { line(tr("power_options.vein", placeName(it), it.min, it.max), Theme.MUTED) } +
+            p.way.line?.nodes.orEmpty().filter { !it.isJunction }.map {
+                line("${OreRoutes.machineName(it)} ${times(it.machineCount * p.scale)}: ${it.outputs.firstOrNull()?.displayName.orEmpty()}", Theme.MUTED)
+            } +
+            p.burners.map { line("${it.option.name} ${times(p.exact(it))}: ${rate(it.option.fuel, it.rate)}", Theme.POWER) } +
+            left.map { (stack, rate) -> line(tr("power_options.left_over", rate(stack, rate)), Theme.MUTED) } +
+            (if (p.burners.any { CompatGregtechTurbines.isLargeTurbine(it.option.node) }) listOf(line(tr("power_options.rotor"), Theme.MUTED)) else listOf())
+    }
+
+    fun place(p: PowerLines.Plan) {
         close()
-        parent.actionHandler.placeGenerator(option.node.copy().also { it.machineCount = round4(wanted() / option.eut) }, option.fuel)
+        parent.actionHandler.placePower(p.build(), p.way.from)
     }
 
     override fun closesOnOutsideClick() = true
 
     companion object {
-        const val MACHINE_H = 24
-        const val OPTION_H = 28
+        const val PICK_H = 24
+        const val PLAN_H = 48
+        const val ICON_W = 24
+        fun placeName(v: FluidVeins.Vein) = v.place.split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
     }
 }
 
-/** Fluid Veins: what each Fluid Drilling Rig pumps out of a vein, from what the Prospector shows, and for how long. */
+/** Fluid Veins: the power each Fluid Drilling Rig gets out of a vein, from what the Prospector shows, and how it falls over time. */
 class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 0) {
+    /** What a rig gets out of the vein, [now] and at its [lowest]: EU/t with the rig's own power taken off, or mB/s of a fluid that nothing burns. */
+    class Yield(val rig: FluidVeins.Rig, val pump: FluidVeins.Pump, val now: Double, val lowest: Double) {
+        fun at(seconds: Double) = if (seconds >= pump.seconds) lowest else now + (lowest - now) * seconds / pump.seconds
+    }
     val shownBox = ClientGuiDock.newField(Component.empty(), 6)
     val percentBox = ClientGuiDock.newField(Component.empty(), 5)
     val veinScroll = ClientDialog.Scroll()
     var veins = listOf<FluidVeins.Vein>()
     var vein: FluidVeins.Vein? = null
     var boost = Toggle.OFF
+    /** The rig the graph is drawn for. */
+    var rig = Voltage.MV
+    /** What the fluid is turned into; null for the best at the page's tier. */
+    var way: PowerLines.Way? = null
 
     fun open() {
-        fitSize(620, 270)
+        fitSize(620, 350)
         visible = Toggle.ON
         if (veins.isEmpty()) veins = FluidVeins.all()
         if (vein == null) veins.firstOrNull()?.let(::pick)
+        ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
     }
 
     /** Starts from a full vein of the middle size. */
     fun pick(picked: FluidVeins.Vein) {
         vein = picked
+        way = null
         shownBox.value = ((picked.min + picked.max) / 2).toString()
         percentBox.value = "100"
     }
 
+    /** Each way to burn the fluid, with the EU/t that 1 mB/s of it leaves. */
+    fun ways(v: FluidVeins.Vein) =
+        (PowerLines.plain + PowerLines.ways).filter { it.from == v.fluid }.mapNotNull { PowerLines.plan(it, 1000.0, it.tier) }.map { it to it.wanted / it.feed }
+
     override fun draw(k: Kit, x: Int, y: Int) {
+        PowerLines.load()
         frame(k, x, y, tr("fluid_veins.title"))
         guide(k, x, y, "monifactory/oil")
         val leftW = minOf(170, w / 3)
@@ -254,7 +399,7 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             k.row(rx, ry, rw, VEIN_H, toggle(v === vein)) { pick(v) }
             ClientRender.Ingredients.render(k.g, v.fluid, rx + 5, ry + 4)
             k.text(k.fit(v.fluid.displayName, rw - 30), rx + 26, ry + 3, Theme.TEXT)
-            k.text(k.fit("${placeName(v)}, ${tr("fluid_veins.range", v.min, v.max)}", rw - 30), rx + 26, ry + 13, Theme.FAINT)
+            k.text(k.fit("${ClientDialogPower.placeName(v)}, ${tr("fluid_veins.range", v.min, v.max)}", rw - 30), rx + 26, ry + 13, Theme.FAINT)
         }
         val v = vein
         if (v == null) { k.textCenter(tr("fluid_veins.none"), x + (leftW + w) / 2, y + h / 2, Theme.MUTED) }
@@ -262,50 +407,124 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         hint(k, tr("fluid_veins.hint"))
     }
 
-    fun placeName(v: FluidVeins.Vein) = v.place.split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
-
-    /** The boxes for what the Prospector shows, and a row per rig. */
+    /** The boxes for what the Prospector shows, what to burn the fluid as, a row per rig, and the graph of the picked one. */
     fun drawVein(k: Kit, v: FluidVeins.Vein, x: Int, y: Int, w: Int) {
         ClientRender.Ingredients.render(k.g, v.fluid, x, y)
-        k.text(k.fit("${v.fluid.displayName}, ${placeName(v)}", w - 22), x + 22, y + 5, Theme.SELECTED)
-        var at = k.text(tr("fluid_veins.shown"), x, y + 30, Theme.MUTED) + 6
-        k.input(shownBox, at, y + 26, 44, 16)
-        at = k.text("mB/s", at + 49, y + 30, Theme.MUTED) + 14
-        k.input(percentBox, at, y + 26, 34, 16)
-        k.text(tr("fluid_veins.left"), at + 39, y + 30, Theme.MUTED)
-        k.checkbox(tr("fluid_veins.boost"), x - 4, y + 48, w, 16, boost) { boost = boost.other() }
+        k.text(k.fit("${v.fluid.displayName}, ${ClientDialogPower.placeName(v)}", w - 22), x + 22, y + 5, Theme.SELECTED)
+        var at = k.text(tr("fluid_veins.shown"), x, y + 26, Theme.MUTED) + 6
+        k.input(shownBox, at, y + 22, 44, 16)
+        at = k.text("mB/s", at + 49, y + 26, Theme.MUTED) + 14
+        k.input(percentBox, at, y + 22, 34, 16)
+        k.text(tr("fluid_veins.left"), at + 39, y + 26, Theme.MUTED)
+        k.checkbox(tr("fluid_veins.boost"), x - 4, y + 42, w, 16, boost) { boost = boost.other() }
+        val ways = ways(v)
+        val atTier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: Voltage.LV
+        val burnt = ways.firstOrNull { it.first.way === way } ?: ways.filter { it.first.way.tier <= atTier }.maxByOrNull { it.second }
+            ?: ways.minByOrNull { it.first.way.tier }
+        var tx = k.text(tr(if (ways.isEmpty()) "fluid_veins.no_fuel" else "fluid_veins.burn"), x, y + 67, Theme.MUTED) + 6
+        for ((plan, _) in ways) {
+            val names = plan.burners[0].option.fuel.displayName + (if (plan.burners.size > 1) " +${plan.burners.size - 1}" else "")
+            val text = if (plan.way.line == null) names else "$names, ${plan.way.tier.name}"
+            if (k.tab(text, tx, y + 62, font.width(text) + 10, 18, toggle(plan.way === burnt!!.first.way)) { way = plan.way }) {
+                k.tooltip = listOf(line(plan.fuels, Theme.TEXT)) + plan.way.line?.nodes.orEmpty().filter { !it.isJunction }.map { line(OreRoutes.machineName(it), Theme.MUTED) }
+            }
+            tx += font.width(text) + 13
+        }
         val shown = Math.max(1.0, ClientGuiFormat.parseBatchAmount(shownBox.value, Stack.Type.ITEM)).toInt()
         val percent = Math.min(100.0, ClientGuiFormat.parseBatchAmount(percentBox.value, Stack.Type.ITEM))
-        val columns = listOf("now", "after", "end", "pumped", "power")
+        val yields = FluidVeins.rigs().map { rig ->
+            val p = v.pump(shown, percent, rig, boost)
+            fun worth(rate: Double) = if (burnt == null) rate else rate * burnt.second - rig.power(boost)
+            Yield(rig, p, worth(p.now), worth(p.lowest))
+        }
+        val unit = if (burnt == null) "mB/s" else "EU/t"
+        drawRigs(k, yields, unit, x, y + 86, w)
+        val graphY = y + 86 + 18 + yields.size * RIG_H + 6
+        drawGraph(k, yields, unit, x, graphY, w, this.y() + h - 32 - graphY)
+    }
+
+    fun drawRigs(k: Kit, yields: List<Yield>, unit: String, x: Int, y: Int, w: Int) {
+        val columns = listOf("now", "after", "end", "power")
         val colW = (w - RIG_W) / columns.size
         fun right(c: Int) = x + RIG_W + (c + 1) * colW - 6
-        k.box(x, y + 74, w, 16, Theme.BAR, Theme.LINE)
+        k.box(x, y, w, 16, Theme.BAR, Theme.LINE)
         columns.forEachIndexed { c, name ->
-            k.textRight(tr("fluid_veins.$name"), right(c), y + 78, Theme.MUTED)
-            if (k.hover(right(c) - colW + 6, y + 74, colW, 16)) k.tooltip = listOf(line(tr("fluid_veins.$name.desc"), Theme.TEXT))
+            k.textRight(tr("fluid_veins.$name"), right(c), y + 4, Theme.MUTED)
+            if (k.hover(right(c) - colW + 6, y, colW, 16)) k.tooltip = listOf(line(tr("fluid_veins.$name.desc"), Theme.TEXT))
         }
-        FluidVeins.rigs().forEachIndexed { r, rig ->
-            val p = v.pump(shown, percent, rig, boost)
-            val ry = y + 92 + r * RIG_H
-            k.box(x, ry, w, RIG_H - 2, Theme.CARD, Theme.CARD_LINE)
-            k.g.renderItem(stackOf(id("gtceu:${lower(rig.tier.name)}_fluid_drilling_rig")), x + 5, ry + 5)
-            ClientGui.TierLabel.draw(k.g, rig.tier, x + 26, ry + 8)
-            val dry = p.lowest == 0.0
-            k.textRight(rate(p.now), right(0), ry + 9, Theme.OUTPUT)
-            k.textRight(if (p.seconds > 0) ClientGuiFormat.formatETA(p.seconds) else tr("fluid_veins.already"), right(1), ry + 9, Theme.TEXT)
-            k.textRight(if (dry) tr("fluid_veins.dry") else rate(p.lowest), right(2), ry + 9, if (dry) Theme.PROBLEM else Theme.POWER)
-            k.textRight(fmt("%,.0f B", p.pumped / 1000), right(3), ry + 9, Theme.TEXT)
-            k.textRight(fmt("%,d EU/t", rig.power(boost)), right(4), ry + 9, Theme.MUTED)
+        yields.forEachIndexed { r, own ->
+            val ry = y + 18 + r * RIG_H
+            val dry = own.pump.lowest == 0.0
+            val over = k.hit(x, ry, w, RIG_H - 2) { rig = own.rig.tier }
+            k.box(x, ry, w, RIG_H - 2, if (over) Theme.ROW_HOVER else Theme.CARD,
+                when { own.rig.tier == rig -> Theme.SELECTED; over -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
+            k.g.renderItem(stackOf(id("gtceu:${lower(own.rig.tier.name)}_fluid_drilling_rig")), x + 4, ry + 1)
+            ClientGui.TierLabel.draw(k.g, own.rig.tier, x + 25, ry + 4)
+            k.textRight(amount(own.now, unit), right(0), ry + 5, if (own.now < 0) Theme.PROBLEM else Theme.TEXT)
+            k.textRight(if (own.pump.seconds > 0) ClientGuiFormat.formatETA(own.pump.seconds) else tr("fluid_veins.already"), right(1), ry + 5, Theme.TEXT)
+            k.textRight(if (dry) tr("fluid_veins.dry") else amount(own.lowest, unit), right(2), ry + 5, if (dry || own.lowest < 0) Theme.PROBLEM else Theme.TEXT)
+            k.textRight(fmt("%,d EU/t", own.rig.power(boost)), right(3), ry + 5, Theme.MUTED)
+            if (over) {
+                k.tooltip = listOf(line(tr("fluid_veins.pumps", amount(own.pump.now, "mB/s"), amount(own.pump.lowest, "mB/s")), Theme.TEXT),
+                    line(tr("fluid_veins.pumped", fmt("%,.0f B", own.pump.pumped / 1000)), Theme.MUTED))
+            }
         }
     }
 
-    fun rate(perSecond: Double) = fmt("%,.0f mB/s", perSecond)
+    /**
+     * What the picked rig gets over time: it falls evenly and then stays. The other rigs' lines are drawn too where they fit in its scale, each with its tier at
+     * its start. The mouse reads off any moment.
+     */
+    fun drawGraph(k: Kit, yields: List<Yield>, unit: String, x: Int, y: Int, w: Int, h: Int) {
+        val own = yields.first { it.rig.tier == rig }
+        val high = maxOf(own.now, 1.0)
+        val step = ClientNoteText.Graph.step(high)
+        val marks = ceil(high / step - EPS).toInt()
+        val labels = (0..marks).map { fmt(if (step < 1) "%.1f" else "%,.0f", it * step) }
+        val left = x + labels.maxOf { font.width(it) } + 6
+        val room = x + w - left
+        fun up(value: Double) = (h * (1 - maxOf(0.0, value) / (step * marks))).toFloat()
+        labels.forEachIndexed { i, text ->
+            k.textRight(text, left - 6, y + h - h * i / marks - 4, Theme.MUTED)
+            k.g.fill(left, y + h - h * i / marks, x + w, y + h - h * i / marks + 1, Theme.LINE)
+        }
+        val span = if (own.pump.seconds > 0) own.pump.seconds * 1.4 else 86_400.0
+        val gap = listOf(1, 2, 3, 6, 12, 24).map { it * 3600.0 }.firstOrNull { span / it <= 7 } ?: (ceil(span / 7 / 86_400) * 86_400)
+        for (i in 0..(span / gap).toInt()) {
+            val tx = left + (room * i * gap / span).toInt()
+            k.g.fill(tx, y + h, tx + 1, y + h + 3, Theme.HOVER_LINE)
+            val text = when { i == 0 -> tr("fluid_veins.start"); gap >= 86_400 -> fmt("%.0fd", i * gap / 86_400); else -> fmt("%.0fh", i * gap / 3600) }
+            k.text(text, minOf(if (i == 0) tx else tx - font.width(text) / 2, x + w - font.width(text)), y + h + 5, Theme.MUTED)
+        }
+        for (px in 0 until room) {
+            val top = up(own.at(span * px / room)).toInt()
+            if (top < h) k.g.fill(left + px, y + top, left + px + 1, y + h, Theme.alpha(Theme.tier(own.rig.tier), 0x28))
+        }
+        for (drawn in yields.filter { it.now <= step * marks }) {
+            val turn = (room * minOf(1.0, drawn.pump.seconds / span)).toFloat()
+            val points = listOf(Vec2(0f, up(drawn.now)), Vec2(turn, up(drawn.at(span * turn / room))), Vec2(room.toFloat(), up(drawn.at(span))))
+            k.g.at(left, y, 1f) { ClientNoteText.stroke(k.g, points.filterIndexed { i, p -> i == 0 || p.x > points[i - 1].x }, 0.8f, Theme.tier(drawn.rig.tier)) }
+            if (drawn !== own && up(drawn.now) < h - 12) ClientGui.TierLabel.draw(k.g, drawn.rig.tier, left + 4, y + up(drawn.now).toInt() - 12)
+        }
+        if (own.lowest > 0) {
+            val text = tr("fluid_veins.forever", amount(own.lowest, unit))
+            k.textRight(text, x + w - 2, y + up(own.lowest).toInt() - 11, Theme.TEXT)
+        }
+        if (k.hover(left, y, room, h)) {
+            val seconds = span * (k.mouseX - left) / room
+            k.g.fill(k.mouseX, y, k.mouseX + 1, y + h, Theme.HOVER_LINE)
+            k.tooltip = listOf(line(if (seconds < 60) tr("fluid_veins.start") else ClientGuiFormat.formatETA(seconds), Theme.MUTED)) +
+                yields.map { line(it.rig.tier.name, amount(it.at(seconds), unit), if (it === own) Theme.TEXT else Theme.MUTED) }
+        }
+    }
+
+    fun amount(value: Double, unit: String) = fmt("%,.0f ", value) + unit
 
     override fun closesOnOutsideClick() = true
 
     companion object {
         const val VEIN_H = 24
         const val RIG_W = 50
-        const val RIG_H = 28
+        const val RIG_H = 20
     }
 }

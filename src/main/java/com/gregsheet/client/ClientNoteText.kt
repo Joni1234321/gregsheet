@@ -620,7 +620,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             val values = (1 until heads.size).map { c -> points.map { NUMBER.find(it.getOrElse(c) { "" })?.value?.toDouble() ?: 0.0 } }
             val unit = NUMBER.replace(points[0].getOrElse(1) { "" }, "")
             val high = values.maxOf { it.max() }.let { if (it > 0) it else 1.0 }
-            val step = Math.pow(10.0, Math.floor(Math.log10(high))).let { ten -> listOf(0.2, 0.5, 1.0, 2.0).map { it * ten }.first { high / it <= 5 + EPS } }
+            val step = step(high)
             val marks = (0..Math.ceil(high / step - EPS).toInt()).map {
                 plain(fmt("%.6f", it * step).trimEnd('0').trimEnd('.') + unit, Look(color = Theme.MUTED), 0)
             }
@@ -680,6 +680,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             /** Pieces of a smooth line from one point to the next. */
             const val STEPS = 12
             val NUMBER = Regex("\\d+(\\.\\d+)?")
+            /** A round number that goes into [high] five times at most, for the lines across a graph. */
+            fun step(high: Double) = Math.pow(10.0, Math.floor(Math.log10(high))).let { ten -> listOf(0.2, 0.5, 1.0, 2.0).map { it * ten }.first { high / it <= 5 + EPS } }
         }
     }
 

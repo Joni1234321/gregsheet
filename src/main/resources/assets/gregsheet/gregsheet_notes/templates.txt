@@ -1,4 +1,14 @@
 # LV
+## Steam from Coal
+makes: steam
+power: minecraft:coal
+recipes: large_boiler/minecraft_coal
+
+## Methane from Rubber Logs
+makes: methane
+power: rubber_log
+recipes: centrifuge/rubber_log_separation
+
 ## Sulfuric Acid
 makes: sulfuric_acid
 recipes: electric_blast_furnace/pyrite_metallurgy chemical_reactor/sulfur_trioxide chemical_reactor/sulfuric_acid_from_trioxide
@@ -27,8 +37,21 @@ For :gtceu:tempered_glass: Tempered Glass, tubes and vials.
 # MV
 ## Benzene from Wood
 makes: benzene
+power: minecraft:oak_log
 recipes: pyrolyse_oven/log_to_wood_tar extractor/charcoal_extraction distillery/distill_wood_tar_to_benzene
 The Extractor turns the Charcoal into :wood_tar: Wood Tar as well, which more than doubles the Benzene. Burn it in Gas Turbines.
+
+## Benzene from Oilsands
+makes: benzene
+power: oilsands_dust
+recipes: centrifuge/oilsands_to_heavy_oil distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene
+The Electrolyzer gives the Hydrogen back, so the line needs nothing but Oilsands.
+
+## Benzene from Heavy Oil
+makes: benzene
+power: oil_heavy
+recipes: distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene
+The Electrolyzer gives the Hydrogen back. Heavy Oil is the best oil for Benzene by far.
 
 ## Phenol from Wood
 makes: phenol
@@ -37,8 +60,27 @@ For :epoxy: Epoxy, before a Cumene line is worth it.
 
 ## Diesel
 makes: diesel
-recipes: distillery/distill_oil_to_sulfuric_light_fuel distillery/distill_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel mixer/diesel
-Five parts Light Fuel, one part Heavy Fuel. Electrolyze the :hydrogen_sulfide: Hydrogen Sulfide for the Hydrogen, or make Sulfuric Acid of it.
+power: oil
+recipes: distillery/distill_oil_to_sulfuric_light_fuel distillery/distill_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide mixer/diesel
+Five parts Light Fuel, one part Heavy Fuel. The Electrolyzer gives the Hydrogen back.
+
+## Diesel from Raw Oil
+makes: diesel
+power: oil_medium
+recipes: distillery/distill_raw_oil_to_sulfuric_light_fuel distillery/distill_raw_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide mixer/diesel
+Five parts Light Fuel, one part Heavy Fuel. The Electrolyzer gives the Hydrogen back.
+
+## LPG from Light Oil
+makes: lpg
+power: oil_light
+recipes: distillery/distill_light_oil_to_sulfuric_gas chemical_reactor/desulfurize_refinery_gas electrolyzer/decomposition_electrolyzing_hydrogen_sulfide centrifuge/refinery_gas_separation
+Half of it is :methane: Methane. Both burn in Gas Turbines.
+
+## LPG from Natural Gas
+makes: lpg
+power: natural_gas
+recipes: chemical_reactor/desulfurize_natural_gas electrolyzer/decomposition_electrolyzing_hydrogen_sulfide centrifuge/refinery_gas_separation
+Half of it is :methane: Methane. Both burn in Gas Turbines.
 
 ## Ethylene
 makes: ethylene
@@ -87,6 +129,7 @@ Three Crushed Ruby Ore make nine ingots, and nearly all of the acid comes back. 
 
 ## Biodiesel
 makes: bio_diesel
+power: minecraft:wheat_seeds
 recipes: brewery/biomass_from_beetroot distillery/distill_biomass_to_ethanol extractor/seed_oil_from_wheat_seeds chemical_reactor/glycerol_from_seed_oil_ethanol
 Fish Oil works as well as Seed Oil. The :glycerol: Glycerol is worth keeping: it makes Epichlorohydrin for Epoxy.
 
@@ -107,6 +150,27 @@ recipes: chemical_reactor/nitrobenzene mixer/nitration_mixture distillery/distil
 buys: sulfuric_acid
 Each mB burns for nine times as much as Benzene, and more comes out than goes in. Two thirds of the Sulfuric Acid come back.
 
+## Nitrobenzene from Wood
+makes: nitrobenzene
+power: minecraft:oak_log
+recipes: pyrolyse_oven/log_to_wood_tar extractor/charcoal_extraction distillery/distill_wood_tar_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_ammonia chemical_reactor/ammonia_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
+buys: sulfuric_acid minecraft:water
+From logs, air and water. A third of the Sulfuric Acid is used up.
+
+## Nitrobenzene from Oilsands
+makes: nitrobenzene
+power: oilsands_dust
+recipes: centrifuge/oilsands_to_heavy_oil distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/sulfuric_acid_from_sulfide electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_ammonia chemical_reactor/ammonia_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
+buys: sulfuric_acid minecraft:water
+The sulfur of the oil becomes part of the Sulfuric Acid the line uses up.
+
+## Nitrobenzene from Heavy Oil
+makes: nitrobenzene
+power: oil_heavy
+recipes: distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/sulfuric_acid_from_sulfide electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_ammonia chemical_reactor/ammonia_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
+buys: sulfuric_acid minecraft:water
+The sulfur of the oil becomes part of the Sulfuric Acid the line uses up.
+
 ## Cetane-Boosted Diesel
 makes: cetane_boosted_diesel
 recipes: chemical_reactor/ethenone chemical_reactor/tetranitromethane_from_ethenone mixer/cetane_diesel_from_diesel distillery/distill_dilute_sulfuric_to_sulfuric_acid
@@ -118,6 +182,18 @@ makes: naphtha
 recipes: distillation_tower/distill_oil chemical_reactor/desulfurize_naphtha chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/desulfurize_refinery_gas chemical_reactor/sulfuric_acid_from_sulfide
 buys: sulfuric_acid
 Everything out of Oil, cleaned, with the sulfur kept as Sulfuric Acid. All four products must have somewhere to go, or the tower stops.
+
+## Fuel from Oil
+makes: diesel
+power: oil
+recipes: distillation_tower/distill_oil chemical_reactor/desulfurize_naphtha chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/desulfurize_refinery_gas electrolyzer/decomposition_electrolyzing_hydrogen_sulfide mixer/diesel distillery/distill_heavy_fuel_to_benzene centrifuge/refinery_gas_separation
+Diesel for Combustion Generators, the rest for Gas Turbines. The :naphtha: Naphtha does not burn: it must have somewhere to go, or the tower stops.
+
+## Fuel from Raw Oil
+makes: diesel
+power: oil_medium
+recipes: distillation_tower/distill_raw_oil chemical_reactor/desulfurize_naphtha chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/desulfurize_refinery_gas electrolyzer/decomposition_electrolyzing_hydrogen_sulfide mixer/diesel distillery/distill_heavy_fuel_to_benzene centrifuge/refinery_gas_separation
+Diesel for Combustion Generators, the rest for Gas Turbines. The :naphtha: Naphtha does not burn: it must have somewhere to go, or the tower stops.
 
 ## Steam Cracked Naphtha
 makes: ethylene
@@ -267,6 +343,12 @@ buys: lead_dust
 Only worth it with High Octane Gasoline and Rocket Fuel lines already running.
 
 # LuV
+## Helium Plasma
+makes: helium_plasma
+power: minecraft:water
+recipes: electrolyzer/water_electrolysis centrifuge/hydrogen_separation centrifuge/deuterium_separation fusion_reactor/deuterium_and_tritium_to_helium_plasma
+For a Large Plasma Turbine, from nothing but water.
+
 ## Naquadah
 makes: enriched_naquadah_ingot
 recipes: large_chemical_reactor/antimony_trifluoride large_chemical_reactor/fluoroantimonic_acid large_chemical_reactor/naquadah_separation centrifuge/impure_enriched_naquadah_solution_separation mixer/enriched_naquadah_solution_separation centrifuge/acidic_enriched_naquadah_separation electric_blast_furnace/enriched_naquadah_sulfate_separation vacuum_freezer/cool_hot_enriched_naquadah_ingot

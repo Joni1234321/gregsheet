@@ -1125,9 +1125,9 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: templates", CoreModelGraph(), report, { it.dialogManager.openTemplates() }, { board ->
             val templates = board.dialogManager.templatesDialog!!.templates!!
-            report.append("${templates.shown.size} of ${templates.all.size} templates shown\n")
-            for (t in templates.all - templates.shown.toSet()) report.append("HIDDEN ${t.name}: ${templates.missing(t).ifEmpty { listOf("no ${t.makes}") }.joinToString()}\n")
-            for (t in templates.shown) {
+            report.append("${templates.works.size} of ${templates.all.size} templates work\n")
+            for (t in templates.all - templates.works.toSet()) report.append("HIDDEN ${t.name}: ${templates.missing(t).ifEmpty { listOf("no ${t.makes}") }.joinToString()}\n")
+            for (t in templates.works) {
                 val graph = templates.build(t)?.graph
                 if (graph == null) { report.append("FAILED ${t.name}: a recipe makes no card\n"); continue }
                 val sum = CoreSolverSummary.computeSummary(graph)
@@ -1171,25 +1171,26 @@ object ClientCheck {
             board.dialogManager.openNotes("monifactory/oil")
             board.dialogManager.notesDialog!!.follow(ClientNoteText.VEINS)
         }, { board ->
-            for (v in board.dialogManager.veinsDialog!!.veins) {
+            val dialog = board.dialogManager.veinsDialog!!
+            for (v in dialog.veins) {
                 report.append("${v.place} ${v.fluid.displayName} ${v.min}-${v.max}, lowest ${v.lowest}: " + FluidVeins.rigs().joinToString { rig ->
                     v.pump(v.max, 100.0, rig, Toggle.OFF).let { "${rig.tier} ${fmt("%.0f", it.now)} mB/s for ${fmt("%.1f", it.seconds / 3600)} h" }
-                } + "\n")
+                } + dialog.ways(v).joinToString("") { (plan, worth) -> " | ${plan.fuels} ${plan.way.tier}: ${fmt("%.2f", worth)} EU/t for 1 mB/s" } + "\n")
             }
         }) { board, pictures ->
             val dialog = board.dialogManager.veinsDialog!!
             pictures.add(picture(out, "full"))
-            onGame { dialog.shownBox.value = "275"; dialog.percentBox.value = "50"; dialog.boost = Toggle.ON }
+            onGame { dialog.pick(dialog.veins.first { it.fluid.id?.path == "oil_heavy" }); dialog.percentBox.value = "50"; dialog.boost = Toggle.ON; dialog.rig = Voltage.EV }
             Thread.sleep(300)
             pictures.add(picture(out, "half"))
-            onGame { dialog.boost = Toggle.OFF; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }
+            onGame { dialog.boost = Toggle.OFF; dialog.rig = Voltage.MV; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }
             Thread.sleep(300)
             pictures.add(picture(out, "dry"))
             onGame { dialog.close(); board.dialogManager.notesDialog!!.close() }
         }
     }
 
-    /** Power Options: every generator and fuel at LV, HV and EV, the pop-up on a page that makes benzene and lacks power, and generators put down, wired. */
+    /** Power Options: every line that makes a fuel with what it takes and leaves for 1,000 EU/t, the pop-up on a page with Benzene left over, and a line put down. */
     fun powerOptions(out: Path): String {
         val g = CoreModelGraph()
         val maker = machine(g, "gtceu:hv_distillery", "Benzene", 1.0, 0.0, 0.0, "gtceu:wood_dust", "gtceu:iron_dust")
@@ -1198,31 +1199,40 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: power options", g, report, { board ->
             val start = System.nanoTime()
-            board.dialogManager.openPowerOptions()
-            report.append("Opened in ${(System.nanoTime() - start) / 1_000_000} ms\n")
-        }, { board ->
-            val dialog = board.dialogManager.powerDialog!!
-            report.append("Page uses ${fmt("%.0f", CoreSolverSummary.computeSummary(g).totalEUt)} EU/t, asked for ${dialog.wantedBox.value}; opened on ${dialog.sort}\n")
+            PowerLines.version = -1
+            PowerLines.load()
+            report.append("${PowerLines.ways.size} lines and ${PowerLines.plain.size} fuels read in ${(System.nanoTime() - start) / 1_000_000} ms\n")
+            board.dialogManager.openPowerOptions(Voltage.MV)
+        }, {
+            fun rates(stacks: Map<CoreModelRecipe.Stack, Double>, scale: Double) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate * scale) + " " + stack.id!!.path }
+            for (way in PowerLines.ways) {
+                val plan = PowerLines.plan(way, 1000.0, way.tier)
+                if (plan == null) { report.append("NO POWER ${way.tier} ${way.from.id}: uses ${way.uses}, gives ${rates(way.gives, 1.0)}\n"); continue }
+                report.append("${way.tier} ${rates(way.takes, plan.scale)} -> ${rates(way.gives, plan.scale)} | makes ${fmt("%.0f", plan.made)}, uses ${fmt("%.0f", plan.made - 1000)} | " +
+                    (plan.machines.toList() + plan.generators).joinToString { (icon, count) -> "${icon.path} x$count" } + "\n")
+            }
             for (tier in listOf(Voltage.LV, Voltage.HV, Voltage.EV, Voltage.LuV, Voltage.UHV)) {
-                val start = System.nanoTime()
-                val options = dialog.fuels.flatMap { PowerOptions.options(it, tier) }
-                report.append("$tier: ${options.size} options in ${(System.nanoTime() - start) / 1_000_000} ms\n")
-                for ((machine, list) in options.groupBy { it.machine }) {
-                    report.append("  $machine (${list[0].name}, build ${ViewerEmi.BuildLevel.of(machine)}): ${list.sortedByDescending { it.perUnit }.take(4).joinToString { "${it.fuel.displayName} ${fmt("%.0f", it.eut)} EU/t ${fmt("%.2f", it.perUnit)} EU each" }}\n")
-                }
+                report.append("$tier: ${PowerLines.optionsAt(tier).groupBy { it.machine }.entries.joinToString { (machine, list) -> "${machine.path} ${fmt("%.0f", list.maxOf { it.eut })} EU/t, ${list.size} fuels" }}\n")
             }
         }) { board, pictures ->
             val dialog = board.dialogManager.powerDialog!!
-            pictures.add(picture(out, "mine"))
-            onGame { dialog.tier = Voltage.EV; dialog.options = listOf(); dialog.load(); dialog.sort = ClientDialogPower.Sort.FUEL; dialog.wantedBox.value = "8k" }
+            onGame { dialog.wantedBox.value = "500" }
             Thread.sleep(400)
-            pictures.add(picture(out, "ev-all"))
+            pictures.add(picture(out, "mv"))
+            for ((name, shelf) in listOf("mine" to ClientDialogPower.Shelf.MINE, "fuels" to ClientDialogPower.Shelf.FUELS)) {
+                onGame { dialog.picked = ClientDialogPower.Pick(shelf, null) }
+                Thread.sleep(300)
+                pictures.add(picture(out, name))
+            }
+            onGame { dialog.tier = Voltage.EV; dialog.wantedBox.value = "8000"; dialog.picked = ClientDialogPower.Pick(ClientDialogPower.Shelf.FROM, PowerLines.ways.first { it.from.id?.path == "oak_log" }.from) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "ev-logs"))
             onGame {
-                dialog.wantedBox.value = "1000"
-                val option = dialog.options.first { it.fuel.id?.path == "benzene" && it.tier != null }
-                dialog.place(option)
-                val node = board.graph.nodes.last()
-                report.append("Placed ${node.name} x${node.machineCount}: ${fmt("%.1f", node.role.totalPower)} EU/t (expected 1000), wires ${board.graph.connections.size} (expected 1)\n")
+                val plan = dialog.plans[0]
+                dialog.place(plan)
+                val sum = CoreSolverSummary.computeSummary(board.graph)
+                report.append("Placed ${plan.fuels} from ${plan.way.from.id?.path}: ${board.graph.nodes.size - 1} cards, ${board.graph.connections.size} wires, page uses ${fmt("%.0f", sum.totalEUt)} EU/t (expected -8000 and what the Distillery uses)\n")
+                for (n in board.graph.nodes) { if (!n.isJunction && n.efficiency < 0.999) report.append("SLOW ${n.machineDisplayName} ${fmt("%.3f", n.efficiency)}\n") }
             }
             Thread.sleep(600)
             pictures.add(picture(out, "placed"))
@@ -1518,7 +1528,8 @@ object ClientCheck {
                     "power-link" to {
                         notes.follow("open:power:hv:nitrobenzene")
                         val power = board.dialogManager.powerDialog!!
-                        report.append("Power link: ${power.tier}, \"${power.searchBox.value}\", ${power.shown().size} fuels (expected HV, nitrobenzene, 1 or more)\n")
+                        if (PowerLines.load()) power.refresh()
+                        report.append("Power link: ${power.tier}, \"${power.searchBox.value}\", ${power.plans.size} rows (expected HV, nitrobenzene, 2 or more)\n")
                     }, "writing" to { board.dialogManager.powerDialog!!.close(); notes.go("writing") }, "oil" to { notes.go("monifactory/oil") }, "ores" to { notes.go("monifactory/ores") },
                     "ores-routes" to { notes.pageScroll.offset = 200 }, "parts" to { notes.go("monifactory/parts") },
                     "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },

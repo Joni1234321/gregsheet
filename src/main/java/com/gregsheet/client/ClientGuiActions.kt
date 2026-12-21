@@ -115,14 +115,19 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         notice("message.gregsheet.ore_route_placed", oreName, cards)
     }
 
-    /** Puts generators on the page, fed by whatever makes their fuel there and has no wire yet. */
-    fun placeGenerator(node: CoreModelNode, fuel: CoreModelRecipe.Stack) {
-        val feeds = screen.graph.nodes.flatMap { maker ->
-            maker.outputs.indices.filter { i -> maker.outputs[i].matches(fuel) && !maker.isPowerOutput(i) && i !in maker.voidedOutputs && screen.graph.connections.none { it.fromNodeId == maker.id && it.outputIndex == i } }
-                .map { ConnectionEdge(maker.id, it, node.id, 0) }
+    /** Puts a line that makes power on the page, fed by whatever makes [from] there and has no wire yet. */
+    fun placePower(line: CoreModelGraph, from: CoreModelRecipe.Stack) {
+        val takers = line.nodes.filter { !it.isJunction }.flatMap { taker ->
+            taker.inputs.indices.filter { i -> taker.inputs[i].matchesOrAlternative(from) && !taker.isPowerInput(i) && line.connections.none { it.toNodeId == taker.id && it.inputIndex == i } }
+                .map { taker.id to it }
         }
-        placeLine(CoreModelGraph().also { it.addNode(node) }, feeds)
-        notice(if (feeds.isEmpty()) "message.gregsheet.generator_placed" else "message.gregsheet.generator_wired", node.machineDisplayName, fuel.displayName)
+        val feeds = screen.graph.nodes.flatMap { maker ->
+            maker.outputs.indices.filter { i -> maker.outputs[i].matches(from) && !maker.isPowerOutput(i) && i !in maker.voidedOutputs && screen.graph.connections.none { it.fromNodeId == maker.id && it.outputIndex == i } }
+                .flatMap { i -> takers.map { (id, slot) -> ConnectionEdge(maker.id, i, id, slot) } }
+        }
+        val cards = line.nodes.size
+        placeLine(line, feeds)
+        notice(if (feeds.isEmpty()) "message.gregsheet.power_placed" else "message.gregsheet.power_wired", from.displayName, cards)
     }
 
     /** The line's cards and wires, with wires from the page into it, under what is there. */

@@ -9,23 +9,27 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 /**
  * Ready-made modules: production lines written down as recipe ids in gregsheet_notes/templates.txt, by tier, each with what it makes and a note. One whose
- * recipes are not all in the pack is not shown, so no pack gets a broken line.
+ * recipes are not all in the pack is not shown, so no pack gets a broken line. Those that make a fuel [Template.from] one thing are what Power Options compares.
  */
 class Templates(val source: ClientSearch.Source) {
-    class Template(val name: String, val tier: Voltage, val makes: ResourceLocation, val recipes: List<ResourceLocation>, val buys: Set<ResourceLocation>, val note: String) {
+    class Template(val name: String, val tier: Voltage, val makes: ResourceLocation, val recipes: List<ResourceLocation>, val buys: Set<ResourceLocation>,
+        val from: ResourceLocation?, val note: String) {
         val icon = ClientNoteText.Symbols.itemOf(makes) ?: ClientNoteText.Symbols.fluidOf(makes)
         val search = lower("$name ${tier.name} ${icon?.displayName}")
     }
 
     val byId = source.recipes.toList().filter { it.recipeId != null }.associateBy { it.recipeId!! }
     val all = read()
-    val shown = all.filter { t -> t.icon != null && missing(t).isEmpty() }
+    val works = all.filter { t -> t.icon != null && missing(t).isEmpty() }
+    /** One machine is no module: it is there for Power Options. */
+    val shown = works.filter { it.recipes.size > 1 }
     fun missing(t: Template) = t.recipes.filter { byId[it]?.isSupported != Toggle.ON }
 
     /** The line wired, at the tier, and sized for 1 a second (1 B for a fluid) of what it makes; null when a recipe can't be made into a card. */
     fun build(t: Template): CoreStoragePages.Page? {
         val graph = CoreModelGraph()
         for (recipe in t.recipes) graph.addNode(source.build(byId[recipe]!!) ?: return null)
+        graph.nodes.flatMap { it.inputs }.forEach { it.selectAlternative(t.from) }
         ClientGuiActions.applyTier(graph, t.tier)
         ClientGuiActions.Toolbar.autoConnect(graph, ArrayList(), null, null)
         val page = CoreStoragePages.Page(null, t.name, graph)
@@ -46,8 +50,8 @@ class Templates(val source: ClientSearch.Source) {
         fun start(line: CoreModelGraph) = 1 / line.nodes.filter { !it.isJunction }.maxOf { it.machineCount }
 
         /**
-         * "# HV" starts a tier, "## Name" a line. "makes:", "recipes:" and "buys:" (what it makes too little of for itself, like an acid that only partly comes
-         * back) are its facts, where gtceu: can be left out, and the rest is its note.
+         * "# HV" starts a tier, "## Name" a line. "makes:", "recipes:", "buys:" (what it makes too little of for itself, like an acid that only partly comes
+         * back) and "power:" (what a fuel for Power Options is made from) are its facts, where gtceu: can be left out, and the rest is its note.
          */
         fun read(): List<Template> {
             val text = Minecraft.getInstance().resourceManager.getResource(id("gregsheet:${ClientNotebook.Shelf.OURS}/templates.txt")!!).get().open().use { String(it.readAllBytes()) }
@@ -57,8 +61,8 @@ class Templates(val source: ClientSearch.Source) {
                 part.split(Regex("(?m)^## ")).drop(1).map { line ->
                     val lines = line.trim().split("\n")
                     fun fact(name: String) = lines.firstOrNull { it.startsWith("$name:") }?.substringAfter(": ").orEmpty().split(" ").filter { it.isNotEmpty() }.map(::full)
-                    Template(lines[0].trim(), tier, fact("makes")[0], fact("recipes"), fact("buys").toSet(),
-                        lines.drop(1).filter { line -> listOf("makes:", "recipes:", "buys:").none { line.startsWith(it) } }.joinToString("\n"))
+                    Template(lines[0].trim(), tier, fact("makes")[0], fact("recipes"), fact("buys").toSet(), fact("power").firstOrNull(),
+                        lines.drop(1).filter { line -> listOf("makes:", "recipes:", "buys:", "power:").none { line.startsWith(it) } }.joinToString("\n"))
                 }
             }
         }
