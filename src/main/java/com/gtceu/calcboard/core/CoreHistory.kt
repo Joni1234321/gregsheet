@@ -289,6 +289,20 @@ class CoreHistory {
         }
     }
 
+    /** A step done on a module's page from its card, whose slots then follow. */
+    class InModule(val moduleId: String, val onPage: Command) : TwoWay {
+        override val description get() = onPage.description
+
+        override fun apply(graph: CoreModelGraph, replay: Replay) {
+            val module = graph.findNodeById(moduleId) ?: return
+            val page = CoreSolverModules.pageGraph(module) ?: return
+            if (replay == Replay.REDO) { onPage.redo(page) }
+            else { onPage.undo(page) }
+            page.markSummaryDirty()
+            CoreSolverModules.syncModule(graph, module, page)
+        }
+    }
+
     /**
      * Any change to the machine, settings or recipe of some nodes, as one undo step: each node's saved data before and after,
      * put back on the node with the same id, which keeps its place on the board. With wires given, the wires touching those nodes are put back too.

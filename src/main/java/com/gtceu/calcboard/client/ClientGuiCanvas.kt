@@ -214,6 +214,16 @@ object ClientGuiCanvas {
             for (row in parts.tierRows(node, main, ClientDialogAddons.Slot.ENERGY)) addMachineTier(widget, row.tier!!, now) { parts.change(it, main, row.addon!!) }
         }
 
+        /** The tiers every machine on a module's page can be moved to at once. */
+        fun openForModuleTier(screenX: Double, screenY: Double, module: CoreModelNode) {
+            items.clear()
+            for (tier in Voltage.entries) {
+                items.add(Item(ClientGuiPages.tierText(tier), if (tier == module.targetTier) tr("menu.power_tier_now") else null,
+                    { screen.actionHandler.setModuleTier(module, tier) }, Toggle.OFF, tier, tierLabel = Toggle.ON))
+            }
+            show(screenX, screenY)
+        }
+
         /** The tiers new machines on a page can get, Auto (each recipe's own) first, then Page Settings. */
         fun openForPageTier(screenX: Double, screenY: Double, page: CoreStoragePages.Page) {
             items.clear()

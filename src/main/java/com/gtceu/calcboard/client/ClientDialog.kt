@@ -194,6 +194,11 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openTargetOutputRateDialog(node: CoreModelNode, outputIndex: Int) {
         targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) }
     }
+
+    /** Asks for the rate the page should make (or take) of a thing; every machine count is scaled to give it. */
+    fun openPageRateDialog(stack: CoreModelRecipe.Stack, rate: Double) {
+        targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(null, stack, rate, rate) }
+    }
     fun openTutorialLauncher() { show(tutorialLauncherDialog) { it.open() } }
     fun openPageSettingsDialog(page: CoreStoragePages.Page) {
         pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) }

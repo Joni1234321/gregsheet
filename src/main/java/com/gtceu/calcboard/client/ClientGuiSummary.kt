@@ -202,6 +202,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             tip.line(h.stack.displayName)
             tip.line(tr("summary.rate", (if (h.rate > 0) "+" else "") + ClientGuiFormat.formatExactRate(h.rate, h.stack)))
             tip.hint(tr("summary.click_show"))
+            if (h.section == "inputs" || h.section == "outputs") tip.hint(tr("summary.right_click_rate"))
             tip.hint(tr("tooltip.recipes_uses"))
         }
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, tip, mouseX, mouseY)
@@ -225,6 +226,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             screen.selectionModel.clear()
             screen.selectionModel.selectedNodeIds.addAll(highlightIds)
             clickSound(1.0f)
+            return true
+        }
+        if (h is Row && button == 1 && (h.section == "inputs" || h.section == "outputs")) {
+            screen.dialogManager.openPageRateDialog(h.stack, Math.abs(h.rate))
             return true
         }
         if (h is Machine && button == 1) {

@@ -17,24 +17,36 @@ import net.minecraftforge.common.MinecraftForge
 class ClientGuiActions(val screen: ClientGuiScreen) {
     fun batchApplyPageTargetVoltage() {
         val targetTier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: return
-        val before = LinkedHashMap<String, CompoundTag>()
-        var changed = 0
-        for (node in screen.graph.nodes) {
-            if (!isTierCandidate(node)) continue
-            val effectiveTier = resolveEffectiveTier(node, targetTier)
-            if (!needsTierChange(node, effectiveTier)) continue
-            CoreHistory.SetNodes.save(before, node)
-            if (node.isMultiblock) { CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier) }
-            else { Provisioning.provisionSingleblock(node, effectiveTier) }
-            if (node.isCompoundNode) node.parentGraph?.syncCompoundParameters(node)
-            changed++
-        }
-        if (changed == 0) return
-        screen.recordCommand(CoreHistory.SetNodes.since(screen.graph, before, null, "Apply " + targetTier.name + " to " + changed + " machines"))
+        finishTier(applyTier(screen.graph, targetTier) ?: return, targetTier)
+    }
+
+    /** Every machine on a module's page goes to the tier, from the module's card. One undo step. */
+    fun setModuleTier(module: CoreModelNode, tier: Voltage) {
+        val page = CoreSolverModules.pageGraph(module) ?: return
+        val step = applyTier(page, tier) ?: return notice("gui.gtcalcboard.page_settings.apply_none_toast", tier.name)
+        page.markSummaryDirty()
+        CoreSolverModules.syncModule(screen.graph, module, page)
+        finishTier(CoreHistory.InModule(module.id, step), tier, step.before.size)
+    }
+
+    fun finishTier(step: CoreHistory.Command, tier: Voltage, changed: Int = (step as CoreHistory.SetNodes).before.size) {
+        screen.recordCommand(step)
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
-        notice("gui.gtcalcboard.page_settings.apply_success_toast", targetTier.name, changed)
+        notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changed)
+    }
+
+    /** Every machine count on the page times [factor], so the page makes that much more of everything. One undo step. */
+    fun scalePage(factor: Double) {
+        val graph = screen.graph
+        val steps = graph.nodes.filter { !it.isJunction }.map { n ->
+            CoreHistory.ModifyProperty.machineCount(n.id, n.machineCount, Math.max(EPS, round4(n.machineCount * factor))).also { it.redo(graph) }
+        }
+        screen.recordCommand(CoreHistory.Compound(steps, "Set page rate"))
+        if (isModuleSubPage) CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(graph))
+        screen.rebuildWidgets()
+        screen.markSummaryDirty()
     }
 
     fun removeNode(widget: ClientGuiCard?) {
@@ -365,6 +377,21 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             val hatches = node.addons.filterIsInstance<CompatGregtechAddons.EnergyHatch>()
             if (hatches.any { it.kind != CompatGregtechAddons.EnergyHatch.Kind.NORMAL || it.amperage > 2 }) return false
             return hatches.size != 1 || hatches[0].tier != effectiveTier
+        }
+
+        /** Puts every electric machine of the graph on the tier, or on its recipe's own when that is higher. The undo step, or null when nothing changed. */
+        fun applyTier(graph: CoreModelGraph, tier: Voltage): CoreHistory.SetNodes? {
+            val before = LinkedHashMap<String, CompoundTag>()
+            for (node in graph.nodes) {
+                if (!isTierCandidate(node)) continue
+                val effectiveTier = resolveEffectiveTier(node, tier)
+                if (!needsTierChange(node, effectiveTier)) continue
+                CoreHistory.SetNodes.save(before, node)
+                if (node.isMultiblock) { CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier) }
+                else { Provisioning.provisionSingleblock(node, effectiveTier) }
+                if (node.isCompoundNode) node.parentGraph?.syncCompoundParameters(node)
+            }
+            return if (before.isEmpty()) null else CoreHistory.SetNodes.since(graph, before, null, "Apply ${tier.name} to ${before.size} machines")
         }
 
         fun countBatchApplicableNodes(graph: CoreModelGraph, targetTier: Voltage?): Int {

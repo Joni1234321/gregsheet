@@ -189,44 +189,52 @@ object ClientDialogEdit {
         }
     }
 
+    /** Types a rate for one output of a machine, which sets its count, or for a row of the Overview, which scales every machine on the page. */
     class TargetRate(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 280, 155) {
-        lateinit var targetNode: CoreModelNode
-        var outputIndex = -1
+        /** The machine whose count is set, or null to scale the whole page. */
+        var targetNode: CoreModelNode? = null
+        lateinit var stack: CoreModelRecipe.Stack
+        /** What one machine makes, or what the page makes or takes now. */
+        var baseRate = 0.0
         lateinit var rateEditBox: EditBox
 
         fun open(node: CoreModelNode, outputIndex: Int) {
-            if (outputIndex < 0 || outputIndex >= node.outputs.size) return
+            val out = node.outputs.getOrNull(outputIndex) ?: return
+            open(node, out, singleMachineRate(node, out), singleMachineRate(node, out) * node.machineCount)
+        }
+
+        fun open(node: CoreModelNode?, stack: CoreModelRecipe.Stack, baseRate: Double, currentRate: Double) {
             targetNode = node
-            this.outputIndex = outputIndex
+            this.stack = stack
+            this.baseRate = baseRate
             visible = Toggle.ON
             rateEditBox = input(w - 32, 16, 32, "")
             rateEditBox.isFocused = true
-            val outStack = node.outputs[outputIndex]
-            val currentRate = singleMachineRate(node, outStack) * node.machineCount
             rateEditBox.value = when {
                 currentRate <= EPS -> "1.0/s"
-                outStack.isStressUnit -> ClientGuiFormat.formatRate(currentRate, outStack)
-                else -> ClientGuiFormat.formatPlainRate(currentRate, outStack.type)
+                stack.isStressUnit -> ClientGuiFormat.formatRate(currentRate, stack)
+                else -> ClientGuiFormat.formatPlainRate(currentRate, stack.type)
             }
         }
 
-        /** Machine count that gives the typed rate, rounded to 4 decimals; null when the text is not a rate. */
-        fun requiredCount(stack: CoreModelRecipe.Stack): Double? {
+        /** Machine count that gives the typed rate (for a page, what every count is multiplied by), rounded to 4 decimals; null when the text is not a rate. */
+        fun requiredCount(): Double? {
             val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, ClientGuiFormat.activeTimeUnit)
-            val singleRate = singleMachineRate(targetNode, stack)
-            return if (parsed.isEmpty || singleRate <= 0.00001) null else round4(parsed.asDouble / singleRate)
+            return if (parsed.isEmpty || baseRate <= 0.00001) null else round4(parsed.asDouble / baseRate).takeIf { it > 0 }
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            k.frame(x, y, w, h, tr("editor.target_rate_title"))
-            val stack = targetNode.outputs[outputIndex]
+            val node = targetNode
+            k.frame(x, y, w, h, tr(if (node == null) "editor.page_rate_title" else "editor.target_rate_title"))
             ClientRender.Ingredients.render(k.g, stack, x + 16, y + 26)
             k.text(stack.displayName, x + 38, y + 30, Theme.TEXT)
-            k.text(tr("editor.target_rate_single", ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack)), x + 16, y + 48, Theme.MUTED)
-            k.text(tr("editor.target_rate_current", fmt("%.4f", targetNode.machineCount)), x + 16, y + 60, Theme.MUTED)
+            k.text(tr(if (node == null) "editor.page_rate_now" else "editor.target_rate_single", ClientGuiFormat.formatRate(baseRate, stack)), x + 16, y + 48, Theme.MUTED)
+            k.text(if (node == null) tr("editor.page_rate_note") else tr("editor.target_rate_current", fmt("%.4f", node.machineCount)), x + 16, y + 60, Theme.MUTED)
             field(rateEditBox, k, x + 16, y + 80, w - 32)
-            val count = requiredCount(stack)
-            if (count != null) { k.text(tr("editor.target_rate_preview", fmt("%.4f", count)), x + 16, y + 102, Theme.POWER) }
+            val count = requiredCount()
+            if (count != null) {
+                k.text(tr(if (node == null) "editor.page_rate_preview" else "editor.target_rate_preview", fmt("%.4f", count)), x + 16, y + 102, Theme.POWER)
+            }
             else { k.text(tr("editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT) }
             k.button(tr("apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, ::applyRate)
             k.button(tr("cancel_btn"), x + w - 60, y + h - 26, 48, 18, ::close)
@@ -251,15 +259,22 @@ object ClientDialogEdit {
         override fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && rateEditBox.charTyped(codePoint, modifiers)
 
         fun applyRate() {
-            val finalCount = requiredCount(targetNode.outputs[outputIndex]) ?: return
-            val oldC = targetNode.machineCount
-            targetNode.machineCount = finalCount
-            targetNode.anchoring = Anchoring.ANCHOR
-            if (targetNode.isCompoundNode) parent.graph.syncCompoundParameters(targetNode)
-            parent.recordCommand(CoreHistory.ModifyProperty.machineCount(targetNode.id, oldC, finalCount))
-            parent.markSummaryDirty()
+            val finalCount = requiredCount() ?: return
+            val node = targetNode
+            if (node == null) {
+                parent.actionHandler.scalePage(finalCount)
+                ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.page_rate_applied", stack.displayName, fmt("%.4f", finalCount))))
+            }
+            else {
+                val oldC = node.machineCount
+                node.machineCount = finalCount
+                node.anchoring = Anchoring.ANCHOR
+                if (node.isCompoundNode) parent.graph.syncCompoundParameters(node)
+                parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldC, finalCount))
+                parent.markSummaryDirty()
+                ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.target_rate_applied", node.name, fmt("%.4f", finalCount))))
+            }
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
-            ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.target_rate_applied", targetNode.name, fmt("%.4f", finalCount))))
             close()
         }
 

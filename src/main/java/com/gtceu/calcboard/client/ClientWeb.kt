@@ -713,7 +713,7 @@ object ClientWebJson {
     fun pageName(page: CoreStoragePages.Page?, fallbackId: String?): String = page?.name?.takeIf { !blank(it) } ?: or(fallbackId, "")
 
     fun machineId(node: CoreModelNode): String {
-        if (node.isModule) return CoreSolverModules.main(node.outputs).filter { !it.isFluid && it.id != null }.map { it.id.toString() }.orElse("")
+        if (node.isModule) return CoreSolverModules.main(node, Side.OUTPUT)?.takeIf { !it.isFluid && it.id != null }?.id?.toString() ?: ""
         node.machineIcon?.let { return it.toString() }
         if (!blank(node.availableWorkstations)) { return node.availableWorkstations[0].toString() }
         return node.recipeCategoryId?.toString() ?: ""

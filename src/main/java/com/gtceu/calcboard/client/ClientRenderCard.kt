@@ -225,8 +225,7 @@ object ClientRenderCard {
             val iconX = x + (cardW - 32) / 2
             val stack =
                 if (node.isModule) {
-                    CoreSolverModules.main(node.outputs).orElse(null)?.let { if (it.isFluid) ItemStack.EMPTY
-                        else getOrCreateMachineIcon(it.id) } ?: ItemStack.EMPTY
+                    CoreSolverModules.main(node, Side.OUTPUT)?.let { if (it.isFluid) ItemStack.EMPTY else getOrCreateMachineIcon(it.id) } ?: ItemStack.EMPTY
                 }
                 else getOrCreateMachineIcon(node.machineIcon)
             if (bounds.machineIconBounds.contains(mx, my)) { Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36) }
@@ -432,7 +431,7 @@ object ClientRenderCard {
             textCache.update(widget, graph, node)
             val room = height - (if (reason != null) 11 else 0)
             val scale = clamp((room - 20) / 16f, 2f, 4f)
-            val main = CoreSolverModules.main(node.outputs.filterIndexed { i, _ -> !node.isPowerPort(Side.OUTPUT, i) }).orElse(null)
+            val main = CoreSolverModules.main(node, Side.OUTPUT)
             val made = when {
                 main != null -> textCache.outputs[node.outputs.indexOf(main)].let { Lines(it?.rate ?: "", it?.rateColor ?: Theme.TEXT, "") }
                 textCache.power.isNotEmpty() -> textCache.powerLines

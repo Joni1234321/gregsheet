@@ -186,11 +186,12 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             }
             // The tier labels list the tiers to pick from: the head's the machine's, the power tile's its power's.
             val label = bounds.tierLabelAt(mouseX, mouseY)
-            if (button == 0 && parent != null && label != null && !node.isModule) {
+            if (button == 0 && parent != null && label != null) {
                 parent.selectNode(node.id, Toggle.OFF)
                 val x = parent.toScreenX(label.x.toDouble())
                 val y = parent.toScreenY((label.y + label.height + 1).toDouble())
-                if (label === bounds.powerTierBounds) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
+                if (node.isModule) { parent.canvasHandler.ctx.contextMenu.openForModuleTier(x, y, node) }
+                else if (label === bounds.powerTierBounds) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
                 else { parent.canvasHandler.ctx.contextMenu.openForMachineTier(x, y, widget) }
                 clickSound(1.1f)
                 return true

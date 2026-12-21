@@ -464,13 +464,20 @@ object CoreSolverModules {
 
     /** "Raw Iron → Iron Dust": main input and output, items first, then biggest rate. */
     fun autoName(module: CoreModelNode): String {
-        val i = main(module.inputs).orElse(null)?.displayName ?: ""
-        val o = main(module.outputs).orElse(null)?.displayName ?: ""
+        val i = main(module, Side.INPUT)?.displayName ?: ""
+        val o = main(module, Side.OUTPUT)?.displayName ?: ""
         return if (i.isEmpty() || o.isEmpty()) i + o else "$i → $o"
     }
 
-    /** The slot a module is mostly about: items before fluids, then the biggest rate. */
-    fun main(slots: List<Stack>): Optional<Stack> = Optional.ofNullable(slots.maxWithOrNull(compareBy({ !it.isFluid }, { it.amount })))
+    /**
+     * The slot a module is mostly about: what its page only makes (or only takes) before a leftover of something its machines also use (or make),
+     * then items before fluids, then the biggest rate.
+     */
+    fun main(module: CoreModelNode, side: Side): Stack? {
+        val machines = pageGraph(module)?.nodes.orEmpty().filter { !it.isJunction }
+        return module.slots(side).filterIndexed { i, _ -> !module.isPowerPort(side, i) }
+            .maxWithOrNull(compareBy({ s -> machines.none { s in it.slots(side.other()) } }, { !it.isFluid }, { it.amount }))
+    }
 
     /** A name typed for a module or for its page goes to both, and stays when the module changes. */
     fun rename(module: CoreModelNode, name: String) {
