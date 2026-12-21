@@ -101,6 +101,12 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
+    /** Lists a module made from a template and puts a card of it on the page. */
+    fun placeTemplate(page: CoreStoragePages.Page) {
+        CoreStorage.pageManager.addPage(page)
+        placeModule(page)
+    }
+
     /** Puts a finished line of machines, on a graph of its own until now, under what is on the page, selected and in view. One undo step. */
     fun placeRoute(line: CoreModelGraph, oreName: String) {
         val cards = line.nodes.size
@@ -142,6 +148,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         CoreStorage.PageRegistry.addModuleSubPage(id, shared.name, graph, CoreStorage.pageManager.activePage.id, module.id)
         module.subPageId = id
         module.dedicatedSubPage!!.perSecond = toggle(shared.perSecond == Toggle.ON)
+        module.dedicatedSubPage!!.note = shared.note
         module.dedicatedSubPage!!.mainInput = shared.mainInput
         module.dedicatedSubPage!!.mainOutput = shared.mainOutput
         CoreSolverModules.syncModule(screen.graph, module, graph)

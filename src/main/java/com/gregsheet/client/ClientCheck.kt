@@ -59,8 +59,9 @@ object ClientCheck {
             "oreroutes" -> oreRoutes(out)
             "poweroptions" -> powerOptions(out)
             "veins" -> veins(out)
+            "templates" -> templates(out)
             "pins" -> pins(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes, poweroptions, pins"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes, poweroptions, templates, pins"
         }
     }
 
@@ -1084,6 +1085,48 @@ object ClientCheck {
                 power ?: "").joinToString("\t")
         })
         return "OK: ${all.size} recipes in $file\n"
+    }
+
+    /** Every module template built and balanced, with what it takes and gives a second, then the pop-up, a card of one on the board and its note. */
+    fun templates(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: templates", CoreModelGraph(), report, { it.dialogManager.openTemplates() }, { board ->
+            val templates = board.dialogManager.templatesDialog!!.templates!!
+            report.append("${templates.shown.size} of ${templates.all.size} templates shown\n")
+            for (t in templates.all - templates.shown.toSet()) report.append("HIDDEN ${t.name}: ${templates.missing(t).ifEmpty { listOf("no ${t.makes}") }.joinToString()}\n")
+            for (t in templates.shown) {
+                val graph = templates.build(t)?.graph
+                if (graph == null) { report.append("FAILED ${t.name}: a recipe makes no card\n"); continue }
+                val sum = CoreSolverSummary.computeSummary(graph)
+                fun list(stacks: Map<CoreModelRecipe.Stack, Double>) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate) + " " + stack.id!!.path }
+                val alone = graph.nodes.filter { node -> graph.nodes.size > 1 && graph.connections.none { it.fromNodeId == node.id || it.toNodeId == node.id } }
+                val warned = graph.nodes.filter { it.properties.get(CoreModelProps.DIVERGENCE_WARNING) == true }
+                report.append("${t.tier} ${t.name} | ${list(sum.rawInputs)} -> ${list(sum.netOutputs)} | ${fmt("%.0f", sum.totalEUt)} EU/t | " +
+                    graph.nodes.joinToString { "${it.targetTier} ${it.machineDisplayName} x${fmt("%.3g", it.machineCount)}" } +
+                    (if (alone.isEmpty()) "" else " | NOT WIRED: " + alone.joinToString { it.machineDisplayName }) + (if (warned.isEmpty()) "" else " | WARNED") +
+                    (if (sum.netOutputs.none { it.key.id == t.makes }) " | MAKES NOTHING" else "") + "\n")
+            }
+        }) { board, pictures ->
+            val dialog = board.dialogManager.templatesDialog!!
+            for (name in listOf("Benzene from Wood", "Epoxy", "Platinum Group")) {
+                onGame { dialog.pick(dialog.templates!!.shown.first { it.name == name }) }
+                Thread.sleep(300)
+                pictures.add(picture(out, lower(name.substringBefore(' '))))
+            }
+            onGame { dialog.pick(dialog.templates!!.shown.first { it.name == "Epoxy" }); dialog.enter() }
+            Thread.sleep(400)
+            pictures.add(picture(out, "card"))
+            val module = board.graph.nodes.first { it.isModule }
+            onGame { board.dialogManager.openModuleNote(module.dedicatedSubPage!!) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "note"))
+            onGame { board.dialogManager.moduleNoteDialog!!.edit() }
+            Thread.sleep(300)
+            pictures.add(picture(out, "note-edit"))
+            onGame { board.dialogManager.moduleNoteDialog!!.close(); board.openModuleSubPage(module) }
+            Thread.sleep(500)
+            pictures.add(picture(out, "inside"))
+        }
     }
 
     /** Fluid Veins, opened from the oil page: every vein of the pack with each rig, and pictures of a full one, a half empty one with more power and one that runs dry. */

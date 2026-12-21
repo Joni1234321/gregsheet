@@ -101,7 +101,7 @@ object ClientGuiCanvas {
                     add("gui.gregsheet.subpage.open_canvas", "Enter") { screen.openModuleSubPage(node) }
                     add("gui.gregsheet.menu.expand_module", null) { ClientGuiCard.Interaction.handleExpandModule(screen, node) }
                     add("gui.gregsheet.menu.rename", null) { widget.nameEditor.startEditing() }
-                    node.dedicatedSubPage?.let { addPerSecond(it) }
+                    node.dedicatedSubPage?.let { addNote(it); addPerSecond(it) }
                     if (CoreSolverModules.users(node.subPageId).size > 1) { add("gui.gregsheet.menu.own_copy", null) { screen.actionHandler.makeOwnCopy(node) } }
                 }
                 else {
@@ -138,10 +138,13 @@ object ClientGuiCanvas {
                 add("gui.gregsheet.subpage.open_canvas", null) { screen.openModule(page) }
             }
             add("gui.gregsheet.menu.rename", null, action = rename)
+            addNote(page)
             addPerSecond(page)
             add("gui.gregsheet.modules.delete", null, Toggle.ON) { screen.actionHandler.deleteModule(page) }
             show(screenX, screenY)
         }
+
+        fun addNote(module: CoreStoragePages.Page) { add("gui.gregsheet.menu.module_note", null) { screen.dialogManager.openModuleNote(module) } }
 
         /** Keeps a module at 1 a second of its main product for a card at ×1, or stops that. */
         fun addPerSecond(page: CoreStoragePages.Page) {

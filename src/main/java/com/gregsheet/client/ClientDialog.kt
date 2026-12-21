@@ -40,6 +40,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var oreRoutesDialog: ClientDialogOres? = null
     var powerDialog: ClientDialogPower? = null
     var veinsDialog: ClientDialogVeins? = null
+    var templatesDialog: ClientDialogTemplates? = null
+    var moduleNoteDialog: ClientDialogModuleNote? = null
 
     fun init() {
         quickPageSwitcherDialog = quickPageSwitcherDialog ?: ClientDialogPages.QuickSwitcher(screen)
@@ -188,6 +190,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     /** Power Options, for what the page is short of; a notes page opens it on a tier with a fuel typed. */
     fun openPowerOptions(tier: Voltage? = null, fuel: String = "") { powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open(tier, fuel) } }
+    fun openTemplates() { templatesDialog = show(templatesDialog, { ClientDialogTemplates(screen) }) { it.open() } }
+    fun openModuleNote(module: CoreStoragePages.Page) { moduleNoteDialog = show(moduleNoteDialog, { ClientDialogModuleNote(screen) }) { it.open(module) } }
     fun openFluidVeins() { veinsDialog = show(veinsDialog, { ClientDialogVeins(screen) }) { it.open() } }
 
     fun openMachineConfigDialog(node: CoreModelNode?, initialCategory: CoreCatalogAddon.Category? = null, onCloseCallback: Runnable? = null) {

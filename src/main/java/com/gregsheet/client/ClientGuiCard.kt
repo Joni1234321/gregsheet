@@ -28,7 +28,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
     data class LayoutKey(val x: Double, val y: Double, val cardW: Int, val cardH: Int, val autoH: Int, val facing: Facing, val inCount: Int, val outCount: Int,
         val addons: Int, val energy: Energy, val tier: Voltage?, val targetBatch: Toggle, val module: Toggle, val circuit: Int, val targetBatchEditing: Toggle,
-        val countText: String, val title: String, val supply: Supply)
+        val countText: String, val title: String, val supply: Supply, val noted: Toggle)
     var cachedBounds: ClientGuiLayout.Bounds? = null
     var layoutKey: LayoutKey? = null
 
@@ -40,7 +40,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val title = if (node.isJunction) "" else textCache.title(this, ClientRenderCard.graphOf(this), node)
         val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size,
             node.addons.size, node.energyType, node.targetTier, toggle(node.hasTargetBatch()), toggle(node.isModule), node.circuitNumber, editing, countText,
-            title, node.supplyMode)
+            title, node.supplyMode, toggle(node.isModule && node.dedicatedSubPage?.note?.isNotEmpty() == true))
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
         layoutKey = key
@@ -186,6 +186,11 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             parent.selectNode(node.id, Toggle.OFF)
             parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()),
                 parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), this)
+            clickSound(1.1f)
+            return true
+        }
+        if (mouse.button == 0 && parent != null && bounds.noteBtnBounds.contains(mouse)) {
+            parent.dialogManager.openModuleNote(node.dedicatedSubPage!!)
             clickSound(1.1f)
             return true
         }
@@ -483,6 +488,7 @@ object ClientGuiLayout {
         b.cardBounds = Box(x, y, cardW, h)
         b.headerBounds = Box(x, y, cardW, CARD_HEAD - 2)
         b.menuBtnBounds = Box(x + cardW - 16, y + 3, 13, 12)
+        if (node.dedicatedSubPage?.note?.isNotEmpty() == true) { b.noteBtnBounds = Box(x + cardW - 31, y + 3, 13, 12) }
         if (showsTier(node)) { b.tierBounds = Box(x + 4, y + 4, ClientGui.TierLabel.WIDTH, ClientGui.TierLabel.HEIGHT) }
         val nameX = x + ClientRenderCard.nameX(node)
         if (!node.isModule) { b.nameBtnBounds = Box(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15) }
@@ -543,6 +549,8 @@ object ClientGuiLayout {
         var cardBounds = Box.EMPTY
         var headerBounds = Box.EMPTY
         var menuBtnBounds = Box.EMPTY
+        /** A module's button for its note; only there when it has one. */
+        var noteBtnBounds = Box.EMPTY
         var nameBtnBounds = Box.EMPTY
         var machineIconBounds = Box.EMPTY
         var countMinusBtnBounds = Box.EMPTY
@@ -590,7 +598,7 @@ object ClientGuiLayout {
 
         /** A plain part of the card, where a press picks it up to drag: not a slot, button, count or badge. */
         fun isGrabArea(mouseX: Double, mouseY: Double): Boolean {
-            for (r in arrayOf(menuBtnBounds, nameBtnBounds, tierBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds,
+            for (r in arrayOf(menuBtnBounds, noteBtnBounds, nameBtnBounds, tierBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds,
                 countPlusBtnBounds, circuitIconBounds, targetBatchBadgeBounds)) {
                 if (r.contains(mouseX, mouseY)) return false
             }

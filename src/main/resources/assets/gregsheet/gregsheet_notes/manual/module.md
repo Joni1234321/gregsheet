@@ -18,6 +18,11 @@ position: 4
 4. The card's slots are worked out from its page: whatever the page needs from outside comes in, whatever is left over goes out. Its Overview shows the same list. To keep a leftover off the card, void that slot inside.
 5. A module is named after its main input and output, like Raw Iron → Iron Dust, and shows its main output in the middle. Right-click it and pick **Rename** to name it yourself, here or in **Modules**; every card of it gets the name.
 
+## Templates and Notes
+
+- **Templates** in the **Modules** tab has ready-made lines like Benzene, Epoxy or Platinum, wired and balanced. **Add to This Page** puts one down as a module of your own.
+- A small page button on a module's card opens its note. Write one with **Note...** in the card's ☰ menu.
+
 ## Opening and Unpacking
 
 - Double-click a module card to open its page, in a purple tab. **Esc** goes back to where you were; right-click the tab to rename the module.

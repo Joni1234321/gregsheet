@@ -208,7 +208,9 @@ class ModuleSlotsTest {
         assertEquals(1.0, CoreSolverModules.main(module, Side.OUTPUT)!!.amount, 1e-6)
         assertEquals(before, rate(), 1e-6)
         assertTrue(CoreSolverModules.keepPerSecond(page).isEmpty())
+        page.note = "Goes round"
         assertEquals(Toggle.ON, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).perSecond)
+        assertEquals("Goes round", CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).note)
         step.undo(parent.graph)
         assertEquals(3.0, module.machineCount, 1e-9)
         assertEquals(before, rate(), 1e-6)

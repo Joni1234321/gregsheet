@@ -276,6 +276,8 @@ class CoreStoragePages {
         var mainOutput: ResourceLocation? = null
         /** A module kept at 1 a second (1 B for a fluid) of its main product for a card at ×1, so that a card's count is its rate ([CoreSolverModules.toOnePerSecond]). */
         var perSecond = Toggle.OFF
+        /** What somebody wrote about a module, in Markdown; its card gets a button that shows it. */
+        var note = ""
         fun mainSlot(side: Side) = if (side == Side.INPUT) mainInput else mainOutput
         var defaultVoltageTier: Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
@@ -317,6 +319,7 @@ class CoreStoragePages {
                 tag.putString("parentModuleNodeId", parentModuleNodeId)
                 tag.putBoolean("autoName", naming == CoreModelNode.Naming.AUTO)
                 tag.putBoolean("perSecond", perSecond == Toggle.ON)
+                if (note.isNotEmpty()) tag.putString("note", note)
                 mainInput?.let { tag.putString("mainInput", it.toString()) }
                 mainOutput?.let { tag.putString("mainOutput", it.toString()) }
             }
@@ -349,6 +352,7 @@ class CoreStoragePages {
                 page.parentModuleNodeId = tag.getString("parentModuleNodeId")
                 if (tag.getBoolean("autoName")) { page.naming = CoreModelNode.Naming.AUTO }
                 page.perSecond = toggle(tag.getBoolean("perSecond"))
+                page.note = tag.getString("note")
                 if (tag.contains("mainInput")) { page.mainInput = id(tag.getString("mainInput")) }
                 if (tag.contains("mainOutput")) { page.mainOutput = id(tag.getString("mainOutput")) }
                 page.folderPath = tag.getString("folderPath")

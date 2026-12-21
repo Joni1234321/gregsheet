@@ -1,0 +1,288 @@
+# LV
+## Sulfuric Acid
+makes: sulfuric_acid
+recipes: electric_blast_furnace/pyrite_metallurgy chemical_reactor/sulfur_trioxide chemical_reactor/sulfuric_acid_from_trioxide
+Burns Pyrite, and the Hematite is still iron. Any other sulfide ore works in the Blast Furnace too: Galena, Sphalerite, Tetrahedrite.
+
+## Sulfuric Acid from Hydrogen Sulfide
+makes: sulfuric_acid
+recipes: chemical_reactor/sulfuric_acid_from_sulfide
+For the :hydrogen_sulfide: Hydrogen Sulfide left over from cleaning oil. That is most of the acid you need.
+
+## Rubber
+makes: rubber
+recipes: extractor/raw_rubber_from_resin chemical_reactor/rubber
+A Centrifuge gives less Raw Rubber than an Extractor, but Glue as well.
+
+## Chlorine and Sodium Hydroxide
+makes: chlorine
+recipes: mixer/salt_water electrolyzer/salt_water_electrolysis
+The three products come in fixed amounts, so find a use for the :hydrogen: Hydrogen, or it stops the line.
+
+## Glass
+makes: glass_dust
+recipes: mixer/full_dust_glass_from_sand
+For :gtceu:tempered_glass: Tempered Glass, tubes and vials.
+
+# MV
+## Benzene from Wood
+makes: benzene
+recipes: pyrolyse_oven/log_to_wood_tar extractor/charcoal_extraction distillery/distill_wood_tar_to_benzene
+The Extractor turns the Charcoal into :wood_tar: Wood Tar as well, which more than doubles the Benzene. Burn it in Gas Turbines.
+
+## Phenol from Wood
+makes: phenol
+recipes: pyrolyse_oven/log_to_wood_tar extractor/charcoal_extraction distillery/distill_wood_tar_to_phenol
+For :epoxy: Epoxy, before a Cumene line is worth it.
+
+## Diesel
+makes: diesel
+recipes: distillery/distill_oil_to_sulfuric_light_fuel distillery/distill_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel mixer/diesel
+Five parts Light Fuel, one part Heavy Fuel. Electrolyze the :hydrogen_sulfide: Hydrogen Sulfide for the Hydrogen, or make Sulfuric Acid of it.
+
+## Ethylene
+makes: ethylene
+recipes: distillery/distill_biomass_to_ethanol chemical_reactor/ethylene_from_ethanol distillery/distill_dilute_sulfuric_to_sulfuric_acid
+The Sulfuric Acid is only borrowed: the Distillery cleans it, and it goes round.
+
+## Polyethylene
+makes: polyethylene
+recipes: distillery/distill_biomass_to_ethanol chemical_reactor/ethylene_from_ethanol distillery/distill_dilute_sulfuric_to_sulfuric_acid chemical_reactor/polyethylene_from_oxygen
+Oxygen gives half as much again as air. The Sulfuric Acid goes round.
+
+## Polyvinyl Chloride
+makes: polyvinyl_chloride
+recipes: chemical_reactor/vinyl_chloride_from_chlorine chemical_reactor/vinyl_chloride_from_hydrochloric chemical_reactor/polyvinyl_chloride_from_oxygen
+The second reactor uses up the :hydrochloric_acid: Hydrochloric Acid of the first, so half the Chlorine is enough.
+
+## Iron III Chloride
+makes: iron_iii_chloride
+recipes: chemical_reactor/iron_3_chloride
+Etches circuit boards. The Hydrogen can go back into Hydrochloric Acid.
+
+## Sodium Persulfate
+makes: sodium_persulfate
+recipes: chemical_reactor/sodium_bisulfate_from_salt electrolyzer/sodium_bisulfate_electrolysis
+Etches boards like Iron III Chloride does, and gives :hydrochloric_acid: Hydrochloric Acid on the way.
+
+## Silicon Wafer
+makes: silicon_wafer
+recipes: electrolyzer/sphalerite_electrolysis mixer/gallium_arsenide packer/unpackage_gallium_arsenide_small_dust electric_blast_furnace/silicon_boule cutter/cut_silicon_boule_distilled_water
+Lubricant cuts faster than water. A little :gallium_arsenide_dust: Gallium Arsenide lasts for many Boules.
+
+## Chromium from Ruby
+makes: chromium_dust
+recipes: mixer/ruby_slurry_from_crushed_ruby centrifuge/ruby_slurry_centrifuging distillery/distill_dilute_hcl_to_hydrochloric_acid
+The first real source of Chromium, for :stainless_steel_ingot: Stainless Steel. The acid goes round.
+
+## Biodiesel
+makes: bio_diesel
+recipes: brewery/biomass_from_beetroot distillery/distill_biomass_to_ethanol extractor/seed_oil_from_wheat_seeds chemical_reactor/glycerol_from_seed_oil_ethanol
+Fish Oil works as well as Seed Oil. The :glycerol: Glycerol is worth keeping: it makes Epichlorohydrin for Epoxy.
+
+# HV
+## Nitric Acid
+makes: nitric_acid
+recipes: chemical_reactor/ammonia_from_elements chemical_reactor/nitric_oxide_from_ammonia chemical_reactor/nitrogen_dioxide_from_oxide chemical_reactor/nitric_acid_from_dioxide_2
+A Large Chemical Reactor does the last three steps in one.
+
+## Nitration Mixture
+makes: nitration_mixture
+recipes: chemical_reactor/ammonia_from_elements large_chemical_reactor/nitric_acid_from_ammonia mixer/nitration_mixture
+Feeds Nitrobenzene, Nitrochlorobenzene and explosives.
+
+## Nitrobenzene
+makes: nitrobenzene
+recipes: chemical_reactor/nitrobenzene mixer/nitration_mixture distillery/distill_dilute_sulfuric_to_sulfuric_acid
+Nine times the energy of the Benzene that goes in. The Sulfuric Acid goes round, so only :nitric_acid: Nitric Acid is used up.
+
+## Cetane-Boosted Diesel
+makes: cetane_boosted_diesel
+recipes: chemical_reactor/ethenone chemical_reactor/tetranitromethane_from_ethenone mixer/cetane_diesel_from_diesel distillery/distill_dilute_sulfuric_to_sulfuric_acid
+A little Tetranitromethane goes a long way. Biodiesel can be boosted the same.
+
+## Oil Refinery
+makes: naphtha
+recipes: distillation_tower/distill_oil chemical_reactor/desulfurize_naphtha chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/desulfurize_refinery_gas chemical_reactor/sulfuric_acid_from_sulfide
+Everything out of Oil, cleaned, with the sulfur kept as Sulfuric Acid. All four products must have somewhere to go, or the tower stops.
+
+## Steam Cracked Naphtha
+makes: ethylene
+recipes: cracker/severely_steam_crack_naphtha distillation_tower/distill_severely_steam_cracked_naphtha
+Ethylene, Propene, Butadiene and Benzene in one go: the start of every plastic.
+
+## Epoxy
+makes: epoxy
+recipes: chemical_reactor/cumene_from_benzene chemical_reactor/phenol_from_cumene chemical_reactor/bisphenol_a chemical_reactor/allyl_chloride chemical_reactor/hypochlorous_acid chemical_reactor/epichlorohydrin_from_allyl_chloride chemical_reactor/epoxy_from_bisphenol_a electrolyzer/salt_water_electrolysis distillery/distill_dilute_hcl_to_hydrochloric_acid
+The Electrolyzer turns the :salt_water: Salt Water back into Sodium Hydroxide and Chlorine. The Phosphoric Acid of the Cumene is lost.
+
+## Epoxy from Glycerol
+makes: epoxy
+recipes: chemical_reactor/epichlorohydrin_from_glycerol chemical_reactor/bisphenol_a chemical_reactor/epoxy_from_bisphenol_a distillery/distill_dilute_hcl_to_hydrochloric_acid
+Much smaller, when Biodiesel leaves you with Glycerol and you have Phenol and Acetone from wood.
+
+## Titanium
+makes: titanium_ingot
+recipes: chemical_reactor/titanium_tetrachloride electric_blast_furnace/titanium_from_tetrachloride vacuum_freezer/cool_hot_titanium_ingot chemical_reactor/salt_from_magnesium_chloride electrolyzer/decomposition_electrolyzing_salt
+The :magnesium_chloride_dust: Magnesium Chloride splits into the Magnesium and Chlorine the line needs, so it only uses up Rutile and Carbon.
+
+## Bauxite
+makes: aluminium_dust
+recipes: electrolyzer/bauxite_electrolysis
+The :rutile_dust: Rutile is where Titanium starts.
+
+## Phosphorus Boule
+makes: phosphorus_boule
+recipes: mixer/gallium_arsenide packer/unpackage_gallium_arsenide_small_dust electric_blast_furnace/phosphorus_boule
+Its wafers make twice as many chips as Silicon ones.
+
+## Liquid Air
+makes: nitrogen
+recipes: gas_collector/air vacuum_freezer/liquid_air distillation_tower/distill_liquid_air
+Mostly for the :argon: Argon and Helium. Nitrogen and Oxygen alone are cheaper from a Centrifuge.
+
+## Polyvinyl Butyral
+makes: polyvinyl_butyral
+recipes: chemical_reactor/acetic_acid_from_ethylene chemical_reactor/vinyl_acetate chemical_reactor/pva_from_oxygen chemical_reactor/polyvinyl_butyral
+For Laminated Glass. Butyraldehyde comes from Propene.
+
+# EV
+## PTFE
+makes: polytetrafluoroethylene
+recipes: large_chemical_reactor/chloroform large_chemical_reactor/tetrafluoroethylene_from_chloroform large_chemical_reactor/ptfe_from_oxygen
+Every step but the last gives back :hydrochloric_acid: Hydrochloric Acid: more of it than anything else.
+
+## Hydrofluoric Acid
+makes: hydrofluoric_acid
+recipes: large_chemical_reactor/hydrofluoric_acid_from_fluorite
+From Fluorite, far cheaper than from Hydrogen and Fluorine.
+
+## Silicone Rubber
+makes: silicone_rubber
+recipes: large_chemical_reactor/polydimethylsiloxane_from_silicon large_chemical_reactor/silicone_rubber distillery/distill_dilute_hcl_to_hydrochloric_acid
+The Hydrochloric Acid goes round.
+
+## Styrene-Butadiene Rubber
+makes: styrene_butadiene_rubber
+recipes: large_chemical_reactor/styrene_from_benzene large_chemical_reactor/raw_sbr_from_oxygen large_chemical_reactor/styrene_butadiene_rubber
+Everything but the Sulfur comes out of Steam Cracked Naphtha.
+
+## Gasoline
+makes: gasoline
+recipes: large_chemical_reactor/raw_gasoline large_chemical_reactor/gasoline
+The use for Naphtha and Refinery Gas. Methanol and Acetone come from Wood Vinegar.
+
+## High Octane Gasoline
+makes: high_octane_gasoline
+recipes: large_chemical_reactor/raw_gasoline large_chemical_reactor/gasoline large_chemical_reactor/nitrous_oxide large_chemical_reactor/ethyl_tert_butyl_ether large_chemical_reactor/high_octane_gasoline
+For Combustion Engines. The small ingredients are hardly used, so one machine each is plenty.
+
+## Rocket Fuel
+makes: rocket_fuel
+recipes: large_chemical_reactor/hypochlorous_acid large_chemical_reactor/dimethylhydrazine_from_methanol mixer/rocket_fuel_from_oxygen
+Dinitrogen Tetroxide in place of Oxygen gives more fuel out of the same Dimethylhydrazine.
+
+## Tungsten
+makes: tungsten_dust
+recipes: chemical_bath/tungstic_acid_from_scheelite electrolyzer/tungstic_acid_electrolysis
+Wolframite works the same. Blast the dust with Steel for :tungsten_steel_ingot: Tungstensteel.
+
+## Enriched Uranium
+makes: uranium_235_dust
+recipes: large_chemical_reactor/uranium_hexafluoride centrifuge/uranium_hexafluoride_separation electrolyzer/enriched_uranium_hexafluoride_separation electrolyzer/depleted_uranium_hexafluoride_separation
+All the :fluorine: Fluorine comes back, and more than went in: the Hydrofluoric Acid brings some along.
+
+## Indium
+makes: indium_dust
+recipes: mixer/indium_concentrate large_chemical_reactor/indium_concentrate_separation_4x
+From Purified Sphalerite and Galena. Very little comes out, so start early.
+
+## Germanium
+makes: germanium_dust
+recipes: kubejs:electric_blast_furnace/salt_roasted_aluminosilicate_dust kubejs:chemical_bath/aluminosilicate_leachate
+The Oxalic Acid Solution goes round. Aluminium, Lithium and Vanadium come out with it.
+
+## Platinum Group
+makes: platinum_dust
+recipes: large_chemical_reactor/pgs_from_chalcopyrite mixer/aqua_regia centrifuge/pgs_separation electrolyzer/raw_platinum_separation large_chemical_reactor/raw_palladium_separation large_chemical_reactor/inert_metal_mixture_separation large_chemical_reactor/ruthenium_tetroxide_separation electrolyzer/rhodium_sulfate_separation
+Platinum, Palladium, Ruthenium and Rhodium. Keep the :rarest_metal_mixture_dust: Rarest Metal Mixture for Iridium and Osmium at :iv:.
+
+## Platinum and Palladium
+makes: platinum_dust
+recipes: large_chemical_reactor/pgs_from_chalcopyrite mixer/aqua_regia centrifuge/pgs_separation electrolyzer/raw_platinum_separation large_chemical_reactor/raw_palladium_separation
+The short start of the Platinum Group. Store both mixtures: Rhodium, Ruthenium, Iridium and Osmium are in them.
+
+## Radon
+makes: radon
+recipes: gas_collector/ender_air vacuum_freezer/liquid_ender_air distillation_tower/distill_liquid_ender_air
+Everything in the air of the End at once, Tritium and Xenon too.
+
+# IV
+## Polybenzimidazole
+makes: polybenzimidazole
+recipes: large_chemical_reactor/chlorobenzene large_chemical_reactor/nitrochlorobenzene large_chemical_reactor/dichlorobenzidine_9 large_chemical_reactor/diaminobenzidine large_chemical_reactor/phthalic_acid_from_dimethylbenzene_9 large_chemical_reactor/diphenyl_isophtalate large_chemical_reactor/polybenzimidazole distillation_tower/distill_dilute_sulfuric
+The :phenol: Phenol goes round, and the tower cleans the Sulfuric Acid of both branches.
+
+## Polyphenylene Sulfide
+makes: polyphenylene_sulfide
+recipes: large_chemical_reactor/dichlorobenzene large_chemical_reactor/sodium_sulfide large_chemical_reactor/polyphenylene_sulfide_from_oxygen
+The Salt can be split again for its Sodium and Chlorine.
+
+## Iridium and Osmium
+makes: iridium_dust
+recipes: large_chemical_reactor/rarest_metal_mixture_separation centrifuge/iridium_metal_residue_separation large_chemical_reactor/iridium_chloride_separation distillation_tower/acidic_osmium_solution_separation large_chemical_reactor/osmium_tetroxide_separation
+The Hydrochloric Acid comes back in two places.
+
+## Rare Earths
+makes: neodymium_dust
+recipes: mixer/re_digestion_mixer mixer/oxidizer_rare_earth_mixer centrifuge/rare_earth_mass_separation centrifuge/separate_light_rare_earths packer/package_neodymium_small_dust
+The Oxalic Acid Solution goes round. Keep the Heavy Rare Earths for Europium, Lutetium and Terbium.
+
+## JEAN Gasoline
+makes: jean_gasoline
+recipes: kubejs:chemical_reactor/chloroethane kubejs:mixer/sodium_lead_alloy kubejs:chemical_reactor/tetraethyllead kubejs:chemical_reactor/chlorine_trifluoride kubejs:large_chemical_reactor/jean_gasoline
+Only worth it with High Octane Gasoline and Rocket Fuel lines already running.
+
+# LuV
+## Naquadah
+makes: enriched_naquadah_ingot
+recipes: large_chemical_reactor/antimony_trifluoride large_chemical_reactor/fluoroantimonic_acid large_chemical_reactor/naquadah_separation centrifuge/impure_enriched_naquadah_solution_separation mixer/enriched_naquadah_solution_separation centrifuge/acidic_enriched_naquadah_separation electric_blast_furnace/enriched_naquadah_sulfate_separation vacuum_freezer/cool_hot_enriched_naquadah_ingot
+The :antimony_trifluoride_dust: Antimony Trifluoride goes round. The Impure Naquadria Solution is the start of the Naquadria line.
+
+## Trinium
+makes: trinium_ingot
+recipes: electric_blast_furnace/trinium_sulfide_separation vacuum_freezer/cool_hot_trinium_ingot
+The Trinium Sulfide falls out of the Naquadah line.
+
+## Crystal Chips
+makes: raw_crystal_chip
+recipes: forge_hammer/raw_crystal_chip_part autoclave/raw_crystal_chip_from_part_bacterial_sludge
+One chip gives nine parts, and each part grows into a new chip. The very first one needs an Exquisite Emerald and Europium.
+
+# ZPM
+## Naquadria
+makes: naquadria_ingot
+recipes: centrifuge/impure_naquadria_solution_separation mixer/naquadria_solution_separation centrifuge/acidic_naquadria_solution_separation electric_blast_furnace/naquadria_sulfate_separation vacuum_freezer/cool_hot_naquadria_ingot
+Goes on where the Naquadah line stops. The Sulfuric Acid of the Blast Furnace goes back into the Mixer.
+
+## Mutagen
+makes: mutagen
+recipes: macerator/bio_chaff brewery/bacteria large_chemical_reactor/bacterial_sludge brewery/enriched_bacterial_sludge_from_u238 distillery/mutagen
+Uranium 235 in place of Uranium makes more of it.
+
+## Growth Medium
+makes: sterilized_growth_medium
+recipes: large_chemical_reactor/collagen_from_bone_meal mixer/gelatin_mixture centrifuge/gelatin autoclave/agar mixer/raw_growth_medium fluid_heater/sterile_growth_medium
+For Stem Cells and everything Wetware. The Phosphorus from the Gelatin can become Phosphoric Acid again.
+
+# UV
+## Polyethyl Cyanoacrylate
+makes: polyethyl_cyanoacrylate
+recipes: large_chemical_reactor/formaldehyde large_chemical_reactor/ethyl_cyanoacrylate large_chemical_reactor/dimethyl_sulfide large_chemical_reactor/dimethyl_sulfoxide large_chemical_reactor/polyethyl_cyanoacrylate
+Super glue, for UHV circuits.
+
+# UHV
+## PEEK
+makes: polyether_ether_ketone
+recipes: large_chemical_reactor/hydrogen_peroxide large_chemical_reactor/hydroquinone large_chemical_reactor/sulfolane large_chemical_reactor/polyether_ether_ketone
+Difluorobenzophenone comes from Toluene in a line of its own.

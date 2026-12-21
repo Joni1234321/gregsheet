@@ -515,7 +515,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             hovered = null
             val uses = CoreStorage.pageManager.pages.flatMap { p -> p.graph.nodes.filter { it.isModule }.map { it.subPageId to it } }.groupBy({ it.first }, { it.second })
             val modules = ClientGuiPages.Browser.byName(CoreStorage.pageManager.pages.filter { it.isModuleSubPage })
-            k.button(tr("modules.new"), x + 4, y + 4, w - 8, 16) { screen.actionHandler.newModule() }
+            k.button(tr("modules.new"), x + 4, y + 4, w / 2 - 6, 16) { screen.actionHandler.newModule() }
+            k.button(tr("templates.button"), x + w / 2 + 2, y + 4, w / 2 - 6, 16) { screen.dialogManager.openTemplates() }
             val top = y + 22
             if (modules.isEmpty()) {
                 for ((i, line) in font.split(label("modules.empty"), w - 16).withIndex()) k.g.drawString(font, line, x + 8, top + 8 + i * 10, Theme.FAINT, false)

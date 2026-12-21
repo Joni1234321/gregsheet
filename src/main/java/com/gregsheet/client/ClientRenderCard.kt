@@ -181,7 +181,14 @@ object ClientRenderCard {
                 ClientGui.TierLabel.draw(graphics, node.targetTier!!, tier.x, tier.y)
                 if (tier.contains(mx, my)) { graphics.outline(tier.grow(1), Theme.HOVER_LINE) }
             }
-            val right = menu.x - 4
+            val note = bounds.noteBtnBounds
+            if (!note.isEmpty) {
+                val over = note.contains(mx, my)
+                if (over) { Theme.hoverBox(graphics, note) }
+                graphics.outline(Box(note.x + 3, note.y + 2, 7, 8), if (over) Theme.TEXT else Theme.SELECTED)
+                for (i in 0 until 2) graphics.fill(note.x + 5, note.y + 4 + 2 * i, note.x + 8, note.y + 5 + 2 * i, if (over) Theme.TEXT else Theme.SELECTED)
+            }
+            val right = (if (note.isEmpty) menu.x else note.x) - 4
             val nameEditor = widget.nameEditor
             if (nameEditor.editor.isEditing == Toggle.ON) {
                 graphics.fill(x + nameX(node) - 2, y + 3, right, y + 15, Theme.BAR)

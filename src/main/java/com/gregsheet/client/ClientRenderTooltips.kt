@@ -141,6 +141,7 @@ object ClientRenderTooltips {
                 if (node.isModule) Tip().line(tr("tooltip.module_tier", node.targetTier!!.name)).hint(tr("tooltip.module_tier_hint"))
                 else Tip().line(tr(key, tier!!.name)).hint(tr(hint))
             return b.menuBtnBounds.contains(cx, cy) && show(tr("tooltip.card_menu"))
+                || b.noteBtnBounds.contains(cx, cy) && show(tr("tooltip.module_note"))
                 || b.powerTierBounds.contains(cx, cy) && show(tierTip("tooltip.power_tier", node.powerTier,
                     if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint"))
                 || b.tierBounds.contains(cx, cy) && show(tierTip("tooltip.machine_tier", node.targetTier, "tooltip.machine_tier_hint"))
