@@ -248,7 +248,10 @@ object CoreUtil {
 
         /** The value of target.name. Null when the target is null or the field is missing. */
         fun get(target: Any?, name: String): Any? = if (target == null) null else read(field(target.javaClass, name), target)
-        fun getStatic(type: Class<*>?, name: String): Any? = read(field(type, name), null)
+
+        /** A static field's value. A class whose static setup failed never recovers, so the miss is remembered: in tests GregTech's registries cannot start, and throwing that error again on every call took most of the test time. */
+        fun getStatic(type: Class<*>?, name: String): Any? = try { field(type, name)?.get(null) } catch (e: LinkageError) { FIELDS[type!!.name + "#" + name] = Optional.empty(); null } catch (e: Throwable) { null }
+
         fun read(f: Field?, target: Any?): Any? = try { f?.get(target) } catch (e: Throwable) { null }
     }
 }
