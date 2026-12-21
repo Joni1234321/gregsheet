@@ -53,6 +53,31 @@ class BalanceBottleneckTest {
         assertEquals(2.5 * 30.0, Math.abs(turbine.effectiveTotalEUt), 0.01)
     }
 
+    /**
+     * The user's Benzene page: Balance goes round the sapling loop's Compressor, and the Greenhouse's logs run off to an oven, a still and turbines. These
+     * are fitted to each other round the still, which leaves the most counts alone, and a second Balance changes nothing.
+     */
+    @Test
+    fun sideBranchIsFittedToItself() {
+        for (mode in Counts.entries) {
+            val g = CoreModelGraph()
+            val greenhouse = g.node("greenhouse", "Greenhouse", Voltage.MV, outs = listOf(item("minecraft:oak_log", 2.0), item("minecraft:oak_sapling", 0.125)))
+            val compressor = g.node("compressor", "Compressor", Voltage.LV, listOf(item("minecraft:oak_sapling", 0.5)), count = 15.0, anchor = Anchoring.ANCHOR)
+            val oven = g.node("oven", "Oven", Voltage.MV, listOf(item("minecraft:oak_log", 0.375)), listOf(fluid("gtceu:wood_tar", 35.15625)), 5.3333)
+            val still = g.node("still", "Still", Voltage.MV, listOf(fluid("gtceu:wood_tar", 250.0)), listOf(fluid("gtceu:benzene", 87.5)), 1.0)
+            val turbine = g.node("turbine", "Turbine", Voltage.MV, listOf(fluid("gtceu:benzene", 7.2727)), count = 12.0313)
+            g.wire(greenhouse, 0, oven, 0)
+            g.wire(greenhouse, 1, compressor, 0)
+            g.wire(oven, 0, still, 0)
+            g.wire(still, 0, turbine, 0)
+            val want = if (mode == Counts.WHOLE) listOf(60.0, 15.0, 8.0, 1.0, 13.0) else listOf(60.0, 15.0, 7.1111, 1.0, 12.0313)
+            for (press in 1..2) {
+                CoreSolverBalance.balanceFromAnchor(g, compressor, mode)
+                g.nodes.forEachIndexed { i, n -> assertEquals(want[i], n.machineCount, 2e-4, "$mode, press $press: ${n.name}") }
+            }
+        }
+    }
+
     /** Two chanced outputs feed one machine: the 45% one decides, so 3 producers. */
     @Test
     fun multiSlotLimitingReagentBottleneckResolution() {

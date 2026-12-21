@@ -10,7 +10,8 @@ import org.junit.jupiter.api.extension.ExtendWith
 /**
  * After an exact Balance on every recorded and generated board: how many machines still get less than they need, and how many outputs make more
  * than is taken (details in build/balance-quality.txt). The old solver left 172 machines short and 83 boards over-making, the first rewrite 144 and 70;
- * since Balance runs on the board's own flow rules it is 103 and 71 (one board voids more because a wire's priority is now honoured). This must not get worse.
+ * since Balance runs on the board's own flow rules it is 103 and 71 (one board voids more because a wire's priority is now honoured),
+ * and 102 with side branches fitted. This must not get worse.
  */
 @ExtendWith(TestMinecraftBootstrap::class)
 class BalanceQualityTest {
@@ -58,7 +59,7 @@ class BalanceQualityTest {
         out.insert(0, "boards with a starved machine $starvedBoards, starved machines $starvedMachines, boards with an output made but not taken $wastefulBoards\n")
         Files.createDirectories(Paths.get("build"))
         Files.writeString(Paths.get("build/balance-quality.txt"), out.toString())
-        assertTrue(starvedMachines <= 103 && wastefulBoards <= 71, "Balance got worse: " + out.substring(0, out.indexOf("\n")))
+        assertTrue(starvedMachines <= 102 && wastefulBoards <= 71, "Balance got worse: " + out.substring(0, out.indexOf("\n")))
     }
 
     fun find(tag: Tag?, out: MutableList<CompoundTag>) {

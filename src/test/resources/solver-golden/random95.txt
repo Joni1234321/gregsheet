@@ -77,7 +77,7 @@ balance whole anchor n0 divergent false
   n2 count 16.0000
   n3 count 117.000
   n4 count 77.0000
-  n5 count 1.00000
+  n5 count 4.00000
   n6 count 2.00000
   n7 count 1.00000
   n8 count 1.00000
@@ -85,7 +85,7 @@ balance whole anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   n12 count 1.00000
-  in {FLUID:test:e=40.6091, ITEM:test:a=195.460, ITEM:test:d=167.711}
+  in {FLUID:test:e=162.437, ITEM:test:a=194.850, ITEM:test:d=167.568}
   out {FLUID:test:f=14600.0, ITEM:test:b=69.8554, ITEM:test:c=49.0000}
 balance exact anchor n0 divergent false
   n0 count 3.00000
@@ -93,7 +93,7 @@ balance exact anchor n0 divergent false
   n2 count 15.9000
   n3 count 117.000
   n4 count 76.8281
-  n5 count 1.00000
+  n5 count 3.64810
   n6 count 2.00000
   n7 count 1.00000
   n8 count 1.00000
@@ -101,15 +101,15 @@ balance exact anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   n12 count 1.00000
-  in {FLUID:test:e=40.6091, ITEM:test:a=194.687, ITEM:test:d=167.048}
+  in {FLUID:test:e=148.146, ITEM:test:a=194.149, ITEM:test:d=167.048}
   out {FLUID:test:f=14531.2, ITEM:test:b=69.5242, ITEM:test:c=49.0312}
 balance noWaste anchor n0 divergent false
-  n0 count 2.00000
-  n1 count 12.0000
-  n2 count 2.00000
-  n3 count 8.00000
-  n4 count 10.0000
-  n5 count 1.00000
+  n0 count 3.00000
+  n1 count 232.000
+  n2 count 16.0000
+  n3 count 117.000
+  n4 count 77.0000
+  n5 count 4.00000
   n6 count 2.00000
   n7 count 1.00000
   n8 count 1.00000
@@ -117,5 +117,5 @@ balance noWaste anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   n12 count 1.00000
-  in {FLUID:test:e=40.6091, ITEM:test:a=9.91744, ITEM:test:b=6.74660, ITEM:test:d=8.67470}
-  out {FLUID:test:f=1830.56, ITEM:test:c=6.20833}
+  in {FLUID:test:e=162.437, ITEM:test:a=194.850, ITEM:test:d=167.568}
+  out {FLUID:test:f=14600.0, ITEM:test:b=69.8554, ITEM:test:c=49.0000}

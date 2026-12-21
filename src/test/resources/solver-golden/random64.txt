@@ -38,7 +38,7 @@ balance whole anchor n2 divergent false
   n0 count 2.00000
   n1 count 2.00000
   n2 count 2.00000
-  n3 count 0.500000
+  n3 count 1.00000
   n4 count 1.00000
   n5 count 1.00000
   n6 count 1.00000
@@ -58,7 +58,7 @@ balance noWaste anchor n2 divergent false
   n0 count 2.00000
   n1 count 2.00000
   n2 count 2.00000
-  n3 count 0.500000
+  n3 count 1.00000
   n4 count 1.00000
   n5 count 1.00000
   n6 count 1.00000

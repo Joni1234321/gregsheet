@@ -14,7 +14,8 @@ import net.minecraftforge.eventbus.api.Event
 /**
  * Balance: machine counts that make every wire carry what its consumer needs, starting from one anchor machine.
  * Machines that feed the anchor (upstream) grow to what is asked of them; machines it feeds (downstream) grow to use what
- * reaches them. The counts are spread without rounding until they stop changing, then rounded up once.
+ * reaches them. The counts are spread without rounding until they stop changing, then rounded up once. A side branch, fed by a machine before the
+ * anchor but not leading to it, keeps its size: its machines are fitted to each other first ([fitSideBranches]).
  */
 object CoreSolverBalance {
     const val MAX_BALANCE_COUNT = 100_000.0
@@ -56,6 +57,7 @@ object CoreSolverBalance {
         setCount(graph, anchor, target)
         for (id in otherAnchors.keys) { if (hasUnmetDemand(graph, graph.findNodeById(id)!!)) { warnings[id] = Divergence.ANCHOR_CONFLICT } }
         if (warnings.isEmpty()) {
+            fitSideBranches(graph, anchor, null, countMode, warnings, clamped)
             for ((id, c) in spread(graph, anchor, warnings, clamped)) {
                 val n = graph.findNodeById(id)!!
                 if (!n.isJunction && !groupOf(graph, anchor).contains(n.id)) { setCount(graph, n, quantize(graph, n, c, countMode, Rounding.UP)) }
@@ -97,23 +99,51 @@ object CoreSolverBalance {
         linkedSetOf(n.id).apply { if (n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(this) { it.id } } }
 
     /**
+     * Fits the machines of each side branch to each other: the machine that lets the most of the others keep their count is the branch's own anchor (the
+     * bigger branch on a tie), so a second Balance changes nothing. Branches of a branch go first, as their demand counts for the machine feeding them.
+     */
+    fun fitSideBranches(graph: CoreModelGraph, anchor: CoreModelNode, part: Set<String>?, countMode: Counts, warnings: MutableMap<String, Divergence>,
+        clamped: BooleanArray) {
+        for (branch in Spread(graph, anchor, Toggle.OFF, warnings, clamped, part).sideBranches()) {
+            val machines = branch.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
+            val start = machines.associate { it.id to it.machineCount }
+            fun sized(from: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
+                val counts = spread(graph, from, warnings, clamped, branch).filterKeys { start.containsKey(it) }
+                return counts.mapValues { (id, c) -> quantize(graph, graph.findNodeById(id)!!, c, countMode, Rounding.UP) }
+            }
+            val own = machines.filter { it.anchoring == Anchoring.ANCHOR }.ifEmpty { machines }.map { m ->
+                val counts = sized(m, HashMap(), booleanArrayOf(false))
+                start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
+                Triple(m, counts.count { (id, c) -> abs(c - start.getValue(id)) > 1e-3 }, start.entries.sumOf { (id, c) -> counts[id] ?: c })
+            }.minWithOrNull(compareBy({ it.second }, { -it.third }))?.first ?: continue
+            fitSideBranches(graph, own, branch, countMode, warnings, clamped)
+            sized(own, warnings, clamped).forEach { (id, c) -> setCount(graph, graph.findNodeById(id)!!, c) }
+        }
+    }
+
+    /**
      * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again from the
      * counts it started with, with demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
      */
-    fun spread(graph: CoreModelGraph, anchor: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
+    fun spread(graph: CoreModelGraph, anchor: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray,
+        part: Set<String>? = null): Map<String, Double> {
         val start = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
-        val s = Spread(graph, anchor, Toggle.OFF, warnings, clamped)
+        val s = Spread(graph, anchor, Toggle.OFF, warnings, clamped, part)
         if (s.run()) { return s.counts }
         start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
-        val again = Spread(graph, anchor, Toggle.ON, warnings, clamped).apply { run() }
+        val again = Spread(graph, anchor, Toggle.ON, warnings, clamped, part).apply { run() }
         for (id in again.counts.keys) {
             if (again.loop.containsKey(id) && !again.anchors.contains(id)) { warnings.putIfAbsent(id, Divergence.RECIRCULATION_LOOP) }
         }
         return again.counts
     }
 
-    /** One Balance run: the board's own flow rules ([CoreSolver.Flow]) at full speed, with the counts moved on the board until they settle. */
-    class Spread(val g: CoreModelGraph, anchor: CoreModelNode, ignoreLoops: Toggle, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray) {
+    /**
+     * One Balance run: the board's own flow rules ([CoreSolver.Flow]) at full speed, with the counts moved on the board until they settle. It sizes only
+     * machines in [part] when that is given.
+     */
+    class Spread(val g: CoreModelGraph, anchor: CoreModelNode, ignoreLoops: Toggle, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray,
+        val part: Set<String>? = null) {
         val f = CoreSolver.Flow(g, Toggle.ON)
         val ins = HashMap<String, MutableList<ConnectionEdge>>()
         val outs = HashMap<String, MutableList<ConnectionEdge>>()
@@ -265,6 +295,26 @@ object CoreSolverBalance {
             }
         }
 
+        /** The linked groups this run does not size but whose input comes from a machine it does size. */
+        fun sideBranches(): List<Set<String>> {
+            val sized = anchors + down + up
+            val seen = HashSet<String>()
+            fun isSide(id: String) = !sized.contains(id) && (part == null || part.contains(id))
+            return sized.flatMap { outs(it) }.map { it.toNodeId }.filter { isSide(it) }.mapNotNull { first ->
+                if (!seen.add(first)) { return@mapNotNull null }
+                val branch = LinkedHashSet<String>()
+                val todo = ArrayDeque(listOf(first))
+                while (!todo.isEmpty()) {
+                    val id = todo.poll()
+                    branch.add(id)
+                    for (next in outs(id).map { it.toNodeId } + ins(id).map { it.fromNodeId } + groupOf(g, node(id))) {
+                        if (isSide(next) && seen.add(next)) { todo.add(next) }
+                    }
+                }
+                branch
+            }
+        }
+
         /** Everything reachable along (or against) the wires, with compound layers, passing the filter. */
         fun reach(start: Set<String>, forward: Toggle, keep: (String) -> Boolean): Set<String> {
             val found = LinkedHashSet<String>()
@@ -273,7 +323,7 @@ object CoreSolverBalance {
                 val id = todo.poll()
                 for (e in if (forward == Toggle.ON) outs(id) else ins(id)) {
                     for (next in groupOf(g, node(if (forward == Toggle.ON) e.toNodeId else e.fromNodeId))) {
-                        if (keep(next) && found.add(next)) { todo.add(next) }
+                        if ((part == null || part.contains(next)) && keep(next) && found.add(next)) { todo.add(next) }
                     }
                 }
             }

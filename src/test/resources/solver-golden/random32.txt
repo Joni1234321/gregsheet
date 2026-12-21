@@ -105,14 +105,14 @@ wire n18.0 -> n6.1 flow 123.077
 wire n19.0 -> n8.0 flow 17.5000
 balance whole anchor n5 divergent false
   n0 count 3.00000
-  n1 count 3.00000
-  n2 count 14.0000
+  n1 count 5.00000
+  n2 count 15.0000
   n3 count 3.00000
   n4 count 3.00000
   n5 count 1.00000
   n6 count 4.00000
-  n7 count 0.500000
-  n8 count 0.500000
+  n7 count 8.00000
+  n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
   n11 count 1.00000
@@ -124,17 +124,17 @@ balance whole anchor n5 divergent false
   n17 count 1.00000
   n18 count 1.00000
   n19 count 1.00000
-  in {FLUID:test:e=486.368, ITEM:test:c=3.15689, ITEM:test:d=1.09375}
-  out {FLUID:test:f=25.8205, ITEM:test:a=0.813319, ITEM:test:b=1.13135}
+  in {FLUID:test:e=492.308, ITEM:test:c=4.16527, ITEM:test:d=2.18750}
+  out {ITEM:test:a=1.43832, ITEM:test:b=2.05056}
 balance exact anchor n5 divergent false
   n0 count 2.09610
-  n1 count 2.41960
+  n1 count 3.25550
   n2 count 13.7461
   n3 count 2.53100
   n4 count 3.00000
   n5 count 1.00000
   n6 count 3.78460
-  n7 count 0.500000
+  n7 count 7.01380
   n8 count 0.500000
   n9 count 1.00000
   n10 count 1.00000
@@ -147,8 +147,8 @@ balance exact anchor n5 divergent false
   n17 count 1.00000
   n18 count 1.00000
   n19 count 1.00000
-  in {FLUID:test:e=395.617, ITEM:test:c=2.97761, ITEM:test:d=1.09375}
-  out {FLUID:test:f=71.0759, ITEM:test:a=0.625006, ITEM:test:b=0.975874}
+  in {FLUID:test:e=454.153, ITEM:test:c=3.23581, ITEM:test:d=1.09375}
+  out {FLUID:test:f=53.4358, ITEM:test:a=0.625006, ITEM:test:b=1.28999}
 balance noWaste anchor n5 divergent false
   n0 count 17.0000
   n1 count 12.0000
@@ -157,8 +157,8 @@ balance noWaste anchor n5 divergent false
   n4 count 3.00000
   n5 count 8.00000
   n6 count 31.0000
-  n7 count 0.500000
-  n8 count 0.500000
+  n7 count 8.00000
+  n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
   n11 count 1.00000
@@ -170,5 +170,5 @@ balance noWaste anchor n5 divergent false
   n17 count 1.00000
   n18 count 1.00000
   n19 count 1.00000
-  in {FLUID:test:e=2494.55, ITEM:test:c=5.93681, ITEM:test:d=1.09375}
-  out {ITEM:test:a=0.673217, ITEM:test:b=5.23642}
+  in {FLUID:test:e=2494.55, ITEM:test:c=6.32744, ITEM:test:d=2.18750}
+  out {ITEM:test:a=1.29822, ITEM:test:b=5.23642}
