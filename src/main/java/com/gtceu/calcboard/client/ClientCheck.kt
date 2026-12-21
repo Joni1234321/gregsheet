@@ -805,7 +805,7 @@ object ClientCheck {
             }
             shot("before")
             report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
-            click(0) { hits -> hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows -> rows.first { it.x > rows.minOf { r -> r.x } } } }
+            click(0) { hits -> hits.first { it.h == 18 && it.y >= parts.scroll.y } }
             report.append("An energy hatch added: ${stats(node)}\n  boxes: ${list()}\n")
             // Picks the energy hatches' type, then how many
             val setEnergy = { count: Int, amps: Int, name: String ->

@@ -167,6 +167,8 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged out. Saving local context and retaining catalogs.")
             try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.message) }
             try { CoreStorage.resetToDefault() } catch (ignored: Throwable) {}
+            // A game thrown back to the title by a crash logs out twice: without this the second time saves the now empty board over the file
+            CoreStorage.unread = CoreStorage.defaultSaveFile
             if (ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
             try { ClientWeb.SyncBus.reset() } catch (ignored: Throwable) {}
         }

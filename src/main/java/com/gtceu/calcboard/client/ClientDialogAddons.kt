@@ -382,10 +382,10 @@ object ClientDialogAddons {
         }
 
         /** An energy hatch's amps, and what it is when it is not a plain one: "256A Laser". */
-        fun typeName(addon: CoreCatalogAddon) = if (addon !is EnergyHatch) plainName(addon) else "${addon.amperage}A" + when (addon.kind) {
-            EnergyHatch.Kind.NORMAL -> ""
-            EnergyHatch.Kind.SUBSTATION -> " Substation"
-            EnergyHatch.Kind.LASER -> " Laser"
+        fun typeName(addon: CoreCatalogAddon) = if (addon !is EnergyHatch) plainName(addon) else "${addon.amperage}A" + when {
+            addon.kind == EnergyHatch.Kind.SUBSTATION -> " Substation"
+            addon.kind == EnergyHatch.Kind.LASER -> " Laser"
+            else -> ""
         }
 
         fun drawBox(k: Kit, node: CoreModelNode, box: PartBox, w: Int) {
