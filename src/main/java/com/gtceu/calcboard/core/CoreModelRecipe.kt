@@ -3,6 +3,7 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Objects
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -205,6 +206,17 @@ object CoreModelRecipe {
         fun matches(other: Stack?) = other != null && type == other.type && id == other.id
         fun matchesOrAlternative(other: Stack) = matches(other) || other.type == type && other.id != null && alternatives.contains(other.id)
         val displayName: String get() = (if (id == null) null else resolveRegistryDisplayName()) ?: savedName ?: ""
+        /** What an item slot with several choices takes, as one name: the smallest item tag that holds them all ("Logs"). Null with one choice or no such tag. */
+        val tagName: String? get() = if (type != Type.ITEM || alternatives.size < 2) null else TAG_NAMES.getOrPut(alternatives.toList()) { try { findTagName() } catch (e: RuntimeException) { "" } }.ifEmpty { null }
+
+        /** The tag's translated name where the game has one ("tag.item.minecraft.logs"), else its id as words. */
+        fun findTagName(): String {
+            val tags = ForgeRegistries.ITEMS.tags() ?: return ""
+            val items = alternatives.mapNotNull { ForgeRegistries.ITEMS.getValue(it) }
+            val tag = tags.getReverseTag(items[0]).orElse(null)?.tagKeys?.toList()?.filter { key -> items.all { tags.getTag(key).contains(it) } }?.minByOrNull { tags.getTag(it).size() }?.location ?: return ""
+            val key = "tag.item.${tag.namespace}.${tag.path.replace('/', '.')}"
+            return text(key).takeIf { it != key } ?: tag.path.split('/', '_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+        }
 
         /** The name from the item or fluid registry, or null when there is no usable one. */
         fun resolveRegistryDisplayName(): String? {
@@ -249,6 +261,8 @@ object CoreModelRecipe {
         override fun hashCode() = Objects.hash(type, id)
 
         companion object {
+            /** A slot's choices to the name of their tag; empty when they share none. */
+            val TAG_NAMES = ConcurrentHashMap<List<ResourceLocation>, String>()
             fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
             fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) =
                 Stack(Type.FLUID, id, name, amountMilliBuckets, chance)

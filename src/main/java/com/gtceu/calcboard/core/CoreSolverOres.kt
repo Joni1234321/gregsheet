@@ -388,9 +388,19 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
 
         /** "Ore Washer (any Crushed Ore)" for a card that shows as generic and was not renamed; else its own name. */
         fun cardName(graph: CoreModelGraph?, node: CoreModelNode): String? {
-            if (graph == null || node.naming == Naming.CUSTOM || !showsGeneric(graph, node)) { return node.name }
+            if (graph == null || node.naming == Naming.CUSTOM) { return node.name }
+            if (!showsGeneric(graph, node)) { return tagCardName(graph, node) }
             return tr("generic.card_name", node.machineDisplayName,
                 slotName(node, node.inputs.first { Items.mentions(it.id, node.genericMaterial) }, Side.INPUT))
+        }
+
+        /** A card named after one choice of an unwired slot that takes a whole tag reads the tag instead: "Pyrolyse Oven (Logs)", not "(Dark Oak Log)". */
+        fun tagCardName(graph: CoreModelGraph, node: CoreModelNode): String? {
+            val name = node.name ?: return null
+            if (!name.endsWith(")") || !name.contains(" (")) { return name }
+            val named = name.substringAfterLast(" (").removeSuffix(")")
+            val slot = node.inputs.withIndex().firstOrNull { (i, stack) -> stack.tagName != null && graph.connections.none { it.toNodeId == node.id && it.inputIndex == i } && stack.alternatives.any { Stack.item(it, null, 1.0).displayName == named } } ?: return name
+            return name.substringBeforeLast(" (") + " (" + slot.value.tagName + ")"
         }
 
         /** A machine on a module's page taking the ore on a module slot, or null. */

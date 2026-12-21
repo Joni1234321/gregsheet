@@ -699,7 +699,7 @@ object ClientRenderCard {
             dirty = Toggle.OFF
         }
 
-        /** Blue tint: an unwired input the machine still needs. Dot: green balanced, amber short, cyan looped or throttled. */
+        /** Blue tint: an unwired input the machine still needs. An unwired slot that takes a whole tag is named after the tag ("Logs"). Dot: green balanced, amber short, cyan looped or throttled. */
         fun inputView(widget: ClientGuiCard, graph: CoreModelGraph?, node: CoreModelNode, idx: Int, isOperational: Toggle): PortView {
             val inp = node.inputs[idx]
             val batch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
@@ -719,7 +719,7 @@ object ClientRenderCard {
                 stats.isInputDeficit -> if (!batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null) Theme.CAUTION else Theme.OUTPUT
                 else -> Theme.WIRE_FLUID
             }
-            return PortView(ClientGuiFormat.formatRate(amount, inp), if (tint != 0) tint else Theme.TEXT, CoreSolverOres.slotName(node, inp, Side.INPUT),
+            return PortView(ClientGuiFormat.formatRate(amount, inp), if (tint != 0) tint else Theme.TEXT, (if (wiring == Wiring.UNWIRED) inp.tagName else null) ?: CoreSolverOres.slotName(node, inp, Side.INPUT),
                 Theme.MUTED, tint, pin)
         }
 
