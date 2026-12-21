@@ -658,7 +658,7 @@ object ClientGuiLayout {
         val iconY = top + Math.max(0, (h - CARD_HEAD - foot - insideH - (if (insideH > 0) 34 else 54)) / 2)
         b.iconY = iconY
         if (!node.isModule && node.machineIcon != null) { b.machineIconBounds = Box(mid - 16, iconY, 32, 32) }
-        b.countScale = if ((countTextW + 6) * COUNT_SCALE + 32 <= cardW - 2 * (TILE_INSET + TILE_W) - 4) COUNT_SCALE else COUNT_SCALE_NARROW
+        b.countScale = if ((countTextW + 6) * COUNT_SCALE + 32 <= (if (insideH > 0) cardW - 90 else cardW - 2 * (TILE_INSET + TILE_W) - 4)) COUNT_SCALE else COUNT_SCALE_NARROW
         val countBoxW = ((countTextW + 6) * b.countScale).toInt() + 6
         val countBoxX = mid - countBoxW / 2
         val countY = iconY + 34

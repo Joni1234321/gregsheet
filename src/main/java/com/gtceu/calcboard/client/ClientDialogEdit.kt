@@ -329,8 +329,12 @@ object ClientDialogEdit {
                 x + 12, y + 28, Theme.MUTED)
             k.input(box, x + 12, y + 42, w - 24, 16)
             val count = typed()
-            k.text(if (count == null) tr("inside_count.type") else tr("inside_count.card", ClientGuiFormat.formatExactNumber(count / type.count)), x + 12, y + 65,
-                if (count == null) Theme.FAINT else Theme.POWER)
+            val rated = CoreSolverModules.ratedBy(module)
+            k.text(when {
+                count == null -> tr("inside_count.type")
+                rated != null -> tr("inside_count.card_rate", ClientGuiFormat.formatRate(rated.amount * count / type.count, rated))
+                else -> tr("inside_count.card", ClientGuiFormat.formatExactNumber(count / type.count))
+            }, x + 12, y + 65, if (count == null) Theme.FAINT else Theme.POWER)
             k.hint(tr("inside_count.others"), x + 12, y + 77, w - 24)
             val half = (w - 30) / 2
             k.button(tr("inside_count.set"), x + 12, y + h - 28, half, 18, if (count == null) null else Runnable { apply(Toggle.OFF) })

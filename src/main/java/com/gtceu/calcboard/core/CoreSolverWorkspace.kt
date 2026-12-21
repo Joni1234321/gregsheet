@@ -545,6 +545,9 @@ object CoreSolverModules {
         return (if (made.isFluid) 1000.0 else 1.0) / made.amount
     }
 
+    /** The main product of a card whose module is kept at 1 a second: such a card shows and takes a rate of it instead of a count. Null on any other card. */
+    fun ratedBy(card: CoreModelNode): Stack? = if (card.isModule && card.dedicatedSubPage?.perSecond == Toggle.ON) main(card, Side.OUTPUT)?.takeIf { it.amount > 0 } else null
+
     fun scale(graph: CoreModelGraph, factor: Double): List<CoreHistory.Command> {
         val steps = graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
         steps.forEach { it.redo(graph) }

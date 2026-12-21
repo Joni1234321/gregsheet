@@ -247,7 +247,7 @@ object ClientRenderCard {
             }
         }
 
-        /** The machine count, large, with - and + beside it on hover. Click to type a count, scroll to change it. */
+        /** The machine count (the rate of a module kept at 1 a second), large, with - and + beside it on hover. Click to type a count, scroll to change it. */
         fun renderCount() {
             val countEditor = widget.countEditor
             val box = bounds.countBoxBounds
@@ -264,7 +264,7 @@ object ClientRenderCard {
                 return
             }
             if (box.contains(mx, my)) { Theme.hoverBox(graphics, box) }
-            val text = "×" + countEditor.displayText
+            val text = (if (CoreSolverModules.ratedBy(node) == null) "×" else "") + countEditor.displayText
             graphics.at(box.x + box.width / 2.0f, box.y + box.height / 2.0f, ClientGui.crisp(graphics, bounds.countScale)) {
                 graphics.drawString(font, text, -font.width(text) / 2, -4, if (isOperational == Toggle.ON) Theme.TEXT else Theme.PROBLEM, false)
             }
@@ -316,7 +316,7 @@ object ClientRenderCard {
             if (rows.isEmpty()) return
             val head = bounds.countBoxBounds
             graphics.fill(x + 4, head.y - 3, x + cardW - 4, head.y - 2, Theme.SLOT_LINE)
-            graphics.drawString(font, tr("card.machines_inside"), x + 6, head.y + 5, Theme.FAINT, false)
+            graphics.drawString(font, tr(if (CoreSolverModules.ratedBy(node) == null) "card.machines_inside" else "card.machines_for"), x + 6, head.y + 5, Theme.FAINT, false)
             for ((i, type) in CoreSolverModules.inside(node).withIndex()) {
                 val row = rows.getOrNull(i) ?: break
                 val overCount = bounds.insideCount(i).contains(mx, my)
@@ -480,7 +480,7 @@ object ClientRenderCard {
             }
             val half = if (made == null) cardW else cardW / 2
             val stack = if (node.isModule) ItemStack.EMPTY else getOrCreateMachineIcon(node.machineIcon)
-            lodGroup(x, half, y + room / 2f, scale, "×" + formatCompactNumber(node.machineCount), Theme.TEXT, 3f) {
+            lodGroup(x, half, y + room / 2f, scale, if (CoreSolverModules.ratedBy(node) == null) "×" + formatCompactNumber(node.machineCount) else "", Theme.TEXT, 3f) {
                 if (!stack.isEmpty) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
                 else { graphics.drawString(font, if (node.isModule) "▦" else "?", 4, 4, if (node.isModule) Theme.MODULE else Theme.FAINT, false) }
             }

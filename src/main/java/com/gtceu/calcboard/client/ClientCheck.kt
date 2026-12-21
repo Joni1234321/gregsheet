@@ -272,6 +272,25 @@ object ClientCheck {
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-per-second"))
+            // Its cards show the rate, and take a typed one.
+            onGame {
+                board.returnToParentPage()
+                val card = g.nodes.first { it.isModule }
+                val editor = board.findWidgetForNode(card)!!.countEditor
+                editor.startEditing()
+                report.append("The card says ${editor.idleText()}, to edit: ${editor.editor.text}")
+                editor.editor.stopEditing()
+                editor.apply("2.5/s")
+                report.append(", after typing 2.5/s: ${board.findWidgetForNode(card)!!.countEditor.idleText()}, count ${card.machineCount} (expected 2.5)\n")
+                board.clearSelection()
+                board.actionHandler.fitToView()
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-rate"))
+            onGame {
+                board.actionHandler.undo()
+                board.openPage(g.nodes.first { it.isModule }.subPageId)
+            }
             onGame {
                 board.actionHandler.undo()
                 board.actionHandler.undo()

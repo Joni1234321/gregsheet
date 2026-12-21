@@ -702,8 +702,10 @@ function drawInside(n, cards) {
     const headY = n.posY + n.countTile[1];
     ctx.fillStyle = C.slotLine;
     ctx.fillRect(n.posX + 4, headY - 3, n.width - 8, 1);
-    drawText("Machines inside", n.posX + 6, headY + 9, C.faint, 9.5);
-    drawText(formatCount(cards), n.posX + n.width - 8, headY + 9, C.text, 18, 700, "right");
+    // A module kept at 1 a second shows its rate instead of a count.
+    const rated = n.ratePerCount;
+    drawText(rated ? "Machines for" : "Machines inside", n.posX + 6, headY + 9, C.faint, 9.5);
+    drawText(rated ? formatRate(rated.amount * cards, rated.type) : formatCount(cards), n.posX + n.width - 8, headY + 9, C.text, 18, 700, "right");
     for (const m of n.inside) {
         const [tx, ty, tw, th] = m.tile, indent = (m.depth || 0) * 10, x = n.posX + tx + indent, mid = n.posY + ty + th / 2, iconX = x + 6 + chipW();
         ctx.fillStyle = C.module + "88";

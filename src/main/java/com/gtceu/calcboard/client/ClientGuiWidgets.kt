@@ -605,17 +605,33 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         fun onDrag(mouseX: Double, textStartX: Double) { editor.onDrag(mouseX - textStartX) }
     }
 
-    /** Machine count. */
-    class Count(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(12) { it.isDigit() || it == '.' }, Toggle.ON) {
-        companion object { fun formatCount(count: Double) = fmt("%.2f", count).replace(Regex("\\.?0+$"), "") }
+    /** Machine count, or how much a module kept at 1 a second makes ("100 mB/s"). */
+    class Count(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(16) { c ->
+        c.isDigit() || c == '.' || CoreSolverModules.ratedBy(widget.node) != null && (c.isLetter() || c == '/' || c == ' ')
+    }, Toggle.ON) {
+        companion object {
+            fun formatCount(count: Double) = fmt("%.2f", count).replace(Regex("\\.?0+$"), "")
+
+            /** A rate as text that can be typed over and read back. */
+            fun editableRate(rate: Double, stack: CoreModelRecipe.Stack): String {
+                val unit = ClientGuiFormat.activeTimeUnit.takeIf { !it.isRecipeBatchMode } ?: RateUnit.PER_SECOND
+                return fmt("%.4f", rate * unit.factor).replace(Regex("\\.?0+$"), "") + (if (stack.isFluid) " mB" else "") + unit.suffix
+            }
+        }
+
         var shownCount = Double.NaN
         var shownText = ""
-        fun startEditing() { editor.startEditing(formatCount(widget.node.machineCount)) }
+        fun startEditing() {
+            val node = widget.node
+            editor.startEditing(CoreSolverModules.ratedBy(node)?.let { editableRate(it.amount * node.machineCount, it) } ?: formatCount(node.machineCount))
+        }
 
         override fun apply(text: String) {
             val node = widget.node
             val oldVal = node.machineCount
-            val parsed = text.toDoubleOrNull() ?: return
+            val rated = CoreSolverModules.ratedBy(node)
+            val parsed = (if (rated == null) text.toDoubleOrNull()
+                else ClientGui.RateParser.parseRate(text, ClientGuiFormat.activeTimeUnit).let { if (it.isEmpty) null else it.asDouble / rated.amount }) ?: return
             if (parsed <= 0 || Math.abs(parsed - oldVal) <= EPS) return
             node.machineCount = parsed
             val parent = widget.parent ?: return
@@ -630,6 +646,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         /** Formatted again only when the count changes, as the card asks for it many times a frame. */
         override fun idleText(): String {
             val count = widget.node.machineCount
+            CoreSolverModules.ratedBy(widget.node)?.let { return ClientGuiFormat.formatRate(it.amount * count, it) }
             if (count != shownCount) {
                 shownCount = count
                 shownText = formatCount(count)

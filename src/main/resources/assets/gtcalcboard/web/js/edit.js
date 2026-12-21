@@ -370,7 +370,7 @@ canvas.addEventListener("dblclick", (e) => {
     }
     if (!n || n.type === "JUNCTION") return;
     const current = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
-    const typed = window.prompt("Machine count for " + stripFormatting(n.title || "this machine") + ":", String(current));
+    const typed = window.prompt((n.ratePerCount ? (n.ratePerCount.type === "FLUID" ? "Buckets" : "Items") + " per second from " : "Machine count for ") + stripFormatting(n.title || "this machine") + ":", String(current));
     if (typed === null) return;
     const count = Number(typed.trim().replace(",", "."));
     if (!Number.isFinite(count) || count <= 0) {
