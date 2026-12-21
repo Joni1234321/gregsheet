@@ -1,12 +1,11 @@
 package com.gregsheet.core
-import java.util.Objects
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.Consumer
 import net.minecraft.nbt.*
 import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.*
 /** Manages pages, open tabs, folders, and page lifecycle events for the board. */
 class CoreStoragePages {
     val pageList = ArrayList<Page>()
@@ -384,14 +383,25 @@ object CoreTasks {
     enum class Gone { PAGE, MACHINES }
 
     /**
-     * Machines of one kind on one page, ticked once built. machine is the Overview's machine name (machineDisplayName); the count is not kept but read from
-     * that page's Overview.
+     * Machines of one kind on one page. machine is the Overview's machine name (machineDisplayName); how many to build is not kept but read from that page's
+     * Overview, so a page that grows asks for the extra ones. placed: where in the world the ones counted by themselves stand ([spot]).
      */
-    class Thing(val pageId: String, val machine: String, val nodeIds: MutableList<String>, var ticked: Toggle)
+    class Thing(val pageId: String, val machine: String, val nodeIds: MutableList<String>, var built: Int, val placed: MutableList<String>) {
+        /** All of them are built; for machines that are gone, some were. */
+        val ticked get() = toggle(built >= (count(this) ?: 1))
+    }
 
     /** One card. waitingOn holds the ids of tasks to finish first; made and statusSince are epoch millis. */
     class Task(val id: String, var title: String, var status: Status, var priority: Priority, var notes: String, val things: MutableList<Thing>,
-        val waitingOn: MutableList<String>, val made: Long, var statusSince: Long)
+        val waitingOn: MutableList<String>, val made: Long, var statusSince: Long) {
+        /** The page all of whose machines this task is for, made by Pin on that page; its things follow the page ([follow]). Empty for other tasks. */
+        var pageId = ""
+        /** Listed on the game screen while you play. */
+        var pinned = Toggle.OFF
+    }
+
+    /** What a tick stands for when the count is not known. */
+    const val ALL = 1_000_000
 
     /** In column order: a moved task goes to the end. */
     val tasks = ArrayList<Task>()
@@ -404,16 +414,86 @@ object CoreTasks {
     /** Adds machines of one kind on a page to the task: to its thing for that page and machine, or as a new thing. */
     fun addMachines(task: Task, pageId: String, machine: String, nodeIds: Collection<String>) {
         val thing = task.things.firstOrNull { it.pageId == pageId && it.machine == machine } ?: Thing(pageId, machine, ArrayList(),
-            Toggle.OFF).also { task.things.add(it) }
+            0, ArrayList()).also { task.things.add(it) }
         for (id in nodeIds) addUnique(thing.nodeIds, id)
     }
 
     fun ticked(task: Task) = task.things.count { it.ticked == Toggle.ON }
 
-    /** Ticking the last thing moves the task to Done. */
+    /** By hand: all of them built, or none. Ticking the last thing moves the task to Done. */
     fun tick(task: Task, thing: Thing) {
-        thing.ticked = thing.ticked.other()
-        if (thing.ticked == Toggle.ON && ticked(task) == task.things.size) move(task, Status.DONE)
+        if (thing.ticked == Toggle.ON) {
+            thing.built = 0
+            thing.placed.clear()
+            return
+        }
+        thing.built = count(thing) ?: ALL
+        if (ticked(task) == task.things.size) move(task, Status.DONE)
+    }
+
+    // ---------------------------------------------------------------- pinned pages and placed machines
+    fun ofPage(pageId: String) = tasks.firstOrNull { it.pageId == pageId }
+    /** On the game screen: pinned, not done, and its page not deleted. */
+    fun shown(task: Task) = task.pinned == Toggle.ON && task.status != Status.DONE
+        && (task.pageId.isEmpty() || CoreStorage.PageRegistry.resolvePage(task.pageId)?.let { !CoreStoragePages.isArchived(it) } == true)
+
+    /** Pins the task, back in Doing if it was done, or takes it off the screen. */
+    fun flipPin(task: Task) {
+        task.pinned = toggle(!shown(task))
+        if (task.pinned == Toggle.ON && task.status == Status.DONE) move(task, Status.DOING)
+    }
+
+    /** Pins a page: the first time, that makes its task. */
+    fun flipPin(page: CoreStoragePages.Page) = flipPin(ofPage(page.id) ?: newTask(Status.DOING, tr("tasks.build", page.name)).also {
+        it.pageId = page.id
+        follow(it)
+    })
+
+    /** Gives a page's task a thing for every kind of machine its Overview counts, with the cards that need it: its own, or the module it is in. */
+    fun follow(task: Task) {
+        val graph = CoreStorage.PageRegistry.resolvePage(task.pageId)?.graph ?: return
+        val cards = HashMap<String, MutableList<String>>()
+        for (node in graph.nodes) {
+            val names = if (node.isModule) node.subGraph?.let(::machines)?.keys.orEmpty() else setOf(node.machineDisplayName)
+            for (name in names) cards.getOrPut(name) { ArrayList() }.add(node.id)
+        }
+        for (name in machines(graph).keys) addMachines(task, task.pageId, name, listOf())
+        for (thing in task.things) {
+            if (thing.pageId != task.pageId) continue
+            thing.nodeIds.clear()
+            thing.nodeIds.addAll(cards[thing.machine].orEmpty())
+        }
+    }
+
+    /** Drops the things of a page's task that the page no longer has. Not while the board is open: Undo may bring them back, and with them what is built. */
+    fun forget(task: Task) {
+        val page = CoreStorage.PageRegistry.resolvePage(task.pageId) ?: return
+        task.things.removeIf { it.pageId == page.id && it.machine !in machines(page.graph) }
+    }
+
+    /** The Overview's machines and how many of each. */
+    fun machines(graph: CoreModelGraph) = (graph.cachedSummary ?: graph.computeSummary()).machineBreakdown
+    fun itemOf(thing: Thing) = firstNode(thing)?.machineIcon?.let { stackOf(it).item }
+    fun spot(dimension: ResourceLocation, pos: Long) = "$dimension $pos"
+
+    /** Counts a machine the player placed for the first unfinished task that still needs one, pinned tasks first; returns that task. The last one finishes it. */
+    fun place(item: Item, spot: String): Task? {
+        // Broken and placed again before that was noticed
+        for (t in tasks) for (th in t.things) { if (spot in th.placed) takeAway(th, spot) }
+        for (t in tasks.filter { it.status != Status.DONE }.sortedBy { it.pinned != Toggle.ON }) {
+            val thing = t.things.firstOrNull { gone(it) == null && it.ticked == Toggle.OFF && itemOf(it) === item } ?: continue
+            thing.built++
+            thing.placed.add(spot)
+            if (ticked(t) == t.things.size) move(t, Status.DONE)
+            return t
+        }
+        return null
+    }
+
+    /** A counted machine is no longer there. */
+    fun takeAway(thing: Thing, spot: String) {
+        thing.placed.remove(spot)
+        thing.built = Math.max(0, thing.built - 1)
     }
 
     /** Into that column, at its end. */
@@ -452,19 +532,21 @@ object CoreTasks {
     /** The Overview's count of the thing's machine on its page (a shared group once), or null when it is gone. */
     fun count(thing: Thing): Int? {
         if (gone(thing) != null) return null
-        val graph = CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph
-        return (graph.cachedSummary ?: graph.computeSummary()).machineBreakdown[thing.machine]
+        return machines(CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph)[thing.machine]
     }
 
-    /** One of the thing's machines still on its page, for its icon. */
-    fun firstNode(thing: Thing) =
-        CoreStorage.PageRegistry.resolvePage(thing.pageId)?.graph?.let { g -> thing.nodeIds.firstNotNullOfOrNull { g.findNodeById(it) } }
+    /** One of the thing's machines, for its icon: from its page or, for one inside a module, from any other. */
+    fun firstNode(thing: Thing) = CoreStorage.PageRegistry.resolvePage(thing.pageId)?.let { sequenceOf(it) + CoreStorage.pageManager.pages }
+        ?.flatMap { it.graph.nodes }?.firstOrNull { !it.isModule && it.machineDisplayName == thing.machine }
 
-    /** Tasks that live-pushed code finds in the old shape (no things) are read again from the board file, whose load gives them the new one. */
+    /** 0 in a game this was pushed into while it ran: its tasks have the old shape, and are read again from the board file, whose load gives them the new one. */
+    var shape = 1
+
     fun reloadIfOld() {
-        if (tasks.none { Objects.isNull(it.things) }) return
+        if (shape == 1) return
+        shape = 1
         val file = CoreStorage.defaultSaveFile
-        load(if (file.exists()) NbtIo.readCompressed(file).getList("tasks", Tag.TAG_COMPOUND.toInt()) else ListTag())
+        load(if (file.exists()) NbtIo.readCompressed(file) else CompoundTag())
     }
 
     fun save(): ListTag {
@@ -481,83 +563,55 @@ object CoreTasks {
                         putString("pageId", th.pageId)
                         putString("machine", th.machine)
                         put("nodeIds", strings(th.nodeIds))
-                        putBoolean("ticked", th.ticked == Toggle.ON)
+                        putInt("built", th.built)
+                        put("placed", strings(th.placed))
                     }
                 })
                 put("waitingOn", strings(t.waitingOn))
                 putLong("made", t.made)
                 putLong("statusSince", t.statusSince)
+                putString("wholePage", t.pageId)
+                putBoolean("pinned", t.pinned == Toggle.ON)
             }
         }
     }
 
     fun strings(list: List<String>) = listTag(list) { StringTag.valueOf(it) }
     fun strings(tag: CompoundTag, key: String) = tag.getList(key, Tag.TAG_STRING.toInt()).let { l -> MutableList(l.size) { l.getString(it) } }
-    fun toggle(tag: CompoundTag, key: String) = toggle(tag.getBoolean(key))
 
     /**
      * Boards saved before the Task board have no list, and load none. A task saved before things (pageId, machine, done, total) gets one thing, ticked if it
-     * was all done, and is titled "Build machine" if it had no title.
+     * was all done, and is titled "Build machine" if it had no title. A thing saved before counts was only ticked or not. Pages pinned before pins were
+     * tasks ("pins") get theirs; their names are read from the pages, so those load first.
      */
-    fun load(list: ListTag) {
+    fun load(board: CompoundTag) {
         tasks.clear()
+        val list = board.getList("tasks", Tag.TAG_COMPOUND.toInt())
         val now = System.currentTimeMillis()
         for (i in list.indices) {
             val t = list.getCompound(i)
             val things = t.getList("things", Tag.TAG_COMPOUND.toInt()).mapTo(ArrayList()) {
-                (it as CompoundTag).let { th -> Thing(th.getString("pageId"), th.getString("machine"), strings(th, "nodeIds"), toggle(th, "ticked")) }
+                (it as CompoundTag).let { th -> Thing(th.getString("pageId"), th.getString("machine"), strings(th, "nodeIds"),
+                    if (th.getBoolean("ticked")) ALL else th.getInt("built"), strings(th, "placed")) }
             }
             val machine = t.getString("machine")
-            if (machine.isNotEmpty()) things.add(Thing(t.getString("pageId"), machine, strings(t, "nodeIds"), toggle(t.getInt("done") >= t.getInt("total"))))
+            if (machine.isNotEmpty()) things.add(Thing(t.getString("pageId"), machine, strings(t, "nodeIds"),
+                if (t.getInt("done") >= t.getInt("total")) ALL else 0, ArrayList()))
             val made = t.getLong("made").takeIf { it > 0 } ?: now
             tasks.add(Task(t.getString("id"), t.getString("title").ifEmpty { tr("tasks.build", machine) },
                 readEnum(t, "status", Status::class.java, Status.TODO), readEnum(t, "priority", Priority::class.java, Priority.MEDIUM), t.getString("notes"),
-                things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made))
+                things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made).also {
+                it.pageId = t.getString("wholePage")
+                it.pinned = toggle(t.getBoolean("pinned"))
+            })
         }
-    }
-}
-
-/** Pages whose machines are listed on the game screen while you play, and how many of each are built. Saved in the board file under "pins". */
-object CorePins {
-    /** built: how many are built by the Overview's machine name. It stays when the page is unpinned, for the next time. */
-    class Pin(val pageId: String, var shown: Toggle, val built: MutableMap<String, Int>) {
-        val page get() = CoreStorage.PageRegistry.resolvePage(pageId)
-        /** The machines to build, as the page's Overview counts them. */
-        val needed get() = page!!.graph.let { it.cachedSummary ?: it.computeSummary() }.machineBreakdown
-        /** Still to build. A page that asks for more after a tick has the extra ones here. */
-        val left get() = needed.mapValues { (name, n) -> n - built.getOrDefault(name, 0) }.filterValues { it > 0 }
-    }
-
-    val pins = ArrayList<Pin>()
-    /** The page's pin while it is pinned, or null. */
-    fun pinned(pageId: String) = pins.firstOrNull { it.pageId == pageId && it.shown == Toggle.ON }
-    /** The pinned pages, without deleted ones. */
-    val shown get() = pins.filter { p -> p.shown == Toggle.ON && p.page?.let { !CoreStoragePages.isArchived(it) } == true }
-
-    /** Pins the page, or takes it off the screen. */
-    fun flip(pageId: String) {
-        val pin = pins.firstOrNull { it.pageId == pageId }
-        if (pin == null) { pins.add(Pin(pageId, Toggle.ON, HashMap())) }
-        else { pin.shown = pin.shown.other() }
-    }
-
-    /** Marks all of these machines as built, or none when they already were. */
-    fun tick(pin: Pin, machine: String) { if (machine in pin.left) { pin.built[machine] = pin.needed.getValue(machine) } else { pin.built.remove(machine) } }
-
-    fun save() = listTag(pins.filter { it.page != null }) { p ->
-        CompoundTag().apply {
-            putString("pageId", p.pageId)
-            putBoolean("shown", p.shown == Toggle.ON)
-            put("built", CompoundTag().apply { for ((name, n) in p.built) putInt(name, n) })
-        }
-    }
-
-    fun load(list: ListTag) {
-        pins.clear()
-        for (tag in list) {
-            tag as CompoundTag
-            val built = tag.getCompound("built")
-            pins.add(Pin(tag.getString("pageId"), toggle(tag.getBoolean("shown")), built.allKeys.associateWithTo(HashMap()) { built.getInt(it) }))
+        for (pin in board.getList("pins", Tag.TAG_COMPOUND.toInt())) {
+            pin as CompoundTag
+            val page = CoreStorage.PageRegistry.resolvePage(pin.getString("pageId")) ?: continue
+            flipPin(page)
+            val task = ofPage(page.id)!!
+            task.pinned = toggle(pin.getBoolean("shown"))
+            for (thing in task.things) thing.built = pin.getCompound("built").getInt(thing.machine)
         }
     }
 }

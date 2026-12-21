@@ -64,27 +64,45 @@ class TasksTest {
         assertTrue(CoreTasks.tasks.isEmpty())
     }
 
-    /** A pinned page and what is built come back from the board file, and a page that grows asks only for the extra machines. */
+    /** A pinned page's task counts placed machines, comes back from the board file, and asks only for the extra machines when the page grows. */
     @Test
     fun pins(@TempDir dir: Path) {
         val board = dir.resolve("board.nbt").toFile()
         val graph = CoreModelGraph()
-        val a = CoreModelNode.create("Centrifuge", 10.0, 30.0, Voltage.LV)
-        a.machineCount = 3.0
+        val a = CoreModelNode.create(id("minecraft:furnace"), "Iron Ingot", 10.0, 0.0, Voltage.LV)
+        a.machineCount = 2.0
         graph.addNode(a)
         CoreStorage.pageManager.pageList.clear()
         CoreStorage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
-        CorePins.pins.clear()
-        CorePins.flip("p1")
-        CorePins.tick(CorePins.pinned("p1")!!, a.machineDisplayName)
-        assertTrue(CorePins.pinned("p1")!!.left.isEmpty())
+        CoreTasks.tasks.clear()
+        CoreTasks.flipPin(CoreStorage.pageManager.pageList[0])
+        val furnace = net.minecraft.world.item.Items.FURNACE
+        assertNull(CoreTasks.place(net.minecraft.world.item.Items.STONE, "w 1"))
+        CoreTasks.place(furnace, "w 1")
+        CoreTasks.place(furnace, "w 1")
+        assertEquals(1, CoreTasks.ofPage("p1")!!.things[0].built, "the same place counts once")
+        assertEquals(Status.DONE, CoreTasks.place(furnace, "w 2")!!.status, "the last one finishes the task")
         CoreStorage.saveToFile(board)
-        CorePins.pins.clear()
+        CoreTasks.tasks.clear()
         CoreStorage.loadFromFile(board)
-        val pin = CorePins.pinned("p1")!!
-        assertEquals(mapOf(a.machineDisplayName to 3), pin.built)
-        pin.page!!.graph.nodes[0].machineCount = 5.0
-        pin.page!!.graph.computeSummary()
-        assertEquals(mapOf(a.machineDisplayName to 2), pin.left)
+        val task = CoreTasks.ofPage("p1")!!
+        assertEquals(listOf(Toggle.ON, 2, listOf("w 1", "w 2")), listOf(task.pinned, task.things[0].built, task.things[0].placed))
+        val page = CoreStorage.pageManager.pageList[0]
+        page.graph.nodes[0].machineCount = 5.0
+        page.graph.computeSummary()
+        assertEquals(listOf(Toggle.OFF, 5), listOf(task.things[0].ticked, CoreTasks.count(task.things[0])))
+        val root = NbtIo.readCompressed(board)
+        root.put("tasks", ListTag())
+        root.put("pins", ListTag().apply {
+            add(CompoundTag().apply {
+                putString("pageId", "p1")
+                putBoolean("shown", true)
+                put("built", CompoundTag().apply { putInt(a.machineDisplayName, 1) })
+            })
+        })
+        NbtIo.writeCompressed(root, board)
+        CoreStorage.loadFromFile(board)
+        val old = CoreTasks.ofPage("p1")!!
+        assertEquals(listOf(Toggle.ON, 1), listOf(old.pinned, old.things[0].built), "a page pinned before pins were tasks gets its task")
     }
 }

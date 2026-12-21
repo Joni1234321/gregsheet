@@ -11,8 +11,8 @@ import java.util.function.Consumer
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 /**
- * The Task board like GTNH Planner's: Blocked, To do, Doing and Done columns of build jobs, made with Add to Tasks on a card or an Overview Machines row. A
- * click on a card opens its task page: title, notes and the machines to tick off, and on the right its status, priority and what it waits on.
+ * The Task board like GTNH Planner's: Blocked, To do, Doing and Done columns of build jobs, made with Pin on a page, or Add to Tasks on a card or an
+ * Overview Machines row. A click on a card opens its task page: title, notes and the machines to tick off, and on the right its status, priority and what it waits on.
  */
 class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 600, 320) {
     companion object {
@@ -199,7 +199,8 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         CoreTasks.firstNode(th)?.machineIcon?.let { k.g.renderItem(stackOf(it), x + 24, y + (THING_H - 16) / 2) }
         val textX = x + 44
         val showX = x + w - 44
-        k.text(k.fit(if (count == null) th.machine else "$count× ${th.machine}", showX - textX - 4), textX, y + 3, if (gone != null) Theme.FAINT
+        val name = when { count == null -> th.machine; th.built in 1 until count -> "${th.built}/$count ${th.machine}"; else -> "$count× ${th.machine}" }
+        k.text(k.fit(name, showX - textX - 4), textX, y + 3, if (gone != null) Theme.FAINT
             else if (th.ticked == Toggle.ON) Theme.MUTED else Theme.TEXT)
         val where = if (gone != null) tr("tasks.gone_" + lower(gone.name)) else tr("tasks.on_page", CoreStorage.PageRegistry.resolvePage(th.pageId)!!.name)
         k.text(k.fit(where, showX - textX - 4), textX, y + 14, if (gone != null) Theme.CAUTION else Theme.FAINT)
@@ -270,10 +271,16 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             k.text(tr("tasks.time"), ix, cy + 12, Theme.FAINT)
             k.textRight(k.fit(if (days < 1) tr("tasks.in_column_today", columnName(t.status))
                 else tr("tasks.in_column_days", columnName(t.status), days), iw - 30), ix + iw, cy + 12, Theme.MUTED)
-            k.button(tr("tasks.delete_task"), ix, cy + 30, iw, 16, Kit.Style.DANGER) { confirmDelete(t) }
-            cy + 30 + 16 + 8
+            pinButton(k, t, ix, cy + 30, iw)
+            k.button(tr("tasks.delete_task"), ix, cy + 50, iw, 16, Kit.Style.DANGER) { confirmDelete(t) }
+            cy + 50 + 16 + 8
         }
     }
+
+    /** Puts the task on the game screen while you play, or takes it off. */
+    fun pinButton(k: Kit, t: Task, x: Int, y: Int, w: Int) { k.button(pinName(t), x, y, w, 16) { ClientPinned.flip(t) } }
+    fun addPin(menu: ClientDialog.Menu, t: Task) { menu.add(pinName(t)) { ClientPinned.flip(t) } }
+    fun pinName(t: Task) = tr(if (CoreTasks.shown(t)) "tasks.unpin" else "tasks.pin")
 
     /** A field that opens a menu of choices under itself. */
     fun dropdown(k: Kit, x: Int, y: Int, w: Int, mark: String, markColor: Int, label: String, choices: Consumer<ClientDialog.Menu>) {
@@ -296,6 +303,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     fun openTaskMenu(t: Task) {
         openMenu { menu ->
             for (s in Status.entries) { if (s != t.status) menu.add(tr("tasks.move_to", columnName(s))) { moveTo(t, s) } }
+            addPin(menu, t)
             menu.addDanger(tr("tasks.delete")) { confirmDelete(t) }
         }
     }

@@ -6,13 +6,16 @@ import com.gregsheet.core.*
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.Minecraft
+import net.minecraft.core.BlockPos
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.MultiLineEditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
-import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.*
+import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraftforge.client.event.RenderGuiEvent
 import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import org.lwjgl.glfw.GLFW
 object ClientGuiWidgets {
@@ -728,7 +731,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     }
 }
 
-/** The pinned pages on the game screen, top left: each page's name, how many of its machines are built, and the ones still to build. */
+/** The pinned tasks on the game screen, top left: each one's title, how many of its machines are built, and the ones still to build. */
 object ClientPinned {
     class Row(val icon: ItemStack, val text: String)
     class Listing(val title: String, val progress: String, val color: Int, val rows: List<Row>)
@@ -743,34 +746,49 @@ object ClientPinned {
     init { MinecraftForge.EVENT_BUS.register(this) }
 
     /** Every game tick; the list is worked out again once a second. */
-    fun tick() { if (ticks++ % 20 == 0) refresh() }
+    fun tick() {
+        ClientPlaced.tick()
+        if (ticks++ % 20 == 0) refresh()
+    }
 
     fun refresh() {
-        lists = CorePins.shown.map { pin ->
-            val left = pin.left
-            Listing(pin.page!!.name, progress(pin), if (left.isEmpty()) Theme.POWER else Theme.MUTED, left.map { (name, n) -> Row(icon(pin.page!!, name), "$n× $name") })
+        CoreTasks.reloadIfOld()
+        val playing = Minecraft.getInstance().screen !is ClientGuiScreen
+        for (t in CoreTasks.tasks) {
+            CoreTasks.follow(t)
+            if (playing) CoreTasks.forget(t)
+        }
+        lists = CoreTasks.tasks.filter(CoreTasks::shown).map { t ->
+            val left = t.things.filter { it.ticked == Toggle.OFF && CoreTasks.gone(it) == null }
+            Listing(t.title, progress(t), if (left.isEmpty()) Theme.POWER else Theme.MUTED, left.map {
+                Row(CoreTasks.itemOf(it)?.let(::ItemStack) ?: ItemStack.EMPTY, "${(CoreTasks.count(it) ?: 0) - it.built}× ${it.machine}")
+            })
         }
     }
 
-    /** "3/7": the machines built, of all the page needs. */
-    fun progress(pin: CorePins.Pin) = pin.needed.values.sum().let { "${it - pin.left.values.sum()}/$it" }
-
-    /** The machine as an item, from the page or, for one inside a module, from any other page. */
-    fun icon(page: CoreStoragePages.Page, machine: String) =
-        stackOf((sequenceOf(page) + CoreStorage.pageManager.pages).flatMap { it.graph.nodes }.firstOrNull { !it.isModule && it.machineDisplayName == machine }?.machineIcon)
+    /** "3/7": the machines built, of all the task needs. Empty for a task without machines. */
+    fun progress(task: CoreTasks.Task): String {
+        val counts = task.things.map { it.built to (CoreTasks.count(it) ?: 0) }
+        return if (counts.isEmpty()) "" else "${counts.sumOf { min(it.first, it.second) }}/${counts.sumOf { it.second }}"
+    }
 
     fun flip(page: CoreStoragePages.Page) {
-        CorePins.flip(page.id)
+        CoreTasks.flipPin(page)
         changed()
     }
 
-    fun tick(pin: CorePins.Pin, machine: String) {
-        CorePins.tick(pin, machine)
+    fun flip(task: CoreTasks.Task) {
+        CoreTasks.flipPin(task)
+        changed()
+    }
+
+    fun tick(task: CoreTasks.Task, thing: CoreTasks.Thing) {
+        CoreTasks.tick(task, thing)
         changed()
     }
 
     fun changed() {
-        CoreStorage.saveForCurrentContext()
+        ClientDialogTasks.save()
         refresh()
     }
 
@@ -797,5 +815,64 @@ object ClientPinned {
             }
             y += 2 * PAD
         }
+    }
+}
+
+/**
+ * Counts machines for the tasks as the player places them, and takes one off again when it is gone from where it was placed. All on the player's own side,
+ * so it works on servers without the mod too.
+ */
+object ClientPlaced {
+    /** A block being placed. The game shows it at once and the server may take it back, so it is looked at half a second later. */
+    class Placing(val pos: BlockPos, val item: BlockItem) { var ticks = 10 }
+    val placing = ArrayList<Placing>()
+    init { MinecraftForge.EVENT_BUS.register(this) }
+
+    /** Comes for the game's own server too, on another thread. */
+    @SubscribeEvent
+    fun onUse(event: PlayerInteractEvent.RightClickBlock) {
+        if (event.level.isClientSide && event.entity === Minecraft.getInstance().player && event.itemStack.item is BlockItem) {
+            watch(BlockPlaceContext(event.entity, event.hand, event.itemStack, event.hitVec))
+        }
+    }
+
+    fun watch(use: BlockPlaceContext) {
+        val item = use.itemInHand.item as BlockItem
+        if (use.level.getBlockState(use.clickedPos).block !== item.block && placing.none { it.pos == use.clickedPos }) placing.add(Placing(use.clickedPos, item))
+    }
+
+    fun tick() {
+        val level = Minecraft.getInstance().level!!
+        for (p in placing.toList()) {
+            if (--p.ticks > 0) continue
+            placing.remove(p)
+            if (level.getBlockState(p.pos).block === p.item.block) count(p)
+        }
+        if (ClientPinned.ticks % 20 == 0) lookForMissing()
+    }
+
+    fun count(p: Placing) {
+        val mc = Minecraft.getInstance()
+        val task = CoreTasks.place(p.item, CoreTasks.spot(mc.level!!.dimension().location(), p.pos.asLong())) ?: return
+        ClientPinned.changed()
+        if (task.status == CoreTasks.Status.DONE) mc.player?.displayClientMessage(label("pins.done", task.title), true)
+    }
+
+    /** Only where the world is loaded, and not for finished tasks. */
+    fun lookForMissing() {
+        val level = Minecraft.getInstance().level!!
+        val here = level.dimension().location().toString()
+        var changed = false
+        for (thing in CoreTasks.tasks.filter { it.status != CoreTasks.Status.DONE }.flatMap { it.things }) {
+            if (blank(thing.placed)) continue
+            val block = (CoreTasks.itemOf(thing) as? BlockItem)?.block ?: continue
+            for (spot in thing.placed.toList()) {
+                val pos = BlockPos.of(spot.substringAfter(' ').toLong())
+                if (spot.substringBefore(' ') != here || !level.isLoaded(pos) || level.getBlockState(pos).block === block) continue
+                CoreTasks.takeAway(thing, spot)
+                changed = true
+            }
+        }
+        if (changed) ClientPinned.changed()
     }
 }

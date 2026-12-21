@@ -37,9 +37,11 @@ position: 5
 
 ## Pinned Pages
 
-- **Pin** beside Machines in the Overview, or **Pin Machines to Build** on a page's right-click menu in the Pages tab: The machines the page needs are listed at the top left of the screen while you play. You can pin several pages.
-- While a page is pinned, each machine in its Overview has a box. Tick it once those are built, and it leaves the list. If the page later needs more of them, the extra ones come back.
-- **Unpin** takes the list away and keeps the ticks.
+- **Pin** beside Machines in the Overview, or **Pin Machines to Build** on a page's right-click menu in the Pages tab: Makes a task, Build and the page's name, in Doing, and lists the machines it still needs at the top left of the screen while you play. You can pin several.
+- **Place a machine** and it is counted by itself, for pinned tasks first. Take it away and it is taken off again. A multiblock counts when you place its controller.
+- **Tick** a machine in the Overview for the ones you built before. If the page later needs more, only the extra ones come back.
+- The last machine moves the task to Done, and it leaves the screen.
+- **Unpin** takes the list away and keeps the task and what is built.
 
 ## Tasks
 
@@ -47,7 +49,7 @@ position: 5
 - Right-click a machine and pick **Add to Tasks**, or right-click a row under Machines in the Overview: **New Task** makes Build Centrifuge with that machine in it; picking one of your unfinished tasks adds the machine to it.
 - **Click a Task**: Its page. Click the title to rename it, write notes, and tick each machine once it is built; its count follows the page's Overview. The last tick moves the task to Done. **Show** opens the page with those machines selected.
 - On the right of a task page: Status and Priority, the tasks it waits on (**+ Add**, or x to remove), the tasks waiting on it, and **Delete task**. A card that waits on an unfinished task says waiting.
-- **Drag**: Move a task to another column. **Right-Click**: Move or delete it. **+** on a column: A task of your own. **Esc**: Back to the board.
+- **Drag**: Move a task to another column. **Right-Click**: Move, pin or delete it. **+** on a column: A task of your own. **Esc**: Back to the board.
 - A machine whose page or cards were deleted stays, greyed, until you delete the task.
 
 > Your work is saved by itself, also when you close the game.

@@ -341,7 +341,8 @@ object ClientGuiPages {
         }
 
         fun addPin(page: CoreStoragePages.Page) {
-            menu.add(tr(if (CorePins.pinned(page.id) == null) "browser.pin_page" else "browser.unpin_page")) { ClientPinned.flip(page) }
+            val shown = CoreTasks.ofPage(page.id)?.let(CoreTasks::shown) == true
+            menu.add(tr(if (shown) "browser.unpin_page" else "browser.pin_page")) { ClientPinned.flip(page) }
         }
 
         /** Right-click on the empty part of the list. */

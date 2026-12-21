@@ -381,12 +381,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun powerText(pool: CoreSolverSummary.PowerPool, amount: Double, tier: Voltage) = if (pool.steam != null || !inAmps()) powerAmount(pool, amount)
         else (if (amount > EPS) "+" else "") + Numbers.formatAmps(amount / tier.voltage, null)
 
-    /** Pin on the right of its heading puts the page's machines on the game screen; while it is pinned, each row has a box to tick once built. */
+    /** Pin on the right of its heading makes the page a task and puts it on the game screen; a page with a task has a box in each row to tick once built. */
     fun renderMachinesSection(k: ClientDialog.Kit, area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         val page = CoreStorage.pageManager.activePage
-        val pin = CorePins.pinned(page.id)
+        val task = CoreTasks.ofPage(page.id)
         var curY = renderSectionHeader(area, startY, "machines", Theme.TEXT, "gui.gregsheet.summary.machines", summary.totalMachineCount, "")
-        renderPinButton(k, area, startY + 2, page, pin)
+        renderPinButton(k, area, startY + 2, page, task)
         if (foldedSections.contains("machines")) return curY
         for ((name, n) in summary.machineBreakdown) {
             if (area.shows(curY)) {
@@ -394,13 +394,14 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     hover = Machine(name)
                     Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
                 }
-                val count = "×$n"
+                val thing = task?.things?.firstOrNull { it.machine == name }
+                val built = thing?.ticked == Toggle.ON
+                val count = if (thing != null && thing.built > 0 && !built) "${thing.built}/${CoreTasks.count(thing)}" else "×$n"
                 val countW = font.width(count)
-                val textX = area.x + (if (pin == null) 18 else 22)
-                val built = pin != null && name !in pin.left
+                val textX = area.x + (if (thing == null) 18 else 22)
                 area.graphics.drawString(font, font.plainSubstrByWidth(name, area.x + area.width - countW - 14 - textX), textX, curY + 2,
                     if (built) Theme.MUTED else Theme.TEXT, false)
-                if (pin != null) renderTick(k, area, curY, pin, name, toggle(built))
+                if (thing != null) renderTick(k, area, curY, task, thing)
                 area.graphics.drawString(font, count, area.x + area.width - 10 - countW, curY + 2, Theme.MUTED, false)
             }
             curY += 14
@@ -408,15 +409,15 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
-    fun renderPinButton(k: ClientDialog.Kit, area: Area, y: Int, page: CoreStoragePages.Page, pin: CorePins.Pin?) {
-        val name = tr(if (pin == null) "summary.pin" else "summary.unpin")
+    fun renderPinButton(k: ClientDialog.Kit, area: Area, y: Int, page: CoreStoragePages.Page, task: CoreTasks.Task?) {
+        val name = tr(if (task != null && CoreTasks.shown(task)) "summary.unpin" else "summary.pin")
         val x = area.x + area.width - 18 - font.width(name)
         if (k.button(name, x, y, font.width(name) + 10, 13) { ClientPinned.flip(page) }) overPin = Toggle.ON
-        if (pin != null) k.textRight(ClientPinned.progress(pin), x - 6, y + 2, if (pin.left.isEmpty()) Theme.POWER else Theme.MUTED)
+        if (task != null) k.textRight(ClientPinned.progress(task), x - 6, y + 2, if (CoreTasks.ticked(task) == task.things.size) Theme.POWER else Theme.MUTED)
     }
 
-    fun renderTick(k: ClientDialog.Kit, area: Area, y: Int, pin: CorePins.Pin, machine: String, built: Toggle) {
-        k.checkbox("", area.x + 2, y - 1, 18, 14, built) { ClientPinned.tick(pin, machine) }
+    fun renderTick(k: ClientDialog.Kit, area: Area, y: Int, task: CoreTasks.Task, thing: CoreTasks.Thing) {
+        k.checkbox("", area.x + 2, y - 1, 18, 14, thing.ticked) { ClientPinned.tick(task, thing) }
     }
 
     companion object {

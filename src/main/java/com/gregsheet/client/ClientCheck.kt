@@ -782,23 +782,59 @@ object ClientCheck {
         }
     }
 
-    /** A pinned page: the Overview with one machine ticked, and the list on the game screen, behind the chat so that the player does not move. */
+    /**
+     * A pinned page: the Overview with one machine ticked, a Furnace placed in the air above the player (only on this side, and taken away again) that counts
+     * by itself, the list on the game screen behind the chat, and the task.
+     */
     fun pins(out: Path): String {
         val g = CoreModelGraph()
-        val cen = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 3.0, 0.0, 0.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
+        machine(g, "minecraft:furnace", "Iron Ingot", 3.0, 0.0, 0.0, "minecraft:raw_iron", "minecraft:iron_ingot")
         val mac = machine(g, "gtceu:lv_macerator", "Iron Dust", 2.0, W + 100, 60.0, "minecraft:iron_ingot", "gtceu:iron_dust")
         val report = StringBuilder()
-        return onTempPage("Check: pins", g, report, { board ->
-            board.dock.show(ClientGuiDock.Tab.OVERVIEW)
-            ClientPinned.flip(CoreStorage.pageManager.activePage)
-            ClientPinned.tick(CorePins.pins.last(), mac.machineDisplayName)
-        }, {
-            report.append("Left: ${CorePins.pins.last().left} (expected 3 ${cen.machineDisplayName}), ${ClientPinned.progress(CorePins.pins.last())} built (expected 2/5)\n")
-        }) { _, pictures ->
-            pictures.add(picture(out, "overview"))
-            onGame { Minecraft.getInstance().setScreen(net.minecraft.client.gui.screens.ChatScreen("")) }
-            Thread.sleep(500)
-            pictures.add(picture(out, "game"))
+        val mc = Minecraft.getInstance()
+        var task: CoreTasks.Task? = null
+        try {
+            return onTempPage("Check: pins", g, report, { board ->
+                board.dock.show(ClientGuiDock.Tab.OVERVIEW)
+                val page = CoreStorage.pageManager.activePage
+                ClientPinned.flip(page)
+                task = CoreTasks.ofPage(page.id)
+                ClientPinned.tick(task!!, task!!.things.first { it.machine == mac.machineDisplayName })
+            }, { report.append("Task: ${task!!.title}, ${task!!.status} (expected DOING), ${ClientPinned.progress(task!!)} built (expected 2/5)\n") }) { board, pictures ->
+                val level = mc.level!!
+                val pos = get { generateSequence(mc.player!!.blockPosition().above(3)) { it.above() }.first { level.getBlockState(it).isAir } }
+                val furnace = net.minecraft.world.level.block.Blocks.FURNACE
+                val hit = net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false)
+                val air = get { level.getBlockState(pos) }
+                try {
+                    onGame {
+                        ClientPlaced.watch(net.minecraft.world.item.context.BlockPlaceContext(mc.player!!, net.minecraft.world.InteractionHand.MAIN_HAND,
+                            net.minecraft.world.item.ItemStack(furnace), hit))
+                        level.setBlock(pos, furnace.defaultBlockState(), 3)
+                    }
+                    Thread.sleep(1500)
+                    report.append("Furnace placed: ${get { ClientPinned.progress(task!!) }} (expected 3/5)\n")
+                    pictures.add(picture(out, "overview"))
+                    onGame {
+                        board.dialogManager.openTasks()
+                        board.dialogManager.tasksDialog!!.openTask(task!!)
+                    }
+                    Thread.sleep(400)
+                    pictures.add(picture(out, "task"))
+                    onGame { mc.setScreen(net.minecraft.client.gui.screens.ChatScreen("")) }
+                    Thread.sleep(400)
+                    pictures.add(picture(out, "game"))
+                } finally { onGame { level.setBlock(pos, air, 3) } }
+                Thread.sleep(2000)
+                report.append("Furnace gone: ${get { ClientPinned.progress(task!!) }} (expected 2/5)\n")
+                val listeners = Reflect.get(net.minecraftforge.common.MinecraftForge.EVENT_BUS, "listeners") as? Map<*, *>
+                report.append("Listening for clicks: ${(listeners?.get(ClientPlaced) as? List<*>)?.size} (expected 1)\n")
+            }
+        } finally {
+            onGame {
+                task?.let(CoreTasks::delete)
+                ClientPinned.changed()
+            }
         }
     }
 

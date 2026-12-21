@@ -46,7 +46,6 @@ object CoreStorage {
         settings.resetToDefault()
         Presets.clearAll()
         CoreTasks.tasks.clear()
-        CorePins.pins.clear()
         for (ext in storageExtensions.values) ext.onReset()
     }
 
@@ -97,7 +96,6 @@ object CoreStorage {
             pageManager.serializeNBT(rootTag)
             rootTag.put("categoryPresets", Presets.serializeNBT())
             rootTag.put("tasks", CoreTasks.save())
-            rootTag.put("pins", CorePins.save())
             for ((key, ext) in storageExtensions) { ext.serialize()?.let { rootTag.put(key, it) } }
             Backups.beforeSave(file, rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size)
             // Write a temp file first, so a crash mid-save never leaves a broken board file.
@@ -122,8 +120,6 @@ object CoreStorage {
             settings.deserializeNBT(rootTag)
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { Presets.deserializeNBT(rootTag.getCompound("categoryPresets")) }
             else { Presets.clearAll() }
-            CoreTasks.load(rootTag.getList("tasks", Tag.TAG_COMPOUND.toInt()))
-            CorePins.load(rootTag.getList("pins", Tag.TAG_COMPOUND.toInt()))
             for ((key, ext) in storageExtensions) {
                 if (rootTag.contains(key, Tag.TAG_COMPOUND.toInt())) { ext.deserialize(rootTag.getCompound(key)) }
                 else { ext.onReset() }
@@ -133,6 +129,7 @@ object CoreStorage {
                 pendingExtensionTags["ae2Bindings"] = rootTag.getCompound("ae2Bindings")
             }
             pageManager.deserializeNBT(rootTag)
+            CoreTasks.load(rootTag)
             unread = null
             return true
         } catch (e: Exception) {
