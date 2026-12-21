@@ -577,11 +577,14 @@ object ClientCheck {
                 val widget = board.findWidgetForNode(node)!!
                 val b = widget.getLayoutBounds()
                 val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first { b.isGrabArea(it.first, it.second) }
+                report.append("Details parts for the EBF: ${board.detailsPanel.machineSection.parts.count { it.applies(node) }} (energy hatch, Machine Settings, numbers: expected 3)\n")
                 widget.checkDoubleClick(spot.first, spot.second)
                 widget.checkDoubleClick(spot.first, spot.second)
                 report.append("Double-click on the card opens its settings: ${dialog.isVisible && dialog.node === node} (expected true)\n")
                 dialog.close()
+                board.selectNode(node.id, Toggle.OFF)
             }
+            shot("details")
         }
     }
 

@@ -229,7 +229,7 @@ object ClientDialogDetails {
         open class MachineParts(screen: ClientGuiScreen) : Base(screen) {
             /** A part, when it applies, how high it is and how it is drawn (returning its tooltip). */
             data class Part(val applies: (CoreModelNode) -> Boolean, val height: (CoreModelNode) -> Int, val draw: (Kit, Int, Int, Int) -> Component?)
-            val parts = listOf(Part({ true }, { 34 }, ::count), Part(::showsTier, { 18 + tierControlsHeight(it) }, ::tier), Part(::needsEnergyHatch, { 42 + tierControlsHeight(it) }, ::energyHatch), Part(::showsOverclock, { 32 }, ::overclock), Part(::isSteamNode, { 52 }, ::steamMode), Part(::isBoiler, { 68 }, ::boiler), Part(CompatStarTech.Reflection::isBacterialHarvester, { 74 }, ::bacteria), Part(CompatStarTech.HellForge::isHellForge, { 54 }, ::hellForge), Part({ it.isModule }, { 86 }, ::subPage), Part({ !it.isModule }, { 44 }, ::machineConfig), Part({ screen.graph.isShared(it) }, { 46 }, ::shared), Part({ true }, { 56 }, ::stats))
+            val parts = listOf(Part(::showsTier, { 18 + tierControlsHeight(it) }, ::tier), Part(::needsEnergyHatch, { 42 + tierControlsHeight(it) }, ::energyHatch), Part(::showsOverclock, { 32 }, ::overclock), Part(::isSteamNode, { 52 }, ::steamMode), Part(::isBoiler, { 68 }, ::boiler), Part(CompatStarTech.Reflection::isBacterialHarvester, { 74 }, ::bacteria), Part(CompatStarTech.HellForge::isHellForge, { 54 }, ::hellForge), Part({ it.isModule }, { 86 }, ::subPage), Part({ !it.isModule }, { 28 }, ::machineConfig), Part({ screen.graph.isShared(it) }, { 46 }, ::shared), Part({ true }, { 56 }, ::stats))
             /** The node being drawn; set at the start of every draw. */
             lateinit var node: CoreModelNode
             override val contentHeight get() = calculateContentHeight(node())
@@ -295,31 +295,10 @@ object ClientDialogDetails {
             fun isSteamNode(node: CoreModelNode) = !isBoiler(node) && (if (node.isMultiblock) CoreCatalogMultiblocks.isSteamMultiblock(node) else node.steamMode.isSteam)
             fun needsEnergyHatch(node: CoreModelNode) = !isSteamNode(node) && !isBoiler(node) && node.isMultiblock && CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)
             fun showsTier(node: CoreModelNode) = node.targetTier != null && !node.isModule && !isSteamNode(node) && !isBoiler(node) && node.energyType == CoreModelTypes.Energy.ELECTRIC_EU && !(node.isMultiblock && CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node))
-            fun showsOverclock(node: CoreModelNode) = !node.isModule && !node.isGenerator && !isSteamNode(node) && !isBoiler(node) && node.energyType == CoreModelTypes.Energy.ELECTRIC_EU
+            /** GregTech decides how a machine overclocks, and the node is set to match, so the mode shows only where it is not the usual one. */
+            fun showsOverclock(node: CoreModelNode) = node.overclockMode != CoreModelTypes.Overclock.STANDARD && !node.isModule && !node.isGenerator && !isSteamNode(node) && !isBoiler(node) && node.energyType == CoreModelTypes.Energy.ELECTRIC_EU
 
             // ---- The parts ----
-            fun count(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.count"), x, y, Theme.MUTED)
-                val cy = y + 12
-                val widget = targetWidget ?: return null
-                k.button("-", x, cy, 16, 16) { ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, if (ClientGui.Safety.isShiftDown) Toggle.ON else Toggle.OFF) }
-                field(k, x + 18, cy, 56, 16) { editCount(k, x + 20) }
-                val editor = widget.countEditor
-                k.g.drawCenteredString(k.font, if (editor.editor.isEditing == Toggle.ON) editor.displayText else ClientGuiEditors.Count.formatCount(node.machineCount), x + 46, cy + 4, Theme.SELECTED)
-                k.button("+", x + 76, cy, 16, 16) { ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, if (ClientGui.Safety.isShiftDown) Toggle.ON else Toggle.OFF) }
-                k.button("/2", x + 94, cy, 22, 16) { ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 0.5) }
-                k.button("x2", x + 118, cy, 22, 16) { ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 2.0) }
-                // The same mark as on the card; there is no room for the words.
-                val hov = k.tab("⌖", x + 142, cy, 18, 16, if (node.anchoring == Anchoring.ANCHOR) Toggle.ON else Toggle.OFF) { ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node) }
-                return if (hov) Component.translatable("gui.gtcalcboard.tooltip.target_base") else null
-            }
-
-            fun editCount(k: Kit, textX: Int) {
-                val editor = targetWidget?.countEditor ?: return
-                if (editor.editor.isEditing == Toggle.OFF) editor.startEditing()
-                else editor.onClick(k.font, k.mouseX.toDouble(), textX.toDouble(), if (ClientGui.Safety.isShiftDown) Toggle.ON else Toggle.OFF)
-            }
-
             fun tierControlsHeight(node: CoreModelNode): Int {
                 if (node.targetTier == null) return 0
                 val count = detailsTiers(node).size
@@ -488,7 +467,7 @@ object ClientDialogDetails {
             }
 
             fun machineConfig(k: Kit, x: Int, y: Int, w: Int): Component? {
-                wideButton(k, x, y, w, 36, tr("inspector.machine_config"), tr(if (node.isMultiblock) "inspector.multiblock" else "inspector.singleblock"), "»") {
+                k.button(tr("inspector.machine_config"), x, y, w, 20) {
                     targetWidget?.commitCountEdit()
                     screen.dialogManager.openMachineConfigDialog(node)
                 }

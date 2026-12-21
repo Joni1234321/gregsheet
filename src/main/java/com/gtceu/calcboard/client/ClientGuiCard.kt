@@ -310,14 +310,6 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return true
         }
 
-        fun scaleMachineCount(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, factor: Double): Boolean {
-            widget.commitCountEdit()
-            val oldVal = node.machineCount
-            val newVal = Math.round((oldVal * factor) * 1000.0) / 1000.0
-            applyNewCount(widget, parent, node, oldVal, if (factor < 1.0) Math.max(0.01, newVal) else newVal)
-            return true
-        }
-
         fun applyNewCount(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, oldVal: Double, newVal: Double) {
             if (oldVal != newVal) {
                 node.machineCount = newVal

@@ -254,13 +254,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val tabs = addonCatalogView.categories(node)
         if (tabs.isNotEmpty()) k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
         if (tabs.isNotEmpty()) categoryChips.draw(this, k, tabs.map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gtcalcboard.addon_cat.parts" else "gui.gtcalcboard.addon_cat.all"), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
-        top += 24
-        if (tabs.isNotEmpty()) k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
+        if (tabs.isNotEmpty()) top += 24
+        k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
         val bodyY = top + 4
         val bodyH = f.h - (top - y) - 14
         // The lower body: a special view for some categories, else the add-on catalog.
         when {
-            tabs.isEmpty() -> {}
+            tabs.isEmpty() -> k.textCenter(text(if (node.hasMultiblockOption()) "gui.gtcalcboard.config.nothing_to_build_multi" else "gui.gtcalcboard.config.nothing_to_build"), innerX + innerW / 2, bodyY + 20, Theme.FAINT)
             selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW)
             selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, innerX, bodyY, innerW, bodyH)
             selectedCategory === Category.STRUCTURE -> structureView.draw(k, node, innerX, bodyY, innerW, bodyH)
@@ -332,13 +332,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
     }
 
-    /** The mouse in dialog space, and the dialog's box: only the title and the header when the machine has no tabs. */
+    /** The mouse in dialog space, and the dialog's box, which is the same size for every machine. */
     fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
         val scale = currentFontScale.scale
         val cx = screenWidth / 2
         val cy = screenHeight / 2
         val w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24))
-        val h = if (node?.let { addonCatalogView.categories(it).isEmpty() } == true) BARE_HEIGHT else Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24))
+        val h = Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24))
         return Frame(Math.round((mouseX - cx) / scale + cx).toInt(), Math.round((mouseY - cy) / scale + cy).toInt(), (screenWidth - w) / 2, (screenHeight - h) / 2, w, h)
     }
 
@@ -667,7 +667,6 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     companion object {
         const val DIALOG_WIDTH = 500
         const val DIALOG_HEIGHT = 295
-        const val BARE_HEIGHT = 72
         /** Width of the result block on the right of the header. */
         const val RESULT_W = 132
         var currentFontScale = FontScale.NORMAL
