@@ -19,12 +19,12 @@ class RecipeFamiliesTest {
         val distilled = listOf(wash("iron", "distilled_water", "nickel"), wash("gold", "distilled_water", "copper"), wash("tin", "distilled_water", "iron"))
         val loners = listOf(recipe("alloy_smelter", listOf("copper_ingot", "tin_dust"), listOf("bronze_ingot")), recipe("bender", listOf("iron_ingot"), listOf("iron_plate")), recipe("bender", listOf("gold_ingot"), listOf("gold_plate")))
         val grinds = listOf("almandine", "iron", "gold").map { recipe("macerator", listOf("red_granite_${it}_ore"), listOf("crushed_${it}_ore", "red_garnet_gem", "granite_red_dust")) }
-        val anyRock = listOf(listOf("granite_iron_ore", "iron_ore"), listOf("gold_ore", "granite_gold_ore"), listOf("tin_ore", "granite_tin_ore")).map { recipe("crusher", it, listOf("crushed_${it[0].removePrefix("granite_").removeSuffix("_ore")}_ore", "${it[0].removePrefix("granite_").removeSuffix("_ore")}_gem")) }
+        val anyRock = listOf(listOf("granite_iron_ore", "iron_ore"), listOf("gold_ore", "granite_gold_ore"), listOf("tin_ore", "granite_tin_ore")).map { recipe("macerator", it, listOf("crushed_${it[0].removePrefix("granite_").removeSuffix("_ore")}_ore", "${it[0].removePrefix("granite_").removeSuffix("_ore")}_gem")) }
         val members = Families.build(washes + distilled + loners + grinds + anyRock)
         assertEquals("… Ore → Crushed … Ore", members[anyRock[0]]?.family?.title, "a tag's choices fold in any order")
-        assertSame(members[anyRock[0]]?.family, members[anyRock[1]]?.family)
+        assertSame(members[anyRock[0]]?.family, members[grinds[1]]?.family, "one family for an ore in any rock")
         assertEquals(listOf("almandine", "iron", "gold"), grinds.map { members[it]?.material }, "the ore counts, not the rock it sits in")
-        assertEquals("Red Granite … Ore → Crushed … Ore", members[grinds[0]]!!.family.title)
+        assertEquals("… Ore → Crushed … Ore", members[grinds[0]]!!.family.title, "the rock is left out")
         val family = members[washes[0]]!!.family
         assertTrue(washes.all { members[it]?.family === family }, "washing with water is one family, whatever the byproduct")
         assertEquals(4, family.materialCount)

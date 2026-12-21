@@ -59,6 +59,7 @@ object CoreModelRecipe {
      * Found by item name: a recipe's material is the one an output is made of and an input names too, and recipes of one machine whose
      * names match once the material is taken out are a family. Of the outputs only the first with the material is compared (byproducts differ),
      * and inputs with the material are compared as a set, since a tag's choices (the ore in every rock) come in any order.
+     * An ore block counts the same in every rock, so grinding ore is one family, not one per rock.
      */
     object Families {
         const val MIN_MATERIALS = 3
@@ -110,10 +111,12 @@ object CoreModelRecipe {
             return sr.outputIds?.mapNotNull { find(it.path).firstOrNull() }?.filter { it in inputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
         }
 
-        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + sr.inputIds!!.filter { material in find(it.path) }.map { blanked(it.path, material, "*") }.distinct().sorted().joinToString(",") + "|" + sr.inputIds.filter { material !in find(it.path) }.joinToString(",") { it.path } + "|" + blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "*")
+        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + inputShapes(sr, material, "*", find).sorted().joinToString(",") + "|" + sr.inputIds!!.filter { material !in find(it.path) }.joinToString(",") { it.path } + "|" + blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "*")
+        /** The inputs that name the material, with [mark] in its place and an ore block's rock left out: "crushed_*_ore", "*_ore". */
+        fun inputShapes(sr: Searchable, material: String, mark: String, find: (String) -> List<String>) = sr.inputIds!!.filter { material in find(it.path) }.map { id -> if (CoreSolverOres.Items.parse(id).let { it?.form == CoreSolverOres.Items.Form.ORE && it.material == material }) mark + CoreSolverOres.Items.ORE_SUFFIX else blanked(id.path, material, mark) }.distinct()
         fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
         /** "Crushed … Ore → Purified … Ore", from the input with the shortest name and the first output that name the material. */
-        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(sr.inputIds!!, sr.outputIds!!).joinToString(" → ") { ids -> blanked(ids.filter { material in find(it.path) }.let { if (ids === sr.inputIds) it.minBy { id -> id.path.length } else it.first() }.path, material, "…").split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
+        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(inputShapes(sr, material, "…", find).minBy { it.length }, blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "…")).joinToString(" → ") { shape -> shape.split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
     }
 
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */
