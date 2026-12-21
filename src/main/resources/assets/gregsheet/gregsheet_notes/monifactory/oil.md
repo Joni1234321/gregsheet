@@ -5,8 +5,6 @@ position: 2
 
 # Oil and Gas
 
-> **The short version:** find a vein with a Prospector, pump it with a Fluid Drilling Rig, distill, take the sulfur out with hydrogen, then burn Diesel and gas. Oil burned as it is gives almost nothing.
-
 ## Finding a Vein
 
 - Sneak and right-click with a :gtceu:prospector.lv: **Prospector's Scanner** to set it to fluid mode, then right-click to scan.
