@@ -57,8 +57,8 @@ object ClientGuiPages {
         }
 
         class FolderTreeNode(val folderPath: String, val simpleName: String, val depth: Int) {
-            /** By name, with the Archive last. */
-            val subFolders = TreeMap<String, FolderTreeNode>(compareBy<String>({ it == CoreStoragePages.ARCHIVE }, { it }))
+            /** By name, capitals or not, with the Archive last. */
+            val subFolders = TreeMap<String, FolderTreeNode>(compareBy<String>({ it == CoreStoragePages.ARCHIVE }, { lower(it) }, { it }))
             val pages = ArrayList<Page>()
             /** The pages in it and in the folders inside it. */
             fun count(): Int = pages.size + subFolders.values.sumOf { it.count() }
@@ -640,12 +640,18 @@ object ClientGuiPages {
                 if (ref.isFolder == Toggle.ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1)
                 else CoreStorage.PageRegistry.resolvePage(ref.idOrPath)!!.name
 
-            /** The icon picked for the page, else what it makes, found as for a module; a drawn sheet when that is nothing. */
+            /** The icon picked for the page, else its biggest generator when it makes power, else what it makes, found as for a module; a drawn sheet when that is nothing. */
             fun drawIcon(graphics: GuiGraphics, page: Page, x: Int, y: Int) {
-                val made = CoreSolverModules.main(CoreSolverModules.sample(page), Side.OUTPUT)
-                if (!page.representativeIcon.isEmpty) { graphics.renderItem(page.representativeIcon, x, y) }
-                else if (made != null) { ClientRender.Ingredients.render(graphics, made, x, y) }
-                else { drawPageIcon(graphics, x + 5, y + 4, Theme.FAINT) }
+                val card = CoreSolverModules.sample(page)
+                val made = CoreSolverModules.main(card, Side.OUTPUT)
+                val generator = if (!card.isGenerator) null
+                    else page.graph.nodes.filter { it.isGenerator && !it.isModule }.maxByOrNull { it.baseEUt * it.machineCount }
+                when {
+                    !page.representativeIcon.isEmpty -> graphics.renderItem(page.representativeIcon, x, y)
+                    generator != null -> graphics.renderItem(ClientRenderCard.getOrCreateMachineIcon(generator.machineIcon), x, y)
+                    made != null -> ClientRender.Ingredients.render(graphics, made, x, y)
+                    else -> drawPageIcon(graphics, x + 5, y + 4, Theme.FAINT)
+                }
             }
 
             fun drawPageIcon(g: GuiGraphics, ix: Int, iy: Int, color: Int) {
