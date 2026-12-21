@@ -116,7 +116,7 @@ class ClientCheck(val name: String, val out: Path) {
         expect("The next quad goes behind the one not released", draw() - start, 64)
         val crashScreen = Class.forName("fudge.notenoughcrashes.gui.CrashScreen").getConstructor(CrashReport::class.java)
             .newInstance(CrashReport("Check", Throwable())) as Screen
-        GregsheetMod.Events.onScreenOpening(ScreenEvent.Opening(board, crashScreen))
+        GregsheetMod.Events.onScreenOpening(ScreenEvent.Opening(Minecraft.getInstance().screen, crashScreen))
         expect("After the crash screen it starts over", draw() - start, 0)
         buffer.discard()
     }
