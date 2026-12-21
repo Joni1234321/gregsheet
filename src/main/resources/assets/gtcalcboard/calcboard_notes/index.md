@@ -9,7 +9,7 @@ navigation:
 Guides that come with the board, and notes of your own, all in one place. The list on the left has every page.
 
 * [Power by Stage](power.md): what to build for power, from steam to the end of the game
-* [Calculator Board Manual](manual.md): how everything on the board works
+* [Gregsheet Manual](manual.md): how everything on the board works
 * [My Notes](my-notes.md): what you wrote yourself
 
 ## Write Your Own

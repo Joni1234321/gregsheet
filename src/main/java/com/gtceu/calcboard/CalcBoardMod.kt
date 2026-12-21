@@ -49,7 +49,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
 
         init {
             val builder = ForgeConfigSpec.Builder()
-            builder.comment("Client-side configurations for GregTech Calculator Board").push("general")
+            builder.comment("Client-side configurations for Gregsheet").push("general")
             SHOW_WELCOME_CHAT_MESSAGE = builder.comment("Whether to show a one-time welcome chat message upon first joining a world/server.",
                 "If false, the welcome message will never be shown.").define("showWelcomeChatMessage", true)
             ENABLE_LOCAL_WEB_SERVER = builder.comment("Whether to enable the local embedded web server daemon for the live board viewer dashboard.",

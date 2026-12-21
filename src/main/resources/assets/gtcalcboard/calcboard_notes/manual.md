@@ -1,9 +1,9 @@
 ---
 navigation:
-  title: "Calculator Board Manual"
+  title: "Gregsheet Manual"
   position: 20
 ---
 
-# Calculator Board Manual
+# Gregsheet Manual
 
 <SubPages />

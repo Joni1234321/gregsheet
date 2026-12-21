@@ -1,6 +1,7 @@
-# Our version of GregTech Calculator Board
+# Gregsheet, our version of GregTech Calculator Board
 
 A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credit) used in the Monifactory modpack.
+The name on screen is **Gregsheet** (mod list, title, key bindings, web board, manual). The mod id stays `gtcalcboard`, and so do the packages, folders and lang keys: the saved boards, settings and notes are found by it.
 The author's untouched 2.4.4 is `author/main`.
 
 ## What this project is
