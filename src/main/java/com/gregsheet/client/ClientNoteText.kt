@@ -251,8 +251,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         val colW = (width - headW) / (rows.maxOf { it.size } - 1)
         var y = top
         for ((r, row) in rows.withIndex()) {
-            val framed = row.drop(1).any { cell -> words(cell).any { it.tip != null } }
-            val h = if (framed) FRAME + 14 else 16
+            val pieces = row.drop(1).flatMap { cell -> words(cell).filter { it.width > 0 } }
+            val framed = pieces.any { it.tip != null }
+            val h = when { !framed -> 16; pieces.all { it.tip != null } -> FRAME + 4; else -> FRAME + 14 }
             fill(0, y, width, h, when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT })
             flow(words(row[0]), CELL, y + (h - 8) / 2, headW)
             for ((c, cell) in row.drop(1).withIndex()) {

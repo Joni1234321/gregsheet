@@ -1359,10 +1359,18 @@ object ClientCheck {
             val notes = board.dialogManager.notesDialog!!
             Thread.sleep(300)
             pictures.add(picture(out, "circuits"))
-            for (page in listOf("wires", "power-tools", "storage", "pipes", "tools")) {
+            for (page in listOf("wires", "power-tools", "storage", "pipes", "tools", "decoration")) {
                 onGame { notes.go("monifactory/$page") }
                 Thread.sleep(300)
                 pictures.add(picture(out, page))
+            }
+            for (screen in 1..2) {
+                onGame {
+                    notes.go("monifactory/decoration")
+                    notes.pageScroll.moveTo(notes.pageScroll.h * screen)
+                }
+                Thread.sleep(300)
+                pictures.add(picture(out, "decoration-$screen"))
             }
             for (page in listOf("wood-and-plants", "late-game", "platinum-group")) {
                 onGame { notes.go("gtnh/flowcharts/$page") }
