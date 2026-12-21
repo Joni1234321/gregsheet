@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Supply
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.*
 import net.minecraft.client.gui.GuiGraphics
 /** High-level canvas interaction coordinator delegating events to the StateMachine. */
@@ -121,7 +122,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.quickAdd.clearQuickAddMarker()
             // A click without a real drag only ends the box; onExit stops it.
             if (!ClientGui.pastSlop(screen.toScreenX(handler.boxSelectStartX), screen.toScreenY(handler.boxSelectStartY), screen.toScreenX(handler.boxSelectCurX), screen.toScreenY(handler.boxSelectCurY))) return
-            handler.finishBoxSelection(screen, if (ClientGui.Safety.isShiftDown) Toggle.ON else Toggle.OFF)
+            handler.finishBoxSelection(screen, toggle(ClientGui.Safety.isShiftDown))
             val selection = screen.selectionModel
             val onlyNodes = selection.selectedNoteIds.isEmpty() && selection.selectedBoxIds.isEmpty()
             if (selection.selectedNodeIds.size == 1 && onlyNodes) { screen.selectNode(selection.selectedNodeIds.first(), Toggle.OFF) }
@@ -187,7 +188,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 ctx.rightClickStartMouseY = screen.toScreenY(canvasY)
                 ctx.rightClickStartCanvasX = canvasX
                 ctx.rightClickStartCanvasY = canvasY
-                ctx.potentialRightClick = if (button == 1) Toggle.ON else Toggle.OFF
+                ctx.potentialRightClick = toggle(button == 1)
                 ctx.panZoom.startPan(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY)
                 ctx.stateMachine.transitionTo(Panning())
                 return true

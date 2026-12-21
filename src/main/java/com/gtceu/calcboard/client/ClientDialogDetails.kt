@@ -16,6 +16,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.stackOf
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.client.gui.*
 import net.minecraft.network.chat.Component
 object ClientDialogDetails {
@@ -80,7 +81,7 @@ object ClientDialogDetails {
             panelHeader(k, px, py, PW, boundStack?.displayName ?: tr("inspector.junction_title"), if (boundStack == null) null else Runnable { ClientRender.Ingredients.render(k.g, boundStack, px + 4, py + 3) })
             val x = px + 8
             var y = py + 28
-            val isFluid = if (boundStack != null && boundStack.isFluid) Toggle.ON else Toggle.OFF
+            val isFluid = toggle(boundStack != null && boundStack.isFluid)
             val mode = node.supplyMode
             var supply = text(mode.translationKey)
             val supplyCol = when (mode) {
@@ -98,7 +99,7 @@ object ClientDialogDetails {
             }
             labeledValue(k, x, y, tr("inspector.supply_mode"), supply, supplyCol)
             y += 36
-            val buffering = if (node.isJunctionBuffer) Toggle.ON else Toggle.OFF
+            val buffering = toggle(node.isJunctionBuffer)
             val buffer = if (buffering == Toggle.ON) tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.junctionBufferSize, isFluid) + ")" else tr("junction.mode_passthrough")
             labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, if (buffering == Toggle.ON) Theme.INPUT else Theme.MUTED)
             y += 36
@@ -208,7 +209,7 @@ object ClientDialogDetails {
                 val cx = x + (i % 4) * (cw + 4)
                 val cy = y + (i / 4) * 20
                 val hov = k.hit(cx, cy, cw, 16, if (pick == null) null else Runnable { pick(t) })
-                tierChip(k.g, k.font, t, cx, cy, cw, 16, if (t == current) Toggle.ON else Toggle.OFF, if (hov) Toggle.ON else Toggle.OFF, if (pick == null) Toggle.ON else Toggle.OFF)
+                tierChip(k.g, k.font, t, cx, cy, cw, 16, toggle(t == current), toggle(hov), toggle(pick == null))
                 if (hov) hovered = i
             }
             return hovered

@@ -6,6 +6,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import java.util.function.BiConsumer
 import java.util.function.Consumer
@@ -616,7 +617,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
             w = Math.max(100, items.maxOfOrNull { Minecraft.getInstance().font.width(it.label) + 16 } ?: 0)
             x = clamp(right - w, left, mouseX.toInt())
             y = Math.min(mouseY.toInt(), bottom - height())
-            open = if (items.isEmpty()) Toggle.OFF else Toggle.ON
+            open = toggle(!items.isEmpty())
         }
 
         fun height() = items.size * ROW_H + 4

@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Objects
@@ -142,9 +143,9 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         if (tag.contains("durationMultiplier")) setDurationMultiplier(tag.getDouble("durationMultiplier"))
         if (tag.contains("eutMultiplier")) setEutMultiplier(tag.getDouble("eutMultiplier"))
         if (tag.contains("parallelMultiplier")) setParallelMultiplier(tag.getInt("parallelMultiplier"))
-        if (tag.contains("powerConstant")) powerConstant = if (tag.getBoolean("powerConstant")) Toggle.ON else Toggle.OFF
-        if (tag.contains("upgradeTierKit")) { upgradeTierKit = if (tag.getBoolean("upgradeTierKit")) Toggle.ON else Toggle.OFF }
-        else if (tag.contains("isUpgradeKit")) { upgradeTierKit = if (tag.getBoolean("isUpgradeKit")) Toggle.ON else Toggle.OFF }
+        if (tag.contains("powerConstant")) powerConstant = toggle(tag.getBoolean("powerConstant"))
+        if (tag.contains("upgradeTierKit")) { upgradeTierKit = toggle(tag.getBoolean("upgradeTierKit")) }
+        else if (tag.contains("isUpgradeKit")) { upgradeTierKit = toggle(tag.getBoolean("isUpgradeKit")) }
         for (p in INT_FIELDS) { if (tag.contains(p.name)) p.set(this, tag.getInt(p.name)) }
         if (tag.contains("rotorMaxEUt")) rotorMaxEUt = tag.getDouble("rotorMaxEUt")
         if (tag.contains("discoverySource")) discoverySource = tag.getString("discoverySource")

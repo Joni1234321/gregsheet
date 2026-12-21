@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.listTag
 import com.gtceu.calcboard.core.CoreUtil.readEnum
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.IdentityHashMap
 import net.minecraft.nbt.*
@@ -55,7 +56,7 @@ object CoreModelRoles {
         fun workingSnapshot(graph: CoreModelGraph?, op: Toggle, nomCps: Double, efficiency: Double, singlePower: Double, totPower: Double, durSec: Double, totPar: Int, et: CoreModelTypes.Energy?): CalcSnapshot {
             val owner = owner!!
             val effCps = if (op == Toggle.ON) nomCps * efficiency else 0.0
-            return CalcSnapshot(owner.id, roleType, nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, if (effCps < nomCps * 0.999 && op == Toggle.ON) Toggle.ON else Toggle.OFF, java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner), outRates(owner), java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getEffectiveInputChance(it) }), java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getEffectiveOutputChance(it) }))
+            return CalcSnapshot(owner.id, roleType, nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, toggle(effCps < nomCps * 0.999 && op == Toggle.ON), java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner), outRates(owner), java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getEffectiveInputChance(it) }), java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getEffectiveOutputChance(it) }))
         }
     }
 
@@ -184,7 +185,7 @@ object CoreModelRoles {
             supplyMode = readEnum(tag, "supplyMode", CoreModelTypes.Supply::class.java, supplyMode)
             if (tag.contains("externalSupplyRate")) externalSupplyRate = tag.getDouble("externalSupplyRate")
             if (tag.contains("externalDrainRate")) externalDrainRate = tag.getDouble("externalDrainRate")
-            if (tag.contains("isBuffer")) buffering = if (tag.getBoolean("isBuffer")) Toggle.ON else Toggle.OFF
+            if (tag.contains("isBuffer")) buffering = toggle(tag.getBoolean("isBuffer"))
             if (tag.contains("bufferSize")) bufferSize = tag.getDouble("bufferSize")
             splitMode = readEnum(tag, "splitMode", CoreModelTypes.SplitMode::class.java, splitMode)
             if (tag.contains("boundIngredient")) boundIngredient = CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient"))
@@ -206,7 +207,7 @@ object CoreModelRoles {
             cp.supplyMode = supplyMode
             cp.externalSupplyRate = Math.max(0.0, externalSupplyRate)
             cp.externalDrainRate = Math.max(0.0, externalDrainRate)
-            cp.buffering = if (isBuffer) Toggle.ON else Toggle.OFF
+            cp.buffering = toggle(isBuffer)
             cp.bufferSize = getBufferSize()
             cp.splitMode = getSplitMode()
             cp.boundIngredient = boundIngredient?.copy()
@@ -474,7 +475,7 @@ object CoreModelRoles {
         override fun captureSnapshot(graph: CoreModelGraph?): CalcSnapshot {
             if (owner == null) return CalcSnapshot.EMPTY
             val op = isOperational(graph)
-            return workingSnapshot(graph, if (op) Toggle.ON else Toggle.OFF, nominalCyclesPerSecond, efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, totalParallel, getEnergyType())
+            return workingSnapshot(graph, toggle(op), nominalCyclesPerSecond, efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, totalParallel, getEnergyType())
         }
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Machine {
@@ -563,7 +564,7 @@ object CoreModelRoles {
         override fun captureSnapshot(graph: CoreModelGraph?): CalcSnapshot {
             val owner = owner ?: return CalcSnapshot.EMPTY
             val op = isOperational(graph)
-            return workingSnapshot(graph, if (op) Toggle.ON else Toggle.OFF, cyclesPerSecond, owner.efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, 1, energyType)
+            return workingSnapshot(graph, toggle(op), cyclesPerSecond, owner.efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, 1, energyType)
         }
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): SubPage {

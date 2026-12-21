@@ -21,6 +21,7 @@ import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.function.DoubleConsumer
 import java.util.regex.Pattern
 import net.minecraft.network.chat.Component
@@ -49,8 +50,6 @@ class CompatGregtechGui : CompatGui.Handler {
             else -> controllerRow(dialog, k, node, x, y + 12, w, 16)
         }
     }
-
-    fun toggle(on: Boolean) = if (on) Toggle.ON else Toggle.OFF
 
     fun isCoilMultiblock(node: CoreModelNode): Boolean {
         val mbId = node.machineIcon ?: node.multiblockWorkstation

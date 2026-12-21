@@ -17,6 +17,7 @@ import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
@@ -203,7 +204,7 @@ object ClientRenderTooltips {
     object NodePort {
         /** Formats a slot's rates: short, or short with the exact rate after it while Shift is held. */
         class Rates(val stack: CoreModelRecipe.Stack) {
-            val showExact = if (Screen.hasShiftDown()) Toggle.ON else Toggle.OFF
+            val showExact = toggle(Screen.hasShiftDown())
 
             fun of(rate: Double): String {
                 val compact = ClientGuiFormat.formatRate(rate, stack)
@@ -350,7 +351,7 @@ object ClientRenderTooltips {
                 val inSub1 = cy >= qy - 34 && cy <= qy - 14
                 val inSub2 = cy >= qy - 58 && cy <= qy - 38
                 if (inSub1 || inSub2) {
-                    renderFlyoutTooltip(graphics, font, screen, markerHandler, if (inSub1) Toggle.ON else Toggle.OFF, if (inSub2) Toggle.ON else Toggle.OFF, mouseX, mouseY)
+                    renderFlyoutTooltip(graphics, font, screen, markerHandler, toggle(inSub1), toggle(inSub2), mouseX, mouseY)
                     return true
                 }
             }
@@ -393,17 +394,17 @@ object ClientRenderTooltips {
                 downstreamEffDemand += rNode.allocatedExportRate
             }
             val hasSupply = hasIncoming || rNode.isExternalSupply || rNode.isInfiniteSupply
-            val isInputSource = if (!hasSupply && !rNode.isVoidSink && !rNode.isFixedDrain && downstreamDemand > EPS) Toggle.ON else Toggle.OFF
+            val isInputSource = toggle(!hasSupply && !rNode.isVoidSink && !rNode.isFixedDrain && downstreamDemand > EPS)
             val tip = Tip().line(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else rStack.displayName)
             if (rNode.naming == Naming.CUSTOM) { tip.line(rStack.displayName) }
             if (rNode.hasTargetBatch()) { tip.line(text(if (isInputSource == Toggle.ON) "gui.gtcalcboard.dt.tooltip.title" else "gui.gtcalcboard.eta.tooltip.title")) }
             else if (rNode.naming == Naming.AUTO) { tip.line(text("gui.gtcalcboard.tooltip.reroute_junction")) }
             if (rNode.isJunctionBuffer) {
                 val chargeSec = rNode.getJunctionChargeDuration(graph)
-                tip.value(text("gui.gtcalcboard.junction.mode_buffer"), ClientGuiFormat.formatBatchAmount(rNode.junctionBufferSize, if (rStack.isFluid) Toggle.ON else Toggle.OFF))
+                tip.value(text("gui.gtcalcboard.junction.mode_buffer"), ClientGuiFormat.formatBatchAmount(rNode.junctionBufferSize, toggle(rStack.isFluid)))
                 if (chargeSec > 0.0) { tip.line(text("gui.gtcalcboard.junction.charge_duration", fmt("%.2fs", chargeSec))) }
             }
-            appendJunctionFlowRates(tip, rNode, rStack, graph, upstreamSupply, downstreamDemand, downstreamEffDemand, if (hasSupply) Toggle.ON else Toggle.OFF, isInputSource)
+            appendJunctionFlowRates(tip, rNode, rStack, graph, upstreamSupply, downstreamDemand, downstreamEffDemand, toggle(hasSupply), isInputSource)
             if (rNode.hasTargetBatch()) { appendJunctionTargetBatch(tip, rNode, rStack, graph, upstreamSupply, downstreamDemand, isInputSource) }
             if (rNode.isLinkedJunction) { appendLinkedSourceDetails(tip, rNode, graph) }
             if (rNode.exportTargets.isNotEmpty()) {
@@ -441,7 +442,7 @@ object ClientRenderTooltips {
 
         fun appendJunctionTargetBatch(tip: Tip, rNode: CoreModelNode, rStack: CoreModelRecipe.Stack, graph: CoreModelGraph, upstreamSupply: Double, downstreamDemand: Double, isInputSource: Toggle) {
             val targetAmount = rNode.targetBatchAmount
-            tip.value(text(if (isInputSource == Toggle.ON) "gui.gtcalcboard.dt.tooltip.target" else "gui.gtcalcboard.eta.tooltip.target"), ClientGuiFormat.formatBatchAmount(targetAmount, if (rStack.isFluid) Toggle.ON else Toggle.OFF))
+            tip.value(text(if (isInputSource == Toggle.ON) "gui.gtcalcboard.dt.tooltip.target" else "gui.gtcalcboard.eta.tooltip.target"), ClientGuiFormat.formatBatchAmount(targetAmount, toggle(rStack.isFluid)))
             if (isInputSource == Toggle.ON) {
                 // How long the stored amount lasts.
                 tip.value(text("gui.gtcalcboard.dt.tooltip.duration"), ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, rNode, targetAmount, CoreSolverSummary.Eta.calculateNetOutflowRate(graph, rNode))))
@@ -501,7 +502,7 @@ object ClientGuiFormat {
     fun formatRate(rate: Double, stack: CoreModelRecipe.Stack?): String {
         if (stack != null && stack.isStressUnit) { return formatCompactNumber(rate) + " SU" }
         if (activeTimeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, stack) }
-        return formatRate(rate, if (stack != null && stack.isFluid) Toggle.ON else Toggle.OFF)
+        return formatRate(rate, toggle(stack != null && stack.isFluid))
     }
 
     fun formatRate(rate: Double, isFluid: Toggle): String {
@@ -550,7 +551,7 @@ object ClientGuiFormat {
 
     fun formatRecipeBatchAmount(rawAmount: Double, stack: CoreModelRecipe.Stack?): String {
         if (stack != null && stack.isStressUnit) { return formatCompactNumber(rawAmount) + " SU" }
-        return formatRecipeBatchAmount(rawAmount, if (stack != null && stack.isFluid) Toggle.ON else Toggle.OFF)
+        return formatRecipeBatchAmount(rawAmount, toggle(stack != null && stack.isFluid))
     }
 
     fun zeroAmount(isFluid: Toggle) = if (isFluid == Toggle.ON) (if (activeFluidUnitMode == FluidUnit.ALWAYS_B) "0 B" else "0 mB") else "0"
@@ -571,7 +572,7 @@ object ClientGuiFormat {
 
     fun formatExactRate(rate: Double, stack: CoreModelRecipe.Stack?): String {
         if (stack != null && stack.isStressUnit) { return formatExactStress(rate) }
-        return formatExactRate(rate, if (stack != null && stack.isFluid) Toggle.ON else Toggle.OFF)
+        return formatExactRate(rate, toggle(stack != null && stack.isFluid))
     }
 
     fun formatExactStress(rate: Double) = if (isWhole(rate)) fmt("%,.0f SU", rate) else fmt("%,.2f SU", rate).replace(Regex("\\.?0+ SU"), " SU")

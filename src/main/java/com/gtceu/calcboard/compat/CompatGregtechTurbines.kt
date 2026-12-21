@@ -19,6 +19,7 @@ import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
@@ -595,7 +596,7 @@ object CompatGregtechCombustion {
         if (fluidId !in COMBUSTION_AUXILIARY_FLUIDS || !isCombustionEngine(node)) return 0.0
         if (isLargeCombustionEngine(node)) return if (OXYGEN == fluidId && isOxygenBoosted(node)) 20.0 else 0.0
         if (isExtremeCombustionEngine(node)) return if (LIQUID_OXYGEN == fluidId && isLiquidOxygenBoosted(node)) 80.0 else 0.0
-        if (isStarTModule(node)) return moduleAuxiliaryRate(ModuleType.fromMachineId(node.machineIcon), if (isStarTModuleBoosted(node)) Toggle.ON else Toggle.OFF, fluidId)
+        if (isStarTModule(node)) return moduleAuxiliaryRate(ModuleType.fromMachineId(node.machineIcon), toggle(isStarTModuleBoosted(node)), fluidId)
         if (!isModularCombustionFrame(node)) return 0.0
         if (DISTILLED_WATER == fluidId || DEIONIZED_WATER == fluidId) return if (fluidId == getMCFCoolantType(node).fluid) getCentralCoolantDemandMbPerSec(node) else 0.0
         return Mcf.SlotConfig.readFromNode(node).activeSlots.sumOf { moduleAuxiliaryRate(it.moduleType, it.oxidizerBoosted, fluidId) }

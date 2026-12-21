@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.CoreUtil.fluid
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -125,7 +126,7 @@ object CompatPipes {
                 val p = Reflect.call(material, "getProperty", fluidKey)
                 val t = Reflect.call(p, "getThroughput")
                 val max = Reflect.call(p, "getMaxFluidTemperature")
-                if (t is Int && max is Int) { fluids.add(Material(id, name, t.toDouble(), if (Reflect.call(p, "isGasProof") == true) Toggle.ON else Toggle.OFF, if (Reflect.call(p, "isCryoProof") == true) Toggle.ON else Toggle.OFF, max)) }
+                if (t is Int && max is Int) { fluids.add(Material(id, name, t.toDouble(), toggle(Reflect.call(p, "isGasProof") == true), toggle(Reflect.call(p, "isCryoProof") == true), max)) }
             }
             if (Reflect.call(material, "hasProperty", itemKey) == true) { (Reflect.call(Reflect.call(material, "getProperty", itemKey), "getTransferRate") as? Float)?.let { items.add(Material(id, name, it.toDouble(), Toggle.ON, Toggle.ON, Int.MAX_VALUE)) } }
         }

@@ -18,6 +18,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.Numbers.formatCompactNumber
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
@@ -55,7 +56,7 @@ object ClientRenderCard {
             renderLOD(graphics, font, widget, x, y, cardW, height, node, reason)
             return
         }
-        val isOperational = if (node.role.isOperational(graph)) Toggle.ON else Toggle.OFF
+        val isOperational = toggle(node.role.isOperational(graph))
         // Hover effects only follow the mouse while it is over this card or a wire dot on its edge.
         val bounds = widget.getLayoutBounds()
         val isCardHovered = !exporting && bounds.isPointInside(mouseX.toDouble(), mouseY.toDouble())
@@ -63,12 +64,12 @@ object ClientRenderCard {
         val activeMouseY = if (isCardHovered) mouseY else -9999
         val textCache = widget.textCache
         textCache.update(widget, graph, node)
-        renderCardBorder(graphics, node, x, y, cardW, height, isOperational, if (isCardHovered) Toggle.ON else Toggle.OFF, reason)
+        renderCardBorder(graphics, node, x, y, cardW, height, isOperational, toggle(isCardHovered), reason)
         if (reason != null) { renderReason(graphics, font, node, bounds, reason) }
         renderHead(widget, graphics, font, node, bounds, x, y, cardW, textCache, activeMouseX, activeMouseY)
         renderTiles(graphics, font, node, bounds, textCache, reason, activeMouseX, activeMouseY)
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY)
-        renderCount(widget, graphics, font, bounds, if (isCardHovered) Toggle.ON else Toggle.OFF, activeMouseX, activeMouseY, isOperational)
+        renderCount(widget, graphics, font, bounds, toggle(isCardHovered), activeMouseX, activeMouseY, isOperational)
         if (!bounds.circuitIconBounds.isEmpty) { renderCircuitIcon(graphics, font, node.circuitNumber, bounds.circuitIconBounds, activeMouseX, activeMouseY) }
         if (node.portVisibility.totalHiddenCount > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY) }
         renderSharedTag(widget, graphics, font, mouseX, mouseY)
@@ -267,7 +268,7 @@ object ClientRenderCard {
     /** The slot tiles down both edges, each with its wire dot on the card edge (not steam, which takes no wire), and the power tile when it is no slot. */
     fun renderTiles(graphics: GuiGraphics, font: Font, node: CoreModelNode, bounds: Bounds, textCache: TextCache, reason: CoreSolver.Reason?, mx: Int, my: Int) {
         val power = bounds.powerTileBounds
-        if (!power.isEmpty && bounds.findPort(Side.INPUT, node.powerSlot()) == null) { powerTile(graphics, font, power, if (node.facing == Facing.NORMAL) Toggle.ON else Toggle.OFF, textCache.power, textCache.powerColor, textCache.powerNote, Theme.alpha(Theme.WIRE_POWER, 0x88), bounds.powerTierBounds.width) }
+        if (!power.isEmpty && bounds.findPort(Side.INPUT, node.powerSlot()) == null) { powerTile(graphics, font, power, toggle(node.facing == Facing.NORMAL), textCache.power, textCache.powerColor, textCache.powerNote, Theme.alpha(Theme.WIRE_POWER, 0x88), bounds.powerTierBounds.width) }
         val tier = bounds.powerTierBounds
         if (!tier.isEmpty) {
             ClientGui.TierLabel.draw(graphics, node.powerTier, tier.x, tier.y)
@@ -289,7 +290,7 @@ object ClientRenderCard {
         val selected = !exporting && (Minecraft.getInstance().screen as? ClientGuiScreen)?.selectionModel?.isPortSelected(node.id, side, idx) == true
         val view = (if (side == Side.INPUT) textCache.inputs else textCache.outputs)[idx]
         val t = port.slotBounds
-        val iconLeft = if (port.anchorX <= t.x) Toggle.ON else Toggle.OFF
+        val iconLeft = toggle(port.anchorX <= t.x)
         val power = node.isPowerPort(side, idx)
         val tint = if (power) Theme.WIRE_POWER else view?.tint ?: 0
         val edge = if (selected) Theme.SELECTED else if (glowing) ClientTutorial.getGlowBorderColor(Theme.SELECTED) else if (port.hitBox.contains(mx, my)) Theme.HOVER_LINE else if (tint != 0) Theme.alpha(tint, 0x88) else Theme.SLOT_LINE
@@ -450,7 +451,7 @@ object ClientRenderCard {
         graphics.renderOutline(x + 2, y + 2, 28, 28, if (accent != 0) accent else if (isHovered) Theme.HOVER_LINE else Theme.CARD_LINE)
         if (accent != 0) { graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, if (isGlow) 0xFF else if (marked) 0x88 else 0x44)) }
         val stack = node.inputs.firstOrNull()
-        val isFluid = if (stack != null && stack.isFluid) Toggle.ON else Toggle.OFF
+        val isFluid = toggle(stack != null && stack.isFluid)
         if (node.isInfiniteSupply) {
             graphics.fill(x + 19, y + 1, x + 31, y + 10, Theme.BAR)
             graphics.renderOutline(x + 19, y + 1, 12, 9, Theme.INPUT)
@@ -467,8 +468,8 @@ object ClientRenderCard {
             graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED)
             graphics.drawString(font, "⌖", x + 3, y + 22, Theme.SELECTED, false)
         }
-        renderSmallDot(graphics, if (facing == Facing.FLIPPED) x + 28 else x, y, if (widget.getHoveredInputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0) Toggle.ON else Toggle.OFF)
-        renderSmallDot(graphics, if (facing == Facing.FLIPPED) x else x + 28, y, if (widget.getHoveredOutputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0) Toggle.ON else Toggle.OFF)
+        renderSmallDot(graphics, if (facing == Facing.FLIPPED) x + 28 else x, y, toggle(widget.getHoveredInputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
+        renderSmallDot(graphics, if (facing == Facing.FLIPPED) x else x + 28, y, toggle(widget.getHoveredOutputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
         if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8) }
         else { graphics.drawString(font, if (facing == Facing.FLIPPED) "⬅" else "➔", x + 12, y + 12, Theme.MUTED, false) }
         renderTargetAmount(widget, graphics, font, x + 16, y + 19, mouseX, mouseY)
@@ -492,7 +493,7 @@ object ClientRenderCard {
         tileBox(graphics, t, tint, edge)
         val stack = node.junctionIngredient!!
         val graph = graphOf(widget)
-        val iconLeft = if (port.anchorX <= x) Toggle.ON else Toggle.OFF
+        val iconLeft = toggle(port.anchorX <= x)
         val iy = y + (t.height - 24) / 2
         ClientRender.Ingredients.render(graphics, stack, if (iconLeft == Toggle.ON) x + 4 else x + t.width - 20, iy + 4)
         val mark = when (node.supplyMode) {
@@ -531,7 +532,7 @@ object ClientRenderCard {
             graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, by + 1, Theme.TEXT, false)
             graphics.pose().popPose()
         } else if (node.hasTargetBatch()) {
-            val amountStr = ClientGuiFormat.formatBatchAmount(node.targetBatchAmount, if (node.inputs.isNotEmpty() && node.inputs[0].isFluid) Toggle.ON else Toggle.OFF)
+            val amountStr = ClientGuiFormat.formatBatchAmount(node.targetBatchAmount, toggle(node.inputs.isNotEmpty() && node.inputs[0].isFluid))
             val textW = font.width(amountStr)
             graphics.pose().pushPose()
             graphics.pose().translate(0f, 0f, 200f)
@@ -637,7 +638,7 @@ object ClientRenderCard {
         fun update(widget: ClientGuiCard, graph: CoreModelGraph?, node: CoreModelNode) {
             if (dirty == Toggle.OFF) return
             val snapshot = graph?.getNodeSnapshot(node.id) ?: CoreModelRoles.CalcSnapshot.EMPTY
-            val isOperational = if (if (snapshot !== CoreModelRoles.CalcSnapshot.EMPTY) snapshot.isOperational == Toggle.ON else node.role.isOperational(graph)) Toggle.ON else Toggle.OFF
+            val isOperational = toggle(if (snapshot !== CoreModelRoles.CalcSnapshot.EMPTY) snapshot.isOperational == Toggle.ON else node.role.isOperational(graph))
             title = (if (isOperational == Toggle.OFF) "⚠ " else "") + node.name
             titleColor = if (isOperational == Toggle.OFF) Theme.PROBLEM else if (node.anchoring == Anchoring.ANCHOR) Theme.SELECTED else Theme.TEXT
             shared = if (graph != null && graph.isShared(node)) sharedTagText(graph, node) else null
@@ -706,7 +707,7 @@ object ClientRenderBox {
         val font = Minecraft.getInstance().font
         for (box in graph.boxes) {
             if (box.posX + box.width < screenLeft || box.posX > screenRight || box.posY + box.height < screenTop || box.posY > screenBottom) { continue }
-            renderSingleBox(graphics, font, box, canvasMouseX, canvasMouseY, if (selectedBoxIds != null && box.id in selectedBoxIds) Toggle.ON else Toggle.OFF)
+            renderSingleBox(graphics, font, box, canvasMouseX, canvasMouseY, toggle(selectedBoxIds != null && box.id in selectedBoxIds))
         }
     }
 
@@ -724,7 +725,7 @@ object ClientRenderBox {
         for (i in BUTTONS.indices) {
             val bx = buttonX(x, w, i)
             if (BUTTONS[i] == BoxAction.COLOR) {
-                drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, if (ClientDialog.inside(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE)) Toggle.ON else Toggle.OFF, color)
+                drawColorCycleButton(graphics, bx, by, BTN_SIZE, BTN_SIZE, toggle(ClientDialog.inside(mouseX, mouseY, bx, by, BTN_SIZE, BTN_SIZE)), color)
                 continue
             }
             drawBtn(graphics, font, BUTTONS[i].icon, bx, by, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, if (BUTTONS[i] == BoxAction.DELETE) Theme.PROBLEM else Theme.TEXT)

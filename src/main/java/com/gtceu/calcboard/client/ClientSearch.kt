@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.*
 import java.io.*
 import java.nio.file.Path
@@ -115,7 +116,7 @@ object ClientSearch {
             val terms = TOKEN_PATTERN.findAll(trimmedPart).mapNotNull { m -> parseToken(m.groups[1]?.value, m.groups[2]?.value, m.groups[3]?.value, m.groups[4]?.value) }.toList()
             if (terms.isNotEmpty()) orGroups.add(AndGroup(terms))
         }
-        return ParsedQuery(orGroups, if (orGroups.isEmpty()) Toggle.ON else Toggle.OFF)
+        return ParsedQuery(orGroups, toggle(orGroups.isEmpty()))
     }
 
     fun parseToken(prefix: String?, quoted: String?, bracketed: String?, word: String?): QueryTerm? {
@@ -433,13 +434,13 @@ object ClientSearch {
                 return Results.EMPTY
             }
             val target = contextualWireTarget?.sourceStack
-            val wantProducers = if (target != null && contextualWireTarget?.sourceSide == CoreModelTypes.Side.INPUT) Toggle.ON else Toggle.OFF
+            val wantProducers = toggle(target != null && contextualWireTarget?.sourceSide == CoreModelTypes.Side.INPUT)
             val targetIdPath = target?.id?.path?.lowercase()
             val targetName = target?.displayName?.lowercase()
             val excludeCategories = ClientSearchFilter.Config.excludedCategories.isNotEmpty()
             val favoriteIds = Cache.favoriteRecipeIds
-            val hasQuery = if (query.isNullOrBlank()) Toggle.OFF else Toggle.ON
-            val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target, if (target.isFluid) Toggle.ON else Toggle.OFF) else null
+            val hasQuery = toggle(!query.isNullOrBlank())
+            val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target, toggle(target.isFluid)) else null
             currentContextualDefaultRecipeId = contextualDefaultId
             val candidates = sourceList.parallelStream().filter { sr -> (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
@@ -448,7 +449,7 @@ object ClientSearch {
                 var totalScore = contextualScore + if (cat in VANILLA_CATEGORIES) 0 else 100
                 if (hasQuery == Toggle.ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
-                ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, if (sr.recipeId != null && sr.recipeId in favoriteIds) Toggle.ON else Toggle.OFF)
+                ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds))
             }.filter { target == null || it.contextualScore > 0 }.toList()
             val counts = HashMap<String?, Int>()
             val names = HashMap<String?, String?>()
@@ -460,7 +461,7 @@ object ClientSearch {
             val tabs = counts.entries.map { Tab(it.key, names[it.key]!!, it.value) }.sortedWith(compareByDescending<Tab> { it.count }.thenBy { it.name })
             val only = onlyCategory?.takeIf { it in counts }
             /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
-            val resolved = candidates.filter { only == null || only == it.recipe.categoryId }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = if (CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, if (target != null) Toggle.ON else Toggle.OFF, contextualDefaultId, hasQuery, parsedQuery)) Toggle.ON else Toggle.OFF) }
+            val resolved = candidates.filter { only == null || only == it.recipe.categoryId }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = toggle(CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null), contextualDefaultId, hasQuery, parsedQuery))) }
             return Results(resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).take(150).map { it.recipe }, tabs, if (target == null && only == null && showFavoritesOnly == Toggle.OFF) findMachines(query.orEmpty(), sourceList) else listOf())
         }
 
@@ -623,8 +624,8 @@ class ClientSearchFilter {
         k.list(scroll, filteredCategories, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { entry, _, rx, ry, rw ->
             val included = !Config.isCategoryExcluded(entry.id)
             k.row(rx, ry, rw, ROW_HEIGHT, Toggle.OFF, null)
-            k.checkbox(font.plainSubstrByWidth(entry.displayName, rw - 70), rx - 1, ry, rw, ROW_HEIGHT, if (included) Toggle.ON else Toggle.OFF) {
-                Config.setCategoryExcluded(entry.id, if (included) Toggle.ON else Toggle.OFF)
+            k.checkbox(font.plainSubstrByWidth(entry.displayName, rw - 70), rx - 1, ry, rw, ROW_HEIGHT, toggle(included)) {
+                Config.setCategoryExcluded(entry.id, toggle(included))
                 changed()
             }
             k.textRight(entry.count.toString(), rx + rw - 6, ry + 5, Theme.FAINT)
@@ -643,7 +644,7 @@ class ClientSearchFilter {
     /** All, None or Defaults; while searching, All and None only touch the categories shown. */
     fun applyPreset(i: Int) {
         if (i == 2) { Config.resetDefaults() }
-        else if (searchBox.value.trim().isNotEmpty()) { filteredCategories.forEach { Config.setCategoryExcluded(it.id, if (i == 1) Toggle.ON else Toggle.OFF) } }
+        else if (searchBox.value.trim().isNotEmpty()) { filteredCategories.forEach { Config.setCategoryExcluded(it.id, toggle(i == 1)) } }
         else if (i == 0) { Config.selectAll() }
         else { Config.deselectAll(allCategories.map { it.id }) }
         changed()
@@ -759,7 +760,7 @@ class ClientSearchFilter {
                     if (element.isJsonObject) {
                         GSON.fromJson(element, ConfigData::class.java)?.let { data ->
                             loaded = data.excludedCategories
-                            data.includeUnsupported?.let { includeUnsupported = if (it) Toggle.ON else Toggle.OFF }
+                            data.includeUnsupported?.let { includeUnsupported = toggle(it) }
                         }
                     }
                     else if (element.isJsonArray) { loaded = GSON.fromJson<MutableSet<String?>>(element, object : TypeToken<MutableSet<String?>>() {}.type) }

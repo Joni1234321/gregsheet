@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.lower
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
@@ -172,7 +173,7 @@ object Viewer {
     }
 
     /** The search index entry for a recipe from its two sides and its machines' search text. */
-    fun searchable(recipe: Any, recipeId: ResourceLocation?, displayName: String, modId: String, categoryId: String, categoryName: String, inputs: IndexSide, outputs: IndexSide, wsText: String, catResId: ResourceLocation?) = CoreModelRecipe.Searchable(recipe, recipeId, displayName, modId, categoryId, categoryName, inputs.text.toString().trim(), outputs.text.toString().trim(), inputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), inputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), if (CoreMods.isCategorySupported(catResId)) Toggle.ON else Toggle.OFF, wsText.trim())
+    fun searchable(recipe: Any, recipeId: ResourceLocation?, displayName: String, modId: String, categoryId: String, categoryName: String, inputs: IndexSide, outputs: IndexSide, wsText: String, catResId: ResourceLocation?) = CoreModelRecipe.Searchable(recipe, recipeId, displayName, modId, categoryId, categoryName, inputs.text.toString().trim(), outputs.text.toString().trim(), inputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), inputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), toggle(CoreMods.isCategorySupported(catResId)), wsText.trim())
 
     /** What the board needs from a recipe viewer (EMI, JEI, or the vanilla fallback). */
     interface Adapter {

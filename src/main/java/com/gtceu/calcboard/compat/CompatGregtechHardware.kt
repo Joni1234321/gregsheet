@@ -12,6 +12,7 @@ import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -318,7 +319,7 @@ object CompatGregtechHardware {
             var parallel = 1
             when (spec.kind) {
                 CoilMachineKind.BLAST_FURNACE, CoilMachineKind.GENERIC -> {
-                    applyBlastFurnaceModifier(node, coilAddon, reqTemp, coilTemp, if (spec.kind == CoilMachineKind.BLAST_FURNACE) Toggle.ON else Toggle.OFF)
+                    applyBlastFurnaceModifier(node, coilAddon, reqTemp, coilTemp, toggle(spec.kind == CoilMachineKind.BLAST_FURNACE))
                     return
                 }
                 CoilMachineKind.PYROLYSE_OVEN -> {
@@ -475,7 +476,7 @@ object CompatGregtechHardware {
             if (stack.isEmpty) return null
             stack.tag?.let { tag ->
                 val key = if (tag.contains("Parallel")) "Parallel" else if (tag.contains("MaxParallel")) "MaxParallel" else null
-                if (key != null && tag.getInt(key) > 0) return ParallelStats(tag.getInt(key), if (tag.getBoolean("IsAbsolute")) Toggle.ON else Toggle.OFF)
+                if (key != null && tag.getInt(key) > 0) return ParallelStats(tag.getInt(key), toggle(tag.getBoolean("IsAbsolute")))
             }
             val blockItem = stack.item as? BlockItem ?: return keyOf(stack.item)?.let { getParallelStats(it.toString()) }
             for (name in arrayOf("getMachineDefinition", "getDefinition")) Reflect.call(blockItem.block, name)?.let { def -> extractStatsFromMachineDef(def)?.let { return it } }
@@ -493,7 +494,7 @@ object CompatGregtechHardware {
             }
             val maxPar = CompatGregtechHatches.EnergyHatches.extractInt(machineDef, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount")
             val isAbsolute = CompatGregtechHatches.EnergyHatches.extractBoolean(machineDef, "isAbsolute", "isExact", "isFixedEnergy", "isPowerConstant")
-            return if (maxPar > 0) ParallelStats(maxPar, if (isAbsolute) Toggle.ON else Toggle.OFF) else null
+            return if (maxPar > 0) ParallelStats(maxPar, toggle(isAbsolute)) else null
         }
 
         /** Getters first, then fields up the class chain. A hatch class that overrides modifyRecipe counts as absolute. */
@@ -503,7 +504,7 @@ object CompatGregtechHardware {
             if (maxPar <= 0) (scanFields(machine, PARALLEL_FIELDS) { it is Number && it.toInt() > 0 } as? Number)?.let { maxPar = it.toInt() }
             if (!isAbsolute) isAbsolute = scanFields(machine, ABSOLUTE_FIELDS) { it == true } != null
             if (!isAbsolute && BASE_HATCH_CLS != null && machine.javaClass != BASE_HATCH_CLS) isAbsolute = machine.javaClass.methods.any { it.name == "modifyRecipe" && it.declaringClass != BASE_HATCH_CLS }
-            return if (maxPar > 0) ParallelStats(maxPar, if (isAbsolute) Toggle.ON else Toggle.OFF) else null
+            return if (maxPar > 0) ParallelStats(maxPar, toggle(isAbsolute)) else null
         }
 
         fun scanFields(machine: Any, names: Set<String>, accept: (Any?) -> Boolean): Any? {

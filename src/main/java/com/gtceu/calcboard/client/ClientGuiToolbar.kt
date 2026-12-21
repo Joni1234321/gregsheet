@@ -13,6 +13,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
@@ -80,7 +81,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         val rightStart = tbX + tbW - 70
         for (hide in 0..1) {
             buttons.clear()
-            fitInMenu = if (hide >= 1) Toggle.ON else Toggle.OFF
+            fitInMenu = toggle(hide >= 1)
             var x = tbX + 2
             x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
@@ -142,7 +143,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     /** Opens a dropdown, or closes it when it is already open. */
     fun toggleMenu(menu: Menu) {
-        menuOpen = if (!(menuOpen == Toggle.ON && openMenu == menu)) Toggle.ON else Toggle.OFF
+        menuOpen = toggle(!(menuOpen == Toggle.ON && openMenu == menu))
         openMenu = menu
         menuScroll = 0
         pipePick = null
@@ -157,7 +158,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         when (openMenu) {
             Menu.RATE -> {
                 val active = ClientGuiFormat.activeTimeUnit
-                for (unit in RateUnit.entries) { menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, Toggle.OFF, if (unit == active) Toggle.ON else Toggle.OFF)) }
+                for (unit in RateUnit.entries) { menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, Toggle.OFF, toggle(unit == active))) }
             }
             Menu.PIPES -> pipePick.let { if (it != null) buildPipeMaterials(it) else buildPipesMenu() }
             Menu.MORE -> buildMoreMenu()
@@ -178,7 +179,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             menuItems.add(MenuItem(mod.displayName, null, "gui.gtcalcboard.tooltip.pipes_" + lower(mod.name), {
                 CoreStorage.pipeMod = mod
                 CoreStorage.saveForCurrentContext()
-            }, if (mod == PipeMod.GT) Toggle.ON else Toggle.OFF, if (mod == CoreStorage.pipeMod) Toggle.ON else Toggle.OFF, pipeIcon(mod)))
+            }, toggle(mod == PipeMod.GT), toggle(mod == CoreStorage.pipeMod), pipeIcon(mod)))
         }
         if (CoreStorage.pipeMod != PipeMod.GT) return
         menuItems.add(divider())
@@ -193,8 +194,8 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun buildPipeMaterials(type: Type) {
         val picked = CoreStorage.getGtPipe(type)
         menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.back"), null, null, { pipePick = null }, Toggle.ON))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, if (picked.isEmpty()) Toggle.ON else Toggle.OFF))
-        for (m in CompatPipes.materials(type)) { menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON, if (m.id == picked) Toggle.ON else Toggle.OFF, CompatPipes.icon(m, type), Viewer.getActiveAdapter().earliestTier(CompatPipes.pipeId(m, type)))) }
+        menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, toggle(picked.isEmpty())))
+        for (m in CompatPipes.materials(type)) { menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON, toggle(m.id == picked), CompatPipes.icon(m, type), Viewer.getActiveAdapter().earliestTier(CompatPipes.pipeId(m, type)))) }
     }
 
     fun pickPipe(type: Type, material: String) {
@@ -219,7 +220,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             screen.markSummaryDirty()
         }, Toggle.ON))
         menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (if (CoreStorage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", {
-            CoreStorage.setGridSnapEnabled(if (CoreStorage.isGridSnapEnabled) Toggle.OFF else Toggle.ON)
+            CoreStorage.setGridSnapEnabled(toggle(!CoreStorage.isGridSnapEnabled))
             CoreStorage.saveForCurrentContext()
         }, Toggle.ON))
         menuItems.add(divider())
@@ -408,8 +409,8 @@ object ClientGuiHotkeys {
         // The checks further down read only the event's own modifier bits, not the live key state.
         val ctrlBit = (modifiers and GLFW.GLFW_MOD_CONTROL) != 0
         val shiftBit = (modifiers and GLFW.GLFW_MOD_SHIFT) != 0
-        if (isControl && controlKey(screen, keyCode, if (isShift) Toggle.ON else Toggle.OFF)) return true
-        if (isAlt && !isControl && altKey(screen, keyCode, if (isShift) Toggle.ON else Toggle.OFF)) return true
+        if (isControl && controlKey(screen, keyCode, toggle(isShift))) return true
+        if (isAlt && !isControl && altKey(screen, keyCode, toggle(isShift))) return true
         val mx = screen.toCanvasX(screen.lastMouseX)
         val my = screen.toCanvasY(screen.lastMouseY)
         val search = screen.dialogManager.searchDialog
@@ -421,7 +422,7 @@ object ClientGuiHotkeys {
             }
             GLFW.GLFW_KEY_G -> if (noMods) {
                 val snap = !CoreStorage.isGridSnapEnabled
-                CoreStorage.setGridSnapEnabled(if (snap) Toggle.ON else Toggle.OFF)
+                CoreStorage.setGridSnapEnabled(toggle(snap))
                 CoreStorage.saveForCurrentContext()
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (if (snap) "ON" else "OFF")))
                 clickSound()
@@ -454,7 +455,7 @@ object ClientGuiHotkeys {
             }
             // All Pages: B opens it on Totals, M or Shift+B on Parts. Once open, the pop-up handles these keys itself.
             GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_M -> if (!ctrlBit) {
-                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, if (shiftBit) Toggle.ON else Toggle.OFF))
+                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, toggle(shiftBit)))
                 return true
             }
             GLFW.GLFW_KEY_K -> if (noMods) {
@@ -463,7 +464,7 @@ object ClientGuiHotkeys {
             }
             // T cycles the time unit, Shift+T the fluid unit
             GLFW.GLFW_KEY_T -> if (!ctrlBit) {
-                cycleUnit(if (shiftBit) Toggle.ON else Toggle.OFF)
+                cycleUnit(toggle(shiftBit))
                 clickSound()
                 screen.markSummaryDirty()
                 return true

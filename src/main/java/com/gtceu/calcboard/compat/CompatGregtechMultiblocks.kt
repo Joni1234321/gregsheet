@@ -20,6 +20,7 @@ import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.ViewerEmi
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
@@ -247,7 +248,7 @@ object CompatGregtechMultiblocks {
             }
         }
 
-        val STAR_T_THREADING_PRESENT = if (Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null) Toggle.ON else Toggle.OFF
+        val STAR_T_THREADING_PRESENT = toggle(Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null)
 
         /** Recipe modifier name -> abilities it gives the multiblock. */
         val MODIFIER_ABILITIES = HashMap<String, List<String>>().apply {
@@ -499,7 +500,7 @@ object CompatGregtechMultiblocks {
             companion object {
                 fun fromJson(json: JsonObject): Slot {
                     val type = ModuleType.fromNameOrDefault(if (json.has("type")) json.get("type").asString else "UCM")
-                    return Slot(if (json.has("slot")) json.get("slot").asInt else 0, if (json.has("enabled") && json.get("enabled").asBoolean) Toggle.ON else Toggle.OFF, type, Fuel.fromIdOrDefault(if (json.has("fuel")) json.get("fuel").asString else "CETANE_DIESEL", type), if (!json.has("oxBoost") || json.get("oxBoost").asBoolean) Toggle.ON else Toggle.OFF)
+                    return Slot(if (json.has("slot")) json.get("slot").asInt else 0, toggle(json.has("enabled") && json.get("enabled").asBoolean), type, Fuel.fromIdOrDefault(if (json.has("fuel")) json.get("fuel").asString else "CETANE_DIESEL", type), toggle(!json.has("oxBoost") || json.get("oxBoost").asBoolean))
                 }
             }
         }

@@ -18,6 +18,7 @@ import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.or
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
@@ -794,7 +795,7 @@ object ClientWebIcons {
             for (stack in node.inputs + node.outputs) enqueue(stack)
         }
 
-        fun enqueue(stack: CoreModelRecipe.Stack?) { if (stack?.id != null) enqueue(stack.id.toString(), if (stack.isFluid) Toggle.ON else Toggle.OFF) }
+        fun enqueue(stack: CoreModelRecipe.Stack?) { if (stack?.id != null) enqueue(stack.id.toString(), toggle(stack.isFluid)) }
 
         fun enqueue(id: String, fluid: Toggle) {
             if (id.isBlank()) return

@@ -6,6 +6,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.Numbers.round4
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import java.util.Collections
 import kotlin.math.abs
@@ -76,7 +77,7 @@ object CoreSolverBalance {
             n.properties.set(CoreModelProps.DIVERGENCE_REASON, reason)
         }
         post(CoreModelTypes.Events.Graph.PostSolve(graph))
-        return Result(graph.nodes.size, Collections.unmodifiableSet(warnings.keys), if (clamped[0]) Toggle.ON else Toggle.OFF)
+        return Result(graph.nodes.size, Collections.unmodifiableSet(warnings.keys), toggle(clamped[0]))
     }
 
     fun post(event: Event) { try { MinecraftForge.EVENT_BUS.post(event) } catch (ignored: Throwable) {} }

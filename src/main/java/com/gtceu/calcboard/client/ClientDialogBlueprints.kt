@@ -16,6 +16,7 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import java.io.File
 import java.text.SimpleDateFormat
@@ -152,7 +153,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
 
     override fun draw(k: Kit, x: Int, y: Int) {
         frame(k, x, y, dlg("blueprints_title"))
-        for (t in Tab.entries) { k.tab(dlg("bp_tab_" + lower(t.name)), x + 10 + t.ordinal * 68, y + 24, 64, 16, if (t == tab) Toggle.ON else Toggle.OFF) { showTab(t) } }
+        for (t in Tab.entries) { k.tab(dlg("bp_tab_" + lower(t.name)), x + 10 + t.ordinal * 68, y + 24, 64, 16, toggle(t == tab)) { showTab(t) } }
         when (tab) {
             Tab.FILES -> drawFiles(k, x + 10, y + 46, w - 20)
             Tab.IMPORT -> drawImport(k, x + 10, y + 46, w - 20)
@@ -418,7 +419,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
             k.text(k.fit(template.displayName + " (" + template.hardwareSummary + ")", w - 40), x + 20, y + 31, Theme.TEXT)
             k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16)
             k.list(scroll, searchResults, x + 14, y + 72, w - 28, 112, 20) { r, _, rx, ry, rw ->
-                k.row(rx, ry, rw, 20, if (r === selectedRecipe) Toggle.ON else Toggle.OFF) { select(r) }
+                k.row(rx, ry, rw, 20, toggle(r === selectedRecipe)) { select(r) }
                 r.outputIds?.firstOrNull()?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 5, ry + 2) }
                 val catX = k.textRight(r.categoryName, rx + rw - 6, ry + 6, Theme.FAINT)
                 k.text(k.fit(r.displayName, catX - rx - 34), rx + 26, ry + 6, if (r === selectedRecipe) Theme.SELECTED else Theme.TEXT)

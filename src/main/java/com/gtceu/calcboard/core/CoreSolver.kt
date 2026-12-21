@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.TreeMap
@@ -551,7 +552,7 @@ object CoreSolver {
             val short = connected && got < nominal - 0.001
             val unfed = loop != null && short && got - fromLoop <= EPS && wires.any { loop.nodeIds.contains(it.fromNodeId) }
             val recirculating = loop != null && short && fromLoop > EPS && !unfed
-            return PortFlowStats(nominal, got, count, if (connected) Wiring.WIRED else Wiring.UNWIRED, min(wanted, got), if (throttled) Toggle.ON else Toggle.OFF, if (recirculating) Toggle.ON else Toggle.OFF, if (recirculating) got - fromLoop else 0.0, if (recirculating) fromLoop else 0.0, if (recirculating || unfed) loop!!.gain else 0.0, if (unfed) Toggle.ON else Toggle.OFF)
+            return PortFlowStats(nominal, got, count, if (connected) Wiring.WIRED else Wiring.UNWIRED, min(wanted, got), toggle(throttled), toggle(recirculating), if (recirculating) got - fromLoop else 0.0, if (recirculating) fromLoop else 0.0, if (recirculating || unfed) loop!!.gain else 0.0, toggle(unfed))
         }
 
         fun outputStats(n: CoreModelNode?, out: Int): PortFlowStats {

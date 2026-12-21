@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
@@ -144,7 +145,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             if (onButton) Theme.hoverBox(graphics, btnX - 1, y + 1, 15, 14)
             graphics.drawString(font, if (noBatchRun == Toggle.ON) "↩" else "✖", btnX + 2, y + 4, if (noBatchRun == Toggle.ON) Theme.POWER else Theme.VOIDED, false)
         }
-        if (rowHover) hover = Row(stack, key, rate, side, noBatchRun, if (onButton) Toggle.ON else Toggle.OFF)
+        if (rowHover) hover = Row(stack, key, rate, side, noBatchRun, toggle(onButton))
     }
 
     fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
@@ -400,7 +401,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     val kit = ClientDialog.Kit()
     var tab = tabs().lastOrNull { it.name == CoreStorage.dockTab } ?: Tab.OVERVIEW
-    @JvmField var folded = if (CoreStorage.isSummaryOverlayCollapsed) Toggle.ON else Toggle.OFF
+    @JvmField var folded = toggle(CoreStorage.isSummaryOverlayCollapsed)
     /** Folded only to make room for the Details panel on a narrow window: unfolds again when it closes. */
     var foldedForDetails = Toggle.OFF
     var hoveredTab: Tab? = null
@@ -516,7 +517,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         var x = 4
         for ((i, t) in tabs.withIndex()) {
             val tw = if (i == tabs.size - 1) w - 4 - x else kit.font.width(label(t)) + extra
-            if (kit.tab(label(t), x, top + 4, tw, 14, if (t == tab) Toggle.ON else Toggle.OFF) { clickTab(t) }) hoveredTab = t
+            if (kit.tab(label(t), x, top + 4, tw, 14, toggle(t == tab)) { clickTab(t) }) hoveredTab = t
             x += tw + gap
         }
     }

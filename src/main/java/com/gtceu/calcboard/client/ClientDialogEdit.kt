@@ -15,6 +15,7 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.stackOf
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.*
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -273,7 +274,7 @@ object ClientDialogEdit {
             field(searchBox, k, x + 12, y + 28, w - 24)
             var worked = Toggle.OFF
             k.list(scroll, results, x + 10, y + LIST_TOP, w - 20, LIST_HEIGHT, ROW_HEIGHT) { row, index, rx, ry, rw ->
-                k.row(rx, ry, rw, ROW_HEIGHT, if (index == selectedIndex) Toggle.ON else Toggle.OFF) {
+                k.row(rx, ry, rw, ROW_HEIGHT, toggle(index == selectedIndex)) {
                     selectedIndex = index
                     confirm()
                 }
@@ -390,7 +391,7 @@ object ClientDialogEdit {
 
         /** Machine count that gives the typed rate, rounded to 4 decimals; null when the text is not a rate. */
         fun requiredCount(stack: CoreModelRecipe.Stack): Double? {
-            val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, if (stack.isFluid) Toggle.ON else Toggle.OFF, ClientGuiFormat.activeTimeUnit)
+            val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, toggle(stack.isFluid), ClientGuiFormat.activeTimeUnit)
             val singleRate = singleMachineRate(targetNode, stack)
             return if (parsed.isEmpty || singleRate <= 0.00001) null else round4(parsed.asDouble / singleRate)
         }

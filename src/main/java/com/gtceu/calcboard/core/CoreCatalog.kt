@@ -7,6 +7,7 @@ import com.gtceu.calcboard.core.CoreUtil.Reflect
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.keyOf
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -350,7 +351,7 @@ object CoreCatalogCapabilities {
         CoreMods.ViewerBridges.getActiveBridges().forEach { bridge ->
             bridge.discoverCategoryWorkstations { catId, ws ->
                 val b = getOrCreateBuilder(catId)
-                b.addWorkstation(ws, if (CoreCatalogMultiblocks.inspectAndRegisterMachine(ws, Reflect.call(Reflect.getStatic(CoreCatalogMultiblocks.GT_REGISTRIES_CLS, "MACHINES"), "get", ws), catId)) Toggle.ON else Toggle.OFF)
+                b.addWorkstation(ws, toggle(CoreCatalogMultiblocks.inspectAndRegisterMachine(ws, Reflect.call(Reflect.getStatic(CoreCatalogMultiblocks.GT_REGISTRIES_CLS, "MACHINES"), "get", ws), catId)))
                 if (CoreCatalogMultiblocks.isCoilMultiblock(ws)) {
                     b.canUseCoils = Toggle.ON
                     CoreCatalogMultiblocks.registerCoilCategory(catId)
@@ -392,7 +393,7 @@ object CoreCatalogCapabilities {
         val isCoil = CoreCatalogMultiblocks.isCoilRecipeCategory(categoryId)
         val isTurbine = CoreCatalogMultiblocks.isTurbineRecipeCategory(categoryId)
         val prod = if (isTurbine) CoreCatalogMultiblocks.getTurbineBaseProduction(categoryId) else null
-        return Capability(categoryId, emptyList(), null, Toggle.ON, if (isCoil || isTurbine) Toggle.ON else Toggle.OFF, if (isCoil) Toggle.ON else Toggle.OFF, if (isTurbine) Toggle.ON else Toggle.OFF, if (isThermalNamespace(categoryId)) Toggle.ON else Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, if (isTurbine) CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) else null, prod ?: 0.0)
+        return Capability(categoryId, emptyList(), null, Toggle.ON, toggle(isCoil || isTurbine), toggle(isCoil), toggle(isTurbine), toggle(isThermalNamespace(categoryId)), Toggle.OFF, Toggle.OFF, null, null, if (isTurbine) CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) else null, prod ?: 0.0)
     }
 
     /** Built-in categories, used in tests and until the recipe viewers have been read. Plain names are gtceu ids. */
@@ -431,7 +432,7 @@ object CoreCatalogCapabilities {
         var hasMultiblockOption = Toggle.OFF
         var canUseCoils = Toggle.OFF
         var isTurbine = Toggle.OFF
-        var isThermal = if (isThermalNamespace(categoryId)) Toggle.ON else Toggle.OFF
+        var isThermal = toggle(isThermalNamespace(categoryId))
         var hasLowPressureSteamOption = Toggle.OFF
         var hasHighPressureSteamOption = Toggle.OFF
         var lowPressureWorkstation: ResourceLocation? = null

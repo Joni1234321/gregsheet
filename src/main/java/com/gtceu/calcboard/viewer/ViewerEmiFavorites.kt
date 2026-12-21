@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
 import dev.emi.emi.api.stack.*
@@ -254,7 +255,7 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
                 drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.empty_hint"), listY + 30, ClientGui.Theme.FAINT)
             }
         }
-        else { renderFavoritesList(graphics, font, favorites, if (mouseInPreview) Toggle.ON else Toggle.OFF, mx, my) }
+        else { renderFavoritesList(graphics, font, favorites, toggle(mouseInPreview), mx, my) }
         if (activeFlyoutRecipes.isNotEmpty()) activeFlyoutFavorite?.let { renderFlyout(graphics, font, it, mx, my) }
         if (isDragging == Toggle.ON && (draggingFavorite != null || draggingFlyoutRecipe != null)) {
             graphics.pose().pushPose()

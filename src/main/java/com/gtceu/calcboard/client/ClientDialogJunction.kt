@@ -13,6 +13,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.max
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.EditBox
@@ -70,8 +71,8 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         targetNode = node
         selectedMode = node.supplyMode
         splitMode = node.junctionSplitMode
-        buffering = if (node.isJunctionBuffer) Toggle.ON else Toggle.OFF
-        isAnchor = if (node.anchoring == Anchoring.ANCHOR) Toggle.ON else Toggle.OFF
+        buffering = toggle(node.isJunctionBuffer)
+        isAnchor = toggle(node.anchoring == Anchoring.ANCHOR)
         activeTab = Tab.SUPPLY
         scroll.toTop()
         visible = Toggle.ON
@@ -107,7 +108,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val nameX = if (bound != null) 32 else 10
         place(k, nameEditBox, x + nameX, y + 24, w - 10 - nameX)
         val tabW = (w - 24) / 2
-        for (tab in Tab.entries) { k.tab(tr(tab.key), x + 10 + tab.ordinal * (tabW + 4), y + 46, tabW, 16, if (activeTab == tab) Toggle.ON else Toggle.OFF) { activeTab = tab } }
+        for (tab in Tab.entries) { k.tab(tr(tab.key), x + 10 + tab.ordinal * (tabW + 4), y + 46, tabW, 16, toggle(activeTab == tab)) { activeTab = tab } }
         when (activeTab) {
             Tab.SUPPLY -> drawSupplyTab(k, x, y)
             Tab.ALLOCATION -> drawAllocationTab(k, x, y)
@@ -119,7 +120,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun drawSupplyTab(k: Kit, x: Int, y: Int) {
         Supply.entries.forEachIndexed { i, mode ->
             val optY = y + 68 + i * 17
-            k.checkbox(text(mode.translationKey), x + 10, optY, w - 20, 14, if (selectedMode == mode) Toggle.ON else Toggle.OFF) { selectMode(mode) }
+            k.checkbox(text(mode.translationKey), x + 10, optY, w - 20, 14, toggle(selectedMode == mode)) { selectMode(mode) }
             if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY)
         }
         if (isRateMode(selectedMode)) {
@@ -255,7 +256,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         k.text(tr("junction.split_mode_label"), x + 14, modeY + 3, Theme.MUTED)
         for (mode in CoreModelTypes.SplitMode.entries) {
             val key = lower(mode.name)
-            if (k.tab(tr("junction.split_mode.$key"), x + 78 + mode.ordinal * 84, modeY, 80, 14, if (splitMode == mode) Toggle.ON else Toggle.OFF) { splitMode = mode }) { tip(k, "junction.${key}_tooltip") }
+            if (k.tab(tr("junction.split_mode.$key"), x + 78 + mode.ordinal * 84, modeY, 80, 14, toggle(splitMode == mode)) { splitMode = mode }) { tip(k, "junction.${key}_tooltip") }
         }
         drawRows(k, x, y + 120)
     }
@@ -415,7 +416,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     /** The typed rate per second: a rate with its own unit, or a plain number in the unit shown on screen. */
     fun parseRateInput(): Double {
-        val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, if (targetNode.junctionIngredient?.isFluid == true) Toggle.ON else Toggle.OFF, ClientGuiFormat.activeTimeUnit)
+        val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, toggle(targetNode.junctionIngredient?.isFluid == true), ClientGuiFormat.activeTimeUnit)
         return max(0.0, if (parsed.isPresent) parsed.asDouble else num(rateEditBox) / timeFactor())
     }
 

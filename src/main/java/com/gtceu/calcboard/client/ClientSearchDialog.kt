@@ -11,6 +11,7 @@ import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.*
 import dev.emi.emi.api.recipe.EmiRecipe
 import java.util.IdentityHashMap
@@ -93,7 +94,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val font = Minecraft.getInstance().font
         val w = minOf(460, parent.width - 24)
         val h = minOf(300, parent.height - 24)
-        return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, if (tabs.size >= 2) Toggle.ON else Toggle.OFF, if (outsideRow()) Toggle.ON else Toggle.OFF, font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12)
+        return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2), toggle(outsideRow()), font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12)
     }
 
     fun openForContextualWire(sourceNode: CoreModelNode, sourcePortIdx: Int, sourceSide: Side, sourceStack: CoreModelRecipe.Stack?, canvasX: Double, canvasY: Double, shiftBalance: Toggle) {
@@ -288,7 +289,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if ((keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) || stickyHoverRecipe == null) return false
         val l = layout()
         val ingredient = ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, l.x, l.y, l.w, l.h, stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height)
-        return ingredient != null && Viewer.getActiveAdapter().handleHoveredIngredientLookup(ingredient, if (keyCode == GLFW.GLFW_KEY_R) Toggle.ON else Toggle.OFF)
+        return ingredient != null && Viewer.getActiveAdapter().handleHoveredIngredientLookup(ingredient, toggle(keyCode == GLFW.GLFW_KEY_R))
     }
 
     override fun charTyped(codePoint: Char, modifiers: Int): Boolean {
@@ -342,7 +343,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             showFavoritesOnly = showFavoritesOnly.other()
             updateSearchResultsSynchronously(searchBox.value)
         }
-        topButton(k, text("gui.gtcalcboard.filter.btn"), l.filterBtnX, btnY, l.filterW, if (ClientSearchFilter.Config.excludedCategories.isEmpty()) Toggle.OFF else Toggle.ON, "gui.gtcalcboard.filter.btn_tooltip") {
+        topButton(k, text("gui.gtcalcboard.filter.btn"), l.filterBtnX, btnY, l.filterW, toggle(!ClientSearchFilter.Config.excludedCategories.isEmpty()), "gui.gtcalcboard.filter.btn_tooltip") {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.globalRecipes))
             filterDialog.visible = Toggle.ON
         }
@@ -355,7 +356,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 stickyHoverRecipe = row as? CoreModelRecipe.Searchable
             }
             if (row === stickyHoverRecipe) stickyHoverRowY = y
-            val lit = if (i == cursorIndex()) Toggle.ON else Toggle.OFF
+            val lit = toggle(i == cursorIndex())
             if (row is ClientSearch.Query.Machine) { renderMachineRow(k, row, x, y, w, lit) }
             else { renderRow(k, row as CoreModelRecipe.Searchable, x, y, w, lit) }
         }
@@ -404,7 +405,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun renderRow(k: ClientDialog.Kit, sr: CoreModelRecipe.Searchable, x: Int, y: Int, w: Int, lit: Toggle) {
         val target = contextualWireTarget
         val query = searchBox.value.trim()
-        val isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe, if (target != null) Toggle.ON else Toggle.OFF, queryEngine.currentContextualDefaultRecipeId, if (query.isEmpty()) Toggle.OFF else Toggle.ON, query)
+        val isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe, toggle(target != null), queryEngine.currentContextualDefaultRecipeId, toggle(!query.isEmpty()), query)
         k.hit(x, y, w, ROW_HEIGHT) { pick(sr) }
         k.rightHit(x, y, w, ROW_HEIGHT) { toggleFavorite(sr) }
         if (lit == Toggle.ON) {
@@ -687,7 +688,7 @@ object ClientSearchPreview {
         if (!twoColumns(rn)) {
             val outputs = ins.isEmpty()
             val side = text(if (outputs) "gui.gtcalcboard.output" else "gui.gtcalcboard.input")
-            return (if (outputs) outs else ins).mapIndexed { i, s -> Slot(s, cardX + 10, contentY + i * 18, amount(s, if (outputs) Toggle.ON else Toggle.OFF) + "  " + side, cardX + 30, cardW - 36, if (outputs) Theme.OUTPUT else Theme.INPUT) }
+            return (if (outputs) outs else ins).mapIndexed { i, s -> Slot(s, cardX + 10, contentY + i * 18, amount(s, toggle(outputs)) + "  " + side, cardX + 30, cardW - 36, if (outputs) Theme.OUTPUT else Theme.INPUT) }
         }
         val outX = cardX + cardW / 2 - 4 + 12
         val slots = ArrayList<Slot>()

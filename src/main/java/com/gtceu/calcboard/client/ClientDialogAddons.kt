@@ -16,6 +16,7 @@ import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.hasWord
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.function.DoubleConsumer
 import net.minecraft.ChatFormatting
 import kotlin.math.max
@@ -297,7 +298,7 @@ object ClientDialogAddons {
                 k.list(p.scroll, kinds, x + 4, y + 20, w - 8, h - 24 - foot, KIND_H) { kind, _, rx, ry, rw ->
                     val addon = nearest(variants(node, p.slot, kind), tierOf(p.box.addon) ?: node.targetTier)
                     val current = groupKey(kind) == groupKey(p.box.addon)
-                    val hover = k.row(rx, ry, rw, KIND_H, if (current) Toggle.ON else Toggle.OFF) { pick(node, p, addon) }
+                    val hover = k.row(rx, ry, rw, KIND_H, toggle(current)) { pick(node, p, addon) }
                     tierOf(addon)?.let { ClientGui.TierLabel.draw(k.g, it, rx + 5, ry + 6) }
                     renderItem(k, addon.renderItemStack, rx + TIER_W, ry + 3)
                     val right = k.textRight(if (addon is EnergyHatch) "${addon.amperage}A" else effect(node, addon), rx + rw - 5, ry + 7, Theme.MUTED) - 5
@@ -412,7 +413,7 @@ object ClientDialogAddons {
         val thermalFull = addon.category == Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit && node.addons.count { it.category == Category.THERMAL_AUGMENT && !it.isThermalUpgradeKit } >= 3
         val tier = tierOf(addon)
         val badge = ClientDialogMachine.addonBadge(node, addon).takeIf { it != text("gui.gtcalcboard.addon.subtitle.default") && it != "⚡" + tier?.name }.orEmpty()
-        return CardData(addon, ellipsize(font, plainName(addon), w - 38), tier, ellipsize(font, badge, w - 28 - (tier?.let { ClientGui.TierLabel.width(it) + 4 } ?: 0)), if (installed) Toggle.ON else Toggle.OFF, count, if (thermalFull) Toggle.ON else Toggle.OFF)
+        return CardData(addon, ellipsize(font, plainName(addon), w - 38), tier, ellipsize(font, badge, w - 28 - (tier?.let { ClientGui.TierLabel.width(it) + 4 } ?: 0)), toggle(installed), count, toggle(thermalFull))
     }
 
     fun renderCard(k: Kit, card: CardData, x: Int, y: Int, w: Int, hover: Toggle) {
@@ -440,7 +441,7 @@ object ClientDialogAddons {
     fun handleCardClick(node: CoreModelNode, addon: CoreCatalogAddon, button: Int) {
         val adapter = CoreMods.getAdapterForNode(node)
         val cat = addon.category
-        if (button != 1 && (cat == Category.MAGNET || cat == Category.THREADING || cat == Category.THERMAL_AUGMENT || !adapter.isAddonInstalled(node, addon))) adapter.handleInstallAddon(node, addon, if (Screen.hasShiftDown()) Toggle.ON else Toggle.OFF)
+        if (button != 1 && (cat == Category.MAGNET || cat == Category.THREADING || cat == Category.THERMAL_AUGMENT || !adapter.isAddonInstalled(node, addon))) adapter.handleInstallAddon(node, addon, toggle(Screen.hasShiftDown()))
         else adapter.handleUninstallAddon(node, addon)
     }
 
@@ -502,7 +503,7 @@ object ClientDialogAddons {
             dialog.partsView.invalidate()
         }
 
-        fun categories(node: CoreModelNode) = cachedFilterCategories ?: categoriesForFilter(node, if (dialog.partsView.shows(node)) Toggle.ON else Toggle.OFF).also { cachedFilterCategories = it }
+        fun categories(node: CoreModelNode) = cachedFilterCategories ?: categoriesForFilter(node, toggle(dialog.partsView.shows(node))).also { cachedFilterCategories = it }
 
         fun getFilteredCatalog(node: CoreModelNode): List<CoreCatalogAddon> {
             cachedFilteredCatalog?.let { return it }
@@ -547,7 +548,7 @@ object ClientDialogAddons {
                     val card = buildCardData(k.font, node, addon, cardW)
                     val hover = k.hit(bx, ry + 2, cardW, CARD_H) { handleCardClick(node, addon, dialog.button) }
                     k.box(bx, ry + 2, cardW, CARD_H, if (hover) Theme.CARD_LINE else if (card.installed == Toggle.ON) Theme.CARD else Theme.SLOT, if (card.installed == Toggle.ON) (if (hover) Theme.PROBLEM else Theme.SELECTED) else if (hover) Theme.HOVER_LINE else Theme.SLOT_LINE)
-                    renderCard(k, card, bx, ry + 2, cardW, if (hover) Toggle.ON else Toggle.OFF)
+                    renderCard(k, card, bx, ry + 2, cardW, toggle(hover))
                     if (hover) dialog.deferredTooltip = catalogTooltip(node, addon)
                 }
             }

@@ -20,6 +20,7 @@ import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.hasWord
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.lower
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.lang.reflect.Modifier
 import java.util.EnumMap
 import java.util.concurrent.ConcurrentHashMap
@@ -156,12 +157,11 @@ object CompatGregtechMachines {
             val mCls = CompatGregtechReflection.getMachineClass(def)
             val abilities = CompatGregtechMultiblocks.Patterns.scanPattern(def).allowedAbilities
             val isMb = CompatGregtechReflection.isMultiblockDefinition(def) || CompatGregtechReflection.isMultiblockClass(mCls) || abilities.isNotEmpty()
-            val archetype = deductArchetype(id, def, mCls, abilities, if (isMb) Toggle.ON else Toggle.OFF)
+            val archetype = deductArchetype(id, def, mCls, abilities, toggle(isMb))
             val specs = if (archetype == Archetype.TURBINE) CompatGregtechReflection.deductTurbineSpecs(def) else null
             var innatePar = CompatGregtechReflection.getDefaultParallel(def)
             if (archetype == Archetype.STEAM_MACHINE && innatePar <= 1) innatePar = 8
             if (abilities.contains("COIL_PARALLEL") || CoreCatalogMultiblocks.isCoilParallelMultiblock(id)) CoreCatalogMultiblocks.registerCoilParallelMultiblock(id)
-            fun toggle(on: Boolean) = if (on) Toggle.ON else Toggle.OFF
             return MachineCapabilities(id, archetype, if (isMb) Build.MULTIBLOCK else Build.SINGLEBLOCK, specs?.tier, specs?.baseEnergy ?: 0.0, toggle(abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, null)), toggle(abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, null)), toggle(abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id)), toggle(abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id)), toggle(abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id)), toggle(abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null)), if (archetype == Archetype.STEAM_MACHINE) CompatGregtechReflection.getSteamDrainRate(def) else 0.0, innatePar, toggle(Overclock.hasNativePerfectOverclock(id, def)))
         }
 
@@ -479,7 +479,7 @@ object CompatGregtechMachines {
             val usesCoils = CoreCatalogMultiblocks.isCoilMultiblock(mId)
             val isTurbine = CoreCatalogMultiblocks.isTurbineMachine(mId)
             val b = CoreCatalogCapabilities.getOrCreateBuilder(catId)
-            b.addWorkstation(mId, if (isMb) Toggle.ON else Toggle.OFF)
+            b.addWorkstation(mId, toggle(isMb))
             if (usesCoils) b.canUseCoils = Toggle.ON
             // Single blocks only: a steam multiblock is a machine of its own, not the HP version of another
             if (!isMb && isSteamDefinition(def, mId)) {

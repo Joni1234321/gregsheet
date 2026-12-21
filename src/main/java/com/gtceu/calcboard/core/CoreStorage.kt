@@ -11,6 +11,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.listTag
 import com.gtceu.calcboard.core.CoreUtil.or
 import com.gtceu.calcboard.core.CoreUtil.readEnum
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.io.*
 import java.nio.file.*
 import java.time.LocalDateTime
@@ -356,7 +357,7 @@ object CoreStorage {
                 val k = key(p)
                 if (!t.contains(k)) continue
                 (p as KMutableProperty0<Any>).set(when (val v = p.get()) {
-                    is Toggle -> if (t.getBoolean(k)) Toggle.ON else Toggle.OFF
+                    is Toggle -> toggle(t.getBoolean(k))
                     is Enum<*> -> v.declaringJavaClass.enumConstants.firstOrNull { it.name == t.getString(k) } ?: v
                     is String -> t.getString(k)
                     is Int -> t.getInt(k)

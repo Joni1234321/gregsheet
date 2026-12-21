@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.listTag
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.UUID
@@ -681,7 +682,7 @@ class CoreModelBox(val id: String, var title: String, color: Int, var posX: Doub
                 box.boxKind = BoxKind.COMPOUND
                 box.compoundGroupId = tag.getString("compoundGroupId")
             }
-            box.legacySharedMachine = if (tag.getBoolean("isSharedMachineFrame")) Toggle.ON else Toggle.OFF
+            box.legacySharedMachine = toggle(tag.getBoolean("isSharedMachineFrame"))
             if (tag.contains("nodes", Tag.TAG_LIST.toInt())) {
                 val list = tag.getList("nodes", Tag.TAG_STRING.toInt())
                 for (i in 0 until list.size) box.addNode(list.getString(i))

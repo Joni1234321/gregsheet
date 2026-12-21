@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.nio.file.Files
 import net.minecraftforge.api.distmarker.*
 import net.minecraftforge.fml.ModList
@@ -67,7 +68,7 @@ object CompatGui {
     fun parallelRow(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         titleLine(k, text("gui.gtcalcboard.config.base_parallel", node.parallel), text("gui.gtcalcboard.config.total_effective", node.totalParallel), x, y, w)
         var bx = x
-        for (p in intArrayOf(1, 4, 16, 64, 256)) bx = option(k, "${p}x", bx, y, 34, if (node.parallel == p) Toggle.ON else Toggle.OFF) { node.parallel = p }
+        for (p in intArrayOf(1, 4, 16, 64, 256)) bx = option(k, "${p}x", bx, y, 34, toggle(node.parallel == p)) { node.parallel = p }
     }
 
     /** Fallback: base parallel buttons, or a note that a single block can't run in parallel. */
@@ -137,7 +138,7 @@ object CompatGui {
             }
             else { titleLine(k, text("gui.gtcalcboard.config.motor_speed"), "${node.rpm} RPM", x, y, w) }
             var bx = x
-            for (rpm in intArrayOf(16, 32, 64, 128, 256)) bx = option(k, "$rpm RPM", bx, y, 44, if (node.rpm == rpm) Toggle.ON else Toggle.OFF) { node.rpm = rpm }
+            for (rpm in intArrayOf(16, 32, 64, 128, 256)) bx = option(k, "$rpm RPM", bx, y, 44, toggle(node.rpm == rpm)) { node.rpm = rpm }
         }
     }
 
@@ -158,20 +159,20 @@ object CompatGui {
                 val title = text("gui.gtcalcboard.create.boiler_title") + ": " + boilerLevelName(cur)
                 titleLine(k, title, stress(node.baseEUt), x, y, w)
                 k.text(bottleneckText(node.properties.get(Properties.BOILER_SIZE_BLOCKS), node.properties.get(Properties.BOILER_HEAT_LEVEL), node.properties.get(Properties.BOILER_WATER_MB_TICK)), x + k.font.width(title) + 10, y + 4, Theme.PROBLEM)
-                for (lvl in BOILER_LEVEL_PRESETS) bx = option(k, boilerLevelName(lvl), bx, y, 32, if (cur == lvl) Toggle.ON else Toggle.OFF) { Properties.applyBoilerLevel(node, lvl) }
+                for (lvl in BOILER_LEVEL_PRESETS) bx = option(k, boilerLevelName(lvl), bx, y, 32, toggle(cur == lvl)) { Properties.applyBoilerLevel(node, lvl) }
                 bx = option(k, "-", bx, y, 20, Toggle.OFF) { Properties.cycleBoilerLevel(node, -1) }
                 option(k, "+", bx, y, 20, Toggle.OFF) { Properties.cycleBoilerLevel(node, 1) }
             } else if (Properties.isWindmill(node)) {
                 val stored = node.properties.get(Properties.WINDMILL_SAILS)
                 val cur = if (stored <= 0) 8 else stored
                 titleLine(k, text("gui.gtcalcboard.create.windmill_title") + ": " + text("gui.gtcalcboard.create.sails", cur), stress(node.baseEUt) + ", " + node.rpm + " RPM", x, y, w)
-                for (s in WINDMILL_SAIL_PRESETS) { bx = option(k, text("gui.gtcalcboard.create.sails", s), bx, y, 38, if (cur == s) Toggle.ON else Toggle.OFF) { Properties.applyWindmillSails(node, s) } }
+                for (s in WINDMILL_SAIL_PRESETS) { bx = option(k, text("gui.gtcalcboard.create.sails", s), bx, y, 38, toggle(cur == s)) { Properties.applyWindmillSails(node, s) } }
                 bx = option(k, "-8", bx, y, 24, Toggle.OFF) { Properties.applyWindmillSails(node, cur - 8) }
                 option(k, "+8", bx, y, 24, Toggle.OFF) { Properties.applyWindmillSails(node, cur + 8) }
             } else {
                 val gen = node.isGenerator
                 titleLine(k, text(if (gen) "gui.gtcalcboard.kinetic_generator" else "gui.gtcalcboard.rotation_speed_controller") + ": " + node.rpm + " RPM", if (gen) stress(node.effectiveTotalEUt) else "", x, y, w)
-                for (rpm in if (gen) GENERATOR_RPM_PRESETS else MACHINE_RPM_PRESETS) { bx = option(k, "$rpm RPM", bx, y, 44, if (node.rpm == rpm) Toggle.ON else Toggle.OFF) { node.rpm = rpm } }
+                for (rpm in if (gen) GENERATOR_RPM_PRESETS else MACHINE_RPM_PRESETS) { bx = option(k, "$rpm RPM", bx, y, 44, toggle(node.rpm == rpm)) { node.rpm = rpm } }
             }
         }
 
@@ -208,12 +209,12 @@ object CompatGui {
                 var bx = row(k, text("gui.gtcalcboard.create.boiler_size_value", size, Properties.getSizeLevel(size)), x, by, w)
                 bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerSize(node, size - 4) }
                 bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerSize(node, size + 4) }
-                for (p in SIZE_PRESETS) bx = button(k, p.toString(), bx, by, if (size == p) Toggle.ON else Toggle.OFF) { Properties.setBoilerSize(node, p) }
+                for (p in SIZE_PRESETS) bx = button(k, p.toString(), bx, by, toggle(size == p)) { Properties.setBoilerSize(node, p) }
                 by += 30
                 bx = row(k, text("gui.gtcalcboard.create.boiler_heat") + ": " + boilerLevelName(heat), x, by, w)
                 bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerHeat(node, heat - 1) }
                 bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerHeat(node, heat + 1) }
-                for (p in BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, if (heat == p) Toggle.ON else Toggle.OFF) { Properties.setBoilerHeat(node, p) }
+                for (p in BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, toggle(heat == p)) { Properties.setBoilerHeat(node, p) }
                 by += 30
                 bx = row(k, text("gui.gtcalcboard.create.boiler_water_supply") + fmt(": %d mB/t (%,d mB/s)", water, water * 20), x, by, w)
                 bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerWater(node, water - 10) }

@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.systems.RenderSystem
 import java.util.Objects
 import java.util.TreeMap
@@ -144,7 +145,7 @@ object ClientGuiPages {
             if (cached != null && key == treeKey) return cached
             treeModules = modulesByParent()
             val rows = ArrayList<Row>()
-            addRows(buildFolderTree(query, treeModules), if (query.isEmpty()) Toggle.OFF else Toggle.ON, treeModules, rows)
+            addRows(buildFolderTree(query, treeModules), toggle(!query.isEmpty()), treeModules, rows)
             treeKey = key
             treeRows = rows
             return rows
@@ -255,7 +256,7 @@ object ClientGuiPages {
                     while (i < sec.rows.size && rowsTop + i * ROW_H <= sec.bottom) {
                         val row = sec.rows[i]
                         val drop = !blank(dropFolder) && (row.node.folderPath + "/").startsWith("$dropFolder/")
-                        renderRow(graphics, font, row, rowsTop + i * ROW_H, if (row.page != null && row.page === active) Toggle.ON else Toggle.OFF, if (drop) Toggle.ON else Toggle.OFF, if (dragging == null && row === under) Toggle.ON else Toggle.OFF, mouseX, mouseY, partialTicks)
+                        renderRow(graphics, font, row, rowsTop + i * ROW_H, toggle(row.page != null && row.page === active), toggle(drop), toggle(dragging == null && row === under), mouseX, mouseY, partialTicks)
                         i++
                     }
                     rowsTop + (sec.rows.size + (if (sec.scroll === scroll) 1 else 0)) * ROW_H
@@ -277,7 +278,7 @@ object ClientGuiPages {
             var nameX = ix + 14
             var right = x + w - 6
             val chevronColor = if (hover == Toggle.ON) Theme.TEXT else Theme.MUTED
-            if (page == null || hasModules(page)) drawChevron(graphics, cx, y + 4, if (collapsedFolders.contains(ref.idOrPath) && searchQuery().isEmpty()) Toggle.ON else Toggle.OFF, chevronColor)
+            if (page == null || hasModules(page)) drawChevron(graphics, cx, y + 4, toggle(collapsedFolders.contains(ref.idOrPath) && searchQuery().isEmpty()), chevronColor)
             if (page == null) {
                 val iconColor = if (hover == Toggle.ON) Theme.MUTED else Theme.FAINT
                 if (ref.idOrPath == CoreStoragePages.ARCHIVE) { drawArchiveIcon(graphics, ix, y + 3, iconColor) }
@@ -302,7 +303,7 @@ object ClientGuiPages {
                 val badgeX = badgeX(page)
                 val badgeW = ClientGui.TierLabel.width(page.defaultVoltageTier)
                 val badgeHover = hover == Toggle.ON && hit(mouseX.toDouble(), mouseY.toDouble(), badgeX, y, badgeW, ROW_H)
-                drawTierBadge(graphics, page.defaultVoltageTier, badgeX, y + 1, badgeW, if (badgeHover) Toggle.ON else Toggle.OFF)
+                drawTierBadge(graphics, page.defaultVoltageTier, badgeX, y + 1, badgeW, toggle(badgeHover))
                 if (badgeHover) hoveredBadgePage = page
                 right = badgeX - 4
             }
@@ -448,7 +449,7 @@ object ClientGuiPages {
             }
             if (menu.mouseClicked(mouseX, mouseY)) return true
             searchBox.setFocused(false)
-            listFocused = if (inList(mouseX, mouseY)) Toggle.ON else Toggle.OFF
+            listFocused = toggle(inList(mouseX, mouseY))
             if (!inArea(mouseX, mouseY)) return false
             if (button == 0 && kit.click(mouseX, mouseY)) return true
             if (hit(mouseX, mouseY, x + 6, top + 4, searchW(), 16)) {
@@ -539,7 +540,7 @@ object ClientGuiPages {
                 kit.scroll(mouseX, mouseY, delta)
                 return
             }
-            cycleTier(screen, page, if (delta > 0) Toggle.ON else Toggle.OFF)
+            cycleTier(screen, page, toggle(delta > 0))
             clickSound()
         }
 
@@ -547,7 +548,7 @@ object ClientGuiPages {
             val enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
             val box = renameBox
             if (box != null) {
-                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) { finishRename(if (enter) Toggle.ON else Toggle.OFF) }
+                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) { finishRename(toggle(enter)) }
                 else { box.keyPressed(keyCode, scanCode, modifiers) }
                 return true
             }
@@ -560,7 +561,7 @@ object ClientGuiPages {
                 else { searchBox.keyPressed(keyCode, scanCode, modifiers) }
                 return true
             }
-            return listFocused == Toggle.ON && modifiers == 0 && listKey(keyCode, if (enter) Toggle.ON else Toggle.OFF)
+            return listFocused == Toggle.ON && modifiers == 0 && listKey(keyCode, toggle(enter))
         }
 
         /** Arrows move through the rows and fold folders, Enter opens, F2 renames and Delete deletes. */
@@ -728,7 +729,7 @@ object ClientGuiPages {
             val activeIdx = activeIndex()
             return (0 until Math.max(1, open.size)).map { i ->
                 val page = open.getOrNull(i)
-                Tab(i, page?.name ?: "Page 1", if (page != null && CompatAe2.Patterns.isPageBound(page.id)) Toggle.ON else Toggle.OFF, page?.defaultVoltageTier, if (i == activeIdx) Toggle.ON else Toggle.OFF, screen.dynamicLeftMargin + i * (TAB_W + 3), TAB_W)
+                Tab(i, page?.name ?: "Page 1", toggle(page != null && CompatAe2.Patterns.isPageBound(page.id)), page?.defaultVoltageTier, toggle(i == activeIdx), screen.dynamicLeftMargin + i * (TAB_W + 3), TAB_W)
             }
         }
 
@@ -794,7 +795,7 @@ object ClientGuiPages {
             else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.ROW_HOVER) }
             val box = renameBox
             if (editingPageIndex == tab.index && box != null) return ClientGuiDock.field(graphics, box, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, virtualMouseX.toInt(), mouseY, partialTicks)
-            drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier), if (overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY)) Toggle.ON else Toggle.OFF)
+            drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier), toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY)))
             if (drawName(graphics, font, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED) && hover) tip = tab.name
             if (count > 1) {
                 val closeX = x + w - 12
@@ -977,7 +978,7 @@ object ClientGuiPages {
             if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return false
             val page = hoveredBadgePage(mouseX, mouseY)
             if (page != null) {
-                cycleTier(screen, page, if (delta > 0) Toggle.ON else Toggle.OFF)
+                cycleTier(screen, page, toggle(delta > 0))
                 clickSound()
                 return true
             }

@@ -15,6 +15,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.viewer.ViewerEmi
 import com.mojang.blaze3d.systems.RenderSystem
@@ -154,7 +155,7 @@ object ClientRender {
 
     /** Render-thread-local presentation override; never changes the live board or its selection. */
     class ExportScope : AutoCloseable {
-        val previous = if (ACTIVE.get()) Toggle.ON else Toggle.OFF
+        val previous = toggle(ACTIVE.get())
         init { ACTIVE.set(true) }
 
         override fun close() {
@@ -308,7 +309,7 @@ object ClientRender {
             val font = Minecraft.getInstance().font
             for (note in graph.stickyNotes) {
                 if (note.posX + note.width < screenLeft || note.posX > screenRight || note.posY + note.height < screenTop || note.posY > screenBottom) { continue }
-                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, if (selectedNoteIds != null && note.id in selectedNoteIds) Toggle.ON else Toggle.OFF)
+                renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, toggle(selectedNoteIds != null && note.id in selectedNoteIds))
             }
         }
 
@@ -334,7 +335,7 @@ object ClientRender {
             graphics.fill(x, y + headerH - 1, x + w, y + headerH, borderCol)
             graphics.drawString(font, note.title, x + 4, y + 5, Theme.TEXT, true)
             ClientRenderBox.drawBtn(graphics, font, "✕", buttonX(note, 0), y + 2, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, Theme.PROBLEM)
-            ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, if (overButton(note, 1, mouseX, mouseY)) Toggle.ON else Toggle.OFF, color)
+            ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, toggle(overButton(note, 1, mouseX, mouseY)), color)
             if (note.content.isNotEmpty()) {
                 var textY = y + headerH + 5
                 for (line in font.split(FormattedText.of(note.content), w - 12)) {
@@ -635,7 +636,7 @@ object ClientRender {
                     val mult = Particles.getBatchMultiplier(wire.from)
                     if (mult > 1) { badgeCode = mult.toFloat() }
                 }
-                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, if (showPriority) Toggle.ON else Toggle.OFF, label, labelX))
+                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, toggle(showPriority), label, labelX))
             }
             wires = built
             colors = IntArray(built.size)
@@ -835,7 +836,7 @@ object ClientRender {
          */
         fun path(x1: Float, y1: Float, x2: Float, y2: Float, dir1X: Float, dir2X: Float, lane: Float, out: FloatArray): Int {
             val style = CoreStorage.wireStyle
-            if (style != WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, if (style == WireStyle.CIRCUIT) Toggle.ON else Toggle.OFF, out) }
+            if (style != WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, toggle(style == WireStyle.CIRCUIT), out) }
             val cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X
             val cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X
             // Rough length: the average of the chord and the control polygon.

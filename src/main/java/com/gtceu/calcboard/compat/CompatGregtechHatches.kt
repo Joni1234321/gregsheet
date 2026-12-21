@@ -20,6 +20,7 @@ import com.gtceu.calcboard.core.CoreUtil.hasWord
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.lang.reflect.Proxy
 import java.util.Collections
 import java.util.EnumMap
@@ -380,7 +381,7 @@ object CompatGregtechHatches {
             val path = lower(id.path)
             if (has(path, "energy", "substation", "laser_target", "laser_source", "maintenance")) return null
             val tier = Voltage.entries.firstOrNull { hasWord(path, lower(it.name)) } ?: Voltage.LV
-            val isME = if (has(path, "me_", "ae2", "pattern")) Toggle.ON else Toggle.OFF
+            val isME = toggle(has(path, "me_", "ae2", "pattern"))
             val isSteam = path.contains("steam_")
             val abilities = LinkedHashSet<String>()
             machineDef?.javaClass?.methods?.forEach { m -> if (m.parameterCount == 0 && m.name.contains("Abilities")) extractAbilitiesFromObject(Reflect.call(machineDef, m.name), abilities) }
@@ -551,7 +552,7 @@ object CompatGregtechParts {
         }
         val def = (listOf(machineId) + node.availableWorkstations).firstNotNullOfOrNull { CoreCatalogParts.Structures.getMatchingStructure(it, req.getValue(IoKind.FLUID_OUT), req.getValue(IoKind.ITEM_OUT), req.getValue(IoKind.FLUID_IN), req.getValue(IoKind.ITEM_IN)) }
         val tier = node.targetTier ?: Voltage.LV
-        val isSteam = if (isSteamMachine(node, def)) Toggle.ON else Toggle.OFF
+        val isSteam = toggle(isSteamMachine(node, def))
         val list = if (def == null) resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches) else PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode).build()
         return if (CompatGregtechCombustion.isModularCombustionFrame(node)) appendMCFModuleParts(node, list) else list
     }

@@ -15,6 +15,7 @@ import com.gtceu.calcboard.core.CoreUtil.hasWord
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.stackOf
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.function.DoubleConsumer
 import java.util.function.Supplier
 import net.minecraft.ChatFormatting
@@ -128,7 +129,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val to = Math.min(cx + widths[i], left + areaW)
                 if (to > from) {
                     val hov = k.hit(from, y, to - from, h) { d.press(this, c.pick) }
-                    if (c.tier != null) { ClientDialogDetails.Sections.tierChip(k.g, k.font, c.tier, cx, y, widths[i], h, c.selected, if (hov) Toggle.ON else Toggle.OFF, Toggle.OFF) }
+                    if (c.tier != null) { ClientDialogDetails.Sections.tierChip(k.g, k.font, c.tier, cx, y, widths[i], h, c.selected, toggle(hov), Toggle.OFF) }
                     else if (c.problem == Toggle.ON) {
                         k.box(cx, y, widths[i], h, if (hov) Theme.CARD_LINE else Theme.CARD, if (c.selected == Toggle.ON) Theme.SELECTED else Theme.PROBLEM)
                         k.textCenter(c.label, cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM)
@@ -156,7 +157,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         pressedRow = null
         pressedChip = null
         lastObservedCatalogVersion = CoreCatalogAddon.Catalog.catalogVersion
-        wasReady = if (CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked) Toggle.ON else Toggle.OFF
+        wasReady = toggle(CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked)
         seenScan = CoreCatalogAddon.Catalog.scan
         rebind(node)
         rememberState()
@@ -267,7 +268,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         val tabs = addonCatalogView.categories(node)
         if (tabs.isNotEmpty()) k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
-        if (tabs.isNotEmpty()) categoryChips.draw(this, k, tabs.map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gtcalcboard.addon_cat.parts" else "gui.gtcalcboard.addon_cat.all"), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
+        if (tabs.isNotEmpty()) categoryChips.draw(this, k, tabs.map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gtcalcboard.addon_cat.parts" else "gui.gtcalcboard.addon_cat.all"), toggle(selectedCategory === cat), Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
         if (tabs.isNotEmpty()) top += 24
         k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
         val bodyY = top + 4
@@ -341,7 +342,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val presetX = switchX - 70
         val catId = node.recipeCategoryId ?: node.machineIcon
         val hasPreset = catId != null && CoreModelTypes.Presets.hasPreset(catId)
-        if (k.tab(text(if (hasPreset) "gui.gtcalcboard.config.preset.active" else "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, if (hasPreset) Toggle.ON else Toggle.OFF) { if (catId != null) handlePresetButtonClick(catId, node) }) { deferredTooltip = listOf(line(Theme.TEXT, text(if (hasPreset) "gui.gtcalcboard.config.preset.tooltip_active_title" else "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", catId.toString()))) + (if (hasPreset) listOf("tooltip_update", "tooltip_reapply", "tooltip_clear") else listOf("tooltip_set_desc", "tooltip_click_save")).map { line(Theme.MUTED, text("gui.gtcalcboard.config.preset.$it")) } }
+        if (k.tab(text(if (hasPreset) "gui.gtcalcboard.config.preset.active" else "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, toggle(hasPreset)) { if (catId != null) handlePresetButtonClick(catId, node) }) { deferredTooltip = listOf(line(Theme.TEXT, text(if (hasPreset) "gui.gtcalcboard.config.preset.tooltip_active_title" else "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", catId.toString()))) + (if (hasPreset) listOf("tooltip_update", "tooltip_reapply", "tooltip_clear") else listOf("tooltip_set_desc", "tooltip_click_save")).map { line(Theme.MUTED, text("gui.gtcalcboard.config.preset.$it")) } }
         val left = ClientDialogAddons.drawRecipe(k, node, x + 6, y + 4, 3) { deferredTooltip = it } + 6
         val titleW = presetX - left - 6
         // "Machine (recipe)" reads "recipe [Machine]" here: the Machine row below shows the machine
@@ -672,17 +673,17 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 else if (steam) b.add(MachineBadge(text("gui.gtcalcboard.steam_badge"), Theme.MUTED))
                 else if (tier != null) b.add(MachineBadge(tier.name, 0, tier))
                 if (multi) t.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.multiblock_structure")))
-                tag(b, t, if (CoreCatalogMultiblocks.isCoilMultiblock(ws)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.coil_badge"), text("gui.gtcalcboard.tooltip.requires_heating_coil"))
-                tag(b, t, if (CoreCatalogMultiblocks.supportsThroughputBoosting(ws)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.throughput_boosting_badge"), text("gui.gtcalcboard.tooltip.supports_throughput_boosting"))
-                tag(b, t, if (CoreCatalogMultiblocks.supportsBulkProcessing(ws)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.bulk_processing_badge"), text("gui.gtcalcboard.tooltip.supports_bulk_processing"))
-                tag(b, t, if (CoreCatalogMultiblocks.supportsBatchMode(ws, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.batch_mode_badge"), text("gui.gtcalcboard.tooltip.supports_batch_mode"))
-                tag(b, t, if (helix > 0) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.helix_badge", helix), text("gui.gtcalcboard.tooltip.supports_threading_helix", helix))
-                tag(b, t, if (CoreCatalogMultiblocks.supportsTurbineRotor(ws, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.rotor_badge"), text("gui.gtcalcboard.tooltip.supports_turbine_rotor"))
-                tag(b, t, if (CoreCatalogMultiblocks.supportsLaserHatch(ws, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.laser_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_laser_hatch"))
-                tag(b, t, if (CoreCatalogMultiblocks.supportsParallelHatch(ws, null, null)) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"))
-                tag(b, t, if (parallel > 1) Toggle.ON else Toggle.OFF, text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel))
+                tag(b, t, toggle(CoreCatalogMultiblocks.isCoilMultiblock(ws)), text("gui.gtcalcboard.coil_badge"), text("gui.gtcalcboard.tooltip.requires_heating_coil"))
+                tag(b, t, toggle(CoreCatalogMultiblocks.supportsThroughputBoosting(ws)), text("gui.gtcalcboard.throughput_boosting_badge"), text("gui.gtcalcboard.tooltip.supports_throughput_boosting"))
+                tag(b, t, toggle(CoreCatalogMultiblocks.supportsBulkProcessing(ws)), text("gui.gtcalcboard.bulk_processing_badge"), text("gui.gtcalcboard.tooltip.supports_bulk_processing"))
+                tag(b, t, toggle(CoreCatalogMultiblocks.supportsBatchMode(ws, null)), text("gui.gtcalcboard.batch_mode_badge"), text("gui.gtcalcboard.tooltip.supports_batch_mode"))
+                tag(b, t, toggle(helix > 0), text("gui.gtcalcboard.helix_badge", helix), text("gui.gtcalcboard.tooltip.supports_threading_helix", helix))
+                tag(b, t, toggle(CoreCatalogMultiblocks.supportsTurbineRotor(ws, null)), text("gui.gtcalcboard.rotor_badge"), text("gui.gtcalcboard.tooltip.supports_turbine_rotor"))
+                tag(b, t, toggle(CoreCatalogMultiblocks.supportsLaserHatch(ws, null)), text("gui.gtcalcboard.laser_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_laser_hatch"))
+                tag(b, t, toggle(CoreCatalogMultiblocks.supportsParallelHatch(ws, null, null)), text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"))
+                tag(b, t, toggle(parallel > 1), text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel))
                 t.add(if (current) line(Theme.POWER, text("gui.gtcalcboard.tooltip.currently_selected_machine")) else line(Theme.MUTED, text("gui.gtcalcboard.tooltip.apply_machine_preset")))
-                return MachineEntry(ws, stack, name, if (multi) Build.MULTIBLOCK else Build.SINGLEBLOCK, if (steam) Toggle.ON else Toggle.OFF, tier, if (current) Toggle.ON else Toggle.OFF, b, t)
+                return MachineEntry(ws, stack, name, if (multi) Build.MULTIBLOCK else Build.SINGLEBLOCK, toggle(steam), tier, toggle(current), b, t)
             }
 
             /** A tag after the name, with what it means as a tooltip line. */

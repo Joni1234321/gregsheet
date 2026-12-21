@@ -11,6 +11,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
@@ -123,7 +124,7 @@ object ClientDialogMachineViews {
                 val w = LEFT_W - 8
                 k.text(text("gui.gtcalcboard.mcf.cooling_boost"), x, startY + 4, Theme.TEXT)
                 val currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node)
-                for (coolant in CompatGregtechCombustion.Coolant.entries) { k.tab(text(coolant.key), x, startY + 16 + coolant.ordinal * 15, w, 13, if (coolant == currentCoolant) Toggle.ON else Toggle.OFF) { CompatGregtechCombustion.setMCFCoolantType(node, coolant) } }
+                for (coolant in CompatGregtechCombustion.Coolant.entries) { k.tab(text(coolant.key), x, startY + 16 + coolant.ordinal * 15, w, 13, toggle(coolant == currentCoolant)) { CompatGregtechCombustion.setMCFCoolantType(node, coolant) } }
                 val demandText = if (currentCoolant == CompatGregtechCombustion.Coolant.NONE) "0 B/hr" else fmt("%,d B/hr (%.1f mB/s)", activeModules.toLong() * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node))
                 k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.coolant_demand", demandText), w), x, startY + 62, Theme.MUTED)
                 k.g.fill(x, startY + 75, startX + LEFT_W - 4, startY + 76, Theme.LINE)
@@ -272,7 +273,7 @@ object ClientDialogMachineViews {
         val powerButtons = listOf(Btn("0", 14) { setPower(0.0) }, Btn("32", 18) { setPower(32.0) }, Btn("128", 22) { setPower(128.0) }, Btn("512", 22) { setPower(512.0) })
         val amountButtons = listOf(Btn("-1", 16) { stepAmount(selectedSide, selectedIngredientIndex, -1.0) }, Btn("+1", 16) { stepAmount(selectedSide, selectedIngredientIndex, 1.0) }, Btn("/2", 16) { scaleSelectedAmount(0.5) }, Btn("x2", 16) { scaleSelectedAmount(2.0) })
         val durationBox = numberBox(DUR_BOX_W, 8, "gui.gtcalcboard.config.override.duration", Toggle.OFF) { node.overrideDurationTicks(it) }
-        val powerBox = numberBox(PWR_BOX_W, 10, "gui.gtcalcboard.config.override.power", Toggle.ON) { node.overrideBaseEUt(it, if (node.isGenerator) Toggle.ON else Toggle.OFF) }
+        val powerBox = numberBox(PWR_BOX_W, 10, "gui.gtcalcboard.config.override.power", Toggle.ON) { node.overrideBaseEUt(it, toggle(node.isGenerator)) }
         val amountBox = numberBox(AMT_BOX_W, 10, "gui.gtcalcboard.config.override.amount", Toggle.OFF) { if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary) overrideAmount(selectedSide, selectedIngredientIndex, it) }
 
         /** A number box that applies what is typed, if it is a number above zero (or zero itself when allowed). */
@@ -352,8 +353,8 @@ object ClientDialogMachineViews {
             val pwrBoxX = pwrX + 6 + k.font.width(pwrLabel)
             dialog.place(powerBox, pwrBoxX, by, PWR_BOX_W)
             val genX = pwrBoxX + PWR_BOX_W + 4
-            val gen = if (node.isGenerator) Toggle.ON else Toggle.OFF
-            k.tab(text(if (gen == Toggle.ON) "gui.gtcalcboard.config.override.generator" else "gui.gtcalcboard.config.override.consumer"), genX, by, GEN_W, 14, gen) { node.overrideBaseEUt(node.baseEUt, if (node.isGenerator) Toggle.OFF else Toggle.ON) }
+            val gen = toggle(node.isGenerator)
+            k.tab(text(if (gen == Toggle.ON) "gui.gtcalcboard.config.override.generator" else "gui.gtcalcboard.config.override.consumer"), genX, by, GEN_W, 14, gen) { node.overrideBaseEUt(node.baseEUt, toggle(!node.isGenerator)) }
             buttons(k, powerButtons, genX + GEN_W + 4, by)
         }
 
@@ -366,7 +367,7 @@ object ClientDialogMachineViews {
             }
             k.list(if (side == Side.INPUT) inputScroll else outputScroll, list, x, y + 12, width, height - 12, 19) { stack, idx, rx, ry, rw ->
                 val isAux = isAux(side, idx)
-                val hover = k.row(rx, ry, rw, 19, if (selectedSide == side && selectedIngredientIndex == idx) Toggle.ON else Toggle.OFF) { select(side, idx) }
+                val hover = k.row(rx, ry, rw, 19, toggle(selectedSide == side && selectedIngredientIndex == idx)) { select(side, idx) }
                 ClientRender.Ingredients.render(k.g, stack, rx + 1, ry + 1)
                 val amount = if (stack.isFluid) fmt("%.0f mB", stack.amount) else formatNumber(stack.amount) + "x"
                 k.text(ClientDialogAddons.ellipsize(k.font, stack.displayName, rw - 66 - k.font.width(amount)), rx + 20, ry + 6, Theme.TEXT)
@@ -417,7 +418,7 @@ object ClientDialogMachineViews {
         }
 
         fun setPower(eut: Double) {
-            node.overrideBaseEUt(eut, if (node.isGenerator) Toggle.ON else Toggle.OFF)
+            node.overrideBaseEUt(eut, toggle(node.isGenerator))
             setQuietly(powerBox, formatNumber(eut))
         }
 
@@ -474,7 +475,7 @@ object ClientDialogMachineViews {
             val tabW = LEFT_W / 4
             for ((i, tab) in TABS.withIndex()) {
                 val name = lower(tab.name)
-                if (k.tab(text("gui.gtcalcboard.threading.tab.$name"), startX + i * tabW, startY, if (i == 3) LEFT_W - 3 * tabW else tabW, 14, if (selectedTab == tab) Toggle.ON else Toggle.OFF) { selectedTab = tab }) { dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.threading.cat.$name"))) }
+                if (k.tab(text("gui.gtcalcboard.threading.tab.$name"), startX + i * tabW, startY, if (i == 3) LEFT_W - 3 * tabW else tabW, 14, toggle(selectedTab == tab)) { selectedTab = tab }) { dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.threading.cat.$name"))) }
             }
             val maxTextW = LEFT_W - 76
             val btnX = startX + LEFT_W - 68

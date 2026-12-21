@@ -7,6 +7,7 @@ import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.blank
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.*
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
@@ -114,7 +115,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         rebuildWidgets()
         ClientWebIcons.Prewarmer.enqueue(graph)
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
-        dock.setFolded(if (CoreStorage.isSummaryOverlayCollapsed || width < 640) Toggle.ON else Toggle.OFF)
+        dock.setFolded(toggle(CoreStorage.isSummaryOverlayCollapsed || width < 640))
         if (!CoreStorage.hasSeenWelcomePrompt() && graph.nodes.isEmpty()) {
             dialogManager.welcomeDialog.show()
             dock.setFolded(Toggle.ON)
@@ -223,7 +224,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         detailsPanel.render(graphics, mouseX, mouseY, partialTicks)
         statusBar.render(graphics, mouseX, mouseY, partialTicks)
         selectionToolbarWidget.render(graphics, font, mouseX, mouseY)
-        ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, if (dialogManager.isAnyModalOpen) Toggle.ON else Toggle.OFF, favoritesDockWidget)
+        ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, toggle(dialogManager.isAnyModalOpen), favoritesDockWidget)
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
         if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, font, mouseX, mouseY)) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY) }
@@ -533,7 +534,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastPanY = panY
         lastZoom = zoom
         saveViewTo(CoreStorage.pageManager.activePage)
-        CoreStorage.setSummaryOverlayCollapsed(if (dock.isFolded) Toggle.ON else Toggle.OFF)
+        CoreStorage.setSummaryOverlayCollapsed(toggle(dock.isFolded))
         CoreStorage.dockTab = dock.tab().name
         CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.")

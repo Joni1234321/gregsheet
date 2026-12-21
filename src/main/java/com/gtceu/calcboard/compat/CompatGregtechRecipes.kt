@@ -14,6 +14,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.keyOf
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import dev.emi.emi.api.recipe.EmiRecipe
 import dev.emi.emi.api.stack.EmiStack
 import java.lang.reflect.Method
@@ -289,7 +290,7 @@ object CompatGregtechRecipes {
             val cluster = CompoundBuilder.build(machineName, machineIcon, if (accumulatedDuration > 0.0) accumulatedDuration else totalDurationTicks, baseEUt, tier, layers, startX, startY)
             val categoryId = Handler.extractRecipeCategoryId(recipeObj, resolvedRecipe)
             val workstations = resolveLayeredWorkstations(categoryId, recipeObj, machineIcon)
-            val multiblockOnly = if (isMultiblockOnly(categoryId, workstations)) Toggle.ON else Toggle.OFF
+            val multiblockOnly = toggle(isMultiblockOnly(categoryId, workstations))
             for (i in validSteps.indices) configureLayerNode(cluster.nodes[i], validSteps[i], categoryId, workstations, multiblockOnly, preferredWorkstation)
             return cluster
         }

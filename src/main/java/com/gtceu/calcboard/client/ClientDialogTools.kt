@@ -11,6 +11,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
@@ -33,7 +34,7 @@ class ClientDialogTools {
 
         val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
             val cur = ClientGui.Prefs.isPreserveUnitPreferences
-            ClientGui.Prefs.setPreserveUnitPreferences(if (cur) Toggle.OFF else Toggle.ON)
+            ClientGui.Prefs.setPreserveUnitPreferences(toggle(!cur))
             if (!cur) {
                 ClientGui.Prefs.onTimeUnitChanged(CoreStorage.timeUnit)
                 ClientGui.Prefs.onFluidUnitModeChanged(CoreStorage.fluidUnitMode)
@@ -78,7 +79,7 @@ class ClientDialogTools {
         override fun draw(k: Kit, x: Int, y: Int) {
             frame(k, x, y, tr("title"))
             k.box(x, y + HEADER_H, SIDEBAR_WIDTH, h - HEADER_H, Theme.BAR, Theme.LINE)
-            for (tab in SettingsTab.entries) { k.tab(tr(tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H, if (tab == activeTab) Toggle.ON else Toggle.OFF) { activeTab = tab } }
+            for (tab in SettingsTab.entries) { k.tab(tr(tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H, toggle(tab == activeTab)) { activeTab = tab } }
             val cx = x + SIDEBAR_WIDTH + 8
             val cy = y + HEADER_H + 8
             val cw = w - SIDEBAR_WIDTH - 16
@@ -91,7 +92,7 @@ class ClientDialogTools {
             }
         }
 
-        fun drawChecks(k: Kit, checks: List<Check>, x: Int, y: Int, w: Int) { for ((i, c) in checks.withIndex()) k.checkbox(c.label(), x, y + i * 24, w, 22, if (c.checked()) Toggle.ON else Toggle.OFF, changes(c.toggle)) }
+        fun drawChecks(k: Kit, checks: List<Check>, x: Int, y: Int, w: Int) { for ((i, c) in checks.withIndex()) k.checkbox(c.label(), x, y + i * 24, w, 22, toggle(c.checked()), changes(c.toggle)) }
 
         /** GUI scale, HUD overlays, animations and card layout. */
         fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
@@ -120,13 +121,13 @@ class ClientDialogTools {
             val btnX = x + w - 154
             k.text(tr("ratio_desc"), x, y, Theme.MUTED)
             k.text(tr("auto_ratio_default_mode"), x, y + 18, Theme.TEXT)
-            k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.setBalanceFractionalDefault(if (CoreStorage.isBalanceFractionalDefault) Toggle.OFF else Toggle.ON) })
-            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, if (CoreStorage.isPreserveFractionalAnchor) Toggle.ON else Toggle.OFF, changes { CoreStorage.setPreserveFractionalAnchor(if (CoreStorage.isPreserveFractionalAnchor) Toggle.OFF else Toggle.ON) })
+            k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.setBalanceFractionalDefault(toggle(!CoreStorage.isBalanceFractionalDefault)) })
+            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor), changes { CoreStorage.setPreserveFractionalAnchor(toggle(!CoreStorage.isPreserveFractionalAnchor)) })
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
             k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.maxHarmonizeScale - 1)) }
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
             k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.maxHarmonizeScale + 1)) }
-            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, if (scale == CoreStorage.maxHarmonizeScale) Toggle.ON else Toggle.OFF) { setScale(scale) }
+            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.maxHarmonizeScale)) { setScale(scale) }
             k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT)
             val tol = CoreStorage.harmonizeSurplusTolerance
             k.button(fmt("%.0f%% (%s)", tol * 100.0, tr(if (tol <= EPS) "exact_match_only" else "tolerance_allowed")), btnX, y + 96, 150, 18, changes { CoreStorage.cycleHarmonizeSurplusTolerance() })
@@ -169,7 +170,7 @@ class ClientDialogTools {
         /** Turns the local web dashboard on and off. */
         fun drawWeb(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("web_server_section"), x, y, Theme.MUTED)
-            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, if (CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) Toggle.ON else Toggle.OFF) {
+            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, toggle(CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get())) {
                 val wasEnabled = CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()
                 CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled)
                 CalcBoardMod.Config.SPEC.save()
@@ -189,7 +190,7 @@ class ClientDialogTools {
             const val TAB_BTN_H = 24
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
             fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.settings.$key", *args)
-            fun check(key: String, get: () -> Boolean, set: (Toggle) -> Unit) = Check({ tr(key) }, get) { set(if (get()) Toggle.OFF else Toggle.ON) }
+            fun check(key: String, get: () -> Boolean, set: (Toggle) -> Unit) = Check({ tr(key) }, get) { set(toggle(!get())) }
         }
     }
 
@@ -235,7 +236,7 @@ class ClientDialogTools {
         fun recalculate() {
             val summary = effectiveSummary
             val selected = selectedIngredient
-            currentResult = if (summary == null || selected == null) CoreSolver.Batch.Result.empty() else CoreSolver.Batch.calculate(summary, selected, ClientGuiFormat.parseBatchAmount(amountEditBox.value, if (selected.isFluid) Toggle.ON else Toggle.OFF), modeSide)
+            currentResult = if (summary == null || selected == null) CoreSolver.Batch.Result.empty() else CoreSolver.Batch.calculate(summary, selected, ClientGuiFormat.parseBatchAmount(amountEditBox.value, toggle(selected.isFluid)), modeSide)
         }
 
         fun switchMode(side: Side) {
@@ -260,8 +261,8 @@ class ClientDialogTools {
 
         override fun draw(k: Kit, x: Int, y: Int) {
             frame(k, x, y, tr("title"))
-            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, if (modeSide == Side.INPUT) Toggle.ON else Toggle.OFF) { switchMode(Side.INPUT) }
-            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, if (modeSide == Side.OUTPUT) Toggle.ON else Toggle.OFF) { switchMode(Side.OUTPUT) }
+            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, toggle(modeSide == Side.INPUT)) { switchMode(Side.INPUT) }
+            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, toggle(modeSide == Side.OUTPUT)) { switchMode(Side.OUTPUT) }
             drawCandidates(k, x + 12, y + 62, effectiveSummary)
             k.text(tr("amount_label"), x + 322, y + 48, Theme.MUTED)
             k.input(amountEditBox, x + 322, y + 62, 146, 18)
@@ -290,7 +291,7 @@ class ClientDialogTools {
             for (i in candidateOffset until Math.min(candidates.size, candidateOffset + VISIBLE_CANDIDATE_COUNT)) {
                 val c = candidates[i]
                 val cx = startX + (i - candidateOffset) * (CHIP_W + 4)
-                val selected = if (c == selectedIngredient) Toggle.ON else Toggle.OFF
+                val selected = toggle(c == selectedIngredient)
                 if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected) { selectCandidate(c) }) { k.tooltip = listOf(Component.literal(c.displayName), ClientDialog.line(text("gui.gtcalcboard.summary.rate", ClientGuiFormat.formatExactRate(rateOf(summary, c), c)), Theme.MUTED)) }
                 ClientRender.Ingredients.render(k.g, c, cx + 4, stripY + 7)
                 k.text(k.font.plainSubstrByWidth(c.displayName, CHIP_W - 24), cx + 22, stripY + 5, if (selected == Toggle.ON) Theme.SELECTED else Theme.TEXT)
@@ -330,8 +331,8 @@ class ClientDialogTools {
             k.list(scroll[col], rows, cx, cy, cw, ch, ROW_HEIGHT) { row, _, rx, ry, rw ->
                 val stack = row.stack
                 val sel = selectedIngredient
-                val isRef = if (row.kind != RowKind.VOIDED && sel != null && (stack.matchesOrAlternative(sel) || sel.matchesOrAlternative(stack))) Toggle.ON else Toggle.OFF
-                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.displayName), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, if (stack.isFluid) Toggle.ON else Toggle.OFF), Theme.MUTED)) }
+                val isRef = toggle(row.kind != RowKind.VOIDED && sel != null && (stack.matchesOrAlternative(sel) || sel.matchesOrAlternative(stack)))
+                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.displayName), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, toggle(stack.isFluid)), Theme.MUTED)) }
                 ClientRender.Ingredients.render(k.g, stack, rx + 4, ry + 1)
                 val amountX = k.textRight(row.kind.sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount, stack), rx + rw - 5, ry + 5, row.kind.color)
                 k.text(k.fit(stack.displayName, amountX - rx - 30), rx + 24, ry + 5, if (row.kind == RowKind.VOIDED) Theme.MUTED else if (isRef == Toggle.ON) Theme.SELECTED else Theme.TEXT)

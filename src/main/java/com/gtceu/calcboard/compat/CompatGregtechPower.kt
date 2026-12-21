@@ -17,6 +17,7 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
@@ -118,7 +119,7 @@ object CompatGregtechPower {
     }
 
     /** Star Technology's GregTech (the one with GTParallelTypes) overclocks the multi smelter again below 1 tick, each step doubling the batches. */
-    val SUBTICK_SMELTER = if (CoreUtil.Reflect.cls("com.gregtechceu.gtceu.common.data.GTParallelTypes") != null) Toggle.ON else Toggle.OFF
+    val SUBTICK_SMELTER = toggle(CoreUtil.Reflect.cls("com.gregtechceu.gtceu.common.data.GTParallelTypes") != null)
 
     /**
      * GTRecipeModifiers.multiSmelterParallel: whatever the recipe says, a full batch of 32 x coil level items takes 256 ticks at
@@ -430,7 +431,7 @@ object CompatGregtechPower {
 
         fun getBoilerSpeedMultiplier(node: CoreModelNode): Double {
             val bt = BoilerTier.getBoilerTier(node)
-            val speed = bt.getSpeedMultiplier(if (isLiquidBoilerRecipe(node)) Toggle.ON else Toggle.OFF, if (isLargeBoilerRecipe(node)) Toggle.ON else Toggle.OFF)
+            val speed = bt.getSpeedMultiplier(toggle(isLiquidBoilerRecipe(node)), toggle(isLargeBoilerRecipe(node)))
             return if (bt.build == Build.MULTIBLOCK) speed * (clamp(node.properties.get(CompatGregtech.Properties.BOILER_THROTTLE), 25, 100) / 100.0) else speed
         }
     }

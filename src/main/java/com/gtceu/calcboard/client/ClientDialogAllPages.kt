@@ -12,6 +12,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import java.util.function.BiConsumer
 import kotlin.math.min
@@ -136,8 +137,8 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     override fun draw(k: Kit, x: Int, y: Int) {
         frame(k, x, y, tr("all_pages.title"))
-        k.tab(tr("all_pages.tab_totals"), x + 8, y + 24, 60, 16, if (tab == Tab.TOTALS) Toggle.ON else Toggle.OFF) { showTab(Tab.TOTALS) }
-        if (CoreUtil.ModCompat.isBoMSupported()) k.tab(tr("all_pages.tab_parts"), x + 72, y + 24, 60, 16, if (tab == Tab.PARTS) Toggle.ON else Toggle.OFF) { showTab(Tab.PARTS) }
+        k.tab(tr("all_pages.tab_totals"), x + 8, y + 24, 60, 16, toggle(tab == Tab.TOTALS)) { showTab(Tab.TOTALS) }
+        if (CoreUtil.ModCompat.isBoMSupported()) k.tab(tr("all_pages.tab_parts"), x + 72, y + 24, 60, 16, toggle(tab == Tab.PARTS)) { showTab(Tab.PARTS) }
         val top = y + 44
         val bodyH = h - 60
         val sideW = min(130, w / 4)
@@ -154,7 +155,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val pages = pages()
         k.text(k.fit(tr("all_pages.pages", pages.count { included.contains(it.id) }, pages.size), w), x + 2, y + 2, Theme.MUTED)
         k.list(pageScroll, pages, x, y + 14, w, h - 32, PAGE_ROW_H) { page, _, rx, ry, rw ->
-            if (k.checkbox(k.fit(page.name, rw - 26), rx, ry, rw, PAGE_ROW_H, if (included.contains(page.id)) Toggle.ON else Toggle.OFF) { choose(HashSet(included).apply { if (!remove(page.id)) add(page.id) }) }) k.tooltip = mutableListOf<Component>(Component.literal(page.name))
+            if (k.checkbox(k.fit(page.name, rw - 26), rx, ry, rw, PAGE_ROW_H, toggle(included.contains(page.id))) { choose(HashSet(included).apply { if (!remove(page.id)) add(page.id) }) }) k.tooltip = mutableListOf<Component>(Component.literal(page.name))
         }
         val half = (w - 4) / 2
         k.button(tr("global_balance.select_all"), x, y + h - 14, half, 14) { choose(pages.map { it.id }) }
@@ -166,7 +167,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         var fx = x
         labels.forEachIndexed { i, label ->
             val fw = k.font.width(label) + 8
-            k.tab(label, fx, y, fw, 14, if (filter == i) Toggle.ON else Toggle.OFF) {
+            k.tab(label, fx, y, fw, 14, toggle(filter == i)) {
                 filter = i
                 rowScroll.toTop()
             }
@@ -256,7 +257,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val modeW = k.font.width(tr(mode)) + 8
         val modeX = dualX - modeW - 2
         k.rightHit(modeX, y - 1, modeW, 14) { switchHatchTierMode(hatchTierMode.previous()) }
-        if (k.tab(tr(mode), modeX, y - 1, modeW, 14, if (hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE) Toggle.ON else Toggle.OFF) { switchHatchTierMode(hatchTierMode.next()) }) { k.tooltip = mutableListOf<Component>(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED), line(tr("bom.hatch_tier.desc." + lower(hatchTierMode.name)), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT)) }
+        if (k.tab(tr(mode), modeX, y - 1, modeW, 14, toggle(hatchTierMode != CoreCatalogParts.HatchTierMode.MATCH_MACHINE)) { switchHatchTierMode(hatchTierMode.next()) }) { k.tooltip = mutableListOf<Component>(line(tr("bom.hatch_tier.title"), tr(mode), Theme.SELECTED), line(tr("bom.hatch_tier.desc." + lower(hatchTierMode.name)), Theme.MUTED), line(tr("bom.hatch_tier.cycle_hint"), Theme.FAINT)) }
         val total = parts.totalUniqueItemTypes
         val done = parts.getPreparedItems(prepared).size
         k.text(k.fit(tr("bom.total_multiblocks", parts.totalMultiblockCount) + ", " + (if (done > 0) tr("bom.unique_blocks_remaining", total - done, total) else tr("bom.total_unique_blocks", total)), modeX - x - 8), x + 2, y + 2, Theme.MUTED)
@@ -303,7 +304,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun drawPartsRow(k: Kit, entry: BOMItemEntry, x: Int, y: Int, w: Int, amountRight: Int, stacksX: Int, usedX: Int) {
         val done = prepared.contains(entry.itemId)
         val hov = k.row(x, y, w, ROW_H, Toggle.OFF) { if (!prepared.remove(entry.itemId)) prepared.add(entry.itemId) }
-        k.checkbox("", x - 2, y, 16, ROW_H, if (done) Toggle.ON else Toggle.OFF, null)
+        k.checkbox("", x - 2, y, 16, ROW_H, toggle(done), null)
         val item = entry.resolveItemStack()
         if (!item.isEmpty) k.g.renderItem(item, x + 17, y + 2)
         val amount = fmt("%,d", entry.totalAmount)
@@ -361,7 +362,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (contributions.visible == Toggle.ON) return contributions.keyPressed(keyCode, scanCode, modifiers)
         if (!((keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && (modifiers and GLFW.GLFW_MOD_CONTROL) == 0) || kit.focused() != null) return super.keyPressed(keyCode, scanCode, modifiers)
-        val t = Tab.forKey(keyCode, if ((modifiers and GLFW.GLFW_MOD_SHIFT) != 0) Toggle.ON else Toggle.OFF)
+        val t = Tab.forKey(keyCode, toggle((modifiers and GLFW.GLFW_MOD_SHIFT) != 0))
         if (t == tab) close()
         else if (t == Tab.TOTALS || CoreUtil.ModCompat.isBoMSupported()) showTab(t)
         return true
@@ -414,7 +415,7 @@ object ClientDialogPages {
             val listY = y + 46
             val listH = h - 64
             k.list(scroll, results, x + 10, listY, w - 20, listH, ROW_H) { item, i, rx, ry, rw ->
-                k.row(rx, ry, rw, ROW_H, if (i == selectedIndex) Toggle.ON else Toggle.OFF) { pick(item) }
+                k.row(rx, ry, rw, ROW_H, toggle(i == selectedIndex)) { pick(item) }
                 drawRow(k, item, rx, ry, rw)
             }
             if (results.isEmpty()) k.textCenter(text(keyPrefix + "no_results"), x + w / 2, listY + listH / 2 - 4, Theme.MUTED)
@@ -455,7 +456,7 @@ object ClientDialogPages {
                 for (node in page.graph.nodes) {
                     if (!node.isJunction) continue
                     val stack = node.junctionIngredient
-                    allCandidates.add(SourceCandidate(page, node, stack, CoreSolverWorkspace.calculateSourceJunctionMetrics(page, node).availableSurplus, if (target?.matches(stack) == true) Toggle.ON else Toggle.OFF))
+                    allCandidates.add(SourceCandidate(page, node, stack, CoreSolverWorkspace.calculateSourceJunctionMetrics(page, node).availableSurplus, toggle(target?.matches(stack) == true)))
                 }
             }
             open()
@@ -553,7 +554,7 @@ object ClientDialogPages {
                     parent.rebuildWidgets()
                     changed()
                 }
-                ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, if (targetPage.defaultVoltageTier == tier) Toggle.ON else Toggle.OFF, if (hov) Toggle.ON else Toggle.OFF, Toggle.OFF)
+                ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, toggle(targetPage.defaultVoltageTier == tier), toggle(hov), Toggle.OFF)
                 if (hov) { k.tooltip = mutableListOf<Component>(if (tier == null) Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") else ClientDialog.line(tier.name, fmt("%,d EU/t", tier.voltage), Theme.TEXT)) }
             }
             if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches) {

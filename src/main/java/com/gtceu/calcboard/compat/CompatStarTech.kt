@@ -16,6 +16,7 @@ import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.lang.reflect.Modifier
 import java.util.EnumMap
 import java.util.IdentityHashMap
@@ -347,7 +348,7 @@ class CompatStarTech : CompatGregtech() {
         init {
             // StarTRecipeModifiers' public static fields are the modifiers; their field names are the display names.
             val modifiers = Reflect.cls("com.startechnology.start_core.recipe.StarTRecipeModifiers")
-            STAR_T_LOADED = if (modifiers != null) Toggle.ON else Toggle.OFF
+            STAR_T_LOADED = toggle(modifiers != null)
             for (name in staticFieldNames(modifiers)) { Reflect.getStatic(modifiers, name)?.let { START_RECIPE_MODIFIER_NAMES[it] = name.uppercase() } }
             val types = Reflect.cls("com.startechnology.start_core.recipe.StarTRecipeTypes")
             for (name in staticFieldNames(types)) { recipeTypeId(Reflect.getStatic(types, name))?.let { START_RECIPE_TYPE_IDS.add(it) } }
@@ -579,7 +580,7 @@ class CompatStarTech : CompatGregtech() {
 
         fun fromJson(json: JsonObject) {
             reset()
-            if (json.has("active")) active = if (json.get("active").asBoolean) Toggle.ON else Toggle.OFF
+            if (json.has("active")) active = toggle(json.get("active").asBoolean)
             if (json.has("helixes") && json.get("helixes").isJsonObject) {
                 val counts = json.getAsJsonObject("helixes")
                 for (key in counts.keySet()) { ThreadingHelix.fromId(key)?.let { helix -> counts.get(key).asInt.let { if (it > 0) helixCounts[helix] = it } } }

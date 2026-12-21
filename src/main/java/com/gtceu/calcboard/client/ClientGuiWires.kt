@@ -7,6 +7,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreUtil.clamp
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.client.ClientGui.PortRef
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
@@ -84,7 +85,7 @@ object ClientGuiWires {
             val createdEdges = ArrayList<ConnectionEdge>()
             val subCmds = ArrayList<CoreHistory.Command>()
             var connectedCount = 0
-            val shiftDown = if (ClientGui.Safety.isShiftDown) Toggle.ON else Toggle.OFF
+            val shiftDown = toggle(ClientGui.Safety.isShiftDown)
             for (pref in ports) {
                 val srcNode = graph.findNodeById(pref.nodeId) ?: continue
                 val srcStacks = if (pref.side == Side.INPUT) srcNode.inputs else srcNode.outputs
@@ -183,7 +184,7 @@ object ClientGuiWires {
             val tn = targetWidget.node
             val subCmds = ArrayList<CoreHistory.Command>()
             var connectedCount = 0
-            val shiftDown = if (Screen.hasShiftDown()) Toggle.ON else Toggle.OFF
+            val shiftDown = toggle(Screen.hasShiftDown())
             for (pref in ports) {
                 val srcNode = graph.findNodeById(pref.nodeId)
                 if (srcNode == null || srcNode.id == tn.id) continue
@@ -254,7 +255,7 @@ object ClientGuiWires {
             else { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f) }
             screen.recordCommand(CoreHistory.ConnectWire(newEdge, if (shiftDown) adjusted.id else null, oldMachineCount, newMachineCount))
             screen.markSummaryDirty()
-            MinecraftForge.EVENT_BUS.post(Events.Graph.WireConnected(graph, newEdge, if (shiftDown) Toggle.ON else Toggle.OFF))
+            MinecraftForge.EVENT_BUS.post(Events.Graph.WireConnected(graph, newEdge, toggle(shiftDown)))
         }
 
         fun bindJunctionStacks(fromNode: CoreModelNode, toNode: CoreModelNode, outIdx: Int, inIdx: Int) {
@@ -277,7 +278,7 @@ object ClientGuiWires {
         /** Dropped on nothing: opens recipe search for the slot, or with Ctrl the small junction / drain / void popup. */
         fun handleContextualWireDrag(wireStartNode: ClientGuiCard, wireStartPortIdx: Int, wireStartSide: Side, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, quickAddMarkerHandler: ClientGuiCanvas.QuickAdd) {
             val srcNode = wireStartNode.node
-            val shiftDown = if (ClientGui.Safety.isShiftDown) Toggle.ON else Toggle.OFF
+            val shiftDown = toggle(ClientGui.Safety.isShiftDown)
             val stack = stackAt(srcNode, wireStartSide, wireStartPortIdx)
             if (ClientGui.Safety.isControlDown) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown) }
             else { screen.dialogManager.searchDialog?.openForContextualWire(srcNode, wireStartPortIdx, wireStartSide, stack, canvasMouseX, canvasMouseY, shiftDown) }

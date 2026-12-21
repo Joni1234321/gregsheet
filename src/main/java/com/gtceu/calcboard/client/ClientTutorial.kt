@@ -13,6 +13,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.gui.*
@@ -869,7 +870,7 @@ object ClientTutorialUi {
             for (category in GuideCategory.entries) {
                 val i = category.ordinal
                 val tabY = y + 28 + i * 30
-                k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, if (i == activeCategoryIndex) Toggle.ON else Toggle.OFF) { select(i) }
+                k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, toggle(i == activeCategoryIndex)) { select(i) }
                 // A tab name may have a second line after "|"
                 val parts = category.lang("cat_", "").split("|", limit = 2)
                 k.text(parts[0], x + 14, tabY + (if (parts.size > 1) 4 else 9), if (i == activeCategoryIndex) Theme.SELECTED else Theme.TEXT)

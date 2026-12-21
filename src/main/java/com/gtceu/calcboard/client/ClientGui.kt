@@ -11,6 +11,7 @@ import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.google.gson.*
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.*
@@ -708,8 +709,8 @@ object ClientGui {
             try {
                 FileReader(file, StandardCharsets.UTF_8).use { reader ->
                     val json = JsonParser.parseReader(reader).asJsonObject
-                    if (json.has("hasSeenWelcomeMessage")) { hasSeenWelcomeMessage = if (json.get("hasSeenWelcomeMessage").asBoolean) Toggle.ON else Toggle.OFF }
-                    if (json.has("preserveUnitPreferences")) { preserveUnits = if (json.get("preserveUnitPreferences").asBoolean) Toggle.ON else Toggle.OFF }
+                    if (json.has("hasSeenWelcomeMessage")) { hasSeenWelcomeMessage = toggle(json.get("hasSeenWelcomeMessage").asBoolean) }
+                    if (json.has("preserveUnitPreferences")) { preserveUnits = toggle(json.get("preserveUnitPreferences").asBoolean) }
                     try { preferredTimeUnit = RateUnit.valueOf(json.get("preferredTimeUnit").asString) } catch (ignored: Exception) {}
                     try { preferredFluidUnitMode = FluidUnit.valueOf(json.get("preferredFluidUnitMode").asString) } catch (ignored: Exception) {}
                 }

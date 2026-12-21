@@ -15,13 +15,12 @@ import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.readEnum
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraftforge.registries.ForgeRegistries
 object CompatGregtechAddons {
-    fun toggle(on: Boolean) = if (on) Toggle.ON else Toggle.OFF
-
     /** Copies the fields every GTCEu addon copy() shares; the multipliers only for the addons that keep them. */
     fun <T : CoreCatalogAddon> copyCommon(from: CoreCatalogAddon, cp: T, multipliers: Toggle): T {
         cp.modId = from.getModId()

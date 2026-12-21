@@ -1,4 +1,5 @@
 package com.gtceu.calcboard.core
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Naming
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
@@ -396,7 +397,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             }
             val kept = matchNamedSlots(node.outputs, recipe.outputs, material).count { it >= 0 }
             val distance = ratio(node.baseDurationTicks, recipe.baseDurationTicks) + ratio(node.baseEUt, recipe.baseEUt) + ratio(node.inputs[inputIndex].amount, newInput.amount)
-            return Candidate(recipe, missing + unmatched.size, if (node.circuitNumber == recipe.circuitNumber) Toggle.ON else Toggle.OFF, kept, distance)
+            return Candidate(recipe, missing + unmatched.size, toggle(node.circuitNumber == recipe.circuitNumber), kept, distance)
         }
 
         fun ratio(a: Double, b: Double) = abs(ln((abs(a) + 1.0) / (abs(b) + 1.0)))

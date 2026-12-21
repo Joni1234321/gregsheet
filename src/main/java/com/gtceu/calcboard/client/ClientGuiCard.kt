@@ -18,6 +18,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.id
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
@@ -43,7 +44,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val editing = targetBatchEditor.editor.isEditing
         val countText = countEditor.displayText
         val title = if (node.isJunction) "" else textCache.title(this, ClientRenderCard.graphOf(this), node)
-        val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size, node.portVisibility.hiddenInputIndices.size, node.portVisibility.hiddenOutputIndices.size, node.addons.size, node.energyType, node.targetTier, if (node.hasTargetBatch()) Toggle.ON else Toggle.OFF, if (node.isModule) Toggle.ON else Toggle.OFF, node.circuitNumber, editing, countText, title, node.supplyMode)
+        val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size, node.portVisibility.hiddenInputIndices.size, node.portVisibility.hiddenOutputIndices.size, node.addons.size, node.energyType, node.targetTier, toggle(node.hasTargetBatch()), toggle(node.isModule), node.circuitNumber, editing, countText, title, node.supplyMode)
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
         val font = Minecraft.getInstance().font
@@ -116,7 +117,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     fun toggleOutputPortVoid(portIndex: Int) {
         if (portIndex < 0 || portIndex >= node.outputs.size) return
         val voided = node.portVisibility.isOutputPortVoided(portIndex)
-        node.setOutputPortVoided(portIndex, if (voided) Toggle.OFF else Toggle.ON)
+        node.setOutputPortVoided(portIndex, toggle(!voided))
         invalidateCache()
         if (!voided) ClientTutorial.onPortVoidConfigured()
         clickSound(if (voided) 0.8f else 1.3f)
@@ -174,7 +175,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     companion object {
         val isVoidToggleModifier get() = Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown()
-        fun shiftToggle() = if (Screen.hasShiftDown()) Toggle.ON else Toggle.OFF
+        fun shiftToggle() = toggle(Screen.hasShiftDown())
     }
 
     object Interaction {
@@ -399,7 +400,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 return true
             }
             if (CompatGregtechCombustion.isCombustionFamily(node)) return changeCombustionTier(widget, node, parent, direction)
-            val vanillaCooking = if (node.recipeCategoryId != null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(node.recipeCategoryId)) Toggle.ON else Toggle.OFF
+            val vanillaCooking = toggle(node.recipeCategoryId != null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(node.recipeCategoryId))
             var minIdx = node.recipeTier.ordinal
             if (vanillaCooking == Toggle.OFF) { adapter.getMinimumWorkstationTier(node)?.let { minIdx = Math.max(minIdx, it.ordinal) } }
             var maxIdx = Voltage.entries.size - 1
@@ -565,8 +566,8 @@ object ClientGuiLayout {
         if (node.isSupplyTile()) { return supplyTile(node, x, y, targetBatchEditing) }
         val b = plainCard(x, y, JUNCTION_SIZE, JUNCTION_SIZE)
         if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = RectBounds(x - 16, y + 18, 64, 28) }
-        b.inputPorts = sidePort(Side.INPUT, x, y, if (node.facing == Facing.FLIPPED) Toggle.ON else Toggle.OFF)
-        b.outputPorts = sidePort(Side.OUTPUT, x, y, if (node.facing == Facing.NORMAL) Toggle.ON else Toggle.OFF)
+        b.inputPorts = sidePort(Side.INPUT, x, y, toggle(node.facing == Facing.FLIPPED))
+        b.outputPorts = sidePort(Side.OUTPUT, x, y, toggle(node.facing == Facing.NORMAL))
         if (node.isLinkedJunction) { b.linkedBadgeBounds = RectBounds(x - 12, y - 13, 56, 12) }
         return b
     }
@@ -618,7 +619,7 @@ object ClientGuiLayout {
             b.recipeBtnBounds = RectBounds(recipeX, y + 2, b.nameBtnBounds.x + b.nameBtnBounds.width - recipeX, 15)
         }
         b.reasonBarBounds = RectBounds(x, y + h - foot, cardW, foot)
-        val inputsRight = if (node.facing == Facing.FLIPPED) Toggle.ON else Toggle.OFF
+        val inputsRight = toggle(node.facing == Facing.FLIPPED)
         val steam = node.powerSlot()
         val visible = node.visibleInputIndices
         val visInputs = visible.filter { it != steam }

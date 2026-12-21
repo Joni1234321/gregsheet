@@ -1,9 +1,9 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import com.gtceu.calcboard.core.CoreUtil.fmt
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.nio.file.*
 import net.minecraft.nbt.*
 import org.junit.jupiter.api.Assertions.*
@@ -25,7 +25,7 @@ class BalanceQualityTest {
             find(root, graphs)
             graphs.forEachIndexed { i, t -> boards["${file.fileName}#$i"] = { CoreModelGraph.deserializeNBT(t.copy()) } }
         }
-        for (seed in 0 until 120) boards["random$seed"] = { SolverSnapshotTest.randomBoard(seed, if (seed % 3 == 0) Toggle.ON else Toggle.OFF) }
+        for (seed in 0 until 120) boards["random$seed"] = { SolverSnapshotTest.randomBoard(seed, toggle(seed % 3 == 0)) }
         var starvedBoards = 0
         var starvedMachines = 0
         var wastefulBoards = 0

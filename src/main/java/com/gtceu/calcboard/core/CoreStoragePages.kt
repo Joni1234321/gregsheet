@@ -6,6 +6,7 @@ import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.listTag
 import com.gtceu.calcboard.core.CoreUtil.or
 import com.gtceu.calcboard.core.CoreUtil.readEnum
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Objects
 import java.util.Optional
 import java.util.UUID
@@ -380,10 +381,10 @@ class CoreStoragePages {
                 page.parentPageId = tag.getString("parentPageId")
                 page.parentModuleNodeId = tag.getString("parentModuleNodeId")
                 page.folderPath = tag.getString("folderPath")
-                page.isFolderCollapsed = if (tag.getBoolean("isFolderCollapsed")) Toggle.ON else Toggle.OFF
+                page.isFolderCollapsed = toggle(tag.getBoolean("isFolderCollapsed"))
                 if (tag.contains("icon", Tag.TAG_COMPOUND.toInt())) page.representativeIcon = ItemStack.of(tag.getCompound("icon"))
                 if (tag.contains("defaultVoltageTier")) { page.defaultVoltageTier = readEnum(tag, "defaultVoltageTier", CoreModelTypes.Voltage::class.java, page.defaultVoltageTier) }
-                if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = if (tag.getBoolean("autoEquipEnergyHatches")) Toggle.ON else Toggle.OFF
+                if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = toggle(tag.getBoolean("autoEquipEnergyHatches"))
                 if (tag.contains("panX")) page.panX = tag.getDouble("panX")
                 if (tag.contains("panY")) page.panY = tag.getDouble("panY")
                 if (tag.contains("zoom")) page.setZoom(tag.getDouble("zoom"))
@@ -510,7 +511,7 @@ object CoreTasks {
 
     fun strings(list: List<String>) = listTag(list) { StringTag.valueOf(it) }
     fun strings(tag: CompoundTag, key: String) = tag.getList(key, Tag.TAG_STRING.toInt()).let { l -> MutableList(l.size) { l.getString(it) } }
-    fun toggle(tag: CompoundTag, key: String) = if (tag.getBoolean(key)) Toggle.ON else Toggle.OFF
+    fun toggle(tag: CompoundTag, key: String) = toggle(tag.getBoolean(key))
 
     /** Boards saved before the Task board have no list, and load none. A task saved before things (pageId, machine, done, total) gets one thing, ticked if it was all done, and is titled "Build machine" if it had no title. */
     fun load(list: ListTag) {
@@ -520,7 +521,7 @@ object CoreTasks {
             val t = list.getCompound(i)
             val things = t.getList("things", Tag.TAG_COMPOUND.toInt()).mapTo(ArrayList()) { (it as CompoundTag).let { th -> Thing(th.getString("pageId"), th.getString("machine"), strings(th, "nodeIds"), toggle(th, "ticked")) } }
             val machine = t.getString("machine")
-            if (machine.isNotEmpty()) things.add(Thing(t.getString("pageId"), machine, strings(t, "nodeIds"), if (t.getInt("done") >= t.getInt("total")) Toggle.ON else Toggle.OFF))
+            if (machine.isNotEmpty()) things.add(Thing(t.getString("pageId"), machine, strings(t, "nodeIds"), toggle(t.getInt("done") >= t.getInt("total"))))
             val made = t.getLong("made").takeIf { it > 0 } ?: now
             tasks.add(Task(t.getString("id"), t.getString("title").ifEmpty { CoreUtil.text("gui.gtcalcboard.tasks.build", machine) }, readEnum(t, "status", Status::class.java, Status.TODO), readEnum(t, "priority", Priority::class.java, Priority.MEDIUM), t.getString("notes"), things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made))
         }

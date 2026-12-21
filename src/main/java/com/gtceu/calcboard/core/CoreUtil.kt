@@ -24,6 +24,8 @@ object CoreUtil {
     fun <T> listTag(items: Collection<T>, save: Function<in T, out Tag>) = ListTag().apply { for (item in items) add(save.apply(item)) }
     fun lower(text: String) = text.lowercase()
     fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)
+    /** ON for a yes, OFF for a no. */
+    fun toggle(yes: Boolean) = if (yes) Toggle.ON else Toggle.OFF
     fun clamp(value: Int, low: Int, high: Int) = Math.max(low, Math.min(high, value))
     fun clamp(value: Long, low: Long, high: Long) = Math.max(low, Math.min(high, value))
     fun clamp(value: Float, low: Float, high: Float) = Math.max(low, Math.min(high, value))

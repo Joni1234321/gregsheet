@@ -19,6 +19,7 @@ import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.readEnum
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.core.registries.Registries
 import net.minecraft.nbt.*
@@ -228,7 +229,7 @@ class CompatThermal : CoreMods.Adapter {
 
         override fun deserializeAdditionalNBT(tag: CompoundTag) {
             super.deserializeAdditionalNBT(tag)
-            isUpgradeKit = if (tag.getBoolean("isUpgradeKit")) Toggle.ON else Toggle.OFF
+            isUpgradeKit = toggle(tag.getBoolean("isUpgradeKit"))
             if (tag.contains("augmentTarget")) target = readEnum(tag, "augmentTarget", AugmentTarget::class.java, target)
         }
     }
@@ -291,7 +292,7 @@ class CompatThermal : CoreMods.Adapter {
             val eutMult = calculateEutMultiplier(augTag)
             val durMult = calculateDurationMultiplier(augTag)
             if (parallel <= 1 && eutMult == 1.0 && durMult == 1.0) return null
-            val isKit = if (parallel > 1) Toggle.ON else Toggle.OFF
+            val isKit = toggle(parallel > 1)
             val addon = AugmentAddon(id.toString() + (if (isKit == Toggle.ON) "_scale_$parallel" else ""), if (blank(name)) id.path else name, formatAugmentDescription(isKit, parallel, eutMult, durMult), id, parallel, durMult, eutMult, isKit, resolveAugmentTarget(augTag, id, isKit))
             addon.discoverySource = "AugmentData NBT Tag [$id]"
             return addon

@@ -13,6 +13,7 @@ import com.gtceu.calcboard.core.CoreUtil.block
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import kotlin.math.max
 import net.minecraft.ChatFormatting
@@ -413,7 +414,7 @@ object CoreModelNodeLogic {
             if (index < 0 || index >= node.inputs.size) return 0.0
             if (node.isJunction) return if (node.isFixedDrain) node.externalDrainRate else 0.0
             val cps = if (basis == RateBasis.EFFECTIVE) node.effectiveCyclesPerSecond else node.nominalCyclesPerSecond
-            return slotRate(node, index, Side.INPUT, cps, basis, if (basis == RateBasis.NOMINAL) Toggle.ON else Toggle.OFF)
+            return slotRate(node, index, Side.INPUT, cps, basis, toggle(basis == RateBasis.NOMINAL))
         }
 
         fun getOutputSlotRate(node: CoreModelNode, index: Int, basis: RateBasis): Double {

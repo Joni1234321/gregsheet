@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.text
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.ViewerEmiFavorites
 import kotlin.math.max
 import kotlin.math.min
@@ -44,14 +45,14 @@ object ClientGuiWidgets {
                 val on = CoreStorage.isPauseGameInSingleplayer
                 val label = text(if (on) "gui.gtcalcboard.statusbar.pause_on" else "gui.gtcalcboard.statusbar.pause_off")
                 val w = k.font.width(label) + 12
-                pauseHovered = if (k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, if (on) Toggle.ON else Toggle.OFF, this::togglePause)) Toggle.ON else Toggle.OFF
+                pauseHovered = toggle(k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, toggle(on), this::togglePause))
             }
             graphics.pose().popPose()
         }
 
         fun togglePause() {
             val on = !CoreStorage.isPauseGameInSingleplayer
-            CoreStorage.setPauseGameInSingleplayer(if (on) Toggle.ON else Toggle.OFF)
+            CoreStorage.setPauseGameInSingleplayer(toggle(on))
             screen.rebuildWidgets()
             screen.markSummaryDirty()
             Notice.show(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", if (on) "ON" else "OFF"))
@@ -390,7 +391,7 @@ object ClientGuiWidgets {
         fun render(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
             hovered = null
             val bounds = if (!screen.dialogManager.isAnyModalOpen && selectedTotal() >= 2 && !screen.canvasHandler.isBoxSelecting) selectionBounds() else null
-            visible = if (bounds != null) Toggle.ON else Toggle.OFF
+            visible = toggle(bounds != null)
             if (bounds == null) return
             val shown = actions.filter { it.available() }
             val count = text("gui.gtcalcboard.floating_bar.count", selectedTotal())
@@ -477,7 +478,7 @@ object ClientGuiWidgets {
             val wasVisible = visible == Toggle.ON
             targetWidget = widget
             pageSettingsMode = Toggle.OFF
-            visible = if (widget != null) Toggle.ON else Toggle.OFF
+            visible = toggle(widget != null)
             if (visible == Toggle.ON) {
                 activeSection?.bind(widget)
                 if (!wasVisible) screen.onDetailsOpened()
@@ -822,7 +823,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         }
 
         /** ON when the first input is a fluid. */
-        fun fluid() = if (widget.node.inputs.isNotEmpty() && widget.node.inputs[0].isFluid) Toggle.ON else Toggle.OFF
+        fun fluid() = toggle(widget.node.inputs.isNotEmpty() && widget.node.inputs[0].isFluid)
         override fun idleText(): String = widget.node.targetBatchAmount.let { if (it <= 0) "" else ClientGuiFormat.formatBatchAmount(it, fluid()) }
     }
 }

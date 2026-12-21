@@ -1,4 +1,5 @@
 package com.gtceu.calcboard
+import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
@@ -31,7 +32,7 @@ class SolverSnapshotTest {
             findGraphs(root, graphs)
             graphs.forEachIndexed { i, tag -> if (seen.add(tag.toString())) boards["${file.fileName}#$i"] = { CoreModelGraph.deserializeNBT(tag.copy()) } }
         }
-        for (seed in 0 until 120) boards["random$seed"] = { randomBoard(seed, if (seed % 3 == 0) Toggle.ON else Toggle.OFF) }
+        for (seed in 0 until 120) boards["random$seed"] = { randomBoard(seed, toggle(seed % 3 == 0)) }
         val golden = Paths.get("src/test/resources/solver-golden")
         val actualDir = Files.createDirectories(Paths.get("build/solver-actual"))
         Files.createDirectories(golden)
