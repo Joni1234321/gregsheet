@@ -444,7 +444,7 @@ object ClientRender {
     /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
-        data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String, val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float, val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float)
+        data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String, val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float, val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float, val labelY: Float)
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         data class Gap(val over: Int, val under: Int, val overPiece: FloatArray, val underPiece: FloatArray)
         /** A dot where wires p and q from one output part ways. */
@@ -540,8 +540,11 @@ object ClientRender {
                 // Priority only means something where one output feeds several wires.
                 val showPriority = edge.priority > 0 && wiresPerOutput.getValue(wire.source) > 1
                 val label = if (carried == null) null else ClientGuiFormat.formatRate(wire.rate, carried) + (pipe?.tag?.let { " $it" } ?: "")
-                // With a priority badge at the midpoint, the rate sits just right of it.
-                val labelX = if (showPriority && label != null) mid[0] + 9 + font.width(label) / 2.0f else mid[0]
+                val half = if (label == null) 0.0f else font.width(label) / 2.0f
+                val top = Connections.topOver(path, n, mid, half + 3)
+                // The rate sits on top of a level wire, and in a gap of a steep one, just right of a priority badge.
+                val labelX = if (showPriority && top.isNaN()) mid[0] + 9 + half else mid[0]
+                val labelY = if (top.isNaN()) mid[1] - 4 else top - Math.max(thickness / 2.0f + 0.5f, if (showPriority) 4.0f else 0.0f) - 10
                 // Pulse speed: a buffer's charge time (badge -1), or the source's speed with its batch size as the badge.
                 var fromEff = 1.0f
                 var badgeCode = 1.0f
@@ -553,7 +556,7 @@ object ClientRender {
                     val mult = Particles.getBatchMultiplier(wire.from)
                     if (mult > 1) { badgeCode = mult.toFloat() }
                 }
-                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, toggle(showPriority), label, labelX))
+                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, toggle(showPriority), label, labelX, labelY))
             }
             wires = built
             colors = IntArray(built.size)
@@ -652,7 +655,7 @@ object ClientRender {
                 if (label == null || !(showRates || hovered)) continue
                 val tw = font.width(label)
                 val lx = Math.round(w.labelX - tw / 2.0f)
-                val ly = Math.round(w.mid[1] - 4)
+                val ly = Math.floor(w.labelY.toDouble()).toInt()
                 graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, Theme.CANVAS)
                 graphics.drawString(font, label, lx, ly, if (hovered) Theme.TEXT else Theme.MUTED, false)
             }
@@ -974,6 +977,24 @@ object ClientRender {
             val t = if (len > 0.0f) Math.min(1.0f, left / len) else 0.0f
             out[0] = p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * t
             out[1] = p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * t
+        }
+
+        /** The path's highest point within half of mid's x, or NaN where the path climbs too much there for a label on top of it. */
+        fun topOver(p: FloatArray, n: Int, mid: FloatArray, half: Float): Float {
+            var top = mid[1]
+            var bottom = mid[1]
+            for (k in 1 until n) {
+                val x = p[2 * k - 2]
+                val y = p[2 * k - 1]
+                val dx = p[2 * k] - x
+                if (Math.max(x, x + dx) < mid[0] - half || Math.min(x, x + dx) > mid[0] + half) continue
+                for (side in -1..1 step 2) {
+                    val t = if (dx == 0.0f) (side + 1) / 2.0f else Math.max(0.0f, Math.min(1.0f, (mid[0] + side * half - x) / dx))
+                    top = Math.min(top, y + (p[2 * k + 1] - y) * t)
+                    bottom = Math.max(bottom, y + (p[2 * k + 1] - y) * t)
+                }
+            }
+            return if (bottom - top > 28) Float.NaN else top
         }
 
         /** The path's box grown by pad: min x, min y, max x, max y. */

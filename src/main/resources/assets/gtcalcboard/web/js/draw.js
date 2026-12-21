@@ -524,8 +524,7 @@ function drawConnections() {
         if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
             const pipe = w.c.pipe;
             const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.tag ? " " + pipe.tag : "") : "";
-            const mid = pointAlong(w.pts, 0.5);
-            drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, w.type) + extra, w.selected);
+            drawWireLabel(w, formatRate(w.c.flowRate, w.type) + extra);
         }
     }
 }
@@ -612,12 +611,29 @@ function drawSplitDots(drawn) {
     }
 }
 
-function drawWireLabel(x, y, text, selected) {
+/** The highest point of a wire within half of mid's x, or null where it climbs too much there for a label on top of it. Like ClientRender.Connections.topOver. */
+function topOver(pts, mid, half) {
+    let top = mid.y, bottom = mid.y;
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], dx = b.x - a.x;
+        if (Math.max(a.x, b.x) < mid.x - half || Math.min(a.x, b.x) > mid.x + half) continue;
+        for (const side of [-1, 1]) {
+            const t = dx === 0 ? (side + 1) / 2 : Math.max(0, Math.min(1, (mid.x + side * half - a.x) / dx)), y = a.y + (b.y - a.y) * t;
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+        }
+    }
+    return bottom - top > 28 ? null : top;
+}
+
+/** A wire's rate: on top of a level wire, in a gap of a steep one. */
+function drawWireLabel(wire, text) {
     ctx.font = font(10, 500);
-    const w = ctx.measureText(text).width + 8;
+    const w = ctx.measureText(text).width + 8, mid = pointAlong(wire.pts, 0.5), top = topOver(wire.pts, mid, w / 2);
+    const x = mid.x, y = top === null ? mid.y : top - wire.width / 2 - 7;
     ctx.fillStyle = C.canvas;
-    ctx.fillRect(x - w / 2, y - 7, w, 14);
-    ctx.fillStyle = selected ? SELECTED_COLOR : C.muted;
+    ctx.fillRect(x - w / 2, y - 6, w, top === null ? 13 : 12);
+    ctx.fillStyle = wire.selected ? SELECTED_COLOR : C.muted;
     ctx.textAlign = "center";
     ctx.fillText(text, x, y + 0.5);
 }

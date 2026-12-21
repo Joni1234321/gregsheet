@@ -124,12 +124,12 @@ object ClientCheck {
         }) { _, pictures -> pictures.add(picture(out, "module")) }
     }
 
-    /** A Macerator into two Ore Washers: as drawn, after a card moves, in Right Angles with GT pipes, and on wire hover. */
+    /** A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, after a card moves, in Right Angles with GT pipes, and on wire hover. */
     fun wires(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 80.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
-        val a = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 120, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
-        val b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 120, 160.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        val a = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + CoreLayout.COLUMN_GAP, 80.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        val b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + CoreLayout.COLUMN_GAP, 240.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, a.id, 0)
         g.addConnection(mac.id, 0, b.id, 0)
         val style = CoreStorage.settings.wireStyle
