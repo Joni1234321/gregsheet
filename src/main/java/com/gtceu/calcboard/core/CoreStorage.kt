@@ -67,7 +67,7 @@ object CoreStorage {
     val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
 
-    val tierLabels get() = or(settings.tierLabels, CoreModelTypes.TierLabels.WIKI)
+    val tierLabels get() = or(settings.tierLabels, CoreModelTypes.TierDesign.WIKI)
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, CoreModelTypes.Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
@@ -263,7 +263,7 @@ object CoreStorage {
 
         var gridSnapEnabled = Toggle.OFF
         var typeface = CoreModelTypes.Typeface.CONSOLAS
-        var tierLabels = CoreModelTypes.TierLabels.WIKI
+        var tierLabels = CoreModelTypes.TierDesign.WIKI
         var wireStyle = CoreModelTypes.WireStyle.CURVED
         var pipeMod = CoreModelTypes.PipeMod.OFF
         var gtFluidPipe = ""

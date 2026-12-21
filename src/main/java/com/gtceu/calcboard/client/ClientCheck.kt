@@ -400,24 +400,35 @@ object ClientCheck {
             onGame { board.actionHandler.showNodes(listOf(asm.id)) }
             Thread.sleep(400)
             pictures.add(picture(out, "tiles-close"))
-            // The other tier labels and the Settings page they are chosen on, then back
+            // The card in every tier label design, the dropdown they are picked from (a real click on its last row), then back
+            fun click(x: Double, y: Double) = onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
             val labels = CoreStorage.tierLabels
+            for (design in CoreModelTypes.TierDesign.entries) {
+                onGame {
+                    CoreStorage.settings.tierLabels = design
+                    for (w in board.nodeWidgets) w.invalidateCache()
+                }
+                Thread.sleep(150)
+                pictures.add(picture(out, "labels-" + lower(design.name)))
+            }
             onGame {
-                CoreStorage.settings.tierLabels = labels.next()
-                for (w in board.nodeWidgets) w.invalidateCache()
+                CoreStorage.settings.tierLabels = labels
+                board.dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.HUD)
             }
             Thread.sleep(200)
-            pictures.add(picture(out, "tiles-labels"))
-            onGame { board.dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.HUD) }
+            val settings = board.dialogManager.settingsDialog!!
+            onGame { settings.openMenu(board.width / 2, board.height / 2 - 60, settings.hudChoices.last().fill) }
             Thread.sleep(200)
-            pictures.add(picture(out, "tiles-settings"))
+            pictures.add(picture(out, "labels-dropdown"))
+            click(settings.menu.x + 20.0, settings.menu.y + settings.menu.height() - 8.0)
+            report.append("Picked the last design in the dropdown: ${CoreStorage.tierLabels} (expected ${CoreModelTypes.TierDesign.entries.last()})\n")
             onGame {
-                board.dialogManager.settingsDialog!!.close()
+                settings.close()
                 CoreStorage.settings.tierLabels = labels
+                CoreStorage.saveForCurrentContext()
                 for (w in board.nodeWidgets) w.invalidateCache()
             }
             // Real clicks on the tier labels: the HV machine's power tier to LV, then the LV Macerator's power label, which lists machine tiers, to MV.
-            fun click(x: Double, y: Double) = onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
             fun pick(node: CoreModelNode, tier: Voltage, name: String) {
                 val menu = board.canvasHandler.ctx.contextMenu
                 val b = board.findWidgetForNode(node)!!.layoutBounds.powerTierBounds

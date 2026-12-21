@@ -21,11 +21,8 @@ import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
 import com.mojang.brigadier.CommandDispatcher
-import java.awt.Graphics2D
-import java.awt.LinearGradientPaint
 import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
-import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.io.*
 import java.lang.reflect.Method
@@ -298,9 +295,8 @@ object ClientGui {
     }
 
     /**
-     * Tier labels as on the GTNH wiki, or the Chinese one (Tier Labels in Settings), from their CSS. Each tier's label is drawn once
-     * as a picture with Java's own 2D drawing and shown the way text is, in white: the Dark Mode Everywhere mod recolours plain textures and
-     * dark text colours, but not that. A null tier is "Auto", striped with every tier's colour.
+     * Tier labels in the design picked in Settings (Tier Labels). Each is drawn once as a picture ([ClientTierLabels]) and shown the way text is,
+     * in white: the Dark Mode Everywhere mod recolours plain textures and dark text colours, but not that. A null tier is "Auto".
      */
     object TierLabel {
         val WIDTH get() = CoreStorage.tierLabels.width
@@ -310,111 +306,13 @@ object ClientGui {
         object Textures { val names = HashMap<String, ResourceLocation>() }
 
         /** Draws the label with its top left at x, y. Returns its width. */
-        fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int): Int {
-            val texture = Textures.names.getOrPut(CoreStorage.tierLabels.name + tier) { id("gtcalcboard:tier/" + lower(CoreStorage.tierLabels.name + "_" + tier))!!.also { SmoothTexture(make(tier), it, 4) } }
+        fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int, design: CoreModelTypes.TierDesign = CoreStorage.tierLabels): Int {
+            val texture = Textures.names.getOrPut(design.name + tier) { id("gtcalcboard:tier/" + lower(design.name + "_" + tier))!!.also { SmoothTexture(ClientTierLabels.picture(design, tier), it, 4) } }
             graphics.drawManaged {
                 val quad = graphics.bufferSource().getBuffer(RenderType.text(texture))
-                for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) { quad.vertex(graphics.pose().last().pose(), (x + u * WIDTH).toFloat(), (y + v * HEIGHT).toFloat(), 0f).color(-1).uv(u.toFloat(), v.toFloat()).uv2(LightTexture.FULL_BRIGHT).endVertex() }
+                for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) { quad.vertex(graphics.pose().last().pose(), (x + u * design.width).toFloat(), (y + v * HEIGHT).toFloat(), 0f).color(-1).uv(u.toFloat(), v.toFloat()).uv2(LightTexture.FULL_BRIGHT).endVertex() }
             }
-            return WIDTH
-        }
-
-        /** A box with its top right and bottom left corners rounded. */
-        fun box(x: Double, y: Double, right: Double, bottom: Double, rx: Double, ry: Double) = Path2D.Double().apply {
-            moveTo(x, y)
-            lineTo(right - ry, y)
-            quadTo(right, y, right, y + ry)
-            lineTo(right, bottom)
-            lineTo(x + rx, bottom)
-            quadTo(x, bottom, x, bottom - ry)
-            closePath()
-        }
-
-        /**
-         * The English wiki's: 3 em wide, a 0.4 em stripe of the tier colour as its left border, a 0.08 em grey border on the other sides, and the
-         * top right and bottom left corners rounded by 0.5 em; the name in Arial Black.
-         */
-        fun drawWiki(g: Graphics2D, tier: Voltage?, name: String, w: Int, h: Int) {
-            val em = 7.0 * RES
-            val stripe = 0.4 * em
-            val border = 0.08 * em
-            val outer = box(0.0, 0.0, w.toDouble(), h.toDouble(), 0.5 * em, 0.5 * em)
-            g.color = java.awt.Color(0x696969)
-            g.fill(outer)
-            // The stripe meets the thin borders on a slant. Auto runs LV to UV top to bottom.
-            g.clip = outer
-            if (tier == null) { g.paint = LinearGradientPaint(0f, 0f, 0f, h.toFloat(), FloatArray(8) { it / 7f }, Array(8) { java.awt.Color(Theme.tier(Voltage.entries[it + 1]) and 0xFFFFFF) }) }
-            else { g.color = java.awt.Color(Theme.tier(tier) and 0xFFFFFF) }
-            g.fill(Path2D.Double().apply {
-                moveTo(0.0, 0.0)
-                lineTo(stripe * 1.25, border * 1.25)
-                lineTo(stripe * 1.25, h - border * 1.25)
-                lineTo(0.0, h.toDouble())
-                closePath()
-            })
-            g.clip = null
-            g.color = java.awt.Color(0xEAECF0)
-            g.fill(box(stripe, border, w - border, h - border, 0.1 * em, 0.42 * em))
-            g.font = java.awt.Font("Arial Black", java.awt.Font.PLAIN, em.toInt())
-            g.color = java.awt.Color(0x202122)
-            g.drawString(name, ((stripe + w - border - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), 0.8f * h)
-        }
-
-        /**
-         * The Chinese wiki's: a border of the tier colour darkened, a pale edge of it inside that, a stripe of it on white, and a dark line under
-         * the label; the name in bold Arial. MAX and Auto run through Minecraft's bright text colours.
-         */
-        fun drawChinese(g: Graphics2D, tier: Voltage?, name: String, w: Int, h: Int) {
-            val colors = when (tier) {
-                null, Voltage.MAX -> listOf(0xFF5555, 0xFFAA00, 0xFFFF55, 0x55FF55, 0x55FFFF, 0x5555FF, 0xAA00AA, 0xFF55FF)
-                Voltage.ZPM -> listOf(0x00CED1)
-                Voltage.UXV -> listOf(0xAA0000)
-                Voltage.OpV -> listOf(0xFF5555)
-                else -> listOf(Theme.tier(tier) and 0xFFFFFF)
-            }.map { java.awt.Color(it) }
-            /** The wiki's pixels, of which a label is 24.3 high with the line under it. */
-            fun px(css: Double) = (css * h / 24.3).roundToInt()
-            /** Fills a box with the colours, each times part plus base; several run from its top left corner to its bottom right. */
-            fun fill(x: Int, y: Int, width: Int, height: Int, part: Double, base: Int) {
-                val shades = colors.map { c -> java.awt.Color((c.red * part + base).toInt(), (c.green * part + base).toInt(), (c.blue * part + base).toInt()) }
-                if (shades.size == 1) { g.color = shades[0] }
-                else {
-                    val t = width * height / (width * width + height * height).toFloat()
-                    val cx = x + width / 2f
-                    val cy = y + height / 2f
-                    g.paint = LinearGradientPaint(cx - height * t, cy - width * t, cx + height * t, cy + width * t, FloatArray(shades.size) { it / (shades.size - 1f) }, shades.toTypedArray())
-                }
-                g.fillRect(x, y, width, height)
-            }
-            val line = px(1.0)
-            val edge = px(2.0)
-            val inner = px(4.0)
-            g.color = java.awt.Color(0x1E1E1F)
-            g.fillRect(0, h - line, w, line)
-            fill(0, 0, w, h - line, 0.5, 37)
-            fill(edge, edge, w - 2 * edge, h - line - 2 * edge, 0.1, 211)
-            g.color = java.awt.Color.WHITE
-            g.fillRect(inner, inner, w - 2 * inner, h - line - 2 * inner)
-            fill(inner, inner, px(6.0), h - line - 2 * inner, 1.0, 0)
-            g.font = java.awt.Font("Arial", java.awt.Font.BOLD, px(14.4))
-            g.color = java.awt.Color.BLACK
-            g.drawString(name, ((w + px(7.0) - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), px(16.8).toFloat())
-        }
-
-        fun make(tier: Voltage?): BufferedImage {
-            val w = WIDTH * RES
-            val h = HEIGHT * RES
-            val image = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-            val g = image.createGraphics()
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-            when (CoreStorage.tierLabels) {
-                CoreModelTypes.TierLabels.WIKI -> drawWiki(g, tier, tier?.name ?: "Auto", w, h)
-                CoreModelTypes.TierLabels.CHINESE -> drawChinese(g, tier, tier?.name ?: "Auto", w, h)
-            }
-            g.dispose()
-            return image
+            return design.width
         }
     }
 

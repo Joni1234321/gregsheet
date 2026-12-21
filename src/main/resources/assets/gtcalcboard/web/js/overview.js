@@ -23,11 +23,17 @@ function iconImg(type, id) {
     return img;
 }
 
+function tierImg(tier) {
+    const img = el("img", "tier");
+    img.alt = tier;
+    img.src = tierLabelUrl(tier);
+    return img;
+}
+
 function renderOverview() {
     const ov = boardData.overview || {};
     const query = overviewFilter.value.trim().toLowerCase();
     const matches = name => !query || stripFormatting(name).toLowerCase().includes(query);
-    document.body.classList.toggle("chinese-labels", chineseLabels());
     overviewBody.replaceChildren();
 
     powerSection(ov, matches);
@@ -86,11 +92,7 @@ function powerSection(ov, matches) {
         const value = el("span", "ov-rate", amount(p.left) + (p.steam ? "" : " · " + trimZeros((Math.abs(p.left) / ov.tierVoltage).toFixed(2)) + "A"));
         value.style.color = p.left >= 0 ? C.power : p.made > 0 ? C.problem : C.output;
         row.append(el("span", "ov-label", p.steam ? "Steam" : "Power"), value);
-        if (!p.steam) {
-            const chip = el("span", "tier", ov.tier);
-            chip.style.setProperty("--tier", getTierColor(ov.tier));
-            row.append(chip);
-        }
+        if (!p.steam) row.append(tierImg(ov.tier));
         row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => p.nodes.includes(n.id))));
         overviewBody.append(row);
     }
@@ -115,11 +117,7 @@ function machineSection(ov, matches) {
         const row = el("div", "ov-row clickable");
         row.title = formatPower(g.eut) + " in total";
         row.append(iconImg("ITEM", g.node.machineId), el("span", "ov-label", stripFormatting(g.node.title || "Machine")));
-        if (g.node.tier && g.node.type !== "COMPOUND") {
-            const chip = el("span", "tier", g.node.tier);
-            chip.style.setProperty("--tier", getTierColor(g.node.tier));
-            row.append(chip);
-        }
+        if (g.node.tier && g.node.type !== "COMPOUND") row.append(tierImg(g.node.tier));
         row.append(el("span", "ov-rate", formatCount(g.count)));
         row.addEventListener("click", () => focusNodes(g.nodes));
         overviewBody.append(row);

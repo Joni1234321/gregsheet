@@ -86,6 +86,12 @@ object ClientWeb {
         bound.createContext("/api/tasks", get { sendFromGame(it) { GSON.toJson(ClientWebJson.tasks()) } })
         bound.createContext("/api/events", get(SyncBus::handleSseConnection))
         bound.createContext("/api/icon/item", get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderItemIconResult(it["id"], it["nbt"])) } })
+        bound.createContext("/api/tier", get { ex ->
+            val q = queryParams(ex)
+            val design = CoreModelTypes.TierDesign.entries.firstOrNull { it.name == q["design"] } ?: CoreModelTypes.TierDesign.WIKI
+            ex.responseHeaders.set("Cache-Control", "no-cache")
+            sendResponse(ex, 200, "image/png", ByteArrayOutputStream().also { ImageIO.write(ClientTierLabels.picture(design, CoreModelTypes.Voltage.fromName(q["name"])), "png", it) }.toByteArray())
+        })
         bound.createContext("/api/icon/fluid", get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderFluidIconResult(it["id"], parseTint(it["tint"]))) } })
         bound.createContext("/api/session", get { sendJson(it, 200, obj("editKey" to editKey)) })
         bound.createContext("/api/recipes", get(::serveRecipes))
@@ -551,7 +557,7 @@ object ClientWebJson {
     fun serialize(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String = GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
 
     fun serializeToJson(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
-        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
+        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name, "tierLabelWidth" to CoreStorage.tierLabels.width, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
         val wired = HashSet<String>()
         graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
         root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })

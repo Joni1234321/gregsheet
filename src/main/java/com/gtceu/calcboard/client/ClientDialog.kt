@@ -582,7 +582,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     /** A small right-click menu at the mouse, kept inside the given edges. Red rows delete. */
     class Menu {
-        data class Item(val label: String, val danger: Toggle, val action: Runnable)
+        data class Item(val label: String, val danger: Toggle, val action: Runnable, val picture: Picture? = null)
+        /** Drawn in a row in place of a label, 10 high with its top left at x, y. */
+        class Picture(val width: Int, val draw: (GuiGraphics, Int, Int) -> Unit)
         val items = ArrayList<Item>()
         var x = 0
         var y = 0
@@ -596,10 +598,11 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
 
         fun add(label: String, action: Runnable) = apply { items.add(Item(label, Toggle.OFF, action)) }
+        fun add(picture: Picture, action: Runnable) = apply { items.add(Item("", Toggle.OFF, action, picture)) }
         fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, Toggle.ON, action)) }
 
         fun openAt(mouseX: Double, mouseY: Double, left: Int, right: Int, bottom: Int) {
-            w = Math.max(100, items.maxOfOrNull { ClientGui.font.width(it.label) + 16 } ?: 0)
+            w = Math.max(100, items.maxOfOrNull { (it.picture?.width ?: ClientGui.font.width(it.label)) + 16 } ?: 0)
             x = clamp(right - w, left, mouseX.toInt())
             y = Math.min(mouseY.toInt(), bottom - height())
             open = toggle(!items.isEmpty())
@@ -623,7 +626,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
             for ((i, item) in items.withIndex()) {
                 val ry = y + 2 + i * ROW_H
                 if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H)
-                graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == Toggle.ON) Theme.PROBLEM else if (i == hovered) Theme.TEXT else Theme.MUTED, false)
+                if (item.picture != null) { item.picture.draw(graphics, x + 6, ry + 2) }
+                else { graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == Toggle.ON) Theme.PROBLEM else if (i == hovered) Theme.TEXT else Theme.MUTED, false) }
             }
             graphics.pose().popPose()
         }

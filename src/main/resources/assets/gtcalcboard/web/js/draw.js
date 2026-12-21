@@ -110,67 +110,28 @@ function rgba(hex, alpha) {
     return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
 }
 
-/** Whether the game shows the Chinese GTNH wiki's tier labels (Tier Labels in its Settings). */
-const chineseLabels = () => boardData.tierLabels === "CHINESE";
-const chipW = () => chineseLabels() ? 22 : 24;
+/** The address of a tier label's picture, drawn by the game in the design picked in its Settings (ClientTierLabels). */
+const tierLabelUrl = tier => "/api/tier?name=" + tier + "&design=" + (boardData.tierLabels || "WIKI");
+const chipW = () => boardData.tierLabelWidth || 24;
+const tierImages = new Map();
 
-/** A box with its top right and bottom left corners rounded. */
-function chipBox(x, y, right, bottom, rx, ry) {
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(right - ry, y);
-    ctx.quadraticCurveTo(right, y, right, y + ry);
-    ctx.lineTo(right, bottom);
-    ctx.lineTo(x + rx, bottom);
-    ctx.quadraticCurveTo(x, bottom, x, bottom - ry);
-    ctx.closePath();
-}
-
-/** The Chinese wiki's label: dark border, pale edge and stripe of the tier colour on white, dark line below, bold Arial. */
-function drawChineseChip(tier, x, y) {
-    const rgb = getTierColor(tier).match(/[0-9a-f]{2}/g).map(h => parseInt(h, 16)), w = chipW();
-    const fill = (color, fx, fy, fw, fh) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(x + fx, y + fy, fw, fh);
-    };
-    const shade = (part, base) => "rgb(" + rgb.map(c => Math.round(c * part + base)).join(",") + ")";
-    fill("#1e1e1f", 0, 9.5, w, 0.5);
-    fill(shade(0.5, 37), 0, 0, w, 9.5);
-    fill(shade(0.1, 211), 0.75, 0.75, w - 1.5, 8);
-    fill("#ffffff", 1.5, 1.5, w - 3, 6.5);
-    fill(shade(1, 0), 1.5, 1.5, 2.5, 6.5);
-    ctx.font = "700 6px Arial, sans-serif";
-    ctx.fillStyle = "#000000";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(tier, x + w / 2 + 1.5, y + 6.9);
-    ctx.textBaseline = "middle";
-    return w;
-}
-
-/** A tier label with the sizes of the GTNH wiki's CSS (1 em is 7), like the game's (ClientGui.TierLabel). Returns its width. */
+/** Draws a tier label. Returns its width. */
 function drawTierChip(tier, x, yMid) {
-    if (chineseLabels()) return drawChineseChip(tier, x, yMid - 5);
-    const y = yMid - 5, right = x + chipW(), bottom = y + 10, stripe = 2.8, border = 0.56;
-    chipBox(x, y, right, bottom, 3.5, 3.5);
-    ctx.fillStyle = "#696969";
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = getTierColor(tier);
-    ctx.beginPath();
-    for (const [px, py] of [[x, y], [x + stripe * 1.25, y + border * 1.25], [x + stripe * 1.25, bottom - border * 1.25], [x, bottom]]) ctx.lineTo(px, py);
-    ctx.fill();
-    ctx.restore();
-    chipBox(x + stripe, y + border, right - border, bottom - border, 0.7, 2.94);
-    ctx.fillStyle = "#eaecf0";
-    ctx.fill();
-    ctx.font = "900 7px \"Arial Black\", Arial, sans-serif";
-    ctx.fillStyle = "#202122";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(tier, (x + stripe + right - border) / 2, y + 8);
-    ctx.textBaseline = "middle";
+    const url = tierLabelUrl(tier);
+    if (!tierImages.has(url)) {
+        const img = new Image();
+        img.onload = requestRender;
+        img.src = url;
+        tierImages.set(url, img);
+    }
+    const img = tierImages.get(url);
+    if (img.complete && img.naturalWidth) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, x, yMid - 5, chipW(), 10);
+        ctx.restore();
+    }
     return chipW();
 }
 
@@ -983,15 +944,4 @@ function truncateText(ctx, text, maxW) {
         truncated = truncated.slice(0, -1);
     }
     return truncated + "…";
-}
-
-/** Tier colours as on the GTNH wiki's tier labels. The game uses the same (ClientGui.Theme.tier). */
-function getTierColor(tier) {
-    const chinese = { ZPM: "#00ced1", UXV: "#aa0000", OpV: "#ff5555" };
-    if (chineseLabels() && chinese[tier]) return chinese[tier];
-    return {
-        ULV: "#ff5555", LV: "#778899", MV: "#ff8c00", HV: "#ffd700", EV: "#696969",
-        IV: "#4169e1", LuV: "#ff00ff", ZPM: "#48d1cc", UV: "#008000", UHV: "#8b0000",
-        UEV: "#8b008b", UIV: "#0000cd", UXV: "#ff4500", OpV: "#dc143c", MAX: "#bdb76b"
-    }[tier] || "#9b9ba3";
 }

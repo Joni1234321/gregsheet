@@ -26,7 +26,7 @@ class ClientDialogTools {
         /** One checkbox setting: its label, current value and what a click does. */
         data class Check(val label: () -> String, val checked: () -> Boolean, val toggle: () -> Unit)
         /** One "label ........ [value ▾]" dropdown: its name, the value in use and the menu of values. */
-        class Choice(val labelKey: String, val text: () -> String, val fill: Consumer<ClientDialog.Menu>)
+        class Choice(val labelKey: String, val text: () -> String, val picture: (() -> ClientDialog.Menu.Picture)?, val fill: Consumer<ClientDialog.Menu>)
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
@@ -36,9 +36,11 @@ class ClientDialogTools {
         }, choice("show_pulse_anim", CoreModelTypes.WireAnimation.entries, { it.displayName }, { CoreStorage.settings.wireAnimationMode }) { CoreStorage.settings.wireAnimationMode = it }, choice("wire_style", CoreModelTypes.WireStyle.entries, { it.displayName }, { CoreStorage.settings.wireStyle }) { CoreStorage.settings.wireStyle = it }, choice("font", CoreModelTypes.Typeface.entries, { it.family }, { CoreStorage.typeface }) {
             CoreStorage.settings.typeface = it
             for (w in parent.nodeWidgets) w.invalidateCache()
-        }, choice("tier_labels", CoreModelTypes.TierLabels.entries, { it.displayName }, { CoreStorage.tierLabels }) {
-            CoreStorage.settings.tierLabels = it
-            for (w in parent.nodeWidgets) w.invalidateCache()
+        }, Choice("tier_labels", { "" }, { tierSample(CoreStorage.tierLabels) }) { m ->
+            for (design in CoreModelTypes.TierDesign.entries) m.add(tierSample(design), changes {
+                CoreStorage.settings.tierLabels = design
+                for (w in parent.nodeWidgets) w.invalidateCache()
+            })
         })
 
         val hudChecks = listOf(check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
@@ -113,7 +115,10 @@ class ClientDialogTools {
             }
         }
 
-        fun <T> choice(labelKey: String, values: List<T>, name: (T) -> String, current: () -> T, set: (T) -> Unit) = Choice(labelKey, { name(current()) }) { m -> for (v in values) m.add(name(v), changes { set(v) }) }
+        fun <T> choice(labelKey: String, values: List<T>, name: (T) -> String, current: () -> T, set: (T) -> Unit) = Choice(labelKey, { name(current()) }, null) { m -> for (v in values) m.add(name(v), changes { set(v) }) }
+
+        /** A few tiers in this design, shown in the dropdown in place of a name. */
+        fun tierSample(design: CoreModelTypes.TierDesign) = ClientDialog.Menu.Picture(6 * 27) { g, x, y -> for (i in 0 until 6) ClientGui.TierLabel.draw(g, CoreModelTypes.Voltage.entries[i + 1], x + i * 27, y, design) }
 
         /** The choices one under another, 24 apart: the name on the left, and on the right a field that opens its menu under itself. */
         fun drawChoices(k: Kit, choices: List<Choice>, x: Int, y: Int, w: Int) {
@@ -122,7 +127,8 @@ class ClientDialogTools {
                 val hov = k.hit(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18) { openMenu(x + w - 4 - CHOICE_W, fy + 18, c.fill) }
                 k.text(tr(c.labelKey), x, fy + 5, Theme.TEXT)
                 k.box(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
-                k.text(k.fit(c.text(), CHOICE_W - 20), x + w + 1 - CHOICE_W, fy + 5, Theme.TEXT)
+                if (c.picture != null) { c.picture.invoke().draw(k.g, x + w + 1 - CHOICE_W, fy + 4) }
+                else { k.text(k.fit(c.text(), CHOICE_W - 20), x + w + 1 - CHOICE_W, fy + 5, Theme.TEXT) }
                 k.textRight("▾", x + w - 9, fy + 5, Theme.MUTED)
             }
         }

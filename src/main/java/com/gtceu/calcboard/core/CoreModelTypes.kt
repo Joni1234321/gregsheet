@@ -281,10 +281,9 @@ object CoreModelTypes {
         PIXEL("Minecraft", 0f), CONSOLAS("Consolas", 10f), CASCADIA("Cascadia Mono", 9.5f), BAHNSCHRIFT("Bahnschrift", 10f), SEGOE("Segoe UI", 10f);
     }
 
-    /** Whose tier labels are shown, and how wide they are: the English GTNH wiki's or the Chinese one's. */
-    enum class TierLabels(val displayName: String, val width: Int) {
-        WIKI("GTNH Wiki", 24), CHINESE("Chinese GTNH Wiki", 22);
-        fun next() = nextOf(this)
+    /** How tier labels look, and how wide they are: the English or the Chinese GTNH wiki's, or one of our own ([ClientTierLabels] draws them). */
+    enum class TierDesign(val width: Int) {
+        WIKI(24), CHINESE(22), CHIP(23), PILL(24), NEON(24), PLATE(25), TAG(25), HEX(26), BAR(23), PLAIN(21);
     }
 
     /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */

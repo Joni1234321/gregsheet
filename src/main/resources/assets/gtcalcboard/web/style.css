@@ -437,34 +437,12 @@ input::placeholder {
     font-size: 12px;
 }
 
-/* Tier label with the GTNH wiki's CSS: the tier colour (--tier, set inline) is the left border. */
-.tier {
-    display: inline-block;
-    box-sizing: content-box;
-    width: 3em;
-    padding-top: 0.1em;
-    border-style: solid;
-    border-color: dimgrey dimgrey dimgrey var(--tier);
-    border-width: 0.08em 0.08em 0.08em 0.4em;
-    border-radius: 0 0.5em;
-    background: #eaecf0;
-    font: 900 11px/1.25em "Arial Black", Arial, sans-serif;
-    text-align: center;
-    color: #202122;
-    flex: none;
-}
-
-/* The Chinese GTNH wiki's: dark border, pale edge and stripe of the tier colour. */
-.chinese-labels .tier {
+/* A tier label's picture from the game (/api/tier). */
+img.tier {
     width: auto;
-    min-width: 2.2em;
-    padding: 1px 5px 1px 11px;
-    border: 2px solid color-mix(in srgb, var(--tier) 50%, #4a4a4a);
-    border-radius: 0;
-    background: linear-gradient(var(--tier), var(--tier)) 2px 2px / 6px calc(100% - 4px) no-repeat #fff;
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tier) 10%, #ebebeb), 0 1px 0 #1e1e1f;
-    font: 700 11px/1.25em Arial, sans-serif;
-    color: #000;
+    height: 16px;
+    flex: none;
+    image-rendering: auto;
 }
 
 /* ---- Canvas ---- */
