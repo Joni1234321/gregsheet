@@ -10,7 +10,7 @@ The stages in which each mod has something new to make.
 ## Machines and Power
 
 graph: grid
-| Mod | Stone | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Mod | {grey Stone} | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | GT++ | x | | x | x | x | x | x | x | x | x | x | x | x | x |  |
 | BuildCraft | x | x | x | x | x | x | x | | | | | | | |  |
@@ -27,7 +27,7 @@ graph: grid
 ## Storage and Automation
 
 graph: grid
-| Mod | Stone | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Mod | {grey Stone} | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Project Red |  | x | x | x | | | | | | x | | | | |  |
 | Iron Chests |  | x | x | x | | | | | | | | | | |  |
@@ -45,7 +45,7 @@ graph: grid
 ## Magic
 
 graph: grid
-| Mod | Stone | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Mod | {grey Stone} | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Botania |  | | x | x | x | | | | | | | | | |  |
 | Blood Magic |  | | | x | x | x | x | x | x | | | | | |  |
@@ -55,7 +55,7 @@ graph: grid
 ## Exploring and Fighting
 
 graph: grid
-| Mod | Stone | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Mod | {grey Stone} | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tinkers' Construct | x | x | x | x | | | | | | | | | | |  |
 | Open Modular Turrets |  | x | x | x | x | x | x | | | | | | | |  |
@@ -70,7 +70,7 @@ graph: grid
 ## Building and Food
 
 graph: grid
-| Mod | Stone | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Mod | {grey Stone} | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Random Things | x | x | x | x | x | x | x | x | | | | | | |  |
 | Extra Utilities | x | x | x | x | x | | | | | | | | | |  |

@@ -1308,7 +1308,7 @@ object ClientCheck {
                         notes.filterBox.value = "ore wash"
                     }, "building" to { notes.go("monifactory/multiblocks/building") },
                     "stages" to { notes.go("gtnh/stages") }, "stages-grids" to { notes.pageScroll.offset = 300 }, "stages-milestones" to { notes.pageScroll.offset = 640 },
-                    "mods" to { notes.go("gtnh/mods") }, "mine" to {
+                    "stages-credit" to { notes.pageScroll.offset = 9999 }, "mods" to { notes.go("gtnh/mods") }, "mine" to {
                         notes.go(ClientNotebook.Shelf.keyOf(file))
                         notes.follow(ClientNoteText.TICK + 2)
                         report.append("Ticked: ${"- [x] :mv:" in notes.page.text} (expected true)\n")

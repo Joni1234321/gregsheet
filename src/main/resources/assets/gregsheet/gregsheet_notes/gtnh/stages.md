@@ -15,7 +15,7 @@ The main path is finished up to :uhv:. From :uev: on it is still being worked on
 
 ## Confidence
 
-A joke chart from Discord. :iv: is where most new players stop.
+A joke chart from Discord. :iv: is the big divide between new and experienced players.
 
 graph: line
 | Stage | {blue Confidence} | {grey Real skill} |
@@ -55,7 +55,7 @@ graph: line
 ## Best Circuit
 
 graph: grid
-| Circuit | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Circuit | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Electronic | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
 | Good Electronic |  | x | x |  |  |  |  |  |  |  |  |  |  |  |
@@ -73,7 +73,7 @@ graph: grid
 ## Rockets, Fusion and Water
 
 graph: grid
-| Highest | Steam | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
+| Highest | {#C08A4A Steam} | :lv: | :mv: | :hv: | :ev: | :iv: | :luv: | :zpm: | :uv: | :uhv: | :uev: | :uiv: | {purple UMV} | :uxv: |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rocket tier |  |  |  | 1 | 2 | 3-4 | 5 | 6 | 7 | 8 |  |  |  |  |
 | Fusion Mk |  |  |  |  |  |  | 1 | 2 | 3 |  | 4 | 5 |  |  |
