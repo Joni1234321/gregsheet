@@ -215,7 +215,9 @@ object ClientGuiCanvas {
             items.add(Item((if (hatches.size > 1) "${hatches.size}× " else "") + ClientDialogAddons.plainName(main), null, null, Toggle.OFF))
             for (tier in parts.variants(node, ClientDialogAddons.Slot.ENERGY, main).mapNotNull { ClientDialogAddons.tierOf(it) }) {
                 val change = { n: CoreModelNode -> parts.setHatchTier(n, tier) }
-                if (tier == now || CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node.copy().also(change))) addMachineTier(widget, tier, now, change = change)
+                if (tier == now || CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node.copy().also(change))) {
+                    addMachineTier(widget, tier, now, change = change)
+                }
             }
         }
 
@@ -267,7 +269,7 @@ object ClientGuiCanvas {
             }
             if (portIndex in stacks.indices && !node.isPowerPort(side, portIndex)) {
                 add(if (side == Side.INPUT) "gui.gtcalcboard.menu.take_from_outside" else "gui.gtcalcboard.menu.send_out", null) {
-                    screen.actionHandler.addOutsideTile(node, side, portIndex, stacks[portIndex], besideX(node, side), widget.portY(side, portIndex).toDouble())
+                    screen.actionHandler.addOutsideTile(Port(node, side, portIndex), besideX(node, side), widget.portY(side, portIndex).toDouble())
                 }
             }
             addSeparator()
@@ -293,11 +295,8 @@ object ClientGuiCanvas {
         /** Searches recipes for one slot. The pick lands beside the card, already wired. */
         fun openSearchFromSlot(widget: ClientGuiCard, side: Side, portIndex: Int) {
             val search = screen.dialogManager.searchDialog ?: return
-            val stacks = widget.node.slots(side)
-            if (portIndex in stacks.indices) {
-                search.openForContextualWire(widget.node, portIndex, side, stacks[portIndex], besideX(widget.node, side),
-                    widget.portY(side, portIndex).toDouble(), Toggle.OFF)
-            }
+            val port = Port(widget.node, side, portIndex)
+            if (port.stack != null) { search.openForWire(OpenWire(port, besideX(widget.node, side), widget.portY(side, portIndex).toDouble(), Toggle.OFF)) }
         }
 
         /** Where something wired to a slot goes: a column gap left of the card for an input, right of it for an output. */
@@ -398,12 +397,8 @@ object ClientGuiCanvas {
         var quickAddMarkerCanvasY = 0.0
         var quickAddMarkerTime = 0L
         var lastMarkerHoverTime = 0L
-        /** The slot the marker came from, when a wire was dropped on empty board. */
-        var quickAddWireSourceNode: CoreModelNode? = null
-        var quickAddWirePortIdx = -1
-        var quickAddWireSide = Side.OUTPUT
-        var quickAddWireStack: CoreModelRecipe.Stack? = null
-        var quickAddWireShiftBalance = Toggle.OFF
+        /** The wire the marker came from, when one was dropped on empty board. */
+        var wire: OpenWire? = null
 
         /** The marker disappears on its own after four seconds. */
         fun hasQuickAddMarker(): Boolean {
@@ -421,28 +416,17 @@ object ClientGuiCanvas {
             else if (dist > 60.0 || (dist > 35.0 && now - lastMarkerHoverTime > 350)) { clearQuickAddMarker() }
         }
 
-        fun hasQuickAddWireContext() = quickAddWireSourceNode != null
-
         fun clearQuickAddMarker() {
             markerShown = Toggle.OFF
-            setWire(null, -1, Side.OUTPUT, null, Toggle.OFF)
+            wire = null
         }
 
-        fun triggerContextualMarker(canvasX: Double, canvasY: Double, srcNode: CoreModelNode, portIdx: Int, side: Side, stack: CoreModelRecipe.Stack?,
-            shiftBalance: Toggle) {
+        fun showFor(wire: OpenWire) {
             markerShown = Toggle.ON
-            quickAddMarkerCanvasX = canvasX
-            quickAddMarkerCanvasY = canvasY
+            quickAddMarkerCanvasX = wire.x
+            quickAddMarkerCanvasY = wire.y
             quickAddMarkerTime = System.currentTimeMillis()
-            setWire(srcNode, portIdx, side, stack, shiftBalance)
-        }
-
-        fun setWire(srcNode: CoreModelNode?, portIdx: Int, side: Side, stack: CoreModelRecipe.Stack?, shiftBalance: Toggle) {
-            quickAddWireSourceNode = srcNode
-            quickAddWirePortIdx = portIdx
-            quickAddWireSide = side
-            quickAddWireStack = stack
-            quickAddWireShiftBalance = shiftBalance
+            this.wire = wire
         }
     }
 

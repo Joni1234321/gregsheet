@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
-import com.gtceu.calcboard.core.CoreModelGraph.PortKey
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.TreeMap

@@ -90,9 +90,7 @@ object ClientRenderTooltips {
     }
 
     /** The mouse over the board, in GUI pixels and (cx, cy) in board units, with the board's tooltip for whatever is under it. */
-    class Hover(val screen: ClientGuiScreen, val graphics: GuiGraphics, val mouseX: Int, val mouseY: Int) {
-        val cx = screen.toCanvasX(mouseX.toDouble())
-        val cy = screen.toCanvasY(mouseY.toDouble())
+    class Hover(graphics: GuiGraphics, screen: ClientGuiScreen, mouseX: Int, mouseY: Int) : BoardFrame(graphics, screen, mouseX, mouseY) {
         fun show(text: String) = show(listOf(Component.literal(text)))
 
         fun show(lines: List<Component>): Boolean {
@@ -116,7 +114,7 @@ object ClientRenderTooltips {
         /** The tag under a shared card: every recipe's share of the machine, how busy it is and how many to build. */
         fun renderSharedTagTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
             val b = ClientRenderCard.sharedTagBounds(widget)
-            if (b == null || cx < b[0] || cx > b[0] + b[2] || cy < b[1] || cy > b[1] + b[3]) return false
+            if (b == null || !b.contains(cx, cy)) return false
             ClientRenderCard.hoveredSharedGroup = widget.node.properties.get(CoreModelProps.SHARED_GROUP)
             val group = graph.sharedGroup(widget.node)
             val busy = graph.sharedBusy(group)
@@ -383,7 +381,7 @@ object ClientRenderTooltips {
         fun renderQuickAddMarkerTooltips(canvasHandler: ClientGuiInput, qx: Double, qy: Double): Boolean {
             val markerHandler = canvasHandler.ctx.quickAdd
             val inJunctionCol = cx >= qx - 21 && cx <= qx - 1
-            if (inJunctionCol && markerHandler.hasQuickAddWireContext()) {
+            if (inJunctionCol && markerHandler.wire != null) {
                 val inSub1 = cy >= qy - 34 && cy <= qy - 14
                 val inSub2 = cy >= qy - 58 && cy <= qy - 38
                 if (inSub1 || inSub2) {
@@ -402,13 +400,11 @@ object ClientRenderTooltips {
 
         /** Short or spare: supply/drain below, infinite/void above. Otherwise only infinite/void. */
         fun renderFlyoutTooltip(markerHandler: ClientGuiCanvas.QuickAdd, inSub1: Toggle, inSub2: Toggle) {
-            val srcNode = markerHandler.quickAddWireSourceNode
-            val portIdx = markerHandler.quickAddWirePortIdx
-            val side = markerHandler.quickAddWireSide
-            val stack = markerHandler.quickAddWireStack
+            val port = markerHandler.wire?.port ?: return
+            val side = port.side
+            val stack = port.stack
             val stackName = stack?.displayName ?: "Ingredient"
-            val stats = if (srcNode != null) (screen.graph.portStats(srcNode, side, portIdx)) else null
-            val missing = if (stats != null) Math.max(0.0, stats.requiredOrProducedRate - stats.connectedRate) else 0.0
+            val missing = screen.graph.missingRate(port)
             val twoButtons = missing > EPS
             if (twoButtons && inSub1 == Toggle.ON) {
                 show(tr(if (side == Side.INPUT) "tooltip.quick_supply" else "tooltip.quick_drain", stackName, ClientGuiFormat.formatRate(missing, stack)))

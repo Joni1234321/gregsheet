@@ -71,7 +71,9 @@ object Viewer {
     /** The amount small in an icon's bottom right corner ("24B", "144mB"), shrunk to stay inside the icon. */
     fun drawAmount(graphics: GuiGraphics, amount: Double, type: CoreModelRecipe.Stack.Type, x: Int, y: Int) {
         val label = ClientGuiFormat.formatRecipeBatchAmount(amount, type).replace(" ", "")
-        graphics.at(x + 16, y + 16, min(0.75f, 16f / font.width(label)), 200f) { graphics.drawString(font, label, -font.width(label), -8, 0xFFFFFFFF.toInt(), true) }
+        graphics.at(x + 16, y + 16, min(0.75f, 16f / font.width(label)), 200f) {
+            graphics.drawString(font, label, -font.width(label), -8, 0xFFFFFFFF.toInt(), true)
+        }
     }
 
     /**

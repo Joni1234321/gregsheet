@@ -236,14 +236,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             k.box(x, y, w, 23, Theme.BAR, Theme.LINE)
             drawTitleBar(k, f, node)
             k.box(x + 6, y + 26, w - 12, 40, Theme.CARD, Theme.LINE)
-            CompatGui.getHandlerForNode(node).drawHeader(this, k, node, innerX, y + 26, innerW - RESULT_W - 8)
+            with(CompatGui.getHandlerForNode(node)) { CompatGui.Header(this@ClientDialogMachine, k, node, innerX, y + 26, innerW - RESULT_W - 8).draw() }
             k.g.fill(innerX + innerW - RESULT_W - 4, y + 30, innerX + innerW - RESULT_W - 3, y + 62, Theme.LINE)
             drawResult(k, node, innerX + innerW - RESULT_W, y + 28, RESULT_W)
             var top = y + 70
             val boxed = partsView.shows(node)
             if (!boxed && node.addons.any { it.category !in ClientDialogAddons.ROW_CATEGORIES }) {
                 k.panel(x + 6, top, w - 12, 26)
-                activeAddonsView.draw(k, node, innerX, top, innerW)
+                activeAddonsView.drawChips(k, node, innerX, top, innerW)
                 top += 30
             }
             val tabs = addonCatalogView.categories(node)
@@ -254,23 +254,22 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 innerX, top + 2, innerW, 16, 0)
             top += 24
             k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
-            val bodyY = top + 4
-            val bodyH = f.h - (top - y) - 14
+            val body = Box(innerX, top + 4, innerW, f.h - (top - y) - 14)
             // The lower body: a special view for some categories, else the add-on catalog.
             when {
-                selectedCategory === Category.MACHINE -> machinesView.draw(k, node, innerX, bodyY, innerW, bodyH)
-                selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW)
-                selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, innerX, bodyY, innerW, bodyH)
-                selectedCategory === Category.STRUCTURE -> structureView.draw(k, node, innerX, bodyY, innerW, bodyH)
-                selectedCategory === Category.THREADING -> threadingHelixView.draw(k, node, innerX, bodyY, innerW, bodyH)
+                selectedCategory === Category.MACHINE -> machinesView.draw(k, node, body)
+                selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, body)
+                selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, body)
+                selectedCategory === Category.STRUCTURE -> structureView.draw(k, node, body)
+                selectedCategory === Category.THREADING -> threadingHelixView.draw(k, node, body)
                 selectedCategory === Category.HEATER
-                    && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, innerX, bodyY, innerW)
+                    && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, body)
                 selectedCategory === Category.MCF_MODULE
-                    && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, innerX, bodyY, innerW, bodyH)
+                    && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, body)
                 selectedCategory === Category.BACTERIA_STATS
-                    && CompatStarTech.Reflection.isBacterialHarvester(node) -> ClientDialogMachineViews.Bacteria.draw(k, node, innerX, bodyY, innerW, bodyH)
-                selectedCategory == null && boxed -> partsView.draw(k, node, innerX, bodyY, innerW, bodyH)
-                else -> addonCatalogView.draw(k, node, innerX, bodyY, innerW, bodyH)
+                    && CompatStarTech.Reflection.isBacterialHarvester(node) -> ClientDialogMachineViews.Bacteria.draw(k, node, body)
+                selectedCategory == null && boxed -> partsView.draw(k, node, body)
+                else -> addonCatalogView.draw(k, node, body)
             }
             if (covered) {
                 k.mouseX = f.mX
@@ -555,7 +554,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             }
         }
 
-        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (x, y, w, h) = b
             k.list(scroll, entries, x, y, w, h, ROW_HEIGHT) { e, _, rx, ry, rw ->
                 val hov = k.row(rx, ry, rw, ROW_HEIGHT, e.isCurrent) { select(node, e) }
                 if (hov) dialog.deferredTooltip = e.tooltip

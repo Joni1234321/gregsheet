@@ -205,8 +205,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         ClientRender.Hud.renderGridBackground(graphics, width, height, panX, panY, zoom)
         if (graph.nodes.isEmpty()) ClientRender.Hud.renderEmptyStart(graphics, canvasLeft, width, height, localMouseX, localMouseY)
         canvasHandler.tick()
-        canvasRenderer.renderCanvasScene(graphics, this, graph, nodeWidgets, wireRenderer, canvasHandler, panX, panY, zoom, width, height,
-            localMouseX.toDouble(), localMouseY.toDouble(), partialTicks)
+        canvasRenderer.renderCanvasScene(BoardFrame(graphics, this, localMouseX, localMouseY))
         if (showDebug) Profiler.startSection("UI Widgets")
         renderWidgetLayer(graphics, localMouseX, localMouseY, partialTicks)
         clearForeignWidgets()
@@ -233,7 +232,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
         if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, mouseX, mouseY)) {
-            ClientRenderTooltips.Hover(this, graphics, mouseX, mouseY).renderTooltips()
+            ClientRenderTooltips.Hover(graphics, this, mouseX, mouseY).renderTooltips()
         }
         toolbarWidget.renderTooltips(graphics, mouseX, mouseY)
         statusBar.renderTooltips(graphics, mouseX, mouseY)

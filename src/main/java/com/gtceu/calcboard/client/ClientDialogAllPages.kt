@@ -143,16 +143,16 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val top = y + 44
         val bodyH = h - 60
         val sideW = min(130, w / 4)
-        drawPages(k, x + 8, top, sideW, bodyH)
-        val mainX = x + sideW + 14
-        val mainW = w - sideW - 22
-        if (tab == Tab.TOTALS) drawTotals(k, mainX, top, mainW, bodyH)
-        else drawParts(k, mainX, top, mainW, bodyH)
+        drawPages(k, Box(x + 8, top, sideW, bodyH))
+        val main = Box(x + sideW + 14, top, w - sideW - 22, bodyH)
+        if (tab == Tab.TOTALS) drawTotals(k, main)
+        else drawParts(k, main)
         hint(k, tr(if (tab == Tab.TOTALS) "all_pages.hint_totals" else "all_pages.hint_parts"))
     }
 
     /** The pages to include, with All and None under them. */
-    fun drawPages(k: Kit, x: Int, y: Int, w: Int, h: Int) {
+    fun drawPages(k: Kit, b: Box) {
+        val (x, y, w, h) = b
         val pages = pages()
         k.text(k.fit(tr("all_pages.pages", pages.count { included.contains(it.id) }, pages.size), w), x + 2, y + 2, Theme.MUTED)
         k.list(pageScroll, pages, x, y + 14, w, h - 32, PAGE_ROW_H) { page, _, rx, ry, rw ->
@@ -184,7 +184,8 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun searchMatches(name: String) = lower(name).contains(lower(searchBox.value.trim()))
 
     // ---------------------------------------------------------------- Totals
-    fun drawTotals(k: Kit, x: Int, y: Int, w: Int, h: Int) {
+    fun drawTotals(k: Kit, b: Box) {
+        val (x, y, w, h) = b
         val gen = totals.totalGeneratedEUt
         val drain = totals.totalConsumedEUt
         val net = gen - drain
@@ -263,7 +264,8 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     }
 
     // ---------------------------------------------------------------- Parts
-    fun drawParts(k: Kit, x: Int, y: Int, w: Int, h: Int) {
+    fun drawParts(k: Kit, b: Box) {
+        val (x, y, w, h) = b
         drawPartsButtons(k, x + w, y - 20)
         val dual = tr(if (dualLowerTierEnergyHatches == Toggle.ON) "bom.dual_hatch_2x" else "bom.dual_hatch_1x")
         val dualW = font.width(dual) + 8

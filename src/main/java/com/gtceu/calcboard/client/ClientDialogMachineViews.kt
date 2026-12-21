@@ -16,7 +16,8 @@ object ClientDialogMachineViews {
             Preset("gui.gtcalcboard.bacteria_stats.preset_default", Kit.Style.NORMAL, 5, 5),
             Preset("gui.gtcalcboard.bacteria_stats.preset_initial", Kit.Style.NORMAL, 1, 5))
 
-        fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int, height: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (startX, startY, width, height) = b
             k.panel(startX, startY, LEFT_W, height)
             val x = startX + 6
             val prod = CompatStarTech.Bacteria.getProduction(node)
@@ -84,7 +85,8 @@ object ClientDialogMachineViews {
     class Mcf(val dialog: ClientDialogMachine) {
         val scroll = ClientDialog.Scroll()
 
-        fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int, height: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (startX, startY, width, height) = b
             val cfg = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node)
             renderLeftPanel(k, node, cfg.activeSlotCount, startX, startY, height)
             val rightX = startX + LEFT_W + 4
@@ -181,7 +183,8 @@ object ClientDialogMachineViews {
         /** The letter under the mouse last frame, or null. */
         var lit: Char? = null
 
-        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (x, y, w, h) = b
             val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) ?: return
             val roles = layout.legend.associate { it.letter to it.role }
             val legendW = Math.min(300, w / 2)
@@ -189,7 +192,8 @@ object ClientDialogMachineViews {
             var hovered: Char? = null
             // Twice as big when all slices fit beside the legend in one row
             val size =
-                if (layout.slices.sumOf { it.maxOf { r -> r.length } * CELL_W * 2 + 12 } <= lx - 8 - x && layout.slices.maxOf { it.size } * CELL_H * 2 + 11 <= h) {
+                if (layout.slices.sumOf { it.maxOf { r -> r.length } * CELL_W * 2 + 12 } <= lx - 8 - x
+                    && layout.slices.maxOf { it.size } * CELL_H * 2 + 11 <= h) {
                     2
                 }
                 else 1
@@ -364,7 +368,8 @@ object ClientDialogMachineViews {
             else node.overrideOutputAmount(idx, amount)
         }
 
-        fun draw(k: Kit, startX: Int, startY: Int, width: Int, height: Int) {
+        fun draw(k: Kit, b: Box) {
+            val (startX, startY, width, height) = b
             renderHeaderControls(k, startX, startY, width)
             val colW = (width - 8) / 2
             renderIngredientList(k, startX, startY + 24, colW, height - 52, Side.INPUT)
@@ -507,7 +512,8 @@ object ClientDialogMachineViews {
             val points: (CompatStarTech.ThreadingConfig) -> Int, val setPoints: (CompatStarTech.ThreadingConfig, Int) -> Unit)
         var selectedTab = TABS[0]
 
-        fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int, height: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (startX, startY, width, height) = b
             val cfg = CompatStarTech.Threading.getThreadingConfig(node)
             val maxHelix = CoreCatalogMultiblocks.getMaxHelixCount(node)
             if (maxHelix > 0) cfg.maxHelixCapacity = maxHelix

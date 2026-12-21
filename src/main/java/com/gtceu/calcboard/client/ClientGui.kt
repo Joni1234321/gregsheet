@@ -46,6 +46,25 @@ import org.lwjgl.opengl.*
 /** The font of all the planner's text; the rest of the game keeps Minecraft's. */
 val font: Font get() = ClientGui.BoardFont.font
 
+/** A place on the screen or board. */
+data class Box(val x: Int, val y: Int, val width: Int, val height: Int) {
+    fun contains(px: Double, py: Double) = !isEmpty && px >= x && px <= x + width && py >= y && py <= y + height
+    fun contains(px: Int, py: Int) = contains(px.toDouble(), py.toDouble())
+    fun grow(by: Int) = Box(x - by, y - by, width + 2 * by, height + 2 * by)
+
+    /** The smallest box that holds both. */
+    fun around(b: Box): Box {
+        val left = min(x, b.x)
+        val top = min(y, b.y)
+        return Box(left, top, max(x + width, b.x + b.width) - left, max(y + height, b.y + b.height) - top)
+    }
+
+    val isEmpty get() = width <= 0 || height <= 0
+    companion object { val EMPTY = Box(0, 0, 0, 0) }
+}
+
+fun GuiGraphics.fill(b: Box, color: Int) = fill(b.x, b.y, b.x + b.width, b.y + b.height, color)
+fun GuiGraphics.outline(b: Box, color: Int) = renderOutline(b.x, b.y, b.width, b.height, color)
 /** Draws in a layer this far in front. */
 inline fun GuiGraphics.layer(z: Float, draw: () -> Unit) = at(0f, 0f, 1f, z, draw)
 /** Draws with this point as the origin, scaled. */
@@ -280,6 +299,7 @@ object ClientGui {
         const val PROBLEM_FILL = 0xFF2E2426.toInt()
 
         /** Hover look for anything clickable: a lighter fill with a light outline. Draw it before the thing's text or icon. */
+        fun hoverBox(g: GuiGraphics, b: Box) { hoverBox(g, b) }
         fun hoverBox(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int) {
             g.fill(x, y, x + w, y + h, ROW_HOVER)
             g.renderOutline(x, y, w, h, HOVER_LINE)
@@ -474,7 +494,6 @@ object ClientGui {
     }
 
     /** Identifies one slot of a machine. */
-    data class PortRef(val nodeId: String, val side: Side, val portIndex: Int)
 
     /** Pure geometry and allocation policy, independent of the window's GUI scale. */
     class ImageBounds {
@@ -679,15 +698,13 @@ object ClientGui {
                 { it.destroyBuffers() }) { g, target ->
                 g.pose().scale(ImageBounds.SCALE.toFloat(), ImageBounds.SCALE.toFloat(), 1f)
                 g.pose().translate(-plan.left, -plan.top, 0.0)
-                val graph = screen.graph
                 val right = plan.left + plan.width / ImageBounds.SCALE.toDouble()
                 val bottom = plan.top + plan.height / ImageBounds.SCALE.toDouble()
-                // Coordinates outside the content avoid hover effects, including negative-position boards.
-                val mouse = -Double.MAX_VALUE
-                ClientRender.Wires().renderWires(g, screen, graph, mouse, mouse, plan.left, right, plan.top, bottom, ImageBounds.SCALE.toDouble(),
+                // A mouse outside the content avoids hover effects, including negative-position boards.
+                ClientRender.Wires().renderWires(BoardFrame(g, screen, Int.MIN_VALUE, Int.MIN_VALUE, ImageBounds.SCALE.toDouble(), plan.left, plan.top, right, bottom)
                     { widgets[it.id] })
                 for (i in nodes.indices) {
-                    g.layer(1 + i * min(0.5f, 1000.0f / nodes.size)) { nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE, 0f) }
+                    g.layer(1 + i * min(0.5f, 1000.0f / nodes.size)) { nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE) }
                 }
                 g.flush()
                 Screenshot.takeScreenshot(target)
@@ -818,12 +835,12 @@ object ClientGui {
     /** Selection, marquee selection, and delete / copy / cut / paste / duplicate. */
     class Selection {
         val selectedNodeIds = HashSet<String>()
-        val selectedPorts = HashSet<PortRef>()
-        var lastSelectedPort: PortRef? = null
+        val selectedPorts = HashSet<PortKey>()
+        var lastSelectedPort: PortKey? = null
         fun isSelected(id: String?) = id != null && id in selectedNodeIds
         fun isNodeSelected(id: String?) = id != null && id in selectedNodeIds
-        fun isPortSelected(nodeId: String?, side: Side, portIndex: Int) = nodeId != null && PortRef(nodeId, side, portIndex) in selectedPorts
-        fun isPortSelected(port: PortRef?) = port != null && port in selectedPorts
+        fun isPortSelected(nodeId: String?, side: Side, portIndex: Int) = nodeId != null && PortKey(nodeId, side, portIndex) in selectedPorts
+        fun isPortSelected(port: PortKey?) = port != null && port in selectedPorts
         fun hasSelectedPorts() = selectedPorts.isNotEmpty()
         val isEmpty get() = selectedNodeIds.isEmpty() && selectedPorts.isEmpty()
         fun size() = selectedNodeIds.size + selectedPorts.size
@@ -844,14 +861,14 @@ object ClientGui {
         fun selectPort(nodeId: String?, side: Side, portIndex: Int, multi: Toggle) {
             if (multi == Toggle.OFF) clear()
             if (nodeId == null) return
-            val ref = PortRef(nodeId, side, portIndex)
+            val ref = PortKey(nodeId, side, portIndex)
             lastSelectedPort = ref
             selectedPorts.add(ref)
         }
 
         fun togglePort(nodeId: String?, side: Side, portIndex: Int) {
             if (nodeId == null) return
-            val ref = PortRef(nodeId, side, portIndex)
+            val ref = PortKey(nodeId, side, portIndex)
             if (selectedPorts.remove(ref)) { if (ref == lastSelectedPort) lastSelectedPort = null }
             else {
                 selectedPorts.add(ref)
@@ -863,7 +880,7 @@ object ClientGui {
             if (nodeId == null) return
             val last = lastSelectedPort
             if (last != null && last.nodeId == nodeId && last.side == side) {
-                for (i in min(last.portIndex, targetPortIndex)..max(last.portIndex, targetPortIndex)) selectedPorts.add(PortRef(nodeId, side, i))
+                for (i in min(last.portIndex, targetPortIndex)..max(last.portIndex, targetPortIndex)) selectedPorts.add(PortKey(nodeId, side, i))
             }
             else { selectPort(nodeId, side, targetPortIndex, Toggle.ON) }
         }

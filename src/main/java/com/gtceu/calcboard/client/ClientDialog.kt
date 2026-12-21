@@ -397,7 +397,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
             val hov = hit(x, y, w, h, action)
             box(x, y, w, h, if (selected == Toggle.ON || hov) Theme.CARD_LINE else Theme.CARD, if (selected == Toggle.ON) Theme.SELECTED
                 else if (hov) Theme.HOVER_LINE else Theme.CARD_LINE)
-            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, when { selected == Toggle.ON -> Theme.SELECTED; hov -> Theme.TEXT; else -> Theme.MUTED })
+            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2,
+                when { selected == Toggle.ON -> Theme.SELECTED; hov -> Theme.TEXT; else -> Theme.MUTED })
             return hov
         }
 

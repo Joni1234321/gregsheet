@@ -3,7 +3,6 @@ import com.google.gson.*
 import com.google.gson.reflect.TypeToken
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientGui.Theme
-import com.gtceu.calcboard.client.ClientSearchDialog.ContextualWireTarget
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Families.Family
@@ -422,7 +421,7 @@ object ClientSearch {
             pendingSearchTask = null
         }
 
-        fun scheduleSearch(query: String?, contextualTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?,
+        fun scheduleSearch(query: String?, contextualTarget: OpenWire?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?,
             onResults: (Results) -> Unit) {
             val currentVersion = searchVersion.incrementAndGet()
             cancelPendingSearch()
@@ -462,7 +461,7 @@ object ClientSearch {
          * onlyCategory: the tab's category id, or null for all. family: list only this family's members. fold: matches of one family, three materials or more,
          * become one row.
          */
-        fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?,
+        fun computeSearchResults(query: String?, wire: OpenWire?, showFavoritesOnly: Toggle, onlyCategory: String?,
             family: Family?, fold: Toggle): Results {
             val parsedQuery = parseQuery(query)
             currentParsedQuery = parsedQuery
@@ -470,8 +469,8 @@ object ClientSearch {
                 Cache.ensureGlobalRecipesCachedAsync(null)
                 return Results.EMPTY
             }
-            val target = contextualWireTarget?.sourceStack
-            val wantProducers = toggle(target != null && contextualWireTarget?.sourceSide == Side.INPUT)
+            val target = wire?.port?.stack
+            val wantProducers = toggle(target != null && wire?.port?.side == Side.INPUT)
             val targetIdPath = target?.id?.path?.lowercase()
             val targetName = target?.displayName?.lowercase()
             val excludeCategories = ClientSearchFilter.Config.excludedCategories.isNotEmpty()

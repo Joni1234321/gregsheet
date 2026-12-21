@@ -122,7 +122,7 @@ object ClientDialogAddons {
         /** AUTO parts were not picked: the parts list counts them because the machine needs them. */
         enum class Origin { CHOSEN, AUTO }
         /** One box. at is the add-on's place in node.addons, or -1 for an AUTO part. */
-        class Box(val addon: CoreCatalogAddon, val slot: Slot?, val origin: Origin, val at: Int) {
+        class PartBox(val addon: CoreCatalogAddon, val slot: Slot?, val origin: Origin, val at: Int) {
             /** The recipe's items and fluids that go through it, for a bus or hatch. */
             var carries: List<CoreModelRecipe.Stack> = listOf()
         }
@@ -130,14 +130,14 @@ object ClientDialogAddons {
         /** A part at one tier, and what it gives. */
         class TierRow(val addon: CoreCatalogAddon, val tier: Voltage, val info: String)
         /** The open pop-over: what it changes and where it is; tiers are the rows of a TIER one. */
-        class Picker(val box: Box, val slot: Slot, val pick: Pick, val x: Int, val y: Int, val tiers: List<TierRow> = listOf()) {
+        class Picker(val box: PartBox, val slot: Slot, val pick: Pick, val x: Int, val y: Int, val tiers: List<TierRow> = listOf()) {
             val scroll = ClientDialog.Scroll()
         }
 
         val scroll = ClientDialog.Scroll()
         var picker: Picker? = null
         var optionsCache: Map<Slot, List<CoreCatalogAddon>>? = null
-        var boxesCache: List<Box>? = null
+        var boxesCache: List<PartBox>? = null
         /** How many structures were known when the boxes were made: they load in the background. */
         var structures = 0
         fun invalidate() {
@@ -155,18 +155,18 @@ object ClientDialogAddons {
         fun shows(node: CoreModelNode) = node.isMultiblock && options(node).isNotEmpty()
 
         /** The chosen parts, then the ones the parts list adds by itself; each bus and hatch is given the recipe's items or fluids it has room for. */
-        fun boxes(node: CoreModelNode): List<Box> {
+        fun boxes(node: CoreModelNode): List<PartBox> {
             val known = CoreCatalogParts.Structures.STRUCTURES.size
             boxesCache?.let { if (structures == known) return it }
             structures = known
-            val chosen = node.addons.withIndex().filter { it.value.category !in ROW_CATEGORIES }.map { (i, a) -> Box(a, slotOf(a), Origin.CHOSEN, i) }
-            val auto = ArrayList<Box>()
+            val chosen = node.addons.withIndex().filter { it.value.category !in ROW_CATEGORIES }.map { (i, a) -> PartBox(a, slotOf(a), Origin.CHOSEN, i) }
+            val auto = ArrayList<PartBox>()
             for (part in CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF, CoreCatalogParts.HatchTierMode.MATCH_MACHINE)) {
                 val addon = options(node).values.firstNotNullOfOrNull { list -> list.firstOrNull { it.itemIcon == part.itemId } } ?: continue
                 val slot = slotOf(addon)
                 // A missing energy hatch stops the machine, so it is not shown as if it were there
                 if (slot == Slot.ENERGY && CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) continue
-                repeat(part.amount - node.addons.count { it.itemIcon == part.itemId }) { auto.add(Box(addon, slot, Origin.AUTO, -1)) }
+                repeat(part.amount - node.addons.count { it.itemIcon == part.itemId }) { auto.add(PartBox(addon, slot, Origin.AUTO, -1)) }
             }
             val all = (chosen + auto).sortedBy { it.slot?.ordinal ?: Slot.PARALLEL.ordinal }
             val left = CompatGregtechParts.IoKind.entries.associateWith { kind ->
@@ -206,7 +206,7 @@ object ClientDialogAddons {
         }
 
         /** Puts addon where the box is: a chosen part is replaced in its place, an AUTO one becomes chosen. */
-        fun change(node: CoreModelNode, box: Box, addon: CoreCatalogAddon) {
+        fun change(node: CoreModelNode, box: PartBox, addon: CoreCatalogAddon) {
             val adapter = CoreMods.getAdapterForNode(node)
             if (box.at >= 0) adapter.handleUninstallAddon(node, box.addon)
             adapter.handleInstallAddon(node, addon, Toggle.OFF)
@@ -217,7 +217,7 @@ object ClientDialogAddons {
          * The tiers that part comes in. Energy and parallel hatches show what the machine then does, worked out on a copy, and energy hatches too weak for the
          * recipe are left out; other parts show what they hold.
          */
-        fun tierRows(node: CoreModelNode, box: Box, slot: Slot) = variants(node, slot, box.addon).mapNotNull { addon ->
+        fun tierRows(node: CoreModelNode, box: PartBox, slot: Slot) = variants(node, slot, box.addon).mapNotNull { addon ->
             val tier = tierOf(addon) ?: return@mapNotNull null
             val after = node.copy().also { change(it, box, addon) }
             if (slot == Slot.ENERGY && addon.id != box.addon.id && !CompatGregtechHatches.EnergyCalculator.hatchesSuffice(after)) return@mapNotNull null
@@ -234,21 +234,22 @@ object ClientDialogAddons {
 
         /** Moves every energy hatch to that tier, each staying its kind, or puts in a first one. */
         fun setHatchTier(node: CoreModelNode, tier: Voltage) {
-            val hatches = node.addons.withIndex().filter { slotOf(it.value) == Slot.ENERGY }.map { (i, a) -> Box(a, Slot.ENERGY, Origin.CHOSEN, i) }
-            for (box in hatches.ifEmpty { listOf(Box(mainHatch(node) ?: return, Slot.ENERGY, Origin.AUTO, -1)) }) {
+            val hatches = node.addons.withIndex().filter { slotOf(it.value) == Slot.ENERGY }.map { (i, a) -> PartBox(a, Slot.ENERGY, Origin.CHOSEN, i) }
+            for (box in hatches.ifEmpty { listOf(PartBox(mainHatch(node) ?: return, Slot.ENERGY, Origin.AUTO, -1)) }) {
                 change(node, box, nearest(variants(node, Slot.ENERGY, box.addon).ifEmpty { listOf(box.addon) }, tier))
             }
         }
 
         /** One tier up or down among the tiers that part has. */
-        fun step(node: CoreModelNode, box: Box, by: Int) {
+        fun step(node: CoreModelNode, box: PartBox, by: Int) {
             val list = variants(node, box.slot ?: return, box.addon)
             val next = list.getOrNull(list.indexOf(box.addon) + by) ?: return
             change(node, box, next)
             dialog.changed()
         }
 
-        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (x, y, w, h) = b
             val cw = (w - 6 - 2 * GAP) / 3
             k.area(scroll, x, y, w, h, BOX_H + 4) { top -> Column.entries.maxOf { drawColumn(k, node, it, x + it.ordinal * (cw + GAP), top, cw) } }
         }
@@ -275,7 +276,7 @@ object ClientDialogAddons {
             return cy
         }
 
-        fun drawBox(k: Kit, node: CoreModelNode, box: Box, x: Int, y: Int, w: Int) {
+        fun drawBox(k: Kit, node: CoreModelNode, box: PartBox, x: Int, y: Int, w: Int) {
             val auto = box.origin == Origin.AUTO
             val slot = box.slot
             val hover = k.hit(x, y, w, BOX_H) {
@@ -350,7 +351,9 @@ object ClientDialogAddons {
                 if (p.pick == Pick.TIER) {
                     k.list(p.scroll, p.tiers, x + 4, y + 20, w - 8, h - 24, TIER_H) { row, _, rx, ry, rw ->
                         val current = row.addon.id == p.box.addon.id
-                        if (k.row(rx, ry, rw, TIER_H, toggle(current)) { pick(node, p, row.addon) }) dialog.deferredTooltip = baseTooltip(node, row.addon, Toggle.OFF)
+                        if (k.row(rx, ry, rw, TIER_H, toggle(current)) { pick(node, p, row.addon) }) {
+                            dialog.deferredTooltip = baseTooltip(node, row.addon, Toggle.OFF)
+                        }
                         ClientGui.TierLabel.draw(k.g, row.tier, rx + 5, ry + 4)
                         k.text(row.info, rx + TIER_W + 4, ry + 5, Theme.TEXT)
                         if (current) k.textRight(now, rx + rw - 5, ry + 5, Theme.FAINT)
@@ -397,7 +400,7 @@ object ClientDialogAddons {
         var scrollOffset = 0
         fun resetScroll() { scrollOffset = 0 }
 
-        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
+        fun drawChips(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
             val active = node.addons.filter { it.category !in ROW_CATEGORIES }
             val label = tr("config.installed", active.size)
             k.text(label, x, y + 9, Theme.MUTED)
@@ -619,7 +622,8 @@ object ClientDialogAddons {
             return filtered.also { cachedFilteredCatalog = it }
         }
 
-        fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int, height: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (startX, startY, width, height) = b
             val filtered = getFilteredCatalog(node)
             val searchW = width - 4 - 110
             dialog.place(searchBox, startX + 2, startY, searchW)
@@ -707,7 +711,8 @@ object ClientDialogAddons {
             customParallelMult = 1
         }
 
-        fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int) {
+        fun draw(k: Kit, node: CoreModelNode, b: Box) {
+            val (startX, startY, width) = b
             dialog.place(customNameBox, startX + 4, startY + 4, 180)
             listOf(tr("config.time_mult", fmt("%.2fx", customDurationMult)), tr("config.eut_mult", fmt("%.2fx", customEutMult)),
                 tr("config.parallel_mult", customParallelMult.toString())).forEachIndexed { row, label ->

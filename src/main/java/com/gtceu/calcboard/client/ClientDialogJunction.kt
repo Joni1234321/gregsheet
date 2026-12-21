@@ -186,7 +186,8 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             net < -EPS -> Theme.PROBLEM
             else -> Theme.MUTED
         }
-        val status = (when { net > EPS -> "+"; net < -EPS -> "-"; else -> "" }) + ClientGuiFormat.formatRate(if (color == Theme.MUTED) 0.0 else Math.abs(net), stack)
+        val status = (when { net > EPS -> "+"; net < -EPS -> "-"; else -> "" }) + ClientGuiFormat.formatRate(if (color == Theme.MUTED) 0.0 else Math.abs(net),
+            stack)
         k.text(tr("junction.source_net"), sx, sy, Theme.MUTED)
         k.text(status, x() + 122, sy, color)
         if (k.hover(sx, sy - 2, x() + 122 + font.width(status) - sx, 12)) {

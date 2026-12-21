@@ -793,3 +793,9 @@ What was inside the objects `CoreModelTypes` and `CoreUtil` is at the top level 
 | `ClientDialogMachineViews.ThreadingHelix` | `ClientDialogMachineViews.HelixView` |
 | `CompatGregtechMachines.Overclock` | `CompatGregtechMachines.NativeOverclock` |
 | `CompatGregtech.Ports`, `CompatStarTech.Ports` | `ProjectedPorts` in the same classes |
+| `ClientGuiLayout.Bounds.RectBounds` | `Box` (in `ClientGui.kt`); the part box of `ClientDialogAddons` is `PartBox` |
+| `ClientGui.PortRef`, `CoreModelGraph.PortKey` | `PortKey` (in `CoreModelGraph.kt`) |
+| `ClientSearchDialog.ContextualWireTarget`, `QuickAdd.quickAddWire...` | `OpenWire` (in `ClientGuiWires.kt`), `QuickAdd.wire` |
+| the card drawing functions of `ClientRenderCard` | `ClientRenderCard.Painter` |
+| `ClientSearchPreview.calculatePreviewBounds`, `renderEmiPreviewDirect`... | `ClientSearchPreview.beside` / `ofEmi`, which give a `Card` |
+| `ClientGuiActions.missingRate` | `graph.missingRate(port)` |

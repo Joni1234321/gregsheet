@@ -399,7 +399,8 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             val name = node.name ?: return null
             if (!name.endsWith(")") || !name.contains(" (")) { return name }
             val named = name.substringAfterLast(" (").removeSuffix(")")
-            val slot = node.inputs.withIndex().firstOrNull { (i, stack) -> stack.tagName != null && graph.connections.none { it.toNodeId == node.id && it.inputIndex == i } && stack.alternatives.any { Stack.item(it, null, 1.0).displayName == named } } ?: return name
+            val slot = node.inputs.withIndex().firstOrNull { (i, stack) -> stack.tagName != null && graph.connections.none { it.toNodeId == node.id && it.inputIndex == i } && stack.alternatives.any { Stack.item(it,
+                null, 1.0).displayName == named } } ?: return name
             return name.substringBeforeLast(" (") + " (" + slot.value.tagName + ")"
         }
 

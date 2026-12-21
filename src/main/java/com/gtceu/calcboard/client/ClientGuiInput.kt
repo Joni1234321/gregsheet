@@ -236,14 +236,11 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) {
-                    ctx.screen.dialogManager.searchDialog?.openForContextualWire(marker.quickAddWireSourceNode!!, marker.quickAddWirePortIdx,
-                        marker.quickAddWireSide, marker.quickAddWireStack!!, markerX, markerY, marker.quickAddWireShiftBalance)
-                }
-                else { ctx.screen.dialogManager.searchDialog?.openAt(markerX, markerY) }
+                val search = ctx.screen.dialogManager.searchDialog
+                marker.wire?.let { search?.openForWire(it) } ?: search?.openAt(markerX, markerY)
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
-                if (marker.hasQuickAddWireContext()) {
-                    addWiredJunction(ctx, markerX, markerY, null, 0.0)
+                marker.wire?.let {
+                    addWiredJunction(ctx, it, null, 0.0)
                     return true
                 }
                 ctx.screen.actionHandler.addJunctionAt(markerX, markerY)
@@ -255,26 +252,24 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         /** The flyout above the junction button when the marker came from a wire: a fixed-rate or an endless junction. */
         fun handleQuickAddFlyoutClick(ctx: Context, markerX: Double, markerY: Double, canvasX: Double, canvasY: Double): Boolean {
-            val marker = ctx.quickAdd
-            if (!marker.hasQuickAddWireContext() || canvasX < markerX - 21 || canvasX > markerX - 1) return false
+            val wire = ctx.quickAdd.wire
+            if (wire == null || canvasX < markerX - 21 || canvasX > markerX - 1) return false
             val inSub1 = canvasY >= markerY - 34 && canvasY <= markerY - 14
             val inSub2 = canvasY >= markerY - 58 && canvasY <= markerY - 38
             if (!inSub1 && !inSub2) return false
-            val side = marker.quickAddWireSide
-            val missing = ClientGuiActions.missingRate(ctx.screen.graph, marker.quickAddWireSourceNode!!, side, marker.quickAddWirePortIdx)
+            val side = wire.port.side
+            val missing = ctx.screen.graph.missingRate(wire.port)
             val endless = if (side == Side.INPUT) Supply.INFINITE else Supply.VOID_SINK
-            if (missing > EPS && inSub1) addWiredJunction(ctx, markerX, markerY, if (side == Side.INPUT) Supply.FIXED_RATE else Supply.FIXED_DRAIN, missing)
-            else if (missing > EPS || inSub1) addWiredJunction(ctx, markerX, markerY, endless, 0.0)
+            if (missing > EPS && inSub1) addWiredJunction(ctx, wire, if (side == Side.INPUT) Supply.FIXED_RATE else Supply.FIXED_DRAIN, missing)
+            else if (missing > EPS || inSub1) addWiredJunction(ctx, wire, endless, 0.0)
             else return false
             return true
         }
 
         /** Adds a junction at the marker wired to the marker's slot; mode null keeps a plain junction. */
-        fun addWiredJunction(ctx: Context, markerX: Double, markerY: Double, mode: Supply?, rate: Double) {
-            val marker = ctx.quickAdd
-            ctx.screen.actionHandler.addWiredJunction(marker.quickAddWireSourceNode!!, marker.quickAddWireSide, marker.quickAddWirePortIdx,
-                marker.quickAddWireStack!!, markerX, markerY, mode, rate)
-            marker.clearQuickAddMarker()
+        fun addWiredJunction(ctx: Context, wire: OpenWire, mode: Supply?, rate: Double) {
+            ctx.screen.actionHandler.addWiredJunction(wire.port, wire.x, wire.y, mode, rate)
+            ctx.quickAdd.clearQuickAddMarker()
         }
     }
 
@@ -542,7 +537,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             val screen = ctx.screen
             // A click on a slot, or a wire put back on its own card, wires nothing.
             if (ctx.pastSlop(canvasX, canvasY) && ctx.wires.wireStartNode?.isPointInside(canvasX, canvasY) == false) {
-                ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen, ctx.quickAdd)
+                ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)
             }
             else { screen.selectionModel.clearPorts() }
             ctx.stateMachine.returnToIdle()

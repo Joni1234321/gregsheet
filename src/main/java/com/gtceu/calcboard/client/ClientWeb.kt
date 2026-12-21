@@ -240,11 +240,11 @@ object ClientWeb {
         sendJson(exchange, 200, obj("loading" to (ClientSearch.Cache.cachedRecipeCount == 0), "recipes" to recipes))
     }
 
-    fun searchContext(params: Map<String, String>): ClientSearchDialog.ContextualWireTarget? {
+    fun searchContext(params: Map<String, String>): OpenWire? {
         val node = CoreStorage.pageManager.getPage(params["page"] ?: "").orElse(null)?.graph?.findNodeById(params["node"] ?: "") ?: return null
         val side = if ("in" == params["side"]) Side.INPUT else Side.OUTPUT
         val port = params["port"]?.toIntOrNull() ?: return null
-        return node.slots(side).getOrNull(port)?.let { ClientSearchDialog.ContextualWireTarget(node, port, side, it, 0.0, 0.0, Toggle.OFF) }
+        return node.slots(side).getOrNull(port)?.let { OpenWire(Port(node, side, port), 0.0, 0.0, Toggle.OFF) }
     }
 
     /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
@@ -688,7 +688,7 @@ object ClientWebJson {
     }
 
     /** A tile {x, y, w, h} from the card's top left. */
-    fun rect(r: ClientGuiLayout.Bounds.RectBounds, card: ClientGuiLayout.Bounds.RectBounds) =
+    fun rect(r: Box, card: Box) =
         JsonArray().apply { for (v in intArrayOf(r.x - card.x, r.y - card.y, r.width, r.height)) add(v) }
 
     fun linkedSource(node: CoreModelNode, graph: CoreModelGraph): JsonObject {

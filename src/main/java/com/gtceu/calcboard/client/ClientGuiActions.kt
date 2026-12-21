@@ -199,27 +199,27 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
      * Take from Outside (an input) or Send Out (an output): a source or drain tile wired to the slot at what it lacks or has left over, endless or a void when
      * nothing.
      */
-    fun addOutsideTile(node: CoreModelNode, side: Side, port: Int, stack: CoreModelRecipe.Stack, x: Double, y: Double) {
-        val rate = missingRate(screen.graph, node, side, port)
-        addWiredJunction(node, side, port, stack, x, y, if (side == Side.INPUT) (if (rate > EPS) Supply.FIXED_RATE else Supply.INFINITE)
+    fun addOutsideTile(port: Port, x: Double, y: Double) {
+        val rate = screen.graph.missingRate(port)
+        addWiredJunction(port, x, y, if (port.side == Side.INPUT) (if (rate > EPS) Supply.FIXED_RATE else Supply.INFINITE)
             else if (rate > EPS) Supply.FIXED_DRAIN else Supply.VOID_SINK, rate)
     }
 
     /**
      * A junction wired to a slot, the end of its wire at (x, y), as one undo step. Mode null keeps it a plain junction; rate is a fixed supply's or drain's.
      */
-    fun addWiredJunction(node: CoreModelNode, side: Side, port: Int, stack: CoreModelRecipe.Stack?, x: Double, y: Double, mode: Supply?, rate: Double) {
+    fun addWiredJunction(port: Port, x: Double, y: Double, mode: Supply?, rate: Double) {
         val graph = screen.graph
         val junction = CoreModelNode.createJunction(x, y)
-        junction.bindJunctionIngredient(stack)
+        junction.bindJunctionIngredient(port.stack)
         junction.targetBatchAmount = 0.0
         if (mode != null) junction.supplyMode = mode
         if (mode == Supply.FIXED_RATE) { junction.externalSupplyRate = rate }
         else if (mode == Supply.FIXED_DRAIN) { junction.externalDrainRate = rate }
         // The junction's slot meets the wire: its output on the right edge for an input, its input on the left for an output.
-        junction.setPos(if (side == Side.INPUT) x - junction.cardWidth else x, y - junction.displayHeight / 2.0)
+        junction.setPos(if (port.side == Side.INPUT) x - junction.cardWidth else x, y - junction.displayHeight / 2.0)
         graph.addNode(junction)
-        val edge = ConnectionEdge.at(side, node.id, port, junction.id)
+        val edge = ConnectionEdge.at(port.side, port.node.id, port.index, junction.id)
         graph.addConnection(edge)
         screen.recordCommand(CoreHistory.AddNodes(listOf(junction), listOf(edge), if (mode == null) "Add Junction Node"
             else "Add " + mode.name + " Junction Node"))
@@ -382,12 +382,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         /** The machine a recipe runs in, for telling whether two recipes can share one. */
         fun machineOf(n: CoreModelNode) = n.machineIcon ?: n.availableWorkstations.firstOrNull()
-
-        /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. */
-        fun missingRate(graph: CoreModelGraph, node: CoreModelNode, side: Side, port: Int): Double {
-            val stats = graph.portStats(node, side, port)
-            return Math.max(0.0, stats.requiredOrProducedRate - stats.connectedRate)
-        }
 
         /** Records the grouping for undo and tells the player; shared by the right-click menu and the toolbar. */
         fun recordModuleGrouping(screen: ClientGuiScreen, graph: CoreModelGraph, origNodes: List<CoreModelNode>, origEdges: List<ConnectionEdge>,

@@ -22,11 +22,9 @@ import net.minecraftforge.registries.ForgeRegistries
 import org.lwjgl.glfw.GLFW
 /** Recipe search: search box, help/favourites/filter buttons, machine tabs and results. */
 class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
-    data class ContextualWireTarget(val sourceNode: CoreModelNode, val sourcePortIdx: Int, val sourceSide: Side, val sourceStack: CoreModelRecipe.Stack?,
-        val canvasX: Double, val canvasY: Double, val shiftBalance: Toggle)
-
     /** Where the dialog goes on the screen; the machine tab row and the outside row only take room when shown. */
     class Layout(val x: Int, val y: Int, val w: Int, val h: Int, val hasTabs: Toggle, val hasOutside: Toggle, val helpW: Int, val filterW: Int) {
+        val box get() = Box(x, y, w, h)
         val tabY get() = y + 51
         val listX get() = x + 12
         val outsideY get() = y + (if (hasTabs == Toggle.ON) 70 else 52)
@@ -65,7 +63,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var hasTargetSpawnPos = Toggle.OFF
     var targetSpawnCanvasX = 0.0
     var targetSpawnCanvasY = 0.0
-    var contextualWireTarget: ContextualWireTarget? = null
+    var wire: OpenWire? = null
     var switchTargetNode: CoreModelNode? = null
     var stickyHoverRecipe: CoreModelRecipe.Searchable? = null
     var stickyHoverRowY = 0
@@ -92,16 +90,15 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             font.width(tr("search.help_btn")) + 12, font.width(tr("filter.btn")) + 12)
     }
 
-    fun openForContextualWire(sourceNode: CoreModelNode, sourcePortIdx: Int, sourceSide: Side, sourceStack: CoreModelRecipe.Stack?, canvasX: Double,
-        canvasY: Double, shiftBalance: Toggle) {
-        contextualWireTarget = ContextualWireTarget(sourceNode, sourcePortIdx, sourceSide, sourceStack, canvasX, canvasY, shiftBalance)
+    fun openForWire(wire: OpenWire) {
+        this.wire = wire
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).",
-            sourceStack?.displayName ?: "null", sourceSide)
-        showAt(canvasX, canvasY)
+            wire.port.stack?.displayName ?: "null", wire.port.side)
+        showAt(wire.x, wire.y)
     }
 
     fun openAt(canvasX: Double, canvasY: Double) {
-        contextualWireTarget = null
+        wire = null
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened at canvas pos ({}, {}).", canvasX, canvasY)
         showAt(canvasX, canvasY)
     }
@@ -115,7 +112,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun openForSwitch(targetNode: CoreModelNode) {
         switchTargetNode = targetNode
-        contextualWireTarget = null
+        wire = null
         hasTargetSpawnPos = Toggle.OFF
         show(targetNode.machineIcon?.let { "m:${it.path} " } ?: targetNode.recipeCategoryId?.let { "[${it.path}] " } ?: "")
     }
@@ -138,7 +135,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun hide() {
         visible = Toggle.OFF
-        contextualWireTarget = null
+        wire = null
         switchTargetNode = null
         stickyHoverRecipe = null
         kit.release()
@@ -148,11 +145,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun onSearchQueryChanged(query: String?) {
         scroll.toTop()
-        queryEngine.scheduleSearch(query, contextualWireTarget, showFavoritesOnly, selectedTab, openFamily) { applyResults(it) }
+        queryEngine.scheduleSearch(query, wire, showFavoritesOnly, selectedTab, openFamily) { applyResults(it) }
     }
 
     fun updateSearchResultsSynchronously(query: String?) {
-        applyResults(queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly, selectedTab, openFamily, Toggle.ON))
+        applyResults(queryEngine.computeSearchResults(query, wire, showFavoritesOnly, selectedTab, openFamily, Toggle.ON))
     }
 
     fun applyResults(results: ClientSearch.Query.Results) {
@@ -168,7 +165,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** Whether the search came from a wire's slot, so the Take from Outside / Send Out row shows above the results. */
-    fun outsideRow() = contextualWireTarget?.sourceStack != null
+    fun outsideRow() = wire?.port?.stack != null
     /** The lit row, kept inside the results; -1 is the outside row. Only call with a row present. */
     fun cursorIndex() = clamp(cursor, if (outsideRow()) -1 else 0, rows.size - 1)
 
@@ -185,8 +182,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** Take from Outside / Send Out: a source or drain tile where the wire was dropped, wired to its slot. */
     fun addOutside() {
-        val target = contextualWireTarget!!
-        parent.actionHandler.addOutsideTile(target.sourceNode, target.sourceSide, target.sourcePortIdx, target.sourceStack!!, target.canvasX, target.canvasY)
+        val target = wire!!
+        parent.actionHandler.addOutsideTile(target.port, target.x, target.y)
         hide()
     }
 
@@ -201,11 +198,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (visible == Toggle.OFF) return false
         if (filterDialog.visible == Toggle.ON) return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight)
         val l = layout()
-        stickyHoverRecipe?.let { sticky ->
-            val b = ClientSearchPreview.calculatePreviewBounds(sticky, l.x, l.y, l.w, l.h, stickyHoverRowY, screenWidth, screenHeight)
-            if (b != null && ClientDialog.inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
-                val ingredient = ClientSearchPreview.getHoveredIngredient(sticky, l.x, l.y, l.w, l.h, stickyHoverRowY, mouseX.toInt(), mouseY.toInt(),
-                    screenWidth, screenHeight)
+        previewCard(screenWidth, screenHeight)?.let { card ->
+            if (card.box.contains(mouseX, mouseY)) {
+                val ingredient = card.ingredientAt(mouseX.toInt(), mouseY.toInt())
                 if (ingredient != null && button == 0) Viewer.activeAdapter.handleHoveredIngredientClick(ingredient, searchBox)
                 else if (ingredient != null && button == 1) Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, Toggle.OFF)
                 return true
@@ -280,18 +275,18 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     fun addRecipeAt(sr: CoreModelRecipe.Searchable, screenWidth: Int, screenHeight: Int): List<CoreModelNode> {
-        val target = contextualWireTarget
+        val target = wire
         val spawn = when {
-            target != null -> doubleArrayOf(if (target.sourceSide == Side.INPUT) target.canvasX - CoreModelNode.DEFAULT_CARD_WIDTH else target.canvasX,
-                target.canvasY - 30)
+            target != null -> doubleArrayOf(if (target.port.side == Side.INPUT) target.x - CoreModelNode.DEFAULT_CARD_WIDTH else target.x,
+                target.y - 30)
             hasTargetSpawnPos == Toggle.ON -> doubleArrayOf(targetSpawnCanvasX - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, targetSpawnCanvasY - 30)
             else -> ClientGuiScreen.getNextNodeCenterPosition(screenWidth, screenHeight)
         }
         val nodes = Viewer.placeRecipe(sr.recipe, spawn[0], spawn[1])
         if (nodes.isEmpty()) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName) }
         else if (target != null) {
-            Spawner.linkContextualWire(parent, target, if (target.sourceSide == Side.INPUT) nodes.last() else nodes.first())
-            contextualWireTarget = null
+            Spawner.linkContextualWire(parent, target, if (target.port.side == Side.INPUT) nodes.last() else nodes.first())
+            wire = null
         }
         parent.rebuildWidgets()
         hide()
@@ -329,10 +324,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** R / U look up the recipes or uses of the ingredient hovered in the preview card. */
     fun lookUpPreviewIngredient(keyCode: Int): Boolean {
         if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
-        val l = layout()
-        val ingredient = stickyHoverRecipe?.let {
-            ClientSearchPreview.getHoveredIngredient(it, l.x, l.y, l.w, l.h, stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height)
-        }
+        val ingredient = previewCard(parent.width, parent.height)?.ingredientAt(lastMouseX, lastMouseY)
         return ingredient != null && Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, toggle(keyCode == GLFW.GLFW_KEY_R))
     }
 
@@ -432,31 +424,27 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** The preview card stays while the mouse is near the dialog or the card. */
     fun renderPreview(g: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int, sw: Int, sh: Int) {
-        val sticky = stickyHoverRecipe ?: return
-        val b = ClientSearchPreview.calculatePreviewBounds(sticky, l.x, l.y, l.w, l.h, stickyHoverRowY, sw, sh)
-        if (b == null || mouseX < minOf(l.x, b[0]) - 16 || mouseX > maxOf(l.x + l.w, b[0] + b[2]) + 16 || mouseY < minOf(l.y, b[1]) - 16
-            || mouseY > maxOf(l.y + l.h, b[1] + b[3]) + 16) {
-            stickyHoverRecipe = null
-        }
-        else if (filterDialog.visible == Toggle.OFF) {
-            ClientSearchPreview.renderPreview(g, sticky, l.x, l.y, l.w, l.h, stickyHoverRowY, mouseX, mouseY, 0f, sw, sh)
-        }
+        val card = previewCard(sw, sh)
+        if (card == null || !l.box.around(card.box).grow(16).contains(mouseX, mouseY)) { stickyHoverRecipe = null }
+        else if (filterDialog.visible == Toggle.OFF) { card.render(g, mouseX, mouseY) }
     }
+
+    fun previewCard(sw: Int, sh: Int) = stickyHoverRecipe?.let { ClientSearchPreview.beside(it, layout().box, stickyHoverRowY, sw, sh) }
 
     fun headerTitle(): String {
         openFamily?.let { return it.title }
         switchTargetNode?.let { return tr("switch_recipe.title", it.name) }
-        val target = contextualWireTarget ?: return tr("hotkey_hud.add")
-        return tr(if (target.sourceSide == Side.INPUT) "search.producers_for" else "search.consumers_for", target.sourceStack?.displayName ?: "Item")
+        val target = wire ?: return tr("hotkey_hud.add")
+        return tr(if (target.port.side == Side.INPUT) "search.producers_for" else "search.consumers_for", target.port.stack?.displayName ?: "Item")
     }
 
     /**
      * The first row when the search came from a wire: Take from Outside for an input, Send Out for an output, with the item and the rate it would be set to.
      */
     fun renderOutsideRow(k: ClientDialog.Kit, l: Layout) {
-        val target = contextualWireTarget!!
-        val stack = target.sourceStack!!
-        val side = target.sourceSide
+        val target = wire!!
+        val stack = target.port.stack!!
+        val side = target.port.side
         if (mouseCursor == Toggle.ON && k.hover(l.listX, l.outsideY, l.listW, OUTSIDE_H)) {
             cursor = -1
             stickyHoverRecipe = null
@@ -465,7 +453,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val lit = cursorIndex() < 0
         k.box(l.listX, l.outsideY, l.listW, OUTSIDE_H, if (lit) Theme.ROW_HOVER else Theme.CARD, if (lit) Theme.HOVER_LINE else Theme.CARD_LINE)
         ClientRender.Ingredients.render(k.g, stack, l.listX + 4, l.outsideY + 4)
-        val rate = ClientGuiActions.missingRate(parent.graph, target.sourceNode, side, target.sourcePortIdx)
+        val rate = parent.graph.missingRate(target.port)
         val end = k.text(tr(if (side == Side.INPUT) "menu.take_from_outside" else "menu.send_out"), l.listX + 26, l.outsideY + 8, Theme.of(side))
         val what = if (rate > EPS) ClientGuiFormat.formatRate(rate, stack) else tr(if (side == Side.INPUT) "search.outside_endless" else "search.outside_void")
         k.text(k.fit(stack.displayName + " · " + what, l.listX + l.listW - end - 12), end + 8, l.outsideY + 8, Theme.MUTED)
@@ -473,7 +461,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. */
     fun renderRow(k: ClientDialog.Kit, sr: CoreModelRecipe.Searchable, x: Int, y: Int, w: Int, lit: Toggle) {
-        val target = contextualWireTarget
+        val target = wire
         val query = searchBox.value.trim()
         val isDefault = ModCompat.isEmiLoaded()
             && ViewerEmi.Search.isDefaultRecipe(sr.recipe, toggle(target != null), queryEngine.currentContextualDefaultRecipeId, toggle(!query.isEmpty()),
@@ -486,7 +474,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         /** The recipe EMI would pick gets an amber bar on its left edge. */
         if (isDefault) k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.SELECTED)
-        val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.sourceStack?.id, target?.sourceStack?.displayName)
+        val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.port?.stack?.id, target?.port?.stack?.displayName)
         val iconW = Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
         /** Name first. Second line: recipe type (unless it is the open tab's name), time and power, matched output. */
         val name = sr.displayName
@@ -586,26 +574,26 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     object Spawner {
         /** Wires the new node to the slot the search was started from, with Balance when Shift was held. */
-        fun linkContextualWire(parent: ClientGuiScreen, target: ContextualWireTarget, node: CoreModelNode) {
-            val sourceNode = target.sourceNode
-            val stack = target.sourceStack ?: return
+        fun linkContextualWire(parent: ClientGuiScreen, target: OpenWire, node: CoreModelNode) {
+            val sourceNode = target.port.node
+            val stack = target.port.stack ?: return
             /** From the source's output into the new node. */
-            val forward = target.sourceSide == Side.OUTPUT
+            val forward = target.port.side == Side.OUTPUT
             val idx = if (forward) findMatchedInputIndex(node, stack) else findMatchedOutputIndex(node, stack)
             if (idx < 0) return
             val graph = parent.graph
             val fromId = if (forward) sourceNode.id else node.id
-            val fromIdx = if (forward) target.sourcePortIdx else idx
+            val fromIdx = if (forward) target.port.index else idx
             val toId = if (forward) node.id else sourceNode.id
-            val toIdx = if (forward) idx else target.sourcePortIdx
+            val toIdx = if (forward) idx else target.port.index
             graph.addConnection(fromId, fromIdx, toId, toIdx)
             var oldMachineCount: Double? = null
             var newMachineCount: Double? = null
-            if (target.shiftBalance == Toggle.ON) {
+            if (target.shift == Toggle.ON) {
                 oldMachineCount = node.machineCount
                 val matched =
-                    if (forward) CoreSolverBalance.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx, node, idx)
-                    else CoreSolverBalance.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx)
+                    if (forward) CoreSolverBalance.calculateConsumerMatchCount(graph, sourceNode, target.port.index, node, idx)
+                    else CoreSolverBalance.calculateProducerMatchCount(graph, node, idx, sourceNode, target.port.index)
                 newMachineCount = matched
                 node.machineCount = matched
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("⚡ ").withStyle { it.withColor(Theme.POWER) }).append(Component.translatable("message.gtcalcboard.shift_connect_matched",
@@ -618,8 +606,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
             parent.recordCommand(CoreHistory.ConnectWire(CoreModelGraph.ConnectionEdge(fromId, fromIdx, toId, toIdx),
-                if (target.shiftBalance == Toggle.ON) node.id else null, oldMachineCount, newMachineCount))
-            ClientTutorial.onWireConnected(target.shiftBalance)
+                if (target.shift == Toggle.ON) node.id else null, oldMachineCount, newMachineCount))
+            ClientTutorial.onWireConnected(target.shift)
         }
 
         fun convertRecipeToNode(recipe: Any?): CoreModelNode? {
@@ -706,157 +694,129 @@ object ClientSearchPreview {
     /** The recipe as a board machine, for recipes that are not EMI ones. */
     fun nodeOf(recipe: Any?) = recipe as? CoreModelNode ?: (recipe as? ViewerJei.Wrapper<*>)?.let { ViewerJei.Converter.convert(it) }
 
-    fun calculatePreviewBounds(sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, screenW: Int,
-        screenH: Int): IntArray? {
-        val recipe = sr.recipe ?: return null
-        var contentW = 140
-        var contentH = 80
-        if (isEmi(recipe)) {
-            EmiPreviewRendererImpl.getEmiRecipeDimensions(recipe)?.let {
-                contentW = it[0]
-                contentH = it[1]
-            }
-        }
-        else {
-            nodeOf(recipe)?.let {
-                contentW = if (it.inputs.isEmpty() || it.outputs.isEmpty()) 140 else 190
-                contentH = maxOf(1, it.inputs.size, it.outputs.size) * 18 + 4
-            }
-        }
-        val cardW = maxOf(140, contentW + 16)
-        val cardH = contentH + 34 + (if (sr.isSupported == Toggle.ON) 0 else 24)
-        val rightSpace = screenW - (dialogX + dialogW + 6)
-        val leftSpace = dialogX - 6
-        val cardX = when {
-            rightSpace >= cardW -> dialogX + dialogW + 6
-            leftSpace >= cardW -> dialogX - cardW - 6
-            rightSpace >= leftSpace -> minOf(screenW - cardW - 4, dialogX + dialogW + 6)
-            else -> maxOf(4, dialogX - cardW - 6)
-        }
-        return intArrayOf(cardX, clamp(screenH - cardH - 4, 4, hoveredRowY - 10), cardW, cardH)
-    }
-
-    fun getHoveredIngredient(sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, mouseX: Int,
-        mouseY: Int, screenW: Int, screenH: Int): Any? {
-        val recipe = sr.recipe ?: return null
-        val bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH)!!
-        if (isEmi(recipe)) { return EmiPreviewRendererImpl.hoveredIngredient(recipe, bounds[0] + 8, bounds[1] + 22, mouseX, mouseY) }
-        return nodeOf(recipe)?.let { rn -> slots(rn, bounds).firstOrNull { it.hovered(mouseX, mouseY) }?.stack }
-    }
-
-    fun renderPreview(graphics: GuiGraphics, sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int,
-        mouseX: Int, mouseY: Int, partialTick: Float, screenW: Int, screenH: Int) {
-        val recipe = sr.recipe ?: return
-        val bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH)!!
-        if (isEmi(recipe)) {
-            EmiPreviewRendererImpl.renderCard(graphics, recipe, bounds, title(sr, sr.displayName), sr.isSupported.other(), mouseX, mouseY, partialTick,
-                screenW, screenH)
-        }
-        else { nodeOf(recipe)?.let { renderRecipeNodePreview(graphics, sr, it, bounds, mouseX, mouseY, screenW, screenH) } }
-    }
-
-    fun calculateEmiPreviewBounds(emiRecipeObj: Any?, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int) =
-        if (!ModCompat.isEmiLoaded() || emiRecipeObj == null) null
-        else EmiPreviewRendererImpl.calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)
-    fun getEmiHoveredIngredient(emiRecipeObj: Any?, anchorX: Int, anchorY: Int, mouseX: Int, mouseY: Int, screenW: Int,
-        screenH: Int) = calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)?.let {
-        EmiPreviewRendererImpl.hoveredIngredient(emiRecipeObj, it[0] + 8, it[1] + 22, mouseX, mouseY)
-    }
-    fun renderEmiPreviewDirect(graphics: GuiGraphics, emiRecipeObj: Any?, anchorX: Int, anchorY: Int, mouseX: Int, mouseY: Int, partialTick: Float,
-        screenW: Int, screenH: Int) {
-        calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)?.let {
-            EmiPreviewRendererImpl.renderCard(graphics, emiRecipeObj, it, EmiPreviewRendererImpl.title(emiRecipeObj), Toggle.OFF, mouseX, mouseY, partialTick,
-                screenW, screenH)
-        }
-    }
     fun title(sr: CoreModelRecipe.Searchable, name: String?) = title(sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }, name)
     fun title(catName: String, name: String?) = (if (catName.isEmpty()) "" else "[$catName] ") + name
-
-    /** Pushes the pose and draws the card with a title bar (recipe type first if it fits). Caller pops. */
-    fun drawCard(graphics: GuiGraphics, b: IntArray, title: String) {
-        val (cardX, cardY, cardW, cardH) = b
-        graphics.pose().pushPose()
-        graphics.pose().translate(0f, 0f, 300f)
-        graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, Theme.PANEL)
-        graphics.renderOutline(cardX, cardY, cardW, cardH, Theme.LINE)
-        graphics.fill(cardX + 1, cardY + 1, cardX + cardW - 1, cardY + 18, Theme.BAR)
-        val typeEnd = title.indexOf("] ")
-        val type = if (typeEnd < 0 || font.width(title) > cardW - 12) "" else title.substring(0, typeEnd + 2)
-        graphics.drawString(font, type, cardX + 6, cardY + 5, Theme.MUTED, false)
-        graphics.drawString(font, font.plainSubstrByWidth(if (typeEnd < 0) title else title.substring(typeEnd + 2), cardW - 12), cardX + 6 + font.width(type),
-            cardY + 5, Theme.TEXT, false)
-    }
-
-    fun drawUnsupportedWarning(graphics: GuiGraphics, b: IntArray) {
-        val cardX = b[0]
-        val cardW = b[2]
-        val bottom = b[1] + b[3]
-        val warnY = bottom - 24
-        graphics.fill(cardX + 2, warnY, cardX + cardW - 2, bottom - 2, Theme.CARD)
-        graphics.renderOutline(cardX + 2, warnY, cardW - 4, 22, Theme.SELECTED)
-        graphics.drawString(font, font.plainSubstrByWidth("⚠ " + tr("search.preview.unsupported_title"), cardW - 12), cardX + 6, warnY + 3, Theme.SELECTED,
-            false)
-        graphics.drawString(font, font.plainSubstrByWidth(tr("search.preview.unsupported_desc"), cardW - 12), cardX + 6, warnY + 12, Theme.MUTED, false)
-    }
 
     fun twoColumns(rn: CoreModelNode) = !(rn.inputs.isEmpty() && rn.outputs.isNotEmpty()) && !(rn.outputs.isEmpty() && rn.inputs.isNotEmpty())
     fun amount(stack: CoreModelRecipe.Stack, withChance: Toggle) = fmt(if (stack.isFluid) "%.0f mB" else "%.0f",
         stack.amount) + if (withChance == Toggle.ON && stack.chance < 0.999) fmt(" (%.0f%%)", stack.chance * 100.0) else ""
 
-    /** One column for only inputs or only outputs, else inputs left and outputs right of the arrow. */
-    fun slots(rn: CoreModelNode, b: IntArray): List<Slot> {
-        val cardX = b[0]
-        val cardW = b[2]
-        val contentY = b[1] + 22
-        val ins = rn.inputs
-        val outs = rn.outputs
-        if (!twoColumns(rn)) {
-            val outputs = ins.isEmpty()
-            val side = tr(if (outputs) "output" else "input")
-            return (if (outputs) outs else ins).mapIndexed { i, s ->
-                Slot(s, cardX + 10, contentY + i * 18, amount(s, toggle(outputs)) + "  " + side, cardX + 30, cardW - 36,
-                    if (outputs) Theme.OUTPUT else Theme.INPUT)
+    /** A recipe's card beside the search window or a favourite, kept on the screen. node is the recipe as a board machine; an EMI recipe draws itself. */
+    class Card(val recipe: Any, val node: CoreModelNode?, val title: String, val box: Box, val isSupported: Toggle, val screenW: Int, val screenH: Int) {
+        val contentX get() = box.x + 8
+        val contentY get() = box.y + 22
+
+        /** The recipe slot under the mouse: EMI's ingredient, or our stack. */
+        fun ingredientAt(mouseX: Int, mouseY: Int): Any? =
+            if (isEmi(recipe)) EmiPreviewRendererImpl.ingredientAt(this, mouseX, mouseY) else slots().firstOrNull { it.hovered(mouseX, mouseY) }?.stack
+
+        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
+            if (isEmi(recipe)) { EmiPreviewRendererImpl.render(this, graphics, mouseX, mouseY) }
+            else if (node != null) { renderNode(graphics, node, mouseX, mouseY) }
+        }
+
+        /** The box with a title bar (recipe type first if it fits), and the warning for a recipe the planner can't use. */
+        fun drawFrame(graphics: GuiGraphics) {
+            graphics.fill(box, Theme.PANEL)
+            graphics.outline(box, Theme.LINE)
+            graphics.fill(box.x + 1, box.y + 1, box.x + box.width - 1, box.y + 18, Theme.BAR)
+            val room = box.width - 12
+            val typeEnd = title.indexOf("] ")
+            val type = if (typeEnd < 0 || font.width(title) > room) "" else title.substring(0, typeEnd + 2)
+            graphics.drawString(font, type, box.x + 6, box.y + 5, Theme.MUTED, false)
+            graphics.drawString(font, font.plainSubstrByWidth(if (typeEnd < 0) title else title.substring(typeEnd + 2), room), box.x + 6 + font.width(type),
+                box.y + 5, Theme.TEXT, false)
+            if (isSupported == Toggle.ON) return
+            val warning = Box(box.x + 2, box.y + box.height - 24, box.width - 4, 22)
+            graphics.fill(warning, Theme.CARD)
+            graphics.outline(warning, Theme.SELECTED)
+            graphics.drawString(font, font.plainSubstrByWidth("⚠ " + tr("search.preview.unsupported_title"), room), box.x + 6, warning.y + 3, Theme.SELECTED,
+                false)
+            graphics.drawString(font, font.plainSubstrByWidth(tr("search.preview.unsupported_desc"), room), box.x + 6, warning.y + 12, Theme.MUTED, false)
+        }
+
+        /** One column for only inputs or only outputs, else inputs left and outputs right of the arrow. */
+        fun slots(): List<Slot> {
+            val ins = node?.inputs ?: return listOf()
+            val outs = node.outputs
+            if (!twoColumns(node)) {
+                val side = if (ins.isEmpty()) Side.OUTPUT else Side.INPUT
+                val name = tr(if (side == Side.OUTPUT) "output" else "input")
+                return node.slots(side).mapIndexed { i, s ->
+                    Slot(s, box.x + 10, contentY + i * 18, amount(s, toggle(side == Side.OUTPUT)) + "  " + name, box.x + 30, box.width - 36, Theme.of(side))
+                }
             }
+            val outX = box.x + box.width / 2 + 8
+            val slots = ArrayList<Slot>()
+            for (i in 0 until maxOf(ins.size, outs.size)) {
+                val rowY = contentY + i * 18
+                if (i < ins.size) slots.add(Slot(ins[i], contentX, rowY, amount(ins[i], Toggle.OFF), box.x + 26, 60, Theme.TEXT))
+                if (i < outs.size) slots.add(Slot(outs[i], outX, rowY, amount(outs[i], Toggle.ON), outX + 18, box.width - (outX + 18) - 4, Theme.TEXT))
+            }
+            return slots
         }
-        val outX = cardX + cardW / 2 - 4 + 12
-        val slots = ArrayList<Slot>()
-        for (i in 0 until maxOf(ins.size, outs.size)) {
-            val rowY = contentY + i * 18
-            if (i < ins.size) slots.add(Slot(ins[i], cardX + 8, rowY, amount(ins[i], Toggle.OFF), cardX + 26, 60, Theme.TEXT))
-            if (i < outs.size) slots.add(Slot(outs[i], outX, rowY, amount(outs[i], Toggle.ON), outX + 18, cardW - (outX + 18) - 4, Theme.TEXT))
+
+        fun renderNode(graphics: GuiGraphics, node: CoreModelNode, mouseX: Int, mouseY: Int) {
+            val slots = slots()
+            graphics.layer(300f) {
+                drawFrame(graphics)
+                if (twoColumns(node)) {
+                    for (i in 0 until maxOf(1, node.inputs.size, node.outputs.size)) {
+                        graphics.drawString(font, "➔", box.x + box.width / 2 - 4, contentY + i * 18 + 5, Theme.FAINT, false)
+                    }
+                }
+                for (slot in slots) {
+                    ClientRender.Ingredients.render(graphics, slot.stack, slot.x, slot.y)
+                    if (slot.hovered(mouseX, mouseY)) { graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, Theme.alpha(Theme.TEXT, 80)) }
+                    graphics.drawString(font, font.plainSubstrByWidth(slot.text, slot.textW), slot.textX, slot.y + 5, slot.color, false)
+                }
+                // Footer: "20.00 s · 30 EU/t"
+                val footerY = box.y + box.height - 16 - (if (isSupported == Toggle.ON) 0 else 24)
+                graphics.fill(box.x, footerY - 2, box.x + box.width, footerY - 1, Theme.LINE)
+                val stats = CoreMods.getAdapterForNode(node).formatEnergyStats(node, CoreStorage.settings.powerDisplayMode)
+                val energy = ChatFormatting.stripFormatting(stats).orEmpty()
+                val footer = fmt("%.2f s", node.baseDurationTicks / TICKS_PER_SECOND) + (if (energy.isEmpty()) "" else " · $energy")
+                graphics.drawString(font, font.plainSubstrByWidth(footer, box.width - 8), box.x + 6, footerY + 2, Theme.MUTED, false)
+            }
+            slots.lastOrNull { it.hovered(mouseX, mouseY) }?.let { renderIngredientTooltip(graphics, it.stack, mouseX, mouseY, screenW, screenH) }
         }
-        return slots
     }
 
-    fun renderRecipeNodePreview(graphics: GuiGraphics, sr: CoreModelRecipe.Searchable, rn: CoreModelNode, b: IntArray, mouseX: Int, mouseY: Int, screenW: Int,
-        screenH: Int) {
-        val (cardX, cardY, cardW, cardH) = b
-        drawCard(graphics, b, title(sr, rn.name))
-        if (twoColumns(rn)) {
-            for (i in 0 until maxOf(1, rn.inputs.size, rn.outputs.size)) {
-                graphics.drawString(font, "➔", cardX + cardW / 2 - 4, cardY + 22 + i * 18 + 5, Theme.FAINT, false)
+    /** The card of a search row, beside the search window level with the row. */
+    fun beside(sr: CoreModelRecipe.Searchable, dialog: Box, rowY: Int, screenW: Int, screenH: Int): Card? {
+        val recipe = sr.recipe ?: return null
+        val node = if (isEmi(recipe)) null else nodeOf(recipe)
+        var contentW = 140
+        var contentH = 80
+        if (node != null) {
+            contentW = if (node.inputs.isEmpty() || node.outputs.isEmpty()) 140 else 190
+            contentH = maxOf(1, node.inputs.size, node.outputs.size) * 18 + 4
+        }
+        else if (isEmi(recipe)) {
+            EmiPreviewRendererImpl.getEmiRecipeDimensions(recipe)?.let {
+                contentW = it[0]
+                contentH = it[1]
             }
         }
-        var hoveredIngredient: CoreModelRecipe.Stack? = null
-        for (slot in slots(rn, b)) {
-            ClientRender.Ingredients.render(graphics, slot.stack, slot.x, slot.y)
-            if (slot.hovered(mouseX, mouseY)) {
-                graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, Theme.alpha(Theme.TEXT, 80))
-                hoveredIngredient = slot.stack
-            }
-            graphics.drawString(font, font.plainSubstrByWidth(slot.text, slot.textW), slot.textX, slot.y + 5, slot.color, false)
+        val cardW = maxOf(140, contentW + 16)
+        val cardH = contentH + 34 + (if (sr.isSupported == Toggle.ON) 0 else 24)
+        val toTheRight = dialog.x + dialog.width + 6
+        val rightSpace = screenW - toTheRight
+        val leftSpace = dialog.x - 6
+        val cardX = when {
+            rightSpace >= cardW -> toTheRight
+            leftSpace >= cardW -> leftSpace - cardW
+            rightSpace >= leftSpace -> minOf(screenW - cardW - 4, toTheRight)
+            else -> maxOf(4, leftSpace - cardW)
         }
-        /** Footer: "20.00 s · 30 EU/t" */
-        val footerY = cardY + cardH - 16 - (if (sr.isSupported == Toggle.ON) 0 else 24)
-        graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, Theme.LINE)
-        val energy = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.settings.powerDisplayMode)).orEmpty()
-        graphics.drawString(font,
-            font.plainSubstrByWidth(fmt("%.2f s", rn.baseDurationTicks / TICKS_PER_SECOND) + (if (energy.isEmpty()) "" else " · $energy"), cardW - 8),
-            cardX + 6, footerY + 2, Theme.MUTED, false)
-        if (sr.isSupported == Toggle.OFF) drawUnsupportedWarning(graphics, b)
-        graphics.pose().popPose()
-        hoveredIngredient?.let { renderIngredientTooltip(graphics, it, mouseX, mouseY, screenW, screenH) }
+        val box = Box(cardX, clamp(screenH - cardH - 4, 4, rowY - 10), cardW, cardH)
+        return Card(recipe, node, title(sr, if (node != null) node.name else sr.displayName), box, sr.isSupported, screenW, screenH)
     }
+
+    /** The card of a favourite EMI recipe beside a point. */
+    fun ofEmi(recipe: Any?, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int) =
+        if (!ModCompat.isEmiLoaded() || recipe == null) null
+        else EmiPreviewRendererImpl.card(recipe, anchorX, anchorY, screenW, screenH)
 
     fun renderIngredientTooltip(graphics: GuiGraphics, stack: CoreModelRecipe.Stack, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) {
         val id = stack.id ?: return
@@ -899,26 +859,23 @@ object ClientSearchPreview {
             } catch (t: Throwable) { ViewerEmi.PreviewWidget(maxOf(120, er.displayWidth), maxOf(40, er.displayHeight)) }
         }
 
-        fun hoveredIngredient(recipe: Any?, originX: Int, originY: Int, mouseX: Int, mouseY: Int): Any? =
-            (recipe as? EmiRecipe)?.let { WIDGET_CACHE[it] }?.getHoveredIngredient(originX, originY, mouseX, mouseY)
+        fun ingredientAt(c: Card, mouseX: Int, mouseY: Int): Any? = WIDGET_CACHE[c.recipe]?.getHoveredIngredient(c.contentX, c.contentY, mouseX, mouseY)
 
-        fun calculateEmiPreviewBounds(emiRecipeObj: Any?, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int): IntArray? {
-            val holder = getOrCreateHolder(emiRecipeObj as? EmiRecipe ?: return null)
+        fun card(recipe: Any, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int): Card? {
+            val holder = getOrCreateHolder(recipe as? EmiRecipe ?: return null)
             val cardW = holder.width + 16
             val cardH = holder.height + 28
             val cardX = maxOf(4, if (anchorX + 16 + cardW > screenW - 4) anchorX - cardW - 6 else anchorX + 16)
-            return intArrayOf(cardX, clamp(screenH - cardH - 4, 4, anchorY - 10), cardW, cardH)
+            return Card(recipe, null, title(recipe), Box(cardX, clamp(screenH - cardH - 4, 4, anchorY - 10), cardW, cardH), Toggle.ON, screenW, screenH)
         }
 
-        fun renderCard(graphics: GuiGraphics, emiRecipeObj: Any?, b: IntArray, title: String, unsupported: Toggle, mouseX: Int, mouseY: Int,
-            partialTick: Float, screenW: Int, screenH: Int) {
-            val er = emiRecipeObj as? EmiRecipe ?: return
-            drawCard(graphics, b, title)
-            val holder = getOrCreateHolder(er)
-            holder.render(graphics, b[0] + 8, b[1] + 22, mouseX, mouseY, partialTick)
-            if (unsupported == Toggle.ON) drawUnsupportedWarning(graphics, b)
-            graphics.pose().popPose()
-            holder.renderTooltips(graphics, b[0] + 8, b[1] + 22, mouseX, mouseY, screenW, screenH)
+        fun render(c: Card, graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
+            val holder = getOrCreateHolder(c.recipe as EmiRecipe)
+            graphics.layer(300f) {
+                c.drawFrame(graphics)
+                holder.render(graphics, c.contentX, c.contentY, mouseX, mouseY)
+            }
+            holder.renderTooltips(graphics, c.contentX, c.contentY, mouseX, mouseY, c.screenW, c.screenH)
         }
 
         /** Title for a favourite: category and the first output's name, else the recipe id's last part. */

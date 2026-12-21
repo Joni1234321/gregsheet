@@ -116,7 +116,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     fun getInputRate(index: Int) = node.getInputSlotRate(index, RateBasis.EFFECTIVE)
     fun getOutputRate(index: Int) = node.getOutputSlotRate(index, RateBasis.EFFECTIVE)
-    fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) { ClientRenderCard.render(this, graphics, mouseX, mouseY, partialTicks) }
+    fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) { ClientRenderCard.Painter(this, graphics, mouseX, mouseY).draw() }
     fun changeTier(direction: Int) = TierChange.changeTier(this, node, parent, direction)
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = Interaction.mouseScrolled(this, mouseX, mouseY, delta)
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = Interaction.mouseClicked(this, mouseX, mouseY, button)
@@ -562,13 +562,13 @@ object ClientGuiLayout {
 
     /** The single slot on the left or right edge of a 32x32 junction. */
     fun sidePort(side: Side, x: Int, y: Int, onRight: Toggle): List<PortBounds> {
-        val box = RectBounds(if (onRight == Toggle.ON) x + 22 else x - 4, y + 6, 14, 20)
+        val box = Box(if (onRight == Toggle.ON) x + 22 else x - 4, y + 6, 14, 20)
         return listOf(PortBounds(0, side, box, box, (if (onRight == Toggle.ON) x + 32 else x).toFloat(), y + 16f))
     }
 
     /** A card of the given size whose header is the whole card. */
     fun plainCard(x: Int, y: Int, w: Int, h: Int) = Bounds().apply {
-        cardBounds = RectBounds(x, y, w, h)
+        cardBounds = Box(x, y, w, h)
         headerBounds = cardBounds
         autoHeight = h
         cardHeight = h
@@ -579,10 +579,10 @@ object ClientGuiLayout {
         val y = node.posY.toInt()
         if (node.isSupplyTile()) { return supplyTile(node, x, y, targetBatchEditing) }
         val b = plainCard(x, y, JUNCTION_SIZE, JUNCTION_SIZE)
-        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = RectBounds(x - 16, y + 18, 64, 28) }
+        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = Box(x - 16, y + 18, 64, 28) }
         b.inputPorts = sidePort(Side.INPUT, x, y, toggle(node.facing == Facing.FLIPPED))
         b.outputPorts = sidePort(Side.OUTPUT, x, y, toggle(node.facing == Facing.NORMAL))
-        if (node.isLinkedJunction) { b.linkedBadgeBounds = RectBounds(x - 12, y - 13, 56, 12) }
+        if (node.isLinkedJunction) { b.linkedBadgeBounds = Box(x - 12, y - 13, 56, 12) }
         return b
     }
 
@@ -594,10 +594,10 @@ object ClientGuiLayout {
         val w = node.cardWidth
         val h = node.displayHeight
         val b = plainCard(x, y, w, h)
-        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = RectBounds(x + w / 2 - 32, y + h + 1, 64, 12) }
+        if (node.hasTargetBatch() || targetBatchEditing == Toggle.ON) { b.targetBatchBadgeBounds = Box(x + w / 2 - 32, y + h + 1, 64, 12) }
         val side = node.supplyMode.tile
         val edge = if ((side == Side.OUTPUT) == (node.facing == Facing.NORMAL)) x + w else x
-        val box = RectBounds(edge - 7, y, 14, h)
+        val box = Box(edge - 7, y, 14, h)
         val port = listOf(PortBounds(0, side!!, box, box, edge.toFloat(), y + h / 2f))
         if (side == Side.INPUT) { b.inputPorts = port }
         else { b.outputPorts = port }
@@ -623,18 +623,18 @@ object ClientGuiLayout {
         val h = b.cardHeight
         val foot = if (node.hasReasonBar()) 11 else 0
         val top = y + CARD_HEAD
-        b.cardBounds = RectBounds(x, y, cardW, h)
-        b.headerBounds = RectBounds(x, y, cardW, CARD_HEAD - 2)
-        b.menuBtnBounds = RectBounds(x + cardW - 16, y + 3, 13, 12)
-        if (showsTier(node)) { b.tierBounds = RectBounds(x + 4, y + 4, ClientGui.TierLabel.WIDTH, ClientGui.TierLabel.HEIGHT) }
+        b.cardBounds = Box(x, y, cardW, h)
+        b.headerBounds = Box(x, y, cardW, CARD_HEAD - 2)
+        b.menuBtnBounds = Box(x + cardW - 16, y + 3, 13, 12)
+        if (showsTier(node)) { b.tierBounds = Box(x + 4, y + 4, ClientGui.TierLabel.WIDTH, ClientGui.TierLabel.HEIGHT) }
         val nameX = x + ClientRenderCard.nameX(node)
         if (!node.isModule) {
-            b.nameBtnBounds = RectBounds(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15)
+            b.nameBtnBounds = Box(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15)
             /** The "(recipe) ▾" end of the name; just the ▾ when the recipe part is cut off (as ClientRenderCard.renderHead draws it). */
             val recipeX = nameX + Math.min(machineW, b.nameBtnBounds.width - 14)
-            b.recipeBtnBounds = RectBounds(recipeX, y + 2, b.nameBtnBounds.x + b.nameBtnBounds.width - recipeX, 15)
+            b.recipeBtnBounds = Box(recipeX, y + 2, b.nameBtnBounds.x + b.nameBtnBounds.width - recipeX, 15)
         }
-        b.reasonBarBounds = RectBounds(x, y + h - foot, cardW, foot)
+        b.reasonBarBounds = Box(x, y + h - foot, cardW, foot)
         val inputsRight = toggle(node.facing == Facing.FLIPPED)
         val steam = node.powerSlot()
         val inputs = node.inputs.indices.filter { it != steam }
@@ -644,7 +644,7 @@ object ClientGuiLayout {
             // At the tile's inner end, level with the amps.
             node.powerTier?.takeIf { steam < 0 }?.let {
                 val w = ClientGui.TierLabel.WIDTH
-                b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3
+                b.powerTierBounds = Box(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3
                     else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 2, w, ClientGui.TierLabel.HEIGHT)
             }
             // The steam a steam machine or a generator burns is its power tile.
@@ -653,58 +653,51 @@ object ClientGuiLayout {
         b.outputPorts = tiles(node.outputs.indices.toList(), Side.OUTPUT, inputsRight.other(), x, cardW, top)
         val mid = x + cardW / 2
         val iconY = top + Math.max(0, (h - CARD_HEAD - foot - 54) / 2)
-        if (!node.isModule && node.machineIcon != null) { b.machineIconBounds = RectBounds(mid - 16, iconY, 32, 32) }
+        if (!node.isModule && node.machineIcon != null) { b.machineIconBounds = Box(mid - 16, iconY, 32, 32) }
         b.countScale = if ((countTextW + 6) * COUNT_SCALE + 32 <= cardW - 2 * (TILE_INSET + TILE_W) - 4) COUNT_SCALE else COUNT_SCALE_NARROW
         val countBoxW = ((countTextW + 6) * b.countScale).toInt() + 6
         val countBoxX = mid - countBoxW / 2
         val countY = iconY + 34
-        b.countBoxBounds = RectBounds(countBoxX, countY, countBoxW, 18)
-        b.countMinusBtnBounds = RectBounds(countBoxX - 13, countY + 3, 12, 12)
-        b.countPlusBtnBounds = RectBounds(countBoxX + countBoxW + 1, countY + 3, 12, 12)
-        if (node.circuitNumber >= 0) { b.circuitIconBounds = RectBounds(mid + 24, top + 1, 16, 16) }
-        b.resizeHandleBounds = RectBounds(x + cardW - 8, y + h - 8, 8, 8)
+        b.countBoxBounds = Box(countBoxX, countY, countBoxW, 18)
+        b.countMinusBtnBounds = Box(countBoxX - 13, countY + 3, 12, 12)
+        b.countPlusBtnBounds = Box(countBoxX + countBoxW + 1, countY + 3, 12, 12)
+        if (node.circuitNumber >= 0) { b.circuitIconBounds = Box(mid + 24, top + 1, 16, 16) }
+        b.resizeHandleBounds = Box(x + cardW - 8, y + h - 8, 8, 8)
         return b
     }
 
     /** A tile on the card's left or right edge. */
     fun tileAt(onRight: Toggle, x: Int, cardW: Int, tileY: Int) =
-        RectBounds(if (onRight == Toggle.ON) x + cardW - TILE_INSET - TILE_W else x + TILE_INSET, tileY, TILE_W, TILE_H)
+        Box(if (onRight == Toggle.ON) x + cardW - TILE_INSET - TILE_W else x + TILE_INSET, tileY, TILE_W, TILE_H)
     /** The slot on a tile. The wire meets the card edge level with the tile's middle, and the hit box reaches over the edge to the wire's dot. */
-    fun port(index: Int, side: Side, onRight: Toggle, x: Int, cardW: Int, tile: RectBounds) = PortBounds(index, side,
-        RectBounds(if (onRight == Toggle.ON) tile.x else x - 6, tile.y, TILE_W + TILE_INSET + 6, TILE_H), tile,
+    fun port(index: Int, side: Side, onRight: Toggle, x: Int, cardW: Int, tile: Box) = PortBounds(index, side,
+        Box(if (onRight == Toggle.ON) tile.x else x - 6, tile.y, TILE_W + TILE_INSET + 6, TILE_H), tile,
         (if (onRight == Toggle.ON) x + cardW else x).toFloat(), tile.y + TILE_H / 2f)
     fun tiles(visible: List<Int>, side: Side, onRight: Toggle, x: Int, cardW: Int, top: Int) =
         visible.mapIndexed { r, i -> port(i, side, onRight, x, cardW, tileAt(onRight, x, cardW, top + r * TILE_PITCH)) }
 
     class Bounds {
-        data class RectBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
-            fun contains(px: Double, py: Double) = !isEmpty && px >= x && px <= x + width && py >= y && py <= y + height
-            fun contains(px: Int, py: Int) = contains(px.toDouble(), py.toDouble())
-            val isEmpty get() = width <= 0 || height <= 0
-            companion object { val EMPTY = RectBounds(0, 0, 0, 0) }
-        }
-
-        data class PortBounds(val portIndex: Int, val side: Side, val hitBox: RectBounds, val slotBounds: RectBounds, val anchorX: Float, val anchorY: Float)
-        var cardBounds = RectBounds.EMPTY
-        var headerBounds = RectBounds.EMPTY
-        var menuBtnBounds = RectBounds.EMPTY
-        var nameBtnBounds = RectBounds.EMPTY
+        data class PortBounds(val portIndex: Int, val side: Side, val hitBox: Box, val slotBounds: Box, val anchorX: Float, val anchorY: Float)
+        var cardBounds = Box.EMPTY
+        var headerBounds = Box.EMPTY
+        var menuBtnBounds = Box.EMPTY
+        var nameBtnBounds = Box.EMPTY
         /** The recipe part of the name, inside nameBtnBounds: picks another recipe for the machine. */
-        var recipeBtnBounds = RectBounds.EMPTY
-        var machineIconBounds = RectBounds.EMPTY
-        var countMinusBtnBounds = RectBounds.EMPTY
-        var countBoxBounds = RectBounds.EMPTY
-        var countPlusBtnBounds = RectBounds.EMPTY
-        var resizeHandleBounds = RectBounds.EMPTY
-        var circuitIconBounds = RectBounds.EMPTY
-        var linkedBadgeBounds = RectBounds.EMPTY
-        var powerTileBounds = RectBounds.EMPTY
+        var recipeBtnBounds = Box.EMPTY
+        var machineIconBounds = Box.EMPTY
+        var countMinusBtnBounds = Box.EMPTY
+        var countBoxBounds = Box.EMPTY
+        var countPlusBtnBounds = Box.EMPTY
+        var resizeHandleBounds = Box.EMPTY
+        var circuitIconBounds = Box.EMPTY
+        var linkedBadgeBounds = Box.EMPTY
+        var powerTileBounds = Box.EMPTY
         /** The machine's tier label in the head row: picks another tier. */
-        var tierBounds = RectBounds.EMPTY
+        var tierBounds = Box.EMPTY
         /** The power's tier label on the power tile: picks a lower tier, or a higher one, which upgrades the machine. */
-        var powerTierBounds = RectBounds.EMPTY
-        var reasonBarBounds = RectBounds.EMPTY
-        var targetBatchBadgeBounds = RectBounds.EMPTY
+        var powerTierBounds = Box.EMPTY
+        var reasonBarBounds = Box.EMPTY
+        var targetBatchBadgeBounds = Box.EMPTY
         var autoHeight = 0
         var cardHeight = 0
         var countScale = COUNT_SCALE

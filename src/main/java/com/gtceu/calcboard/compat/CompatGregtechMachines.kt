@@ -44,7 +44,8 @@ object CompatGregtechMachines {
             if (EnergyCalculator.requiresEnergyHatch(node)) {
                 if (!EnergyCalculator.hasEnergyHatch(node)) { warn("gui.gtcalcboard.node_warning.energy_hatch_missing") }
                 else if (!EnergyCalculator.hatchesSuffice(node)) {
-                    warn("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", node.recipeTier.name, EnergyCalculator.getPrimaryEnergyHatchTier(node)?.name ?: "?")
+                    warn("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", node.recipeTier.name,
+                        EnergyCalculator.getPrimaryEnergyHatchTier(node)?.name ?: "?")
                 }
             }
             else if (!node.isMultiblock && !node.isGenerator && !node.isModule && node.energyType == Energy.ELECTRIC_EU && !node.steamMode.isSteam) {

@@ -9,6 +9,13 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import net.minecraft.nbt.*
+/** One slot of a machine. [PortKey] is the same slot by the machine's id, for what outlives the machine object (undo, selection) or looks it up. */
+data class Port(val node: CoreModelNode, val side: Side, val index: Int) {
+    val stack get() = node.slots(side).getOrNull(index)
+}
+
+data class PortKey(val nodeId: String, val side: Side, val portIndex: Int)
+
 /** One board: nodes, wires and their saving. The maths is in CoreSolver and CoreSolverModules. */
 class CoreModelGraph {
     val nodeList = ArrayList<CoreModelNode>()
@@ -26,7 +33,6 @@ class CoreModelGraph {
         return (if (snap === Snapshot.EMPTY && nodeList.isNotEmpty()) captureSnapshot() else snap).getNodeSnapshot(nodeId)
     }
 
-    data class PortKey(val nodeId: String, val side: Side, val portIndex: Int)
 
     fun invalidatePortStatsCache() {
         portStatsCache.clear()
@@ -297,6 +303,8 @@ class CoreModelGraph {
 
     /** Drops steam wires that older versions made: on load, and on pages already open when new code is pushed. */
     fun dropPowerWires() { if (edgeList.removeIf { isPowerWire(it) }) invalidatePortStatsCache() }
+    /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. */
+    fun missingRate(port: Port) = portStats(port.node, port.side, port.index).let { max(0.0, it.requiredOrProducedRate - it.connectedRate) }
     fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = portStats(node, Side.INPUT, inputIndex)
     fun getOutputPortStats(node: CoreModelNode, outputIndex: Int) = portStats(node, Side.OUTPUT, outputIndex)
 

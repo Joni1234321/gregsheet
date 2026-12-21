@@ -417,11 +417,16 @@ class CoreModelNode {
         syncProjectedPorts()
     }
 
-    /** Item slots that take a choice start on the most common one: Minecraft's own before GregTech's before other mods', then the shortest name (Oak Log, not Stripped Ashen Wood). */
+    /**
+     * Item slots that take a choice start on the most common one: Minecraft's own before GregTech's before other mods', then the shortest name (Oak Log, not
+     * Stripped Ashen Wood).
+     */
     fun pickCommonChoices() {
         val spec = baseSpec
         val inputs = spec.baseInputs.map { it.copy() }
-        if (inputs.count { stack -> stack.isItem && stack.alternatives.size > 1 && stack.selectAlternative(stack.alternatives.minWith(compareBy<ResourceLocation> { COMMON_MODS.indexOf(it.namespace).let { rank -> if (rank < 0) COMMON_MODS.size else rank } }.thenBy { it.path.length })) } > 0) { setBaseSpec(CoreModelRecipe.Spec(spec.recipeId, spec.categoryId, spec.baseDurationTicks, spec.baseEUt, inputs, spec.baseOutputs)) }
+        if (inputs.count { stack -> stack.isItem && stack.alternatives.size > 1 && stack.selectAlternative(stack.alternatives.minWith(compareBy<ResourceLocation> { COMMON_MODS.indexOf(it.namespace).let { rank -> if (rank < 0) COMMON_MODS.size else rank } }.thenBy { it.path.length })) } > 0) {
+            setBaseSpec(CoreModelRecipe.Spec(spec.recipeId, spec.categoryId, spec.baseDurationTicks, spec.baseEUt, inputs, spec.baseOutputs))
+        }
     }
 
     fun setBaseSpecOnly(spec: CoreModelRecipe.Spec?) {

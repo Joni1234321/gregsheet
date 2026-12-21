@@ -112,10 +112,7 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
     fun previewRecipe() = activePreviewRecipe ?: hoveredFavorite?.recipe
     fun previewRowY() = if (activePreviewRecipe != null) activePreviewRowY else hoveredFavRowY
     fun previewAnchorX() = if (activeFlyoutFavorite != null) subX + SUB_WIDTH + 6 else dockW + 6
-    fun previewBounds(recipe: EmiRecipe): IntArray? =
-        ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.width, screen.height)
-    fun previewIngredientAt(recipe: EmiRecipe, mouseX: Double, mouseY: Double) = ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(),
-        previewRowY(), mouseX.toInt(), mouseY.toInt(), screen.width, screen.height) as? EmiIngredient
+    fun previewCard() = ClientSearchPreview.ofEmi(previewRecipe(), previewAnchorX(), previewRowY(), screen.width, screen.height)
 
     fun spawnAtCenter(recipe: EmiRecipe) {
         val pos = screen.screenCenterCanvasPosition
@@ -128,13 +125,13 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
 
     /** Over the preview card: R / U look up the hovered ingredient, Space / Enter add the recipe. */
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        val preview = previewRecipe()
-        if (preview == null || !inside(previewBounds(preview), screen.lastMouseX, screen.lastMouseY)) return false
-        val ing = previewIngredientAt(preview, screen.lastMouseX, screen.lastMouseY)
+        val card = previewCard() ?: return false
+        if (!card.box.contains(screen.lastMouseX, screen.lastMouseY)) return false
+        val ing = card.ingredientAt(screen.lastMouseX.toInt(), screen.lastMouseY.toInt()) as? EmiIngredient
         when {
             ing != null && keyCode == GLFW.GLFW_KEY_R -> EmiApi.displayRecipes(ing)
             ing != null && keyCode == GLFW.GLFW_KEY_U -> EmiApi.displayUses(ing)
-            keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER -> spawnAtCenter(preview)
+            keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER -> spawnAtCenter(card.recipe as EmiRecipe)
             else -> return false
         }
         return true
@@ -142,14 +139,14 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         // Preview card: left click looks up recipes for an ingredient (or adds the recipe), right click looks up uses.
-        val preview = previewRecipe()
-        if (preview != null && inside(previewBounds(preview), mouseX, mouseY)) {
-            val ing = previewIngredientAt(preview, mouseX, mouseY)
+        val card = previewCard()
+        if (card != null && card.box.contains(mouseX, mouseY)) {
+            val ing = card.ingredientAt(mouseX.toInt(), mouseY.toInt()) as? EmiIngredient
             if (ing != null && (button == 0 || button == 1)) {
                 if (button == 0) EmiApi.displayRecipes(ing)
                 else EmiApi.displayUses(ing)
             }
-            else if (button == 0) { spawnAtCenter(preview) }
+            else if (button == 0) { spawnAtCenter(card.recipe as EmiRecipe) }
             return true
         }
         if (activeFlyoutRecipes.isNotEmpty() && onFlyout(mouseX, mouseY)) {
@@ -243,11 +240,11 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
             val mx = mouseX.toDouble()
             val my = mouseY.toDouble()
             // Close the flyout once the mouse leaves the dock, the flyout, the preview card and the gap between them.
-            val previewBounds = previewRecipe()?.let { previewBounds(it) }
-            val mouseInPreview = inside(previewBounds, mx, my)
+            val preview = previewCard()?.box
+            val mouseInPreview = preview?.contains(mx, my) == true
             val mouseInDockArea = hit(mx, my, 0, dockY, if (activeFlyoutFavorite != null) subX + SUB_WIDTH else dockW, screen.dock.bottom() - dockY)
-            val mouseInBridge = activeFlyoutFavorite != null && previewBounds != null && mouseX >= subX + SUB_WIDTH && mouseX <= previewBounds[0]
-                && mouseY >= min(dockY, previewBounds[1]) && mouseY <= max(dockY + subH, previewBounds[1] + previewBounds[3])
+            val mouseInBridge = activeFlyoutFavorite != null && preview != null && mouseX >= subX + SUB_WIDTH && mouseX <= preview.x
+                && mouseY >= min(dockY, preview.y) && mouseY <= max(dockY + subH, preview.y + preview.height)
             if (scroll.dragging == Toggle.OFF && subScroll.dragging == Toggle.OFF && isDragging == Toggle.OFF && !mouseInDockArea && !mouseInPreview
                 && !mouseInBridge) {
                 closeFlyout()
@@ -351,14 +348,13 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         if (isDragging == Toggle.ON) return false
         val preview = activePreviewRecipe
         if (preview != null && activeFlyoutFavorite != null) {
-            ClientSearchPreview.renderEmiPreviewDirect(graphics, preview, subX + SUB_WIDTH + 6, activePreviewRowY, mouseX, mouseY, 0f, screen.width,
-                screen.height)
+            ClientSearchPreview.ofEmi(preview, subX + SUB_WIDTH + 6, activePreviewRowY, screen.width, screen.height)?.render(graphics, mouseX, mouseY)
             return true
         }
         val hovered = hoveredFavorite ?: return onFlyout(mouseX.toDouble(), mouseY.toDouble())
         val recipe = hovered.recipe
         if (recipe != null) {
-            ClientSearchPreview.renderEmiPreviewDirect(graphics, recipe, dockW + 6, hoveredFavRowY, mouseX, mouseY, 0f, screen.width, screen.height)
+            ClientSearchPreview.ofEmi(recipe, dockW + 6, hoveredFavRowY, screen.width, screen.height)?.render(graphics, mouseX, mouseY)
         }
         else {
             ClientRenderTooltips.Board.renderComponentTooltip(graphics,
@@ -431,7 +427,6 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
 
         /** Whether the point is inside the box, edges included. */
         fun hit(x: Double, y: Double, left: Int, top: Int, width: Int, height: Int) = x >= left && x <= left + width && y >= top && y <= top + height
-        fun inside(b: IntArray?, x: Double, y: Double) = b != null && hit(x, y, b[0], b[1], b[2], b[3])
 
         /** Index of the visible row under the mouse in a list of the given x and width, or -1. */
         fun rowAt(mouseX: Double, mouseY: Double, x: Int, width: Int, listY: Int, listH: Int, rowHeight: Int, scrollY: Double,

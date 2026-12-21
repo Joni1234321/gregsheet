@@ -139,22 +139,20 @@ object CoreSolverWorkspace {
         }
         val order = order(involved, next, circular)
         for (id in involved) { resetRates(pageMap[id]) }
-        val allocated = LinkedHashMap<String, Double>()
-        val demands = LinkedHashMap<String, Double>()
-        val starved = HashSet<String>()
+        val sharing = Sharing(pageMap, links, circular, broken)
         for (id in order) {
             val page = pageMap[id]
             if (page == null) { continue }
             page.graph.cachedSummary = CoreSolverSummary.computeSummary(page.graph)
-            for (n in page.graph.nodes) { if (n.isJunction) { shareOut(page, n, pageMap, links, circular, broken, allocated, demands, starved) } }
+            for (n in page.graph.nodes) { if (n.isJunction) { sharing.shareOut(page, n) } }
         }
         for (id in circularNodes + broken) {
-            allocated[id] = 0.0
-            demands[id] = 0.0
+            sharing.allocated[id] = 0.0
+            sharing.demands[id] = 0.0
         }
         lastResult = WorkspaceFlowResult(order, Collections.unmodifiableSet(circular), Collections.unmodifiableSet(circularNodes),
-            Collections.unmodifiableSet(broken), Collections.unmodifiableSet(starved), Collections.unmodifiableMap(allocated),
-            Collections.unmodifiableMap(demands))
+            Collections.unmodifiableSet(broken), Collections.unmodifiableSet(sharing.starved), Collections.unmodifiableMap(sharing.allocated),
+            Collections.unmodifiableMap(sharing.demands))
         // Worked out again now that the source pages know what their links ask for.
         for (id in involved) {
             val page = pageMap[id]
@@ -213,67 +211,75 @@ object CoreSolverWorkspace {
         return links
     }
 
-    /** Shares a source junction's flow over its own wires and its links, and hands each linked junction its part. */
-    fun shareOut(page: Page, node: CoreModelNode, pageMap: Map<String, Page>, links: List<InterPageLink>, circular: Set<String>, broken: MutableSet<String>,
-        allocated: MutableMap<String, Double>, demands: MutableMap<String, Double>, starved: MutableSet<String>) {
-        val consumers = LinkedHashMap<CrossPageTarget, CoreModelNode>()
-        val asked = LinkedHashMap<CrossPageTarget, Double>()
-        for (t in node.exportTargets) {
-            val dst = pageMap[t.targetPageId]
-            if (dst == null) {
-                broken.add(node.id)
-                continue
-            }
-            val consumer = findConsumerNode(dst, page.id, node.id)
-            val target =
-                if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) {
-                    CrossPageTarget(t.targetPageId, getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit)
+    /**
+     * Sharing flow out over the links between pages: what it works with, and what each linked junction got (allocated), asked for (demands) or lacks (starved).
+     */
+    class Sharing(val pageMap: Map<String, Page>, val links: List<InterPageLink>, val circular: Set<String>, val broken: MutableSet<String>) {
+        val allocated = LinkedHashMap<String, Double>()
+        val demands = LinkedHashMap<String, Double>()
+        val starved = HashSet<String>()
+
+        /** Shares a source junction's flow over its own wires and its links, and hands each linked junction its part. */
+        fun shareOut(page: Page, node: CoreModelNode) {
+            val consumers = LinkedHashMap<CrossPageTarget, CoreModelNode>()
+            val asked = LinkedHashMap<CrossPageTarget, Double>()
+            for (t in node.exportTargets) {
+                val dst = pageMap[t.targetPageId]
+                if (dst == null) {
+                    broken.add(node.id)
+                    continue
                 }
-                else t
-            if (consumer != null) { link(node, consumer, target, consumers) }
-            val inCircle = circular.contains(page.id) && circular.contains(t.targetPageId)
-            if (inCircle && consumer != null) { consumer.asJunction().allocatedInputRate = 0.0 }
-            val demand = if (consumer == null || inCircle) 0.0 else demandOf(dst.graph, consumer)
-            asked[target] = demand
-            if (consumer != null && !inCircle) { demands[consumer.id] = demand }
+                val consumer = findConsumerNode(dst, page.id, node.id)
+                val target =
+                    if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) {
+                        CrossPageTarget(t.targetPageId, getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit)
+                    }
+                    else t
+                if (consumer != null) { link(node, consumer, target, consumers) }
+                val inCircle = circular.contains(page.id) && circular.contains(t.targetPageId)
+                if (inCircle && consumer != null) { consumer.asJunction().allocatedInputRate = 0.0 }
+                val demand = if (consumer == null || inCircle) 0.0 else demandOf(dst.graph, consumer)
+                asked[target] = demand
+                if (consumer != null && !inCircle) { demands[consumer.id] = demand }
+            }
+            for (l in links) {
+                if (l.sourcePageId != page.id || l.sourceNodeId != node.id || pageMap[l.targetPageId] == null) { continue }
+                val dst = pageMap.getValue(l.targetPageId)
+                val consumer = (if (!l.targetNodeId.isBlank()) dst.graph.findNodeById(l.targetNodeId) else null) ?: findConsumerNode(dst, page.id,
+                    node.id) ?: continue
+                val target = CrossPageTarget(l.targetPageId, max(l.priority, getOutgoingMaxPriority(dst.graph, consumer)), l.fixedLimit)
+                if (asked.containsKey(target)) { continue }
+                link(node, consumer, target, consumers)
+                val demand = demandOf(dst.graph, consumer)
+                asked[target] = demand
+                demands[consumer.id] = demand
+            }
+            if (asked.isEmpty()) { return }
+            val flow = CoreSolver.flow(page.graph)
+            val total = flow.output(node, 0)
+            var exported = 0.0
+            val byWire = LinkedHashMap<ConnectionEdge, CrossPageTarget>()
+            val virtual = LinkedHashMap<ConnectionEdge, Double>()
+            asked.forEach { (t, d) ->
+                val demand = max(0.0, d)
+                val e = ConnectionEdge(node.id, 0, "__cross_page__:" + t.targetPageId, 0, if (t.hasFixedLimit()) min(demand, t.fixedLimit) else 0.0, t.priority,
+                    1.0)
+                byWire[e] = t
+                virtual[e] = demand
+            }
+            val wires = ArrayList(flow.outs(node.id, 0))
+            wires.addAll(virtual.keys)
+            val shares = if (total <= 0.00001) mapOf() else flow.allocate(node, wires, total, virtual)
+            for ((e, t) in byWire) {
+                val share = if (circular.contains(page.id) && circular.contains(t.targetPageId)) 0.0 else shares.getOrDefault(e, 0.0)
+                exported += shares.getOrDefault(e, 0.0)
+                val consumer = consumers[t] ?: continue
+                consumer.asJunction().allocatedInputRate = share
+                allocated[consumer.id] = share
+                if (asked.getValue(t) > EPS && share < asked.getValue(t) - 0.001) { starved.add(consumer.id) }
+            }
+            node.asJunction().allocatedExportRate = exported
         }
-        for (l in links) {
-            if (l.sourcePageId != page.id || l.sourceNodeId != node.id || pageMap[l.targetPageId] == null) { continue }
-            val dst = pageMap.getValue(l.targetPageId)
-            val consumer = (if (!l.targetNodeId.isBlank()) dst.graph.findNodeById(l.targetNodeId) else null) ?: findConsumerNode(dst, page.id,
-                node.id) ?: continue
-            val target = CrossPageTarget(l.targetPageId, max(l.priority, getOutgoingMaxPriority(dst.graph, consumer)), l.fixedLimit)
-            if (asked.containsKey(target)) { continue }
-            link(node, consumer, target, consumers)
-            val demand = demandOf(dst.graph, consumer)
-            asked[target] = demand
-            demands[consumer.id] = demand
-        }
-        if (asked.isEmpty()) { return }
-        val flow = CoreSolver.flow(page.graph)
-        val total = flow.output(node, 0)
-        var exported = 0.0
-        val byWire = LinkedHashMap<ConnectionEdge, CrossPageTarget>()
-        val virtual = LinkedHashMap<ConnectionEdge, Double>()
-        asked.forEach { (t, d) ->
-            val demand = max(0.0, d)
-            val e = ConnectionEdge(node.id, 0, "__cross_page__:" + t.targetPageId, 0, if (t.hasFixedLimit()) min(demand, t.fixedLimit) else 0.0, t.priority,
-                1.0)
-            byWire[e] = t
-            virtual[e] = demand
-        }
-        val wires = ArrayList(flow.outs(node.id, 0))
-        wires.addAll(virtual.keys)
-        val shares = if (total <= 0.00001) mapOf() else flow.allocate(node, wires, total, virtual)
-        for ((e, t) in byWire) {
-            val share = if (circular.contains(page.id) && circular.contains(t.targetPageId)) 0.0 else shares.getOrDefault(e, 0.0)
-            exported += shares.getOrDefault(e, 0.0)
-            val consumer = consumers[t] ?: continue
-            consumer.asJunction().allocatedInputRate = share
-            allocated[consumer.id] = share
-            if (asked.getValue(t) > EPS && share < asked.getValue(t) - 0.001) { starved.add(consumer.id) }
-        }
-        node.asJunction().allocatedExportRate = exported
     }
 
     fun link(source: CoreModelNode, consumer: CoreModelNode, target: CrossPageTarget, consumers: MutableMap<CrossPageTarget, CoreModelNode>) {

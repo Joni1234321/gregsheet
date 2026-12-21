@@ -236,14 +236,14 @@ class ViewerEmi : EmiPlugin {
         fun getHoveredIngredient(originX: Int, originY: Int, mouseX: Int, mouseY: Int) =
             (widgets.lastOrNull { it is SlotWidget && it.bounds?.contains(mouseX - originX, mouseY - originY) == true } as SlotWidget?)?.stack
 
-        fun render(graphics: GuiGraphics, originX: Int, originY: Int, mouseX: Int, mouseY: Int, partialTick: Float) {
+        fun render(graphics: GuiGraphics, originX: Int, originY: Int, mouseX: Int, mouseY: Int) {
             val localMouseX = mouseX - originX
             val localMouseY = mouseY - originY
             graphics.pose().pushPose()
             graphics.pose().translate(originX.toFloat(), originY.toFloat(), 0f)
             for (widget in widgets) {
                 try {
-                    widget.render(graphics, localMouseX, localMouseY, partialTick)
+                    widget.render(graphics, localMouseX, localMouseY, 0f)
                     val b = widget.bounds
                     if (widget is SlotWidget && b != null && b.contains(localMouseX, localMouseY)) {
                         graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0x55FFFFFF)
