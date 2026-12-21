@@ -42,6 +42,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) return problem("message.gtcalcboard.module_inside_itself", page.name)
         val module = CoreSolverModules.card(page)
         module.setPos(screen.toCanvasX((screen.canvasLeft + screen.width) / 2.0) - module.cardWidth / 2, screen.toCanvasY(screen.height / 2.0) - 40)
+        // Below whatever card is already there.
+        while (screen.graph.nodes.any { Math.abs(it.posX - module.posX) < it.cardWidth && module.posY > it.posY - 20 && module.posY < it.posY + it.displayHeight + 20 }) {
+            module.setPos(module.posX, module.posY + 20)
+        }
         screen.graph.addNode(module)
         screen.recordCommand(CoreHistory.AddNodes(listOf(module), listOf(), "Add module " + page.name))
         screen.selectNode(module.id, Toggle.OFF)
