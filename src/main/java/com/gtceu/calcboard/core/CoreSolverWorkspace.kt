@@ -545,18 +545,25 @@ object CoreSolverModules {
 
     fun pageGraph(module: CoreModelNode) = module.subGraph
 
-    /** One machine type on a module's page, as the Overview groups them; a module on that page is a type of its own. */
-    class Inside(val name: String, val nodes: List<CoreModelNode>) {
-        /** How many the page has, fractions kept. */
-        val count get() = nodes.sumOf { it.machineCount }
+    /** One machine type on a module's page, as the Overview groups them; a module on that page is a type of its own, and [parent] of the types in it. */
+    class Inside(val nodes: List<CoreModelNode>, val parent: Inside?) {
+        val name = nodes[0].machineDisplayName
+        /** How many one of the listed module has, fractions kept. */
+        val count: Double get() = nodes.sumOf { it.machineCount } * (parent?.count ?: 1.0)
+        /** The module cards to go through to reach these machines, outermost first; empty on the module's own page. */
+        val path: List<CoreModelNode> get() = parent?.let { it.path + it.nodes[0] } ?: listOf()
     }
 
-    /** The machine types inside a module, most machines first: the list at the foot of its card. */
+    /** The machine types inside a module: the list at the foot of its card. Most machines first, then its modules, each with its own machines after it. */
     fun inside(module: CoreModelNode): List<Inside> {
         val page = pageGraph(module) ?: return listOf()
-        return page.machineTypes ?: page.nodes.filter { !it.isJunction && (!it.isCompoundNode || it.isCompoundMaster) }.groupBy { it.machineDisplayName }
-            .map { (name, nodes) -> Inside(name, nodes) }.sortedByDescending { it.count }.also { page.machineTypes = it }
+        return page.machineTypes ?: types(page, null).also { page.machineTypes = it }
     }
+
+    fun types(page: CoreModelGraph, parent: Inside?): List<Inside> =
+        page.nodes.filter { !it.isJunction && (!it.isCompoundNode || it.isCompoundMaster) }.groupBy { pageGraph(it) ?: it.machineDisplayName }.values
+            .map { Inside(it, parent) }.sortedWith(compareBy<Inside> { it.nodes[0].isModule }.thenByDescending { it.count })
+            .flatMap { type -> listOf(type) + (pageGraph(type.nodes[0])?.let { types(it, type) } ?: listOf()) }
 
     /**
      * Unpack: copies of the module's machines, with ids of their own, take the card's place, wired as the card was and scaled by its count.

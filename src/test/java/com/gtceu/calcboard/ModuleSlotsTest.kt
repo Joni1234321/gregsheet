@@ -95,6 +95,22 @@ class ModuleSlotsTest {
         assertEquals(1.0, buyer.machineCount)
     }
 
+    /** Half a module that holds a kiln and 3 of a module with 8 crushers: the list goes on into the inner module, and its counts are for one outer module. */
+    @Test
+    fun listGoesIntoModulesInside() {
+        val line = Line()
+        line.crusher.machineCount = 8.0
+        val inner = line.group()
+        inner.machineCount = 3.0
+        val kiln = machine(line.graph, "Kiln", listOf(item("gtceu:slag", "Slag")), listOf(item("minecraft:brick", "Brick")))
+        val outer = CoreSolverModules.groupIntoModule(line.graph, setOf(inner.id, kiln.id), "Bricks")!!
+        outer.machineCount = 0.5
+        val list = CoreSolverModules.inside(outer)
+        assertEquals(listOf("Kiln" to 1.0, inner.name to 3.0, "Crusher" to 24.0, "Press" to 3.0), list.map { it.name to it.count })
+        assertEquals(listOf(0, 0, 1, 1), list.map { it.path.size })
+        assertEquals(mapOf("Kiln" to 1, "Crusher" to 12, "Press" to 2), CoreSolverSummary.computeSummary(line.graph).machineBreakdown)
+    }
+
     /** One in about three hours is slow, not nothing. */
     @Test
     fun verySlowLeftoversAreListed() {

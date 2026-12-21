@@ -27,6 +27,7 @@ object ClientCheck {
             "module" -> module(out)
             "fuels" -> fuels(out)
             "moduleinside" -> moduleInside(out)
+            "modulenested" -> moduleNested(out)
             "wires" -> wires(out)
             "power" -> power(out)
             "reasons" -> reasons(out)
@@ -46,7 +47,7 @@ object ClientCheck {
             "generic" -> generic(out)
             "products" -> products(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
         }
     }
 
@@ -134,6 +135,42 @@ object ClientCheck {
             Thread.sleep(500)
             pictures.add(picture(out, "inside-clicked"))
             onGame { report.append("Selected on the module's page: ${board.selectionModel.selectedNodeIds == setOf(mac.id)} (expected true)\n") }
+        }
+    }
+
+    /** A module of two Macerators and an Ore Washer, ×3, in a module with a Centrifuge, ×0.5: the list with both, and a click on the inner Macerators. */
+    fun moduleNested(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val wash = machine(g, "gtceu:mv_ore_washer", "Purified Iron", 1.0, W + 100, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        val spin = machine(g, "gtceu:lv_centrifuge", "Iron Dust", 4.0, 2 * W + 200, 0.0, "gtceu:purified_iron_ore", "gtceu:iron_dust")
+        g.addConnection(mac.id, 0, wash.id, 0)
+        g.addConnection(wash.id, 0, spin.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: module in a module", g, report, { board ->
+            for (n in listOf(mac, wash)) { board.selectNode(n.id, Toggle.ON) }
+            board.toolbarWidget.actionHandler.performGroupIntoModule()
+            board.clearSelection()
+            g.nodes.first { it.isModule }.machineCount = 3.0
+            for (n in g.nodes) { board.selectNode(n.id, Toggle.ON) }
+            board.toolbarWidget.actionHandler.performGroupIntoModule()
+            g.nodes.first { it.isModule }.machineCount = 0.5
+            board.markSummaryDirty()
+            board.clearSelection()
+            board.actionHandler.fitToView()
+        }, {
+            report.append("Inside: ${CoreSolverModules.inside(g.nodes.first { it.isModule }).map { Triple(it.path.size, it.name, it.count) }}")
+            report.append(" (expected 4 Centrifuges, 3 modules, and in them 6 Macerators and 3 Ore Washers)\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "nested"))
+            val row = board.findWidgetForNode(g.nodes.first { it.isModule })!!.layoutBounds.insideBounds[2]
+            pointAt(board, row.x + 80.0, row.y + 6.0)
+            Thread.sleep(500)
+            pictures.add(picture(out, "nested-hover"))
+            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + 80.0, row.y + 6.0, 0) }
+            Thread.sleep(500)
+            pictures.add(picture(out, "nested-clicked"))
+            onGame { report.append("Selected on the inner module's page: ${board.selectionModel.selectedNodeIds == setOf(mac.id)} (expected true)\n") }
         }
     }
 

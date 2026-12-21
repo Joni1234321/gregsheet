@@ -5,6 +5,7 @@ import com.gtceu.calcboard.client.ClientGuiLayout.Bounds.*
 import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
+import com.gtceu.calcboard.core.CoreModelNode.Companion.INSIDE_INDENT
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreSolver.Wiring
@@ -300,7 +301,10 @@ object ClientRenderCard {
             for (port in bounds.ports(Side.OUTPUT)) { renderTile(port) }
         }
 
-        /** A module's list of the machines inside it: tier, machine, name and how many this card stands for (its page's count times the card's own). */
+        /**
+         * A module's list of the machines inside it: tier, machine, name and how many this card stands for (its page's count times the card's own). A module
+         * inside is purple, with its own machines indented under it along a purple line.
+         */
         fun renderInside() {
             val rows = bounds.insideBounds
             if (rows.isEmpty()) return
@@ -313,14 +317,22 @@ object ClientRenderCard {
                 val hover = row.contains(mx, my) && !overCount
                 if (hover) { Theme.hoverBox(graphics, row) }
                 else if (overCount) { Theme.hoverBox(graphics, bounds.insideCount(i)) }
-                tierOf(type)?.let { ClientGui.TierLabel.draw(graphics, it, row.x + 2, row.y + 2) }
-                val iconX = row.x + 6 + ClientGui.TierLabel.WIDTH
+                val left = row.x + type.path.size * INSIDE_INDENT
+                for (d in type.path.indices) {
+                    val lineX = row.x + d * INSIDE_INDENT + 5
+                    graphics.fill(lineX, row.y, lineX + 1, row.y + row.height, Theme.alpha(Theme.MODULE, 0x88))
+                }
+                tierOf(type)?.let { ClientGui.TierLabel.draw(graphics, it, left + 2, row.y + 2) }
+                val iconX = left + 6 + ClientGui.TierLabel.WIDTH
+                val module = type.nodes[0].isModule
                 val icon = iconOf(type.nodes[0])
                 if (!icon.isEmpty) { graphics.at(iconX, row.y + 1, 0.75f) { ClientRender.Ingredients.renderItemStack(graphics, icon, 0, 0) } }
+                else if (module) { graphics.drawString(font, "▦", iconX + 3, row.y + 3, Theme.MODULE, false) }
                 val count = "×" + ClientGuiFormat.formatExactNumber(type.count * node.machineCount)
                 val countX = row.x + row.width - 4 - font.width(count)
                 graphics.drawString(font, count, countX, row.y + 3, Theme.TEXT, false)
-                graphics.drawString(font, fit(type.name, countX - iconX - 22), iconX + 16, row.y + 3, if (hover) Theme.TEXT else Theme.MUTED, false)
+                graphics.drawString(font, fit(type.name, countX - iconX - 22), iconX + 16, row.y + 3,
+                    when { hover -> Theme.TEXT; module -> Theme.MODULE; else -> Theme.MUTED }, false)
             }
         }
 

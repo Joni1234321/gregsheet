@@ -621,6 +621,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 for (page in CoreStorage.pageManager.pages) {
                     page.graph.dropPowerWires()
                     page.graph.flow = null
+                    page.graph.machineTypes = null
                 }
                 CoreStorage.pageManager.upgradePages()
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)

@@ -207,9 +207,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 return true
             }
             if (button == 0 && parent != null && row >= 0 && !bounds.resizeHandleBounds.contains(mouseX, mouseY)) {
-                val ids = CoreSolverModules.inside(node)[row].nodes.map { it.id }
-                parent.openModuleSubPage(node)
-                parent.actionHandler.selectAndShow(ids)
+                val type = CoreSolverModules.inside(node)[row]
+                for (module in listOf(node) + type.path) { parent.openModuleSubPage(module) }
+                parent.actionHandler.selectAndShow(type.nodes.map { it.id })
                 return true
             }
             // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.

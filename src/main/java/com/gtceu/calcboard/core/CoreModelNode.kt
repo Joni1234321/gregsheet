@@ -794,6 +794,8 @@ class CoreModelNode {
         const val TILE_PITCH = 26
         /** A row of the list of machines inside a module. */
         const val INSIDE_PITCH = 14
+        /** How far the machines of a module inside the module are indented under it. */
+        const val INSIDE_INDENT = 10
         /** The row over the list of machines inside a module, with the card's count. */
         const val INSIDE_HEAD = 20
         /** A source or sink junction drawn as one slot tile. */

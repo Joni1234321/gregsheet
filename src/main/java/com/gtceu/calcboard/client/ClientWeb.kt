@@ -667,7 +667,7 @@ object ClientWebJson {
             o.add("inside", JsonArray().apply {
                 for ((row, type) in layout.insideBounds.zip(CoreSolverModules.inside(node))) {
                     add(obj("name" to type.name, "machineId" to machineId(type.nodes[0]), "tier" to ClientRenderCard.tierOf(type)?.name,
-                        "count" to type.count, "tile" to rect(row, card)))
+                        "count" to type.count, "depth" to type.path.size, "module" to type.nodes[0].isModule, "tile" to rect(row, card)))
                 }
             })
             o.add("countTile", rect(layout.countBoxBounds, card))
