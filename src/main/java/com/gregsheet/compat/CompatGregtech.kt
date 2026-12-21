@@ -95,6 +95,13 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             tooltip.add(Badges.line("§a⚙ ", "gui.gregsheet.addon.rotor.efficiency", "${Math.round(addon.durationMultiplier * 100.0).toInt()}%"))
             tooltip.add(Badges.line("§6⚡ ", "gui.gregsheet.addon.rotor.power", "${if (addon.rotorPower > 0) addon.rotorPower else 100}%"))
         }
+        else if (category === Category.COIL) {
+            tooltip.add(label("config.coil.heat", addon.coilTemperature))
+            if (CompatGregtechHardware.Coils.tooCold(node, addon)) {
+                tooltip.add(Badges.line("§c", "gui.gregsheet.config.coil_req_tooltip", node.recipeTemperature))
+            }
+            else { CompatGregtechHardware.Coils.effects(node, addon).mapTo(tooltip) { Component.literal(it) } }
+        }
         else if (category === Category.REFLECTOR) { tooltip.add(Badges.line("§b✦ ", "gui.gregsheet.addon.reflector.tier", addon.reflectorTier)) }
     }
 

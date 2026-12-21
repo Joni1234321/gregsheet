@@ -232,7 +232,7 @@ object ClientGuiCanvas {
             val main = parts.mainHatch(node) ?: return
             val now = parts.energyHatches(node).map { ClientDialogAddons.tierOf(it) }.distinct().singleOrNull()
             items.add(Item((if (main.count > 1) "${main.count}× " else "") + ClientDialogAddons.plainName(main.addon), null, null, OFF))
-            for (row in parts.tierRows(node, main, ClientDialogAddons.Slot.ENERGY)) addMachineTier(widget, row.tier!!, now) { parts.change(it, main, row.addon!!) }
+            for (row in parts.tierRows(node, main, ClientDialogAddons.PartSlot.ENERGY)) addMachineTier(widget, row.tier!!, now) { parts.change(it, main, row.addon!!) }
         }
 
         /**

@@ -6,7 +6,6 @@ import com.gregsheet.client.ClientDialogMachine.Companion.line
 import com.gregsheet.client.ClientGui
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.font
-import com.gregsheet.compat.CompatGregtechHardware.Coils
 import com.gregsheet.compat.CompatGui.Header
 import com.gregsheet.compat.CompatStarTech.HellForge
 import com.gregsheet.core.*
@@ -31,23 +30,10 @@ class CompatGregtechGui : CompatGui.Handler {
             !node.isMultiblock -> tierRow()
             node.isFusion || CompatGregtechHardware.Fusion.isFusion(node) -> fusionHeader()
             HellForge.isHellForge(node) -> hellForgeHeader()
-            isCoilMultiblock(node) -> coilHeader()
             CoreCatalogMultiblocks.isSteamMultiblock(node) -> labeledRow(0, tr("config.row.steam"),
                 listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), OFF, { node.steamMode = m }, null) })
         }
     }
-
-    fun isCoilMultiblock(node: CoreModelNode): Boolean {
-        val mbId = node.machineIcon ?: node.multiblockWorkstation
-        if (mbId != null) {
-            return CoreCatalogMultiblocks.isCoilMultiblock(mbId)
-                || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(mbId) != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC
-        }
-        return CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId) || requiredCoilTemp(node) > 0
-    }
-
-    fun requiredCoilTemp(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).takeIf { it > 0 } ?: node.recipeTemperature
-    fun coilTemp(coil: CoreCatalogAddon) = (coil as? CompatGregtechAddons.Coil)?.coilTemperature ?: 1800
 
     // ---- controllers ----
     /** One chip per controller. lock tells why a controller is too weak for the recipe, or gives null. */
@@ -133,20 +119,6 @@ class CompatGregtechGui : CompatGui.Handler {
                     chipState(if (weak) tr("config.reflector_req_tooltip", required) else null, toggle(t == installed), tr("reflector_met")))
             }
         }, if (startEU > 0) tr("config.fusion_start", compact(startEU)) else "")
-    }
-
-    // ---- coils ----
-    fun Header.coilHeader() {
-        val installed = Coils.getInstalledCoilTemperature(node)
-        val required = requiredCoilTemp(node)
-        labeledRow(0, tr("config.row.coil"), Coils.allCoils.map { coil ->
-            val current = toggle(coilTemp(coil) == installed)
-            val weak = required > 0 && coilTemp(coil) < required
-            Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) {
-                chipTooltip(coil.name, (listOf(tr("config.coil.heat", coilTemp(coil))) + if (weak) listOf() else Coils.effects(node, coil)).joinToString("\n"),
-                    chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
-            }
-        })
     }
 
     // ---- Star Technology Hellforge: heating fluids ----

@@ -135,24 +135,7 @@ object CompatGregtechHardware {
             }
         }
 
-        fun getCoilShortLabel(coil: CoreCatalogAddon): String {
-            val temp = coilTemperature(coil).let { if (it <= 0) 1800 else it }
-            val name = (coil.name.takeIf { !it.isBlank() } ?: coil.id.substringAfter(':')).replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "")
-                .replace(" Block", "").trim()
-            val short = when (name.lowercase()) {
-                "cupronickel" -> "Cupro"
-                "kanthal" -> "Kanth"
-                "nichrome" -> "Nich"
-                "rtm" -> "RTM"
-                "hss-g" -> "HSSG"
-                "naquadah" -> "Naq"
-                "trinium" -> "Trin"
-                "tritanium" -> "Trit"
-                else -> name
-            }
-            return short + " " + fmt("%.1fk", temp / 1000.0)
-        }
-
+        fun tooCold(node: CoreModelNode, coil: CoreCatalogAddon) = coil.coilTemperature < node.recipeTemperature
         fun getInstalledCoil(node: CoreModelNode) = node.addons.firstOrNull { it.category === Category.COIL }
 
         /** The installed coil's heat; a coil multiblock without one counts as cupronickel (1800K). */

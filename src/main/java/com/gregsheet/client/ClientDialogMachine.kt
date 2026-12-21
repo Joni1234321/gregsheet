@@ -45,7 +45,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val mcfConfigView = ClientDialogMachineViews.Mcf(this)
     val recipeOverrideView = ClientDialogMachineViews.RecipeOverride(this)
     val categoryChips = ChipRow()
-    /** The two rows of settings under the machine: tiers, coils or controllers, then reflectors. */
+    /** The two rows of settings under the machine: tiers or controllers, then reflectors. */
     val headerChips = arrayOf(ChipRow(), ChipRow())
     var pressedRow: ChipRow? = null
     var pressedChip: Runnable? = null
@@ -249,7 +249,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             with(CompatGui.getHandlerForNode(node)) { header.draw() }
             var top = y + 31 + Math.max(CompatGui.Header.ROW_H * (1 + header.rows), drawResult(k, node, innerX + innerW - RESULT_W, y + 28, RESULT_W))
             val boxed = partsView.shows(node)
-            if (!boxed && node.addons.any { it.category !in ClientDialogAddons.ROW_CATEGORIES }) {
+            if (!boxed && node.addons.any { it.category != Category.REFLECTOR }) {
                 activeAddonsView.drawChips(k, node, innerX, top, innerW)
                 top += 24
             }

@@ -1737,8 +1737,8 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /**
-     * Machine settings, worked with real clicks: an EBF's coil tooltip, part boxes and both pickers, its pattern, a machine with a parallel hatch, a distillation tower and a
-     * single block.
+     * Machine settings, worked with real clicks: an EBF's part boxes (its coil too) and both pickers, its pattern, a machine with a parallel hatch, a
+     * distillation tower and a single block.
      */
     fun multiblock() {
         val stats = { n: CoreModelNode ->
@@ -1771,43 +1771,50 @@ class ClientCheck(val name: String, val out: Path) {
                 Thread.sleep(300)
             }
             // The box of the nth part of a slot; it knows where it was drawn
-            val boxOf = { slot: ClientDialogAddons.Slot, nth: Int -> parts.boxes(node).filter { it.slot == slot }[nth] }
+            val boxOf = { slot: ClientDialogAddons.PartSlot, nth: Int -> parts.boxes(node).filter { it.slot == slot }[nth] }
             // Scrolls the columns so that box is whole
-            val reveal = { slot: ClientDialogAddons.Slot, nth: Int ->
+            val reveal = { slot: ClientDialogAddons.PartSlot, nth: Int ->
                 onGame { boxOf(slot, nth).let { parts.scroll.show(it.y - parts.scroll.y + parts.scroll.offset(), parts.heightOf(it)) } }
             }
             // Opens the energy box's dropdown: 0 tier, 1 type, 2 amount
             val energyField = { i: Int ->
-                reveal(ClientDialogAddons.Slot.ENERGY, 0)
+                reveal(ClientDialogAddons.PartSlot.ENERGY, 0)
                 click(0) { hits ->
-                    boxOf(ClientDialogAddons.Slot.ENERGY, 0).let { b -> hits.first {
+                    boxOf(ClientDialogAddons.PartSlot.ENERGY, 0).let { b -> hits.first {
                         it.x == b.x + ClientDialogAddons.Parts.FIELDS_X && it.y == b.y + ClientDialogAddons.Parts.FIELDS_Y + i * ClientDialogAddons.Parts.FIELD_STEP
                     } }
                 }
             }
-            val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
+            val setTier = { slot: ClientDialogAddons.PartSlot, nth: Int, tier: Voltage ->
                 reveal(slot, nth)
-                if (slot == ClientDialogAddons.Slot.ENERGY) { energyField(0) }
+                if (slot == ClientDialogAddons.PartSlot.ENERGY) { energyField(0) }
                 else { click(0) { hits -> boxOf(slot, nth).let { b -> hits.first { it.h == 14 && it.x > b.x && it.y == b.y + 3 } } } }
                 click(0) { hits ->
                     hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst { it.tier == tier }]
                 }
             }
-            val setKind = { slot: ClientDialogAddons.Slot, word: String ->
+            val setKind = { slot: ClientDialogAddons.PartSlot, word: String ->
                 reveal(slot, 0)
                 click(1) { hits -> boxOf(slot, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } }
-                if (word == "me_input_bus") shot("kinds")
+                shot("kinds_" + slot.name.lowercase())
                 click(0) { hits ->
                     hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst { it.addon!!.id.contains(word) }]
                 }
             }
             shot("before")
-            // The coils are the row with the most choices; the third is Nichrome
-            get { middle { hits -> hits.filter { it.h == 16 && it.w > 12 }.groupBy { it.y }.values.maxBy { it.size }[2] } }.let { (x, y) -> pointTo(x, y) }
+            get { middle { hits -> boxOf(ClientDialogAddons.PartSlot.COIL, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } } }
+                .let { (x, y) -> pointTo(x, y) }
             shot("coil")
             say("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { node.adapter.resolveStructureParts(node, OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}")
             click(0) { hits -> hits.first { it.h == 18 && it.y >= parts.scroll.y } }
             say("An energy hatch added: ${stats(node)}\n  boxes: ${list()}")
+            for (coil in listOf("nichrome", "cupronickel", "naquadah")) {
+                setKind(ClientDialogAddons.PartSlot.COIL, coil)
+                expect("One coil, $coil", get { node.addons.filter { it.category == CoreCatalogAddon.Category.COIL }.map { it.id } },
+                    listOf("gtceu:${coil}_coil_block"))
+                say("  recipe needs ${node.recipeTemperature} K: ${stats(node)}\n  boxes: ${list()}")
+                shot("coil_$coil")
+            }
             // Picks the energy hatches' type, then how many
             val setEnergy = { count: Int, amps: Int, name: String ->
                 for (i in 1..2) {
@@ -1827,14 +1834,14 @@ class ClientCheck(val name: String, val out: Path) {
             shot("tiers")
             onGame { dialog.keyPressed(Key(GLFW.GLFW_KEY_ESCAPE)) }
             expect("Esc closed only the picker", get { dialog.isVisible && parts.picker == null })
-            setTier(ClientDialogAddons.Slot.ENERGY, 0, Voltage.HV)
+            setTier(ClientDialogAddons.PartSlot.ENERGY, 0, Voltage.HV)
             say("Both HV: ${stats(node)} (expected EV, 2 OC, 1920 EU/t)")
             setEnergy(1, 2, "energy_hv")
             expect("Hatches back to one", get { parts.energyHatches(node).size }, 1)
             setEnergy(2, 2, "energy_hv2")
-            setKind(ClientDialogAddons.Slot.ITEM_IN, "me_input_bus")
-            setKind(ClientDialogAddons.Slot.MAINTENANCE, "configurable")
-            setTier(ClientDialogAddons.Slot.MUFFLER, 0, Voltage.IV)
+            setKind(ClientDialogAddons.PartSlot.ITEM_IN, "me_input_bus")
+            setKind(ClientDialogAddons.PartSlot.MAINTENANCE, "configurable")
+            setTier(ClientDialogAddons.PartSlot.MUFFLER, 0, Voltage.IV)
             say("ME input bus, configurable maintenance, IV muffler: ${stats(node)}\n  boxes: ${list()}\n  tabs: ${get { dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "PARTS" } }}")
             shot("after")
             for ((i, name) in listOf("Lowest", "HV").withIndex()) {
@@ -1924,11 +1931,11 @@ class ClientCheck(val name: String, val out: Path) {
             Thread.sleep(300)
             shot("parallel") {
                 val n = dialog.node!!
-                val hatches = parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty()
-                parts.add(n, ClientDialogAddons.Slot.PARALLEL)
+                val hatches = parts.options(n)[ClientDialogAddons.PartSlot.PARALLEL].orEmpty()
+                parts.add(n, ClientDialogAddons.PartSlot.PARALLEL)
                 dialog.changed()
                 say("${n.machineIcon}: parallel hatches ${hatches.joinToString(" ") { "${ClientDialogAddons.tierOf(it)}=${it.parallelMultiplier}x" }}; the + row put in ${n.addons.lastOrNull()?.id}, parallel ${n.totalParallel}")
-                parts.boxes(n).firstOrNull { it.slot == ClientDialogAddons.Slot.PARALLEL }?.let { b -> parts.change(n, b, hatches.last()) }
+                parts.boxes(n).firstOrNull { it.slot == ClientDialogAddons.PartSlot.PARALLEL }?.let { b -> parts.change(n, b, hatches.last()) }
                 dialog.changed()
                 say("  changed to ${hatches.lastOrNull()?.id}: parallel ${n.totalParallel}")
             }
@@ -2000,7 +2007,7 @@ class ClientCheck(val name: String, val out: Path) {
             Thread.sleep(300)
             onGame {
                 val n = dialog.node!!
-                val b = parts.boxes(n).first { it.slot == ClientDialogAddons.Slot.ENERGY }
+                val b = parts.boxes(n).first { it.slot == ClientDialogAddons.PartSlot.ENERGY }
                 parts.picker = ClientDialogAddons.Parts.Picker("", 0, 0, parts.kindRows(n, b, b.slot!!))
             }
             Thread.sleep(300)
