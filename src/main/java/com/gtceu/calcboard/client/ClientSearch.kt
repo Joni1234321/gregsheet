@@ -841,10 +841,12 @@ class ClientSearchFilter {
             else -> type == "crafting" && isRecolour(sr, made)
         }
 
+        /** Mixing two dyes into a third is a real recipe, not a recolour. */
         fun isRecolour(sr: CoreModelRecipe.Searchable, made: ResourceLocation): Boolean {
             val plain = COLOUR.replace(made.path, "")
             val inputs = sr.inputIds.orEmpty()
-            return plain != made.path && inputs.any { "dye" in it.path } && inputs.any { it.namespace == made.namespace && COLOUR.replace(it.path, "") == plain }
+            return plain != made.path && "dye" !in made.path && inputs.any { "dye" in it.path }
+                && inputs.any { it.namespace == made.namespace && COLOUR.replace(it.path, "") == plain }
         }
     }
 

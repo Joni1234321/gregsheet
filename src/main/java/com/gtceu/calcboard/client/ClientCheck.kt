@@ -613,7 +613,7 @@ object ClientCheck {
             pictures.add(picture(out, "search-fluids"))
             onGame {
                 val dialog = board.dialogManager.searchDialog!!
-                val tiers = ClientSearch.Cache.globalRecipes.filter { it.categoryId == "gtceu:macerator" }.take(500).mapNotNull { dialog.rowInfo(it).tier }.groupingBy { it }.eachCount()
+                val tiers = ClientSearch.Cache.globalRecipes.filter { it.categoryId == "macerator" }.take(500).mapNotNull { dialog.rowInfo(it).tier }.groupingBy { it }.eachCount()
                 report.append("Macerator recipes by tier label: ${tiers.toSortedMap()} (expected no ULV: the lowest Macerator is LV)\n")
                 report.append("oak log: ${dialog.queryEngine.computeSearchResults("oak log", null, Toggle.OFF, null, null, Toggle.ON).tabs.joinToString { "${it.name} ${it.count}" }}\n")
                 val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == Toggle.ON }
