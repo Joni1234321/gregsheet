@@ -427,7 +427,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     /**
-     * The Modules tab: every module of the board, whatever page it is used on. A click opens the module's page, + puts a card of it on the open page
+     * The Modules tab: New Module, then every module of the board, whatever page it is used on. A click opens the module's page, + puts a card of it on the open page
      * (all cards of a module show the same page), right-click has the rest.
      */
     inner class Modules {
@@ -471,12 +471,14 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             hovered = null
             val uses = CoreStorage.pageManager.pages.flatMap { p -> p.graph.nodes.filter { it.isModule }.map { it.subPageId to it } }.groupBy({ it.first }, { it.second })
             val modules = ClientGuiPages.Browser.byName(CoreStorage.pageManager.pages.filter { it.isModuleSubPage })
+            k.button(tr("modules.new"), x + 4, y + 4, w - 8, 16) { screen.actionHandler.newModule() }
+            val top = y + 22
             if (modules.isEmpty()) {
-                for ((i, line) in font.split(label("modules.empty"), w - 16).withIndex()) k.g.drawString(font, line, x + 8, y + 8 + i * 10, Theme.FAINT, false)
+                for ((i, line) in font.split(label("modules.empty"), w - 16).withIndex()) k.g.drawString(font, line, x + 8, top + 8 + i * 10, Theme.FAINT, false)
                 return
             }
-            k.area(scroll, x + 1, y + 2, w - 2, bottom - y - 4, ROW_H) { top ->
-                var rowY = top
+            k.area(scroll, x + 1, top + 2, w - 2, bottom - top - 4, ROW_H) { start ->
+                var rowY = start
                 for (page in modules) {
                     val cards = uses[page.id].orEmpty()
                     val open = page === CoreStorage.pageManager.activePage

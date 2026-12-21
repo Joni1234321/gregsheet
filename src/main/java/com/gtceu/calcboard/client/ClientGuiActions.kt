@@ -50,6 +50,15 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changedNodes(step))
     }
 
+    /** Starts an empty module and opens its page. It is named after what it makes once it has machines, and waits in the Modules tab for a card. */
+    fun newModule() {
+        val id = UUID.randomUUID().toString()
+        CoreStorage.PageRegistry.addModuleSubPage(id, tr("modules.new"), CoreModelGraph(), null, null)
+        val page = CoreStorage.PageRegistry.resolvePage(id)!!
+        page.naming = CoreModelNode.Naming.AUTO
+        screen.openModule(page)
+    }
+
     /** A card for the module in the middle of the view. Every card of a module shows the same page. */
     fun placeModule(page: CoreStoragePages.Page) {
         if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) return problem("message.gtcalcboard.module_inside_itself", page.name)

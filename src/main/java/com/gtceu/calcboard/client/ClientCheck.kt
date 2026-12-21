@@ -265,6 +265,22 @@ object ClientCheck {
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-unpacked"))
+            // New Module: an empty module page; a machine placed there names it on the way back, and it can then go on the page.
+            onGame { board.actionHandler.newModule() }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-new"))
+            onGame {
+                val page = CoreStorage.pageManager.activePage
+                report.append("New module: \"${page.name}\", a module page: ${page.isModuleSubPage} (expected true), cards: ${CoreSolverModules.users(page.id).size} (expected 0)\n")
+                machine(page.graph, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+                board.returnToParentPage()
+                report.append("After Back: \"${page.name}\" (expected Raw Iron and Crushed Iron Ore), on the page it came from: ${board.graph === g} (expected true)\n")
+                board.actionHandler.placeModule(page)
+                report.append("Placed: ${g.nodes.last().name}, slots ${g.nodes.last().inputs.size} in, ${g.nodes.last().outputs.size} out (expected 1 and 1)\n")
+                board.actionHandler.fitToView()
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-new-placed"))
         }
     }
 

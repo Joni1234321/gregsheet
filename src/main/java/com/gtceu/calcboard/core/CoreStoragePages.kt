@@ -266,6 +266,8 @@ class CoreStoragePages {
         var pageType = CoreStorage.PageType.STANDARD
         var parentPageId = ""
         var parentModuleNodeId = ""
+        /** AUTO: a module's page is named after what it makes, also while no card of it is on a page. */
+        var naming = CoreModelNode.Naming.CUSTOM
         var defaultVoltageTier: Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
         val graph: CoreModelGraph = graph ?: CoreModelGraph()
@@ -304,6 +306,7 @@ class CoreStoragePages {
             if (isModuleSubPage) {
                 tag.putString("parentPageId", parentPageId)
                 tag.putString("parentModuleNodeId", parentModuleNodeId)
+                tag.putBoolean("autoName", naming == CoreModelNode.Naming.AUTO)
             }
             if (!representativeIcon.isEmpty()) tag.put("icon", representativeIcon.save(CompoundTag()))
             defaultVoltageTier?.let { tag.putString("defaultVoltageTier", it.name) }
@@ -332,6 +335,7 @@ class CoreStoragePages {
                 if (tag.contains("pageType")) { page.pageType = readEnum(tag, "pageType", CoreStorage.PageType::class.java, page.pageType) }
                 page.parentPageId = tag.getString("parentPageId")
                 page.parentModuleNodeId = tag.getString("parentModuleNodeId")
+                if (tag.getBoolean("autoName")) { page.naming = CoreModelNode.Naming.AUTO }
                 page.folderPath = tag.getString("folderPath")
                 page.isFolderCollapsed = toggle(tag.getBoolean("isFolderCollapsed"))
                 if (tag.contains("icon", Tag.TAG_COMPOUND.toInt())) page.representativeIcon = ItemStack.of(tag.getCompound("icon"))

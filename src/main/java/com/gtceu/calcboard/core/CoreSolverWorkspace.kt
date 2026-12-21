@@ -355,7 +355,7 @@ object CoreSolverModules {
         val module = CoreModelNode.create(page.name, 20.0, 1.0, Voltage.LV)
         module.setModule(Toggle.ON)
         module.subPageId = page.id
-        module.naming = Naming.CUSTOM
+        module.naming = if (page.naming == Naming.AUTO) Naming.AUTO else Naming.CUSTOM
         syncModulePortsFromSubGraph(module, page.graph)
         if (autoName(module) == page.name) { module.naming = Naming.AUTO }
         return module
@@ -430,6 +430,8 @@ object CoreSolverModules {
     fun syncParentModule(subPage: Page?, seen: MutableSet<String> = HashSet()) {
         if (subPage == null || !subPage.isModuleSubPage || !seen.add(subPage.id)) { return }
         val users = users(subPage.id)
+        // With no card to name it by, a card made for the moment names the page.
+        if (users.isEmpty() && subPage.naming == Naming.AUTO) { card(subPage) }
         for ((page, module) in users) {
             syncModule(page.graph, module, subPage.graph)
             page.graph.markSummaryDirty()
@@ -491,6 +493,7 @@ object CoreSolverModules {
         if (module.naming == Naming.CUSTOM || name.isEmpty()) { return }
         module.name = name
         page?.name = name
+        page?.naming = Naming.AUTO
     }
 
     /** "Raw Iron → Iron Dust": main input ("Saplings" when it takes any) and output, items first, then biggest rate. */
@@ -519,11 +522,13 @@ object CoreSolverModules {
             m.naming = Naming.CUSTOM
         }
         module.dedicatedSubPage?.name = name
+        module.dedicatedSubPage?.naming = Naming.CUSTOM
     }
 
     /** The same from the module's page, which may have no card. */
     fun rename(page: Page, name: String) {
         page.name = name
+        page.naming = Naming.CUSTOM
         users(page.id).firstOrNull()?.let { rename(it.second, name) }
     }
 

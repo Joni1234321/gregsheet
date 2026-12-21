@@ -95,6 +95,26 @@ class GraphSerializationTest {
         assertEquals(2, module.outputs.size)
     }
 
+    /** A module without a card is named after what it makes when its page is left, also after saving, until a name is typed. */
+    @Test
+    fun moduleWithoutCardNamesItself() {
+        CoreStorage.PageRegistry.addModuleSubPage("cardless", "New Module", CoreModelGraph(), null, null)
+        val page = CoreStorage.PageRegistry.resolvePage("cardless")!!
+        try {
+            page.naming = CoreModelNode.Naming.AUTO
+            CoreSolverModules.syncParentModule(page)
+            assertEquals("New Module", page.name)
+            page.graph.machine("Plant", 100.0, listOf(item("minecraft:sand", 1.0)), listOf(item("minecraft:dirt", 1.0)), 1.0)
+            CoreSolverModules.syncParentModule(page)
+            assertEquals(CoreSolverModules.autoName(CoreSolverModules.card(page)), page.name)
+            assertTrue(page.name != "New Module")
+            assertEquals(CoreModelNode.Naming.AUTO, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).naming)
+            CoreSolverModules.rename(page, "Mine")
+            CoreSolverModules.syncParentModule(page)
+            assertEquals(listOf("Mine", "Mine"), listOf(page.name, CoreSolverModules.card(page).name))
+        } finally { CoreStorage.pageManager.removePage(page) }
+    }
+
     @Test
     fun groupIntoModuleAndExpand() {
         val graph = CoreModelGraph()
