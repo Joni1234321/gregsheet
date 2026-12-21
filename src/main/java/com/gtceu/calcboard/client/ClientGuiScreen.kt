@@ -40,9 +40,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val summaryOverlay = ClientGuiSummary(this)
     val toolbarWidget = ClientGuiToolbar(this)
     val hotkeyHudWidget = ClientGuiWidgets.HotkeyHud(this)
-    val favoritesDockWidget = ClientGuiWidgets.FavoritesDock(this)
     val pageBrowserDrawer = ClientGuiPages.Browser(this)
-    /** The left panel holding the Overview, the page list and the favourites above. */
+    /** The left panel holding the Overview, the page list and the modules. */
     val dock = ClientGuiDock(this)
     val canvasHandler = ClientGuiInput(this)
     val wireRenderer = ClientRender.Wires()
@@ -231,7 +230,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         detailsPanel.render(graphics, mouseX, mouseY, partialTicks)
         statusBar.render(graphics, mouseX, mouseY, partialTicks)
         selectionToolbarWidget.render(graphics, mouseX, mouseY)
-        ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen), favoritesDockWidget)
+        ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen))
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
         if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, mouseX, mouseY)) {

@@ -3,7 +3,6 @@ import com.gtceu.calcboard.client.ClientDialog.Companion.inside
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.viewer.ViewerEmiFavorites
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.Minecraft
@@ -116,43 +115,6 @@ object ClientGuiWidgets {
             graphics.renderOutline(boxX, boxY, boxW, boxH, Theme.alpha(Theme.CARD_LINE, alphaInt))
             graphics.drawString(font, message, boxX + 14, boxY + 7, Theme.alpha(currentColor, alphaInt), false)
         }
-    }
-
-    /** The Favorites tab. EMI code sits behind FavoritesDockHandler, so this loads without EMI. */
-    class FavoritesDock(screen: ClientGuiScreen) {
-        companion object {
-            fun createEmiHandler(screen: ClientGuiScreen): FavoritesDockHandler = ViewerEmiFavorites(screen)
-            fun clearCache() { if (ModCompat.isEmiLoaded()) ViewerEmiFavorites.clearCache() }
-        }
-
-        /** Only set when EMI is loaded. */
-        val handler: FavoritesDockHandler? = if (ModCompat.isEmiLoaded()) createEmiHandler(screen) else null
-        fun available() = handler != null
-        /** The dock switched to another tab or folded. */
-        fun onHidden() { handler?.onHidden() }
-        val isEmiLoading get() = handler?.isEmiLoading() == true
-        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) { handler?.render(graphics, mouseX, mouseY, partialTick) }
-        fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) = handler?.renderTooltips(graphics, mouseX, mouseY) == true
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = handler?.keyPressed(keyCode, scanCode, modifiers) == true
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = handler?.mouseClicked(mouseX, mouseY, button) == true
-        fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) =
-            handler?.mouseDragged(mouseX, mouseY, button, dragX, dragY) == true
-        fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = handler?.mouseReleased(mouseX, mouseY, button) == true
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = handler?.mouseScrolled(mouseX, mouseY, delta) == true
-    }
-
-    /** The EMI side of the Favorites tab; may open a flyout right of the dock. */
-    interface FavoritesDockHandler {
-        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float)
-        /** Returns true when it drew one, or the mouse is on the flyout, so the board shows none. */
-        fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean
-        fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean
-        fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean
-        fun onHidden()
-        fun isEmiLoading(): Boolean
     }
 
     /** Keyboard shortcut cheat sheet at the bottom left of the board. */

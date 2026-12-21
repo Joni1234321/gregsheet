@@ -327,7 +327,6 @@ object ClientSearch {
         fun unregisterFavoritesListener(listener: Runnable?) { FAVORITES_LISTENERS.remove(listener) }
 
         fun notifyFavoritesChanged() {
-            ClientGuiWidgets.FavoritesDock.clearCache()
             for (r in FAVORITES_LISTENERS) { r.run() }
         }
 
@@ -746,12 +745,12 @@ class ClientSearchFilter {
             }
             val unsuppHover = k.checkbox(tr("filter.include_unsupported"), l.listX, l.unsuppY, l.listW, 14, Config.includeUnsupported) {
                 Config.includeUnsupported = Config.includeUnsupported.other()
-                Config.changed()
+                Config.save()
                 changed()
             }
             val decoHover = k.checkbox(tr("filter.include_decoration"), l.listX, l.decoY, l.listW, 14, Decoration.shown) {
                 Decoration.shown = Decoration.shown.other()
-                Config.changed()
+                Config.save()
                 changed()
             }
             k.button(tr("filter.done"), l.doneX, l.doneY, 60, 16, ClientDialog.Kit.Style.PRIMARY) { close() }
@@ -856,17 +855,8 @@ class ClientSearchFilter {
             "fluid_encapsulation")
         val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
         val excluded = HashSet(DEFAULT_EXCLUSIONS)
-        val changeListeners = CopyOnWriteArrayList<Runnable>()
         var includeUnsupported = Toggle.OFF
         val excludedCategories: Set<String> get() = Collections.unmodifiableSet(excluded)
-        fun addChangeListener(listener: Runnable?) { if (listener != null && !changeListeners.contains(listener)) changeListeners.add(listener) }
-
-        fun changed() {
-            for (listener in changeListeners) {
-                try { listener.run() } catch (ignored: Throwable) {}
-            }
-            save()
-        }
 
         fun isCategoryExcluded(categoryId: String?): Boolean {
             if (blank(categoryId)) return false
@@ -885,7 +875,7 @@ class ClientSearchFilter {
                 if (lower.contains(":")) { excluded.remove(lower.substringAfter(':')) }
                 else { excluded.removeIf { it.endsWith(":$lower") } }
             }
-            changed()
+            save()
         }
 
         /** Adds the category and, for "mod:name", also the bare "name". */
@@ -899,17 +889,17 @@ class ClientSearchFilter {
             excluded.addAll(DEFAULT_EXCLUSIONS)
             includeUnsupported = Toggle.OFF
             Decoration.shown = Toggle.OFF
-            changed()
+            save()
         }
 
         fun selectAll() {
             excluded.clear()
-            changed()
+            save()
         }
 
         fun deselectAll(categories: Collection<String?>) {
             for (cat in categories) { if (cat != null) exclude(cat.lowercase()) }
-            changed()
+            save()
         }
 
         class ConfigData {

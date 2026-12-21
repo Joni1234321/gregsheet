@@ -770,7 +770,7 @@ object ClientSearchPreview {
     fun amount(stack: CoreModelRecipe.Stack, withChance: Toggle) = fmt(if (stack.isFluid) "%.0f mB" else "%.0f",
         stack.amount) + if (withChance == Toggle.ON && stack.chance < 0.999) fmt(" (%.0f%%)", stack.chance * 100.0) else ""
 
-    /** A recipe's card beside the search window or a favourite, kept on the screen. node is the recipe as a board machine; an EMI recipe draws itself. */
+    /** A recipe's card beside the search window, kept on the screen. node is the recipe as a board machine; an EMI recipe draws itself. */
     class Card(val recipe: Any, val node: CoreModelNode?, val title: String, val box: Box, val isSupported: Toggle, val screenW: Int, val screenH: Int) {
         val contentX get() = box.x + 8
         val contentY get() = box.y + 22
@@ -882,11 +882,6 @@ object ClientSearchPreview {
         return Card(recipe, node, title(sr, if (node != null) node.name else sr.displayName), box, sr.isSupported, screenW, screenH)
     }
 
-    /** The card of a favourite EMI recipe beside a point. */
-    fun ofEmi(recipe: Any?, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int) =
-        if (!ModCompat.isEmiLoaded() || recipe == null) null
-        else EmiPreviewRendererImpl.card(recipe, anchorX, anchorY, screenW, screenH)
-
     fun renderIngredientTooltip(graphics: GuiGraphics, stack: CoreModelRecipe.Stack, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) {
         val id = stack.id ?: return
         val mc = Minecraft.getInstance()
@@ -930,14 +925,6 @@ object ClientSearchPreview {
 
         fun ingredientAt(c: Card, mouseX: Int, mouseY: Int): Any? = WIDGET_CACHE[c.recipe]?.getHoveredIngredient(c.contentX, c.contentY, mouseX, mouseY)
 
-        fun card(recipe: Any, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int): Card? {
-            val holder = getOrCreateHolder(recipe as? EmiRecipe ?: return null)
-            val cardW = holder.width + 16
-            val cardH = holder.height + 28
-            val cardX = maxOf(4, if (anchorX + 16 + cardW > screenW - 4) anchorX - cardW - 6 else anchorX + 16)
-            return Card(recipe, null, title(recipe), Box(cardX, clamp(screenH - cardH - 4, 4, anchorY - 10), cardW, cardH), Toggle.ON, screenW, screenH)
-        }
-
         fun render(c: Card, graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val holder = getOrCreateHolder(c.recipe as EmiRecipe)
             graphics.layer(300f) {
@@ -945,14 +932,6 @@ object ClientSearchPreview {
                 holder.render(graphics, c.contentX, c.contentY, mouseX, mouseY)
             }
             holder.renderTooltips(graphics, c.contentX, c.contentY, mouseX, mouseY, c.screenW, c.screenH)
-        }
-
-        /** Title for a favourite: category and the first output's name, else the recipe id's last part. */
-        fun title(emiRecipeObj: Any?): String {
-            val recipe = emiRecipeObj as EmiRecipe
-            val stacks = recipe.outputs.firstOrNull()?.emiStacks
-            val name = if (!blank(stacks)) stacks!![0].name.string else recipe.id?.path?.substringAfterLast('/') ?: "Recipe"
-            return ClientSearchPreview.title(recipe.category?.name?.string ?: "", name)
         }
     }
 }

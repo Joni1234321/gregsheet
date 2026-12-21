@@ -417,13 +417,13 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 }
 
 /**
- * The folding panel on the left edge, under the top bar, with the tabs Overview, Pages and Favorites.
+ * The folding panel on the left edge, under the top bar, with the tabs Overview, Pages and Modules.
  * Folded it is a thin strip. [ClientGuiScreen.canvasLeft] starts the board right of it.
- * The tabs' contents are [ClientGuiSummary], [ClientGuiPages.Browser] and [ClientGuiWidgets.FavoritesDock].
+ * The tabs' contents are [ClientGuiSummary], [ClientGuiPages.Browser] and [Modules].
  */
 class ClientGuiDock(val screen: ClientGuiScreen) {
     enum class Tab(val key: String) {
-        OVERVIEW("gui.gtcalcboard.summary"), PAGES("gui.gtcalcboard.dock.pages"), MODULES("gui.gtcalcboard.dock.modules"), FAVORITES("gui.gtcalcboard.favorites")
+        OVERVIEW("gui.gtcalcboard.summary"), PAGES("gui.gtcalcboard.dock.pages"), MODULES("gui.gtcalcboard.dock.modules")
     }
 
     /**
@@ -503,7 +503,9 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     val isFolded get() = folded == Toggle.ON
     /** Open on this tab. */
     fun shows(t: Tab) = folded == Toggle.OFF && tab == t
-    fun tabs() = listOfNotNull(Tab.OVERVIEW, Tab.PAGES, Tab.MODULES, if (screen.favoritesDockWidget.available()) Tab.FAVORITES else null)
+
+    /** Written out, not Tab.entries: after a live push that still holds a removed tab. */
+    fun tabs() = listOf(Tab.OVERVIEW, Tab.PAGES, Tab.MODULES)
 
     fun setFolded(folded: Toggle) {
         if (this.folded == folded) return
@@ -543,7 +545,6 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     fun leave(t: Tab) {
         if (t == Tab.PAGES) screen.pageBrowserDrawer.onHidden()
-        if (t == Tab.FAVORITES) screen.favoritesDockWidget.onHidden()
         if (t == Tab.OVERVIEW) screen.summaryOverlay.clearHover()
     }
 
@@ -595,8 +596,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         when (tab) {
             Tab.OVERVIEW -> screen.activeSummary?.let { screen.summaryOverlay.render(kit, 0, contentTop(), w - 1, bottom, it) }
             Tab.PAGES -> screen.pageBrowserDrawer.render(graphics, 0, contentTop(), w - 1, bottom, mouseX, mouseY, partialTicks)
-            Tab.MODULES -> modules.render(kit, 0, contentTop(), w - 1, bottom)
-            Tab.FAVORITES -> screen.favoritesDockWidget.render(graphics, mouseX, mouseY, partialTicks)
+            else -> modules.render(kit, 0, contentTop(), w - 1, bottom)
         }
         if (tab != Tab.OVERVIEW) screen.summaryOverlay.clearHover()
         graphics.pose().popPose()
@@ -622,7 +622,6 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     /** Draws the dock's tooltips. True when the mouse is on the dock, so the board shows none. */
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean {
-        if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, mouseX, mouseY)) return true
         if (!isMouseOver(mouseX.toDouble(), mouseY.toDouble())) return false
         if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.unfold_hint"), mouseX, mouseY) }
         else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.fold_hint"), mouseX, mouseY) }
@@ -635,7 +634,6 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     // ---------------------------------------------------------------- input
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouseX, mouseY, button)) return true
-        if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseClicked(mouseX, mouseY, button)) return true
         if (!isMouseOver(mouseX, mouseY)) return false
         if (button == 0 && kit.click(mouseX, mouseY)) return true
         if (shows(Tab.MODULES) && button == 1) modules.rightClick(mouseX, mouseY)
@@ -645,13 +643,10 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release()
         || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button))
-        || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button))
     fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) = kit.drag(mouseY)
         || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY))
-        || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY))
 
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-        if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseScrolled(mouseX, mouseY, delta)) return true
         if (!isMouseOver(mouseX, mouseY)) return false
         if (shows(Tab.PAGES)) screen.pageBrowserDrawer.mouseScrolled(mouseX, mouseY, delta)
         if (shows(Tab.OVERVIEW) || shows(Tab.MODULES)) kit.scroll(mouseX, mouseY, delta)
@@ -659,7 +654,6 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers))
-        || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers))
     fun charTyped(codePoint: Char, modifiers: Int) = shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers)
     /** The Pages tab's search or name box while it has the keyboard, else null. */
     val focusedEditBox: EditBox? get() = if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null

@@ -434,12 +434,12 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/widget/AdaptiveStatusBar` | `ClientGuiWidgets.StatusBar` |
 | `client/gui/widget/BoardMultiLineEditBox` | `ClientGuiWidgets.BoardEditBox` |
 | `client/gui/widget/BoardToast` | `ClientGuiWidgets.Notice` |
-| `client/gui/widget/FavoritesDockWidget` | `ClientGuiWidgets.FavoritesDock` (the Favorites tab of `ClientGuiDock`) |
+| `client/gui/widget/FavoritesDockWidget` | removed with the Favorites tab |
 | `client/gui/widget/HiddenPortsPopup` | removed |
 | `client/gui/widget/HotkeyHudWidget` | `ClientGuiWidgets.HotkeyHud` |
-| `client/gui/widget/IFavoritesDockHandler` | `ClientGuiWidgets.FavoritesDockHandler` |
+| `client/gui/widget/IFavoritesDockHandler` | removed with the Favorites tab |
 | `client/gui/widget/ItemContributionPopup` | `ClientGuiWidgets.ContributionPopup` |
-| `client/gui/widget/LeftActivityBarWidget` | removed: its buttons are in **More**, pages and favourites are tabs of `ClientGuiDock` |
+| `client/gui/widget/LeftActivityBarWidget` | removed: its buttons are in **More**, pages are a tab of `ClientGuiDock` |
 | `client/gui/widget/NodeInspectorPanel` | `ClientGuiWidgets.DetailsPanel` |
 | `client/gui/widget/NodeTierChangeHandler` | `ClientGuiCard.TierChange` |
 | `client/gui/widget/NodeWidget` | `ClientGuiCard` |
@@ -568,9 +568,9 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `integration/emi/BoardEmiRecipeHandler` | `ViewerEmi.RecipeHandler` |
 | `integration/emi/BoardMenu` | `ViewerEmiMenu` |
 | `integration/emi/CalcBoardEmiPlugin` | `ViewerEmi` |
-| `integration/emi/EmiFavoritesDockImpl` | `ViewerEmiFavorites` |
-| `integration/emi/EmiFavoritesDockRenderer` | `ViewerEmiFavorites.Renderer` |
-| `integration/emi/EmiFavoritesNodeSpawner` | `ViewerEmiFavorites` |
+| `integration/emi/EmiFavoritesDockImpl` | removed with the Favorites tab |
+| `integration/emi/EmiFavoritesDockRenderer` | removed with the Favorites tab |
+| `integration/emi/EmiFavoritesNodeSpawner` | removed with the Favorites tab |
 | `integration/emi/EmiLifecycleHook` | `ViewerEmi.Lifecycle` |
 | `integration/emi/EmiPreviewWidgetHolder` | `ViewerEmi.PreviewWidget` |
 | `integration/emi/EmiRecipeConverter` | `ViewerEmi.Converter` |

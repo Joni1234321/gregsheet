@@ -5,7 +5,7 @@ import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreSolver.Wiring
-import com.gtceu.calcboard.viewer.ViewerEmi
+import com.gtceu.calcboard.viewer.*
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
 import java.lang.reflect.Method
@@ -416,8 +416,7 @@ object ClientRender {
             graphics.drawString(font, icon, x + (20 - font.width(icon)) / 2, y + 6, color, false)
         }
 
-        fun renderCentralLoadingCard(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, anyModalOpen: Toggle,
-            favoritesDockWidget: ClientGuiWidgets.FavoritesDock?) {
+        fun renderCentralLoadingCard(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, anyModalOpen: Toggle) {
             if (anyModalOpen == Toggle.ON) return
             val tasks = ArrayList<LoadingTask>()
             val recipesTitle = tr("status.task_recipes")
@@ -427,8 +426,8 @@ object ClientRender {
                 val pct = phase.number() * 100 / ClientSearch.Cache.LoadPhase.entries.size
                 tasks.add(LoadingTask(recipesTitle, pct, Toggle.OFF, "$pct%", Component.translatable(phase.key()).string))
             }
-            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading) {
-                tasks.add(LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, tr("favorites_dock.loading_emi")))
+            else if (!Viewer.activeAdapter.isRecipeBakingComplete) {
+                tasks.add(LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, tr("status.loading_recipes")))
             }
             if (CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING) {
                 val pct = Math.round(CoreCatalogAddon.Catalog.exhaustiveProgress * 100.0).toInt()
