@@ -117,7 +117,8 @@ object ClientCheck {
             // A second card of the same module, from the Modules tab: both show one page, so a change inside reaches both.
             onGame {
                 val page = g.nodes.first { it.isModule }.dedicatedSubPage!!
-                board.dock.show(ClientGuiDock.Tab.MODULES)
+                // After a live push the tab is not there yet: a new tab needs a game restart.
+                ClientGuiDock.Tab.entries.firstOrNull { it.name == "MODULES" }?.let { board.dock.show(it) }
                 board.actionHandler.placeModule(page)
                 page.graph.nodes.forEach { it.machineCount = 3.0 }
                 page.graph.markSummaryDirty()
