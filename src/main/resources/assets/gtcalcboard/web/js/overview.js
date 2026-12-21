@@ -27,6 +27,7 @@ function renderOverview() {
     const ov = boardData.overview || {};
     const query = overviewFilter.value.trim().toLowerCase();
     const matches = name => !query || stripFormatting(name).toLowerCase().includes(query);
+    document.body.classList.toggle("chinese-labels", chineseLabels());
     overviewBody.replaceChildren();
 
     powerSection(ov, matches);
@@ -87,7 +88,7 @@ function powerSection(ov, matches) {
         row.append(el("span", "ov-label", p.steam ? "Steam" : "Power"), value);
         if (!p.steam) {
             const chip = el("span", "tier", ov.tier);
-            chip.style.borderLeftColor = getTierColor(ov.tier);
+            chip.style.setProperty("--tier", getTierColor(ov.tier));
             row.append(chip);
         }
         row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => p.nodes.includes(n.id))));
@@ -116,7 +117,7 @@ function machineSection(ov, matches) {
         row.append(iconImg("ITEM", g.node.machineId), el("span", "ov-label", stripFormatting(g.node.title || "Machine")));
         if (g.node.tier && g.node.type !== "COMPOUND") {
             const chip = el("span", "tier", g.node.tier);
-            chip.style.borderLeftColor = getTierColor(g.node.tier);
+            chip.style.setProperty("--tier", getTierColor(g.node.tier));
             row.append(chip);
         }
         row.append(el("span", "ov-rate", formatCount(g.count)));

@@ -110,7 +110,9 @@ function rgba(hex, alpha) {
     return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
 }
 
-const CHIP_W = 24;
+/** Whether the game shows the Chinese GTNH wiki's tier labels (Tier Labels in its Settings). */
+const chineseLabels = () => boardData.tierLabels === "CHINESE";
+const chipW = () => chineseLabels() ? 22 : 24;
 
 /** A box with its top right and bottom left corners rounded. */
 function chipBox(x, y, right, bottom, rx, ry) {
@@ -124,9 +126,32 @@ function chipBox(x, y, right, bottom, rx, ry) {
     ctx.closePath();
 }
 
+/** The Chinese wiki's label: dark border, pale edge and stripe of the tier colour on white, dark line below, bold Arial. */
+function drawChineseChip(tier, x, y) {
+    const rgb = getTierColor(tier).match(/[0-9a-f]{2}/g).map(h => parseInt(h, 16)), w = chipW();
+    const fill = (color, fx, fy, fw, fh) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + fx, y + fy, fw, fh);
+    };
+    const shade = (part, base) => "rgb(" + rgb.map(c => Math.round(c * part + base)).join(",") + ")";
+    fill("#1e1e1f", 0, 9.5, w, 0.5);
+    fill(shade(0.5, 37), 0, 0, w, 9.5);
+    fill(shade(0.1, 211), 0.75, 0.75, w - 1.5, 8);
+    fill("#ffffff", 1.5, 1.5, w - 3, 6.5);
+    fill(shade(1, 0), 1.5, 1.5, 2.5, 6.5);
+    ctx.font = "700 6px Arial, sans-serif";
+    ctx.fillStyle = "#000000";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(tier, x + w / 2 + 1.5, y + 6.9);
+    ctx.textBaseline = "middle";
+    return w;
+}
+
 /** A tier label with the sizes of the GTNH wiki's CSS (1 em is 7), like the game's (ClientGui.TierLabel). Returns its width. */
 function drawTierChip(tier, x, yMid) {
-    const y = yMid - 5, right = x + CHIP_W, bottom = y + 10, stripe = 2.8, border = 0.56;
+    if (chineseLabels()) return drawChineseChip(tier, x, yMid - 5);
+    const y = yMid - 5, right = x + chipW(), bottom = y + 10, stripe = 2.8, border = 0.56;
     chipBox(x, y, right, bottom, 3.5, 3.5);
     ctx.fillStyle = "#696969";
     ctx.fill();
@@ -146,7 +171,7 @@ function drawTierChip(tier, x, yMid) {
     ctx.textBaseline = "alphabetic";
     ctx.fillText(tier, (x + stripe + right - border) / 2, y + 8);
     ctx.textBaseline = "middle";
-    return CHIP_W;
+    return chipW();
 }
 
 function portColor(port) {
@@ -768,7 +793,7 @@ function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
     const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : eu;
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
     if (!steamPort && p.tier) {
-        drawTierChip(p.tier, iconLeft ? x + tw - 3 - CHIP_W : x + 3, y + 7.5);
+        drawTierChip(p.tier, iconLeft ? x + tw - 3 - chipW() : x + 3, y + 7.5);
     }
 }
 
@@ -962,6 +987,8 @@ function truncateText(ctx, text, maxW) {
 
 /** Tier colours as on the GTNH wiki's tier labels. The game uses the same (ClientGui.Theme.tier). */
 function getTierColor(tier) {
+    const chinese = { ZPM: "#00ced1", UXV: "#aa0000", OpV: "#ff5555" };
+    if (chineseLabels() && chinese[tier]) return chinese[tier];
     return {
         ULV: "#ff5555", LV: "#778899", MV: "#ff8c00", HV: "#ffd700", EV: "#696969",
         IV: "#4169e1", LuV: "#ff00ff", ZPM: "#48d1cc", UV: "#008000", UHV: "#8b0000",

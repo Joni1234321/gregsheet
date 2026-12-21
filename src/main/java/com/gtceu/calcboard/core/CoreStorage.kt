@@ -68,6 +68,7 @@ object CoreStorage {
     val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
 
+    val tierLabels get() = or(settings.tierLabels, CoreModelTypes.TierLabels.WIKI)
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, CoreModelTypes.Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
@@ -263,6 +264,7 @@ object CoreStorage {
 
         var gridSnapEnabled = Toggle.OFF
         var typeface = CoreModelTypes.Typeface.CONSOLAS
+        var tierLabels = CoreModelTypes.TierLabels.WIKI
         var wireStyle = CoreModelTypes.WireStyle.CURVED
         var pipeMod = CoreModelTypes.PipeMod.OFF
         var gtFluidPipe = ""
@@ -280,7 +282,7 @@ object CoreStorage {
         }
 
         /** Every saved setting, in save order, each under its own name. */
-        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::typeface, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
+        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 

@@ -281,6 +281,12 @@ object CoreModelTypes {
         PIXEL("Minecraft", 0f), CONSOLAS("Consolas", 10f), CASCADIA("Cascadia Mono", 9.5f), BAHNSCHRIFT("Bahnschrift", 10f), SEGOE("Segoe UI", 10f);
     }
 
+    /** Whose tier labels are shown, and how wide they are: the English GTNH wiki's or the Chinese one's. */
+    enum class TierLabels(val displayName: String, val width: Int) {
+        WIKI("GTNH Wiki", 24), CHINESE("Chinese GTNH Wiki", 22);
+        fun next() = nextOf(this)
+    }
+
     /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
     enum class WireStyle(val translationKey: String) {
         CURVED("gui.gtcalcboard.wire_style.curved"), RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"), CIRCUIT("gui.gtcalcboard.wire_style.circuit");

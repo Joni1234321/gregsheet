@@ -399,6 +399,22 @@ object ClientCheck {
             onGame { board.actionHandler.showNodes(listOf(asm.id)) }
             Thread.sleep(400)
             pictures.add(picture(out, "tiles-close"))
+            // The other tier labels and the Settings page they are chosen on, then back
+            val labels = CoreStorage.tierLabels
+            onGame {
+                CoreStorage.settings.tierLabels = labels.next()
+                for (w in board.nodeWidgets) w.invalidateCache()
+            }
+            Thread.sleep(200)
+            pictures.add(picture(out, "tiles-labels"))
+            onGame { board.dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.HUD) }
+            Thread.sleep(200)
+            pictures.add(picture(out, "tiles-settings"))
+            onGame {
+                board.dialogManager.settingsDialog!!.close()
+                CoreStorage.settings.tierLabels = labels
+                for (w in board.nodeWidgets) w.invalidateCache()
+            }
             // Real clicks on the tier labels: the HV machine's power tier to LV, then the LV Macerator's power label, which lists machine tiers, to MV.
             fun click(x: Double, y: Double) = onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
             fun pick(node: CoreModelNode, tier: Voltage, name: String) {

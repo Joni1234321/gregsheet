@@ -21,6 +21,7 @@ import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
 import com.mojang.brigadier.CommandDispatcher
+import java.awt.Graphics2D
 import java.awt.LinearGradientPaint
 import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
@@ -288,20 +289,19 @@ object ClientGui {
     }
 
     /**
-     * Tier labels as on the GTNH wiki, from its CSS: every label is 3 em wide, with a thick stripe of the tier colour as its left border, a thin
-     * grey border on the other sides, and the top right and bottom left corners rounded; the name in Arial Black. Each tier's label is drawn once
+     * Tier labels as on the GTNH wiki, or the Chinese one (Tier Labels in Settings), from their CSS. Each tier's label is drawn once
      * as a picture with Java's own 2D drawing, then shown as plain coloured blocks. Not as text or a texture: the Dark Mode Everywhere mod
      * recolours both, which turned the dark name white. A null tier is "Auto", striped with every tier's colour.
      */
     object TierLabel {
-        const val WIDTH = 24
+        val WIDTH get() = CoreStorage.tierLabels.width
         const val HEIGHT = 10
         /** Picture pixels per board pixel, so the label stays sharp when the board is zoomed or scaled up. */
         const val RES = 4
         class Run(val y: Int, val x0: Int, val x1: Int, val argb: Int)
         class Picture(val runs: List<Run>)
         val CACHE = ConcurrentHashMap<String, Picture>()
-        fun picture(tier: Voltage?): Picture = CACHE.computeIfAbsent(tier?.name ?: "Auto") { make(tier) }
+        fun picture(tier: Voltage?): Picture = CACHE.computeIfAbsent(CoreStorage.tierLabels.name + tier) { make(tier) }
 
         /** Draws the label with its top left at x, y. Returns its width. */
         fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int): Int {
@@ -325,19 +325,14 @@ object ClientGui {
             closePath()
         }
 
-        fun make(tier: Voltage?): Picture {
-            val name = tier?.name ?: "Auto"
-            val w = WIDTH * RES
-            val h = HEIGHT * RES
-            // The wiki's sizes: 0.4 em stripe, 0.08 em border, 0.5 em corners
+        /**
+         * The English wiki's: 3 em wide, a 0.4 em stripe of the tier colour as its left border, a 0.08 em grey border on the other sides, and the
+         * top right and bottom left corners rounded by 0.5 em; the name in Arial Black.
+         */
+        fun drawWiki(g: Graphics2D, tier: Voltage?, name: String, w: Int, h: Int) {
             val em = 7.0 * RES
             val stripe = 0.4 * em
             val border = 0.08 * em
-            val image = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-            val g = image.createGraphics()
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
             val outer = box(0.0, 0.0, w.toDouble(), h.toDouble(), 0.5 * em, 0.5 * em)
             g.color = java.awt.Color(0x696969)
             g.fill(outer)
@@ -358,6 +353,56 @@ object ClientGui {
             g.font = java.awt.Font("Arial Black", java.awt.Font.PLAIN, em.toInt())
             g.color = java.awt.Color(0x202122)
             g.drawString(name, ((stripe + w - border - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), 0.8f * h)
+        }
+
+        /**
+         * The Chinese wiki's: a border of the tier colour darkened, a pale edge of it inside that, a stripe of it on white, and a dark line under
+         * the label; the name in bold Arial. MAX and Auto run through Minecraft's bright text colours.
+         */
+        fun drawChinese(g: Graphics2D, tier: Voltage?, name: String, w: Int, h: Int) {
+            val colors = when (tier) {
+                null, Voltage.MAX -> listOf(0xFF5555, 0xFFAA00, 0xFFFF55, 0x55FF55, 0x55FFFF, 0x5555FF, 0xAA00AA, 0xFF55FF)
+                Voltage.ZPM -> listOf(0x00CED1)
+                Voltage.UXV -> listOf(0xAA0000)
+                Voltage.OpV -> listOf(0xFF5555)
+                else -> listOf(Theme.tier(tier) and 0xFFFFFF)
+            }.map { java.awt.Color(it) }
+            /** Fills a box with the colours, each times part plus base; several run from its top left corner to its bottom right. */
+            fun fill(x: Int, y: Int, width: Int, height: Int, part: Double, base: Int) {
+                val shades = colors.map { c -> java.awt.Color((c.red * part + base).toInt(), (c.green * part + base).toInt(), (c.blue * part + base).toInt()) }
+                if (shades.size == 1) { g.color = shades[0] }
+                else {
+                    val t = width * height / (width * width + height * height).toFloat()
+                    val cx = x + width / 2f
+                    val cy = y + height / 2f
+                    g.paint = LinearGradientPaint(cx - height * t, cy - width * t, cx + height * t, cy + width * t, FloatArray(shades.size) { it / (shades.size - 1f) }, shades.toTypedArray())
+                }
+                g.fillRect(x, y, width, height)
+            }
+            g.color = java.awt.Color(0x1E1E1F)
+            g.fillRect(0, h - 2, w, 2)
+            fill(0, 0, w, h - 2, 0.5, 37)
+            fill(3, 3, w - 6, h - 8, 0.1, 211)
+            g.color = java.awt.Color.WHITE
+            g.fillRect(6, 6, w - 12, h - 14)
+            fill(6, 6, 10, h - 14, 1.0, 0)
+            g.font = java.awt.Font("Arial", java.awt.Font.BOLD, 6 * RES)
+            g.color = java.awt.Color.BLACK
+            g.drawString(name, ((w + 12 - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), 27.5f)
+        }
+
+        fun make(tier: Voltage?): Picture {
+            val w = WIDTH * RES
+            val h = HEIGHT * RES
+            val image = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+            val g = image.createGraphics()
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            when (CoreStorage.tierLabels) {
+                CoreModelTypes.TierLabels.WIKI -> drawWiki(g, tier, tier?.name ?: "Auto", w, h)
+                CoreModelTypes.TierLabels.CHINESE -> drawChinese(g, tier, tier?.name ?: "Auto", w, h)
+            }
             g.dispose()
             // Row by row, one block for each stretch of the same colour.
             val runs = ArrayList<Run>()

@@ -36,6 +36,9 @@ class ClientDialogTools {
         }, choice("show_pulse_anim", CoreModelTypes.WireAnimation.entries, { it.displayName }, { CoreStorage.settings.wireAnimationMode }) { CoreStorage.settings.wireAnimationMode = it }, choice("wire_style", CoreModelTypes.WireStyle.entries, { it.displayName }, { CoreStorage.settings.wireStyle }) { CoreStorage.settings.wireStyle = it }, choice("font", CoreModelTypes.Typeface.entries, { it.family }, { CoreStorage.typeface }) {
             CoreStorage.settings.typeface = it
             for (w in parent.nodeWidgets) w.invalidateCache()
+        }, choice("tier_labels", CoreModelTypes.TierLabels.entries, { it.displayName }, { CoreStorage.tierLabels }) {
+            CoreStorage.settings.tierLabels = it
+            for (w in parent.nodeWidgets) w.invalidateCache()
         })
 
         val hudChecks = listOf(check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
@@ -116,10 +119,10 @@ class ClientDialogTools {
         fun drawChoices(k: Kit, choices: List<Choice>, x: Int, y: Int, w: Int) {
             for ((i, c) in choices.withIndex()) {
                 val fy = y + i * 24
-                val hov = k.hit(x + w - 154, fy, 150, 18) { openMenu(x + w - 154, fy + 18, c.fill) }
+                val hov = k.hit(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18) { openMenu(x + w - 4 - CHOICE_W, fy + 18, c.fill) }
                 k.text(tr(c.labelKey), x, fy + 5, Theme.TEXT)
-                k.box(x + w - 154, fy, 150, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
-                k.text(c.text(), x + w - 149, fy + 5, Theme.TEXT)
+                k.box(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
+                k.text(k.fit(c.text(), CHOICE_W - 20), x + w + 1 - CHOICE_W, fy + 5, Theme.TEXT)
                 k.textRight("▾", x + w - 9, fy + 5, Theme.MUTED)
             }
         }
@@ -130,7 +133,7 @@ class ClientDialogTools {
         fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("hud_desc"), x, y, Theme.MUTED)
             drawChoices(k, hudChoices, x, y + 18, w)
-            drawChecks(k, hudChecks, x, y + 118, w)
+            drawChecks(k, hudChecks, x, y + 142, w)
         }
 
         /** Measurement units, rate display and game pause (singleplayer only). */
@@ -206,6 +209,8 @@ class ClientDialogTools {
 
         companion object {
             const val SIDEBAR_WIDTH = 125
+            /** Wide enough for the longest value in Consolas. */
+            const val CHOICE_W = 184
             const val HEADER_H = 20
             const val TAB_BTN_H = 24
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
