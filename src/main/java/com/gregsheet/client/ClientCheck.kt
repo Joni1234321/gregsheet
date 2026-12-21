@@ -1235,7 +1235,11 @@ object ClientCheck {
         }) { board, pictures ->
             val dialog = board.dialogManager.veinsDialog!!
             pictures.add(picture(out, "full"))
-            onGame { dialog.pick(dialog.veins.first { it.fluid.id?.path == "oil_heavy" }); dialog.percentBox.value = "50"; dialog.boost = Toggle.ON; dialog.rig = Voltage.EV }
+            // As big as it gets in a small game window.
+            onGame { dialog.fitSize(325, 240) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "small"))
+            onGame { dialog.fitSize(620, 350); dialog.pick(dialog.veins.first { it.fluid.id?.path == "oil_heavy" }); dialog.percentBox.value = "50"; dialog.boost = Toggle.ON; dialog.rig = Voltage.EV }
             Thread.sleep(300)
             pictures.add(picture(out, "half"))
             onGame { dialog.boost = Toggle.OFF; dialog.rig = Voltage.MV; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }

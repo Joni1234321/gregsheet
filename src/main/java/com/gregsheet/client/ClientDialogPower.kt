@@ -87,7 +87,7 @@ object PowerLines {
     /** The generators of one kind and what they burn, for the way as it is built. */
     class Burner(val option: PowerOptions.Option, val rate: Double) { val eut = rate * option.perUnit / TICKS_PER_SECOND }
 
-    /** A way with the generators for its fuels, sized to have [wanted] EU/t left when its own machines have taken theirs. */
+    /** A way with the generators for its fuels, the one that makes the most first, sized to have [wanted] EU/t left when its own machines have taken theirs. */
     class Plan(val way: Way, val burners: List<Burner>, val wanted: Double) {
         val scale = wanted / (burners.sumOf { it.eut } - way.uses)
         val made = wanted + way.uses * scale
@@ -160,7 +160,7 @@ object PowerLines {
         // No generator for a trickle: a byproduct that gives under 3% of the power is left over.
         val burners = fitting.filterIndexed { i, _ -> best[i] > best.sum() * 0.03 }.map { (rate, all) ->
             Burner(all.minWith(compareBy<PowerOptions.Option> { it.count(eut(rate, it) * wanted / left) }.thenBy { -round4(it.perUnit) }.thenBy { it.eut }), rate)
-        }
+        }.sortedByDescending { it.eut }
         return if (burners.sumOf { it.eut } - way.uses > EPS) Plan(way, burners, wanted) else null
     }
 }
