@@ -163,7 +163,7 @@ object ClientGuiWires {
                 newMachineCount = matchedCount
                 adjusted.machineCount = matchedCount
                 targetWidget.invalidateCache()
-                notice("message.gregsheet.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount))
+                notice("message.gregsheet.shift_connect_matched", adjusted.name, Numbers.formatCount(matchedCount))
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
             }
             else { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f) }

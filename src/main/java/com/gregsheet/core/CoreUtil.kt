@@ -201,6 +201,8 @@ object Numbers {
         return fmt(if (Math.abs(scaled) >= 100.0) "%.1f%s" else "%.2f%s", scaled, prefix).replace(Regex("\\.?0+" + prefix + "$"), prefix)
     }
 
+    /** A machine count: 2 decimals, and all 4 it is kept in below 0.1, so that a small one never reads 0. */
+    fun formatCount(count: Double) = fmt(if (count < 0.1) "%.4f" else "%.2f", count).replace(Regex("\\.?0+$"), "")
     fun formatEUt(eut: Double) = if (Math.abs(eut) >= 10_000.0) formatCompactNumber(eut) + " EU/t" else fmt("%.1f EU/t", eut)
 
     fun formatAmps(amps: Double, tier: Voltage?): String {

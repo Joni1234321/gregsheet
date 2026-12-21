@@ -286,7 +286,7 @@ object ClientRenderTooltips {
                 return widget.layoutBounds.countBoxBounds.contains(cx, cy) && show(Tip().line(tr("tooltip.card_rate", rated.displayName)).hint(tr("tooltip.card_rate_hint")))
             }
             val exact = ClientGuiFormat.formatExactNumber(count)
-            if (!widget.layoutBounds.countBoxBounds.contains(cx, cy) || exact.replace(",", "") == ClientGuiEditors.Count.formatCount(count)) return false
+            if (!widget.layoutBounds.countBoxBounds.contains(cx, cy) || exact.replace(",", "") == Numbers.formatCount(count)) return false
             return show(Tip().value(tr("count"), exact))
         }
 

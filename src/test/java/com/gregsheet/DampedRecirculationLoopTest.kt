@@ -144,16 +144,17 @@ class DampedRecirculationLoopTest {
         assertNull(CoreSolver.reason(fed, fed.named("External")))
     }
 
-    /** A count that is only rounded up has part of a machine spare; with a whole machine idle it is short. */
+    /** A count that is only rounded up has part of a machine spare; with a whole machine idle it is short. A tiny count off by its 4th decimal is at full speed. */
     @Test
     fun spare() {
-        for ((count, spare) in listOf(2.0 to 0.5, 3.0 to 0.0)) {
+        for ((count, spare) in listOf(2.0 to 0.5, 3.0 to 0.0, 0.0022 to null)) {
             val g = CoreModelGraph()
-            val maker = g.machine("Maker", 20.0, outs = listOf(fluid("gtceu:bromine", 150.0)))
+            val maker = g.machine("Maker", 20.0, outs = listOf(fluid("gtceu:bromine", if (spare == null) 0.215 else 150.0)))
             val user = g.machine("User", 20.0, listOf(fluid("gtceu:bromine", 100.0)), count = count)
             g.addConnection(maker.id, 0, user.id, 0)
             CoreSolver.solve(g)
-            assertEquals(spare, CoreSolver.reason(g, user)!!.spare, 1e-6)
+            if (spare == null) { assertNull(CoreSolver.reason(g, user)) }
+            else { assertEquals(spare, CoreSolver.reason(g, user)!!.spare, 1e-6) }
         }
     }
 }

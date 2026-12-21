@@ -294,7 +294,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val time = k.text(fmt("%.2f s", node.role.effectiveDurationSeconds), x, y + 13, Theme.TEXT)
         k.text(k.fit(show(perMachine), x + w - time - 6), time + 6, y + 13, ClientDialogDetails.Sections.powerColor(perMachine))
         if (Math.abs(node.machineCount - 1.0) > EPS) {
-            k.text(k.fit(tr("config.result_total", ClientGuiEditors.Count.formatCount(node.machineCount), show(perMachine * node.machineCount)), w), x, y + 24,
+            k.text(k.fit(tr("config.result_total", Numbers.formatCount(node.machineCount), show(perMachine * node.machineCount)), w), x, y + 24,
                 Theme.MUTED)
         }
         if (k.hover(x, y, w, 34)) {

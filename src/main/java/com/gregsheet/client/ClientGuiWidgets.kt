@@ -575,8 +575,6 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         c.isDigit() || c == '.' || CoreSolverModules.ratedBy(widget.node) != null && (c.isLetter() || c == '/' || c == ' ')
     }, ON) {
         companion object {
-            fun formatCount(count: Double) = fmt("%.2f", count).replace(Regex("\\.?0+$"), "")
-
             /** A rate as text that can be typed over and read back. */
             fun editableRate(rate: Double, stack: Stack): String {
                 val unit = ClientGuiFormat.activeTimeUnit.takeIf { !it.isRecipeBatchMode } ?: RateUnit.PER_SECOND
@@ -586,12 +584,14 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
 
         var shownCount = Double.NaN
         var shownText = ""
-        fun startEditing() {
-            val node = widget.node
-            editor.startEditing(CoreSolverModules.ratedBy(node)?.let { editableRate(it.amount * node.machineCount, it) } ?: formatCount(node.machineCount))
+        /** What the box starts with. Left as it is, the count keeps the decimals not shown. */
+        val editText get() = widget.node.let { node ->
+            CoreSolverModules.ratedBy(node)?.let { editableRate(it.amount * node.machineCount, it) } ?: Numbers.formatCount(node.machineCount)
         }
+        fun startEditing() { editor.startEditing(editText) }
 
         override fun apply(text: String) {
+            if (text == editText) return
             val node = widget.node
             val oldVal = node.machineCount
             val rated = CoreSolverModules.ratedBy(node)
@@ -607,7 +607,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             CoreSolverModules.ratedBy(widget.node)?.let { return ClientGuiFormat.formatRate(it.amount * count, it) }
             if (count != shownCount) {
                 shownCount = count
-                shownText = formatCount(count)
+                shownText = Numbers.formatCount(count)
             }
             return shownText
         }

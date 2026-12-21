@@ -193,8 +193,9 @@ function drawReasonBar(n, x, y, w, lod) {
     drawText(truncateText(ctx, n.reason.text, w - 8), x + 4, y + 5.5, color, 9.5);
 }
 
+/** Like Numbers.formatCount: 2 decimals, 4 below 0.1, so that a small count never reads 0. */
 function formatCount(count) {
-    return "×" + (Number.isInteger(count) ? count : trimZeros(count.toFixed(2)));
+    return "×" + (Number.isInteger(count) ? count : trimZeros(count.toFixed(count < 0.1 ? 4 : 2)));
 }
 
 // ---- Wires ----

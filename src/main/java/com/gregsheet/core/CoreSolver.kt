@@ -57,7 +57,7 @@ object CoreSolver {
 
         /** "0.33 machines spare", "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop · gives back only 33%". */
         fun text(n: CoreModelNode): String {
-            if (spare > 0) { return tr("reason.spare", max(0.01, spare).let { fmt("%.2f", it) }.trimEnd('0').trimEnd('.')) }
+            if (spare > 0) { return tr("reason.spare", Numbers.formatCount(spare)) }
             val item = if (port >= 0) n.inputs[port].displayName else null
             return when (kind) {
                 Kind.SHORT -> if (item == null) tr("reason.slow", percent()) else tr("reason.short", percent(), item)
@@ -240,7 +240,8 @@ object CoreSolver {
             val found = HashMap<String, Reason>()
             val blame = HashMap<String, MutableSet<String>>()
             for (n in g.nodes) {
-                if (n.isJunction || speed(n) >= FULL_SPEED) { continue }
+                /** Counts are kept to 4 decimals, so a very small one can miss full speed by that rounding alone. */
+                if (n.isJunction || speed(n) >= FULL_SPEED || n.machineCount * (1 - speed(n)) < EPS) { continue }
                 var port = -1
                 var worst = 1.0 - 1e-6
                 val feeders = HashSet<String>()
