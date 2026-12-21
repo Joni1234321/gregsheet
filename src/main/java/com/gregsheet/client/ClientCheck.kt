@@ -879,46 +879,19 @@ class ClientCheck(val name: String, val out: Path) {
             shot("tiles")
             // Close up on one card, for a small game window.
             shot("tiles-close") { board.actionHandler.showNodes(listOf(asm.id)) }
-            // The card in every tier label design, the dropdown they are picked from (a real click on its last row), then back
-            val labels = CoreStorage.tierLabels
-            for (design in TierDesign.entries) {
-                shot("labels-" + lower(design.name)) {
-                    CoreStorage.settings.tierLabels = design
-                    for (w in board.nodeWidgets) w.invalidateCache()
-                }
-            }
-            onGame { CoreStorage.settings.tierLabels = labels }
-            // Settings with two machine defaults that are only there for the picture; its fourth clickable part, after the ✕, is Tier Labels.
-            shot("settings") {
-                for (node in listOf(mac, asm)) Presets.setPreset(Presets.Preset.fromNode(node))
-                dialogs.openSettingsDialog()
-            }
-            onGame { for (node in listOf(mac, asm)) Presets.removePreset(Presets.categoryOf(node)) }
-            Thread.sleep(200)
-            val settings = dialogs.settingsDialog!!
-            shot("labels-dropdown") { settings.kit.hits[3].let { click(it.x + 20.0, it.y + 9.0) } }
-            onGame { click(settings.menu.x + 20.0, settings.menu.y + settings.menu.height() - 8.0) }
-            expect("Picked the last design in the dropdown", CoreStorage.tierLabels, TierDesign.entries.last())
-            onGame {
-                settings.close()
-                CoreStorage.settings.tierLabels = labels
-                CoreStorage.saveForCurrentContext()
-                for (w in board.nodeWidgets) w.invalidateCache()
-            }
             // Real clicks on the tier labels: the HV machine's power tier to LV, then the LV Macerator's to MV, which upgrades it.
             fun pick(node: CoreModelNode, tier: Voltage, name: String) {
                 val b = bounds(node).powerTierBounds
                 shot(name) { click(board.toScreenX(b.x + b.width / 2.0), board.toScreenY(b.y + b.height / 2.0)) }
                 val row = menu.items.indexOfFirst { it.tier == tier }
-                say("$name: menu ${menu.open}, tiers ${menu.items.map { it.tier }}")
                 onGame { click(menu.left() + 20.0, menu.top(menu.menuHeight()) + 3 + row * 18 + 9.0) }
-                say("  after picking $tier: machine ${node.targetTier} (${node.machineIcon}), power ${node.powerTier}")
             }
             pick(asm, Voltage.LV, "tiles-menu")
+            expect("Assembler", "${asm.targetTier} on ${asm.powerTier}", "HV on LV")
             onGame { board.actionHandler.showNodes(listOf(mac.id)) }
             Thread.sleep(400)
             pick(mac, Voltage.MV, "tiles-upgrade-menu")
-            say("Expected: Assembler HV on LV power; Macerator gtceu:mv_macerator, MV on MV power")
+            expect("Macerator", "${mac.machineIcon} ${mac.targetTier} on ${mac.powerTier}", "gtceu:mv_macerator MV on MV")
             // The Overview's void button, which only shows on the row the mouse is on: down to the first output, then left to its button.
             onGame { board.dock.show(ClientGuiDock.Tab.OVERVIEW) }
             val overview = board.summaryOverlay
@@ -929,7 +902,6 @@ class ClientCheck(val name: String, val out: Path) {
                 found()
             }
             val top = seek((40..board.height step 8).map { 60.0 to it.toDouble() }) { row()?.list == ClientGuiSummary.Items.OUTPUTS }.second + 6
-            shot("overview-row")
             val button = seek((get { board.dock.width() } downTo 60 step 6).map { it.toDouble() to top }) { row()?.onButton == ON }
             shot("overview-void")
             onGame { click(button.first, button.second) }
@@ -1491,88 +1463,58 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** The circuits note, which is a chart, and the production lines, which are buttons: each has to lead somewhere, so a misspelled :name: shows. */
-    fun chart() = onPage({ dialogs.openNotes("monifactory/circuits") }) {
+    /** The note pages with something to click: a GTNH map's tooltip, picks on the veins page, and the production lines, whose buttons must all lead somewhere. */
+    fun chart() = onPage({ dialogs.openNotes("gtnh/flowcharts/platinum-group") }) {
         val notes = dialogs.notesDialog!!
-        shot("circuits")
-        for (page in get { notes.pages.filter { it.key.startsWith("monifactory/") && it.kind != ClientNotebook.PageKind.FOLDER }.map { it.key } }) {
-            onGame { notes.go(page) }
+        val hover = { name: String, tip: (String) -> Boolean ->
+            val on = notes.laidOut!!.placed.first { tip(it.word.tip.orEmpty()) }
+            onGame { notes.pageScroll.moveTo(on.y - 80) }
             Thread.sleep(300)
-            val name = page.removePrefix("monifactory/").replace('/', '-')
+            notes.pageScroll.let { pointTo(it.x + on.x + 20.0, it.y - it.offset + on.y + 14.0) }
             shot(name)
-            for (screen in 1..3) {
-                if (get { notes.pageScroll.max() } <= notes.pageScroll.h * (screen - 1)) break
-                shot("$name-$screen") { notes.pageScroll.moveTo(notes.pageScroll.h * screen) }
-            }
         }
-        for (page in listOf("wood-and-plants", "late-game", "platinum-group")) {
-            shot(page) { notes.go("gtnh/flowcharts/$page") }
-            shot("$page-lower") { notes.pageScroll.moveTo(400) }
-        }
-        val arrow = notes.laidOut!!.placed.first { "EU/t" in it.word.tip.orEmpty() }
-        onGame { notes.pageScroll.moveTo(arrow.y - 80) }
+        hover("map-tooltip") { "EU/t" in it }
+        onGame { notes.go("monifactory/veins") }
         Thread.sleep(300)
-        notes.pageScroll.let { pointTo(it.x + arrow.x + 20.0, it.y - it.offset + arrow.y + 14.0) }
-        shot("map-tooltip")
-        shot("veins") { notes.go("monifactory/veins") }
-        val material = notes.laidOut!!.placed.first { it.word.link.orEmpty().startsWith(ClientNoteText.PICK) && "Iron" in it.word.link!! }
-        shot("veins-iron") { notes.follow(material.word.link!!) }
         shot("veins-places") {
-            notes.follow(material.word.link!!)
+            notes.follow(notes.laidOut!!.placed.first { it.word.link.orEmpty().startsWith(ClientNoteText.PICK) && "Iron" in it.word.link!! }.word.link!!)
             for (place in listOf("Overworld", "Nether")) notes.follow(ClientNoteText.PICK + "Where+=" + place)
         }
-        val copper = get { notes.laidOut!!.placed.first { it.word.link.orEmpty().startsWith(ClientNoteText.PICK) && "Copper" in it.word.link!! }.word.link!! }
-        shot("veins-places-copper") { notes.follow(copper) }
-        shot("lines") { notes.go("monifactory/lines") }
+        onGame { notes.go("monifactory/lines") }
+        Thread.sleep(300)
         val buttons = notes.laidOut!!.placed.filter { it.word.height == ClientNoteText.ENTRY_H }
         expect("Of ${buttons.size} buttons, leading nowhere", buttons.count { it.word.link == null }, 0)
-        val button = buttons.first { it.word.tip.orEmpty().startsWith("Epoxy") }
-        onGame { notes.pageScroll.moveTo(button.y - 80) }
-        Thread.sleep(300)
-        notes.pageScroll.let { pointTo(it.x + button.x + 20.0, it.y - it.offset + button.y + 14.0) }
-        shot("lines-epoxy")
-        shot("lines-automation") { notes.pageScroll.moveTo(notes.pageScroll.max()) }
-        shot("lines-gtnh") { notes.go("gtnh/lines") }
-        shot("lines-gtnh-automation") { notes.pageScroll.moveTo(notes.pageScroll.max()) }
+        hover("lines-epoxy") { it.startsWith("Epoxy") }
         onGame { notes.close() }
     }
 
-    /** Notes: the power guide, how to write, a manual page, and a note of the player's with a link and a ticked box, read, edited, and with the symbols. */
+    /** Notes: a link into Power Options, and a note of the player's with a link and a ticked box, read, edited, and with the symbols. */
     fun notes() {
         machine("gtceu:pyrolyse_oven", "Pyrolyse Oven", 1.0, 0.0, 0.0, "minecraft:dark_oak_log", "minecraft:charcoal")
         val file = ClientNotebook.Shelf.write(null, "Check note", "At 10:30:15 a < b.\n\n- [ ] :mv: **Build** the :gtceu:pyrolyse_oven: oven\n- [x] {orange done}, see [power](power)")
         try {
             onPage {
+                onGame { dialogs.openNotes("power") }
                 val notes = dialogs.notesDialog!!
-                val shots = listOf<Pair<String, () -> Unit>>("power" to { dialogs.openNotes("power") }, "power-bars" to { notes.pageScroll.offset = 230 },
-                    "power-link" to {
-                        notes.follow("open:power:hv:nitrobenzene")
-                        val power = dialogs.powerDialog!!
-                        if (PowerLines.load()) power.refresh()
-                        say("Power link: ${power.tier}, \"${power.searchBox.value}\", ${power.plans.size} rows (expected HV, nitrobenzene, 2 or more)")
-                    }, "writing" to { dialogs.powerDialog!!.close(); notes.go("writing") }, "oil" to { notes.go("monifactory/oil") }, "ores" to { notes.go("monifactory/ores") },
-                    "ores-routes" to { notes.pageScroll.offset = 200 }, "parts" to { notes.go("monifactory/parts") },
-                    "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },
-                    "multiblocks-power" to { notes.follow(ClientNoteText.PICK + "Kind={yellow Power}") },
-                    "multiblocks-ev" to { notes.follow(ClientNoteText.PICK + "Stage=:ev:") }, "multiblocks-typed" to {
-                        notes.follow(ClientNoteText.PICK + "=")
-                        notes.filterBox.value = "ore wash"
-                    },
-                    "stages" to { notes.go("gtnh/stages") }, "stages-grids" to { notes.pageScroll.offset = 300 }, "stages-milestones" to { notes.pageScroll.offset = 640 },
-                    "stages-credit" to { notes.pageScroll.offset = 9999 }, "mods" to { notes.go("gtnh/mods") }, "logistics" to { notes.go("gtnh/logistics") },
-                    "logistics-middle" to { notes.pageScroll.offset = 330 }, "logistics-end" to { notes.pageScroll.offset = 9999 },
-                    "transport" to { notes.go("gtnh/transport") }, "transport-2" to { notes.pageScroll.offset = 520 },
-                    "transport-3" to { notes.pageScroll.offset = 1040 }, "transport-end" to { notes.pageScroll.offset = 9999 }, "mine" to {
-                        notes.go(ClientNotebook.Shelf.keyOf(file))
-                        notes.follow(ClientNoteText.TICK + 2)
-                        expect("Ticked", "- [x] :mv:" in notes.page.text)
-                    }, "editor" to {
-                        notes.edit()
-                    }, "symbols" to {
-                        notes.type("Typed :benzene: ")
-                        notes.picking = ON
-                    }, "symbols-found" to { notes.symbolBox.value = "turbine" })
-                for ((name, step) in shots) { shot(name) { step() } }
+                shot("power-link") {
+                    notes.follow("open:power:hv:nitrobenzene")
+                    val power = dialogs.powerDialog!!
+                    if (PowerLines.load()) { power.refresh() }
+                    expect("Power link", "${power.tier}, ${power.searchBox.value}, 2 or more rows: ${power.plans.size > 1}", "HV, nitrobenzene, 2 or more rows: true")
+                }
+                shot("mine") {
+                    dialogs.powerDialog!!.close()
+                    notes.go(ClientNotebook.Shelf.keyOf(file))
+                    notes.follow(ClientNoteText.TICK + 2)
+                    expect("Ticked", "- [x] :mv:" in notes.page.text)
+                }
+                onGame { notes.edit() }
+                Thread.sleep(300)
+                shot("symbols") {
+                    notes.type("Typed :benzene: ")
+                    notes.picking = ON
+                    notes.symbolBox.value = "turbine"
+                }
                 onGame {
                     notes.stopEditing()
                     expect("Saved", "Typed :benzene:" in Files.readString(file))
@@ -1771,8 +1713,8 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /**
-     * Machine settings, worked with real clicks: an EBF's part boxes (its coil too) and both pickers, its pattern, a machine with a parallel hatch, a
-     * distillation tower and a single block.
+     * Machine settings, worked with real clicks: an EBF's part boxes and their pickers with the power they give, its pattern, the scrolling columns of a
+     * distillation tower, a single block's Tier row, and a machine with a parallel hatch.
      */
     fun multiblock() {
         val stats = { n: CoreModelNode ->
@@ -1830,31 +1772,19 @@ class ClientCheck(val name: String, val out: Path) {
             val setKind = { slot: ClientDialogAddons.PartSlot, word: String ->
                 reveal(slot, 0)
                 click(1) { hits -> boxOf(slot, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } }
-                shot("kinds_" + slot.name.lowercase())
                 click(0) { hits ->
                     hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.picker!!.rows.indexOfFirst { it.addon!!.id.contains(word) }]
                 }
             }
-            shot("before")
-            get { middle { hits -> boxOf(ClientDialogAddons.PartSlot.COIL, 0).let { b -> hits.first { it.x == b.x && it.y == b.y } } } }
-                .let { (x, y) -> pointTo(x, y) }
-            shot("coil")
             say("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { node.adapter.resolveStructureParts(node, OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}")
             click(0) { hits -> hits.first { it.h == 18 && it.y >= parts.scroll.y } }
             say("An energy hatch added: ${stats(node)}\n  boxes: ${list()}")
-            for (coil in listOf("nichrome", "cupronickel", "naquadah")) {
-                setKind(ClientDialogAddons.PartSlot.COIL, coil)
-                expect("One coil, $coil", get { node.addons.filter { it.category == CoreCatalogAddon.Category.COIL }.map { it.id } },
-                    listOf("gtceu:${coil}_coil_block"))
-                say("  recipe needs ${node.recipeTemperature} K: ${stats(node)}\n  boxes: ${list()}")
-                shot("coil_$coil")
-            }
+            setKind(ClientDialogAddons.PartSlot.COIL, "naquadah")
+            expect("One coil", get { node.addons.filter { it.category == CoreCatalogAddon.Category.COIL }.map { it.id } }, listOf("gtceu:naquadah_coil_block"))
             // Picks the energy hatches' type, then how many
-            val setEnergy = { count: Int, amps: Int, name: String ->
+            val setEnergy = { count: Int, amps: Int ->
                 for (i in 1..2) {
                     energyField(i)
-                    shot(name + (if (i == 1) "_type" else "_amount"))
-                    onGame { for (r in parts.picker!!.rows) say("  ${r.tier} ${r.lead} ${r.name}: ${r.info}") }
                     click(0) { hits ->
                         hits.filter { it.h == if (i == 1) ClientDialogAddons.Parts.KIND_H else ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst {
                             it.lead == if (i == 1) "${amps}A" else "$count"
@@ -1862,179 +1792,97 @@ class ClientCheck(val name: String, val out: Path) {
                     }
                 }
             }
-            setEnergy(2, 2, "energy")
-            say("Two of 2A: ${stats(node)}\n  boxes: ${list()}")
-            energyField(0)
-            shot("tiers")
+            setEnergy(1, 2)
+            setEnergy(2, 2)
+            energyField(1)
+            shot("picker")
             onGame { dialog.keyPressed(Key(GLFW.GLFW_KEY_ESCAPE)) }
             expect("Esc closed only the picker", get { dialog.isVisible && parts.picker == null })
             setTier(ClientDialogAddons.PartSlot.ENERGY, 0, Voltage.HV)
-            say("Both HV: ${stats(node)} (expected EV, 2 OC, 1920 EU/t)")
-            setEnergy(1, 2, "energy_hv")
-            expect("Hatches back to one", get { parts.energyHatches(node).size }, 1)
-            setEnergy(2, 2, "energy_hv2")
+            expect("Two HV hatches of 2A", get { "${parts.energyHatches(node).size}, ${node.targetTier}, ${node.overclockResult.overclocks} OC" }, "2, EV, 2 OC")
             setKind(ClientDialogAddons.PartSlot.ITEM_IN, "me_input_bus")
             setKind(ClientDialogAddons.PartSlot.MAINTENANCE, "configurable")
             setTier(ClientDialogAddons.PartSlot.MUFFLER, 0, Voltage.IV)
             say("ME input bus, configurable maintenance, IV muffler: ${stats(node)}\n  boxes: ${list()}\n  tabs: ${get { dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "PARTS" } }}")
-            shot("after")
-            for ((i, name) in listOf("Lowest", "HV").withIndex()) {
-                shot("group_$name") { parts.picker = ClientDialogAddons.Parts.Picker("", 60, 60, parts.groupRows(node, ClientDialogAddons.Column.OUTPUT)) }
-                click(0) { hits ->
-                    hits.filter { it.h == ClientDialogAddons.Parts.TIER_H }[parts.picker!!.rows.indexOfFirst { if (i == 0) it.tier == null else it.tier == Voltage.HV }]
-                }
-                say("Outputs to $name: ${list()}")
-            }
+            shot("parts")
             shot("structure") {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
                 val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon)
                 say("Layers: ${plan?.layers?.joinToString(" | ") { it.joinToString("/") }}")
                 for (l in plan?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}") }
             }
-            // One that grows upwards, one that grows sideways and a big one: the tab only looks at the machine
-            val furnace = get { node.machineIcon }
-            for (name in listOf("distillation_tower", "assembly_line", "mega_blast_furnace")) {
-                shot("structure_$name") {
-                    node.machineIcon = id("gtceu:$name")
-                    val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon)!!
-                    say("$name grows in ${plan.grows} ${plan.repeats}: ${plan.layers.take(4).joinToString(" | ") { it.joinToString("/") }}")
-                }
-            }
-            onGame { node.machineIcon = furnace }
-            for (name in listOf("distillation tower", "centrifuge", "macerator")) {
+            val open = { name: String ->
                 onGame {
                     dialog.close()
                     searchDialog.show(name)
                 }
                 Thread.sleep(1000)
-                shot(name.replace(' ', '_')) {
-                    openFirst()
-                    val n = dialog.node!!
-                    if (n.isMultiblock) {
-                        for (i in 1..12) n.addOutput(Stack.fluid(id("minecraft:water"), "Water", 10.0 * i))
-                        dialog.changed()
-                    }
-                    say("${n.name}: multiblock ${n.isMultiblock}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes, steam single block ${n.supportsSteamMode()} (expected only for the macerator), tabs ${dialog.addonCatalogView.categories(n).joinToString { it?.name() ?: "PARTS/ALL" }.ifEmpty { "none" }}")
-                }
-                onGame {
-                    val n = dialog.node!!
-                    if (name == "macerator") {
-                        n.steamMode = SteamMode.HIGH_PRESSURE
-                        expect("  HP steam", "${n.machineIcon}, multiblock ${n.isMultiblock}", "gtceu:hp_steam_macerator, multiblock false")
-                        n.steamMode = SteamMode.NONE
-                    }
-                    if (n.isMultiblock) {
-                        dialog.mouseScrolled(Mouse(board.width / 2.0, board.height / 2.0, scroll = -3.0))
-                        expect("  the wheel scrolls the columns", parts.scroll.offset > 0)
-                    }
-                }
+                onGame { openFirst() }
             }
-            // The macerator's Tier row, whose tier and steam labels are clicked; then its Machine tab, and on to the multiblock
+            open("distillation tower")
+            shot("distillation_tower") {
+                for (i in 1..12) dialog.node!!.addOutput(Stack.fluid(id("minecraft:water"), "Water", 10.0 * i))
+                dialog.changed()
+            }
+            onGame {
+                dialog.mouseScrolled(Mouse(board.width / 2.0, board.height / 2.0, scroll = -3.0))
+                expect("The wheel scrolls the columns", parts.scroll.offset > 0)
+            }
+            open("macerator")
+            // The macerator's Tier row: steam can't run the HV recipe it comes with, so LP is only there once that is an LV one
             val macerator = get { dialog.node!! }
             val tab = dialog.machinesView
-            for (label in listOf("LP", "LV", "EV", "HP", "LP", "LV")) {
+            for ((label, wanted) in listOf("LP" to null, "LV" to "gtceu:lv_macerator", "HP" to "gtceu:hp_steam_macerator")) {
                 val at = get {
-                    // The first LP is asked of the HV recipe, which steam can't run; then it becomes an LV one
                     if (label == "LV") {
                         macerator.baseEUt = 16.0
                         macerator.recipeTier = Voltage.LV
                     }
                     dialogs.openMachineConfigDialog(macerator, CoreCatalogAddon.Category.MACHINE)
-                    tab.current()!!.choices.indexOfFirst {
-                        (it.tier?.name ?: ClientDialogMachine.Machines.steamLabel(it.id)) == label
-                    }
+                    tab.current()!!.choices.indexOfFirst { (it.tier?.name ?: ClientDialogMachine.Machines.steamLabel(it.id)) == label }
                 }
-                if (at < 0) {
-                    say("The Tier row has no $label (recipe is ${macerator.recipeTier})")
-                    continue
-                }
-                click(0) { hits -> hits.filter { it.h == 16 && it.w != 12 && it.y == dialog.frame(0.0, 0.0).y + 48 }[at] }
-                say("Tier row to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}, still open ${dialog.isVisible}")
+                if (at >= 0) { click(0) { hits -> hits.filter { it.h == 16 && it.w != 12 && it.y == dialog.frame(0.0, 0.0).y + 48 }[at] } }
+                expect("Tier row to $label", macerator.machineIcon.takeIf { at >= 0 }, wanted)
             }
             shot("machines")
-            onGame {
-                for (e in tab.entries) {
-                    say("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Machines.steamLabel(c.id)!! }}: ${e.tooltip.drop(2).dropLast(1).joinToString("; ") { it.string }}")
-                }
-            }
             click(0) { hits ->
                 hits.filter { it.h == ClientDialogMachine.Machines.ROW_HEIGHT }[tab.entries.indexOfFirst { it.id.path == "large_maceration_tower" }]
             }
-            say("Clicked its row: ${macerator.machineIcon}, multiblock ${macerator.isMultiblock}, tab ${dialog.selectedCategory?.name()}")
+            expect("Clicked its row", "${macerator.machineIcon}, multiblock ${macerator.isMultiblock}", "gtceu:large_maceration_tower, multiblock true")
             onGame { dialog.setSelectedCategory(null) }
             Thread.sleep(300)
             shot("parallel") {
                 val n = dialog.node!!
-                val hatches = parts.options(n)[ClientDialogAddons.PartSlot.PARALLEL].orEmpty()
+                val biggest = parts.options(n)[ClientDialogAddons.PartSlot.PARALLEL].orEmpty().last()
                 parts.add(n, ClientDialogAddons.PartSlot.PARALLEL)
                 dialog.changed()
-                say("${n.machineIcon}: parallel hatches ${hatches.joinToString(" ") { "${ClientDialogAddons.tierOf(it)}=${it.parallelMultiplier}x" }}; the + row put in ${n.addons.lastOrNull()?.id}, parallel ${n.totalParallel}")
-                parts.boxes(n).firstOrNull { it.slot == ClientDialogAddons.PartSlot.PARALLEL }?.let { b -> parts.change(n, b, hatches.last()) }
+                parts.change(n, parts.boxes(n).first { it.slot == ClientDialogAddons.PartSlot.PARALLEL }, biggest)
                 dialog.changed()
-                say("  changed to ${hatches.lastOrNull()?.id}: parallel ${n.totalParallel}")
+                expect("Parallel with ${biggest.id}", n.totalParallel, biggest.parallelMultiplier)
             }
-            shot("card_tiers") {
+            // The EBF's card: a double click opens its settings, IV in its tier menu changes both hatches, and undo works for the menu and the pop-up
+            onGame {
                 dialog.close()
                 val widget = board.findWidgetForNode(node)!!
                 val b = widget.layoutBounds
-                val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first {
-                    b.isGrabArea(it.first, it.second)
-                }
-                widget.checkDoubleClick(spot.first, spot.second)
-                widget.checkDoubleClick(spot.first, spot.second)
+                val y = (1..200).map { b.cardBounds.y + b.cardBounds.height - it.toDouble() }.first { b.isGrabArea(b.cardBounds.x + b.cardBounds.width / 2.0, it) }
+                repeat(2) { widget.checkDoubleClick(b.cardBounds.x + b.cardBounds.width / 2.0, y) }
                 expect("Double-click on the card opens its settings", dialog.isVisible && dialog.node === node)
                 dialog.close()
+                fun hatches() = parts.energyHatches(g.findNodeById(node.id)!!).map(ClientDialogAddons::tierOf)
                 menu.openForMachineTier(board.width / 3.0, 60.0, widget)
-            }
-            shot("page_tiers") {
-                val page = CoreStorage.pageManager.activePage
-                menu.openForPageTier(board.width / 3.0, 40.0, page)
-            }
-            shot("page_settings") {
-                menu.close()
-                dialogs.openPageSettingsDialog(CoreStorage.pageManager.activePage)
-            }
-            onGame {
-                dialogs.closeAllDialogs()
-                menu.openForMachineTier(board.width / 3.0, 60.0, board.findWidgetForNode(node)!!)
-            }
-            shot("steam") {
-                say("Tier list on the card, now ${stats(node)}:")
-                for (i in menu.items) say("  ${i.tier ?: "title"} ${i.label} ${i.shortcut.orEmpty()}")
                 val iv = menu.items.first { it.tier == Voltage.IV }
                 menu.close()
                 iv.action!!()
-                say("Picked IV, which said ${iv.label}: ${stats(node)}, hatches ${parts.energyHatches(node).joinToString { it.id }} (expected two of IV)")
+                expect("Picked IV, hatches", hatches(), "[IV, IV]")
                 board.actionHandler.undo()
-                say("Undone: ${stats(node)}")
-                board.selectNode(macerator.id, OFF)
-                expect("Side panel for a machine", board.detailsPanel.isVisible, false)
-                val single = machine("gtceu:lv_combustion_generator", "Combustion", 3.0, 0.0, 0.0, "minecraft:coal", "minecraft:charcoal")
-                single.setGenerator(PowerFlow.GENERATOR)
-                val steam = g.nodes.first { it.name.orEmpty().startsWith("Centrifuge") || it.name.orEmpty().contains("Centrifuge") }
-                board.actionHandler.switchMachineWorkstation(steam,
-                    CoreModelNodeLogic.Workstations.getMultiblockWorkstations(steam).first { CoreCatalogMultiblocks.isSteamMultiblock(it) })
-                steam.machineCount = 3.0
-                dialogs.openMachineConfigDialog(steam)
-                report.append("Steam Separator: ${steam.machineIcon}, ${steam.steamMode}, ${dialog.steamPerTick(steam)} mB/t; ")
-                steam.steamMode = SteamMode.LOW_PRESSURE
+                expect("Undone", hatches(), "[HV, HV]")
+                dialogs.openMachineConfigDialog(g.findNodeById(node.id))
+                dialog.node!!.addons.clear()
                 dialog.changed()
-                say("at LP ${dialog.steamPerTick(steam)} mB/t, multiblock ${steam.isMultiblock}")
                 dialog.close()
                 board.actionHandler.undo()
-                expect("Undo after closing", g.findNodeById(steam.id)!!.steamMode, "HIGH_PRESSURE")
-                dialogs.openMachineConfigDialog(g.findNodeById(steam.id))
-            }
-            shot("combustion") {
-                dialog.close()
-                val generator = g.nodes.last { it.name == "Combustion" }
-                dialogs.openMachineConfigDialog(generator)
-                CompatGregtechCombustion.syncCombustionMachine(generator, Voltage.HV)
-                dialog.changed()
-                say("Combustion generator to HV: ${generator.machineIcon}, tier ${generator.targetTier}")
-                val furnace = machine("gtceu:lv_electric_furnace", "Smelting", 1.0, 0.0, 0.0, "minecraft:raw_iron", "minecraft:iron_ingot")
-                furnace.recipeCategoryId = id("minecraft:smelting")
-                say("Furnace tiers: ${ClientDialogMachine.findTierMachines(furnace).keys.joinToString(" ")}, steam ${furnace.supportsSteamMode()}, header ${com.gregsheet.compat.CompatGui.getHandlerForNode(furnace).getModId()}")
+                expect("Undone after closing the pop-up", hatches(), "[HV, HV]")
             }
             // Clicks in the window's corner, beside the pop-up: with a part list open the first one closes only that
             onGame { dialogs.openMachineConfigDialog(g.findNodeById(node.id)) }

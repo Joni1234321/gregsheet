@@ -43,7 +43,7 @@ Push right after your change is merged into `main`, without asking, when it does
 
 ## How to check a change in the game
 
-`dev\check.ps1 <name>` runs a check from `ClientCheck` inside the running game, through the same agent as a push. The game must already run a version that has the check, so push first. A check opens the calculator on a temporary page, does what a player would (select, share, hover by moving the real mouse), saves pictures of the game window to `build\checks\<name>`, prints what it read (counts, tag texts; "OK" or "WRONG" where it knows the answer), and then removes the page and reopens what the user had. Open the pictures before telling the user a change works. `screenshot` just saves what the game shows now.
+`dev\check.ps1 <name>` runs a check from `ClientCheck` inside the running game, through the same agent as a push. The game must already run a version that has the check, so push first. A check opens the calculator on a temporary page, does what a player would (select, share, hover by moving the real mouse), saves pictures of the game window to `build\checks\<name>`, prints what it read (counts, tag texts; "OK" or "WRONG" where it knows the answer), and then removes the page and reopens what the user had. When to run one, and how small to keep it, is in `CLAUDE.md` under Commands. `screenshot` just saves what the game shows now.
 
 ## How to install
 
