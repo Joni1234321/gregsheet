@@ -2,7 +2,7 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientDialog.Companion.line
 import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Theme
-import com.gregsheet.compat.CompatGregtechTurbines
+import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreModelRecipe.Stack
 import com.gregsheet.viewer.Viewer
@@ -32,7 +32,7 @@ object PowerOptions {
 
     /** The fuel in its best single block up to the tier, and in every multiblock that can be built by then. */
     fun options(fuel: CoreModelNode, tier: Voltage): List<Option> {
-        val single = if (fuel.recipeTier > tier) null else ClientDialogMachine.findTierMachines(fuel).keys.filter { it <= tier }.maxOrNull()
+        val single = if (fuel.recipeTier > tier) null else ClientDialogMachine.findTierMachines(fuel).filter { (t, id) -> t <= tier && !CoreCatalogMultiblocks.isMultiblock(id) }.keys.maxOrNull()
         val big = CoreModelNodeLogic.Workstations.getMultiblockWorkstations(fuel).filter { (Viewer.activeAdapter.buildTier(it) ?: Voltage.LV) <= tier }
         return (listOfNotNull(single?.let { t -> card(fuel) { ClientGuiActions.Provisioning.provisionSingleblock(it, t) }.let { Option(it, t) } }) +
             big.map { id -> Option(card(fuel) { large(it, id, tier) }, null) }).filter { it.eut > EPS }
@@ -40,10 +40,21 @@ object PowerOptions {
 
     fun card(fuel: CoreModelNode, change: (CoreModelNode) -> Unit) = fuel.copy().also { CoreModelGraph().addNode(it); change(it); it.machineCount = 1.0 }
 
-    /** A large turbine gets a rotor holder of the tier; its rotor is a plain one, 100% power and efficiency, until one is picked. */
+    /** Machines that burn as many fuels at once as fill one amp of a tier. GregTech's own engines the board knows by itself. */
+    val ONE_AMP = mapOf(id("monilabs:large_lapotronic_generator") to Voltage.EV, id("monilabs:extreme_lapotronic_generator") to Voltage.IV)
+
+    /**
+     * A large turbine gets a rotor holder of the tier; its rotor is a plain one, 100% power and efficiency, until one is picked. Another generator gets the
+     * dynamo hatch it can't run without.
+     */
     fun large(node: CoreModelNode, machine: ResourceLocation, tier: Voltage) {
         CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, machine)
-        if (!CompatGregtechTurbines.isLargeTurbine(node)) return
+        if (!CompatGregtechTurbines.isLargeTurbine(node)) {
+            val amp = ONE_AMP[machine]
+            if (amp != null) node.parallel = CompatGregtechPower.fit(amp.voltage.toDouble(), Math.abs(node.baseEUt))
+            CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, amp ?: node.recipeTier)
+            return
+        }
         CompatGregtechTurbines.setRotorHolderTier(node, tier)
         CompatGregtechTurbines.autoCalculateTurbineParallel(node)
         node.markOverclockDirty()

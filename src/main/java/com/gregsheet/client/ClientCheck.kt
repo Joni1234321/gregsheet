@@ -1041,12 +1041,12 @@ object ClientCheck {
         }, { board ->
             val dialog = board.dialogManager.powerDialog!!
             report.append("Page uses ${fmt("%.0f", CoreSolverSummary.computeSummary(g).totalEUt)} EU/t, asked for ${dialog.wantedBox.value}; opened on ${dialog.sort}\n")
-            for (tier in listOf(Voltage.LV, Voltage.HV, Voltage.EV, Voltage.ZPM)) {
+            for (tier in listOf(Voltage.LV, Voltage.HV, Voltage.EV, Voltage.LuV, Voltage.UHV)) {
                 val start = System.nanoTime()
                 val options = dialog.fuels.flatMap { PowerOptions.options(it, tier) }
                 report.append("$tier: ${options.size} options in ${(System.nanoTime() - start) / 1_000_000} ms\n")
                 for ((machine, list) in options.groupBy { it.machine }) {
-                    report.append("  $machine (${list[0].name}): ${list.sortedByDescending { it.perUnit }.take(4).joinToString { "${it.fuel.displayName} ${fmt("%.0f", it.eut)} EU/t ${fmt("%.2f", it.perUnit)} EU each" }}\n")
+                    report.append("  $machine (${list[0].name}, build ${ViewerEmi.BuildLevel.of(machine)}): ${list.sortedByDescending { it.perUnit }.take(4).joinToString { "${it.fuel.displayName} ${fmt("%.0f", it.eut)} EU/t ${fmt("%.2f", it.perUnit)} EU each" }}\n")
                 }
             }
         }) { board, pictures ->
