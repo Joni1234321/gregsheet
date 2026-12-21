@@ -420,11 +420,11 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     fun drawVein(k: Kit, v: FluidVeins.Vein, x: Int, y: Int, w: Int) {
         ClientRender.Ingredients.render(k.g, v.fluid, x, y)
         k.text(k.fit("${v.fluid.displayName}, ${ClientDialogPower.placeName(v)}", w - 22), x + 22, y + 5, Theme.SELECTED)
-        var at = k.text(tr("fluid_veins.shown"), x, y + 26, Theme.MUTED) + 6
-        k.input(shownBox, at, y + 22, 44, 16)
-        at = k.text("mB/s", at + 49, y + 26, Theme.MUTED) + 14
-        k.input(percentBox, at, y + 22, 34, 16)
-        k.text(tr("fluid_veins.left"), at + 39, y + 26, Theme.MUTED)
+        var at = k.text(tr("fluid_veins.shown"), x, y + 26, Theme.MUTED) + 4
+        k.input(shownBox, at, y + 22, 34, 16)
+        at = k.text("mB/s", at + 38, y + 26, Theme.MUTED) + 6
+        k.input(percentBox, at, y + 22, 28, 16)
+        k.text(tr("fluid_veins.left"), at + 32, y + 26, Theme.MUTED)
         k.checkbox(tr("fluid_veins.boost"), x - 4, y + 42, w, 16, boost) { boost = boost.other() }
         val ways = ways(v)
         // The first rig is an MV machine.
@@ -436,13 +436,15 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             plan to if (plan.way.line == null) names else "$names, ${plan.way.tier.name}"
         }
         val title = tr(if (ways.isEmpty()) "fluid_veins.no_fuel" else "fluid_veins.burn")
-        // The buttons go before their title when a small window has no room for both.
-        var tx = if (font.width(title) + 6 + tabs.sumOf { font.width(it.second) + 13 } > w + 3) x else k.text(title, x, y + 67, Theme.MUTED) + 6
+        // In a small window without room for both, the title goes and the buttons get narrower.
+        val tight = font.width(title) + 6 + tabs.sumOf { font.width(it.second) + 13 } > w + 3
+        val pad = if (tight) 6 else 10
+        var tx = if (tight) x else k.text(title, x, y + 67, Theme.MUTED) + 6
         for ((plan, text) in tabs) {
-            if (k.tab(text, tx, y + 62, font.width(text) + 10, 18, toggle(plan.way === burnt!!.first.way)) { way = plan.way }) {
+            if (k.tab(text, tx, y + 62, font.width(text) + pad, 18, toggle(plan.way === burnt!!.first.way)) { way = plan.way }) {
                 k.tooltip = listOf(line(plan.fuels, Theme.TEXT)) + plan.way.line?.nodes.orEmpty().filter { !it.isJunction }.map { line(OreRoutes.machineName(it), Theme.MUTED) }
             }
-            tx += font.width(text) + 13
+            tx += font.width(text) + pad + 3
         }
         val shown = Math.max(1.0, ClientGuiFormat.parseBatchAmount(shownBox.value, Stack.Type.ITEM)).toInt()
         val percent = Math.min(100.0, ClientGuiFormat.parseBatchAmount(percentBox.value, Stack.Type.ITEM))
