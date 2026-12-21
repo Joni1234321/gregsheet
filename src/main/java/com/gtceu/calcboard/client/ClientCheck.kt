@@ -413,10 +413,13 @@ object ClientCheck {
         }
     }
 
-    /** The first wire's point count on the board, and whether it runs through the card. */
+    /** The first wire's point count on the board, and whether it or its rate runs through the card. */
     fun wireAgainst(board: ClientGuiScreen, card: CoreModelNode): String {
         val wire = board.wireRenderer.wires[0]
-        return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.cardWidth.toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
+        val box = floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.cardWidth.toFloat(), board.findWidgetForNode(card)!!.height.toFloat())
+        val covered = wire.labelY + 10 > box[1] && wire.labelY - 2 < box[1] + box[3] && wire.labelX > box[0] && wire.labelX < box[0] + box[2]
+        return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(box))) "RUNS THROUGH the card" else "clear of the card"}, rate " +
+            if (covered) "UNDER THE CARD" else "clear of it"
     }
 
     /**

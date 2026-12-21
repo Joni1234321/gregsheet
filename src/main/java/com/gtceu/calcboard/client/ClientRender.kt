@@ -563,7 +563,13 @@ object ClientRender {
                 else { maxItem = Math.max(maxItem, rate) }
             }
             val laneOf = Connections.lanes(all.map { it.pts }, all.map { it.source })
-            val paths = shapes(graph, widgets, all, laneOf)
+            val cards = ArrayList<FloatArray>()
+            for (node in graph.nodes) {
+                widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) }
+            }
+            val paths = shapes(cards, all, laneOf)
+            // Where a rate can't go: the cards, and the rates already placed.
+            val blocked = ArrayList(cards)
             val built = ArrayList<Wire>()
             for (w in all.indices) {
                 val wire = all[w]
@@ -586,10 +592,9 @@ object ClientRender {
                 val showPriority = edge.priority > 0 && wiresPerOutput.getValue(wire.source) > 1
                 val label = if (carried == null) null else ClientGuiFormat.formatRate(wire.rate, carried) + (pipe?.tag?.let { " $it" } ?: "")
                 val half = if (label == null) 0.0f else font.width(label) / 2.0f
-                val top = Connections.topOver(path, n, mid, half + 3)
-                // The rate sits on top of a level wire, and in a gap of a steep one, just right of a priority badge.
-                val labelX = if (showPriority && top.isNaN()) mid[0] + 9 + half else mid[0]
-                val labelY = if (top.isNaN()) mid[1] - 4 else top - Math.max(thickness / 2.0f + 0.5f, if (showPriority) 4.0f else 0.0f) - 10
+                val lift = Math.max(thickness / 2.0f + 0.5f, if (showPriority) 4.0f else 0.0f)
+                val spot = Connections.labelSpot(path, n, half + 3, lift, if (showPriority) 9.0f + half else 0.0f, blocked)
+                if (label != null) blocked.add(spot)
                 // Pulse speed: a buffer's charge time (badge -1), or the source's speed with its batch size as the badge.
                 var fromEff = 1.0f
                 var badgeCode = 1.0f
@@ -602,7 +607,7 @@ object ClientRender {
                     if (mult > 1) { badgeCode = mult.toFloat() }
                 }
                 built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode,
-                    toggle(showPriority), label, labelX, labelY))
+                    toggle(showPriority), label, spot[0] + half + 3, spot[1] + 2))
             }
             wires = built
             colors = IntArray(built.size)
@@ -619,12 +624,8 @@ object ClientRender {
          * Every wire's points: the Wire Style's plain shape, or round the cards when that shape runs through one.
          * A route is kept until its wire's ends or the cards near it change. When a frame's searching runs out, the rest follow on the next frames.
          */
-        fun shapes(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, all: List<Resolved>, laneOf: FloatArray): Array<FloatArray> {
+        fun shapes(cards: List<FloatArray>, all: List<Resolved>, laneOf: FloatArray): Array<FloatArray> {
             val style = CoreStorage.settings.wireStyle
-            val cards = ArrayList<FloatArray>()
-            for (node in graph.nodes) {
-                widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) }
-            }
             val shapes = arrayOfNulls<FloatArray>(all.size)
             val keys = arrayOfNulls<FloatArray>(all.size)
             val taken = HashMap<Long, String>()
@@ -1056,8 +1057,29 @@ object ClientRender {
             out[1] = p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * t
         }
 
-        /** The path's highest point within half of mid's x, or NaN where the path climbs too much there for a label on top of it. */
-        fun topOver(p: FloatArray, n: Int, mid: FloatArray, half: Float): Float {
+        /**
+         * The box (x, y, width, height) of a wire's rate, half a box wide to each side: on top of the wire's middle, else under it, else farther along, the
+         * first spot clear of the blocked boxes; on top of the middle when none is. On a steep piece it sits in a gap of the wire, moved right by aside
+         * in the middle, where a priority badge is. lift is the room between the wire's centre line and the box.
+         */
+        fun labelSpot(p: FloatArray, n: Int, half: Float, lift: Float, aside: Float, blocked: List<FloatArray>): FloatArray {
+            val at = FloatArray(2)
+            var first: FloatArray? = null
+            for (f in floatArrayOf(0.5f, 0.4f, 0.6f, 0.3f, 0.7f, 0.2f, 0.8f)) {
+                pointAt(p, n, f, at)
+                val level = levelSpan(p, n, at, half)
+                val x = at[0] - half + (if (level == null && f == 0.5f) aside else 0.0f)
+                for (y in if (level == null) floatArrayOf(at[1] - 6) else floatArrayOf(level[0] - lift - 12, level[1] + lift)) {
+                    val box = floatArrayOf(x, y, 2 * half, 12.0f)
+                    if (blocked.none { it[0] < x + box[2] && it[0] + it[2] > x && it[1] < y + box[3] && it[1] + it[3] > y }) return box
+                    first = first ?: box
+                }
+            }
+            return first!!
+        }
+
+        /** The path's highest and lowest point within half of mid's x, or null where the path climbs too much there for a label on top of it. */
+        fun levelSpan(p: FloatArray, n: Int, mid: FloatArray, half: Float): FloatArray? {
             var top = mid[1]
             var bottom = mid[1]
             for (k in 1 until n) {
@@ -1071,7 +1093,7 @@ object ClientRender {
                     bottom = Math.max(bottom, y + (p[2 * k + 1] - y) * t)
                 }
             }
-            return if (bottom - top > 28) Float.NaN else top
+            return if (bottom - top > 28) null else floatArrayOf(top, bottom)
         }
 
         /** The path's box grown by pad: min x, min y, max x, max y. */

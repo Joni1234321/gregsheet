@@ -520,11 +520,12 @@ function drawConnections() {
     }
     if ((boardData.wireStyle || "CURVED") !== "CURVED") drawCrossingGaps(drawn);
     drawSplitDots(drawn);
+    const blocked = (boardData.nodes || []).map(n => ({ x: n.posX, y: n.posY, w: n.width, h: n.height }));
     for (const w of drawn) {
         if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
             const pipe = w.c.pipe;
             const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.tag ? " " + pipe.tag : "") : "";
-            drawWireLabel(w, formatRate(w.c.flowRate, w.type) + extra);
+            drawWireLabel(w, formatRate(w.c.flowRate, w.type) + extra, blocked);
         }
     }
 }
@@ -611,8 +612,8 @@ function drawSplitDots(drawn) {
     }
 }
 
-/** The highest point of a wire within half of mid's x, or null where it climbs too much there for a label on top of it. Like ClientRender.Connections.topOver. */
-function topOver(pts, mid, half) {
+/** The highest and lowest point of a wire within half of mid's x, or null where it climbs too much there for a label on top of it. Like ClientRender.Connections.levelSpan. */
+function levelSpan(pts, mid, half) {
     let top = mid.y, bottom = mid.y;
     for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i], dx = b.x - a.x;
@@ -623,19 +624,35 @@ function topOver(pts, mid, half) {
             bottom = Math.max(bottom, y);
         }
     }
-    return bottom - top > 28 ? null : top;
+    return bottom - top > 28 ? null : { top, bottom };
 }
 
-/** A wire's rate: on top of a level wire, in a gap of a steep one. */
-function drawWireLabel(wire, text) {
+/**
+ * The box of a wire's rate: on top of its middle, else under it, else farther along, the first spot clear of the cards and the rates already drawn; in a gap
+ * of a steep piece. Like ClientRender.Connections.labelSpot.
+ */
+function labelSpot(wire, w, blocked) {
+    let first = null;
+    for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+        const at = pointAlong(wire.pts, f), level = levelSpan(wire.pts, at, w / 2), lift = wire.width / 2 + 1;
+        for (const y of level ? [level.top - lift - 12, level.bottom + lift] : [at.y - 6]) {
+            const box = { x: at.x - w / 2, y, w, h: 12 };
+            if (!blocked.some(b => b.x < box.x + w && b.x + b.w > box.x && b.y < y + 12 && b.y + b.h > y)) return box;
+            first = first || box;
+        }
+    }
+    return first;
+}
+
+function drawWireLabel(wire, text, blocked) {
     ctx.font = font(10, 500);
-    const w = ctx.measureText(text).width + 8, mid = pointAlong(wire.pts, 0.5), top = topOver(wire.pts, mid, w / 2);
-    const x = mid.x, y = top === null ? mid.y : top - wire.width / 2 - 7;
+    const box = labelSpot(wire, ctx.measureText(text).width + 8, blocked);
+    blocked.push(box);
     ctx.fillStyle = C.canvas;
-    ctx.fillRect(x - w / 2, y - 6, w, top === null ? 13 : 12);
+    ctx.fillRect(box.x, box.y, box.w, box.h);
     ctx.fillStyle = wire.selected ? SELECTED_COLOR : C.muted;
     ctx.textAlign = "center";
-    ctx.fillText(text, x, y + 0.5);
+    ctx.fillText(text, box.x + box.w / 2, box.y + 6.5);
 }
 
 // ---- Machines ----
