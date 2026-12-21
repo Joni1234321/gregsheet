@@ -196,7 +196,7 @@
   "gui.gregsheet.ore_routes.uses": "uses",
   "gui.gregsheet.ore_routes.place": "Click to put this line on the board",
   "gui.gregsheet.ore_routes.hint": "Amounts are for one raw ore · Click a route: place it",
-  "message.gregsheet.ore_route_placed": "%s line added: %s machines, wired",
+  "message.gregsheet.ore_route_placed": "%s line added: %s cards, wired",
   "message.gregsheet.ore_swapped": "Swapped to %s. Machines changed: %s",
   "message.gregsheet.ore_swapped_partly": "Swapped to %s. Machines changed: %s. Couldn't follow: %s (now selected)",
   "message.gregsheet.ore_swap_failed": "This line has no recipe for %s.",
