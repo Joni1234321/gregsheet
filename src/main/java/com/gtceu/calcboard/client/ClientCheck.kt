@@ -553,44 +553,31 @@ object ClientCheck {
                     }
                 }
             }
-            // Switch Machine: one row for the macerator, whose tier and steam labels are clicked; then on to the multiblock
+            // The Machine tab: one row for the macerator, whose tier and steam labels are clicked; then on to the multiblock
             val macerator = get { dialog.node!! }
-            for (label in listOf("LP", "LV", "EV", "HP", "LP", "LV", "")) {
-                onGame {
-                    dialog.close()
+            val tab = dialog.machinesView
+            for (label in listOf("LP", "LV", "EV", "HP", "LP", "LV")) {
+                val at = get {
                     // The first LP is asked of the HV recipe, which steam can't run; then it becomes an LV one
                     if (label == "LV") {
                         macerator.baseEUt = 16.0
                         macerator.recipeTier = Voltage.LV
                     }
-                    board.dialogManager.openMachineSelectorDialog(macerator)
+                    board.dialogManager.openMachineConfigDialog(macerator, CoreCatalogAddon.Category.MACHINE)
+                    tab.entries.first { it.choices.isNotEmpty() }.choices.indexOfFirst { (it.tier?.name ?: ClientDialogMachine.Machines.steamLabel(it.id)) == label }
                 }
-                Thread.sleep(300)
-                if (label == "") {
-                    shot("switch")
-                    onGame {
-                        val pick = board.dialogManager.machineSelectorDialog!!
-                        for (e in pick.allEntries) report.append("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Picker.steamLabel(c.id)!! }}\n")
-                        pick.close()
-                        board.dialogManager.openMachineConfigDialog(macerator)
-                        dialog.toggleMultiblock(macerator)
-                        dialog.changed()
-                    }
+                if (at < 0) {
+                    report.append("The Machine tab has no $label (recipe is ${macerator.recipeTier})\n")
                     continue
                 }
-                onGame {
-                    val pick = board.dialogManager.machineSelectorDialog!!
-                    val choices = pick.allEntries.first { it.choices.isNotEmpty() }.choices
-                    val at = choices.indexOfFirst { (it.tier?.name ?: ClientDialogMachine.Picker.steamLabel(it.id)) == label }
-                    if (at < 0) { report.append("Switch Machine has no $label (recipe is ${macerator.recipeTier})\n") }
-                    else {
-                        // Drawn from the right, so the first label is the last area
-                        val h = pick.kit.hits.filter { it.h == 14 && it.w > 14 || it.h == 14 && it.x < pick.x() + pick.w - 30 }.takeLast(choices.size).sortedBy { it.x }[at]
-                        pick.mouseClicked(h.x + h.w / 2.0, h.y + h.h / 2.0, 0)
-                        report.append("Switch Machine to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}\n")
-                    }
-                }
+                // Drawn from the right, after the title's own buttons
+                click(0) { hits -> hits.filter { it.h == 14 }.takeLast(tab.entries.first { it.choices.isNotEmpty() }.choices.size).sortedBy { it.x }[at] }
+                report.append("Machine tab to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}, still open ${dialog.isVisible}\n")
             }
+            shot("machines")
+            onGame { for (e in tab.entries) report.append("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Machines.steamLabel(c.id)!! }}: ${e.tooltip.drop(2).dropLast(1).joinToString("; ") { it.string }}\n") }
+            click(0) { hits -> hits.filter { it.h == ClientDialogMachine.Machines.ROW_HEIGHT }[tab.entries.indexOfFirst { it.id.path == "large_maceration_tower" }] }
+            report.append("Clicked its row: ${macerator.machineIcon}, multiblock ${macerator.isMultiblock}, tab ${dialog.selectedCategory?.name()}\n")
             Thread.sleep(300)
             onGame {
                 val n = dialog.node!!

@@ -28,7 +28,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var templateCloneDialog: ClientDialogBlueprints.TemplateClone? = null
     var searchDialog: ClientSearchDialog? = null
     var machineConfigDialog: ClientDialogMachine? = null
-    var machineSelectorDialog: ClientDialogMachine.Picker? = null
     var guideDialog: ClientTutorialUi.Guide? = null
     var confirmDialog: Confirm? = null
     var tutorialExitDialog: ClientTutorialUi.ExitConfirm? = null
@@ -72,7 +71,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         welcomeDialog.screen = screen
         tutorialLauncherDialog.screen = screen
         allModals.clear()
-        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineSelectorDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, tasksDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
+        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, tasksDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
     }
 
     fun trackModal(modal: Modal?) { if (modal != null && modal !in allModals) allModals.add(modal) }
@@ -183,7 +182,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openTutorialExitDialogForNewPage() { show(tutorialExitDialog) { it.openForCreateNewPage() } }
     fun openQuickPageSwitcher() { quickPageSwitcherDialog = show(quickPageSwitcherDialog, { ClientDialogPages.QuickSwitcher(screen) }) { it.open() } }
     fun openTemplateCloneDialog(page: CoreStoragePages.Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogBlueprints.TemplateClone(screen) }) { it.open(page) } }
-    fun openMachineSelectorDialog(node: CoreModelNode) { machineSelectorDialog = show(machineSelectorDialog, { ClientDialogMachine.Picker(screen) }) { it.open(node) } }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
     fun openRecipeSwitchDialog(node: CoreModelNode) { show(searchDialog) { it.openForSwitch(node) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */

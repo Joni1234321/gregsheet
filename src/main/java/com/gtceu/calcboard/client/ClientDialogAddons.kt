@@ -455,7 +455,7 @@ object ClientDialogAddons {
     }
 
     // ---- Category chips ----
-    /** Parts (or All), the categories this machine can use, then Structure; empty when there is nothing to set. Recipe Override shows only for a recipe that could not be read or was changed, Custom only while such a part is in. boxes is ON when its parts are boxes on the Parts tab. */
+    /** Machine, then Parts (or All) and the categories this machine can use, then Structure. Recipe Override shows only for a recipe that could not be read or was changed, Custom only while such a part is in. boxes is ON when its parts are boxes on the Parts tab. */
     fun categoriesForFilter(node: CoreModelNode, boxes: Toggle): List<Category?> {
         val adapter = CoreMods.getAdapterForNode(node)
         val activeCategories = HashSet<Category>()
@@ -463,13 +463,14 @@ object ClientDialogAddons {
         for (a in CoreCatalogAddon.Catalog.getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
         val list = ArrayList<Category?>()
         for (cat in CoreCatalogAddon.getRelevantCategories(node)) {
-            if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.STRUCTURE || cat in ROW_CATEGORIES || (boxes == Toggle.ON && cat in BOX_CATEGORIES) || list.contains(cat)) continue
+            if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.STRUCTURE || cat == Category.MACHINE || cat in ROW_CATEGORIES || (boxes == Toggle.ON && cat in BOX_CATEGORIES) || list.contains(cat)) continue
             if (cat == Category.THREADING || cat == Category.MCF_MODULE || cat == Category.BACTERIA_STATS || (cat == Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) || activeCategories.contains(cat)) { list.add(cat) }
         }
         if (boxes == Toggle.ON || list.isNotEmpty()) list.add(0, null)
         if (node.isMultiblock && CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) != null) list.add(Category.STRUCTURE)
         if (node.isManualOverride || node.properties.get(CoreModelProps.IS_GENERIC_UNSUPPORTED)) list.add(Category.MANUAL_OVERRIDE)
         if (node.addons.any { it.category == Category.CUSTOM }) list.add(Category.CUSTOM)
+        list.add(0, Category.MACHINE)
         return list
     }
 

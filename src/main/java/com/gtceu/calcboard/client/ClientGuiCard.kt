@@ -224,7 +224,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
             if (button == 0 && parent != null && (bounds.machineIconBounds.contains(mouseX, mouseY) || widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.nameBtnBounds.contains(mouseX, mouseY))) {
                 parent.selectNode(node.id, Toggle.OFF)
-                parent.dialogManager.openMachineSelectorDialog(node)
+                parent.dialogManager.openMachineConfigDialog(node, CoreCatalogAddon.Category.MACHINE)
                 clickSound(1.1f)
                 return true
             }
