@@ -299,7 +299,7 @@ object ClientGui {
         const val PROBLEM_FILL = 0xFF2E2426.toInt()
 
         /** Hover look for anything clickable: a lighter fill with a light outline. Draw it before the thing's text or icon. */
-        fun hoverBox(g: GuiGraphics, b: Box) { hoverBox(g, b) }
+        fun hoverBox(g: GuiGraphics, b: Box) { hoverBox(g, b.x, b.y, b.width, b.height) }
         fun hoverBox(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int) {
             g.fill(x, y, x + w, y + h, ROW_HOVER)
             g.renderOutline(x, y, w, h, HOVER_LINE)
