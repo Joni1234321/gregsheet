@@ -39,6 +39,7 @@ object Viewer {
         val nodes = (if (ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x,
             y) else null) ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
         for (n in nodes) {
+            n.pickCommonChoices()
             ClientGuiActions.Provisioning.provision(n, page)
             page.graph.addNode(n)
             ClientTutorial.onNodeAdded(n)
