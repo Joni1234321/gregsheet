@@ -19,7 +19,6 @@ import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.function.DoubleConsumer
 import java.util.function.Supplier
 import net.minecraft.ChatFormatting
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -494,7 +493,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
         /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
         data class MachineBadge(val text: String, val color: Int, val tier: CoreModelTypes.Voltage? = null) {
-            fun width() = if (tier != null) ClientGui.TierLabel.WIDTH else Minecraft.getInstance().font.width(text) + 6
+            fun width() = if (tier != null) ClientGui.TierLabel.WIDTH else ClientGui.font.width(text) + 6
         }
 
         val entries = ArrayList<MachineEntry>()

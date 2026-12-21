@@ -12,7 +12,6 @@ import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.stackOf
 import java.util.EnumMap
 import java.util.function.Consumer
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
@@ -170,7 +169,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             k.g.pose().popPose()
         }
         k.text(tr("tasks.notes"), lx, top + 26, Theme.MUTED)
-        val box = notes?.takeIf { it.width == lw } ?: ClientGuiWidgets.BoardEditBox(Minecraft.getInstance().font, lx, top + 38, lw, NOTES_H, Component.translatable("gui.gtcalcboard.tasks.notes_hint"), Component.empty()).also {
+        val box = notes?.takeIf { it.width == lw } ?: ClientGuiWidgets.BoardEditBox(ClientGui.font, lx, top + 38, lw, NOTES_H, Component.translatable("gui.gtcalcboard.tasks.notes_hint"), Component.empty()).also {
             it.setCharacterLimit(2000)
             it.value = notes?.value ?: t.notes
             notes = it

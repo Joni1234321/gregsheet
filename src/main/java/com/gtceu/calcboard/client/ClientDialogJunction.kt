@@ -15,7 +15,6 @@ import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.max
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 import net.minecraftforge.common.MinecraftForge
@@ -25,7 +24,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     enum class Tab(val key: String) { SUPPLY("junction.tab_supply_mode"), ALLOCATION("junction.tab_flow_allocation") }
 
     companion object {
-        fun newBox(maxLength: Int, key: String, text: String) = EditBox(Minecraft.getInstance().font, 0, 0, 0, 14, Component.translatable("gui.gtcalcboard.junction.$key")).apply {
+        fun newBox(maxLength: Int, key: String, text: String) = EditBox(ClientGui.font, 0, 0, 0, 14, Component.translatable("gui.gtcalcboard.junction.$key")).apply {
             setMaxLength(maxLength)
             value = text
         }
@@ -76,7 +75,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         activeTab = Tab.SUPPLY
         scroll.toTop()
         visible = Toggle.ON
-        nameEditBox = EditBox(Minecraft.getInstance().font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"))
+        nameEditBox = EditBox(ClientGui.font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"))
         nameEditBox.setMaxLength(48)
         nameEditBox.value = if (node.naming == Naming.CUSTOM) node.name else ""
         updateNameHint()

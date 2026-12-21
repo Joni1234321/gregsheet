@@ -552,7 +552,7 @@ class ClientSearchFilter {
         val doneY get() = y + h - 20
     }
 
-    val searchBox = EditBox(Minecraft.getInstance().font, 0, 0, 100, 14, Component.translatable("gui.gtcalcboard.search")).apply {
+    val searchBox = EditBox(ClientGui.font, 0, 0, 100, 14, Component.translatable("gui.gtcalcboard.search")).apply {
         setMaxLength(256)
         setBordered(false)
         setTextColor(Theme.TEXT)
@@ -660,7 +660,7 @@ class ClientSearchFilter {
     /** Left clicks go to the parts drawn; a click outside closes. The category search box keeps the typing focus. */
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenW: Int, screenH: Int): Boolean {
         if (visible == Toggle.OFF) return false
-        val l = layout(Minecraft.getInstance().font, screenW, screenH)
+        val l = layout(ClientGui.font, screenW, screenH)
         if (!ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) return close()
         if (button == 0 && kit.click(mouseX, mouseY)) return true
         searchBox.mouseClicked(mouseX, mouseY, button)
@@ -670,7 +670,7 @@ class ClientSearchFilter {
 
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double, screenW: Int, screenH: Int): Boolean {
         if (visible == Toggle.OFF) return false
-        val l = layout(Minecraft.getInstance().font, screenW, screenH)
+        val l = layout(ClientGui.font, screenW, screenH)
         if (ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) kit.scroll(mouseX, mouseY, delta * 2)
         return true
     }

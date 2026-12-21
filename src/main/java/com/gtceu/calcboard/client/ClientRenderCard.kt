@@ -40,7 +40,7 @@ object ClientRenderCard {
 
     fun render(widget: ClientGuiCard, graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
         val node = widget.node
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         val x = node.posX.toInt()
         val y = node.posY.toInt()
         val cardW = node.cardWidth
@@ -706,7 +706,7 @@ object ClientRenderBox {
     val BUTTONS = arrayOf(BoxAction.DELETE, BoxAction.COLLAPSE, BoxAction.AUTOFIT, BoxAction.COLOR, BoxAction.BALANCE)
 
     fun renderBoxes(graphics: GuiGraphics, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, activeEditingBoxId: String?, selectedBoxIds: Set<String>, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         for (box in graph.boxes) {
             if (box.posX + box.width < screenLeft || box.posX > screenRight || box.posY + box.height < screenTop || box.posY > screenBottom) { continue }
             renderSingleBox(graphics, font, box, canvasMouseX, canvasMouseY, toggle(box.id in selectedBoxIds))

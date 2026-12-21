@@ -21,7 +21,6 @@ import java.util.function.DoubleConsumer
 import net.minecraft.ChatFormatting
 import kotlin.math.max
 import kotlin.math.min
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
@@ -482,7 +481,7 @@ object ClientDialogAddons {
         val scroll = ClientDialog.Scroll()
         var cachedFilteredCatalog: List<CoreCatalogAddon>? = null
         var cachedFilterCategories: List<Category?>? = null
-        val searchBox = EditBox(Minecraft.getInstance().font, 0, 0, 160, 14, Component.translatable("gui.gtcalcboard.config.search_hint")).apply {
+        val searchBox = EditBox(ClientGui.font, 0, 0, 160, 14, Component.translatable("gui.gtcalcboard.config.search_hint")).apply {
             setMaxLength(256)
             setHint(line(Theme.FAINT, text("gui.gtcalcboard.config.search_hint")))
             setResponder {
@@ -585,7 +584,7 @@ object ClientDialogAddons {
     // ---- Custom add-on builder ----
     class CustomAddon(val dialog: ClientDialogMachine) {
         class MiniButton(val label: String, val row: Int, val dx: Int, val w: Int, val action: Runnable)
-        val customNameBox = EditBox(Minecraft.getInstance().font, 0, 0, 180, 14, Component.translatable("gui.gtcalcboard.config.custom_name_hint")).apply { setMaxLength(64) }
+        val customNameBox = EditBox(ClientGui.font, 0, 0, 180, 14, Component.translatable("gui.gtcalcboard.config.custom_name_hint")).apply { setMaxLength(64) }
         var customDurationMult = 1.0
         var customEutMult = 1.0
         var customParallelMult = 1

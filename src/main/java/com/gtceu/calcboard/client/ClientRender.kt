@@ -86,7 +86,7 @@ object ClientRender {
             if (canvasHandler != null) {
                 val quickAdd = canvasHandler.ctx.quickAdd
                 quickAdd.checkMarkerCursorDistance(canvasMouseX, canvasMouseY)
-                if (quickAdd.hasQuickAddMarker()) { Hud.renderQuickAddMarker(graphics, Minecraft.getInstance().font, quickAdd.quickAddMarkerCanvasX, quickAdd.quickAddMarkerCanvasY, canvasMouseX, canvasMouseY, quickAdd, graph) }
+                if (quickAdd.hasQuickAddMarker()) { Hud.renderQuickAddMarker(graphics, ClientGui.font, quickAdd.quickAddMarkerCanvasX, quickAdd.quickAddMarkerCanvasY, canvasMouseX, canvasMouseY, quickAdd, graph) }
                 graphics.pose().pushPose()
                 graphics.pose().translate(0.0f, 0.0f, topZ + 20.0f)
                 renderTakers(graphics, canvasHandler.ctx.wires, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom)
@@ -303,7 +303,7 @@ object ClientRender {
         const val BTN_SIZE = 14
 
         fun renderNotes(graphics: GuiGraphics, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, selectedNoteIds: Set<String>, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double) {
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             for (note in graph.stickyNotes) {
                 if (note.posX + note.width < screenLeft || note.posX > screenRight || note.posY + note.height < screenTop || note.posY > screenBottom) { continue }
                 renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, toggle(note.id in selectedNoteIds))
@@ -596,7 +596,7 @@ object ClientRender {
             }
             val laneOf = Connections.lanes(all.map { it.pts }, all.map { it.source })
             val paths = shapes(graph, widgets, all, laneOf)
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             val built = ArrayList<Wire>()
             for (w in all.indices) {
                 val wire = all[w]
@@ -722,7 +722,7 @@ object ClientRender {
             Connections.endBatch()
             val animMode = CoreStorage.wireAnimationMode
             if (!exporting && zoom >= 0.28 && animMode != WireAnimation.DISABLED) { Connections.renderPulseDotsBatch(graphics, visible, animMode) }
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             val showRates = !exporting && zoom >= 0.6
             for (w in visible) {
                 val hovered = w.edge == hoveredEdge
@@ -1139,7 +1139,7 @@ object ClientRender {
                 }
             }
             endQuads()
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             for (i in badgePositions.indices) {
                 graphics.pose().pushPose()
                 graphics.pose().translate(badgePositions[i][0] + 5.0f, badgePositions[i][1] - 4.0f, 0.0f)

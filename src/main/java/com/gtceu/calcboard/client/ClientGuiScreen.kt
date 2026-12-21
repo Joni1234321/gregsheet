@@ -108,6 +108,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             mc?.setScreen(null)
             return
         }
+        font = ClientGui.font
         super.init()
         clearForeignWidgets()
         applyViewportSize()

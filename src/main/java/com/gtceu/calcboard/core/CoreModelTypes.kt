@@ -280,6 +280,12 @@ object CoreModelTypes {
         fun next() = nextOf(this)
     }
 
+    /** The font of the planner's text: Minecraft's own, or one of the PC's by family name, at a size in GUI pixels. */
+    enum class Typeface(val family: String, val size: Float) {
+        PIXEL("Minecraft", 0f), CONSOLAS("Consolas", 10f), CASCADIA("Cascadia Mono", 9.5f), BAHNSCHRIFT("Bahnschrift", 10f), SEGOE("Segoe UI", 10f);
+        fun next() = nextOf(this)
+    }
+
     /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
     enum class WireStyle(val translationKey: String) {
         CURVED("gui.gtcalcboard.wire_style.curved"), RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"), CIRCUIT("gui.gtcalcboard.wire_style.circuit");

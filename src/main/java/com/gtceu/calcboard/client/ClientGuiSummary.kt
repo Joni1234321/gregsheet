@@ -11,7 +11,6 @@ import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
@@ -572,7 +571,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
         // ---------------------------------------------------------------- shared parts for the dock's tabs
         /** A text box to draw with [field]. */
-        fun newField(hint: Component, maxLength: Int) = EditBox(Minecraft.getInstance().font, 0, 0, 100, 10, hint).apply {
+        fun newField(hint: Component, maxLength: Int) = EditBox(ClientGui.font, 0, 0, 100, 10, hint).apply {
             setHint(hint)
             setMaxLength(maxLength)
         }

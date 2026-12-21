@@ -32,7 +32,10 @@ class ClientDialogTools {
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.wireStyle.displayName }, { CoreStorage.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
+        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.wireStyle.displayName }, { CoreStorage.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), Check({ tr("font") + ": " + CoreStorage.typeface.family }, { CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL }, {
+            CoreStorage.cycleTypeface()
+            for (w in parent.nodeWidgets) w.invalidateCache()
+        }), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
         val cycles = listOf(Cycle("time_unit_label", { CoreStorage.timeUnit.suffix + " (" + text(CoreStorage.timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = CoreStorage.cycleTimeUnit() }), Cycle("fluid_unit_label", { CoreStorage.fluidUnitMode.label + " (" + text(CoreStorage.fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = CoreStorage.cycleFluidUnitMode() }), Cycle("power_unit_label", { CoreStorage.powerDisplayMode.label }, { CoreStorage.cyclePowerDisplayMode() }))
 
         val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {

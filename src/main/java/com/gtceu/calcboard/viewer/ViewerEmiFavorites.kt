@@ -14,7 +14,6 @@ import dev.emi.emi.api.recipe.*
 import dev.emi.emi.api.stack.*
 import dev.emi.emi.bom.BoM
 import dev.emi.emi.runtime.*
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -234,7 +233,7 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
     }
 
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         val favorites = favorites()
         hoveredFavorite = null
         if (screen.dialogManager.isAnyModalOpen || activeFlyoutFavorite?.let { it !in favorites } == true) closeFlyout()

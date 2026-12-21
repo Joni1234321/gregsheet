@@ -1,4 +1,5 @@
 package com.gtceu.calcboard.client
+import com.google.gson.*
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.FluidUnit
@@ -9,10 +10,12 @@ import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.fmt
+import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
-import com.google.gson.*
+import com.mojang.blaze3d.font.GlyphInfo
+import com.mojang.blaze3d.font.SheetGlyphInfo
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
@@ -20,9 +23,11 @@ import com.mojang.blaze3d.vertex.*
 import com.mojang.brigadier.CommandDispatcher
 import java.awt.LinearGradientPaint
 import java.awt.RenderingHints
+import java.awt.font.FontRenderContext
 import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.io.*
+import java.lang.reflect.Method
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.*
@@ -33,12 +38,21 @@ import net.minecraft.Util
 import net.minecraft.client.*
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.font.FontSet
+import net.minecraft.client.gui.font.GlyphRenderTypes
+import net.minecraft.client.gui.font.glyphs.BakedGlyph
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.commands.*
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.sounds.*
+import net.minecraft.util.Mth
 import net.minecraft.world.level.storage.LevelResource
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper
 import org.joml.Matrix4f
 import org.lwjgl.opengl.*
 object ClientGui {
@@ -48,8 +62,100 @@ object ClientGui {
     fun pastSlop(startX: Double, startY: Double, x: Double, y: Double) = max(abs(x - startX), abs(y - startY)) >= DRAG_SLOP
     /** Screen pixels per GUI unit where the pose stands now. */
     fun pixels(graphics: GuiGraphics) = Minecraft.getInstance().window.guiScale * graphics.pose().last().pose().m00()
-    /** The text scale nearest s at which each pixel of Minecraft's font covers whole screen pixels, so it stays sharp; s itself when that is under one pixel. */
-    fun crisp(graphics: GuiGraphics, s: Float) = pixels(graphics).let { px -> if (px * s < 1) s else (Math.round(px * s) / px).toFloat() }
+    /** The font of all the planner's text; the rest of the game keeps Minecraft's. */
+    val font get() = BoardFont.font
+    /** The text scale nearest s at which each pixel of Minecraft's font covers whole screen pixels, so it stays sharp; s itself when that is under one pixel, or for a smooth font. */
+    fun crisp(graphics: GuiGraphics, s: Float) = pixels(graphics).let { px -> if (px * s < 1 || CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL) s else (Math.round(px * s) / px).toFloat() }
+
+    /**
+     * One font object that asks the setting for each letter, so a change shows at once. A PC font's letters are drawn once with Java's 2D drawing
+     * into one texture with smaller copies of itself, which keeps them smooth at every zoom. Symbols it leaves out come from Minecraft's font.
+     */
+    object BoardFont {
+        /** Texture pixels per GUI pixel. */
+        const val RES = 8
+        /** Room round each letter in the texture, one GUI pixel. */
+        const val PAD = RES
+        const val SHEET_W = 2048
+        val getFontSet: Method = ObfuscationReflectionHelper.findMethod(Font::class.java, "m_92863_", ResourceLocation::class.java)
+        val smooth = HashMap<CoreModelTypes.Typeface, SmoothFont>()
+        val font = Font({ name -> if (name != Style.DEFAULT_FONT || CoreStorage.typeface == CoreModelTypes.Typeface.PIXEL) minecrafts(name) else smooth.getOrPut(CoreStorage.typeface) { SmoothFont(CoreStorage.typeface) } }, false)
+        fun minecrafts(name: ResourceLocation) = getFontSet.invoke(Minecraft.getInstance().font, name) as FontSet
+
+        class Letter(val sheetX: Int, val sheetY: Int, val width: Int, val wide: Float) : GlyphInfo {
+            var drawn: BakedGlyph? = null
+            override fun getAdvance() = wide
+            override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = drawn!!
+        }
+
+        /** Always smoothed, whatever the text drawing asks for. */
+        class Sheet : AbstractTexture() {
+            override fun load(resources: ResourceManager) {}
+            override fun setFilter(blur: Boolean, mipmap: Boolean) = super.setFilter(true, true)
+        }
+
+        class SmoothFont(face: CoreModelTypes.Typeface) : FontSet(Minecraft.getInstance().textureManager, id("gtcalcboard:font/" + lower(face.name))!!) {
+            val texture = id("gtcalcboard:font/" + lower(face.name))!!
+            val awt = java.awt.Font(face.family, java.awt.Font.PLAIN, (face.size * RES).toInt())
+            val context = FontRenderContext(null, true, true)
+            val ascent = ceil(awt.getLineMetrics("Ag", context).ascent).toInt()
+            val rowH = ascent + ceil(awt.getLineMetrics("Ag", context).descent).toInt() + 2 * PAD
+            val letters = HashMap<Int, Letter>()
+            var sheetH = 0
+
+            init {
+                var x = 0
+                var y = 0
+                for (c in (0x20..0x17F) + (0x2010..0x2044)) {
+                    if (c in 0x7F..0x9F || !awt.canDisplay(c)) continue
+                    val wide = awt.getStringBounds(String(Character.toChars(c)), context).width.toFloat()
+                    val w = ceil(wide).toInt() + 2 * PAD
+                    if (x + w > SHEET_W) {
+                        x = 0
+                        y += rowH
+                    }
+                    letters[c] = Letter(x, y, w, wide / RES)
+                    x += w
+                }
+                sheetH = Mth.smallestEncompassingPowerOfTwo(y + rowH)
+            }
+
+            /** Draws every letter into the texture, the first time one is shown. */
+            fun draw() {
+                val image = BufferedImage(SHEET_W, sheetH, BufferedImage.TYPE_INT_ARGB)
+                val g = image.createGraphics()
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+                g.font = awt
+                val types = GlyphRenderTypes.createForColorTexture(texture)
+                // Minecraft writes on a line 7 below the text's top, and counts a letter's top from 3 above it.
+                val top = 10 - (ascent + PAD) / RES.toFloat()
+                for ((c, l) in letters) {
+                    g.drawString(String(Character.toChars(c)), l.sheetX + PAD, l.sheetY + PAD + ascent)
+                    l.drawn = BakedGlyph(types, l.sheetX / SHEET_W.toFloat(), (l.sheetX + l.width) / SHEET_W.toFloat(), l.sheetY / sheetH.toFloat(), (l.sheetY + rowH) / sheetH.toFloat(), -PAD / RES.toFloat(), (l.width - PAD) / RES.toFloat(), top, top + rowH / RES.toFloat())
+                }
+                g.dispose()
+                val sheet = Sheet()
+                TextureUtil.prepareImage(sheet.id, 3, SHEET_W, sheetH)
+                NativeImage(SHEET_W, sheetH, false).use { pixels ->
+                    // White everywhere, so smoothing does not darken the edges.
+                    for (py in 0 until sheetH) { for (px in 0 until SHEET_W) pixels.setPixelRGBA(px, py, image.getRGB(px, py) or 0xFFFFFF) }
+                    pixels.upload(0, 0, 0, false)
+                }
+                GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
+                Minecraft.getInstance().textureManager.register(texture, sheet)
+            }
+
+            override fun getGlyphInfo(c: Int, notFishy: Boolean): GlyphInfo = letters[c] ?: minecrafts(Style.DEFAULT_FONT).getGlyphInfo(c, notFishy)
+            override fun getGlyph(c: Int): BakedGlyph {
+                val letter = letters[c] ?: return minecrafts(Style.DEFAULT_FONT).getGlyph(c)
+                if (letter.drawn == null) draw()
+                return letter.drawn!!
+            }
+            override fun getRandomGlyph(info: GlyphInfo): BakedGlyph = minecrafts(Style.DEFAULT_FONT).getRandomGlyph(info)
+            override fun whiteGlyph(): BakedGlyph = minecrafts(Style.DEFAULT_FONT).whiteGlyph()
+        }
+    }
 
     object Scissor {
         fun enableScissor(graphics: GuiGraphics, minX: Int, minY: Int, maxX: Int, maxY: Int) {

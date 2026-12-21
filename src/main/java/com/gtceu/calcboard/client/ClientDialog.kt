@@ -11,7 +11,6 @@ import java.util.ArrayDeque
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.function.IntUnaryOperator
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -240,7 +239,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
             scrolls.clear()
             tooltip = null
             g = graphics
-            font = Minecraft.getInstance().font
+            font = ClientGui.font
             this.mouseX = mouseX
             this.mouseY = mouseY
             return this
@@ -611,7 +610,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, Toggle.ON, action)) }
 
         fun openAt(mouseX: Double, mouseY: Double, left: Int, right: Int, bottom: Int) {
-            w = Math.max(100, items.maxOfOrNull { Minecraft.getInstance().font.width(it.label) + 16 } ?: 0)
+            w = Math.max(100, items.maxOfOrNull { ClientGui.font.width(it.label) + 16 } ?: 0)
             x = clamp(right - w, left, mouseX.toInt())
             y = Math.min(mouseY.toInt(), bottom - height())
             open = toggle(!items.isEmpty())

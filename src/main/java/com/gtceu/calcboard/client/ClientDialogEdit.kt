@@ -19,7 +19,6 @@ import com.gtceu.calcboard.core.CoreUtil.stackOf
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.*
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
@@ -27,7 +26,7 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.item.ItemStack
 import org.lwjgl.glfw.GLFW
 object ClientDialogEdit {
-    fun input(w: Int, h: Int, maxLength: Int, value: String) = EditBox(Minecraft.getInstance().font, 0, 0, w, h, Component.empty()).apply {
+    fun input(w: Int, h: Int, maxLength: Int, value: String) = EditBox(ClientGui.font, 0, 0, w, h, Component.empty()).apply {
         setMaxLength(maxLength)
         this.value = value
     }
@@ -146,7 +145,7 @@ object ClientDialogEdit {
             initialContent = note.content
             visible = Toggle.ON
             titleInput = input(w - 32, 18, 64, initialTitle)
-            contentInput = ClientGuiWidgets.BoardEditBox(Minecraft.getInstance().font, 0, 0, w - 32, 90, Component.empty(), Component.empty())
+            contentInput = ClientGuiWidgets.BoardEditBox(ClientGui.font, 0, 0, w - 32, 90, Component.empty(), Component.empty())
             contentInput.setCharacterLimit(1024)
             contentInput.value = initialContent
             focus(contentInput, titleInput)

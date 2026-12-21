@@ -18,7 +18,6 @@ import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
 import java.util.EnumMap
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -64,7 +63,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         graphics.pose().pushPose()
         graphics.pose().translate(0f, 0f, 300.0f)
         RenderSystem.disableDepthTest()
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         tbX = screen.dynamicLeftMargin
         tbY = screen.toolbarY
         tbW = Math.max(200, screen.width - tbX - 8)
@@ -163,7 +162,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             Menu.PIPES -> pipePick.let { if (it != null) buildPipeMaterials(it) else buildPipesMenu() }
             Menu.MORE -> buildMoreMenu()
         }
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         menuW = if (openMenu == Menu.MORE) 160 else 0
         for (row in menuItems) {
             if (row.label != null) { menuW = Math.max(menuW, font.width(row.label) + (if (row.icon.isEmpty) 0 else ICON_W) + (if (row.shortcut != null) font.width(row.shortcut) + 16 else 0) + (if (row.tier != null) ClientGui.TierLabel.WIDTH + 8 else 0) + 20) }

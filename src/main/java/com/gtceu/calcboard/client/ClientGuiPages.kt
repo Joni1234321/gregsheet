@@ -14,7 +14,6 @@ import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.systems.RenderSystem
 import java.util.Objects
 import java.util.TreeMap
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
@@ -207,7 +206,7 @@ object ClientGuiPages {
             this.bottom = bottom
             hoveredBadgePage = null
             tip = null
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             val mx = if (menu.open == Toggle.ON) -1 else mouseX
             val my = if (menu.open == Toggle.ON) -1 else mouseY
             kit.begin(graphics, mx, my)
@@ -749,7 +748,7 @@ object ClientGuiPages {
         }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             val tabY = screen.pageTabY
             tip = null
             val activePage = CoreStorage.pageManager.activePage
@@ -1051,7 +1050,7 @@ object ClientGuiPages {
         fun handleBreadcrumbClick(activePage: Page, mouseX: Double, button: Int): Boolean {
             if (button != 0) return false
             // The back link and the parent's name both go back to the parent page.
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             val backX = screen.dynamicLeftMargin
             val backW = font.width(text("gui.gtcalcboard.subpage.back")) + 10
             val parentX = backX + backW + 8

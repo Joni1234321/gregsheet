@@ -12,7 +12,6 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 /** Special lower-body views of the machine settings dialog, drawn with the dialog's Kit. */
@@ -277,7 +276,7 @@ object ClientDialogMachineViews {
         val amountBox = numberBox(AMT_BOX_W, 10, "gui.gtcalcboard.config.override.amount", Toggle.OFF) { if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary) overrideAmount(selectedSide, selectedIngredientIndex, it) }
 
         /** A number box that applies what is typed, if it is a number above zero (or zero itself when allowed). */
-        fun numberBox(w: Int, maxLength: Int, key: String, allowZero: Toggle, onValue: (Double) -> Unit) = EditBox(Minecraft.getInstance().font, 0, 0, w, 14, Component.translatable(key)).apply {
+        fun numberBox(w: Int, maxLength: Int, key: String, allowZero: Toggle, onValue: (Double) -> Unit) = EditBox(ClientGui.font, 0, 0, w, 14, Component.translatable(key)).apply {
             setMaxLength(maxLength)
             setResponder { typed ->
                 if (isSyncing == Toggle.ON) return@setResponder

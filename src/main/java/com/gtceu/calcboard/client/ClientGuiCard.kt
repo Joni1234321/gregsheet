@@ -19,7 +19,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.toggle
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -48,7 +47,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size, node.portVisibility.hiddenInputIndices.size, node.portVisibility.hiddenOutputIndices.size, node.addons.size, node.energyType, node.targetTier, toggle(node.hasTargetBatch()), toggle(node.isModule), node.circuitNumber, editing, countText, title, node.supplyMode)
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         layoutKey = key
         return ClientGuiLayout.compute(node, font.width(countText), font.width(title), font.width(title.substringBefore(" (")), editing).also { cachedBounds = it }
     }
@@ -160,7 +159,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     fun mouseDragged(canvasMouseX: Double, canvasMouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
         if (button != 0) return false
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         val x = node.posX.toInt()
         if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(font, canvasMouseX, (x + ClientRenderCard.nameX(node)).toDouble()) }
         else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(font, canvasMouseX, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
@@ -298,7 +297,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
         fun handleCountButtonsAndEditors(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, mouseX: Double, mouseY: Double, button: Int): Boolean {
             val bounds = widget.layoutBounds
-            val font = Minecraft.getInstance().font
+            val font = ClientGui.font
             if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) return adjustMachineCount(widget, parent, node, -1, shiftToggle())
             if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouseX, mouseY)) {
                 widget.nameEditor.onClick(font, mouseX, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())

@@ -91,7 +91,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     fun layout(): Layout {
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         val w = minOf(460, parent.width - 24)
         val h = minOf(300, parent.height - 24)
         return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2), toggle(outsideRow()), font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12)
@@ -637,7 +637,7 @@ object ClientSearchPreview {
 
     fun renderPreview(graphics: GuiGraphics, sr: CoreModelRecipe.Searchable, dialogX: Int, dialogY: Int, dialogW: Int, dialogH: Int, hoveredRowY: Int, mouseX: Int, mouseY: Int, partialTick: Float, screenW: Int, screenH: Int) {
         val recipe = sr.recipe ?: return
-        val font = Minecraft.getInstance().font
+        val font = ClientGui.font
         val bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH)!!
         if (isEmi(recipe)) { EmiPreviewRendererImpl.renderCard(graphics, font, recipe, bounds, title(sr, sr.displayName), sr.isSupported.other(), mouseX, mouseY, partialTick, screenW, screenH) }
         else { nodeOf(recipe)?.let { renderRecipeNodePreview(graphics, font, sr, it, bounds, mouseX, mouseY, screenW, screenH) } }
@@ -645,7 +645,7 @@ object ClientSearchPreview {
 
     fun calculateEmiPreviewBounds(emiRecipeObj: Any?, anchorX: Int, anchorY: Int, screenW: Int, screenH: Int) = if (!CoreUtil.ModCompat.isEmiLoaded() || emiRecipeObj == null) null else EmiPreviewRendererImpl.calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)
     fun getEmiHoveredIngredient(emiRecipeObj: Any?, anchorX: Int, anchorY: Int, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) = calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)?.let { EmiPreviewRendererImpl.hoveredIngredient(emiRecipeObj, it[0] + 8, it[1] + 22, mouseX, mouseY) }
-    fun renderEmiPreviewDirect(graphics: GuiGraphics, emiRecipeObj: Any?, anchorX: Int, anchorY: Int, mouseX: Int, mouseY: Int, partialTick: Float, screenW: Int, screenH: Int) { calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)?.let { EmiPreviewRendererImpl.renderCard(graphics, Minecraft.getInstance().font, emiRecipeObj, it, EmiPreviewRendererImpl.title(emiRecipeObj), Toggle.OFF, mouseX, mouseY, partialTick, screenW, screenH) } }
+    fun renderEmiPreviewDirect(graphics: GuiGraphics, emiRecipeObj: Any?, anchorX: Int, anchorY: Int, mouseX: Int, mouseY: Int, partialTick: Float, screenW: Int, screenH: Int) { calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH)?.let { EmiPreviewRendererImpl.renderCard(graphics, ClientGui.font, emiRecipeObj, it, EmiPreviewRendererImpl.title(emiRecipeObj), Toggle.OFF, mouseX, mouseY, partialTick, screenW, screenH) } }
     fun title(sr: CoreModelRecipe.Searchable, name: String?) = title(sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }, name)
     fun title(catName: String, name: String?) = (if (catName.isEmpty()) "" else "[$catName] ") + name
 

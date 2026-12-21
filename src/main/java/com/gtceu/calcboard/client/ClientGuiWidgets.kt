@@ -532,7 +532,7 @@ object ClientGuiWidgets {
             graphics.renderOutline(px, py, PANEL_WIDTH, ph, Theme.LINE)
             activeSection?.let {
                 it.bind(targetWidget)
-                it.render(graphics, Minecraft.getInstance().font, px, py, ph, mouseX, mouseY)
+                it.render(graphics, ClientGui.font, px, py, ph, mouseX, mouseY)
                 pendingTooltip = it.pendingTooltip
             }
             graphics.pose().popPose()

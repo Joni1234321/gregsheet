@@ -99,6 +99,9 @@ object CoreStorage {
         return (if (i < 0) steps[0] else steps[(i + 1) % steps.size]).also { harmonizeSurplusTolerance = it }
     }
 
+    /** The settings of a game this was pushed into have none yet. */
+    val typeface get() = or(settings.typeface, CoreModelTypes.Typeface.CONSOLAS)
+    fun cycleTypeface() { settings.typeface = typeface.next() }
     val wireStyle get() = settings.wireStyle
     fun cycleWireStyle() { settings.wireStyle = settings.wireStyle.next() }
     var pipeMod: CoreModelTypes.PipeMod
@@ -306,6 +309,7 @@ object CoreStorage {
         var maxHarmonizeScale = 16
         var harmonizeSurplusTolerance = 0.02
         var gridSnapEnabled = Toggle.OFF
+        var typeface = CoreModelTypes.Typeface.CONSOLAS
         var wireStyle = CoreModelTypes.WireStyle.CURVED
         var pipeMod = CoreModelTypes.PipeMod.OFF
         var gtFluidPipe = ""
@@ -323,7 +327,7 @@ object CoreStorage {
         }
 
         /** Every saved setting, in save order, each under its own name. */
-        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::toolbarDisplayMode, ::showGuideButton, ::showTutorialButton, ::showTimeUnitButton, ::showFluidUnitButton, ::showMultiblockBomButton, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
+        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::toolbarDisplayMode, ::showGuideButton, ::showTutorialButton, ::showTimeUnitButton, ::showFluidUnitButton, ::showMultiblockBomButton, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::typeface, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 
