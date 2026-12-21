@@ -1,10 +1,15 @@
 ---
-position: 30
+parent: manual
+position: 9
 ---
 
 # Writing Notes
 
 Press **New Note** under the list. The buttons over the text put things in for you, and the page beside it shows how it will look. **Done**, Esc or Ctrl+S saves; so does closing Notes.
+
+## Sections
+
+**New Section** makes a heading to keep notes under. Drag a note onto it, or right-click the note. A click on a section folds it, a right-click renames or deletes it; its notes then go to My Notes.
 
 ## Text
 
@@ -48,4 +53,4 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 
 ## Outside the Game
 
-Every note is a small text file in `gregsheet/notes`. Change it in any text editor and the page here follows within a second.
+Every note is a small text file in `gregsheet/notes`, and every section a folder there. Change it in any text editor and the page here follows within a second.

@@ -34,6 +34,7 @@ object ClientCheck {
             "wires" -> wires(out)
             "power" -> power(out)
             "notes" -> notes(out)
+            "notesections" -> noteSections(out)
             "reasons" -> reasons(out)
             "buildtier" -> buildTier(out)
             "drag" -> drag(out)
@@ -1103,6 +1104,67 @@ object ClientCheck {
                 }
             }
         } finally { java.nio.file.Files.deleteIfExists(file) }
+    }
+
+    /** Notes' sections: a note is dragged into a new one, which is then renamed and deleted; the note ends in My Notes. */
+    fun noteSections(out: Path): String {
+        val report = StringBuilder()
+        val shelf = ClientNotebook.Shelf
+        val note = shelf.write(null, "Check dragged note", "- [ ] one")
+        val made = ArrayList<Path>()
+        fun files() = java.nio.file.Files.walk(shelf.folder).use { all -> all.map { shelf.folder.relativize(it).toString().replace('\\', '/') }.toList() }
+        try {
+            return onTempPage("Check: note sections", CoreModelGraph(), report, {}, {}) { board, pictures ->
+                val notes = board.dialogManager.notesDialog!!
+                fun shot(name: String) {
+                    Thread.sleep(400)
+                    pictures.add(picture(out, name))
+                }
+                fun rowY(key: String) = notes.listScroll.let { it.y - it.offset + notes.rows().indexOfFirst { row -> row.first.key == key } * ClientNotebook.ROW_H + 8.0 }
+                onGame {
+                    board.dialogManager.openNotes(shelf.keyOf(note))
+                    notes.newSection()
+                    made.add(notes.renaming!!.file!!)
+                }
+                shot("naming")
+                onGame {
+                    notes.renameBox.value = "Check: Steel?"
+                    notes.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0)
+                    made.add(shelf.folder.resolve("Check Steel"))
+                }
+                val steel = shelf.sectionKey(made[1])
+                report.append("Named: ${notes.pages.any { it.key == steel }} (expected true)\n")
+                shot("named")
+                val x = notes.listScroll.x + 60.0
+                onGame {
+                    notes.mouseClicked(x, rowY(shelf.keyOf(note)), 0)
+                    notes.mouseDragged(x + 10, rowY(steel), 0, 0.0, 0.0, 0, 0)
+                }
+                shot("dragging")
+                onGame { notes.mouseReleased(x + 10, rowY(steel), 0) }
+                shot("dropped")
+                report.append("In the section: ${"Check Steel/check-dragged-note.md" in files()} (expected true), still open: ${notes.page.title}\n")
+                onGame {
+                    notes.mouseClicked(x, rowY(steel), 0)
+                    notes.openSectionMenu(notes.ownSection(steel)!!)
+                }
+                shot("folded")
+                onGame {
+                    notes.menu.open = Toggle.OFF
+                    notes.deleteSection(notes.ownSection(steel)!!)
+                }
+                shot("delete")
+                onGame { board.dialogManager.confirmDialog!!.enter() }
+                report.append("Back in My Notes: ${"check-dragged-note.md" in files()} (expected true), section gone: ${"Check Steel" !in files()} (expected true)\n")
+                onGame { notes.go("manual") }
+                shot("manual")
+                report.append("The manual opens on: ${notes.page.key} (expected manual/basics)\n")
+                onGame { notes.close() }
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(made.getOrNull(1)?.resolve(note.fileName) ?: note)
+            for (file in made + note) java.nio.file.Files.deleteIfExists(file)
+        }
     }
 
     /** Switch Recipe as the first pop-up of a new screen: the whole machine name shows in the search box. */
