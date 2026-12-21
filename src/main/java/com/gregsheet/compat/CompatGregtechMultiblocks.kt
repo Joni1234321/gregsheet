@@ -1,5 +1,6 @@
 package com.gregsheet.compat
 import com.google.gson.*
+import com.gregtechceu.gtceu.api.gui.widget.PatternPreviewWidget
 import com.gregtechceu.gtceu.api.machine.MachineDefinition
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
@@ -14,6 +15,8 @@ import com.gregsheet.core.CoreCatalogParts.Category
 import com.gregsheet.core.CoreCatalogParts.StructureDef
 import com.gregsheet.core.CoreCatalogParts.StructurePart
 import com.gregsheet.viewer.ViewerEmi
+import com.lowdragmc.lowdraglib.gui.widget.SceneWidget
+import com.mojang.blaze3d.systems.RenderSystem
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
 import java.lang.reflect.Modifier
@@ -21,6 +24,9 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
+import kotlin.math.*
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.core.Direction
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Block
@@ -478,6 +484,44 @@ object CompatGregtechMultiblocks {
                 }
             }
             if (STAR_T_THREADING_PRESENT == ON && multiDef.javaClass.name.lowercase().contains("threading")) abilities.add("THREADING")
+        }
+    }
+
+    /** A built multiblock in 3D: the picture out of GregTech's own preview in the recipe viewer, turned and placed by us. */
+    class Model(val scene: SceneWidget) {
+        /** Where it is seen from, in degrees round it and above it; its front and one side at first. */
+        var turn = -135.0
+        var tilt = 25.0
+            set(value) { field = value.coerceIn(-89.0, 89.0) }
+        var zoom = 1.0
+            set(value) { field = value.coerceIn(0.5, 3.0) }
+        /** Half of corner to corner, so that it fits however it is turned. */
+        val radius = sqrt(Direction.Axis.values().sumOf { axis -> (scene.core.maxOf { it.get(axis) } - scene.core.minOf { it.get(axis) } + 1.0).pow(2) }) / 2
+
+        fun draw(g: GuiGraphics, x: Int, y: Int, size: Int) {
+            // It draws at once, so what lies under it has to be drawn first
+            g.flush()
+            val view = scene.getRenderer()
+            view.setFov(FOV)
+            view.setCameraLookAt(scene.getCenter(), radius / sin(Math.toRadians(FOV / 2.0)) / zoom, Math.toRadians(turn), Math.toRadians(tilt))
+            view.render(g.pose(), x.toFloat(), y.toFloat(), size.toFloat(), size.toFloat(), 0, 0)
+            // It leaves these switched off
+            RenderSystem.depthMask(true)
+            RenderSystem.enableDepthTest()
+        }
+
+        /** Lets go of its memory on the graphics card. */
+        fun close() { scene.getRenderer().deleteCacheBuffer() }
+
+        companion object {
+            /** Narrow, so that it looks like the block icons rather than like standing right before it. */
+            const val FOV = 30f
+
+            /** Null when GregTech has no preview of it, or there is no world yet (the title screen). */
+            fun of(controllerId: ResourceLocation) = attempt {
+                Model(Reflect.get(PatternPreviewWidget.getPatternWidget(CompatGregtechReflection.getMachineDefinition(controllerId) as MultiblockMachineDefinition),
+                    "sceneWidget") as SceneWidget)
+            }
         }
     }
 

@@ -5,8 +5,11 @@ import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
 import com.gregsheet.compat.CompatGregtechMultiblocks.Patterns.Grows
 import com.gregsheet.core.*
+import java.util.function.DoubleConsumer
+import kotlin.math.pow
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 /** Special lower-body views of the machine settings dialog, drawn with the dialog's Kit. */
 object ClientDialogMachineViews {
     /** Star Technology Bacterial Hydrocarbon Harvester: production and metabolism tiers. */
@@ -173,16 +176,22 @@ object ClientDialogMachineViews {
 
     /**
      * The multiblock the way it is built: a block of letters per layer, the lowest first, and what each letter may be. Hovering a letter or its legend row
-     * lights both.
+     * lights both. Beside the pop-up, where the window has room, stands the same in 3D.
      */
     class Structure(val dialog: ClientDialogMachine) {
         val scroll = ClientDialog.Scroll()
         /** The letter under the mouse last frame, or null. */
         var lit: Char? = null
+        /** The machine in 3D, made once for each machine shown ([modelOf]); null when there is none. */
+        var model: CompatGregtechMultiblocks.Model? = null
+        var modelOf: ResourceLocation? = null
+        /** Whether the mouse holds the model, to turn it. */
+        var held = OFF
 
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
             val (x, y, w, h) = b
             val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon) ?: return
+            drawModel(k, node.machineIcon!!)
             val roles = plan.legend.associate { it.letter to it.role }
             val legendW = Math.min(300, w / 2)
             val lx = x + w - legendW - 8
@@ -242,6 +251,39 @@ object ClientDialogMachineViews {
             lit = hovered
         }
 
+        /** To the right of the pop-up, so that nothing in it moves; left out when the window is too narrow. */
+        fun drawModel(k: Kit, machine: ResourceLocation) {
+            val f = dialog.frame(0.0, 0.0)
+            val x = f.x + f.w + 8
+            val size = Math.min(MODEL_SIZE, dialog.parent.width - 8 - x)
+            if (size < MODEL_MIN) return
+            if (modelOf != machine) {
+                closeModel()
+                modelOf = machine
+                model = CompatGregtechMultiblocks.Model.of(machine)
+            }
+            val shown = model ?: return
+            k.panel(x, f.y, size, size)
+            if (k.hit(x, f.y, size, size) { held = ON }) dialog.wheel = DoubleConsumer { shown.zoom *= 1.15.pow(it) }
+            shown.draw(k.g, x + 1, f.y + 1, size - 2)
+            k.textCenter(tr("structure.model"), x + size / 2, f.y + size - 12, Theme.FAINT)
+        }
+
+        /** Turns the model if the mouse holds it. */
+        fun drag(mouse: Mouse): Boolean {
+            val shown = model
+            if (held == OFF || shown == null) return false
+            shown.turn += mouse.dragX
+            shown.tilt += mouse.dragY
+            return true
+        }
+
+        fun closeModel() {
+            model?.close()
+            model = null
+            modelOf = null
+        }
+
         fun color(role: CompatGregtechMultiblocks.Patterns.Role?) = when (role) {
             CompatGregtechMultiblocks.Patterns.Role.CONTROLLER -> Theme.SELECTED
             CompatGregtechMultiblocks.Patterns.Role.HATCH, CompatGregtechMultiblocks.Patterns.Role.PART -> Theme.INPUT
@@ -281,6 +323,8 @@ object ClientDialogMachineViews {
         companion object {
             const val CELL_W = 7
             const val CELL_H = 9
+            const val MODEL_SIZE = 240
+            const val MODEL_MIN = 80
         }
     }
 

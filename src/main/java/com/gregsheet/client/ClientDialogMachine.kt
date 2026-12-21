@@ -192,6 +192,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     override fun close() {
         syncCompoundIfApplicable()
+        structureView.closeModel()
         visible = OFF
         onCloseCallback?.let {
             it.run()
@@ -482,7 +483,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     override fun charTyped(char: Char) = kit.focused()?.charTyped(char) == true
 
     override fun mouseDragged(mouse: Mouse): Boolean {
-        if (kit.drag(frame(mouse.x, mouse.y).mY.toDouble())) return true
+        if (kit.drag(frame(mouse.x, mouse.y).mY.toDouble()) || structureView.drag(mouse)) return true
         val row = pressedRow
         if (row != null && row.max > 0) {
             val by = mouse.dragX / zoom
@@ -495,6 +496,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     override fun mouseReleased(mouse: Mouse): Boolean {
         if (kit.release()) return true
+        structureView.held = OFF
         val pick = pressedChip
         pressedRow = null
         pressedChip = null
