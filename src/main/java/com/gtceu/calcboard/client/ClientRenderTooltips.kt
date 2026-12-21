@@ -25,6 +25,14 @@ object ClientRenderTooltips {
         fun value(label: String, color: Int, shown: String, after: String): Tip =
             apply { add(Component.literal(label + (if (label.endsWith(":")) " " else ": ")).append(colored(color, shown)).append(after)) }
         fun hint(text: String): Tip = line(Theme.FAINT, text)
+
+        /** Why a dead loop stands still, and what it needs from outside when it uses more than it gives back. */
+        fun deadLoop(n: CoreModelNode, reason: CoreSolver.Reason): Tip {
+            if (reason.back >= 1.0) { return line(tr("reason.dead_loop_desc")) }
+            line(tr("reason.loop_back", reason.backPercent())).line(tr("reason.loop_back_counts"))
+            val stack = n.inputs[reason.port]
+            return line(Theme.TEXT, tr("reason.loop_outside", ClientGuiFormat.formatRate(reason.outside, stack), stack.displayName)).hint(tr("reason.loop_fix"))
+        }
         /** A key or click and what it does. */
         fun keys(keys: String, does: String): Tip = hint("$keys: $does")
         fun debug(label: String, value: Any?): Tip = hint("[Debug] $label: $value")
@@ -137,6 +145,7 @@ object ClientRenderTooltips {
                     if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint"))
                 || b.tierBounds.contains(cx, cy) && show(tierTip("tooltip.machine_tier", node.targetTier, "tooltip.machine_tier_hint"))
                 || renderInsideTooltip(widget)
+                || renderDeadLoopTooltip(widget, graph)
                 || renderJunctionTooltip(widget, graph)
                 || renderPortTooltip(widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT)
                 || renderPortTooltip(widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT)
@@ -144,6 +153,13 @@ object ClientRenderTooltips {
                 || renderCountBoxTooltip(widget)
                 || renderCircuitBadgeTooltip(widget)
                 || b.isHeaderHovered(cx, cy) && !node.role.isOperational(graph) && show(Tip().problems(node.getOperationalWarnings(graph)))
+        }
+
+        /** The bar at the foot of a card in a dead loop. */
+        fun renderDeadLoopTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
+            if (!widget.layoutBounds.reasonBarBounds.contains(cx, cy)) return false
+            val reason = CoreSolver.reason(graph, widget.node)?.takeIf { it.kind == CoreSolver.Reason.Kind.DEAD_LOOP } ?: return false
+            return show(Tip().line(reason.text(widget.node)).deadLoop(widget.node, reason))
         }
 
         /** A row of a module's list of machines: its full name, and what a click does. */

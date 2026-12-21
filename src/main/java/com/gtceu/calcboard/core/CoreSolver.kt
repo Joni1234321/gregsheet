@@ -48,20 +48,23 @@ object CoreSolver {
     /**
      * Why a machine runs below full speed: its speed, the input that holds it back most (-1 when none does), and the kind. [spare] is the part of a machine
      * left over when only rounding the count up makes it slow (10.67 needed, 11 built: nothing to fix), and 0 when a whole machine could go.
+     * In a dead loop [back] is the part of what goes round that comes back each time (1 when it is enough, or not known), whatever the machine counts, and
+     * [outside] what the input needs per second from outside the loop for full speed.
      */
-    data class Reason(val kind: Kind, val speed: Double, val port: Int, val spare: Double = 0.0) {
+    data class Reason(val kind: Kind, val speed: Double, val port: Int, val spare: Double = 0.0, val back: Double = 1.0, val outside: Double = 0.0) {
         /** Short of an input; stopped because an input gets nothing; stopped in a loop whose machines all wait on each other. */
         enum class Kind { SHORT, STARVED, DEAD_LOOP }
+        fun backPercent() = clamp(Math.round(back * 100).toInt(), 0, 99)
         fun percent() = if (kind == Kind.SHORT) max(1, Math.round(speed * 100).toInt()) else 0
 
-        /** "0.33 machines spare", "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop". */
+        /** "0.33 machines spare", "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop · gives back only 33%". */
         fun text(n: CoreModelNode): String {
             if (spare > 0) { return tr("reason.spare", max(0.01, spare).let { fmt("%.2f", it) }.trimEnd('0').trimEnd('.')) }
             val item = if (port >= 0) n.inputs[port].displayName else null
             return when (kind) {
                 Kind.SHORT -> if (item == null) tr("reason.slow", percent()) else tr("reason.short", percent(), item)
                 Kind.STARVED -> if (item == null) tr("reason.stopped") else tr("reason.starved", item)
-                Kind.DEAD_LOOP -> tr("reason.dead_loop")
+                Kind.DEAD_LOOP -> if (back < 1.0) tr("reason.dead_loop_back", backPercent()) else tr("reason.dead_loop")
             }
         }
     }
@@ -262,9 +265,30 @@ object CoreSolver {
             for (part in stronglyConnected(blame.keys, blame)) {
                 val first = part.iterator().next()
                 if (part.size < 2 && first !in blame.getValue(first)) { continue }
-                for (id in part) { found[id] = Reason(Reason.Kind.DEAD_LOOP, 0.0, found.getValue(id).port) }
+                val links = part.map { ringLink(it, part) }
+                val back = if (null in links) 1.0 else links.fold(1.0) { all, l -> all * l!!.made / l.need }
+                part.zip(links).forEach { (id, l) ->
+                    found[id] = if (back < 1.0 - EPS) Reason(Reason.Kind.DEAD_LOOP, 0.0, l!!.port, 0.0, back, l.need - min(l.need * back, l.made))
+                        else Reason(Reason.Kind.DEAD_LOOP, 0.0, found.getValue(id).port)
+                }
             }
             return found
+        }
+
+        /** One machine's place in a ring: the input the ring feeds, what that needs and what the machine before it makes of it, both at full speed. */
+        class RingLink(val port: Int, val need: Double, val made: Double)
+
+        /**
+         * The machine's one input fed by one other machine of the ring; null when there are more, since the ring then has no single way round. All of that
+         * machine's output counts, so a ring that falls short here falls short however its wires are split.
+         */
+        fun ringLink(id: String, ring: Set<String>): RingLink? {
+            val n = node(id)!!
+            val (port, before) = n.inputs.indices.map { i -> i to HashSet<String>().also { feeders(ins(id, i), it, HashSet()) }.filter { it in ring } }
+                .filter { it.second.isNotEmpty() }.singleOrNull() ?: return null
+            val maker = node(before.singleOrNull() ?: return null)!!
+            return RingLink(port, n.getInputSlotRate(port, RateBasis.NOMINAL),
+                maker.outputs.indices.filter { n.inputs[port].matchesOrAlternative(maker.outputs[it]) }.sumOf { maker.getOutputSlotRate(it, RateBasis.NOMINAL) })
         }
 
         /** The machines behind these wires, looking through junctions. */

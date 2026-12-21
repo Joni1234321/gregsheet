@@ -181,7 +181,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             val p = h.machine
             tip.line(p.node.machineDisplayName)
             if (p.reason != null) { tip.line(ClientRenderCard.reasonColor(p.reason), p.reason.text(p.node)) }
-            if (p.reason != null && p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) { tip.line(tr("reason.dead_loop_desc")) }
+            if (p.reason != null && p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) { tip.deadLoop(p.node, p.reason) }
             else if (p.reason == null && p.warnings.isEmpty()) { tip.problems(listOf()) }
             for (w in p.warnings) tip.line(Theme.PROBLEM, w.string)
             tip.hint(tr("summary.click_show"))

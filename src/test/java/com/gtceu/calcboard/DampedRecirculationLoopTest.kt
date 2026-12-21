@@ -106,6 +106,26 @@ class DampedRecirculationLoopTest {
         assertFalse(fullTop.isInputDeficit)
     }
 
+    /** An unfed loop says what comes back each round, whatever the machine counts, and fed what it lacks it runs at full speed. */
+    @Test
+    fun deadLoopSaysWhatItLacks() {
+        val graph = bromineLoop(0.0)
+        val extractor = graph.named("Extractor")
+        CoreSolver.solve(graph)
+        val reason = CoreSolver.reason(graph, extractor)!!
+        assertEquals(89.0 / 133.5, reason.back, 1e-6)
+        assertEquals(44.5, reason.outside, 1e-6)
+        assertEquals(44.5, graph.missingRate(Port(extractor, Side.INPUT, 0)), 1e-6)
+        extractor.machineCount = 5.0
+        graph.markSummaryDirty()
+        CoreSolver.solve(graph)
+        assertEquals(89.0 / 133.5, CoreSolver.reason(graph, extractor)!!.back, 1e-6)
+        assertEquals(5 * 133.5 - 89.0, CoreSolver.reason(graph, extractor)!!.outside, 1e-6)
+        val fed = bromineLoop(44.5)
+        CoreSolver.solve(fed)
+        for (n in fed.nodes) assertNull(CoreSolver.reason(fed, n), n.name)
+    }
+
     /** Card reasons: an unfed loop is a dead loop and starves what follows it; a fed one runs short of acid. */
     @Test
     fun reasons() {

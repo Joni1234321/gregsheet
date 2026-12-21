@@ -327,8 +327,9 @@ class CoreModelGraph {
         return changed
     }
 
-    /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. */
-    fun missingRate(port: Port) = portStats(port.node, port.side, port.index).let { max(0.0, it.requiredOrProducedRate - it.connectedRate) }
+    /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. In a dead loop, what the loop can't bring once it runs. */
+    fun missingRate(port: Port) = CoreSolver.reason(this, port.node)?.takeIf { port.side == Side.INPUT && it.outside > 0 && it.port == port.index }?.outside
+        ?: portStats(port.node, port.side, port.index).let { max(0.0, it.requiredOrProducedRate - it.connectedRate) }
     fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = portStats(node, Side.INPUT, inputIndex)
     fun getOutputPortStats(node: CoreModelNode, outputIndex: Int) = portStats(node, Side.OUTPUT, outputIndex)
 

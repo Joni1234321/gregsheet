@@ -492,9 +492,13 @@ object ClientCheck {
                 report.append("${n.name}: ${CoreSolver.reason(g, n)?.let { "${it.kind} \"${it.text(n)}\"" } ?: "full speed"}\n")
             }
             report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Rounded up 0.4 machines spare, " +
-                "Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n")
+                "Loop A and B DEAD_LOOP gives back only 50%, After the loop STARVED no Tiny Ash Dust\n")
         }) { board, pictures ->
             pictures.add(picture(out, "reasons"))
+            val bar = board.findWidgetForNode(b)!!.layoutBounds.reasonBarBounds
+            pointAt(board, bar.x + 40.0, bar.y + 5.0)
+            Thread.sleep(500)
+            pictures.add(picture(out, "reasons-loop"))
             zoomFarOut(board)
             pictures.add(picture(out, "reasons-far"))
         }
