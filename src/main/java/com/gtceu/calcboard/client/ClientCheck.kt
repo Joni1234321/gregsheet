@@ -173,7 +173,7 @@ object ClientCheck {
         return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.cardWidth.toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
     }
 
-    /** A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power rows. */
+    /** A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power and Steam rows. */
     fun power(out: Path): String {
         val g = CoreModelGraph()
         val boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1.0, 0.0, 0.0, "minecraft:coal", "gtceu:tiny_ash_dust")
@@ -199,8 +199,7 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: power", g, report, { it.actionHandler.fitToView() }, {
             report.append("Steam wires: ${g.connections.count(g::isPowerWire)} (expected 0)\n")
-            CoreSolverSummary.steam(g)?.let { report.append(fmt("Steam pool: made %.1f/s, burned %.1f/s\n", it.made, it.burned)) }
-            for (row in CoreSolverSummary.powerRows(g)) report.append("Power row: ${row.node.name} ${row.flow} ${fmt("%.2f EU/t", row.eut)}${if (row.steam != null) fmt(" steam %.1f/s", row.steamRate) else ""}\n")
+            for (pool in CoreSolverSummary.powerPools(g.nodes)) report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made", pool.left, pool.made)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
         }) { board, pictures ->
             pictures.add(picture(out, "power"))
             onGame { board.actionHandler.arrangeBoard() }

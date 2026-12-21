@@ -5,7 +5,6 @@ import com.gtceu.calcboard.client.ClientWeb.obj
 import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Facing
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
@@ -563,15 +562,14 @@ object ClientWebJson {
         root.add("stickyNotes", JsonArray().apply { graph?.stickyNotes?.forEach { add(obj("id" to it.id, "title" to it.title, "content" to it.content, "color" to it.color, "posX" to it.posX, "posY" to it.posY, "width" to it.width, "height" to it.height)) } })
         if (graph != null) {
             val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
-            overview.add("power", JsonArray().apply { for (row in CoreSolverSummary.powerRows(graph)) add(obj("node" to row.node.id, "name" to row.node.machineDisplayName, "maker" to (row.flow == PowerFlow.GENERATOR), "eut" to round3(row.eut), "amps" to round3(row.eut / or(row.node.targetTier, Voltage.LV).voltage), "tier" to or(row.node.targetTier, Voltage.LV).name, "steamPerSec" to row.steam?.let { round3(row.steamRate) })) })
-            CoreSolverSummary.steam(graph)?.let { overview.add("steam", obj("made" to round3(it.made), "burned" to round3(it.burned))) }
+            overview.add("power", JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
             root.add("overview", overview)
         }
         return root
     }
 
     /** The page totals shown in the web Overview panel. Rates are per second. */
-    fun overview(balance: CoreSolverSummary.Balance) = obj("inputs" to totals(balance.rawInputs, -1), "outputs" to totals(balance.netOutputs, 1), "inside" to totals(balance.usedInside(), 1), "voided" to totals(balance.voidedOutputs, 1), "totalEUt" to round3(balance.totalEUt))
+    fun overview(balance: CoreSolverSummary.Balance) = obj("inputs" to totals(balance.rawInputs, -1), "outputs" to totals(balance.netOutputs, 1), "inside" to totals(balance.usedInside(), 1), "voided" to totals(balance.voidedOutputs, 1), "tier" to balance.highestVoltageTier.name, "tierVoltage" to balance.highestVoltageTier.voltage)
     fun totals(rates: Map<CoreModelRecipe.Stack, Double>, sign: Int) = JsonArray().apply { rates.entries.sortedByDescending { abs(it.value) }.forEach { add(stack(it.key, sign * abs(it.value))) } }
 
     fun node(node: CoreModelNode, graph: CoreModelGraph, wired: Set<String>): JsonObject {

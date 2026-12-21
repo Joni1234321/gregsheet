@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
-import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.client.ClientRenderTooltips.Tip
 import com.gtceu.calcboard.core.*
@@ -8,7 +7,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.or
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
@@ -17,7 +15,6 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
-import net.minecraft.sounds.SoundEvents
 import org.lwjgl.glfw.GLFW
 /** The Overview tab: the page's power, inputs, outputs, used inside, voided, and machines. */
 class ClientGuiSummary(val screen: ClientGuiScreen) {
@@ -32,18 +29,17 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     /** Machines lit up on the board by the row under the mouse. Clicking the row moves the view to them. */
     val highlightIds = HashSet<String>()
     var problems: List<Problem> = listOf()
-    var powerRows: List<CoreSolverSummary.PowerRow> = listOf()
-    var steam: CoreSolverSummary.Steam? = null
+    var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
 
     sealed interface Hover
     /** A line of the fixed header on top, or NONE when the mouse is on nothing. */
-    enum class Header : Hover { NONE, POWER, STRESS, FUSION }
+    enum class Header : Hover { NONE, STRESS, FUSION }
     /** A section heading, which folds on click. */
     class Fold(val section: String) : Hover
     class ProblemRow(val problem: Problem) : Hover
-    class Power(val row: CoreSolverSummary.PowerRow) : Hover
+    class Power(val pool: CoreSolverSummary.PowerPool) : Hover
     class Machine(val name: String) : Hover
     /** An item or fluid row; onButton when the mouse is on its void or restore button. Rows that only pass through the page open no Batch Run. */
     class Row(val stack: CoreModelRecipe.Stack, val section: String, val rate: Double, val side: Side, val noBatchRun: Toggle, val onButton: Toggle) : Hover
@@ -61,7 +57,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         highlightIds.clear()
         val h = hover
         if (h is ProblemRow) highlightIds.add(h.problem.node.id)
-        if (h is Power) highlightIds.add(h.row.node.id)
+        if (h is Power) { for (node in h.pool.shares.keys) highlightIds.add(node.id) }
         for (node in screen.graph.nodes) {
             if (node.isJunction) continue
             if (h is Machine && !node.isModule && h.name == node.machineDisplayName) highlightIds.add(node.id)
@@ -90,19 +86,11 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         clearHover()
         if (summary !== lastSummary) {
             problems = findProblems(screen.graph)
-            powerRows = CoreSolverSummary.powerRows(screen.graph)
-            steam = CoreSolverSummary.steam(screen.graph)
+            powerPools = CoreSolverSummary.powerPools(screen.graph.nodes.filter { it.id in screen.selectionModel.selectedNodeIds }.ifEmpty { screen.graph.nodes })
         }
         lastSummary = summary
-        // Fixed header: power, stress and fusion lines
+        // Fixed header: stress and fusion lines, on the few pages that have them
         var curY = y + 6
-        val showEU = Math.abs(summary.totalEUt) > 0.001 || Math.abs(summary.peakEUt) > 0.001 || (summary.totalSU == 0.0 && summary.totalFE == 0.0)
-        val powerY = curY
-        if (showEU) {
-            curY = renderPowerLine(graphics, font, x, curY, w, summary.totalEUt, Toggle.OFF, summary)
-            curY = renderPowerLine(graphics, font, x, curY, w, summary.peakEUt, Toggle.ON, summary)
-        }
-        val powerH = Math.max(13, curY - powerY)
         val showSU = Math.abs(summary.totalSU) > 0.001
         val stressY = curY
         if (showSU) { curY = renderLabelValue(graphics, font, x, w, curY, text("gui.gtcalcboard.total_stress"), fmt("%,.0f SU", summary.totalSU)) }
@@ -110,19 +98,17 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val fusionY = curY
         if (showFusion) { curY = renderLabelValue(graphics, font, x, w, curY, text("gui.gtcalcboard.fusion_start_buffer"), CoreUtil.Numbers.formatCompactNumber(summary.totalFusionStartupEU.toDouble()) + " EU") }
         if (mouseX >= x + 8 && mouseX <= x + w - 8) {
-            if (showEU && mouseY >= powerY - 2 && mouseY <= powerY + powerH) { hover = Header.POWER }
-            else if (showSU && mouseY >= stressY - 2 && mouseY <= stressY + 12) { hover = Header.STRESS }
+            if (showSU && mouseY >= stressY - 2 && mouseY <= stressY + 12) { hover = Header.STRESS }
             else if (showFusion && mouseY >= fusionY - 2 && mouseY <= fusionY + 12) { hover = Header.FUSION }
         }
-        if (hover == Header.POWER) graphics.renderOutline(x + 4, powerY - 3, w - 8, powerH + 2, Theme.HOVER_LINE) // a click switches EU/t and amps
-        val headerBottom = curY + 1
-        graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, Theme.LINE)
+        val headerBottom = if (showSU || showFusion) curY + 1 else y
+        if (showSU || showFusion) graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, Theme.LINE)
         // Scrolling sections. Their height is measured while drawing, so scrolling uses last frame's height.
         val area = Area(graphics, font, x, w, headerBottom + 4, bottom - headerBottom - 8, mouseX, mouseY)
         k.area(scroll, x + 1, area.top, w - 2, area.height, 18) { rowY ->
             var r = rowY
             if (problems.isNotEmpty()) r = renderProblemsSection(area, r)
-            if (powerRows.isNotEmpty()) r = renderPowerSection(area, r)
+            if (powerPools.isNotEmpty()) r = renderPowerSection(area, r, summary)
             r = renderStackSection(area, r, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT, Toggle.OFF, Toggle.OFF, Side.INPUT)
             r = renderStackSection(area, r, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs, 1.0, Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT)
             // Rows here can't open the batch calculator: nothing enters or leaves the page.
@@ -131,21 +117,6 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             renderMachinesSection(area, r, summary)
         }
         updateHighlight()
-    }
-
-    /** Average or peak power. The value goes on its own line when the panel is too narrow. */
-    fun renderPowerLine(graphics: GuiGraphics, font: Font, x: Int, curY: Int, w: Int, eut: Double, peak: Toggle, summary: CoreSolverSummary.Balance): Int {
-        val label = powerLabel(eut, peak)
-        val value = CoreStorage.getInstance().powerDisplayMode.formatSummaryPower(eut, summary.highestVoltageTier)
-        val valW = font.width(value)
-        graphics.drawString(font, label, x + 8, curY, Theme.MUTED, false)
-        val valueColor = if (eut < -0.001) Theme.POWER else Theme.TEXT
-        if (font.width(label) + 6 + valW <= w - 16) {
-            graphics.drawString(font, value, x + w - 8 - valW, curY, valueColor, false)
-            return curY + 13
-        }
-        graphics.drawString(font, "  $value", x + 8, curY + 11, valueColor, false)
-        return curY + 24
     }
 
     fun renderSummaryRow(area: Area, key: String, y: Int, stack: CoreModelRecipe.Stack, rate: Double, rateColor: Int, noBatchRun: Toggle, hasActionButton: Toggle, side: Side) {
@@ -178,18 +149,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val tip = Tip()
         val summary = lastSummary
         val h = hover
-        if (h == Header.POWER && summary != null) {
-            tip.line(text("gui.gtcalcboard.power_summary"))
-            val selCount = screen.selectionModel.selectedNodeIds.size
-            if (selCount > 0) tip.line(text("gui.gtcalcboard.tooltip.selection_summary_hint", selCount))
-            val tier = summary.highestVoltageTier
-            for (peak in listOf(Toggle.OFF, Toggle.ON)) {
-                val eut = if (peak == Toggle.ON) summary.peakEUt else summary.totalEUt
-                tip.value(powerLabel(eut, peak), Theme.TEXT, fmt("%,.2f EU/t", eut), fmt(" (%,.4fA %s)", Math.abs(eut) / tier.voltage, tier.name))
-            }
-            tip.hint(text("gui.gtcalcboard.tooltip.power_mode_hint"))
-        }
-        else if (h == Header.STRESS && summary != null) {
+        if (h == Header.STRESS && summary != null) {
             val amount = fmt("%,.0f", Math.abs(summary.totalSU))
             tip.line(text("gui.gtcalcboard.total_stress"))
             if (summary.totalSU >= 0) { tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount)) }
@@ -216,17 +176,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             tip.hint(text("gui.gtcalcboard.summary.click_show"))
         }
         else if (h is Power) {
-            val row = h.row
-            tip.line(row.node.machineDisplayName)
-            if (row.steam != null) {
-                tip.value(row.steam.displayName, Theme.WIRE_POWER, (if (row.flow == CoreModelTypes.PowerFlow.GENERATOR) "+" else "-") + ClientGuiFormat.formatExactRate(row.steamRate, row.steam), "")
-                tip.line(text("gui.gtcalcboard.summary.power_steam_worth", fmt("%,.1f", row.eut)))
-            }
-            else {
-                val tier = or(row.node.targetTier, CoreModelTypes.Voltage.LV)
-                tip.value(text(if (row.flow == CoreModelTypes.PowerFlow.GENERATOR) "gui.gtcalcboard.summary.power_makes" else "gui.gtcalcboard.summary.power_takes"), if (row.flow == CoreModelTypes.PowerFlow.GENERATOR) Theme.POWER else Theme.OUTPUT, fmt("%,.2f EU/t", row.eut), " (" + CoreUtil.Numbers.formatAmps(row.eut / tier.voltage, tier) + ")")
-                tip.line(text("gui.gtcalcboard.summary.power_per_machine", fmt("%,.2f", row.eut / Math.max(1.0, row.node.machineCount)), CoreUtil.Numbers.formatCompactNumber(row.node.machineCount)))
-            }
+            tip.line(text(if (h.pool.steam == null) "gui.gtcalcboard.summary.power" else "gui.gtcalcboard.summary.steam"))
+            if (screen.selectionModel.selectedNodeIds.isNotEmpty()) tip.line(text("gui.gtcalcboard.tooltip.selection_summary_hint", screen.selectionModel.selectedNodeIds.size))
+            val machines = h.pool.byMachine()
+            for ((name, amount) in machines.take(12)) tip.value(name, if (amount > 0) Theme.POWER else Theme.OUTPUT, powerAmount(h.pool, amount), "")
+            if (machines.size > 12) tip.line(text("gui.gtcalcboard.summary.power_more", machines.size - 12))
+            if (h.pool.steam == null && summary != null && Math.abs(summary.peakEUt + h.pool.left) > 0.01) tip.value(text("gui.gtcalcboard.summary.power_full_speed"), powerAmount(h.pool, -summary.peakEUt))
             tip.hint(text("gui.gtcalcboard.summary.click_show"))
         }
         else if (h is Machine) { tip.line(h.name).hint(text("gui.gtcalcboard.summary.click_select")) }
@@ -252,13 +207,6 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                 screen.markSummaryDirty()
                 clickSound(if (h.noBatchRun == Toggle.ON) 1.4f else 0.9f)
             }
-            return true
-        }
-        // Power line click cycles the power display mode (EU/t, Amps, both)
-        if (h == Header.POWER && button == 0) {
-            val newMode = CoreStorage.getInstance().cyclePowerDisplayMode()
-            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.power_mode_changed", newMode.displayName))
             return true
         }
         if (h is Machine && button == 0 && highlightIds.isNotEmpty()) {
@@ -295,8 +243,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return success
     }
 
-    /** "▼ INPUTS 2 ... /s": fold arrow, coloured name, count, and the unit on the right. Returns where the rows start. */
-    fun renderSectionHeader(area: Area, curY: Int, key: String, color: Int, labelKey: String, count: Int, right: String): Int {
+    /** "▼ INPUTS 2 ... /s": fold arrow, coloured name, count (if any), and the unit on the right. Returns where the rows start. */
+    fun renderSectionHeader(area: Area, curY: Int, key: String, color: Int, labelKey: String, count: Int?, right: String): Int {
         val font = area.font
         val g = area.graphics
         val x = area.x + 6
@@ -309,7 +257,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         g.drawString(font, if (foldedSections.contains(key)) "▶" else "▼", x, y, Theme.FAINT, false)
         val name = text(labelKey).uppercase()
         g.drawString(font, name, x + 10, y, if (lit) Theme.TEXT else color, false)
-        g.drawString(font, count.toString(), x + 14 + font.width(name), y, Theme.FAINT, false)
+        if (count != null) g.drawString(font, count.toString(), x + 14 + font.width(name), y, Theme.FAINT, false)
         g.drawString(font, right, area.x + area.width - 10 - font.width(right), y, Theme.FAINT, false)
         return y + 14
     }
@@ -353,32 +301,27 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
-    /** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns or a boiler makes; first what is left of the page's steam, or how short it is. */
-    fun renderPowerSection(area: Area, startY: Int): Int {
-        var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gtcalcboard.summary.power", powerRows.size, CoreUtil.Numbers.formatCompactNumber(Math.abs(lastSummary!!.totalEUt)) + " EU/t")
+    /** Two rows: Power, "+6 EU/t · 0.19A" and the page's highest tier, and Steam, "+96 mB/t". Each is what is left over, or below 0 what is used from outside: red when the page's own makers fall short. */
+    fun renderPowerSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
+        var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gtcalcboard.summary.power", null, "")
         if (foldedSections.contains("power")) return curY
-        val font = area.font
-        steam?.let {
-            val left = it.made - it.burned
-            if (area.shows(curY)) {
-                val value = (if (left >= 0) "+" else "-") + ClientGuiFormat.formatRate(Math.abs(left), it.stack)
-                area.graphics.drawString(font, text(if (left >= -EPS) "gui.gtcalcboard.summary.steam_left" else "gui.gtcalcboard.summary.steam_short"), area.x + 18, curY + 2, Theme.MUTED, false)
-                area.graphics.drawString(font, value, area.x + area.width - 10 - font.width(value), curY + 2, if (left >= -EPS) Theme.POWER else Theme.PROBLEM, false)
-            }
-            curY += 14
-        }
-        for (row in powerRows) {
+        val tier = summary.highestVoltageTier
+        for (pool in powerPools) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 12)) {
-                    hover = Power(row)
+                    hover = Power(pool)
                     Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
                 }
-                val maker = row.flow == CoreModelTypes.PowerFlow.GENERATOR
-                val tier = or(row.node.targetTier, CoreModelTypes.Voltage.LV)
-                val value = (if (maker) "+" else "") + (if (row.steam != null) ClientGuiFormat.formatRate(row.steamRate, row.steam) else CoreUtil.Numbers.formatCompactNumber(row.eut) + " EU/t · " + CoreUtil.Numbers.formatAmps(row.eut / tier.voltage, tier))
-                val valueW = font.width(value)
-                area.graphics.drawString(font, font.plainSubstrByWidth(row.node.machineDisplayName, area.width - valueW - 34), area.x + 18, curY + 2, Theme.TEXT, false)
-                area.graphics.drawString(font, value, area.x + area.width - 10 - valueW, curY + 2, if (row.steam != null) Theme.WIRE_POWER else if (maker) Theme.POWER else Theme.OUTPUT, false)
+                var right = area.x + area.width - 10
+                if (pool.steam == null) {
+                    right -= ClientGui.TierLabel.width(tier)
+                    ClientGui.TierLabel.draw(area.graphics, tier, right, curY + 1)
+                    right -= 4
+                }
+                val amps = CoreUtil.Numbers.formatAmps(pool.left / tier.voltage, null)
+                val value = if (pool.steam != null) powerAmount(pool, pool.left) else if (CoreStorage.getInstance().powerDisplayMode == CoreModelTypes.PowerDisplay.AMPS) (if (pool.left > EPS) "+" else "") + amps else powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
+                area.graphics.drawString(area.font, text(if (pool.steam == null) "gui.gtcalcboard.summary.power" else "gui.gtcalcboard.summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
+                area.graphics.drawString(area.font, value, right - area.font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
             }
             curY += 14
         }
@@ -415,7 +358,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
         fun has(stacks: List<CoreModelRecipe.Stack?>, stack: CoreModelRecipe.Stack) = stacks.any { it != null && it == stack }
 
-        fun powerLabel(eut: Double, peak: Toggle) = text(if (peak == Toggle.ON) (if (eut < -0.001) "gui.gtcalcboard.peak_gen" else "gui.gtcalcboard.peak_power") else if (eut < -0.001) "gui.gtcalcboard.avg_gen" else "gui.gtcalcboard.avg_power")
+        /** "+224 EU/t" or "-64 mB/t". */
+        fun powerAmount(pool: CoreSolverSummary.PowerPool, amount: Double) = (if (amount > EPS) "+" else if (amount < -EPS) "-" else "") + (if (pool.steam == null) CoreUtil.Numbers.formatCompactNumber(Math.abs(amount)) + " EU/t" else ClientGuiFormat.formatRate(Math.abs(amount), pool.steam))
 
         fun renderLabelValue(graphics: GuiGraphics, font: Font, x: Int, w: Int, curY: Int, label: String, value: String): Int {
             graphics.drawString(font, label, x + 8, curY, Theme.MUTED, false)

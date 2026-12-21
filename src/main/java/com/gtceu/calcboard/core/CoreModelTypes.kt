@@ -229,20 +229,6 @@ object CoreModelTypes {
                 BOTH -> "$eut §7($ampsText)"
             }
         }
-
-        /** The power line of the Overview panel; below zero the page makes power. */
-        fun formatSummaryPower(totalEUt: Double, tier: Voltage?): String {
-            val t = tier ?: Voltage.LV
-            val generates = totalEUt < -0.001
-            val shown = if (generates) -totalEUt else totalEUt
-            val eut = CoreUtil.Numbers.formatEUt(shown)
-            val amps = CoreUtil.Numbers.formatAmps(shown / t.voltage.toDouble(), t)
-            if (generates) {
-                val genTag = text("gui.gtcalcboard.gen_tag")
-                return if (this == AMPS) "§a+$amps §2($genTag)" else "§a+$eut §7($amps) §2($genTag)"
-            }
-            return if (this == AMPS) "§e$amps" else "§e$eut §7($amps)"
-        }
     }
 
     /** The time unit rates are shown in; 1x is per craft. */

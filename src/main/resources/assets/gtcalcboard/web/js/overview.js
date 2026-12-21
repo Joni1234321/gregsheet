@@ -74,26 +74,23 @@ function stackSection(key, title, color, stacks, matches) {
     }
 }
 
-/** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns or a boiler makes; first what is left of the page's steam, or how short it is. Like ClientGuiSummary.renderPowerSection. */
+/** Two rows, Power ("+6 EU/t · 0.19A" and the highest tier) and Steam ("+96 mB/t"): what is left over, or below 0 what is used from outside. Like ClientGuiSummary.renderPowerSection. */
 function powerSection(ov, matches) {
-    const rows = (ov.power || []).filter(p => matches(p.name || ""));
-    if (rows.length === 0 || !sectionHeader("power", "POWER", C.wirePower, rows.length, compactNumber(Math.abs(ov.totalEUt || 0)) + " EU/t")) return;
-    if (ov.steam) {
-        const left = ov.steam.made - ov.steam.burned, row = el("div", "ov-row");
-        const value = el("span", "ov-rate", (left >= 0 ? "+" : "-") + shortRate(Math.abs(left), "FLUID"));
-        value.style.color = left >= -1e-9 ? C.power : C.problem;
-        row.append(el("span", "ov-label", left >= -1e-9 ? "Steam left over" : "Steam short"), value);
-        overviewBody.append(row);
-    }
-    for (const p of rows) {
+    const pools = (ov.power || []).filter(p => matches(p.steam ? "Steam" : "Power") || p.machines.some(m => matches(m.name)));
+    if (pools.length === 0 || !sectionHeader("power", "POWER", C.wirePower, "", "")) return;
+    for (const p of pools) {
+        const amount = v => (v > 0 ? "+" : v < 0 ? "-" : "") + (p.steam ? formatRate(Math.abs(v), "FLUID") : compactNumber(Math.abs(v)) + " EU/t");
         const row = el("div", "ov-row clickable");
-        const steam = typeof p.steamPerSec === "number";
-        row.title = steam ? "Steam worth about " + compactNumber(p.eut) + " EU/t" : "Show this machine";
-        const amps = trimZeros(p.amps.toFixed(2)) + "A " + p.tier;
-        const value = el("span", "ov-rate", (p.maker ? "+" : "") + (steam ? shortRate(p.steamPerSec, "FLUID") : compactNumber(p.eut) + " EU/t · " + amps));
-        value.style.color = steam ? C.wirePower : p.maker ? C.power : C.output;
-        row.append(el("span", "ov-label", stripFormatting(p.name || "Machine")), value);
-        row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => n.id === p.node)));
+        row.title = p.machines.map(m => stripFormatting(m.name) + ": " + amount(m.amount)).join("\n");
+        const value = el("span", "ov-rate", amount(p.left) + (p.steam ? "" : " · " + trimZeros((Math.abs(p.left) / ov.tierVoltage).toFixed(2)) + "A"));
+        value.style.color = p.left >= 0 ? C.power : p.made > 0 ? C.problem : C.output;
+        row.append(el("span", "ov-label", p.steam ? "Steam" : "Power"), value);
+        if (!p.steam) {
+            const chip = el("span", "tier", ov.tier);
+            chip.style.borderLeftColor = getTierColor(ov.tier);
+            row.append(chip);
+        }
+        row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => p.nodes.includes(n.id))));
         overviewBody.append(row);
     }
 }
