@@ -327,7 +327,7 @@ class CoreStoragePages {
             tag.putDouble("panX", panX)
             tag.putDouble("panY", panY)
             tag.putDouble("zoom", zoom)
-            tag.put("graph", graph.serializeNBT(panX, panY, zoom))
+            tag.put("graph", graph.serializeNBT())
             return tag
         }
 

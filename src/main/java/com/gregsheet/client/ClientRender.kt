@@ -320,23 +320,24 @@ object ClientRender {
         const val EMPTY_ROW_H = 18
         data class LoadingTask(val title: String, val percent: Int, val indeterminate: Toggle, val statusText: String, val subtitle: String)
 
-        fun renderGridBackground(graphics: GuiGraphics, width: Int, height: Int, panX: Double, panY: Double, zoom: Double) {
+        fun renderGridBackground(graphics: GuiGraphics, screen: ClientGuiScreen) {
+            val zoom = screen.zoom
             val baseGridSize = CoreStorage.settings.gridSnapSize.let { if (it <= 0) 16 else it }
             var visualStep = baseGridSize
             while (visualStep * zoom < 36.0) { visualStep *= 2 }
-            val startX = Math.floor((-panX / zoom) / visualStep).toLong() * visualStep
-            val endX = Math.ceil(((width - panX) / zoom) / visualStep).toLong() * visualStep
-            val startY = Math.floor((-panY / zoom) / visualStep).toLong() * visualStep
-            val endY = Math.ceil(((height - panY) / zoom) / visualStep).toLong() * visualStep
+            val startX = Math.floor(screen.toCanvasX(0.0) / visualStep).toLong() * visualStep
+            val endX = Math.ceil(screen.toCanvasX(screen.width.toDouble()) / visualStep).toLong() * visualStep
+            val startY = Math.floor(screen.toCanvasY(0.0) / visualStep).toLong() * visualStep
+            val endY = Math.ceil(screen.toCanvasY(screen.height.toDouble()) / visualStep).toLong() * visualStep
             val pose = graphics.pose().last().pose()
             val buffer = beginQuads(graphics)
             val major = baseGridSize * 4
             for (cx in startX..endX step visualStep.toLong()) {
-                val sx = (cx * zoom + panX).toFloat()
-                if (sx < -2 || sx > width + 2) continue
+                val sx = (cx * zoom + screen.panX).toFloat()
+                if (sx < -2 || sx > screen.width + 2) continue
                 for (cy in startY..endY step visualStep.toLong()) {
-                    val sy = (cy * zoom + panY).toFloat()
-                    if (sy < -2 || sy > height + 2) continue
+                    val sy = (cy * zoom + screen.panY).toFloat()
+                    if (sy < -2 || sy > screen.height + 2) continue
                     val majorDot = cx % major == 0L && cy % major == 0L
                     val size = if (majorDot) 1.5f else 1.0f
                     quad(buffer, pose, sx, sy, sx + size, sy + size, 0.85f, 0.85f, 0.92f, (if (majorDot) 0x22 else 0x14) / 255.0f)

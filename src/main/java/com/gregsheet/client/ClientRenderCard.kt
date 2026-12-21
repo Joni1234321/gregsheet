@@ -101,7 +101,7 @@ object ClientRenderCard {
         fun draw() {
             if (node.isJunction) { return renderJunction() }
             val dialogOpen = screen != null && screen.dialogManager.isAnyModalOpen
-            if (!ClientRender.ExportScope.isActive && (dialogOpen || (screen?.zoom ?: ClientGuiScreen.lastZoom) < 0.35)) { return renderLOD() }
+            if (!ClientRender.ExportScope.isActive && (dialogOpen || (screen?.zoom ?: CoreStorage.pageManager.activePage.zoom) < 0.35)) { return renderLOD() }
             textCache.update(widget, graph, node)
             renderCardBorder()
             renderReason()

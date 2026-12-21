@@ -349,12 +349,8 @@ class CoreModelGraph {
     fun groupIntoModule(targetNodeIds: Set<String>, moduleName: String?) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName)
 
     // ---------------------------------------------------------------- saving
-    fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0,
-        visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
+    fun serializeNBT(visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
         val tag = CompoundTag()
-        tag.putDouble("panX", panX)
-        tag.putDouble("panY", panY)
-        tag.putDouble("zoom", zoom)
         tag.putInt("layoutVersion", LAYOUT_VERSION)
         visitedGraphs.add(this)
         tag.put("nodes", listTag(nodeList) { it.serializeNBT(visitedGraphs, depth) })

@@ -1674,14 +1674,10 @@ object ClientCheck {
     // ---- Helpers ----
     /** Zooms the board to 0.25 round the window's middle, where cards show only their machine and count. */
     fun zoomFarOut(board: ClientGuiScreen) {
-        val view = get { doubleArrayOf(board.panX, board.panY, board.zoom) }
         onGame {
             val cx = board.width / 2.0
             val cy = board.height / 2.0
-            val scale = 0.25 / view[2]
-            board.setZoom(0.25)
-            board.setPanX(cx - (cx - view[0]) * scale)
-            board.setPanY(cy - (cy - view[1]) * scale)
+            board.setView(cx - board.toCanvasX(cx) * 0.25, cy - board.toCanvasY(cy) * 0.25, 0.25)
         }
         Thread.sleep(400)
     }

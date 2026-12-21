@@ -119,9 +119,7 @@ object ClientTutorial {
         tutorialPageId = CoreStorage.pageManager.addPage(pageName).id
         if (screen != null) {
             screen.dock.setFolded(Toggle.ON)
-            screen.setPanX(screen.width / 2.0)
-            screen.setPanY(screen.height / 2.0)
-            screen.setZoom(1.0)
+            screen.setView(screen.width / 2.0, screen.height / 2.0, 1.0)
             screen.rebuildWidgets()
         }
         playSound(SoundEvents.UI_TOAST_IN, 1.0f)

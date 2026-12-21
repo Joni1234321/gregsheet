@@ -34,7 +34,7 @@ class SharedMachineTest {
         val graph = CoreModelGraph()
         val a = cutter(graph, "A", 0.3, "")
         val b = cutter(graph, "B", 0.3, "")
-        val tag = graph.serializeNBT(0.0, 0.0, 1.0)
+        val tag = graph.serializeNBT()
         val box = CompoundTag()
         box.putString("id", "box")
         box.putBoolean("isSharedMachineFrame", true)

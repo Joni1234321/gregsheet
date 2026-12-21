@@ -446,8 +446,7 @@ object ClientGuiCanvas {
 
         /** Moves the board with the mouse while the input is [ClientGuiInput.Panning]. */
         fun panTo(mouseX: Double, mouseY: Double, screen: ClientGuiScreen) {
-            screen.setPanX(screen.panX + (mouseX - panStartX))
-            screen.setPanY(screen.panY + (mouseY - panStartY))
+            screen.setView(screen.panX + mouseX - panStartX, screen.panY + mouseY - panStartY)
             startPan(mouseX, mouseY)
         }
 
@@ -459,11 +458,7 @@ object ClientGuiCanvas {
             val newZoom = screen.crispZoom(clamp((if (p < 1 || (p < 2 - EPS && mouse.scroll < 0)) p * (if (mouse.scroll > 0) 1.25 else 0.8)
                 else Math.round(p) + Math.signum(mouse.scroll)) / px, 0.25, 3.0))
             if (abs(newZoom - oldZoom) < EPS) return false
-            val pivotCanvasX = screen.toCanvasX(mouse.x)
-            val pivotCanvasY = screen.toCanvasY(mouse.y)
-            screen.setZoom(newZoom)
-            screen.setPanX(mouse.x - pivotCanvasX * newZoom)
-            screen.setPanY(mouse.y - pivotCanvasY * newZoom)
+            screen.setView(mouse.x - screen.toCanvasX(mouse.x) * newZoom, mouse.y - screen.toCanvasY(mouse.y) * newZoom, newZoom)
             return true
         }
     }

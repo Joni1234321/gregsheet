@@ -28,9 +28,10 @@ import org.lwjgl.opengl.GL11
 /** The calculator screen: holds the board, pop-ups and actions. */
 class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<ViewerEmiMenu>(ViewerEmiMenu(0, Minecraft.getInstance().player?.inventory),
     Minecraft.getInstance().player?.inventory ?: Inventory(null), label("title")) {
-    @JvmField var panX = CoreStorage.pageManager.activePage.panX
-    @JvmField var panY = CoreStorage.pageManager.activePage.panY
-    @JvmField var zoom = CoreStorage.pageManager.activePage.zoom
+    /** Where the board is moved to and how far it is zoomed: the open page keeps it ([setView]). */
+    val panX get() = CoreStorage.pageManager.activePage.panX
+    val panY get() = CoreStorage.pageManager.activePage.panY
+    val zoom get() = crispZoom(CoreStorage.pageManager.activePage.zoom)
     val nodeWidgets = ArrayList<ClientGuiCard>()
     val widgetByNode = HashMap<CoreModelNode, ClientGuiCard>()
     val widgetByNodeId = HashMap<String, ClientGuiCard>()
@@ -74,8 +75,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val summaryRightOffset get() = if (detailsPanel.isVisible) detailsPanel.panelWidth + 6 else 0
     val activeFocusedWidget: GuiEventListener? get() =
         dialogManager.activeFocusedWidget ?: pageTabBar.renameBox?.takeIf { pageTabBar.isEditing && it.isFocused } ?: dock.focusedEditBox
-    val screenCenterCanvasPosition get() = freeSpotNear(graph, (width / 2.0 - panX) / zoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0,
-        (height / 2.0 - panY) / zoom - 40.0)
     val isSmoothPanBlocked get() = Screen.hasControlDown() || Screen.hasAltDown() || dialogManager.isAnyModalOpen || pageTabBar.isEditing
         || dialogManager.searchDialog?.isVisible == true || Viewer.isAnySearchFocused() || (getFocused() as? EditBox)?.canConsumeInput() == true
         || nodeWidgets.any { it.isAnyEditorActive }
@@ -83,9 +82,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     init {
         imageWidth = 0
         imageHeight = 0
-        lastPanX = panX
-        lastPanY = panY
-        lastZoom = zoom
     }
 
     override fun renderBg(guiGraphics: GuiGraphics, partialTick: Float, mouseX: Int, mouseY: Int) {}
@@ -94,7 +90,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     /** Sizes the screen to the board's own GUI scale when it differs from the game's. */
     fun applyViewportSize() {
         viewportTransform.update(minecraft)
-        setZoom(zoom)
         if (viewportTransform.isScaled) {
             width = viewportTransform.virtualWidth
             height = viewportTransform.virtualHeight
@@ -206,7 +201,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         graphics.fill(0, 0, width, height, ClientGui.Theme.CANVAS)
         val inModule = CoreStorage.pageManager.activePage.isModuleSubPage
         if (inModule) graphics.fill(0, 0, width, height, ClientGui.Theme.alpha(ClientGui.Theme.MODULE, 0x14))
-        ClientRender.Hud.renderGridBackground(graphics, width, height, panX, panY, zoom)
+        ClientRender.Hud.renderGridBackground(graphics, this)
         if (graph.nodes.isEmpty()) ClientRender.Hud.renderEmptyStart(graphics, canvasLeft, width, height, localMouseX, localMouseY)
         canvasHandler.tick()
         canvasRenderer.renderCanvasScene(BoardFrame(graphics, this, localMouseX, localMouseY))
@@ -276,7 +271,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     fun onGuiScaleChanged() {
         viewportTransform.update(minecraft)
-        setZoom(zoom)
         width = if (viewportTransform.isScaled) viewportTransform.virtualWidth else minecraft!!.window.guiScaledWidth
         height = if (viewportTransform.isScaled) viewportTransform.virtualHeight else minecraft!!.window.guiScaledHeight
         rebuildWidgets()
@@ -286,7 +280,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun emptyStartClicked(mouse: Mouse): Boolean {
         if (mouse.button != 0 || graph.nodes.isNotEmpty()) return false
         when (ClientRender.Hud.emptyStartRowAt(canvasLeft, width, height, mouse.x, mouse.y) ?: return false) {
-            ClientRender.Hud.EmptyRow.SEARCH -> screenCenterCanvasPosition.let { dialogManager.searchDialog?.openAt(it[0], it[1]) }
+            ClientRender.Hud.EmptyRow.SEARCH -> getNextNodeCenterPosition(width, height).let { dialogManager.searchDialog?.openAt(it[0], it[1]) }
             ClientRender.Hud.EmptyRow.TUTORIAL -> dialogManager.openTutorialLauncher()
         }
         return true
@@ -423,18 +417,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         canvasHandler.ctx.wires.cancelWireDrag()
     }
 
-    fun saveViewTo(page: CoreStoragePages.Page) {
-        page.panX = panX
-        page.panY = panY
-        page.zoom = zoom
-    }
-
-    fun loadViewFrom(page: CoreStoragePages.Page) {
-        setPanX(page.panX)
-        setPanY(page.panY)
-        setZoom(page.zoom)
-    }
-
     /** Leaving a module's page: it goes back to 1 a second when it is kept there, and its cards, on every page, take on what changed. */
     fun leaveModule(page: CoreStoragePages.Page) {
         val steps = CoreSolverModules.keepPerSecond(page)
@@ -448,11 +430,9 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         stopCanvasInteraction()
         val pages = CoreStorage.pageManager
         val left = pages.activePage
-        saveViewTo(left)
         leaveModule(left)
         if (!pages.openPage(pageId)) return false
         if (left.isModuleSubPage) ClientTutorial.onSubpageExited()
-        loadViewFrom(pages.activePage)
         rebuildWidgets()
         markSummaryDirty()
         return true
@@ -465,8 +445,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         openPage(pageId)
         if (blank(nodeId)) return
         val node = graph.findNodeById(nodeId) ?: return
-        setPanX(width / 2.0 - (node.posX + 16.0) * zoom)
-        setPanY(height / 2.0 - (node.posY + 16.0) * zoom)
+        setView(width / 2.0 - (node.posX + 16.0) * zoom, height / 2.0 - (node.posY + 16.0) * zoom)
     }
 
     /** Opens a module's page from one of its cards; Esc returns to that card. */
@@ -494,41 +473,25 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         val current = pages.activePage
         if (!current.isModuleSubPage) return
         stopCanvasInteraction()
-        saveViewTo(current)
         leaveModule(current)
         if (!pages.openPage(current.parentPageId)) pages.openPage(pages.rootOf(current).id)
         val parentPage = pages.activePage
-        loadViewFrom(parentPage)
         markSummaryDirty()
-        parentPage.graph.findNodeById(current.parentModuleNodeId)?.let { parentNode ->
-            setPanX(width / 2.0 - parentNode.posX * zoom)
-            setPanY(height / 2.0 - parentNode.posY * zoom)
-        }
+        parentPage.graph.findNodeById(current.parentModuleNodeId)?.let { setView(width / 2.0 - it.posX * zoom, height / 2.0 - it.posY * zoom) }
         rebuildWidgets()
         ClientTutorial.onSubpageExited()
         clickSound(0.9f)
     }
 
-    fun setPanX(panX: Double) {
-        this.panX = panX
-        lastPanX = panX
-        CoreStorage.pageManager.activePage.panX = panX
-    }
-
-    fun setPanY(panY: Double) {
-        this.panY = panY
-        lastPanY = panY
-        CoreStorage.pageManager.activePage.panY = panY
+    fun setView(panX: Double, panY: Double, zoom: Double = this.zoom) {
+        val page = CoreStorage.pageManager.activePage
+        page.panX = panX
+        page.panY = panY
+        page.zoom = zoom
     }
 
     /** The zoom rounded down so a board pixel covers whole screen pixels and text stays sharp; left free when zoomed out below one screen pixel. */
     fun crispZoom(zoom: Double) = viewportTransform.pixels().let { px -> if (zoom * px < 1) zoom else floor(zoom * px + 1e-6) / px }
-
-    fun setZoom(zoom: Double) {
-        this.zoom = crispZoom(zoom)
-        lastZoom = this.zoom
-        CoreStorage.pageManager.activePage.zoom = this.zoom
-    }
 
     fun updateSmoothPan() {
         val now = System.nanoTime()
@@ -564,23 +527,16 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             if (abs(wasdVelX) < 0.2) wasdVelX = 0.0
             if (abs(wasdVelY) < 0.2) wasdVelY = 0.0
         }
-        if (wasdVelX != 0.0 || wasdVelY != 0.0) {
-            setPanX(panX + wasdVelX * dt)
-            setPanY(panY + wasdVelY * dt)
-        }
+        if (wasdVelX != 0.0 || wasdVelY != 0.0) { setView(panX + wasdVelX * dt, panY + wasdVelY * dt) }
     }
 
     fun isKeyDown(window: Long, key: Int, altKey: Int) = InputConstants.isKeyDown(window, key) || InputConstants.isKeyDown(window, altKey)
 
     override fun onClose() {
-        lastPanX = panX
-        lastPanY = panY
-        lastZoom = zoom
-        saveViewTo(CoreStorage.pageManager.activePage)
         leaveModule(CoreStorage.pageManager.activePage)
         CoreStorage.settings.summaryOverlayCollapsed = toggle(dock.isFolded)
         CoreStorage.settings.dockTab = dock.tab().name
-        CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)
+        CoreStorage.saveToFile(CoreStorage.defaultSaveFile)
         GregsheetMod.LOGGER.info("[Gregsheet] [UI] ClientGuiScreen closed. State saved.")
         ClientWeb.SyncBus.publishCurrentBoard()
         val mc = minecraft ?: return
@@ -596,9 +552,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     override fun isPauseScreen() = CoreStorage.isPauseGameInSingleplayer
 
     companion object {
-        var lastPanX = 0.0
-        var lastPanY = 0.0
-        var lastZoom = 1.0
         val currentTransform get() = (Minecraft.getInstance().screen as? ClientGuiScreen)?.viewportTransform
 
         fun openScreen(previousScreen: Screen?) {
@@ -649,8 +602,9 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 else getNextNodeCenterPosition(board.width, board.height)
         }
 
-        fun getNextNodeCenterPosition(screenW: Int, screenH: Int) = freeSpotNear(CoreStorage.pageManager.activeGraph,
-            (screenW / 2.0 - lastPanX) / lastZoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0)
+        fun getNextNodeCenterPosition(screenW: Int, screenH: Int) = CoreStorage.pageManager.activePage.let {
+            freeSpotNear(it.graph, (screenW / 2.0 - it.panX) / it.zoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - it.panY) / it.zoom - 40.0)
+        }
 
         /** Steps diagonally away from (x, y) until no machine sits there, so new machines do not stack. */
         fun freeSpotNear(graph: CoreModelGraph, x: Double, y: Double): DoubleArray {

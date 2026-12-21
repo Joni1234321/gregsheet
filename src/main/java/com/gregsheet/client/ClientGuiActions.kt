@@ -140,7 +140,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (users.isNotEmpty()) return problem("message.gregsheet.module_in_use", page.name, users.map { it.first.name }.distinct().joinToString(", "))
         screen.dialogManager.openConfirm(tr("modules.delete_title"), tr("modules.delete_message", page.name), tr("modules.delete")) {
             CoreStorage.pageManager.removePage(page.id)
-            screen.loadViewFrom(CoreStorage.pageManager.activePage)
             screen.rebuildWidgets()
             screen.markSummaryDirty()
         }
@@ -413,7 +412,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val graph = screen.graph
         val nodes = graph.nodes
         if (nodes.isEmpty()) {
-            setView(40.0, 40.0, 1.0)
+            screen.setView(40.0, 40.0, 1.0)
             notice("gui.gregsheet.toast.fit_view_empty")
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
             return
@@ -455,20 +454,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val padding = 60.0
         val zoom = screen.crispZoom(clamp(Math.min(Math.max(150.0, right - left - padding * 2) / contentW, Math.max(150.0, bottom - top - padding * 2) / contentH),
             0.25, maxZoom))
-        setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom)
-    }
-
-    fun setView(panX: Double, panY: Double, zoom: Double) {
-        screen.setPanX(panX)
-        screen.setPanY(panY)
-        screen.setZoom(zoom)
-        ClientGuiScreen.lastPanX = panX
-        ClientGuiScreen.lastPanY = panY
-        ClientGuiScreen.lastZoom = zoom
-        val active = CoreStorage.pageManager.activePage
-        active.panX = panX
-        active.panY = panY
-        active.zoom = zoom
+        screen.setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom)
     }
 
     fun selectedNodes() = screen.selectionModel.selectedNodeIds.let { ids -> screen.graph.nodes.filter { it.id in ids } }

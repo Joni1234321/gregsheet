@@ -390,22 +390,9 @@ object ClientDialogEdit {
 
         fun performCreatePage() {
             val pageName = pageNameBox.value.trim()
-            val pages = CoreStorage.pageManager
-            val cur = pages.activePage
-            cur.panX = parent.panX
-            cur.panY = parent.panY
-            cur.zoom = parent.zoom
-            val newPage = pages.addPage(pageName, folderBox.value.trim())
+            val newPage = CoreStorage.pageManager.addPage(pageName, folderBox.value.trim())
             val templateNode = Viewer.activeAdapter.convertToNode(selectedRecipe!!.recipe)
-            if (templateNode != null) {
-                newPage.graph.addNode(template.applyToRecipe(templateNode, 40.0, 40.0))
-                parent.setPanX(newPage.panX)
-                parent.setPanY(newPage.panY)
-                parent.setZoom(newPage.zoom)
-                ClientGuiScreen.lastPanX = newPage.panX
-                ClientGuiScreen.lastPanY = newPage.panY
-                ClientGuiScreen.lastZoom = newPage.zoom
-            }
+            if (templateNode != null) newPage.graph.addNode(template.applyToRecipe(templateNode, 40.0, 40.0))
             parent.rebuildWidgets()
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F)
             ClientGuiWidgets.Notice.show(label("toast.template_cloned", pageName))

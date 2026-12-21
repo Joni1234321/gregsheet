@@ -547,11 +547,6 @@ object ClientDialogPages {
         val pages = CoreStorage.pageManager
         if (forGood == Toggle.ON) pageIds.forEach { pages.removePage(it) }
         else pages.archive(pageIds)
-        // These also update the view remembered for when the board reopens.
-        val active = pages.activePage
-        screen.setPanX(active.panX)
-        screen.setPanY(active.panY)
-        screen.setZoom(active.zoom)
         screen.pageBrowserDrawer.onPagesDeleted(pageIds)
         screen.rebuildWidgets()
         playSound(SoundEvents.ITEM_BREAK, 1.0F)

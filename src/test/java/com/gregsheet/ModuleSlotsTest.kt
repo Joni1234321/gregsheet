@@ -164,7 +164,7 @@ class ModuleSlotsTest {
     fun oldPinCardsAreDroppedOnLoad() {
         val graph = CoreModelGraph()
         val press = machine(graph, "Press", listOf(item("gtceu:iron_dust", "Dust")), listOf(item("gtceu:iron_plate", "Plate")))
-        val tag = graph.serializeNBT(0.0, 0.0, 1.0)
+        val tag = graph.serializeNBT()
         val pin = CompoundTag()
         pin.putString("id", "old-pin")
         pin.putString("name", "Dust")

@@ -556,7 +556,7 @@ object CoreModelRoles {
             tag.putString("targetTier", targetTier.name)
             if (energyType != Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name)
             portOriginManager.serialize(tag)
-            graph?.let { if (depth < 16 && visitedGraphs.add(it)) { tag.put("subGraph", it.serializeNBT(0.0, 0.0, 1.0, visitedGraphs, depth + 1)) } }
+            graph?.let { if (depth < 16 && visitedGraphs.add(it)) { tag.put("subGraph", it.serializeNBT(visitedGraphs, depth + 1)) } }
         }
 
         override fun deserializeRoleNBT(tag: CompoundTag) {

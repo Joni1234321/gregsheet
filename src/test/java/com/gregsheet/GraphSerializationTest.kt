@@ -16,14 +16,19 @@ class GraphSerializationTest {
         node1.anchoring = Anchoring.ANCHOR
         val node2 = graph.machine("Machine B", 80.0, listOf(fluid("gtceu:molten_iron", 144.0)), tier = Voltage.MV)
         graph.addConnection(node1.id, 0, node2.id, 0)
-        val tag = graph.serializeNBT(120.0, 80.0, 1.5)
+        val tag = graph.serializeNBT()
         val loaded = CoreModelGraph.deserializeNBT(tag)
         assertEquals(2, loaded.nodes.size)
         assertEquals(1, loaded.connections.size)
         val l1 = loaded.findNodeById(node1.id)!!
         assertEquals(2.5, l1.machineCount, 0.001)
         assertEquals(listOf<Any?>(Voltage.HV, Overclock.PERFECT, 4, Anchoring.ANCHOR, 1, 1), listOf<Any?>(l1.targetTier, l1.overclockMode, l1.parallel, l1.anchoring, l1.inputs.size, l1.outputs.size))
-        assertEquals(listOf(120.0, 80.0, 1.5), listOf(tag.getDouble("panX"), tag.getDouble("panY"), tag.getDouble("zoom")))
+        val page = CoreStoragePages.Page("Moved").apply {
+            panX = 120.0
+            panY = 80.0
+            zoom = 1.5
+        }
+        assertEquals(listOf(120.0, 80.0, 1.5), CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).let { listOf(it.panX, it.panY, it.zoom) })
     }
 
     @Test
@@ -69,7 +74,7 @@ class GraphSerializationTest {
         assertEquals(listOf(0 to oven.id, 2 to compressor.id), graph.connections.map { it.outputIndex to it.toNodeId })
         assertEquals(2, macerator.outputs.size)
         assertEquals(Toggle.OFF, graph.mergeDoubleOutputs())
-        val loaded = CoreModelGraph.deserializeNBT(graph.serializeNBT(0.0, 0.0, 1.0))
+        val loaded = CoreModelGraph.deserializeNBT(graph.serializeNBT())
         assertEquals(listOf(128.0, 8.0, 4.0), loaded.named("Greenhouse").outputs.map { it.amount })
     }
 

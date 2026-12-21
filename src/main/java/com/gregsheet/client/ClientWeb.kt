@@ -205,14 +205,8 @@ object ClientWeb {
             content)
     }
 
-    /** ?pageId= for that page, else the open one (with the board's view when it is on screen). */
-    fun boardJson(pageId: String?): String {
-        val pages = CoreStorage.pageManager
-        pages.getPage(pageId).orElse(null)?.let { return ClientWebJson.serialize(it) }
-        val page = pages.activePage
-        return (GameThread.gameOrNull()?.screen as? ClientGuiScreen)?.let { ClientWebJson.serialize(page.graph, page.id, page.name, it.panX, it.panY,
-            it.zoom) } ?: ClientWebJson.serialize(page)
-    }
+    /** ?pageId= for that page, else the open one. */
+    fun boardJson(pageId: String?): String = CoreStorage.pageManager.let { ClientWebJson.serialize(it.getPage(pageId).orElse(null) ?: it.activePage) }
 
     fun pagesJson(): String {
         val pages = CoreStorage.pageManager
@@ -313,7 +307,7 @@ object ClientWeb {
         CoreStorage.saveForCurrentContext()
         SyncBus.publishPageChanged(page.id)
         return editAnswer(Toggle.ON, message).apply {
-            add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom))
+            add("board", ClientWebJson.serializeToJson(page))
         }
     }
 
@@ -598,15 +592,14 @@ object ClientWeb {
 /** Turns a board page into the JSON the web dashboard reads. */
 object ClientWebJson {
     val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
-    fun serialize(page: CoreStoragePages.Page) = serialize(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)
-    fun serialize(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String =
-        GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
+    fun serialize(page: CoreStoragePages.Page): String = GSON.toJson(serializeToJson(page))
 
-    fun serializeToJson(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
-        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"),
+    fun serializeToJson(page: CoreStoragePages.Page): JsonObject {
+        val graph = page.graph
+        val root = obj("version" to 1, "pageId" to page.id, "pageTitle" to page.name,
             "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name,
             "tierLabelWidth" to CoreStorage.tierLabels.width, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH,
-            "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
+            "viewport" to obj("panX" to page.panX, "panY" to page.panY, "zoom" to page.zoom))
         val wired = HashSet<String>()
         graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
         root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })

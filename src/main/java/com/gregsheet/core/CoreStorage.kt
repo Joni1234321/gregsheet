@@ -84,11 +84,6 @@ object CoreStorage {
 
     // Saving and loading
     fun saveToFile(file: File): Boolean {
-        val active = pageManager.activePage
-        return saveToFile(file, active.panX, active.panY, active.zoom)
-    }
-
-    fun saveToFile(file: File, panX: Double, panY: Double, zoom: Double): Boolean {
         if (file == unread) {
             GregsheetMod.LOGGER.warn("[Gregsheet] Not saved: {} could not be read, and saving would lose what is in it", file)
             return false
@@ -96,10 +91,6 @@ object CoreStorage {
         try {
             val parent = file.parentFile
             if (parent != null && !parent.exists()) parent.mkdirs()
-            val active = pageManager.activePage
-            active.panX = panX
-            active.panY = panY
-            active.zoom = zoom
             val rootTag = CompoundTag()
             settings.serializeNBT(rootTag)
             pageManager.serializeNBT(rootTag)

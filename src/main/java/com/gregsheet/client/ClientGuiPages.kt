@@ -895,16 +895,9 @@ object ClientGuiPages {
             resetCanvasInteraction()
             if (target === pm.activePage) { screen.leaveModule(target) }
             pm.closeTab(target.id)
-            applyView(pm.activePage)
             screen.rebuildWidgets()
             clickSound()
             return true
-        }
-
-        fun applyView(page: Page) {
-            screen.setPanX(page.panX)
-            screen.setPanY(page.panY)
-            screen.setZoom(page.zoom)
         }
 
         fun resetCanvasInteraction() {
@@ -939,12 +932,7 @@ object ClientGuiPages {
             commitRename()
             resetCanvasInteraction()
             val pm = CoreStorage.pageManager
-            val cur = pm.activePage
-            cur.panX = screen.panX
-            cur.panY = screen.panY
-            cur.zoom = screen.zoom
             pm.addPage("Page " + (pm.pages.size + 1), folder)
-            applyView(pm.activePage)
             screen.rebuildWidgets()
             clickSound()
         }
