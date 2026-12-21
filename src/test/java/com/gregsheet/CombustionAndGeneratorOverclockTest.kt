@@ -52,6 +52,9 @@ class CombustionAndGeneratorOverclockTest {
         adapter.onAddonInstalled(node, CompatGregtechAddons.Coil("gtceu:kanthal_coil", "Kanthal Coil", "2700K", null, CompatGregtechHardware.Coils.CoilStats(2700, 200, 80, 125, 80, 32, 16)))
         assertEquals(1, node.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT))
         assertTrue(CompatGregtechPower.computeOverclock(node, Voltage.IV, PowerFlow.CONSUMER).durationTicks <= 30.0)
+        // Reading another coil's tooltip leaves the card as it is
+        CompatGregtechHardware.Coils.effects(node, CompatGregtechHardware.Coils.standardCoils.first())
+        assertEquals(1, node.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT))
     }
 
     @Test

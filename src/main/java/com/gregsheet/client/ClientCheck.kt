@@ -1733,7 +1733,7 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /**
-     * Machine settings, worked with real clicks: an EBF's part boxes and both pickers, its pattern, a machine with a parallel hatch, a distillation tower and a
+     * Machine settings, worked with real clicks: an EBF's coil tooltip, part boxes and both pickers, its pattern, a machine with a parallel hatch, a distillation tower and a
      * single block.
      */
     fun multiblock() {
@@ -1754,13 +1754,14 @@ class ClientCheck(val name: String, val out: Path) {
             }
             // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates. It runs on the game thread, where get would
             // wait for itself
+            val middle = { find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
+                val h = find(dialog.kit.hits)
+                (h.x + h.w / 2.0 - board.width / 2) * dialog.zoom + board.width / 2 to (h.y + h.h / 2.0 - board.height / 2) * dialog.zoom + board.height / 2
+            }
             val click = { button: Int, find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
                 Thread.sleep(300)
                 onGame {
-                    val h = find(dialog.kit.hits)
-                    val zoom = dialog.zoom
-                    dialog.mouseClicked(Mouse((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2,
-                        (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button))
+                    middle(find).let { (x, y) -> dialog.mouseClicked(Mouse(x, y, button)) }
                     dialog.mouseReleased(Mouse(0.0, 0.0))
                 }
                 Thread.sleep(300)
@@ -1797,6 +1798,9 @@ class ClientCheck(val name: String, val out: Path) {
                 }
             }
             shot("before")
+            // The coils are the row with the most choices; the third is Nichrome
+            get { middle { hits -> hits.filter { it.h == 16 && it.w > 12 }.groupBy { it.y }.values.maxBy { it.size }[2] } }.let { (x, y) -> pointTo(x, y) }
+            shot("coil")
             say("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { node.adapter.resolveStructureParts(node, OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}")
             click(0) { hits -> hits.first { it.h == 18 && it.y >= parts.scroll.y } }
             say("An energy hatch added: ${stats(node)}\n  boxes: ${list()}")

@@ -95,15 +95,6 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
             tooltip.add(Badges.line("§a⚙ ", "gui.gregsheet.addon.rotor.efficiency", "${Math.round(addon.durationMultiplier * 100.0).toInt()}%"))
             tooltip.add(Badges.line("§6⚡ ", "gui.gregsheet.addon.rotor.power", "${if (addon.rotorPower > 0) addon.rotorPower else 100}%"))
         }
-        else if (category === Category.COIL) {
-            tooltip.add(Badges.line("§6♨ ", "gui.gregsheet.addon.stat.coil_temp", addon.coilTemperature))
-            val tailored = addon.forMachine(node)
-            if (tailored.parallelMultiplier > 1) tooltip.add(Badges.line("§b⚡ ", "gui.gregsheet.addon.stat.parallel", tailored.parallelMultiplier))
-            if (tailored.durationMultiplier != 1.0) {
-                tooltip.add(Badges.line("§a⏳ ", "gui.gregsheet.addon.stat.speed_mult", fmt("%.2fx", 1.0 / tailored.durationMultiplier)))
-            }
-            if (tailored.eutMultiplier != 1.0) tooltip.add(Badges.line("§e⚡ ", "gui.gregsheet.addon.stat.eut_mult", fmt("%.2fx", tailored.eutMultiplier)))
-        }
         else if (category === Category.REFLECTOR) { tooltip.add(Badges.line("§b✦ ", "gui.gregsheet.addon.reflector.tier", addon.reflectorTier)) }
     }
 

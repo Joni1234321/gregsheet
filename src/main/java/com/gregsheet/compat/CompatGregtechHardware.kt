@@ -72,7 +72,7 @@ object CompatGregtechHardware {
         }
 
         fun coilAddon(id: ResourceLocation, name: String, stats: CoilStats,
-            sample: ItemStack?) = CompatGregtechAddons.Coil(id.toString(), name, formatCoilDescription(stats), id, stats).also {
+            sample: ItemStack?) = CompatGregtechAddons.Coil(id.toString(), name, "", id, stats).also {
             if (sample != null) it.itemStackSample = sample
             it.discoverySource = "GTCEu ICoilType Block API [$id]"
         }
@@ -83,12 +83,24 @@ object CompatGregtechHardware {
             return coilAddon(id, if (name.isEmpty()) id.toString() else name, stats, stack)
         }
 
-        fun formatCoilDescription(stats: CoilStats): String {
-            val desc = fmt("Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature, stats.smelterParallel,
-                stats.pyrolyseSpeedPercent, stats.crackingEnergyPercent)
-            return if (ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == ON) desc + fmt("\nChemical Reactor: %d%% Spd, %d%% Energy",
-                stats.chemicalSpeedPercent, stats.chemicalEnergyPercent)
-                else desc
+        /**
+         * What the coil gives this machine, a line each, for its tooltip. Tried on a copy, because fitting a coil also sets the card's perfect overclocks. The
+         * tier named is the first that has room for all of them.
+         */
+        fun effects(node: CoreModelNode, coil: CoreCatalogAddon): List<String> {
+            val trial = node.copy()
+            val fitted = tailorCoilAddon(coil, trial)
+            val perfect = trial.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT)
+            val needed = Voltage.entries[minOf(maxOf(node.recipeTier, Voltage.LV).ordinal + perfect, Voltage.MAX.ordinal)]
+            return listOfNotNull(
+                if (fitted.parallelMultiplier > 1) tr("config.coil.parallel", fitted.parallelMultiplier) else null,
+                if (fitted.durationMultiplier != 1.0) tr("config.coil.speed", Math.round(100 / fitted.durationMultiplier)) else null,
+                if (fitted.eutMultiplier != 1.0) tr("config.coil.less_power", Math.round(100 - 100 * fitted.eutMultiplier)) else null,
+                when {
+                    perfect == 0 -> null
+                    (node.targetTier ?: node.recipeTier) < needed -> tr("config.coil.perfect_needs", perfect, needed.name)
+                    else -> tr("config.coil.perfect", perfect)
+                }).ifEmpty { listOf(tr("config.coil.none")) }
         }
 
         fun discoverGTCEuCoils(list: MutableList<CoreCatalogAddon>) {
@@ -107,7 +119,7 @@ object CompatGregtechHardware {
 
         val standardCoils get() = STANDARD_COILS.map { (key, name) ->
             val stats = getCoilStats(key)!!
-            CompatGregtechAddons.Coil(key, name, formatCoilDescription(stats), id(key), stats).also { it.discoverySource = "GTCEu Standard Coil Specification" }
+            CompatGregtechAddons.Coil(key, name, "", id(key), stats).also { it.discoverySource = "GTCEu Standard Coil Specification" }
         }
 
         /** 0 when the coil is unknown. */

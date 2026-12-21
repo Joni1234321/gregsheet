@@ -143,7 +143,8 @@ class CompatGregtechGui : CompatGui.Handler {
             val current = toggle(coilTemp(coil) == installed)
             val weak = required > 0 && coilTemp(coil) < required
             Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) {
-                chipTooltip(coil.name, coil.description, chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
+                chipTooltip(coil.name, (listOf(tr("config.coil.heat", coilTemp(coil))) + if (weak) listOf() else Coils.effects(node, coil)).joinToString("\n"),
+                    chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
             }
         })
     }
