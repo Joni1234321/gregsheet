@@ -1448,7 +1448,7 @@ object ClientCheck {
                     "multiblocks-ev" to { notes.follow(ClientNoteText.PICK + "Stage=:ev:") }, "multiblocks-typed" to {
                         notes.follow(ClientNoteText.PICK + "=")
                         notes.filterBox.value = "ore wash"
-                    }, "building" to { notes.go("monifactory/multiblocks/building") },
+                    },
                     "stages" to { notes.go("gtnh/stages") }, "stages-grids" to { notes.pageScroll.offset = 300 }, "stages-milestones" to { notes.pageScroll.offset = 640 },
                     "stages-credit" to { notes.pageScroll.offset = 9999 }, "mods" to { notes.go("gtnh/mods") }, "logistics" to { notes.go("gtnh/logistics") },
                     "logistics-middle" to { notes.pageScroll.offset = 330 }, "logistics-end" to { notes.pageScroll.offset = 9999 }, "mine" to {
