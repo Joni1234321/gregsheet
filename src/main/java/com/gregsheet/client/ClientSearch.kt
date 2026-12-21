@@ -10,6 +10,7 @@ import com.gregsheet.viewer.*
 import java.io.*
 import java.nio.file.Path
 import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
@@ -438,10 +439,10 @@ object ClientSearch {
             val isHearted: Toggle)
         /** One machine tab above the results: a recipe type and how many matches it has. */
         data class Tab(val categoryId: String?, val name: String, val count: Int)
-        /** The rows to list (only the chosen tab's): recipes and folded families, best first; and the tabs for every match. */
-        data class Results(val rows: List<Any>, val tabs: List<Tab>, val machines: List<Machine>) {
+        /** The rows to list (only the chosen tab's): recipes and folded families, best first; the tabs for every match, and total, the count on the All tab. */
+        data class Results(val rows: List<Any>, val tabs: List<Tab>, val total: Int, val machines: List<Machine>) {
             val recipes get() = rows.filterIsInstance<Searchable>()
-            companion object { val EMPTY = Results(listOf(), listOf(), listOf()) }
+            companion object { val EMPTY = Results(listOf(), listOf(), 0, listOf()) }
         }
 
         /** The first row of an open family: a card for any material, which takes its material from the first item wired into it. */
@@ -535,7 +536,9 @@ object ClientSearch {
             val tabs = counts.entries.map { Tab(it.key, names[it.key]!!, it.value) }.sortedWith(compareByDescending<Tab> { it.count }.thenBy { it.name })
             val only = onlyCategory?.takeIf { it in counts }
             /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
-            val listed = candidates.filter { only == null || only == (machineOf[it.recipe.categoryId]?.first ?: it.recipe.categoryId) }
+            val single = withoutCopies(candidates,
+                if (ClientTutorial.active == ON) mapOf() else CoreModelRecipe.Copies.current(Cache.GLOBAL_VERSION, sourceList))
+            val listed = if (only == null) single else candidates.filter { only == (machineOf[it.recipe.categoryId]?.first ?: it.recipe.categoryId) }
             val folded = if (fold == OFF || family != null || showFavoritesOnly == ON) listOf()
                 else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }.map { (f, matches) ->
                         val needs = matches.map { later(it.recipe) }
@@ -562,12 +565,26 @@ object ClientSearch {
                 }
                 /** A generator burns its fuel for power alone: with no product to list it under, the recipe is a row of its own. */
                 val fuels = resolved.filter { it.recipe.outputIds.isNullOrEmpty() }.sortedBy { it.recipe.displayName }.map { it.score to it.recipe }
-                return Results((folded.sortedBy { it.family.title }.map { it.score to it } + made.values.sortedBy { it.name }.map { it.score to it } + fuels).sortedByDescending { it.first }.take(150).map { it.second }, tabs, listOf())
+                return Results((folded.sortedBy { it.family.title }.map { it.score to it } + made.values.sortedBy { it.name }.map { it.score to it } + fuels).sortedByDescending { it.first }.take(150).map { it.second }, tabs, single.size, listOf())
             }
             /** Families go first, so on equal scores they stay ahead of the plain rows and are not cut off. */
             return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe }).sortedByDescending { it.first }.take(150).map { it.second },
-                tabs,
+                tabs, single.size,
                 if (target == null && only == null && family == null && showFavoritesOnly == OFF) findMachines(query.orEmpty(), sourceList) else listOf())
+        }
+
+        /**
+         * Of a recipe and its copy for the large machine only one is listed: the hearted or favourite one, else the small machine's, since its card can also be
+         * set to the large machine.
+         */
+        fun withoutCopies(found: List<ScoredRecipe>, originals: Map<Searchable, Searchable>): List<ScoredRecipe> {
+            val copies = found.filter { it.recipe in originals }.associateByTo(IdentityHashMap()) { originals[it.recipe]!! }
+            val hidden = Collections.newSetFromMap(IdentityHashMap<ScoredRecipe, Boolean>())
+            for (small in found) {
+                val large = copies[small.recipe] ?: continue
+                hidden.add(if (compareValuesBy(large, small, { it.isHearted == ON }, { it.isFavorite == ON }) > 0) small else large)
+            }
+            return found.filter { it !in hidden }
         }
 
         /**

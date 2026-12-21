@@ -64,6 +64,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** Each machine row's icon, read from its first recipe once. */
     val machineIcons = HashMap<String, ItemStack>()
     var tabs: List<ClientSearch.Query.Tab> = listOf()
+    /** How many recipes the All tab has: fewer than the tabs together, when two machines share one. */
+    var total = 0
     /** The chosen machine tab's category id, or null for All. */
     var selectedTab: String? = null
     var tabScroll = 0
@@ -195,6 +197,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (later.isNotEmpty()) { rows.add(ClientSearch.Query.Later) }
         rows.addAll(later)
         tabs = results.tabs
+        total = results.total
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
         /** Enter should not add a whole line nobody looked at. */
         cursor = maxOf(0, rows.indexOfFirst { it !is ClientSearch.Query.TemplateRow && it !== ClientSearch.Query.Later })
@@ -745,7 +748,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val y = l.tabY
         val ids = listOf(null) + tabs.map { it.categoryId }
         val names = listOf(tr("search.tab_all")) + tabs.map { it.name }
-        val counts = listOf(tabs.sumOf { it.count }.toString()) + tabs.map { it.count.toString() }
+        val counts = listOf(total.toString()) + tabs.map { it.count.toString() }
         val maxTabScroll = maxOf(0, ids.indices.sumOf { font.width(names[it]) + font.width(counts[it]) + 17 } - 3 - rowW)
         tabScroll = minOf(tabScroll, maxTabScroll)
         k.g.enableScissor(rowX, y, rowX + rowW, y + TAB_H)

@@ -89,6 +89,7 @@ object CoreModelNodeLogic {
         fun isWorkstationCompatible(node: CoreModelNode, template: CoreModelNode): Boolean {
             val current = node.machineIcon ?: return false
             return template.availableWorkstations.contains(current) || current == template.machineIcon
+                || current in CoreCatalogCapabilities.getCapability(template.recipeCategoryId).availableWorkstations
         }
 
         fun updateWorkstations(node: CoreModelNode, template: CoreModelNode) {

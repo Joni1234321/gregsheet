@@ -58,6 +58,31 @@ object CoreModelRecipe {
     }
 
     /**
+     * GregTech gives the Large Chemical Reactor a copy of every Chemical Reactor recipe, "large_chemical_reactor/x" of "chemical_reactor/x", so search can show
+     * the two as one. A few copies give more (Water, for which the small machine has no slot): those are recipes of their own.
+     */
+    object Copies {
+        /** The small machine's recipe for each copy. */
+        var originals: Map<Searchable, Searchable> = mapOf()
+        var builtFor = -1L
+
+        /** The copies in this recipe list, looked up once per list version. */
+        @Synchronized fun current(version: Long, recipes: List<Searchable>): Map<Searchable, Searchable> {
+            if (version == builtFor) return originals
+            val copies = recipes.filter { it.recipeId?.path?.startsWith("large_") == true }
+                .associateBy { it.recipeId!!.withPath(it.recipeId.path.removePrefix("large_")) }
+            originals = IdentityHashMap<Searchable, Searchable>().also { found ->
+                for (sr in recipes) {
+                    val copy = copies[sr.recipeId ?: continue] ?: continue
+                    if (copy.inputIds?.toSet() == sr.inputIds?.toSet() && copy.outputIds?.toSet() == sr.outputIds?.toSet()) { found[copy] = sr }
+                }
+            }
+            builtFor = version
+            return originals
+        }
+    }
+
+    /**
      * Recipes that are one recipe repeated per material ("Crushed X Ore + Water → Purified X Ore"), so search can show them as one row.
      * Found by item name: a recipe's material is the one an output is made of and an input names too, and recipes of one machine whose
      * names match once the material is taken out are a family. Of the outputs only the first with the material is compared (byproducts differ),
