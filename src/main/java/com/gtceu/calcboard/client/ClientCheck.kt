@@ -1004,7 +1004,8 @@ object ClientCheck {
     /** What a module is named after: the end of its line by itself, another slot when picked in the slot menu, on its card and on its page. */
     fun modulemain(out: Path): String {
         val g = CoreModelGraph()
-        val oven = machine(g, "gtceu:lv_macerator", "Oven", 1.0, 0.0, 0.0, "minecraft:oak_log", "minecraft:charcoal")
+        // Not a Macerator: its second output is locked at LV.
+        val oven = machine(g, "gtceu:lv_chemical_reactor", "Oven", 1.0, 0.0, 0.0, "minecraft:oak_log", "minecraft:charcoal")
         oven.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
         val still = CoreModelNode.create(id("gtceu:lv_ore_washer"), "Still", 100.0, 30.0, Voltage.LV)
         still.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:wood_tar"), "Wood Tar", 100.0))
@@ -1019,7 +1020,10 @@ object ClientCheck {
             board.toolbarWidget.actionHandler.performGroupIntoModule()
             board.clearSelection()
             board.actionHandler.fitToView()
-        }, { report.append("By itself: ${g.nodes.single().name} (expected -> Benzene)\n") }) { board, pictures ->
+        }, {
+            report.append("By itself: ${g.nodes.single().name} (expected -> Benzene)\n")
+            report.append("All modules: ${CoreStorage.pageManager.pages.filter { it.isModuleSubPage }.map { it.name }}\n")
+        }) { board, pictures ->
             val menu = board.canvasHandler.ctx.contextMenu
             val card = g.nodes.single()
             fun open(node: CoreModelNode, item: String) = menu.openForPort(board.width / 2.0, 60.0, board.findWidgetForNode(node)!!, Side.OUTPUT, node.outputs.indexOfFirst { it.id?.path == item })
