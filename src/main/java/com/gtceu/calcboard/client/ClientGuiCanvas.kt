@@ -331,7 +331,10 @@ object ClientGuiCanvas {
                 add(if (portIndex in node.voidedOutputs) "gui.gtcalcboard.menu.unvoid_port" else "gui.gtcalcboard.menu.void_port", "Shift+R-Click") {
                     widget.toggleOutputPortVoid(portIndex)
                 }
-                add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click") { screen.dialogManager.openTargetOutputRateDialog(node, portIndex) }
+                add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click") { screen.dialogManager.openSlotRateDialog(Port(node, side, portIndex)) }
+            }
+            else if (portIndex in stacks.indices && !node.isPowerPort(side, portIndex) && node.getInputSlotRate(portIndex, RateBasis.NOMINAL) > EPS) {
+                add("gui.gtcalcboard.menu.input_rate", null) { screen.dialogManager.openSlotRateDialog(Port(node, side, portIndex)) }
             }
             if (side == Side.INPUT && portIndex in node.inputs.indices && node.inputs[portIndex].hasAlternatives()) {
                 add("gui.gtcalcboard.menu.cycle_alternative", "Wheel") { ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1.0) }

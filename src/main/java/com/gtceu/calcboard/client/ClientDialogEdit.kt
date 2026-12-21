@@ -6,7 +6,6 @@ import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreSolverOres.OreChoice
 import com.gtceu.calcboard.core.CoreSolverOres.OreSlot
 import com.gtceu.calcboard.viewer.Viewer
@@ -190,18 +189,24 @@ object ClientDialogEdit {
         }
     }
 
-    /** Types a rate for one output of a machine, which sets its count, or for a row of the Overview, which scales every machine on the page. */
-    class TargetRate(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 280, 155) {
+    /**
+     * Types a rate for one slot of a card, which sets its count and can balance the page around it, or for a row of the Overview, which scales every machine
+     * on the page.
+     */
+    class TargetRate(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 300, 155) {
         /** The machine whose count is set, or null to scale the whole page. */
         var targetNode: CoreModelNode? = null
         lateinit var stack: CoreModelRecipe.Stack
-        /** What one machine makes, or what the page makes or takes now. */
+        var side = Side.OUTPUT
+        /** What one machine makes or takes at full speed, or what the page makes or takes now. */
         var baseRate = 0.0
         lateinit var rateEditBox: EditBox
 
-        fun open(node: CoreModelNode, outputIndex: Int) {
-            val out = node.outputs.getOrNull(outputIndex) ?: return
-            open(node, out, singleMachineRate(node, out), singleMachineRate(node, out) * node.machineCount)
+        fun open(port: Port) {
+            val stack = port.stack ?: return
+            val rate = slotRate(port)
+            side = port.side
+            open(port.node, stack, rate / Math.max(EPS, port.node.machineCount), rate)
         }
 
         fun open(node: CoreModelNode?, stack: CoreModelRecipe.Stack, baseRate: Double, currentRate: Double) {
@@ -218,27 +223,36 @@ object ClientDialogEdit {
             }
         }
 
-        /** Machine count that gives the typed rate (for a page, what every count is multiplied by), rounded to 4 decimals; null when the text is not a rate. */
+        /** Machine count that gives the typed rate (for a page, what every count is multiplied by), exact; null when the text is not a rate. */
         fun requiredCount(): Double? {
             val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, ClientGuiFormat.activeTimeUnit)
-            return if (parsed.isEmpty || baseRate <= 0.00001) null else round4(parsed.asDouble / baseRate).takeIf { it > 0 }
+            return if (parsed.isEmpty || baseRate <= 0.00001) null else (parsed.asDouble / baseRate).takeIf { it > 0 }
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
             val node = targetNode
-            k.frame(x, y, w, h, tr(if (node == null) "editor.page_rate_title" else "editor.target_rate_title"))
+            k.frame(x, y, w, h, tr(when { node == null -> "editor.page_rate_title"; side == Side.INPUT -> "editor.input_rate_title"; else -> "editor.target_rate_title" }))
             ClientRender.Ingredients.render(k.g, stack, x + 16, y + 26)
             k.text(stack.displayName, x + 38, y + 30, Theme.TEXT)
-            k.text(tr(if (node == null) "editor.page_rate_now" else "editor.target_rate_single", ClientGuiFormat.formatRate(baseRate, stack)), x + 16, y + 48, Theme.MUTED)
-            k.text(if (node == null) tr("editor.page_rate_note") else tr("editor.target_rate_current", fmt("%.4f", node.machineCount)), x + 16, y + 60, Theme.MUTED)
+            k.text(tr(when { node == null -> "editor.page_rate_now"; side == Side.INPUT -> "editor.input_rate_single"; else -> "editor.target_rate_single" },
+                ClientGuiFormat.formatRate(baseRate, stack)), x + 16, y + 48, Theme.MUTED)
+            k.text(if (node == null) tr("editor.page_rate_note") else tr("editor.target_rate_current", ClientGuiFormat.formatExactNumber(node.machineCount)), x + 16, y + 60,
+                Theme.MUTED)
             field(rateEditBox, k, x + 16, y + 80, w - 32)
             val count = requiredCount()
             if (count != null) {
-                k.text(tr(if (node == null) "editor.page_rate_preview" else "editor.target_rate_preview", fmt("%.4f", count)), x + 16, y + 102, Theme.POWER)
+                k.text(tr(if (node == null) "editor.page_rate_preview" else "editor.target_rate_preview", ClientGuiFormat.formatExactNumber(count)), x + 16, y + 102, Theme.POWER)
             }
             else { k.text(tr("editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT) }
-            k.button(tr("apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, ::applyRate)
-            k.button(tr("cancel_btn"), x + w - 60, y + h - 26, 48, 18, ::close)
+            if (node == null) {
+                k.button(tr("apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY) { applyRate(Toggle.OFF) }
+                k.button(tr("cancel_btn"), x + w - 60, y + h - 26, 48, 18, ::close)
+            }
+            else {
+                val half = (w - 30) / 2
+                k.button(tr("inside_count.set"), x + 12, y + h - 26, half, 18, if (count == null) null else Runnable { applyRate(Toggle.OFF) })
+                k.button(tr("inside_count.balance"), x + 18 + half, y + h - 26, half, 18, Kit.Style.PRIMARY, if (count == null) null else Runnable { applyRate(Toggle.ON) })
+            }
         }
 
         override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
@@ -247,7 +261,7 @@ object ClientDialogEdit {
         override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
             if (visible == Toggle.OFF) return false
             if (isEnter(keyCode)) {
-                applyRate()
+                applyRate(Toggle.ON)
                 return true
             }
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -259,29 +273,26 @@ object ClientDialogEdit {
 
         override fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && rateEditBox.charTyped(codePoint, modifiers)
 
-        fun applyRate() {
+        /** Sets the count; with [balance] the page is then balanced around the card. */
+        fun applyRate(balance: Toggle) {
             val finalCount = requiredCount() ?: return
             val node = targetNode
+            close()
             if (node == null) {
                 parent.actionHandler.scalePage(finalCount)
-                ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.page_rate_applied", stack.displayName, fmt("%.4f", finalCount))))
+                ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.page_rate_applied", stack.displayName, ClientGuiFormat.formatExactNumber(finalCount))))
             }
             else {
-                val oldC = node.machineCount
-                node.machineCount = finalCount
-                node.anchoring = Anchoring.ANCHOR
-                if (node.isCompoundNode) parent.graph.syncCompoundParameters(node)
-                parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldC, finalCount))
-                parent.markSummaryDirty()
-                ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.target_rate_applied", node.name, fmt("%.4f", finalCount))))
+                parent.actionHandler.setCount(node, finalCount, balance, "Set ${stack.displayName} rate")
+                ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.target_rate_applied", node.name, ClientGuiFormat.formatExactNumber(finalCount))))
             }
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
-            close()
         }
 
         companion object {
-            fun singleMachineRate(node: CoreModelNode, stack: CoreModelRecipe.Stack) =
-                stack.amount * stack.chance * (node.effectiveCyclesPerSecond / Math.max(EPS, node.machineCount))
+            /** What the slot makes or takes with every machine of the card at full speed. */
+            fun slotRate(port: Port) =
+                if (port.side == Side.INPUT) port.node.getInputSlotRate(port.index, RateBasis.NOMINAL) else port.node.getOutputSlotRate(port.index, RateBasis.NOMINAL)
         }
     }
 

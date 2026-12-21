@@ -145,15 +145,20 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
      * [balance] the page is then balanced around the card. One undo step.
      */
     fun setInsideCount(module: CoreModelNode, type: CoreSolverModules.Inside, count: Double, balance: Toggle) {
+        setCount(module, count / type.count, balance, "Set ${type.name} count")
+    }
+
+    /** Sets a card's count, exact. With [balance] the page is then balanced around the card. One undo step. */
+    fun setCount(node: CoreModelNode, count: Double, balance: Toggle, step: String) {
         val graph = screen.graph
         val steps = ArrayList<CoreHistory.Command>()
-        steps.add(CoreHistory.ModifyProperty.machineCount(module.id, module.machineCount, count / type.count))
-        if (balance == Toggle.ON && module.anchoring == Anchoring.FREE) {
-            steps.add(ClientGuiCard.Interaction.createBaseToggleCommand(graph.findBaseNode(), module, Anchoring.ANCHOR))
+        steps.add(CoreHistory.ModifyProperty.machineCount(node.id, node.machineCount, count))
+        if (balance == Toggle.ON && node.anchoring == Anchoring.FREE) {
+            steps.add(ClientGuiCard.Interaction.createBaseToggleCommand(graph.findBaseNode(), node, Anchoring.ANCHOR))
         }
         steps.forEach { it.redo(graph) }
         if (balance == Toggle.ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
-        else { screen.recordCommand(CoreHistory.Compound(steps, "Set " + type.name + " count")) }
+        else { screen.recordCommand(CoreHistory.Compound(steps, step)) }
         screen.rebuildWidgets()
         screen.markSummaryDirty()
     }

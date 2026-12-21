@@ -353,7 +353,7 @@ object ClientGuiWires {
             val nodeId = widget.node.id
             if (ClientGui.Safety.isControlDown) {
                 if (side == Side.INPUT) { screen.selectionModel.togglePort(nodeId, side, idx) }
-                else { screen.dialogManager.openTargetOutputRateDialog(widget.node, idx) }
+                else { screen.dialogManager.openSlotRateDialog(Port(widget.node, side, idx)) }
                 return true
             }
             if (ClientGui.Safety.isShiftDown) {

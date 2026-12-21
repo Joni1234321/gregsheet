@@ -27,6 +27,7 @@ object ClientCheck {
             "shared" -> shared(out)
             "module" -> module(out)
             "modulemain" -> modulemain(out)
+            "inputrate" -> inputrate(out)
             "fuels" -> fuels(out)
             "moduleinside" -> moduleInside(out)
             "modulenested" -> moduleNested(out)
@@ -1029,6 +1030,40 @@ object ClientCheck {
         }) { board, pictures ->
             pictures.add(picture(out, "switch"))
             onGame { board.dialogManager.searchDialog!!.hide() }
+        }
+    }
+
+    /** Set How Much to Take: a module short of logs is set to 8 logs/s, and Balance fits the machine before it to that. */
+    fun inputrate(out: Path): String {
+        val g = CoreModelGraph()
+        val grower = machine(g, "gtceu:lv_chemical_reactor", "Grower", 1.0, 0.0, 0.0, "minecraft:bone_meal", "minecraft:oak_log")
+        val oven = machine(g, "gtceu:lv_chemical_reactor", "Oven", 65.3, W + 100, 0.0, "minecraft:oak_log", "minecraft:charcoal")
+        g.addConnection(grower.id, 0, oven.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: inputrate", g, report, { board ->
+            board.selectNode(oven.id, Toggle.OFF)
+            board.toolbarWidget.actionHandler.performGroupIntoModule()
+            board.clearSelection()
+            board.actionHandler.fitToView()
+        }, { board ->
+            val module = g.nodes.first { it.isModule }
+            report.append("Module takes ${fmt("%.3f", module.getInputSlotRate(0, RateBasis.NOMINAL))}/s at ×${module.machineCount}, short\n")
+            board.dialogManager.openSlotRateDialog(Port(module, Side.INPUT, 0))
+            board.dialogManager.targetOutputRateDialog!!.rateEditBox.value = "8/s"
+        }) { board, pictures ->
+            pictures.add(picture(out, "inputrate-dialog"))
+            onGame {
+                val module = g.nodes.first { it.isModule }
+                board.dialogManager.targetOutputRateDialog!!.applyRate(Toggle.ON)
+                report.append("After: takes ${fmt("%.4f", module.getInputSlotRate(0, RateBasis.NOMINAL))}/s (expected 8), ×${module.machineCount}; the grower makes ")
+                report.append("${fmt("%.4f", grower.getOutputSlotRate(0, RateBasis.NOMINAL))}/s with ×${grower.machineCount} (expected 8 or just over)\n")
+            }
+            Thread.sleep(400)
+            pictures.add(picture(out, "inputrate-after"))
+            onGame {
+                board.actionHandler.undo()
+                report.append("After undo: ${g.nodes.map { it.machineCount }} (expected 1 and 1)\n")
+            }
         }
     }
 

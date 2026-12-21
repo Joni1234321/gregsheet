@@ -193,8 +193,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
     }
 
-    fun openTargetOutputRateDialog(node: CoreModelNode, outputIndex: Int) {
-        targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) }
+    fun openSlotRateDialog(port: Port) {
+        targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(port) }
     }
 
     /** Asks for the rate the page should make (or take) of a thing; every machine count is scaled to give it. */
