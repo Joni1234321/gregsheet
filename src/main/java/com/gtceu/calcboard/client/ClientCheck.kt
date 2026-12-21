@@ -581,7 +581,7 @@ object ClientCheck {
         return "OK: ${lines.size} lines in $file\nLines that threw: ${lines.count { " = threw " in it }}\n"
     }
 
-    /** Recipe search for "benzene": each row's time, power and tier label. */
+    /** Recipe search for "benzene": each row's time, power and tier label; then "oak log": fluid amounts on the icons. */
     fun search(out: Path): String {
         val report = StringBuilder()
         return onTempPage("Check: search", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("benzene") }, { board ->
@@ -592,6 +592,12 @@ object ClientCheck {
             report.append("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "search"))
+            /** Greenhouse recipes: the water shows its amount like the logs do. */
+            onGame {
+                board.dialogManager.searchDialog!!.searchBox.value = "oak log"
+                board.dialogManager.searchDialog!!.updateSearchResultsSynchronously("oak log")
+            }
+            pictures.add(picture(out, "search-fluids"))
             onGame { board.dialogManager.searchDialog!!.hide() }
         }
     }

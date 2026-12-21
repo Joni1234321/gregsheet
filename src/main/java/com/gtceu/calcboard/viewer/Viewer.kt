@@ -62,7 +62,16 @@ object Viewer {
     fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics,
         listX, rowY, rn.inputs, if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs,
         { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) },
-        { s, x -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8) })
+        { s, x ->
+            ClientRender.Ingredients.render(graphics, s, x, rowY + 8)
+            if (s.isFluid || s.amount > 1) drawAmount(graphics, s.amount, s.type, x, rowY + 8)
+        })
+
+    /** The amount small in an icon's bottom right corner ("24B", "144mB"), shrunk to stay inside the icon. */
+    fun drawAmount(graphics: GuiGraphics, amount: Double, type: CoreModelRecipe.Stack.Type, x: Int, y: Int) {
+        val label = ClientGuiFormat.formatRecipeBatchAmount(amount, type).replace(" ", "")
+        graphics.at(x + 16, y + 16, min(0.75f, 16f / font.width(label)), 200f) { graphics.drawString(font, label, -font.width(label), -8, 0xFFFFFFFF.toInt(), true) }
+    }
 
     /**
      * Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs for generators, which get a ⚡), the matched

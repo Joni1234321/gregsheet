@@ -13,6 +13,7 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.level.material.Fluid
 
 
 /** Created by [Viewer] only when EMI is loaded. */
@@ -97,10 +98,15 @@ class ViewerEmiAdapter : Viewer.Adapter {
     override fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?,
         matchedOutputName: String?) = when (viewerRecipe) {
         is EmiRecipe -> Viewer.renderRowIcon(graphics, listX, rowY,
-            viewerRecipe.inputs.filter { !it.isEmpty && it.emiStacks.isNotEmpty() }.map { it.emiStacks[0] }, PowerFlow.CONSUMER, viewerRecipe.outputs,
+            viewerRecipe.inputs.filter { !it.isEmpty && it.emiStacks.isNotEmpty() }.map { it.emiStacks[0].copy().setAmount(it.amount) }, PowerFlow.CONSUMER,
+            viewerRecipe.outputs,
             { s -> (matchedOutputId != null && matchedOutputId == s.id) || (matchedOutputName != null && s.name != null && matchedOutputName.equals(s.name.string,
                 ignoreCase = true)) },
-            { s, x -> s.render(graphics, x, rowY + 8, 0f) })
+            { s, x ->
+                s.render(graphics, x, rowY + 8, 0f)
+                /** EMI draws a count on items only. */
+                if (s.key is Fluid && s.amount > 0) Viewer.drawAmount(graphics, s.amount.toDouble(), CoreModelRecipe.Stack.Type.FLUID, x, rowY + 8)
+            })
         is CoreModelNode -> Viewer.renderNodeRowIcon(graphics, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName)
         else -> 58
     }
