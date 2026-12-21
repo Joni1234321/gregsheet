@@ -420,7 +420,7 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: build tier", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { board ->
             for (id in CompatGregtechReflection.machines!!.map { it.id }.filter { CoreCatalogMultiblocks.isMultiblock(it) }.sortedBy { it.toString() }) {
-                report.append(ViewerEmi.BuildTier.describe(id) + "\n")
+                report.append(ViewerEmi.BuildLevel.describe(id) + "\n")
             }
         }) { board, pictures ->
             pictures.add(picture(out, "search"))

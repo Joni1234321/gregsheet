@@ -722,7 +722,7 @@ class ViewerEmi : EmiPlugin {
     }
 
     /** The level it takes to build a multiblock: the highest tiered part of its controller's recipe (circuit, hull, pump...), or of the easiest one. */
-    object BuildTier {
+    object BuildLevel {
         val known = HashMap<ResourceLocation, Voltage?>()
 
         /** Null while EMI is loading, and for a controller made without tiered parts (Coke Oven). */
@@ -732,8 +732,10 @@ class ViewerEmi : EmiPlugin {
             return recipesFor(controller).mapNotNull(::levelOf).minOrNull().also { known[id] = it }
         }
 
-        fun recipesFor(controller: EmiStack) =
-            EmiApi.getRecipeManager().getRecipesByOutput(controller).filter { r -> r.inputs.none { slot -> slot.emiStacks.any { it.id == controller.id } } }
+        /** Without the scanner and research station, which only write down how to make it. */
+        fun recipesFor(controller: EmiStack) = EmiApi.getRecipeManager().getRecipesByOutput(controller).filter { r ->
+            r.category?.id?.path !in setOf("scanner", "research_station") && r.inputs.none { slot -> slot.emiStacks.any { it.id == controller.id } }
+        }
 
         /** Its level and what each recipe asks for, for dev/check.ps1 buildtier. */
         fun describe(id: ResourceLocation) = "$id: ${of(id)}" + recipesFor(EmiStack.of(item(id))).joinToString("") { r ->
@@ -749,13 +751,14 @@ class ViewerEmi : EmiPlugin {
             return (r.inputs.mapNotNull(::slotLevel) + listOfNotNull(machine)).maxOrNull()
         }
 
-        /** The lowest tier that fits the slot; null when something without a tier fits. */
-        fun slotLevel(slot: EmiIngredient): Voltage? = slot.emiStacks.map { partLevel(it) ?: return null }.minOrNull()
+        /** The lowest tier that fits the slot, circuits first; null when something without a tier fits, like a wrench beside the powered ones. */
+        fun slotLevel(slot: EmiIngredient): Voltage? = slot.emiStacks.mapNotNull(::circuitLevel).minOrNull()
+            ?: slot.emiStacks.map { part -> Voltage.entries.firstOrNull { hasWord(part.id.path, lower(it.name)) } ?: return null }.minOrNull()
 
-        /** A circuit's tier by its tag (gtceu:circuits/iv), another part's by its id (iv_machine_hull). */
-        fun partLevel(part: EmiStack): Voltage? {
-            val circuit = part.itemStack.tags.toList().firstOrNull { it.location.path.startsWith("circuits/") }?.location?.path?.removePrefix("circuits/")
-            return Voltage.entries.firstOrNull { v -> lower(v.name).let { it == circuit || circuit == null && hasWord(part.id.path, it) } }
+        /** By its tag, gtceu:circuits/iv; a circuit may be in other circuits/ tags too. */
+        fun circuitLevel(part: EmiStack): Voltage? {
+            val tags = part.itemStack.tags.toList().map { it.location.path }
+            return Voltage.entries.firstOrNull { "circuits/" + lower(it.name) in tags }
         }
     }
 
