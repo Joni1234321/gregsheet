@@ -595,8 +595,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         fun performAutoConnectForSelection(targetNodeIds: Set<String>) {
             if (targetNodeIds.size >= 2) {
-                runAutoConnect(screen, null, targetNodeIds, "Auto Connect Selection ", "gui.gtcalcboard.toast.auto_connected_selection",
-                    "gui.gtcalcboard.toast.no_connections_selection")
+                runAutoConnect(screen, null, targetNodeIds, "Auto Connect Selection ", "gui.gtcalcboard.toast.no_connections_selection")
             }
         }
 
@@ -706,12 +705,11 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         companion object {
             fun performAutoConnectWithFilter(screen: ClientGuiScreen?, allowedItemIds: Set<ResourceLocation>?) {
                 if (screen != null) {
-                    runAutoConnect(screen, allowedItemIds, null, "Auto Connect ", "gui.gtcalcboard.toast.auto_connected",
-                        "gui.gtcalcboard.dialog.auto_connect.no_connections")
+                    runAutoConnect(screen, allowedItemIds, null, "Auto Connect ", "gui.gtcalcboard.dialog.auto_connect.no_connections")
                 }
             }
 
-            fun runAutoConnect(screen: ClientGuiScreen, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?, label: String, doneKey: String,
+            fun runAutoConnect(screen: ClientGuiScreen, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?, label: String,
                 noneKey: String) {
                 val subCommands = ArrayList<CoreHistory.Command>()
                 val addedEdges = autoConnect(screen.graph, subCommands, allowedItemIds, targetNodeIds)
@@ -719,7 +717,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 if (subCommands.isEmpty()) { problem(noneKey) }
                 else {
                     screen.recordCommand(if (subCommands.size == 1) subCommands[0] else CoreHistory.Compound(subCommands, label + addedEdges.size + " wires"))
-                    notice(doneKey, addedEdges.size.toString())
                     playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
                 }
                 screen.markSummaryDirty()

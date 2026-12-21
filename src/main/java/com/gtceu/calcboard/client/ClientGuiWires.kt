@@ -116,7 +116,6 @@ object ClientGuiWires {
                 screen.markSummaryDirty()
                 targetWidget.invalidateCache()
                 for (nw in screen.nodeWidgets) { nw.invalidateCache() }
-                ClientGuiWidgets.Notice.show(label("toast.bundle_node_connected", connectedCount, tn.name))
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
         }

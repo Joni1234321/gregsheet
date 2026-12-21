@@ -271,17 +271,15 @@ object ClientGuiWidgets {
             const val BTN_SPACING = 3
         }
 
-        class BarAction(key: String, val style: Kit.Style, val action: Runnable, val available: () -> Boolean) {
+        class BarAction(key: String, val action: Runnable, val available: () -> Boolean) {
             val label = tr("floating_bar.$key")
             val tooltipKey = "gui.gtcalcboard.floating_bar.tooltip.$key"
         }
 
         val kit = Kit()
-        val actions = listOf(BarAction("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection) { screen.selectionModel.selectedNodeIds.size >= 2 },
-            BarAction("module", Kit.Style.NORMAL, { screen.toolbarWidget.actionHandler.performGroupIntoModule() }) { true },
-            BarAction("shared_frame", Kit.Style.NORMAL, { screen.actionHandler.shareSelection() }) { true },
-            BarAction("auto_ratio", Kit.Style.NORMAL, { screen.toolbarWidget.actionHandler.performBalance() }) { true },
-            BarAction("delete", Kit.Style.DANGER, screen::deleteSelection) { true })
+        val actions = listOf(BarAction("auto_connect", screen::performAutoConnectForSelection) { screen.selectionModel.selectedNodeIds.size >= 2 },
+            BarAction("module", { screen.toolbarWidget.actionHandler.performGroupIntoModule() }) { true },
+            BarAction("shared_frame", { screen.actionHandler.shareSelection() }) { true })
         var barX = 0
         var barY = 0
         var barWidth = 0
@@ -294,19 +292,15 @@ object ClientGuiWidgets {
             visible = toggle(bounds != null)
             if (bounds == null) return
             val shown = actions.filter { it.available() }
-            val count = tr("floating_bar.count", selectedTotal())
-            val buttonsX = font.width(count) + 19
-            barWidth = buttonsX + 3 + shown.sumOf { font.width(it.label) + 10 + BTN_SPACING }
+            barWidth = 3 + shown.sumOf { font.width(it.label) + 10 + BTN_SPACING }
             place(bounds)
             val k = kit.begin(graphics, mouseX, mouseY)
             graphics.layer(310.0f) {
                 k.box(barX, barY, barWidth, BAR_HEIGHT, Theme.PANEL, Theme.CARD_LINE)
-                k.text(count, barX + 6, barY + 7, Theme.SELECTED)
-                graphics.fill(barX + buttonsX - 5, barY + 4, barX + buttonsX - 4, barY + BAR_HEIGHT - 4, Theme.CARD_LINE)
-                var x = barX + buttonsX
+                var x = barX + 3
                 for (a in shown) {
                     val w = font.width(a.label) + 10
-                    if (k.button(a.label, x, barY + 3, w, 16, a.style, a.action)) hovered = a
+                    if (k.button(a.label, x, barY + 3, w, 16, a.action)) hovered = a
                     x += w + BTN_SPACING
                 }
             }
