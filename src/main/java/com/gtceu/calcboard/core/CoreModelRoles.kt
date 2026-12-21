@@ -288,7 +288,7 @@ object CoreModelRoles {
         }
 
         /** The machines the recipe category's capability lists, or none without a category. */
-        fun capabilityWorkstations(): List<ResourceLocation> = CoreCatalogCapabilities.INSTANCE.getCapability(recipeCategoryId).availableWorkstations
+        fun capabilityWorkstations(): List<ResourceLocation> = CoreCatalogCapabilities.getCapability(recipeCategoryId).availableWorkstations
 
         fun getAvailableWorkstations(): MutableList<ResourceLocation> {
             if (availableWorkstations.isEmpty()) {

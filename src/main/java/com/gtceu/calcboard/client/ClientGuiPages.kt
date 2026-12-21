@@ -22,7 +22,7 @@ import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 object ClientGuiPages {
     fun hit(mouseX: Double, mouseY: Double, x: Int, y: Int, w: Int, h: Int) = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h
-    fun pages() = CoreStorage.getInstance().pageManager
+    fun pages() = CoreStorage.pageManager
 
     /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
     fun drawTierBadge(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int, w: Int, hover: Toggle) {
@@ -34,7 +34,7 @@ object ClientGuiPages {
 
     fun cycleTier(screen: ClientGuiScreen, page: Page, forward: Toggle) {
         page.cycleVoltageTier(forward)
-        CoreStorage.getInstance().saveForCurrentContext()
+        CoreStorage.saveForCurrentContext()
         screen.rebuildWidgets()
     }
 
@@ -63,7 +63,7 @@ object ClientGuiPages {
 
         val kit = ClientDialog.Kit()
         val menu = ClientDialog.Menu()
-        val collapsedFolders: MutableSet<String> = CoreStorage.getInstance().collapsedFolders
+        val collapsedFolders: MutableSet<String> = CoreStorage.collapsedFolders
         val selectedPageIds = LinkedHashSet<String>()
         val selectedFolderPaths = LinkedHashSet<String>()
         /** The Archive sits at the bottom edge of the panel with its own scroll, up to a third of the panel high. */
@@ -717,14 +717,14 @@ object ClientGuiPages {
         var tip: String? = null
 
         fun activeIndex(): Int {
-            val pm = CoreStorage.getInstance().pageManager
+            val pm = CoreStorage.pageManager
             val active = pm.rootOf(pm.activePage)
             return Math.max(0, pm.openPages.indexOfFirst { it.id == active.id })
         }
 
         /** With no open pages a single placeholder tab "Page 1" is shown. */
         fun layoutTabs(): List<Tab> {
-            val open = CoreStorage.getInstance().pageManager.openPages
+            val open = CoreStorage.pageManager.openPages
             val activeIdx = activeIndex()
             return (0 until Math.max(1, open.size)).map { i ->
                 val page = open.getOrNull(i)
@@ -742,7 +742,7 @@ object ClientGuiPages {
         /** A module page whose parent is gone is cleaned up instead of being shown. */
         fun cleanUpOrphan(page: Page): Boolean {
             if (page.parentPageId.isNotEmpty() && CoreStorage.PageRegistry.resolvePage(page.parentPageId) != null) return false
-            CoreStorage.getInstance().pageManager.cleanupOrphanSubpages()
+            CoreStorage.pageManager.cleanupOrphanSubpages()
             screen.rebuildWidgets()
             return true
         }
@@ -751,7 +751,7 @@ object ClientGuiPages {
             val font = Minecraft.getInstance().font
             val tabY = screen.pageTabY
             tip = null
-            val activePage = CoreStorage.getInstance().pageManager.activePage
+            val activePage = CoreStorage.pageManager.activePage
             if (activePage.isModuleSubPage) {
                 if (!cleanUpOrphan(activePage)) renderBreadcrumbBar(graphics, font, activePage, mouseX, mouseY, tabY)
                 return
@@ -817,7 +817,7 @@ object ClientGuiPages {
                 commitRename()
                 return false
             }
-            val activePage = CoreStorage.getInstance().pageManager.activePage
+            val activePage = CoreStorage.pageManager.activePage
             if (activePage.isModuleSubPage) return cleanUpOrphan(activePage) || handleBreadcrumbClick(activePage, mouseX, button)
             val tabs = layoutTabs()
             updateScroll(tabs)
@@ -852,7 +852,7 @@ object ClientGuiPages {
 
         fun handleTabClick(tab: Tab, button: Int, virtualMouseX: Double, mouseY: Double, tabY: Int): Boolean {
             val index = tab.index
-            val open = CoreStorage.getInstance().pageManager.openPages
+            val open = CoreStorage.pageManager.openPages
             if ((open.size > 1 && button == 0 && virtualMouseX >= tab.x + tab.w - 14 && virtualMouseX <= tab.x + tab.w - 2) || button == 2) return handleCloseTabClick(index)
             val page = open.getOrNull(index)
             if (overBadge(tab, virtualMouseX, mouseY, tabY)) {
@@ -891,7 +891,7 @@ object ClientGuiPages {
 
         /** Closes the page tab in use, as its x does (Ctrl+W). The last open tab stays. */
         fun closeActiveTab(): Boolean {
-            val pm = CoreStorage.getInstance().pageManager
+            val pm = CoreStorage.pageManager
             val open = pm.openPages
             val index = open.indexOf(pm.activePage)
             return index >= 0 && open.size >= 2 && handleCloseTabClick(index)
@@ -899,7 +899,7 @@ object ClientGuiPages {
 
         fun handleCloseTabClick(index: Int): Boolean {
             commitRename()
-            val pm = CoreStorage.getInstance().pageManager
+            val pm = CoreStorage.pageManager
             val target = pm.openPages.getOrNull(index) ?: return false
             if (Screen.hasShiftDown()) {
                 screen.dialogManager.openDeletePagesDialog(listOf(target.id))
@@ -930,7 +930,7 @@ object ClientGuiPages {
                 screen.dialogManager.openTutorialExitDialog(index)
                 return true
             }
-            val pm = CoreStorage.getInstance().pageManager
+            val pm = CoreStorage.pageManager
             val target = pm.openPages.getOrNull(index)
             if (target != null && target.id != pm.activePage.id) {
                 screen.openPage(target.id)
@@ -941,7 +941,7 @@ object ClientGuiPages {
 
         /** A new page in the open page's folder (else Unsorted), opened in a new tab. */
         fun addPage() {
-            val pm = CoreStorage.getInstance().pageManager
+            val pm = CoreStorage.pageManager
             val cur = pm.rootOf(pm.activePage)
             addPage(if (CoreStoragePages.isArchived(cur)) "" else cur.folderPath)
         }
@@ -949,7 +949,7 @@ object ClientGuiPages {
         fun addPage(folder: String) {
             commitRename()
             resetCanvasInteraction()
-            val pm = CoreStorage.getInstance().pageManager
+            val pm = CoreStorage.pageManager
             val cur = pm.activePage
             cur.panX = screen.panX
             cur.panY = screen.panY
@@ -1018,7 +1018,7 @@ object ClientGuiPages {
             editingPageIndex = -1
             renameBox = null
             if (newName.isNotEmpty()) {
-                val pm = CoreStorage.getInstance().pageManager
+                val pm = CoreStorage.pageManager
                 val actualIndex = pm.openPages.getOrNull(pageIdx)?.let { pm.pages.indexOf(it) } ?: -1
                 if (actualIndex >= 0) pm.renamePage(actualIndex, newName)
             }
@@ -1063,7 +1063,7 @@ object ClientGuiPages {
             val tabY = screen.pageTabY
             if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return null
             val tab = layoutTabs().firstOrNull { overBadge(it, mouseX + scrollX, mouseY, tabY) } ?: return null
-            return CoreStorage.getInstance().pageManager.openPages.getOrNull(tab.index)
+            return CoreStorage.pageManager.openPages.getOrNull(tab.index)
         }
 
         fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {

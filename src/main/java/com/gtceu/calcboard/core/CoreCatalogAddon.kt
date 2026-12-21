@@ -206,7 +206,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     }
 
     /** All known addons. A fast pass reads the registries; a slower background pass then scans every recipe output. */
-    class Catalog {
+    object Catalog {
         /** The slow background scan: not run, running, or done. */
         enum class Scan { NONE, RUNNING, DONE }
         @JvmField val allAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
@@ -324,12 +324,8 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             }
         }
 
-        companion object {
-            @JvmField var instance: Catalog? = null
-            @JvmStatic @Synchronized fun getInstance(): Catalog = instance ?: Catalog().also { instance = it }
-            /** The language the names were read in, so a language change reloads them. */
-            fun currentLanguage(): String = CoreCatalog.Crawler.levelRecipeProvider.selectedLanguage
-        }
+        /** The language the names were read in, so a language change reloads them. */
+        fun currentLanguage(): String = CoreCatalog.Crawler.levelRecipeProvider.selectedLanguage
     }
 
     companion object {

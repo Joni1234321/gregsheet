@@ -29,9 +29,9 @@ import org.lwjgl.glfw.GLFW
 import org.lwjgl.opengl.GL11
 /** The calculator screen: holds the board, pop-ups and actions. */
 class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<ViewerEmiMenu>(ViewerEmiMenu(0, Minecraft.getInstance().player?.inventory), Minecraft.getInstance().player?.inventory ?: Inventory(null), Component.translatable("gui.gtcalcboard.title")) {
-    @JvmField var panX = CoreStorage.getInstance().pageManager.activePage.panX
-    @JvmField var panY = CoreStorage.getInstance().pageManager.activePage.panY
-    @JvmField var zoom = CoreStorage.getInstance().pageManager.activePage.zoom
+    @JvmField var panX = CoreStorage.pageManager.activePage.panX
+    @JvmField var panY = CoreStorage.pageManager.activePage.panY
+    @JvmField var zoom = CoreStorage.pageManager.activePage.zoom
     val nodeWidgets = ArrayList<ClientGuiCard>()
     val widgetByNode = HashMap<CoreModelNode, ClientGuiCard>()
     val widgetByNodeId = HashMap<String, ClientGuiCard>()
@@ -65,7 +65,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     var wasdVelY = 0.0
     var lastFrameTimeNano = 0L
     var returningToPreviousScreen = Toggle.OFF
-    val graph: CoreModelGraph get() = CoreStorage.getInstance().pageManager.activeGraph
+    val graph: CoreModelGraph get() = CoreStorage.pageManager.activeGraph
     /** Where the top bars start. Other mods' buttons are cleared every frame, so nothing sits left of them. */
     val dynamicLeftMargin = 6
     val pageTabY = 2
@@ -110,21 +110,20 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         clearForeignWidgets()
         applyViewportSize()
         dialogManager.init()
-        CoreStorage.getInstance().setPageRemovalListener { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
+        CoreStorage.setPageRemovalListener { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
         rebuildWidgets()
         ClientWebIcons.Prewarmer.enqueue(graph)
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
-        val storage = CoreStorage.getInstance()
-        dock.setFolded(if (storage.isSummaryOverlayCollapsed || width < 640) Toggle.ON else Toggle.OFF)
-        if (!storage.hasSeenWelcomePrompt() && graph.nodes.isEmpty()) {
+        dock.setFolded(if (CoreStorage.isSummaryOverlayCollapsed || width < 640) Toggle.ON else Toggle.OFF)
+        if (!CoreStorage.hasSeenWelcomePrompt() && graph.nodes.isEmpty()) {
             dialogManager.welcomeDialog.show()
             dock.setFolded(Toggle.ON)
-            storage.setHasSeenWelcomePrompt(Toggle.ON)
-            storage.saveToFile(storage.defaultSaveFile)
+            CoreStorage.setHasSeenWelcomePrompt(Toggle.ON)
+            CoreStorage.saveToFile(CoreStorage.defaultSaveFile)
         }
         clearForeignWidgets()
         CompatGui.InventoryProfiles.ensureIntegrationHintInstalled()
-        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})", storage.pageManager.activePage.name, graph.nodes.size, graph.connections.size)
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})", CoreStorage.pageManager.activePage.name, graph.nodes.size, graph.connections.size)
     }
 
     override fun removed() {
@@ -172,11 +171,11 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         dialogManager.tick()
         dock.tick()
         ClientWeb.SyncBus.tick()
-        if (++nudgeScanTicks % 20 == 0) { ClientTutorial.Nudges.checkTriggers(CoreStorage.getInstance().pageManager.activePage) }
+        if (++nudgeScanTicks % 20 == 0) { ClientTutorial.Nudges.checkTriggers(CoreStorage.pageManager.activePage) }
     }
 
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
-        val showDebug = CoreStorage.getInstance().isShowDebugInfo
+        val showDebug = CoreStorage.isShowDebugInfo
         if (showDebug) {
             Profiler.startFrame()
             Profiler.startSection("Pan / Viewport")
@@ -256,11 +255,11 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun updateGraphSummaryIfDirty() {
         if (summaryDirty == Toggle.OFF && cachedSummary != null) return
         graph.cleanupInvalidConnections()
-        val pages = CoreStorage.getInstance().pageManager.pages
+        val pages = CoreStorage.pageManager.pages
         if (pages.isNotEmpty()) { CoreSolverWorkspace.coordinate(pages) }
         cachedSummary = CoreSolverSummary.computeSummary(graph)
         summaryDirty = Toggle.OFF
-        ClientTutorial.Nudges.checkTriggers(CoreStorage.getInstance().pageManager.activePage)
+        ClientTutorial.Nudges.checkTriggers(CoreStorage.pageManager.activePage)
     }
 
     fun onGuiScaleChanged() {
@@ -320,7 +319,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun toCanvasY(screenY: Double) = (screenY - panY) / zoom
     fun toScreenX(canvasX: Double) = canvasX * zoom + panX
     fun toScreenY(canvasY: Double) = canvasY * zoom + panY
-    fun recordCommand(cmd: CoreHistory.Command?) { CoreStorage.getInstance().pageManager.activePage.historyManager.record(cmd) }
+    fun recordCommand(cmd: CoreHistory.Command?) { CoreStorage.pageManager.activePage.historyManager.record(cmd) }
     fun findWidgetForNode(node: CoreModelNode?) = if (node == null) null else widgetByNode[node] ?: widgetByNodeId[node.id]
 
     /** Selected machines plus every machine inside a selected Box. */
@@ -397,7 +396,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     fun performAutoConnectForSelection() { effectiveSelectedNodeIds.let { if (it.size >= 2) toolbarWidget.actionHandler.performAutoConnectForSelection(it) } }
-    fun openPageSettingsDialog() { dialogManager.openPageSettingsDialog(CoreStorage.getInstance().pageManager.activePage) }
+    fun openPageSettingsDialog() { dialogManager.openPageSettingsDialog(CoreStorage.pageManager.activePage) }
 
     /** Ends any wire drag or other canvas gesture before the page changes under it. */
     fun stopCanvasInteraction() {
@@ -421,7 +420,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun openPage(pageId: String?): Boolean {
         if (blank(pageId)) return false
         stopCanvasInteraction()
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         saveViewTo(pages.activePage)
         if (!pages.openPage(pageId)) return false
         loadViewFrom(pages.activePage)
@@ -447,7 +446,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     fun returnToParentPage() {
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         val current = pages.activePage
         if (!current.isModuleSubPage) return
         stopCanvasInteraction()
@@ -472,13 +471,13 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun setPanX(panX: Double) {
         this.panX = panX
         lastPanX = panX
-        CoreStorage.getInstance().pageManager.activePage.panX = panX
+        CoreStorage.pageManager.activePage.panX = panX
     }
 
     fun setPanY(panY: Double) {
         this.panY = panY
         lastPanY = panY
-        CoreStorage.getInstance().pageManager.activePage.panY = panY
+        CoreStorage.pageManager.activePage.panY = panY
     }
 
     /** The zoom rounded down so a board pixel covers whole screen pixels and text stays sharp; left free when zoomed out below one screen pixel. */
@@ -487,7 +486,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun setZoom(zoom: Double) {
         this.zoom = crispZoom(zoom)
         lastZoom = this.zoom
-        CoreStorage.getInstance().pageManager.activePage.setZoom(this.zoom)
+        CoreStorage.pageManager.activePage.setZoom(this.zoom)
     }
 
     fun updateSmoothPan() {
@@ -534,11 +533,10 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastPanX = panX
         lastPanY = panY
         lastZoom = zoom
-        val storage = CoreStorage.getInstance()
-        saveViewTo(storage.pageManager.activePage)
-        storage.setSummaryOverlayCollapsed(if (dock.isFolded) Toggle.ON else Toggle.OFF)
-        storage.dockTab = dock.tab().name
-        storage.saveToFile(storage.defaultSaveFile, panX, panY, zoom)
+        saveViewTo(CoreStorage.pageManager.activePage)
+        CoreStorage.setSummaryOverlayCollapsed(if (dock.isFolded) Toggle.ON else Toggle.OFF)
+        CoreStorage.dockTab = dock.tab().name
+        CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.")
         ClientWeb.SyncBus.publishCurrentBoard()
         val mc = minecraft ?: return
@@ -551,7 +549,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         else { super.onClose() }
     }
 
-    override fun isPauseScreen() = CoreStorage.getInstance().isPauseGameInSingleplayer
+    override fun isPauseScreen() = CoreStorage.isPauseGameInSingleplayer
 
     companion object {
         var lastPanX = 0.0
@@ -582,7 +580,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
                 // Pages loaded before the push still hold wires the new code refuses.
-                for (page in CoreStorage.getInstance().pageManager.pages) page.graph.dropPowerWires()
+                for (page in CoreStorage.pageManager.pages) page.graph.dropPowerWires()
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)
                 /** Restarted, so a web address added by the push (/api/...) answers; open web pages reconnect by themselves. */
                 if (ClientWeb.running == Toggle.ON) {
@@ -598,7 +596,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             return if (board == null || transform.isScaled) getNextNodeCenterPosition(transform.virtualWidth, transform.virtualHeight) else getNextNodeCenterPosition(board.width, board.height)
         }
 
-        fun getNextNodeCenterPosition(screenW: Int, screenH: Int) = freeSpotNear(CoreStorage.getInstance().pageManager.activeGraph, (screenW / 2.0 - lastPanX) / lastZoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0)
+        fun getNextNodeCenterPosition(screenW: Int, screenH: Int) = freeSpotNear(CoreStorage.pageManager.activeGraph, (screenW / 2.0 - lastPanX) / lastZoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0)
 
         /** Steps diagonally away from (x, y) until no machine sits there, so new machines do not stack. */
         fun freeSpotNear(graph: CoreModelGraph, x: Double, y: Double): DoubleArray {

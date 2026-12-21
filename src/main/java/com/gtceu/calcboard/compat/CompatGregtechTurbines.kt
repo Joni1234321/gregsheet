@@ -48,7 +48,7 @@ object CompatGregtechTurbines {
     fun isTurbineMachine(icon: ResourceLocation?): Boolean {
         if (icon == null) return false
         if (CoreCatalogMultiblocks.isTurbineMachine(icon) || CoreCatalog.Turbines.classifyTurbineId(icon) != null) return true
-        return CoreCatalogMultiblocks.getAllTurbineCategories().any { icon in CoreCatalogCapabilities.INSTANCE.getCapability(it).availableWorkstations }
+        return CoreCatalogMultiblocks.getAllTurbineCategories().any { icon in CoreCatalogCapabilities.getCapability(it).availableWorkstations }
     }
 
     /** A large (multiblock) turbine. */
@@ -355,7 +355,7 @@ object CompatGregtechTurbines {
         }
     }
 
-    fun defaultWorkstation(node: CoreModelNode) = CoreCatalogCapabilities.INSTANCE.getCapability(node.recipeCategoryId).defaultWorkstation
+    fun defaultWorkstation(node: CoreModelNode) = CoreCatalogCapabilities.getCapability(node.recipeCategoryId).defaultWorkstation
 
     /** Points the machine icon at the multiblock (large turbines) or the tier's single block. */
     fun syncTurbineMachineIcon(node: CoreModelNode) {

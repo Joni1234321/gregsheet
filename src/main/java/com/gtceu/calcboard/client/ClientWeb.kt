@@ -194,14 +194,14 @@ object ClientWeb {
 
     /** ?pageId= for that page, else the open one (with the board's view when it is on screen). */
     fun boardJson(pageId: String?): String {
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         pages.getPage(pageId).orElse(null)?.let { return ClientWebJson.serialize(it) }
         val page = pages.activePage
         return (GameThread.gameOrNull()?.screen as? ClientGuiScreen)?.let { ClientWebJson.serialize(page.graph, page.id, page.name, it.panX, it.panY, it.zoom) } ?: ClientWebJson.serialize(page)
     }
 
     fun pagesJson(): String {
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         val activeId = pages.activePage.id
         return GSON.toJson(obj("activePageId" to activeId, "pages" to JsonArray().apply { for (p in pages.pages) add(obj("id" to p.id, "title" to p.name, "folder" to p.folderPath, "nodeCount" to p.graph.nodes.size, "isActive" to (p.id == activeId), "isModule" to p.isModuleSubPage)) }))
     }
@@ -219,7 +219,7 @@ object ClientWeb {
     }
 
     fun searchContext(params: Map<String, String>): ClientSearchDialog.ContextualWireTarget? {
-        val node = CoreStorage.getInstance().pageManager.getPage(params["page"] ?: "").orElse(null)?.graph?.findNodeById(params["node"] ?: "") ?: return null
+        val node = CoreStorage.pageManager.getPage(params["page"] ?: "").orElse(null)?.graph?.findNodeById(params["node"] ?: "") ?: return null
         val side = if ("in" == params["side"]) Side.INPUT else Side.OUTPUT
         val port = params["port"]?.toIntOrNull() ?: return null
         return (if (side == Side.INPUT) node.inputs else node.outputs).getOrNull(port)?.let { ClientSearchDialog.ContextualWireTarget(node, port, side, it, 0.0, 0.0, Toggle.OFF) }
@@ -269,7 +269,7 @@ object ClientWeb {
     /** A Task board edit has "task" and no page; see Edits.task. */
     fun applyEdit(edit: JsonObject): JsonObject {
         if (edit.has("task")) return applyTaskEdit(edit)
-        val page = CoreStorage.getInstance().pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "").orElse(null) ?: return editAnswer(Toggle.OFF, "That page no longer exists. Reload the page.")
+        val page = CoreStorage.pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "").orElse(null) ?: return editAnswer(Toggle.OFF, "That page no longer exists. Reload the page.")
         val message = try { Edits.apply(page, edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         val screen = GameThread.gameOrNull()?.screen as? ClientGuiScreen
@@ -277,7 +277,7 @@ object ClientWeb {
             screen.rebuildWidgets()
             screen.markSummaryDirty()
         }
-        CoreStorage.getInstance().saveForCurrentContext()
+        CoreStorage.saveForCurrentContext()
         SyncBus.publishPageChanged(page.id)
         return editAnswer(Toggle.ON, message).apply { add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)) }
     }
@@ -285,7 +285,7 @@ object ClientWeb {
     /** Answers with the new Task board, and the task's id (a new one's, to open it). */
     fun applyTaskEdit(edit: JsonObject): JsonObject {
         val task = try { Edits.task(edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
-        CoreStorage.getInstance().saveForCurrentContext()
+        CoreStorage.saveForCurrentContext()
         SyncBus.publishTasksChanged()
         return editAnswer(Toggle.ON, null).apply {
             addProperty("id", task.id)
@@ -396,8 +396,7 @@ object ClientWeb {
 
         fun arrange(graph: CoreModelGraph): CoreHistory.Command {
             if (graph.nodes.isEmpty()) throw EditException("Nothing to arrange.")
-            val storage = CoreStorage.getInstance()
-            return CoreLayout.arrange(graph, CoreLayout::savedSize, if (storage.isGridSnapEnabled) Math.max(16, storage.gridSnapSize) else 0)
+            return CoreLayout.arrange(graph, CoreLayout::savedSize, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.gridSnapSize) else 0)
         }
 
         /**
@@ -495,7 +494,7 @@ object ClientWeb {
         fun publishCurrentBoard() {
             changedAt = 0
             if (ClientWeb.running == Toggle.OFF) return
-            val page = CoreStorage.getInstance().pageManager.activePage
+            val page = CoreStorage.pageManager.activePage
             ClientWebIcons.Prewarmer.enqueue(page.graph)
             publishPageChanged(page.id)
         }
@@ -553,7 +552,7 @@ object ClientWebJson {
     fun serialize(graph: CoreModelGraph?, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String = GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
 
     fun serializeToJson(graph: CoreModelGraph?, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
-        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.getInstance().wireStyle.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
+        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.wireStyle.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
         val wired = HashSet<String>()
         graph?.connections?.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
         root.add("nodes", JsonArray().apply { graph?.nodes?.forEach { add(node(it, graph, wired)) } })

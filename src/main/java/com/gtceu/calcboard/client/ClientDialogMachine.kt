@@ -150,10 +150,9 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         selectedCategory = initialCategory ?: getDefaultCategoryForNode(node)
         pressedRow = null
         pressedChip = null
-        val catalog = CoreCatalogAddon.Catalog.getInstance()
-        lastObservedCatalogVersion = catalog.catalogVersion
-        wasReady = if (catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked) Toggle.ON else Toggle.OFF
-        seenScan = catalog.scan
+        lastObservedCatalogVersion = CoreCatalogAddon.Catalog.catalogVersion
+        wasReady = if (CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked) Toggle.ON else Toggle.OFF
+        seenScan = CoreCatalogAddon.Catalog.scan
         rebind(node)
     }
 
@@ -202,12 +201,11 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** Rebuilds the add-on lists once the catalog changes or finishes loading. */
     fun watchCatalog() {
-        val catalog = CoreCatalogAddon.Catalog.getInstance()
-        val ready = wasReady == Toggle.OFF && catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.INSTANCE.isBaked
-        if (catalog.catalogVersion != lastObservedCatalogVersion || ready || (seenScan != catalog.scan && catalog.scan == CoreCatalogAddon.Catalog.Scan.DONE)) addonCatalogView.invalidateCache()
-        lastObservedCatalogVersion = catalog.catalogVersion
+        val ready = wasReady == Toggle.OFF && CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked
+        if (CoreCatalogAddon.Catalog.catalogVersion != lastObservedCatalogVersion || ready || (seenScan != CoreCatalogAddon.Catalog.scan && CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.DONE)) addonCatalogView.invalidateCache()
+        lastObservedCatalogVersion = CoreCatalogAddon.Catalog.catalogVersion
         if (ready) wasReady = Toggle.ON
-        seenScan = catalog.scan
+        seenScan = CoreCatalogAddon.Catalog.scan
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
@@ -309,7 +307,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.button(text("gui.gtcalcboard.switch_recipe.button"), switchX, y + 3, 80, 16) { parent.dialogManager.openRecipeSwitchDialog(node) }
         val presetX = switchX - 70
         val catId = node.recipeCategoryId ?: node.machineIcon
-        val hasPreset = catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId)
+        val hasPreset = catId != null && CoreModelTypes.Presets.hasPreset(catId)
         if (k.tab(text(if (hasPreset) "gui.gtcalcboard.config.preset.active" else "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, if (hasPreset) Toggle.ON else Toggle.OFF) { if (catId != null) handlePresetButtonClick(catId, node) }) { deferredTooltip = listOf(line(Theme.TEXT, text(if (hasPreset) "gui.gtcalcboard.config.preset.tooltip_active_title" else "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", catId.toString()))) + (if (hasPreset) listOf("tooltip_update", "tooltip_reapply", "tooltip_clear") else listOf("tooltip_set_desc", "tooltip_click_save")).map { line(Theme.MUTED, text("gui.gtcalcboard.config.preset.$it")) } }
         val left = ClientDialogAddons.drawRecipe(k, node, x + 6, y + 4, 3) { deferredTooltip = it } + 6
         val titleW = presetX - left - 6
@@ -442,24 +440,23 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** Click saves the preset for this recipe type, Shift/Alt-click applies it, right-click clears it. */
     fun handlePresetButtonClick(catId: ResourceLocation, node: CoreModelNode) {
-        val presets = CoreModelTypes.Presets.INSTANCE
-        val hasPreset = presets.hasPreset(catId)
+        val hasPreset = CoreModelTypes.Presets.hasPreset(catId)
         val catDisplayName = catId.path
         if (button == 1) {
             if (!hasPreset) return
-            presets.removePreset(catId)
-            CoreStorage.getInstance().saveForCurrentContext()
+            CoreModelTypes.Presets.removePreset(catId)
+            CoreStorage.saveForCurrentContext()
             ClientGuiWidgets.Notice.show(line(Theme.TEXT, text("message.gtcalcboard.preset_cleared", catDisplayName)))
             return
         }
         if ((Screen.hasAltDown() || Screen.hasShiftDown()) && hasPreset) {
-            presets.getPreset(catId)?.applyTo(node)
+            CoreModelTypes.Presets.getPreset(catId)?.applyTo(node)
             resetCombustionParallel(node)
             ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.preset_reapplied", catDisplayName)))
         }
         else {
-            presets.setPreset(CoreModelTypes.Presets.Preset.fromNode(node))
-            CoreStorage.getInstance().saveForCurrentContext()
+            CoreModelTypes.Presets.setPreset(CoreModelTypes.Presets.Preset.fromNode(node))
+            CoreStorage.saveForCurrentContext()
             ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.preset_saved", catDisplayName)))
         }
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
@@ -709,7 +706,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
 
         fun addDebugInfo(tooltip: MutableList<Component>, addon: CoreCatalogAddon) {
-            if (!CoreStorage.getInstance().isShowDebugInfo) return
+            if (!CoreStorage.isShowDebugInfo) return
             tooltip.add(line(Theme.FAINT, "ID: " + addon.id))
             if (addon.itemIcon != null) tooltip.add(line(Theme.FAINT, "Icon: " + addon.itemIcon))
             tooltip.add(line(Theme.FAINT, "Category: " + addon.category.name()))

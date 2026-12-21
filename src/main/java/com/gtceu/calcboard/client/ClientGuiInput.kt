@@ -365,7 +365,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             val grid = ClientGuiCanvas.snapping
             if (grid) {
                 // The grabbed machine snaps to the grid; everything else moves by the same amount.
-                step = max(16, CoreStorage.getInstance().gridSnapSize)
+                step = max(16, CoreStorage.gridSnapSize)
                 val start = ctx.dragStartPositions[dragging.node.id]!!
                 wantDx = Math.round((start[0] + wantDx) / step) * step.toDouble() - start[0]
                 wantDy = Math.round((start[1] + wantDy) / step) * step.toDouble() - start[1]
@@ -490,7 +490,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             var newHeight = ctx.origNodeHeight + rawDeltaY
             if (ClientGuiCanvas.snapping) {
                 // Snap the card's right and bottom edges to the grid.
-                val gridSize = max(16, CoreStorage.getInstance().gridSnapSize).toDouble()
+                val gridSize = max(16, CoreStorage.gridSnapSize).toDouble()
                 newWidth = Math.round((origX + ctx.origNodeWidth + rawDeltaX) / gridSize) * gridSize - origX
                 newHeight = Math.round((origY + ctx.origNodeHeight + rawDeltaY) / gridSize) * gridSize - origY
             }

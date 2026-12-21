@@ -45,7 +45,7 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
     var activePreviewRowY = 0
 
     init {
-        ClientSearchFilter.Config.getInstance().addChangeListener {
+        ClientSearchFilter.Config.addChangeListener {
             clearCache()
             activeFlyoutFavorite?.let { fav ->
                 activeFlyoutRecipes = findRecipesForFavorite(fav)
@@ -416,8 +416,7 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         /** Hidden by the search filter settings. */
         fun isExcluded(category: EmiRecipeCategory?): Boolean {
             val id = category?.id ?: return false
-            val config = ClientSearchFilter.Config.getInstance()
-            return config.isCategoryExcluded(id.toString()) || config.isCategoryExcluded(id.path)
+            return ClientSearchFilter.Config.isCategoryExcluded(id.toString()) || ClientSearchFilter.Config.isCategoryExcluded(id.path)
         }
 
         fun isExcluded(recipe: EmiRecipe?) = recipe != null && isExcluded(recipe.category)

@@ -135,7 +135,7 @@ object ClientDialogAddons {
         }
 
         /** Every part that fits this machine by slot, the plainest kind first, then by tier. */
-        fun options(node: CoreModelNode): Map<Slot, List<CoreCatalogAddon>> = optionsCache ?: CoreCatalogAddon.Catalog.getInstance().getAllAddons().filter { slotOf(it) != null && it.isCompatibleWith(node) }.sortedWith(compareBy<CoreCatalogAddon>({ (it as? CompatGregtechAddons.Hatch)?.isME == Toggle.ON }, { (it as? CompatGregtechAddons.Hatch)?.hatchType }, { (it as? EnergyHatch)?.kind }, { (it as? EnergyHatch)?.amperage }, { groupKey(it).length }, { groupKey(it) }, { tierOf(it) })).groupBy { slotOf(it)!! }.also { optionsCache = it }
+        fun options(node: CoreModelNode): Map<Slot, List<CoreCatalogAddon>> = optionsCache ?: CoreCatalogAddon.Catalog.getAllAddons().filter { slotOf(it) != null && it.isCompatibleWith(node) }.sortedWith(compareBy<CoreCatalogAddon>({ (it as? CompatGregtechAddons.Hatch)?.isME == Toggle.ON }, { (it as? CompatGregtechAddons.Hatch)?.hatchType }, { (it as? EnergyHatch)?.kind }, { (it as? EnergyHatch)?.amperage }, { groupKey(it).length }, { groupKey(it) }, { tierOf(it) })).groupBy { slotOf(it)!! }.also { optionsCache = it }
         fun shows(node: CoreModelNode) = node.isMultiblock && options(node).isNotEmpty()
 
         /** The chosen parts, then the ones the parts list adds by itself; each bus and hatch is given the recipe's items or fluids it has room for. */
@@ -459,7 +459,7 @@ object ClientDialogAddons {
         val adapter = CoreMods.getAdapterForNode(node)
         val activeCategories = HashSet<Category>()
         for (r in adapter.getResetAddonCards(node)) { if (adapter.isAddonCompatible(node, r)) activeCategories.add(r.category) }
-        for (a in CoreCatalogAddon.Catalog.getInstance().getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
+        for (a in CoreCatalogAddon.Catalog.getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
         val list = ArrayList<Category?>()
         for (cat in CoreCatalogAddon.getRelevantCategories(node)) {
             if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.STRUCTURE || cat in ROW_CATEGORIES || (boxes == Toggle.ON && cat in BOX_CATEGORIES) || list.contains(cat)) continue
@@ -519,7 +519,7 @@ object ClientDialogAddons {
                 if (q.isEmpty() || resetCard.getName().lowercase().contains(q) || "reset".contains(q) || "standard".contains(q) || resetBtnText.contains(q) || "none".contains(q)) { filtered.add(resetCard) }
             }
             val matches = { s: String? -> s != null && (s.lowercase().contains(q) || s.lowercase().contains(qClean) || s.lowercase().contains(qUnder)) }
-            for (addon in CoreCatalogAddon.Catalog.getInstance().getAllAddons()) {
+            for (addon in CoreCatalogAddon.Catalog.getAllAddons()) {
                 if (addon.category in ROW_CATEGORIES || !inCategory(addon, sel, rel) || !addon.isCompatibleWith(node)) continue
                 if (q.isEmpty() || matches(addon.getName()) || matches(addon.getDescription()) || matches(addon.id)) filtered.add(addon)
             }
@@ -555,10 +555,9 @@ object ClientDialogAddons {
 
         /** How far the background scan for add-ons is. */
         fun renderScanStatus(k: Kit, right: Int, y: Int) {
-            val catalog = CoreCatalogAddon.Catalog.getInstance()
-            if (catalog.scan == CoreCatalogAddon.Catalog.Scan.NONE) return
-            val running = catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING
-            val pct = Math.round(catalog.exhaustiveProgress * 100.0).toInt()
+            if (CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.NONE) return
+            val running = CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING
+            val pct = Math.round(CoreCatalogAddon.Catalog.exhaustiveProgress * 100.0).toInt()
             val label = if (running) text("gui.gtcalcboard.catalog.deep_scan_running", pct) else text("gui.gtcalcboard.catalog.deep_scan_complete")
             k.textRight(label, right, y + 3, if (running) Theme.TEXT else Theme.FAINT)
             if (k.hover(right - k.font.width(label), y, k.font.width(label), 14)) { dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.catalog.deep_scan_tooltip_title")), line(Theme.MUTED, text("gui.gtcalcboard.catalog.deep_scan_tooltip_track1")), line(Theme.MUTED, if (running) text("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_running", pct) else text("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_complete"))) }
@@ -566,11 +565,10 @@ object ClientDialogAddons {
 
         /** Loading bar while the catalog is still being built, otherwise a "no results" line. */
         fun renderEmptyCatalog(k: Kit, node: CoreModelNode, startX: Int, width: Int, centerY: Int, gridStartY: Int) {
-            val catalog = CoreCatalogAddon.Catalog.getInstance()
             val midX = startX + width / 2
-            if (catalog.getAllAddons().isEmpty() && catalog.isFastLoaded == Toggle.OFF) {
-                if (!catalog.isLoading) catalog.preloadAsync()
-                val prog = catalog.exhaustiveProgress
+            if (CoreCatalogAddon.Catalog.getAllAddons().isEmpty() && CoreCatalogAddon.Catalog.isFastLoaded == Toggle.OFF) {
+                if (!CoreCatalogAddon.Catalog.isLoading) CoreCatalogAddon.Catalog.preloadAsync()
+                val prog = CoreCatalogAddon.Catalog.exhaustiveProgress
                 k.textCenter(text("gui.gtcalcboard.loading_addons") + " (" + (prog * 100.0).toInt() + "%)", midX, centerY - 14, Theme.TEXT)
                 val barW = min(220, width - 40)
                 val barX = midX - barW / 2
@@ -619,7 +617,7 @@ object ClientDialogAddons {
 
         fun createAndInstall(node: CoreModelNode) {
             val customAddon = CoreCatalogAddon.custom(customNameBox.value.trim().ifEmpty { "Custom Mod" }, customDurationMult, customEutMult, customParallelMult)
-            CoreCatalogAddon.Catalog.getInstance().registerCustomAddon(customAddon)
+            CoreCatalogAddon.Catalog.registerCustomAddon(customAddon)
             node.addAddon(customAddon.copy())
         }
     }

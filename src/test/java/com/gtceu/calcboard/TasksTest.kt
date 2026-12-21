@@ -15,13 +15,12 @@ class TasksTest {
     @Test
     fun roundTrip(@TempDir dir: Path) {
         val board = dir.resolve("board.nbt").toFile()
-        val storage = CoreStorage.getInstance()
         val graph = CoreModelGraph()
         val a = CoreModelNode.create("Centrifuge", 10.0, 30.0, CoreModelTypes.Voltage.LV)
         a.machineCount = 2.4
         graph.addNode(a)
-        storage.pageManager.pageList.clear()
-        storage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
+        CoreStorage.pageManager.pageList.clear()
+        CoreStorage.pageManager.pageList.add(CoreStoragePages.Page("p1", "Page 1", graph))
         CoreTasks.tasks.clear()
         val ore = CoreTasks.newTask(Status.BLOCKED, "Find ore")
         val built = CoreTasks.newTask(Status.TODO, "Build Centrifuge")
@@ -35,9 +34,9 @@ class TasksTest {
         assertTrue(CoreTasks.waiting(built))
         CoreTasks.tick(built, built.things[0])
         assertEquals(Status.DONE, built.status, "the last tick moves it to Done")
-        storage.saveToFile(board)
+        CoreStorage.saveToFile(board)
         CoreTasks.tasks.clear()
-        storage.loadFromFile(board)
+        CoreStorage.loadFromFile(board)
         val t = CoreTasks.tasks[1]
         val th = t.things[0]
         assertEquals(listOf(built.id, "Build Centrifuge", Status.DONE, Priority.HIGH, "two lines\nof notes", listOf(ore.id), built.made, built.statusSince), listOf(t.id, t.title, t.status, t.priority, t.notes, t.waitingOn, t.made, t.statusSince))
@@ -56,13 +55,13 @@ class TasksTest {
         val root = NbtIo.readCompressed(board)
         root.put("tasks", ListTag().apply { add(old) })
         NbtIo.writeCompressed(root, board)
-        storage.loadFromFile(board)
+        CoreStorage.loadFromFile(board)
         val up = CoreTasks.tasks[0]
         assertEquals(listOf(Status.DOING, Priority.MEDIUM, 1, "p1", "Centrifuge", listOf(a.id), Toggle.ON), listOf(up.status, up.priority, up.things.size, up.things[0].pageId, up.things[0].machine, up.things[0].nodeIds, up.things[0].ticked))
         assertFalse(up.title.isEmpty(), "an old task without a title is named after its machine")
         root.remove("tasks")
         NbtIo.writeCompressed(root, board)
-        storage.loadFromFile(board)
+        CoreStorage.loadFromFile(board)
         assertTrue(CoreTasks.tasks.isEmpty())
     }
 }

@@ -38,9 +38,9 @@ object CompatPipes {
 
     /** The pipe for this flow per second, or null with Pipes off, for stress, or when the mod has no pipe for it. */
     fun fit(stack: CoreModelRecipe.Stack?, rate: Double): Fit? {
-        val mod = CoreStorage.getInstance().pipeMod
+        val mod = CoreStorage.pipeMod
         if (mod == PipeMod.OFF || stack == null || stack.isStressUnit || !(rate > 0)) return null
-        val key = "$mod|${stack.id}|${stack.isFluid}|${Math.round(rate * 1000)}|${CoreStorage.getInstance().getGtPipe(stack.type)}"
+        val key = "$mod|${stack.id}|${stack.isFluid}|${Math.round(rate * 1000)}|${CoreStorage.getGtPipe(stack.type)}"
         if (CACHE.size > 2000) CACHE.clear()
         return CACHE.computeIfAbsent(key) {
             when (mod) {
@@ -64,7 +64,7 @@ object CompatPipes {
         val gas = if (state != null) "LIQUID" != state.toString() else gtFluid?.fluidType?.isLighterThanAir == true
         val temp = gtFluid?.fluidType?.temperature ?: 300
         val usable = materials(stack.type).filter { !stack.isFluid || ((it.gasProof == Toggle.ON || !gas) && it.maxTemp >= temp && (it.cryoProof == Toggle.ON || temp >= 120)) }
-        val pickedId = CoreStorage.getInstance().getGtPipe(stack.type)
+        val pickedId = CoreStorage.getGtPipe(stack.type)
         val picked = materials(stack.type).firstOrNull { it.id == pickedId }
         if (picked != null && usable.contains(picked)) return sized(picked, rate, stack.type)
         if (usable.isEmpty()) return null

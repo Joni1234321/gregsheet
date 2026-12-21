@@ -18,8 +18,8 @@ import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 object ClientGuiCanvas {
     /** Grid snap applies: held Ctrl or the grid setting. */
-    val snapping get() = Screen.hasControlDown() || CoreStorage.getInstance().isGridSnapEnabled
-    fun gridSize() = CoreStorage.getInstance().gridSnapSize.let { if (it <= 0) 16 else it }
+    val snapping get() = Screen.hasControlDown() || CoreStorage.isGridSnapEnabled
+    fun gridSize() = CoreStorage.gridSnapSize.let { if (it <= 0) 16 else it }
     fun snap(value: Double, gridSize: Int) = Math.round(value / gridSize.toDouble()) * gridSize.toDouble()
     /** The node, box or note with this id, or null. */
     fun findMovable(graph: CoreModelGraph, id: String): Any? = graph.findNodeById(id) ?: graph.findBoxById(id) ?: graph.findStickyNoteById(id)
@@ -380,7 +380,7 @@ object ClientGuiCanvas {
         /** Balance button on a box header: balances the machines in the box on their own. */
         fun balanceBox(box: CoreModelBox, screen: ClientGuiScreen): Boolean {
             val graph = screen.graph
-            val mode = if (Screen.hasAltDown()) Mode.FRACTIONAL else if (Screen.hasShiftDown()) Mode.HARMONIZED else if (CoreStorage.getInstance().isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL
+            val mode = if (Screen.hasAltDown()) Mode.FRACTIONAL else if (Screen.hasShiftDown()) Mode.HARMONIZED else if (CoreStorage.isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL
             val oldCounts = graph.nodes.associate { it.id to it.machineCount }
             val changed = CoreSolverBalance.Group.balanceGroup(graph, box, mode)
             if (changed <= 0) {

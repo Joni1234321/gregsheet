@@ -203,7 +203,7 @@ object ClientSearch {
         val ws = recipe.workstationSearchIndex()
         if (ws.isNotEmpty()) return containsAny(ws, t, sp, un, cl)
         val catId = id("${recipe.modId}:${recipe.categoryId}") ?: return false
-        return CoreCatalogCapabilities.INSTANCE.getCapability(catId).availableWorkstations.any { containsAny(it.path.lowercase(), t, sp, un, "") || it.toString().lowercase().contains(t) }
+        return CoreCatalogCapabilities.getCapability(catId).availableWorkstations.any { containsAny(it.path.lowercase(), t, sp, un, "") || it.toString().lowercase().contains(t) }
     }
 
     fun outputId(recipe: CoreModelRecipe.Searchable, i: Int) = recipe.outputIds?.getOrNull(i)
@@ -376,7 +376,7 @@ object ClientSearch {
                     }
                     CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.BAKING, "Baking Machine Capabilities Matrix")
                     ClientSearchFilter.LAST_DISCOVERED = discoverCategories(tempList)
-                    try { CoreCatalogCapabilities.INSTANCE.bake(null) } catch (ignored: Throwable) {}
+                    try { CoreCatalogCapabilities.bake(null) } catch (ignored: Throwable) {}
                     CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.DONE, "Completed")
                     val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
                     CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size, viewer, elapsedMs)
@@ -436,13 +436,12 @@ object ClientSearch {
             val wantProducers = if (target != null && contextualWireTarget?.sourceSide == CoreModelTypes.Side.INPUT) Toggle.ON else Toggle.OFF
             val targetIdPath = target?.id?.path?.lowercase()
             val targetName = target?.displayName?.lowercase()
-            val filterConfig = ClientSearchFilter.Config.getInstance()
-            val excludeCategories = filterConfig.excludedCategories.isNotEmpty()
+            val excludeCategories = ClientSearchFilter.Config.excludedCategories.isNotEmpty()
             val favoriteIds = Cache.favoriteRecipeIds
             val hasQuery = if (query.isNullOrBlank()) Toggle.OFF else Toggle.ON
             val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target, if (target.isFluid) Toggle.ON else Toggle.OFF) else null
             currentContextualDefaultRecipeId = contextualDefaultId
-            val candidates = sourceList.parallelStream().filter { sr -> (!excludeCategories || !filterConfig.isCategoryExcluded(sr.categoryId)) && (filterConfig.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
+            val candidates = sourceList.parallelStream().filter { sr -> (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
                 val cat = sr.categoryId
                 /** Vanilla crafting and furnace recipes come after a machine that does the same job. */
@@ -470,13 +469,12 @@ object ClientSearch {
             val q = query.trim().lowercase().replace(Regex("\\s+"), " ")
             if (q.length < 2 || q.any { it in ":[]@#%|!<>^&\"" }) return listOf()
             val cats = ClientSearchFilter.LAST_DISCOVERED ?: return listOf()
-            val filterConfig = ClientSearchFilter.Config.getInstance()
             val fit = HashMap<String, Int>()
             for ((id, info) in cats) {
                 val name = info.displayName.lowercase()
                 val initials = name.split(' ', '-').filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
                 val score = if (name == q || initials == q) 3 else if (name.startsWith(q) || initials.startsWith(q)) 2 else if (name.contains(q)) 1 else 0
-                if (score > 0 && !filterConfig.isCategoryExcluded(id)) fit[id] = score
+                if (score > 0 && !ClientSearchFilter.Config.isCategoryExcluded(id)) fit[id] = score
             }
             if (fit.isEmpty()) return listOf()
             val first = HashMap<String, CoreModelRecipe.Searchable>()
@@ -622,20 +620,19 @@ class ClientSearchFilter {
         searchBox.width = boxW - 8
         searchBox.render(graphics, mouseX, mouseY, 0f)
         /** The categories, each a checkbox row with its recipe count */
-        val config = Config.getInstance()
         k.list(scroll, filteredCategories, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { entry, _, rx, ry, rw ->
-            val included = !config.isCategoryExcluded(entry.id)
+            val included = !Config.isCategoryExcluded(entry.id)
             k.row(rx, ry, rw, ROW_HEIGHT, Toggle.OFF, null)
             k.checkbox(font.plainSubstrByWidth(entry.displayName, rw - 70), rx - 1, ry, rw, ROW_HEIGHT, if (included) Toggle.ON else Toggle.OFF) {
-                config.setCategoryExcluded(entry.id, if (included) Toggle.ON else Toggle.OFF)
+                Config.setCategoryExcluded(entry.id, if (included) Toggle.ON else Toggle.OFF)
                 changed()
             }
             k.textRight(entry.count.toString(), rx + rw - 6, ry + 5, Theme.FAINT)
         }
         if (filteredCategories.isEmpty()) { graphics.drawCenteredString(font, text("gui.gtcalcboard.no_matching_recipes"), l.listX + l.listW / 2, l.listY + l.listH / 2 - 4, Theme.MUTED) }
-        val unsuppHover = k.checkbox(text("gui.gtcalcboard.filter.include_unsupported"), l.listX, l.unsuppY, l.listW, 14, config.includeUnsupported) {
-            config.includeUnsupported = config.includeUnsupported.other()
-            config.changed()
+        val unsuppHover = k.checkbox(text("gui.gtcalcboard.filter.include_unsupported"), l.listX, l.unsuppY, l.listW, 14, Config.includeUnsupported) {
+            Config.includeUnsupported = Config.includeUnsupported.other()
+            Config.changed()
             changed()
         }
         k.button(text("gui.gtcalcboard.filter.done"), l.doneX, l.doneY, 60, 16, ClientDialog.Kit.Style.PRIMARY) { close() }
@@ -645,11 +642,10 @@ class ClientSearchFilter {
 
     /** All, None or Defaults; while searching, All and None only touch the categories shown. */
     fun applyPreset(i: Int) {
-        val config = Config.getInstance()
-        if (i == 2) { config.resetDefaults() }
-        else if (searchBox.value.trim().isNotEmpty()) { filteredCategories.forEach { config.setCategoryExcluded(it.id, if (i == 1) Toggle.ON else Toggle.OFF) } }
-        else if (i == 0) { config.selectAll() }
-        else { config.deselectAll(allCategories.map { it.id }) }
+        if (i == 2) { Config.resetDefaults() }
+        else if (searchBox.value.trim().isNotEmpty()) { filteredCategories.forEach { Config.setCategoryExcluded(it.id, if (i == 1) Toggle.ON else Toggle.OFF) } }
+        else if (i == 0) { Config.selectAll() }
+        else { Config.deselectAll(allCategories.map { it.id }) }
         changed()
     }
 
@@ -689,11 +685,12 @@ class ClientSearchFilter {
     fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && searchBox.charTyped(codePoint, modifiers)
 
     /** Which recipe categories are hidden, saved to a JSON file in the config folder. */
-    class Config {
+    object Config {
+        val DEFAULT_EXCLUSIONS = setOf("gtceu:world_interaction", "world_interaction", "gtceu:fluid_canning", "fluid_canning", "gtceu:fluid_encapsulation", "fluid_encapsulation")
+        val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
         val excluded = HashSet(DEFAULT_EXCLUSIONS)
         val changeListeners = CopyOnWriteArrayList<Runnable>()
         var includeUnsupported = Toggle.OFF
-        var initialized = Toggle.OFF
         val excludedCategories: Set<String> get() = Collections.unmodifiableSet(excluded)
         fun addChangeListener(listener: Runnable?) { if (listener != null && !changeListeners.contains(listener)) changeListeners.add(listener) }
 
@@ -782,22 +779,9 @@ class ClientSearchFilter {
             } catch (t: Throwable) { t.printStackTrace() }
         }
 
-        companion object {
-            val DEFAULT_EXCLUSIONS = setOf("gtceu:world_interaction", "world_interaction", "gtceu:fluid_canning", "fluid_canning", "gtceu:fluid_encapsulation", "fluid_encapsulation")
-            val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
-            val INSTANCE = Config()
-
-            fun getInstance(): Config {
-                if (INSTANCE.initialized == Toggle.OFF) {
-                    INSTANCE.load()
-                    INSTANCE.initialized = Toggle.ON
-                }
-                return INSTANCE
-            }
-
-            /** Reflection, so this also works outside Forge (tests). */
-            fun configFile() = (CoreUtil.Reflect.call(CoreUtil.Reflect.getStatic(CoreUtil.Reflect.cls("net.minecraftforge.fml.loading.FMLPaths"), "CONFIGDIR"), "get") as? Path)?.resolve("gtcalcboard_filters.json")?.toFile() ?: File("config/gtcalcboard_filters.json")
-        }
+        /** Reflection, so this also works outside Forge (tests). */
+        fun configFile() = (CoreUtil.Reflect.call(CoreUtil.Reflect.getStatic(CoreUtil.Reflect.cls("net.minecraftforge.fml.loading.FMLPaths"), "CONFIGDIR"), "get") as? Path)?.resolve("gtcalcboard_filters.json")?.toFile() ?: File("config/gtcalcboard_filters.json")
+        init { load() }
     }
 
     companion object {

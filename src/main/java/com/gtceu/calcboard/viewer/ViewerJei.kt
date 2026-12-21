@@ -42,7 +42,7 @@ class ViewerJei : IModPlugin {
 
     override fun onRuntimeAvailable(jeiRuntime: IJeiRuntime) {
         ViewerJeiAdapter.setJeiRuntime(jeiRuntime)
-        CoreCatalogCapabilities.INSTANCE.bake(jeiRuntime)
+        CoreCatalogCapabilities.bake(jeiRuntime)
     }
 
     /** Puts the parts list into JEI++'s recipe tree, through reflection. */
@@ -174,7 +174,7 @@ class ViewerJei : IModPlugin {
         /** Search text for the machines that run a category: its known workstations plus JEI's catalysts. */
         fun catalystText(category: IRecipeCategory<*>, catId: ResourceLocation, jeiRuntime: IJeiRuntime?): String = CATEGORY_CATALYST_TEXT_CACHE.computeIfAbsent(catId) {
             val sb = StringBuilder()
-            for (wsId in CoreCatalogCapabilities.INSTANCE.getCapability(catId).availableWorkstations) sb.append(Viewer.idText(wsId))
+            for (wsId in CoreCatalogCapabilities.getCapability(catId).availableWorkstations) sb.append(Viewer.idText(wsId))
             if (jeiRuntime != null) {
                 for (stack in Converter.catalystItems(jeiRuntime, category)) {
                     sb.append(Viewer.idText(keyOf(stack.item) ?: continue))
@@ -361,7 +361,7 @@ class ViewerJei : IModPlugin {
             workstations.clear()
             if (catId != null) {
                 node.recipeCategoryId = catId
-                val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
+                val cap = CoreCatalogCapabilities.getCapability(catId)
                 if (cap.availableWorkstations.isNotEmpty()) {
                     workstations.addAll(cap.availableWorkstations)
                     if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) {

@@ -29,14 +29,14 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         /** Adds machines of one kind on the open page to that task, or to a new one when it is null, and says so. */
         fun addToTasks(task: Task?, machine: String, nodeIds: Collection<String>) {
             val to = task ?: CoreTasks.newTask(Status.TODO, tr("tasks.build", machine))
-            CoreTasks.addMachines(to, CoreStorage.getInstance().pageManager.activePage.id, machine, nodeIds)
+            CoreTasks.addMachines(to, CoreStorage.pageManager.activePage.id, machine, nodeIds)
             save()
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.task_added", machine, to.title))
         }
 
         /** Saves the board and tells open web pages, whose Task board then reads it again. */
         fun save() {
-            CoreStorage.getInstance().saveForCurrentContext()
+            CoreStorage.saveForCurrentContext()
             ClientWeb.SyncBus.publishTasksChanged()
         }
 

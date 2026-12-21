@@ -82,7 +82,7 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 
 ### Kotlin tightening: what is left (2026-12-21)
 `core` and the nulls in `compat` are done. Left, in this order:
-- `X.getInstance()` (about 300, mostly `client`): make them `object`s. The viewer bridges keep theirs, they are found by name.
+- (Done) One-of-a-kind classes are `object`s: `CoreStorage`, `CoreCatalogAddon.Catalog`, `CoreCatalogCapabilities`, `CoreModelTypes.Presets`, `ClientSearchFilter.Config`. `getInstance()` is left only on the two viewer bridges, which are found by name.
 - `if (x) Toggle.ON else Toggle.OFF` (about 200): a named pair where one exists, else one helper.
 - `getX` / `setX` functions without other arguments: properties.
 - `CoreModelNode?` parameters in `core` (about 100), found the same way: take the `?` off, compile, put back what the compiler complains about.

@@ -55,7 +55,7 @@ class ViewerEmi : EmiPlugin {
     override fun register(registry: EmiRegistry) {
         registry.addDragDropHandler(ClientGuiScreen::class.java, DragDrop())
         if (ViewerEmiMenu.Types.BOARD_MENU.isPresent) { try { registry.addRecipeHandler(ViewerEmiMenu.Types.BOARD_MENU.get(), RecipeHandler()) } catch (ignored: Throwable) {} }
-        CoreCatalogAddon.Catalog.getInstance().markDirty()
+        CoreCatalogAddon.Catalog.markDirty()
         ClientSearch.Cache.clearGlobalCache()
     }
 
@@ -68,7 +68,7 @@ class ViewerEmi : EmiPlugin {
             val node = CompatCreate.createKineticGeneratorNode(itemStack) ?: return false
             node.posX = screen.toCanvasX(x.toDouble())
             node.posY = screen.toCanvasY(y.toDouble())
-            CoreStorage.getInstance().pageManager.activeGraph.addNode(node)
+            CoreStorage.pageManager.activeGraph.addNode(node)
             Viewer.announceRecipeAdded(node.name, screen)
             return true
         }
@@ -449,7 +449,7 @@ class ViewerEmi : EmiPlugin {
             if (details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) node.energyType = details.energyType
             if (catId != null) {
                 node.recipeCategoryId = catId
-                val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
+                val cap = CoreCatalogCapabilities.getCapability(catId)
                 if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) node.setMultiblock(Build.MULTIBLOCK)
             }
             assignWorkstationsAndIcon(node, recipe, details)
@@ -559,7 +559,7 @@ class ViewerEmi : EmiPlugin {
         /** Decides between single-block and multiblock machines, and handles fusion reactors. */
         fun chooseMachineKind(node: CoreModelNode, recipe: EmiRecipe, catId: ResourceLocation?) {
             if (catId != null) {
-                val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
+                val cap = CoreCatalogCapabilities.getCapability(catId)
                 if (cap.availableWorkstations.isNotEmpty()) {
                     node.availableWorkstations = ArrayList(cap.availableWorkstations)
                     if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) {

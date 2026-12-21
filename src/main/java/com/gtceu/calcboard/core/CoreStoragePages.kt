@@ -480,7 +480,7 @@ object CoreTasks {
     /** Tasks that live-pushed code finds in the old shape (no things) are read again from the board file, whose load gives them the new one. */
     fun reloadIfOld() {
         if (tasks.none { Objects.isNull(it.things) }) return
-        val file = CoreStorage.getInstance().defaultSaveFile
+        val file = CoreStorage.defaultSaveFile
         load(if (file.exists()) NbtIo.readCompressed(file).getList("tasks", Tag.TAG_COMPOUND.toInt()) else ListTag())
     }
 

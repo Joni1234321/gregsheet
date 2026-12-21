@@ -497,7 +497,7 @@ object CoreModelNodeLogic {
 
         fun isMultiblockOnly(node: CoreModelNode): Boolean {
             if (node.isModule) return false
-            val cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.recipeCategoryId)
+            val cap = CoreCatalogCapabilities.getCapability(node.recipeCategoryId)
             return cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF
         }
 
@@ -524,7 +524,7 @@ object CoreModelNodeLogic {
         fun hasMultiblockOption(node: CoreModelNode): Boolean {
             if (node.isModule) return false
             if (node.isMultiblock || canUseCoils(node)) return true
-            if (CoreCatalogCapabilities.INSTANCE.getCapability(node.recipeCategoryId).hasMultiblockOption == Toggle.ON) return true
+            if (CoreCatalogCapabilities.getCapability(node.recipeCategoryId).hasMultiblockOption == Toggle.ON) return true
             return node.availableWorkstations.any { CoreCatalogMultiblocks.isMultiblock(it) }
         }
 
@@ -551,7 +551,7 @@ object CoreModelNodeLogic {
             if (bestMatch != null) return bestMatch
             if (catId != null) {
                 if (!CoreCatalogMultiblocks.isMultiblock(catId)) return catId
-                val defaultWs = CoreCatalogCapabilities.INSTANCE.getCapability(catId).defaultWorkstation
+                val defaultWs = CoreCatalogCapabilities.getCapability(catId).defaultWorkstation
                 if (isSingleblock(defaultWs)) return defaultWs
             }
             return if (isSingleblock(node.machineIcon)) node.machineIcon else null
@@ -561,7 +561,7 @@ object CoreModelNodeLogic {
             if (!CoreMods.getAdapterForNode(node).canUseCoils(node)) return false
             if (node.recipeTemperature > 0) return true
             val catId = node.recipeCategoryId
-            if (CoreCatalogCapabilities.INSTANCE.getCapability(catId).canUseCoils == Toggle.ON) return true
+            if (CoreCatalogCapabilities.getCapability(catId).canUseCoils == Toggle.ON) return true
             if (CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isCoilRecipeCategory(catId)) return true
             return node.availableWorkstations.any { CoreCatalogMultiblocks.isCoilMultiblock(it) }
         }

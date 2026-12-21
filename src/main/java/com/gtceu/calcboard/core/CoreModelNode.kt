@@ -340,7 +340,7 @@ class CoreModelNode {
         get() = (role as? SubPage)?.subPageId ?: ""
         set(subPageId) { (role as? SubPage)?.setSubPageId(subPageId) }
 
-    val dedicatedSubPage: CoreStoragePages.Page? get() = subPageId.let { if (it.isEmpty()) null else CoreStorage.getInstance().pageManager.getPage(it).orElse(null) }
+    val dedicatedSubPage: CoreStoragePages.Page? get() = subPageId.let { if (it.isEmpty()) null else CoreStorage.pageManager.getPage(it).orElse(null) }
     // Anything but a module gets a throwaway list.
     val moduleInputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().inputOrigins
     val moduleOutputOrigins: MutableList<List<PortOrigin>> get() = portOrigins().outputOrigins

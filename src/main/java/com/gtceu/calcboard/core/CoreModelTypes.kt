@@ -442,7 +442,7 @@ object CoreModelTypes {
     }
 
     /** Default machine settings per recipe category, applied to new machines of that category. */
-    class Presets {
+    object Presets {
         // A null category is never stored, so lookups with null simply miss.
         val presets = LinkedHashMap<ResourceLocation, Preset>()
         @Synchronized fun getPreset(categoryId: ResourceLocation?): Preset? = presets[categoryId]
@@ -560,10 +560,7 @@ object CoreModelTypes {
             }
         }
 
-        companion object {
-            val INSTANCE = Presets()
-            fun categoryOf(node: CoreModelNode): ResourceLocation? = node.recipeCategoryId ?: node.machineIcon
-        }
+        fun categoryOf(node: CoreModelNode): ResourceLocation? = node.recipeCategoryId ?: node.machineIcon
     }
 }
 

@@ -42,7 +42,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val PART_CATEGORIES = listOf(null, CoreCatalogParts.Category.CASING, CoreCatalogParts.Category.COIL, CoreCatalogParts.Category.HATCH_BUS, CoreCatalogParts.Category.CONTROLLER)
         /** Pages ticked by the user, kept while the game runs. Null until then: Totals counts every page, Parts the open one. */
         var chosen: Set<String>? = null
-        fun pages() = CoreStorage.getInstance().pageManager.pages.filter { !it.isModuleSubPage }
+        fun pages() = CoreStorage.pageManager.pages.filter { !it.isModuleSubPage }
         fun rateOf(rates: Map<CoreModelRecipe.Stack, Double>, stack: CoreModelRecipe.Stack) = rates.entries.firstOrNull { it.key == stack || it.key.matchesOrAlternative(stack) || stack.matchesOrAlternative(it.key) }?.value ?: 0.0
 
         fun listAsMarkdown(all: CoreCatalogParts.Summary, preparedIds: Set<ResourceLocation>): String {
@@ -107,7 +107,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun includedPages(): Set<String> {
         chosen?.let { return it }
         if (tab == Tab.TOTALS) return pages().mapTo(HashSet()) { it.id }
-        var page = CoreStorage.getInstance().pageManager.activePage
+        var page = CoreStorage.pageManager.activePage
         while (page.isModuleSubPage) page = CoreStorage.PageRegistry.resolvePage(page.parentPageId)!!
         return setOf(page.id)
     }
@@ -449,8 +449,8 @@ object ClientDialogPages {
             selectedNodeId = initialNodeId
             this.onSelect = onSelect
             allCandidates.clear()
-            val active = CoreStorage.getInstance().pageManager.activePage
-            for (page in CoreStorage.getInstance().pageManager.pages) {
+            val active = CoreStorage.pageManager.activePage
+            for (page in CoreStorage.pageManager.pages) {
                 if (page === active) continue
                 for (node in page.graph.nodes) {
                     if (!node.isJunction) continue
@@ -484,13 +484,13 @@ object ClientDialogPages {
 
     /** Jumps to a page by typing part of its name or folder. */
     class QuickSwitcher(parent: ClientGuiScreen) : PickList<CoreStoragePages.Page>(parent, "gui.gtcalcboard.quick_switcher.", 340) {
-        override fun fillResults(query: String) { CoreStorage.getInstance().pageManager.pages.filterTo(results) { contains(it.name, query) || contains(it.folderPath, query) } }
+        override fun fillResults(query: String) { CoreStorage.pageManager.pages.filterTo(results) { contains(it.name, query) || contains(it.folderPath, query) } }
 
         override fun drawRow(k: Kit, item: CoreStoragePages.Page, x: Int, y: Int, w: Int) {
             val icon = item.effectiveRepresentativeIcon
             if (!icon.isEmpty) k.g.renderItem(icon, x + 5, y + 2)
             val ae2 = CompatAe2.Patterns.isPageBound(item.id) && !item.name.startsWith("[AE2]")
-            drawName(k, (if (ae2) "[AE2] " else "") + item.name, if (item === CoreStorage.getInstance().pageManager.activePage) Theme.POWER else Theme.TEXT, item.folderPath, x + 26, y + 6, x + w - 6)
+            drawName(k, (if (ae2) "[AE2] " else "") + item.name, if (item === CoreStorage.pageManager.activePage) Theme.POWER else Theme.TEXT, item.folderPath, x + 26, y + 6, x + w - 6)
         }
 
         override fun onPick(item: CoreStoragePages.Page) {
@@ -501,7 +501,7 @@ object ClientDialogPages {
 
     /** Moves pages to the Archive, or deletes them for good, and shows the page that is open after it. */
     fun delete(screen: ClientGuiScreen, pageIds: List<String>, forGood: Toggle) {
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         if (forGood == Toggle.ON) pageIds.forEach { pages.removePage(it) }
         else pages.archive(pageIds)
         // These also update the view remembered for when the board reopens.
@@ -530,7 +530,7 @@ object ClientDialogPages {
         }
 
         fun changed() {
-            CoreStorage.getInstance().saveForCurrentContext()
+            CoreStorage.saveForCurrentContext()
             ClientTutorial.onPageSettingsConfigured()
         }
 

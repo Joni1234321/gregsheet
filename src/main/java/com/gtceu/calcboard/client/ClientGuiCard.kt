@@ -246,7 +246,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             val subNodes = sub?.nodes?.toList() ?: listOf()
             val subBoxes = sub?.boxes?.toList() ?: listOf()
             val subNotes = sub?.stickyNotes?.toList() ?: listOf()
-            val subPage = CoreStorage.getInstance().pageManager.getPage(node.subPageId).orElse(null)
+            val subPage = CoreStorage.pageManager.getPage(node.subPageId).orElse(null)
             if (CoreSolverModules.expandModule(parent.graph, node)) {
                 val subNodeIds = subNodes.mapTo(HashSet()) { it.id }
                 parent.recordCommand(CoreHistory.ExpandModule(node, subNodes, edgesTouching(parent.graph) { it in subNodeIds }, moduleEdges, subBoxes, subNotes, subPage))
@@ -521,7 +521,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         }
 
         fun syncSteamWorkstation(node: CoreModelNode, mode: SteamMode) {
-            val cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.recipeCategoryId ?: return)
+            val cap = CoreCatalogCapabilities.getCapability(node.recipeCategoryId ?: return)
             (if (mode == SteamMode.LOW_PRESSURE) cap.lowPressureWorkstation else cap.highPressureWorkstation)?.let { node.machineIcon = it }
         }
     }

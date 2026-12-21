@@ -322,7 +322,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     right -= 4
                 }
                 val amps = CoreUtil.Numbers.formatAmps(pool.left / tier.voltage, null)
-                val value = if (pool.steam != null) powerAmount(pool, pool.left) else if (CoreStorage.getInstance().powerDisplayMode == CoreModelTypes.PowerDisplay.AMPS) (if (pool.left > EPS) "+" else "") + amps else powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
+                val value = if (pool.steam != null) powerAmount(pool, pool.left) else if (CoreStorage.powerDisplayMode == CoreModelTypes.PowerDisplay.AMPS) (if (pool.left > EPS) "+" else "") + amps else powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
                 area.graphics.drawString(area.font, text(if (pool.steam == null) "gui.gtcalcboard.summary.power" else "gui.gtcalcboard.summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
                 area.graphics.drawString(area.font, value, right - area.font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
             }
@@ -399,8 +399,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     enum class Tab(val key: String) { OVERVIEW("gui.gtcalcboard.summary"), PAGES("gui.gtcalcboard.dock.pages"), FAVORITES("gui.gtcalcboard.favorites") }
 
     val kit = ClientDialog.Kit()
-    var tab = tabs().lastOrNull { it.name == CoreStorage.getInstance().dockTab } ?: Tab.OVERVIEW
-    @JvmField var folded = if (CoreStorage.getInstance().isSummaryOverlayCollapsed) Toggle.ON else Toggle.OFF
+    var tab = tabs().lastOrNull { it.name == CoreStorage.dockTab } ?: Tab.OVERVIEW
+    @JvmField var folded = if (CoreStorage.isSummaryOverlayCollapsed) Toggle.ON else Toggle.OFF
     /** Folded only to make room for the Details panel on a narrow window: unfolds again when it closes. */
     var foldedForDetails = Toggle.OFF
     var hoveredTab: Tab? = null
@@ -416,7 +416,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         if (this.folded == folded) return
         if (folded == Toggle.ON) leave(tab)
         this.folded = folded
-        CoreStorage.getInstance().setSummaryOverlayCollapsed(folded)
+        CoreStorage.setSummaryOverlayCollapsed(folded)
         if (folded == Toggle.OFF) enter(tab)
     }
 
@@ -426,10 +426,10 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         if (t != tab && folded == Toggle.OFF) leave(tab)
         val changed = t != tab || folded == Toggle.ON
         tab = t
-        CoreStorage.getInstance().dockTab = t.name
+        CoreStorage.dockTab = t.name
         if (folded == Toggle.ON) {
             folded = Toggle.OFF
-            CoreStorage.getInstance().setSummaryOverlayCollapsed(Toggle.OFF)
+            CoreStorage.setSummaryOverlayCollapsed(Toggle.OFF)
         }
         if (changed) enter(t)
     }

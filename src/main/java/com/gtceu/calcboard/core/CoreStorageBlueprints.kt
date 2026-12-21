@@ -147,8 +147,8 @@ object CoreStorageBlueprints {
         const val DEFAULT_EXTENSION = ".gtcb"
         data class SavedBlueprintEntry(val file: File, val fileName: String, val lastModified: Long, val fileSize: Long, val metadata: Metadata)
         /** Where board pictures are saved; the Files tab lists the ones that carry a page. */
-        fun getPicturesDirectory() = File(CoreStorage.getInstance().saveDirectory.parentFile, "screenshots/gtcalcboard")
-        fun getBlueprintsDirectory(): File = File(CoreStorage.getInstance().saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
+        fun getPicturesDirectory() = File(CoreStorage.saveDirectory.parentFile, "screenshots/gtcalcboard")
+        fun getBlueprintsDirectory(): File = File(CoreStorage.saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
 
         fun sanitizeFilename(name: String?): String {
             if (name == null) return "blueprint"
@@ -337,7 +337,7 @@ object CoreStorageBlueprints {
         fun createFolderPackage(folderPath: String?, title: String?, description: String?, author: String?): FolderBundle {
             val targetFolder = folderPath?.trim() ?: ""
             val pkg = FolderBundle(title?.trim()?.ifEmpty { null } ?: targetFolder.ifEmpty { "Root" }, description, author, System.currentTimeMillis())
-            for (page in CoreStorage.getInstance().pageManager.pages) {
+            for (page in CoreStorage.pageManager.pages) {
                 val pFolder = page.folderPath.trim()
                 val relativePath = when {
                     targetFolder.isEmpty() -> pFolder
@@ -347,7 +347,7 @@ object CoreStorageBlueprints {
                 }
                 pkg.pages.add(FolderBundle.FolderPageEntry(page.name, relativePath, page.representativeIcon, page.panX, page.panY, page.zoom, page.graph))
             }
-            for (f in CoreStorage.getInstance().pageManager.allFolders) {
+            for (f in CoreStorage.pageManager.allFolders) {
                 if (targetFolder.isEmpty()) { pkg.addSubFolder(f) }
                 else if (f.startsWith("$targetFolder/")) { pkg.addSubFolder(f.substring(targetFolder.length + 1)) }
             }
@@ -371,9 +371,8 @@ object CoreStorageBlueprints {
         /** Adds the pages under a new folder (renamed if taken). Returns the index of the first page, or -1. */
         fun importFolderToBoardManager(pkg: FolderBundle?, targetParentFolder: String?): Int {
             if (pkg == null || pkg.pages.isEmpty()) return -1
-            val bm = CoreStorage.getInstance()
             var baseFolder = targetParentFolder?.trim()?.ifEmpty { null }?.let { "$it/${pkg.rootFolderName}" } ?: pkg.rootFolderName
-            val existing = bm.pageManager.allFolders
+            val existing = CoreStorage.pageManager.allFolders
             if (existing.contains(baseFolder)) {
                 var counter = 1
                 while (existing.contains("$baseFolder ($counter)")) counter++
@@ -388,8 +387,8 @@ object CoreStorageBlueprints {
                     panY = entry.panY
                     setZoom(entry.zoom)
                 }
-                bm.pageManager.addPage(page)
-                if (firstPageIndex == -1) firstPageIndex = bm.pageManager.pages.indexOf(page)
+                CoreStorage.pageManager.addPage(page)
+                if (firstPageIndex == -1) firstPageIndex = CoreStorage.pageManager.pages.indexOf(page)
             }
             return firstPageIndex
         }

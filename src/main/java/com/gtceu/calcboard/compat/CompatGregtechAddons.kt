@@ -375,7 +375,7 @@ object CompatGregtechAddons {
             }
             if (CompatGregtechHardware.Fusion.isFusion(node)) return mutableListOf(Category.REFLECTOR, Category.ENERGY_HATCH, Category.PARALLEL, Category.MAINTENANCE, Category.CUSTOM)
             node.recipeCategoryId?.let { catId ->
-                val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
+                val cap = CoreCatalogCapabilities.getCapability(catId)
                 if (cap !== CoreCatalogCapabilities.Capability.DEFAULT) return cap.getActiveCategoriesForNode(node)
             }
             if (node.isMultiblock || node.hasMultiblockOption()) return resolveMultiblockApplicableCategories(node)

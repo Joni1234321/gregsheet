@@ -69,10 +69,10 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         @SubscribeEvent @JvmStatic
         fun onClientSetup(event: FMLClientSetupEvent) {
             event.enqueueWork {
-                CoreStorage.setCustomSaveDirectoryProvider(ClientGui.Saves::getClientSaveFile)
+                CoreStorage.SaveFile.provider = ClientGui.Saves::getClientSaveFile
                 CoreCatalog.Crawler.setLevelRecipeProvider(ClientSearch.LevelRecipes)
                 if (CoreUtil.ModCompat.isAe2Loaded()) {
-                    CompatAe2.Patterns.getInstance()
+                    CompatAe2.Patterns.start()
                     MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm::class.java)
                 }
                 CoreModelProps.Badges.loopScaledListener = java.util.function.Consumer { ClientTutorial.onLoopScaled() }
@@ -89,7 +89,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         @SubscribeEvent @JvmStatic
         fun onRegisterReloadListeners(event: RegisterClientReloadListenersEvent) {
             event.registerReloadListener(ResourceManagerReloadListener {
-                CoreCatalogAddon.Catalog.getInstance().markDirty()
+                CoreCatalogAddon.Catalog.markDirty()
                 CoreCatalogParts.Structures.invalidateTextCaches()
                 CoreMods.ViewerBridges.invalidateAllTextCaches()
                 ClientSearch.Cache.clearGlobalCache()
@@ -138,12 +138,12 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         @SubscribeEvent @JvmStatic
         fun onPlayerLoggedIn(event: ClientPlayerNetworkEvent.LoggingIn) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged in to world/server. Reloading board data and preloading catalogs...")
-            CoreStorage.getInstance().reloadForCurrentContext()
+            CoreStorage.reloadForCurrentContext()
             try { ClientWeb.SyncBus.publishCurrentBoard() } catch (ignored: Throwable) {}
             ClientGui.Prefs.ensureLoaded()
-            ClientGui.Prefs.applyPreferencesTo(CoreStorage.getInstance())
+            ClientGui.Prefs.applyPreferences()
             welcomeMessageDelayTicks = if (Config.SHOW_WELCOME_CHAT_MESSAGE.get() && !ClientGui.Prefs.isWelcomeMessageSeen) 50 else -1 // ~2.5 s after logging in
-            CoreCatalogAddon.Catalog.getInstance().ensureFastLoaded()
+            CoreCatalogAddon.Catalog.ensureFastLoaded()
             // Index multiblocks, structures and recipes in the background so the board opens instantly.
             CoreCatalogMultiblocks.initializeAsync()
             CoreCatalogParts.Structures.initializeAsync()
@@ -161,8 +161,8 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             val mc = Minecraft.getInstance()
             if (mc.screen is ClientGuiScreen) mc.setScreen(null)
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged out. Saving local context and retaining catalogs.")
-            try { CoreStorage.getInstance().saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.message) }
-            try { CoreStorage.getInstance().resetToDefault() } catch (ignored: Throwable) {}
+            try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.message) }
+            try { CoreStorage.resetToDefault() } catch (ignored: Throwable) {}
             if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
             try { ClientWeb.SyncBus.reset() } catch (ignored: Throwable) {}
         }
@@ -183,7 +183,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         fun rescanCatalogs() {
             CoreCatalogMultiblocks.initializeAsync()
             CoreCatalogParts.Structures.initializeAsync()
-            CoreCatalogAddon.Catalog.getInstance().ensureFastLoadedAsync()
+            CoreCatalogAddon.Catalog.ensureFastLoadedAsync()
         }
 
         @SubscribeEvent @JvmStatic

@@ -133,10 +133,10 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
         scroll.toTop()
         searchBox.isFocused = false
         if (t == Tab.FILES) files = Disk.listSavedBlueprints()
-        if (t == Tab.BACKUPS) backups = CoreStorage.Backups.list(CoreStorage.getInstance().defaultSaveFile)
+        if (t == Tab.BACKUPS) backups = CoreStorage.Backups.list(CoreStorage.defaultSaveFile)
         if (t == Tab.IMPORT && importing == null) importing = Subject.fromClipboard()
         if (t == Tab.EXPORT) {
-            val subject = exporting ?: Subject(Bundle(Metadata.fromGraph(parent.graph, CoreStorage.getInstance().pageManager.activePage.name, "", author()), parent.graph, parent.panX, parent.panY, parent.zoom), null).also { exporting = it }
+            val subject = exporting ?: Subject(Bundle(Metadata.fromGraph(parent.graph, CoreStorage.pageManager.activePage.name, "", author()), parent.graph, parent.panX, parent.panY, parent.zoom), null).also { exporting = it }
             titleBox.value = subject.title
             titleBox.isFocused = true
             descBox.value = subject.description
@@ -285,11 +285,11 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
 
     /** Loads a backup in place of the board (backing the board up first) and reopens the screen on it. */
     fun restore(backup: File) {
-        try { CoreStorage.getInstance().restoreBackup(backup) } catch (e: Exception) {
+        try { CoreStorage.restoreBackup(backup) } catch (e: Exception) {
             notice("backup_load_fail")
             return
         }
-        ClientGui.Prefs.applyPreferencesTo(CoreStorage.getInstance())
+        ClientGui.Prefs.applyPreferences()
         notice("backup_loaded", CoreStorage.Backups.`when`(backup))
         ClientGuiScreen.openScreen(parent)
     }
@@ -333,7 +333,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
     fun importFolder(subject: Subject, folder: FolderBundle) {
         val first = FolderCodec.importFolderToBoardManager(folder, "")
         if (first >= 0) {
-            CoreStorage.getInstance().pageManager.switchPage(first)
+            CoreStorage.pageManager.switchPage(first)
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_import_success", subject.title, folder.pages.size))
             parent.rebuildWidgets()
         }
@@ -346,7 +346,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
         page.panX = pkg.panX
         page.panY = pkg.panY
         page.setZoom(pkg.zoom)
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         pages.addPage(page)
         pages.switchPage(pages.pages.size - 1)
         imported(pkg)
@@ -382,7 +382,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
 
         /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
         fun open(page: CoreStoragePages.Page?) {
-            val basePage = page ?: CoreStorage.getInstance().pageManager.activePage
+            val basePage = page ?: CoreStorage.pageManager.activePage
             template = (basePage.graph.findBaseNode() ?: basePage.graph.nodes.firstOrNull())?.let { CoreCatalog.Template.fromNode(it) } ?: CoreCatalog.Template(null, "Standard", null, null, null, 1, null, Build.SINGLEBLOCK)
             visible = Toggle.ON
             selectedRecipe = null
@@ -438,7 +438,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
 
         fun performCreatePage() {
             val pageName = pageNameBox.value.trim()
-            val pages = CoreStorage.getInstance().pageManager
+            val pages = CoreStorage.pageManager
             val cur = pages.activePage
             cur.panX = parent.panX
             cur.panY = parent.panY

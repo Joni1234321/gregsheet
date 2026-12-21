@@ -23,7 +23,7 @@ import net.minecraftforge.common.MinecraftForge
 /** Board edits: adding and removing elements, Boxes, modules, tiers, undo/redo and the view. */
 class ClientGuiActions(val screen: ClientGuiScreen) {
     fun batchApplyPageTargetVoltage() {
-        val targetTier = CoreStorage.getInstance().pageManager.activePage.defaultVoltageTier ?: return
+        val targetTier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: return
         val before = LinkedHashMap<String, CompoundTag>()
         var changed = 0
         for (node in screen.graph.nodes) {
@@ -284,7 +284,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun redo() { undoOrRedo(Toggle.OFF) }
 
     fun undoOrRedo(undo: Toggle) {
-        val history = CoreStorage.getInstance().pageManager.activePage.historyManager
+        val history = CoreStorage.pageManager.activePage.historyManager
         val cmd = (if (undo == Toggle.ON) history.undo(screen.graph) else history.redo(screen.graph)) ?: return
         screen.rebuildWidgets()
         screen.markSummaryDirty()
@@ -302,8 +302,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun arrangeBoard() {
         val graph = screen.graph
         if (graph.nodes.isEmpty()) return
-        val storage = CoreStorage.getInstance()
-        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (storage.isGridSnapEnabled) Math.max(16, storage.gridSnapSize) else 0))
+        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.gridSnapSize) else 0))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         fitToView()
@@ -359,7 +358,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         ClientGuiScreen.lastPanX = panX
         ClientGuiScreen.lastPanY = panY
         ClientGuiScreen.lastZoom = zoom
-        val active = CoreStorage.getInstance().pageManager.activePage
+        val active = CoreStorage.pageManager.activePage
         active.panX = panX
         active.panY = panY
         active.setZoom(zoom)
@@ -451,7 +450,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         fun provisionMultiblock(node: CoreModelNode, page: CoreStoragePages.Page?, effectiveTier: Voltage) {
             if (page != null && page.autoEquipEnergyHatches == Toggle.OFF) return
             if (node.addons.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH }) return
-            if (CoreModelTypes.Presets.INSTANCE.getPreset(node.recipeCategoryId)?.addons?.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH } == true) return
+            if (CoreModelTypes.Presets.getPreset(node.recipeCategoryId)?.addons?.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH } == true) return
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier)
         }
 
@@ -475,13 +474,13 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         fun performBalance() {
             if (Screen.hasAltDown()) { performBalance(Mode.FRACTIONAL) }
             else if (Screen.hasShiftDown()) { performBalance(Mode.HARMONIZED) }
-            else { performBalance(if (CoreStorage.getInstance().isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL) }
+            else { performBalance(if (CoreStorage.isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL) }
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
         fun performDefaultBalance() {
             // Tutorial steps wait for the whole-number version.
-            performBalance(if (CoreStorage.getInstance().isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL)
+            performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL)
         }
 
         fun performBalance(mode: Mode) {

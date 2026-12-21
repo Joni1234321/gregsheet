@@ -204,7 +204,7 @@ object CompatAe2 {
                 junction.targetBatchAmount = stack.amount
                 page.graph.addNode(junction)
             }
-            CoreStorage.getInstance().pageManager.addPage(page)
+            CoreStorage.pageManager.addPage(page)
             Patterns.bind(patternId, page)
             return page
         }
@@ -319,11 +319,12 @@ object CompatAe2 {
         val bindingsByPatternKey: MutableMap<String, Binding> = ConcurrentHashMap()
         val pageIdToPatternKey: MutableMap<String, String> = ConcurrentHashMap()
 
-        init {
-            CoreStorage.getInstance().pageManager.addPageLifecycleListener(object : CoreStorage.PageListener {
+        /** Keeps the links with the board: saved in its file, dropped with a removed page. Called once, when the game starts. */
+        fun start() {
+            CoreStorage.pageManager.addPageLifecycleListener(object : CoreStorage.PageListener {
                 override fun onPageRemoved(removedPage: CoreStoragePages.Page, oldIndex: Int) { unbindPage(removedPage.id) }
             })
-            CoreStorage.getInstance().registerStorageExtension("ae2Bindings", object : CoreStorage.Extension {
+            CoreStorage.registerStorageExtension("ae2Bindings", object : CoreStorage.Extension {
                 override fun onReset() { clear() }
 
                 override fun serialize(): CompoundTag {
@@ -345,8 +346,6 @@ object CompatAe2 {
             })
         }
 
-        fun getInstance() = this
-
         /** Links the pattern to the page, dropping any older link of either. */
         fun bind(patternId: PatternId, page: CoreStoragePages.Page) {
             if (blank(page.id)) return
@@ -364,14 +363,14 @@ object CompatAe2 {
         /** The page linked to this pattern, or else to another pattern with the same main output. */
         fun getDirectBoundPage(patternId: PatternId): CoreStoragePages.Page? {
             val entry = bindingsByPatternKey[patternId.key] ?: patternId.primaryOutputId?.let { out -> bindingsByPatternKey.values.firstOrNull { it.patternId.primaryOutputId == out } } ?: return null
-            return CoreStorage.getInstance().pageManager.getPage(entry.pageId).orElse(null)
+            return CoreStorage.pageManager.getPage(entry.pageId).orElse(null)
         }
 
         /** As [getDirectBoundPage], or else any linked page that makes the main output. */
         fun getBoundPage(patternId: PatternId): CoreStoragePages.Page? {
             getDirectBoundPage(patternId)?.let { return it }
             val outId = patternId.primaryOutputId ?: return null
-            return bindingsByPatternKey.values.firstNotNullOfOrNull { b -> CoreStorage.getInstance().pageManager.getPage(b.pageId).orElse(null)?.takeIf { pageProducesOutput(it, outId) } }
+            return bindingsByPatternKey.values.firstNotNullOfOrNull { b -> CoreStorage.pageManager.getPage(b.pageId).orElse(null)?.takeIf { pageProducesOutput(it, outId) } }
         }
 
         fun getBindingForPage(pageId: String?): Optional<Binding> = if (pageId.isNullOrEmpty()) Optional.empty() else Optional.ofNullable(pageIdToPatternKey[pageId]?.let { bindingsByPatternKey[it] })
@@ -545,13 +544,13 @@ object CompatAe2Gui {
         /** The slowest step's name; a click opens its linked page, if it has one. */
         fun renderSlowestStep(k: Kit, x: Int, y: Int, w: Int, eta: CompatAe2.PlanResult) {
             val label = ClientDialogAddons.ellipsize(k.font, text("gui.gtcalcboard.ae2.eta.slowest", eta.bottleneckName.ifEmpty { text("gui.gtcalcboard.ae2.eta.standard") }), w - 4)
-            val page = if (isLinked(eta.bottleneckPageId)) CoreStorage.getInstance().pageManager.getPage(eta.bottleneckPageId).orElse(null) else null
+            val page = if (isLinked(eta.bottleneckPageId)) CoreStorage.pageManager.getPage(eta.bottleneckPageId).orElse(null) else null
             if (page == null) {
                 k.text(label, x + 2, y + 2, Theme.MUTED)
                 return
             }
             val linkW = k.font.width(label) + 4
-            if (k.hit(x, y, linkW, 11) { if (CoreStorage.getInstance().pageManager.openPage(page.id)) ClientGuiScreen.openScreen(Minecraft.getInstance().screen) }) {
+            if (k.hit(x, y, linkW, 11) { if (CoreStorage.pageManager.openPage(page.id)) ClientGuiScreen.openScreen(Minecraft.getInstance().screen) }) {
                 Theme.hoverBox(k.g, x, y, linkW, 11)
                 k.g.renderComponentTooltip(k.font, listOf<Component>(line(Theme.TEXT, page.name), line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.bottleneck.click"))), k.mouseX, k.mouseY)
             }
@@ -587,7 +586,7 @@ object CompatAe2Gui {
         }
 
         fun switchToPage(page: CoreStoragePages.Page, screen: Screen) {
-            CoreStorage.getInstance().pageManager.openPage(page.id)
+            CoreStorage.pageManager.openPage(page.id)
             announce(page, screen, "gui.gtcalcboard.toast.switched_to_page")
         }
 

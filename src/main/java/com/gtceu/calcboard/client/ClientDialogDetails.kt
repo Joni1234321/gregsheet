@@ -123,7 +123,7 @@ object ClientDialogDetails {
         override val contentHeight get() = 210
 
         override fun draw(k: Kit, px: Int, py: Int): Component? {
-            val page = CoreStorage.getInstance().pageManager.activePage
+            val page = CoreStorage.pageManager.activePage
             var tooltip: Component? = null
             panelHeader(k, px, py, PW, tr("page_settings.title"), null)
             if (k.button(tr("page_settings.pop_out"), px + PW - 72, py + 4, 50, 14) {
@@ -143,14 +143,14 @@ object ClientDialogDetails {
             val currentTier = page.defaultVoltageTier
             val hovered = tierGrid(k, tiers, x, y, CONTENT_W, currentTier) { tier ->
                 page.defaultVoltageTier = tier
-                CoreStorage.getInstance().saveForCurrentContext()
+                CoreStorage.saveForCurrentContext()
                 screen.rebuildWidgets()
             }
             if (hovered >= 0) { tooltip = tiers[hovered].let { tier -> if (tier == null) Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") else Component.literal(fmt("%s (%,d EU/t)", tier.name, tier.voltage)) } }
             y += 80
             if (k.checkbox(k.font.plainSubstrByWidth(tr("page_settings.autohatch_toggle"), CONTENT_W - 24), x, y, CONTENT_W, 16, page.autoEquipEnergyHatches) {
                 page.autoEquipEnergyHatches = page.autoEquipEnergyHatches.other()
-                CoreStorage.getInstance().saveForCurrentContext()
+                CoreStorage.saveForCurrentContext()
             }) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip") }
             y += 22
             val applicableCount = ClientGuiActions.countBatchApplicableNodes(screen.graph, currentTier)

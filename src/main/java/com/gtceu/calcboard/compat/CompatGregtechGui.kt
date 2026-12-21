@@ -217,7 +217,7 @@ class CompatGregtechGui : CompatGui.Handler {
     /** The oxygen toggle of a Large or Extreme Combustion Engine. */
     fun oxygenBoost(d: ClientDialogMachine, k: Kit, node: CoreModelNode, key: String, addonId: String, prop: CoreModelProps.Key<Boolean>, on: Toggle, x: Int, y: Int) {
         val hov = k.checkbox(text(key), x - 4, y, 260, 16, on) {
-            val addon = if (on == Toggle.ON) null else CoreCatalogAddon.Catalog.getInstance().getAddon(addonId)
+            val addon = if (on == Toggle.ON) null else CoreCatalogAddon.Catalog.getAddon(addonId)
             if (on == Toggle.ON || addon != null) node.addons.removeIf { addonId == it.id }
             if (addon != null) node.addons.add(addon)
             node.properties.set(prop, on == Toggle.OFF)
@@ -244,7 +244,7 @@ class CompatGregtechGui : CompatGui.Handler {
             val oxType = CompatGregtechCombustion.getExpectedOxidizerPropertyType(node)
             if (addonId != null && oxType != null) {
                 node.addons.removeIf { CompatGregtechCombustion.Addon.isOxidizerAddon(it) }
-                CoreCatalogAddon.Catalog.getInstance().getAddon(addonId)?.let { node.addons.add(it) }
+                CoreCatalogAddon.Catalog.getAddon(addonId)?.let { node.addons.add(it) }
                 node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, oxType)
             }
         }
@@ -255,7 +255,7 @@ class CompatGregtechGui : CompatGui.Handler {
     fun cycleStarTCoolant(node: CoreModelNode) {
         val next = CompatGregtechCombustion.getMCFCoolantType(node).next()
         node.addons.removeIf { CompatGregtechCombustion.Addon.isCoolantAddon(it) }
-        if (next != CompatGregtechCombustion.Coolant.NONE) CoreCatalogAddon.Catalog.getInstance().getAddon(next.addonId())?.let { node.addons.add(it) }
+        if (next != CompatGregtechCombustion.Coolant.NONE) CoreCatalogAddon.Catalog.getAddon(next.addonId())?.let { node.addons.add(it) }
         CompatGregtechCombustion.setMCFCoolantType(node, next)
     }
 

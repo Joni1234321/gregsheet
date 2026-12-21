@@ -68,7 +68,7 @@ open class CompatGregtech : CoreMods.Adapter {
     }
 
     override fun discoverAddons(collector: MutableList<CoreCatalogAddon>, recipeOutputStacks: List<ItemStack>) { CompatGregtechAddons.Crawler.discoverAddons(collector, recipeOutputStacks) }
-    override fun enrichCapabilities(matrix: CoreCatalogCapabilities, emiRecipeManager: Any?) { CompatGregtechMachines.Capabilities.enrichCapabilities(matrix, emiRecipeManager) }
+    override fun enrichCapabilities(emiRecipeManager: Any?) { CompatGregtechMachines.Capabilities.enrichCapabilities(emiRecipeManager) }
     override fun scanMultiblocks(emiRecipeManager: Any?) { CompatGregtechMultiblocks.Scanner.scan(emiRecipeManager) }
     override fun scanMultiblockStructures() { CompatGregtechMultiblocks.StructureScanner.scan() }
     override fun scanMultiblockStructure(machineId: ResourceLocation) = CompatGregtechMultiblocks.StructureScanner.scanSingle(machineId)
@@ -137,7 +137,7 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun supportsSteamMode(node: CoreModelNode): Boolean {
         if (node.steamMode.isSteam || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) return true
         val catId = node.recipeCategoryId
-        if (catId != null && (CoreCatalogCapabilities.INSTANCE.getCapability(catId).supportsSteamMode() || catId in VANILLA_COOKING_RECIPE_TYPES)) return true
+        if (catId != null && (CoreCatalogCapabilities.getCapability(catId).supportsSteamMode() || catId in VANILLA_COOKING_RECIPE_TYPES)) return true
         return node.availableWorkstations.any { ws -> !CoreCatalogMultiblocks.isMultiblock(ws) && (ws.path.startsWith("lp_steam_") || ws.path.startsWith("hp_steam_") || (ws.namespace == "gtceu" && CompatGregtechReflection.getMachineDefinition(ws)?.let { CompatGregtechMachines.Capabilities.isSteamDefinition(it, ws) } == true)) }
     }
 
@@ -375,7 +375,7 @@ open class CompatGregtech : CoreMods.Adapter {
 
         /** A turbine that does not get enough fuel. */
         fun turbineDeficitBadges(node: CoreModelNode, store: CoreModelProps.Store): List<Badge> {
-            if (!CompatGregtechTurbines.isTurbine(node) || !CompatGregtechTurbines.hasTurbineFlowDeficit(node, CoreStorage.getInstance().pageManager.activeGraph)) return listOf()
+            if (!CompatGregtechTurbines.isTurbine(node) || !CompatGregtechTurbines.hasTurbineFlowDeficit(node, CoreStorage.pageManager.activeGraph)) return listOf()
             return warning(text("gui.gtcalcboard.node_badge.turbine_deficit"), "§c⚠ " + text("gui.gtcalcboard.turbine_deficit_title"), "§7" + text("gui.gtcalcboard.turbine_deficit_desc"), "§c❌ " + text("gui.gtcalcboard.node_warning.inactive"))
         }
 

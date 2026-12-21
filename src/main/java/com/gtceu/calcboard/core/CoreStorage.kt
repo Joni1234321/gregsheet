@@ -21,16 +21,14 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Consumer
-import java.util.function.Function
 import kotlin.reflect.*
 import net.minecraft.nbt.*
-/** Singleton Coordinator managing Board persistence, active session state, display settings, and pages. */
-class CoreStorage {
+/** The open board: its pages, settings, saving and loading. The board file is read the first time anything here is used. */
+object CoreStorage {
     val settings = Settings()
     val pageManager = CoreStoragePages()
     val storageExtensions = ConcurrentHashMap<String, Extension>()
     val pendingExtensionTags = ConcurrentHashMap<String, CompoundTag>()
-    var autoLoaded = Toggle.OFF
 
     init {
         // Keep the collapsed-folder list in step when folders are renamed or deleted.
@@ -52,28 +50,20 @@ class CoreStorage {
         pendingExtensionTags.remove(key)?.let { extension.deserialize(it) }
     }
 
-    fun ensureLoaded() {
-        if (autoLoaded == Toggle.ON) return
-        autoLoaded = Toggle.ON
-        defaultSaveFile.let { if (it.exists()) loadFromFile(it) }
-    }
-
     fun resetToDefault() {
         pageManager.resetToDefault()
         settings.resetToDefault()
-        CoreModelTypes.Presets.INSTANCE.clearAll()
+        CoreModelTypes.Presets.clearAll()
         CoreTasks.tasks.clear()
         for (ext in storageExtensions.values) ext.onReset()
-        autoLoaded = Toggle.ON
     }
 
     fun reloadForCurrentContext() {
         resetToDefault()
-        autoLoaded = Toggle.OFF
-        ensureLoaded()
+        loadFromFile(defaultSaveFile)
     }
 
-    fun saveForCurrentContext() { if (autoLoaded == Toggle.ON) saveToFile(defaultSaveFile) }
+    fun saveForCurrentContext() { saveToFile(defaultSaveFile) }
     // Settings
     val powerDisplayMode get() = settings.powerDisplayMode
     fun cyclePowerDisplayMode() = settings.powerDisplayMode.next().also { settings.powerDisplayMode = it }
@@ -161,7 +151,7 @@ class CoreStorage {
             val rootTag = CompoundTag()
             settings.serializeNBT(rootTag)
             pageManager.serializeNBT(rootTag)
-            rootTag.put("categoryPresets", CoreModelTypes.Presets.INSTANCE.serializeNBT())
+            rootTag.put("categoryPresets", CoreModelTypes.Presets.serializeNBT())
             rootTag.put("tasks", CoreTasks.save())
             for ((key, ext) in storageExtensions) { ext.serialize()?.let { rootTag.put(key, it) } }
             Backups.beforeSave(file, rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size)
@@ -182,8 +172,8 @@ class CoreStorage {
             val rootTag = NbtIo.readCompressed(file)
             Backups.pagesOnDisk[file] = rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size
             settings.deserializeNBT(rootTag)
-            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")) }
-            else { CoreModelTypes.Presets.INSTANCE.clearAll() }
+            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { CoreModelTypes.Presets.deserializeNBT(rootTag.getCompound("categoryPresets")) }
+            else { CoreModelTypes.Presets.clearAll() }
             CoreTasks.load(rootTag.getList("tasks", Tag.TAG_COMPOUND.toInt()))
             for ((key, ext) in storageExtensions) {
                 if (rootTag.contains(key, Tag.TAG_COMPOUND.toInt())) { ext.deserialize(rootTag.getCompound(key)) }
@@ -213,7 +203,7 @@ class CoreStorage {
     val saveDirectory: File get() = File(try { net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile() } catch (t: Throwable) { File("build/tmp") }, "gtcalcboard").also { if (!it.exists()) it.mkdirs() }
 
     val defaultSaveFile: File get() {
-        try { customSaveDirectoryProvider?.apply(saveDirectory)?.let { return it } } catch (ignored: Throwable) {}
+        try { SaveFile.provider?.invoke(saveDirectory)?.let { return it } } catch (ignored: Throwable) {}
         return File(saveDirectory, "calcboard_save.nbt")
     }
 
@@ -280,13 +270,12 @@ class CoreStorage {
     /** Looks up board pages and manages the subpages that hold module contents. */
     object PageRegistry {
         /** @return the page with this ID, or null if there is none */
-        fun resolvePage(pageId: String?): CoreStoragePages.Page? = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null)
+        fun resolvePage(pageId: String?): CoreStoragePages.Page? = CoreStorage.pageManager.getPage(pageId).orElse(null)
 
         /** @return the page that owns the graph, or the active page if none does */
         fun findPageForGraph(graph: CoreModelGraph?): CoreStoragePages.Page? {
             if (graph == null) return null
-            val bm = CoreStorage.getInstance()
-            return bm.pageManager.pages.stream().filter { it.graph === graph }.findFirst().orElse(bm.pageManager.activePage)
+            return CoreStorage.pageManager.pages.stream().filter { it.graph === graph }.findFirst().orElse(CoreStorage.pageManager.activePage)
         }
 
         fun addModuleSubPage(subPageId: String?, title: String?, subGraph: CoreModelGraph?, parentPageId: String?, parentModuleNodeId: String?) {
@@ -294,14 +283,14 @@ class CoreStorage {
             subPage.setPageType(PageType.MODULE)
             subPage.setParentPageId(parentPageId)
             subPage.setParentModuleNodeId(parentModuleNodeId)
-            CoreStorage.getInstance().pageManager.addPage(subPage)
+            CoreStorage.pageManager.addPage(subPage)
         }
 
-        fun removeModuleSubPage(subPageId: String?) { CoreStorage.getInstance().pageManager.removePage(subPageId) }
+        fun removeModuleSubPage(subPageId: String?) { CoreStorage.pageManager.removePage(subPageId) }
 
         /** Puts a removed subpage back, for undo. */
         fun restoreModuleSubPage(page: CoreStoragePages.Page?) {
-            if (page != null && CoreStorage.getInstance().pageManager.getPage(page.id).isEmpty()) { CoreStorage.getInstance().pageManager.addPage(page) }
+            if (page != null && CoreStorage.pageManager.getPage(page.id).isEmpty()) { CoreStorage.pageManager.addPage(page) }
         }
     }
 
@@ -381,17 +370,11 @@ class CoreStorage {
         }
     }
 
-    companion object {
-        val INSTANCE = CoreStorage()
-        @JvmField @Volatile var customSaveDirectoryProvider: Function<File, File?>? = null
+    /** Picks the board file for the open world. Its own object, since setting it must not load the board yet. */
+    object SaveFile { @Volatile var provider: ((File) -> File?)? = null }
 
-        fun getInstance(): CoreStorage {
-            INSTANCE.ensureLoaded()
-            return INSTANCE
-        }
-
-        @JvmStatic fun setCustomSaveDirectoryProvider(provider: Function<File, File?>?) { customSaveDirectoryProvider = provider }
-    }
+    // Last, so every field above is ready before the board is read.
+    init { loadFromFile(defaultSaveFile) }
 }
 
 object CoreStorageNodes {

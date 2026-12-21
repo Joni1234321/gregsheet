@@ -49,7 +49,7 @@ object CoreSolverBalance {
         val clamped = booleanArrayOf(false)
         val otherAnchors = graph.nodes.filter { it.anchoring == Anchoring.ANCHOR && it !== anchor }.associateTo(HashMap()) { it.id to it.machineCount }
         val count = anchor.machineCount
-        val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor
+        val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.isPreserveFractionalAnchor
         val target = if (anchor.isJunction) 1.0 else if (keepFraction) round4(count) else quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP)
         setCount(graph, anchor, target)
         for (id in otherAnchors.keys) { if (hasUnmetDemand(graph, graph.findNodeById(id)!!)) { warnings[id] = Divergence.ANCHOR_CONFLICT } }
@@ -282,8 +282,8 @@ object CoreSolverBalance {
         balanceFromAnchor(graph, anchor, Counts.FRACTIONAL)
         val ratios = graph.nodes.filter { !it.isJunction && it.machineCount > EPS }.map { it.machineCount }
         before.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
-        val maxScale = max(1, CoreStorage.getInstance().maxHarmonizeScale)
-        val tolerance = max(0.0, CoreStorage.getInstance().harmonizeSurplusTolerance)
+        val maxScale = max(1, CoreStorage.maxHarmonizeScale)
+        val tolerance = max(0.0, CoreStorage.harmonizeSurplusTolerance)
         var best = 1
         var bestScore = Double.MAX_VALUE
         for (scale in 1..maxScale) {

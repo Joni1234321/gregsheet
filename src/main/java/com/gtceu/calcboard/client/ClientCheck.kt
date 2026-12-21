@@ -107,9 +107,8 @@ object ClientCheck {
         val b = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 120, 160.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, a.id, 0)
         g.addConnection(mac.id, 0, b.id, 0)
-        val storage = CoreStorage.getInstance()
-        val style = storage.wireStyle
-        val pipes = storage.pipeMod
+        val style = CoreStorage.wireStyle
+        val pipes = CoreStorage.pipeMod
         val report = StringBuilder()
         return try {
             onTempPage("Check: wires", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
@@ -118,8 +117,8 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, "wires-moved"))
                 onGame {
-                    while (storage.wireStyle != WireStyle.RIGHT_ANGLES) storage.cycleWireStyle()
-                    storage.pipeMod = PipeMod.GT
+                    while (CoreStorage.wireStyle != WireStyle.RIGHT_ANGLES) CoreStorage.cycleWireStyle()
+                    CoreStorage.pipeMod = PipeMod.GT
                 }
                 Thread.sleep(300)
                 pictures.add(picture(out, "wires-right-angles-pipes"))
@@ -133,8 +132,8 @@ object ClientCheck {
             }
         } finally {
             onGame {
-                while (storage.wireStyle != style) storage.cycleWireStyle()
-                storage.pipeMod = pipes
+                while (CoreStorage.wireStyle != style) CoreStorage.cycleWireStyle()
+                CoreStorage.pipeMod = pipes
             }
         }
     }
@@ -146,13 +145,12 @@ object ClientCheck {
         val middle = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 1.0, W + 80, -10.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
         val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, 2 * W + 160, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, wash.id, 0)
-        val storage = CoreStorage.getInstance()
-        val style = storage.wireStyle
+        val style = CoreStorage.wireStyle
         val report = StringBuilder()
         return try {
             onTempPage("Check: routing", g, report, { it.actionHandler.fitToView() }, { report.append("Wires: ${g.connections.size}\n") }) { board, pictures ->
                 for (s in WireStyle.values()) {
-                    onGame { while (storage.wireStyle != s) storage.cycleWireStyle() }
+                    onGame { while (CoreStorage.wireStyle != s) CoreStorage.cycleWireStyle() }
                     Thread.sleep(300)
                     pictures.add(picture(out, "routing-${lower(s.name)}"))
                     report.append("$s: ${get { wireAgainst(board, middle) }} (expected clear of the card, more than 2 points)\n")
@@ -163,7 +161,7 @@ object ClientCheck {
                 report.append("Centrifuge moved off: ${get { wireAgainst(board, middle) }} (expected the plain shape again)\n")
             }
         } finally {
-            onGame { while (storage.wireStyle != style) storage.cycleWireStyle() }
+            onGame { while (CoreStorage.wireStyle != style) CoreStorage.cycleWireStyle() }
         }
     }
 
@@ -272,7 +270,7 @@ object ClientCheck {
             Thread.sleep(300)
             pictures.add(picture(out, "drag-dropped"))
             report.append("Dragged card moved: ${asm.posX != startX || asm.posY != startY}, lands on the Macerator: ${asm.posX < mac.posX + mac.cardWidth && mac.posX < asm.posX + asm.cardWidth && asm.posY < mac.posY + mac.displayHeight && mac.posY < asm.posY + asm.displayHeight} (expected true, false)\n")
-            onGame { CoreStorage.getInstance().pageManager.activePage.historyManager.undo(g) }
+            onGame { CoreStorage.pageManager.activePage.historyManager.undo(g) }
             report.append("One undo puts it back: ${asm.posX == startX && asm.posY == startY} (expected true)\n")
             onGame { board.actionHandler.fitToView() }
             Thread.sleep(200)
@@ -345,7 +343,7 @@ object ClientCheck {
         } finally {
             onGame {
                 CoreTasks.tasks.filter { t -> t.things.any { th -> th.nodeIds.any(ids::contains) } }.forEach(CoreTasks::delete)
-                CoreStorage.getInstance().saveForCurrentContext()
+                CoreStorage.saveForCurrentContext()
             }
         }
     }
@@ -627,7 +625,7 @@ object ClientCheck {
     /** Opens the calculator on a temporary page, runs the steps a few frames apart, then puts everything back. */
     fun onTempPage(title: String, graph: CoreModelGraph, report: StringBuilder, setup: (ClientGuiScreen) -> Unit, read: (ClientGuiScreen) -> Unit, shots: (ClientGuiScreen, MutableList<String>) -> Unit): String {
         val mc = Minecraft.getInstance()
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         var screenBefore: Screen? = null
         var pageBefore = 0
         val temp = CoreStoragePages.Page(UUID.randomUUID().toString(), "$title (temporary)", graph)

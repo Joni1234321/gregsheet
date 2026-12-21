@@ -136,7 +136,7 @@ object ClientRenderTooltips {
             tip.addAll(adapter.buildEnergyTooltip(n))
             for (badge in CoreModelProps.Badges.getBadgesForNode(n, graph)) { tip.line(badge.text) }
             tip.hint(text("gui.gtcalcboard.tooltip.switch_machine_hint"))
-            if (CoreStorage.getInstance().isShowDebugInfo) {
+            if (CoreStorage.isShowDebugInfo) {
                 tip.debug("Node ID", n.id)
                 n.recipeCategoryId?.let { tip.debug("Category", it) }
                 tip.debug("Adapter", adapter.javaClass.simpleName + " (Priority " + adapter.priority + ")")
@@ -176,7 +176,7 @@ object ClientRenderTooltips {
             tip.line(if (edge.priority > 0) text("gui.gtcalcboard.tooltip.wire_priority", edge.priority) else text("gui.gtcalcboard.tooltip.wire_priority_default"))
             if ((fromNode.isJunction && fromNode.junctionSplitMode == SplitMode.WEIGHTED) || Math.abs(edge.weight - 1.0) > EPS) { tip.line(text("gui.gtcalcboard.tooltip.wire_weight", formatWeight(edge.weight))) }
             if (edge.hasFixedLimit()) { tip.value(text("gui.gtcalcboard.junction.fixed_limit"), ClientGuiFormat.formatRate(edge.fixedFlowLimit, stack)) }
-            CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.getInstance().pipeMod.displayName, it.text) }
+            CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.pipeMod.displayName, it.text) }
             tip.hint(text("gui.gtcalcboard.tooltip.wire_scroll_priority_hint"))
             show(graphics, font, screen, tip, mouseX, mouseY)
         }
@@ -232,7 +232,7 @@ object ClientRenderTooltips {
             if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx) }
             else { appendOutputPortStats(tip, stats, rates) }
             appendChanceInfo(tip, node, stack, idx, side)
-            if (CoreStorage.getInstance().isShowDebugInfo) {
+            if (CoreStorage.isShowDebugInfo) {
                 tip.debug("Port", (if (side == Side.INPUT) "Input #" else "Output #") + idx)
                 stack.id?.let { tip.debug("ID", it) }
             }
@@ -485,16 +485,16 @@ object ClientGuiFormat {
     val TRAILING_ZEROS = Regex("\\.?0+$")
 
     var activeTimeUnit: RateUnit
-        get() = CoreStorage.getInstance().timeUnit
+        get() = CoreStorage.timeUnit
         set(unit) {
-            CoreStorage.getInstance().timeUnit = unit
+            CoreStorage.timeUnit = unit
             ClientGui.Prefs.onTimeUnitChanged(unit)
         }
 
     var activeFluidUnitMode: FluidUnit
-        get() = CoreStorage.getInstance().fluidUnitMode
+        get() = CoreStorage.fluidUnitMode
         set(mode) {
-            CoreStorage.getInstance().fluidUnitMode = mode
+            CoreStorage.fluidUnitMode = mode
             ClientGui.Prefs.onFluidUnitModeChanged(mode)
         }
 

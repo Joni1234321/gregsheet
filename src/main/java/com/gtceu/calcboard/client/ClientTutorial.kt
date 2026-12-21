@@ -90,7 +90,7 @@ object ClientTutorial {
     /** The tutorial's page. If it was deleted, the tutorial stops and this returns null. */
     val tutorialPage: CoreStoragePages.Page? get() {
         if (active == Toggle.OFF || tutorialPageId == null) return null
-        CoreStorage.getInstance().pageManager.pages.firstOrNull { it.id == tutorialPageId }?.let { return it }
+        CoreStorage.pageManager.pages.firstOrNull { it.id == tutorialPageId }?.let { return it }
         stopTutorial()
         return null
     }
@@ -123,7 +123,7 @@ object ClientTutorial {
         currentStep = Step.STEP_1_ADD_RECIPE
         stepActionCompleted = Toggle.OFF
         stepResultDescKey = null
-        tutorialPageId = CoreStorage.getInstance().pageManager.addPage(pageName).id
+        tutorialPageId = CoreStorage.pageManager.addPage(pageName).id
         if (screen != null) {
             screen.dock.setFolded(Toggle.ON)
             screen.setPanX(screen.width / 2.0)
@@ -210,7 +210,7 @@ object ClientTutorial {
     /** Switches to the tutorial page and builds the practice board for a basic tutorial step. */
     fun onStepEnter(step: Step) {
         val tutPage = tutorialPage ?: return
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         if (pages.activePage !== tutPage) { pages.pages.indexOf(tutPage).let { if (it >= 0) pages.switchPage(it) } }
         val graph = tutPage.graph
         if (step == Step.STEP_2_DRAG_TO_SEARCH) {
@@ -622,7 +622,7 @@ object ClientTutorial {
 
         fun setupCh3Step3(page: CoreStoragePages.Page) {
             page.graph.clear()
-            val pages = CoreStorage.getInstance().pageManager
+            val pages = CoreStorage.pageManager
             val subPage = pages.pages.firstOrNull { it.isModuleSubPage && page.id == it.parentPageId }?.also { it.graph.clear() } ?: pages.addPage("Sub Module Page").also {
                 it.setPageType(CoreStorage.PageType.MODULE)
                 it.setParentPageId(page.id)
@@ -769,7 +769,7 @@ object ClientTutorialUi {
 
         fun exitAndSwitch() {
             ClientTutorial.stopTutorial()
-            val pages = CoreStorage.getInstance().pageManager
+            val pages = CoreStorage.pageManager
             if (targetPageIndex < 0) {
                 pages.addPage("Page " + (pages.pages.size + 1))
                 screen.rebuildWidgets()

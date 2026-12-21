@@ -308,14 +308,14 @@ object CompatGregtechRecipes {
             val reqReflector = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER)
             if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector)
             CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.machineIcon)
-            if (preferredWorkstation == null) CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node)
+            if (preferredWorkstation == null) CoreModelTypes.Presets.applyPresetIfPresent(node)
             node.targetTier = CompatGregtechMachines.Workstations.sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
             node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, node.inputs, node.outputs))
         }
 
         fun resolveLayeredWorkstations(categoryId: ResourceLocation?, recipeObj: Any?, initialIcon: ResourceLocation?): List<ResourceLocation> {
             val workstations = ArrayList<ResourceLocation>()
-            val cap = CoreCatalogCapabilities.INSTANCE.getCapability(categoryId)
+            val cap = CoreCatalogCapabilities.getCapability(categoryId)
             cap.availableWorkstations.forEach { addUniqueWorkstation(workstations, it) }
             val bridge = CoreMods.ViewerBridges.getActiveBridge()
             if (bridge != null && recipeObj != null) bridge.findAllWorkstations(recipeObj).forEach { addUniqueWorkstation(workstations, it) }
@@ -328,7 +328,7 @@ object CompatGregtechRecipes {
         fun addUniqueWorkstation(workstations: MutableList<ResourceLocation>, ws: ResourceLocation?) { if (ws != null && !CoreUtil.RecipeConversion.isIgnoredWorkstation(ws) && !workstations.contains(ws)) workstations.add(ws) }
 
         fun isMultiblockOnly(categoryId: ResourceLocation?, workstations: List<ResourceLocation>): Boolean {
-            val cap = CoreCatalogCapabilities.INSTANCE.getCapability(categoryId)
+            val cap = CoreCatalogCapabilities.getCapability(categoryId)
             if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) return true
             return !workstations.isEmpty() && workstations.all { CoreCatalogMultiblocks.isMultiblock(it) }
         }

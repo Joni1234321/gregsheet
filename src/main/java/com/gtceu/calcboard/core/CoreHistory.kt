@@ -139,7 +139,7 @@ class CoreHistory {
 
         override fun take(graph: CoreModelGraph) {
             super.take(graph)
-            capturedSubPages.forEach { CoreStorage.getInstance().pageManager.removePage(it) }
+            capturedSubPages.forEach { CoreStorage.pageManager.removePage(it) }
         }
     }
 

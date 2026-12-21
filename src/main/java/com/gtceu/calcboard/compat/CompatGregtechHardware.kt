@@ -137,7 +137,7 @@ object CompatGregtechHardware {
         /** Catalog coils plus the standard ones, coolest first; an unknown temperature counts as 1800K. */
         fun getAllCoils(): MutableList<CoreCatalogAddon> {
             val map = LinkedHashMap<String, CoreCatalogAddon>()
-            for (c in CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(Category.COIL)) map.putIfAbsent(c.id, c)
+            for (c in CoreCatalogAddon.Catalog.getAddonsByCategory(Category.COIL)) map.putIfAbsent(c.id, c)
             for (std in getStandardCoils()) map.putIfAbsent(std.id, std)
             return ArrayList(map.values).apply { sortWith(compareBy<CoreCatalogAddon> { coilTemperature(it).let { t -> if (t <= 0) 1800 else t } }.thenBy { it.getName() }) }
         }
@@ -307,7 +307,7 @@ object CompatGregtechHardware {
 
         /** Sets the coil addon's duration, EU/t and parallel multipliers for the machine it goes into, by GTCEu's coil rules. */
         fun applyCoilModifiers(node: CoreModelNode, coilAddon: CoreCatalogAddon) {
-            val targetId = node.machineIcon ?: node.multiblockWorkstation ?: node.recipeCategoryId?.let { CoreCatalogCapabilities.INSTANCE.getCapability(it).defaultWorkstation ?: it } ?: return
+            val targetId = node.machineIcon ?: node.multiblockWorkstation ?: node.recipeCategoryId?.let { CoreCatalogCapabilities.getCapability(it).defaultWorkstation ?: it } ?: return
             val spec = getCoilMachineSpec(targetId)
             val reqTemp = node.recipeTemperature
             val coilTemp = coilAddon.coilTemperature
@@ -435,7 +435,7 @@ object CompatGregtechHardware {
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
         fun getAllReflectors(): List<CoreCatalogAddon> {
-            val list = ArrayList(CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(Category.REFLECTOR))
+            val list = ArrayList(CoreCatalogAddon.Catalog.getAddonsByCategory(Category.REFLECTOR))
             if (list.isEmpty()) { for (t in 1..5) list.add(standardReflector(t, "GTCEu Standard Reflector Specification")) }
             val realTiers = list.filter { !it.id.startsWith(SYNTHETIC_PREFIX) && it is CompatGregtechAddons.Reflector }.mapTo(HashSet()) { it.reflectorTier }
             list.removeIf { it.id.startsWith(SYNTHETIC_PREFIX) && it is CompatGregtechAddons.Reflector && it.reflectorTier in realTiers }

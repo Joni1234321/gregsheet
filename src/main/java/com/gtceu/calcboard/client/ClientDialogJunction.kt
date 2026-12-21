@@ -193,7 +193,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     /** Pages a linked junction can draw from: every page except the active one. */
     fun candidatePages(): List<CoreStoragePages.Page> {
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         val activeId = pages.activePage.id
         return pages.pages.filter { it.id != activeId }
     }
@@ -407,7 +407,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         targetNode.asJunction().setExportTargets(targets)
         parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"))
         MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.Graph.JunctionConfigured(graph, targetNode, selectedMode))
-        CoreSolverWorkspace.coordinate(CoreStorage.getInstance().pageManager.pages)
+        CoreSolverWorkspace.coordinate(CoreStorage.pageManager.pages)
         parent.markSummaryDirty()
         parent.rebuildWidgets()
         close()

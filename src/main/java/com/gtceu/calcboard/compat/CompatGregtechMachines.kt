@@ -325,7 +325,7 @@ object CompatGregtechMachines {
         fun ensureDefaultMachineTraits(node: CoreModelNode, icon: ResourceLocation?) {
             if (!node.isMultiblock) return
             for ((addonId, supported) in listOf("gtceu:throughput_boosting" to CoreCatalogMultiblocks.supportsThroughputBoosting(icon), "gtceu:overpressure_autoclave" to CoreCatalogMultiblocks.supportsOverpressure(icon))) {
-                if (supported && node.addons.none { it.id == addonId }) CoreCatalogAddon.Catalog.getInstance().getAddon(addonId)?.let { node.addAddon(it) }
+                if (supported && node.addons.none { it.id == addonId }) CoreCatalogAddon.Catalog.getAddon(addonId)?.let { node.addAddon(it) }
             }
         }
 
@@ -333,7 +333,7 @@ object CompatGregtechMachines {
             if (newMode.isSteam) {
                 val catId = node.recipeCategoryId
                 if (!node.isMultiblock && !CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon) && catId != null) {
-                    val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
+                    val cap = CoreCatalogCapabilities.getCapability(catId)
                     val icon = (if (newMode == SteamMode.LOW_PRESSURE) cap.lowPressureWorkstation else cap.highPressureWorkstation) ?: (if (catId in CompatGregtech.VANILLA_COOKING_RECIPE_TYPES) id(if (newMode == SteamMode.LOW_PRESSURE) "gtceu:lp_steam_furnace" else "gtceu:hp_steam_furnace") else null)
                     if (icon != null) node.machineIcon = icon
                 }
@@ -388,7 +388,7 @@ object CompatGregtechMachines {
             val catId = node.recipeCategoryId
             if (catId != null) {
                 DEDUCTED_MULTIBLOCK_WORKSTATIONS.computeIfAbsent(catId) { deductMultiblocksFromGTRegistries(it) }.forEach { addUnique(result, it) }
-                for (ws in CoreCatalogCapabilities.INSTANCE.getCapability(catId).availableWorkstations) { if (CoreCatalogMultiblocks.isMultiblock(ws)) addUnique(result, ws) }
+                for (ws in CoreCatalogCapabilities.getCapability(catId).availableWorkstations) { if (CoreCatalogMultiblocks.isMultiblock(ws)) addUnique(result, ws) }
             }
             val icon = node.machineIcon
             val isCombustion = CompatGregtechCombustion.COMBUSTION_CATEGORY_ID == catId || CompatGregtechCombustion.isCombustionMachine(icon)
@@ -408,7 +408,7 @@ object CompatGregtechMachines {
         fun electricMachineForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? {
             if (tier == null) return null
             val catId = node.recipeCategoryId
-            val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
+            val cap = CoreCatalogCapabilities.getCapability(catId)
             if (cap.hasSingleblockOption == Toggle.OFF) return null
             if (CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)) return null
             if (CompatGregtechCombustion.isCombustionFamily(node)) CompatGregtechCombustion.getCombustionMachineForTier(tier)?.let { return it }
@@ -461,24 +461,24 @@ object CompatGregtechMachines {
     }
 
     object Capabilities {
-        fun enrichCapabilities(matrix: CoreCatalogCapabilities, emiRecipeManager: Any?) {
+        fun enrichCapabilities(emiRecipeManager: Any?) {
             if (!CoreUtil.ModCompat.isGTLoaded()) return
             val iterable = CoreCatalogMultiblocks.getRegistryIterable(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "MACHINES")) ?: return
             for (def in iterable) {
                 val mId = Reflect.call(def, "getId") as? ResourceLocation ?: continue
                 try {
                     val rTypes = Reflect.call(def, "getRecipeTypes")
-                    for (rt in (if (rTypes is Array<*>) rTypes.asList() else rTypes as? Iterable<*> ?: emptyList<Any?>()).filterNotNull().ifEmpty { listOfNotNull(Reflect.call(def, "getRecipeType")) }) registerMachineRecipeType(mId, def, rt, matrix)
+                    for (rt in (if (rTypes is Array<*>) rTypes.asList() else rTypes as? Iterable<*> ?: emptyList<Any?>()).filterNotNull().ifEmpty { listOfNotNull(Reflect.call(def, "getRecipeType")) }) registerMachineRecipeType(mId, def, rt)
                 } catch (ignored: Throwable) {}
             }
         }
 
-        fun registerMachineRecipeType(mId: ResourceLocation, def: Any?, rt: Any, matrix: CoreCatalogCapabilities) {
+        fun registerMachineRecipeType(mId: ResourceLocation, def: Any?, rt: Any) {
             val catId = CoreCatalogMultiblocks.extractRecipeTypeId(rt) ?: return
             val isMb = CoreCatalogMultiblocks.inspectAndRegisterMachine(mId, def, catId)
             val usesCoils = CoreCatalogMultiblocks.isCoilMultiblock(mId)
             val isTurbine = CoreCatalogMultiblocks.isTurbineMachine(mId)
-            val b = matrix.getOrCreateBuilder(catId)
+            val b = CoreCatalogCapabilities.getOrCreateBuilder(catId)
             b.addWorkstation(mId, if (isMb) Toggle.ON else Toggle.OFF)
             if (usesCoils) b.canUseCoils = Toggle.ON
             // Single blocks only: a steam multiblock is a machine of its own, not the HP version of another
@@ -502,7 +502,7 @@ object CompatGregtechMachines {
             // A large/mega machine also runs the recipes of its base machine's category.
             val relatedCatId = if (isMb) getRelatedRecipeCategory(catId) else null
             if (relatedCatId != null && relatedCatId != catId) {
-                val relB = matrix.getOrCreateBuilder(relatedCatId)
+                val relB = CoreCatalogCapabilities.getOrCreateBuilder(relatedCatId)
                 relB.addWorkstation(mId, Toggle.ON)
                 if (usesCoils) relB.canUseCoils = Toggle.ON
             }

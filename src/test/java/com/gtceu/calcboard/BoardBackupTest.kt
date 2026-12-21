@@ -10,17 +10,16 @@ class BoardBackupTest {
     @Test
     fun backsUpBeforeDroppingPagesAndPrunes(@TempDir dir: Path) {
         val board = dir.resolve("board.nbt").toFile()
-        val storage = CoreStorage.getInstance()
-        val pages = storage.pageManager.pageList
+        val pages = CoreStorage.pageManager.pageList
         pages.clear()
         for (i in 0 until 3) pages.add(CoreStoragePages.Page("p$i", "Page $i", CoreModelGraph()))
-        storage.saveToFile(board)
-        storage.saveToFile(board)
+        CoreStorage.saveToFile(board)
+        CoreStorage.saveToFile(board)
         assertEquals(listOf<Any>(), CoreStorage.Backups.list(board), "no file before the first save, and the second keeps every page")
         val backups = Files.createDirectories(dir.resolve("backups"))
         for (i in 0 until 25) Files.writeString(backups.resolve(fmt("2000-01-01_00-00-00-%03d.nbt", i)), "")
         pages.removeAt(2)
-        storage.saveToFile(board)
+        CoreStorage.saveToFile(board)
         val kept = CoreStorage.Backups.list(board)
         assertEquals(CoreStorage.Backups.KEEP, kept.size)
         assertEquals(3, CoreStorage.Backups.pages(kept[0]))

@@ -41,7 +41,7 @@ object ClientGuiWidgets {
             // Pause toggle, only in single player
             pauseHovered = Toggle.OFF
             if (Minecraft.getInstance().hasSingleplayerServer()) {
-                val on = CoreStorage.getInstance().isPauseGameInSingleplayer
+                val on = CoreStorage.isPauseGameInSingleplayer
                 val label = text(if (on) "gui.gtcalcboard.statusbar.pause_on" else "gui.gtcalcboard.statusbar.pause_off")
                 val w = k.font.width(label) + 12
                 pauseHovered = if (k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, if (on) Toggle.ON else Toggle.OFF, this::togglePause)) Toggle.ON else Toggle.OFF
@@ -50,8 +50,8 @@ object ClientGuiWidgets {
         }
 
         fun togglePause() {
-            val on = !CoreStorage.getInstance().isPauseGameInSingleplayer
-            CoreStorage.getInstance().setPauseGameInSingleplayer(if (on) Toggle.ON else Toggle.OFF)
+            val on = !CoreStorage.isPauseGameInSingleplayer
+            CoreStorage.setPauseGameInSingleplayer(if (on) Toggle.ON else Toggle.OFF)
             screen.rebuildWidgets()
             screen.markSummaryDirty()
             Notice.show(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", if (on) "ON" else "OFF"))

@@ -17,11 +17,11 @@ class CombustionAndGeneratorOverclockTest {
 
     @BeforeEach
     fun setUp() {
-        CoreCatalogAddon.Catalog.getInstance().reset()
-        CoreCatalogAddon.Catalog.getInstance().refresh()
+        CoreCatalogAddon.Catalog.reset()
+        CoreCatalogAddon.Catalog.refresh()
     }
 
-    fun addon(id: String) = CoreCatalogAddon.Catalog.getInstance().getAddon(id)!!
+    fun addon(id: String) = CoreCatalogAddon.Catalog.getAddon(id)!!
     fun parallel(n: CoreModelNode) = CompatGregtechPower.computeEffectiveParallel(n)
     fun power(n: CoreModelNode) = CompatGregtechPower.computeSingleMachinePower(n)
 

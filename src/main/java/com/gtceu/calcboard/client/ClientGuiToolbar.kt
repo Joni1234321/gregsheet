@@ -86,7 +86,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
             if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
             x = addMenu(font, x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
-            val pipes = CoreStorage.getInstance().pipeMod
+            val pipes = CoreStorage.pipeMod
             x = addMenu(font, x, Menu.PIPES, (if (pipes == PipeMod.OFF) text("gui.gtcalcboard.settings.pipes") else pipes.displayName) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
             if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, screen.dialogManager::openTasks)
             x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog)
@@ -124,8 +124,8 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     fun setTimeUnit(unit: RateUnit) {
         ClientGuiFormat.activeTimeUnit = unit
-        CoreStorage.getInstance().timeUnit = unit
-        CoreStorage.getInstance().saveForCurrentContext()
+        CoreStorage.timeUnit = unit
+        CoreStorage.saveForCurrentContext()
         screen.markSummaryDirty()
         hintIfTiny(unit)
     }
@@ -174,17 +174,16 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     fun buildPipesMenu() {
-        val storage = CoreStorage.getInstance()
         for (mod in PipeMod.entries) {
             menuItems.add(MenuItem(mod.displayName, null, "gui.gtcalcboard.tooltip.pipes_" + lower(mod.name), {
-                storage.pipeMod = mod
-                storage.saveForCurrentContext()
-            }, if (mod == PipeMod.GT) Toggle.ON else Toggle.OFF, if (mod == storage.pipeMod) Toggle.ON else Toggle.OFF, pipeIcon(mod)))
+                CoreStorage.pipeMod = mod
+                CoreStorage.saveForCurrentContext()
+            }, if (mod == PipeMod.GT) Toggle.ON else Toggle.OFF, if (mod == CoreStorage.pipeMod) Toggle.ON else Toggle.OFF, pipeIcon(mod)))
         }
-        if (storage.pipeMod != PipeMod.GT) return
+        if (CoreStorage.pipeMod != PipeMod.GT) return
         menuItems.add(divider())
         for (type in Type.entries) {
-            val picked = CompatPipes.materials(type).firstOrNull { it.id == storage.getGtPipe(type) }
+            val picked = CompatPipes.materials(type).firstOrNull { it.id == CoreStorage.getGtPipe(type) }
             val label = text(if (type == Type.FLUID) "gui.gtcalcboard.pipes.gt_fluid" else "gui.gtcalcboard.pipes.gt_item", picked?.name ?: text("gui.gtcalcboard.pipes.auto"))
             menuItems.add(MenuItem(label, "▸", "gui.gtcalcboard.tooltip.pipes_pick_material", { pipePick = type }, Toggle.ON, Toggle.OFF, picked?.let { CompatPipes.icon(it, type) } ?: ItemStack.EMPTY))
         }
@@ -192,21 +191,19 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     /** The GT materials for the fluid or item pipe, weakest first, after Back and Auto. */
     fun buildPipeMaterials(type: Type) {
-        val picked = CoreStorage.getInstance().getGtPipe(type)
+        val picked = CoreStorage.getGtPipe(type)
         menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.back"), null, null, { pipePick = null }, Toggle.ON))
         menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, if (picked.isEmpty()) Toggle.ON else Toggle.OFF))
         for (m in CompatPipes.materials(type)) { menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON, if (m.id == picked) Toggle.ON else Toggle.OFF, CompatPipes.icon(m, type), Viewer.getActiveAdapter().earliestTier(CompatPipes.pipeId(m, type)))) }
     }
 
     fun pickPipe(type: Type, material: String) {
-        val storage = CoreStorage.getInstance()
-        storage.setGtPipe(type, material)
-        storage.saveForCurrentContext()
+        CoreStorage.setGtPipe(type, material)
+        CoreStorage.saveForCurrentContext()
         pipePick = null
     }
 
     fun buildMoreMenu() {
-        val storage = CoreStorage.getInstance()
         menuItems.add(MenuItem(text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", actionHandler::performAutoConnect, Toggle.OFF))
         menuItems.add(MenuItem(text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
         menuItems.add(MenuItem(text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
@@ -217,13 +214,13 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", {
             val next = fluidMode.next()
             ClientGuiFormat.activeFluidUnitMode = next
-            storage.fluidUnitMode = next
-            storage.saveForCurrentContext()
+            CoreStorage.fluidUnitMode = next
+            CoreStorage.saveForCurrentContext()
             screen.markSummaryDirty()
         }, Toggle.ON))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (if (storage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", {
-            storage.setGridSnapEnabled(if (storage.isGridSnapEnabled) Toggle.OFF else Toggle.ON)
-            storage.saveForCurrentContext()
+        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (if (CoreStorage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", {
+            CoreStorage.setGridSnapEnabled(if (CoreStorage.isGridSnapEnabled) Toggle.OFF else Toggle.ON)
+            CoreStorage.saveForCurrentContext()
         }, Toggle.ON))
         menuItems.add(divider())
         menuItems.add(MenuItem(text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, Toggle.OFF))
@@ -231,7 +228,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", { screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT) }, Toggle.OFF))
         menuItems.add(MenuItem(text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, Toggle.OFF))
         if (CoreUtil.ModCompat.isAe2Loaded()) {
-            val activePage = storage.pageManager.activePage
+            val activePage = CoreStorage.pageManager.activePage
             menuItems.add(MenuItem(text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", { screen.dialogManager.patternBindingDialog?.open(activePage) }, Toggle.OFF))
         }
         menuItems.add(divider())
@@ -423,9 +420,9 @@ object ClientGuiHotkeys {
                 return true
             }
             GLFW.GLFW_KEY_G -> if (noMods) {
-                val snap = !CoreStorage.getInstance().isGridSnapEnabled
-                CoreStorage.getInstance().setGridSnapEnabled(if (snap) Toggle.ON else Toggle.OFF)
-                CoreStorage.getInstance().saveForCurrentContext()
+                val snap = !CoreStorage.isGridSnapEnabled
+                CoreStorage.setGridSnapEnabled(if (snap) Toggle.ON else Toggle.OFF)
+                CoreStorage.saveForCurrentContext()
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (if (snap) "ON" else "OFF")))
                 clickSound()
                 return true
@@ -492,7 +489,7 @@ object ClientGuiHotkeys {
             canvas.ctx.contextMenu.open == Toggle.ON -> canvas.ctx.contextMenu.close()
             screen.toolbarWidget.menuOpen == Toggle.ON -> screen.toolbarWidget.closeDropdown()
             canvas.isDraggingWire -> canvas.cancelWireDrag()
-            CoreStorage.getInstance().pageManager.activePage.isModuleSubPage -> screen.returnToParentPage()
+            CoreStorage.pageManager.activePage.isModuleSubPage -> screen.returnToParentPage()
             ClientTutorial.active == Toggle.ON -> ClientTutorial.stopTutorial()
             else -> return false
         }
@@ -510,7 +507,7 @@ object ClientGuiHotkeys {
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.time_unit_changed", next.suffix, text(next.translationKey)))
             ClientTutorial.onRateUnitToggled()
         }
-        CoreStorage.getInstance().saveForCurrentContext()
+        CoreStorage.saveForCurrentContext()
     }
 
     fun controlKey(screen: ClientGuiScreen, keyCode: Int, shift: Toggle): Boolean {
@@ -530,9 +527,9 @@ object ClientGuiHotkeys {
             GLFW.GLFW_KEY_G -> if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performGroupIntoModule() else screen.actionHandler.createBoxFromSelection()
             GLFW.GLFW_KEY_S -> if (shift == Toggle.ON) screen.actionHandler.shareSelection() else return false
             GLFW.GLFW_KEY_F3 -> {
-                CoreStorage.getInstance().toggleDebugInfo()
-                CoreStorage.getInstance().saveForCurrentContext()
-                ClientGuiWidgets.Notice.show(Component.translatable(if (CoreStorage.getInstance().isShowDebugInfo) "gui.gtcalcboard.toast.debug_enabled" else "gui.gtcalcboard.toast.debug_disabled"))
+                CoreStorage.toggleDebugInfo()
+                CoreStorage.saveForCurrentContext()
+                ClientGuiWidgets.Notice.show(Component.translatable(if (CoreStorage.isShowDebugInfo) "gui.gtcalcboard.toast.debug_enabled" else "gui.gtcalcboard.toast.debug_disabled"))
                 clickSound()
             }
             else -> return false

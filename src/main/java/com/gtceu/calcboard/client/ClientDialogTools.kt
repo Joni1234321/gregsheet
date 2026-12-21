@@ -28,15 +28,15 @@ class ClientDialogTools {
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + bm().wireAnimationMode.displayName }, { bm().isShowWirePulseAnimation }, { bm().cycleWireAnimationMode() }), check("collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed), Check({ tr("wire_style") + ": " + bm().wireStyle.displayName }, { bm().wireStyle != CoreModelTypes.WireStyle.CURVED }, { bm().cycleWireStyle() }), check("grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled), check("show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo))
-        val cycles = listOf(Cycle("time_unit_label", { bm().timeUnit.suffix + " (" + text(bm().timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = bm().cycleTimeUnit() }), Cycle("fluid_unit_label", { bm().fluidUnitMode.label + " (" + text(bm().fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = bm().cycleFluidUnitMode() }), Cycle("power_unit_label", { bm().powerDisplayMode.label }, { bm().cyclePowerDisplayMode() }))
+        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.wireStyle.displayName }, { CoreStorage.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), check("grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled), check("show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo))
+        val cycles = listOf(Cycle("time_unit_label", { CoreStorage.timeUnit.suffix + " (" + text(CoreStorage.timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = CoreStorage.cycleTimeUnit() }), Cycle("fluid_unit_label", { CoreStorage.fluidUnitMode.label + " (" + text(CoreStorage.fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = CoreStorage.cycleFluidUnitMode() }), Cycle("power_unit_label", { CoreStorage.powerDisplayMode.label }, { CoreStorage.cyclePowerDisplayMode() }))
 
         val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
             val cur = ClientGui.Prefs.isPreserveUnitPreferences
             ClientGui.Prefs.setPreserveUnitPreferences(if (cur) Toggle.OFF else Toggle.ON)
             if (!cur) {
-                ClientGui.Prefs.onTimeUnitChanged(bm().timeUnit)
-                ClientGui.Prefs.onFluidUnitModeChanged(bm().fluidUnitMode)
+                ClientGui.Prefs.onTimeUnitChanged(CoreStorage.timeUnit)
+                ClientGui.Prefs.onFluidUnitModeChanged(CoreStorage.fluidUnitMode)
             }
         }
 
@@ -46,20 +46,20 @@ class ClientDialogTools {
             maxScaleInput.setFilter { it.matches(Regex("\\d*")) }
             maxScaleInput.setResponder { s ->
                 if (s.isEmpty() || s.toInt() <= 0) return@setResponder
-                bm().maxHarmonizeScale = s.toInt()
-                bm().saveForCurrentContext()
+                CoreStorage.maxHarmonizeScale = s.toInt()
+                CoreStorage.saveForCurrentContext()
             }
         }
 
         fun openTab(tab: SettingsTab?) {
             if (tab != null) activeTab = tab
             visible = Toggle.ON
-            maxScaleInput.value = bm().maxHarmonizeScale.toString()
+            maxScaleInput.value = CoreStorage.maxHarmonizeScale.toString()
             maxScaleInput.setFocused(false)
         }
 
         fun changed() {
-            bm().saveForCurrentContext()
+            CoreStorage.saveForCurrentContext()
             parent.rebuildWidgets()
             parent.markSummaryDirty()
         }
@@ -97,8 +97,8 @@ class ClientDialogTools {
         fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("hud_desc"), x, y, Theme.MUTED)
             k.text(tr("gui_scale_label"), x, y + 25, Theme.TEXT)
-            k.button(bm().boardGuiScale.displayName, x + w - 124, y + 20, 120, 20) {
-                bm().cycleBoardGuiScale()
+            k.button(CoreStorage.boardGuiScale.displayName, x + w - 124, y + 20, 120, 20) {
+                CoreStorage.cycleBoardGuiScale()
                 changed()
                 parent.onGuiScaleChanged()
             }
@@ -117,20 +117,19 @@ class ClientDialogTools {
 
         /** Balance preferences, harmonize limits and tolerances. */
         fun drawRatio(k: Kit, x: Int, y: Int, w: Int) {
-            val bm = bm()
             val btnX = x + w - 154
             k.text(tr("ratio_desc"), x, y, Theme.MUTED)
             k.text(tr("auto_ratio_default_mode"), x, y + 18, Theme.TEXT)
-            k.button(tr(if (bm.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { bm.setBalanceFractionalDefault(if (bm.isBalanceFractionalDefault) Toggle.OFF else Toggle.ON) })
-            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, if (bm.isPreserveFractionalAnchor) Toggle.ON else Toggle.OFF, changes { bm.setPreserveFractionalAnchor(if (bm.isPreserveFractionalAnchor) Toggle.OFF else Toggle.ON) })
+            k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.setBalanceFractionalDefault(if (CoreStorage.isBalanceFractionalDefault) Toggle.OFF else Toggle.ON) })
+            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, if (CoreStorage.isPreserveFractionalAnchor) Toggle.ON else Toggle.OFF, changes { CoreStorage.setPreserveFractionalAnchor(if (CoreStorage.isPreserveFractionalAnchor) Toggle.OFF else Toggle.ON) })
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
-            k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, bm.maxHarmonizeScale - 1)) }
+            k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.maxHarmonizeScale - 1)) }
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
-            k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, bm.maxHarmonizeScale + 1)) }
-            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, if (scale == bm.maxHarmonizeScale) Toggle.ON else Toggle.OFF) { setScale(scale) }
+            k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.maxHarmonizeScale + 1)) }
+            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, if (scale == CoreStorage.maxHarmonizeScale) Toggle.ON else Toggle.OFF) { setScale(scale) }
             k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT)
-            val tol = bm.harmonizeSurplusTolerance
-            k.button(fmt("%.0f%% (%s)", tol * 100.0, tr(if (tol <= EPS) "exact_match_only" else "tolerance_allowed")), btnX, y + 96, 150, 18, changes { bm.cycleHarmonizeSurplusTolerance() })
+            val tol = CoreStorage.harmonizeSurplusTolerance
+            k.button(fmt("%.0f%% (%s)", tol * 100.0, tr(if (tol <= EPS) "exact_match_only" else "tolerance_allowed")), btnX, y + 96, 150, 18, changes { CoreStorage.cycleHarmonizeSurplusTolerance() })
             val hintY = y + 118
             k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE)
             k.text(tr("ratio_hint_title"), x + 8, hintY + 5, Theme.TEXT)
@@ -138,7 +137,7 @@ class ClientDialogTools {
         }
 
         fun setScale(value: Int) {
-            bm().maxHarmonizeScale = value
+            CoreStorage.maxHarmonizeScale = value
             maxScaleInput.value = value.toString()
             changed()
         }
@@ -146,13 +145,13 @@ class ClientDialogTools {
         /** Machine category default presets: browse and clear. */
         fun drawPresets(k: Kit, x: Int, y: Int, w: Int, h: Int) {
             k.text(tr("presets_desc"), x, y, Theme.MUTED)
-            val presets = CoreModelTypes.Presets.INSTANCE.allPresets
+            val presets = CoreModelTypes.Presets.allPresets
             if (presets.isEmpty()) {
                 k.text(tr("no_presets"), x + 4, y + 28, Theme.MUTED)
                 k.text(tr("no_presets_hint"), x + 4, y + 42, Theme.FAINT)
                 return
             }
-            k.button(tr("clear_all_presets"), x + w - 68, y - 2, 64, 16, Kit.Style.DANGER, changes { CoreModelTypes.Presets.INSTANCE.clearAll() })
+            k.button(tr("clear_all_presets"), x + w - 68, y - 2, 64, 16, Kit.Style.DANGER, changes { CoreModelTypes.Presets.clearAll() })
             k.list(presetScroll, presets.entries.toList(), x, y + 18, w - 4, h - 18, 24) { (catId, preset), _, rx, ry, rw ->
                 k.row(rx, ry, rw, 24, Toggle.OFF, null)
                 preset.machineIcon?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 4, ry + 4) }
@@ -163,7 +162,7 @@ class ClientDialogTools {
                 if (preset.parallel > 1) parts.add(text("gui.gtcalcboard.parallel", preset.parallel))
                 if (preset.addons.isNotEmpty()) parts.add(tr("preset_addons", preset.addons.size))
                 k.text(k.fit(parts.joinToString(", "), rw - 186), rx + 156, ry + 8, Theme.MUTED)
-                k.button("✕", rx + rw - 24, ry + 3, 20, 18, Kit.Style.DANGER, changes { CoreModelTypes.Presets.INSTANCE.removePreset(catId) })
+                k.button("✕", rx + rw - 24, ry + 3, 20, 18, Kit.Style.DANGER, changes { CoreModelTypes.Presets.removePreset(catId) })
             }
         }
 
@@ -189,9 +188,8 @@ class ClientDialogTools {
             const val HEADER_H = 20
             const val TAB_BTN_H = 24
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
-            fun bm() = CoreStorage.getInstance()
             fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.settings.$key", *args)
-            fun check(key: String, get: (CoreStorage) -> Boolean, set: (CoreStorage, Toggle) -> Unit) = Check({ tr(key) }, { get(bm()) }) { set(bm(), if (get(bm())) Toggle.OFF else Toggle.ON) }
+            fun check(key: String, get: () -> Boolean, set: (Toggle) -> Unit) = Check({ tr(key) }, get) { set(if (get()) Toggle.OFF else Toggle.ON) }
         }
     }
 

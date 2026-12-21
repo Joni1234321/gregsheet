@@ -73,7 +73,7 @@ object ClientGui {
         fun update(mc: Minecraft?) {
             val window = mc?.window ?: return
             val gameGuiScale = max(1, Math.round(window.guiScale).toInt())
-            val boardScale = CoreStorage.getInstance().boardGuiScale.resolveEffectiveScale(gameGuiScale)
+            val boardScale = CoreStorage.boardGuiScale.resolveEffectiveScale(gameGuiScale)
             scaleRatio = boardScale.toDouble() / gameGuiScale
             virtualWidth = max(320, window.width / boardScale)
             virtualHeight = max(240, window.height / boardScale)
@@ -506,7 +506,7 @@ object ClientGui {
                 }
                 val plan = bounds.plan(RenderSystem.maxSupportedTextureSize())
                 val image = render(screen, nodes, widgets, plan)
-                val code = CoreStorageBlueprints.Codec.exportToString(graph, CoreStorage.getInstance().pageManager.activePage.name, "", ClientDialogBlueprints.author(), screen.panX, screen.panY, screen.zoom)
+                val code = CoreStorageBlueprints.Codec.exportToString(graph, CoreStorage.pageManager.activePage.name, "", ClientDialogBlueprints.author(), screen.panX, screen.panY, screen.zoom)
                 CompletableFuture.runAsync { finish(image, plan, code) }
             } catch (e: IllegalArgumentException) {
                 busy = Toggle.OFF
@@ -646,7 +646,7 @@ object ClientGui {
         var preferredFluidUnitMode = FluidUnit.AUTO
         var loaded = Toggle.OFF
         /** getSaveDirectory() creates the folder, so save() needs no mkdirs. */
-        val preferencesFile get() = File(CoreStorage.getInstance().saveDirectory, "client_preferences.json")
+        val preferencesFile get() = File(CoreStorage.saveDirectory, "client_preferences.json")
         @Synchronized fun ensureLoaded() { if (loaded == Toggle.OFF) load() }
 
         val isWelcomeMessageSeen: Boolean
@@ -691,14 +691,14 @@ object ClientGui {
             }
         }
 
-        @Synchronized fun applyPreferencesTo(bm: CoreStorage) {
+        @Synchronized fun applyPreferences() {
             ensureLoaded()
             if (preserveUnits == Toggle.ON) {
-                bm.timeUnit = preferredTimeUnit
-                bm.fluidUnitMode = preferredFluidUnitMode
+                CoreStorage.timeUnit = preferredTimeUnit
+                CoreStorage.fluidUnitMode = preferredFluidUnitMode
             }
-            ClientGuiFormat.activeTimeUnit = bm.timeUnit
-            ClientGuiFormat.activeFluidUnitMode = bm.fluidUnitMode
+            ClientGuiFormat.activeTimeUnit = CoreStorage.timeUnit
+            ClientGuiFormat.activeFluidUnitMode = CoreStorage.fluidUnitMode
         }
 
         fun load() {

@@ -56,7 +56,7 @@ class ModuleSlotsTest {
     /** After a reload the card and its page are one graph again, so a machine added on the page counts in the parent's Overview. */
     @Test
     fun moduleCardSeesItsPageAfterReload() {
-        val pages = CoreStorage.getInstance().pageManager
+        val pages = CoreStorage.pageManager
         pages.resetToDefault()
         val parent = pages.activePage
         val module = Line(parent.graph).group()

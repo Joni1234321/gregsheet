@@ -342,7 +342,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             showFavoritesOnly = showFavoritesOnly.other()
             updateSearchResultsSynchronously(searchBox.value)
         }
-        topButton(k, text("gui.gtcalcboard.filter.btn"), l.filterBtnX, btnY, l.filterW, if (ClientSearchFilter.Config.getInstance().excludedCategories.isEmpty()) Toggle.OFF else Toggle.ON, "gui.gtcalcboard.filter.btn_tooltip") {
+        topButton(k, text("gui.gtcalcboard.filter.btn"), l.filterBtnX, btnY, l.filterW, if (ClientSearchFilter.Config.excludedCategories.isEmpty()) Toggle.OFF else Toggle.ON, "gui.gtcalcboard.filter.btn_tooltip") {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.globalRecipes))
             filterDialog.visible = Toggle.ON
         }
@@ -717,7 +717,7 @@ object ClientSearchPreview {
         /** Footer: "20.00 s · 30 EU/t" */
         val footerY = cardY + cardH - 16 - (if (sr.isSupported == Toggle.ON) 0 else 24)
         graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, Theme.LINE)
-        val energy = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.getInstance().powerDisplayMode)).orEmpty()
+        val energy = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.powerDisplayMode)).orEmpty()
         graphics.drawString(font, font.plainSubstrByWidth(fmt("%.2f s", rn.baseDurationTicks / TICKS_PER_SECOND) + (if (energy.isEmpty()) "" else " · $energy"), cardW - 8), cardX + 6, footerY + 2, Theme.MUTED, false)
         if (sr.isSupported == Toggle.OFF) drawUnsupportedWarning(graphics, font, b)
         graphics.pose().popPose()

@@ -71,11 +71,11 @@ object CoreSolverWorkspace {
         return best
     }
 
-    fun getPage(pageId: String?): Page? = if (pageId == null) null else lastPageMap[pageId] ?: CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null)
+    fun getPage(pageId: String?): Page? = if (pageId == null) null else lastPageMap[pageId] ?: CoreStorage.pageManager.getPage(pageId).orElse(null)
 
     fun findPageIdForGraph(graph: CoreModelGraph?): String? {
         if (graph == null) { return null }
-        return lastPageMap.entries.firstOrNull { it.value.graph === graph }?.key ?: CoreStorage.getInstance().pageManager.pages.firstOrNull { it.graph === graph }?.id
+        return lastPageMap.entries.firstOrNull { it.value.graph === graph }?.key ?: CoreStorage.pageManager.pages.firstOrNull { it.graph === graph }?.id
     }
 
     /** A source junction's links to other pages, as extra wires asking what each page needs. */
@@ -101,7 +101,7 @@ object CoreSolverWorkspace {
         return out
     }
 
-    fun coordinate(): WorkspaceFlowResult = coordinate(CoreStorage.getInstance().pageManager.pages)
+    fun coordinate(): WorkspaceFlowResult = coordinate(CoreStorage.pageManager.pages)
 
     fun coordinate(pages: List<Page?>?): WorkspaceFlowResult {
         val pageMap = LinkedHashMap<String, Page>()

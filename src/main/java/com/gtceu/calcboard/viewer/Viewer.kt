@@ -36,7 +36,7 @@ object Viewer {
 
     /** Puts a recipe on the page as one undo step (with its EMI cluster if any). Returns the new machines. */
     fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
-        val page = CoreStorage.getInstance().pageManager.activePage
+        val page = CoreStorage.pageManager.activePage
         val cluster = if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x, y) else null
         val nodes = cluster?.nodes ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
         val edges = cluster?.internalEdges ?: listOf()
@@ -116,7 +116,7 @@ object Viewer {
 
     /** The saved preset, the tier the machine runs at, the recipe as first made (for later resets) and the fuel a combustion generator needs. */
     fun finishNode(node: CoreModelNode) {
-        CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node)
+        CoreModelTypes.Presets.applyPresetIfPresent(node)
         node.targetTier = CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
         val pureInputs = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null)?.sanitizeLegacyCoreInputs(node, node.inputs) ?: node.inputs
         node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
@@ -219,7 +219,7 @@ object Viewer {
         }
 
         override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> = emptyList()
-        override fun convertToNode(viewerRecipe: Any?) = (viewerRecipe as? CoreModelNode)?.copy()?.also { CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(it) }
+        override fun convertToNode(viewerRecipe: Any?) = (viewerRecipe as? CoreModelNode)?.copy()?.also { CoreModelTypes.Presets.applyPresetIfPresent(it) }
         override fun displayRecipes(ingredient: CoreModelRecipe.Stack?) = false
         override fun displayUses(ingredient: CoreModelRecipe.Stack?) = false
         override val favoriteRecipeIds: Set<ResourceLocation> get() = emptySet()

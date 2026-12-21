@@ -172,7 +172,7 @@ object CoreMods {
 
     /** Adds to the category capability matrix and registers synthetic EMI recipes. */
     interface CapabilityMatrixProvider : Extension {
-        fun enrichCapabilities(matrix: CoreCatalogCapabilities, emiRecipeManager: Any?) {}
+        fun enrichCapabilities(emiRecipeManager: Any?) {}
     }
 
     /** Compound (multi-step) recipes and recipe detail fixes. */

@@ -315,7 +315,7 @@ object CoreCatalog {
     }
 }
 
-class CoreCatalogCapabilities {
+object CoreCatalogCapabilities {
     val capabilities: MutableMap<ResourceLocation, Capability> = ConcurrentHashMap()
     var baked = Toggle.OFF
     var currentBuilders: MutableMap<ResourceLocation, CategoryBuilder>? = null
@@ -359,7 +359,7 @@ class CoreCatalogCapabilities {
             }
         }
         for (adapter in CoreMods.getAllLoadedAdapters()) {
-            try { adapter.enrichCapabilities(this, emiRecipeManager) } catch (e: Exception) {
+            try { adapter.enrichCapabilities(emiRecipeManager) } catch (e: Exception) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogCapabilities] Adapter '{}' enrichCapabilities failed: {}", adapter.modId, e.message)
             }
         }
@@ -517,9 +517,6 @@ class CoreCatalogCapabilities {
         }
     }
 
-    companion object {
-        val INSTANCE = CoreCatalogCapabilities()
-        fun isThermalNamespace(id: ResourceLocation?) = id?.namespace?.lowercase() in listOf("thermal", "thermal_expansion", "systeams", "cofh_core")
-        fun gtId(path: String): ResourceLocation = id("gtceu:$path")!!
-    }
+    fun isThermalNamespace(id: ResourceLocation?) = id?.namespace?.lowercase() in listOf("thermal", "thermal_expansion", "systeams", "cofh_core")
+    fun gtId(path: String): ResourceLocation = id("gtceu:$path")!!
 }
