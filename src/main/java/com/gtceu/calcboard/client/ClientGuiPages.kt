@@ -429,7 +429,7 @@ object ClientGuiPages {
                 val page = CoreStorage.PageRegistry.resolvePage(id)!!
                 val module = if (page.isModuleSubPage) pages().getPage(page.parentPageId).orElse(null)?.graph?.findNodeById(page.parentModuleNodeId) else null
                 if (module != null) { CoreSolverModules.rename(module, name) }
-                else { page.setName(name) }
+                else { page.name = name }
                 return
             }
             val path = id.substring(0, id.lastIndexOf('/') + 1) + name
@@ -525,7 +525,7 @@ object ClientGuiPages {
                 for (f in selectedFolderPaths) { if (f != CoreStoragePages.ARCHIVE) pages().moveFolder(f, target) }
                 // Pages can't go to the top level, and dropped into the Archive their tabs close.
                 if (target == CoreStoragePages.ARCHIVE) { pages().archive(selectedPageIds) }
-                else if (target.isNotEmpty()) { pages().pages.filter { it.id in selectedPageIds && !it.isModuleSubPage }.forEach { it.setFolderPath(target) } }
+                else if (target.isNotEmpty()) { pages().pages.filter { it.id in selectedPageIds && !it.isModuleSubPage }.forEach { it.folderPath = target } }
                 selectedFolderPaths.clear()
                 clickSound()
             }
@@ -954,7 +954,7 @@ object ClientGuiPages {
             val cur = pm.activePage
             cur.panX = screen.panX
             cur.panY = screen.panY
-            cur.setZoom(screen.zoom)
+            cur.zoom = screen.zoom
             pm.addPage("Page " + (pm.pages.size + 1), folder)
             applyView(pm.activePage)
             screen.rebuildWidgets()

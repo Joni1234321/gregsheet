@@ -105,8 +105,8 @@ object ClientDialogMachineViews {
                 val oxX = fuelX + 97
                 k.g.fill(rx + 2, rowY, rx + rw - 2, rowY + 13, if (slot.enabled == Toggle.ON) Theme.CARD else Theme.PANEL)
                 k.checkbox("#" + (idx + 1), rx, rowY, 34, 13, slot.enabled) { edit(node) { it.getSlot(idx).enabled = it.getSlot(idx).enabled.other() } }
-                k.button(k.font.plainSubstrByWidth(slot.moduleType.displayName, 66), typeX, rowY + 1, 68, 11) { editSlot(node, idx) { it.setModuleType(if (dialog.button == 1) previous(it.moduleType) else it.moduleType.next()) } }
-                val fuelHover = k.button(k.font.plainSubstrByWidth(slot.fuel.displayName, 92), fuelX, rowY + 1, 94, 11) { editSlot(node, idx) { it.setFuel(it.moduleType.stepFuel(it.fuel, if (dialog.button == 1) -1 else 1)) } }
+                k.button(k.font.plainSubstrByWidth(slot.moduleType.displayName, 66), typeX, rowY + 1, 68, 11) { editSlot(node, idx) { it.moduleType = if (dialog.button == 1) previous(it.moduleType) else it.moduleType.next() } }
+                val fuelHover = k.button(k.font.plainSubstrByWidth(slot.fuel.displayName, 92), fuelX, rowY + 1, 94, 11) { editSlot(node, idx) { it.fuel = it.moduleType.stepFuel(it.fuel, if (dialog.button == 1) -1 else 1) } }
                 k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", if (slot.oxidizerBoosted == Toggle.ON) slot.moduleType.boostAmps else slot.moduleType.baseAmps), oxX, rowY + 1, rx + rw - 4 - oxX, 11, slot.oxidizerBoosted) { editSlot(node, idx) { it.oxidizerBoosted = it.oxidizerBoosted.other() } }
                 if (slot.enabled == Toggle.ON && fuelHover) {
                     val demandPerTick = (slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2.0 else 1.0)) / slot.fuel.energyPerMb

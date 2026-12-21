@@ -30,7 +30,7 @@ class CoreModelGraph {
     val nodeMap = HashMap<String, CoreModelNode>()
     val portStatsCache = HashMap<PortKey, CoreSolver.PortFlowStats>()
     val currentSnapshot = AtomicReference(Snapshot.EMPTY)
-    @JvmField var cachedSummary: CoreSolverSummary.Balance? = null
+    var cachedSummary: CoreSolverSummary.Balance? = null
 
     fun captureSnapshot() = Snapshot(nodeList.associateTo(HashMap()) { it.id to it.role.captureSnapshot(this) }, System.currentTimeMillis()).also { currentSnapshot.set(it) }
 
@@ -54,8 +54,6 @@ class CoreModelGraph {
         cachedSummary = null
         flow = null
     }
-
-    fun setCachedSummary(cachedSummary: CoreSolverSummary.Balance) { this.cachedSummary = cachedSummary }
 
     /** A wire. A plain class, not a record, because the constructor tidies its numbers; equals, hashCode and toString are a record's. */
     class ConnectionEdge constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
@@ -330,7 +328,7 @@ class CoreModelGraph {
     fun getBatchInputPortStats(node: CoreModelNode, inputIndex: Int) = CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex)
     fun getBatchOutputPortStats(node: CoreModelNode, outputIndex: Int) = CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex)
 
-    fun computeSummary() = CoreSolverSummary.computeSummary(this).also { setCachedSummary(it) }
+    fun computeSummary() = CoreSolverSummary.computeSummary(this).also { cachedSummary = it }
 
     // ---------------------------------------------------------------- modules
     fun groupIntoModule(moduleName: String?) = CoreSolverModules.groupIntoModule(this, null, moduleName)

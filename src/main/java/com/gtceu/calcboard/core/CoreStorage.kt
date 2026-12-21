@@ -77,11 +77,8 @@ object CoreStorage {
         set(unit) { settings.timeUnit = or(unit, CoreModelTypes.RateUnit.PER_SECOND) }
     fun cycleTimeUnit() = settings.timeUnit.next().also { settings.timeUnit = it }
     fun hasSeenWelcomePrompt() = settings.hasSeenWelcomePrompt == Toggle.ON
-    fun setHasSeenWelcomePrompt(seen: Toggle) { settings.hasSeenWelcomePrompt = seen }
     val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
-    fun setPauseGameInSingleplayer(pause: Toggle) { settings.pauseGameInSingleplayer = pause }
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
-    fun setSummaryOverlayCollapsed(collapsed: Toggle) { settings.summaryOverlayCollapsed = collapsed }
     val collapsedFolders: MutableSet<String> get() = settings.collapsedFolders
     var dockTab: String
         get() = settings.dockTab
@@ -115,15 +112,11 @@ object CoreStorage {
         else { settings.gtItemPipe = material }
     }
     val isGridSnapEnabled get() = settings.gridSnapEnabled == Toggle.ON
-    fun setGridSnapEnabled(enabled: Toggle) { settings.gridSnapEnabled = enabled }
     val gridSnapSize get() = settings.gridSnapSize
     val isShowDebugInfo get() = settings.showDebugInfo == Toggle.ON
-    fun setShowDebugInfo(show: Toggle) { settings.showDebugInfo = show }
     fun toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other() }
     val isBalanceFractionalDefault get() = settings.balanceFractionalDefault == Toggle.ON
-    fun setBalanceFractionalDefault(fractional: Toggle) { settings.balanceFractionalDefault = fractional }
     val isPreserveFractionalAnchor get() = settings.preserveFractionalAnchor == Toggle.ON
-    fun setPreserveFractionalAnchor(preserve: Toggle) { settings.preserveFractionalAnchor = preserve }
     val boardGuiScale get() = settings.boardGuiScale
 
     fun cycleBoardGuiScale(): CoreModelTypes.GuiScale {
@@ -132,7 +125,6 @@ object CoreStorage {
         return settings.boardGuiScale
     }
 
-    fun setPageRemovalListener(listener: Consumer<CoreStoragePages.Page>?) { pageManager.pageRemovalListener = listener }
 
     // Saving and loading
     fun saveToFile(file: File): Boolean {
@@ -147,7 +139,7 @@ object CoreStorage {
             val active = pageManager.activePage
             active.panX = panX
             active.panY = panY
-            active.setZoom(zoom)
+            active.zoom = zoom
             val rootTag = CompoundTag()
             settings.serializeNBT(rootTag)
             pageManager.serializeNBT(rootTag)
@@ -279,9 +271,9 @@ object CoreStorage {
 
         fun addModuleSubPage(subPageId: String?, title: String?, subGraph: CoreModelGraph?, parentPageId: String?, parentModuleNodeId: String?) {
             val subPage = CoreStoragePages.Page(subPageId, title, subGraph)
-            subPage.setPageType(PageType.MODULE)
-            subPage.setParentPageId(parentPageId)
-            subPage.setParentModuleNodeId(parentModuleNodeId)
+            subPage.pageType = PageType.MODULE
+            subPage.parentPageId = parentPageId ?: ""
+            subPage.parentModuleNodeId = parentModuleNodeId ?: ""
             CoreStorage.pageManager.addPage(subPage)
         }
 

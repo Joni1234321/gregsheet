@@ -613,7 +613,7 @@ object ClientGui {
             try {
                 image.use {
                     val png = CoreStorageBlueprints.Png.embed(image.asByteArray(), code)
-                    val directory = CoreStorageBlueprints.Disk.getPicturesDirectory().toPath()
+                    val directory = CoreStorageBlueprints.Disk.picturesDirectory.toPath()
                     Files.createDirectories(directory)
                     val file = Files.createTempFile(directory, "flow-", ".png")
                     Files.write(file, png)

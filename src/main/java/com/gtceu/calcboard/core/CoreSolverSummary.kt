@@ -31,7 +31,7 @@ object CoreSolverSummary {
     /** With recomputeEfficiencies (the default), works out every machine's speed again, then sums up the board. */
     fun computeSummary(graph: CoreModelGraph, recomputeEfficiencies: Toggle = Toggle.ON): Balance {
         val summary = sum(graph, recomputeEfficiencies, 0, Collections.newSetFromMap(IdentityHashMap()))
-        if (recomputeEfficiencies == Toggle.ON) { graph.setCachedSummary(summary) }
+        if (recomputeEfficiencies == Toggle.ON) { graph.cachedSummary = summary }
         graph.captureSnapshot()
         return summary
     }

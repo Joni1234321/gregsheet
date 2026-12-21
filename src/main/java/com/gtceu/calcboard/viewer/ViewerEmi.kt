@@ -83,7 +83,7 @@ class ViewerEmi : EmiPlugin {
 
         override fun craft(recipe: EmiRecipe?, context: EmiCraftContext<ViewerEmiMenu>?): Boolean {
             if (recipe == null) return true
-            val pos = ClientGuiScreen.getNextNodeCenterPosition()
+            val pos = ClientGuiScreen.nextNodeCenterPosition
             if (Viewer.placeRecipe(recipe, pos[0], pos[1]).isNotEmpty()) Viewer.announceRecipeAdded((recipe.id?.path ?: "Recipe").substringAfterLast('/'))
             return true
         }
@@ -208,7 +208,7 @@ class ViewerEmi : EmiPlugin {
             if (recipeObj !is EmiRecipe) return null
             val backing = Details.unwrapBackingRecipe(recipeObj)
             val catId = recipeObj.category?.id
-            return CoreMods.getAllLoadedAdapters().firstNotNullOfOrNull { if (it.isLoaded && (catId == null || it.handlesCategory(catId))) it.buildCompoundRecipe(recipeObj, backing, null, startX, startY)?.takeIf { cluster -> cluster.nodes.isNotEmpty() } else null }
+            return CoreMods.allLoadedAdapters.firstNotNullOfOrNull { if (it.isLoaded && (catId == null || it.handlesCategory(catId))) it.buildCompoundRecipe(recipeObj, backing, null, startX, startY)?.takeIf { cluster -> cluster.nodes.isNotEmpty() } else null }
         }
     }
 
@@ -278,7 +278,7 @@ class ViewerEmi : EmiPlugin {
                 val adapter = CoreMods.getAdapterForCategory(catId)
                 if (!adapter.adaptRecipeDetails(recipe, backing, details) && backing != null) {
                     if (CompatGregtechRecipes.Handler.isGTRecipe(backing)) { CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details) }
-                    else if (CoreMods.getAllLoadedAdapters().none { it !== adapter && it.adaptRecipeDetails(recipe, backing, details) } && backing is AbstractCookingRecipe) { details.durationTicks = backing.cookingTime.toDouble() }
+                    else if (CoreMods.allLoadedAdapters.none { it !== adapter && it.adaptRecipeDetails(recipe, backing, details) } && backing is AbstractCookingRecipe) { details.durationTicks = backing.cookingTime.toDouble() }
                 }
             } catch (ignored: Throwable) {}
             if (details.powerFlow == PowerFlow.CONSUMER && catId != null && isGeneratorCategory(catId)) details.powerFlow = PowerFlow.GENERATOR
@@ -352,7 +352,7 @@ class ViewerEmi : EmiPlugin {
             return list
         }
 
-        /** Field `name`, else `name()` or `getName()`, when it is a number. */
+        /** Field `name`, else `name()` or `name`, when it is a number. */
         fun readNumber(obj: Any, name: String, fallback: Double) = ((Reflect.get(obj, name) as? Number) ?: (Reflect.call(obj, name) as? Number) ?: (Reflect.call(obj, "get" + name.replaceFirstChar { it.uppercaseChar() }) as? Number))?.toDouble() ?: fallback
 
         /** Digs through content wrappers (up to five levels) for the item or fluid ID. */

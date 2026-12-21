@@ -39,7 +39,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
         fun notice(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.$key", *args)) }
         fun count(n: Int, what: String) = "$n " + dlg("bp_" + what + (if (n == 1) "" else "s"))
         /** "6 cards, 23 machines": a card can stand for several machines. */
-        fun counts(meta: Metadata) = count(meta.nodeCount, "card") + ", " + count(meta.getMachineCount(), "machine")
+        fun counts(meta: Metadata) = count(meta.nodeCount, "card") + ", " + count(meta.machineCount, "machine")
 
         /** Net power: EU first, then FE, then SU. A positive EU value is a drain. */
         fun drawPower(k: Kit, x: Int, y: Int, meta: Metadata) {
@@ -89,8 +89,8 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
 
         fun describe(title: String, description: String) {
             if (folder != null) {
-                folder.setRootFolderName(title)
-                folder.setDescription(description)
+                folder.rootFolderName = title
+                folder.description = description
             } else {
                 page!!.metadata.title = title
                 page.metadata.description = description
@@ -268,8 +268,8 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
         k.box(x, y, w, h, Theme.SLOT, Theme.SLOT_LINE)
         k.text(counts(meta) + ", " + count(meta.connectionCount, "wire"), x + 8, y + 8, Theme.TEXT)
         drawPower(k, x + 8, y + 21, meta)
-        drawIcons(k, dlg("bp_inputs"), meta.getPrimaryInputs(), x + 8, y + 36)
-        drawIcons(k, dlg("bp_outputs"), meta.getPrimaryOutputs(), x + 8, y + 58)
+        drawIcons(k, dlg("bp_inputs"), meta.primaryInputs, x + 8, y + 36)
+        drawIcons(k, dlg("bp_outputs"), meta.primaryOutputs, x + 8, y + 58)
     }
 
     fun drawBackups(k: Kit, x: Int, y: Int, w: Int) {
@@ -346,7 +346,7 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
         page.graph.copyFrom(pkg.graph)
         page.panX = pkg.panX
         page.panY = pkg.panY
-        page.setZoom(pkg.zoom)
+        page.zoom = pkg.zoom
         val pages = CoreStorage.pageManager
         pages.addPage(page)
         pages.switchPage(pages.pages.size - 1)
@@ -443,9 +443,9 @@ class ClientDialogBlueprints(parent: ClientGuiScreen) : ClientDialog.Popup(paren
             val cur = pages.activePage
             cur.panX = parent.panX
             cur.panY = parent.panY
-            cur.setZoom(parent.zoom)
+            cur.zoom = parent.zoom
             val newPage = pages.addPage(pageName, folderBox.value.trim())
-            val templateNode = Viewer.getActiveAdapter().convertToNode(selectedRecipe!!.recipe)
+            val templateNode = Viewer.activeAdapter.convertToNode(selectedRecipe!!.recipe)
             if (templateNode != null) {
                 newPage.graph.addNode(template.applyToRecipe(templateNode, 40.0, 40.0))
                 parent.setPanX(newPage.panX)

@@ -32,7 +32,7 @@ object Viewer {
         null
     }
 
-    fun getActiveAdapter() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
+    val activeAdapter get() = adapters.firstOrNull { it.isAvailable } ?: FALLBACK_ADAPTER
     fun isAnySearchFocused() = adapters.any { try { it.isAvailable && it.isSearchFieldFocused } catch (ignored: Throwable) { false } }
 
     /** Puts a recipe on the page as one undo step (with its EMI cluster if any). Returns the new machines. */

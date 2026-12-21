@@ -93,10 +93,10 @@ class CompatStarTech : CompatGregtech() {
         }
         tooltip.clear()
         tooltip.add(Component.literal("§f" + helixCount(node, addon, helix) + "x ").append(helix.displayName))
-        if (addon.getDescription().isNotEmpty()) tooltip.add(Component.literal("§7" + addon.getDescription()))
+        if (addon.description.isNotEmpty()) tooltip.add(Component.literal("§7" + addon.description))
     }
 
-    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = if (addon.category == Category.THREADING) addon.getDescription() else super.formatAddonSubtitle(node, addon)
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = if (addon.category == Category.THREADING) addon.description else super.formatAddonSubtitle(node, addon)
 
     // ---- plasma turbine boosters (Supreme and Nyinsane turbines) ----
     override fun supportsBoosterControl(node: CoreModelNode) = Turbines.supportsBoost(node)
@@ -165,7 +165,7 @@ class CompatStarTech : CompatGregtech() {
         val HELIX_STAT_KEYS = arrayOf("gen", "spd", "eff", "par", "thrd")
         fun helixOf(addon: CoreCatalogAddon) = if (addon.category == Category.THREADING) ThreadingHelix.fromId(addon.id) else null
         /** How many of this helix the add-on stands for: its sample stack size, else the node's threading setup. */
-        fun helixCount(node: CoreModelNode, addon: CoreCatalogAddon, helix: ThreadingHelix) = addon.getItemStackSample()?.count?.takeIf { it > 0 } ?: Threading.getThreadingConfig(node).getHelixCount(helix)
+        fun helixCount(node: CoreModelNode, addon: CoreCatalogAddon, helix: ThreadingHelix) = addon.itemStackSample?.count?.takeIf { it > 0 } ?: Threading.getThreadingConfig(node).getHelixCount(helix)
         fun isBoosterInput(node: CoreModelNode, stack: Stack, side: Side) = side == Side.INPUT && Turbines.isBoosterFluid(stack) && Turbines.supportsBoost(node)
 
         /** Rebuilds the node's THREADING add-ons (one per helix type) from its threading setup. */
@@ -176,8 +176,8 @@ class CompatStarTech : CompatGregtech() {
                 val stats = intArrayOf(helix.general, helix.speed, helix.efficiency, helix.parallels, helix.threading)
                 val desc = stats.indices.filter { stats[it] > 0 }.joinToString("") { "+" + stats[it] * count + " " + text("gui.gtcalcboard.threading.stat." + HELIX_STAT_KEYS[it]) + " " }
                 val addon = CoreCatalogAddon(helix.id.toString(), "${count}x " + helix.englishName, Category.THREADING, desc.trim(), helix.id)
-                addon.setParallelMultiplier(1)
-                try { item(helix.id)?.let { addon.setItemStackSample(ItemStack(it, count)) } } catch (ignored: Throwable) {} // the item registry isn't there in unit tests
+                addon.parallelMultiplier = 1
+                try { item(helix.id)?.let { addon.itemStackSample = ItemStack(it, count) } } catch (ignored: Throwable) {} // the item registry isn't there in unit tests
                 addon.discoverySource = "Star Technology Threading Helix [" + helix.tier.name + "]"
                 node.addons.add(addon)
             }
@@ -207,8 +207,8 @@ class CompatStarTech : CompatGregtech() {
 
         fun addTrait(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>, path: String, icon: ResourceLocation?, parallel: Int, eut: Double, source: String) {
             val addon = builtin(path, Category.MULTIBLOCK_TRAIT, icon, source)
-            addon.setParallelMultiplier(parallel)
-            addon.setEutMultiplier(eut)
+            addon.parallelMultiplier = parallel
+            addon.eutMultiplier = eut
             add(list, seenIds, addon)
         }
 

@@ -359,7 +359,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val active = CoreStorage.pageManager.activePage
         active.panX = panX
         active.panY = panY
-        active.setZoom(zoom)
+        active.zoom = zoom
     }
 
     fun selectedNodes() = screen.selectionModel.selectedNodeIds.let { ids -> screen.graph.nodes.filter { it.id in ids } }

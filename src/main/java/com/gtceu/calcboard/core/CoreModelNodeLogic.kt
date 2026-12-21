@@ -484,7 +484,7 @@ object CoreModelNodeLogic {
         fun steamAdapter(node: CoreModelNode): CoreMods.Adapter? {
             val adapter = CoreMods.getAdapterForNode(node)
             if (!adapter.isGenericFallback) return adapter
-            return CoreMods.getAllLoadedAdapters().firstOrNull { !it.isGenericFallback && it.supportsSteamMode(node) }
+            return CoreMods.allLoadedAdapters.firstOrNull { !it.isGenericFallback && it.supportsSteamMode(node) }
         }
 
         fun supportsSteamMode(node: CoreModelNode) = steamAdapter(node)?.supportsSteamMode(node) == true

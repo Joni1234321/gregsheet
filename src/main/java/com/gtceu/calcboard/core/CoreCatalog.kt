@@ -162,7 +162,7 @@ object CoreCatalog {
             if (overclockMode != CoreModelTypes.Overclock.STANDARD) parts.add(overclockMode.name)
             if (build == Build.MULTIBLOCK) parts.add("Multiblock")
             if (steamMode != CoreModelTypes.SteamMode.NONE) parts.add(steamMode.name)
-            for (addon in addons) { if (addon.category === CoreCatalogAddon.Category.COIL) parts.add(addon.getName()) }
+            for (addon in addons) { if (addon.category === CoreCatalogAddon.Category.COIL) parts.add(addon.name) }
             return parts.joinToString(" / ")
         }
 
@@ -175,7 +175,7 @@ object CoreCatalog {
     }
 
     object Crawler {
-        @Volatile @JvmField var levelRecipeProvider: LevelRecipes = object : LevelRecipes {
+        @Volatile var levelRecipeProvider: LevelRecipes = object : LevelRecipes {
             override val isRecipeBakingComplete get() = true
             override fun collectClientRecipes(collector: Consumer<ItemStack>) {}
             override fun getRecipeResultItem(recipe: Recipe<*>?): ItemStack = if (recipe != null) recipe.getResultItem(RegistryAccess.EMPTY) else ItemStack.EMPTY
@@ -185,11 +185,10 @@ object CoreCatalog {
         val ADDON_KEYWORDS = listOf("rotor", "augment", "hatch", "coil", "kit", "component", "reflector")
         val STACK_FIELDS = setOf("content", "stack", "itemStack", "ingredient", "inner", "outputs")
         val STACK_METHODS = setOf("getContent", "getItems", "getMatchingStacks", "getInner", "getItemStack", "getOutputs", "getOutputsList", "getResults", "getResultItem", "item")
-        @JvmStatic fun setLevelRecipeProvider(provider: LevelRecipes?) { if (provider != null) levelRecipeProvider = provider }
 
-        fun getBuiltinTraits(): List<CoreCatalogAddon> {
+        val builtinTraits: List<CoreCatalogAddon> get() {
             val list = ArrayList<CoreCatalogAddon>()
-            for (adapter in CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(list, emptyList()) }
+            for (adapter in CoreMods.allLoadedAdapters) { adapter.discoverAddons(list, emptyList()) }
             val event = CoreModelTypes.Events.AddonRegister()
             MinecraftForge.EVENT_BUS.post(event)
             for (custom in event.getRegisteredAddons()) { list.add(custom) }
@@ -209,7 +208,7 @@ object CoreCatalog {
                 if (!ADDON_NAMESPACES.contains(key.namespace.lowercase()) && ADDON_KEYWORDS.none { path.contains(it) }) return@Consumer
                 if (seenItemKeys.add(key.toString() + (if (stack.hasTag()) "@" + stack.tag else ""))) stacks.add(stack)
             }
-            CoreMods.ViewerBridges.getActiveBridges().forEach { it.discoverRecipeOutputs(collector) }
+            CoreMods.ViewerBridges.activeBridges.forEach { it.discoverRecipeOutputs(collector) }
             scanGTOutputs(collector)
             levelRecipeProvider.collectClientRecipes(collector)
             return stacks
@@ -231,7 +230,7 @@ object CoreCatalog {
 
         fun extractRecipeOutputs(recipe: Any?, outputStacks: MutableList<ItemStack>) {
             if (recipe == null) return
-            for (bridge in CoreMods.ViewerBridges.getActiveBridges()) { if (bridge.extractRecipeOutputs(recipe, outputStacks)) return }
+            for (bridge in CoreMods.ViewerBridges.activeBridges) { if (bridge.extractRecipeOutputs(recipe, outputStacks)) return }
             if (recipe.javaClass.name.contains("GTRecipe")) { extractItemStacks(Reflect.get(recipe, "outputs") ?: Reflect.call(recipe, "outputs"), outputStacks) }
             else if (recipe is Recipe<*>) {
                 var res = levelRecipeProvider.getRecipeResultItem(recipe)
@@ -247,7 +246,7 @@ object CoreCatalog {
             val startNanos = System.nanoTime()
             val rawList = ArrayList<CoreCatalogAddon>()
             val activeStacks = collectAllActiveItemStacks()
-            for (adapter in CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(rawList, activeStacks) }
+            for (adapter in CoreMods.allLoadedAdapters) { adapter.discoverAddons(rawList, activeStacks) }
             val result = deduplicateAddons(rawList)
             CalcBoardMod.LOGGER.info("[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.", result.size, rawList.size, activeStacks.size, (System.nanoTime() - startNanos) / 1_000_000L)
             return result
@@ -269,7 +268,7 @@ object CoreCatalog {
                 progressCallback?.accept(0.1)
                 val activeStacks = collectAllActiveItemStacks()
                 progressCallback?.accept(0.5)
-                for (adapter in CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(extraAddons, activeStacks) }
+                for (adapter in CoreMods.allLoadedAdapters) { adapter.discoverAddons(extraAddons, activeStacks) }
             } finally { progressCallback?.accept(1.0) }
             val result = deduplicateAddons(extraAddons)
             CalcBoardMod.LOGGER.info("[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).", (System.nanoTime() - startNanos) / 1_000_000L, result.size, extraAddons.size)
@@ -294,7 +293,7 @@ object CoreCatalog {
                 for (stack in obj.items) { if (!blank(stack)) outputStacks.add(stack) }
                 return
             }
-            for (bridge in CoreMods.ViewerBridges.getActiveBridges()) { if (bridge.extractRecipeOutputs(obj, outputStacks)) return }
+            for (bridge in CoreMods.ViewerBridges.activeBridges) { if (bridge.extractRecipeOutputs(obj, outputStacks)) return }
             if (obj is Map<*, *>) { for (v in obj.values) extractItemStacks(v, outputStacks) }
             else if (obj is Iterable<*>) { for (item in obj) extractItemStacks(item, outputStacks) }
             else if (obj is Array<*>) { for (item in obj) extractItemStacks(item, outputStacks) }
@@ -348,7 +347,7 @@ object CoreCatalogCapabilities {
         CoreCatalogMultiblocks.reinitialize(emiRecipeManager)
         val builders = HashMap<ResourceLocation, CategoryBuilder>()
         currentBuilders = builders
-        CoreMods.ViewerBridges.getActiveBridges().forEach { bridge ->
+        CoreMods.ViewerBridges.activeBridges.forEach { bridge ->
             bridge.discoverCategoryWorkstations { catId, ws ->
                 val b = getOrCreateBuilder(catId)
                 b.addWorkstation(ws, toggle(CoreCatalogMultiblocks.inspectAndRegisterMachine(ws, Reflect.call(Reflect.getStatic(CoreCatalogMultiblocks.GT_REGISTRIES_CLS, "MACHINES"), "get", ws), catId)))
@@ -359,17 +358,17 @@ object CoreCatalogCapabilities {
                 if (CoreCatalogMultiblocks.isTurbineMachine(ws) && CoreCatalogMultiblocks.isTurbineRecipeCategory(catId)) b.isTurbine = Toggle.ON
             }
         }
-        for (adapter in CoreMods.getAllLoadedAdapters()) {
+        for (adapter in CoreMods.allLoadedAdapters) {
             try { adapter.enrichCapabilities(emiRecipeManager) } catch (e: Exception) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogCapabilities] Adapter '{}' enrichCapabilities failed: {}", adapter.modId, e.message)
             }
         }
-        for (catId in CoreCatalogMultiblocks.getAllCoilCategories()) {
+        for (catId in CoreCatalogMultiblocks.allCoilCategories) {
             val b = getOrCreateBuilder(catId)
             b.canUseCoils = Toggle.ON
             b.hasMultiblockOption = Toggle.ON
         }
-        for (catId in CoreCatalogMultiblocks.getAllTurbineCategories()) {
+        for (catId in CoreCatalogMultiblocks.allTurbineCategories) {
             val b = getOrCreateBuilder(catId)
             b.isTurbine = Toggle.ON
             b.hasMultiblockOption = Toggle.ON

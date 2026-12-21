@@ -40,9 +40,9 @@ object ClientDialogAddons {
 
     /** Name, mod-specific lines, and the description when the mod adds nothing. */
     fun baseTooltip(node: CoreModelNode, addon: CoreCatalogAddon, installed: Toggle): MutableList<Component> {
-        val tooltip = mutableListOf<Component>(line(Theme.TEXT, addon.getName()))
+        val tooltip = mutableListOf<Component>(line(Theme.TEXT, addon.name))
         CoreMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip)
-        if (tooltip.size <= 1) addon.getDescription().split("\n").filter { it.isNotEmpty() }.mapTo(tooltip) { line(Theme.MUTED, it) }
+        if (tooltip.size <= 1) addon.description.split("\n").filter { it.isNotEmpty() }.mapTo(tooltip) { line(Theme.MUTED, it) }
         return tooltip
     }
 
@@ -88,7 +88,7 @@ object ClientDialogAddons {
     /** The id without its tier word: the same for every tier of one part. */
     fun groupKey(addon: CoreCatalogAddon) = lower(addon.id).split('_', ':').filter { w -> Voltage.entries.none { lower(it.name) == w } }.joinToString("_")
     /** The name without colour codes and without its tier word, which the tier label shows. */
-    fun plainName(addon: CoreCatalogAddon) = ChatFormatting.stripFormatting(addon.getName()).orEmpty().let { n -> tierOf(addon)?.let { n.replace(Regex("^${it.name} | ${it.name}$", RegexOption.IGNORE_CASE), "") } ?: n }
+    fun plainName(addon: CoreCatalogAddon) = ChatFormatting.stripFormatting(addon.name).orEmpty().let { n -> tierOf(addon)?.let { n.replace(Regex("^${it.name} | ${it.name}$", RegexOption.IGNORE_CASE), "") } ?: n }
 
     enum class Column { INPUT, MACHINE, OUTPUT }
     /** What a part of a multiblock is for, and the column its box is in. */
@@ -136,7 +136,7 @@ object ClientDialogAddons {
         }
 
         /** Every part that fits this machine by slot, the plainest kind first, then by tier. */
-        fun options(node: CoreModelNode): Map<Slot, List<CoreCatalogAddon>> = optionsCache ?: CoreCatalogAddon.Catalog.getAllAddons().filter { slotOf(it) != null && it.isCompatibleWith(node) }.sortedWith(compareBy<CoreCatalogAddon>({ (it as? CompatGregtechAddons.Hatch)?.isME == Toggle.ON }, { (it as? CompatGregtechAddons.Hatch)?.hatchType }, { (it as? EnergyHatch)?.kind }, { (it as? EnergyHatch)?.amperage }, { groupKey(it).length }, { groupKey(it) }, { tierOf(it) })).groupBy { slotOf(it)!! }.also { optionsCache = it }
+        fun options(node: CoreModelNode): Map<Slot, List<CoreCatalogAddon>> = optionsCache ?: CoreCatalogAddon.Catalog.allAddons.filter { slotOf(it) != null && it.isCompatibleWith(node) }.sortedWith(compareBy<CoreCatalogAddon>({ (it as? CompatGregtechAddons.Hatch)?.isME == Toggle.ON }, { (it as? CompatGregtechAddons.Hatch)?.hatchType }, { (it as? EnergyHatch)?.kind }, { (it as? EnergyHatch)?.amperage }, { groupKey(it).length }, { groupKey(it) }, { tierOf(it) })).groupBy { slotOf(it)!! }.also { optionsCache = it }
         fun shows(node: CoreModelNode) = node.isMultiblock && options(node).isNotEmpty()
 
         /** The chosen parts, then the ones the parts list adds by itself; each bus and hatch is given the recipe's items or fluids it has room for. */
@@ -345,7 +345,7 @@ object ClientDialogAddons {
             val right = x + w - 66
             k.button(text("gui.gtcalcboard.config.clear_all"), right + 6, y + 6, 60, 14, Kit.Style.DANGER) { clearAll(node) }
             val plain = text("gui.gtcalcboard.addon.subtitle.default")
-            val chips = active.map { a -> Pair(ellipsize(k.font, a.getName(), 130), ClientDialogMachine.addonBadge(node, a).takeIf { it != plain }.orEmpty()) }
+            val chips = active.map { a -> Pair(ellipsize(k.font, a.name, 130), ClientDialogMachine.addonBadge(node, a).takeIf { it != plain }.orEmpty()) }
             val widths = chips.map { (name, badge) -> 34 + k.font.width(name) + (if (badge.isEmpty()) 0 else k.font.width(badge) + 6) }
             val arrows = widths.sum() + 4 * widths.size > right - left
             if (!arrows) scrollOffset = 0
@@ -460,7 +460,7 @@ object ClientDialogAddons {
         val adapter = CoreMods.getAdapterForNode(node)
         val activeCategories = HashSet<Category>()
         for (r in adapter.getResetAddonCards(node)) { if (adapter.isAddonCompatible(node, r)) activeCategories.add(r.category) }
-        for (a in CoreCatalogAddon.Catalog.getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
+        for (a in CoreCatalogAddon.Catalog.allAddons) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
         val list = ArrayList<Category?>()
         for (cat in CoreCatalogAddon.getRelevantCategories(node)) {
             if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.STRUCTURE || cat == Category.MACHINE || cat in ROW_CATEGORIES || (boxes == Toggle.ON && cat in BOX_CATEGORIES) || list.contains(cat)) continue
@@ -518,15 +518,15 @@ object ClientDialogAddons {
             val resetBtnText = text("gui.gtcalcboard.rotor.reset_btn").lowercase()
             for (resetCard in adapter.getResetAddonCards(node)) {
                 if (!adapter.isAddonCompatible(node, resetCard) || !inCategory(resetCard, sel, rel)) continue
-                if (q.isEmpty() || resetCard.getName().lowercase().contains(q) || "reset".contains(q) || "standard".contains(q) || resetBtnText.contains(q) || "none".contains(q)) { filtered.add(resetCard) }
+                if (q.isEmpty() || resetCard.name.lowercase().contains(q) || "reset".contains(q) || "standard".contains(q) || resetBtnText.contains(q) || "none".contains(q)) { filtered.add(resetCard) }
             }
             val matches = { s: String? -> s != null && (s.lowercase().contains(q) || s.lowercase().contains(qClean) || s.lowercase().contains(qUnder)) }
-            for (addon in CoreCatalogAddon.Catalog.getAllAddons()) {
+            for (addon in CoreCatalogAddon.Catalog.allAddons) {
                 if (addon.category in ROW_CATEGORIES || !inCategory(addon, sel, rel) || !addon.isCompatibleWith(node)) continue
-                if (q.isEmpty() || matches(addon.getName()) || matches(addon.getDescription()) || matches(addon.id)) filtered.add(addon)
+                if (q.isEmpty() || matches(addon.name) || matches(addon.description) || matches(addon.id)) filtered.add(addon)
             }
             // Reset cards first, then by category priority, tier or temperature, parallel, name and id
-            filtered.sortWith(compareBy<CoreCatalogAddon> { !isResetCard(it) }.thenByDescending { it.category.priority }.thenBy { it.category.id }.thenBy { categorySpecificKey(it) }.thenBy { it.parallelMultiplier }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.getName() }.thenBy { it.id })
+            filtered.sortWith(compareBy<CoreCatalogAddon> { !isResetCard(it) }.thenByDescending { it.category.priority }.thenBy { it.category.id }.thenBy { categorySpecificKey(it) }.thenBy { it.parallelMultiplier }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.id })
             return filtered.also { cachedFilteredCatalog = it }
         }
 
@@ -568,7 +568,7 @@ object ClientDialogAddons {
         /** Loading bar while the catalog is still being built, otherwise a "no results" line. */
         fun renderEmptyCatalog(k: Kit, node: CoreModelNode, startX: Int, width: Int, centerY: Int, gridStartY: Int) {
             val midX = startX + width / 2
-            if (CoreCatalogAddon.Catalog.getAllAddons().isEmpty() && CoreCatalogAddon.Catalog.isFastLoaded == Toggle.OFF) {
+            if (CoreCatalogAddon.Catalog.allAddons.isEmpty() && CoreCatalogAddon.Catalog.isFastLoaded == Toggle.OFF) {
                 if (!CoreCatalogAddon.Catalog.isLoading) CoreCatalogAddon.Catalog.preloadAsync()
                 val prog = CoreCatalogAddon.Catalog.exhaustiveProgress
                 k.textCenter(text("gui.gtcalcboard.loading_addons") + " (" + (prog * 100.0).toInt() + "%)", midX, centerY - 14, Theme.TEXT)

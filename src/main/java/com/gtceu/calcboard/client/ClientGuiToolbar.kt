@@ -195,7 +195,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         val picked = CoreStorage.getGtPipe(type)
         menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.back"), null, null, { pipePick = null }, Toggle.ON))
         menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, toggle(picked.isEmpty())))
-        for (m in CompatPipes.materials(type)) { menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON, toggle(m.id == picked), CompatPipes.icon(m, type), Viewer.getActiveAdapter().earliestTier(CompatPipes.pipeId(m, type)))) }
+        for (m in CompatPipes.materials(type)) { menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON, toggle(m.id == picked), CompatPipes.icon(m, type), Viewer.activeAdapter.earliestTier(CompatPipes.pipeId(m, type)))) }
     }
 
     fun pickPipe(type: Type, material: String) {
@@ -220,7 +220,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             screen.markSummaryDirty()
         }, Toggle.ON))
         menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (if (CoreStorage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", {
-            CoreStorage.setGridSnapEnabled(toggle(!CoreStorage.isGridSnapEnabled))
+            CoreStorage.settings.gridSnapEnabled = CoreStorage.settings.gridSnapEnabled.other()
             CoreStorage.saveForCurrentContext()
         }, Toggle.ON))
         menuItems.add(divider())
@@ -422,7 +422,7 @@ object ClientGuiHotkeys {
             }
             GLFW.GLFW_KEY_G -> if (noMods) {
                 val snap = !CoreStorage.isGridSnapEnabled
-                CoreStorage.setGridSnapEnabled(toggle(snap))
+                CoreStorage.settings.gridSnapEnabled = toggle(snap)
                 CoreStorage.saveForCurrentContext()
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (if (snap) "ON" else "OFF")))
                 clickSound()
@@ -561,7 +561,7 @@ object ClientGuiHotkeys {
     fun recipeLookup(widget: ClientGuiCard, canvasX: Double, canvasY: Double, keyCode: Int): Boolean {
         if (!widget.isPointInside(canvasX, canvasY)) return false
         val hovered = widget.getHoveredIngredient(canvasX, canvasY) ?: return false
-        val adapter = Viewer.getActiveAdapter()
+        val adapter = Viewer.activeAdapter
         if (!(if (keyCode == GLFW.GLFW_KEY_R) adapter.displayRecipes(hovered) else adapter.displayUses(hovered))) return false
         ClientTutorial.onRecipeLookup()
         return true

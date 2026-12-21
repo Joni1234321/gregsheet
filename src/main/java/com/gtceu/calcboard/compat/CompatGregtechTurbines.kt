@@ -49,7 +49,7 @@ object CompatGregtechTurbines {
     fun isTurbineMachine(icon: ResourceLocation?): Boolean {
         if (icon == null) return false
         if (CoreCatalogMultiblocks.isTurbineMachine(icon) || CoreCatalog.Turbines.classifyTurbineId(icon) != null) return true
-        return CoreCatalogMultiblocks.getAllTurbineCategories().any { icon in CoreCatalogCapabilities.getCapability(it).availableWorkstations }
+        return CoreCatalogMultiblocks.allTurbineCategories.any { icon in CoreCatalogCapabilities.getCapability(it).availableWorkstations }
     }
 
     /** A large (multiblock) turbine. */
@@ -288,7 +288,7 @@ object CompatGregtechTurbines {
             var name = stack.hoverName.string
             if ((name.isEmpty() || has(name, "%s", "item.")) && cleanMatName != null) name = formatMatName(cleanMatName) + " Turbine Rotor"
             val addon = CompatGregtechAddons.Rotor(if (!blank(cleanMatName)) "gtceu:rotor_$cleanMatName" else id.toString(), if (name.isEmpty()) id.toString() else name, text("gui.gtcalcboard.addon.turbine_efficiency_desc", stats.efficiency.toString()), id, stats.efficiency, if (stats.power > 0) stats.power else 100, if (stats.durability > 0) stats.durability else 1600.0)
-            addon.setItemStackSample(stack)
+            addon.itemStackSample = stack
             addon.discoverySource = "GTCEu TurbineRotorBehaviour API [$id]"
             return addon
         }
@@ -328,9 +328,9 @@ object CompatGregtechTurbines {
             val stats = (if (stack.isEmpty) null else behaviourStats(stack, Toggle.ON)) ?: propertyStats(prop) ?: return
             val matDisplay = (Reflect.call(mat, "getLocalizedName") as? Component)?.string ?: formatMatName(clean)
             val rotor = CompatGregtechAddons.Rotor("gtceu:rotor_$clean", pattern.format(matDisplay), text("gui.gtcalcboard.addon.turbine_efficiency_desc", stats.efficiency.toString()), id("gtceu:turbine_rotor"), stats.efficiency, stats.power, stats.durability)
-            if (!stack.isEmpty) rotor.setItemStackSample(stack)
+            if (!stack.isEmpty) rotor.itemStackSample = stack
             rotor.discoverySource = "GTCEu Material Rotor Registry [$clean]"
-            if (list.none { it.id == rotor.id || it.getName().equals(rotor.getName(), ignoreCase = true) }) list.add(rotor)
+            if (list.none { it.id == rotor.id || it.name.equals(rotor.name, ignoreCase = true) }) list.add(rotor)
         }
 
         fun rotorStack(rotorItem: Item?, mat: Any, matName: String): ItemStack {
@@ -457,11 +457,11 @@ object CompatGregtechCombustion {
     }
 
     fun isModularCombustionFrame(icon: ResourceLocation) = START_MCF == icon
-    fun getMinCombustionTier() = LV
-    fun getMaxCombustionTier() = if (hasStarTCombustionModules()) ZPM else IV
+    val minCombustionTier get() = LV
+    val maxCombustionTier get() = if (hasStarTCombustionModules()) ZPM else IV
     fun hasStarTCombustionModules() = ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION)
     fun hasModularCombustionFrame() = (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF))
-    fun getAvailableCombustionTiers(): List<Voltage> = mutableListOf(LV, MV, HV, EV, IV).apply { if (hasStarTCombustionModules()) addAll(listOf(LuV, ZPM)) }
+    val availableCombustionTiers: List<Voltage> get() = mutableListOf(LV, MV, HV, EV, IV).apply { if (hasStarTCombustionModules()) addAll(listOf(LuV, ZPM)) }
 
     fun getCombustionMachineForTier(tier: Voltage) = when (tier) {
         LV -> LV_COMBUSTION_GENERATOR

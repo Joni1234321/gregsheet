@@ -77,14 +77,22 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 
 ### Step 3: what is left
 - Nothing big. `Integration.Vanilla` no longer exists, and module pins are gone.
-- **A second pass over the big files** (the user wants to keep this in mind): merge code across the large screen and GregTech files. Maybe 3,000 to 5,000 lines, but riskier and costly in tokens.
+- **What could still be merged** (looked at 2026-12-21, every function compared with every other: copy-paste is nearly gone, so the old guess of 3,000 to 5,000 lines is off; about 1,000 is realistic):
+  - GregTech files, 400 to 600 lines: ask GregTech directly (it is on the compile path) instead of guessing by reflection and class names, in `CompatGregtechHardware` (coils, coil modifiers, reflectors), `CompatGregtechHatches`, `CompatGregtechMultiblocks` and `CompatGregtechReflection`. The hand-written fallback lists stay as far as the tests need them, since GregTech cannot start there. Star Technology uses a fork, so check both.
+  - Unused code, about 100 lines: the page settings side panel (`ClientDialogDetails.PageSettings`, nothing opens it), 6 settings nothing reads (`toolbarDisplayMode`, `showGuideButton`...), and about 10 values.
+  - Small twins, about 100 lines: input / output pairs, `renderNotes` / `renderBoxes`, the tutorial step set-ups, `isReachable`, `formatWeight`, `formatName`.
+  - EMI and JEI recipe converters (`ViewerEmi.Converter`, `ViewerJei.Converter`), 60 to 80 lines: machine choice, icon and fusion steps.
+  - Off-screen drawing, about 45 lines: `PngExporter.render` and the web icons' `renderOffscreen` save and restore the same graphics state.
+  - `CoreStorage` passing calls on to `settings`, about 40 lines. `CompatSteam` as a subclass of `CompatThermal`, about 25 lines.
+  - `ClientCheck`, 80 to 100 lines: the checks share a skeleton.
+  - Only if the user wants it: Create, New Age and Diesel Generators support (about 1,000 lines) is for Star Technology only, Monifactory has none of them.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ### Kotlin tightening: what is left (2026-12-21)
 `core` and the nulls in `compat` are done. Left, in this order:
 - (Done) One-of-a-kind classes are `object`s: `CoreStorage`, `CoreCatalogAddon.Catalog`, `CoreCatalogCapabilities`, `CoreModelTypes.Presets`, `ClientSearchFilter.Config`. `getInstance()` is left only on the two viewer bridges, which are found by name.
 - (Done) `if (x) Toggle.ON else Toggle.OFF` is `toggle(x)`, and "is it a fluid" is passed as `Stack.Type`.
-- `getX` / `setX` functions without other arguments: properties. Install, do not push: it removes functions from many loaded classes.
+- (Done) `getX()` without arguments and `setX(v)` are properties. Left as functions: `isX()` / `hasX()` (questions), what Minecraft, EMI, JEI and Forge call, the add-on events (other mods call them), and `ThreadingConfig` (its setters check each other).
 - (Done) The same for our own types (node, graph, page, box, stack, tier...) in `core`, `client` and `viewer`. `AddonRegister.register` keeps its `?`: other mods and KubeJS call it. `ResourceLocation?` and `String?` were not gone through in `core` and `client`.
 
 ## Traps

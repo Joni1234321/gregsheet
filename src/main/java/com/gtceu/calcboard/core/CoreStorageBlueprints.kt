@@ -146,8 +146,8 @@ object CoreStorageBlueprints {
         const val DEFAULT_EXTENSION = ".gtcb"
         data class SavedBlueprintEntry(val file: File, val fileName: String, val lastModified: Long, val fileSize: Long, val metadata: Metadata)
         /** Where board pictures are saved; the Files tab lists the ones that carry a page. */
-        fun getPicturesDirectory() = File(CoreStorage.saveDirectory.parentFile, "screenshots/gtcalcboard")
-        fun getBlueprintsDirectory(): File = File(CoreStorage.saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
+        val picturesDirectory get() = File(CoreStorage.saveDirectory.parentFile, "screenshots/gtcalcboard")
+        val blueprintsDirectory: File get() = File(CoreStorage.saveDirectory, "blueprints").also { if (!it.exists()) it.mkdirs() }
 
         fun sanitizeFilename(name: String?): String {
             if (name == null) return "blueprint"
@@ -159,7 +159,7 @@ object CoreStorageBlueprints {
 
         /** Writes a temp file first, so a failed save never leaves a broken blueprint. Returns null on failure. */
         fun save(title: String?, tag: () -> CompoundTag): File? {
-            val file = File(getBlueprintsDirectory(), sanitizeFilename(title) + DEFAULT_EXTENSION)
+            val file = File(blueprintsDirectory, sanitizeFilename(title) + DEFAULT_EXTENSION)
             try {
                 val tempFile = File(file.parentFile, file.name + ".tmp")
                 NbtIo.writeCompressed(tag(), tempFile)
@@ -183,7 +183,7 @@ object CoreStorageBlueprints {
         }
 
         fun listSavedBlueprints(): List<SavedBlueprintEntry> {
-            val files = (getBlueprintsDirectory().listFiles { _, name -> Regex(""".*\.(gtcb|gtboard|nbt|txt)""").matches(name.lowercase()) } ?: arrayOf()).toList() + (getPicturesDirectory().listFiles { _, name -> name.lowercase().endsWith(".png") } ?: arrayOf())
+            val files = (blueprintsDirectory.listFiles { _, name -> Regex(""".*\.(gtcb|gtboard|nbt|txt)""").matches(name.lowercase()) } ?: arrayOf()).toList() + (picturesDirectory.listFiles { _, name -> name.lowercase().endsWith(".png") } ?: arrayOf())
             return files.mapNotNull { file ->
                 try {
                     val meta: Metadata
@@ -193,8 +193,8 @@ object CoreStorageBlueprints {
                         meta.title = folderPkg.rootFolderName + " (" + folderPkg.pages.size + " pages)"
                         meta.description = folderPkg.description
                         meta.author = folderPkg.author
-                        meta.machineCount = folderPkg.pages.sumOf { it.graph?.nodes?.size ?: 0 }
-                        meta.nodeCount = meta.machineCount
+                        meta.storedMachineCount = folderPkg.pages.sumOf { it.graph?.nodes?.size ?: 0 }
+                        meta.nodeCount = meta.storedMachineCount
                     } else {
                         val pkg = loadBlueprint(file)
                         if (pkg == null && file.name.lowercase().endsWith(".png")) return@mapNotNull null
@@ -213,7 +213,7 @@ object CoreStorageBlueprints {
         fun deleteBlueprint(file: File) = file.exists() && file.delete()
 
         fun openBlueprintsFolder() {
-            try { Util.getPlatform().openFile(getBlueprintsDirectory()) } catch (t: Throwable) { t.printStackTrace() }
+            try { Util.getPlatform().openFile(blueprintsDirectory) } catch (t: Throwable) { t.printStackTrace() }
         }
     }
 
@@ -223,17 +223,15 @@ object CoreStorageBlueprints {
         var description = ""
         var author = ""
         var createdAt = System.currentTimeMillis()
-        @JvmField var nodeCount = 0
-        @JvmField var machineCount = 0
+        var nodeCount = 0
+        var storedMachineCount = 0
         var connectionCount = 0
         var netEuPerTick = 0.0
         var netFePerTick = 0.0
         var netSuPerTick = 0.0
-        @JvmField val primaryInputs = ArrayList<CoreModelRecipe.Stack>()
-        @JvmField val primaryOutputs = ArrayList<CoreModelRecipe.Stack>()
-        fun getMachineCount() = if (machineCount > 0) machineCount else nodeCount
-        fun getPrimaryInputs(): List<CoreModelRecipe.Stack> = Collections.unmodifiableList(primaryInputs)
-        fun getPrimaryOutputs(): List<CoreModelRecipe.Stack> = Collections.unmodifiableList(primaryOutputs)
+        val primaryInputs = ArrayList<CoreModelRecipe.Stack>()
+        val primaryOutputs = ArrayList<CoreModelRecipe.Stack>()
+        val machineCount get() = if (storedMachineCount > 0) storedMachineCount else nodeCount
 
         fun serializeNBT(): CompoundTag {
             val tag = CompoundTag()
@@ -242,7 +240,7 @@ object CoreStorageBlueprints {
             tag.putString("author", or(author, ""))
             tag.putLong("createdAt", createdAt)
             tag.putInt("nodeCount", nodeCount)
-            tag.putInt("machineCount", machineCount)
+            tag.putInt("machineCount", storedMachineCount)
             tag.putInt("connectionCount", connectionCount)
             tag.putDouble("netEuPerTick", netEuPerTick)
             tag.putDouble("netFePerTick", netFePerTick)
@@ -261,7 +259,7 @@ object CoreStorageBlueprints {
                 meta.nodeCount = graph.nodes.size
                 meta.connectionCount = graph.connections.size
                 val summary = CoreSolverSummary.computeSummary(graph)
-                meta.machineCount = summary.totalMachineCount
+                meta.storedMachineCount = summary.totalMachineCount
                 meta.netEuPerTick = summary.totalEUt
                 meta.netFePerTick = summary.totalFE
                 meta.netSuPerTick = summary.totalSU
@@ -282,8 +280,8 @@ object CoreStorageBlueprints {
                 meta.author = tag.getString("author")
                 if (tag.contains("createdAt")) meta.createdAt = tag.getLong("createdAt")
                 meta.nodeCount = tag.getInt("nodeCount")
-                if (tag.contains("machineCount")) { meta.machineCount = tag.getInt("machineCount") }
-                else if (tag.contains("nodeCount")) { meta.machineCount = tag.getInt("nodeCount") }
+                if (tag.contains("machineCount")) { meta.storedMachineCount = tag.getInt("machineCount") }
+                else if (tag.contains("nodeCount")) { meta.storedMachineCount = tag.getInt("nodeCount") }
                 meta.connectionCount = tag.getInt("connectionCount")
                 meta.netEuPerTick = tag.getDouble("netEuPerTick")
                 meta.netFePerTick = tag.getDouble("netFePerTick")
@@ -359,7 +357,7 @@ object CoreStorageBlueprints {
             if (!body.startsWith(PREFIX)) return null
             return CoreStorageBlueprints.decode(body.substring(PREFIX.length).trim()) { tag, prefixTitle ->
                 val pkg = FolderBundle.deserializeNBT(tag)
-                if (pkg != null && !prefixTitle.isNullOrEmpty() && (pkg.rootFolderName.isEmpty() || "Folder" == pkg.rootFolderName)) { pkg.setRootFolderName(prefixTitle) }
+                if (pkg != null && !prefixTitle.isNullOrEmpty() && (pkg.rootFolderName.isEmpty() || "Folder" == pkg.rootFolderName)) { pkg.rootFolderName = prefixTitle }
                 pkg
             }
         }
@@ -376,12 +374,12 @@ object CoreStorageBlueprints {
             }
             var firstPageIndex = -1
             for (entry in pkg.pages) {
-                val page = CoreStoragePages.Page(UUID.randomUUID().toString(), entry.name, entry.graph).apply {
-                    setFolderPath(if (entry.relativeFolderPath.isEmpty()) baseFolder else baseFolder + "/" + entry.relativeFolderPath)
-                    setRepresentativeIcon(entry.icon)
-                    panX = entry.panX
-                    panY = entry.panY
-                    setZoom(entry.zoom)
+                val page = CoreStoragePages.Page(UUID.randomUUID().toString(), entry.name, entry.graph).also {
+                    it.folderPath = if (entry.relativeFolderPath.isEmpty()) baseFolder else baseFolder + "/" + entry.relativeFolderPath
+                    it.representativeIcon = entry.icon
+                    it.panX = entry.panX
+                    it.panY = entry.panY
+                    it.zoom = entry.zoom
                 }
                 CoreStorage.pageManager.addPage(page)
                 if (firstPageIndex == -1) firstPageIndex = CoreStorage.pageManager.pages.indexOf(page)
@@ -391,15 +389,13 @@ object CoreStorageBlueprints {
     }
 
     class FolderBundle(rootFolderName: String?, description: String?, author: String?, createdAt: Long) {
-        @JvmField var rootFolderName: String = or(rootFolderName, "Folder")
-        @JvmField var description: String = or(description, "")
+        var rootFolderName: String = or(rootFolderName, "Folder")
+        var description: String = or(description, "")
         val author: String = or(author, "")
         val createdAt = if (createdAt > 0) createdAt else System.currentTimeMillis()
         val pages = ArrayList<FolderPageEntry>()
         val subFolders = ArrayList<String>()
-        @JvmRecord data class FolderPageEntry(val name: String, val relativeFolderPath: String, val icon: ItemStack, val panX: Double, val panY: Double, val zoom: Double, val graph: CoreModelGraph)
-        fun setRootFolderName(name: String?) { this.rootFolderName = or(name, "Folder") }
-        fun setDescription(description: String?) { this.description = or(description, "") }
+        data class FolderPageEntry(val name: String, val relativeFolderPath: String, val icon: ItemStack, val panX: Double, val panY: Double, val zoom: Double, val graph: CoreModelGraph)
         fun addSubFolder(relPath: String?) { if (relPath != null && !relPath.trim().isEmpty() && !subFolders.contains(relPath.trim())) subFolders.add(relPath.trim()) }
 
         fun serializeNBT(): CompoundTag {

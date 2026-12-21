@@ -153,8 +153,8 @@ object CoreCatalogMultiblocks {
         if (CoreMods.getAdapterForModId("gtceu").hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr)
         registerBaselineSteamMultiblocks()
         CoreCatalogParts.Structures.initialize()
-        CoreMods.ViewerBridges.getActiveBridges().forEach { b -> b.discoverMultiblockControllers { MULTIBLOCK_RECIPE_CONTROLLERS.add(it) } }
-        for (adapter in CoreMods.getAllLoadedAdapters()) {
+        CoreMods.ViewerBridges.activeBridges.forEach { b -> b.discoverMultiblockControllers { MULTIBLOCK_RECIPE_CONTROLLERS.add(it) } }
+        for (adapter in CoreMods.allLoadedAdapters) {
             try { adapter.scanMultiblocks(rmObj) } catch (t: Throwable) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.modId, t.message)
             }
@@ -287,9 +287,9 @@ object CoreCatalogMultiblocks {
         return TURBINE_RECIPE_CATEGORIES.contains(categoryId)
     }
 
-    fun getAllCoilCategories(): Set<ResourceLocation> = Collections.unmodifiableSet(COIL_RECIPE_CATEGORIES)
-    fun getAllTurbineControllers(): Set<ResourceLocation> = Collections.unmodifiableSet(TURBINE_CONTROLLERS)
-    fun getAllTurbineCategories(): Set<ResourceLocation> = Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES)
+    val allCoilCategories: Set<ResourceLocation> get() = Collections.unmodifiableSet(COIL_RECIPE_CATEGORIES)
+    val allTurbineControllers: Set<ResourceLocation> get() = Collections.unmodifiableSet(TURBINE_CONTROLLERS)
+    val allTurbineCategories: Set<ResourceLocation> get() = Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES)
 
     fun getMaxHelixCount(machineId: ResourceLocation?): Int {
         if (machineId == null) return 0

@@ -13,6 +13,7 @@ import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
+import kotlin.reflect.KMutableProperty0
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -29,7 +30,7 @@ class ClientDialogTools {
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.wireStyle.displayName }, { CoreStorage.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), check("grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled), check("show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo))
+        val hudChecks = listOf(Check({ tr("show_pulse_anim") + ": " + CoreStorage.wireAnimationMode.displayName }, { CoreStorage.isShowWirePulseAnimation }, { CoreStorage.cycleWireAnimationMode() }), check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), Check({ tr("wire_style") + ": " + CoreStorage.wireStyle.displayName }, { CoreStorage.wireStyle != CoreModelTypes.WireStyle.CURVED }, { CoreStorage.cycleWireStyle() }), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
         val cycles = listOf(Cycle("time_unit_label", { CoreStorage.timeUnit.suffix + " (" + text(CoreStorage.timeUnit.translationKey) + ")" }, { ClientGuiFormat.activeTimeUnit = CoreStorage.cycleTimeUnit() }), Cycle("fluid_unit_label", { CoreStorage.fluidUnitMode.label + " (" + text(CoreStorage.fluidUnitMode.translationKey) + ")" }, { ClientGuiFormat.activeFluidUnitMode = CoreStorage.cycleFluidUnitMode() }), Cycle("power_unit_label", { CoreStorage.powerDisplayMode.label }, { CoreStorage.cyclePowerDisplayMode() }))
 
         val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
@@ -41,7 +42,7 @@ class ClientDialogTools {
             }
         }
 
-        val pause = check("singleplayer_pause", CoreStorage::isPauseGameInSingleplayer, CoreStorage::setPauseGameInSingleplayer)
+        val pause = check("singleplayer_pause", CoreStorage.settings::pauseGameInSingleplayer)
 
         init {
             maxScaleInput.setFilter { it.matches(Regex("\\d*")) }
@@ -121,8 +122,8 @@ class ClientDialogTools {
             val btnX = x + w - 154
             k.text(tr("ratio_desc"), x, y, Theme.MUTED)
             k.text(tr("auto_ratio_default_mode"), x, y + 18, Theme.TEXT)
-            k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.setBalanceFractionalDefault(toggle(!CoreStorage.isBalanceFractionalDefault)) })
-            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor), changes { CoreStorage.setPreserveFractionalAnchor(toggle(!CoreStorage.isPreserveFractionalAnchor)) })
+            k.button(tr(if (CoreStorage.isBalanceFractionalDefault) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer"), btnX, y + 14, 150, 18, changes { CoreStorage.settings.balanceFractionalDefault = CoreStorage.settings.balanceFractionalDefault.other() })
+            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor), changes { CoreStorage.settings.preserveFractionalAnchor = CoreStorage.settings.preserveFractionalAnchor.other() })
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
             k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.maxHarmonizeScale - 1)) }
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
@@ -190,7 +191,7 @@ class ClientDialogTools {
             const val TAB_BTN_H = 24
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
             fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.settings.$key", *args)
-            fun check(key: String, get: () -> Boolean, set: (Toggle) -> Unit) = Check({ tr(key) }, get) { set(toggle(!get())) }
+            fun check(key: String, setting: KMutableProperty0<Toggle>) = Check({ tr(key) }, { setting.get() == Toggle.ON }) { setting.set(setting.get().other()) }
         }
     }
 

@@ -282,7 +282,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     /** Copy List, Register in EMI/JEI and Export to AE2, from the right. */
     fun drawPartsButtons(k: Kit, right: Int, y: Int) {
-        val viewer = Viewer.getActiveAdapter()
+        val viewer = Viewer.activeAdapter
         var bx = right
         if (viewer.isBoMGoalRegistrationSupported) {
             val label = tr(if ("emi" == viewer.viewerId) "bom.register_emi" else "bom.register_jei")
@@ -331,7 +331,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     fun registerGoal() {
         val remaining = parts.filterPrepared(prepared)
-        if (remaining.totalUniqueItemTypes > 0) Viewer.getActiveAdapter().registerBoMGoal(remaining)
+        if (remaining.totalUniqueItemTypes > 0) Viewer.activeAdapter.registerBoMGoal(remaining)
         else ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.bom_all_prepared"))
     }
 

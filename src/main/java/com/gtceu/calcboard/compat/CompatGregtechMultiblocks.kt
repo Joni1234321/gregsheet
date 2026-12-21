@@ -39,7 +39,7 @@ object CompatGregtechMultiblocks {
         fun scan(emiRecipeManager: Any?) {
             if (!CoreUtil.ModCompat.isGTLoaded()) return
             try {
-                for (def in CompatGregtechReflection.getMachinesRegistryIterable() ?: listOf<Any>()) {
+                for (def in CompatGregtechReflection.machinesRegistryIterable ?: listOf<Any>()) {
                     if (def == null) continue
                     try { processScannedMachineDefinition(def) } catch (t: Throwable) { CalcBoardMod.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.message) }
                 }
@@ -478,16 +478,16 @@ object CompatGregtechMultiblocks {
         }
 
         /** One docked module slot of the Modular Combustion Frame. */
-        class Slot(val slotIndex: Int, @JvmField var enabled: Toggle, @JvmField var moduleType: ModuleType, chosenFuel: Fuel?, @JvmField var oxidizerBoosted: Toggle) {
-            @JvmField var fuel = moduleType.defaultFuel
-            init { setFuel(chosenFuel) }
+        class Slot(val slotIndex: Int, var enabled: Toggle, moduleType: ModuleType, chosenFuel: Fuel?, var oxidizerBoosted: Toggle) {
+            /** A type that can't burn the fuel gets its own default. */
+            var moduleType = moduleType
+                set(value) {
+                    field = value
+                    fuel = fuel
+                }
 
-            fun setModuleType(moduleType: ModuleType?) {
-                this.moduleType = moduleType ?: ModuleType.UCM
-                setFuel(fuel)
-            }
-
-            fun setFuel(fuel: Fuel?) { this.fuel = if (fuel != null && fuel in moduleType.availableFuels) fuel else moduleType.defaultFuel }
+            var fuel = chosenFuel?.takeIf { it in moduleType.availableFuels } ?: moduleType.defaultFuel
+                set(value) { field = if (value in moduleType.availableFuels) value else moduleType.defaultFuel }
 
             fun toJson() = JsonObject().apply {
                 addProperty("slot", slotIndex)
@@ -538,8 +538,8 @@ object CompatGregtechMultiblocks {
             fun fillAll(type: ModuleType) {
                 for (slot in slots) {
                     slot.enabled = Toggle.ON
-                    slot.setModuleType(type)
-                    slot.setFuel(Fuel.CETANE_DIESEL)
+                    slot.moduleType = type
+                    slot.fuel = Fuel.CETANE_DIESEL
                     slot.oxidizerBoosted = Toggle.ON
                 }
             }

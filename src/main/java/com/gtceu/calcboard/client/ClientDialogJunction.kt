@@ -390,7 +390,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             }
             else -> {
                 targetNode.asJunction().setLinkedSource("", "")
-                targetNode.asJunction().setAllocatedInputRate(0.0)
+                targetNode.asJunction().allocatedInputRate = 0.0
             }
         }
         targetNode.setJunctionBuffer(buffering)
@@ -405,7 +405,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             if (e == null) { targets.add(CoreModelTypes.Ports.CrossPageTarget(row.pageId, priority, cap)) }
             else { graph.setConnectionProperties(e.fromNodeId, e.outputIndex, e.toNodeId, e.inputIndex, cap, priority, if (row.weight.value.isBlank()) e.weight else max(0.0, num(row.weight))) }
         }
-        targetNode.asJunction().setExportTargets(targets)
+        targetNode.asJunction().replaceExportTargets(targets)
         parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"))
         MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.Graph.JunctionConfigured(graph, targetNode, selectedMode))
         CoreSolverWorkspace.coordinate(CoreStorage.pageManager.pages)

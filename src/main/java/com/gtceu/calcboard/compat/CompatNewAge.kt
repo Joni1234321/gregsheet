@@ -78,7 +78,7 @@ class CompatNewAge : CoreMods.Adapter {
     }
 
     override fun formatAddonBadge(node: CoreModelNode, addon: CoreCatalogAddon) = if (isMagnet(addon)) String.format("⚡ %dx", addon.magneticForce) else ""
-    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = if (isMagnet(addon)) String.format("Magnetic Force: %dx", addon.magneticForce) else addon.getName()
+    override fun formatAddonSubtitle(node: CoreModelNode, addon: CoreCatalogAddon) = if (isMagnet(addon)) String.format("Magnetic Force: %dx", addon.magneticForce) else addon.name
 
     override fun buildAddonTooltip(node: CoreModelNode, addon: CoreCatalogAddon, isActiveAddon: Toggle, tooltip: MutableList<Component>) {
         tooltip.add(Component.literal("§6⚡ ").append(Component.translatable("gui.gtcalcboard.addon.magnetic_force", addon.magneticForce)))
@@ -107,7 +107,7 @@ class CompatNewAge : CoreMods.Adapter {
         val rpm = node.rpm
         val baseDuration = node.baseDurationTicks
         if (powerFlow == PowerFlow.GENERATOR && node.energyType == Energy.ELECTRIC_FE) {
-            val generatedFePerTick = calculateTotalMagnetStrength(node) * Math.abs(rpm) * getSuToEnergyRatio()
+            val generatedFePerTick = calculateTotalMagnetStrength(node) * Math.abs(rpm) * suToEnergyRatio
             syncGeneratorCoilInput(node)
             return CoreModelTypes.Overclock.OverclockResult(baseDuration, generatedFePerTick, 1.0, 0)
         }
@@ -175,7 +175,7 @@ class CompatNewAge : CoreMods.Adapter {
         }
 
         /** New Age's SU to FE ratio from its config, else its default of 15/512. */
-        fun getSuToEnergyRatio() = (Reflect.call(Reflect.get(Reflect.callStatic(Reflect.cls("org.antarcticgardens.newage.config.NewAgeConfig"), "getCommon"), "suToEnergy"), "get") as? Number)?.toDouble() ?: (15.0 / 512.0)
+        val suToEnergyRatio get() = (Reflect.call(Reflect.get(Reflect.callStatic(Reflect.cls("org.antarcticgardens.newage.config.NewAgeConfig"), "getCommon"), "suToEnergy"), "get") as? Number)?.toDouble() ?: (15.0 / 512.0)
     }
 
     /** Finds New Age magnets by item tag, block tag, or the IMagneticBlock interface, and reads their strength. */
@@ -198,7 +198,7 @@ class CompatNewAge : CoreMods.Adapter {
                     if (force <= 0) continue
                     val name = stack.hoverName.string.let { if (it.isEmpty() || it.startsWith("item.") || it.startsWith("block.")) formatDisplayName(itemId.path) else it }
                     val addon = MagnetAddon(itemId.toString(), name, "", itemId, force)
-                    addon.setItemStackSample(stack)
+                    addon.itemStackSample = stack
                     addon.discoverySource = "create_new_age:magnet_spec"
                     collector.add(addon)
                     seenIds.add(itemId.toString())
@@ -308,14 +308,14 @@ class CompatNewAge : CoreMods.Adapter {
         init {
             modId = "create_new_age"
             this.magneticForce = magneticForce
-            setEutMultiplier(Math.max(1.0, magneticForce.toDouble()))
+            eutMultiplier = Math.max(1.0, magneticForce.toDouble())
         }
 
         /** A copy with the numbers a new one starts with. */
         fun fresh(): CoreCatalogAddon {
-            val cp = MagnetAddon(id, getName(), description, itemIcon, magneticForce)
-            cp.modId = getModId()
-            cp.setItemStackSample(getItemStackSample()?.copy())
+            val cp = MagnetAddon(id, name, givenDescription, itemIcon, magneticForce)
+            cp.modId = modId
+            cp.itemStackSample = itemStackSample?.copy()
             cp.discoverySource = discoverySource
             return cp
         }
@@ -324,9 +324,9 @@ class CompatNewAge : CoreMods.Adapter {
 
         override fun copy(): CoreCatalogAddon {
             val cp = fresh()
-            cp.setDurationMultiplier(durationMultiplier)
-            cp.setEutMultiplier(eutMultiplier)
-            cp.setParallelMultiplier(parallelMultiplier)
+            cp.durationMultiplier = durationMultiplier
+            cp.eutMultiplier = eutMultiplier
+            cp.parallelMultiplier = parallelMultiplier
             cp.powerConstant = powerConstant
             return cp
         }

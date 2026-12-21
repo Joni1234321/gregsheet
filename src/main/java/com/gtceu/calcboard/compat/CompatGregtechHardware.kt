@@ -98,7 +98,7 @@ object CompatGregtechHardware {
         }
 
         fun coilAddon(id: ResourceLocation, name: String, stats: CoilStats, sample: ItemStack?) = CompatGregtechAddons.Coil(id.toString(), name, formatCoilDescription(stats), id, stats).also {
-            if (sample != null) it.setItemStackSample(sample)
+            if (sample != null) it.itemStackSample = sample
             it.discoverySource = "GTCEu ICoilType Block API [$id]"
         }
 
@@ -127,7 +127,7 @@ object CompatGregtechHardware {
 
         fun tailorCoilAddon(source: CoreCatalogAddon, node: CoreModelNode) = source.copy().also { CoilModifiers.applyCoilModifiers(node, it) }
 
-        fun getStandardCoils() = STANDARD_COILS.map { (key, name) ->
+        val standardCoils get() = STANDARD_COILS.map { (key, name) ->
             val stats = getCoilStats(key)!!
             CompatGregtechAddons.Coil(key, name, formatCoilDescription(stats), id(key), stats).also { it.discoverySource = "GTCEu Standard Coil Specification" }
         }
@@ -136,16 +136,16 @@ object CompatGregtechHardware {
         fun coilTemperature(coil: CoreCatalogAddon) = if (coil is CompatGregtechAddons.Coil) coil.coilTemperature else getCoilStats(coil.id)?.temperature ?: 0
 
         /** Catalog coils plus the standard ones, coolest first; an unknown temperature counts as 1800K. */
-        fun getAllCoils(): MutableList<CoreCatalogAddon> {
+        val allCoils: MutableList<CoreCatalogAddon> get() {
             val map = LinkedHashMap<String, CoreCatalogAddon>()
             for (c in CoreCatalogAddon.Catalog.getAddonsByCategory(Category.COIL)) map.putIfAbsent(c.id, c)
-            for (std in getStandardCoils()) map.putIfAbsent(std.id, std)
-            return ArrayList(map.values).apply { sortWith(compareBy<CoreCatalogAddon> { coilTemperature(it).let { t -> if (t <= 0) 1800 else t } }.thenBy { it.getName() }) }
+            for (std in standardCoils) map.putIfAbsent(std.id, std)
+            return ArrayList(map.values).apply { sortWith(compareBy<CoreCatalogAddon> { coilTemperature(it).let { t -> if (t <= 0) 1800 else t } }.thenBy { it.name }) }
         }
 
         fun getCoilShortLabel(coil: CoreCatalogAddon): String {
             val temp = coilTemperature(coil).let { if (it <= 0) 1800 else it }
-            val name = (coil.getName().takeIf { !it.isBlank() } ?: coil.id.substringAfter(':')).replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "").replace(" Block", "").trim()
+            val name = (coil.name.takeIf { !it.isBlank() } ?: coil.id.substringAfter(':')).replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "").replace(" Block", "").trim()
             val short = when (name.lowercase()) {
                 "cupronickel" -> "Cupro"
                 "kanthal" -> "Kanth"
@@ -177,7 +177,7 @@ object CompatGregtechHardware {
 
         /** The coolest coil that reaches the temperature, else the hottest there is. */
         fun getCoilForTemperature(requiredTemp: Int): CoreCatalogAddon {
-            val coils = getAllCoils()
+            val coils = allCoils
             return coils.firstOrNull { coilTemperature(it) >= requiredTemp } ?: coils.last()
         }
 
@@ -342,9 +342,9 @@ object CompatGregtechHardware {
                     parallel = if (cm.parallelMultiplier > 0) cm.baseParallel + coilLevel * cm.parallelMultiplier else 1
                 }
             }
-            coilAddon.setDurationMultiplier(duration)
-            coilAddon.setEutMultiplier(eut)
-            coilAddon.setParallelMultiplier(parallel)
+            coilAddon.durationMultiplier = duration
+            coilAddon.eutMultiplier = eut
+            coilAddon.parallelMultiplier = parallel
         }
 
         /**
@@ -353,15 +353,15 @@ object CompatGregtechHardware {
          */
         fun applyBlastFurnaceModifier(node: CoreModelNode, coilAddon: CoreCatalogAddon, reqTemp: Int, coilTemp: Int, isBlastFurnace: Toggle) {
             val totalMachineTemp = coilTemp + 100 * maxOf(0, (node.targetTier ?: node.recipeTier).ordinal - 2)
-            coilAddon.setDurationMultiplier(1.0)
-            coilAddon.setParallelMultiplier(1)
+            coilAddon.durationMultiplier = 1.0
+            coilAddon.parallelMultiplier = 1
             if (reqTemp <= 0 || totalMachineTemp <= reqTemp) {
-                coilAddon.setEutMultiplier(1.0)
+                coilAddon.eutMultiplier = 1.0
                 node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0)
                 return
             }
             val discountAmount = (totalMachineTemp - reqTemp) / 900
-            coilAddon.setEutMultiplier(Math.pow(0.95, discountAmount.toDouble()))
+            coilAddon.eutMultiplier = Math.pow(0.95, discountAmount.toDouble())
             node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, if (isBlastFurnace == Toggle.ON) discountAmount / 2 else 0)
         }
     }
@@ -407,7 +407,7 @@ object CompatGregtechHardware {
             if (tier <= 0) return null
             val name = stack.hoverName.string
             val addon = CompatGregtechAddons.Reflector(id.toString(), if (name.isEmpty()) id.toString() else name, text("gui.gtcalcboard.addon.reflector_desc", tier), id, tier)
-            addon.setItemStackSample(stack)
+            addon.itemStackSample = stack
             addon.discoverySource = "GTCEu / Star Technology Reflector Item [$id]"
             return addon
         }
@@ -435,18 +435,18 @@ object CompatGregtechHardware {
         fun tierOf(a: CoreCatalogAddon) = if (a is CompatGregtechAddons.Reflector) a.reflectorTier else 0
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
-        fun getAllReflectors(): List<CoreCatalogAddon> {
+        val allReflectors: List<CoreCatalogAddon> get() {
             val list = ArrayList(CoreCatalogAddon.Catalog.getAddonsByCategory(Category.REFLECTOR))
             if (list.isEmpty()) { for (t in 1..5) list.add(standardReflector(t, "GTCEu Standard Reflector Specification")) }
             val realTiers = list.filter { !it.id.startsWith(SYNTHETIC_PREFIX) && it is CompatGregtechAddons.Reflector }.mapTo(HashSet()) { it.reflectorTier }
             list.removeIf { it.id.startsWith(SYNTHETIC_PREFIX) && it is CompatGregtechAddons.Reflector && it.reflectorTier in realTiers }
-            list.sortWith(compareBy<CoreCatalogAddon> { tierOf(it) }.thenBy { it.id.startsWith(SYNTHETIC_PREFIX) }.thenComparator { a, b -> a.getName().compareTo(b.getName(), ignoreCase = true) })
+            list.sortWith(compareBy<CoreCatalogAddon> { tierOf(it) }.thenBy { it.id.startsWith(SYNTHETIC_PREFIX) }.thenComparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) })
             return list
         }
 
-        fun getAvailableReflectorTiers(): List<Int> {
+        val availableReflectorTiers: List<Int> get() {
             val tiers = sortedSetOf(0)
-            getAllReflectors().map { tierOf(it) }.filterTo(tiers) { it > 0 }
+            allReflectors.map { tierOf(it) }.filterTo(tiers) { it > 0 }
             if (tiers.size == 1) tiers.addAll(1..5)
             return ArrayList(tiers)
         }
@@ -454,7 +454,7 @@ object CompatGregtechHardware {
         /** A real reflector item of the tier if there is one, else the stand-in. */
         fun getReflectorForTier(tier: Int): CoreCatalogAddon? {
             if (tier <= 0) return null
-            val matching = getAllReflectors().filter { it is CompatGregtechAddons.Reflector && it.reflectorTier == tier }
+            val matching = allReflectors.filter { it is CompatGregtechAddons.Reflector && it.reflectorTier == tier }
             return matching.firstOrNull { !it.id.startsWith(SYNTHETIC_PREFIX) } ?: matching.firstOrNull() ?: standardReflector(tier, "GTCEu Standard Reflector Specification")
         }
 
@@ -522,7 +522,7 @@ object CompatGregtechHardware {
         }
 
         fun parallelAddon(id: ResourceLocation, name: String, stats: ParallelStats, sample: ItemStack?, source: String) = CompatGregtechAddons.ParallelHatch(id.toString(), name, text(if (stats.isAbsolute == Toggle.ON) "gui.gtcalcboard.addon.absolute_parallel_hatch_desc" else "gui.gtcalcboard.addon.parallel_hatch_desc", stats.maxParallel.toString()), id, stats.maxParallel, stats.isAbsolute).also {
-            if (sample != null) it.setItemStackSample(sample)
+            if (sample != null) it.itemStackSample = sample
             it.discoverySource = source
         }
 

@@ -151,7 +151,7 @@ object ClientGuiWires {
 
         fun spawnAndConnectRecipe(srcNode: CoreModelNode, srcPortIdx: Int, srcOut: CoreModelRecipe.Stack, templateNode: CoreModelNode, targetPosX: Double, curMaxY: Double, box: CoreModelBox, boxNodes: MutableList<CoreModelNode>, graph: CoreModelGraph, shiftDown: Toggle, subCmds: MutableList<CoreHistory.Command>, createdNodes: MutableList<CoreModelNode>, createdEdges: MutableList<ConnectionEdge>): Int {
             val recipe = ClientSearch.findRecipeForInput(templateNode, srcOut.id)?.recipe ?: return 0
-            val newNode = Viewer.getActiveAdapter().convertToNode(recipe) ?: return 0
+            val newNode = Viewer.activeAdapter.convertToNode(recipe) ?: return 0
             // Same machine settings as the template.
             templateNode.machineIcon?.let { newNode.machineIcon = it }
             newNode.setMultiblock(if (templateNode.isMultiblock) Build.MULTIBLOCK else Build.SINGLEBLOCK)
@@ -267,7 +267,7 @@ object ClientGuiWires {
             val outStack = stackAt(fromNode, Side.OUTPUT, outIdx) ?: return
             val inStack = stackAt(toNode, Side.INPUT, inIdx) ?: return
             // A dynamo that can run as a boiler accepts any boiling fluid.
-            if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) { inStack.setAlternatives(CompatSteam.Recipes.getAllBoilingFluidInputs()) }
+            if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) { inStack.setAlternatives(CompatSteam.Recipes.allBoilingFluidInputs) }
             if (Connection.matchesIngredient(outStack, inStack)) {
                 if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) { CompatSteam.Recipes.updateBoilerFluidRecipe(toNode, inStack.id) }
                 w1?.invalidateCache()
@@ -336,7 +336,7 @@ object ClientGuiWires {
         fun fits(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack, to: CoreModelNode): Boolean {
             if (out.isFluid != inp.isFluid) return false
             if (out.id == inp.id || (out.isStressUnit && inp.isStressUnit) || out.id in inp.alternatives || inp.id in out.alternatives || inp.alternatives.any { it in out.alternatives }) return true
-            return inp.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(to) && out.id in CompatSteam.Recipes.getAllBoilingFluidInputs()
+            return inp.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(to) && out.id in CompatSteam.Recipes.allBoilingFluidInputs
         }
 
         fun isAlreadyConnected(graph: CoreModelGraph, fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) = graph.connections.any { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
@@ -374,7 +374,7 @@ object ClientGuiWires {
             val start = wireStartNode!!.node
             for (w in screen.nodeWidgets) {
                 if (w === wireStartNode) continue
-                for (p in w.getLayoutBounds().ports(targetSide())) {
+                for (p in w.layoutBounds.ports(targetSide())) {
                     if (!(if (wireStartSide == Side.OUTPUT) Connection.canWire(graph, start, wireStartPortIdx, w.node, p.portIndex) else Connection.canWire(graph, w.node, p.portIndex, start, wireStartPortIdx))) continue
                     takers.add(Taker(w, p.portIndex))
                     takerCards.add(w)
@@ -387,7 +387,7 @@ object ClientGuiWires {
             var best: Taker? = null
             var bestDist = Double.MAX_VALUE
             for (t in takers) {
-                val tile = t.card.getLayoutBounds().findPort(targetSide(), t.index)?.slotBounds ?: continue
+                val tile = t.card.layoutBounds.findPort(targetSide(), t.index)?.slotBounds ?: continue
                 val dist = Math.hypot(Math.max(0.0, Math.max(tile.x - canvasX, canvasX - tile.x - tile.width)), Math.max(0.0, Math.max(tile.y - canvasY, canvasY - tile.y - tile.height)))
                 if ((dist <= SNAP_RADIUS || t.card.isPointInside(canvasX, canvasY)) && dist < bestDist) {
                     best = t

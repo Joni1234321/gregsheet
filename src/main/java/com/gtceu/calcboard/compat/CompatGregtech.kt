@@ -122,7 +122,7 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): CoreModelRecipe.CompoundBuilder.CompoundCluster? {
         if (!CompatGregtechRecipes.Layered.isLayeredRecipe(backingRecipe, recipeObj)) return null
         val machineName = if (preferredWorkstation != null) formatName(preferredWorkstation.path) else CompatGregtechRecipes.Handler.extractRecipeCategoryId(recipeObj, backingRecipe)?.let { formatName(it.path) } ?: (recipeObj as? dev.emi.emi.api.recipe.EmiRecipe)?.category?.id?.let { formatName(it.path) } ?: "Machine"
-        val icon = preferredWorkstation ?: CoreMods.ViewerBridges.getActiveBridge()?.findMachineIcon(recipeObj)
+        val icon = preferredWorkstation ?: CoreMods.ViewerBridges.activeBridge?.findMachineIcon(recipeObj)
         val details = CoreModelRecipe.Details()
         CompatGregtechRecipes.Details.extractGTRecipeDetails(backingRecipe ?: recipeObj, details)
         return CompatGregtechRecipes.Layered.buildCompoundCluster(backingRecipe, recipeObj, machineName, icon, preferredWorkstation, details.tier, startX, startY)
@@ -519,7 +519,7 @@ object CompatGregtechReflection {
     var registryGet: Method? = null
     fun classes(vararg names: String) = names.mapNotNull { Reflect.cls(it) }
     fun registry() = Reflect.getStatic(GT_REGISTRIES, "MACHINES")
-    fun getMachinesRegistryIterable() = Reflect.call(registry(), "values") as? Iterable<*>
+    val machinesRegistryIterable get() = Reflect.call(registry(), "values") as? Iterable<*>
 
     fun getMachineDefinition(id: ResourceLocation?): Any? {
         val registry = registry()
@@ -576,7 +576,7 @@ object CompatGregtechReflection {
         if (isLargeTurbineClass(mCls) || isITurbineClass(mCls)) return true
         if (tooltipLines(Reflect.get(def, "paginatedTooltips")).any { tooltipArgs(it, TURBINE_EFFICIENCY_KEY) != null }) return true
         if (getRecipeModifierName(def)?.uppercase()?.contains("TURBINE") == true) return true
-        return id != null && CoreCatalogMultiblocks.getAllTurbineControllers().contains(id)
+        return id != null && CoreCatalogMultiblocks.allTurbineControllers.contains(id)
     }
 
     fun isSteamMachine(def: Any?): Boolean {

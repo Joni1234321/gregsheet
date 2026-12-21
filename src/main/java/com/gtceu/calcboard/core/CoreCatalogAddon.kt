@@ -20,14 +20,24 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Blocks
 /** A machine addon: coil, hatch, rotor, augment, trait or custom multiplier. The compat files subclass it per mod. */
-open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String?, category: Category?, description: String?, @JvmField val itemIcon: ResourceLocation?) {
-    @JvmField var modId = ""
-    @JvmField val category: Category = category ?: Category.CUSTOM
-    @JvmField var description: String = description ?: ""
-    @JvmField var itemStackSample: ItemStack? = null
-    @JvmField var durationMultiplier = 1.0
-    @JvmField var eutMultiplier = 1.0
-    @JvmField var parallelMultiplier = 1
+open class CoreCatalogAddon(val id: String, var givenName: String?, category: Category?, description: String?, val itemIcon: ResourceLocation?) {
+    /** The set mod id, else the namespace of the addon id. */
+    var modId = ""
+        get() = field.ifEmpty { id.substringBefore(':', "") }
+
+    val category: Category = category ?: Category.CUSTOM
+    var givenDescription: String = description ?: ""
+    var storedSample: ItemStack? = null
+
+    var durationMultiplier = 1.0
+        set(value) { field = Math.max(0.01, value) }
+
+    var eutMultiplier = 1.0
+        set(value) { field = Math.max(0.0, value) }
+
+    var parallelMultiplier = 1
+        set(value) { field = Math.max(1, value) }
+
     var powerConstant = Toggle.OFF
     var upgradeTierKit = Toggle.OFF
     var magneticForce = 0
@@ -47,53 +57,49 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     var rotorMaxEUt = 1600.0
     var reflectorTier = 0
 
-    /** The set mod id, else the namespace of the addon id. */
-    fun getModId() = if (!modId.isEmpty()) modId else if (id.contains(":")) id.substring(0, id.indexOf(":")) else ""
-    fun getName(): String = cachedResolvedName ?: resolveName().also { cachedResolvedName = it }
+    val name: String get() = cachedResolvedName ?: resolveName().also { cachedResolvedName = it }
 
     /** Traits, custom addons and our own lang keys use their given name; others prefer the item's name. */
     fun resolveName(): String {
-        val preferExplicit = category === Category.MULTIBLOCK_TRAIT || category === Category.CUSTOM || name?.let { it.startsWith("gui.gtcalcboard.") || it.startsWith("item.gtcalcboard.") || it.startsWith("block.gtcalcboard.") } == true || "gtceu:rotor_standard" == id || "gtceu:reflector_none" == id
-        val explicit = name?.takeIf { !it.isEmpty() && !it.contains("%s") }?.let { n -> if (n.contains(".")) text(n).takeIf { !it.contains("%s") } ?: n else n }
+        val preferExplicit = category === Category.MULTIBLOCK_TRAIT || category === Category.CUSTOM || givenName?.let { it.startsWith("gui.gtcalcboard.") || it.startsWith("item.gtcalcboard.") || it.startsWith("block.gtcalcboard.") } == true || "gtceu:rotor_standard" == id || "gtceu:reflector_none" == id
+        val explicit = givenName?.takeIf { !it.isEmpty() && !it.contains("%s") }?.let { n -> if (n.contains(".")) text(n).takeIf { !it.contains("%s") } ?: n else n }
         if (preferExplicit && explicit != null) return explicit
         // The sample stack's name, with "Nx " in front for stacks of more than one.
-        itemStackSample?.takeIf { !it.isEmpty }?.let { s ->
+        storedSample?.takeIf { !it.isEmpty }?.let { s ->
             val n = s.hoverName.string
             if (!n.isEmpty() && !n.contains("%s")) return if (s.count > 1 && !n.startsWith("${s.count}x") && !n.startsWith("${s.count} ")) "${s.count}x $n" else n
         }
         if (explicit != null) return explicit
         iconItem()?.description?.string?.let { if (!it.contains("%s")) return it }
-        return name ?: id
+        return givenName ?: id
     }
 
     /** The icon's item, or null for none or air. */
     fun iconItem(): Item? = itemIcon?.let { item(it) }?.takeIf { it !== Items.AIR }
 
-    fun getDescription(): String = cachedResolvedDescription ?: resolveDescription().also { cachedResolvedDescription = it }
+    val description: String get() = cachedResolvedDescription ?: resolveDescription().also { cachedResolvedDescription = it }
 
     /** The given description (translated if it is a lang key), else the item tooltip. */
     fun resolveDescription(): String {
-        if (!description.trim().isEmpty()) {
-            if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) { return text(description) }
-            return description
+        if (!givenDescription.trim().isEmpty()) {
+            if (givenDescription.startsWith("gui.gtcalcboard.") || givenDescription.startsWith("item.") || givenDescription.startsWith("block.")) { return text(givenDescription) }
+            return givenDescription
         }
-        tooltipDescription(itemStackSample)?.let { return it }
+        tooltipDescription(storedSample)?.let { return it }
         if (category === Category.ROTOR) return ""
         return iconItem()?.let { tooltipDescription(ItemStack(it)) } ?: ""
     }
 
-    open fun getItemStackSample() = itemStackSample
-    val renderItemStack: ItemStack get() = itemStackSample?.takeIf { !it.isEmpty } ?: iconItem()?.let { ItemStack(it).also { s -> itemStackSample = s } } ?: ItemStack.EMPTY
+    /** The stack shown for it. A new one may carry another name. */
+    open var itemStackSample: ItemStack?
+        get() = storedSample
+        set(sample) {
+            storedSample = sample
+            cachedResolvedName = null
+            cachedResolvedDescription = null
+        }
 
-    fun setItemStackSample(itemStackSample: ItemStack?) {
-        this.itemStackSample = itemStackSample
-        cachedResolvedName = null
-        cachedResolvedDescription = null
-    }
-
-    fun setDurationMultiplier(durationMultiplier: Double) { this.durationMultiplier = Math.max(0.01, durationMultiplier) }
-    fun setEutMultiplier(eutMultiplier: Double) { this.eutMultiplier = Math.max(0.0, eutMultiplier) }
-    fun setParallelMultiplier(parallelMultiplier: Int) { this.parallelMultiplier = Math.max(1, parallelMultiplier) }
+    val renderItemStack: ItemStack get() = storedSample?.takeIf { !it.isEmpty } ?: iconItem()?.let { ItemStack(it).also { s -> storedSample = s } } ?: ItemStack.EMPTY
     val isThermalUpgradeKit get() = upgradeTierKit == Toggle.ON || (category === Category.THERMAL_AUGMENT && parallelMultiplier > 1)
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
     open fun forMachine(node: CoreModelNode): CoreCatalogAddon = CoreMods.getAdapterForNode(node).tailorAddon(this, node)
@@ -101,9 +107,9 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
 
     /** A plain copy (not of the subclass) with all numbers. */
     open fun copy(): CoreCatalogAddon {
-        val cp = CoreCatalogAddon(id, name, category, description, itemIcon)
+        val cp = CoreCatalogAddon(id, givenName, category, givenDescription, itemIcon)
         cp.modId = modId
-        cp.itemStackSample = itemStackSample?.copy()
+        cp.storedSample = storedSample?.copy()
         cp.durationMultiplier = durationMultiplier
         cp.eutMultiplier = eutMultiplier
         cp.parallelMultiplier = parallelMultiplier
@@ -118,10 +124,10 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     open fun serializeNBT(): CompoundTag {
         val tag = CompoundTag()
         tag.putString("id", id)
-        if (!blank(name)) tag.putString("name", name)
-        if (!getModId().isEmpty()) tag.putString("modId", getModId())
+        givenName?.let { if (!it.isEmpty()) tag.putString("name", it) }
+        if (!modId.isEmpty()) tag.putString("modId", modId)
         if (category !== Category.CUSTOM) tag.putString("category", category.id)
-        if (!description.isEmpty()) tag.putString("description", description)
+        if (!givenDescription.isEmpty()) tag.putString("description", givenDescription)
         if (itemIcon != null) tag.putString("icon", itemIcon.toString())
         if (Math.abs(durationMultiplier - 1.0) > EPS) tag.putDouble("durationMultiplier", durationMultiplier)
         if (Math.abs(eutMultiplier - 1.0) > EPS) tag.putDouble("eutMultiplier", eutMultiplier)
@@ -131,18 +137,18 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         if (rotorMaxEUt != 0.0) tag.putDouble("rotorMaxEUt", rotorMaxEUt)
         for (p in INT_FIELDS) { if (p.get(this) != 0) tag.putInt(p.name, p.get(this)) }
         if (!blank(discoverySource)) tag.putString("discoverySource", discoverySource)
-        itemStackSample?.let { if (!it.isEmpty) tag.put("itemStackSample", it.serializeNBT()) }
+        storedSample?.let { if (!it.isEmpty) tag.put("itemStackSample", it.serializeNBT()) }
         return tag
     }
 
     open fun deserializeAdditionalNBT(tag: CompoundTag) {
         if (tag.contains("modId")) modId = tag.getString("modId")
         if (tag.contains("itemStackSample")) {
-            try { setItemStackSample(ItemStack.of(tag.getCompound("itemStackSample"))) } catch (ignored: Throwable) {}
+            try { itemStackSample = ItemStack.of(tag.getCompound("itemStackSample")) } catch (ignored: Throwable) {}
         }
-        if (tag.contains("durationMultiplier")) setDurationMultiplier(tag.getDouble("durationMultiplier"))
-        if (tag.contains("eutMultiplier")) setEutMultiplier(tag.getDouble("eutMultiplier"))
-        if (tag.contains("parallelMultiplier")) setParallelMultiplier(tag.getInt("parallelMultiplier"))
+        if (tag.contains("durationMultiplier")) this.durationMultiplier = tag.getDouble("durationMultiplier")
+        if (tag.contains("eutMultiplier")) this.eutMultiplier = tag.getDouble("eutMultiplier")
+        if (tag.contains("parallelMultiplier")) this.parallelMultiplier = tag.getInt("parallelMultiplier")
         if (tag.contains("powerConstant")) powerConstant = toggle(tag.getBoolean("powerConstant"))
         if (tag.contains("upgradeTierKit")) { upgradeTierKit = toggle(tag.getBoolean("upgradeTierKit")) }
         else if (tag.contains("isUpgradeKit")) { upgradeTierKit = toggle(tag.getBoolean("isUpgradeKit")) }
@@ -212,7 +218,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     object Catalog {
         /** The slow background scan: not run, running, or done. */
         enum class Scan { NONE, RUNNING, DONE }
-        @JvmField val allAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
+        val loadedAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         val customAddons: MutableList<CoreCatalogAddon> = Collections.synchronizedList(ArrayList())
         @Volatile var isDirty = Toggle.ON
         @Volatile var isFastLoaded = Toggle.OFF
@@ -226,8 +232,8 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         fun markDirty() { isDirty = Toggle.ON }
 
         @Synchronized fun reset() {
-            synchronized(allAddons) {
-                allAddons.clear()
+            synchronized(loadedAddons) {
+                loadedAddons.clear()
                 customAddons.clear()
                 isFastLoaded = Toggle.OFF
                 scan = Scan.NONE
@@ -237,9 +243,9 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
         }
 
         fun replaceAll(found: List<CoreCatalogAddon>) {
-            allAddons.clear()
-            allAddons.addAll(found)
-            allAddons.addAll(customAddons)
+            loadedAddons.clear()
+            loadedAddons.addAll(found)
+            loadedAddons.addAll(customAddons)
             catalogVersion++
         }
 
@@ -249,7 +255,7 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             val currentLang = currentLanguage()
             if (!blank(currentLang)) lastLanguageCode = currentLang
             val fastList = CoreCatalog.Crawler.crawlFastRegistries()
-            synchronized(allAddons) {
+            synchronized(loadedAddons) {
                 replaceAll(fastList)
                 isFastLoaded = Toggle.ON
                 isDirty = Toggle.OFF
@@ -269,13 +275,13 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             exhaustiveProgress = 0.0
             return CompletableFuture.supplyAsync({ CoreCatalog.Crawler.crawlExhaustiveRecipesParallel { p -> exhaustiveProgress = p } }, Util.backgroundExecutor()).thenAccept { extraList ->
                 if (!extraList.isEmpty()) {
-                    synchronized(allAddons) { replaceAll(extraList) }
+                    synchronized(loadedAddons) { replaceAll(extraList) }
                 }
                 scan = Scan.DONE
                 exhaustiveProgress = 1.0
                 catalogVersion++
-                CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size)
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size))
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", loadedAddons.size)
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.AddonsReady(loadedAddons.size))
             }.exceptionally {
                 scan = Scan.NONE
                 null
@@ -301,29 +307,30 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
             ensureFastLoaded()
         }
 
-        fun getAllAddons(): MutableList<CoreCatalogAddon> {
+        /** Every known addon; reads them again when the language or the recipes changed. */
+        val allAddons: MutableList<CoreCatalogAddon> get() {
             val currentLang = currentLanguage()
             if (!blank(currentLang) && currentLang != lastLanguageCode) {
                 if (!lastLanguageCode.isEmpty()) isDirty = Toggle.ON
                 lastLanguageCode = currentLang
             }
             if (isDirty == Toggle.ON || isFastLoaded == Toggle.OFF) ensureFastLoaded()
-            synchronized(allAddons) {
-                if (allAddons.isEmpty()) {
-                    allAddons.addAll(CoreCatalog.Crawler.getBuiltinTraits())
-                    allAddons.addAll(customAddons)
+            synchronized(loadedAddons) {
+                if (loadedAddons.isEmpty()) {
+                    loadedAddons.addAll(CoreCatalog.Crawler.builtinTraits)
+                    loadedAddons.addAll(customAddons)
                 }
-                return ArrayList(allAddons)
+                return ArrayList(loadedAddons)
             }
         }
 
-        fun getAddonsByCategory(category: Category) = getAllAddons().filter { it.category == category }
-        fun getAddon(id: String) = getAllAddons().firstOrNull { id == it.id }
+        fun getAddonsByCategory(category: Category) = allAddons.filter { it.category == category }
+        fun getAddon(id: String) = allAddons.firstOrNull { id == it.id }
 
         fun registerCustomAddon(customAddon: CoreCatalogAddon) {
             if (!customAddons.contains(customAddon)) {
                 customAddons.add(customAddon)
-                allAddons.add(customAddon)
+                loadedAddons.add(customAddon)
             }
         }
 
@@ -334,9 +341,9 @@ open class CoreCatalogAddon(@JvmField val id: String, @JvmField var name: String
     companion object {
         fun custom(name: String, durationMult: Double, eutMult: Double, parallelMult: Int): CoreCatalogAddon {
             val addon = CoreCatalogAddon("custom:" + System.currentTimeMillis(), name, Category.CUSTOM, "gui.gtcalcboard.addon.custom_modifier_desc", null)
-            addon.setDurationMultiplier(durationMult)
-            addon.setEutMultiplier(eutMult)
-            addon.setParallelMultiplier(parallelMult)
+            addon.durationMultiplier = durationMult
+            addon.eutMultiplier = eutMult
+            addon.parallelMultiplier = parallelMult
             return addon
         }
 
@@ -574,7 +581,7 @@ object CoreCatalogParts {
 
         fun invalidateTextCaches() {
             clear()
-            for (adapter in CoreMods.getAllLoadedAdapters()) adapter.invalidateTextCaches()
+            for (adapter in CoreMods.allLoadedAdapters) adapter.invalidateTextCaches()
         }
 
         /** Scans once, unless that is running or done. */
@@ -583,12 +590,12 @@ object CoreCatalogParts {
 
         fun scan() {
             try {
-                for (adapter in CoreMods.getAllLoadedAdapters()) {
+                for (adapter in CoreMods.allLoadedAdapters) {
                     try { adapter.scanMultiblockStructures() } catch (t: Throwable) {
                         CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.modId, t.message)
                     }
                 }
-                CoreMods.ViewerBridges.getActiveBridges().forEach { b -> b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) } }
+                CoreMods.ViewerBridges.activeBridges.forEach { b -> b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) } }
             } catch (ignored: Throwable) {}
             try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size)) } catch (ignored: Throwable) {}
         }
@@ -617,7 +624,7 @@ object CoreCatalogParts {
             if (machineId == null) return null
             getStructureCached(machineId)?.let { return it }
             if (NEGATIVE_CACHE.contains(machineId)) return null
-            for (adapter in CoreMods.getAllLoadedAdapters()) {
+            for (adapter in CoreMods.allLoadedAdapters) {
                 try {
                     val scanned = adapter.scanMultiblockStructure(machineId)
                     if (scanned != null) {

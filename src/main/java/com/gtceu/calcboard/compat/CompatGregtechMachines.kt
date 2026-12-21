@@ -98,7 +98,7 @@ object CompatGregtechMachines {
                 var installedFluidOutHatches = 0
                 for (h in node.addons.filterIsInstance<CompatGregtechAddons.Hatch>()) {
                     if (h.hatchType != HatchType.FLUID_OUTPUT && h.hatchType != HatchType.DUAL_OUTPUT) continue
-                    if (h.slotCapacity > 1) warn("gui.gtcalcboard.node_warning.dt_multi_fluid_unsupported", h.getName())
+                    if (h.slotCapacity > 1) warn("gui.gtcalcboard.node_warning.dt_multi_fluid_unsupported", h.name)
                     installedFluidOutHatches++
                 }
                 if (installedFluidOutHatches > reqFluidOutDT && reqFluidOutDT > 0) warn("gui.gtcalcboard.node_warning.dt_excess_output_hatches", installedFluidOutHatches, reqFluidOutDT)
@@ -400,7 +400,7 @@ object CompatGregtechMachines {
             return result
         }
 
-        fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.getMachinesRegistryIterable()?.mapNotNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) && matchesRecipeType(def, catId) } }?.distinct() ?: ArrayList()
+        fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.machinesRegistryIterable?.mapNotNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) && matchesRecipeType(def, catId) } }?.distinct() ?: ArrayList()
 
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?) = if (node.steamMode.isSteam) null else electricMachineForTier(node, tier)
 
@@ -416,7 +416,7 @@ object CompatGregtechMachines {
             if (fromList != null || catId == null) return fromList
             val tierMap = DEDUCTED_TIER_WORKSTATIONS.computeIfAbsent(catId) { ConcurrentHashMap() }
             tierMap[tier]?.let { return it }
-            CompatGregtechReflection.getMachinesRegistryIterable()?.firstNotNullOfOrNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { !CoreCatalogMultiblocks.isMultiblock(it) && CompatGregtechReflection.getMachineTier(def) == tier && matchesRecipeType(def, catId) } }?.let {
+            CompatGregtechReflection.machinesRegistryIterable?.firstNotNullOfOrNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { !CoreCatalogMultiblocks.isMultiblock(it) && CompatGregtechReflection.getMachineTier(def) == tier && matchesRecipeType(def, catId) } }?.let {
                 tierMap[tier] = it
                 return it
             }

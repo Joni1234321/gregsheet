@@ -53,13 +53,13 @@ class CoreStoragePages {
 
     fun addPage(name: String?, folderPath: String?): Page {
         return Page.createDefault(name?.trim()?.ifEmpty { null } ?: "Page ${pageList.size + 1}").also {
-            it.setFolderPath(folderPath)
+            it.folderPath = folderPath ?: ""
             addPage(it)
         }
     }
 
     fun addPage(page: Page) {
-        if (!page.isModuleSubPage && page.folderPath.isEmpty()) page.setFolderPath(UNSORTED)
+        if (!page.isModuleSubPage && page.folderPath.isEmpty()) page.folderPath = UNSORTED
         pageList.add(page)
         val idx = pageList.size - 1
         if (!page.isModuleSubPage) {
@@ -152,8 +152,8 @@ class CoreStoragePages {
         firePage { it.onPageSwitched(prev, cur, index) }
     }
 
-    fun renamePage(index: Int, newName: String?) { if (index >= 0 && index < pageList.size) pageList[index].setName(newName) }
-    fun setFolderPath(index: Int, folderPath: String?) { if (index >= 0 && index < pageList.size) pageList[index].setFolderPath(folderPath) }
+    fun renamePage(index: Int, newName: String?) { if (index >= 0 && index < pageList.size) pageList[index].name = newName ?: "" }
+    fun setFolderPath(index: Int, folderPath: String?) { if (index >= 0 && index < pageList.size) pageList[index].folderPath = folderPath ?: "" }
     fun getPage(pageId: String?): Optional<Page> = if (blank(pageId)) Optional.empty() else Optional.ofNullable(pageList.firstOrNull { it.id == pageId })
 
     val openPages: List<Page> get() {
@@ -192,7 +192,7 @@ class CoreStoragePages {
         val newP = newFolderPath?.trim() ?: ""
         for (page in pageList) {
             val cur = page.folderPath.trim()
-            if (cur == oldP || cur.startsWith("$oldP/")) page.setFolderPath(newP + cur.substring(oldP.length))
+            if (cur == oldP || cur.startsWith("$oldP/")) page.folderPath = newP + cur.substring(oldP.length)
         }
         fireFolder(CoreStorage.FolderListener.FolderAction.RENAMED, oldP, newP)
     }
@@ -214,7 +214,7 @@ class CoreStoragePages {
     fun archive(pageIds: Collection<String>) {
         for (id in pageIds.toList()) {
             getPage(id).filter { !it.isModuleSubPage }.ifPresent { p ->
-                p.setFolderPath(ARCHIVE)
+                p.folderPath = ARCHIVE
                 closeTab(p.id)
             }
         }
@@ -260,7 +260,7 @@ class CoreStoragePages {
             p.graph.copyFrom(loaded)
             if (rootTag.contains("panX")) p.panX = rootTag.getDouble("panX")
             if (rootTag.contains("panY")) p.panY = rootTag.getDouble("panY")
-            if (rootTag.contains("zoom")) p.setZoom(rootTag.getDouble("zoom"))
+            if (rootTag.contains("zoom")) p.zoom = rootTag.getDouble("zoom")
             pageList.add(p)
             activeIndex = 0
         }
@@ -301,31 +301,30 @@ class CoreStoragePages {
 
     /** One page on the board: its graph, name, folder, icon and its own view position. */
     class Page(id: String?, name: String?, graph: CoreModelGraph?) {
-        @JvmField val id: String = id ?: UUID.randomUUID().toString()
-        @JvmField var name: String = "Page"
-        @JvmField var folderPath = ""
-        @JvmField var representativeIcon: ItemStack = ItemStack.EMPTY
+        val id: String = id ?: UUID.randomUUID().toString()
+        var name: String = if (name.isNullOrEmpty()) "Page" else name
+            set(value) { field = value.ifEmpty { "Page" } }
+
+        var folderPath = ""
+            set(value) { field = value.trim() }
+
+        var representativeIcon: ItemStack = ItemStack.EMPTY
         var isFolderCollapsed = Toggle.OFF
-        @JvmField var pageType = CoreStorage.PageType.STANDARD
-        @JvmField var parentPageId = ""
-        @JvmField var parentModuleNodeId = ""
+        var pageType = CoreStorage.PageType.STANDARD
+        var parentPageId = ""
+        var parentModuleNodeId = ""
         var defaultVoltageTier: CoreModelTypes.Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
         val graph: CoreModelGraph = graph ?: CoreModelGraph()
-        @JvmField var panX = 40.0
-        @JvmField var panY = 40.0
-        @JvmField var zoom = 1.0
+        var panX = 40.0
+        var panY = 40.0
+
+        var zoom = 1.0
+            set(value) { field = clamp(value, 0.2, 3.0) }
+
         val historyManager = CoreHistory()
-        init { setName(name) }
         constructor(name: String?) : this(UUID.randomUUID().toString(), name, CoreModelGraph())
-        fun setName(name: String?) { this.name = if (name.isNullOrEmpty()) "Page" else name }
-        fun setFolderPath(folderPath: String?) { this.folderPath = folderPath?.trim() ?: "" }
-        fun setRepresentativeIcon(icon: ItemStack?) { this.representativeIcon = or(icon, ItemStack.EMPTY) }
-        fun setPageType(pageType: CoreStorage.PageType?) { this.pageType = or(pageType, CoreStorage.PageType.STANDARD) }
         val isModuleSubPage get() = pageType == CoreStorage.PageType.MODULE
-        fun setParentPageId(parentPageId: String?) { this.parentPageId = or(parentPageId, "") }
-        fun setParentModuleNodeId(id: String?) { this.parentModuleNodeId = or(id, "") }
-        fun setZoom(zoom: Double) { this.zoom = clamp(zoom, 0.2, 3.0) }
 
         /** The chosen icon, else the first output of the base machine, else of the first machine. */
         val effectiveRepresentativeIcon: ItemStack get() {
@@ -386,7 +385,7 @@ class CoreStoragePages {
                 if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = toggle(tag.getBoolean("autoEquipEnergyHatches"))
                 if (tag.contains("panX")) page.panX = tag.getDouble("panX")
                 if (tag.contains("panY")) page.panY = tag.getDouble("panY")
-                if (tag.contains("zoom")) page.setZoom(tag.getDouble("zoom"))
+                if (tag.contains("zoom")) page.zoom = tag.getDouble("zoom")
                 return page
             }
         }

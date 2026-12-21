@@ -216,15 +216,15 @@ class CompatCreate : Compat.KineticAdapter() {
     }
 
     /** A blaze burner heating a Create steam boiler. */
-    class HeaterAddon(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, @JvmField val heatLevel: Int) : CoreCatalogAddon(id, name, CoreCatalogAddon.Category.HEATER, description, itemIcon) {
+    class HeaterAddon(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, val heatLevel: Int) : CoreCatalogAddon(id, name, CoreCatalogAddon.Category.HEATER, description, itemIcon) {
         init { modId = "create" }
         val isSuperheated: Boolean get() = heatLevel >= 2
 
         /** A copy with the numbers a new one starts with. */
         fun fresh(): CoreCatalogAddon {
-            val cp = HeaterAddon(id, getName(), description, itemIcon, heatLevel)
-            cp.modId = getModId()
-            cp.setItemStackSample(getItemStackSample()?.copy())
+            val cp = HeaterAddon(id, name, givenDescription, itemIcon, heatLevel)
+            cp.modId = modId
+            cp.itemStackSample = itemStackSample?.copy()
             cp.discoverySource = discoverySource
             return cp
         }
@@ -233,9 +233,9 @@ class CompatCreate : Compat.KineticAdapter() {
 
         override fun copy(): CoreCatalogAddon {
             val cp = fresh()
-            cp.setDurationMultiplier(durationMultiplier)
-            cp.setEutMultiplier(eutMultiplier)
-            cp.setParallelMultiplier(parallelMultiplier)
+            cp.durationMultiplier = durationMultiplier
+            cp.eutMultiplier = eutMultiplier
+            cp.parallelMultiplier = parallelMultiplier
             cp.powerConstant = powerConstant
             return cp
         }

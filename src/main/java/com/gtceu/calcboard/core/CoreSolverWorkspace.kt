@@ -140,7 +140,7 @@ object CoreSolverWorkspace {
         for (id in order) {
             val page = pageMap[id]
             if (page == null) { continue }
-            page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph))
+            page.graph.cachedSummary = CoreSolverSummary.computeSummary(page.graph)
             for (n in page.graph.nodes) { if (n.isJunction) { shareOut(page, n, pageMap, links, circular, broken, allocated, demands, starved) } }
         }
         for (id in circularNodes + broken) {
@@ -151,7 +151,7 @@ object CoreSolverWorkspace {
         // Worked out again now that the source pages know what their links ask for.
         for (id in involved) {
             val page = pageMap[id]
-            if (page != null) { page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph)) }
+            if (page != null) { page.graph.cachedSummary = CoreSolverSummary.computeSummary(page.graph) }
         }
         return lastResult
     }
@@ -218,7 +218,7 @@ object CoreSolverWorkspace {
             val target = if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) CrossPageTarget(t.targetPageId, getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit) else t
             if (consumer != null) { link(node, consumer, target, consumers) }
             val inCircle = circular.contains(page.id) && circular.contains(t.targetPageId)
-            if (inCircle && consumer != null) { consumer.asJunction().setAllocatedInputRate(0.0) }
+            if (inCircle && consumer != null) { consumer.asJunction().allocatedInputRate = 0.0 }
             val demand = if (consumer == null || inCircle) 0.0 else demandOf(dst.graph, consumer)
             asked[target] = demand
             if (consumer != null && !inCircle) { demands[consumer.id] = demand }
@@ -253,11 +253,11 @@ object CoreSolverWorkspace {
             val share = if (circular.contains(page.id) && circular.contains(t.targetPageId)) 0.0 else shares.getOrDefault(e, 0.0)
             exported += shares.getOrDefault(e, 0.0)
             val consumer = consumers[t] ?: continue
-            consumer.asJunction().setAllocatedInputRate(share)
+            consumer.asJunction().allocatedInputRate = share
             allocated[consumer.id] = share
             if (asked.getValue(t) > EPS && share < asked.getValue(t) - 0.001) { starved.add(consumer.id) }
         }
-        node.asJunction().setAllocatedExportRate(exported)
+        node.asJunction().allocatedExportRate = exported
     }
 
     fun link(source: CoreModelNode, consumer: CoreModelNode, target: CrossPageTarget, consumers: MutableMap<CrossPageTarget, CoreModelNode>) {
@@ -297,8 +297,8 @@ object CoreSolverWorkspace {
         if (page == null) { return }
         for (n in page.graph.nodes) {
             if (!n.isJunction) { continue }
-            if (n.isLinkedJunction) { n.asJunction().setAllocatedInputRate(0.0) }
-            n.asJunction().setAllocatedExportRate(0.0)
+            if (n.isLinkedJunction) { n.asJunction().allocatedInputRate = 0.0 }
+            n.asJunction().allocatedExportRate = 0.0
         }
     }
 }
@@ -456,7 +456,7 @@ object CoreSolverModules {
         val name = autoName(module)
         if (module.naming == Naming.CUSTOM || name.isEmpty()) { return }
         module.name = name
-        page?.setName(name)
+        page?.name = name
     }
 
     /** "Raw Iron → Iron Dust": main input and output, items first, then biggest rate. */
@@ -473,7 +473,7 @@ object CoreSolverModules {
     fun rename(module: CoreModelNode, name: String) {
         module.name = name
         module.naming = Naming.CUSTOM
-        module.dedicatedSubPage?.setName(name)
+        module.dedicatedSubPage?.name = name
     }
 
     /** Items already on the card first, then new ones in the order the page's machines list them. */

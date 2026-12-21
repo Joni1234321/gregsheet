@@ -206,8 +206,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             val b = ClientSearchPreview.calculatePreviewBounds(sticky, l.x, l.y, l.w, l.h, stickyHoverRowY, screenWidth, screenHeight)
             if (b != null && ClientDialog.inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
                 val ingredient = ClientSearchPreview.getHoveredIngredient(sticky, l.x, l.y, l.w, l.h, stickyHoverRowY, mouseX.toInt(), mouseY.toInt(), screenWidth, screenHeight)
-                if (ingredient != null && button == 0) Viewer.getActiveAdapter().handleHoveredIngredientClick(ingredient, searchBox)
-                else if (ingredient != null && button == 1) Viewer.getActiveAdapter().handleHoveredIngredientLookup(ingredient, Toggle.OFF)
+                if (ingredient != null && button == 0) Viewer.activeAdapter.handleHoveredIngredientClick(ingredient, searchBox)
+                else if (ingredient != null && button == 1) Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, Toggle.OFF)
                 return true
             }
         }
@@ -238,7 +238,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val sr = row as CoreModelRecipe.Searchable
         val switchTarget = switchTargetNode
         if (switchTarget != null) {
-            Viewer.getActiveAdapter().convertToNode(sr.recipe)?.let { parent.actionHandler.switchNodeRecipe(switchTarget, it) }
+            Viewer.activeAdapter.convertToNode(sr.recipe)?.let { parent.actionHandler.switchNodeRecipe(switchTarget, it) }
             hide()
         }
         else { addRecipeAt(sr, parent.width, parent.height) }
@@ -288,7 +288,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
         val l = layout()
         val ingredient = stickyHoverRecipe?.let { ClientSearchPreview.getHoveredIngredient(it, l.x, l.y, l.w, l.h, stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height) }
-        return ingredient != null && Viewer.getActiveAdapter().handleHoveredIngredientLookup(ingredient, toggle(keyCode == GLFW.GLFW_KEY_R))
+        return ingredient != null && Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, toggle(keyCode == GLFW.GLFW_KEY_R))
     }
 
     override fun charTyped(codePoint: Char, modifiers: Int): Boolean {
@@ -414,7 +414,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         /** The recipe EMI would pick gets an amber bar on its left edge. */
         if (isDefault) k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.SELECTED)
         val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.sourceStack?.id, target?.sourceStack?.displayName)
-        val iconW = Viewer.getActiveAdapter().renderRowIcon(k.g, k.font, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
+        val iconW = Viewer.activeAdapter.renderRowIcon(k.g, k.font, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
         /** Name first. Second line: recipe type (unless its tab is open), time and power, matched output. */
         val name = sr.displayName
         val second = ArrayList<String>()
@@ -524,7 +524,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         fun convertRecipeToNode(recipe: Any?): CoreModelNode? {
             if (recipe is Supplier<*>) { return recipe.get() as? CoreModelNode }
             if (recipe is CoreModelNode) { return recipe.copy() }
-            return Viewer.getActiveAdapter().convertToNode(recipe) ?: (recipe as? ViewerJei.Wrapper<*>)?.let { ViewerJei.Converter.convert(it) }
+            return Viewer.activeAdapter.convertToNode(recipe) ?: (recipe as? ViewerJei.Wrapper<*>)?.let { ViewerJei.Converter.convert(it) }
         }
 
         fun findMatchedInputIndex(node: CoreModelNode, sourceStack: CoreModelRecipe.Stack): Int {

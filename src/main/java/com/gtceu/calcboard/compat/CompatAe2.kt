@@ -193,8 +193,8 @@ object CompatAe2 {
         fun buildAndRegisterPage(patternId: PatternId, inputs: List<Stack>, outputs: List<Stack>): CoreStoragePages.Page {
             val name = patternId.displayName.let { if (it.isEmpty() || it == "AE2 Pattern") outputs.firstOrNull()?.displayName ?: "Pattern" else it }
             val page = CoreStoragePages.Page.createDefault("[AE2] $name")
-            page.setFolderPath("ae2")
-            if (!patternId.storedIcon.isEmpty) page.setRepresentativeIcon(patternId.outputIcon)
+            page.folderPath = "ae2"
+            if (!patternId.storedIcon.isEmpty) page.representativeIcon = patternId.outputIcon
             // Input slots down the left, output slots down the right.
             for ((i, stack) in (inputs + outputs).withIndex()) {
                 val side = if (i >= inputs.size) Side.OUTPUT else Side.INPUT

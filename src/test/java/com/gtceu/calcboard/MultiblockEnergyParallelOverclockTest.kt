@@ -58,7 +58,7 @@ class MultiblockEnergyParallelOverclockTest {
     fun energyDiscountDoesNotIncreaseParallelAmount() {
         val node = multiblock("gtceu:large_chemical_reactor", "HV Recipe with Coil Discount", 100.0, 500.0, Voltage.HV, Voltage.HV, "gtceu:ev_parallel_hatch", 4, "gtceu:hv_energy_input_hatch", 2)
         val coil = CoreCatalogAddon("custom:discount_coil", "Super Coil", CoreCatalogAddon.Category.COIL, "50% EU/t discount", rl("minecraft:iron_block"))
-        coil.setEutMultiplier(0.5)
+        coil.eutMultiplier = 0.5
         node.addons.add(coil)
         node.markOverclockDirty()
         assertEquals(1, node.totalParallel, "Parallel must be calculated BEFORE coil discounts")

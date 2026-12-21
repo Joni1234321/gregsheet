@@ -129,7 +129,7 @@ object CompatGregtechHatches {
             val asItem = (Reflect.call(machineDef, "asItem") as? Item)?.takeIf { it !== Items.AIR } ?: (if (ForgeRegistries.ITEMS != null) item(id) else null)?.takeIf { it !== Items.AIR }
             val stack = asItem?.let { ItemStack(it) }
             val addon = hatchAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: formatDisplayName(id), stats)
-            if (stack != null) addon.setItemStackSample(stack)
+            if (stack != null) addon.itemStackSample = stack
             addon.discoverySource = "GTCEu Machine Registry [$id]"
             addIfAbsent(collector, addon)
             return true
@@ -143,7 +143,7 @@ object CompatGregtechHatches {
                 val stats = resolveStatsForItem(item, id) ?: continue
                 val stack = ItemStack(item)
                 val addon = hatchAddon(id, stack.hoverName.string, stats)
-                addon.setItemStackSample(stack)
+                addon.itemStackSample = stack
                 addon.discoverySource = "Item Registry [$id]"
                 if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) {
                     collector.add(addon)
@@ -240,7 +240,7 @@ object CompatGregtechHatches {
             val sample = stack?.takeIf { !blank(it) }
             val stats = (if (sample != null) resolveStatsForItem(sample.item, id) else getEnergyHatchStats(id)) ?: return null
             val addon = hatchAddon(id, sample?.hoverName?.string ?: formatDisplayName(id), stats)
-            if (sample != null) addon.setItemStackSample(sample)
+            if (sample != null) addon.itemStackSample = sample
             return addon
         }
 
@@ -368,7 +368,7 @@ object CompatGregtechHatches {
             val stack = (if (ForgeRegistries.ITEMS != null) item(id) else null)?.let { ItemStack(it) } ?: ItemStack.EMPTY
             val addon = CompatGregtechAddons.Hatch(id.toString(), if (!stack.isEmpty) stack.hoverName.string else formatDisplayName(id), formatHatchDescription(stats), id, stats.hatchType, stats.tier, stats.slotCapacity, stats.tankCapacityMB, stats.isME)
             addon.setAbilities(stats.abilities)
-            addon.setItemStackSample(stack)
+            addon.itemStackSample = stack
             addon.discoverySource = "GTCEu Machine Registry [$id]"
             if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon)
             return true
@@ -525,7 +525,7 @@ object CompatGregtechParts {
     fun isSteamBusId(id: ResourceLocation?) = id == STEAM_INPUT_BUS_ID || id == STEAM_OUTPUT_BUS_ID
     /** A hatch/bus part named after its item. */
     fun named(id: ResourceLocation, amount: Int) = StructurePart(id, CoreCatalogParts.Names.resolve(id, CoreCatalogParts.Structures.formatMachineName(id.path)), amount, Category.HATCH_BUS)
-    fun addonPart(addon: CoreCatalogAddon, amount: Int) = StructurePart(addon.itemIcon, addon.getName(), amount, Category.HATCH_BUS)
+    fun addonPart(addon: CoreCatalogAddon, amount: Int) = StructurePart(addon.itemIcon, addon.name, amount, Category.HATCH_BUS)
     fun steamInputHatch() = StructurePart(STEAM_INPUT_HATCH_ID, CoreCatalogParts.Names.resolve(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"), 1, Category.HATCH_BUS)
     fun maintenancePart(equippedMaint: CoreCatalogAddon?, amount: Int) = if (equippedMaint?.itemIcon != null) addonPart(equippedMaint, amount) else StructurePart(MAINTENANCE_HATCH_ID, CoreCatalogParts.Names.resolve(MAINTENANCE_HATCH_ID, "Maintenance Hatch"), amount, Category.HATCH_BUS)
 
@@ -619,7 +619,7 @@ object CompatGregtechParts {
             for (addon in node.addons) {
                 val h = when {
                     addon is CompatGregtechAddons.Hatch -> addon
-                    addon.category === CoreCatalogAddon.Category.HATCH_BUS -> CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon)?.let { CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon, it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME) } ?: CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon)
+                    addon.category === CoreCatalogAddon.Category.HATCH_BUS -> CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon)?.let { CompatGregtechAddons.Hatch(addon.id, addon.name, addon.description, addon.itemIcon, it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME) } ?: CompatGregtechAddons.Hatch(addon.id, addon.name, addon.description, addon.itemIcon)
                     else -> continue
                 }
                 customHatches.add(h)
@@ -663,7 +663,7 @@ object CompatGregtechParts {
                     }
                 }
             }
-            else if (part.category == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(itemId)) { list.add(if (equippedCoil?.itemIcon != null && def.coilSlotCount > 0) StructurePart(equippedCoil.itemIcon, equippedCoil.getName(), part.amount, Category.COIL) else part) }
+            else if (part.category == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(itemId)) { list.add(if (equippedCoil?.itemIcon != null && def.coilSlotCount > 0) StructurePart(equippedCoil.itemIcon, equippedCoil.name, part.amount, Category.COIL) else part) }
             else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target", "laser_source")) {
                 handledEnergyHatch = Toggle.ON
                 if (!placeSteamOrEquippedEnergy()) list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), if (dualLowerTierEnergyHatches == Toggle.ON) Math.max(2, part.amount * 2) else part.amount))
@@ -739,7 +739,7 @@ object CompatGregtechParts {
         for (h in addons) {
             val icon = h.itemIcon ?: continue
             counts.merge(icon, 1) { a, b -> a + b }
-            names[icon] = h.getName()
+            names[icon] = h.name
         }
         counts.forEach { (icon, count) -> list.add(StructurePart(icon, names[icon], count, Category.HATCH_BUS)) }
     }

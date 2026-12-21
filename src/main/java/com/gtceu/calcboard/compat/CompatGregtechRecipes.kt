@@ -318,7 +318,7 @@ object CompatGregtechRecipes {
             val workstations = ArrayList<ResourceLocation>()
             val cap = CoreCatalogCapabilities.getCapability(categoryId)
             cap.availableWorkstations.forEach { addUniqueWorkstation(workstations, it) }
-            val bridge = CoreMods.ViewerBridges.getActiveBridge()
+            val bridge = CoreMods.ViewerBridges.activeBridge
             if (bridge != null && recipeObj != null) bridge.findAllWorkstations(recipeObj).forEach { addUniqueWorkstation(workstations, it) }
             if (categoryId != null) CompatGregtechMachines.Workstations.deductMultiblocksFromGTRegistries(categoryId).forEach { addUniqueWorkstation(workstations, it) }
             if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) workstations.removeIf { !CoreCatalogMultiblocks.isMultiblock(it) }

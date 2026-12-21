@@ -187,7 +187,7 @@ class CompatThermal : CoreMods.Adapter {
             val energyRF = extractEnergyRF(backing)
             if (energyRF <= 0) return false
             val powerFlow = if (Augments.isDynamoRecipe(backing) || (catId != null && Augments.isDynamoItem(catId))) PowerFlow.GENERATOR else PowerFlow.CONSUMER
-            val basePowerRF = if (powerFlow == PowerFlow.GENERATOR) Augments.getThermalDynamoBasePowerRF() else Augments.getThermalMachineBasePowerRF()
+            val basePowerRF = if (powerFlow == PowerFlow.GENERATOR) Augments.thermalDynamoBasePowerRF else Augments.thermalMachineBasePowerRF
             details.powerFlow = powerFlow
             details.energyType = Energy.ELECTRIC_FE
             details.eut = basePowerRF
@@ -208,17 +208,17 @@ class CompatThermal : CoreMods.Adapter {
             this.isUpgradeKit = isUpgradeKit
             upgradeTierKit = isUpgradeKit
             this.target = target ?: AugmentTarget.ALL
-            setParallelMultiplier(parallel)
-            setDurationMultiplier(durationMultiplier)
-            setEutMultiplier(eutMultiplier)
+            parallelMultiplier = parallel
+            this.durationMultiplier = durationMultiplier
+            this.eutMultiplier = eutMultiplier
             powerConstant = Toggle.ON // Thermal keeps its scaled base power instead of GregTech overclocking
         }
 
         override fun copy(): CoreCatalogAddon {
-            val cp = AugmentAddon(id, getName(), getDescription(), itemIcon, parallelMultiplier, durationMultiplier, eutMultiplier, isUpgradeKit, target)
-            cp.modId = getModId()
+            val cp = AugmentAddon(id, name, description, itemIcon, parallelMultiplier, durationMultiplier, eutMultiplier, isUpgradeKit, target)
+            cp.modId = modId
             cp.discoverySource = discoverySource
-            cp.setItemStackSample(getItemStackSample())
+            cp.itemStackSample = itemStackSample
             return cp
         }
 
@@ -251,7 +251,7 @@ class CompatThermal : CoreMods.Adapter {
             if (blank(stack)) return null
             val augTag = extractAugmentTag(stack) ?: return null
             return parseThermalAugmentTag(augTag, stack.hoverName.string, id)?.also {
-                it.setItemStackSample(stack)
+                it.itemStackSample = stack
                 it.discoverySource = (if (stack.hasTag()) "Active Recipe Output NBT (AugmentData)" else "Thermal IAugmentItem Reflection") + " [" + id + "]"
             }
         }
@@ -345,7 +345,7 @@ class CompatThermal : CoreMods.Adapter {
             val icon = node.machineIcon
             if (icon != null && (isThermalNamespace(icon.namespace) || hasItemTag(icon, "thermal:dynamos", "systeams:dynamos", "thermal:machines", "systeams:machines", "systeams:boilers"))) return true
             if (node.recipeCategoryId?.let { isThermalNamespace(it.namespace) } == true) return true
-            return node.addons.any { it is AugmentAddon || it.category === Category.THERMAL_AUGMENT || "thermal" == it.getModId() }
+            return node.addons.any { it is AugmentAddon || it.category === Category.THERMAL_AUGMENT || "thermal" == it.modId }
         }
 
         fun isThermalNamespace(ns: String) = when (lower(ns)) {
@@ -378,13 +378,13 @@ class CompatThermal : CoreMods.Adapter {
             return false
         }
 
-        fun getThermalDynamoBasePowerRF(): Double {
+        val thermalDynamoBasePowerRF: Double get() {
             val power = readStaticDoubleField(DYNAMO_BLOCK_ENTITY_CLS) { it.equals("BASE_POWER", ignoreCase = true) || it.equals("DEFAULT_POWER", ignoreCase = true) }
             if (power > 0) return power
             return readStaticDoubleField(THERMAL_CORE_CONFIG_CLS) { has(lower(it), "dynamopower", "defaultpower") }.let { if (it > 0) it else 200.0 }
         }
 
-        fun getThermalMachineBasePowerRF() = readStaticDoubleField(MACHINE_BLOCK_ENTITY_CLS) { it.equals("BASE_POWER", ignoreCase = true) || it.equals("DEFAULT_POWER", ignoreCase = true) }.let { if (it > 0) it else 20.0 }
+        val thermalMachineBasePowerRF get() = readStaticDoubleField(MACHINE_BLOCK_ENTITY_CLS) { it.equals("BASE_POWER", ignoreCase = true) || it.equals("DEFAULT_POWER", ignoreCase = true) }.let { if (it > 0) it else 20.0 }
 
         fun readStaticDoubleField(cls: Class<*>?, nameFilter: (String) -> Boolean): Double {
             if (cls == null) return 0.0
@@ -598,11 +598,11 @@ class CompatSteam : CoreMods.Adapter {
             if (energyRF <= 0) return false
             val effectiveCat = if (CompatGregtechPower.Boilers.isBoilerCategory(catId)) KNOWN_BOILER_CATEGORY_MAP[catId] ?: (backing as? Recipe<*>)?.let { KNOWN_BOILER_CATEGORY_MAP[it.id] } ?: catId else catId
             val totalSteam = energyRF.toDouble() * getSteamRatio(effectiveCat)
-            val totalWater = totalSteam * getWaterToSteamRatio()
+            val totalWater = totalSteam * waterToSteamRatio
             details.overrideOutputs = Toggle.ON
             details.customOutputs.clear()
             details.customOutputs.add(Stack.fluid(GT_STEAM, "Steam", totalSteam))
-            details.extraInputs.add(Stack.fluid(WATER, "Water", totalWater).also { it.setAlternatives(getAllBoilingFluidInputs()) })
+            details.extraInputs.add(Stack.fluid(WATER, "Water", totalWater).also { it.setAlternatives(allBoilingFluidInputs) })
             details.powerFlow = PowerFlow.CONSUMER
             details.eut = 0.0
             details.energyType = Energy.HEAT_OR_SELF
@@ -614,7 +614,7 @@ class CompatSteam : CoreMods.Adapter {
         data class BoiledFluidResult(val outputFluidId: ResourceLocation?, val outputName: String?, val waterToSteamRatio: Double)
 
         /** Water, plus Thermal steam and the Systeams steams that can be boiled further. */
-        fun getAllBoilingFluidInputs(): List<ResourceLocation?> {
+        val allBoilingFluidInputs: List<ResourceLocation?> get() {
             val list = arrayListOf(WATER)
             if (ModCompat.isThermalLoaded()) list.add(id("thermal:steam"))
             if (ModCompat.isSysteamsLoaded()) { for (s in arrayOf("systeams:steam", "systeams:steamier", "systeams:steamiest", "systeams:steamiester")) list.add(id(s)) }
@@ -632,9 +632,9 @@ class CompatSteam : CoreMods.Adapter {
                     "steamiester", "superhot_steam" -> "steamiestest"
                     else -> null
                 }
-                if (next != null) return id("systeams:$next").let { BoiledFluidResult(it, SYSTEAMS_FLUID_NAMES[it], getWaterToSteamRatio()) }
+                if (next != null) return id("systeams:$next").let { BoiledFluidResult(it, SYSTEAMS_FLUID_NAMES[it], waterToSteamRatio) }
             }
-            return BoiledFluidResult(GT_STEAM, "Steam", getWaterToSteamRatio())
+            return BoiledFluidResult(GT_STEAM, "Steam", waterToSteamRatio)
         }
 
         fun extractBoiledResultFromMod(inputFluidId: ResourceLocation?): BoiledFluidResult? {
@@ -710,7 +710,7 @@ class CompatSteam : CoreMods.Adapter {
             return SPEED_MULTIPLIER_SUPPLIERS.computeIfAbsent(type) { configValue("SPEED_" + it.uppercase(), fallback) }()
         }
 
-        fun getWaterToSteamRatio() = extractBoiledResultFromMod(WATER)?.waterToSteamRatio?.takeIf { it > 0 } ?: DEFAULT_WATER_TO_STEAM_RATIO
+        val waterToSteamRatio get() = extractBoiledResultFromMod(WATER)?.waterToSteamRatio?.takeIf { it > 0 } ?: DEFAULT_WATER_TO_STEAM_RATIO
 
         /** Steam per tick: 20 x speed (a config above 50 is taken as ten times too big) x steam ratio. */
         fun getBaseSteamPerTick(catId: ResourceLocation?): Double {

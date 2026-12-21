@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack
 object CoreMods {
     val ADAPTERS: MutableList<Adapter> = CopyOnWriteArrayList()
     val ADAPTER_MAP: MutableMap<String, Adapter> = ConcurrentHashMap()
-    @JvmField var fallbackAdapter: Adapter = DefaultFallbackAdapter()
+    var fallbackAdapter: Adapter = DefaultFallbackAdapter()
     var initialized = Toggle.OFF
     init { init() }
 
@@ -42,12 +42,10 @@ object CoreMods {
         try { adapter.initialize() } catch (ignored: Throwable) {} // an adapter's mod may be missing or broken
     }
 
-    fun getAllLoadedAdapters(): List<Adapter> {
+    val allLoadedAdapters: List<Adapter> get() {
         init()
         return ADAPTERS.filter { it.isLoaded }
     }
-
-    @JvmStatic fun setFallbackAdapter(fallback: Adapter?) { if (fallback != null) fallbackAdapter = fallback }
 
     fun getAdapterForModId(modId: String): Adapter {
         init()
@@ -323,7 +321,7 @@ object CoreMods {
             for (addon in node.addons) {
                 if (addon.itemIcon == null) continue
                 addonCounts.merge(addon.itemIcon, 1) { a, b -> a + b }
-                addonNames[addon.itemIcon] = addon.getName()
+                addonNames[addon.itemIcon] = addon.name
             }
             addonCounts.forEach { (icon, count) -> list.add(CoreCatalogParts.StructurePart(icon, addonNames.getOrDefault(icon, icon.path), count, CoreMods.classifyBOMPart(icon))) }
             populateExtraBOMParts(node, list)
@@ -392,12 +390,12 @@ object CoreMods {
             BRIDGE_MAP[bridge.viewerId] = bridge
         }
 
-        fun getActiveBridges(): List<ViewerBridge> {
+        val activeBridges: List<ViewerBridge> get() {
             init()
             return BRIDGES.filter { it.isAvailable }
         }
 
-        fun getActiveBridge(): ViewerBridge? = getActiveBridges().firstOrNull()
-        fun invalidateAllTextCaches() { getActiveBridges().forEach { it.invalidateTextCaches() } }
+        val activeBridge: ViewerBridge? get() = activeBridges.firstOrNull()
+        fun invalidateAllTextCaches() { activeBridges.forEach { it.invalidateTextCaches() } }
     }
 }

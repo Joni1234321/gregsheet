@@ -59,7 +59,7 @@ object ClientRenderCard {
         }
         val isOperational = toggle(node.role.isOperational(graph))
         // Hover effects only follow the mouse while it is over this card or a wire dot on its edge.
-        val bounds = widget.getLayoutBounds()
+        val bounds = widget.layoutBounds
         val isCardHovered = !exporting && bounds.isPointInside(mouseX.toDouble(), mouseY.toDouble())
         val activeMouseX = if (isCardHovered) mouseX else -9999
         val activeMouseY = if (isCardHovered) mouseY else -9999
@@ -369,7 +369,7 @@ object ClientRenderCard {
 
     /** "+2" under the slots when some are hidden. Click it to show them. */
     fun renderHiddenPortsBadge(widget: ClientGuiCard, graphics: GuiGraphics, font: Font, node: CoreModelNode, mx: Int, my: Int) {
-        val badge = widget.getLayoutBounds().hiddenPortsBadgeBounds
+        val badge = widget.layoutBounds.hiddenPortsBadgeBounds
         val hover = badge.contains(mx, my)
         if (hover) { Theme.hoverBox(graphics, badge.x, badge.y, badge.width, badge.height) }
         graphics.drawString(font, "+" + node.portVisibility.totalHiddenCount, badge.x + 1, badge.y + 1, if (hover) Theme.TEXT else Theme.FAINT, false)
@@ -411,7 +411,7 @@ object ClientRenderCard {
         graphics.pose().scale(2.0f, 2.0f, 1.0f)
         graphics.drawString(font, count, -font.width(count) / 2, -4, Theme.TEXT, false)
         graphics.pose().popPose()
-        val bounds = widget.getLayoutBounds()
+        val bounds = widget.layoutBounds
         for (idx in node.visibleInputIndices) { lodDot(graphics, bounds.findPort(Side.INPUT, idx)) }
         for (idx in node.visibleOutputIndices) { lodDot(graphics, bounds.findPort(Side.OUTPUT, idx)) }
     }
@@ -485,7 +485,7 @@ object ClientRenderCard {
      */
     fun renderSupplyTile(widget: ClientGuiCard, graphics: GuiGraphics, font: Font, x: Int, y: Int, mouseX: Int, mouseY: Int) {
         val node = widget.node
-        val bounds = widget.getLayoutBounds()
+        val bounds = widget.layoutBounds
         val t = bounds.cardBounds
         val port = bounds.ports(node.supplyMode.tile!!)[0]
         val selected = isNodeSelected(node)
@@ -539,7 +539,7 @@ object ClientRenderCard {
             val textW = font.width(amountStr)
             graphics.pose().pushPose()
             graphics.pose().translate(0f, 0f, 200f)
-            if (widget.getLayoutBounds().targetBatchBadgeBounds.contains(mouseX, mouseY)) {
+            if (widget.layoutBounds.targetBatchBadgeBounds.contains(mouseX, mouseY)) {
                 val shownW = if (textW > 26) (textW * 0.8f).toInt() else textW
                 Theme.hoverBox(graphics, cx - shownW / 2 - 3, by, shownW + 6, 12)
             }
@@ -576,7 +576,7 @@ object ClientRenderCard {
         val badgeX = x + 16 - badgeW / 2
         val badgeY = y - 13
         graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, Theme.BAR)
-        graphics.renderOutline(badgeX, badgeY, badgeW, 11, if (widget.getLayoutBounds().linkedBadgeBounds.contains(mouseX, mouseY)) Theme.TEXT else if (color == Theme.PROBLEM) color else Theme.CARD_LINE)
+        graphics.renderOutline(badgeX, badgeY, badgeW, 11, if (widget.layoutBounds.linkedBadgeBounds.contains(mouseX, mouseY)) Theme.TEXT else if (color == Theme.PROBLEM) color else Theme.CARD_LINE)
         graphics.drawString(font, label, badgeX + 4, badgeY + 2, color, false)
     }
 

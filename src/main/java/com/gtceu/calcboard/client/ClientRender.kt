@@ -105,11 +105,11 @@ object ClientRender {
             val breath = 0.65f + 0.35f * Math.sin(System.currentTimeMillis() / 1000.0 * Math.PI * 1.4).toFloat()
             val target = wires.target(canvasMouseX, canvasMouseY)
             for (card in wires.takerCards) {
-                val b = card.getLayoutBounds().cardBounds
+                val b = card.layoutBounds.cardBounds
                 if (b.x + b.width >= left && b.x <= right && b.y + b.height >= top && b.y <= bottom) { glow(graphics, b.x - 1, b.y - 1, b.width + 2, b.height + 2, 0.55f * breath, 0) }
             }
             for (t in wires.takers) {
-                val s = t.card.getLayoutBounds().findPort(wires.targetSide(), t.index)?.slotBounds ?: continue
+                val s = t.card.layoutBounds.findPort(wires.targetSide(), t.index)?.slotBounds ?: continue
                 if (s.x > right || s.x + s.width < left || s.y > bottom || s.y + s.height < top) continue
                 val there = t == target
                 glow(graphics, s.x, s.y, s.width, s.height, if (there) 1.0f else breath, if (there) 70 else 30)

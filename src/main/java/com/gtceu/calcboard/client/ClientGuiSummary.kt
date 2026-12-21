@@ -240,7 +240,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val r = hover as? Row ?: return false
         if (r.onButton == Toggle.ON || (modifiers and GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown() || (modifiers and GLFW.GLFW_MOD_ALT) != 0 || Screen.hasAltDown()) return false
         if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
-        val adapter = Viewer.getActiveAdapter()
+        val adapter = Viewer.activeAdapter
         val success = if (keyCode == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
         if (success) ClientTutorial.onRecipeLookup()
         return success
@@ -417,7 +417,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         if (this.folded == folded) return
         if (folded == Toggle.ON) leave(tab)
         this.folded = folded
-        CoreStorage.setSummaryOverlayCollapsed(folded)
+        CoreStorage.settings.summaryOverlayCollapsed = folded
         if (folded == Toggle.OFF) enter(tab)
     }
 
@@ -430,7 +430,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         CoreStorage.dockTab = t.name
         if (folded == Toggle.ON) {
             folded = Toggle.OFF
-            CoreStorage.setSummaryOverlayCollapsed(Toggle.OFF)
+            CoreStorage.settings.summaryOverlayCollapsed = Toggle.OFF
         }
         if (changed) enter(t)
     }

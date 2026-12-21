@@ -20,7 +20,7 @@ object Compat {
         CoreMods.register(CompatCreate())    // Priority 90
         val vanilla = Vanilla()
         CoreMods.register(vanilla)           // Priority 0
-        CoreMods.setFallbackAdapter(vanilla)
+        CoreMods.fallbackAdapter = vanilla
     }
 
     /** Whether one of the mods is loaded, or with orDev also in a dev run. Tests have no mod list and count as loaded. */

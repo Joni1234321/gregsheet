@@ -277,8 +277,8 @@ object ClientCheck {
             report.append("One undo puts it back: ${asm.posX == startX && asm.posY == startY} (expected true)\n")
             onGame { board.actionHandler.fitToView() }
             Thread.sleep(200)
-            val slot = get { board.findWidgetForNode(mac)!!.getLayoutBounds().findPort(Side.OUTPUT, 0)!!.slotBounds }
-            val into = get { board.findWidgetForNode(wash)!!.getLayoutBounds().findPort(Side.INPUT, 0)!!.slotBounds }
+            val slot = get { board.findWidgetForNode(mac)!!.layoutBounds.findPort(Side.OUTPUT, 0)!!.slotBounds }
+            val into = get { board.findWidgetForNode(wash)!!.layoutBounds.findPort(Side.INPUT, 0)!!.slotBounds }
             val sx = slot.x + 9.0
             val sy = slot.y + 9.0
             val ex = into.x - 6.0
@@ -365,7 +365,7 @@ object ClientCheck {
         asm.powerTier = Voltage.MV
         val report = StringBuilder()
         return onTempPage("Check: tiles", g, report, { it.actionHandler.fitToView() }, { board ->
-            val b = board.findWidgetForNode(asm)!!.getLayoutBounds()
+            val b = board.findWidgetForNode(asm)!!.layoutBounds
             report.append("Assembler: ${b.cardBounds.width}x${b.cardBounds.height}, input tiles ${b.ports(Side.INPUT).size}, output tiles ${b.ports(Side.OUTPUT).size}, power tile ${!b.powerTileBounds.isEmpty} (expected 300 wide, 2, 2, true)\n")
             val wire = ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[0])!!
             report.append("Wire ends on the card edges: ${wire.x1.toDouble() == mac.posX + W && wire.x2.toDouble() == asm.posX} (expected true)\n")
@@ -379,7 +379,7 @@ object ClientCheck {
             fun click(x: Double, y: Double) = onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
             fun pick(node: CoreModelNode, tier: Voltage, name: String) {
                 val menu = board.canvasHandler.ctx.contextMenu
-                val b = board.findWidgetForNode(node)!!.getLayoutBounds().powerTierBounds
+                val b = board.findWidgetForNode(node)!!.layoutBounds.powerTierBounds
                 click(board.toScreenX(b.x + b.width / 2.0), board.toScreenY(b.y + b.height / 2.0))
                 Thread.sleep(200)
                 pictures.add(picture(out, name))
@@ -413,7 +413,7 @@ object ClientCheck {
             board.actionHandler.fitToView()
         }, { board ->
             for (n in listOf(source, drain)) {
-                val b = board.findWidgetForNode(n)!!.getLayoutBounds()
+                val b = board.findWidgetForNode(n)!!.layoutBounds
                 report.append("${n.supplyMode} tile: ${b.cardBounds.width}x${b.cardBounds.height}, slots in ${b.ports(Side.INPUT).size}, out ${b.ports(Side.OUTPUT).size}, flow ${fmt("%.2f/s", CoreSolver.tileFlow(g, n))}\n")
             }
             report.append("Expected: both 112x30; the source has 1 output slot, the drain 1 input slot; both 0.40/s\n")
@@ -448,7 +448,7 @@ object ClientCheck {
             dialog.pick(dialog.rows[0])
             val node = board.graph.nodes.first()
             report.append("Placed: ${node.name}; recipe list open for it: ${dialog.switchTargetNode === node} (expected true), ${dialog.filteredRecipes.size} recipes listed\n")
-            report.append("Recipe zone on the name: ${board.findWidgetForNode(node)!!.getLayoutBounds().recipeBtnBounds} (expected a box right of the machine name)\n")
+            report.append("Recipe zone on the name: ${board.findWidgetForNode(node)!!.layoutBounds.recipeBtnBounds} (expected a box right of the machine name)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "machine"))
             onGame { board.dialogManager.searchDialog!!.hide() }
@@ -598,7 +598,7 @@ object ClientCheck {
             onGame {
                 dialog.close()
                 val widget = board.findWidgetForNode(node)!!
-                val b = widget.getLayoutBounds()
+                val b = widget.layoutBounds
                 val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first { b.isGrabArea(it.first, it.second) }
                 widget.checkDoubleClick(spot.first, spot.second)
                 widget.checkDoubleClick(spot.first, spot.second)

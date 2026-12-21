@@ -23,14 +23,14 @@ import net.minecraftforge.registries.ForgeRegistries
 object CompatGregtechAddons {
     /** Copies the fields every GTCEu addon copy() shares; the multipliers only for the addons that keep them. */
     fun <T : CoreCatalogAddon> copyCommon(from: CoreCatalogAddon, cp: T, multipliers: Toggle): T {
-        cp.modId = from.getModId()
+        cp.modId = from.modId
         if (multipliers == Toggle.ON) {
-            cp.setDurationMultiplier(from.durationMultiplier)
-            cp.setEutMultiplier(from.eutMultiplier)
-            cp.setParallelMultiplier(from.parallelMultiplier)
+            cp.durationMultiplier = from.durationMultiplier
+            cp.eutMultiplier = from.eutMultiplier
+            cp.parallelMultiplier = from.parallelMultiplier
         }
         cp.discoverySource = from.discoverySource
-        cp.setItemStackSample(from.getItemStackSample())
+        cp.itemStackSample = from.itemStackSample
         return cp
     }
 
@@ -49,7 +49,7 @@ object CompatGregtechAddons {
             }
         }
 
-        override fun copy(): CoreCatalogAddon = copyCommon(this, Coil(id, getName(), getDescription(), itemIcon), Toggle.ON).also {
+        override fun copy(): CoreCatalogAddon = copyCommon(this, Coil(id, name, description, itemIcon), Toggle.ON).also {
             it.coilTemperature = coilTemperature
             it.pyrolyseSpeedPercent = pyrolyseSpeedPercent
             it.crackingEnergyPercent = crackingEnergyPercent
@@ -78,7 +78,7 @@ object CompatGregtechAddons {
             this.direction = direction
         }
 
-        override fun copy(): CoreCatalogAddon = copyCommon(this, EnergyHatch(id, getName(), getDescription(), itemIcon, tier, amperage, kind, direction), Toggle.OFF)
+        override fun copy(): CoreCatalogAddon = copyCommon(this, EnergyHatch(id, name, description, itemIcon, tier, amperage, kind, direction), Toggle.OFF)
 
         /** Saved as the true / false flags boards always had. */
         override fun serializeNBT(): CompoundTag = super.serializeNBT().apply {
@@ -130,7 +130,7 @@ object CompatGregtechAddons {
         }
 
         fun addAbility(ability: String?) { if (ability != null && !ability.isBlank()) abilities.add(ability.trim().uppercase()) }
-        override fun copy(): CoreCatalogAddon = copyCommon(this, Hatch(id, getName(), getDescription(), itemIcon, hatchType, tier, slotCapacity, tankCapacityMB, isME), Toggle.OFF).also { it.setAbilities(abilities) }
+        override fun copy(): CoreCatalogAddon = copyCommon(this, Hatch(id, name, description, itemIcon, hatchType, tier, slotCapacity, tankCapacityMB, isME), Toggle.OFF).also { it.setAbilities(abilities) }
 
         override fun serializeNBT(): CompoundTag = super.serializeNBT().apply {
             putString("HatchType", hatchType.name)
@@ -163,11 +163,11 @@ object CompatGregtechAddons {
 
         constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, parallel: Int, isAbsolute: Toggle) : this(id, name, description, itemIcon) {
             this.isAbsolute = isAbsolute
-            setParallelMultiplier(parallel)
+            parallelMultiplier = parallel
             powerConstant = isAbsolute
         }
 
-        override fun copy(): CoreCatalogAddon = copyCommon(this, ParallelHatch(id, getName(), getDescription(), itemIcon, parallelMultiplier, isAbsolute), Toggle.ON)
+        override fun copy(): CoreCatalogAddon = copyCommon(this, ParallelHatch(id, name, description, itemIcon, parallelMultiplier, isAbsolute), Toggle.ON)
         override fun serializeNBT(): CompoundTag = super.serializeNBT().apply { putBoolean("isAbsolute", isAbsolute == Toggle.ON) }
 
         override fun deserializeAdditionalNBT(tag: CompoundTag) {
@@ -187,7 +187,7 @@ object CompatGregtechAddons {
         }
 
         constructor(id: String, name: String?, description: String?, itemIcon: ResourceLocation?, reflectorTier: Int) : this(id, name, description, itemIcon) { this.reflectorTier = reflectorTier }
-        override fun copy(): CoreCatalogAddon = copyCommon(this, Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), Toggle.ON)
+        override fun copy(): CoreCatalogAddon = copyCommon(this, Reflector(id, name, description, itemIcon, reflectorTier), Toggle.ON)
         /** Always written, even 0, unlike the base class. */
         override fun serializeNBT(): CompoundTag = super.serializeNBT().apply { putInt("reflectorTier", reflectorTier) }
     }
@@ -200,10 +200,10 @@ object CompatGregtechAddons {
             rotorEfficiency = efficiency
             rotorPower = power
             rotorMaxEUt = maxEUt
-            setDurationMultiplier(efficiency / 100.0)
+            durationMultiplier = efficiency / 100.0
         }
 
-        override fun copy(): CoreCatalogAddon = copyCommon(this, Rotor(id, getName(), getDescription(), itemIcon, rotorEfficiency, rotorPower, rotorMaxEUt), Toggle.ON)
+        override fun copy(): CoreCatalogAddon = copyCommon(this, Rotor(id, name, description, itemIcon, rotorEfficiency, rotorPower, rotorMaxEUt), Toggle.ON)
 
         /** Always written, even 0, unlike the base class. */
         override fun serializeNBT(): CompoundTag = super.serializeNBT().apply {
@@ -213,18 +213,20 @@ object CompatGregtechAddons {
         }
 
         /** Builds the GTCEu rotor item with its GT.PartStats material tag when the sample has none. */
-        override fun getItemStackSample(): ItemStack? {
-            val sample = super.getItemStackSample()
-            if (sample != null && !sample.isEmpty && sample.tag?.contains("GT.PartStats") == true) return sample
-            val matName = id.removePrefix("gtceu:rotor_")
-            if (blank(matName)) return sample
-            val stack = ItemStack(item(id("gtceu:turbine_rotor")) ?: return sample)
-            val tag = stack.orCreateTag
-            tag.put("GT.PartStats", CompoundTag().apply { putString("Material", if (matName.contains(":")) matName else "gtceu:$matName") })
-            stack.tag = tag
-            setItemStackSample(stack)
-            return stack
-        }
+        override var itemStackSample: ItemStack?
+            get() {
+                val sample = super.itemStackSample
+                if (sample != null && !sample.isEmpty && sample.tag?.contains("GT.PartStats") == true) return sample
+                val matName = id.removePrefix("gtceu:rotor_")
+                if (blank(matName)) return sample
+                val stack = ItemStack(item(id("gtceu:turbine_rotor")) ?: return sample)
+                val tag = stack.orCreateTag
+                tag.put("GT.PartStats", CompoundTag().apply { putString("Material", if (matName.contains(":")) matName else "gtceu:$matName") })
+                stack.tag = tag
+                super.itemStackSample = stack
+                return stack
+            }
+            set(sample) { super.itemStackSample = sample }
     }
 
     /** Finds GTCEu coils, rotors, parallel hatches, energy hatches, maintenance hatches, reflectors and multiblock traits. */
@@ -281,9 +283,9 @@ object CompatGregtechAddons {
         fun addTrait(list: MutableList<CoreCatalogAddon>, seenIds: MutableSet<String>, path: String, category: Category, icon: ResourceLocation?, parallel: Int, duration: Double, eut: Double, powerConstant: Toggle, source: String) {
             val key = "gui.gtcalcboard.addon.$path"
             val addon = CoreCatalogAddon("gtceu:$path", key, category, "$key.desc", icon)
-            addon.setParallelMultiplier(parallel)
-            addon.setDurationMultiplier(duration)
-            addon.setEutMultiplier(eut)
+            addon.parallelMultiplier = parallel
+            addon.durationMultiplier = duration
+            addon.eutMultiplier = eut
             addon.powerConstant = powerConstant
             addon.discoverySource = source
             addNew(list, seenIds, addon)
@@ -326,8 +328,8 @@ object CompatGregtechAddons {
         fun isMaintenanceHatchItem(item: Item, id: ResourceLocation) = isMufflerHatchItem(item, id) || CompatGregtechReflection.isMaintenanceMachineClass(machineClassOf(item))
 
         fun maintenanceAddon(id: String, name: String, desc: String, icon: ResourceLocation, duration: Double, stack: ItemStack, source: String) = CoreCatalogAddon(id, name, Category.MAINTENANCE, desc, icon).also {
-            it.setDurationMultiplier(duration)
-            it.setItemStackSample(stack)
+            it.durationMultiplier = duration
+            it.itemStackSample = stack
             it.discoverySource = source
         }
 
@@ -584,7 +586,7 @@ object CompatGregtechAddons {
                     removeCategory(node, cat)
                     node.rotorEfficiency = Math.round(addon.durationMultiplier * 100.0).toInt()
                     node.rotorPower = if (addon.rotorPower > 0) addon.rotorPower else 100
-                    node.rotorName = addon.getName()
+                    node.rotorName = addon.name
                     addons.add(addon)
                     CompatGregtechTurbines.autoCalculateTurbineParallel(node)
                 }

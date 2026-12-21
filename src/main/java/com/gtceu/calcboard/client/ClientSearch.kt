@@ -314,9 +314,9 @@ object ClientSearch {
             for (r in FAVORITES_LISTENERS) { r.run() }
         }
 
-        val favoriteRecipeIds: Set<ResourceLocation> get() = try { Viewer.getActiveAdapter().favoriteRecipeIds } catch (t: Throwable) { emptySet() }
-        fun isRecipeFavorite(recipe: Any?) = recipe != null && try { Viewer.getActiveAdapter().isFavorite(recipe) } catch (t: Throwable) { false }
-        fun toggleFavoriteRecipe(recipe: Any?) { if (recipe != null) { try { Viewer.getActiveAdapter().toggleFavorite(recipe) } catch (ignored: Throwable) {} } }
+        val favoriteRecipeIds: Set<ResourceLocation> get() = try { Viewer.activeAdapter.favoriteRecipeIds } catch (t: Throwable) { emptySet() }
+        fun isRecipeFavorite(recipe: Any?) = recipe != null && try { Viewer.activeAdapter.isFavorite(recipe) } catch (t: Throwable) { false }
+        fun toggleFavoriteRecipe(recipe: Any?) { if (recipe != null) { try { Viewer.activeAdapter.toggleFavorite(recipe) } catch (ignored: Throwable) {} } }
 
         fun clearGlobalCache() {
             GLOBAL_RECIPES.clear()
@@ -332,7 +332,7 @@ object ClientSearch {
 
         fun ensureGlobalRecipesCachedAsync(onComplete: Runnable?) {
             if (onComplete != null && !ON_COMPLETE_CALLBACKS.contains(onComplete)) { ON_COMPLETE_CALLBACKS.add(onComplete) }
-            val adapter = Viewer.getActiveAdapter()
+            val adapter = Viewer.activeAdapter
             val viewer = adapter.viewerId.uppercase()
             if (!adapter.isRecipeBakingComplete) {
                 if (IS_CACHING == Toggle.ON) return
@@ -364,7 +364,7 @@ object ClientSearch {
                     val startNanos = System.nanoTime()
                     val tempList = ArrayList(adapter.collectSearchableRecipes())
                     CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.READING, "${tempList.size} Recipes")
-                    for (modAdapter in CoreMods.getAllLoadedAdapters()) {
+                    for (modAdapter in CoreMods.allLoadedAdapters) {
                         try { modAdapter.collectNativeCatalogRecipes(tempList) } catch (ignored: Throwable) {}
                     }
                     synchronized(GLOBAL_RECIPES) {
@@ -521,7 +521,7 @@ object ClientSearch {
 
     /** Client-only access to the level's recipes and the language. */
     object LevelRecipes : CoreCatalog.LevelRecipes {
-        override val isRecipeBakingComplete get() = Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete
+        override val isRecipeBakingComplete get() = Minecraft.getInstance().level != null && Viewer.activeAdapter.isRecipeBakingComplete
 
         override fun collectClientRecipes(collector: Consumer<ItemStack>) {
             val level = Minecraft.getInstance().level ?: return

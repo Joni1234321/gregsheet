@@ -150,12 +150,12 @@ class CompatGregtechGui : CompatGui.Handler {
         }, "", x, y + 3, w, 15, 68)
         val installed = node.installedReflectorTier
         val required = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER)
-        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.reflector"), CompatGregtechHardware.Reflectors.getAvailableReflectorTiers().map { t ->
+        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.reflector"), CompatGregtechHardware.Reflectors.availableReflectorTiers.map { t ->
             val weak = required > 0 && t < required
             Chip(if (t == 0) text("gui.gtcalcboard.reflector.none") else "T$t", toggle(t == installed), toggle(weak), { CompatGregtechHardware.Reflectors.installReflector(node, t) }) {
                 val refl = if (t == 0) null else CompatGregtechHardware.Reflectors.getReflectorForTier(t)
-                val name = if (t == 0) text("gui.gtcalcboard.reflector.none") else refl?.getName() ?: text("gui.gtcalcboard.addon.reflector_tier_name", t)
-                val desc = if (t == 0) text("gui.gtcalcboard.reflector.none_desc") else refl?.getDescription() ?: text("gui.gtcalcboard.addon.reflector_desc", t)
+                val name = if (t == 0) text("gui.gtcalcboard.reflector.none") else refl?.name ?: text("gui.gtcalcboard.addon.reflector_tier_name", t)
+                val desc = if (t == 0) text("gui.gtcalcboard.reflector.none_desc") else refl?.description ?: text("gui.gtcalcboard.addon.reflector_desc", t)
                 chipTooltip(name, desc, chipState(if (weak) text("gui.gtcalcboard.config.reflector_req_tooltip", required) else null, toggle(t == installed), text("gui.gtcalcboard.reflector_met"), "gui.gtcalcboard.action.click_to_equip"))
             }
         }, if (startEU > 0) text("gui.gtcalcboard.config.fusion_start", compact(startEU)) else "", x, y + 21, w, 15, 48)
@@ -166,10 +166,10 @@ class CompatGregtechGui : CompatGui.Handler {
         machineRow(d, k, x, y + 2)
         val installed = Coils.getInstalledCoilTemperature(node)
         val required = requiredCoilTemp(node)
-        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.coil"), Coils.getAllCoils().map { coil ->
+        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.coil"), Coils.allCoils.map { coil ->
             val current = toggle(coilTemp(coil) == installed)
             val weak = required > 0 && coilTemp(coil) < required
-            Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) { chipTooltip(coil.getName(), coil.getDescription(), chipState(if (weak) text("gui.gtcalcboard.config.coil_req_tooltip", required) else null, current, text("gui.gtcalcboard.coil_met"), "gui.gtcalcboard.action.click_to_equip")) }
+            Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) { chipTooltip(coil.name, coil.description, chipState(if (weak) text("gui.gtcalcboard.config.coil_req_tooltip", required) else null, current, text("gui.gtcalcboard.coil_met"), "gui.gtcalcboard.action.click_to_equip")) }
         }, "", x, y + 21, w, 15, 54)
     }
 
@@ -198,7 +198,7 @@ class CompatGregtechGui : CompatGui.Handler {
         val resetX = resetButton(k, x + w, y + 2) { clearCombustionBoosts(node) }
         val power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name)
         k.textRight(power, resetX - 8, y + 5, Theme.POWER)
-        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.tier"), CompatGregtechCombustion.getAvailableCombustionTiers().map { t -> Chip(t.name, toggle(node.targetTier == t), Toggle.OFF, { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } }, "", x, y + 2, resetX - 16 - k.font.width(power) - x, 15, 26)
+        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.tier"), CompatGregtechCombustion.availableCombustionTiers.map { t -> Chip(t.name, toggle(node.targetTier == t), Toggle.OFF, { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } }, "", x, y + 2, resetX - 16 - k.font.width(power) - x, 15, 26)
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, toggle(CompatGregtechCombustion.isOxygenBoosted(node)), x, y + 20) }
         else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.liquid_oxygen_boost", "gtceu:liquid_oxygen_boost", CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, toggle(CompatGregtechCombustion.isLiquidOxygenBoosted(node)), x, y + 20) }
         else {

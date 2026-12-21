@@ -15,6 +15,7 @@ import java.net.URI
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
 import java.util.function.Supplier
 import kotlin.math.*
 import net.minecraft.Util
@@ -111,7 +112,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         clearForeignWidgets()
         applyViewportSize()
         dialogManager.init()
-        CoreStorage.setPageRemovalListener { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
+        CoreStorage.pageManager.pageRemovalListener = Consumer { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
         rebuildWidgets()
         ClientWebIcons.Prewarmer.enqueue(graph)
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
@@ -119,7 +120,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (!CoreStorage.hasSeenWelcomePrompt() && graph.nodes.isEmpty()) {
             dialogManager.welcomeDialog.show()
             dock.setFolded(Toggle.ON)
-            CoreStorage.setHasSeenWelcomePrompt(Toggle.ON)
+            CoreStorage.settings.hasSeenWelcomePrompt = Toggle.ON
             CoreStorage.saveToFile(CoreStorage.defaultSaveFile)
         }
         clearForeignWidgets()
@@ -407,7 +408,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun saveViewTo(page: CoreStoragePages.Page) {
         page.panX = panX
         page.panY = panY
-        page.setZoom(zoom)
+        page.zoom = zoom
     }
 
     fun loadViewFrom(page: CoreStoragePages.Page) {
@@ -486,7 +487,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun setZoom(zoom: Double) {
         this.zoom = crispZoom(zoom)
         lastZoom = this.zoom
-        CoreStorage.pageManager.activePage.setZoom(this.zoom)
+        CoreStorage.pageManager.activePage.zoom = this.zoom
     }
 
     fun updateSmoothPan() {
@@ -534,7 +535,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastPanY = panY
         lastZoom = zoom
         saveViewTo(CoreStorage.pageManager.activePage)
-        CoreStorage.setSummaryOverlayCollapsed(toggle(dock.isFolded))
+        CoreStorage.settings.summaryOverlayCollapsed = toggle(dock.isFolded)
         CoreStorage.dockTab = dock.tab().name
         CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.")
@@ -590,7 +591,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             }
         }
 
-        fun getNextNodeCenterPosition(): DoubleArray {
+        val nextNodeCenterPosition: DoubleArray get() {
             val board = Minecraft.getInstance().screen as? ClientGuiScreen
             val transform = board?.viewportTransform ?: ClientGui.ViewportTransform().apply { update(Minecraft.getInstance()) }
             return if (board == null || transform.isScaled) getNextNodeCenterPosition(transform.virtualWidth, transform.virtualHeight) else getNextNodeCenterPosition(board.width, board.height)

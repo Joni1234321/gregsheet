@@ -215,7 +215,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 if (!widget.isPointInside(canvasX, canvasY)) continue
                 if (button == 0) screen.actionHandler.bringNodeToFront(widget.node)
                 // The resize handle comes first: its corner overlaps the last output tile.
-                if (button == 0 && widget.getLayoutBounds().resizeHandleBounds.contains(canvasX, canvasY)) {
+                if (button == 0 && widget.layoutBounds.resizeHandleBounds.contains(canvasX, canvasY)) {
                     ctx.resizingNode = widget
                     ctx.resizeStartX = canvasX
                     ctx.resizeStartY = canvasY
@@ -236,7 +236,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                     val id = widget.node.id
                     if (ClientGui.Safety.isShiftDown) { screen.selectionModel.toggle(id) }
                     else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, Toggle.OFF) }
-                    if (widget.getLayoutBounds().isGrabArea(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY) }
+                    if (widget.layoutBounds.isGrabArea(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY) }
                     return true
                 }
             }
@@ -387,7 +387,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             block.fill(Double.MAX_VALUE, 0, 2)
             block.fill(-Double.MAX_VALUE, 2, 4)
             for (w in ctx.screen.nodeWidgets) {
-                val b = w.getLayoutBounds().cardBounds
+                val b = w.layoutBounds.cardBounds
                 val r = doubleArrayOf(b.x.toDouble(), b.y.toDouble(), b.width.toDouble(), b.height.toDouble())
                 if (w.node.id !in ctx.dragStartPositions) { obstacles.add(r) }
                 else {

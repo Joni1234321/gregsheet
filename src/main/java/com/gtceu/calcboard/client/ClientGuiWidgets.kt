@@ -52,7 +52,7 @@ object ClientGuiWidgets {
 
         fun togglePause() {
             val on = !CoreStorage.isPauseGameInSingleplayer
-            CoreStorage.setPauseGameInSingleplayer(toggle(on))
+            CoreStorage.settings.pauseGameInSingleplayer = toggle(on)
             screen.rebuildWidgets()
             screen.markSummaryDirty()
             Notice.show(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", if (on) "ON" else "OFF"))

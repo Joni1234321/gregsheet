@@ -492,7 +492,7 @@ object ClientTutorial {
             chapter("ch1_solver", "gui.gtcalcboard.tutorial.chapter.ch1", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.desc"), ::setupCh1Step1, ::setupCh1Step2, ::setupCh1Step3, ::setupCh1Step4)
             chapter("ch2_wiring", "gui.gtcalcboard.tutorial.chapter.ch2", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch2.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch2.desc"), ::setupCh2Step1, ::setupCh2Step2, ::setupCh2Step3, ::setupCh2Step4)
             chapter("ch3_packaging", "gui.gtcalcboard.tutorial.chapter.ch3", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch3.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch3.desc"), ::setupCh3Step1, ::setupCh3Step2, ::setupCh3Step3, ::setupCh3Step4)
-            chapter("ch4_workspace", "gui.gtcalcboard.tutorial.chapter.ch4", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.desc"), ::setupCh4Step1, { it.setFolderPath("Factory/Refining") }, ::setupCh4Step3)
+            chapter("ch4_workspace", "gui.gtcalcboard.tutorial.chapter.ch4", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.desc"), ::setupCh4Step1, { it.folderPath = "Factory/Refining" }, ::setupCh4Step3)
         }
 
         val chapters get() = ArrayList(chapterById.values)
@@ -625,15 +625,15 @@ object ClientTutorial {
             page.graph.clear()
             val pages = CoreStorage.pageManager
             val subPage = pages.pages.firstOrNull { it.isModuleSubPage && page.id == it.parentPageId }?.also { it.graph.clear() } ?: pages.addPage("Sub Module Page").also {
-                it.setPageType(CoreStorage.PageType.MODULE)
-                it.setParentPageId(page.id)
+                it.pageType = CoreStorage.PageType.MODULE
+                it.parentPageId = page.id
             }
             subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -250.0, -30.0))
             subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 250.0, -30.0))
             val moduleNode = machine("Compound Module Card", 20.0, 30.0, 0.0, 0.0)
             moduleNode.setModule(Toggle.ON)
             moduleNode.subPageId = subPage.id
-            subPage.setParentModuleNodeId(moduleNode.id)
+            subPage.parentModuleNodeId = moduleNode.id
             page.graph.addNode(moduleNode)
         }
 

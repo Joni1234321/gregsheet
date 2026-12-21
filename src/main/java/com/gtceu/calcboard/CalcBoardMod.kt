@@ -70,7 +70,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         fun onClientSetup(event: FMLClientSetupEvent) {
             event.enqueueWork {
                 CoreStorage.SaveFile.provider = ClientGui.Saves::getClientSaveFile
-                CoreCatalog.Crawler.setLevelRecipeProvider(ClientSearch.LevelRecipes)
+                CoreCatalog.Crawler.levelRecipeProvider = ClientSearch.LevelRecipes
                 if (CoreUtil.ModCompat.isAe2Loaded()) {
                     CompatAe2.Patterns.start()
                     MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm::class.java)
