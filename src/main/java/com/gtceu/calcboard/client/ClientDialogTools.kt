@@ -63,6 +63,7 @@ class ClientDialogTools {
             }
         }
 
+        val slowRates = check("slow_rates", CoreStorage.settings::slowRatesAsTime)
         val pause = check("singleplayer_pause", CoreStorage.settings::pauseGameInSingleplayer)
 
         init {
@@ -152,7 +153,7 @@ class ClientDialogTools {
         fun drawUnits(k: Kit, x: Int, y: Int, w: Int) {
             k.text(tr("settings.units_desc"), x, y, Theme.MUTED)
             drawChoices(k, unitChoices, x, y + 18, w)
-            drawChecks(k, if (Minecraft.getInstance().hasSingleplayerServer()) listOf(preserveUnits, pause) else listOf(preserveUnits), x, y + 98, w)
+            drawChecks(k, if (Minecraft.getInstance().hasSingleplayerServer()) listOf(slowRates, preserveUnits, pause) else listOf(slowRates, preserveUnits), x, y + 98, w)
         }
 
         /** Balance preferences, harmonize limits and tolerances. */

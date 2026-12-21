@@ -912,7 +912,19 @@ function formatStressRate(val) {
     return (val < 0 ? "-" : "") + compactNumber(Math.abs(val)) + " SU";
 }
 
+/** How long one item, mB or bucket takes: "1/15s", "1 mB/2min". Null when the time unit in use gives at least one, or nothing moves. */
+function formatSlowRate(val, type) {
+    const unit = type !== "FLUID" ? "" : currentUnitMode === "b" ? " B" : " mB";
+    const perSecond = Math.abs(val || 0) / (unit === " B" ? 1000 : 1);
+    if (!slowRatesAsTime || type === "STRESS" || perSecond < 1e-9 || perSecond * rateUnit[1] > 0.995) return null;
+    const s = 1 / perSecond;
+    const [time, name] = s < 1 ? [s * 20, "t"] : s < 120 ? [s, "s"] : s < 7200 ? [s / 60, "min"] : s < 172800 ? [s / 3600, "h"] : [s / 86400, "d"];
+    return (val < 0 ? "-1" : "1") + unit + "/" + trimZeros(time.toFixed(time < 10 ? 2 : 1)) + name;
+}
+
 function formatRate(val, type) {
+    const slow = formatSlowRate(val, type);
+    if (slow) return slow;
     if (type === "FLUID") return formatFluidRate(val);
     if (type === "STRESS") return formatStressRate(val);
     return formatItemRate(val);

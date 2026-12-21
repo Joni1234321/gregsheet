@@ -17,6 +17,7 @@ const pageSelectorWrapper = pageTitleBadge ? pageTitleBadge.closest(".page-selec
 const zoomLevelElem = document.getElementById("zoomLevel");
 const btnUnitMode = document.getElementById("btnUnitMode");
 const rateUnitSelect = document.getElementById("rateUnitSelect");
+const btnSlowRates = document.getElementById("btnSlowRates");
 
 let currentPageId = "";
 let liveFollow = true;
@@ -26,10 +27,13 @@ let currentUnitMode = localStorage.getItem("gtcalcboard_unit_mode") || "auto";
 /** The same rate units as the in-game top bar. Rates arrive per second. */
 const RATE_UNITS = [["/t", 0.05], ["/s", 1], ["/min", 60], ["/h", 3600], ["/d", 86400]];
 let rateUnit = RATE_UNITS.find(u => u[0] === localStorage.getItem("gtcalcboard_rate_unit")) || RATE_UNITS[1];
+/** A rate below one per time unit shows as "1/15s" instead of "0.067/s". */
+let slowRatesAsTime = localStorage.getItem("gtcalcboard_slow_rates") !== "off";
 
 function updateUnitModeUI() {
     btnUnitMode.textContent = { auto: "Fluid: Auto", b: "Fluid: B", mb: "Fluid: mB" }[currentUnitMode] || "Fluid: Auto";
     rateUnitSelect.value = rateUnit[0];
+    btnSlowRates.textContent = slowRatesAsTime ? "Slow: 1/15s" : "Slow: 0.067/s";
 }
 
 btnUnitMode.addEventListener("click", () => {
@@ -42,6 +46,12 @@ for (const unit of RATE_UNITS) rateUnitSelect.add(new Option(unit[0], unit[0]));
 rateUnitSelect.addEventListener("change", () => {
     rateUnit = RATE_UNITS.find(u => u[0] === rateUnitSelect.value);
     localStorage.setItem("gtcalcboard_rate_unit", rateUnit[0]);
+    unitsChanged();
+});
+
+btnSlowRates.addEventListener("click", () => {
+    slowRatesAsTime = !slowRatesAsTime;
+    localStorage.setItem("gtcalcboard_slow_rates", slowRatesAsTime ? "on" : "off");
     unitsChanged();
 });
 

@@ -123,7 +123,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     fun hintIfTiny(unit: RateUnit) {
         val summary = screen.cachedSummary
-        if (summary == null || unit == RateUnit.PER_RECIPE) return
+        if (summary == null || unit == RateUnit.PER_RECIPE || CoreStorage.settings.slowRatesAsTime == Toggle.ON) return
         val rates = ArrayList(summary.rawInputs.values)
         rates.addAll(summary.netOutputs.values)
         if (rates.isEmpty() || !mostlyTiny(rates, unit)) return
@@ -151,6 +151,13 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
                 for (unit in RateUnit.entries) {
                     menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, Toggle.OFF, toggle(unit == active)))
                 }
+                menuItems.add(divider())
+                val slow = CoreStorage.settings.slowRatesAsTime
+                menuItems.add(MenuItem(tr("settings.slow_rates"), if (slow == Toggle.ON) "ON" else "OFF", "gui.gtcalcboard.tooltip.slow_rates", {
+                    CoreStorage.settings.slowRatesAsTime = slow.other()
+                    CoreStorage.saveForCurrentContext()
+                    screen.markSummaryDirty()
+                }, Toggle.ON, slow))
             }
             Menu.PIPES -> pipePick.let { if (it != null) buildPipeMaterials(it) else buildPipesMenu() }
             Menu.MORE -> buildMoreMenu()

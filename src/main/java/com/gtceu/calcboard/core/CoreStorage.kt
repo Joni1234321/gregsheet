@@ -267,6 +267,8 @@ object CoreStorage {
         var powerDisplayMode = PowerDisplay.EUT
         var fluidUnitMode = FluidUnit.AUTO
         var timeUnit = RateUnit.PER_SECOND
+        /** A rate below one per time unit shows as "1/15s" instead of "0.067/s". */
+        var slowRatesAsTime = Toggle.ON
         var pauseGameInSingleplayer = Toggle.OFF
         var summaryOverlayCollapsed = Toggle.OFF
         /** The left dock's open tab (a ClientGuiDock.Tab name). Folded or not is summaryOverlayCollapsed. */
@@ -303,7 +305,7 @@ object CoreStorage {
         val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault,
-            ::preserveFractionalAnchor)
+            ::preserveFractionalAnchor, ::slowRatesAsTime)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 

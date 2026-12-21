@@ -34,6 +34,7 @@ object ClientCheck {
             "backups" -> backups(out)
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
+            "slow" -> slow(out)
             "export" -> export(out)
             "gregtech" -> gregtech(out)
             "recipes" -> recipes(out)
@@ -43,7 +44,7 @@ object ClientCheck {
             "generic" -> generic(out)
             "products" -> products(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, gregtech, recipes, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
         }
     }
 
@@ -468,6 +469,50 @@ object ClientCheck {
             report.append("Expected: Assembler HV on LV power; Macerator gtceu:mv_macerator, MV on MV power\n")
             zoomFarOut(board)
             pictures.add(picture(out, "tiles-far"))
+        }
+    }
+
+    /** Slow rates as "1/15s": a Compressor feeding a slower Macerator with the setting on and off, the rate dropdown, the wire's tooltip, and a few numbers. */
+    fun slow(out: Path): String {
+        val g = CoreModelGraph()
+        val press = machine(g, "gtceu:lv_compressor", "Compressor", 0.5, 0.0, 0.0, "minecraft:moss_block", "gtceu:plant_ball")
+        val mac = machine(g, "gtceu:lv_macerator", "Macerator", 0.1, W + 100, 0.0, "gtceu:plant_ball", "gtceu:bio_chaff")
+        g.addConnection(press.id, 0, mac.id, 0)
+        val report = StringBuilder()
+        val unit = ClientGuiFormat.activeTimeUnit
+        val slow = CoreStorage.settings.slowRatesAsTime
+        fun show(board: ClientGuiScreen, units: RateUnit, setting: Toggle) {
+            ClientGuiFormat.activeTimeUnit = units
+            CoreStorage.settings.slowRatesAsTime = setting
+            board.markSummaryDirty()
+            report.append("${units.suffix}, setting $setting: ")
+            report.append(listOf(0.2, 1.0 / 48, 8.0 / 15, 32.0, 1.0 / 7200, -0.1).joinToString { ClientGuiFormat.formatRate(it, CoreModelRecipe.Stack.Type.ITEM) })
+            report.append(" · fluid ${ClientGuiFormat.formatRate(0.5, CoreModelRecipe.Stack.Type.FLUID)}\n")
+        }
+        try {
+            return onTempPage("Check: slow rates", g, report, { it.actionHandler.fitToView() }, { show(it, RateUnit.PER_SECOND, Toggle.ON) }) { board, pictures ->
+                report.append("Expected: 1/5s, 1/48s, 1/1.88s, 32/s, 1/2h, -1/10s · fluid 1 mB/2s\n")
+                pointAt(board, W + 50, (CoreModelNode.CARD_HEAD + CoreModelNode.TILE_H / 2).toDouble())
+                Thread.sleep(400)
+                pictures.add(picture(out, "slow-on"))
+                onGame {
+                    show(board, RateUnit.PER_MINUTE, Toggle.ON)
+                    board.toolbarWidget.toggleMenu(ClientGuiToolbar.Menu.RATE)
+                }
+                Thread.sleep(400)
+                pictures.add(picture(out, "slow-minute-menu"))
+                onGame {
+                    board.toolbarWidget.toggleMenu(ClientGuiToolbar.Menu.RATE)
+                    show(board, RateUnit.PER_SECOND, Toggle.OFF)
+                }
+                Thread.sleep(400)
+                pictures.add(picture(out, "slow-off"))
+            }
+        } finally {
+            onGame {
+                ClientGuiFormat.activeTimeUnit = unit
+                CoreStorage.settings.slowRatesAsTime = slow
+            }
         }
     }
 

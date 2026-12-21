@@ -203,7 +203,11 @@ object ClientDialogEdit {
             rateEditBox.isFocused = true
             val outStack = node.outputs[outputIndex]
             val currentRate = singleMachineRate(node, outStack) * node.machineCount
-            rateEditBox.value = if (currentRate <= EPS) "1.0/s" else ClientGuiFormat.formatRate(currentRate, outStack)
+            rateEditBox.value = when {
+                currentRate <= EPS -> "1.0/s"
+                outStack.isStressUnit -> ClientGuiFormat.formatRate(currentRate, outStack)
+                else -> ClientGuiFormat.formatPlainRate(currentRate, outStack.type)
+            }
         }
 
         /** Machine count that gives the typed rate, rounded to 4 decimals; null when the text is not a rate. */

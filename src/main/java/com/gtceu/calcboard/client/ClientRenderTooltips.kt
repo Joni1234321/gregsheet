@@ -197,6 +197,7 @@ object ClientRenderTooltips {
                     " / " + ClientGuiFormat.formatRate(demand, stack) + " (" + percent(Math.min(100.0, flow / demand * 100.0)) + ")")
             }
             else { tip.value(flowLabel, ClientGuiFormat.formatRate(flow, stack)) }
+            if (stack != null) { ClientGuiFormat.otherSlowForm(flow, stack)?.let { tip.line(it) } }
             tip.line(if (edge.priority > 0) tr("tooltip.wire_priority", edge.priority) else tr("tooltip.wire_priority_default"))
             if ((fromNode.isJunction && fromNode.junctionSplitMode == SplitMode.WEIGHTED) || Math.abs(edge.weight - 1.0) > EPS) {
                 tip.line(tr("tooltip.wire_weight", Board.formatWeight(edge.weight)))
@@ -253,6 +254,7 @@ object ClientRenderTooltips {
             val tip = Tip().line(stack.displayName).line(Theme.of(side), kind)
             if (side == Side.OUTPUT && idx in node.voidedOutputs) { tip.line(Theme.VOIDED, tr("tooltip.voided_port")) }
             tip.value(tr(if (side == Side.INPUT) "tooltip.demand" else "tooltip.production"), rates.of(stats.requiredOrProducedRate))
+            ClientGuiFormat.otherSlowForm(stats.requiredOrProducedRate, stack)?.let { tip.line(it) }
             if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx) }
             else { appendOutputPortStats(tip, stats, rates) }
             appendChanceInfo(tip, node, stack, idx, side)
@@ -558,7 +560,34 @@ object ClientGuiFormat {
         return formatRate(rate, stack?.type ?: Stack.Type.ITEM)
     }
 
-    fun formatRate(rate: Double, type: Stack.Type): String {
+    fun formatRate(rate: Double, type: Stack.Type) =
+        (if (CoreStorage.settings.slowRatesAsTime == Toggle.ON) formatSlowRate(rate, type, "/") else null) ?: formatPlainRate(rate, type)
+
+    /** How long one item, mB or bucket takes: "1/15s", "1 mB/2min". Null when the time unit in use gives at least one, or nothing moves. */
+    fun formatSlowRate(rate: Double, type: Stack.Type, between: String): String? {
+        val unit = when { type == Stack.Type.ITEM -> ""; activeFluidUnitMode == FluidUnit.ALWAYS_B -> " B"; else -> " mB" }
+        val perSecond = Math.abs(rate) / (if (unit == " B") 1000.0 else 1.0)
+        if (activeTimeUnit.isRecipeBatchMode || perSecond < 1e-9 || perSecond * activeTimeUnit.factor > 0.995) return null
+        val seconds = 1.0 / perSecond
+        val (time, name) = when {
+            seconds < 1.0 -> seconds * TICKS_PER_SECOND to "t"
+            seconds < 120.0 -> seconds to "s"
+            seconds < 7200.0 -> seconds / 60.0 to "min"
+            seconds < 172_800.0 -> seconds / 3600.0 to "h"
+            else -> seconds / 86_400.0 to "d"
+        }
+        return (if (rate < 0) "-1" else "1") + unit + between + formatWithTrimmedZeros(time, if (time < 10.0) 2 else 1, name, "")
+    }
+
+    /** For a tooltip: a slow rate written the other way than the board shows it, "1 every 15s" or "0.067/s"; null when it is not slow. */
+    fun otherSlowForm(rate: Double, stack: CoreModelRecipe.Stack): String? {
+        if (stack.isStressUnit) return null
+        return formatSlowRate(rate, stack.type, " " + tr("tooltip.every") + " ")
+            ?.let { if (CoreStorage.settings.slowRatesAsTime == Toggle.ON) formatPlainRate(rate, stack.type) else it }
+    }
+
+    /** "0.067/s", however slow. */
+    fun formatPlainRate(rate: Double, type: Stack.Type): String {
         val timeUnit = activeTimeUnit
         if (timeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, type) }
         val scaled = rate * timeUnit.factor
