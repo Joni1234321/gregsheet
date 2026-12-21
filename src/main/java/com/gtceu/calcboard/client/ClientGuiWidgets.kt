@@ -29,8 +29,7 @@ object ClientGuiWidgets {
                 graphics.fill(0, y, width, y + BAR_HEIGHT, Theme.BAR)
                 graphics.fill(0, y, width, y + 1, Theme.LINE)
                 val selectedCount = screen.selectionModel.selectedNodeIds.size
-                k.text(if (selectedCount > 0) tr("statusbar.selected_nodes", selectedCount)
-                    else tr("statusbar.total_nodes", screen.graph.nodes.size, screen.graph.connections.size), 8, y + 6, Theme.MUTED)
+                if (selectedCount > 0) k.text(tr("statusbar.selected_nodes", selectedCount), 8, y + 6, Theme.MUTED)
                 if (width >= 520) k.textCenter(tr("statusbar.hint_shortcuts"), width / 2, y + 6, Theme.FAINT)
                 // Pause toggle, only in single player
                 pauseHovered = Toggle.OFF
