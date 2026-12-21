@@ -585,14 +585,41 @@ object ClientCheck {
                 val widget = board.findWidgetForNode(node)!!
                 val b = widget.getLayoutBounds()
                 val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first { b.isGrabArea(it.first, it.second) }
-                report.append("Details parts for the EBF: ${board.detailsPanel.machineSection.parts.count { it.applies(node) }} (energy hatch, Machine Settings, numbers: expected 3)\n")
                 widget.checkDoubleClick(spot.first, spot.second)
                 widget.checkDoubleClick(spot.first, spot.second)
                 report.append("Double-click on the card opens its settings: ${dialog.isVisible && dialog.node === node} (expected true)\n")
                 dialog.close()
-                board.selectNode(node.id, Toggle.OFF)
+                board.selectNode(macerator.id, Toggle.OFF)
+                report.append("Side panel for a machine: ${board.detailsPanel.isVisible} (expected false)\n")
+                val single = machine(board.graph, "gtceu:lv_combustion_generator", "Combustion", 3.0, 0.0, 0.0, "minecraft:coal", "minecraft:charcoal")
+                single.setGenerator(PowerFlow.GENERATOR)
+                val steam = board.graph.nodes.first { it.name.orEmpty().startsWith("Centrifuge") || it.name.orEmpty().contains("Centrifuge") }
+                board.actionHandler.switchMachineWorkstation(steam, id("gtceu:steam_separator"))
+                steam.machineCount = 3.0
+                board.dialogManager.openMachineConfigDialog(steam)
+                report.append("Steam Separator: ${steam.steamMode}, ${dialog.steamPerTick(steam)} mB/t; ")
+                steam.steamMode = SteamMode.LOW_PRESSURE
+                dialog.changed()
+                report.append("at LP ${dialog.steamPerTick(steam)} mB/t, multiblock ${steam.isMultiblock}\n")
+                dialog.close()
+                board.actionHandler.undo()
+                report.append("Undo after closing: ${board.graph.findNodeById(steam.id)!!.steamMode} (expected HIGH_PRESSURE)\n")
+                board.dialogManager.openMachineConfigDialog(board.graph.findNodeById(steam.id))
             }
-            shot("details")
+            shot("steam")
+            onGame {
+                dialog.close()
+                val generator = board.graph.nodes.last { it.name == "Combustion" }
+                board.dialogManager.openMachineConfigDialog(generator)
+                CompatGregtechCombustion.syncCombustionMachine(generator, Voltage.HV)
+                dialog.changed()
+                report.append("Combustion generator to HV: ${generator.machineIcon}, tier ${generator.targetTier}\n")
+                val furnace = machine(board.graph, "gtceu:lv_electric_furnace", "Smelting", 1.0, 0.0, 0.0, "minecraft:raw_iron", "minecraft:iron_ingot")
+                furnace.recipeCategoryId = id("minecraft:smelting")
+                report.append("Furnace tiers: ${ClientDialogMachine.findTierMachines(furnace).keys.joinToString(" ")}, steam ${furnace.supportsSteamMode()}, header ${com.gtceu.calcboard.compat.CompatGui.getHandlerForNode(furnace).getModId()}\n")
+            }
+            shot("combustion")
+            onGame { dialog.close() }
         }
     }
 

@@ -68,6 +68,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var lastObservedCatalogVersion = -1L
     var deferredTooltip: List<Component>? = null
     var onCloseCallback: Runnable? = null
+    /** The machine, and those sharing it, as they were when the pop-up opened: closing it is one undo step. */
+    var before: Map<String, net.minecraft.nbt.CompoundTag> = mapOf()
     init { kit.scissor = ClientDialog.Clipper { g, x1, y1, x2, y2 -> enableScaledScissor(g, x1, y1, x2, y2) } }
 
     /** Dialog zoom; each step's name is in the lang files under font_scale. */
@@ -154,6 +156,16 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         wasReady = if (CoreCatalogAddon.Catalog.isFastLoaded == Toggle.ON && CoreCatalogCapabilities.isBaked) Toggle.ON else Toggle.OFF
         seenScan = CoreCatalogAddon.Catalog.scan
         rebind(node)
+        rememberState()
+    }
+
+    fun rememberState() { before = node?.let { CoreHistory.SetNodes.save(parent.graph.sharedGroup(it) + it) } ?: mapOf() }
+
+    /** One undo step for everything changed since the pop-up opened, or since the last step. */
+    fun recordChanges() {
+        val step = CoreHistory.SetNodes.since(parent.graph, before, null, "Machine settings")
+        if (step.before != step.after) parent.recordCommand(step)
+        rememberState()
     }
 
     fun rebind(node: CoreModelNode?) {
@@ -193,6 +205,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             it.run()
             onCloseCallback = null
         }
+        recordChanges()
         parent.markSummaryDirty()
         parent.rebuildWidgets()
     }
@@ -283,17 +296,31 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
     }
 
-    /** What the settings give: tier, overclocks and parallel, then time and power; the recipe's own numbers on hover. */
+    /** What the settings give: tier, overclocks and parallel, then time and power for one machine, then for all of them; the recipe's own numbers on hover. */
     fun drawResult(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         val oc = node.overclockResult
-        val tier = node.targetTier.takeIf { node.energyType == CoreModelTypes.Energy.ELECTRIC_EU }
-        val tx = if (tier == null) x else x + ClientGui.TierLabel.draw(k.g, tier, x, y + 1) + 4
-        k.text(text("gui.gtcalcboard.config.result_line", oc.overclocks, node.totalParallel), tx, y + 2, Theme.MUTED)
-        k.text(fmt("%.2f s", node.role.effectiveDurationSeconds), x, y + 13, Theme.TEXT)
+        val steam = node.steamMode.isSteam
+        val tier = node.targetTier.takeIf { !steam && node.energyType == CoreModelTypes.Energy.ELECTRIC_EU }
+        val tx = if (steam) k.text(node.steamMode.displayName, x, y + 2, Theme.TEXT) + 4 else if (tier == null) x else x + ClientGui.TierLabel.draw(k.g, tier, x, y + 1) + 4
+        var end = k.text(if (steam) "${node.totalParallel}x" else text("gui.gtcalcboard.config.result_line", oc.overclocks, node.totalParallel), tx, y + 2, Theme.MUTED)
         val power = (if (node.isGenerator) 1.0 else -1.0) * Math.abs(node.role.singleMachinePower)
-        k.text(ClientDialogDetails.Sections.formatPower(node, power), x, y + 24, ClientDialogDetails.Sections.powerColor(power))
+        val perMachine = if (steam) -steamPerTick(node) else power
+        val show = { amount: Double -> if (steam) text("gui.gtcalcboard.config.result_steam", fmt("%,.0f", amount)) else ClientDialogDetails.Sections.formatPower(node, amount) }
+        val time = k.text(fmt("%.2f s", node.role.effectiveDurationSeconds), x, y + 13, Theme.TEXT)
+        k.text(k.fit(show(perMachine), x + w - time - 6), time + 6, y + 13, ClientDialogDetails.Sections.powerColor(perMachine))
+        if (Math.abs(node.machineCount - 1.0) > CoreUtil.Numbers.EPS) k.text(k.fit(text("gui.gtcalcboard.config.result_total", ClientGuiEditors.Count.formatCount(node.machineCount), show(perMachine * node.machineCount)), w), x, y + 24, Theme.MUTED)
         if (k.hover(x, y, w, 34)) deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.result_title")), line(Theme.MUTED, text("gui.gtcalcboard.config.result_recipe", fmt("%.2f s", node.baseDurationTicks / CoreUtil.Numbers.TICKS_PER_SECOND), fmt("%,.0f EU/t", node.baseEUt), node.recipeTier.name)), line(Theme.MUTED, text("gui.gtcalcboard.config.result_overclocks", oc.overclocks)), line(Theme.MUTED, parallelSummary(node)))
+        // GregTech decides how a machine overclocks and the node is set to match, so the mode shows only where it is not the usual one
+        if (steam || node.isGenerator || node.overclockMode == CoreModelTypes.Overclock.STANDARD) return
+        val label = node.overclockMode.displayName.substringBefore(" (")
+        end += 5
+        val hov = k.hit(end - 2, y, k.font.width(label) + 4, 12) { node.overclockMode = node.overclockMode.let { CoreModelTypes.Overclock.entries[(it.ordinal + 1) % CoreModelTypes.Overclock.entries.size] } }
+        k.text(label, end, y + 2, if (hov) Theme.TEXT else Theme.SELECTED)
+        if (hov) deferredTooltip = listOf(line(Theme.TEXT, node.overclockMode.displayName), line(Theme.MUTED, text("gui.gtcalcboard.config.overclock_tip")))
     }
+
+    /** The steam one machine burns, in mB a tick. */
+    fun steamPerTick(node: CoreModelNode) = if (node.isMultiblock) CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, node.steamMode) else (if (node.baseEUt > 0) node.baseEUt else 4.0) * 2.0
 
     /** Machine name, then from the right: close, font scale, switch recipe, category preset. */
     fun drawTitleBar(k: Kit, f: Frame, node: CoreModelNode) {
@@ -304,7 +331,10 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val fontX = closeX - 48
         if (k.button("Aa " + currentFontScale.label(), fontX, y + 4, 44, 14) { currentFontScale = currentFontScale.step(if (button == 1) -1 else 1) }) { deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.font_scale", text(currentFontScale.key()))), line(Theme.MUTED, text("gui.gtcalcboard.config.font_scale.tooltip"))) }
         val switchX = fontX - 84
-        k.button(text("gui.gtcalcboard.switch_recipe.button"), switchX, y + 3, 80, 16) { parent.dialogManager.openRecipeSwitchDialog(node) }
+        k.button(text("gui.gtcalcboard.switch_recipe.button"), switchX, y + 3, 80, 16) {
+            recordChanges()
+            parent.dialogManager.openRecipeSwitchDialog(node)
+        }
         val presetX = switchX - 70
         val catId = node.recipeCategoryId ?: node.machineIcon
         val hasPreset = catId != null && CoreModelTypes.Presets.hasPreset(catId)
@@ -665,7 +695,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         const val DIALOG_WIDTH = 500
         const val DIALOG_HEIGHT = 295
         /** Width of the result block on the right of the header. */
-        const val RESULT_W = 132
+        const val RESULT_W = 156
         var currentFontScale = FontScale.NORMAL
         /** One tooltip or message line in a Theme colour. */
         fun line(color: Int, text: String): MutableComponent = Component.literal(text).withStyle { it.withColor(color) }

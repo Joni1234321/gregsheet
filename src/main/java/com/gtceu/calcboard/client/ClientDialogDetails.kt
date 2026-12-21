@@ -9,13 +9,10 @@ import com.gtceu.calcboard.client.ClientDialogDetails.Sections.wideButton
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.SteamMode
 import com.gtceu.calcboard.core.CoreModelTypes.Supply
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.stackOf
 import com.gtceu.calcboard.core.CoreUtil.text
@@ -55,8 +52,26 @@ object ClientDialogDetails {
         fun node() = targetWidget?.node
     }
 
-    /** A machine: see ClientDialogDetails.Sections.MachineParts. */
-    class Machine(screen: ClientGuiScreen) : Sections.MachineParts(screen)
+    /** A module: its page, how many slots it has, and what it uses. */
+    class Module(screen: ClientGuiScreen) : Base(screen) {
+        override val contentHeight get() = 170
+        override fun draw(k: Kit, px: Int, py: Int): Component? {
+            val node = node() ?: return null
+            val icon = node.machineIcon?.let { stackOf(it) }?.takeIf { !it.isEmpty }
+            panelHeader(k, px, py, PW, node.name.orEmpty(), if (icon == null) null else Runnable { k.g.renderItem(icon, px + 4, py + 3) })
+            val x = px + 8
+            labeledValue(k, x, py + 28, tr("inspector.subpage_module"), node.dedicatedSubPage?.name ?: node.subPageId.ifEmpty { "/" }, Theme.TEXT)
+            k.button(tr("inspector.open_subpage"), x, py + 64, CONTENT_W, 22, if (node.subPageId.isEmpty()) null else Runnable { screen.openModuleSubPage(node) })
+            field(k, x, py + 90, CONTENT_W, 20, null)
+            k.g.drawCenteredString(k.font, tr("inspector.module_pins", node.inputs.size, node.outputs.size), x + CONTENT_W / 2, py + 96, Theme.MUTED)
+            field(k, x, py + 114, CONTENT_W, 48, null)
+            // Power is stored as an amount: generators make it (+, green), everything else uses it (-, orange).
+            val sign = if (node.isGenerator) 1.0 else -1.0
+            for ((i, row) in listOf("inspector.single_power" to node.role.singleMachinePower, "inspector.total_power" to node.role.totalPower).withIndex()) statRow(k, x, py + 120 + i * 14, CONTENT_W, tr(row.first), Sections.formatPower(node, sign * Math.abs(row.second)), Sections.powerColor(sign * Math.abs(row.second)))
+            statRow(k, x, py + 148, CONTENT_W, tr("inspector.duration"), fmt("%.2f s", node.role.effectiveDurationSeconds), Theme.TEXT)
+            return null
+        }
+    }
 
     class Junction(screen: ClientGuiScreen) : Base(screen) {
         override fun draw(k: Kit, px: Int, py: Int): Component? {
@@ -223,286 +238,6 @@ object ClientDialogDetails {
             icon?.run()
             k.text(k.font.plainSubstrByWidth(title, w - 44), if (icon != null) x + 24 else x + 6, y + 7, Theme.TEXT)
             k.closeBox(x + w - 17, y + 4, null)
-        }
-
-        /** A machine's Details panel: a title bar, then the parts that apply to it. */
-        open class MachineParts(screen: ClientGuiScreen) : Base(screen) {
-            /** A part, when it applies, how high it is and how it is drawn (returning its tooltip). */
-            data class Part(val applies: (CoreModelNode) -> Boolean, val height: (CoreModelNode) -> Int, val draw: (Kit, Int, Int, Int) -> Component?)
-            val parts = listOf(Part(::showsTier, { 18 + tierControlsHeight(it) }, ::tier), Part(::needsEnergyHatch, { 42 + tierControlsHeight(it) }, ::energyHatch), Part(::showsOverclock, { 32 }, ::overclock), Part(::isSteamNode, { 52 }, ::steamMode), Part(::isBoiler, { 68 }, ::boiler), Part(CompatStarTech.Reflection::isBacterialHarvester, { 74 }, ::bacteria), Part(CompatStarTech.HellForge::isHellForge, { 54 }, ::hellForge), Part({ it.isModule }, { 86 }, ::subPage), Part({ !it.isModule }, { 28 }, ::machineConfig), Part({ screen.graph.isShared(it) }, { 46 }, ::shared), Part({ true }, { 56 }, ::stats))
-            /** The node being drawn; set at the start of every draw. */
-            lateinit var node: CoreModelNode
-            override val contentHeight get() = calculateContentHeight(node())
-            fun calculateContentHeight(node: CoreModelNode?) = if (node == null) 0 else 28 + parts.filter { it.applies(node) }.sumOf { it.height(node) }
-
-            override fun draw(k: Kit, px: Int, py: Int): Component? {
-                node = node() ?: return null
-                val icon = node.machineIcon?.let { stackOf(it) }?.takeIf { !it.isEmpty }
-                panelHeader(k, px, py, PW, node.name.orEmpty(), if (icon == null) null else Runnable { k.g.renderItem(icon, px + 4, py + 3) })
-                var tooltip: Component? = null
-                var y = py + 28
-                for (part in parts) {
-                    if (!part.applies(node)) continue
-                    part.draw(k, px + 8, y, PW - 16)?.let { tooltip = it }
-                    y += part.height(node)
-                }
-                return tooltip
-            }
-
-            override fun mouseClicked(px: Int, py: Int, mouseX: Double, mouseY: Double, button: Int): Boolean {
-                if (!super.mouseClicked(px, py, mouseX, mouseY, button)) return false
-                if (node.isCompoundNode) {
-                    screen.graph.syncCompoundParameters(node)
-                    screen.rebuildWidgets()
-                    screen.markSummaryDirty()
-                }
-                return true
-            }
-
-            // ---- Keeping the board in step after a change ----
-            /** Copies a compound node's settings to its children. */
-            fun syncCompound() {
-                if (node.isCompoundNode) {
-                    screen.graph.syncCompoundParameters(node)
-                    screen.rebuildWidgets()
-                }
-            }
-
-            fun refresh() {
-                targetWidget?.invalidateCache()
-                syncCompound()
-                screen.markSummaryDirty()
-            }
-
-            /** The change, followed by refresh(). */
-            fun edit(change: () -> Unit) = Runnable {
-                change()
-                refresh()
-            }
-
-            /** Also copies the change to the other recipes sharing this machine. */
-            fun syncShared() {
-                val graph = screen.graph
-                syncCompound()
-                if (graph.isShared(node)) {
-                    graph.syncSharedHardware(node)
-                    screen.rebuildWidgets()
-                }
-            }
-
-            // ---- Which parts apply ----
-            fun isBoiler(node: CoreModelNode) = node.isLiquidBoilerRecipe || CoreMods.getAdapterForNode(node).isBoilerRecipe(node)
-            fun isSteamNode(node: CoreModelNode) = !isBoiler(node) && (if (node.isMultiblock) CoreCatalogMultiblocks.isSteamMultiblock(node) else node.steamMode.isSteam)
-            fun needsEnergyHatch(node: CoreModelNode) = !isSteamNode(node) && !isBoiler(node) && node.isMultiblock && CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)
-            fun showsTier(node: CoreModelNode) = node.targetTier != null && !node.isModule && !isSteamNode(node) && !isBoiler(node) && node.energyType == CoreModelTypes.Energy.ELECTRIC_EU && !(node.isMultiblock && CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node))
-            /** GregTech decides how a machine overclocks, and the node is set to match, so the mode shows only where it is not the usual one. */
-            fun showsOverclock(node: CoreModelNode) = node.overclockMode != CoreModelTypes.Overclock.STANDARD && !node.isModule && !node.isGenerator && !isSteamNode(node) && !isBoiler(node) && node.energyType == CoreModelTypes.Energy.ELECTRIC_EU
-
-            // ---- The parts ----
-            fun tierControlsHeight(node: CoreModelNode): Int {
-                if (node.targetTier == null) return 0
-                val count = detailsTiers(node).size
-                return if (count == 0) 0 else ((count + 3) / 4) * 20 - 4
-            }
-
-            fun detailsTiers(node: CoreModelNode): List<Voltage> {
-                if (CompatGregtechCombustion.isCombustionFamily(node)) { return CompatGregtechCombustion.getAvailableCombustionTiers() }
-                if (node.isTurbine) { return if (!node.isMultiblock) listOf(Voltage.LV, Voltage.MV, Voltage.HV) else tierRange(node, CompatGregtechTurbines.getTurbineBaseTier(node).ordinal) }
-                var minIdx = node.recipeTier.ordinal
-                if (node.isGenerator && node.isMultiblock) { minIdx = Voltage.LV.ordinal }
-                val adapter = CoreMods.getAdapterForNode(node)
-                if (node.isMultiblock) {
-                    minIdx = Math.max(minIdx, Voltage.LV.ordinal)
-                    if (adapter.isFusion(node)) adapter.getMinFusionVoltageTier(node)?.let { minIdx = Math.max(minIdx, it.ordinal) }
-                }
-                if (node.recipeCategoryId !in CompatGregtech.VANILLA_COOKING_RECIPE_TYPES) adapter.getMinimumWorkstationTier(node)?.let { minIdx = Math.max(minIdx, it.ordinal) }
-                return tierRange(node, minIdx)
-            }
-
-            /** Tiers from minIdx up to MAX, widened to include the node's current tier. */
-            fun tierRange(node: CoreModelNode, minIdx: Int) = (Math.min(minIdx, node.targetTier?.ordinal ?: minIdx)..Voltage.MAX.ordinal).map { Voltage.getByIndex(it) }
-
-            fun tier(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.tier"), x, y, Theme.MUTED)
-                val currentTier = node.targetTier
-                // An energy hatch decides the tier, so the chips are locked.
-                val locked = CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)
-                val i = tierGrid(k, detailsTiers(node), x, y + 12, w, currentTier, if (locked) null else ::applyTier)
-                if (!locked || i < 0) return null
-                return Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier?.name ?: "Unknown")
-            }
-
-            fun applyTier(tier: Voltage?) {
-                val oldTier: Voltage?
-                if (CompatGregtechCombustion.isCombustionFamily(node)) {
-                    oldTier = node.targetTier
-                    if (!CompatGregtechCombustion.syncCombustionMachine(node, tier)) return
-                }
-                else {
-                    if (node.steamMode.isSteam) { node.steamMode = SteamMode.NONE }
-                    oldTier = node.targetTier
-                    node.targetTier = tier
-                    if (node.isLargeTurbine) { CompatGregtechTurbines.setRotorHolderTier(node, tier) }
-                    if (!node.isMultiblock) { CoreModelNodeLogic.Workstations.getWorkstationForTier(node, tier)?.let { node.machineIcon = it } }
-                    CompatGregtechTurbines.syncTurbineMachineIcon(node)
-                }
-                screen.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, tier))
-                syncShared()
-                targetWidget?.invalidateCache()
-                screen.markSummaryDirty()
-            }
-
-            fun energyHatch(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.energy_hatch"), x, y, Theme.MUTED)
-                val hatch = node.addons.filterIsInstance<CompatGregtechAddons.EnergyHatch>().maxByOrNull { it.tier.ordinal }
-                val count = node.addons.count { it is CompatGregtechAddons.EnergyHatch }
-                val banner = if (hatch == null) tr("inspector.hatch_missing") else fmt("%s%s %dA (%,d EU/t)", if (count > 1) "${count}x " else "", hatch.tier.name, hatch.amperage, CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node))
-                val color = if (hatch != null) Theme.POWER else Theme.PROBLEM
-                k.box(x, y + 12, w, 20, Theme.CARD, color)
-                k.text(k.font.plainSubstrByWidth(banner, w - 8), x + 6, y + 18, color)
-                val tiers = detailsTiers(node)
-                val current = hatch?.tier
-                val i = tierGrid(k, tiers, x, y + 36, w, current) { t ->
-                    if (t != current && CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, t)) {
-                        targetWidget?.invalidateCache()
-                        screen.markSummaryDirty()
-                        syncShared()
-                    }
-                }
-                if (i < 0) return null
-                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", tiers[i].name, 2, fmt("%,d", tiers[i].voltage * 2L))
-            }
-
-            fun overclock(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.overclock"), x, y, Theme.MUTED)
-                wideButton(k, x, y + 12, w, 16, node.overclockMode.displayName, null, "▼") {
-                    val curMode = node.overclockMode
-                    val nextMode = CoreModelTypes.Overclock.entries[(curMode.ordinal + 1) % CoreModelTypes.Overclock.entries.size]
-                    node.overclockMode = nextMode
-                    targetWidget?.invalidateCache()
-                    syncShared()
-                    screen.recordCommand(CoreHistory.ModifyProperty.overclockMode(node.id, curMode, nextMode))
-                    screen.markSummaryDirty()
-                }
-                return null
-            }
-
-            fun steamMode(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.steam_mode"), x, y, Theme.MUTED)
-                val btnW = (w - 4) / 2
-                val curMode = if (node.steamMode.isSteam) node.steamMode else SteamMode.HIGH_PRESSURE
-                for ((i, mode) in STEAM_MODES.withIndex()) k.tab(mode.displayName, x + i * (btnW + 4), y + 12, btnW, 18, if (curMode == mode) Toggle.ON else Toggle.OFF, edit { node.steamMode = mode })
-                field(k, x, y + 34, w, 18, null)
-                val ratePerTick = if (node.isMultiblock || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.machineIcon, curMode) else (if (node.baseEUt > 0) node.baseEUt else 4.0) * 2.0
-                k.g.drawCenteredString(k.font, tr("inspector.steam_flow", fmt("%.1f", ratePerTick), fmt("%,.0f", ratePerTick * TICKS_PER_SECOND)), x + w / 2, y + 39, Theme.TEXT)
-                return null
-            }
-
-            fun boiler(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.boiler_control"), x, y, Theme.MUTED)
-                val widget = targetWidget ?: return null
-                wideButton(k, x, y + 12, w, 20, CoreModelTypes.BoilerTier.getBoilerTier(node).displayName, null, "»") { ClientGuiCard.TierChange.changeTier(widget, node, screen, 1) }
-                val cur = node.boilerThrottle
-                k.text(tr("inspector.boiler_throttle", cur), x, y + 36, Theme.MUTED)
-                val cw = (w - 12) / 4
-                for ((i, pct) in THROTTLE_PRESETS.withIndex()) k.tab("$pct%", x + i * (cw + 4), y + 48, cw, 16, if (pct == cur) Toggle.ON else Toggle.OFF, edit { node.boilerThrottle = pct })
-                return null
-            }
-
-            /** Bacterial Hydrocarbon Harvester colony stats. */
-            fun bacteria(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("bacteria_stats.title"), x, y, Theme.MUTED)
-                val p = CompatStarTech.Bacteria.getProduction(node)
-                val m = CompatStarTech.Bacteria.getMetabolism(node)
-                stepper(k, "P", p, Toggle.ON, x, y + 12) { setBacteria(p + it, m) }
-                stepper(k, "M", m, Toggle.OFF, x, y + 30) { setBacteria(p, m + it) }
-                val btnW = (w - 6) / 3
-                for ((i, preset) in BACTERIA_PRESETS.withIndex()) k.button("${preset.first}/${preset.second}", x + i * (btnW + 3), y + 48, btnW, 14) { setBacteria(preset.first, preset.second) }
-                return null
-            }
-
-            fun stepper(k: Kit, label: String, value: Int, highIsGood: Toggle, x: Int, y: Int, change: (Int) -> Unit) {
-                k.text("$label:", x, y + 2, Theme.MUTED)
-                k.button("-", x + 16, y, 14, 12) { change(-1) }
-                k.text(value.toString(), x + 32, y + 2, Theme.TEXT)
-                k.button("+", x + 40, y, 14, 12) { change(1) }
-                ClientDialogMachineViews.Bacteria.drawStat(k, value, highIsGood, x + 60, y + 2)
-            }
-
-            fun setBacteria(production: Int, metabolism: Int) {
-                CompatStarTech.Bacteria.setProduction(node, production)
-                CompatStarTech.Bacteria.setMetabolism(node, metabolism)
-                node.syncProjectedPorts()
-                refresh()
-            }
-
-            /** Star Technology Hellforge crucible heating fluid and infernal parallels. */
-            fun hellForge(k: Kit, x: Int, y: Int, w: Int): Component? {
-                CompatStarTech.HellForge.ensureDefaultHeat(node)
-                k.text(tr("hellforge.crucible_heat"), x, y, Theme.MUTED)
-                val curTemp = CompatStarTech.HellForge.getOperatingTemperature(node)
-                val reqTemp = CompatStarTech.HellForge.getRequiredTemperature(node)
-                val deficit = reqTemp > 0 && curTemp < reqTemp
-                val rowY = y + 12
-                k.button("-", x, rowY, 16, 14, edit { CompatStarTech.HellForge.cycleTemperature(node, -1) })
-                // Clicking the temperature resets it to the minimum the recipe needs.
-                val hov = k.hit(x + 19, rowY, 68, 14, edit { CompatStarTech.HellForge.setOperatingTemperature(node, CompatStarTech.HellForge.getFluidForTemperature(CompatStarTech.HellForge.getRequiredTemperature(node)).maxTempMK) })
-                k.box(x + 19, rowY, 68, 14, if (hov) Theme.CARD_LINE else Theme.CARD, if (deficit) Theme.PROBLEM else if (hov) Theme.HOVER_LINE else Theme.CARD_LINE)
-                k.g.drawCenteredString(k.font, fmt("%,d MK", curTemp), x + 53, rowY + 3, if (deficit) Theme.PROBLEM else Theme.TEXT)
-                k.button("+", x + 90, rowY, 16, 14, edit { CompatStarTech.HellForge.cycleTemperature(node, 1) })
-                if (deficit) k.text(fmt("⚠ <%,d", reqTemp), x + 110, rowY + 3, Theme.PROBLEM)
-                else k.text(CompatStarTech.HellForge.computeInfernalParallel(node).toString() + "x", x + 110, rowY + 3, Theme.POWER)
-                k.text(k.font.plainSubstrByWidth(CompatStarTech.HellForge.getSelectedFluid(node).displayName, w), x, y + 30, Theme.MUTED)
-                return null
-            }
-
-            fun subPage(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.text(tr("inspector.subpage_module"), x, y, Theme.MUTED)
-                field(k, x, y + 12, w, 20, null)
-                k.text(k.font.plainSubstrByWidth(node.dedicatedSubPage?.name ?: node.subPageId.ifEmpty { "/" }, w - 12), x + 6, y + 18, Theme.TEXT)
-                k.button(tr("inspector.open_subpage"), x, y + 36, w, 22, if (node.subPageId.isEmpty()) null else Runnable { screen.openModuleSubPage(node) })
-                field(k, x, y + 62, w, 20, null)
-                k.g.drawCenteredString(k.font, tr("inspector.module_pins", node.inputs.size, node.outputs.size), x + w / 2, y + 68, Theme.MUTED)
-                return null
-            }
-
-            fun machineConfig(k: Kit, x: Int, y: Int, w: Int): Component? {
-                k.button(tr("inspector.machine_config"), x, y, w, 20) {
-                    targetWidget?.commitCountEdit()
-                    screen.dialogManager.openMachineConfigDialog(node)
-                }
-                return null
-            }
-
-            /** The recipes this one takes turns with in one machine, how busy that machine is, and Unshare. */
-            fun shared(k: Kit, x: Int, y: Int, w: Int): Component? {
-                val graph = screen.graph
-                val group = graph.sharedGroup(node)
-                val busy = graph.sharedBusy(group)
-                k.text(tr("inspector.shared", group.size), x, y, Theme.TEXT)
-                k.text(tr("inspector.shared_busy", CoreModelGraph.machinesToBuild(busy), fmt("%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)), x, y + 11, Theme.MUTED)
-                k.button(tr("menu.unshare"), x, y + 24, w, 16) { screen.actionHandler.unshare(listOf(node)) }
-                return null
-            }
-
-            fun stats(k: Kit, x: Int, y: Int, w: Int): Component? {
-                field(k, x, y, w, 48, null)
-                // Power is stored as an amount: generators make it (+, green), everything else uses it (-, orange).
-                val sign = if (node.isGenerator) 1.0 else -1.0
-                val power = sign * Math.abs(node.role.singleMachinePower)
-                statRow(k, x, y + 6, w, tr("inspector.single_power"), formatPower(node, power), powerColor(power))
-                val totalPower = sign * Math.abs(node.role.totalPower)
-                statRow(k, x, y + 20, w, tr("inspector.total_power"), formatPower(node, totalPower), powerColor(totalPower))
-                statRow(k, x, y + 34, w, tr("inspector.duration"), fmt("%.2f s", node.role.effectiveDurationSeconds), Theme.TEXT)
-                return null
-            }
-
-            companion object {
-                /** Production and metabolism of the bacteria presets; each button reads "production/metabolism". */
-                val BACTERIA_PRESETS = listOf(5 to 1, 5 to 5, 1 to 5)
-                val THROTTLE_PRESETS = listOf(25, 50, 75, 100)
-                val STEAM_MODES = listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE)
-            }
         }
     }
 }

@@ -139,7 +139,7 @@ object ClientGuiCanvas {
                 }
                 add("gui.gtcalcboard.menu.rename", null) { widget.nameEditor.startEditing() }
                 addBaseAnchorToggle(node)
-                addInspect(widget)
+                if (node.isModule) addInspect(widget)
                 if (!node.isModule) add("gui.gtcalcboard.menu.add_to_tasks", null) { openForTasks(menuX.toDouble(), menuY.toDouble(), node.machineDisplayName, listOf(node.id)) }
                 addSeparator()
                 if (CoreSolver.loopOf(screen.graph, node) != null) { addSteadyState(node.id) }

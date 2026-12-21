@@ -442,14 +442,14 @@ object ClientGuiWidgets {
         fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) { hovered?.let { renderTooltip(graphics, font, screen, Component.translatable(it.tooltipKey), mouseX, mouseY) } }
     }
 
-    /** The Details panel on the right: machine, junction, module slot or page settings. */
+    /** The Details panel on the right: a junction, a module or the page settings. A machine's settings are in its pop-up (ClientDialogMachine). */
     class DetailsPanel(val screen: ClientGuiScreen) {
         companion object { const val PANEL_WIDTH = 195 }
         @JvmField var targetWidget: ClientGuiCard? = null
         var visible = Toggle.OFF
         var pageSettingsMode = Toggle.OFF
         var pendingTooltip: Component? = null
-        val machineSection = ClientDialogDetails.Machine(screen)
+        val moduleSection = ClientDialogDetails.Module(screen)
         val junctionSection = ClientDialogDetails.Junction(screen)
         val pageSettingsSection = ClientDialogDetails.PageSettings(screen, this::close)
 
@@ -498,7 +498,7 @@ object ClientGuiWidgets {
         }
 
         fun unbindAllSections() {
-            machineSection.bind(null)
+            moduleSection.bind(null)
             junctionSection.bind(null)
             pageSettingsSection.bind(null)
         }
@@ -514,10 +514,10 @@ object ClientGuiWidgets {
             val minH = max(160, screen.height - panelY() - 32)
             if (pageSettingsMode == Toggle.ON) return clamp(minH, pageSettingsSection.contentHeight, 250)
             val node = targetWidget?.node ?: return minH
-            return max(minH, if (node.isJunction) junctionSection.contentHeight else machineSection.calculateContentHeight(node))
+            return max(minH, if (node.isJunction) junctionSection.contentHeight else moduleSection.contentHeight)
         }
 
-        val activeSection: ClientDialogDetails.Section? get() = if (pageSettingsMode == Toggle.ON) pageSettingsSection else targetWidget?.let { if (it.node.isJunction) junctionSection else machineSection }
+        val activeSection: ClientDialogDetails.Section? get() = if (pageSettingsMode == Toggle.ON) pageSettingsSection else targetWidget?.let { if (it.node.isJunction) junctionSection else moduleSection }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
             if (!isVisible) return

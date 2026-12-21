@@ -109,7 +109,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     fun rebindMachineConfig(node: CoreModelNode) {
         val dialog = screen.dialogManager.machineConfigDialog
-        if (dialog != null && dialog.isVisible) dialog.rebind(node)
+        if (dialog == null || !dialog.isVisible) return
+        dialog.rebind(node)
+        dialog.rememberState()
     }
 
     fun switchNodeRecipe(targetNode: CoreModelNode?, newRecipeTemplate: CoreModelNode?) {

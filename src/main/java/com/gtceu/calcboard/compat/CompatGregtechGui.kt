@@ -42,6 +42,10 @@ class CompatGregtechGui : CompatGui.Handler {
             node.isFusion || CompatGregtechHardware.Fusion.isFusion(node) -> fusionHeader(dialog, k, node, x, y, w)
             HellForge.isHellForge(node) -> hellForgeHeader(dialog, k, node, x, y, w)
             isCoilMultiblock(node) -> coilHeader(dialog, k, node, x, y, w)
+            CoreCatalogMultiblocks.isSteamMultiblock(node) -> {
+                controllerRow(dialog, k, node, x, y + 3, w, 15)
+                labeledRow(dialog, k, 1, text("gui.gtcalcboard.config.row.steam"), listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF, { node.steamMode = m }, null) }, "", x, y + 21, w, 15, 54)
+            }
             else -> controllerRow(dialog, k, node, x, y + 12, w, 16)
         }
     }
@@ -196,7 +200,7 @@ class CompatGregtechGui : CompatGui.Handler {
         val resetX = resetButton(k, x + w, y + 2) { clearCombustionBoosts(node) }
         val power = fmt("+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name)
         k.textRight(power, resetX - 8, y + 5, Theme.POWER)
-        k.text(ClientDialogAddons.ellipsize(k.font, node.name, resetX - 16 - k.font.width(power) - x), x, y + 5, Theme.TEXT)
+        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.tier"), CompatGregtechCombustion.getAvailableCombustionTiers().map { t -> Chip(t.name, toggle(node.targetTier == t), Toggle.OFF, { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } }, "", x, y + 2, resetX - 16 - k.font.width(power) - x, 15, 26)
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, toggle(CompatGregtechCombustion.isOxygenBoosted(node)), x, y + 20) }
         else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) { oxygenBoost(d, k, node, "gui.gtcalcboard.addon.liquid_oxygen_boost", "gtceu:liquid_oxygen_boost", CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, toggle(CompatGregtechCombustion.isLiquidOxygenBoosted(node)), x, y + 20) }
         else {

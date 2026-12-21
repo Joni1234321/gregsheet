@@ -331,8 +331,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     fun selectNode(id: String?, multi: Toggle) {
         selectionModel.select(id, multi)
-        // Cards are small, so the Details panel is where a machine's settings live: it opens on click.
-        if (multi == Toggle.OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId[id]) }
+        if (multi == Toggle.OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId[id]?.takeIf { it.node.isJunction || it.node.isModule }) }
     }
 
     fun deselectNode(id: String) {
