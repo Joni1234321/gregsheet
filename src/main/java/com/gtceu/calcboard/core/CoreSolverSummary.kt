@@ -75,6 +75,7 @@ object CoreSolverSummary {
                 if (rest > leastLeft(taken)) { merge(voided, n.outputs[out], rest) }
             }
         }
+        useLeftoversForAnyKind(graph, made, used, voided)
         val raw = LinkedHashMap<Stack, Double>()
         val net = LinkedHashMap<Stack, Double>()
         val balanced = LinkedHashMap<Stack, Double>()
@@ -97,6 +98,31 @@ object CoreSolverSummary {
         visited.remove(graph)
         return Balance(t.usedEUt - t.madeEUt, t.madeSU - t.usedSU, t.madeFE - t.usedFE, t.tier, t.machineCount, t.breakdown, raw, net, balanced, made, used,
             voidedOut, t.fusionEU, t.fusionCounts, t.fusionStartEU, t.peakUsedEUt - t.peakMadeEUt)
+    }
+
+    /**
+     * An unwired slot that takes any of several items ("Saplings") uses what the page has left over of them (16/s Oak Sapling) before it needs more from
+     * outside, just as a slot for exactly that item would. Counted under the item it uses.
+     */
+    fun useLeftoversForAnyKind(graph: CoreModelGraph, made: Map<Stack, Double>, used: MutableMap<Stack, Double>, voided: Map<Stack, Double>) {
+        val wired = graph.connections.mapTo(HashSet()) { it.toNodeId to it.inputIndex }
+        for (n in graph.nodes) {
+            if (n.isJunction) { continue }
+            for ((i, slot) in n.inputs.withIndex()) {
+                if (!slot.hasAlternatives() || n.isPowerInput(i) || n.id to i in wired) { continue }
+                var rate = n.getInputSlotRate(i, RateBasis.EFFECTIVE)
+                for (item in made.keys) {
+                    if (item == slot || !slot.matchesOrAlternative(item)) { continue }
+                    val short = used.getOrDefault(slot, 0.0) - made.getOrDefault(slot, 0.0)
+                    val moved = min(min(rate, short), made.getValue(item) - used.getOrDefault(item, 0.0) - voided.getOrDefault(item, 0.0))
+                    if (moved <= EPS) { continue }
+                    rate -= moved
+                    merge(used, item, moved)
+                    merge(used, slot, -moved)
+                    if (used.getValue(slot) < EPS) { used.remove(slot) }
+                }
+            }
+        }
     }
 
     /** What a producer slot's wires take, leaving out void sinks. */

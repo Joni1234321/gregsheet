@@ -429,6 +429,11 @@ object CoreSolverModules {
     /** Refreshes every card of a module, on every page, after its page changed; a module one of those cards sits in follows, and so on outward. */
     fun syncParentModule(subPage: Page?, seen: MutableSet<String> = HashSet()) {
         if (subPage == null || !subPage.isModuleSubPage || !seen.add(subPage.id)) { return }
+        for (page in syncCards(subPage)) { syncParentModule(page, seen) }
+    }
+
+    /** Refreshes the cards of one module and returns the pages they are on. */
+    fun syncCards(subPage: Page): List<Page> {
         val users = users(subPage.id)
         // With no card to name it by, a card made for the moment names the page.
         if (users.isEmpty() && subPage.naming == Naming.AUTO) { card(subPage) }
@@ -436,7 +441,19 @@ object CoreSolverModules {
             syncModule(page.graph, module, subPage.graph)
             page.graph.markSummaryDirty()
         }
-        for (page in users.map { it.first }.distinct()) { syncParentModule(page, seen) }
+        return users.map { it.first }.distinct()
+    }
+
+    /** Refreshes every module's cards, innermost modules first. Machine speeds are not saved, so each page is worked out before its cards read it. */
+    fun syncAll(pages: List<Page> = CoreStorage.pageManager.pages.toList(), seen: MutableSet<String> = HashSet()) {
+        for (page in pages) {
+            if (!seen.add(page.id)) { continue }
+            syncAll(page.graph.nodes.filter { it.isModule }.mapNotNull { it.dedicatedSubPage }, seen)
+            if (page.isModuleSubPage) {
+                CoreSolver.solve(page.graph)
+                syncCards(page)
+            }
+        }
     }
 
     /** Slots follow the page. Parent wires stay on the slot with their item, or go when it is gone. */

@@ -111,6 +111,26 @@ class ModuleSlotsTest {
         assertEquals(mapOf("Kiln" to 1, "Crusher" to 12, "Press" to 2), CoreSolverSummary.computeSummary(line.graph).machineBreakdown)
     }
 
+    /** Oak Saplings left over feed a slot that takes any sapling: only the rest comes in from outside. */
+    @Test
+    fun leftoversFeedASlotForAnyKind() {
+        val graph = CoreModelGraph()
+        val mixed = item("minecraft:birch_sapling", "Birch Sapling").withAmount(3.0).apply { addAlternative(ResourceLocation.tryParse("minecraft:oak_sapling")) }
+        val oven = machine(graph, "Oven", listOf(mixed), listOf(item("minecraft:charcoal", "Charcoal")))
+        val greenhouse = machine(graph, "Greenhouse", listOf(), listOf(item("minecraft:oak_sapling", "Oak Sapling")))
+        val taken = oven.getInputSlotRate(0, RateBasis.NOMINAL)
+        val left = greenhouse.getOutputSlotRate(0, RateBasis.NOMINAL)
+        val module = CoreSolverModules.groupIntoModule(graph, setOf(oven.id, greenhouse.id), "Charcoal")!!
+        assertEquals(listOf("birch_sapling"), names(module.inputs))
+        assertEquals(taken - left, module.inputs[0].amount, 1e-6)
+        assertEquals(listOf("charcoal"), names(module.outputs))
+        greenhouse.machineCount = 5.0
+        CoreSolverModules.syncModule(graph, module, module.subGraph!!)
+        assertEquals(listOf<String>(), names(module.inputs))
+        assertEquals(setOf("charcoal", "oak_sapling"), names(module.outputs).toSet())
+        assertEquals(5 * left - taken, module.outputs.first { it.id!!.path == "oak_sapling" }.amount, 1e-6)
+    }
+
     /** One in about three hours is slow, not nothing. */
     @Test
     fun verySlowLeftoversAreListed() {
