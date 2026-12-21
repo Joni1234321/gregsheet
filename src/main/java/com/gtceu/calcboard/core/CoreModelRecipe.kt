@@ -57,7 +57,8 @@ object CoreModelRecipe {
     /**
      * Recipes that are one recipe repeated per material ("Crushed X Ore + Water → Purified X Ore"), so search can show them as one row.
      * Found by item name: a recipe's material is the one an output is made of and an input names too, and recipes of one machine whose
-     * names match once the material is taken out are a family. Outputs without the material (byproducts) are not compared.
+     * names match once the material is taken out are a family. Of the outputs only the first with the material is compared (byproducts differ),
+     * and inputs with the material are compared as a set, since a tag's choices (the ore in every rock) come in any order.
      */
     object Families {
         const val MIN_MATERIALS = 3
@@ -109,10 +110,10 @@ object CoreModelRecipe {
             return sr.outputIds?.mapNotNull { find(it.path).firstOrNull() }?.filter { it in inputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
         }
 
-        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + sr.inputIds!!.joinToString(",") { if (material in find(it.path)) blanked(it.path, material, "*") else it.path } + "|" + sr.outputIds!!.filter { material in find(it.path) }.joinToString(",") { blanked(it.path, material, "*") }
+        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + sr.inputIds!!.filter { material in find(it.path) }.map { blanked(it.path, material, "*") }.distinct().sorted().joinToString(",") + "|" + sr.inputIds.filter { material !in find(it.path) }.joinToString(",") { it.path } + "|" + blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "*")
         fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
-        /** "Crushed … Ore → Purified … Ore", from the first input and output that name the material. */
-        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(sr.inputIds!!, sr.outputIds!!).joinToString(" → ") { ids -> blanked(ids.first { material in find(it.path) }.path, material, "…").split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
+        /** "Crushed … Ore → Purified … Ore", from the input with the shortest name and the first output that name the material. */
+        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(sr.inputIds!!, sr.outputIds!!).joinToString(" → ") { ids -> blanked(ids.filter { material in find(it.path) }.let { if (ids === sr.inputIds) it.minBy { id -> id.path.length } else it.first() }.path, material, "…").split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
     }
 
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */
