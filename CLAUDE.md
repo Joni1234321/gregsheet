@@ -24,7 +24,7 @@ Like GitHub's "squash and merge, then delete branch", done locally, without pull
   - Release it as soon as the push and check are done, with `gregsheet` clean on `main`: `rm -r D:/active/gregsheet/.git/folder-lock`. Then, without the lock, clean up: `git worktree remove D:/active/gregsheet-work/<name>` and `git branch -D <name>` (`-d` refuses after a squash).
   - In a work folder, `JAVA_HOME` is the `.tools\jbrsdk-17*` folder in `gregsheet`; `libs` is found in `gregsheet` by itself.
   - Push to the game and install only from `gregsheet` on `main`, with the lock.
-  - Push as soon as your change is merged into `main`, without asking (the push saves the world first); just say you did. Then every push holds only one change. Pushes that pile up get big, and big pushes crash the game (see `dev/LIVE_UPDATES.md`).
+  - Push to the game right after the merge, without asking (the push saves the world first), when the change does something the user can see or use, or needs a check in the game; just say you did. Changes to instructions, tests or small code cleanups are not pushed on their own: they go in with the next push, and you say they are waiting. A cleanup of many classes still gets its own push, since big pushes crash the game (see `dev/LIVE_UPDATES.md`). GitHub gets every merge.
   - A lock over an hour old whose branch no longer exists is stale: ask the user before removing it. `git worktree list` shows the open work folders.
 - Never delete a branch or work folder you did not make.
 - `stable` is the last version the user confirmed in the game, and moves only when they say so. Then `git push origin stable` too.

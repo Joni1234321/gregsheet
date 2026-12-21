@@ -21,7 +21,7 @@ The first push of a game session also starts a hidden helper (`dev\install-on-ex
 
 ## How to push
 
-Push as soon as your change is merged into `main`, without asking: the user said on 2026-12-20 to always push. Then each push holds one change: when merges pile up before a push, it swaps many classes at once, which is what crashed the game (see Limits to expect). If the game is closed, offer an install instead.
+Push right after your change is merged into `main`, without asking, when it does something the user can see or use, or needs a check in the game. Leave out a push for instructions, tests and small code cleanups (agreed with the user on 2026-12-21, since every push makes the other chats wait about 20 seconds): the next push takes them along, because it sends everything the game does not have yet. A cleanup of many classes gets its own push: when much piles up, a push swaps many classes at once, which is what crashed the game (see Limits to expect). If the game is closed, offer an install instead.
 
 1. Tell the user you are pushing. The push saves their world before it swaps anything, like Save and Quit (`ClientGuiScreen.beforeHotPush`), so they do not need to save it themselves. Its `OK` line says `World saved first.`; if it says the world was not saved, tell them.
 2. Push only from `gregsheet` on a clean `main`, holding the lock (`.git/folder-lock`, see `CLAUDE.md`). The build uses everything in the folder, including someone else's half-finished work. Work folders under `gregsheet-work` cannot push: they have no `.tools`.
