@@ -1238,8 +1238,16 @@ object ClientCheck {
     fun pointAt(board: ClientGuiScreen, canvasX: Double, canvasY: Double) {
         onGame {
             val window = Minecraft.getInstance().window
-            GLFW.glfwSetCursorPos(window.window, board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.guiScale,
-                board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.guiScale)
+            val x = board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.guiScale
+            val y = board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.guiScale
+            GLFW.glfwSetCursorPos(window.window, x, y)
+            // The mouse only moves while the game has focus, so without it the game is just told where the mouse is.
+            if (GLFW.glfwGetWindowAttrib(window.window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_FALSE) {
+                GLFW.glfwSetCursorPosCallback(window.window, null)?.let {
+                    GLFW.glfwSetCursorPosCallback(window.window, it)
+                    it.invoke(window.window, x, y)
+                }
+            }
         }
     }
 
