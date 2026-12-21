@@ -170,6 +170,10 @@ object ClientDialogMachineViews {
             val legendW = Math.min(300, w / 2)
             val lx = x + w - legendW - 8
             var hovered: Char? = null
+            // Twice as big when all slices fit beside the legend in one row
+            val size = if (layout.slices.sumOf { it.maxOf { r -> r.length } * CELL_W * 2 + 12 } <= lx - 8 - x && layout.slices.maxOf { it.size } * CELL_H * 2 + 11 <= h) 2 else 1
+            val cellW = CELL_W * size
+            val cellH = CELL_H * size
             k.area(scroll, x, y, w, h, 12) { top ->
                 var sx = x
                 var sy = top
@@ -177,7 +181,7 @@ object ClientDialogMachineViews {
                 for ((i, slice) in layout.slices.withIndex()) {
                     val rep = layout.repeats[i]
                     val label = "${i + 1}" + if (rep[0] != 1 || rep[1] != 1) " ×${rep[0]}–${rep[1]}" else ""
-                    val sw = Math.max(slice.maxOf { it.length } * CELL_W, k.font.width(label))
+                    val sw = Math.max(slice.maxOf { it.length } * cellW, k.font.width(label))
                     if (sx > x && sx + sw > lx - 8) {
                         sx = x
                         sy += rowH + 8
@@ -188,15 +192,19 @@ object ClientDialogMachineViews {
                     for ((r, row) in slice.asReversed().withIndex()) {
                         for ((c, ch) in row.withIndex()) {
                             if (ch == ' ') continue
-                            val cx = sx + c * CELL_W
-                            val cy = sy + 11 + r * CELL_H
-                            if (ch == lit) k.g.fill(cx, cy, cx + CELL_W, cy + CELL_H, Theme.CARD_LINE)
-                            if (k.hover(cx, cy, CELL_W, CELL_H)) hovered = ch
-                            k.textCenter(ch.toString(), cx + CELL_W / 2 + 1, cy + 1, color(roles[ch]))
+                            val cx = sx + c * cellW
+                            val cy = sy + 11 + r * cellH
+                            if (ch == lit) k.g.fill(cx, cy, cx + cellW, cy + cellH, Theme.CARD_LINE)
+                            if (k.hover(cx, cy, cellW, cellH)) hovered = ch
+                            k.g.pose().pushPose()
+                            k.g.pose().translate(cx.toFloat(), cy.toFloat(), 0f)
+                            k.g.pose().scale(size.toFloat(), size.toFloat(), 1f)
+                            k.textCenter(ch.toString(), CELL_W / 2 + 1, 1, color(roles[ch]))
+                            k.g.pose().popPose()
                         }
                     }
                     sx += sw + 12
-                    rowH = Math.max(rowH, 11 + slice.size * CELL_H)
+                    rowH = Math.max(rowH, 11 + slice.size * cellH)
                 }
                 var ly = top
                 for (l in layout.legend) {

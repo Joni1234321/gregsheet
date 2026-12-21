@@ -460,6 +460,7 @@ object ClientCheck {
             onGame {
                 val dialog = board.dialogManager.machineConfigDialog!!
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
+                CompatGregtechMultiblocks.Patterns.LAYOUTS.clear()
                 val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
                 report.append("Pattern slices: ${layout?.slices?.joinToString(" | ") { it.joinToString("/") }}\n")
                 for (l in layout?.legend.orEmpty()) report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")

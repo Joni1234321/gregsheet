@@ -310,9 +310,8 @@ object CompatGregtechMultiblocks {
                 val choices = ArrayList<Choice>()
                 var icon = ItemStack.EMPTY
                 var coil = Toggle.OFF
-                for (sp in p.common + p.limited) {
-                    val blocks = collectPredicateBlocks(sp).distinct()
-                    if (blocks.isEmpty()) continue
+                // The plain blocks (casings) first, then the hatches that may stand in for them
+                for ((sp, blocks) in (p.common + p.limited).map { it to collectPredicateBlocks(it).distinct() }.filter { it.second.isNotEmpty() }.sortedBy { (_, blocks) -> partAbilitiesOf(blocks[0]).isNotEmpty() }) {
                     if (blocks.any { it is CoilBlock }) coil = Toggle.ON
                     // A hatch predicate lists every tier: the kinds all its blocks share name it
                     val kinds = blocks.map { partAbilitiesOf(it) }.reduce { a, b -> a.intersect(b).toHashSet() }
