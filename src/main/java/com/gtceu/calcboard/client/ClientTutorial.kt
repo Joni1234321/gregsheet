@@ -871,8 +871,8 @@ object ClientTutorialUi {
         val scroll = ClientDialog.Scroll()
 
         /** Lang keys are gui.gtcalcboard.guide.cat_NAME, NAME_title and NAME_desc. */
-        enum class GuideCategory {
-            BASICS, SEARCH, WIRING, MASTER, MODULE, PAGES, SHORTCUTS;
+        enum class Chapter {
+            BASICS, SEARCH, WIRING, MASTER, MODULE, PAGES, SHORTCUTS, POWER;
             fun lang(prefix: String, suffix: String) = tr("guide.$prefix${name.lowercase()}$suffix")
         }
 
@@ -881,7 +881,7 @@ object ClientTutorialUi {
             scroll.toTop()
         }
 
-        fun openCategory(category: GuideCategory) {
+        fun openCategory(category: Chapter) {
             activeCategoryIndex = category.ordinal
             open()
         }
@@ -902,7 +902,7 @@ object ClientTutorialUi {
                 close()
                 ClientTutorial.startTutorial(screen)
             }
-            for (category in GuideCategory.entries) {
+            for (category in Chapter.entries) {
                 val i = category.ordinal
                 val tabY = y + 28 + i * 30
                 k.row(x + 6, tabY, SIDEBAR_WIDTH, 27, toggle(i == activeCategoryIndex)) { select(i) }
@@ -917,7 +917,7 @@ object ClientTutorialUi {
             val contentW = w - SIDEBAR_WIDTH - 28
             val contentH = h - 40
             k.box(contentX - 4, contentY - 4, contentW + 8, contentH + 8, Theme.SLOT, Theme.SLOT_LINE)
-            val active = GuideCategory.entries[activeCategoryIndex]
+            val active = Chapter.entries[activeCategoryIndex]
             k.area(scroll, contentX - 2, contentY - 2, contentW + 4, contentH + 4, 20) { top ->
                 var renderY = top + 2
                 k.text(active.lang("", "_title"), contentX, renderY, Theme.SELECTED)
@@ -949,7 +949,7 @@ object ClientTutorialUi {
         }
 
         override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            val count = GuideCategory.entries.size
+            val count = Chapter.entries.size
             when (keyCode) {
                 GLFW.GLFW_KEY_ESCAPE -> close()
                 GLFW.GLFW_KEY_UP -> scroll.by(-20)

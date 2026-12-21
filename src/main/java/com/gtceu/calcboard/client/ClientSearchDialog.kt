@@ -408,7 +408,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             k.input(searchBox, l.listX, btnY, l.searchW, TOP_BTN_H)
             topButton(k, tr("search.help_btn"), l.helpBtnX, btnY, l.helpW, Toggle.OFF, "gui.gtcalcboard.search.help_tooltip") {
                 hide()
-                parent.dialogManager.guideDialog?.openCategory(ClientTutorialUi.Guide.GuideCategory.SEARCH)
+                parent.dialogManager.guideDialog?.openCategory(ClientTutorialUi.Guide.Chapter.SEARCH)
             }
             topButton(k, if (showFavoritesOnly == Toggle.ON) "★" else "☆", l.favBtnX, btnY, TOP_BTN_W, showFavoritesOnly,
                 "gui.gtcalcboard.filter.favorites_tooltip") {

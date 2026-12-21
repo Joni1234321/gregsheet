@@ -33,6 +33,7 @@ object ClientCheck {
             "modulenested" -> moduleNested(out)
             "wires" -> wires(out)
             "power" -> power(out)
+            "guide" -> guide(out)
             "reasons" -> reasons(out)
             "buildtier" -> buildTier(out)
             "drag" -> drag(out)
@@ -1061,6 +1062,17 @@ object ClientCheck {
                 report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
             }
         }
+    }
+
+    /** The manual's Power by Stage chapter: its top and, scrolled down, its end. */
+    fun guide(out: Path) = onTempPage("Check: guide", CoreModelGraph(), StringBuilder(), {
+        it.dialogManager.guideDialog!!.openCategory(ClientTutorialUi.Guide.Chapter.POWER)
+    }, {}) { board, pictures ->
+        pictures.add(picture(out, "guide"))
+        onGame { board.dialogManager.guideDialog!!.scroll.by(10000) }
+        Thread.sleep(300)
+        pictures.add(picture(out, "guide-end"))
+        onGame { board.dialogManager.guideDialog!!.close() }
     }
 
     /** Switch Recipe as the first pop-up of a new screen: the whole machine name shows in the search box. */
