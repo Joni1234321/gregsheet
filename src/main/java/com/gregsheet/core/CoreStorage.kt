@@ -18,35 +18,13 @@ import net.minecraft.nbt.*
 object CoreStorage {
     val settings = Settings()
     val pageManager = CoreStoragePages()
-    val storageExtensions = ConcurrentHashMap<String, Extension>()
-    val pendingExtensionTags = ConcurrentHashMap<String, CompoundTag>()
-
-    init {
-        // Keep the collapsed-folder list in step when folders are renamed or deleted.
-        pageManager.addFolderChangeListener(FolderListener { event ->
-            if (event.action != FolderListener.FolderAction.RENAMED && event.action != FolderListener.FolderAction.DELETED) return@FolderListener
-            val old = event.oldPath
-            if (blank(old)) return@FolderListener
-            val collapsed = settings.collapsedFolders
-            val hit = collapsed.filterTo(HashSet()) { it == old || it.startsWith("$old/") }
-            collapsed.removeAll(hit)
-            val newPath = event.newPath
-            if (event.action == FolderListener.FolderAction.RENAMED && !blank(newPath)) { for (f in hit) collapsed.add(newPath + f.substring(old.length)) }
-        })
-    }
-
-    fun registerStorageExtension(key: String?, extension: Extension?) {
-        if (key == null || extension == null) return
-        storageExtensions[key] = extension
-        pendingExtensionTags.remove(key)?.let { extension.deserialize(it) }
-    }
 
     fun resetToDefault() {
         pageManager.resetToDefault()
         settings.resetToDefault()
         Presets.clearAll()
         CoreTasks.tasks.clear()
-        for (ext in storageExtensions.values) ext.onReset()
+        SaveFile.extra?.load(CompoundTag())
     }
 
     /** A board file that is there but has not been read through: never saved over, since the board in memory is not the one in it. */
@@ -100,7 +78,7 @@ object CoreStorage {
             pageManager.serializeNBT(rootTag)
             rootTag.put("categoryPresets", Presets.serializeNBT())
             rootTag.put("tasks", CoreTasks.save())
-            for ((key, ext) in storageExtensions) { ext.serialize()?.let { rootTag.put(key, it) } }
+            SaveFile.extra?.let { rootTag.put("ae2Bindings", it.save()) }
             Backups.beforeSave(file, rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size)
             // Write a temp file first, so a crash mid-save never leaves a broken board file.
             val tempFile = File(file.parentFile, file.name + ".tmp")
@@ -124,14 +102,7 @@ object CoreStorage {
             settings.deserializeNBT(rootTag)
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { Presets.deserializeNBT(rootTag.getCompound("categoryPresets")) }
             else { Presets.clearAll() }
-            for ((key, ext) in storageExtensions) {
-                if (rootTag.contains(key, Tag.TAG_COMPOUND.toInt())) { ext.deserialize(rootTag.getCompound(key)) }
-                else { ext.onReset() }
-            }
-            // The AE2 part registers later; hand it its data when it does.
-            if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND.toInt()) && !storageExtensions.containsKey("ae2Bindings")) {
-                pendingExtensionTags["ae2Bindings"] = rootTag.getCompound("ae2Bindings")
-            }
+            SaveFile.extra?.load(rootTag.getCompound("ae2Bindings"))
             pageManager.deserializeNBT(rootTag)
             CoreTasks.load(rootTag)
             unread = null
@@ -211,29 +182,12 @@ object CoreStorage {
         fun pages(backup: File) = if (backup.name.length > 27) backup.name.substring(24, backup.name.length - 5).toInt() else -1
     }
 
-    /** Lets an optional part (AE2) keep its own data in the board save without the core knowing about it. */
-    interface Extension {
-        fun onReset()
-        /** @return the data to save, or null for none */
-        fun serialize(): CompoundTag?
-        fun deserialize(tag: CompoundTag)
-    }
-
-    fun interface FolderListener {
-        enum class FolderAction { CREATED, RENAMED, MOVED, DELETED }
-        /** CREATED has an empty oldPath, DELETED an empty newPath; MOVED gives the source and the target parent. */
-        data class FolderChangeEvent(val action: FolderAction, val oldPath: String, val newPath: String)
-        fun onFolderChanged(event: FolderChangeEvent)
-    }
-
-    interface PageListener {
-        fun onPageAdded(page: CoreStoragePages.Page, index: Int) {}
-        /** previousPage is null when there was none. */
-        fun onPageSwitched(previousPage: CoreStoragePages.Page, newPage: CoreStoragePages.Page, newIndex: Int) {}
-        fun onPageRemoved(removedPage: CoreStoragePages.Page, oldIndex: Int) {}
-        fun onTabOpened(page: CoreStoragePages.Page, pageId: String) {}
-        /** The tab was closed; the page itself still exists. */
-        fun onTabClosed(page: CoreStoragePages.Page, pageId: String) {}
+    /** What AE2's part keeps in the board file, without the core knowing about it. */
+    interface Extra {
+        fun save(): CompoundTag
+        /** Replaces what is there; the tag is empty when the file has none. */
+        fun load(tag: CompoundTag)
+        fun onPageRemoved(pageId: String)
     }
 
     enum class PageType { STANDARD, MODULE }
@@ -355,8 +309,12 @@ object CoreStorage {
         }
     }
 
-    /** Picks the board file for the open world. Its own object, since setting it must not load the board yet. */
-    object SaveFile { @Volatile var provider: ((File) -> File?)? = null }
+    /** Set when the game starts. Its own object, since setting it must not load the board yet. */
+    object SaveFile {
+        /** Picks the board file for the open world. */
+        @Volatile var provider: ((File) -> File?)? = null
+        var extra: Extra? = null
+    }
 
     // Last, so every field above is ready before the board is read.
     init { loadFromFile(defaultSaveFile) }
@@ -432,10 +390,8 @@ object CoreStorageNodes {
         } else {
             if (tag.contains("baseSpec", Tag.TAG_COMPOUND.toInt())) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))) }
             else {
-                val provider: CoreMods.PortProjection? = CoreMods.findExtension(node,
-                    CoreMods.PortProjection::class.java).orElse(null) ?: CoreMods.getAdapterForNode(node)
                 node.setBaseSpecOnly(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt,
-                    provider?.sanitizeLegacyCoreInputs(node, node.inputs) ?: ArrayList(node.inputs), node.outputs.map { it.copy() }))
+                    CoreMods.getAdapterForNode(node).sanitizeLegacyCoreInputs(node, node.inputs), node.outputs.map { it.copy() }))
             }
             node.syncProjectedPorts()
         }

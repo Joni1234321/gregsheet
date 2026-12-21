@@ -7,7 +7,6 @@ import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
-import net.minecraftforge.common.MinecraftForge
 /** A wire from a slot let go at (x, y) on empty board, or a slot to search a recipe for; with shift the counts are matched when it is wired. */
 class OpenWire(val port: Port, val x: Double, val y: Double, val shift: Toggle)
 
@@ -174,7 +173,7 @@ object ClientGuiWires {
             else { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f) }
             screen.recordCommand(CoreHistory.ConnectWire(newEdge, if (shiftDown) adjusted.id else null, oldMachineCount, newMachineCount))
             screen.markSummaryDirty()
-            MinecraftForge.EVENT_BUS.post(Events.Graph.WireConnected(graph, newEdge, toggle(shiftDown)))
+            if (ClientTutorial.isTutorialGraph(graph)) ClientTutorial.onWireConnected()
         }
 
         fun bindJunctionStacks(fromNode: CoreModelNode, toNode: CoreModelNode, outIdx: Int, inIdx: Int) {
@@ -394,7 +393,7 @@ object ClientGuiWires {
                 screen.markSummaryDirty()
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.disconnect_wire"))
                 playSound(SoundEvents.ITEM_BREAK, 1.2f)
-                MinecraftForge.EVENT_BUS.post(Events.Graph.WireDisconnected(graph, edge))
+                if (ClientTutorial.isTutorialGraph(graph)) screen.rebuildWidgets()
                 return true
             }
             return false
@@ -411,7 +410,7 @@ object ClientGuiWires {
             graph.addConnection(junction.id, 0, toNode.id, clickedEdge.inputIndex, clickedEdge.fixedFlowLimit, clickedEdge.priority)
             screen.rebuildWidgets()
             screen.markSummaryDirty()
-            MinecraftForge.EVENT_BUS.post(Events.Graph.JunctionInserted(graph, clickedEdge, junction))
+            ClientTutorial.onJunctionInserted(graph)
             clickSound()
         }
 

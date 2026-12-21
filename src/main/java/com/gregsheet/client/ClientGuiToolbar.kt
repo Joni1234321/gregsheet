@@ -642,8 +642,6 @@ object ClientGuiHotkeys {
         if (!widget.isPointInside(canvasX, canvasY)) return false
         val hovered = widget.getHoveredIngredient(canvasX, canvasY) ?: return false
         val adapter = Viewer.activeAdapter
-        if (!(if (keyCode == GLFW.GLFW_KEY_R) adapter.displayRecipes(hovered) else adapter.displayUses(hovered))) return false
-        ClientTutorial.onRecipeLookup()
-        return true
+        return if (keyCode == GLFW.GLFW_KEY_R) adapter.displayRecipes(hovered) else adapter.displayUses(hovered)
     }
 }

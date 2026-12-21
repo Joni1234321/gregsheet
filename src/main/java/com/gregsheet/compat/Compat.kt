@@ -60,7 +60,6 @@ object Compat {
 
     /** Fallback adapter for vanilla Minecraft and mods without their own adapter. */
     class Vanilla : CoreMods.Adapter {
-        override val supportedExtensions: Set<Class<out CoreMods.Extension>> get() = setOf(CoreMods.EnergySimulation::class.java)
         override val modId get() = "minecraft"
         override val priority get() = 0
         override val isGenericFallback get() = true
@@ -81,7 +80,6 @@ object Compat {
 
     /** Base adapter for Create-style kinetic (SU) machines: RPM-based speed, SU formatting and tooltips. */
     abstract class KineticAdapter : CoreMods.Adapter {
-        override val supportedExtensions: Set<Class<out CoreMods.Extension>> get() = setOf(CoreMods.EnergySimulation::class.java)
         override fun getEnergyType(node: CoreModelNode) = Energy.KINETIC_SU
         override fun computeSingleMachinePower(node: CoreModelNode) = node.overclockResult?.eut ?: 0.0
         override fun computeEffectiveParallel(node: CoreModelNode) = Math.max(1, node.parallel)

@@ -11,8 +11,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.resources.ResourceLocation
-import net.minecraftforge.common.MinecraftForge
-import net.minecraftforge.eventbus.api.Event
 /**
  * Balance: machine counts that make every wire carry what its consumer needs, starting from one anchor machine.
  * Machines that feed the anchor (upstream) grow to what is asked of them; machines it feeds (downstream) grow to use what
@@ -39,7 +37,6 @@ object CoreSolverBalance {
 
     fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {
         if (graph.nodes.isEmpty()) { return Result.EMPTY }
-        post(Events.Graph.PreSolve(graph))
         graph.cleanupInvalidConnections()
         for (n in graph.nodes) {
             n.properties.remove(CoreModelProps.DIVERGENCE_WARNING)
@@ -86,7 +83,6 @@ object CoreSolverBalance {
             n.properties.set(CoreModelProps.DIVERGENCE_WARNING, true)
             n.properties.set(CoreModelProps.DIVERGENCE_REASON, reason)
         }
-        post(Events.Graph.PostSolve(graph))
         return Result(graph.nodes.size, Collections.unmodifiableSet(warnings.keys), toggle(clamped[0]))
     }
 
@@ -168,8 +164,6 @@ object CoreSolverBalance {
         graph.markSummaryDirty()
         return true
     }
-
-    fun post(event: Event) { try { MinecraftForge.EVENT_BUS.post(event) } catch (ignored: Throwable) {} }
 
     fun setCount(graph: CoreModelGraph, n: CoreModelNode, count: Double) {
         n.machineCount = count

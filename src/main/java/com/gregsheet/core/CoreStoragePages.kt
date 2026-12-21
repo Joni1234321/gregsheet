@@ -1,8 +1,6 @@
 package com.gregsheet.core
 import java.util.Optional
 import java.util.UUID
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.function.Consumer
 import net.minecraft.nbt.*
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -11,9 +9,7 @@ class CoreStoragePages {
     val pageList = ArrayList<Page>()
     var activeIndex = 0
     val openPageIds = ArrayList<String>()
-    val folderChangeListeners = CopyOnWriteArrayList<CoreStorage.FolderListener>()
-    val pageLifecycleListeners = CopyOnWriteArrayList<CoreStorage.PageListener>()
-    var pageRemovalListener: Consumer<Page>? = null
+    var onPageRemoved: ((Page) -> Unit)? = null
     init { resetToDefault() }
 
     fun resetToDefault() {
@@ -53,19 +49,13 @@ class CoreStoragePages {
     fun addPage(page: Page) {
         if (!page.isModuleSubPage && page.folderPath.isEmpty()) page.folderPath = UNSORTED
         pageList.add(page)
-        val idx = pageList.size - 1
         if (!page.isModuleSubPage) {
-            activeIndex = idx
+            activeIndex = pageList.size - 1
             openTab(page)
         }
-        firePage { it.onPageAdded(page, idx) }
     }
 
-    fun openTab(page: Page) {
-        if (openPageIds.contains(page.id)) return
-        openPageIds.add(page.id)
-        firePage { it.onTabOpened(page, page.id) }
-    }
+    fun openTab(page: Page) { addUnique(openPageIds, page.id) }
 
     fun removePage(index: Int): Boolean {
         if (index < 0 || index >= pageList.size) return false
@@ -84,14 +74,10 @@ class CoreStoragePages {
         // The open page stays open; when it was the one removed, the page after it in the tabs is next.
         activeIndex = pageList.indexOf(if (active !== removed) active else tabAfter(removed, tab))
         if (openPageIds.isEmpty()) openPageIds.add(activePage.id)
-        notifyRemoved(removed, index)
+        onPageRemoved?.invoke(removed)
+        CoreStorage.SaveFile.extra?.onPageRemoved(removed.id)
         cleanupOrphanSubpages()
         return true
-    }
-
-    fun notifyRemoved(removed: Page, index: Int) {
-        pageRemovalListener?.accept(removed)
-        firePage { it.onPageRemoved(removed, index) }
     }
 
     /** Repairs the active page and tabs. Module pages stay until they are deleted in the Modules tab, whether a card uses them or not. */
@@ -122,11 +108,8 @@ class CoreStoragePages {
 
     fun switchPage(index: Int) {
         if (index < 0 || index >= pageList.size || index == activeIndex) return
-        val prev = activePage
         activeIndex = index
-        val cur = pageList[index]
-        openTab(cur)
-        firePage { it.onPageSwitched(prev, cur, index) }
+        openTab(pageList[index])
     }
 
     fun getPage(pageId: String?): Optional<Page> = if (blank(pageId)) Optional.empty() else Optional.ofNullable(pageList.firstOrNull { it.id == pageId })
@@ -153,7 +136,6 @@ class CoreStoragePages {
         val idx = openPageIds.indexOf(pageId)
         if (idx < 0) return
         openPageIds.removeAt(idx)
-        getPage(pageId).ifPresent { p -> firePage { it.onTabClosed(p, pageId) } }
         if (openPageIds.isEmpty() || activePage.id == pageId) { openPage(tabAfter(getPage(pageId).orElse(activePage), idx)) }
     }
 
@@ -167,7 +149,11 @@ class CoreStoragePages {
             val cur = page.folderPath.trim()
             if (cur == oldP || cur.startsWith("$oldP/")) page.folderPath = newP + cur.substring(oldP.length)
         }
-        fireFolder(CoreStorage.FolderListener.FolderAction.RENAMED, oldP, newP)
+        // The folders that were closed in the browser stay closed under their new name.
+        val collapsed = CoreStorage.settings.collapsedFolders
+        val hit = collapsed.filter { it == oldP || it.startsWith("$oldP/") }
+        collapsed.removeAll(hit.toSet())
+        if (newP.isNotEmpty()) hit.mapTo(collapsed) { newP + it.substring(oldP.length) }
     }
 
     fun moveFolder(sourceFolderPath: String?, targetParentFolderPath: String?): Boolean {
@@ -179,7 +165,6 @@ class CoreStoragePages {
         val newFolderPath = if (tgt.isEmpty()) simpleName else "$tgt/$simpleName"
         if (newFolderPath == src) return true
         renameFolder(src, newFolderPath)
-        fireFolder(CoreStorage.FolderListener.FolderAction.MOVED, src, tgt)
         return true
     }
 
@@ -190,24 +175,6 @@ class CoreStoragePages {
                 p.folderPath = ARCHIVE
                 closeTab(p.id)
             }
-        }
-    }
-
-    fun addFolderChangeListener(listener: CoreStorage.FolderListener?) { if (listener != null) folderChangeListeners.add(listener) }
-    fun addPageLifecycleListener(listener: CoreStorage.PageListener?) { if (listener != null) pageLifecycleListeners.add(listener) }
-
-    fun notifyFolderCreated(folderPath: String?) {
-        if (folderPath != null && !folderPath.trim().isEmpty()) { fireFolder(CoreStorage.FolderListener.FolderAction.CREATED, "", folderPath.trim()) }
-    }
-
-    fun fireFolder(action: CoreStorage.FolderListener.FolderAction, oldPath: String, newPath: String) {
-        val event = CoreStorage.FolderListener.FolderChangeEvent(action, oldPath, newPath)
-        for (listener in folderChangeListeners) { listener.onFolderChanged(event) }
-    }
-
-    fun firePage(call: (CoreStorage.PageListener) -> Unit) {
-        for (listener in pageLifecycleListeners) {
-            try { call(listener) } catch (t: Throwable) { t.printStackTrace() }
         }
     }
 

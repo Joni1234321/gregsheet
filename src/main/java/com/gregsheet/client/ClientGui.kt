@@ -932,7 +932,6 @@ object ClientGui {
             clear()
             val graph = screen.graph
             graph.nodes.forEach { selectedNodeIds.add(it.id) }
-            ClientTutorial.onSelectAll()
         }
 
         fun deleteSelection(screen: ClientGuiScreen) {
@@ -943,7 +942,6 @@ object ClientGui {
             clear()
             screen.rebuildWidgets()
             screen.markSummaryDirty()
-            result.removedNodes.forEach { ClientTutorial.onNodeRemoved(it) }
             ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.deleted_components", count.toString()))
         }
 
@@ -966,7 +964,6 @@ object ClientGui {
             res.nodes.forEach { selectedNodeIds.add(it.id) }
             screen.rebuildWidgets()
             screen.markSummaryDirty()
-            ClientTutorial.onPasted()
             ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.pasted_components", res.nodes.size.toString()))
         }
 
@@ -978,7 +975,6 @@ object ClientGui {
             clear()
             screen.rebuildWidgets()
             screen.markSummaryDirty()
-            ClientTutorial.onCut()
             ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.cut_components", count.toString()))
         }
 

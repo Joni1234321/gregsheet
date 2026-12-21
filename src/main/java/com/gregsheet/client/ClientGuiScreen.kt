@@ -11,7 +11,6 @@ import java.net.URI
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.TimeUnit
-import java.util.function.Consumer
 import java.util.function.Supplier
 import kotlin.math.*
 import net.minecraft.Util
@@ -110,7 +109,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         CoreStorage.pageManager.openTab(CoreStorage.pageManager.activePage)
         // A board read before the game had its item tags named its modules without them, and a new version may work out their slots differently.
         CoreSolverModules.syncAll()
-        CoreStorage.pageManager.pageRemovalListener = Consumer { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
+        CoreStorage.pageManager.onPageRemoved = { if (ClientTutorial.isTutorialPage(it.id)) ClientTutorial.stopTutorial() }
         rebuildWidgets()
         ClientWebIcons.Prewarmer.enqueue(graph)
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
@@ -457,7 +456,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (!moduleNode.isModule || !openPage(moduleNode.subPageId)) return
         CoreStorage.pageManager.activePage.parentPageId = from.id
         CoreStorage.pageManager.activePage.parentModuleNodeId = moduleNode.id
-        ClientTutorial.onSubpageEntered()
         clickSound(1.1f)
     }
 

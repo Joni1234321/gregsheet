@@ -10,8 +10,6 @@ import net.minecraft.world.level.block.Block
 import net.minecraftforge.registries.ForgeRegistries
 /** Create: New Age: generator coils with magnets, electric motors, the stirling engine and energising. */
 class CompatNewAge : CoreMods.Adapter {
-    override val supportedExtensions: Set<Class<out CoreMods.Extension>> get() = setOf(CoreMods.HardwareAddons::class.java, CoreMods.PartsProvider::class.java,
-        CoreMods.EnergySimulation::class.java, CoreMods.CapabilityMatrixProvider::class.java)
     override val modId get() = MOD_ID
     override val priority get() = 105
     override val isLoaded get() = Compat.anyModLoaded(Toggle.ON, MOD_ID)

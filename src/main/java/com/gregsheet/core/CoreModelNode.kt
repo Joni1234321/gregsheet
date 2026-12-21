@@ -10,7 +10,6 @@ import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
-import net.minecraftforge.common.MinecraftForge
 class CoreModelNode {
     var id: String
     var name: String? = null
@@ -564,7 +563,7 @@ class CoreModelNode {
         // Off first, so reading the slots while they are rebuilt gives the old ones instead of looping.
         portsDirty = Toggle.OFF
         val spec = baseSpec
-        val provider = CoreMods.findExtension(this, CoreMods.PortProjection::class.java).orElseGet { CoreMods.getAdapterForNode(this) }
+        val provider = CoreMods.getAdapterForNode(this)
         projectedInputs = provider.projectInputPorts(this, spec)
         projectedOutputs = provider.projectOutputPorts(this, spec)
         portsDirty = Toggle.OFF
@@ -744,14 +743,14 @@ class CoreModelNode {
     val effectiveTotalEUt: Double get() = role.totalPower * efficiency
     val nominalCyclesPerSecond: Double get() = (role as? Machine)?.nominalCyclesPerSecond ?: role.cyclesPerSecond
     val effectiveCyclesPerSecond: Double get() = role.cyclesPerSecond * efficiency
-    fun calculateInputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.NOMINAL, Notify.POST)
+    fun calculateInputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.NOMINAL)
     fun getInputSlotRate(index: Int, basis: RateBasis) = CoreModelNodeLogic.Rates.getInputSlotRate(this, index, basis)
     fun getEffectiveInputChance(inputIndex: Int) = CoreModelNodeLogic.Rates.getEffectiveInputChance(this, inputIndex)
     fun getEffectiveOutputChance(outputIndex: Int) = CoreModelNodeLogic.Rates.getEffectiveOutputChance(this, outputIndex)
     fun getOutputSlotRate(index: Int, basis: RateBasis) = CoreModelNodeLogic.Rates.getOutputSlotRate(this, index, basis)
-    fun calculateOutputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.NOMINAL, Notify.POST)
-    fun calculateEffectiveInputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.EFFECTIVE, notify)
-    fun calculateEffectiveOutputRates(notify: Notify = Notify.POST) = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.EFFECTIVE, notify)
+    fun calculateOutputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.NOMINAL)
+    fun calculateEffectiveInputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.INPUT, RateBasis.EFFECTIVE)
+    fun calculateEffectiveOutputRates() = CoreModelNodeLogic.Rates.sumRates(this, Side.OUTPUT, RateBasis.EFFECTIVE)
     fun calculateSingleMachineOutputRate(out: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineOutputRate(this, out)
     fun calculateSingleMachineInputRate(input: CoreModelRecipe.Stack) = CoreModelNodeLogic.Rates.calculateSingleMachineInputRate(this, input)
     val isCompoundNode: Boolean get() = compoundGroupId.isNotEmpty()
@@ -809,7 +808,6 @@ class CoreModelNode {
                 node.recipeCategoryId = machineId
                 node.availableWorkstations.add(machineId)
             }
-            try { MinecraftForge.EVENT_BUS.post(Events.Node.Created(node)) } catch (ignored: Throwable) {}
             return node
         }
 

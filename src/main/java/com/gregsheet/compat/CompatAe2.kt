@@ -349,35 +349,21 @@ object CompatAe2 {
     }
 
     /** The pattern-to-page links, one page per pattern, saved with the boards. Also reads what a page makes and uses. */
-    object Patterns {
+    object Patterns : CoreStorage.Extra {
         val bindingsByPatternKey: MutableMap<String, Binding> = ConcurrentHashMap()
         val pageIdToPatternKey: MutableMap<String, String> = ConcurrentHashMap()
 
-        /** Keeps the links with the board: saved in its file, dropped with a removed page. Called once, when the game starts. */
-        fun start() {
-            CoreStorage.pageManager.addPageLifecycleListener(object : CoreStorage.PageListener {
-                override fun onPageRemoved(removedPage: CoreStoragePages.Page, oldIndex: Int) { unbindPage(removedPage.id) }
-            })
-            CoreStorage.registerStorageExtension("ae2Bindings", object : CoreStorage.Extension {
-                override fun onReset() { clear() }
+        override fun onPageRemoved(pageId: String) { unbindPage(pageId) }
+        override fun save() = CompoundTag().apply { put("bindings", listTag(bindingsByPatternKey.values) { it.serializeNBT() }) }
 
-                override fun serialize(): CompoundTag {
-                    val tag = CompoundTag()
-                    tag.put("bindings", listTag(bindingsByPatternKey.values) { it.serializeNBT() })
-                    return tag
-                }
-
-                override fun deserialize(tag: CompoundTag) {
-                    clear()
-                    if (!tag.contains("bindings", Tag.TAG_LIST.toInt())) return
-                    val list = tag.getList("bindings", Tag.TAG_COMPOUND.toInt())
-                    for (i in 0 until list.size) {
-                        val entry = Binding.deserializeNBT(list.getCompound(i))
-                        bindingsByPatternKey[entry.patternId.key] = entry
-                        pageIdToPatternKey[entry.pageId] = entry.patternId.key
-                    }
-                }
-            })
+        override fun load(tag: CompoundTag) {
+            clear()
+            val list = tag.getList("bindings", Tag.TAG_COMPOUND.toInt())
+            for (i in 0 until list.size) {
+                val entry = Binding.deserializeNBT(list.getCompound(i))
+                bindingsByPatternKey[entry.patternId.key] = entry
+                pageIdToPatternKey[entry.pageId] = entry.patternId.key
+            }
         }
 
         /** Links the pattern to the page, dropping any older link of either. */

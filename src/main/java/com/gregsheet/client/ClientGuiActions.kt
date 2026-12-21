@@ -12,7 +12,6 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
-import net.minecraftforge.common.MinecraftForge
 /** Board edits: adding and removing elements, modules, tiers, undo/redo and the view. */
 class ClientGuiActions(val screen: ClientGuiScreen) {
     fun batchApplyPageTargetVoltage() {
@@ -227,7 +226,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.selectionModel.selectedNodeIds.removeAll(targetNodeIds)
         screen.rebuildWidgets()
         screen.markSummaryDirty()
-        removedNodes.forEach { ClientTutorial.onNodeRemoved(it) }
     }
 
     fun flipSelectedNodes(lastMouseX: Double, lastMouseY: Double) {
@@ -402,7 +400,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             else "Add " + mode.name + " Junction Node"))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
-        MinecraftForge.EVENT_BUS.post(Events.Graph.JunctionInserted(graph, null, junction))
+        ClientTutorial.onJunctionInserted(graph)
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
@@ -422,14 +420,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val cmd = (if (undo == Toggle.ON) history.undo(screen.graph) else history.redo(screen.graph)) ?: return
         screen.rebuildWidgets()
         screen.markSummaryDirty()
-        if (undo == Toggle.ON) {
-            ClientTutorial.onUndo()
-            notice("message.gregsheet.undo", cmd.description)
-        }
-        else {
-            ClientTutorial.onRedo()
-            notice("message.gregsheet.redo", cmd.description)
-        }
+        notice(if (undo == Toggle.ON) "message.gregsheet.undo" else "message.gregsheet.redo", cmd.description)
     }
 
     /** Lays the page out along its wires, then fits it on screen. One undo puts it back. */

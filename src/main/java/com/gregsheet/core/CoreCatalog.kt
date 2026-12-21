@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.*
 import net.minecraft.world.item.crafting.*
-import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.registries.ForgeRegistries
 object CoreCatalog {
     /** Client-side recipes and language, kept behind an interface so the core has no client code. */
@@ -203,9 +202,6 @@ object CoreCatalog {
         val builtinTraits: List<CoreCatalogAddon> get() {
             val list = ArrayList<CoreCatalogAddon>()
             for (adapter in CoreMods.allLoadedAdapters) { adapter.discoverAddons(list, emptyList()) }
-            val event = Events.AddonRegister()
-            MinecraftForge.EVENT_BUS.post(event)
-            for (custom in event.getRegisteredAddons()) { list.add(custom) }
             return list
         }
 

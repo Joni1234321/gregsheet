@@ -11,8 +11,6 @@ import net.minecraft.client.gui.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
-import net.minecraftforge.common.MinecraftForge
-import net.minecraftforge.eventbus.api.EventPriority
 /**
  * The tutorial: the step-by-step basic tutorial, the fast track and the academy chapters
  * ([ClientTutorial.Tracks]). Board actions report in through the on... methods, and the board asks
@@ -33,18 +31,6 @@ object ClientTutorial {
     var selectorNodeId: String? = null
     var stepActionCompleted = Toggle.OFF
     var stepResultDescKey: String? = null
-
-    init {
-        // Each event also looks up the tutorial page, which stops the tutorial if that page was deleted.
-        val bus = MinecraftForge.EVENT_BUS
-        bus.addListener(EventPriority.NORMAL, false, Events.Graph.WireConnected::class.java) { if (isTutorialGraph(it.graph)) onWireConnected(it.shiftDown) }
-        bus.addListener(EventPriority.NORMAL, false, Events.Graph.WireDisconnected::class.java) {
-            if (isTutorialGraph(it.graph)) currentScreen?.rebuildWidgets()
-        }
-        bus.addListener(EventPriority.NORMAL, false, Events.Graph.JunctionInserted::class.java) { if (isTutorialGraph(it.graph)) onJunctionInserted() }
-        bus.addListener(EventPriority.NORMAL, false, Events.Graph.JunctionConfigured::class.java) { isTutorialGraph(it.graph) }
-        bus.addListener(EventPriority.NORMAL, false, Events.Graph.PostSolve::class.java) { isTutorialGraph(it.graph) }
-    }
 
     /** The user did what the step asks: show its result text, or move on when no board is open. */
     fun markStepActionCompleted(resultDescKey: String) {
@@ -269,15 +255,6 @@ object ClientTutorial {
     fun findNode(graph: CoreModelGraph, name: String) = graph.nodes.firstOrNull { !it.isJunction && name == it.name }
     fun firstJunction(graph: CoreModelGraph) = graph.nodes.firstOrNull { it.isJunction }
     // --- What the user did. Each may complete the current step. ---
-    fun onPanOrZoom() {}
-    fun onRecipeLookup() {}
-    fun onNodeRemoved(node: CoreModelNode) {}
-    fun onSubpageEntered() {}
-    fun onSelectAll() {}
-    fun onPasted() {}
-    fun onCut() {}
-    fun onUndo() {}
-    fun onRedo() {}
 
     fun onNodeAdded(node: CoreModelNode) {
         if (active == Toggle.OFF || stepActionCompleted == Toggle.ON || completeFastTrack(0)) return
@@ -289,8 +266,8 @@ object ClientTutorial {
         }
     }
 
-    fun onWireConnected(shiftDown: Toggle) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING) }
-    fun onJunctionInserted() { if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION) }
+    fun onWireConnected() { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING) }
+    fun onJunctionInserted(graph: CoreModelGraph) { if (isTutorialGraph(graph) && !completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION) }
     fun onBalanceTriggered() {
         if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING)
     }

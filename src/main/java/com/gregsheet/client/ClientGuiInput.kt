@@ -24,8 +24,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
     }
 
     fun mouseReleased(mouse: Mouse) = stateMachine.currentState.onMouseUp(ctx, screen.onBoard(mouse))
-    fun mouseScrolled(mouse: Mouse) =
-        ctx.panZoom.handleMouseScrolled(mouse, screen).also { if (it) ClientTutorial.onPanOrZoom() }
+    fun mouseScrolled(mouse: Mouse) = ctx.panZoom.handleMouseScrolled(mouse, screen)
     fun renderMarquee(graphics: GuiGraphics) { if (isBoxSelecting) ctx.selection.renderMarquee(graphics, screen) }
     /** Every frame: carried cards keep gliding to their spot while the mouse rests. */
     fun tick() { (stateMachine.currentState as? NodeDragging)?.glide(ctx) }

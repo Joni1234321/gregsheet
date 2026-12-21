@@ -15,9 +15,6 @@ import net.minecraftforge.fml.ModList
 import net.minecraftforge.registries.ForgeRegistries
 /** Create and Create Crafts & Additions: generators, machines, boilers and sequenced assembly. */
 class CompatCreate : Compat.KineticAdapter() {
-    override val supportedExtensions: Set<Class<out CoreMods.Extension>> get() = setOf(CoreMods.EnergySimulation::class.java,
-        CoreMods.CompoundRecipes::class.java, CoreMods.CapabilityMatrixProvider::class.java, CoreMods.HardwareAddons::class.java,
-        CoreMods.PartsProvider::class.java)
     override val modId get() = MOD_ID
     override val priority get() = 90
     override val isLoaded get() = Compat.anyModLoaded(Toggle.ON, MOD_ID, MOD_ID_ADDITION)

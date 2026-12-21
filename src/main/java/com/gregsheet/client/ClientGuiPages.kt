@@ -383,7 +383,6 @@ object ClientGuiPages {
             var path = base
             var n = 2
             while (path in taken) path = base + " " + n++
-            pages().notifyFolderCreated(path)
             screen.pageTabBar.addPage(path)
             startRename(TreeItemRef(Toggle.ON, path))
         }
@@ -427,9 +426,6 @@ object ClientGuiPages {
             val path = id.substring(0, id.lastIndexOf('/') + 1) + name
             if (path == id) return
             pages().renameFolder(id, path)
-            for (f in collapsedFolders.toList()) {
-                if ("$f/".startsWith("$id/") && collapsedFolders.remove(f)) collapsedFolders.add(path + f.substring(id.length))
-            }
             selectOnly(TreeItemRef(Toggle.ON, path))
         }
 

@@ -7,7 +7,6 @@ import com.gregsheet.core.CoreModelRecipe.Stack
 import java.lang.reflect.Modifier
 import java.util.EnumMap
 import java.util.IdentityHashMap
-import java.util.Optional
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
@@ -21,14 +20,9 @@ class CompatStarTech : CompatGregtech() {
         fun of(vararg ids: String): Set<ResourceLocation> = ids.mapNotNull { id(it) }.toSet()
     }
 
-    override fun <T : Any> getExtension(extensionClass: Class<T>): Optional<T> {
-        if (CoreMods.Boosters::class.java == extensionClass) return Optional.empty()
-        if (CoreMods.PortProjection::class.java == extensionClass) return Optional.of(extensionClass.cast(ProjectedPorts))
-        return super.getExtension(extensionClass)
-    }
-
     override fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = ProjectedPorts.projectInputPorts(node, baseSpec)
     override fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec) = ProjectedPorts.projectOutputPorts(node, baseSpec)
+    override fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<Stack>) = ProjectedPorts.sanitizeLegacyCoreInputs(node, savedInputs)
     override val modId get() = "start_core"
     override val priority get() = 105
 

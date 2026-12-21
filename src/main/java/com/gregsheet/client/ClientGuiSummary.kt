@@ -265,9 +265,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         }
         if (key.code != GLFW.GLFW_KEY_R && key.code != GLFW.GLFW_KEY_U) return false
         val adapter = Viewer.activeAdapter
-        val success = if (key.code == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
-        if (success) ClientTutorial.onRecipeLookup()
-        return success
+        return if (key.code == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
     }
 
     /** "▼ INPUTS 2 ... /s": fold arrow, coloured name, count (if any), and the unit on the right. Returns where the rows start. */

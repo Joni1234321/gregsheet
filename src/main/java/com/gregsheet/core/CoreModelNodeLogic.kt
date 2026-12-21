@@ -2,14 +2,12 @@ package com.gregsheet.core
 import com.gregsheet.core.CoreModelNode.Naming
 import com.gregsheet.core.CoreModelNode.PortOrigin
 import com.gregsheet.core.CoreSolver.Wiring
-import java.util.Collections
 import kotlin.math.max
 import net.minecraft.ChatFormatting
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Items
-import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.registries.ForgeRegistries
 // CoreMods.getAdapterForNode never returns null (it falls back to the default adapter).
 object CoreModelNodeLogic {
@@ -234,10 +232,8 @@ object CoreModelNodeLogic {
 
     /** Overclock, parallels, power and cycle speed. */
     object Performance {
-        fun computeOverclockResult(node: CoreModelNode): Overclock.OverclockResult {
-            try { MinecraftForge.EVENT_BUS.post(Events.Node.PreCalculation(node)) } catch (ignored: Throwable) {}
-            return CoreMods.getAdapterForNode(node).computeOverclock(node, node.targetTier, if (node.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
-        }
+        fun computeOverclockResult(node: CoreModelNode) =
+            CoreMods.getAdapterForNode(node).computeOverclock(node, node.targetTier, if (node.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
 
         fun computeTotalParallel(node: CoreModelNode): Int {
             if (node.isMultiblock && (node.customParallel <= 1 || Addons.getCombinedParallelMultiplier(node.addons) > 1)) { node.customParallel = 0 }
@@ -341,7 +337,7 @@ object CoreModelNodeLogic {
         }
 
         /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
-        fun sumRates(node: CoreModelNode, side: Side, basis: RateBasis, notify: Notify): MutableMap<CoreModelRecipe.Stack, Double> {
+        fun sumRates(node: CoreModelNode, side: Side, basis: RateBasis): MutableMap<CoreModelRecipe.Stack, Double> {
             val rates = LinkedHashMap<CoreModelRecipe.Stack, Double>()
             if (node.isJunction && (basis == RateBasis.EFFECTIVE || side == Side.OUTPUT)) {
                 val rate =
@@ -353,12 +349,6 @@ object CoreModelNodeLogic {
             val cps = if (basis == RateBasis.EFFECTIVE) node.effectiveCyclesPerSecond else node.role.cyclesPerSecond
             val slots = node.slots(side)
             for (i in slots.indices) { rates.merge(slots[i], slotRate(node, i, side, cps, basis, Toggle.OFF)) { a, b -> a + b } }
-            if (notify == Notify.POST) {
-                try {
-                    MinecraftForge.EVENT_BUS.post(Events.Node.PostCalculation(node, if (side == Side.INPUT) rates else Collections.emptyMap(),
-                        if (side == Side.INPUT) Collections.emptyMap() else rates))
-                } catch (ignored: Throwable) {}
-            }
             return rates
         }
 

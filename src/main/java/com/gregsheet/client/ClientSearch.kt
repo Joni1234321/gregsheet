@@ -20,7 +20,6 @@ import net.minecraft.core.RegistryAccess
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.Recipe
-import net.minecraftforge.common.MinecraftForge
 /**
  * Recipe search. Query syntax:
  * - AND (spaces or '&'): 'pyrolyse oil'
@@ -399,7 +398,7 @@ object ClientSearch {
                     CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.DONE, "Completed")
                     val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
                     GregsheetMod.LOGGER.info("[Gregsheet] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size, viewer, elapsedMs)
-                    try { MinecraftForge.EVENT_BUS.post(Events.CatalogLifecycle.RecipesReady(tempList.size, elapsedMs)) } catch (ignored: Throwable) {}
+                    try { GregsheetMod.Events.rescanCatalogs() } catch (ignored: Throwable) {}
                     dispatchCompletedCallbacks()
                 } catch (t: Throwable) { GregsheetMod.LOGGER.error("[Gregsheet] [RecipeSearch] Error during recipe indexing", t) } finally { IS_CACHING = Toggle.OFF }
             }, INDEX_EXECUTOR)

@@ -17,8 +17,6 @@ import net.minecraftforge.fml.ModList
 import net.minecraftforge.registries.ForgeRegistries
 /** Thermal Series (Expansion, Foundation, Innovation): dynamos, machines, augments and upgrade kits. */
 class CompatThermal : CoreMods.Adapter {
-    override val supportedExtensions: Set<Class<out CoreMods.Extension>> get() = setOf(CoreMods.HardwareAddons::class.java,
-        CoreMods.EnergySimulation::class.java, CoreMods.CompoundRecipes::class.java, CoreMods.CapabilityMatrixProvider::class.java)
     override val modId get() = "thermal"
     override val priority get() = 101
     override val isLoaded get() =
@@ -519,8 +517,6 @@ class CompatThermal : CoreMods.Adapter {
 
 /** Thermal Systeams: boilers that turn dynamo fuel into steam, and the steam dynamo. */
 class CompatSteam : CoreMods.Adapter {
-    override val supportedExtensions: Set<Class<out CoreMods.Extension>> get() = setOf(CoreMods.EnergySimulation::class.java,
-        CoreMods.CompoundRecipes::class.java)
     override val modId get() = "systeams"
     override val priority get() = 110
     override val isLoaded get() = Compat.anyModLoaded(Toggle.OFF, "systeams")

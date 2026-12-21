@@ -8,7 +8,6 @@ import com.gregsheet.core.CoreModelNode.Naming
 import kotlin.math.max
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
-import net.minecraftforge.common.MinecraftForge
 /** Junction pop-up: supply mode on one tab; buffer, split mode and per-output priority, weight and cap on the other. */
 class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 340, 250) {
     enum class Tab(val key: String) { SUPPLY("junction.tab_supply_mode"), ALLOCATION("junction.tab_flow_allocation") }
@@ -405,7 +404,6 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         }
         targetNode.asJunction().replaceExportTargets(targets)
         parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"))
-        MinecraftForge.EVENT_BUS.post(Events.Graph.JunctionConfigured(graph, targetNode, selectedMode))
         CoreSolverWorkspace.coordinate(CoreStorage.pageManager.pages)
         parent.markSummaryDirty()
         parent.rebuildWidgets()

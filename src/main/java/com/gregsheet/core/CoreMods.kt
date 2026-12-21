@@ -1,5 +1,4 @@
 package com.gregsheet.core
-import java.util.Optional
 import java.util.concurrent.*
 import java.util.function.*
 import net.minecraft.network.chat.Component
@@ -18,12 +17,6 @@ object CoreMods {
         initialized = Toggle.ON
         register(fallbackAdapter)
         try { Class.forName("com.gregsheet.compat.Compat").getMethod("registerBuiltinAdapters").invoke(null) } catch (ignored: Throwable) {}
-        // Adapters from other mods and KubeJS
-        try {
-            val event = Events.AdapterRegister()
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)
-            event.getRegisteredAdapters().forEach { register(it) }
-        } catch (ignored: Throwable) {}
     }
 
     @Synchronized fun register(adapter: Adapter?) {
@@ -52,17 +45,8 @@ object CoreMods {
         return "minecraft" == categoryId.namespace
     }
 
-
-    fun classifyBOMPart(itemId: ResourceLocation): CoreCatalogParts.Category {
-        init()
-        for (a in ADAPTERS) {
-            if (a.isLoaded && a.hasExtension(PartsProvider::class.java)) {
-                val cat = a.classifyBOMPart(itemId)
-                if (cat != null && cat != CoreCatalogParts.Category.OTHER) return cat
-            }
-        }
-        return CoreCatalogParts.Category.OTHER
-    }
+    fun classifyBOMPart(itemId: ResourceLocation) =
+        allLoadedAdapters.firstNotNullOfOrNull { a -> a.classifyBOMPart(itemId)?.takeIf { it != CoreCatalogParts.Category.OTHER } } ?: CoreCatalogParts.Category.OTHER
 
     fun getAdapterForCategory(categoryId: ResourceLocation?): Adapter {
         init()
@@ -82,14 +66,9 @@ object CoreMods {
         return (ADAPTERS.firstOrNull { it.isLoaded && it.handlesNode(node) } ?: fallbackAdapter).also { node.cachedModAdapter = it }
     }
 
-    fun <T : Extension> findExtension(node: CoreModelNode, extensionClass: Class<T>): Optional<T> = getAdapterForNode(node).getExtension(extensionClass)
-
     fun accumulateStructureSlots(itemId: ResourceLocation, category: CoreCatalogParts.Category, amount: Int,
         slots: CoreCatalogParts.Structures.StructureSlotCounts) {
-        init()
-        for (a in ADAPTERS) {
-            if (a.isLoaded && a.hasExtension(PartsProvider::class.java)) { a.accumulateStructureSlots(itemId, category, amount, slots) }
-        }
+        for (a in allLoadedAdapters) a.accumulateStructureSlots(itemId, category, amount, slots)
     }
 
     /** Takes every node no other adapter claims. */
@@ -102,7 +81,7 @@ object CoreMods {
         override fun handlesNode(node: CoreModelNode) = true
     }
 
-    /** What a mod adapter can do; each area is its own extension interface. */
+    /** What a mod adapter can do; each area is its own interface. */
     @JvmSuppressWildcards
     interface Adapter : HardwareAddons, PartsProvider, EnergySimulation, CompoundRecipes, Boosters, CapabilityMatrixProvider, PortProjection {
         val modId: String
@@ -130,16 +109,6 @@ object CoreMods {
         fun isThreadingAvailable(node: CoreModelNode) = false
         fun hasThreading(node: CoreModelNode) = false
         fun setThreadingActive(node: CoreModelNode, active: Toggle) {}
-        val supportedExtensions: Set<Class<out Extension>>? get() = setOf(HardwareAddons::class.java, PartsProvider::class.java, EnergySimulation::class.java,
-            CompoundRecipes::class.java, Boosters::class.java, CapabilityMatrixProvider::class.java, PortProjection::class.java)
-
-        @Suppress("UNCHECKED_CAST") fun <T : Any> getExtension(extensionClass: Class<T>): Optional<T> {
-            if (!extensionClass.isInstance(this)) return Optional.empty()
-            val supported = supportedExtensions
-            return if (supported != null && supported.any { it == extensionClass }) Optional.of(this as T) else Optional.empty()
-        }
-
-        fun <T : Any> hasExtension(extensionClass: Class<T>) = getExtension(extensionClass).isPresent
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? = if (tier == null) null else node.getWorkstationForTierFromList(tier)
         fun getMinimumWorkstationTier(node: CoreModelNode): Voltage? = null
         fun getRecipeCategoryIdForMachine(machineId: ResourceLocation): ResourceLocation? = null
@@ -153,7 +122,7 @@ object CoreMods {
 
     /** Booster, catalyst and oxidizer controls in the machine settings (Star Technology turbines use them). */
     @JvmSuppressWildcards
-    interface Boosters : Extension {
+    interface Boosters {
         fun supportsBoosterControl(node: CoreModelNode) = false
         fun getBoosterDisplayComponent(node: CoreModelNode): Component? = null
         fun cycleBooster(node: CoreModelNode, direction: Int) {}
@@ -162,12 +131,12 @@ object CoreMods {
     }
 
     /** Adds to the category capability matrix and registers synthetic EMI recipes. */
-    interface CapabilityMatrixProvider : Extension {
+    interface CapabilityMatrixProvider {
         fun enrichCapabilities(emiRecipeManager: Any?) {}
     }
 
     /** Compound (multi-step) recipes and recipe detail fixes. */
-    interface CompoundRecipes : Extension {
+    interface CompoundRecipes {
         fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = false
         fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double,
             startY: Double): List<CoreModelNode>? = null
@@ -175,7 +144,7 @@ object CoreMods {
 
     /** Energy forms (EU, FE, SU, steam), overclocking, parallels and machine power. */
     @JvmSuppressWildcards
-    interface EnergySimulation : Extension {
+    interface EnergySimulation {
         fun getEnergyType(node: CoreModelNode) = Energy.ELECTRIC_EU
 
         fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): Overclock.OverclockResult {
@@ -224,7 +193,7 @@ object CoreMods {
 
     /** Hardware addons: coils, rotors, reflectors, hatches, augments. */
     @JvmSuppressWildcards
-    interface HardwareAddons : Extension {
+    interface HardwareAddons {
         fun discoverAddons(collector: MutableList<CoreCatalogAddon>, recipeOutputStacks: List<ItemStack>) {}
         fun supportsAddons(node: CoreModelNode) = !getApplicableAddonCategories(node).isEmpty()
         fun getApplicableAddonCategories(node: CoreModelNode): List<CoreCatalogAddon.Category> = listOf()
@@ -295,12 +264,9 @@ object CoreMods {
         fun tailorAddon(addon: CoreCatalogAddon, targetNode: CoreModelNode) = addon
     }
 
-    /** Marks the adapter extension interfaces. */
-    interface Extension
-
     /** Multiblock structures and the parts list. */
     @JvmSuppressWildcards
-    interface PartsProvider : Extension {
+    interface PartsProvider {
         fun scanMultiblocks(emiRecipeManager: Any?) {}
         fun scanMultiblockStructures() {}
         fun scanMultiblockStructure(machineId: ResourceLocation): CoreCatalogParts.StructureDef? = null
@@ -356,7 +322,7 @@ object CoreMods {
 
     /** The ports a node shows, made from its base recipe and its hardware. By default the recipe's own ports. */
     @JvmSuppressWildcards
-    interface PortProjection : Extension {
+    interface PortProjection {
         fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Ports.Projected> = asIs(baseSpec.baseInputs)
         fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Ports.Projected> = asIs(baseSpec.baseOutputs)
 

@@ -807,7 +807,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             }
             parent.recordCommand(CoreHistory.ConnectWire(CoreModelGraph.ConnectionEdge(fromId, fromIdx, toId, toIdx),
                 if (target.shift == Toggle.ON) node.id else null, oldMachineCount, newMachineCount))
-            ClientTutorial.onWireConnected(target.shift)
+            ClientTutorial.onWireConnected()
         }
 
         fun convertRecipeToNode(recipe: Any?): CoreModelNode? {

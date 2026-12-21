@@ -76,7 +76,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 CoreStorage.SaveFile.provider = ClientGui.Saves::getClientSaveFile
                 CoreCatalog.Crawler.levelRecipeProvider = ClientSearch.LevelRecipes
                 if (ModCompat.isAe2Loaded()) {
-                    CompatAe2.Patterns.start()
+                    CoreStorage.SaveFile.extra = CompatAe2.Patterns
                     MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm::class.java)
                 }
                 CoreModelProps.Badges.loopScaledListener = java.util.function.Consumer { ClientTutorial.onLoopScaled() }
@@ -187,13 +187,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             cacheRecipesWhenViewerReady()
         }
 
-        @SubscribeEvent @JvmStatic
-        fun onRecipesReady(event: Events.CatalogLifecycle.RecipesReady) {
-            LOGGER.info("[Gregsheet] [Lifecycle] RecipesReady event received ({} recipes in {}ms). Triggering multiblock & addon deep scan...",
-                event.recipeCount, event.elapsedMs)
-            rescanCatalogs()
-        }
-
+        /** Also run once the recipes are read ([com.gregsheet.client.ClientSearch.Cache]). */
         fun rescanCatalogs() {
             CoreCatalogMultiblocks.initializeAsync()
             CoreCatalogParts.Structures.initializeAsync()

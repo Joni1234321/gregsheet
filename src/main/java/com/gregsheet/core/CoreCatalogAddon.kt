@@ -282,7 +282,6 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
                 exhaustiveProgress = 1.0
                 catalogVersion++
                 GregsheetMod.LOGGER.info("[Gregsheet] [Catalog] 2-Track indexing complete. Total Addons: {}", loadedAddons.size)
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(Events.CatalogLifecycle.AddonsReady(loadedAddons.size))
             }.exceptionally {
                 scan = Scan.NONE
                 null
@@ -616,9 +615,6 @@ object CoreCatalogParts {
                 CoreMods.ViewerBridges.activeBridges.forEach { b ->
                     b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) }
                 }
-            } catch (ignored: Throwable) {}
-            try {
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size))
             } catch (ignored: Throwable) {}
         }
 

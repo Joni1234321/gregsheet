@@ -13,8 +13,6 @@ import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Items
-import net.minecraftforge.eventbus.ListenerList
-import net.minecraftforge.eventbus.api.Event
 import net.minecraftforge.registries.ForgeRegistries
 /** The constant after this one, wrapping round. */
 fun <E : Enum<E>> nextOf(e: E): E {
@@ -262,9 +260,6 @@ enum class PowerFlow { CONSUMER, GENERATOR }
 /** A rate at full speed (nominal), or at the speed the machine really reaches (effective). */
 enum class RateBasis { NOMINAL, EFFECTIVE }
 
-/** Whether working out rates tells the other mods' listeners. */
-enum class Notify { POST, SILENT }
-
 /** Which side of a machine a slot is on. */
 enum class Side { INPUT, OUTPUT; fun other() = if (this == INPUT) OUTPUT else INPUT }
 
@@ -334,126 +329,6 @@ object Ports {
 
     /** Base-recipe slots keep stable 0-based indices; auxiliary ones are added by hardware settings. */
     enum class Role { CORE_RECIPE, AUXILIARY_INPUT, AUXILIARY_OUTPUT }
-}
-
-/** Forge events. Forge needs each event class to have a public no-arg constructor and its own listener list. */
-object Events {
-    /** Base Forge event for catalog lifecycle transitions (Recipes, Addons, Multiblock structures). */
-    abstract class CatalogLifecycle : Event() {
-        override fun getListenerList() = LISTENER_LIST
-
-        /** Fired when global recipe search indexing and capability matrices are fully baked. */
-        class RecipesReady constructor(val recipeCount: Int = 0, val elapsedMs: Long = 0) : CatalogLifecycle() {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
-        }
-
-        /** Fired when machine hardware addons (hatches, coils, rotors, augments) are crawled and cached. */
-        class AddonsReady(val addonCount: Int = 0) : CatalogLifecycle() {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
-        }
-
-        /** Fired when GTCEu 3D multiblock structures and EMI fallback blueprints are fully indexed. */
-        class MultiblocksReady(val structureCount: Int = 0) : CatalogLifecycle() {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(CatalogLifecycle.LISTENER_LIST) }
-        }
-
-        companion object { @JvmField var LISTENER_LIST = ListenerList() }
-    }
-
-    /** Base Forge event for flow graph solver lifecycle hooks. */
-    abstract class Graph constructor(val graph: CoreModelGraph? = null) : Event() {
-        override fun getListenerList() = LISTENER_LIST
-
-        /** Fired before flow graph solving starts (Balance, bottleneck solving). */
-        class PreSolve(graph: CoreModelGraph? = null) : Graph(graph) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
-        }
-
-        /** Fired after flow graph solving completes. */
-        class PostSolve(graph: CoreModelGraph? = null) : Graph(graph) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
-        }
-
-        /** Fired when a connection wire is created between two nodes. */
-        class WireConnected(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null, val shiftDown: Toggle = Toggle.OFF) : Graph(graph) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
-        }
-
-        /** Fired when a connection wire is cut or removed. */
-        class WireDisconnected(graph: CoreModelGraph? = null, val edge: CoreModelGraph.ConnectionEdge? = null) : Graph(graph) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
-        }
-
-        /** Fired when a wire is split by inserting a junction. */
-        class JunctionInserted(graph: CoreModelGraph? = null, val originalEdge: CoreModelGraph.ConnectionEdge? = null,
-            val junction: CoreModelNode? = null) : Graph(graph) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
-        }
-
-        /** Fired when a junction node's external supply mode, drain, or buffer configuration is modified. */
-        class JunctionConfigured(graph: CoreModelGraph? = null, val junction: CoreModelNode? = null, val mode: Supply? = null) : Graph(graph) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Graph.LISTENER_LIST) }
-        }
-
-        companion object { @JvmField var LISTENER_LIST = ListenerList() }
-    }
-
-    /** Fired when finding machine addons; other mods and KubeJS can add their own. */
-    class AddonRegister : Event() {
-        @JvmField val registeredAddons: MutableList<CoreCatalogAddon> = ArrayList()
-        /** Registers a custom machine addon. */
-        fun register(addon: CoreCatalogAddon?) { if (addon != null) registeredAddons.add(addon) }
-        /** Gets an unmodifiable list of registered custom addons. */
-        fun getRegisteredAddons(): List<CoreCatalogAddon> = Collections.unmodifiableList(registeredAddons)
-        override fun getListenerList() = LISTENER_LIST
-        companion object { @JvmField var LISTENER_LIST = ListenerList() }
-    }
-
-    /** Fired when CoreMods starts; other mods can add CoreMods.Adapter implementations. */
-    class AdapterRegister : Event() {
-        @JvmField val registeredAdapters: MutableList<CoreMods.Adapter> = ArrayList()
-        /** Registers a custom mod adapter with its defined priority and category handlers. */
-        fun register(adapter: CoreMods.Adapter?) { if (adapter != null) registeredAdapters.add(adapter) }
-        /** Gets an unmodifiable list of all registered custom adapters. */
-        fun getRegisteredAdapters(): List<CoreMods.Adapter> = Collections.unmodifiableList(registeredAdapters)
-        override fun getListenerList() = LISTENER_LIST
-        companion object { @JvmField var LISTENER_LIST = ListenerList() }
-    }
-
-    /** Base Forge event for lifecycle hooks and calculation events of CoreModelNode instances. */
-    abstract class Node(val node: CoreModelNode? = null) : Event() {
-        override fun getListenerList() = LISTENER_LIST
-
-        /** Fired when a CoreModelNode is created or initialized from EMI/Search. */
-        class Created(node: CoreModelNode? = null) : Node(node) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
-        }
-
-        /** Fired before overclocking, duration, and energy calculations are computed. */
-        class PreCalculation(node: CoreModelNode? = null) : Node(node) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
-        }
-
-        /** Fired after effective input/output rates are calculated. Listeners can read and modify the effective rate mappings. */
-        class PostCalculation(node: CoreModelNode? = null, val inputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap(),
-            val outputRates: MutableMap<CoreModelRecipe.Stack, Double> = Collections.emptyMap()) : Node(node) {
-            override fun getListenerList() = LISTENER_LIST
-            companion object { @JvmField var LISTENER_LIST = ListenerList(Node.LISTENER_LIST) }
-        }
-
-        companion object { @JvmField var LISTENER_LIST = ListenerList() }
-    }
 }
 
 /** Default machine settings per recipe category, applied to new machines of that category. */

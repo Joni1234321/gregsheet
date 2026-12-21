@@ -131,8 +131,7 @@ object Viewer {
     fun finishNode(node: CoreModelNode) {
         Presets.applyPresetIfPresent(node)
         node.targetTier = CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
-        val pureInputs = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null)
-            ?.sanitizeLegacyCoreInputs(node, node.inputs) ?: node.inputs
+        val pureInputs = CoreMods.getAdapterForNode(node).sanitizeLegacyCoreInputs(node, node.inputs)
         node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
         node.mergeDoubleOutputs()
         CompatGregtechCombustion.ensureCombustionInputs(node)
