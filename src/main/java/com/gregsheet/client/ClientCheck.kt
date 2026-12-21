@@ -952,8 +952,8 @@ class ClientCheck(val name: String, val out: Path) {
                 say("Expected: both 112x30; the source has 1 output slot, the drain 1 input slot; both 0.40/s")
                 expect("Wires on the tile edges", ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[0])!!.x1.toDouble() == source.posX + CoreModelNode.SUPPLY_TILE_W && ClientRender.Wires.resolveWireEndpointsForWidgets(g, board::findWidgetForNode, g.connections[1])!!.x2.toDouble() == drain.posX)
                 val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(g)
-                expect("Inputs", rows(summary.rawInputs), "Raw Iron 0.40/s")
-                expect("Outputs", rows(summary.netOutputs), "Crushed Iron Ore 0.40/s")
+                expect("Inputs", rows(summary.rawInputs), "[Raw Iron 0.40/s]")
+                expect("Outputs", rows(summary.netOutputs), "[Crushed Iron Ore 0.40/s]")
                 expect("Used inside", rows(summary.usedInside()), "[]")
             }
             shot("nonrecipe")

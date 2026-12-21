@@ -503,7 +503,7 @@ object ClientGuiWidgets {
                     node.allocatedExportRate, null, settings)
             return wires.mapNotNull { e ->
                 screen.graph.findNodeById(if (side == Side.INPUT) e.fromNodeId else e.toNodeId)?.let {
-                    Flow(if (it.isJunction) it.name ?: tr("details.junction") else it.machineDisplayName, CoreSolver.edgeFlow(screen.graph, e), it) {
+                    Flow(if (it.isJunction) it.name ?: tr("details.junction") else it.machineDisplayName, ClientWebJson.flowRate(screen.graph, e), it) {
                         screen.actionHandler.showNodes(listOf(node.id, it.id))
                     }
                 }
@@ -814,7 +814,11 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
 
     /** Target batch amount on junctions and goal nodes. Escape cancels. */
     class TargetBatch(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(24) { it.isDigit() || it == '.' || it == ' ' || it.isLetter() }, OFF) {
-        fun startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.targetBatchAmount, type())) }
+        /** The amount there, or a usual one, starts selected: typing replaces it. */
+        fun startEditing() {
+            editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.targetBatchAmount, type()))
+            editor.highlightPos = 0
+        }
 
         override fun apply(text: String) {
             val node = widget.node
