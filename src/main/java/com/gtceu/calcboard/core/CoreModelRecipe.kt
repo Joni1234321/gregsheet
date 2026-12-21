@@ -114,8 +114,15 @@ object CoreModelRecipe {
         /** The inputs that name the material, with [mark] in its place and an ore block's rock left out: "crushed_*_ore", "*_ore". */
         fun inputShapes(sr: Searchable, material: String, mark: String, find: (String) -> List<String>) = sr.inputIds!!.filter { material in find(it.path) }.map { id -> if (CoreSolverOres.Items.parse(id).let { it?.form == CoreSolverOres.Items.Form.ORE && it.material == material }) mark + CoreSolverOres.Items.ORE_SUFFIX else blanked(id.path, material, mark) }.distinct()
         fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
-        /** "Crushed … Ore → Purified … Ore", from the input with the shortest name and the first output that name the material. */
-        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(inputShapes(sr, material, "…", find).minBy { it.length }, blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "…")).joinToString(" → ") { shape -> shape.split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
+        /** "Crushed Ore → Purified Ore": the input with the shortest name and the first output that name the material, with the material left out. */
+        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(inputShapes(sr, material, "", find).minBy { it.length }, blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "")).joinToString(" → ") { shape -> words(shape) }
+
+        /** "crushed__ore" as "Crushed Ore"; an item named by its material alone is "Item", and raw ore "Raw Ore". */
+        fun words(shape: String) = when (val text = shape.split('_').filter { it.isNotEmpty() }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }) {
+            "" -> "Item"
+            "Raw" -> "Raw Ore"
+            else -> text
+        }
     }
 
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */

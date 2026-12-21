@@ -483,7 +483,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** The machine tab row: All, then one chip per recipe type; the chosen one lit up. Scrolls sideways when too long. */
-    /** A recipe that repeats per material, folded into one row: "Crushed … Ore → Purified … Ore", its icons stepping through the materials each second; a click lists them. */
+    /** A recipe that repeats per material, folded into one row: "Crushed Ore → Purified Ore", its icons stepping through the materials each second; a click lists them. */
     fun renderFamilyRow(k: ClientDialog.Kit, row: ClientSearch.Query.FamilyRow, x: Int, y: Int, w: Int, lit: Toggle) {
         k.hit(x, y, w, ROW_HEIGHT) { pick(row) }
         if (lit == Toggle.ON) {
