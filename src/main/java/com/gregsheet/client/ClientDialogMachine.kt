@@ -126,7 +126,10 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             return Math.min(cx, x + w)
         }
 
-        companion object { const val GAP = 2 }
+        companion object {
+            /** A steam machine's 15 tiers just fit beside its results. */
+            const val GAP = 1
+        }
     }
 
     fun setSelectedCategory(category: Category?) {
@@ -293,14 +296,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val e = machinesView.current()
         val name = k.fit(e?.displayName ?: node.machineDisplayName, w - 26)
         val tags = k.fit(e?.let { (if (it.build == Build.MULTIBLOCK) listOf(tr("multiblock_badge")) else listOf()) + it.tags }.orEmpty().joinToString(" · "),
-            w - 34 - font.width(name))
+            w - 38 - font.width(name))
         val open = selectedCategory === Category.MACHINE
-        if (k.hit(x - 4, y, 34 + font.width(name) + font.width(tags), 18, if (open) null else Runnable { setSelectedCategory(Category.MACHINE) })) {
-            if (!open) Theme.hoverBox(k.g, x - 4, y, 34 + font.width(name) + font.width(tags), 18)
+        if (k.hit(x - 4, y, 38 + font.width(name) + font.width(tags), 18, if (open) null else Runnable { setSelectedCategory(Category.MACHINE) })) {
+            if (!open) Theme.hoverBox(k.g, x - 4, y, 38 + font.width(name) + font.width(tags), 18)
             deferredTooltip = e?.tooltip?.let { if (open) it else it.dropLast(1) + line(Theme.POWER, tr("config.pick_machine")) }
         }
         ClientDialogAddons.renderItem(k, e?.itemStack ?: ClientRenderCard.iconOf(node), x, y + 1)
-        k.text(tags, k.text(name, x + 22, y + 5, Theme.TEXT) + 6, y + 5, Theme.MUTED)
+        k.text(tags, k.text(name, x + 22, y + 5, Theme.TEXT) + 10, y + 5, Theme.MUTED)
     }
 
     /**
@@ -396,10 +399,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             }
         }
         val left = ClientDialogAddons.drawRecipe(k, node, x + 10, y + 4, 3) { deferredTooltip = it } + 6
-        // The name is "Machine (recipe)", and the machine is right below
-        val name = node.name.orEmpty()
+        // The name is "Machine (recipe)" or only the machine, which is right below
+        val name = ChatFormatting.stripFormatting(node.name).orEmpty()
         val bracket = name.indexOf(" (")
-        k.text(k.fit(if (bracket > 0 && name.endsWith(")")) name.substring(bracket + 2, name.length - 1) else name, presetX - left - 6), left, y + 7, Theme.TEXT)
+        k.text(k.fit(when {
+            bracket > 0 && name.endsWith(")") -> name.substring(bracket + 2, name.length - 1)
+            name == ChatFormatting.stripFormatting(node.machineDisplayName) -> (if (node.isGenerator) node.inputs else node.outputs).firstOrNull()?.displayName ?: name
+            else -> name
+        }, presetX - left - 6), left, y + 7, Theme.TEXT)
     }
 
     /** The mouse in dialog space, and the dialog's box, which is the same size for every machine. */
@@ -569,14 +576,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
         /** One row for a single block that comes in several tiers or on steam, showing the one in use, else the one at the machine's tier. */
         fun groupTiers(node: CoreModelNode) {
-            for ((key,
-                group) in entries.filter { it.build == Build.SINGLEBLOCK && (it.tier != null || steamLabel(it.id) != null) }.groupBy { singleKey(it.id) }) {
+            for (group in entries.filter { it.build == Build.SINGLEBLOCK && (it.tier != null || steamLabel(it.id) != null) }.groupBy { singleKey(it.id) }.values) {
                 if (group.size < 2) continue
                 val shown = group.firstOrNull { it.isCurrent == ON } ?: group.firstOrNull { it.tier == node.targetTier } ?: group.firstOrNull { it.tier != null } ?: group[0]
                 val at = entries.indexOf(group[0])
                 entries.removeAll(group.toSet())
                 entries.add(at,
-                    shown.copy(displayName = CoreCatalogParts.Structures.formatMachineName(key), tags = listOf()).also { it.choices = group.sortedBy { e -> e.tier?.ordinal ?: if (steamLabel(e.id) == "LP") -2 else -1 } })
+                    shown.copy(displayName = plainName(group), tags = listOf()).also { it.choices = group.sortedBy { e -> e.tier?.ordinal ?: if (steamLabel(e.id) == "LP") -2 else -1 } })
             }
         }
 
@@ -640,6 +646,10 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             /** LP or HP for a GregTech steam single block, else null. */
             fun steamLabel(ws: ResourceLocation) = if (CoreCatalogMultiblocks.isMultiblock(ws)) null
                 else lower(ws.path).let { when { it.startsWith("lp_steam_") -> "LP"; it.startsWith("hp_steam_") -> "HP"; else -> null } }
+            /** The words that are in every tier's name: "Macerator" for Basic Macerator and Advanced Macerator II. */
+            fun plainName(group: List<MachineEntry>) = group.map { it.displayName.split(" ") }.let { names -> names[0].filter { word -> names.all { word in it } } }
+                .joinToString(" ").ifEmpty { CoreCatalogParts.Structures.formatMachineName(singleKey(group[0].id)) }
+
             /** What all tiers of one single block have in common: "macerator" for hv_macerator and lp_steam_macerator. */
             fun singleKey(ws: ResourceLocation) = lower(ws.path).removePrefix("lp_steam_").removePrefix("hp_steam_").split("_")
                 .filter { w -> Voltage.entries.none { lower(it.name) == w } }.joinToString("_")

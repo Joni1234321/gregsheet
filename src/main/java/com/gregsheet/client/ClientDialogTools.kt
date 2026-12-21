@@ -8,229 +8,161 @@ import java.util.function.Consumer
 import kotlin.reflect.KMutableProperty0
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
+import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 /** The smaller tool pop-ups: Settings, the Auto Connect filter and Backups. */
 class ClientDialogTools {
-    /** Settings dialog: a sidebar of tabs for HUD, units, Balance, presets and the web dashboard. */
-    class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 510, 275) {
-        enum class SettingsTab(val key: String) { HUD("tab_hud"), UNITS("tab_units"), RATIO("tab_ratio"), PRESETS("tab_presets"), WEB("tab_web") }
-        /** One checkbox setting: its label, current value and what a click does. */
-        data class Check(val label: () -> String, val checked: () -> Boolean, val toggle: () -> Unit)
-        /** One "label ........ [value ▾]" dropdown: its name, the value in use and the menu of values. */
-        class Choice(val labelKey: String, val text: () -> String, val picture: (() -> ClientDialog.Menu.Picture)?, val fill: Consumer<ClientDialog.Menu>)
-        var activeTab = SettingsTab.HUD
-        val presetScroll = ClientDialog.Scroll()
-        val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChoices = listOf(choice("gui_scale_label", GuiScale.entries, { it.displayName }, { CoreStorage.settings.boardGuiScale }) {
-            CoreStorage.settings.boardGuiScale = it
-            parent.onGuiScaleChanged()
-        }, choice("show_pulse_anim", WireAnimation.entries, { it.displayName }, { CoreStorage.settings.wireAnimationMode }) { CoreStorage.settings.wireAnimationMode = it }, choice("wire_style", WireStyle.entries, { it.displayName }, { CoreStorage.settings.wireStyle }) { CoreStorage.settings.wireStyle = it }, choice("font", Typeface.entries, { it.family }, { CoreStorage.typeface }) {
-            CoreStorage.settings.typeface = it
-            for (w in parent.nodeWidgets) w.invalidateCache()
-        }, Choice("tier_labels", { "" }, { tierSample(CoreStorage.tierLabels) }) { m ->
-            for (design in TierDesign.entries) m.add(tierSample(design), changes {
-                CoreStorage.settings.tierLabels = design
-                for (w in parent.nodeWidgets) w.invalidateCache()
-            })
-        })
+    /** Every setting on one page, a row each under quiet headings: a click on a row lists its values, or ticks it. */
+    class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, WIDTH, 0) {
+        /** The pop-up is as high as its rows, which are counted when they are drawn. */
+        val scroll = ClientDialog.Scroll().apply { total = 480 }
 
-        val hudChecks = listOf(check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed),
-            check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
-        val unitChoices = listOf(choice("time_unit_label", RateUnit.entries, { it.suffix + " (" + text(it.translationKey) + ")" },
-            { CoreStorage.settings.timeUnit }) {
-            CoreStorage.settings.timeUnit = it
-            ClientGuiFormat.activeTimeUnit = it
-        }, choice("fluid_unit_label", FluidUnit.entries, { it.label + " (" + text(it.translationKey) + ")" }, { CoreStorage.settings.fluidUnitMode }) {
-            CoreStorage.settings.fluidUnitMode = it
-            ClientGuiFormat.activeFluidUnitMode = it
-        }, choice("power_unit_label", PowerDisplay.entries, { it.label }, { CoreStorage.settings.powerDisplayMode }) { CoreStorage.settings.powerDisplayMode = it })
-
-        val ratioMode = listOf(choice("auto_ratio_default_mode", listOf(OFF, ON),
-            { tr(if (it == ON) "settings.auto_ratio_mode_fractional" else "settings.auto_ratio_mode_integer") },
-            { CoreStorage.settings.balanceFractionalDefault }) { CoreStorage.settings.balanceFractionalDefault = it })
-        val tolerance = listOf(choice("surplus_tolerance_label", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20),
-            { fmt("%.0f%% (%s)", it * 100.0, tr(if (it <= EPS) "settings.exact_match_only" else "settings.tolerance_allowed")) },
-            { CoreStorage.settings.harmonizeSurplusTolerance }) { CoreStorage.settings.harmonizeSurplusTolerance = it })
-
-        val preserveUnits = Check({ tr("settings.preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
-            val cur = ClientGui.Prefs.isPreserveUnitPreferences
-            ClientGui.Prefs.setPreserveUnitPreferences(toggle(!cur))
-            if (!cur) {
-                ClientGui.Prefs.onTimeUnitChanged(CoreStorage.settings.timeUnit)
-                ClientGui.Prefs.onFluidUnitModeChanged(CoreStorage.settings.fluidUnitMode)
-            }
-        }
-
-        val slowRates = check("slow_rates", CoreStorage.settings::slowRatesAsTime)
-        val pause = check("singleplayer_pause", CoreStorage.settings::pauseGameInSingleplayer)
-
-        init {
-            maxScaleInput.setFilter { it.matches(Regex("\\d*")) }
-            maxScaleInput.setResponder { s ->
-                if (s.isEmpty() || s.toInt() <= 0) return@setResponder
-                CoreStorage.settings.maxHarmonizeScale = s.toInt()
-                CoreStorage.saveForCurrentContext()
-            }
-        }
-
-        fun openTab(tab: SettingsTab?) {
-            if (tab != null) activeTab = tab
+        fun open() {
+            scroll.toTop()
             visible = ON
-            maxScaleInput.value = CoreStorage.settings.maxHarmonizeScale.toString()
-            maxScaleInput.setFocused(false)
-        }
-
-        fun changed() {
-            CoreStorage.saveForCurrentContext()
-            parent.rebuildWidgets()
         }
 
         /** The action, followed by saving and refreshing the board. */
         fun changes(action: () -> Unit) = Runnable {
             action()
-            changed()
+            CoreStorage.saveForCurrentContext()
+            parent.rebuildWidgets()
         }
 
         override fun renderModal(context: ClientDialog.ModalContext) {
-            fitSize(510, 275)
+            fitSize(WIDTH, 22 + scroll.total)
             super.renderModal(context)
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, tr("settings.title"))
-            k.box(x, y + HEADER_H, SIDEBAR_WIDTH, h - HEADER_H, Theme.BAR, Theme.LINE)
-            for (tab in SettingsTab.entries) {
-                k.tab(tr("settings." + tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H,
-                    toggle(tab == activeTab)) { activeTab = tab }
-            }
-            val cx = x + SIDEBAR_WIDTH + 8
-            val cy = y + HEADER_H + 8
-            val cw = w - SIDEBAR_WIDTH - 16
-            when (activeTab) {
-                SettingsTab.HUD -> drawHud(k, cx, cy, cw)
-                SettingsTab.UNITS -> drawUnits(k, cx, cy, cw)
-                SettingsTab.RATIO -> drawRatio(k, cx, cy, cw)
-                SettingsTab.PRESETS -> drawPresets(k, cx, cy, cw, h - HEADER_H - 16)
-                SettingsTab.WEB -> drawWeb(k, cx, cy, cw)
-            }
-        }
-
-        fun <T> choice(labelKey: String, values: List<T>, name: (T) -> String, current: () -> T, set: (T) -> Unit) =
-            Choice(labelKey, { name(current()) }, null) { m -> for (v in values) m.add(name(v), changes { set(v) }) }
-
-        /** A few tiers in this design, shown in the dropdown in place of a name. */
-        fun tierSample(design: TierDesign) =
-            ClientDialog.Menu.Picture(6 * 27) { g, x, y -> for (i in 0 until 6) ClientGui.TierLabel.draw(g, Voltage.entries[i + 1], x + i * 27, y, design) }
-
-        /** The choices one under another, 24 apart: the name on the left, and on the right a field that opens its menu under itself. */
-        fun drawChoices(k: Kit, choices: List<Choice>, x: Int, y: Int, w: Int) {
-            for ((i, c) in choices.withIndex()) {
-                val fx = x + w - 4 - CHOICE_W
-                val fy = y + i * 24
-                k.text(tr("settings." + c.labelKey), x, fy + 5, Theme.TEXT)
-                k.dropdown(fx, fy, CHOICE_W, 18, { openMenu(fx, fy + 18, c.fill) }) { px, py ->
-                    if (c.picture != null) { c.picture.invoke().draw(k.g, px, py - 1) }
-                    else { k.text(k.fit(c.text(), CHOICE_W - 20), px, py, Theme.TEXT) }
-                }
-            }
-        }
-
-        fun drawChecks(k: Kit, checks: List<Check>, x: Int, y: Int, w: Int) {
-            for ((i, c) in checks.withIndex()) k.checkbox(c.label(), x, y + i * 24, w, 22, toggle(c.checked()), changes(c.toggle))
-        }
-
-        /** GUI scale, HUD overlays, animations and card layout. */
-        fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("settings.hud_desc"), x, y, Theme.MUTED)
-            drawChoices(k, hudChoices, x, y + 18, w)
-            drawChecks(k, hudChecks, x, y + 142, w)
-        }
-
-        /** Measurement units, rate display and game pause (singleplayer only). */
-        fun drawUnits(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("settings.units_desc"), x, y, Theme.MUTED)
-            drawChoices(k, unitChoices, x, y + 18, w)
-            drawChecks(k, if (Minecraft.getInstance().hasSingleplayerServer()) listOf(slowRates, preserveUnits, pause) else listOf(slowRates, preserveUnits), x, y + 98, w)
-        }
-
-        /** Balance preferences, harmonize limits and tolerances. */
-        fun drawRatio(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("settings.ratio_desc"), x, y, Theme.MUTED)
-            drawChoices(k, ratioMode, x, y + 14, w)
-            k.checkbox(tr("settings.preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor),
-                changes { CoreStorage.settings.preserveFractionalAnchor = CoreStorage.settings.preserveFractionalAnchor.other() })
-            k.text(tr("settings.max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
-            k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.settings.maxHarmonizeScale - 1)) }
-            k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
-            k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.settings.maxHarmonizeScale + 1)) }
-            for ((i, scale) in SCALE_PRESETS.withIndex()) {
-                k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.settings.maxHarmonizeScale)) { setScale(scale) }
-            }
-            drawChoices(k, tolerance, x, y + 96, w)
-            val hintY = y + 118
-            k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE)
-            k.text(tr("settings.ratio_hint_title"), x + 8, hintY + 5, Theme.TEXT)
-            for (i in 1..3) k.text(tr("settings.ratio_hint_line$i"), x + 8, hintY + 6 + i * 12, Theme.MUTED)
-        }
-
-        fun setScale(value: Int) {
-            CoreStorage.settings.maxHarmonizeScale = value
-            maxScaleInput.value = value.toString()
-            changed()
-        }
-
-        /** Machine category default presets: browse and clear. */
-        fun drawPresets(k: Kit, x: Int, y: Int, w: Int, h: Int) {
-            k.text(tr("settings.presets_desc"), x, y, Theme.MUTED)
-            val presets = Presets.allPresets
-            if (presets.isEmpty()) {
-                k.text(tr("settings.no_presets"), x + 4, y + 28, Theme.MUTED)
-                k.text(tr("settings.no_presets_hint"), x + 4, y + 42, Theme.FAINT)
-                return
-            }
-            k.button(tr("settings.clear_all_presets"), x + w - 68, y - 2, 64, 16, Kit.Style.DANGER, changes { Presets.clearAll() })
-            k.list(presetScroll, presets.entries.toList(), x, y + 18, w - 4, h - 18, 24) { (catId, preset), _, rx, ry, rw ->
-                k.row(rx, ry, rw, 24, OFF, null)
-                preset.machineIcon?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 4, ry + 4) }
-                k.text(k.fit(catId.toString(), 124), rx + 26, ry + 8, Theme.TEXT)
-                val parts = ArrayList<String>()
-                if (preset.build == Build.MULTIBLOCK) parts.add(tr("multiblock_badge"))
-                parts.add(preset.targetTier.name)
-                if (preset.parallel > 1) parts.add(tr("parallel", preset.parallel))
-                if (preset.addons.isNotEmpty()) parts.add(tr("settings.preset_addons", preset.addons.size))
-                k.text(k.fit(parts.joinToString(", "), rw - 186), rx + 156, ry + 8, Theme.MUTED)
-                k.button("✕", rx + rw - 24, ry + 3, 20, 18, Kit.Style.DANGER, changes { Presets.removePreset(catId) })
-            }
-        }
-
-        /** Turns the local web dashboard on and off. */
-        fun drawWeb(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("settings.web_server_section"), x, y, Theme.MUTED)
-            k.checkbox(tr("settings.enable_web_server"), x, y + 12, w, 20, toggle(GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.get())) {
-                val wasEnabled = GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.get()
-                GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled)
-                GregsheetMod.Config.SPEC.save()
-                if (wasEnabled) { ClientWeb.stop() }
-                else {
-                    ClientWeb.start()
-                    ClientWeb.SyncBus.publishCurrentBoard()
-                }
-            }
+            frame(k, x, y, tr("toolbar.settings"))
+            k.area(scroll, x + 1, y + 21, w - 2, h - 22, ROW_H) { top -> Rows(k, x + 12, top - 2, w - 24).apply { all() }.y + 8 }
         }
 
         override fun closesOnOutsideClick() = true
 
+        /** The page being drawn: each row goes to [y] and moves it on. */
+        inner class Rows(val k: Kit, val x: Int, var y: Int, val w: Int) {
+            fun all() {
+                val settings = CoreStorage.settings
+                heading("screen")
+                pick("board_size", GuiScale.entries, settings::boardGuiScale, { it.displayName }) { parent.onGuiScaleChanged() }
+                pick("font", Typeface.entries, settings::typeface, { it.family }, null, ::redrawCards)
+                pick("tier_labels", TierDesign.entries, settings::tierLabels, { "" }, ::tierSample, ::redrawCards)
+                pick("wire_style", WireStyle.entries, settings::wireStyle, { it.displayName })
+                pick("wire_animation", WireAnimation.entries, settings::wireAnimationMode, { it.displayName })
+                check("grid_snap", settings::gridSnapEnabled)
+                if (Minecraft.getInstance().hasSingleplayerServer()) check("pause", settings::pauseGameInSingleplayer)
+                check("developer", settings::showDebugInfo)
+                heading("units")
+                pick("rates", RateUnit.entries, ClientGuiFormat::activeTimeUnit, { text(it.translationKey) })
+                check("slow_rates", settings::slowRatesAsTime)
+                pick("fluids", FluidUnit.entries, ClientGuiFormat::activeFluidUnitMode, { text(it.translationKey) })
+                pick("power", PowerDisplay.entries, settings::powerDisplayMode, { it.displayName })
+                check("same_units", toggle(ClientGui.Prefs.isPreserveUnitPreferences)) { ClientGui.Prefs.setPreserveUnitPreferences(it) }
+                heading("balance")
+                pick("counts", listOf(OFF, ON), settings::balanceFractionalDefault, { tr(if (it == ON) "settings.counts_exact" else "settings.counts_whole") })
+                check("anchor_decimals", settings::preserveFractionalAnchor)
+                heading("no_waste")
+                k.textRight(tr("settings.no_waste_keys"), x + w, y - 12, Theme.FAINT)
+                pick("leftovers", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20), settings::harmonizeSurplusTolerance,
+                    { if (it <= EPS) tr("settings.leftovers_none") else fmt("%.0f%%", it * 100.0) })
+                pick("max_count", listOf(4, 8, 16, 32, 64, 128, 256), settings::maxHarmonizeScale, { "$it" })
+                defaults()
+                heading("web")
+                check("web_on", toggle(GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.get())) {
+                    GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.set(it == ON)
+                    GregsheetMod.Config.SPEC.save()
+                    if (it == OFF) { ClientWeb.stop() }
+                    else {
+                        ClientWeb.start()
+                        ClientWeb.SyncBus.publishCurrentBoard()
+                    }
+                }
+            }
+
+            fun heading(key: String, count: Int? = null) {
+                k.heading(tr("settings.$key"), x, y + 12, count)
+                y += 24
+            }
+
+            /** The name on the left. The whole row is the button, and its tooltip is there for a name that does not say it all. */
+            fun row(key: String, action: Runnable): Boolean {
+                val over = k.hit(x - 6, y, w + 12, ROW_H, action)
+                if (over) {
+                    Theme.hoverBox(k.g, x - 6, y, w + 12, ROW_H)
+                    if (I18n.exists("gui.gregsheet.settings.$key.tip")) k.tooltip = listOf(ClientDialog.line(tr("settings.$key.tip"), Theme.TEXT))
+                }
+                k.text(tr("settings.$key"), x, y + 5, if (over) Theme.TEXT else Theme.MUTED)
+                y += ROW_H
+                return over
+            }
+
+            /** A setting with several values: the one in use on the right, which opens the list of them under the row. */
+            fun <T> pick(key: String, values: List<T>, setting: KMutableProperty0<T>, name: (T) -> String,
+                picture: ((T) -> ClientDialog.Menu.Picture)? = null, after: () -> Unit = {}) {
+                val top = y
+                row(key) {
+                    menu.clear()
+                    for (v in values) menu.add(name(v), picture?.invoke(v), toggle(v == setting.get()), changes {
+                        setting.set(v)
+                        after()
+                    })
+                    menu.openAt(x + w + 6.0, top + ROW_H + 0.0, 4, x + w + 6, parent.height - 4)
+                }
+                k.textRight("▾", x + w, top + 5, Theme.MUTED)
+                val shown = picture?.invoke(setting.get())
+                if (shown != null) { shown.draw(k.g, x + w - VALUE_END - shown.width, top + 4) }
+                else k.textRight(name(setting.get()), x + w - VALUE_END, top + 5, Theme.TEXT)
+            }
+
+            fun check(key: String, setting: KMutableProperty0<Toggle>) { check(key, setting.get()) { setting.set(it) } }
+
+            fun check(key: String, value: Toggle, set: (Toggle) -> Unit) {
+                val top = y
+                k.tick(x + w - 12, top + 3, value, toggle(row(key, changes { set(value.other()) })))
+            }
+
+            /** The machines whose settings are saved for new cards. */
+            fun defaults() {
+                val presets = Presets.allPresets
+                heading("defaults", presets.size.takeIf { it > 0 })
+                if (presets.isEmpty()) {
+                    k.text(k.fit(tr("settings.no_defaults"), w), x, y + 1, Theme.FAINT)
+                    y += 14
+                }
+                if (presets.size > 1) k.button(tr("settings.clear_defaults"), x + w - 60, y - 16, 60, 14) {
+                    parent.dialogManager.openConfirm(tr("settings.clear_defaults_title"), tr("settings.clear_defaults_ask", presets.size),
+                        tr("settings.clear_defaults"), changes { Presets.clearAll() })
+                }
+                for ((category, preset) in presets) {
+                    preset.machineIcon?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), x, y + 1) }
+                    val tierX = x + w - VALUE_END - ClientGui.TierLabel.WIDTH
+                    ClientGui.TierLabel.draw(k.g, preset.targetTier, tierX, y + 4)
+                    val parts = listOfNotNull(tr("multiblock_badge").takeIf { preset.build == Build.MULTIBLOCK },
+                        tr("settings.default_parallel", preset.parallel).takeIf { preset.parallel > 1 },
+                        tr("settings.default_parts", preset.addons.size).takeIf { preset.addons.isNotEmpty() })
+                    k.text(k.fit(CoreCatalogParts.Structures.formatMachineName(category.path),
+                        k.textRight(parts.joinToString(" · "), tierX - 8, y + 5, Theme.MUTED) - x - 30), x + 22, y + 5, Theme.TEXT)
+                    if (k.hover(x - 6, y, w + 12, ROW_H)) k.closeBox(x + w - 9, y + 2, changes { Presets.removePreset(category) })
+                    y += ROW_H
+                }
+            }
+        }
+
+        fun redrawCards() { for (w in parent.nodeWidgets) w.invalidateCache() }
+
+        /** A few tiers in this design, shown in place of a name. */
+        fun tierSample(design: TierDesign) =
+            ClientDialog.Menu.Picture(6 * 27) { g, x, y -> for (i in 0 until 6) ClientGui.TierLabel.draw(g, Voltage.entries[i + 1], x + i * 27, y, design) }
+
         companion object {
-            const val SIDEBAR_WIDTH = 125
-            /** Wide enough for the longest value in Consolas. */
-            const val CHOICE_W = 184
-            const val HEADER_H = 20
-            const val TAB_BTN_H = 24
-            val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
-            fun check(key: String, setting: KMutableProperty0<Toggle>) =
-                Check({ tr("settings." + key) }, { setting.get() == ON }) { setting.set(setting.get().other()) }
+            const val WIDTH = 344
+            const val ROW_H = 18
+            /** What the ▾ after a value takes. */
+            const val VALUE_END = 12
         }
     }
 

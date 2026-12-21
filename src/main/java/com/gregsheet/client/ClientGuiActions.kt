@@ -586,14 +586,14 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             }
         }
 
-        /** Alt: exact, Shift: no waste, otherwise the Default Ratio Mode setting. */
+        /** Alt: exact, Shift: no waste, otherwise the Machine Counts setting. */
         fun performBalance() {
             if (Screen.hasAltDown()) { performBalance(Mode.FRACTIONAL) }
             else if (Screen.hasShiftDown()) { performBalance(Mode.HARMONIZED) }
             else { performBalance(if (CoreStorage.isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL) }
         }
 
-        /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
+        /** Balances using the Machine Counts setting, ignoring held keys so that Alt+R can use it. */
         fun performDefaultBalance() { performDefaultBalance(listOf()) }
 
         fun performDefaultBalance(first: List<CoreHistory.Command>) {

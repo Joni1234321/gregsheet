@@ -176,7 +176,10 @@ class CompatGregtechGui : CompatGui.Handler {
         resetButton(x + w, 1) { clearCombustionBoosts(node) }
         labeledRow(0, tr("config.row.tier"),
             CompatGregtechCombustion.availableCombustionTiers.map { t -> Chip(t.name, toggle(node.targetTier == t), OFF,
-                { CompatGregtechCombustion.syncCombustionMachine(node, t) }, null).apply { this.tier = t } })
+                {
+                    CompatGregtechCombustion.syncCombustionMachine(node, t)
+                    d.machinesView.refresh(node)
+                }, null).apply { this.tier = t } })
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) {
             oxygenBoost("gui.gregsheet.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST,
                 toggle(CompatGregtechCombustion.isOxygenBoosted(node)))

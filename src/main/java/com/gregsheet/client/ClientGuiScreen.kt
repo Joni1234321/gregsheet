@@ -383,7 +383,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun openWebDashboard() {
         if (!GregsheetMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
             problem("gui.gregsheet.web.disabled_hint")
-            dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.WEB)
+            dialogManager.openSettingsDialog()
+            dialogManager.settingsDialog?.scroll?.offset = 9999 // it is the last setting
             return
         }
         if (ClientWeb.running == OFF) { ClientWeb.start() }

@@ -149,7 +149,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         searchDialog?.destroy()
     }
 
-    fun openSettingsDialog(tab: ClientDialogTools.Settings.SettingsTab? = null) { show(settingsDialog) { it.openTab(tab) } }
+    fun openSettingsDialog() { show(settingsDialog) { it.open() } }
     fun openAllPages(tab: ClientDialogAllPages.Tab) { show(allPagesDialog) { it.open(tab) } }
     fun openBackups() { show(backupsDialog) { it.open() } }
     /** Notes, on the page with that key, or the one read last. */
@@ -466,11 +466,15 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
         fun checkbox(label: String, x: Int, y: Int, w: Int, h: Int, checked: Toggle, action: Runnable?): Boolean {
             val hov = hit(x, y, w, h, action)
-            val by = y + (h - 12) / 2
-            box(x + 4, by, 12, 12, Theme.SLOT, when { checked == ON -> Theme.POWER; hov -> Theme.HOVER_LINE; else -> Theme.SLOT_LINE })
-            if (checked == ON) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER)
+            tick(x + 4, y + (h - 12) / 2, checked, toggle(hov))
             g.drawString(font, label, x + 22, y + (h - 8) / 2, if (hov) Theme.TEXT else Theme.MUTED, false)
             return hov
+        }
+
+        /** Only the 12x12 box of a checkbox. */
+        fun tick(x: Int, y: Int, checked: Toggle, hovered: Toggle) {
+            box(x, y, 12, 12, Theme.SLOT, when { checked == ON -> Theme.POWER; hovered == ON -> Theme.HOVER_LINE; else -> Theme.SLOT_LINE })
+            if (checked == ON) g.drawCenteredString(font, "✔", x + 6, y + 2, Theme.POWER)
         }
 
         /** A list row background: lit when selected, lighter when hovered. */
@@ -613,7 +617,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
             val width = ClientGui.TierLabel.WIDTH + 20
             if (k.dropdown(x, y, width, 16, { openMenu(x, y + 16) { m ->
                 for (t in Voltage.entries.filter { it in Voltage.LV..Voltage.UHV }) {
-                    m.add(Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }) { pick(t) }
+                    m.add("", Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }, toggle(t == tier)) { pick(t) }
                 }
             } }) { px, py -> ClientGui.TierLabel.draw(k.g, tier, px - 1, py - 1) }) { k.tooltip = listOf(line(tip, Theme.TEXT)) }
             return x + width
@@ -704,7 +708,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     /** A small right-click menu at the mouse, kept inside the given edges. Red rows delete. */
     class Menu {
-        data class Item(val label: String, val danger: Toggle, val action: Runnable, val picture: Picture? = null)
+        /** The one that is [current], in a list of values, has an amber line. */
+        data class Item(val label: String, val danger: Toggle, val action: Runnable, val picture: Picture? = null, val current: Toggle = OFF)
         /** Drawn in a row in place of a label, 10 high with its top left at x, y. */
         class Picture(val width: Int, val draw: (GuiGraphics, Int, Int) -> Unit)
         val items = ArrayList<Item>()
@@ -720,7 +725,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
 
         fun add(label: String, action: Runnable) = apply { items.add(Item(label, OFF, action)) }
-        fun add(picture: Picture, action: Runnable) = apply { items.add(Item("", OFF, action, picture)) }
+        fun add(label: String, picture: Picture?, current: Toggle, action: Runnable) = apply { items.add(Item(label, OFF, action, picture, current)) }
         fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, ON, action)) }
 
         fun openAt(mouseX: Double, mouseY: Double, left: Int, right: Int, bottom: Int) {
@@ -747,10 +752,11 @@ class ClientDialog(val screen: ClientGuiScreen) {
                 for ((i, item) in items.withIndex()) {
                     val ry = y + 2 + i * ROW_H
                     if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H)
+                    if (item.current == ON) graphics.fill(x + 2, ry, x + 4, ry + ROW_H, Theme.SELECTED)
                     if (item.picture != null) { item.picture.draw(graphics, x + 6, ry + 2) }
                     else {
                         graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == ON) Theme.PROBLEM
-                            else if (i == hovered) Theme.TEXT else Theme.MUTED, false)
+                            else if (i == hovered || item.current == ON) Theme.TEXT else Theme.MUTED, false)
                     }
                 }
             }

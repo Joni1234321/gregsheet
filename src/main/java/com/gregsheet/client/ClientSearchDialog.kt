@@ -538,8 +538,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             updateSearchResultsSynchronously(searchBox.value)
         }
         val hover = k.hit(x, y, w, 14) {
-            menu.clear().add(tr("search.my_tier_any")) { set(null) }
-            for (tier in Voltage.entries) { menu.add(ClientDialogPages.Settings.tierPicture(tier)) { set(tier) } }
+            menu.clear().add(tr("search.my_tier_any"), null, toggle(CoreStorage.myTier == null)) { set(null) }
+            for (tier in Voltage.entries) { menu.add("", ClientDialogPages.Settings.tierPicture(tier), toggle(CoreStorage.myTier == tier)) { set(tier) } }
             menu.openAt(x.toDouble(), y + 14.0, 4, parent.width - 4, parent.height - 4)
         }
         if (hover) { k.tooltip = tr("search.my_tier_tip").split("\n").map { Component.literal(it) } }

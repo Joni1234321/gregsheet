@@ -803,9 +803,12 @@ object ClientGui {
                 return preserveUnits == ON
             }
 
+        /** On keeps the units in use now for every world. */
         @Synchronized fun setPreserveUnitPreferences(preserve: Toggle) {
             ensureLoaded()
             preserveUnits = preserve
+            preferredTimeUnit = CoreStorage.settings.timeUnit
+            preferredFluidUnitMode = CoreStorage.settings.fluidUnitMode
             save()
         }
 

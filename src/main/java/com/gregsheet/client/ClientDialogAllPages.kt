@@ -577,7 +577,11 @@ object ClientDialogPages {
             k.text(tr("page_settings.target_voltage"), innerX, y + 66, Theme.MUTED)
             val fieldX = innerX + innerW - TIER_W
             k.dropdown(fieldX, y + 61, TIER_W, 18, {
-                openMenu(fieldX, y + 79) { m -> for (tier in listOf(null) + Voltage.entries) m.add(tierPicture(tier)) { ClientGuiPages.setTier(parent, targetPage, tier) } }
+                openMenu(fieldX, y + 79) { m ->
+                    for (tier in listOf(null) + Voltage.entries) m.add("", tierPicture(tier), toggle(tier == targetPage.defaultVoltageTier)) {
+                        ClientGuiPages.setTier(parent, targetPage, tier)
+                    }
+                }
             }) { px, py -> tierPicture(targetPage.defaultVoltageTier).draw(k.g, px, py - 1) }
             if (k.checkbox(tr("page_settings.autohatch_toggle"), innerX, y + 88, innerW, 16, targetPage.autoEquipEnergyHatches) {
                 targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other()

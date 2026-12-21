@@ -12,7 +12,7 @@ position: 3
 
 ## Top Bar and More
 
-- **Balance** (Alt+R): Sets the machine counts along the whole line. Whole or exact numbers follow the Default Ratio Mode setting.
+- **Balance** (Alt+R): Sets the machine counts along the whole line. Whole or exact numbers follow **Machine Counts** in Settings.
 - **More** > **Balance (exact)**: Always uses decimals, such as 2.37 machines.
 - **More** > **Connect** (Shift+C): Wires up matching slots. You pick the items first.
 - **More** > **Max Flow**: Sets every machine on the page to MAX tier.
@@ -33,5 +33,5 @@ Click a junction or a module and Details opens on the right.
 
 ## More
 
-- **Settings** on the top bar opens Board Settings. **Pipes** picks GT pipes, Pipez or AE2 buses, and then shows the one picked; with GT pipe, its Fluid pipe and Item pipe rows pick the material; then a wire's tooltip says which pipe its flow needs, and bigger pipes draw thicker.
+- **Settings** on the top bar: a click on a row lists its values, or ticks it. **Pipes** picks GT pipes, Pipez or AE2 buses, and then shows the one picked; with GT pipe, its Fluid pipe and Item pipe rows pick the material; then a wire's tooltip says which pipe its flow needs, and bigger pipes draw thicker.
 - **Backups**, **Parts List** and **All-Page Totals** are in **More** too. Totals and parts are two tabs of one pop-up: tick the pages to count on its left side.

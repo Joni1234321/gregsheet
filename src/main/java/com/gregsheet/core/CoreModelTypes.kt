@@ -197,9 +197,9 @@ enum class Overclock(val displayName: String, val energyFactor: Double, val spee
 }
 
 /** Power shown as EU/t, Amperes or both. */
-enum class PowerDisplay(val label: String, val translatableKey: String) {
-    EUT("EU/t", "gui.gregsheet.power_mode.eut"), AMPS("Amperes (A)", "gui.gregsheet.power_mode.amps"), BOTH("Both (EU/t + A)", "gui.gregsheet.power_mode.both");
-    val displayName: String get() = text(translatableKey)
+enum class PowerDisplay(val translationKey: String) {
+    EUT("gui.gregsheet.power_mode.eut"), AMPS("gui.gregsheet.power_mode.amps"), BOTH("gui.gregsheet.power_mode.both");
+    val displayName: String get() = text(translationKey)
 
     /** The power line of a machine card. */
     fun formatNodePower(node: CoreModelNode): String {

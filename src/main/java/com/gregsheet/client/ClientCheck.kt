@@ -852,13 +852,17 @@ class ClientCheck(val name: String, val out: Path) {
                     for (w in board.nodeWidgets) w.invalidateCache()
                 }
             }
-            onGame {
-                CoreStorage.settings.tierLabels = labels
-                dialogs.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.HUD)
+            onGame { CoreStorage.settings.tierLabels = labels }
+            // Settings with two machine defaults that are only there for the picture; its fourth clickable part, after the ✕, is Tier Labels.
+            val defaults = Presets.serializeNBT()
+            shot("settings") {
+                for (node in listOf(mac, asm)) Presets.setPreset(Presets.Preset.fromNode(node))
+                dialogs.openSettingsDialog()
             }
+            onGame { Presets.deserializeNBT(defaults) }
             Thread.sleep(200)
             val settings = dialogs.settingsDialog!!
-            shot("labels-dropdown") { settings.openMenu(board.width / 2, board.height / 2 - 60, settings.hudChoices.last().fill) }
+            shot("labels-dropdown") { settings.kit.hits[3].let { click(it.x + 20.0, it.y + 9.0) } }
             onGame { click(settings.menu.x + 20.0, settings.menu.y + settings.menu.height() - 8.0) }
             expect("Picked the last design in the dropdown", CoreStorage.tierLabels, TierDesign.entries.last())
             onGame {
