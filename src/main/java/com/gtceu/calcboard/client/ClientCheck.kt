@@ -455,7 +455,7 @@ object ClientCheck {
                 Thread.sleep(300)
                 onGame {
                     val h = find(dialog.kit.hits)
-                    val zoom = ClientDialogMachine.currentFontScale.scale
+                    val zoom = dialog.zoom
                     dialog.mouseClicked((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2, (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button, board.width, board.height)
                 }
                 Thread.sleep(300)
@@ -464,13 +464,22 @@ object ClientCheck {
             val box = { slot: ClientDialogAddons.Slot, nth: Int, hits: List<ClientDialog.Kit.Hit> ->
                 val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
                 val x = hits.filter { it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18 }.map { it.x }.distinct().sorted()[slot.column.ordinal]
-                hits.filter { it.h == ClientDialogAddons.Parts.BOX_H && it.x == x }.sortedBy { it.y }[inColumn.indexOf(inColumn.filter { it.slot == slot }[nth])]
+                hits.first { it.h == ClientDialogAddons.Parts.BOX_H && it.x == x && it.y == parts.scroll.y - parts.scroll.offset() + 14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4) }
+            }
+            // Scrolls the columns so that box is whole
+            val reveal = { slot: ClientDialogAddons.Slot, nth: Int ->
+                onGame {
+                    val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
+                    parts.scroll.show(14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4), ClientDialogAddons.Parts.BOX_H)
+                }
             }
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
+                reveal(slot, nth)
                 click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
                 click(0) { hits -> hits.filter { it.h == 16 }[parts.picker!!.let { p -> parts.variants(node, p.slot, p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) }] }
             }
             val setKind = { slot: ClientDialogAddons.Slot, word: String ->
+                reveal(slot, 0)
                 click(1) { hits -> box(slot, 0, hits) }
                 if (word == "me_input_bus") shot("kinds")
                 click(0) { hits -> hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.options(node).getValue(slot).distinctBy { ClientDialogAddons.groupKey(it) }.indexOfFirst { it.id.contains(word) }] }
@@ -594,10 +603,10 @@ object ClientCheck {
                 val single = machine(board.graph, "gtceu:lv_combustion_generator", "Combustion", 3.0, 0.0, 0.0, "minecraft:coal", "minecraft:charcoal")
                 single.setGenerator(PowerFlow.GENERATOR)
                 val steam = board.graph.nodes.first { it.name.orEmpty().startsWith("Centrifuge") || it.name.orEmpty().contains("Centrifuge") }
-                board.actionHandler.switchMachineWorkstation(steam, id("gtceu:steam_separator"))
+                board.actionHandler.switchMachineWorkstation(steam, CoreModelNodeLogic.Workstations.getMultiblockWorkstations(steam).first { CoreCatalogMultiblocks.isSteamMultiblock(it) })
                 steam.machineCount = 3.0
                 board.dialogManager.openMachineConfigDialog(steam)
-                report.append("Steam Separator: ${steam.steamMode}, ${dialog.steamPerTick(steam)} mB/t; ")
+                report.append("Steam Separator: ${steam.machineIcon}, ${steam.steamMode}, ${dialog.steamPerTick(steam)} mB/t; ")
                 steam.steamMode = SteamMode.LOW_PRESSURE
                 dialog.changed()
                 report.append("at LP ${dialog.steamPerTick(steam)} mB/t, multiblock ${steam.isMultiblock}\n")

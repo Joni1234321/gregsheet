@@ -80,6 +80,9 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         fun step(by: Int) = entries[(ordinal + by + entries.size) % entries.size]
     }
 
+    /** The font scale, or less when the pop-up would not fit in the window. */
+    val zoom get() = Math.min(currentFontScale.scale, Math.min(parent.width / (DIALOG_WIDTH + 8f), parent.height / (DIALOG_HEIGHT + 8f)))
+
     /** Mouse position in the scaled dialog space, and the dialog rectangle. */
     data class Frame(val mX: Int, val mY: Int, val x: Int, val y: Int, val w: Int, val h: Int)
 
@@ -232,7 +235,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         boxes.clear()
         watchCatalog()
         g.fill(0, 0, screenWidth, screenHeight, Theme.alpha(Theme.BAR, 150))
-        val scale = currentFontScale.scale
+        val scale = zoom
         val cx = screenWidth / 2
         val cy = screenHeight / 2
         g.pose().pushPose()
@@ -362,7 +365,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** The mouse in dialog space, and the dialog's box, which is the same size for every machine. */
     fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
-        val scale = currentFontScale.scale
+        val scale = zoom
         val cx = screenWidth / 2
         val cy = screenHeight / 2
         val w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24))
@@ -372,7 +375,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** Clips drawing to a box given in dialog space. */
     fun enableScaledScissor(graphics: GuiGraphics, x1: Int, y1: Int, x2: Int, y2: Int) {
-        val scale = currentFontScale.scale
+        val scale = zoom
         val cx = parent.width / 2
         val cy = parent.height / 2
         ClientGui.Scissor.enableScissor(graphics, Math.max(0, Math.floor(((x1 - cx) * scale + cx).toDouble()).toInt()), Math.max(0, Math.floor(((y1 - cy) * scale + cy).toDouble()).toInt()), Math.min(parent.width, Math.ceil(((x2 - cx) * scale + cx).toDouble()).toInt()), Math.min(parent.height, Math.ceil(((y2 - cy) * scale + cy).toDouble()).toInt()))
@@ -448,7 +451,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (kit.drag(frame(mouseX, mouseY, screenWidth, screenHeight).mY.toDouble())) return true
         val row = pressedRow
         if (row != null && row.max > 0) {
-            val by = dragX / currentFontScale.scale
+            val by = dragX / zoom
             dragged += Math.abs(by)
             row.scrollBy(-by)
             if (dragged > 2) pressedChip = null
