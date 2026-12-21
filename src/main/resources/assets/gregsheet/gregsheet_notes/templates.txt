@@ -43,16 +43,19 @@ Five parts Light Fuel, one part Heavy Fuel. Electrolyze the :hydrogen_sulfide: H
 ## Ethylene
 makes: ethylene
 recipes: distillery/distill_biomass_to_ethanol chemical_reactor/ethylene_from_ethanol distillery/distill_dilute_sulfuric_to_sulfuric_acid
+buys: sulfuric_acid
 The Distillery gives two thirds of the Sulfuric Acid back.
 
 ## Polyethylene
 makes: polyethylene
 recipes: distillery/distill_biomass_to_ethanol chemical_reactor/ethylene_from_ethanol distillery/distill_dilute_sulfuric_to_sulfuric_acid chemical_reactor/polyethylene_from_oxygen
+buys: sulfuric_acid
 Oxygen makes more of it than air does. The Distillery gives two thirds of the Sulfuric Acid back.
 
 ## Polyvinyl Chloride
 makes: polyvinyl_chloride
 recipes: chemical_reactor/vinyl_chloride_from_chlorine chemical_reactor/vinyl_chloride_from_hydrochloric chemical_reactor/polyvinyl_chloride_from_oxygen
+buys: hydrochloric_acid
 The second reactor uses up the :hydrochloric_acid: Hydrochloric Acid of the first, so half the Chlorine is enough.
 
 ## Iron III Chloride
@@ -73,6 +76,7 @@ Lubricant cuts faster than water. A little :gallium_arsenide_dust: Gallium Arsen
 ## Chromium from Ruby
 makes: chromium_dust
 recipes: mixer/ruby_slurry_from_crushed_ruby centrifuge/ruby_slurry_centrifuging distillery/distill_dilute_hcl_to_hydrochloric_acid
+buys: hydrochloric_acid
 The first real source of Chromium, for :stainless_steel_ingot: Stainless Steel. Half of the acid comes back.
 
 ## Biodiesel
@@ -94,16 +98,19 @@ Feeds Nitrobenzene, Nitrochlorobenzene and explosives.
 ## Nitrobenzene
 makes: nitrobenzene
 recipes: chemical_reactor/nitrobenzene mixer/nitration_mixture distillery/distill_dilute_sulfuric_to_sulfuric_acid
+buys: sulfuric_acid
 Each mB burns for nine times as much as Benzene, and more comes out than goes in. Two thirds of the Sulfuric Acid come back.
 
 ## Cetane-Boosted Diesel
 makes: cetane_boosted_diesel
 recipes: chemical_reactor/ethenone chemical_reactor/tetranitromethane_from_ethenone mixer/cetane_diesel_from_diesel distillery/distill_dilute_sulfuric_to_sulfuric_acid
+buys: sulfuric_acid
 A little Tetranitromethane goes a long way. Biodiesel can be boosted the same.
 
 ## Oil Refinery
 makes: naphtha
 recipes: distillation_tower/distill_oil chemical_reactor/desulfurize_naphtha chemical_reactor/desulfurize_light_fuel chemical_reactor/desulfurize_heavy_fuel chemical_reactor/desulfurize_refinery_gas chemical_reactor/sulfuric_acid_from_sulfide
+buys: sulfuric_acid
 Everything out of Oil, cleaned, with the sulfur kept as Sulfuric Acid. All four products must have somewhere to go, or the tower stops.
 
 ## Steam Cracked Naphtha
@@ -114,16 +121,19 @@ Ethylene, Propene, Butadiene and Benzene in one go: the start of every plastic.
 ## Epoxy
 makes: epoxy
 recipes: chemical_reactor/cumene_from_benzene chemical_reactor/phenol_from_cumene chemical_reactor/bisphenol_a chemical_reactor/allyl_chloride chemical_reactor/hypochlorous_acid chemical_reactor/epichlorohydrin_from_allyl_chloride chemical_reactor/epoxy_from_bisphenol_a electrolyzer/salt_water_electrolysis distillery/distill_dilute_hcl_to_hydrochloric_acid
+buys: chlorine sodium_hydroxide_dust hydrochloric_acid
 The Electrolyzer turns the :salt_water: Salt Water back into Sodium Hydroxide and Chlorine. The Phosphoric Acid of the Cumene is lost.
 
 ## Epoxy from Glycerol
 makes: epoxy
 recipes: chemical_reactor/epichlorohydrin_from_glycerol chemical_reactor/bisphenol_a chemical_reactor/epoxy_from_bisphenol_a distillery/distill_dilute_hcl_to_hydrochloric_acid
+buys: hydrochloric_acid
 Much smaller, when Biodiesel leaves you with Glycerol and you have Phenol and Acetone from wood.
 
 ## Titanium
 makes: titanium_ingot
 recipes: chemical_reactor/titanium_tetrachloride electric_blast_furnace/titanium_from_tetrachloride vacuum_freezer/cool_hot_titanium_ingot chemical_reactor/salt_from_magnesium_chloride electrolyzer/decomposition_electrolyzing_salt
+buys: chlorine sodium_dust
 The :magnesium_chloride_dust: Magnesium Chloride splits into the Magnesium and Chlorine the line needs, so it only uses up Rutile and Carbon.
 
 ## Bauxite
@@ -160,6 +170,7 @@ From Fluorite, so it needs no Fluorine.
 ## Silicone Rubber
 makes: silicone_rubber
 recipes: large_chemical_reactor/polydimethylsiloxane_from_silicon large_chemical_reactor/silicone_rubber distillery/distill_dilute_hcl_to_hydrochloric_acid
+buys: hydrochloric_acid
 Half of the Hydrochloric Acid comes back.
 
 ## Styrene-Butadiene Rubber
@@ -190,7 +201,8 @@ Wolframite works the same. Blast the dust with Steel for :tungsten_steel_ingot: 
 ## Enriched Uranium
 makes: uranium_235_dust
 recipes: large_chemical_reactor/uranium_hexafluoride centrifuge/uranium_hexafluoride_separation electrolyzer/enriched_uranium_hexafluoride_separation electrolyzer/depleted_uranium_hexafluoride_separation
-The :fluorine: Fluorine comes back from both Electrolyzers and goes round.
+buys: fluorine
+Both Electrolyzers give :fluorine: Fluorine back, more than the line needs.
 
 ## Indium
 makes: indium_dust
@@ -200,6 +212,7 @@ From Purified Sphalerite and Galena. Very little comes out, so start early.
 ## Germanium
 makes: germanium_dust
 recipes: kubejs:electric_blast_furnace/salt_roasted_aluminosilicate_dust kubejs:chemical_bath/aluminosilicate_leachate
+buys: oxalic_acid_solution
 The Oxalic Acid Solution goes round. Aluminium, Lithium and Vanadium come out with it.
 
 ## Platinum Group
@@ -221,6 +234,7 @@ Everything in the air of the End at once, Tritium and Xenon too.
 ## Polybenzimidazole
 makes: polybenzimidazole
 recipes: large_chemical_reactor/chlorobenzene large_chemical_reactor/nitrochlorobenzene large_chemical_reactor/dichlorobenzidine_9 large_chemical_reactor/diaminobenzidine large_chemical_reactor/phthalic_acid_from_dimethylbenzene_9 large_chemical_reactor/diphenyl_isophtalate large_chemical_reactor/polybenzimidazole distillation_tower/distill_dilute_sulfuric
+buys: sulfuric_acid phenol
 The :phenol: Phenol goes round, and the tower gets Sulfuric Acid back from both branches.
 
 ## Polyphenylene Sulfide
@@ -231,22 +245,26 @@ The Salt can be split again for its Sodium and Chlorine.
 ## Iridium and Osmium
 makes: iridium_dust
 recipes: large_chemical_reactor/rarest_metal_mixture_separation centrifuge/iridium_metal_residue_separation large_chemical_reactor/iridium_chloride_separation distillation_tower/acidic_osmium_solution_separation large_chemical_reactor/osmium_tetroxide_separation
+buys: hydrochloric_acid hydrogen
 The Hydrochloric Acid comes back in two places.
 
 ## Rare Earths
 makes: neodymium_dust
 recipes: mixer/re_digestion_mixer mixer/oxidizer_rare_earth_mixer centrifuge/rare_earth_mass_separation centrifuge/separate_light_rare_earths packer/package_neodymium_small_dust
+buys: oxalic_acid_solution
 The Oxalic Acid Solution goes round. Keep the Heavy Rare Earths for Europium, Lutetium and Terbium.
 
 ## JEAN Gasoline
 makes: jean_gasoline
 recipes: kubejs:chemical_reactor/chloroethane kubejs:mixer/sodium_lead_alloy kubejs:chemical_reactor/tetraethyllead kubejs:chemical_reactor/chlorine_trifluoride kubejs:large_chemical_reactor/jean_gasoline
+buys: lead_dust
 Only worth it with High Octane Gasoline and Rocket Fuel lines already running.
 
 # LuV
 ## Naquadah
 makes: enriched_naquadah_ingot
 recipes: large_chemical_reactor/antimony_trifluoride large_chemical_reactor/fluoroantimonic_acid large_chemical_reactor/naquadah_separation centrifuge/impure_enriched_naquadah_solution_separation mixer/enriched_naquadah_solution_separation centrifuge/acidic_enriched_naquadah_separation electric_blast_furnace/enriched_naquadah_sulfate_separation vacuum_freezer/cool_hot_enriched_naquadah_ingot
+buys: hydrogen sulfuric_acid
 The :antimony_trifluoride_dust: Antimony Trifluoride goes round. The Impure Naquadria Solution is the start of the Naquadria line.
 
 ## Trinium
@@ -263,6 +281,7 @@ Each chip gives parts that grow into new chips. The very first one needs an Exqu
 ## Naquadria
 makes: naquadria_ingot
 recipes: centrifuge/impure_naquadria_solution_separation mixer/naquadria_solution_separation centrifuge/acidic_naquadria_solution_separation electric_blast_furnace/naquadria_sulfate_separation vacuum_freezer/cool_hot_naquadria_ingot
+buys: sulfuric_acid
 Goes on where the Naquadah line stops. The Sulfuric Acid of the Blast Furnace goes back into the Mixer.
 
 ## Mutagen

@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation
  * recipes are not all in the pack is not shown, so no pack gets a broken line.
  */
 class Templates(val source: ClientSearch.Source) {
-    class Template(val name: String, val tier: Voltage, val makes: ResourceLocation, val recipes: List<ResourceLocation>, val note: String) {
+    class Template(val name: String, val tier: Voltage, val makes: ResourceLocation, val recipes: List<ResourceLocation>, val buys: Set<ResourceLocation>, val note: String) {
         val icon = ClientNoteText.Symbols.itemOf(makes) ?: ClientNoteText.Symbols.fluidOf(makes)
         val search = lower("$name ${tier.name} ${icon?.displayName}")
     }
@@ -33,7 +33,7 @@ class Templates(val source: ClientSearch.Source) {
         page.note = t.note
         page.mainOutput = t.makes
         page.perSecond = Toggle.ON
-        if (!CoreSolverBalance.sizeLine(graph, t.makes, if (t.icon!!.isFluid) 1000.0 else 1.0)) return null
+        if (!CoreSolverBalance.sizeLine(graph, t.makes, if (t.icon!!.isFluid) 1000.0 else 1.0, t.buys)) return null
         CoreLayout.arrange(graph, CoreLayout::savedSize, 16)
         return page
     }
@@ -42,7 +42,10 @@ class Templates(val source: ClientSearch.Source) {
         /** How much of a line for 1 a second goes on the board: as much as one of its busiest machine makes. */
         fun start(line: CoreModelGraph) = 1 / line.nodes.filter { !it.isJunction }.maxOf { it.machineCount }
 
-        /** "# HV" starts a tier, "## Name" a line, "makes:" and "recipes:" are its facts (gtceu: can be left out), and the rest is its note. */
+        /**
+         * "# HV" starts a tier, "## Name" a line. "makes:", "recipes:" and "buys:" (what it makes too little of for itself, like an acid that only partly comes
+         * back) are its facts, where gtceu: can be left out, and the rest is its note.
+         */
         fun read(): List<Template> {
             val text = Minecraft.getInstance().resourceManager.getResource(id("gregsheet:${ClientNotebook.Shelf.OURS}/templates.txt")!!).get().open().use { String(it.readAllBytes()) }
             fun full(name: String) = id(if (':' in name) name else "gtceu:$name")!!
@@ -50,8 +53,9 @@ class Templates(val source: ClientSearch.Source) {
                 val tier = Voltage.entries.first { lower(it.name) == lower(part.substringBefore('\n').trim()) }
                 part.split(Regex("(?m)^## ")).drop(1).map { line ->
                     val lines = line.trim().split("\n")
-                    fun fact(name: String) = lines.first { it.startsWith("$name:") }.substringAfter(':').trim()
-                    Template(lines[0].trim(), tier, full(fact("makes")), fact("recipes").split(" ").map(::full), lines.drop(3).joinToString("\n"))
+                    fun fact(name: String) = lines.firstOrNull { it.startsWith("$name:") }?.substringAfter(": ").orEmpty().split(" ").filter { it.isNotEmpty() }.map(::full)
+                    Template(lines[0].trim(), tier, fact("makes")[0], fact("recipes"), fact("buys").toSet(),
+                        lines.drop(1).filter { line -> listOf("makes:", "recipes:", "buys:").none { line.startsWith(it) } }.joinToString("\n"))
                 }
             }
         }

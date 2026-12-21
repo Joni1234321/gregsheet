@@ -15,7 +15,7 @@ class LineSizeTest {
         g.addConnection(ConnectionEdge(mixer.id, 0, reactor.id, 0))
         g.addConnection(ConnectionEdge(reactor.id, 1, still.id, 0))
         g.addConnection(ConnectionEdge(still.id, 0, mixer.id, 1))
-        assertTrue(CoreSolverBalance.sizeLine(g, rl("t:fuel"), 1000.0))
+        assertTrue(CoreSolverBalance.sizeLine(g, rl("t:fuel"), 1000.0, setOf(rl("t:acid"))))
         assertEquals(1.0, mixer.machineCount, 1e-6)
         assertEquals(5.0, reactor.machineCount, 1e-6)
         assertEquals(2.0 / 3, still.machineCount, 1e-6)

@@ -91,10 +91,11 @@ object CoreSolverBalance {
 
     /**
      * Sizes a whole line to make [rate] a second of one thing, loops and byproducts included, which [balanceFromAnchor] can't when a loop gives back only part of
-     * what it uses. It is a linear program: least of all bought of what the line makes itself, then least left over of it. What still has to be bought gets a
-     * fixed source at the machine that uses most of it, and a machine with nothing to do goes. False when the line can't make it.
+     * what it uses. It is a linear program: nothing bought that the line makes itself but the [common] things, like an acid, then as little as can be left over
+     * half done, so every byproduct is worked on. What has to be bought gets a fixed source at the machine that uses most of it, and a machine with nothing to
+     * do goes. False when the line can't make it.
      */
-    fun sizeLine(graph: CoreModelGraph, makes: ResourceLocation, rate: Double): Boolean {
+    fun sizeLine(graph: CoreModelGraph, makes: ResourceLocation, rate: Double, common: Set<ResourceLocation> = setOf()): Boolean {
         val machines = graph.nodes.filter { !it.isJunction }
         machines.forEach { it.machineCount = 1.0 }
         /** What one machine makes of an item a second, less what it uses. */
@@ -107,7 +108,15 @@ object CoreSolverBalance {
         val bought = machines.size
         val left = bought + inside.size
         val unmade = left + inside.size
-        val cost = DoubleArray(unmade + 1) { when { it < bought -> 1e-7; it < left -> 1.0; it < unmade -> 1e-3; else -> 1e6 } }
+        fun isCommon(i: Int) = inside[i].id in common
+        val cost = DoubleArray(unmade + 1) {
+            when {
+                it < bought -> 1e-7
+                it < left -> if (isCommon(it - bought)) 1e-4 else 1e3
+                it < unmade -> if (isCommon(it - left)) 1e-6 else 1e-3
+                else -> 1e7
+            }
+        }
         val table = rows.mapIndexed { r, row ->
             DoubleArray(unmade + 2).also { t ->
                 for (m in machines.indices) t[m] = row[m] / size[m]
@@ -134,15 +143,18 @@ object CoreSolverBalance {
             val short = value(bought + i) / (if (stack.isFluid) 1.0 else 1000.0)
             if (short <= EPS * rate) continue
             val user = machines.maxByOrNull { m -> m.inputs.indices.filter { m.inputs[it].id == stack.id }.sumOf { m.getInputSlotRate(it, RateBasis.NOMINAL) } }!!
+            val slot = user.inputs.indexOfFirst { it.id == stack.id }
+            // A slot without a wire takes what it needs by itself, as when a machine gives back its own solution.
+            if (graph.connections.none { it.toNodeId == user.id && it.inputIndex == slot }) continue
             val source = CoreModelNode.createJunction(0.0, 0.0)
             source.bindJunctionIngredient(stack)
             source.targetBatchAmount = 0.0
             source.supplyMode = Supply.FIXED_RATE
             source.externalSupplyRate = short * (1 + 1e-6)
             graph.addNode(source)
-            graph.addConnection(CoreModelGraph.ConnectionEdge(source.id, 0, user.id, user.inputs.indexOfFirst { it.id == stack.id }))
+            graph.addConnection(CoreModelGraph.ConnectionEdge(source.id, 0, user.id, slot))
         }
-        machines.filter { it.machineCount <= 1e-9 }.forEach { graph.removeNode(it) }
+        machines.filterIndexed { m, _ -> value(m) <= 1e-9 }.forEach { graph.removeNode(it) }
         graph.markSummaryDirty()
         return true
     }
