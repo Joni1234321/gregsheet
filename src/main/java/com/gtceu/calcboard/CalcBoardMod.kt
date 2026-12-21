@@ -142,7 +142,9 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         @SubscribeEvent @JvmStatic
         fun onPlayerLoggedIn(event: ClientPlayerNetworkEvent.LoggingIn) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged in to world/server. Reloading board data and preloading catalogs...")
+            CoreStorage.worldFile = null
             CoreStorage.reloadForCurrentContext()
+            CoreStorage.worldFile = CoreStorage.defaultSaveFile
             try { ClientWeb.SyncBus.publishCurrentBoard() } catch (ignored: Throwable) {}
             ClientGui.Prefs.ensureLoaded()
             ClientGui.Prefs.applyPreferences()
@@ -167,7 +169,8 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged out. Saving local context and retaining catalogs.")
             try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.message) }
             try { CoreStorage.resetToDefault() } catch (ignored: Throwable) {}
-            // A game thrown back to the title by a crash logs out twice: without this the second time saves the now empty board over the file
+            // This event comes again on the next join, and twice after a crash: the cleared board must not be saved over a file then
+            CoreStorage.worldFile = null
             CoreStorage.unread = CoreStorage.defaultSaveFile
             if (ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
             try { ClientWeb.SyncBus.reset() } catch (ignored: Throwable) {}

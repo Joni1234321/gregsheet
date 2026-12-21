@@ -163,7 +163,11 @@ object CoreStorage {
         if (!it.exists()) it.mkdirs()
     }
 
+    /** The board file of the world being played, from joining to leaving it. After a crash the world is gone before the board is saved, too late to ask it. */
+    var worldFile: File? = null
+
     val defaultSaveFile: File get() {
+        worldFile?.let { return it }
         try { SaveFile.provider?.invoke(saveDirectory)?.let { return it } } catch (ignored: Throwable) {}
         return File(saveDirectory, "calcboard_save.nbt")
     }
