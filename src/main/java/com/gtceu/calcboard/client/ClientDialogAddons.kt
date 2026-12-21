@@ -52,11 +52,34 @@ object ClientDialogAddons {
     val ROW_CATEGORIES = setOf(Category.COIL, Category.REFLECTOR)
     /** Parts that have their own boxes on a multiblock, so the catalog leaves them out there too. */
     val BOX_CATEGORIES = setOf(Category.ENERGY_HATCH, Category.HATCH_BUS, Category.MAINTENANCE, Category.PARALLEL)
+    /** Room for a tier label at the start of a row or box; it stays empty when there is no tier. */
+    const val TIER_W = 34
     /** Room for a row's name on the left. */
     const val LABEL_W = 60
     /** Catalog card size: two lines, the icon on the left. */
     const val CARD_H = 34
     const val CARD_MIN_W = 150
+
+    /** The recipe as icons, what goes in, an arrow, what comes out, at most max of each; tip gets the names of what is under the mouse. Returns where it ends. */
+    fun drawRecipe(k: Kit, node: CoreModelNode, x: Int, y: Int, max: Int, tip: (List<Component>) -> Unit): Int {
+        val middle = drawStacks(k, node.inputs, x, y, max, tip)
+        k.text("→", middle + 2, y + 4, Theme.MUTED)
+        return drawStacks(k, node.outputs, middle + 12, y, max, tip)
+    }
+
+    /** Item and fluid icons side by side, then "+2" when there are more than max. */
+    fun drawStacks(k: Kit, stacks: List<CoreModelRecipe.Stack>, x: Int, y: Int, max: Int, tip: (List<Component>) -> Unit): Int {
+        var cx = x
+        for (s in stacks.take(max)) {
+            ClientRender.Ingredients.render(k.g, s, cx, y)
+            if (k.hover(cx, y, 16, 16)) tip(listOf(line(Theme.TEXT, s.displayName)))
+            cx += 17
+        }
+        if (stacks.size <= max) return cx
+        val more = "+${stacks.size - max}"
+        if (k.hover(cx, y, k.font.width(more), 16)) tip(stacks.drop(max).map { line(Theme.TEXT, it.displayName) })
+        return k.text(more, cx + 1, y + 4, Theme.MUTED) + 2
+    }
 
     // ---- Parts of a multiblock ----
     /** The tier word in an add-on's id ("gtceu:hv_muffler_hatch" is HV), or null. */
@@ -92,7 +115,10 @@ object ClientDialogAddons {
         /** AUTO parts were not picked: the parts list counts them because the machine needs them. */
         enum class Origin { CHOSEN, AUTO }
         /** One box. at is the add-on's place in node.addons, or -1 for an AUTO part. */
-        class Box(val addon: CoreCatalogAddon, val slot: Slot?, val origin: Origin, val at: Int) { var carries = "" }
+        class Box(val addon: CoreCatalogAddon, val slot: Slot?, val origin: Origin, val at: Int) {
+            /** The recipe's items and fluids that go through it, for a bus or hatch. */
+            var carries: List<CoreModelRecipe.Stack> = listOf()
+        }
         enum class Pick { TIER, KIND }
         /** The open pop-over: what it changes and where it is. */
         class Picker(val box: Box, val slot: Slot, val pick: Pick, val x: Int, val y: Int) { val scroll = ClientDialog.Scroll() }
@@ -127,10 +153,10 @@ object ClientDialogAddons {
                 repeat(part.amount - node.addons.count { it.itemIcon == part.itemId }) { auto.add(Box(addon, slot, Origin.AUTO, -1)) }
             }
             val all = (chosen + auto).sortedBy { it.slot?.ordinal ?: Slot.PARALLEL.ordinal }
-            val left = CompatGregtechParts.IoKind.entries.associateWith { kind -> (if (kind.idSuffix.startsWith("_input")) node.inputs else node.outputs).filter { if (kind.isBus) it.isItem else it.isFluid }.map { it.displayName }.toMutableList() }
+            val left = CompatGregtechParts.IoKind.entries.associateWith { kind -> (if (kind.idSuffix.startsWith("_input")) node.inputs else node.outputs).filter { if (kind.isBus) it.isItem else it.isFluid }.toMutableList() }
             for (box in all) {
                 val hatch = box.addon as? CompatGregtechAddons.Hatch ?: continue
-                box.carries = CompatGregtechParts.IoKind.of(hatch.hatchType).flatMap { kind -> left.getValue(kind).let { l -> l.take(hatch.slotCapacity).also { repeat(it.size) { l.removeAt(0) } } } }.joinToString(", ").ifEmpty { text("gui.gtcalcboard.parts.spare") }
+                box.carries = CompatGregtechParts.IoKind.of(hatch.hatchType).flatMap { kind -> left.getValue(kind).let { l -> l.take(hatch.slotCapacity).also { repeat(it.size) { l.removeAt(0) } } } }
             }
             return all.also { boxesCache = it }
         }
@@ -202,23 +228,28 @@ object ClientDialogAddons {
             val slot = box.slot
             val hover = k.hit(x, y, w, BOX_H) { if (slot == null) dialog.setSelectedCategory(box.addon.category) else picker = Picker(box, slot, Pick.KIND, x, y + BOX_H) }
             k.box(x, y, w, BOX_H, if (hover) Theme.CARD_LINE else if (auto) Theme.SLOT else Theme.CARD, if (hover) Theme.HOVER_LINE else if (auto) Theme.LINE else Theme.CARD_LINE)
-            renderItem(k, box.addon.renderItemStack, x + 5, y + 14)
-            k.text(k.fit(plainName(box.addon), w - 46), x + 27, y + 6, if (auto) Theme.MUTED else Theme.TEXT)
-            var tx = x + 27
+            val left = x + TIER_W
+            val nameX = left + 22
             val tier = tierOf(box.addon)
             var onTier = false
             if (tier != null) {
-                val tw = ClientGui.TierLabel.width(tier) + 6
-                onTier = slot != null && k.hit(tx, y + 17, tw, 14) { picker = Picker(box, slot, Pick.TIER, x, y + 33) }
+                val tw = ClientGui.TierLabel.width(tier) + 4
+                onTier = slot != null && k.hit(x + 4, y + 16, tw, 14) { picker = Picker(box, slot, Pick.TIER, x, y + 32) }
                 if (onTier) {
-                    k.g.renderOutline(tx, y + 17, tw, 14, Theme.HOVER_LINE)
+                    k.g.renderOutline(x + 4, y + 16, tw, 14, Theme.HOVER_LINE)
                     dialog.wheel = DoubleConsumer { delta -> step(node, box, if (delta > 0) 1 else -1) }
                 }
-                ClientGui.TierLabel.draw(k.g, tier, tx + 3, y + 19)
-                tx += tw + 5
+                ClientGui.TierLabel.draw(k.g, tier, x + 6, y + 18)
             }
-            k.text(k.fit(effect(node, box.addon), x + w - 6 - tx), tx, y + 20, Theme.MUTED)
-            k.text(k.fit(box.carries, w - 33), x + 27, y + 34, Theme.FAINT)
+            renderItem(k, box.addon.renderItemStack, left, y + 15)
+            k.text(k.fit(plainName(box.addon), x + w - (if (auto) k.font.width(text("gui.gtcalcboard.parts.auto")) + 9 else 19) - nameX), nameX, y + 5, if (auto) Theme.MUTED else Theme.TEXT)
+            k.text(k.fit(effect(node, box.addon), x + w - 6 - nameX), nameX, y + 16, Theme.MUTED)
+            var carried: List<Component>? = null
+            if (box.carries.isNotEmpty()) {
+                val end = drawStacks(k, box.carries, nameX, y + 27, 5) { carried = it }
+                if (box.carries.size == 1) k.text(k.fit(box.carries[0].displayName, x + w - 6 - end), end + 2, y + 32, Theme.FAINT)
+            }
+            else if (box.addon is CompatGregtechAddons.Hatch) { k.text(k.fit(text("gui.gtcalcboard.parts.spare"), x + w - 6 - nameX), nameX, y + 32, Theme.FAINT) }
             var onRemove = false
             if (auto) { k.textRight(text("gui.gtcalcboard.parts.auto"), x + w - 5, y + 6, Theme.FAINT) }
             else { onRemove = k.closeBox(x + w - 16, y + 2) { dialog.activeAddonsView.remove(node, box.addon) } }
@@ -227,7 +258,7 @@ object ClientDialogAddons {
                 onRemove -> listOf(line(Theme.TEXT, text("gui.gtcalcboard.parts.remove")))
                 onTier -> listOf(line(Theme.TEXT, text("gui.gtcalcboard.parts.tier_tip")), line(Theme.MUTED, text("gui.gtcalcboard.parts.tier_wheel")))
                 else -> baseTooltip(node, box.addon, Toggle.ON).apply {
-                    if (box.carries.isNotEmpty()) add(line(Theme.MUTED, box.carries))
+                    carried?.let { addAll(it) }
                     if (auto) add(line(Theme.MUTED, text("gui.gtcalcboard.parts.auto_tip")))
                     add(line(Theme.POWER, text(if (slot == null) "gui.gtcalcboard.parts.open_tip" else "gui.gtcalcboard.parts.kind_tip")))
                     ClientDialogMachine.addDebugInfo(this, box.addon)
@@ -250,7 +281,7 @@ object ClientDialogAddons {
             k.hit(-10000, -10000, 30000, 30000) { picker = null }
             val kinds = options(node)[p.slot].orEmpty().distinctBy { groupKey(it) }
             val tiers = variants(node, p.slot, p.box.addon).mapNotNull { tierOf(it) }
-            val w = if (p.pick == Pick.TIER) 180 else 260
+            val w = if (p.pick == Pick.TIER) 180 else 280
             val foot = if (p.pick == Pick.KIND && p.box.origin == Origin.CHOSEN) 20 else 0
             val h = 22 + foot + if (p.pick == Pick.TIER) (tiers.size + 3) / 4 * 20 else min(kinds.size * KIND_H + 2, 194) + 4
             val x = min(p.x, frame.x + frame.w - w - 8)
@@ -267,17 +298,10 @@ object ClientDialogAddons {
                     val addon = nearest(variants(node, p.slot, kind), tierOf(p.box.addon) ?: node.targetTier)
                     val current = groupKey(kind) == groupKey(p.box.addon)
                     val hover = k.row(rx, ry, rw, KIND_H, if (current) Toggle.ON else Toggle.OFF) { pick(node, p, addon) }
-                    renderItem(k, addon.renderItemStack, rx + 5, ry + 3)
-                    val tier = tierOf(addon)
-                    var right = rx + rw - 5
-                    if (tier != null) {
-                        right -= ClientGui.TierLabel.width(tier)
-                        ClientGui.TierLabel.draw(k.g, tier, right, ry + 6)
-                        right -= 5
-                    }
-                    if (addon !is EnergyHatch) right = k.textRight(effect(node, addon), right, ry + 7, Theme.MUTED) - 5
-                    else { right = k.textRight("${addon.amperage}A", right, ry + 7, Theme.MUTED) - 5 }
-                    k.text(k.fit(plainName(addon), right - rx - 25), rx + 25, ry + 7, if (current) Theme.POWER else if (hover) Theme.TEXT else Theme.MUTED)
+                    tierOf(addon)?.let { ClientGui.TierLabel.draw(k.g, it, rx + 5, ry + 6) }
+                    renderItem(k, addon.renderItemStack, rx + TIER_W, ry + 3)
+                    val right = k.textRight(if (addon is EnergyHatch) "${addon.amperage}A" else effect(node, addon), rx + rw - 5, ry + 7, Theme.MUTED) - 5
+                    k.text(k.fit(plainName(addon), right - rx - TIER_W - 22), rx + TIER_W + 22, ry + 7, if (current) Theme.POWER else if (hover) Theme.TEXT else Theme.MUTED)
                     if (hover) dialog.deferredTooltip = baseTooltip(node, addon, Toggle.OFF)
                 }
                 if (foot > 0) {

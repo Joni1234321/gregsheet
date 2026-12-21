@@ -170,7 +170,6 @@
   "message.gtcalcboard.module_ore_wires_cut": "Swapped to %s. Machines changed: %s. Wires cut outside the module: %s (now selected)",
   "message.gtcalcboard.recipe_switched": "Recipe switched to %s",
   "gui.gtcalcboard.machine_selector.title": "Switch Machine / Controller",
-  "gui.gtcalcboard.machine_selector.for_node": "For: %s",
   "message.gtcalcboard.machine_switched": "Switched machine to %s",
   "gui.gtcalcboard.steam_machine_title": "Steam Processing Consumption",
   "gui.gtcalcboard.boiler_title": "Steam Boiler Output",

@@ -48,6 +48,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val boxes = ArrayList<EditBox>()
     @JvmField var selectedCategory: Category? = null
     val partsView = ClientDialogAddons.Parts(this)
+    /** The machine as a single block, by tier; looked up once per machine, because a miss searches all of GregTech's machines. */
+    var tierMachines: Map<CoreModelTypes.Voltage, ResourceLocation> = mapOf()
     val structureView = ClientDialogMachineViews.Structure(this)
     val activeAddonsView = ClientDialogAddons.ActiveAddons(this)
     val addonCatalogView = ClientDialogAddons.CatalogView(this)
@@ -159,6 +161,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         this.node = node
         partsView.picker = null
         if (node == null) return
+        tierMachines = findTierMachines(node)
         addonCatalogView.invalidateCache()
         // Keep the selected category only if this machine offers it
         val validCats = addonCatalogView.categories(node)
@@ -305,16 +308,17 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val catId = node.recipeCategoryId ?: node.machineIcon
         val hasPreset = catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId)
         if (k.tab(text(if (hasPreset) "gui.gtcalcboard.config.preset.active" else "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, if (hasPreset) Toggle.ON else Toggle.OFF) { if (catId != null) handlePresetButtonClick(catId, node) }) { deferredTooltip = listOf(line(Theme.TEXT, text(if (hasPreset) "gui.gtcalcboard.config.preset.tooltip_active_title" else "gui.gtcalcboard.config.preset.tooltip_set_title")), line(Theme.FAINT, text("gui.gtcalcboard.config.preset.category", catId.toString()))) + (if (hasPreset) listOf("tooltip_update", "tooltip_reapply", "tooltip_clear") else listOf("tooltip_set_desc", "tooltip_click_save")).map { line(Theme.MUTED, text("gui.gtcalcboard.config.preset.$it")) } }
-        val titleW = presetX - x - 14
+        val left = ClientDialogAddons.drawRecipe(k, node, x + 6, y + 4, 3) { deferredTooltip = it } + 6
+        val titleW = presetX - left - 6
         // "Machine (recipe)" reads "recipe [Machine]" here: the Machine row below shows the machine
         val name = node.name.orEmpty()
         val bracket = name.indexOf(" (")
-        if (bracket <= 0 || !name.endsWith(")")) { k.text(ClientDialogAddons.ellipsize(k.font, name, titleW), x + 8, y + 7, Theme.TEXT) }
+        if (bracket <= 0 || !name.endsWith(")")) { k.text(ClientDialogAddons.ellipsize(k.font, name, titleW), left, y + 7, Theme.TEXT) }
         else {
-            val end = k.text(ClientDialogAddons.ellipsize(k.font, name.substring(bracket + 2, name.length - 1), titleW - 40), x + 8, y + 7, Theme.TEXT)
-            k.text(ClientDialogAddons.ellipsize(k.font, "[" + name.substring(0, bracket) + "]", x + 8 + titleW - end - 6), end + 6, y + 7, Theme.MUTED)
+            val end = k.text(ClientDialogAddons.ellipsize(k.font, name.substring(bracket + 2, name.length - 1), titleW - 40), left, y + 7, Theme.TEXT)
+            k.text(ClientDialogAddons.ellipsize(k.font, "[" + name.substring(0, bracket) + "]", left + titleW - end - 6), end + 6, y + 7, Theme.MUTED)
         }
-        if (k.hover(x + 8, y + 4, titleW, 16)) {
+        if (k.hover(left, y + 4, titleW, 16)) {
             val tt = arrayListOf<Component>(line(Theme.TEXT, text("gui.gtcalcboard.config_dialog_title", node.name)))
             val graph = parent.graph
             if (!node.role.isOperational(graph)) {
@@ -450,7 +454,10 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** Dialog for switching the machine (or multiblock controller) of a node. Machine presets are applied on selection. */
     class Picker(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 540, 280) {
         /** A machine row, with its tags and tooltip worked out once when the list is built. */
-        data class MachineEntry(val id: ResourceLocation, val itemStack: ItemStack, val displayName: String, val build: Build, val isSteam: Toggle, val tier: CoreModelTypes.Voltage?, val isCurrent: Toggle, val badges: List<MachineBadge>, val tooltip: List<Component>)
+        data class MachineEntry(val id: ResourceLocation, val itemStack: ItemStack, val displayName: String, val build: Build, val isSteam: Toggle, val tier: CoreModelTypes.Voltage?, val isCurrent: Toggle, val badges: List<MachineBadge>, val tooltip: List<Component>) {
+            /** The same single block at each of its tiers, on steam first; empty for a machine with only one. */
+            var choices: List<MachineEntry> = listOf()
+        }
 
         /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
         data class MachineBadge(val text: String, val color: Int, val tier: CoreModelTypes.Voltage? = null) {
@@ -496,6 +503,9 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             node.availableWorkstations.filterTo(wsSet) { !multiblockOnly || CoreCatalogMultiblocks.isMultiblock(it) }
             val currentIcon = node.machineIcon
             if (currentIcon != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(currentIcon))) { wsSet.add(currentIcon) }
+            // The recipe viewer names only some tiers of a machine
+            wsSet.addAll(findTierMachines(node).values)
+            wsSet.removeIf { ws -> ws != currentIcon && !node.isGenerator && !CoreCatalogMultiblocks.isMultiblock(ws) && extractTier(ws).let { it != null && it < node.recipeTier } }
             val isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty
             for (ws in wsSet) {
                 if (multiblockOnly && !CoreCatalogMultiblocks.isMultiblock(ws)) continue
@@ -507,32 +517,56 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             // Fallback when nothing resolved (e.g. empty registries): list the raw IDs
             if (allEntries.isEmpty()) { for (ws in wsSet) allEntries.add(entry(ws, ItemStack.EMPTY, CoreModelNodeLogic.Workstations.formatId(ws), currentIcon)) }
             allEntries.sortWith(compareBy<MachineEntry>({ it.build == Build.SINGLEBLOCK }, { it.isSteam == Toggle.OFF }, { it.tier?.ordinal ?: -1 }).thenBy(String.CASE_INSENSITIVE_ORDER) { it.displayName }.thenBy { it.id.toString() })
+            groupTiers()
+        }
+
+        /** One row for a single block that comes in several tiers or on steam, showing the one in use, else the one at the machine's tier. */
+        fun groupTiers() {
+            for ((key, group) in allEntries.filter { it.build == Build.SINGLEBLOCK && (it.tier != null || steamLabel(it.id) != null) }.groupBy { singleKey(it.id) }) {
+                if (group.size < 2) continue
+                val shown = group.firstOrNull { it.isCurrent == Toggle.ON } ?: group.firstOrNull { it.tier == node.targetTier } ?: group.firstOrNull { it.tier != null } ?: group[0]
+                val at = allEntries.indexOf(group[0])
+                allEntries.removeAll(group.toSet())
+                allEntries.add(at, shown.copy(displayName = CoreCatalogParts.Structures.formatMachineName(key), badges = listOf()).also { it.choices = group.sortedBy { e -> e.tier?.ordinal ?: if (steamLabel(e.id) == "LP") -2 else -1 } })
+            }
         }
 
         fun updateFilteredList(query: String) {
             filteredEntries.clear()
-            allEntries.filterTo(filteredEntries) { query.isEmpty() || lower(it.displayName).contains(query) || lower(it.id.path).contains(query) }
+            allEntries.filterTo(filteredEntries) { e -> query.isEmpty() || (e.choices + e).any { lower(it.displayName).contains(query) || lower(it.id.path).contains(query) } }
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
             frame(k, x, y, text("gui.gtcalcboard.machine_selector.title"))
-            k.text(text("gui.gtcalcboard.machine_selector.for_node", node.name), x + 12, y + 28, Theme.MUTED)
+            ClientDialogAddons.drawRecipe(k, node, x + 12, y + 23, 8) { k.tooltip = it }
             ClientGuiDock.field(k.g, searchBox, x + w - 10 - SEARCH_W, y + 24, SEARCH_W, searchBox.height, k.mouseX, k.mouseY, 0f)
             k.list(scroll, filteredEntries, x + 10, y + LIST_Y, w - 20, h - LIST_Y - 10, ROW_HEIGHT) { e, _, rx, ry, rw ->
                 val hov = k.row(rx, ry, rw, ROW_HEIGHT, e.isCurrent) { select(e) }
                 if (hov) k.tooltip = e.tooltip
                 if (ClientTutorial.isMachineSelectorRowGlowing(e.id)) k.box(rx, ry, rw, ROW_HEIGHT, ClientTutorial.getGlowBgColor(Theme.CARD), ClientTutorial.getGlowBorderColor(Theme.SELECTED))
-                if (!e.itemStack.isEmpty) k.g.renderItem(e.itemStack, rx + 5, ry + 4)
-                k.text(ClientDialogAddons.ellipsize(k.font, e.displayName, rw - 36 - e.badges.sumOf { it.width() + 3 }), rx + 25, ry + 8, if (e.isCurrent == Toggle.ON) Theme.POWER else if (hov) Theme.TEXT else Theme.MUTED)
+                // The tier comes first, and its room stays empty without one
+                if (e.tier != null) { ClientGui.TierLabel.draw(k.g, e.tier, rx + 6, ry + 7) }
+                else { steamLabel(e.id)?.let { k.text(it, rx + 9, ry + 8, Theme.MUTED) } }
+                val nameX = rx + ClientDialogAddons.TIER_W + 24
+                if (!e.itemStack.isEmpty) k.g.renderItem(e.itemStack, nameX - 20, ry + 4)
                 var badgeRight = rx + rw - 4
                 for (b in e.badges.asReversed()) {
+                    if (b.tier != null) continue
                     badgeRight -= b.width() + 3
-                    if (b.tier != null) { ClientGui.TierLabel.draw(k.g, b.tier, badgeRight, ry + 7) }
-                    else {
-                        k.box(badgeRight, ry + 5, b.width(), 14, Theme.CARD, Theme.CARD_LINE)
-                        k.text(b.text, badgeRight + 3, ry + 8, b.color)
-                    }
+                    k.box(badgeRight, ry + 5, b.width(), 14, Theme.CARD, Theme.CARD_LINE)
+                    k.text(b.text, badgeRight + 3, ry + 8, b.color)
                 }
+                for (c in e.choices.asReversed()) {
+                    val cw = (c.tier?.let { ClientGui.TierLabel.width(it) } ?: k.font.width(steamLabel(c.id).orEmpty())) + 4
+                    badgeRight -= cw
+                    val over = k.hit(badgeRight, ry + 5, cw, 14) { select(c) }
+                    if (over || c.isCurrent == Toggle.ON) k.g.renderOutline(badgeRight, ry + 5, cw, 14, if (c.isCurrent == Toggle.ON) Theme.SELECTED else Theme.HOVER_LINE)
+                    if (c.tier != null) { ClientGui.TierLabel.draw(k.g, c.tier, badgeRight + 2, ry + 7) }
+                    else { k.text(steamLabel(c.id).orEmpty(), badgeRight + 2, ry + 8, if (over) Theme.TEXT else Theme.MUTED) }
+                    if (over) k.tooltip = c.tooltip
+                    badgeRight--
+                }
+                k.text(k.fit(e.displayName, badgeRight - nameX - 6), nameX, ry + 8, if (e.isCurrent == Toggle.ON) Theme.POWER else if (hov) Theme.TEXT else Theme.MUTED)
             }
         }
 
@@ -573,7 +607,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             const val LIST_Y = 44
             fun extractTier(ws: ResourceLocation) = CoreModelTypes.Voltage.entries.firstOrNull { hasWord(lower(ws.path), lower(it.name)) }
 
-            fun entry(ws: ResourceLocation, stack: ItemStack, name: String, currentIcon: ResourceLocation?): MachineEntry {
+            /** LP or HP for a GregTech steam single block, else null. */
+            fun steamLabel(ws: ResourceLocation) = if (CoreCatalogMultiblocks.isMultiblock(ws)) null else lower(ws.path).let { if (it.startsWith("lp_steam_")) "LP" else if (it.startsWith("hp_steam_")) "HP" else null }
+            /** What all tiers of one single block have in common: "macerator" for hv_macerator and lp_steam_macerator. */
+            fun singleKey(ws: ResourceLocation) = lower(ws.path).removePrefix("lp_steam_").removePrefix("hp_steam_").split("_").filter { w -> CoreModelTypes.Voltage.entries.none { lower(it.name) == w } }.joinToString("_")
+
+            fun entry(ws: ResourceLocation, stack: ItemStack, coloredName: String, currentIcon: ResourceLocation?): MachineEntry {
+                val name = ChatFormatting.stripFormatting(coloredName).orEmpty()
                 val multi = CoreCatalogMultiblocks.isMultiblock(ws)
                 val steam = CoreCatalogMultiblocks.isSteamMultiblock(ws)
                 val current = ws == currentIcon
@@ -622,6 +662,12 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             val byDefault = CoreMods.getAdapterForNode(node).getDefaultParallel(node)
             val base = byDefault <= 1 && node.totalParallel > 1
             return text(if (base) "gui.gtcalcboard.config.parallel_base" else "gui.gtcalcboard.config.parallel_default", node.totalParallel, if (base) node.parallel else Math.max(1, byDefault))
+        }
+
+        /** The node's machine as a single block at each tier that exists and can run the recipe. */
+        fun findTierMachines(node: CoreModelNode): Map<CoreModelTypes.Voltage, ResourceLocation> {
+            if (CoreModelNodeLogic.Workstations.isMultiblockOnly(node)) return mapOf()
+            return CoreModelTypes.Voltage.entries.filter { node.isGenerator || it >= node.recipeTier }.mapNotNull { t -> CompatGregtechMachines.Workstations.electricMachineForTier(node, t)?.takeIf { !stackOf(it).isEmpty }?.let { t to it } }.toMap()
         }
 
         fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {

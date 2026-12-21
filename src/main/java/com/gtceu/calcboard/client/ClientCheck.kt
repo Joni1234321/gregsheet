@@ -441,7 +441,7 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, name))
             }
-            val list = { get { parts.boxes(node).joinToString(", ") { "${it.addon.id.substringAfter(':')}${if (it.origin == ClientDialogAddons.Parts.Origin.AUTO) " (auto)" else ""}${if (it.carries.isEmpty()) "" else " [${it.carries}]"}" } } }
+            val list = { get { parts.boxes(node).joinToString(", ") { "${it.addon.id.substringAfter(':')}${if (it.origin == ClientDialogAddons.Parts.Origin.AUTO) " (auto)" else ""}${if (it.carries.isEmpty()) "" else " [${it.carries.joinToString { s -> s.displayName }}]"}" } } }
             // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates. It runs on the game thread, where get would wait for itself
             val click = { button: Int, find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
                 Thread.sleep(300)
@@ -459,7 +459,7 @@ object ClientCheck {
                 hits.filter { it.h == ClientDialogAddons.Parts.BOX_H && it.x == x }.sortedBy { it.y }[inColumn.indexOf(inColumn.filter { it.slot == slot }[nth])]
             }
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
-                click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 27 && it.y == b.y + 17 } } }
+                click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
                 click(0) { hits -> hits.filter { it.h == 16 }[parts.picker!!.let { p -> parts.variants(node, p.slot, p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) }] }
             }
             val setKind = { slot: ClientDialogAddons.Slot, word: String ->
@@ -471,7 +471,7 @@ object ClientCheck {
             report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
             for (i in 0 until 2) click(0) { hits -> hits.first { it.h == 18 && it.x > hits.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } } }
             report.append("Two energy hatches added: ${stats(node)}\n  boxes: ${list()}\n")
-            click(0) { hits -> box(ClientDialogAddons.Slot.ENERGY, 0, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 27 && it.y == b.y + 17 } } }
+            click(0) { hits -> box(ClientDialogAddons.Slot.ENERGY, 0, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
             shot("tiers")
             onGame { dialog.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
             report.append("Esc closed only the picker: ${get { dialog.isVisible && parts.picker == null }} (expected true)\n")
@@ -514,9 +514,38 @@ object ClientCheck {
                         dialog.mouseScrolled(board.width / 2.0, board.height / 2.0, -3.0)
                         report.append("  the wheel scrolls the columns: ${parts.scroll.offset > 0} (expected true)\n")
                     }
-                    else {
-                        dialog.toggleMultiblock(n)
+                }
+            }
+            // Switch Machine: one row for the macerator, whose tier and steam labels are clicked; then on to the multiblock
+            val macerator = get { dialog.node!! }
+            for (label in listOf("LV", "EV", "LP", "")) {
+                onGame {
+                    dialog.close()
+                    board.dialogManager.openMachineSelectorDialog(macerator)
+                }
+                Thread.sleep(300)
+                if (label == "") {
+                    shot("switch")
+                    onGame {
+                        val pick = board.dialogManager.machineSelectorDialog!!
+                        for (e in pick.allEntries) report.append("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Picker.steamLabel(c.id)!! }}\n")
+                        pick.close()
+                        board.dialogManager.openMachineConfigDialog(macerator)
+                        dialog.toggleMultiblock(macerator)
                         dialog.changed()
+                    }
+                    continue
+                }
+                onGame {
+                    val pick = board.dialogManager.machineSelectorDialog!!
+                    val choices = pick.allEntries.first { it.choices.isNotEmpty() }.choices
+                    val at = choices.indexOfFirst { (it.tier?.name ?: ClientDialogMachine.Picker.steamLabel(it.id)) == label }
+                    if (at < 0) { report.append("Switch Machine has no $label (recipe is ${macerator.recipeTier})\n") }
+                    else {
+                        // Drawn from the right, so the first label is the last area
+                        val h = pick.kit.hits.filter { it.h == 14 && it.w > 14 || it.h == 14 && it.x < pick.x() + pick.w - 30 }.takeLast(choices.size).sortedBy { it.x }[at]
+                        pick.mouseClicked(h.x + h.w / 2.0, h.y + h.h / 2.0, 0)
+                        report.append("Switch Machine to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}\n")
                     }
                 }
             }

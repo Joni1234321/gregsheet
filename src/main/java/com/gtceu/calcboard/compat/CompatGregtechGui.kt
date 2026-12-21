@@ -124,7 +124,7 @@ class CompatGregtechGui : CompatGui.Handler {
         if (known != null) return known
         val item = item(id)
         if (item == null || item === Items.AIR) return id.path
-        val name = item.description.string.replace(Regex("\\[.*?\\]"), "").trim()
+        val name = net.minecraft.ChatFormatting.stripFormatting(item.description.string).orEmpty().replace(Regex("\\[.*?\\]"), "").trim()
         if (name.contains("Fusion Reactor")) {
             for (mk in 6 downTo 1) { if (has(name, ROMAN[mk], "Mk $mk", "Mk.$mk", "MK $mk")) return "Fusion Mk$mk" }
             return "Fusion"
@@ -306,7 +306,7 @@ class CompatGregtechGui : CompatGui.Handler {
     /** A single block: the Machine row, then its tier, steam ones first. */
     fun singleHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         val steam = if (node.supportsSteamMode()) listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF, { node.steamMode = m }) { listOf(line(Theme.TEXT, m.displayName), line(Theme.MUTED, text("gui.gtcalcboard.config.steam_speed", fmt("%.1fx", 1 / m.durationMultiplier)))) } } else listOf()
-        val tiers = Voltage.entries.filter { it == node.targetTier || node.getWorkstationForTierFromList(it) != null }.map { t -> Chip(t.name, toggle(!node.steamMode.isSteam && node.targetTier == t), Toggle.OFF, { setTier(node, t) }, null).apply { tier = t } }
+        val tiers = Voltage.entries.filter { it == node.targetTier || it in d.tierMachines }.map { t -> Chip(t.name, toggle(!node.steamMode.isSteam && node.targetTier == t), Toggle.OFF, { setTier(d, node, t) }, null).apply { tier = t } }
         if (steam.isEmpty() && tiers.size <= 1) {
             controllerRow(d, k, node, x, y + 12, w, 16)
             return
@@ -316,10 +316,10 @@ class CompatGregtechGui : CompatGui.Handler {
     }
 
     /** An electric single block at this tier, as the Details panel's tier grid does. */
-    fun setTier(node: CoreModelNode, tier: Voltage) {
+    fun setTier(d: ClientDialogMachine, node: CoreModelNode, tier: Voltage) {
         node.steamMode = SteamMode.NONE
         node.targetTier = tier
-        CoreModelNodeLogic.Workstations.getWorkstationForTier(node, tier)?.let { node.machineIcon = it }
+        d.tierMachines[tier]?.let { node.machineIcon = it }
         CompatGregtechTurbines.syncTurbineMachineIcon(node)
     }
 

@@ -398,12 +398,15 @@ object CompatGregtechMachines {
 
         fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.getMachinesRegistryIterable()?.mapNotNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) && matchesRecipeType(def, catId) } }?.distinct() ?: ArrayList()
 
-        fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? {
+        fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?) = if (node.steamMode.isSteam) null else electricMachineForTier(node, tier)
+
+        /** The single block of that tier for the node's recipe, also while the node runs on steam. */
+        fun electricMachineForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? {
             if (tier == null) return null
             val catId = node.recipeCategoryId
             val cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId)
             if (cap.hasSingleblockOption == Toggle.OFF) return null
-            if (node.steamMode.isSteam || CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)) return null
+            if (CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)) return null
             if (CompatGregtechCombustion.isCombustionFamily(node)) CompatGregtechCombustion.getCombustionMachineForTier(tier)?.let { return it }
             val fromList = node.getWorkstationForTierFromList(tier)
             if (fromList != null || catId == null) return fromList
