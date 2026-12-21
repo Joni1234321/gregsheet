@@ -77,7 +77,13 @@ Lubricant cuts faster than water. A little :gallium_arsenide_dust: Gallium Arsen
 makes: chromium_dust
 recipes: mixer/ruby_slurry_from_crushed_ruby centrifuge/ruby_slurry_centrifuging distillery/distill_dilute_hcl_to_hydrochloric_acid
 buys: hydrochloric_acid
-The first real source of Chromium, for :stainless_steel_ingot: Stainless Steel. Half of the acid comes back.
+The first real source of Chromium, for :stainless_steel_ingot: Stainless Steel. Nearly all of the acid comes back.
+
+## Stainless Steel from Ruby
+makes: stainless_steel_ingot
+recipes: mixer/ruby_slurry_from_crushed_ruby centrifuge/ruby_slurry_centrifuging distillery/distill_dilute_hcl_to_hydrochloric_acid mixer/stainless_steel_from_elements electric_blast_furnace/blast_stainless_steel
+buys: hydrochloric_acid iron_dust
+Three Crushed Ruby Ore make nine ingots, and nearly all of the acid comes back. The Blast Furnace needs two :mv: Energy Hatches; :nitrogen: Nitrogen makes it faster.
 
 ## Biodiesel
 makes: bio_diesel
