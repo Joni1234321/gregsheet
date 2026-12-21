@@ -664,6 +664,7 @@ object ClientWebJson {
             })
         }
         if (node.isModule) {
+            CoreSolverModules.main(node, Side.OUTPUT)?.takeIf { it.isFluid }?.let { o.addProperty("machineFluid", it.id.toString()) }
             o.add("inside", JsonArray().apply {
                 for ((row, type) in layout.insideBounds.zip(CoreSolverModules.inside(node))) {
                     add(obj("name" to type.name, "machineId" to machineId(type.nodes[0]), "tier" to ClientRenderCard.tierOf(type)?.name,

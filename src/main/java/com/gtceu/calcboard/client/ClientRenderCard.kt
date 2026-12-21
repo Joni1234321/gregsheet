@@ -228,12 +228,18 @@ object ClientRenderCard {
             val iconY = bounds.iconY
             val iconX = x + (cardW - 32) / 2
             val stack = iconOf(node)
+            val fluid = if (node.isModule) CoreSolverModules.main(node, Side.OUTPUT)?.takeIf { it.isFluid } else null
             if (bounds.machineIconBounds.contains(mx, my)) { Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36) }
             if (ClientTutorial.isMachineIconGlowing(node.id)) {
                 graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED))
             }
             graphics.at(iconX, iconY, 2.0f) {
                 if (!stack.isEmpty) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
+                else if (fluid != null) {
+                    // Framed, or a dark fluid like Benzene can't be seen on the card.
+                    ClientRender.Ingredients.render(graphics, fluid, 0, 0)
+                    graphics.renderOutline(0, 0, 16, 16, Theme.HOVER_LINE)
+                }
                 else {
                     val symbol = if (node.isModule) "▦" else "?"
                     graphics.drawString(font, symbol, 8 - font.width(symbol) / 2, 4, if (node.isModule) Theme.MODULE else Theme.FAINT, false)

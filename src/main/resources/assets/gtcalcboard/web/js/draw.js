@@ -85,7 +85,7 @@ function drawIcon(type, id, x, y, size) {
 
 /** The machine's picture, or its initials when there is none. */
 function drawMachineIcon(n, x, y, size) {
-    if (drawIcon("item", n.machineId, x, y, size)) return;
+    if (n.machineFluid ? drawIcon("fluid", n.machineFluid, x, y, size) : drawIcon("item", n.machineId, x, y, size)) return;
     ctx.fillStyle = "#303036";
     roundRect(ctx, x, y, size, size, 3);
     ctx.fill();
