@@ -456,6 +456,8 @@ object ClientCheck {
                 report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made, %.2f used", pool.left, pool.made, pool.used)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
             }
         }) { board, pictures ->
+            onGame { board.dock.show(ClientGuiDock.Tab.OVERVIEW) }
+            Thread.sleep(400)
             pictures.add(picture(out, "power"))
             onGame { board.actionHandler.arrangeBoard() }
             Thread.sleep(600)
@@ -1502,6 +1504,8 @@ object ClientCheck {
         val pages = CoreStorage.pageManager
         var screenBefore: Screen? = null
         var pageBefore = 0
+        val dockBefore = CoreStorage.settings.dockTab
+        val foldedBefore = CoreStorage.settings.summaryOverlayCollapsed
         val temp = CoreStoragePages.Page(UUID.randomUUID().toString(), "$title (temporary)", graph)
         // Modules stay in the Modules list when their cards go, so the ones a check makes are taken out again.
         val modulesBefore = get { pages.pages.filter { it.isModuleSubPage }.map { it.id } }
@@ -1524,7 +1528,12 @@ object ClientCheck {
                 pages.removePage(temp)
                 for (made in pages.pages.filter { it.isModuleSubPage && it.id !in modulesBefore }) pages.removePage(made)
                 pages.switchPage(pageBefore)
-                screenBefore.let { if (it is ClientGuiScreen) ClientGuiScreen.openScreen(it.previousScreen) else mc.setScreen(it) }
+                // The left panel as it was: the new screen reads it as it opens, and the old one writes its own as it closes.
+                repeat(2) {
+                    CoreStorage.settings.dockTab = dockBefore
+                    CoreStorage.settings.summaryOverlayCollapsed = foldedBefore
+                    if (it == 0) { screenBefore.let { s -> if (s is ClientGuiScreen) ClientGuiScreen.openScreen(s.previousScreen) else mc.setScreen(s) } }
+                }
             }
         }
     }
