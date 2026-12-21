@@ -421,6 +421,7 @@
   "gui.gtcalcboard.tooltip.upstream_throttled": "Upstream Throttled (Effective Demand: %s)",
   "gui.gtcalcboard.tooltip.power_tier": "Gets %s power",
   "gui.gtcalcboard.tooltip.power_tier_hint": "Click: pick the tier. A lower one underclocks the machine, a higher one upgrades it.",
+  "gui.gtcalcboard.tooltip.build_tier": "Level to build it: %s, by the circuits and parts in its recipe",
   "gui.gtcalcboard.tooltip.machine_tier": "%s machine",
   "gui.gtcalcboard.tooltip.machine_tier_hint": "Click: change the machine's tier",
   "gui.gtcalcboard.tooltip.module_tier": "Highest tier inside: %s",

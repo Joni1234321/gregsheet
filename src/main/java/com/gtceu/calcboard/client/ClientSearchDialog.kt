@@ -552,7 +552,10 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
         }
         k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.INPUT)
-        k.g.renderItem(machineIcons.getOrPut(m.categoryId) { stackOf(Spawner.convertRecipeToNode(m.first.recipe)?.machineIcon) }, x + 6, y + 8)
+        val icon = machineIcons.getOrPut(m.categoryId) { stackOf(Spawner.convertRecipeToNode(m.first.recipe)?.machineIcon) }
+        k.g.renderItem(icon, x + 6, y + 8)
+        keyOf(icon.item)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) }?.let { Viewer.activeAdapter.buildTier(it) }
+            ?.let { ClientGui.TierLabel.draw(k.g, it, x + w - ClientGui.TierLabel.WIDTH - 24, y + 4) }
         k.text(k.fit(m.name, w - 40), x + 28, y + 5, Theme.TEXT)
         k.text(k.fit(tr("search.machine_row", m.count), w - 40), x + 28, y + 17, Theme.MUTED)
     }

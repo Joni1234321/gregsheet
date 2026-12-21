@@ -6,6 +6,7 @@ import com.gtceu.calcboard.core.CoreModelNode.Naming
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.Numbers.formatCompactNumber
+import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
@@ -161,7 +162,10 @@ object ClientRenderTooltips {
             val adapter = CoreMods.getAdapterForNode(n)
             val tip = Tip().line(n.machineDisplayName)
             CoreSolverOres.cardName(graph, n)?.takeIf { it != n.machineDisplayName }?.let { tip.line(it) }
-            if (n.isMultiblock) { tip.line(tr("tooltip.multiblock_structure")) }
+            if (n.isMultiblock) {
+                tip.line(tr("tooltip.multiblock_structure"))
+                n.machineIcon?.let { Viewer.activeAdapter.buildTier(it) }?.let { tip.line(tr("tooltip.build_tier", it.name)) }
+            }
             if (!n.role.isOperational(graph)) { tip.problems(n.getOperationalWarnings(graph)) }
             tip.addAll(adapter.buildEnergyTooltip(n))
             for (badge in CoreModelProps.Badges.getBadgesForNode(n, graph)) { tip.line(badge.text) }

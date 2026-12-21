@@ -5,6 +5,7 @@ import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
+import com.gtceu.calcboard.viewer.Viewer
 import java.util.function.DoubleConsumer
 import java.util.function.Supplier
 import net.minecraft.ChatFormatting
@@ -617,13 +618,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val current = ws == currentIcon
                 val helix = CoreCatalogMultiblocks.getMaxHelixCount(ws)
                 val parallel = CoreCatalogMultiblocks.getDefaultParallel(ws)
-                val tier = extractTier(ws)
+                val tier = (if (multi) Viewer.activeAdapter.buildTier(ws) else null) ?: extractTier(ws)
                 val b = ArrayList<MachineBadge>()
                 val t = arrayListOf<Component>(line(Theme.TEXT, name), line(Theme.FAINT, ws.toString()))
                 if (multi) b.add(MachineBadge(tr("multiblock_badge"), Theme.MODULE))
                 else if (steam) b.add(MachineBadge(tr("steam_badge"), Theme.MUTED))
                 else if (tier != null) b.add(MachineBadge(tier.name, 0, tier))
                 if (multi) t.add(line(Theme.MUTED, tr("tooltip.multiblock_structure")))
+                if (multi && tier != null) t.add(line(Theme.MUTED, tr("tooltip.build_tier", tier.name)))
                 tag(b, t, toggle(CoreCatalogMultiblocks.isCoilMultiblock(ws)), tr("coil_badge"), tr("tooltip.requires_heating_coil"))
                 tag(b, t, toggle(CoreCatalogMultiblocks.supportsThroughputBoosting(ws)), tr("throughput_boosting_badge"),
                     tr("tooltip.supports_throughput_boosting"))

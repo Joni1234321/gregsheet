@@ -1,6 +1,7 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.viewer.ViewerEmi
 import com.mojang.blaze3d.platform.NativeImage
 import java.nio.file.*
 import java.util.UUID
@@ -31,6 +32,7 @@ object ClientCheck {
             "wires" -> wires(out)
             "power" -> power(out)
             "reasons" -> reasons(out)
+            "buildtier" -> buildTier(out)
             "drag" -> drag(out)
             "routing" -> routing(out)
             "tasks" -> tasks(out)
@@ -48,7 +50,7 @@ object ClientCheck {
             "products" -> products(out)
             "switch" -> switch(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
         }
     }
 
@@ -410,6 +412,24 @@ object ClientCheck {
             onGame { board.actionHandler.arrangeBoard() }
             Thread.sleep(600)
             pictures.add(picture(out, "power-arranged"))
+        }
+    }
+
+    /** The level it takes to build every multiblock, with the recipe parts it comes from, and the Machine tab of a blast furnace recipe. */
+    fun buildTier(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: build tier", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { board ->
+            for (id in CompatGregtechReflection.machines!!.map { it.id }.filter { CoreCatalogMultiblocks.isMultiblock(it) }.sortedBy { it.toString() }) {
+                report.append(ViewerEmi.BuildTier.describe(id) + "\n")
+            }
+        }) { board, pictures ->
+            pictures.add(picture(out, "search"))
+            onGame {
+                openFirst(board)
+                board.dialogManager.openMachineConfigDialog(board.graph.nodes.first(), CoreCatalogAddon.Category.MACHINE)
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "machines"))
         }
     }
 

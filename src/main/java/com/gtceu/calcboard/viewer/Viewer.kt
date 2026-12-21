@@ -231,6 +231,8 @@ object Viewer {
         val isSearchFieldFocused: Boolean get() = false
         /** The earliest voltage tier this item or fluid can be made at, or null when unknown. */
         fun earliestTier(id: ResourceLocation?): Voltage? = null
+        /** The level it takes to build this multiblock, by the circuits and parts in its controller's recipe, or null when unknown. */
+        fun buildTier(id: ResourceLocation): Voltage? = null
     }
 
     class Vanilla : Adapter {

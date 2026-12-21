@@ -721,6 +721,44 @@ class ViewerEmi : EmiPlugin {
         }
     }
 
+    /** The level it takes to build a multiblock: the highest tiered part of its controller's recipe (circuit, hull, pump...), or of the easiest one. */
+    object BuildTier {
+        val known = HashMap<ResourceLocation, Voltage?>()
+
+        /** Null while EMI is loading, and for a controller made without tiered parts (Coke Oven). */
+        fun of(id: ResourceLocation): Voltage? {
+            if (id in known || !Lifecycle.isEmiRecipeBakingComplete()) return known[id]
+            val controller = EmiStack.of(item(id) ?: return null)
+            return recipesFor(controller).mapNotNull(::levelOf).minOrNull().also { known[id] = it }
+        }
+
+        fun recipesFor(controller: EmiStack) =
+            EmiApi.getRecipeManager().getRecipesByOutput(controller).filter { r -> r.inputs.none { slot -> slot.emiStacks.any { it.id == controller.id } } }
+
+        /** Its level and what each recipe asks for, for dev/check.ps1 buildtier. */
+        fun describe(id: ResourceLocation) = "$id: ${of(id)}" + recipesFor(EmiStack.of(item(id))).joinToString("") { r ->
+            " | ${r.category.id.path} ${levelOf(r)}: " +
+                r.inputs.filter { !it.isEmpty }.map { slot -> "${slot.emiStacks[0].id.path}=${slotLevel(slot)}" }.distinct()
+        }
+
+        /** The recipe's own voltage counts too, when it is made in a GregTech machine. */
+        fun levelOf(r: EmiRecipe): Voltage? {
+            val category = r.category?.id
+            val machine = if (category == null || !CompatGregtechRecipes.Handler.isGTCategoryNamespace(category.namespace)) null
+                else CoreModelRecipe.Details().also { CompatGregtechRecipes.Details.extractGTRecipeDetails(Details.unwrapBackingRecipe(r), it) }.tier
+            return (r.inputs.mapNotNull(::slotLevel) + listOfNotNull(machine)).maxOrNull()
+        }
+
+        /** The lowest tier that fits the slot; null when something without a tier fits. */
+        fun slotLevel(slot: EmiIngredient): Voltage? = slot.emiStacks.map { partLevel(it) ?: return null }.minOrNull()
+
+        /** A circuit's tier by its tag (gtceu:circuits/iv), another part's by its id (iv_machine_hull). */
+        fun partLevel(part: EmiStack): Voltage? {
+            val circuit = part.itemStack.tags.toList().firstOrNull { it.location.path.startsWith("circuits/") }?.location?.path?.removePrefix("circuits/")
+            return Voltage.entries.firstOrNull { v -> lower(v.name).let { it == circuit || circuit == null && hasWord(part.id.path, it) } }
+        }
+    }
+
     /**
      * The earliest voltage tier each item or fluid can be made at, from EMI's recipes. What no recipe makes is ULV; a recipe runs at the highest of
      * its own tier (GregTech's EU/t; ULV for others) and its inputs' tiers, taking the earliest choice of each input. Worked out once, in the background.
