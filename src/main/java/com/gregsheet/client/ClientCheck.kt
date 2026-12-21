@@ -916,6 +916,7 @@ class ClientCheck(val name: String, val out: Path) {
             val top = seek((40..board.height step 8).map { 60.0 to it.toDouble() }) { row()?.list == ClientGuiSummary.Items.OUTPUTS }.second + 6
             val button = seek((get { board.dock.width() } downTo 60 step 6).map { it.toDouble() to top }) { row()?.onButton == ON }
             shot("overview-void")
+            expect("The Overview's power for the selected Macerator, now MV", get { board.activeSummary!!.totalEUt }, 120.0)
             onGame { click(button.first, button.second) }
             expect("Voided in the Overview", get { mac.voidedOutputs.contains(0) })
             zoomFarOut()

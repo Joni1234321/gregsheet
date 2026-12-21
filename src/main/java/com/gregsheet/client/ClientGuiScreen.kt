@@ -266,6 +266,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         val pages = CoreStorage.pageManager.pages
         if (pages.isNotEmpty()) { CoreSolverWorkspace.coordinate(pages) }
         cachedSummary = CoreSolverSummary.computeSummary(graph)
+        cachedSelectionSummary = null
         summaryDirty = OFF
         ClientTutorial.Nudges.checkTriggers(CoreStorage.pageManager.activePage)
     }
@@ -406,7 +407,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val activeSummary: CoreSolverSummary.Balance? get() {
         val selected = selectionModel.selectedNodeIds
         if (selected.isEmpty()) return cachedSummary
-        if (cachedSelectionSummary == null || summaryDirty == ON || selected != lastSelectedNodeIds) {
+        if (cachedSelectionSummary == null || selected != lastSelectedNodeIds) {
             cachedSelectionSummary = CoreSolverSummary.computeSubsetSummary(graph, selected)
             lastSelectedNodeIds = HashSet(selected)
         }
