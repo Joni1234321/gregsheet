@@ -624,7 +624,7 @@ object ClientGuiLayout {
         b.cardBounds = RectBounds(x, y, cardW, h)
         b.headerBounds = RectBounds(x, y, cardW, CARD_HEAD - 2)
         b.menuBtnBounds = RectBounds(x + cardW - 16, y + 3, 13, 12)
-        if (showsTier(node)) { b.tierBounds = RectBounds(x + 4, y + 4, ClientGui.TierLabel.width(node.targetTier!!), ClientGui.TierLabel.HEIGHT) }
+        if (showsTier(node)) { b.tierBounds = RectBounds(x + 4, y + 4, ClientGui.TierLabel.WIDTH, ClientGui.TierLabel.HEIGHT) }
         val nameX = x + ClientRenderCard.nameX(node)
         if (!node.isModule) {
             b.nameBtnBounds = RectBounds(nameX - 2, y + 2, Math.min(titleW + 14, b.menuBtnBounds.x - nameX), 15)
@@ -643,7 +643,7 @@ object ClientGuiLayout {
             b.powerTileBounds = tileAt(inputsRight, x, cardW, top + visInputs.size * TILE_PITCH)
             // At the tile's inner end, level with the amps.
             node.powerTier?.takeIf { steam < 0 }?.let {
-                val w = ClientGui.TierLabel.width(it)
+                val w = ClientGui.TierLabel.WIDTH
                 b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3 else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 2, w, ClientGui.TierLabel.HEIGHT)
             }
             // The steam a steam machine or a generator burns is its power tile.

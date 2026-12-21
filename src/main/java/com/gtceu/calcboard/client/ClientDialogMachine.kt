@@ -102,7 +102,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         fun scrollBy(by: Double) { scroll = clamp(scroll + by, 0.0, max) }
 
         fun draw(d: ClientDialogMachine, k: Kit, chips: List<Chip>, x: Int, y: Int, w: Int, h: Int, minW: Int) {
-            val widths = chips.map { Math.max(minW, (it.tier?.let { t -> ClientGui.TierLabel.width(t) } ?: k.font.width(it.label)) + 12) }
+            val widths = chips.map { Math.max(minW, (if (it.tier != null) ClientGui.TierLabel.WIDTH else k.font.width(it.label)) + 12) }
             val total = widths.sum() + 4 * (widths.size - 1)
             val arrows = total > w
             val left = x + (if (arrows) 14 else 0)
@@ -494,7 +494,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
         /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
         data class MachineBadge(val text: String, val color: Int, val tier: CoreModelTypes.Voltage? = null) {
-            fun width() = if (tier != null) ClientGui.TierLabel.width(tier) else Minecraft.getInstance().font.width(text) + 6
+            fun width() = if (tier != null) ClientGui.TierLabel.WIDTH else Minecraft.getInstance().font.width(text) + 6
         }
 
         val entries = ArrayList<MachineEntry>()
@@ -559,11 +559,11 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                     k.text(b.text, badgeRight + 3, ry + 8, b.color)
                 }
                 for (c in e.choices.asReversed()) {
-                    val cw = (c.tier?.let { ClientGui.TierLabel.width(it) } ?: k.font.width(steamLabel(c.id).orEmpty())) + 4
+                    val cw = if (c.tier != null) ClientGui.TierLabel.WIDTH + 2 else k.font.width(steamLabel(c.id).orEmpty()) + 4
                     badgeRight -= cw
                     val over = k.hit(badgeRight, ry + 5, cw, 14) { select(node, c) }
                     if (over || c.isCurrent == Toggle.ON) k.g.renderOutline(badgeRight, ry + 5, cw, 14, if (c.isCurrent == Toggle.ON) Theme.SELECTED else Theme.HOVER_LINE)
-                    if (c.tier != null) { ClientGui.TierLabel.draw(k.g, c.tier, badgeRight + 2, ry + 7) }
+                    if (c.tier != null) { ClientGui.TierLabel.draw(k.g, c.tier, badgeRight + 1, ry + 7) }
                     else { k.text(steamLabel(c.id).orEmpty(), badgeRight + 2, ry + 8, if (over) Theme.TEXT else Theme.MUTED) }
                     if (over) dialog.deferredTooltip = c.tooltip
                     badgeRight--

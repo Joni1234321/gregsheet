@@ -427,7 +427,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val starY = y + 7
         val textX = x - 1 + maxOf(58, iconW + 4)
         /** The tier label sits right of the text, left of the star, level with the name. */
-        val tierX = if (info.tier != null) starX - 4 - ClientGui.TierLabel.width(info.tier) else starX
+        val tierX = if (info.tier != null) starX - 4 - ClientGui.TierLabel.WIDTH else starX
         if (info.tier != null) ClientGui.TierLabel.draw(k.g, info.tier, tierX, y + 4)
         val maxTextW = tierX - 4 - textX
         if (maxTextW > 20) {

@@ -32,7 +32,7 @@ object ClientRenderCard {
     /** The shared machine group whose tag is under the mouse, so its cards light up. Set by the tooltip pass. */
     var hoveredSharedGroup = ""
     /** Where the name starts in the head row, right of the tier label. */
-    fun nameX(node: CoreModelNode) = if (ClientGuiLayout.showsTier(node)) 8 + ClientGui.TierLabel.width(node.targetTier!!) else 6
+    fun nameX(node: CoreModelNode) = if (ClientGuiLayout.showsTier(node)) 8 + ClientGui.TierLabel.WIDTH else 6
     val BOLT = arrayOf("....XX", "...XX.", "..XX..", ".XXXXX", "XXXXX.", "..XX..", ".XX...", "XX....")
     fun getOrCreateMachineIcon(iconId: ResourceLocation?): ItemStack = if (iconId == null) ItemStack.EMPTY else MACHINE_ICON_CACHE.computeIfAbsent(iconId) { CoreUtil.stackOf(it) }
     fun graphOf(widget: ClientGuiCard) = widget.parent?.graph ?: (Minecraft.getInstance().screen as? ClientGuiScreen)?.graph

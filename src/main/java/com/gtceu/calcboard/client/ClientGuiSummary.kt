@@ -318,7 +318,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                 }
                 var right = area.x + area.width - 10
                 if (pool.steam == null) {
-                    right -= ClientGui.TierLabel.width(tier)
+                    right -= ClientGui.TierLabel.WIDTH
                     ClientGui.TierLabel.draw(area.graphics, tier, right, curY + 1)
                     right -= 4
                 }

@@ -116,36 +116,43 @@ function colorOf(intColor, fallback) {
     return intColor ? "#" + (intColor & 0x00FFFFFF).toString(16).padStart(6, "0") : fallback;
 }
 
-/** A tier label like the GTNH wiki's: light body, thin grey border, shaded stripe of the tier colour, bold dark name. Returns its width. */
+const CHIP_W = 24;
+
+/** A box with its top right and bottom left corners rounded. */
+function chipBox(x, y, right, bottom, rx, ry) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(right - ry, y);
+    ctx.quadraticCurveTo(right, y, right, y + ry);
+    ctx.lineTo(right, bottom);
+    ctx.lineTo(x + rx, bottom);
+    ctx.quadraticCurveTo(x, bottom, x, bottom - ry);
+    ctx.closePath();
+}
+
+/** A tier label with the sizes of the GTNH wiki's CSS (1 em is 7), like the game's (ClientGui.TierLabel). Returns its width. */
 function drawTierChip(tier, x, yMid) {
-    ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
-    const w = ctx.measureText(tier).width + 11;
-    const y = yMid - 5.5;
-    roundRect(ctx, x + 0.5, y + 0.5, w - 1, 11, 2);
-    ctx.fillStyle = "#f8f9fa";
+    const y = yMid - 5, right = x + CHIP_W, bottom = y + 10, stripe = 2.8, border = 0.56;
+    chipBox(x, y, right, bottom, 3.5, 3.5);
+    ctx.fillStyle = "#696969";
     ctx.fill();
     ctx.save();
     ctx.clip();
-    const color = getTierColor(tier);
-    const shade = ctx.createLinearGradient(x, 0, x + 3, 0);
-    shade.addColorStop(0, shadeColor(color, 0.7));
-    shade.addColorStop(1, color);
-    ctx.fillStyle = shade;
-    ctx.fillRect(x, y, 3, 12);
+    ctx.fillStyle = getTierColor(tier);
+    ctx.beginPath();
+    for (const [px, py] of [[x, y], [x + stripe * 1.25, y + border * 1.25], [x + stripe * 1.25, bottom - border * 1.25], [x, bottom]]) ctx.lineTo(px, py);
+    ctx.fill();
     ctx.restore();
-    ctx.strokeStyle = "#a2a9b1";
-    ctx.lineWidth = 0.75;
-    ctx.stroke();
+    chipBox(x + stripe, y + border, right - border, bottom - border, 0.7, 2.94);
+    ctx.fillStyle = "#eaecf0";
+    ctx.fill();
+    ctx.font = "900 7px \"Arial Black\", Arial, sans-serif";
     ctx.fillStyle = "#202122";
     ctx.textAlign = "center";
-    ctx.fillText(tier, x + 3 + (w - 3) / 2, yMid + 0.5);
-    return w;
-}
-
-/** The colour made darker: 0.7 keeps 70%. */
-function shadeColor(hex, keep) {
-    const [r, g, b] = hexToRgb(hex);
-    return "rgb(" + Math.round(r * keep) + "," + Math.round(g * keep) + "," + Math.round(b * keep) + ")";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(tier, (x + stripe + right - border) / 2, y + 8);
+    ctx.textBaseline = "middle";
+    return CHIP_W;
 }
 
 function portColor(port) {
@@ -804,8 +811,7 @@ function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
     const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : eu;
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
     if (!steamPort && p.tier) {
-        ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
-        drawTierChip(p.tier, iconLeft ? x + tw - 14 - ctx.measureText(p.tier).width : x + 3, y + 7.5);
+        drawTierChip(p.tier, iconLeft ? x + tw - 3 - CHIP_W : x + 3, y + 7.5);
     }
 }
 
@@ -1000,8 +1006,8 @@ function truncateText(ctx, text, maxW) {
 /** Tier colours as on the GTNH wiki's tier labels. The game uses the same (ClientGui.Theme.tier). */
 function getTierColor(tier) {
     return {
-        ULV: "#c8c8c8", LV: "#8c8c8c", MV: "#ff8c1a", HV: "#ffd21e", EV: "#555555",
-        IV: "#3d5afe", LuV: "#f02cf0", ZPM: "#2ec8c8", UV: "#1e8c1e", UHV: "#8b1a1a",
-        UEV: "#7a1f8c", UIV: "#1a1ab4", UXV: "#ff5a1f", OpV: "#d22828", MAX: "#bdb76b"
+        ULV: "#ff5555", LV: "#778899", MV: "#ff8c00", HV: "#ffd700", EV: "#696969",
+        IV: "#4169e1", LuV: "#ff00ff", ZPM: "#48d1cc", UV: "#008000", UHV: "#8b0000",
+        UEV: "#8b008b", UIV: "#0000cd", UXV: "#ff4500", OpV: "#dc143c", MAX: "#bdb76b"
     }[tier] || "#9b9ba3";
 }

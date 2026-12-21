@@ -117,7 +117,7 @@ object ClientGuiPages {
         fun inList(mouseX: Double, mouseY: Double) = hit(mouseX, mouseY, x, listTop(), w, bottom - listTop())
         fun searchW() = w - 12 - 3 * 17
         fun searchQuery() = lower(searchBox.value.trim())
-        fun badgeX(page: Page) = x + w - 8 - ClientGui.TierLabel.width(page.defaultVoltageTier)
+        fun badgeX(page: Page) = x + w - 8 - ClientGui.TierLabel.WIDTH
 
         // ---------------------------------------------------------------- tree
         fun addRows(node: FolderTreeNode, searching: Toggle, modules: Map<String, List<Page>>, rows: MutableList<Row>) {
@@ -301,7 +301,7 @@ object ClientGuiPages {
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
             if (page != null && !row.isModule && (page.defaultVoltageTier != null || hover == Toggle.ON)) {
                 val badgeX = badgeX(page)
-                val badgeW = ClientGui.TierLabel.width(page.defaultVoltageTier)
+                val badgeW = ClientGui.TierLabel.WIDTH
                 val badgeHover = hover == Toggle.ON && hit(mouseX.toDouble(), mouseY.toDouble(), badgeX, y, badgeW, ROW_H)
                 drawTierBadge(graphics, page.defaultVoltageTier, badgeX, y + 1, badgeW, toggle(badgeHover))
                 if (badgeHover) hoveredBadgePage = page
@@ -738,7 +738,7 @@ object ClientGuiPages {
             scrollX = clamp(scrollX, 0.0, maxScrollX)
         }
 
-        fun overBadge(tab: Tab, virtualMouseX: Double, mouseY: Double, tabY: Int) = editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier), 12)
+        fun overBadge(tab: Tab, virtualMouseX: Double, mouseY: Double, tabY: Int) = editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, 12)
 
         /** A module page whose parent is gone is cleaned up instead of being shown. */
         fun cleanUpOrphan(page: Page): Boolean {
@@ -795,7 +795,7 @@ object ClientGuiPages {
             else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.ROW_HOVER) }
             val box = renameBox
             if (editingPageIndex == tab.index && box != null) return ClientGuiDock.field(graphics, box, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, virtualMouseX.toInt(), mouseY, partialTicks)
-            drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier), toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY)))
+            drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY)))
             if (drawName(graphics, font, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED) && hover) tip = tab.name
             if (count > 1) {
                 val closeX = x + w - 12
@@ -1078,15 +1078,13 @@ object ClientGuiPages {
             const val TAB_HEIGHT = 18
             const val NAV_W = 16
             const val TAB_W = 120
-            /** As wide as the widest tier label, so the name starts at the same spot whatever the tier. */
-            val tierSlot by lazy { Voltage.entries.fold(ClientGui.TierLabel.width(null)) { m, v -> Math.max(m, ClientGui.TierLabel.width(v)) } }
 
             /** Where the "+" button starts, right after the last tab. */
             fun endX(tabs: List<Tab>) = tabs.last().let { it.x + it.w + 3 }
 
             /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
             fun drawName(graphics: GuiGraphics, font: Font, tab: Tab, maxX: Int, y: Int, color: Int): Boolean {
-                var x = tab.x + 4 + tierSlot + 4
+                var x = tab.x + 4 + ClientGui.TierLabel.WIDTH + 4
                 if (tab.ae2 == Toggle.ON) x = graphics.drawString(font, "AE2 ", x, y, Theme.INPUT, false)
                 val cut = font.width(tab.name) > maxX - x
                 graphics.drawString(font, if (cut) font.plainSubstrByWidth(tab.name, maxX - x - font.width("..")) + ".." else tab.name, x, y, color, false)

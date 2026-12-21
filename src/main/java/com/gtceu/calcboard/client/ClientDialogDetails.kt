@@ -198,7 +198,7 @@ object ClientDialogDetails {
             val lit = hov == Toggle.ON && locked == Toggle.OFF
             g.fill(x, y, x + w, y + h, if (cur == Toggle.ON || lit) Theme.CARD_LINE else Theme.CARD)
             g.renderOutline(x, y, w, h, if (cur == Toggle.ON) Theme.SELECTED else if (lit) Theme.HOVER_LINE else Theme.CARD_LINE)
-            ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2)
+            ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.WIDTH) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2)
             if (locked == Toggle.ON && cur == Toggle.OFF) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170))
         }
 

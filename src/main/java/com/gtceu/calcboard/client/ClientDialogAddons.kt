@@ -234,7 +234,7 @@ object ClientDialogAddons {
             val tier = tierOf(box.addon)
             var onTier = false
             if (tier != null) {
-                val tw = ClientGui.TierLabel.width(tier) + 4
+                val tw = ClientGui.TierLabel.WIDTH + 4
                 onTier = slot != null && k.hit(x + 4, y + 16, tw, 14) { picker = Picker(box, slot, Pick.TIER, x, y + 32) }
                 if (onTier) {
                     k.g.renderOutline(x + 4, y + 16, tw, 14, Theme.HOVER_LINE)
@@ -413,7 +413,7 @@ object ClientDialogAddons {
         val thermalFull = addon.category == Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit && node.addons.count { it.category == Category.THERMAL_AUGMENT && !it.isThermalUpgradeKit } >= 3
         val tier = tierOf(addon)
         val badge = ClientDialogMachine.addonBadge(node, addon).takeIf { it != text("gui.gtcalcboard.addon.subtitle.default") && it != "⚡" + tier?.name }.orEmpty()
-        return CardData(addon, ellipsize(font, plainName(addon), w - 38), tier, ellipsize(font, badge, w - 28 - (tier?.let { ClientGui.TierLabel.width(it) + 4 } ?: 0)), toggle(installed), count, toggle(thermalFull))
+        return CardData(addon, ellipsize(font, plainName(addon), w - 38), tier, ellipsize(font, badge, w - 28 - (if (tier != null) ClientGui.TierLabel.WIDTH + 4 else 0)), toggle(installed), count, toggle(thermalFull))
     }
 
     fun renderCard(k: Kit, card: CardData, x: Int, y: Int, w: Int, hover: Toggle) {

@@ -580,6 +580,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
+                ClientGui.TierLabel.CACHE.clear()
                 // Pages loaded before the push still hold wires the new code refuses.
                 for (page in CoreStorage.pageManager.pages) page.graph.dropPowerWires()
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)

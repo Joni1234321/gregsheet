@@ -351,7 +351,7 @@ class CompatGregtechGui : CompatGui.Handler {
         val hov = k.button(if (tier == null) label else "", x, y, w, 16, if (problem == Toggle.ON) Kit.Style.DANGER else Kit.Style.NORMAL) { step(if (d.button == 1) -1 else 1) }
         if (tier != null) {
             k.text(label, x + 6, y + 4, if (problem == Toggle.ON && !hov) Theme.PROBLEM else Theme.TEXT)
-            ClientGui.TierLabel.draw(k.g, tier, x + w - 5 - ClientGui.TierLabel.width(tier), y + 3)
+            ClientGui.TierLabel.draw(k.g, tier, x + w - 5 - ClientGui.TierLabel.WIDTH, y + 3)
         }
         if (hov) {
             d.wheel = DoubleConsumer { delta ->

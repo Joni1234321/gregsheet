@@ -166,7 +166,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         val font = Minecraft.getInstance().font
         menuW = if (openMenu == Menu.MORE) 160 else 0
         for (row in menuItems) {
-            if (row.label != null) { menuW = Math.max(menuW, font.width(row.label) + (if (row.icon.isEmpty) 0 else ICON_W) + (if (row.shortcut != null) font.width(row.shortcut) + 16 else 0) + (if (row.tier != null) ClientGui.TierLabel.width(row.tier) + 8 else 0) + 20) }
+            if (row.label != null) { menuW = Math.max(menuW, font.width(row.label) + (if (row.icon.isEmpty) 0 else ICON_W) + (if (row.shortcut != null) font.width(row.shortcut) + 16 else 0) + (if (row.tier != null) ClientGui.TierLabel.WIDTH + 8 else 0) + 20) }
         }
         val contentH = contentHeight()
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24))
@@ -274,7 +274,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
                 if (!row.icon.isEmpty) drawIcon(graphics, row.icon, menuX + 5, y + 2, 0.625f)
                 graphics.drawString(font, row.label, menuX + 6 + (if (row.icon.isEmpty) 0 else ICON_W), y + 3, if (row.selected == Toggle.ON) Theme.SELECTED else if (i == hoveredRow) Theme.TEXT else Theme.MUTED, false)
                 if (row.shortcut != null) { graphics.drawString(font, row.shortcut, menuX + menuW - font.width(row.shortcut) - 6, y + 3, Theme.FAINT, false) }
-                if (row.tier != null) { ClientGui.TierLabel.draw(graphics, row.tier, menuX + menuW - (if (row.shortcut != null) font.width(row.shortcut) + 12 else 6) - ClientGui.TierLabel.width(row.tier), y + 2) }
+                if (row.tier != null) { ClientGui.TierLabel.draw(graphics, row.tier, menuX + menuW - (if (row.shortcut != null) font.width(row.shortcut) + 12 else 6) - ClientGui.TierLabel.WIDTH, y + 2) }
             }
             y += row.height()
         }

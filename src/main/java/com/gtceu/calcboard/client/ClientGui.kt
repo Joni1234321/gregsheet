@@ -18,11 +18,9 @@ import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
 import com.mojang.brigadier.CommandDispatcher
-import java.awt.BasicStroke
-import java.awt.GradientPaint
 import java.awt.LinearGradientPaint
 import java.awt.RenderingHints
-import java.awt.geom.RoundRectangle2D
+import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.io.*
 import java.net.URI
@@ -165,39 +163,38 @@ object ClientGui {
         /** Tier colours as on the GTNH wiki's tier labels. */
         fun tier(tier: Voltage) = when (tier) {
             null -> MUTED
-            Voltage.ULV -> 0xFFC8C8C8.toInt()
-            Voltage.LV -> 0xFF8C8C8C.toInt()
-            Voltage.MV -> 0xFFFF8C1A.toInt()
-            Voltage.HV -> 0xFFFFD21E.toInt()
-            Voltage.EV -> 0xFF555555.toInt()
-            Voltage.IV -> 0xFF3D5AFE.toInt()
-            Voltage.LuV -> 0xFFF02CF0.toInt()
-            Voltage.ZPM -> 0xFF2EC8C8.toInt()
-            Voltage.UV -> 0xFF1E8C1E.toInt()
-            Voltage.UHV -> 0xFF8B1A1A.toInt()
-            Voltage.UEV -> 0xFF7A1F8C.toInt()
-            Voltage.UIV -> 0xFF1A1AB4.toInt()
-            Voltage.UXV -> 0xFFFF5A1F.toInt()
-            Voltage.OpV -> 0xFFD22828.toInt()
+            Voltage.ULV -> 0xFFFF5555.toInt()
+            Voltage.LV -> 0xFF778899.toInt()
+            Voltage.MV -> 0xFFFF8C00.toInt()
+            Voltage.HV -> 0xFFFFD700.toInt()
+            Voltage.EV -> 0xFF696969.toInt()
+            Voltage.IV -> 0xFF4169E1.toInt()
+            Voltage.LuV -> 0xFFFF00FF.toInt()
+            Voltage.ZPM -> 0xFF48D1CC.toInt()
+            Voltage.UV -> 0xFF008000.toInt()
+            Voltage.UHV -> 0xFF8B0000.toInt()
+            Voltage.UEV -> 0xFF8B008B.toInt()
+            Voltage.UIV -> 0xFF0000CD.toInt()
+            Voltage.UXV -> 0xFFFF4500.toInt()
+            Voltage.OpV -> 0xFFDC143C.toInt()
             Voltage.MAX -> 0xFFBDB76B.toInt()
         }
     }
 
     /**
-     * Tier labels that look like the GTNH wiki's: light body with a thin grey border, a shaded stripe of the tier
-     * colour on the left, and the name in bold dark text. Each tier's label is drawn once as a picture with Java's
-     * own 2D drawing, then shown as plain coloured blocks. Not as text or a texture: the Dark Mode Everywhere mod
+     * Tier labels as on the GTNH wiki, from its CSS: every label is 3 em wide, with a thick stripe of the tier colour as its left border, a thin
+     * grey border on the other sides, and the top right and bottom left corners rounded; the name in Arial Black. Each tier's label is drawn once
+     * as a picture with Java's own 2D drawing, then shown as plain coloured blocks. Not as text or a texture: the Dark Mode Everywhere mod
      * recolours both, which turned the dark name white. A null tier is "Auto", striped with every tier's colour.
      */
     object TierLabel {
+        const val WIDTH = 24
         const val HEIGHT = 10
         /** Picture pixels per board pixel, so the label stays sharp when the board is zoomed or scaled up. */
         const val RES = 4
         class Run(val y: Int, val x0: Int, val x1: Int, val argb: Int)
-        class Picture(val width: Int, val runs: List<Run>)
+        class Picture(val runs: List<Run>)
         val CACHE = ConcurrentHashMap<String, Picture>()
-        /** Width in board pixels. */
-        fun width(tier: Voltage?) = picture(tier).width
         fun picture(tier: Voltage?): Picture = CACHE.computeIfAbsent(tier?.name ?: "Auto") { make(tier) }
 
         /** Draws the label with its top left at x, y. Returns its width. */
@@ -208,41 +205,53 @@ object ClientGui {
             graphics.pose().scale(1.0f / RES, 1.0f / RES, 1.0f)
             graphics.drawManaged { for (run in picture.runs) graphics.fill(run.x0, run.y, run.x1, run.y + 1, run.argb) }
             graphics.pose().popPose()
-            return picture.width
+            return WIDTH
+        }
+
+        /** A box with its top right and bottom left corners rounded. */
+        fun box(x: Double, y: Double, right: Double, bottom: Double, rx: Double, ry: Double) = Path2D.Double().apply {
+            moveTo(x, y)
+            lineTo(right - ry, y)
+            quadTo(right, y, right, y + ry)
+            lineTo(right, bottom)
+            lineTo(x + rx, bottom)
+            quadTo(x, bottom, x, bottom - ry)
+            closePath()
         }
 
         fun make(tier: Voltage?): Picture {
             val name = tier?.name ?: "Auto"
-            val font = java.awt.Font("Arial", java.awt.Font.BOLD, 8 * RES)
-            val measure = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics()
-            measure.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-            val metrics = measure.getFontMetrics(font)
-            val textW = metrics.stringWidth(name)
-            measure.dispose()
-            val stripe = 3 * RES
-            val width = (stripe + 2 * RES + textW + 3 * RES + RES - 1) / RES
-            val w = width * RES
+            val w = WIDTH * RES
             val h = HEIGHT * RES
+            // The wiki's sizes: 0.4 em stripe, 0.08 em border, 0.5 em corners
+            val em = 7.0 * RES
+            val stripe = 0.4 * em
+            val border = 0.08 * em
             val image = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
             val g = image.createGraphics()
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-            val body = RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, 2.5f * RES, 2.5f * RES)
-            g.color = java.awt.Color(0xF8F9FA)
-            g.fill(body)
-            // The tier-coloured stripe, darker to the left. Auto runs LV to UV top to bottom.
-            g.clip = body
+            val outer = box(0.0, 0.0, w.toDouble(), h.toDouble(), 0.5 * em, 0.5 * em)
+            g.color = java.awt.Color(0x696969)
+            g.fill(outer)
+            // The stripe meets the thin borders on a slant. Auto runs LV to UV top to bottom.
+            g.clip = outer
             if (tier == null) { g.paint = LinearGradientPaint(0f, 0f, 0f, h.toFloat(), FloatArray(8) { it / 7f }, Array(8) { java.awt.Color(Theme.tier(Voltage.entries[it + 1]) and 0xFFFFFF) }) }
-            else { g.paint = java.awt.Color(Theme.tier(tier) and 0xFFFFFF).let { GradientPaint(0f, 0f, it.darker(), stripe.toFloat(), 0f, it) } }
-            g.fillRect(0, 0, stripe, h)
+            else { g.color = java.awt.Color(Theme.tier(tier) and 0xFFFFFF) }
+            g.fill(Path2D.Double().apply {
+                moveTo(0.0, 0.0)
+                lineTo(stripe * 1.25, border * 1.25)
+                lineTo(stripe * 1.25, h - border * 1.25)
+                lineTo(0.0, h.toDouble())
+                closePath()
+            })
             g.clip = null
-            g.stroke = BasicStroke(RES * 0.5f)
-            g.color = java.awt.Color(0xA2A9B1)
-            g.draw(body)
-            g.font = font
+            g.color = java.awt.Color(0xEAECF0)
+            g.fill(box(stripe, border, w - border, h - border, 0.1 * em, 0.42 * em))
+            g.font = java.awt.Font("Arial Black", java.awt.Font.PLAIN, em.toInt())
             g.color = java.awt.Color(0x202122)
-            g.drawString(name, stripe + (w - stripe - textW) / 2, (h - metrics.height) / 2 + metrics.ascent - RES / 4)
+            g.drawString(name, ((stripe + w - border - g.fontMetrics.getStringBounds(name, g).width) / 2).toFloat(), 0.8f * h)
             g.dispose()
             // Row by row, one block for each stretch of the same colour.
             val runs = ArrayList<Run>()
@@ -257,7 +266,7 @@ object ClientGui {
                     current = argb
                 }
             }
-            return Picture(width, runs.toList())
+            return Picture(runs.toList())
         }
     }
 
