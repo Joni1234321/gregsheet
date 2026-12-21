@@ -49,7 +49,7 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 
 > A quote, for the one thing to remember.
 
-- `| a | b |` makes a table; the **Table** button writes one, and `<br>` in a cell starts a new line
+- `| a | b |` makes a table; the **Table** button writes one. `<br>` in a cell starts a new line, and `{green}` in front of a row's first cell colours the row, like on the [Wires](monifactory/wires) page
 - `---` draws a line across
 - `filter: Stage, Kind` right above a table lets you narrow it down by those two columns, like the [Multiblocks](monifactory/multiblocks) page
 - `pick: Item, Kind` does the same with buttons only, and shows no rows until you pick one, like the [Veins](monifactory/veins) page

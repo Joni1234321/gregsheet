@@ -383,24 +383,26 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         return widths
     }
 
-    /** The [shown] ones of the rows. A <br> in a cell starts a new line. */
+    /** The [shown] ones of the rows. A <br> in a cell starts a new line, and a {green} in front of the first cell colours the whole row. */
     fun table(all: List<List<String>>, shown: List<List<String>>, top: Int): Int {
-        val rows = all.map { row -> row.map { cell -> cell.split("<br>").map { words(it.trim()) } } }
+        val tints = all.map { row -> COLORS.keys.firstOrNull { row[0].startsWith("{$it} ") } }
+        val rows = all.mapIndexed { r, row -> row.map { cell -> cell.removePrefix("{${tints[r]}} ").split("<br>").map { words(it.trim()) } } }
         val columns = rows.maxOf { it.size }
         val widths = share((0 until columns).map { c -> rows.maxOf { row -> row.getOrNull(c)?.maxOf { line -> line.sumOf { it.width + it.space } } ?: 0 } },
             width - columns * 2 * CELL)
         val total = widths.sum() + columns * 2 * CELL
         var y = top
-        for ((r, row) in shown.map { rows[all.indexOf(it)] }.withIndex()) {
+        for ((r, n) in shown.map { all.indexOf(it) }.withIndex()) {
             val at = placed.size
             var x = 0
             var bottom = y + LINE_H
-            for ((c, cell) in row.withIndex()) {
+            for ((c, cell) in rows[n].withIndex()) {
                 bottom = Math.max(bottom, cell.fold(y + 4) { at, line -> flow(line, x + CELL, at, widths[c]) })
                 x += widths[c] + 2 * CELL
             }
             bottom += 2
             box(at, 0, y, total, bottom - y, when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT })
+            COLORS[tints[n]]?.let { box(at + 1, 0, y, total, bottom - y, Theme.alpha(it, 0x38)) }
             fill(0, bottom - 1, total, 1, Theme.SLOT_LINE)
             y = bottom
         }
