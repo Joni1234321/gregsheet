@@ -24,49 +24,6 @@ object ClientGuiWidgets {
         ClientRenderTooltips.Board.renderTooltip(graphics, text, mouseX, mouseY, screen.width, screen.height)
     }
 
-    class StatusBar(val screen: ClientGuiScreen) {
-        companion object { const val BAR_HEIGHT = 20 }
-        val kit = Kit()
-        var pauseHovered = Toggle.OFF
-
-        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
-            val width = screen.width
-            val y = screen.height - BAR_HEIGHT
-            val k = kit.begin(graphics, mouseX, mouseY)
-            graphics.layer(320.0f) {
-                graphics.fill(0, y, width, y + BAR_HEIGHT, Theme.BAR)
-                graphics.fill(0, y, width, y + 1, Theme.LINE)
-                if (width >= 520) k.textCenter(tr("statusbar.hint_shortcuts"), width / 2, y + 6, Theme.FAINT)
-                // Pause toggle, only in single player
-                pauseHovered = Toggle.OFF
-                if (Minecraft.getInstance().hasSingleplayerServer()) {
-                    val on = CoreStorage.isPauseGameInSingleplayer
-                    val label = tr(if (on) "statusbar.pause_on" else "statusbar.pause_off")
-                    val w = font.width(label) + 12
-                    pauseHovered = toggle(k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, toggle(on), this::togglePause))
-                }
-            }
-        }
-
-        fun togglePause() {
-            val on = !CoreStorage.isPauseGameInSingleplayer
-            CoreStorage.settings.pauseGameInSingleplayer = toggle(on)
-            screen.rebuildWidgets()
-            screen.markSummaryDirty()
-            Notice.show(label("toast.pause_toggle_hint", if (on) "ON" else "OFF"))
-        }
-
-        fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-            if (pauseHovered == Toggle.ON) renderTooltip(graphics, screen, label("tooltip.btn_pause_toggle"), mouseX, mouseY)
-        }
-
-        fun mouseClicked(mouse: Mouse): Boolean {
-            if (mouse.y < screen.height - BAR_HEIGHT || mouse.y > screen.height || mouse.button != 0) return false
-            kit.click(mouse)
-            return true
-        }
-    }
-
     class BoardEditBox(font: Font, x: Int, y: Int, width: Int, height: Int, placeholder: Component,
         narration: Component) : MultiLineEditBox(font, x, y, width, height, placeholder, narration) {
         override fun renderWidget(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
@@ -88,7 +45,7 @@ object ClientGuiWidgets {
         }
     }
 
-    /** Toast message at the bottom center of the board, fading in and out. */
+    /** Toast message at the bottom center of the board, above the Tip box while one shows, fading in and out. */
     object Notice {
         const val DURATION_MS = 2200L
         const val FADE_MS = 250L
@@ -108,7 +65,7 @@ object ClientGuiWidgets {
             if (mc.screen == null) mc.player?.displayClientMessage(message, true)
         }
 
-        fun render(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int) {
+        fun render(graphics: GuiGraphics, screen: ClientGuiScreen) {
             val message = currentMessage ?: return
             val elapsed = System.currentTimeMillis() - showTimestamp
             if (elapsed >= DURATION_MS) {
@@ -120,8 +77,8 @@ object ClientGuiWidgets {
             if (alphaInt <= 4) return
             val boxW = font.width(message) + 28
             val boxH = 22
-            val boxX = (screenWidth - boxW) / 2
-            val boxY = screenHeight - 48 // bottom center, clear of the top bar and side panels
+            val boxX = (screen.canvasLeft + screen.width - screen.summaryRightOffset - boxW) / 2
+            val boxY = screen.height - boxH - 8 - (if (ClientTutorial.NudgeToast.shown(screen) == null) 0 else ClientTutorial.NudgeToast.TOAST_HEIGHT + 8)
             graphics.fill(boxX, boxY, boxX + boxW, boxY + boxH, Theme.alpha(Theme.PANEL, alphaInt))
             graphics.renderOutline(boxX, boxY, boxW, boxH, Theme.alpha(Theme.CARD_LINE, alphaInt))
             graphics.drawString(font, message, boxX + 14, boxY + 7, Theme.alpha(currentColor, alphaInt), false)
@@ -133,7 +90,7 @@ object ClientGuiWidgets {
         companion object {
             const val WIDTH = 195
             const val HEADER_HEIGHT = 18
-            const val BOTTOM_OFFSET = StatusBar.BAR_HEIGHT + 6
+            const val BOTTOM_OFFSET = 6
             const val LINE_HEIGHT = 12
             /** Key, then the lang key of what it does. */
             val KEYS = listOf(
@@ -325,7 +282,7 @@ object ClientGuiWidgets {
             val minAllowedY = screen.headerBottomY + 6
             var targetY = Math.round(screen.toScreenY(b[1]) - BAR_HEIGHT - 8).toInt()
             if (targetY < minAllowedY) targetY = Math.round(screen.toScreenY(b[3]) + 8).toInt()
-            barY = clamp(targetY, minAllowedY, screen.height - StatusBar.BAR_HEIGHT - BAR_HEIGHT - 6)
+            barY = clamp(targetY, minAllowedY, screen.height - BAR_HEIGHT - 6)
             barX = clamp(Math.round(screen.toScreenX((b[0] + b[2]) / 2.0) - barWidth / 2.0).toInt(), screen.canvasLeft + 6,
                 screen.width - barWidth - screen.summaryRightOffset - 6)
         }
@@ -396,13 +353,13 @@ object ClientGuiWidgets {
 
         val panelWidth get() = if (isVisible) PANEL_WIDTH else 0
         fun panelX() = screen.width - PANEL_WIDTH - 6
-        fun panelY() = screen.toolbarY + 22
+        fun panelY() = screen.headerBottomY + 4
         fun isMouseOver(mouse: Mouse) = isVisible && inside(mouse, panelX(), panelY(), PANEL_WIDTH, panelHeight())
         /** Swallows scrolling over the panel. */
         fun mouseScrolled(mouse: Mouse) = isMouseOver(mouse)
 
         fun panelHeight(): Int {
-            val minH = max(160, screen.height - panelY() - 32)
+            val minH = max(160, screen.height - panelY() - 6)
             val node = targetWidget?.node ?: return minH
             return max(minH, if (node.isJunction) junctionSection.contentHeight else moduleSection.contentHeight)
         }

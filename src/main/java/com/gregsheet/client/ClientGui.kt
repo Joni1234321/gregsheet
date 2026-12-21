@@ -492,12 +492,12 @@ object ClientGui {
             totalFrameTimeMs = if (totalFrameTimeMs == 0.0) lastBoardMs else totalFrameTimeMs * 0.85 + lastBoardMs * 0.15
         }
 
-        fun render(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, bottomOffset: Int) {
+        fun render(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int) {
             val panelW = 184
             val rowH = 11
             val panelH = 16 + (timers.size + 3) * rowH + 6
             val x = screenWidth - panelW - 8
-            val y = screenHeight - bottomOffset - panelH - 4
+            val y = screenHeight - panelH - 4
             graphics.fill(x, y, x + panelW, y + panelH, Theme.PANEL)
             graphics.fill(x, y, x + panelW, y + 15, Theme.BAR)
             graphics.renderOutline(x, y, panelW, panelH, Theme.LINE)

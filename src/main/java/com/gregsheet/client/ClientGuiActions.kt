@@ -470,12 +470,13 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun fitBounds(b: DoubleArray, maxZoom: Double) {
         val contentW = Math.max(60.0, b[2] - b[0])
         val contentH = Math.max(60.0, b[3] - b[1])
-        // Fit into the board area: right of the Overview, left of the Details panel, between the top and bottom bars.
+        // Fit into the board area: right of the Overview, left of the Details panel, under the top bar.
         val left = screen.canvasLeft.toDouble()
         val right = (screen.width - screen.summaryRightOffset).toDouble()
         val top = screen.headerBottomY.toDouble()
-        val bottom = (screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT).toDouble()
-        val padding = 60.0
+        val bottom = screen.height.toDouble()
+        // Small on purpose: crispZoom rounds down to a whole step, so a wide border costs a line of cards half its size.
+        val padding = 24.0
         val zoom = screen.crispZoom(clamp(Math.min(Math.max(150.0, right - left - padding * 2) / contentW, Math.max(150.0, bottom - top - padding * 2) / contentH),
             0.25, maxZoom))
         screen.setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom)

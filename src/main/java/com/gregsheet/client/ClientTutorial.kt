@@ -450,11 +450,13 @@ object ClientTutorial {
         const val TOAST_WIDTH = 300
         const val TOAST_HEIGHT = 48
         val KIT = ClientDialog.Kit()
+        /** The tip on screen: none while a pop-up is open, which it would cover. */
+        fun shown(screen: ClientGuiScreen) = Nudges.activeNudge.takeIf { !screen.dialogManager.isAnyModalOpen }
 
         fun render(graphics: GuiGraphics, screen: ClientGuiScreen, mouseX: Int, mouseY: Int) {
-            val nudge = Nudges.activeNudge ?: return
-            val x = screen.width - TOAST_WIDTH - 16
-            val y = screen.height - TOAST_HEIGHT - 16
+            val nudge = shown(screen) ?: return
+            val x = screen.width - screen.summaryRightOffset - TOAST_WIDTH - 8
+            val y = screen.height - TOAST_HEIGHT - 8
             val k = KIT.begin(graphics, mouseX, mouseY)
             val hover = k.hit(x, y, TOAST_WIDTH, TOAST_HEIGHT) {
                 Nudges.dismissActiveNudge()

@@ -379,6 +379,8 @@ object ClientRender {
                 graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, if (row == hovered) Theme.HOVER_LINE else Theme.LINE)
                 graphics.drawString(font, Component.translatable(row.key), x + 10, rowY + 4, if (row == hovered) Theme.TEXT else Theme.MUTED, false)
             }
+            val hint = tr("empty.hint")
+            graphics.drawString(font, hint, x + (w - font.width(hint)) / 2, y + EmptyRow.entries.size * EMPTY_ROW_H + 6, Theme.FAINT, false)
         }
 
         fun renderQuickAddMarker(f: BoardFrame, marker: ClientGuiCanvas.QuickAdd) {

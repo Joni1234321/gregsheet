@@ -639,7 +639,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     // ---------------------------------------------------------------- geometry
     fun top() = screen.headerBottomY
-    fun bottom() = screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT
+    fun bottom() = screen.height
     /** Width when open. */
     fun width() = Math.min(MAX_W, Math.max(160, screen.width / 3))
     /** How much of the left edge the dock covers, open or folded. */

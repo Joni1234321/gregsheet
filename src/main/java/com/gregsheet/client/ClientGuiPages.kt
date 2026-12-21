@@ -1016,8 +1016,10 @@ object ClientGuiPages {
         fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val page = hoveredBadgePage(mouseX.toDouble(), mouseY.toDouble())
             val t = tip
-            if (page != null) { renderTierTooltip(graphics, page, mouseX, mouseY, screen) }
-            else if (t != null) { ClientRenderTooltips.Board.renderTooltip(graphics, Component.literal(t), mouseX, mouseY) }
+            // Under the header, so it covers no other tab or button.
+            val y = screen.headerBottomY + 16
+            if (page != null) { renderTierTooltip(graphics, page, mouseX, y, screen) }
+            else if (t != null) { ClientRenderTooltips.Board.renderTooltip(graphics, Component.literal(t), mouseX, y) }
         }
 
         companion object {

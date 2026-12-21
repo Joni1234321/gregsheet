@@ -31,6 +31,8 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     enum class Menu { RATE, PIPES, MORE }
 
     val buttons = ArrayList<Button>()
+    /** Where the lines between the groups stand. */
+    val lines = ArrayList<Int>()
     val menuItems = ArrayList<MenuItem>()
     var menuOpen = Toggle.OFF
     var openMenu = Menu.MORE
@@ -45,7 +47,6 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     var menuScroll = 0
     var tbX = 0
     var tbY = 0
-    var tbW = 0
     var tbH = 18
 
     fun closeDropdown() { menuOpen = Toggle.OFF }
@@ -55,41 +56,69 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             RenderSystem.disableDepthTest()
             tbX = screen.dynamicLeftMargin
             tbY = screen.toolbarY
-            tbW = Math.max(200, screen.width - tbX - 8)
-            graphics.fill(tbX, tbY, tbX + tbW, tbY + tbH, Theme.BAR)
-            graphics.renderOutline(tbX, tbY, tbW, tbH, Theme.LINE)
-            layoutButtons()
+            layoutBar()
+            for (x in lines) graphics.fill(x, tbY + 4, x + 1, tbY + tbH - 4, Theme.CARD_LINE)
             for (b in buttons) drawButton(graphics, b, mouseX, mouseY)
             if (menuOpen == Toggle.ON) renderMenu(graphics, mouseX, mouseY)
         }
     }
 
-    /** Lays out the bar. On a narrow window Tasks and Notes are only in More. */
-    fun layoutButtons() {
-        val rightStart = tbX + tbW - 70
-        for (hide in 0..1) {
+    /** The page's buttons on the left and the board's on the right. When they would meet, Tasks and Notes go first (they are in More), then Undo and Redo. */
+    fun layoutBar() {
+        for (hide in 0..2) {
             buttons.clear()
-            var x = tbX + 2
-            x = add(x, tr("arrange"), "gui.gregsheet.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
-            x = add(x, tr("auto_ratio"), "gui.gregsheet.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
-            x = addPerSecond(x)
-            x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gregsheet.tooltip.btn_time_unit")
-            val pipes = CoreStorage.settings.pipeMod
-            x = addMenu(x, Menu.PIPES, (if (pipes == PipeMod.OFF) tr("settings.pipes") else pipes.displayName) + " ▼", "gui.gregsheet.tooltip.btn_pipes",
-                if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
-            if (hide == 0) x = add(x, tr("toolbar.tasks"), "gui.gregsheet.tooltip.btn_tasks", Theme.TEXT, { screen.dialogManager.openTasks() })
-            if (hide == 0) x = add(x, tr("toolbar.notes"), "gui.gregsheet.tooltip.btn_notes", Theme.TEXT, { screen.dialogManager.openNotes() })
-            x = add(x, tr("toolbar.settings"), "gui.gregsheet.tooltip.btn_settings", Theme.TEXT, { screen.dialogManager.openSettingsDialog() })
-            x = addMenu(x, Menu.MORE, tr("toolbar.more") + " ▼", "gui.gregsheet.toolbar.more_tooltip")
-            if (x <= rightStart) break
+            lines.clear()
+            if (addPageButtons(hide) <= addBoardButtons(hide)) break
         }
-        var x = rightStart + 6
-        x = add(x, "↶", "gui.gregsheet.tooltip.btn_undo", Theme.MUTED, { screen.actionHandler.undo() }) - GAP + 2
-        x = add(x, "↷", "gui.gregsheet.tooltip.btn_redo", Theme.MUTED, { screen.actionHandler.redo() }) - GAP + 6
-        add(x, "✕", "gui.gregsheet.tooltip.btn_close", Theme.MUTED, { screen.onClose() })
     }
 
-    /** While a module is open. Apart from [layoutButtons], whose function references a live push can only swap while they keep their order. */
+    /** Gives where the next button would start. */
+    fun addPageButtons(hide: Int): Int {
+        var x = add(tbX, tr("arrange"), "gui.gregsheet.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
+        x = add(x, tr("auto_ratio"), "gui.gregsheet.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
+        x = lineAfter(addPerSecond(x))
+        x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gregsheet.tooltip.btn_time_unit")
+        val pipes = CoreStorage.settings.pipeMod
+        x = addMenu(x, Menu.PIPES, (if (pipes == PipeMod.OFF) tr("settings.pipes") else pipes.displayName) + " ▼", "gui.gregsheet.tooltip.btn_pipes",
+            if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
+        if (hide > 0) return x
+        x = add(lineAfter(x), tr("toolbar.tasks"), "gui.gregsheet.tooltip.btn_tasks", Theme.TEXT, { screen.dialogManager.openTasks() })
+        return add(x, tr("toolbar.notes"), "gui.gregsheet.tooltip.btn_notes", Theme.TEXT, { screen.dialogManager.openNotes() })
+    }
+
+    /** From the right edge inwards. Gives where the first button starts. */
+    fun addBoardButtons(hide: Int): Int {
+        var x = before(screen.width - tbX + GAP, "✕")
+        add(x, "✕", "gui.gregsheet.tooltip.btn_close", Theme.MUTED, { screen.onClose() })
+        val more = tr("toolbar.more") + " ▼"
+        x = before(lineBefore(x), more)
+        addMenu(x, Menu.MORE, more, "gui.gregsheet.toolbar.more_tooltip")
+        x = before(x, tr("toolbar.settings"))
+        add(x, tr("toolbar.settings"), "gui.gregsheet.tooltip.btn_settings", Theme.TEXT, { screen.dialogManager.openSettingsDialog() })
+        if (hide > 1) return x
+        x = before(lineBefore(x), "↷")
+        add(x, "↷", "gui.gregsheet.tooltip.btn_redo", Theme.MUTED, { screen.actionHandler.redo() })
+        x = before(x, "↶")
+        add(x, "↶", "gui.gregsheet.tooltip.btn_undo", Theme.MUTED, { screen.actionHandler.undo() })
+        return x
+    }
+
+    /** Where a button with this label starts when the one at x comes right after it. */
+    fun before(x: Int, label: String) = x - GAP - buttonW(label)
+
+    /** A line between two groups. Gives where the next group starts. */
+    fun lineAfter(x: Int): Int {
+        lines.add(x + 1)
+        return x + 6
+    }
+
+    /** The same going left: the group before the line ends as if a button started where this gives. */
+    fun lineBefore(x: Int): Int {
+        lines.add(x - 5)
+        return x - 6
+    }
+
+    /** While a module is open. Apart from [addPageButtons], whose function references a live push can only swap while they keep their order. */
     fun addPerSecond(x: Int): Int {
         val page = CoreStorage.pageManager.activePage
         if (!page.isModuleSubPage) return x
@@ -105,10 +134,12 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     fun add(x: Int, label: String, tooltipKey: String, color: Int, action: () -> Unit, icon: ItemStack = ItemStack.EMPTY): Int {
-        val w = Math.max(18, font.width(label) + 10 + (if (icon.isEmpty) 0 else ICON_W))
+        val w = buttonW(label) + (if (icon.isEmpty) 0 else ICON_W)
         buttons.add(Button(label, tooltipKey, color, action, x, w, icon))
         return x + w + GAP
     }
+
+    fun buttonW(label: String) = Math.max(18, font.width(label) + 10)
 
     fun drawButton(graphics: GuiGraphics, b: Button, mouseX: Int, mouseY: Int) {
         val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), b.x, b.w) || (menuOpen == Toggle.ON && b.x == anchorX())
@@ -117,7 +148,12 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         graphics.renderOutline(b.x, tbY + 1, b.w, tbH - 2, when { !hovered -> Theme.LINE; close -> Theme.PROBLEM; else -> Theme.HOVER_LINE })
         val iconW = if (b.icon.isEmpty) 0 else ICON_W
         if (iconW > 0) drawIcon(graphics, b.icon, b.x + 4, tbY + 3, 0.75f)
-        graphics.drawCenteredString(font, b.label, b.x + iconW + (b.w - iconW) / 2, tbY + 5, if (hovered) Theme.TEXT else b.color)
+        val color = if (hovered) Theme.TEXT else b.color
+        // The font's arrows are half as big as its letters.
+        if (b.label == "↶" || b.label == "↷") {
+            graphics.at(b.x + b.w / 2f, tbY + tbH / 2f, 2f) { graphics.drawString(font, b.label, -font.width(b.label) / 2, -4, color, false) }
+        }
+        else { graphics.drawCenteredString(font, b.label, b.x + iconW + (b.w - iconW) / 2, tbY + 5, color) }
     }
 
     fun setTimeUnit(unit: RateUnit) {
@@ -177,7 +213,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             }
         }
         val contentH = contentHeight()
-        menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24))
+        menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 4))
         menuX = clamp(anchorX(), tbX, screen.width - menuW - 8)
         menuScroll = clamp(contentH - menuH, 0, menuScroll)
     }
@@ -320,13 +356,16 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         if (menuOpen == Toggle.ON) {
             val row = rowAt(mouseX.toDouble(), mouseY.toDouble())
-            val key = (if (row < 0) null else menuItems[row].tooltipKey) ?: return
-            // Beside the menu rather than at the cursor, so it does not cover the other rows.
-            ClientRenderTooltips.Board.renderTooltip(graphics, Component.translatable(key), menuX + menuW - 6, mouseY + 8, screen.width, screen.height)
+            val tip = text((if (row < 0) null else menuItems[row].tooltipKey) ?: return)
+            // Beside the menu rather than at the cursor, so it does not cover the other rows: on its left when the right has no room.
+            val w = tip.lines().maxOf { font.width(it) } + 10
+            ClientRenderTooltips.Board.renderTooltip(graphics, Component.literal(tip), if (menuX + menuW + 4 + w <= screen.width) menuX + menuW - 6
+                else Math.max(-6, menuX - 14 - w), mouseY + 8, screen.width, screen.height)
             return
         }
         val b = buttons.firstOrNull { isHovered(mouseX.toDouble(), mouseY.toDouble(), it.x, it.w) } ?: return
-        ClientRenderTooltips.Board.renderTooltip(graphics, Component.translatable(b.tooltipKey), mouseX, mouseY, screen.width, screen.height)
+        // Under the bar, so it covers no other button.
+        ClientRenderTooltips.Board.renderTooltip(graphics, Component.translatable(b.tooltipKey), b.x - 10, screen.headerBottomY + 16, screen.width, screen.height)
     }
 
     fun isHovered(mouseX: Double, mouseY: Double, x: Int, width: Int) = mouseX >= x && mouseX <= x + width && mouseY >= tbY + 1 && mouseY <= tbY + tbH - 1
@@ -345,13 +384,10 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             if (overMenu(mouse.x, mouse.y)) return true
             if (!isHovered(mouse.x, mouse.y, anchorX(), menuBtnW[openMenu.ordinal])) menuOpen = Toggle.OFF
         }
-        val b = buttons.firstOrNull { isHovered(mouse.x, mouse.y, it.x, it.w) }
-        if (b != null) {
-            clickSound()
-            b.action()
-            return true
-        }
-        return mouse.x >= tbX && mouse.x <= tbX + tbW && mouse.y >= tbY && mouse.y <= tbY + tbH
+        val b = buttons.firstOrNull { isHovered(mouse.x, mouse.y, it.x, it.w) } ?: return false
+        clickSound()
+        b.action()
+        return true
     }
 
     fun mouseScrolled(mouse: Mouse): Boolean {

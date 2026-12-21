@@ -47,7 +47,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val canvasHandler = ClientGuiInput(this)
     val wireRenderer = ClientRender.Wires()
     val detailsPanel = ClientGuiWidgets.DetailsPanel(this)
-    val statusBar = ClientGuiWidgets.StatusBar(this)
     val selectionToolbarWidget = ClientGuiWidgets.SelectionBar(this)
     val dialogManager = ClientDialog(this)
     val canvasRenderer = ClientRender.Canvas()
@@ -69,7 +68,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val dynamicLeftMargin = 6
     val pageTabY = 2
     val toolbarY = 22
-    val headerBottomY = 44
+    val headerBottomY = 41
     /** Where the board starts: right of the left dock, open or folded. */
     val canvasLeft get() = dock.reservedWidth()
     val summaryRightOffset get() = if (detailsPanel.isVisible) detailsPanel.panelWidth + 6 else 0
@@ -206,36 +205,40 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         canvasHandler.tick()
         canvasRenderer.renderCanvasScene(BoardFrame(graphics, this, localMouseX, localMouseY))
         if (showDebug) Profiler.startSection("UI Widgets")
-        if (inModule) ClientRender.Hud.renderModuleFrame(graphics, Box(canvasLeft, headerBottomY, width - canvasLeft, height - ClientGuiWidgets.StatusBar.BAR_HEIGHT - headerBottomY))
+        if (inModule) ClientRender.Hud.renderModuleFrame(graphics, Box(canvasLeft, headerBottomY, width - canvasLeft, height - headerBottomY))
         renderWidgetLayer(graphics, localMouseX, localMouseY, partialTicks)
         clearForeignWidgets()
         if (showDebug) Profiler.startSection("Overlays / Modals")
         renderTopOverlays(graphics, localMouseX, localMouseY, partialTicks)
         if (showDebug) {
             Profiler.endSection()
-            Profiler.render(graphics, width, height, ClientGuiWidgets.StatusBar.BAR_HEIGHT)
+            Profiler.render(graphics, width, height)
             Profiler.endFrame()
         }
         graphics.pose().popPose()
     }
 
     fun renderWidgetLayer(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
+        graphics.layer(300.0f) {
+            RenderSystem.disableDepthTest()
+            graphics.fill(0, 0, width, headerBottomY, ClientGui.Theme.BAR)
+            graphics.fill(0, headerBottomY - 1, width, headerBottomY, ClientGui.Theme.LINE)
+        }
         pageTabBar.render(graphics, mouseX, mouseY, partialTicks)
         updateGraphSummaryIfDirty()
         dock.render(graphics, mouseX, mouseY, partialTicks)
         toolbarWidget.render(graphics, mouseX, mouseY)
         hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks)
         detailsPanel.render(graphics, mouseX, mouseY, partialTicks)
-        statusBar.render(graphics, mouseX, mouseY, partialTicks)
         selectionToolbarWidget.render(graphics, mouseX, mouseY)
         ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen))
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
-        if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, mouseX, mouseY)) {
+        if (mouseY >= headerBottomY && toolbarWidget.menuOpen == Toggle.OFF && canvasHandler.ctx.contextMenu.open == Toggle.OFF
+            && !dock.renderTooltips(graphics, mouseX, mouseY)) {
             ClientRenderTooltips.Hover(graphics, this, mouseX, mouseY).renderTooltips()
         }
         toolbarWidget.renderTooltips(graphics, mouseX, mouseY)
-        statusBar.renderTooltips(graphics, mouseX, mouseY)
         pageTabBar.renderTooltips(graphics, mouseX, mouseY)
         selectionToolbarWidget.renderTooltips(graphics, mouseX, mouseY)
         detailsPanel.renderTooltips(graphics, mouseX, mouseY)
@@ -256,7 +259,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         canvasHandler.ctx.contextMenu.render(graphics, mouseX, mouseY)
         ClientTutorialUi.Overlay.render(graphics, this, width, height, mouseX, mouseY)
         ClientTutorial.NudgeToast.render(graphics, this, mouseX, mouseY)
-        ClientGuiWidgets.Notice.render(graphics, width, height)
+        ClientGuiWidgets.Notice.render(graphics, this)
     }
 
     fun updateGraphSummaryIfDirty() {
@@ -301,7 +304,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         return dialogManager.handleMouseClicked(m) || canvasHandler.ctx.contextMenu.mouseClicked(m)
             || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(m)) || ClientTutorialUi.Overlay.mouseClicked(m)
             || ClientTutorial.NudgeToast.mouseClicked(m) || pageTabBar.mouseClicked(m) || dock.mouseClicked(m) || hotkeyHudWidget.mouseClicked(m)
-            || detailsPanel.mouseClicked(m) || statusBar.mouseClicked(m) || toolbarWidget.mouseClicked(m) || selectionToolbarWidget.mouseClicked(m)
+            || detailsPanel.mouseClicked(m) || toolbarWidget.mouseClicked(m) || m.y < headerBottomY || selectionToolbarWidget.mouseClicked(m)
             || emptyStartClicked(m) || canvasHandler.mouseClicked(m) || super.mouseClicked(mouseX, mouseY, button)
     }
 
@@ -320,7 +323,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
         val m = mouse(mouseX, mouseY, scroll = delta)
         if (dialogManager.handleMouseScrolled(m) || toolbarWidget.mouseScrolled(m) || dock.mouseScrolled(m) || pageTabBar.mouseScrolled(m)
-            || detailsPanel.mouseScrolled(m) || hotkeyHudWidget.mouseScrolled(m)) {
+            || detailsPanel.mouseScrolled(m) || hotkeyHudWidget.mouseScrolled(m) || m.y < headerBottomY) {
             return true
         }
         val board = onBoard(m)

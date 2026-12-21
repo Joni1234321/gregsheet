@@ -429,7 +429,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/util/OklabColorUtil` | `ClientGui.Colors` |
 | `client/gui/util/RenderProfiler` | `ClientGui.Profiler` |
 | `client/gui/util/TargetRateParser` | `ClientGui.RateParser` |
-| `client/gui/widget/AdaptiveStatusBar` | `ClientGuiWidgets.StatusBar` |
+| `client/gui/widget/AdaptiveStatusBar` | removed 2026-12-21, with the bottom bar |
 | `client/gui/widget/BoardMultiLineEditBox` | `ClientGuiWidgets.BoardEditBox` |
 | `client/gui/widget/BoardToast` | `ClientGuiWidgets.Notice` |
 | `client/gui/widget/FavoritesDockWidget` | removed with the Favorites tab |
