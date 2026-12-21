@@ -144,7 +144,7 @@ class ClientDialogTools {
                     val parts = listOfNotNull(tr("multiblock_badge").takeIf { preset.build == Build.MULTIBLOCK },
                         tr("settings.default_parallel", preset.parallel).takeIf { preset.parallel > 1 },
                         tr("settings.default_parts", preset.addons.size).takeIf { preset.addons.isNotEmpty() })
-                    k.text(k.fit(CoreCatalogParts.Structures.formatMachineName(category.path),
+                    k.text(k.fit(CoreCatalogParts.Structures.formatMachineName(ClientDialogMachine.Machines.singleKey(category)),
                         k.textRight(parts.joinToString(" · "), tierX - 8, y + 5, Theme.MUTED) - x - 30), x + 22, y + 5, Theme.TEXT)
                     if (k.hover(x - 6, y, w + 12, ROW_H)) k.closeBox(x + w - 9, y + 2, changes { Presets.removePreset(category) })
                     y += ROW_H
