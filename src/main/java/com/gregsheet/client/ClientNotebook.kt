@@ -466,9 +466,9 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         drawText(k, p.text + (if (under.isEmpty()) "" else "\n$under"), x, y + 24, w, h - 24, ::follow)
     }
 
-    /** Lines get no longer than is easy to read, but a table with a filter takes all the room. */
+    /** Lines get no longer than is easy to read, but a table with a filter, a chart or a table of buttons takes all the room. */
     fun drawText(k: Kit, s: String, x: Int, y: Int, w: Int, h: Int, follow: (String) -> Unit) {
-        val wide = if ("\nfilter:" in "\n$s" || "\nchart:" in "\n$s") w - 14 else Math.min(w - 14, 640)
+        val wide = if (listOf("filter:", "chart:", "buttons:").any { "\n$it" in "\n$s" }) w - 14 else Math.min(w - 14, 640)
         val shown = laidOut?.takeIf { it.text == s && it.width == wide && it.filter == filter } ?: ClientNoteText(s, wide, filter).also { laidOut = it }
         k.area(pageScroll, x, y, w, h, 24) { top ->
             shown.draw(k, x + 2, top + 6, y, y + h, follow)

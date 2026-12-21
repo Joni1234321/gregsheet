@@ -1269,11 +1269,26 @@ object ClientCheck {
         }
     }
 
-    /** The circuits note, which is a chart. */
-    fun chart(out: Path) = onTempPage("Check: chart", CoreModelGraph(), StringBuilder(), { it.dialogManager.openNotes("monifactory/circuits") }, {}) { board, pictures ->
-        Thread.sleep(300)
-        pictures.add(picture(out, "circuits"))
-        onGame { board.dialogManager.notesDialog!!.close() }
+    /** The circuits note, which is a chart, and the production lines, which are buttons: each has to lead somewhere, so a misspelled :name: shows. */
+    fun chart(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: chart", CoreModelGraph(), report, { it.dialogManager.openNotes("monifactory/circuits") }, {}) { board, pictures ->
+            val notes = board.dialogManager.notesDialog!!
+            Thread.sleep(300)
+            pictures.add(picture(out, "circuits"))
+            onGame { notes.go("monifactory/lines") }
+            Thread.sleep(300)
+            pictures.add(picture(out, "lines"))
+            val buttons = notes.laidOut!!.placed.filter { it.word.height == ClientNoteText.ENTRY_H && it.word.tip != null }
+            report.append("Buttons: ${buttons.size}, leading nowhere: ${buttons.filter { it.word.link == null }.map { it.word.tip }} (expected none)\n")
+            val button = buttons.first { it.word.tip!!.startsWith("Epoxy") }
+            onGame { notes.pageScroll.moveTo(button.y - 80) }
+            Thread.sleep(300)
+            notes.pageScroll.let { pointTo(board, it.x + button.x + 20.0, it.y - it.offset + button.y + 14.0) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "lines-epoxy"))
+            onGame { notes.close() }
+        }
     }
 
     /** Notes: the power guide, how to write, a manual page, and a note of the player's with a link and a ticked box, read, edited, and with the symbols. */
@@ -1912,11 +1927,14 @@ object ClientCheck {
     }
 
     /** Moves the real mouse over a board position, so hover effects show in the next picture. */
-    fun pointAt(board: ClientGuiScreen, canvasX: Double, canvasY: Double) {
+    fun pointAt(board: ClientGuiScreen, canvasX: Double, canvasY: Double) = get { board.toScreenX(canvasX) to board.toScreenY(canvasY) }.let { (x, y) -> pointTo(board, x, y) }
+
+    /** The same over a position on the screen, in GUI pixels. */
+    fun pointTo(board: ClientGuiScreen, screenX: Double, screenY: Double) {
         onGame {
             val window = Minecraft.getInstance().window
-            val x = board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.guiScale
-            val y = board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.guiScale
+            val x = board.viewportTransform.toGameX(screenX) * window.guiScale
+            val y = board.viewportTransform.toGameY(screenY) * window.guiScale
             GLFW.glfwSetCursorPos(window.window, x, y)
             // The mouse only moves while the game has focus, so without it the game is just told where the mouse is.
             if (GLFW.glfwGetWindowAttrib(window.window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_FALSE) {

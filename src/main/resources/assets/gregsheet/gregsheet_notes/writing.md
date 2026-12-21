@@ -53,6 +53,7 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 - `---` draws a line across
 - `filter: Stage, Kind` right above a table lets you narrow it down by those two columns, like the [Multiblocks](monifactory/multiblocks) page
 - `chart:` right above a table frames its items, in the colour of their text, like the [Circuits](monifactory/circuits) page
+- `buttons:` right above a table makes its texts buttons, with `;` between two and the steps in brackets for the tooltip, like the [Production Lines](monifactory/lines) page
 
 ## Graphs
 

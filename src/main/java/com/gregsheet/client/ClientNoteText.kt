@@ -16,9 +16,9 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
- * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and five things of our own: {red coloured} text, :symbols:, a line
- * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, "chart:" over one, which frames its items, and
- * "graph: line" or "graph: grid" over one, which draws it as a [Graph].
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and six things of our own: {red coloured} text, :symbols:, a line
+ * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, "chart:" over one, which frames its items,
+ * "graph: line" or "graph: grid", which draws it as a [Graph], and "buttons:", which makes its texts buttons.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
@@ -89,14 +89,17 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
                         .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
                     val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
-                    val graph = Graph.KIND.matchEntire(lines.getOrNull(i - 1).orEmpty())?.groupValues?.get(1)
+                    val over = lines.getOrNull(i - 1).orEmpty().trim()
+                    val graph = Graph.KIND.matchEntire(over)?.groupValues?.get(1)
                     if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { if (graph == "grid") it.grid(y) else it.line(y) } }
-                    else if (lines.getOrNull(i - 1)?.trim() == CHART) { y = chart(rows, y) }
+                    else if (over == CHART) { y = chart(rows, y) }
+                    else if (over == ENTRIES) { y = entries(rows, y) }
                     else if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
                     i = end - 1
                 }
-                (FILTER.matches(line) || line.trim() == CHART || Graph.KIND.matches(line)) && lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
+                (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || Graph.KIND.matches(line)) &&
+                    lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
                     val x = indent.length / 2 * 12 + 2
@@ -249,6 +252,58 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             y += h
         }
         for (c in 0 until rows.maxOf { it.size } - 1) fill(headW + c * colW, top, 1, y - top, Theme.SLOT_LINE)
+        return y + 4
+    }
+
+    /**
+     * A table of buttons: a row's first cell, a name for a group of them when it has three cells, and the buttons, "name (step → step)" with a ; between two. A row
+     * whose first cell is empty belongs to the one above. A button goes where its text links to, else to the recipes of its item.
+     */
+    fun entries(rows: List<List<String>>, top: Int): Int {
+        fun wide(cell: String) = words(cell).sumOf { it.width + it.space } + 2 * CELL
+        val headW = rows.maxOf { wide(it[0]) }
+        val groupW = rows.filter { it.size > 2 }.maxOfOrNull { wide(it[1]) } ?: 0
+        var y = top
+        var head = ""
+        var headY = top
+        rows.forEachIndexed { r, row ->
+            if (row[0].isNotEmpty()) head = row[0]
+            val at = placed.size
+            val left = headW + (if (row.size > 2) groupW else 0) + GAP
+            var x = left
+            var bottom = y + GAP
+            for (entry in row.last().split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
+                val (name, steps) = ENTRY.matchEntire(entry)!!.destructured
+                val shown = words(name)
+                val w = shown.sumOf { it.width + it.space } + 8
+                if (x > left && x + w + GAP > width) {
+                    x = left
+                    bottom += ENTRY_H + GAP
+                }
+                val tip = MARKS.replace(name, "").trim() + (if (steps.isEmpty()) "" else "\n" + steps.replace(" → ", "\n→ "))
+                put(Word(w, 0, shown.lastOrNull { it.link != null }?.link, tip, ENTRY_H) {
+                    it.fill(0, 0, w, ENTRY_H, Theme.CARD)
+                    it.renderOutline(0, 0, w, ENTRY_H, Theme.CARD_LINE)
+                }, x, bottom)
+                flow(shown.map { Word(it.width, it.space, draw = it.draw) }, x + 4, bottom + 4, width)
+                x += w + GAP
+            }
+            bottom += ENTRY_H + GAP
+            box(at, headW, y, width - headW, bottom - y, Theme.SLOT)
+            if (row.size > 2) {
+                box(at + 1, headW, y, groupW, bottom - y, Theme.CARD)
+                flow(words(row[1], Look(color = Theme.INPUT)), headW + CELL, y + (bottom - y - 8) / 2, width)
+            }
+            y = bottom
+            if (rows.getOrNull(r + 1)?.get(0)?.isEmpty() == true) { fill(headW, y, width - headW, 1, Theme.SLOT_LINE) }
+            else {
+                fill(0, headY, headW, y - headY, Theme.BAR)
+                flow(words(head), (headW - wide(head)) / 2 + CELL, headY + (y - headY - 8) / 2, width)
+                fill(0, y, width, 1, Theme.HOVER_LINE)
+                headY = y + 1
+            }
+            y++
+        }
         return y + 4
     }
 
@@ -449,6 +504,10 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         /** The frame round an item of a chart. */
         const val FRAME = 22
         const val CHART = "chart:"
+        /** The line over a table of buttons, a button's height, and its text: "name (step → step)", the steps for its tooltip. */
+        const val ENTRIES = "buttons:"
+        const val ENTRY_H = 16
+        val ENTRY = Regex("(.+?)(?: \\((.+)\\))?")
         val FILTER = Regex("filter: *(.+)")
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
         /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */
