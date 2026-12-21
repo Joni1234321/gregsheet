@@ -806,7 +806,7 @@ function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
     for (const [i, [px, py]] of [[10, 3], [5, 9], [8, 9], [6, 14], [11, 7], [8, 7]].entries()) ctx[i ? "lineTo" : "moveTo"](sx + px, sy + py);
     ctx.fill();
     const steam = steamPort && (isInput ? "" : "+") + formatRate(steamPort.ratePerSec, "FLUID") + (steamPort.pipeTag ? " " + steamPort.pipeTag : "");
-    const eu = (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
+    const eu = p && (maker ? "+" : "") + compactNumber(p.eut) + " EU/t"; // a boiler only makes steam, so it has no power numbers
     const big = !steamPort ? (maker ? "+" : "") + trimZeros(p.amps.toFixed(2)) + "A" : maker && isInput ? eu : steam;
     const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : eu;
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
