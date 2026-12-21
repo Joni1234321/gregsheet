@@ -1,5 +1,8 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
+import com.mojang.blaze3d.vertex.BufferBuilder
+import java.lang.ref.WeakReference
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 
@@ -38,6 +41,22 @@ object Compat {
     /** Reads an EMI recipe's category. Its own class, so EMI classes load only when it is used. */
     object EmiCategory {
         fun of(emiRecipe: Any?): ResourceLocation? = (emiRecipe as? dev.emi.emi.api.recipe.EmiRecipe)?.category?.id
+    }
+
+    /**
+     * Keeps the game running after a crash, but ends the drawing buffers that were open without releasing them. Such a buffer never starts over:
+     * it fills up until a later draw, of any mod, finds no room in it and crashes the game once more. So they are emptied when its crash screen opens.
+     */
+    object NotEnoughCrashes {
+        /** Every drawing buffer in the game; the mod keeps this list for itself. */
+        val buffers get() = (Reflect.getStatic(Reflect.cls("fudge.notenoughcrashes.StateManager"), "resettableRefs") as? Set<*>).orEmpty()
+            .mapNotNull { (it as? WeakReference<*>)?.get() as? BufferBuilder }
+
+        /** Must not throw: the mod closes the game when its crash screen cannot open. */
+        fun onScreenOpening(screen: Screen?) {
+            if (!Reflect.`is`(Reflect.cls("fudge.notenoughcrashes.gui.CrashScreen"), screen)) return
+            attempt { for (buffer in buffers) { if (!buffer.building()) { buffer.discard() } } }
+        }
     }
 
     object Categories {

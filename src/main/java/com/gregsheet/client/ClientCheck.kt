@@ -1,18 +1,23 @@
 package com.gregsheet.client
+import com.gregsheet.GregsheetMod
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.viewer.ViewerEmi
 import com.mojang.blaze3d.platform.NativeImage
+import com.mojang.blaze3d.vertex.*
 import java.nio.file.*
 import java.util.UUID
 import java.util.concurrent.*
 import java.util.function.Supplier
 import kotlin.reflect.KFunction0
+import net.minecraft.CrashReport
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.nbt.*
+import net.minecraftforge.client.event.ScreenEvent
 import org.lwjgl.glfw.GLFW
+import org.lwjgl.system.MemoryUtil
 /**
  * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
  * Test boards go on a temporary page that is removed afterwards, and the screen and page the user had come back, so their own pages are never touched.
@@ -40,7 +45,8 @@ class ClientCheck(val name: String, val out: Path) {
     /** Every check; dev/check.ps1 asks for one by its name in lower case. Listed anew each time, so a live push can add one. */
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
-        ::recipes, ::search, ::machines, ::families, ::generic, ::products, ::switch, ::multiblock, ::oreRoutes, ::powerOptions, ::veins, ::templates, ::pins, ::push)
+        ::recipes, ::search, ::machines, ::families, ::generic, ::products, ::switch, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
+        ::templates, ::pins, ::push, ::crash)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -92,6 +98,27 @@ class ClientCheck(val name: String, val out: Path) {
         expect("The board is away while the code is swapped", get { Minecraft.getInstance().screen is ClientGuiScreen.PushScreen })
         ClientGuiScreen.afterHotPush(OFF)
         expect("The board is back after the push", get { Minecraft.getInstance().screen is ClientGuiScreen })
+    }
+
+    /** A drawing buffer left as Not Enough Crashes leaves it after a crash works again once its crash screen opens (Compat.NotEnoughCrashes). */
+    fun crash() = onGame {
+        val buffer = BufferBuilder(256)
+        /** Draws a quad without releasing it, and gives where in memory it went. */
+        fun draw(): Long {
+            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR)
+            repeat(4) { buffer.vertex(0.0, 0.0, 0.0).color(-1).endVertex() }
+            return MemoryUtil.memAddress(buffer.end().vertexBuffer())
+        }
+        val buffers = Compat.NotEnoughCrashes.buffers
+        expect("Not Enough Crashes knows the buffer", buffers.any { it === buffer })
+        say("Buffers: ${buffers.size}, open between two frames: ${buffers.count { it.building() }}")
+        val start = draw()
+        expect("The next quad goes behind the one not released", draw() - start, 64)
+        val crashScreen = Class.forName("fudge.notenoughcrashes.gui.CrashScreen").getConstructor(CrashReport::class.java)
+            .newInstance(CrashReport("Check", Throwable())) as Screen
+        GregsheetMod.Events.onScreenOpening(ScreenEvent.Opening(board, crashScreen))
+        expect("After the crash screen it starts over", draw() - start, 0)
+        buffer.discard()
     }
 
     /** The game's own mouse and key events: the wheel, panning, another page and back, and typing into every kind of pop-up text box. */
