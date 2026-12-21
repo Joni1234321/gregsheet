@@ -601,8 +601,9 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 CoreStorage.settings.fillMissing()
                 ClientGui.TierLabel.Textures.names.clear()
                 ClientGui.BoardFont.smooth.clear()
-                // Pages loaded before the push still hold wires the new code refuses.
+                // Pages loaded before the push still hold wires the new code refuses, and double outputs.
                 for (page in CoreStorage.pageManager.pages) page.graph.dropPowerWires()
+                CoreStorage.pageManager.upgradePages()
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)
                 /** Restarted, so a web address added by the push (/api/...) answers; open web pages reconnect by themselves. */
                 if (ClientWeb.running == Toggle.ON) {

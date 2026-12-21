@@ -62,8 +62,7 @@ object CompatGregtechMachines {
             val liveOutputs = node.outputs.filterIndexed { i, _ -> node.getEffectiveOutputChance(i) > 0.0 }
             for ((kind, have) in equipped) {
                 val need = when (kind) {
-                    IoKind.ITEM_OUT -> liveOutputs.count { it.isItem }
-                    IoKind.FLUID_OUT -> liveOutputs.count { it.isFluid }
+                    IoKind.ITEM_OUT, IoKind.FLUID_OUT -> kind.slotsFor(liveOutputs)
                     else -> kind.recipeSlots(node)
                 }
                 if (need > have) warn("gui.gtcalcboard.node_warning." + kind.deficitKey, need, have)

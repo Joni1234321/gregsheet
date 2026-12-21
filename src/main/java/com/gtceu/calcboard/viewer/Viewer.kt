@@ -134,6 +134,7 @@ object Viewer {
         val pureInputs = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null)
             ?.sanitizeLegacyCoreInputs(node, node.inputs) ?: node.inputs
         node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
+        node.mergeDoubleOutputs()
         CompatGregtechCombustion.ensureCombustionInputs(node)
     }
 

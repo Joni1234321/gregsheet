@@ -429,6 +429,31 @@ class CoreModelNode {
         }
     }
 
+    /**
+     * Outputs of the same thing at the same chance become one slot (GregTech splits 128 logs into two stacks of 64). Gives where each old slot went, or
+     * null when nothing changed. A machine whose tier decides how many slots work, the Macerator, keeps them apart.
+     */
+    fun mergeDoubleOutputs(): List<Int>? {
+        if (isJunction || isModule || CoreMods.getAdapterForNode(this).tierUnlocksOutputs(this)) { return null }
+        val spec = baseSpec
+        val merged = ArrayList<CoreModelRecipe.Stack>()
+        val moved = spec.baseOutputs.map { out ->
+            val same = merged.indexOfFirst { it.matches(out) && it.chance == out.chance && it.tierChanceBoost == out.tierChanceBoost }
+            if (same < 0) { merged.add(out) }
+            else { merged[same] = merged[same].withAmount(merged[same].amount + out.amount) }
+            if (same < 0) merged.lastIndex else same
+        }
+        if (merged.size == moved.size) { return null }
+        val voided = merged.indices.filter { slot -> moved.indices.all { moved[it] != slot || it in voidedOutputs } }
+        voidedOutputs.clear()
+        voidedOutputs.addAll(voided)
+        storedSpec = respec(spec, spec.baseInputs, merged)
+        markPortsDirty()
+        ensurePortsProjected()
+        refill(outputs, projectedOutputs)
+        return moved
+    }
+
     fun setBaseSpecOnly(spec: CoreModelRecipe.Spec?) {
         storedSpec = spec
         markPortsDirty()

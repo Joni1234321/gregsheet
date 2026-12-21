@@ -259,7 +259,7 @@ class CoreStoragePages {
         val openTabsList = rootTag.getList("openTabs", Tag.TAG_COMPOUND.toInt())
         openTabsList.indices.map { openTabsList.getCompound(it).getString("id") }.filterTo(openPageIds) { getPage(it).isPresent }
         cleanupOrphanSubpages()
-        upgradePinModules()
+        upgradePages()
         for (sub in pageList) {
             if (!sub.isModuleSubPage) continue
             val module = getPage(sub.parentPageId).map { it.graph.findNodeById(sub.parentModuleNodeId) }.orElse(null) ?: continue
@@ -271,8 +271,9 @@ class CoreStoragePages {
         archive(pageList.filter { !it.isModuleSubPage && it.folderPath.isEmpty() }.map { it.id })
     }
 
-    /** Modules saved with pin cards get their slots worked out again, innermost first. */
-    fun upgradePinModules() {
+    /** Double outputs become one slot; modules whose page that changed, or saved with pin cards, get their slots worked out again, innermost first. */
+    fun upgradePages() {
+        val merged = pageList.filter { it.graph.mergeDoubleOutputs() == Toggle.ON }
         val byId = pageList.associateBy { it.id }
         val subPages = pageList.filter { it.isModuleSubPage }.sortedByDescending { p ->
             var depth = 0
@@ -286,7 +287,7 @@ class CoreStoragePages {
         for (sub in subPages) {
             val parent = byId[sub.parentPageId] ?: continue
             val module = parent.graph.findNodeById(sub.parentModuleNodeId)
-            if (module != null && CoreSolverModules.pointsAtMissingNodes(module, sub.graph)) { CoreSolverModules.syncModule(parent.graph, module, sub.graph) }
+            if (module != null && (sub in merged || CoreSolverModules.pointsAtMissingNodes(module, sub.graph))) { CoreSolverModules.syncModule(parent.graph, module, sub.graph) }
         }
     }
 

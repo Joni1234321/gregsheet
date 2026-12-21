@@ -202,6 +202,8 @@ object CoreMods {
         fun isBoilerRecipe(node: CoreModelNode) = false
         fun isLiquidBoilerRecipe(node: CoreModelNode) = false
         fun isTurbine(node: CoreModelNode) = false
+        /** The machine's tier decides how many of its recipe's outputs it gives (the Macerator). */
+        fun tierUnlocksOutputs(node: CoreModelNode) = false
         fun isLargeTurbine(node: CoreModelNode) = false
         fun isGenerator(node: CoreModelNode) = false
 

@@ -49,6 +49,30 @@ class GraphSerializationTest {
         assertEquals(listOf<Any?>("Furnace", Voltage.MV, 8, true), listOf<Any?>(f.name, f.recipeTier, f.parallel, f.isMultiblock))
     }
 
+    /** A Greenhouse's two stacks of 64 logs become one slot: both wires end up as one, the sapling's wire moves along. A Macerator keeps its slots. */
+    @Test
+    fun doubleOutputsMergeAndKeepTheirWires() {
+        val graph = CoreModelGraph()
+        val logs = { item("minecraft:oak_log", 64.0) }
+        val greenhouse = graph.machine("Greenhouse", 640.0, outs = listOf(logs(), logs(), item("minecraft:apple", 8.0), item("minecraft:oak_sapling", 4.0)))
+        val oven = graph.machine("Oven", 640.0, listOf(item("minecraft:oak_log", 16.0)))
+        val compressor = graph.machine("Compressor", 300.0, listOf(item("minecraft:oak_sapling", 8.0)))
+        val macerator = graph.machine("Macerator", 200.0, outs = listOf(logs(), logs()))
+        macerator.recipeCategoryId = rl("gtceu:macerator")
+        greenhouse.setOutputPortVoided(2, Toggle.ON)
+        graph.addConnection(greenhouse.id, 0, oven.id, 0)
+        graph.addConnection(greenhouse.id, 1, oven.id, 0)
+        graph.addConnection(greenhouse.id, 3, compressor.id, 0)
+        assertEquals(Toggle.ON, graph.mergeDoubleOutputs())
+        assertEquals(listOf(128.0, 8.0, 4.0), greenhouse.outputs.map { it.amount })
+        assertEquals(setOf(1), greenhouse.voidedOutputs)
+        assertEquals(listOf(0 to oven.id, 2 to compressor.id), graph.connections.map { it.outputIndex to it.toNodeId })
+        assertEquals(2, macerator.outputs.size)
+        assertEquals(Toggle.OFF, graph.mergeDoubleOutputs())
+        val loaded = CoreModelGraph.deserializeNBT(graph.serializeNBT(0.0, 0.0, 1.0))
+        assertEquals(listOf(128.0, 8.0, 4.0), loaded.named("Greenhouse").outputs.map { it.amount })
+    }
+
     @Test
     fun groupIntoModuleAndExpand() {
         val graph = CoreModelGraph()

@@ -382,8 +382,13 @@ object CompatGregtechParts {
             "STEAM_IMPORT_FLUIDS", "fluid_input_slot_deficit"), FLUID_OUT("_output_hatch", "STEAM_EXPORT_FLUIDS", "fluid_slot_deficit");
         val isBus get() = this == ITEM_IN || this == ITEM_OUT
         /** How many slots of this kind the node's recipe has. */
-        fun recipeSlots(node: CoreModelNode) =
-            (if (this == ITEM_IN || this == FLUID_IN) node.inputs else node.outputs).count { if (isBus) it.isItem else it.isFluid }
+        fun recipeSlots(node: CoreModelNode) = slotsFor(if (this == ITEM_IN || this == FLUID_IN) node.inputs else node.outputs)
+        /** Slots of this kind the stacks take: an output of 128 items fills two. */
+        fun slotsFor(stacks: List<CoreModelRecipe.Stack>) = when {
+            this == ITEM_OUT -> stacks.filter { it.isItem }.sumOf { Math.max(1, Math.ceil(it.amount / 64).toInt()) }
+            isBus -> stacks.count { it.isItem }
+            else -> stacks.count { it.isFluid }
+        }
 
         companion object {
             /** The slot kinds a bus or hatch of this type fills. */

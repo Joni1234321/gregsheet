@@ -70,6 +70,7 @@ open class CompatGregtech : CoreMods.Adapter {
         slots: CoreCatalogParts.Structures.StructureSlotCounts) {
         CompatGregtechMultiblocks.PartsResolver.accumulateStructureSlots(itemId, category, amount, slots)
     }
+    override fun tierUnlocksOutputs(node: CoreModelNode) = CompatGregtechPower.isMaceratorNode(node)
     override fun isTurbine(node: CoreModelNode) = CompatGregtechTurbines.isTurbine(node)
     override fun isLargeTurbine(node: CoreModelNode) = CompatGregtechTurbines.isLargeTurbine(node)
     override fun isGenerator(node: CoreModelNode) = !CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon)

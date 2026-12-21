@@ -303,6 +303,26 @@ class CoreModelGraph {
 
     /** Drops steam wires that older versions made: on load, and on pages already open when new code is pushed. */
     fun dropPowerWires() { if (edgeList.removeIf { isPowerWire(it) }) invalidatePortStatsCache() }
+
+    /** Merges the double outputs of every card and moves their wires; two wires to the same slot become one. ON when a card changed. */
+    fun mergeDoubleOutputs(): Toggle {
+        var changed = Toggle.OFF
+        for (n in nodeList) {
+            val moved = n.mergeDoubleOutputs() ?: continue
+            changed = Toggle.ON
+            edgeList.replaceAll { e ->
+                if (e.fromNodeId != n.id) e
+                else ConnectionEdge(e.fromNodeId, moved.getOrElse(e.outputIndex) { it }, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight)
+            }
+        }
+        if (changed == Toggle.ON) {
+            val seen = HashSet<Pair<PortKey, PortKey>>()
+            edgeList.removeIf { !seen.add(PortKey(it.fromNodeId, Side.OUTPUT, it.outputIndex) to PortKey(it.toNodeId, Side.INPUT, it.inputIndex)) }
+            invalidatePortStatsCache()
+        }
+        return changed
+    }
+
     /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. */
     fun missingRate(port: Port) = portStats(port.node, port.side, port.index).let { max(0.0, it.requiredOrProducedRate - it.connectedRate) }
     fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = portStats(node, Side.INPUT, inputIndex)
