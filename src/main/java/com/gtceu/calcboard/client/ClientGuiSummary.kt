@@ -324,7 +324,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     /**
      * Two rows: Power, "+6 EU/t · 0.19A" and the page's highest tier, and Steam, "+96 mB/t". Each is what is left over, or below 0 what is used from outside:
-     * red when the page's own makers fall short.
+     * red when the page's own makers fall short. When the page both makes and uses it, Made, Used and their ratio follow, "4.4 : 1 · 77% kept".
      */
     fun renderPowerSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gtcalcboard.summary.power", null, "")
@@ -343,19 +343,35 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     right -= 4
                 }
                 val amps = Numbers.formatAmps(pool.left / tier.voltage, null)
-                val value = when {
-                    pool.steam != null -> powerAmount(pool, pool.left)
-                    CoreStorage.settings.powerDisplayMode == PowerDisplay.AMPS -> (if (pool.left > EPS) "+" else "") + amps
-                    else -> powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
-                }
+                val value = if (pool.steam != null || inAmps()) powerText(pool, pool.left, tier)
+                    else powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
                 area.graphics.drawString(font, tr(if (pool.steam == null) "summary.power" else "summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
                 area.graphics.drawString(font, value, right - font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER
                     else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
             }
             curY += 14
+            if (pool.made <= EPS || pool.used <= EPS) continue
+            val ratio = pool.made / pool.used
+            val share = fmt("%.0f%%", (if (ratio >= 1) pool.left / pool.made else ratio) * 100)
+            for ((label, value, color) in listOf(Triple("global_balance.power_made", powerText(pool, pool.made, tier), Theme.POWER),
+                Triple("global_balance.power_used", powerText(pool, -pool.used, tier), Theme.OUTPUT), Triple("summary.power_ratio",
+                    tr(if (ratio >= 1) "summary.power_kept" else "summary.power_covered", Numbers.formatCompactNumber(ratio), share),
+                    if (ratio >= 1) Theme.TEXT else Theme.PROBLEM))) {
+                if (area.shows(curY)) {
+                    if (area.hovers(curY, 12)) { hover = Power(pool) }
+                    area.graphics.drawString(font, tr(label), area.x + 28, curY + 2, Theme.MUTED, false)
+                    area.graphics.drawString(font, value, area.x + area.width - 10 - font.width(value), curY + 2, color, false)
+                }
+                curY += 14
+            }
         }
         return curY + 2
     }
+
+    fun inAmps() = CoreStorage.settings.powerDisplayMode == PowerDisplay.AMPS
+    /** An amount of power with its sign, EU as amps of the tier when the setting says so. */
+    fun powerText(pool: CoreSolverSummary.PowerPool, amount: Double, tier: Voltage) = if (pool.steam != null || !inAmps()) powerAmount(pool, amount)
+        else (if (amount > EPS) "+" else "") + Numbers.formatAmps(amount / tier.voltage, null)
 
     fun renderMachinesSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         var curY = renderSectionHeader(area, startY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount, "")

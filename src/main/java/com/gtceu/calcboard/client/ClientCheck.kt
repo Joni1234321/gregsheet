@@ -434,7 +434,7 @@ object ClientCheck {
             report.append("Steam cards with a tier label: ${takers.count(ClientGuiLayout::showsTier)} (expected 0)\n")
             report.append("Steam wires: ${g.connections.count(g::isPowerWire)} (expected 0)\n")
             for (pool in CoreSolverSummary.powerPools(g.nodes)) {
-                report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made", pool.left, pool.made)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
+                report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made, %.2f used", pool.left, pool.made, pool.used)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
             }
         }) { board, pictures ->
             pictures.add(picture(out, "power"))

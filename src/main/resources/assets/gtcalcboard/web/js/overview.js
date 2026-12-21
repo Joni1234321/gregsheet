@@ -81,7 +81,7 @@ function stackSection(key, title, color, stacks, matches) {
     }
 }
 
-/** Two rows, Power ("+6 EU/t · 0.19A" and the highest tier) and Steam ("+96 mB/t"): what is left over, or below 0 what is used from outside. Like ClientGuiSummary.renderPowerSection. */
+/** Two rows, Power ("+6 EU/t · 0.19A" and the highest tier) and Steam ("+96 mB/t"): what is left over, or below 0 what is used from outside; then Made, Used and Ratio when the page does both. Like ClientGuiSummary.renderPowerSection. */
 function powerSection(ov, matches) {
     const pools = (ov.power || []).filter(p => matches(p.steam ? "Steam" : "Power") || p.machines.some(m => matches(m.name)));
     if (pools.length === 0 || !sectionHeader("power", "POWER", C.wirePower, "", "")) return;
@@ -95,6 +95,18 @@ function powerSection(ov, matches) {
         if (!p.steam) row.append(tierImg(ov.tier));
         row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => p.nodes.includes(n.id))));
         overviewBody.append(row);
+        const used = p.made - p.left, ratio = p.made / used;
+        if (p.made <= 1e-4 || used <= 1e-4) continue;
+        const share = Math.round((ratio >= 1 ? p.left / p.made : ratio) * 100) + (ratio >= 1 ? "% kept" : "% covered");
+        for (const [label, text, color] of [["Made", amount(p.made), C.power], ["Used", amount(-used), C.output],
+            ["Ratio", compactNumber(ratio) + " : 1 · " + share, ratio >= 1 ? C.text : C.problem]]) {
+            const line = el("div", "ov-row"), name = el("span", "ov-label", label), number = el("span", "ov-rate", text);
+            name.style.paddingLeft = "10px";
+            name.style.color = C.muted;
+            number.style.color = color;
+            line.append(name, number);
+            overviewBody.append(line);
+        }
     }
 }
 

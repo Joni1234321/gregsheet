@@ -259,15 +259,20 @@ object CoreSolverSummary {
 
     /**
      * What the page makes and takes of one kind of power: EU/t when steam is null, else that steam per second. Each card's share is above 0 when it makes,
-     * below 0 when it takes.
+     * below 0 when it takes. A module's share is what its page has left over, but [made] and [used] count the power made and used up inside it too.
      */
     class PowerPool(val steam: Stack?, val shares: Map<CoreModelNode, Double>) {
-        val made = shares.values.filter { it > 0 }.sum()
+        val made = shares.entries.sumOf { (n, share) -> maxOf(share, 0.0, if (steam == null) madeInside(n) else 0.0) }
         val left = shares.values.sum()
+        val used: Double get() = made - left
         /** Machines by name, makers first, then takers, biggest first. */
         fun byMachine() = shares.entries.groupBy({ it.key.machineDisplayName }, { it.value }).map { it.key to it.value.sum() }
             .sortedWith(compareBy<Pair<String, Double>> { it.second < 0 }.thenByDescending { abs(it.second) })
     }
+
+    /** The EU made by the machines in a module, for the card's count; 0 for a machine. */
+    fun madeInside(n: CoreModelNode): Double =
+        (n.subGraph?.let { powerPools(it.nodes).firstOrNull { pool -> pool.steam == null } }?.made ?: 0.0) * n.machineCount * n.efficiency
 
     /** The EU and the steam of these cards, each only when one of them makes or takes it. A turbine is in both; a stopped machine is in with 0 EU. */
     fun powerPools(nodes: List<CoreModelNode>): List<PowerPool> {

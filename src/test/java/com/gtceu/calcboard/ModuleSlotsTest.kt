@@ -131,6 +131,21 @@ class ModuleSlotsTest {
         assertEquals(5 * left - taken, module.outputs.first { it.id!!.path == "oak_sapling" }.amount, 1e-6)
     }
 
+    /** Two of a module with a generator and a press, beside a crusher: what is made and used inside the module counts, not only what it has left over. */
+    @Test
+    fun powerMadeInsideAModuleCounts() {
+        val line = Line()
+        line.press.setGenerator(PowerFlow.GENERATOR)
+        line.press.baseEUt = 100.0
+        val maker = line.press.role.totalPower
+        val user = line.crusher.role.totalPower
+        line.group().machineCount = 2.0
+        val lathe = machine(line.graph, "Lathe", listOf(item("minecraft:stick", "Stick")), listOf(item("gtceu:rod", "Rod")))
+        val pool = CoreSolverSummary.powerPools(line.graph.nodes).first()
+        assertEquals(2 * maker, pool.made, 1e-3)
+        assertEquals(2 * user + lathe.role.totalPower, pool.used, 1e-3)
+    }
+
     /** One in about three hours is slow, not nothing. */
     @Test
     fun verySlowLeftoversAreListed() {
