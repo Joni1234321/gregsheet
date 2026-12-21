@@ -17,6 +17,7 @@ import com.gregsheet.core.CoreCatalogParts.StructurePart
 import com.gregsheet.viewer.ViewerEmi
 import com.lowdragmc.lowdraglib.gui.widget.SceneWidget
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.vertex.*
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
 import java.lang.reflect.Modifier
@@ -26,12 +27,16 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 import kotlin.math.*
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.renderer.GameRenderer
+import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.*
 import net.minecraftforge.registries.ForgeRegistries
+import org.joml.Vector3f
 object CompatGregtechMultiblocks {
     object Scanner {
         fun scan(emiRecipeManager: Any?) {
@@ -293,16 +298,19 @@ object CompatGregtechMultiblocks {
          * letters from left to right for a player before the controller). [repeats] has the layers, rows or columns that may repeat, and how often.
          */
         data class Plan(val layers: List<List<String>>, val grows: Grows, val repeats: Map<Int, IntRange>, val legend: List<Legend>) {
-            companion object {
-                /** Worked out once per controller; an empty Optional when it has no pattern. */
-                val KNOWN = ConcurrentHashMap<ResourceLocation, java.util.Optional<Plan>>()
-            }
+            /** Which letter each rule of GregTech's pattern got. */
+            var letters: Map<TraceabilityPredicate, Char> = mapOf()
+        }
+
+        object Plans {
+            /** Worked out once per controller; an empty Optional when it has no pattern. */
+            val KNOWN = ConcurrentHashMap<ResourceLocation, java.util.Optional<Plan>>()
         }
 
         fun plan(controllerId: ResourceLocation?): Plan? {
             if (controllerId == null || !ModCompat.isGTLoaded()) return null
             // GregTech builds the pattern with its own code, which may fail.
-            return Plan.KNOWN.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(attempt { buildPlan(it) }) }.orElse(null)
+            return Plans.KNOWN.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(attempt { buildPlan(it) }) }.orElse(null)
         }
 
         /** GregTech's own letters are gone once the pattern is built: each different predicate gets one, the controller S and air a dot. */
@@ -376,7 +384,7 @@ object CompatGregtechMultiblocks {
                 else -> Grows.COLUMNS
             }
             val slices = along(2, RelativeDirection.UP, RelativeDirection.FRONT, RelativeDirection.LEFT)
-            return Plan(layers, grows, slices.indices.associateWith { times[slices[it]] }.filterValues { it.first != it.last }, legend)
+            return Plan(layers, grows, slices.indices.associateWith { times[slices[it]] }.filterValues { it.first != it.last }, legend).also { it.letters = letters }
         }
 
         data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int,
@@ -488,7 +496,17 @@ object CompatGregtechMultiblocks {
     }
 
     /** A built multiblock in 3D: the picture out of GregTech's own preview in the recipe viewer, turned and placed by us. */
-    class Model(val scene: SceneWidget) {
+    class Model(preview: PatternPreviewWidget, plan: Patterns.Plan) {
+        val scene = Reflect.get(preview, "sceneWidget") as SceneWidget
+        val solid = scene.core.filter { !scene.getDummyWorld().getBlockState(it).isAir }
+        /** Each block's letter in the plan, found by the rule GregTech checked the block with. */
+        val letters = HashMap<BlockPos, Char>().apply {
+            for ((pos, rule) in (Reflect.get(preview.patterns[0], "predicateMap") as? Map<BlockPos, TraceabilityPredicate>).orEmpty()) {
+                plan.letters[rule]?.let { put(pos, it) }
+            }
+        }
+        /** The letter whose blocks are lit, or null. */
+        var lit: Char? = null
         /** Where it is seen from, in degrees round it and above it; its front and one side at first. */
         var turn = -135.0
         var tilt = 25.0
@@ -497,6 +515,8 @@ object CompatGregtechMultiblocks {
             set(value) { field = value.coerceIn(0.5, 3.0) }
         /** Half of corner to corner, so that it fits however it is turned. */
         val radius = sqrt(Direction.Axis.values().sumOf { axis -> (scene.core.maxOf { it.get(axis) } - scene.core.minOf { it.get(axis) } + 1.0).pow(2) }) / 2
+
+        init { scene.getRenderer().setAfterWorldRender { drawLit() } }
 
         fun draw(g: GuiGraphics, x: Int, y: Int, size: Int) {
             // It draws at once, so what lies under it has to be drawn first
@@ -510,17 +530,55 @@ object CompatGregtechMultiblocks {
             RenderSystem.enableDepthTest()
         }
 
+        /** A light over the lit blocks, and a fainter one through whatever stands before them. */
+        fun drawLit() {
+            val blocks = letters.filterValues { it == lit }.keys.ifEmpty { return }
+            RenderSystem.enableBlend()
+            RenderSystem.defaultBlendFunc()
+            RenderSystem.depthMask(false)
+            RenderSystem.setShader(GameRenderer::getPositionColorShader)
+            for (alpha in listOf(THROUGH, SEEN)) {
+                if (alpha == SEEN) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
+                val quads = Tesselator.getInstance().builder
+                quads.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR)
+                for (pos in blocks) {
+                    for (side in Direction.values()) {
+                        if (pos.relative(side) in blocks) continue
+                        // The top of a block, turned to this side, just off its surface
+                        for ((cx, cz) in listOf(-0.5f to -0.5f, -0.5f to 0.5f, 0.5f to 0.5f, 0.5f to -0.5f)) {
+                            val corner = Vector3f(cx, 0.51f, cz).rotate(side.rotation)
+                            quads.vertex(pos.x + 0.5 + corner.x, pos.y + 0.5 + corner.y, pos.z + 0.5 + corner.z).color(255, 255, 255, alpha).endVertex()
+                        }
+                    }
+                }
+                BufferUploader.drawWithShader(quads.end())
+            }
+            RenderSystem.depthMask(true)
+        }
+
+        /** The letter of the block seen at a point of the picture last drawn, from -1 to 1 rightwards and upwards; null beside the multiblock. */
+        fun letterAt(right: Double, up: Double): Char? {
+            val eye = Vec3(scene.getRenderer().eyePos)
+            val ahead = Vec3(scene.getCenter()).subtract(eye)
+            val across = ahead.cross(Vec3(0.0, 1.0, 0.0)).normalize()
+            val edge = ahead.length() * tan(Math.toRadians(FOV / 2.0))
+            val end = eye.add(ahead.add(across.scale(right * edge)).add(across.cross(ahead).normalize().scale(up * edge)).scale(2.0))
+            return letters[solid.filter { AABB(it).clip(eye, end).isPresent }.minByOrNull { AABB(it).clip(eye, end).get().distanceToSqr(eye) }]
+        }
+
         /** Lets go of its memory on the graphics card. */
         fun close() { scene.getRenderer().deleteCacheBuffer() }
 
         companion object {
             /** Narrow, so that it looks like the block icons rather than like standing right before it. */
             const val FOV = 30f
+            /** How strong the light on a lit block is, of 255: where it is seen, and through others. */
+            const val SEEN = 90
+            const val THROUGH = 45
 
             /** Null when GregTech has no preview of it, or there is no world yet (the title screen). */
-            fun of(controllerId: ResourceLocation) = attempt {
-                Model(Reflect.get(PatternPreviewWidget.getPatternWidget(CompatGregtechReflection.getMachineDefinition(controllerId) as MultiblockMachineDefinition),
-                    "sceneWidget") as SceneWidget)
+            fun of(controllerId: ResourceLocation, plan: Patterns.Plan) = attempt {
+                Model(PatternPreviewWidget.getPatternWidget(CompatGregtechReflection.getMachineDefinition(controllerId) as MultiblockMachineDefinition), plan)
             }
         }
     }

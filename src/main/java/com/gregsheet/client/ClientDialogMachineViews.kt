@@ -176,7 +176,7 @@ object ClientDialogMachineViews {
 
     /**
      * The multiblock the way it is built: a block of letters per layer, the lowest first, and what each letter may be. Hovering a letter or its legend row
-     * lights both. Beside the pop-up, where the window has room, stands the same in 3D.
+     * lights both. Beside the pop-up, where the window has room, stands the same in 3D: its blocks light up with their letter, and the other way round.
      */
     class Structure(val dialog: ClientDialogMachine) {
         val scroll = ClientDialog.Scroll()
@@ -191,11 +191,10 @@ object ClientDialogMachineViews {
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
             val (x, y, w, h) = b
             val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon) ?: return
-            drawModel(k, node.machineIcon!!)
             val roles = plan.legend.associate { it.letter to it.role }
             val legendW = Math.min(300, w / 2)
             val lx = x + w - legendW - 8
-            var hovered: Char? = null
+            var hovered = drawModel(k, node.machineIcon!!, plan)
             val rows = plan.layers[0].size
             val columns = plan.layers[0][0].length
             val repeats = plan.repeats.mapValues { (_, times) -> "×${times.first}–${times.last}" }
@@ -251,22 +250,26 @@ object ClientDialogMachineViews {
             lit = hovered
         }
 
-        /** To the right of the pop-up, so that nothing in it moves; left out when the window is too narrow. */
-        fun drawModel(k: Kit, machine: ResourceLocation) {
+        /** To the right of the pop-up, so that nothing in it moves; left out when the window is too narrow. Returns the letter of the block under the mouse. */
+        fun drawModel(k: Kit, machine: ResourceLocation, plan: CompatGregtechMultiblocks.Patterns.Plan): Char? {
             val f = dialog.frame(0.0, 0.0)
             val x = f.x + f.w + 8
             val size = Math.min(MODEL_SIZE, dialog.parent.width - 8 - x)
-            if (size < MODEL_MIN) return
+            if (size < MODEL_MIN) return null
             if (modelOf != machine) {
                 closeModel()
                 modelOf = machine
-                model = CompatGregtechMultiblocks.Model.of(machine)
+                model = CompatGregtechMultiblocks.Model.of(machine, plan)
             }
-            val shown = model ?: return
-            k.panel(x, f.y, size, size)
-            if (k.hit(x, f.y, size, size) { held = ON }) dialog.wheel = DoubleConsumer { shown.zoom *= 1.15.pow(it) }
+            val shown = model ?: return null
+            k.panel(x, f.y, size, size + 12)
+            val hover = k.hit(x, f.y, size, size + 12) { held = ON }
+            if (hover) dialog.wheel = DoubleConsumer { shown.zoom *= 1.15.pow(it) }
+            shown.lit = lit
             shown.draw(k.g, x + 1, f.y + 1, size - 2)
-            k.textCenter(tr("structure.model"), x + size / 2, f.y + size - 12, Theme.FAINT)
+            k.textCenter(tr("structure.model"), x + size / 2, f.y + size, Theme.FAINT)
+            val half = size / 2.0
+            return if (hover && held == OFF) shown.letterAt((k.mouseX - x) / half - 1, 1 - (k.mouseY - f.y) / half) else null
         }
 
         /** Turns the model if the mouse holds it. */

@@ -1826,12 +1826,15 @@ class ClientCheck(val name: String, val out: Path) {
             setTier(ClientDialogAddons.PartSlot.MUFFLER, 0, Voltage.IV)
             say("ME input bus, configurable maintenance, IV muffler: ${stats(node)}\n  boxes: ${list()}\n  tabs: ${get { dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "PARTS" } }}")
             shot("parts")
+            // The mouse rests on the coils of the 3D model beside the pop-up
+            get { dialog.frame(0.0, 0.0) }.let { pointTo(it.x + it.w + 128.0, it.y + 140.0) }
             shot("structure") {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
                 val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon)
                 say("Layers: ${plan?.layers?.joinToString(" | ") { it.joinToString("/") }}")
                 for (l in plan?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}") }
             }
+            expect("Hovering the 3D model lights the letter of the coils", get { dialog.structureView.lit }, "B")
             val open = { name: String ->
                 onGame {
                     dialog.close()
