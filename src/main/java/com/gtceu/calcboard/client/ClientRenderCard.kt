@@ -414,7 +414,10 @@ object ClientRenderCard {
             graphics.drawString(font, sharedTag(widget), b.x + 3, b.y + 2, if (hover) Theme.TEXT else Theme.MUTED, false)
         }
 
-        /** Zoomed far out or behind a dialog: only the machine and its count, the wire dots, and a slow machine's reason as a tint and a solid foot bar. */
+        /**
+         * Zoomed far out or behind a dialog: the machine and its count on the left, what it mostly makes and its rate on the right (a generator's power), the
+         * wire dots, and a slow machine's reason as a tint and a solid foot bar.
+         */
         fun renderLOD() {
             graphics.fill(x, y, x + cardW, y + height, Theme.CARD)
             if (reason != null) {
@@ -426,18 +429,42 @@ object ClientRenderCard {
             if (reason != null && reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) {
                 graphics.renderOutline(x - 2, y - 2, cardW + 4, height + 4, Theme.alpha(Theme.PROBLEM, pulse()))
             }
-            val stack = getOrCreateMachineIcon(node.machineIcon)
-            val size = 32
-            val iconY = y + (height - size) / 2 - 8
-            if (!stack.isEmpty) {
-                graphics.at(x + (cardW - size) / 2.0f, iconY.toFloat(), 2.0f) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
+            textCache.update(widget, graph, node)
+            val room = height - (if (reason != null) 11 else 0)
+            val scale = clamp((room - 20) / 16f, 2f, 4f)
+            val main = CoreSolverModules.main(node.outputs.filterIndexed { i, _ -> !node.isPowerPort(Side.OUTPUT, i) }).orElse(null)
+            val made = when {
+                main != null -> textCache.outputs[node.outputs.indexOf(main)].let { Lines(it?.rate ?: "", it?.rateColor ?: Theme.TEXT, "") }
+                textCache.power.isNotEmpty() -> textCache.powerLines
+                else -> null
             }
-            val count = "×" + formatCompactNumber(node.machineCount)
-            graphics.at(x + cardW / 2.0f, (iconY + size + 8).toFloat(), 2.0f) {
-                graphics.drawString(font, count, -font.width(count) / 2, -4, Theme.TEXT, false)
+            val half = if (made == null) cardW else cardW / 2
+            val stack = if (node.isModule) ItemStack.EMPTY else getOrCreateMachineIcon(node.machineIcon)
+            lodGroup(x, half, y + room / 2f, scale, "×" + formatCompactNumber(node.machineCount), Theme.TEXT, 3f) {
+                if (!stack.isEmpty) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
+                else { graphics.drawString(font, if (node.isModule) "▦" else "?", 4, 4, if (node.isModule) Theme.MODULE else Theme.FAINT, false) }
+            }
+            if (made != null) {
+                graphics.at(x + half.toFloat(), y + room / 2f, 2f) { graphics.drawString(font, "→", -font.width("→") / 2, -4, Theme.FAINT, false) }
+                lodGroup(x + half, half, y + room / 2f, scale, made.big, made.bigColor, 2f) {
+                    if (main != null) { ClientRender.Ingredients.render(graphics, main, 0, 0) }
+                    else {
+                        for (r in BOLT.indices) {
+                            for (c in 0 until 6) { if (BOLT[r][c] == 'X') graphics.fill(5 + c, 4 + r, 6 + c, 5 + r, Theme.WIRE_POWER) }
+                        }
+                    }
+                }
             }
             for (idx in node.inputs.indices) { lodDot(bounds.findPort(Side.INPUT, idx)) }
             for (idx in node.outputs.indices) { lodDot(bounds.findPort(Side.OUTPUT, idx)) }
+        }
+
+        /** An icon with a text beside it, together in the middle of a part of the card; the text shrinks to fit. */
+        inline fun lodGroup(left: Int, width: Int, midY: Float, scale: Float, text: String, color: Int, maxTextScale: Float, icon: () -> Unit) {
+            val textScale = Math.min(maxTextScale, (width - 30 - 16 * scale) / Math.max(1, font.width(text)))
+            val gx = left + (width - 16 * scale - 6 - font.width(text) * textScale) / 2f
+            graphics.at(gx, midY - 8 * scale, scale) { icon() }
+            graphics.at(gx + 16 * scale + 6, midY, textScale) { graphics.drawString(font, text, 0, -4, color, false) }
         }
 
         fun lodDot(port: PortBounds?) {
