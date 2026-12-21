@@ -63,7 +63,7 @@ object CoreStorage {
     // Saving and loading
     fun saveToFile(file: File): Boolean {
         if (file == unread) {
-            GregsheetMod.LOGGER.warn("[Gregsheet] Not saved: {} could not be read, and saving would lose what is in it", file)
+            GregsheetMod.LOGGER.warn("[Gregsheet] Not saved: the open board was not read from {}, and saving would lose what is in it", file)
             return false
         }
         try {

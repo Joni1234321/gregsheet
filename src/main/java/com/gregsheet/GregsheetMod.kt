@@ -171,9 +171,11 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             val mc = Minecraft.getInstance()
             if (mc.screen is ClientGuiScreen) mc.setScreen(null)
             LOGGER.info("[Gregsheet] [Lifecycle] Client logged out. Saving local context and retaining catalogs.")
-            try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[Gregsheet] Error saving board on logout: {}", t.message) }
+            // This event comes again on the next join, and twice after a crash: the board is saved and cleared by then, and must not be saved over a file
+            if (CoreStorage.unread == null) {
+                try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[Gregsheet] Error saving board on logout: {}", t.message) }
+            }
             attempt { CoreStorage.resetToDefault() }
-            // This event comes again on the next join, and twice after a crash: the cleared board must not be saved over a file then
             CoreStorage.worldFile = null
             CoreStorage.unread = CoreStorage.defaultSaveFile
             if (ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
