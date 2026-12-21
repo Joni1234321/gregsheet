@@ -854,12 +854,11 @@ class ClientCheck(val name: String, val out: Path) {
             }
             onGame { CoreStorage.settings.tierLabels = labels }
             // Settings with two machine defaults that are only there for the picture; its fourth clickable part, after the ✕, is Tier Labels.
-            val defaults = Presets.serializeNBT()
             shot("settings") {
                 for (node in listOf(mac, asm)) Presets.setPreset(Presets.Preset.fromNode(node))
                 dialogs.openSettingsDialog()
             }
-            onGame { Presets.deserializeNBT(defaults) }
+            onGame { for (node in listOf(mac, asm)) Presets.removePreset(Presets.categoryOf(node)) }
             Thread.sleep(200)
             val settings = dialogs.settingsDialog!!
             shot("labels-dropdown") { settings.kit.hits[3].let { click(it.x + 20.0, it.y + 9.0) } }
