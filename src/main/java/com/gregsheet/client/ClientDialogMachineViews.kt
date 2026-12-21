@@ -3,6 +3,7 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientDialogMachine.Companion.line
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
+import com.gregsheet.compat.CompatGregtechMultiblocks.Patterns.Grows
 import com.gregsheet.core.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
@@ -171,8 +172,8 @@ object ClientDialogMachineViews {
     }
 
     /**
-     * The multiblock's pattern the way GregTech's code writes it: a block of letters per slice, and what each letter may be. Hovering a letter or its legend
-     * row lights both.
+     * The multiblock the way it is built: a block of letters per layer, the lowest first, and what each letter may be. Hovering a letter or its legend row
+     * lights both.
      */
     class Structure(val dialog: ClientDialogMachine) {
         val scroll = ClientDialog.Scroll()
@@ -181,36 +182,31 @@ object ClientDialogMachineViews {
 
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
             val (x, y, w, h) = b
-            val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) ?: return
-            val roles = layout.legend.associate { it.letter to it.role }
+            val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon) ?: return
+            val roles = plan.legend.associate { it.letter to it.role }
             val legendW = Math.min(300, w / 2)
             val lx = x + w - legendW - 8
             var hovered: Char? = null
-            // Twice as big when all slices fit beside the legend in one row
-            val size =
-                if (layout.slices.sumOf { it.maxOf { r -> r.length } * CELL_W * 2 + 12 } <= lx - 8 - x
-                    && layout.slices.maxOf { it.size } * CELL_H * 2 + 11 <= h) {
-                    2
-                }
-                else 1
+            val rows = plan.layers[0].size
+            val columns = plan.layers[0][0].length
+            val repeats = plan.repeats.mapValues { (_, times) -> "×${times.first}–${times.last}" }
+            val repeatW = repeats.values.maxOfOrNull { font.width(it) + 14 } ?: 0
+            // A layer's width and height with its number above it, and how many stand side by side
+            fun layerW(size: Int) = if (plan.grows == Grows.ROWS) columns * CELL_W * size + repeatW else Math.max(columns * CELL_W * size, repeatW)
+            fun layerH(size: Int) = 11 + rows * CELL_H * size + if (plan.grows == Grows.COLUMNS && repeats.isNotEmpty()) 10 else 0
+            fun perRow(size: Int) = (lx - 8 - x + 12) / (layerW(size) + 12)
+            // Twice as big when all layers then fit without scrolling
+            val size = if (perRow(2) > 0 && 14 + (plan.layers.size + perRow(2) - 1) / perRow(2) * (layerH(2) + 8) <= h) 2 else 1
             val cellW = CELL_W * size
             val cellH = CELL_H * size
             k.area(scroll, x, y, w, h, 12) { top ->
-                var sx = x
-                var sy = top
-                var rowH = 0
-                for ((i, slice) in layout.slices.withIndex()) {
-                    val rep = layout.repeats[i]
-                    val label = "${i + 1}" + if (rep[0] != 1 || rep[1] != 1) " ×${rep[0]}–${rep[1]}" else ""
-                    val sw = Math.max(slice.maxOf { it.length } * cellW, font.width(label))
-                    if (sx > x && sx + sw > lx - 8) {
-                        sx = x
-                        sy += rowH + 8
-                        rowH = 0
-                    }
-                    k.text(label, sx, sy, Theme.FAINT)
-                    // GregTech lists a slice's rows bottom first: drawn top first, as it is built
-                    for ((r, row) in slice.asReversed().withIndex()) {
+                k.text(ClientDialogAddons.ellipsize(tr("structure.order"), lx - 8 - x), x, top, Theme.FAINT)
+                val side = Math.max(1, perRow(size))
+                for ((i, layer) in plan.layers.withIndex()) {
+                    val sx = x + i % side * (layerW(size) + 12)
+                    val sy = top + 14 + i / side * (layerH(size) + 8)
+                    k.text("${i + 1}" + if (plan.grows == Grows.LAYERS && i in repeats) " ${repeats[i]}" else "", sx, sy, Theme.FAINT)
+                    for ((r, row) in layer.withIndex()) {
                         for ((c, ch) in row.withIndex()) {
                             if (ch == ' ') continue
                             val cx = sx + c * cellW
@@ -220,14 +216,18 @@ object ClientDialogMachineViews {
                             k.g.at(cx, cy, size.toFloat()) { k.textCenter(ch.toString(), CELL_W / 2 + 1, 1, color(roles[ch])) }
                         }
                     }
-                    sx += sw + 12
-                    rowH = Math.max(rowH, 11 + slice.size * cellH)
+                    for ((n, times) in repeats) {
+                        if (plan.grows == Grows.ROWS) k.text(times, sx + columns * cellW + 4, sy + 11 + n * cellH + (cellH - 8) / 2, Theme.FAINT)
+                        if (plan.grows == Grows.COLUMNS) k.textCenter(times, sx + n * cellW + cellW / 2, sy + 12 + rows * cellH, Theme.FAINT)
+                    }
                 }
                 var ly = top
-                for (l in layout.legend) {
+                for (l in plan.legend) {
                     val lines = describe(l)
                     val lh = Math.max(20, lines.size * 10 + 6)
                     if (l.letter == lit) k.g.fill(lx, ly, lx + legendW, ly + lh, Theme.CARD_LINE)
+                    // In a big multiblock the letter's row here can be scrolled out of view
+                    if (l.letter == lit && (ly + lh <= y || ly >= y + h)) dialog.deferredTooltip = lines.map { line(Theme.TEXT, it) }
                     if (k.hover(lx, ly, legendW, lh)) hovered = l.letter
                     k.text(l.letter.toString(), lx + 3, ly + 6, color(l.role))
                     ClientDialogAddons.renderItem(k, l.icon, lx + 12, ly + 2)
@@ -237,12 +237,9 @@ object ClientDialogMachineViews {
                     }
                     ly += lh + 2
                 }
-                Math.max(sy + rowH, ly)
+                Math.max(top + 14 + (plan.layers.size + side - 1) / side * (layerH(size) + 8), ly)
             }
             lit = hovered
-            if (hovered != null && hovered != '·') {
-                dialog.deferredTooltip = listOf(line(Theme.TEXT, tr("structure.letter", hovered.toString())), line(Theme.MUTED, tr("structure.order")))
-            }
         }
 
         fun color(role: CompatGregtechMultiblocks.Patterns.Role?) = when (role) {

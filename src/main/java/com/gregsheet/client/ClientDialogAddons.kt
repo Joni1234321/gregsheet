@@ -667,7 +667,7 @@ object ClientDialogAddons {
                 || (cat == Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) || activeCategories.contains(cat)) { list.add(cat) }
         }
         if (boxes == ON || list.isNotEmpty()) list.add(0, null)
-        if (node.isMultiblock && CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) != null) list.add(Category.STRUCTURE)
+        if (node.isMultiblock && CompatGregtechMultiblocks.Patterns.plan(node.machineIcon) != null) list.add(Category.STRUCTURE)
         if (node.isManualOverride || node.properties.get(CoreModelProps.IS_GENERIC_UNSUPPORTED)) list.add(Category.MANUAL_OVERRIDE)
         if (node.addons.any { it.category == Category.CUSTOM }) list.add(Category.CUSTOM)
         list.add(0, Category.MACHINE)

@@ -1066,7 +1066,7 @@ class ClientCheck(val name: String, val out: Path) {
                         it.candidateBlocks.map { b -> b.toString() }.sorted())
                 }
             }
-            line("pattern", id) { CompatGregtechMultiblocks.Patterns.layout(id) }
+            line("pattern", id) { CompatGregtechMultiblocks.Patterns.plan(id) }
         }
         for ((id, capability) in CoreCatalogCapabilities.capabilities) line("category", id) { capability }
         for (field in CoreCatalogMultiblocks::class.java.declaredFields) {
@@ -1842,10 +1842,20 @@ class ClientCheck(val name: String, val out: Path) {
             }
             shot("structure") {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
-                val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
-                say("Pattern slices: ${layout?.slices?.joinToString(" | ") { it.joinToString("/") }}")
-                for (l in layout?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}") }
+                val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon)
+                say("Layers: ${plan?.layers?.joinToString(" | ") { it.joinToString("/") }}")
+                for (l in plan?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}") }
             }
+            // One that grows upwards, one that grows sideways and a big one: the tab only looks at the machine
+            val furnace = get { node.machineIcon }
+            for (name in listOf("distillation_tower", "assembly_line", "mega_blast_furnace")) {
+                shot("structure_$name") {
+                    node.machineIcon = id("gtceu:$name")
+                    val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon)!!
+                    say("$name grows in ${plan.grows} ${plan.repeats}: ${plan.layers.take(4).joinToString(" | ") { it.joinToString("/") }}")
+                }
+            }
+            onGame { node.machineIcon = furnace }
             for (name in listOf("distillation tower", "centrifuge", "macerator")) {
                 onGame {
                     dialog.close()

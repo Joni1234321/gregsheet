@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate
 import com.gregtechceu.gtceu.api.pattern.predicates.*
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection
 import com.gregtechceu.gtceu.common.block.CoilBlock
 import com.gregsheet.GregsheetMod
 import com.gregsheet.compat.CompatGregtechHardware.CoilModifiers.CoilMachineKind
@@ -279,28 +280,52 @@ object CompatGregtechMultiblocks {
         data class Choice(val names: List<String>, val abilities: List<String>, val min: Int, val max: Int)
         /** One letter of the pattern: how often it is in the pattern, an icon, and what may go there. */
         data class Legend(val letter: Char, val count: Int, val role: Role, val icon: ItemStack, val choices: List<Choice>)
-        /** A multiblock's pattern as GregTech's code writes it: one slice per aisle with its rows bottom to top, each slice's repeat range, and the letters. */
-        data class Layout(val slices: List<List<String>>, val repeats: List<IntArray>, val legend: List<Legend>)
-        /** Worked out once per controller; an empty Optional when it has no pattern. */
-        val LAYOUTS = ConcurrentHashMap<ResourceLocation, java.util.Optional<Layout>>()
+        /** What there is more of when a part of the multiblock repeats: layers (a tower), rows of a layer, or columns (the Assembly Line). */
+        enum class Grows { LAYERS, ROWS, COLUMNS }
+        /**
+         * A multiblock the way it is built: its layers from the lowest up, each seen from above with the front at the bottom (rows from the back to the front,
+         * letters from left to right for a player before the controller). [repeats] has the layers, rows or columns that may repeat, and how often.
+         */
+        data class Plan(val layers: List<List<String>>, val grows: Grows, val repeats: Map<Int, IntRange>, val legend: List<Legend>) {
+            companion object {
+                /** Worked out once per controller; an empty Optional when it has no pattern. */
+                val KNOWN = ConcurrentHashMap<ResourceLocation, java.util.Optional<Plan>>()
+            }
+        }
 
-        fun layout(controllerId: ResourceLocation?): Layout? {
+        fun plan(controllerId: ResourceLocation?): Plan? {
             if (controllerId == null || !ModCompat.isGTLoaded()) return null
             // GregTech builds the pattern with its own code, which may fail.
-            return LAYOUTS.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(attempt { buildLayout(it) }) }.orElse(null)
+            return Plan.KNOWN.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(attempt { buildPlan(it) }) }.orElse(null)
         }
 
         /** GregTech's own letters are gone once the pattern is built: each different predicate gets one, the controller S and air a dot. */
-        fun buildLayout(controllerId: ResourceLocation): Layout? {
+        fun buildPlan(controllerId: ResourceLocation): Plan? {
             val def = CompatGregtechReflection.getMachineDefinition(controllerId) as? MultiblockMachineDefinition ?: return null
             val pattern = def.patternFactory?.get() ?: return null
-            val grid = Reflect.get(pattern, "blockMatches") as? Array<Array<Array<TraceabilityPredicate?>?>?> ?: return null
+            val grid = Reflect.get(pattern, "blockMatches") as? Array<Array<Array<TraceabilityPredicate?>>> ?: return null
             val letters = IdentityHashMap<TraceabilityPredicate, Char>()
             val counts = HashMap<Char, Int>()
             var next = 'A'
-            val slices = grid.map { plane ->
-                plane.orEmpty().map { row ->
-                    row.orEmpty().map { p ->
+            // A pattern is slices of rows of letters, and each multiblock says which way those three go. A slice with a fixed number of repeats is written out.
+            val ways = pattern.structureDir
+            val times = pattern.aisleRepetitions.map { it[0]..it[1] }
+            val places = listOf(grid[0][0].indices.toList(), grid[0].indices.toList(),
+                grid.indices.flatMap { i -> List(if (times[i].first == times[i].last) times[i].first else 1) { i } })
+            fun along(i: Int, vararg forward: RelativeDirection) = if (ways[i] in forward) places[i] else places[i].reversed()
+            val at = IntArray(3)
+            fun <T> each(way: RelativeDirection, make: () -> T): List<T> {
+                val i = ways.indexOfFirst { it.isSameAxis(way) }
+                return along(i, way).map {
+                    at[i] = it
+                    make()
+                }
+            }
+            // The machine's left is the right of a player who looks at its front
+            val layers = each(RelativeDirection.UP) {
+                each(RelativeDirection.FRONT) {
+                    each(RelativeDirection.LEFT) {
+                        val p = grid[at[2]][at[1]][at[0]]
                         val c = when {
                             p == null || p.isAny -> ' '
                             p.isAir -> '·'
@@ -339,8 +364,13 @@ object CompatGregtechMultiblocks {
                 legend.add(Legend(c, counts[c] ?: 0, role, icon, choices))
             }
             if (counts.containsKey('·')) legend.add(Legend('·', counts['·'] ?: 0, Role.AIR, ItemStack.EMPTY, listOf()))
-            val reps = Reflect.get(pattern, "aisleRepetitions") as? Array<IntArray>
-            return Layout(slices, slices.indices.map { reps?.getOrNull(it) ?: intArrayOf(1, 1) }, legend)
+            val grows = when {
+                ways[2].isSameAxis(RelativeDirection.UP) -> Grows.LAYERS
+                ways[2].isSameAxis(RelativeDirection.FRONT) -> Grows.ROWS
+                else -> Grows.COLUMNS
+            }
+            val slices = along(2, RelativeDirection.UP, RelativeDirection.FRONT, RelativeDirection.LEFT)
+            return Plan(layers, grows, slices.indices.associateWith { times[slices[it]] }.filterValues { it.first != it.last }, legend)
         }
 
         data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int,
