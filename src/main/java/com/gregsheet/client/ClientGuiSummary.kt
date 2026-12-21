@@ -630,10 +630,14 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
                     val cardW = (card.cardWidth * screen.zoom).toInt()
                     val left = k.mouseX - cardW / 2
                     val top = k.mouseY - (GRAB_Y * screen.zoom).toInt()
+                    k.scissor.enable(k.g, screen.canvasLeft, screen.headerBottomY, screen.width - screen.summaryRightOffset, screen.height)
                     k.box(left, top, cardW, (card.displayHeight * screen.zoom).toInt(), Theme.alpha(Theme.CARD, 0xB0), Theme.MODULE)
+                    k.g.disableScissor()
                 }
-                k.box(k.mouseX + 8, k.mouseY + 4, font.width(page.name) + 12, 14, Theme.PANEL, Theme.HOVER_LINE)
-                k.text(page.name, k.mouseX + 14, k.mouseY + 7, Theme.TEXT)
+                val nameW = font.width(page.name) + 12
+                val nameX = Math.min(k.mouseX + 8, screen.width - nameW)
+                k.box(nameX, k.mouseY + 4, nameW, 14, Theme.PANEL, Theme.HOVER_LINE)
+                k.text(page.name, nameX + 6, k.mouseY + 7, Theme.TEXT)
             }
         }
 

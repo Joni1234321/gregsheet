@@ -1116,7 +1116,7 @@
   "gui.gregsheet.module_note.empty": "What to know about this module",
   "gui.gregsheet.module_note.done": "Done",
   "gui.gregsheet.tooltip.module_note": "Note",
-  "gui.gregsheet.modules.search": "Search modules...",
+  "gui.gregsheet.modules.search": "Search...",
   "gui.gregsheet.modules.in_use": "In Use",
   "gui.gregsheet.modules.not_used": "Not Used",
   "gui.gregsheet.modules.unused_tip": "Not on any page",
