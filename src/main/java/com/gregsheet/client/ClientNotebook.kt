@@ -309,6 +309,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     }
 
     override fun close() {
+        letGo()
         if (isVisible) {
             finishRename()
             stopEditing()
@@ -519,6 +520,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val box = text
+        letGo()
         pressX = mouseX
         pressY = mouseY
         if (editing == Toggle.ON && box != null) {
@@ -546,14 +548,19 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         return true
     }
 
+    /** Ends a drag: also on a new click and when Notes closes, since the release can go missing. */
+    fun letGo() {
+        pressed = null
+        dropOn = null
+        dragging = Toggle.OFF
+    }
+
     /** A note dragged onto a section, or onto a note in it, goes there. */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val note = pressed
         val section = dropOn
         if (dragging == Toggle.ON && note != null && section != null && section.key != note.parent) moveNote(note, section)
-        pressed = null
-        dropOn = null
-        dragging = Toggle.OFF
+        letGo()
         text?.mouseReleased(mouseX, mouseY, button)
         return super.mouseReleased(mouseX, mouseY, button)
     }

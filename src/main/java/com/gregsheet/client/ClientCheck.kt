@@ -1141,6 +1141,14 @@ object ClientCheck {
                     notes.mouseDragged(x + 10, rowY(steel), 0, 0.0, 0.0, 0, 0)
                 }
                 shot("dragging")
+                // A click while the drag still hangs, as when its release went missing: this crashed the game once.
+                onGame { notes.mouseClicked(x, rowY("monifactory/ores"), 0) }
+                Thread.sleep(200)
+                report.append("A click ends a stuck drag: ${notes.dragging == Toggle.OFF} (expected true)\n")
+                onGame {
+                    notes.mouseClicked(x, rowY(shelf.keyOf(note)), 0)
+                    notes.mouseDragged(x + 10, rowY(steel), 0, 0.0, 0.0, 0, 0)
+                }
                 onGame { notes.mouseReleased(x + 10, rowY(steel), 0) }
                 shot("dropped")
                 report.append("In the section: ${"Check Steel/check-dragged-note.md" in files()} (expected true), still open: ${notes.page.title}\n")
