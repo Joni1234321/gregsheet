@@ -221,8 +221,6 @@ class CoreHistory {
                 ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
             fun targetTier(nodeId: String, oldVal: Voltage?, newVal: Voltage?) =
                 ModifyProperty<Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
-            fun powerTier(nodeId: String, oldVal: Voltage?, newVal: Voltage) =
-                ModifyProperty<Voltage>(nodeId, "power tier", oldVal, newVal) { _, n, v -> n.powerTier = v }
             fun overclockMode(nodeId: String, oldVal: Overclock?, newVal: Overclock?) =
                 ModifyProperty<Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
             fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }

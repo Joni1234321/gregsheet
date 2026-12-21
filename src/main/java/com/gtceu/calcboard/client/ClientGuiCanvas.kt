@@ -36,8 +36,9 @@ object ClientGuiCanvas {
         val items = ArrayList<Item>()
         val kit = ClientDialog.Kit()
 
-        /** A menu row. A null label draws a dividing line, a null action makes it a title. */
-        class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: Voltage? = null) {
+        /** A menu row. A null label draws a dividing line, a null action makes it a title, and one that upgrades the machine is tinted. */
+        class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: Voltage? = null,
+            val upgrade: Toggle = Toggle.OFF) {
             /** Where the label starts: after the tier label, if any. */
             fun textX() = if (tier == null) 8 else 40
             fun height() = if (label == null) 5 else 18
@@ -166,14 +167,16 @@ object ClientGuiCanvas {
         }
 
         /** A tier with one machine's EU/t and time at it, worked out on a copy. */
-        fun addTier(node: CoreModelNode, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit, action: () -> Unit) {
-            items.add(Item(ClientDialogAddons.result(node.copy().also(change)), if (tier == now) tr("menu.power_tier_now") else null, action, Toggle.OFF, tier))
+        fun addTier(node: CoreModelNode, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit, upgrade: Toggle, action: () -> Unit) {
+            items.add(Item(ClientDialogAddons.result(node.copy().also(change)),
+                when { tier == now -> tr("menu.power_tier_now"); upgrade == Toggle.ON -> tr("menu.power_tier_upgrade"); else -> null },
+                action, Toggle.OFF, tier, upgrade))
         }
 
-        /** A tier of the machine itself; picking it is one undo step. */
-        fun addMachineTier(widget: ClientGuiCard, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit) {
+        /** A tier of the machine or its power; picking it is one undo step. */
+        fun addMachineTier(widget: ClientGuiCard, tier: Voltage, now: Voltage?, upgrade: Toggle = Toggle.OFF, change: (CoreModelNode) -> Unit) {
             val node = widget.node
-            addTier(node, tier, now, change) {
+            addTier(node, tier, now, change, upgrade) {
                 val before = CoreHistory.SetNodes.save(screen.graph.sharedGroup(node) + node)
                 change(node)
                 if (node.isCompoundNode) screen.graph.syncCompoundParameters(node)
@@ -212,20 +215,27 @@ object ClientGuiCanvas {
             items.add(Item((if (hatches.size > 1) "${hatches.size}× " else "") + ClientDialogAddons.plainName(main), null, null, Toggle.OFF))
             for (tier in parts.variants(node, ClientDialogAddons.Slot.ENERGY, main).mapNotNull { ClientDialogAddons.tierOf(it) }) {
                 val change = { n: CoreModelNode -> parts.setHatchTier(n, tier) }
-                if (tier == now || CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node.copy().also(change))) addMachineTier(widget, tier, now, change)
+                if (tier == now || CompatGregtechHatches.EnergyCalculator.hatchesSuffice(node.copy().also(change))) addMachineTier(widget, tier, now, change = change)
             }
         }
 
-        /** The tiers a machine's power can have. */
+        /**
+         * The tiers a single block can run at: up to its own the same machine gets less power, and above it (tinted) it becomes the machine of that tier.
+         * Without a choice here, the list of the machine's own tier opens.
+         */
         fun openForPowerTier(screenX: Double, screenY: Double, widget: ClientGuiCard) {
             val node = widget.node
+            val own = node.powerTiers()
+            val machines = ClientDialogMachine.findTierMachines(node).filterKeys { own.isNotEmpty() && it > own.last() }
+            if (own.size + machines.size < 2) {
+                openForMachineTier(screenX, screenY, widget)
+                return
+            }
             items.clear()
-            for (tier in node.powerTiers()) {
-                addTier(node, tier, node.powerTier, { it.powerTier = tier }) {
-                    val old = node.powerTier
-                    node.powerTier = tier
-                    screen.recordCommand(CoreHistory.ModifyProperty.powerTier(node.id, old, tier))
-                    ClientGuiCard.TierChange.applied(widget, node, screen)
+            for (tier in own + machines.keys) {
+                addMachineTier(widget, tier, node.powerTier, toggle(tier in machines)) {
+                    if (tier in machines) { ClientGuiCard.TierChange.setTier(it, tier, machines[tier]) }
+                    else { it.powerTier = tier }
                 }
             }
             show(screenX, screenY)
@@ -322,6 +332,7 @@ object ClientGuiCanvas {
                             item.action()
                         }
                         if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
+                        if (item.upgrade == Toggle.ON) graphics.fill(mx + 2, curY, mx + menuW - 2, curY + 17, Theme.alpha(Theme.INPUT, 0x20))
                         if (item.tier != null) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
                         k.text(item.label, mx + item.textX(), curY + 5,
                             when { item.danger == Toggle.ON -> Theme.PROBLEM; item.action == null -> Theme.MUTED; else -> Theme.TEXT })

@@ -447,7 +447,7 @@ object ClientCheck {
                 CoreStorage.saveForCurrentContext()
                 for (w in board.nodeWidgets) w.invalidateCache()
             }
-            // Real clicks on the tier labels: the HV machine's power tier to LV, then the LV Macerator's power label, which lists machine tiers, to MV.
+            // Real clicks on the tier labels: the HV machine's power tier to LV, then the LV Macerator's to MV, which upgrades it.
             fun pick(node: CoreModelNode, tier: Voltage, name: String) {
                 val menu = board.canvasHandler.ctx.contextMenu
                 val b = board.findWidgetForNode(node)!!.layoutBounds.powerTierBounds
@@ -462,7 +462,7 @@ object ClientCheck {
             pick(asm, Voltage.LV, "tiles-menu")
             onGame { board.actionHandler.showNodes(listOf(mac.id)) }
             Thread.sleep(400)
-            pick(mac, Voltage.MV, "tiles-machine-menu")
+            pick(mac, Voltage.MV, "tiles-upgrade-menu")
             report.append("Expected: Assembler HV on LV power; Macerator gtceu:mv_macerator, MV on MV power\n")
             zoomFarOut(board)
             pictures.add(picture(out, "tiles-far"))

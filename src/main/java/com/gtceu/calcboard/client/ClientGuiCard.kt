@@ -190,7 +190,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 parent.selectNode(node.id, Toggle.OFF)
                 val x = parent.toScreenX(label.x.toDouble())
                 val y = parent.toScreenY((label.y + label.height + 1).toDouble())
-                if (label === bounds.powerTierBounds && node.powerTiers().size > 1) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
+                if (label === bounds.powerTierBounds) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
                 else { parent.canvasHandler.ctx.contextMenu.openForMachineTier(x, y, widget) }
                 clickSound(1.1f)
                 return true
@@ -518,10 +518,11 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return appliedTier(widget, node, parent, oldTier, newTier)
         }
 
-        /** Makes a single block the electric machine of this tier. */
+        /** Makes a single block the electric machine of this tier, on full power. */
         fun setTier(node: CoreModelNode, tier: Voltage, machine: ResourceLocation?) {
             node.steamMode = SteamMode.NONE
             node.targetTier = tier
+            node.powerTier = tier
             if (machine != null) node.machineIcon = machine
             CompatGregtechTurbines.syncTurbineMachineIcon(node)
         }
@@ -700,7 +701,7 @@ object ClientGuiLayout {
         var powerTileBounds = RectBounds.EMPTY
         /** The machine's tier label in the head row: picks another tier. */
         var tierBounds = RectBounds.EMPTY
-        /** The power's tier label on the power tile: picks a lower tier, or another machine tier when there is none. */
+        /** The power's tier label on the power tile: picks a lower tier, or a higher one, which upgrades the machine. */
         var powerTierBounds = RectBounds.EMPTY
         var reasonBarBounds = RectBounds.EMPTY
         var targetBatchBadgeBounds = RectBounds.EMPTY

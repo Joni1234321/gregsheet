@@ -131,7 +131,7 @@ object ClientRenderTooltips {
             val b = widget.layoutBounds
             val node = widget.node
             fun powerTierTip() = Tip().line(tr("tooltip.power_tier", node.powerTier!!.name)).apply {
-                if (!node.isModule) { hint(tr(if (node.powerTiers().size > 1) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint")) }
+                if (!node.isModule) { hint(tr(if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint")) }
             }
             return b.menuBtnBounds.contains(cx, cy) && show(tr("tooltip.card_menu"))
                 || b.powerTierBounds.contains(cx, cy) && show(powerTierTip())
