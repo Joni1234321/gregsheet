@@ -122,7 +122,10 @@ object ClientCheck {
                 step { type("\n") }
                 report.append("Source typed: ${fmt("%.3f", source.externalSupplyRate)}/s, closed: ${!board.dialogManager.isAnyModalOpen} (expected 0.900/s, true)\n")
                 val ores = board.dialogManager.swapOreDialog!!
-                step { board.dialogManager.openSwapOreDialog(CoreSolverOres.OreSlot(mac, 0), null) }
+                step {
+                    mac.recipeCategoryId = id("gtceu:macerator")
+                    board.dialogManager.openSwapOreDialog(CoreSolverOres.OreSlot(mac, 0), null)
+                }
                 Thread.sleep(500)
                 step { type("gold") }
                 pictures.add(picture(out, "ores"))
