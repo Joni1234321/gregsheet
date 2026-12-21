@@ -12,10 +12,10 @@ You need only the {orange Main path} ones to finish the pack. Click a stage or a
 filter: Stage, Kind
 | Multiblock | Stage | Kind | At once | Voltage | What it does |
 | --- | --- | --- | --- | --- | --- |
-| :gtceu:steam_grinder: Steam Grinder | Steam | {blue Optional} | ×8 | up to :lv: | The Macerator at two thirds of the speed, so worth about 5. Gives no byproducts. |
-| :steamadditions:steam_foundry: Steam Foundry | Steam | {blue Optional} | ×8 | up to :lv: | The Alloy Smelter at two thirds of the speed, so worth about 5, on very little steam. Good for steel. |
-| :steamadditions:steam_separator: Steam Separator | Steam | {blue Optional} | ×8 | up to :lv: | The Centrifuge at two thirds of the speed, so worth about 5. For ore dusts, takes no fluids. |
-| :gtceu:steam_oven: Steam Oven | Steam | {blue Optional} | ×8 | up to :lv: | The Furnace at two thirds of the speed, so worth about 5. |
+| :gtceu:steam_grinder: Steam Grinder | Steam | {blue Optional} | ×8 | up to :lv: | Slower per recipe, so as good as 5 Macerators. Gives no byproducts. |
+| :steamadditions:steam_foundry: Steam Foundry | Steam | {blue Optional} | ×8 | up to :lv: | Slower per recipe, so as good as 5 Alloy Smelters, on very little steam. Good for steel. |
+| :steamadditions:steam_separator: Steam Separator | Steam | {blue Optional} | ×8 | up to :lv: | Slower per recipe, so as good as 5 Centrifuges. For ore dusts, takes no fluids. |
+| :gtceu:steam_oven: Steam Oven | Steam | {blue Optional} | ×8 | up to :lv: | Slower per recipe, so as good as 5 furnaces. |
 | :gtceu:bronze_large_boiler: Large Bronze Boiler | Steam | {yellow Power} | – | – | A big steam boiler for solid or liquid fuel. |
 | :gtceu:coke_oven: Coke Oven | Steam | {blue Optional} | ×1 | – | Logs into charcoal, or coal into coal coke, with creosote. Needs no power. |
 | :gtceu:charcoal_pile_igniter: Charcoal Pile Igniter | Steam | {blue Optional} | – | – | Turns a pile of logs under it, up to 9×4×9, into charcoal. |
