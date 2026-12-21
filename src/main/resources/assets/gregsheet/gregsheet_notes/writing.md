@@ -55,6 +55,14 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 - `chart:` right above a table frames its items, in the colour of their text, like the [Circuits](monifactory/circuits) page
 - `buttons:` right above a table makes its texts buttons, with `;` between two and the steps in brackets for the tooltip, like the [Production Lines](monifactory/lines) page
 
+## Flowcharts
+
+`flow:` right above a table joins its cells with arrows, every row a way from left to right. A `^` makes the box above reach down to that row, so ways split and meet. An empty cell lets the arrow pass, `<br>` starts a new line, and a box takes the colour of its text. The [Oil and Gas](monifactory/oil) page has a big one.
+
+flow:
+| :oil: Oil | :gtceu:distillation_tower: Distillation Tower | :light_fuel: Light Fuel | :gtceu:lv_mixer: Mixer | :diesel: {orange Diesel} |
+| ^ | ^ | :heavy_fuel: Heavy Fuel | ^ | ^ |
+
 ## Graphs
 
 `graph: line` right above a table draws its columns as lines, with the first column along the bottom:

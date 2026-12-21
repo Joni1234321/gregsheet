@@ -1300,7 +1300,7 @@ object ClientCheck {
         try {
             return onTempPage("Check: notes", g, report, {}, {}) { board, pictures ->
                 val notes = board.dialogManager.notesDialog!!
-                val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "writing" to { notes.go("writing") },
+                val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "writing" to { notes.go("writing") }, "oil" to { notes.go("monifactory/oil") },
                     "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },
                     "multiblocks-power" to { notes.follow(ClientNoteText.PICK + "Kind={yellow Power}") },
                     "multiblocks-ev" to { notes.follow(ClientNoteText.PICK + "Stage=:ev:") }, "multiblocks-typed" to {

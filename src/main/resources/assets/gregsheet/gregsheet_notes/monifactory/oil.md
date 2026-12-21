@@ -5,6 +5,19 @@ position: 2
 
 # Oil and Gas
 
+## From Oil to Fuel
+
+flow:
+| :oil: Oil | :gtceu:distillation_tower: Distillation Tower :mv: | :gtceu:lv_chemical_reactor: Chemical Reactor :lv:<br>+ :hydrogen: Hydrogen | :light_fuel: Light Fuel | :gtceu:lv_mixer: Mixer :lv:<br>5 Light, 1 Heavy | :diesel: {orange Diesel}<br>480 EU/mB | :gtceu:hv_mixer: Mixer :hv:<br>+ :tetranitromethane: | :cetane_boosted_diesel: {orange Cetane-Boosted Diesel}<br>1,440 EU/mB |
+| ^ | ^ | ^ | :heavy_fuel: Heavy Fuel | ^ | ^ | | |
+| ^ | ^ | ^ | ^ | :gtceu:lv_distillery: Distillery :lv: | :benzene: {green Benzene}<br>352 EU/mB | :gtceu:hv_chemical_reactor: Chemical Reactor :hv:<br>+ :nitration_mixture: | :nitrobenzene: {green Nitrobenzene}<br>3,200 EU/mB |
+| ^ | ^ | ^ | :naphtha: Naphtha | :gtceu:large_chemical_reactor: Large Chemical Reactor :hv:<br>+ :refinery_gas: :methanol: :acetone:, then :toluene: | :gasoline: {orange Gasoline}<br>1,600 EU/mB | :gtceu:large_chemical_reactor: Large Chemical Reactor :ev:<br>+ :octane: :nitrous_oxide: :toluene: :ethyl_tertbutyl_ether: | :high_octane_gasoline: {orange High Octane Gasoline}<br>3,200 EU/mB |
+| ^ | ^ | ^ | ^ | :gtceu:cracker: Cracker :hv:<br>+ :steam: | :gtceu:distillation_tower: Distillation Tower | :ethylene: Ethylene for plastics | |
+| ^ | ^ | ^ | :refinery_gas: Refinery Gas | :gtceu:lv_centrifuge: Centrifuge :lv: | :lpg: {green LPG}<br>320 EU/mB | | |
+| :natural_gas: Natural Gas | | ^ | ^ | ^ | :methane: {green Methane}<br>112 EU/mB | | |
+
+{orange Orange} burns in Combustion Generators, {green green} in Gas Turbines.
+
 ## Veins
 
 Rates for an :mv: rig, the number the Prospector shows. A vein is 8 by 8 chunks.

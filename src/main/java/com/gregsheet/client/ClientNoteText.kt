@@ -16,9 +16,9 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
- * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and six things of our own: {red coloured} text, :symbols:, a line
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and seven things of our own: {red coloured} text, :symbols:, a line
  * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, "chart:" over one, which frames its items,
- * "graph: line" or "graph: grid", which draws it as a [Graph], and "buttons:", which makes its texts buttons.
+ * "graph: line" or "graph: grid", which draws it as a [Graph], "buttons:", which makes its texts buttons, and "flow:", which joins its cells with arrows.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
@@ -94,11 +94,12 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { if (graph == "grid") it.grid(y) else it.line(y) } }
                     else if (over == CHART) { y = chart(rows, y) }
                     else if (over == ENTRIES) { y = entries(rows, y) }
+                    else if (over == FLOW) { y = steps(rows, y) }
                     else if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
                     i = end - 1
                 }
-                (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || Graph.KIND.matches(line)) &&
+                (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW || Graph.KIND.matches(line)) &&
                     lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
@@ -308,17 +309,71 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         return y + 4
     }
 
-    /** The [shown] ones of the rows. Columns get the width all rows need; when that is too much, the narrow ones do and the others share the rest. */
+    /**
+     * A flowchart: every row is a way from left to right, a cell is a box and arrows join it to the next one. A ^ makes the box above reach down to this row, so
+     * ways split and meet; an empty cell lets the arrow pass; a <br> starts a new line. A box takes the colour of its text.
+     */
+    fun steps(rows: List<List<String>>, top: Int): Int {
+        class Step(val c: Int, val from: Int, val to: Int, val lines: List<List<Word>>, val color: Int?)
+        val columns = rows.maxOf { it.size }
+        val steps = (0 until columns).flatMap { c ->
+            rows.indices.filter { rows[it].getOrElse(c) { "" }.let { cell -> cell.isNotEmpty() && cell != "^" } }.map { r ->
+                val to = (r + 1 until rows.size).firstOrNull { rows[it].getOrNull(c) != "^" } ?: rows.size
+                Step(c, r, to - 1, rows[r][c].split("<br>").map { words(it.trim()) }, COLOR.find(rows[r][c])?.let { color(it.groupValues[1]) })
+            }
+        }
+        val wanted = (0 until columns).map { c -> steps.filter { it.c == c }.flatMap { it.lines }.maxOfOrNull { line -> line.sumOf { it.width + it.space } } ?: 0 }
+        val widths = share(wanted, width - columns * 2 * CELL - (columns - 1) * ARROW)
+        val gap = Math.min(2 * ARROW, (width - widths.sum() - columns * 2 * CELL) / Math.max(1, columns - 1))
+        val lefts = (0 until columns).map { c -> widths.take(c).sum() + c * (2 * CELL + gap) }
+        /** The height of a box's text, by setting it and taking it away again. */
+        val heights = steps.associateWith { step ->
+            val at = placed.size
+            step.lines.fold(0) { y, line -> flow(line, 0, y, widths[step.c]) }.also { placed.subList(at, placed.size).clear() }
+        }
+        val bottoms = IntArray(rows.size)
+        fun topOf(r: Int) = if (r == 0) top else bottoms[r - 1] + GAP
+        for (r in rows.indices) {
+            bottoms[r] = Math.max(topOf(r) + 18, steps.filter { it.to == r }.maxOfOrNull { topOf(it.from) + heights[it]!! + 6 } ?: 0)
+        }
+        val arrows = rows.indices.flatMap { r -> steps.filter { r in it.from..it.to }.zipWithNext { a, b -> (a to b) to r } }.groupBy({ it.first }, { it.second })
+        for ((ends, at) in arrows) {
+            val x = lefts[ends.first.c] + widths[ends.first.c] + 2 * CELL
+            val w = lefts[ends.second.c] - x
+            put(Word(w, 0, height = 7) {
+                it.fill(0, 3, w - 2, 4, Theme.MUTED)
+                for (n in 0..3) it.fill(w - 5 + n, n, w - 4 + n, 7 - n, Theme.MUTED)
+            }, x, (topOf(at.first()) + bottoms[at.last()]) / 2 - 3)
+        }
+        for (step in steps) {
+            val y = topOf(step.from)
+            val w = widths[step.c] + 2 * CELL
+            val h = bottoms[step.to] - y
+            put(Word(w, 0, height = h) {
+                it.fill(0, 0, w, h, if (step.color != null) Theme.alpha(step.color, 0x28) else Theme.CARD)
+                it.renderOutline(0, 0, w, h, step.color ?: Theme.CARD_LINE)
+            }, lefts[step.c], y)
+            step.lines.fold(y + (h - heights[step]!!) / 2 + 2) { at, line -> flow(line, lefts[step.c] + CELL, at, widths[step.c]) }
+        }
+        return bottoms.last() + 6
+    }
+
+    /** What columns that want those widths get: when it is too much for the room, the narrow ones get theirs and the others share the rest. */
+    fun share(wanted: List<Int>, room: Int): IntArray {
+        val widths = IntArray(wanted.size)
+        var left = room
+        wanted.withIndex().sortedBy { it.value }.forEachIndexed { n, (c, want) ->
+            widths[c] = Math.min(want, left / (wanted.size - n))
+            left -= widths[c]
+        }
+        return widths
+    }
+
+    /** The [shown] ones of the rows. */
     fun table(all: List<List<String>>, shown: List<List<String>>, top: Int): Int {
         val rows = all.map { row -> row.map { words(it) } }
         val columns = rows.maxOf { it.size }
-        val widths = IntArray(columns)
-        var room = width - columns * 2 * CELL
-        val need = (0 until columns).map { c -> c to rows.maxOf { row -> row.getOrNull(c)?.sumOf { it.width + it.space } ?: 0 } }.sortedBy { it.second }
-        need.forEachIndexed { n, (c, wanted) ->
-            widths[c] = Math.min(wanted, room / (columns - n))
-            room -= widths[c]
-        }
+        val widths = share((0 until columns).map { c -> rows.maxOf { row -> row.getOrNull(c)?.sumOf { it.width + it.space } ?: 0 } }, width - columns * 2 * CELL)
         val total = widths.sum() + columns * 2 * CELL
         var y = top
         for ((r, row) in shown.map { rows[all.indexOf(it)] }.withIndex()) {
@@ -508,6 +563,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         /** The line over a table of buttons, a button's height, and its text: "name (step → step)", the steps for its tooltip. */
         const val ENTRIES = "buttons:"
         const val ENTRY_H = 16
+        /** The line over a flowchart, and the least length of its arrows. */
+        const val FLOW = "flow:"
+        const val ARROW = 12
         val FILTER = Regex("filter: *(.+)")
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
         /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */
