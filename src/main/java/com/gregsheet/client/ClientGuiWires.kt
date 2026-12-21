@@ -323,11 +323,11 @@ object ClientGuiWires {
             return best
         }
 
-        fun handlePortClick(widget: ClientGuiCard, canvasMouseX: Double, canvasMouseY: Double, button: Int, screen: ClientGuiScreen): Boolean {
-            val outPortIdx = widget.getHoveredOutputPortIndex(canvasMouseX, canvasMouseY)
-            if (outPortIdx >= 0) { return handleSlotClick(widget, outPortIdx, Side.OUTPUT, button, screen) }
-            val inPortIdx = widget.getHoveredInputPortIndex(canvasMouseX, canvasMouseY)
-            if (inPortIdx >= 0) { return handleSlotClick(widget, inPortIdx, Side.INPUT, button, screen) }
+        fun handlePortClick(widget: ClientGuiCard, mouse: Mouse, screen: ClientGuiScreen): Boolean {
+            val outPortIdx = widget.getHoveredOutputPortIndex(mouse.x, mouse.y)
+            if (outPortIdx >= 0) { return handleSlotClick(widget, outPortIdx, Side.OUTPUT, mouse.button, screen) }
+            val inPortIdx = widget.getHoveredInputPortIndex(mouse.x, mouse.y)
+            if (inPortIdx >= 0) { return handleSlotClick(widget, inPortIdx, Side.INPUT, mouse.button, screen) }
             return false
         }
 
@@ -371,15 +371,15 @@ object ClientGuiWires {
         }
 
         /** Left double-click on a wire inserts a junction; right-click cuts it. */
-        fun handleWireClick(canvasMouseX: Double, canvasMouseY: Double, button: Int, screen: ClientGuiScreen): Boolean {
-            val edge = screen.wireRenderer.findHoveredWire(canvasMouseX, canvasMouseY, 8.0) ?: return false
+        fun handleWireClick(mouse: Mouse, screen: ClientGuiScreen): Boolean {
+            val edge = screen.wireRenderer.findHoveredWire(mouse.x, mouse.y, 8.0) ?: return false
             val graph = screen.graph
-            if (button == 0) {
+            if (mouse.button == 0) {
                 val fromNode = graph.findNodeById(edge.fromNodeId) ?: return false
                 val toNode = graph.findNodeById(edge.toNodeId) ?: return false
                 val now = System.currentTimeMillis()
                 if (now - lastWireClickTime < 350 && edge == lastClickedEdge) {
-                    insertJunctionNode(edge, fromNode, toNode, canvasMouseX, canvasMouseY, screen)
+                    insertJunctionNode(edge, fromNode, toNode, mouse.x, mouse.y, screen)
                     lastWireClickTime = 0
                     lastClickedEdge = null
                 } else {
@@ -388,7 +388,7 @@ object ClientGuiWires {
                 }
                 return true
             }
-            if (button == 1) {
+            if (mouse.button == 1) {
                 graph.removeConnection(edge)
                 screen.recordCommand(CoreHistory.DisconnectWire(edge))
                 screen.markSummaryDirty()
@@ -416,10 +416,10 @@ object ClientGuiWires {
         }
 
         /** Scrolling over a wire changes its priority (0 to 99). */
-        fun handleWireScroll(canvasMouseX: Double, canvasMouseY: Double, delta: Double, screen: ClientGuiScreen): Boolean {
-            val hoveredEdge = screen.wireRenderer.findHoveredWire(canvasMouseX, canvasMouseY, 8.0) ?: return false
+        fun handleWireScroll(mouse: Mouse, screen: ClientGuiScreen): Boolean {
+            val hoveredEdge = screen.wireRenderer.findHoveredWire(mouse.x, mouse.y, 8.0) ?: return false
             val currentPri = hoveredEdge.priority
-            val newPri = clamp(currentPri + (if (delta > 0) 1 else -1), 0, 99)
+            val newPri = clamp(currentPri + (if (mouse.scroll > 0) 1 else -1), 0, 99)
             if (newPri != currentPri) {
                 screen.graph.setConnectionPriority(hoveredEdge.fromNodeId, hoveredEdge.outputIndex, hoveredEdge.toNodeId, hoveredEdge.inputIndex, newPri)
                 screen.markSummaryDirty()
@@ -431,16 +431,14 @@ object ClientGuiWires {
             return true
         }
 
-        fun handleWireReleased(mouseX: Double, mouseY: Double, button: Int, screen: ClientGuiScreen): Boolean {
+        fun handleWireReleased(mouse: Mouse, screen: ClientGuiScreen): Boolean {
             val start = wireStartNode
-            if (start == null || button != 0) return false
-            val canvasMouseX = screen.toCanvasX(mouseX)
-            val canvasMouseY = screen.toCanvasY(mouseY)
+            if (start == null || mouse.button != 0) return false
             if (screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(start.node.id, wireStartSide, wireStartPortIdx)
                 && screen.selectionModel.selectedPorts.size > 1) {
-                Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, start, screen)
+                Bundle.handleBundleDrop(mouse.x, mouse.y, start, screen)
             }
-            else { Single.handleSingleWireDrop(this, canvasMouseX, canvasMouseY, screen) }
+            else { Single.handleSingleWireDrop(this, mouse.x, mouse.y, screen) }
             cancelWireDrag()
             return true
         }

@@ -208,52 +208,52 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, tip, mouseX, mouseY)
     }
 
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    fun mouseClicked(mouse: Mouse): Boolean {
         val h = hover
-        if (h is Fold && button == 0) {
+        if (h is Fold && mouse.button == 0) {
             if (!foldedSections.remove(h.section)) foldedSections.add(h.section)
             clickSound(1.1f)
             return true
         }
-        if (h is Row && h.onButton == Toggle.ON && button == 0) {
+        if (h is Row && h.onButton == Toggle.ON && mouse.button == 0) {
             if (setVoided(screen.graph, h.stack, h.voided.other())) {
                 screen.markSummaryDirty()
                 clickSound(if (h.voided == Toggle.ON) 1.4f else 0.9f)
             }
             return true
         }
-        if (h is Machine && button == 0 && highlightIds.isNotEmpty()) {
+        if (h is Machine && mouse.button == 0 && highlightIds.isNotEmpty()) {
             screen.selectionModel.clear()
             screen.selectionModel.selectedNodeIds.addAll(highlightIds)
             clickSound(1.0f)
             return true
         }
-        if (h is Row && button == 1 && (h.section == "inputs" || h.section == "outputs")) {
+        if (h is Row && mouse.button == 1 && (h.section == "inputs" || h.section == "outputs")) {
             screen.dialogManager.openPageRateDialog(h.stack, Math.abs(h.rate))
             return true
         }
-        if (h is Machine && button == 1) {
-            screen.canvasHandler.ctx.contextMenu.openForTasks(mouseX, mouseY, h.name, highlightIds.toList())
+        if (h is Machine && mouse.button == 1) {
+            screen.canvasHandler.ctx.contextMenu.openForTasks(mouse.x, mouse.y, h.name, highlightIds.toList())
             return true
         }
         // A row click shows its machines on the board.
-        if ((h is ProblemRow || h is Power || h is Row) && button == 0) {
+        if ((h is ProblemRow || h is Power || h is Row) && mouse.button == 0) {
             screen.actionHandler.showNodes(highlightIds)
             clickSound(1.0f)
             return true
         }
-        return inArea(mouseX, mouseY)
+        return inArea(mouse.x, mouse.y)
     }
 
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    fun keyPressed(key: Key): Boolean {
         val r = hover as? Row ?: return false
-        if (r.onButton == Toggle.ON || (modifiers and GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown() || (modifiers and GLFW.GLFW_MOD_ALT) != 0
+        if (r.onButton == Toggle.ON || key.ctrl || Screen.hasControlDown() || key.alt
             || Screen.hasAltDown()) {
             return false
         }
-        if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
+        if (key.code != GLFW.GLFW_KEY_R && key.code != GLFW.GLFW_KEY_U) return false
         val adapter = Viewer.activeAdapter
-        val success = if (keyCode == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
+        val success = if (key.code == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
         if (success) ClientTutorial.onRecipeLookup()
         return success
     }
@@ -475,11 +475,11 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         }
 
         /** Every key goes to the name being typed. Enter keeps it, Esc does not. */
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        fun keyPressed(key: Key): Boolean {
             val box = renameBox ?: return false
-            val enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
-            if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) { finishRename(toggle(enter)) }
-            else { box.keyPressed(keyCode, scanCode, modifiers) }
+            val enter = key.isEnter
+            if (enter || key.isEscape) { finishRename(toggle(enter)) }
+            else { box.keyPressed(key) }
             return true
         }
 
@@ -617,7 +617,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     fun reservedWidth() = if (folded == Toggle.ON) STRIP_W else width()
     /** Where the open tab's content starts, under the tab buttons. */
     fun contentTop() = top() + HEADER_H
-    fun isMouseOver(mouseX: Double, mouseY: Double) = mouseX >= 0 && mouseX <= reservedWidth() && mouseY >= top() && mouseY <= bottom()
+    fun isMouseOver(mouse: Mouse) = mouse.x >= 0 && mouse.x <= reservedWidth() && mouse.y >= top() && mouse.y <= bottom()
 
     // ---------------------------------------------------------------- drawing
     fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
@@ -670,7 +670,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     /** Draws the dock's tooltips. True when the mouse is on the dock, so the board shows none. */
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean {
-        if (!isMouseOver(mouseX.toDouble(), mouseY.toDouble())) return false
+        if (!isMouseOver(Mouse(mouseX.toDouble(), mouseY.toDouble()))) return false
         if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.unfold_hint"), mouseX, mouseY) }
         else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.fold_hint"), mouseX, mouseY) }
         else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, mouseX, mouseY) }
@@ -680,33 +680,30 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     // ---------------------------------------------------------------- input
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (modules.renameBox?.mouseClicked(mouseX, mouseY, button) == true) return true
+    fun mouseClicked(mouse: Mouse): Boolean {
+        if (modules.renameBox?.mouseClicked(mouse) == true) return true
         modules.finishRename(Toggle.ON)
-        if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouseX, mouseY, button)) return true
-        if (!isMouseOver(mouseX, mouseY)) return false
-        if (button == 0 && kit.click(mouseX, mouseY)) return true
-        if (shows(Tab.MODULES) && button == 1) modules.rightClick(mouseX, mouseY)
-        if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseClicked(mouseX, mouseY, button)
+        if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouse)) return true
+        if (!isMouseOver(mouse)) return false
+        if (mouse.button == 0 && kit.click(mouse)) return true
+        if (shows(Tab.MODULES) && mouse.button == 1) modules.rightClick(mouse.x, mouse.y)
+        if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseClicked(mouse)
         return true // the rest of the dock swallows clicks, so they don't reach the board
     }
 
-    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release()
-        || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button))
-    fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) = kit.drag(mouseY)
-        || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY))
+    fun mouseReleased(mouse: Mouse) = kit.release() || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouse))
+    fun mouseDragged(mouse: Mouse) = kit.drag(mouse.y) || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouse))
 
-    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-        if (!isMouseOver(mouseX, mouseY)) return false
-        if (shows(Tab.PAGES)) screen.pageBrowserDrawer.mouseScrolled(mouseX, mouseY, delta)
-        if (shows(Tab.OVERVIEW) || shows(Tab.MODULES)) kit.scroll(mouseX, mouseY, delta)
+    fun mouseScrolled(mouse: Mouse): Boolean {
+        if (!isMouseOver(mouse)) return false
+        if (shows(Tab.PAGES)) screen.pageBrowserDrawer.mouseScrolled(mouse)
+        if (shows(Tab.OVERVIEW) || shows(Tab.MODULES)) kit.scroll(mouse)
         return true
     }
 
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers))
-        || modules.keyPressed(keyCode, scanCode, modifiers)
-    fun charTyped(codePoint: Char, modifiers: Int) = modules.renameBox?.charTyped(codePoint, modifiers)
-        ?: (shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers))
+    fun keyPressed(key: Key) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(key)) || modules.keyPressed(key)
+    fun charTyped(char: Char) = modules.renameBox?.charTyped(char)
+        ?: (shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(char))
     /** The Pages tab's search or name box, or a module's name box, while it has the keyboard, else null. */
     val focusedEditBox: EditBox? get() = modules.renameBox ?: if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
 

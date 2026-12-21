@@ -420,16 +420,16 @@ object ClientGuiCanvas {
             }
         }
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun mouseClicked(mouse: Mouse): Boolean {
             if (open == Toggle.OFF) return false
             val menuH = menuHeight()
             val mx = left()
             val my = top(menuH)
-            if (mouseX < mx || mouseX > mx + menuW || mouseY < my || mouseY > my + menuH) {
+            if (mouse.x < mx || mouse.x > mx + menuW || mouse.y < my || mouse.y > my + menuH) {
                 close()
                 return false
             }
-            if (button == 0) kit.click(mouseX, mouseY)
+            if (mouse.button == 0) kit.click(mouse)
             return true
         }
     }
@@ -452,18 +452,18 @@ object ClientGuiCanvas {
         }
 
         /** Zooms around the mouse pointer, one whole screen pixel per board pixel at a time so text stays sharp, and in free steps when zoomed out further. */
-        fun handleMouseScrolled(mouseX: Double, mouseY: Double, delta: Double, screen: ClientGuiScreen): Boolean {
+        fun handleMouseScrolled(mouse: Mouse, screen: ClientGuiScreen): Boolean {
             val oldZoom = screen.zoom
             val px = screen.viewportTransform.pixels()
             val p = oldZoom * px
-            val newZoom = screen.crispZoom(clamp((if (p < 1 || (p < 2 - EPS && delta < 0)) p * (if (delta > 0) 1.25 else 0.8)
-                else Math.round(p) + Math.signum(delta)) / px, 0.25, 3.0))
+            val newZoom = screen.crispZoom(clamp((if (p < 1 || (p < 2 - EPS && mouse.scroll < 0)) p * (if (mouse.scroll > 0) 1.25 else 0.8)
+                else Math.round(p) + Math.signum(mouse.scroll)) / px, 0.25, 3.0))
             if (abs(newZoom - oldZoom) < EPS) return false
-            val pivotCanvasX = screen.toCanvasX(mouseX)
-            val pivotCanvasY = screen.toCanvasY(mouseY)
+            val pivotCanvasX = screen.toCanvasX(mouse.x)
+            val pivotCanvasY = screen.toCanvasY(mouse.y)
             screen.setZoom(newZoom)
-            screen.setPanX(mouseX - pivotCanvasX * newZoom)
-            screen.setPanY(mouseY - pivotCanvasY * newZoom)
+            screen.setPanX(mouse.x - pivotCanvasX * newZoom)
+            screen.setPanY(mouse.y - pivotCanvasY * newZoom)
             return true
         }
     }

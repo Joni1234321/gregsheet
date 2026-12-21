@@ -505,7 +505,7 @@ object CompatAe2Gui {
 
         @SubscribeEvent @JvmStatic fun onScreenMouseClicked(event: ScreenEvent.MouseButtonPressed.Pre) {
             if (!ModCompat.isAe2Loaded() || !isCraftConfirmScreen(event.screen)) return
-            if (kit.click(event.mouseX, event.mouseY)) event.setCanceled(true)
+            if (kit.click(Mouse(event.mouseX, event.mouseY))) event.setCanceled(true)
         }
 
         @SubscribeEvent @JvmStatic fun onItemTooltip(event: ItemTooltipEvent) {

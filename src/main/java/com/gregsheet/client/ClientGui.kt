@@ -24,6 +24,7 @@ import net.minecraft.Util
 import net.minecraft.client.*
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.client.gui.font.FontSet
 import net.minecraft.client.gui.font.GlyphRenderTypes
 import net.minecraft.client.gui.font.glyphs.BakedGlyph
@@ -42,14 +43,40 @@ import net.minecraft.util.Mth
 import net.minecraft.world.level.storage.LevelResource
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper
 import org.joml.Matrix4f
+import org.lwjgl.glfw.GLFW
 import org.lwjgl.opengl.*
 /** The font of all the planner's text; the rest of the game keeps Minecraft's. */
 val font: Font get() = ClientGui.BoardFont.font
+
+/** What the mouse did and where: in GUI pixels, or in board units after [ClientGuiScreen.onBoard]. */
+class Mouse(val x: Double, val y: Double, val button: Int = 0, val dragX: Double = 0.0, val dragY: Double = 0.0, val scroll: Double = 0.0) {
+    /** The same action at another point. */
+    fun at(x: Double, y: Double) = Mouse(x, y, button, dragX, dragY, scroll)
+}
+
+/** A key press; [ctrl], [shift] and [alt] are what was held with it. */
+class Key(val code: Int, val scan: Int = 0, val modifiers: Int = 0) {
+    val isEnter get() = code == GLFW.GLFW_KEY_ENTER || code == GLFW.GLFW_KEY_KP_ENTER
+    val isEscape get() = code == GLFW.GLFW_KEY_ESCAPE
+    val ctrl get() = modifiers and GLFW.GLFW_MOD_CONTROL != 0
+    val shift get() = modifiers and GLFW.GLFW_MOD_SHIFT != 0
+    val alt get() = modifiers and GLFW.GLFW_MOD_ALT != 0
+}
+
+/** Minecraft's own parts, such as text boxes, take the numbers one by one. */
+fun GuiEventListener.mouseClicked(mouse: Mouse) = mouseClicked(mouse.x, mouse.y, mouse.button)
+fun GuiEventListener.mouseReleased(mouse: Mouse) = mouseReleased(mouse.x, mouse.y, mouse.button)
+fun GuiEventListener.mouseDragged(mouse: Mouse) = mouseDragged(mouse.x, mouse.y, mouse.button, mouse.dragX, mouse.dragY)
+fun GuiEventListener.mouseScrolled(mouse: Mouse) = mouseScrolled(mouse.x, mouse.y, mouse.scroll)
+fun GuiEventListener.isMouseOver(mouse: Mouse) = isMouseOver(mouse.x, mouse.y)
+fun GuiEventListener.keyPressed(key: Key) = keyPressed(key.code, key.scan, key.modifiers)
+fun GuiEventListener.charTyped(char: Char) = charTyped(char, 0)
 
 /** A place on the screen or board. */
 data class Box(val x: Int, val y: Int, val width: Int, val height: Int) {
     fun contains(px: Double, py: Double) = !isEmpty && px >= x && px <= x + width && py >= y && py <= y + height
     fun contains(px: Int, py: Int) = contains(px.toDouble(), py.toDouble())
+    fun contains(mouse: Mouse) = contains(mouse.x, mouse.y)
     fun grow(by: Int) = Box(x - by, y - by, width + 2 * by, height + 2 * by)
 
     /** The smallest box that holds both. */

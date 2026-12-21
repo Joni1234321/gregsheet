@@ -73,7 +73,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     val pageScroll = ClientDialog.Scroll()
     val rowScroll = ClientDialog.Scroll()
     lateinit var totals: CoreSolverSummary.GlobalSummary
-    val contributions = ClientGuiWidgets.ContributionPopup()
+    val contributions = ClientGuiWidgets.ContributionPopup(parent)
     lateinit var parts: CoreCatalogParts.Summary
     val prepared = HashSet<ResourceLocation>()
     var dualLowerTierEnergyHatches = Toggle.OFF
@@ -131,7 +131,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val covered = contributions.visible == Toggle.ON
         super.renderModal(if (covered) ClientDialog.ModalContext(context.graphics, context.screenWidth, context.screenHeight, -1000, -1000,
             context.partialTicks) else context)
-        if (covered) contributions.render(context.graphics, context.screenWidth, context.screenHeight, context.mouseX, context.mouseY)
+        if (covered) contributions.render(context.graphics, context.mouseX, context.mouseY)
     }
 
     override fun draw(k: Kit, x: Int, y: Int) {
@@ -376,27 +376,27 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     // ---------------------------------------------------------------- input
     override fun closesOnOutsideClick() = true
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
-        if (contributions.visible == Toggle.ON) contributions.mouseClicked(mouseX, mouseY, button, parent.width, parent.height)
-        else super.mouseClicked(mouseX, mouseY, button)
+    override fun mouseClicked(mouse: Mouse) =
+        if (contributions.visible == Toggle.ON) contributions.mouseClicked(mouse)
+        else super.mouseClicked(mouse)
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-        if (contributions.visible == Toggle.OFF) return super.mouseScrolled(mouseX, mouseY, delta)
-        contributions.kit.scroll(mouseX, mouseY, delta)
+    override fun mouseScrolled(mouse: Mouse): Boolean {
+        if (contributions.visible == Toggle.OFF) return super.mouseScrolled(mouse)
+        contributions.kit.scroll(mouse)
         return true
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int) =
-        contributions.kit.drag(mouseY) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY, screenWidth, screenHeight)
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = contributions.kit.release() || super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseDragged(mouse: Mouse) =
+        contributions.kit.drag(mouse.y) || super.mouseDragged(mouse)
+    override fun mouseReleased(mouse: Mouse) = contributions.kit.release() || super.mouseReleased(mouse)
 
     /** The key of the open tab closes the pop-up; the other tab's key switches to it. */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (contributions.visible == Toggle.ON) return contributions.keyPressed(keyCode, scanCode, modifiers)
-        if (!((keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && (modifiers and GLFW.GLFW_MOD_CONTROL) == 0) || kit.focused() != null) {
-            return super.keyPressed(keyCode, scanCode, modifiers)
+    override fun keyPressed(key: Key): Boolean {
+        if (contributions.visible == Toggle.ON) return contributions.keyPressed(key)
+        if (!((key.code == GLFW.GLFW_KEY_B || key.code == GLFW.GLFW_KEY_M) && !key.ctrl) || kit.focused() != null) {
+            return super.keyPressed(key)
         }
-        val t = Tab.forKey(keyCode, toggle((modifiers and GLFW.GLFW_MOD_SHIFT) != 0))
+        val t = Tab.forKey(key.code, toggle(key.shift))
         if (t == tab) close()
         else if (t == Tab.TOTALS || ModCompat.isBoMSupported()) showTab(t)
         return true
@@ -459,10 +459,10 @@ object ClientDialogPages {
         override fun closesOnOutsideClick() = true
         override fun enter() { if (results.isNotEmpty()) pick(results[selectedIndex]) }
 
-        override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            if (keyCode != GLFW.GLFW_KEY_UP && keyCode != GLFW.GLFW_KEY_DOWN) return super.keyPressed(keyCode, scanCode, modifiers)
+        override fun keyPressed(key: Key): Boolean {
+            if (key.code != GLFW.GLFW_KEY_UP && key.code != GLFW.GLFW_KEY_DOWN) return super.keyPressed(key)
             if (results.isNotEmpty()) {
-                selectedIndex = Math.floorMod(selectedIndex + (if (keyCode == GLFW.GLFW_KEY_UP) -1 else 1), results.size)
+                selectedIndex = Math.floorMod(selectedIndex + (if (key.code == GLFW.GLFW_KEY_UP) -1 else 1), results.size)
                 scroll.show(selectedIndex)
             }
             return true

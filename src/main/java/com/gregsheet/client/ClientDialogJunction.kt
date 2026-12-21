@@ -9,7 +9,6 @@ import kotlin.math.max
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 import net.minecraftforge.common.MinecraftForge
-import org.lwjgl.glfw.GLFW
 /** Junction pop-up: supply mode on one tab; buffer, split mode and per-output priority, weight and cap on the other. */
 class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 340, 250) {
     enum class Tab(val key: String) { SUPPLY("junction.tab_supply_mode"), ALLOCATION("junction.tab_flow_allocation") }
@@ -51,7 +50,6 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     val scroll = ClientDialog.Scroll()
     val rows = ArrayList<Row>()
     /** The edit boxes drawn last frame: only these take clicks and keys. */
-    val shown = ArrayList<EditBox>()
     var linkedSourcePageId: String? = null
     var linkedSourceNodeId: String? = null
 
@@ -84,20 +82,13 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     fun updateNameHint() { nameEditBox.setHint(line(Theme.FAINT, targetNode.junctionIngredient?.displayName ?: tr("tooltip.reroute_junction"))) }
 
-    /** Positions and draws an edit box, and lets it take clicks and keys this frame. */
-    fun place(k: Kit, box: EditBox, bx: Int, by: Int, bw: Int) {
-        ClientGuiDock.field(k.g, box, bx, by, bw, box.getHeight(), k.mouseX, k.mouseY, 0f)
-        shown.add(box)
-    }
-
     override fun draw(k: Kit, x: Int, y: Int) {
-        shown.clear()
         k.frame(x, y, w, h, tr("junction.dialog_title"))
         k.closeBox(x + w - 18, y + 3, this::close)
         val bound = targetNode.junctionIngredient
         if (bound != null) ClientRender.Ingredients.render(k.g, bound, x + 10, y + 24)
         val nameX = if (bound != null) 32 else 10
-        place(k, nameEditBox, x + nameX, y + 24, w - 10 - nameX)
+        k.input(nameEditBox, x + nameX, y + 24, w - 10 - nameX, nameEditBox.height)
         val tabW = (w - 24) / 2
         for (tab in Tab.entries) { k.tab(tr(tab.key), x + 10 + tab.ordinal * (tabW + 4), y + 46, tabW, 16, toggle(activeTab == tab)) { activeTab = tab } }
         when (activeTab) {
@@ -135,7 +126,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val unit = rateUnitLabel()
         val unitW = font.width(unit)
         val unitX = matchX - 4 - unitW
-        place(k, rateEditBox, unitX - 60, optY, 56)
+        k.input(rateEditBox, unitX - 60, optY, 56, rateEditBox.height)
         k.text(unit, unitX, optY + 3, Theme.MUTED)
         if (k.hover(unitX, optY, unitW, 14)) tip(k, "junction.supply_rate_unit_tooltip")
         if (k.button(tr("junction.match_btn"), matchX, optY, 42, 14) { rateEditBox.value = formatRate(matchRate() * timeFactor()) }) {
@@ -258,7 +249,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             buffering = buffering.other()
         }
         if (buffering == Toggle.ON) {
-            place(k, bufferSizeEditBox, x + w - 90, y + 83, 75)
+            k.input(bufferSizeEditBox, x + w - 90, y + 83, 75, bufferSizeEditBox.height)
             val size = num(bufferSizeEditBox)
             k.text(tr("junction.charge_duration", fmt("%.2fs", if (inflow > EPS && size > 0.0) size / inflow else 0.0)), x + 175, y + 68, Theme.MUTED)
         }
@@ -312,7 +303,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     /** A short caption, explained by its tooltip, and its number box. */
     fun cell(k: Kit, caption: String, key: String, box: EditBox, cx: Int, rowY: Int, captionW: Int, boxW: Int) {
         k.text(caption, cx, rowY + 3, Theme.MUTED)
-        place(k, box, cx + captionW, rowY, boxW)
+        k.input(box, cx + captionW, rowY, boxW, box.height)
         if (k.hover(cx, rowY, captionW, 14)) tip(k, "junction.$key")
     }
 
@@ -331,19 +322,6 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
                 return
             }
         }
-    }
-
-    /** A click focuses the edit box under it and unfocuses the others; anything else goes to the parts drawn. */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (visible == Toggle.OFF) return false
-        var hit: EditBox? = null
-        for (box in shown) {
-            val over = box.isMouseOver(mouseX, mouseY)
-            box.isFocused = over
-            if (over) hit = box
-        }
-        hit?.mouseClicked(mouseX, mouseY, button)
-        return hit != null || super.mouseClicked(mouseX, mouseY, button)
     }
 
     /** What the consumers on output 0 still need after their other suppliers. */
@@ -440,14 +418,5 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         return max(0.0, if (parsed.isPresent) parsed.asDouble else num(rateEditBox) / timeFactor())
     }
 
-    fun focusedBox() = shown.firstOrNull { it.isFocused }
-
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) close()
-        else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) applyChanges()
-        else focusedBox()?.keyPressed(keyCode, scanCode, modifiers)
-        return true
-    }
-
-    override fun charTyped(codePoint: Char, modifiers: Int) = focusedBox()?.charTyped(codePoint, modifiers) == true
+    override fun enter() { applyChanges() }
 }

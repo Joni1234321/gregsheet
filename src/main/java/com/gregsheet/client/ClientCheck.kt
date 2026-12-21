@@ -65,7 +65,7 @@ object ClientCheck {
         return onTempPage("Check: backups", CoreModelGraph(), report, {}, {}) { board, pictures ->
             pictures.add(picture(out, "empty-page"))
             onGame {
-                board.emptyStartClicked((board.canvasLeft + board.width) / 2.0, board.height / 2 + ClientRender.Hud.EMPTY_ROW_H + 5.0, 0)
+                board.emptyStartClicked(Mouse((board.canvasLeft + board.width) / 2.0, board.height / 2 + ClientRender.Hud.EMPTY_ROW_H + 5.0))
                 report.append("Tutorial row opens the tutorial list: ${board.dialogManager.tutorialLauncherDialog.isVisible} (expected true)\n")
                 board.dialogManager.closeAllDialogs()
                 board.dialogManager.openBackups()
@@ -148,7 +148,7 @@ object ClientCheck {
             Thread.sleep(500)
             pictures.add(picture(out, "inside-hover"))
             // The number at the row's end: 1 Macerator, and the page balanced around it.
-            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + row.width - 10.0, row.y + 6.0, 0) }
+            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(Mouse(row.x + row.width - 10.0, row.y + 6.0)) }
             Thread.sleep(400)
             pictures.add(picture(out, "inside-count"))
             onGame {
@@ -158,7 +158,7 @@ object ClientCheck {
                 board.actionHandler.undo()
                 report.append("Undone: card ×${module.machineCount}, ${after.name} ×${after.machineCount} (expected 0.26 and 5)\n")
             }
-            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + 80.0, row.y + 6.0, 0) }
+            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(Mouse(row.x + 80.0, row.y + 6.0)) }
             Thread.sleep(500)
             pictures.add(picture(out, "inside-clicked"))
             onGame { report.append("Selected on the module's page: ${board.selectionModel.selectedNodeIds == setOf(mac.id)} (expected true)\n") }
@@ -194,7 +194,7 @@ object ClientCheck {
             pointAt(board, row.x + 80.0, row.y + 6.0)
             Thread.sleep(500)
             pictures.add(picture(out, "nested-hover"))
-            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + 80.0, row.y + 6.0, 0) }
+            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(Mouse(row.x + 80.0, row.y + 6.0)) }
             Thread.sleep(500)
             pictures.add(picture(out, "nested-clicked"))
             onGame { report.append("Selected on the inner module's page: ${board.selectionModel.selectedNodeIds == setOf(mac.id)} (expected true)\n") }
@@ -569,23 +569,23 @@ object ClientCheck {
             val hx = asm.posX + W - 60
             val hy = asm.posY + 6
             onGame {
-                input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0)
-                input.mouseDragged(board.toScreenX(hx) + 3, board.toScreenY(hy), 0, 3.0, 0.0)
-                input.mouseReleased(board.toScreenX(hx) + 3, board.toScreenY(hy), 0)
+                input.mouseClicked(Mouse(board.toScreenX(hx), board.toScreenY(hy)))
+                input.mouseDragged(Mouse(board.toScreenX(hx) + 3, board.toScreenY(hy), 0, 3.0))
+                input.mouseReleased(Mouse(board.toScreenX(hx) + 3, board.toScreenY(hy)))
             }
             report.append("3-pixel press moved the card: ${asm.posX != startX || asm.posY != startY} (expected false)\n")
             Thread.sleep(700)
-            onGame { input.mouseClicked(board.toScreenX(hx), board.toScreenY(hy), 0) }
+            onGame { input.mouseClicked(Mouse(board.toScreenX(hx), board.toScreenY(hy))) }
             for (i in 1..12) {
                 val t = i / 12.0
                 val mx = hx + (mac.posX + 30 - startX) * t
                 val my = hy + (mac.posY + 10 - startY) * t
-                onGame { input.mouseDragged(board.toScreenX(mx), board.toScreenY(my), 0, 0.0, 0.0) }
+                onGame { input.mouseDragged(Mouse(board.toScreenX(mx), board.toScreenY(my))) }
                 Thread.sleep(40)
             }
             Thread.sleep(300)
             pictures.add(picture(out, "drag-held"))
-            onGame { input.mouseReleased(board.toScreenX(hx + mac.posX + 30 - startX), board.toScreenY(hy + mac.posY + 10 - startY), 0) }
+            onGame { input.mouseReleased(Mouse(board.toScreenX(hx + mac.posX + 30 - startX), board.toScreenY(hy + mac.posY + 10 - startY))) }
             Thread.sleep(300)
             pictures.add(picture(out, "drag-dropped"))
             report.append("Dragged card moved: ${asm.posX != startX || asm.posY != startY}, lands on the Macerator: ${asm.posX < mac.posX + mac.cardWidth && mac.posX < asm.posX + asm.cardWidth && asm.posY < mac.posY + mac.displayHeight && mac.posY < asm.posY + asm.displayHeight} (expected true, false)\n")
@@ -599,12 +599,12 @@ object ClientCheck {
             val sy = slot.y + 9.0
             val ex = into.x - 6.0
             val ey = into.y + 12.0
-            onGame { input.mouseClicked(board.toScreenX(sx), board.toScreenY(sy), 0) }
+            onGame { input.mouseClicked(Mouse(board.toScreenX(sx), board.toScreenY(sy))) }
             for (i in 1..8) {
                 val t = i / 8.0
                 val mx = sx + (ex - sx) * t
                 val my = sy + (ey - sy) * t
-                onGame { input.mouseDragged(board.toScreenX(mx), board.toScreenY(my), 0, 0.0, 0.0) }
+                onGame { input.mouseDragged(Mouse(board.toScreenX(mx), board.toScreenY(my))) }
                 Thread.sleep(30)
             }
             pointAt(board, ex, ey)
@@ -613,7 +613,7 @@ object ClientCheck {
             val wires = input.ctx.wires
             report.append("Cards that take the wire: ${get { wires.takerCards.map { it.node.name } }} (expected [Purified Iron])\n")
             report.append("Snaps to: ${get { wires.target(ex, ey)?.let { "${it.card.node.name} slot ${it.index}" } ?: "nothing" }} (expected Purified Iron slot 0)\n")
-            onGame { input.mouseReleased(board.toScreenX(ex), board.toScreenY(ey), 0) }
+            onGame { input.mouseReleased(Mouse(board.toScreenX(ex), board.toScreenY(ey))) }
             Thread.sleep(300)
             pictures.add(picture(out, "wire-dropped"))
             report.append("Wires after the drop: ${g.connections.size} (expected 1, Macerator to Ore Washer)\n")
@@ -1173,7 +1173,7 @@ object ClientCheck {
                 shot("naming")
                 onGame {
                     notes.renameBox.value = "Check: Steel?"
-                    notes.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0)
+                    notes.keyPressed(Key(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER))
                     made.add(shelf.folder.resolve("Check Steel"))
                 }
                 val steel = shelf.sectionKey(made[1])
@@ -1181,23 +1181,23 @@ object ClientCheck {
                 shot("named")
                 val x = notes.listScroll.x + 60.0
                 onGame {
-                    notes.mouseClicked(x, rowY(shelf.keyOf(note)), 0)
-                    notes.mouseDragged(x + 10, rowY(steel), 0, 0.0, 0.0, 0, 0)
+                    notes.mouseClicked(Mouse(x, rowY(shelf.keyOf(note))))
+                    notes.mouseDragged(Mouse(x + 10, rowY(steel)))
                 }
                 shot("dragging")
                 // A click while the drag still hangs, as when its release went missing: this crashed the game once.
-                onGame { notes.mouseClicked(x, rowY("monifactory/ores"), 0) }
+                onGame { notes.mouseClicked(Mouse(x, rowY("monifactory/ores"))) }
                 Thread.sleep(200)
                 report.append("A click ends a stuck drag: ${notes.dragging == Toggle.OFF} (expected true)\n")
                 onGame {
-                    notes.mouseClicked(x, rowY(shelf.keyOf(note)), 0)
-                    notes.mouseDragged(x + 10, rowY(steel), 0, 0.0, 0.0, 0, 0)
+                    notes.mouseClicked(Mouse(x, rowY(shelf.keyOf(note))))
+                    notes.mouseDragged(Mouse(x + 10, rowY(steel)))
                 }
-                onGame { notes.mouseReleased(x + 10, rowY(steel), 0) }
+                onGame { notes.mouseReleased(Mouse(x + 10, rowY(steel))) }
                 shot("dropped")
                 report.append("In the section: ${"Check Steel/check-dragged-note.md" in files()} (expected true), still open: ${notes.page.title}\n")
                 onGame {
-                    notes.mouseClicked(x, rowY(steel), 0)
+                    notes.mouseClicked(Mouse(x, rowY(steel)))
                     notes.openSectionMenu(notes.ownSection(steel)!!)
                 }
                 shot("folded")
@@ -1400,8 +1400,8 @@ object ClientCheck {
                 onGame {
                     val h = find(dialog.kit.hits)
                     val zoom = dialog.zoom
-                    dialog.mouseClicked((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2,
-                        (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button, board.width, board.height)
+                    dialog.mouseClicked(Mouse((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2,
+                        (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button))
                 }
                 Thread.sleep(300)
             }
@@ -1457,7 +1457,7 @@ object ClientCheck {
             report.append("Two of 2A: ${stats(node)}\n  boxes: ${list()}\n")
             energyField(0)
             shot("tiers")
-            onGame { dialog.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
+            onGame { dialog.keyPressed(Key(GLFW.GLFW_KEY_ESCAPE)) }
             report.append("Esc closed only the picker: ${get { dialog.isVisible && parts.picker == null }} (expected true)\n")
             setTier(ClientDialogAddons.Slot.ENERGY, 0, Voltage.HV)
             report.append("Both HV: ${stats(node)} (expected EV, 2 OC, 1920 EU/t)\n")
@@ -1510,7 +1510,7 @@ object ClientCheck {
                         n.steamMode = SteamMode.NONE
                     }
                     if (n.isMultiblock) {
-                        dialog.mouseScrolled(board.width / 2.0, board.height / 2.0, -3.0)
+                        dialog.mouseScrolled(Mouse(board.width / 2.0, board.height / 2.0, scroll = -3.0))
                         report.append("  the wheel scrolls the columns: ${parts.scroll.offset > 0} (expected true)\n")
                     }
                 }
@@ -1641,7 +1641,7 @@ object ClientCheck {
             Thread.sleep(300)
             for (n in 1..2) {
                 onGame {
-                    board.dialogManager.handleMouseClicked(1.0, board.height - 1.0, 0, board.width, board.height)
+                    board.dialogManager.handleMouseClicked(Mouse(1.0, board.height - 1.0))
                     report.append("Click $n outside: pop-up open ${dialog.isVisible}, part list open ${parts.picker != null}\n")
                 }
                 Thread.sleep(300)

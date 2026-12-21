@@ -8,7 +8,6 @@ import com.gregsheet.core.CoreTasks.Task
 import com.gregsheet.core.CoreTasks.Thing
 import java.util.EnumMap
 import java.util.function.Consumer
-import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 /**
@@ -65,6 +64,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     var shown: Task? = null
     /** Its notes, made when its page is first drawn. */
     var notes: ClientGuiWidgets.BoardEditBox? = null
+    override val textArea get() = notes
     var renaming = Toggle.OFF
     /** The card under a held mouse button, or null; it is dragged once the mouse goes past DRAG_SLOP. */
     var pressed: Task? = null
@@ -375,82 +375,56 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     // ---------------------------------------------------------------- mouse and keys
     override fun enter() { if (renaming == Toggle.ON) finishRename() }
-    override val focusedWidget: GuiEventListener? get() = notes?.takeIf { it.isFocused } ?: super.focusedWidget
 
     override fun tick() {
         titleBox.tick()
         notes?.tick()
     }
 
-    /** The notes take clicks inside them; a click anywhere else leaves them and keeps what was typed. */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        pressX = mouseX
-        dragX = mouseX
-        pressY = mouseY
-        dragY = mouseY
-        val box = notes
-        if (box != null && menu.open == Toggle.OFF) {
-            box.isFocused = box.mouseClicked(mouseX, mouseY, button)
-            if (box.isFocused) {
-                titleBox.isFocused = false
-                return true
-            }
-            keepNotes()
-        }
-        return super.mouseClicked(mouseX, mouseY, button)
+    /** A click beside the notes keeps what was typed in them. */
+    override fun mouseClicked(mouse: Mouse): Boolean {
+        pressX = mouse.x
+        dragX = mouse.x
+        pressY = mouse.y
+        dragY = mouse.y
+        if (menu.open == Toggle.OFF && notes?.isMouseOver(mouse) == false) keepNotes()
+        return super.mouseClicked(mouse)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int): Boolean {
-        notes?.takeIf { it.isFocused }?.let { return it.mouseDragged(mouseX, mouseY, button, dragX, dragY) }
-        if (pressed == null) return super.mouseDragged(mouseX, mouseY, button, dragX, dragY, screenWidth, screenHeight)
-        this.dragX = mouseX
-        this.dragY = mouseY
-        if (ClientGui.pastSlop(pressX, pressY, mouseX, mouseY)) dragging = Toggle.ON
+    override fun mouseDragged(mouse: Mouse): Boolean {
+        if (pressed == null) return super.mouseDragged(mouse)
+        dragX = mouse.x
+        dragY = mouse.y
+        if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = Toggle.ON
         return true
     }
 
     /** A click without a drag opens the task; a drag drops it in the column under the mouse. */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        notes?.mouseReleased(mouseX, mouseY, button)
-        val t = pressed ?: return super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseReleased(mouse: Mouse): Boolean {
+        val t = pressed ?: return super.mouseReleased(mouse)
         pressed = null
-        val target = column(mouseX)
+        val target = column(mouse.x)
         if (dragging == Toggle.OFF) { openTask(t) }
         else if (target != null && target != t.status) { moveTo(t, target) }
         dragging = Toggle.OFF
         return true
     }
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) =
-        notes?.takeIf { it.isMouseOver(mouseX, mouseY) }?.mouseScrolled(mouseX, mouseY, delta) ?: super.mouseScrolled(mouseX, mouseY, delta)
-
     /** Esc leaves the notes or the title first, then goes from a task page back to the board, then closes. K closes, as it opens. */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        val esc = keyCode == GLFW.GLFW_KEY_ESCAPE
-        notes?.takeIf { it.isFocused }?.let {
-            if (esc) {
-                it.isFocused = false
+    override fun keyPressed(key: Key): Boolean {
+        when {
+            key.isEscape && writing != null -> {
                 keepNotes()
+                writing?.isFocused = false
             }
-            else { it.keyPressed(keyCode, scanCode, modifiers) }
-            return true
+            key.isEscape && renaming == Toggle.ON -> {
+                renaming = Toggle.OFF
+                titleBox.isFocused = false
+            }
+            key.isEscape && shown != null && menu.open == Toggle.OFF -> back()
+            key.code == GLFW.GLFW_KEY_K && writing == null && renaming == Toggle.OFF -> close()
+            else -> return super.keyPressed(key)
         }
-        if (renaming == Toggle.ON && esc) {
-            renaming = Toggle.OFF
-            titleBox.isFocused = false
-            return true
-        }
-        if (shown != null && esc && menu.open == Toggle.OFF) {
-            back()
-            return true
-        }
-        if (renaming == Toggle.OFF && keyCode == GLFW.GLFW_KEY_K) {
-            close()
-            return true
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers)
+        return true
     }
-
-    override fun charTyped(codePoint: Char, modifiers: Int) =
-        notes?.takeIf { it.isFocused }?.charTyped(codePoint, modifiers) ?: super.charTyped(codePoint, modifiers)
 }

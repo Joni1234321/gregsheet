@@ -17,7 +17,6 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.registries.ForgeRegistries
-import org.lwjgl.glfw.GLFW
 /**
  * Machine settings dialog. Top to bottom: title bar buttons, the machine's own header controls (from [CompatGui]),
  * the installed add-ons tray, the category chips, and a lower body that shows the add-on catalog or a special view
@@ -33,8 +32,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var button = 0
     /** What the wheel does over the part under the mouse; set while drawing. */
     var wheel: DoubleConsumer? = null
-    /** The text boxes drawn last frame: only these take clicks and keys. */
-    val boxes = ArrayList<EditBox>()
+
     @JvmField var selectedCategory: Category? = null
     val partsView = ClientDialogAddons.Parts(this)
     /** Listed once per machine, because looking up its tiers searches all of GregTech's machines. */
@@ -215,7 +213,6 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val screenHeight = context.screenHeight
         deferredTooltip = null
         wheel = null
-        boxes.clear()
         watchCatalog()
         g.fill(0, 0, screenWidth, screenHeight, Theme.alpha(Theme.BAR, 150))
         val scale = zoom
@@ -225,7 +222,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             g.pose().translate(cx.toFloat(), cy.toFloat(), 0f)
             g.pose().scale(scale, scale, 1.0f)
             g.pose().translate(-cx.toFloat(), -cy.toFloat(), 0f)
-            val f = frame(context.mouseX.toDouble(), context.mouseY.toDouble(), screenWidth, screenHeight)
+            val f = frame(context.mouseX.toDouble(), context.mouseY.toDouble())
             val x = f.x
             val y = f.y
             val w = f.w
@@ -368,14 +365,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** The mouse in dialog space, and the dialog's box, which is the same size for every machine. */
-    fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
+    fun frame(mouseX: Double, mouseY: Double): Frame {
         val scale = zoom
-        val cx = screenWidth / 2
-        val cy = screenHeight / 2
-        val w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24))
-        val h = Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24))
-        return Frame(Math.round((mouseX - cx) / scale + cx).toInt(), Math.round((mouseY - cy) / scale + cy).toInt(), (screenWidth - w) / 2,
-            (screenHeight - h) / 2, w, h)
+        val cx = parent.width / 2
+        val cy = parent.height / 2
+        val w = Math.min(680, Math.max(DIALOG_WIDTH, parent.width - 24))
+        val h = Math.min(480, Math.max(DIALOG_HEIGHT, parent.height - 24))
+        return Frame(Math.round((mouseX - cx) / scale + cx).toInt(), Math.round((mouseY - cy) / scale + cy).toInt(), (parent.width - w) / 2,
+            (parent.height - h) / 2, w, h)
     }
 
     /** Clips drawing to a box given in dialog space. */
@@ -390,12 +387,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** Puts a text box in its place, draws it, and lets it take clicks and keys this frame. */
-    fun place(box: EditBox, x: Int, y: Int, w: Int) {
-        ClientGuiDock.field(kit.g, box, x, y, w, box.height, kit.mouseX, kit.mouseY, 0f)
-        boxes.add(box)
-    }
+    fun place(box: EditBox, x: Int, y: Int, w: Int) { kit.input(box, x, y, w, box.height) }
 
-    fun focusedBox() = boxes.firstOrNull { it.isFocused }
     fun syncCompoundIfApplicable() { node?.let { if (it.isCompoundNode) parent.graph.syncCompoundParameters(it) } }
 
     /** Call after anything that may have changed the machine; clicks do it by themselves. */
@@ -416,12 +409,11 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     override fun closesOnOutsideClick() = true
 
     /** Any mouse button reaches the parts drawn; their actions read [button]. False beside the pop-up, which closes it; an open part list closes first. */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenWidth: Int, screenHeight: Int): Boolean {
+    override fun mouseClicked(mouse: Mouse): Boolean {
         if (visible == Toggle.OFF || node == null) return false
-        this.button = button
-        val f = frame(mouseX, mouseY, screenWidth, screenHeight)
-        for (box in boxes) box.setFocused(box.mouseClicked(f.mX.toDouble(), f.mY.toDouble(), button))
-        if (kit.click(f.mX.toDouble(), f.mY.toDouble())) {
+        this.button = mouse.button
+        val f = frame(mouse.x, mouse.y)
+        if (kit.click(Mouse(f.mX.toDouble(), f.mY.toDouble()))) {
             changed()
             return true
         }
@@ -429,26 +421,26 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** The wheel does what the part under the mouse set; elsewhere it scrolls the list there. */
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-        val f = frame(mouseX, mouseY, parent.width, parent.height)
-        wheel?.accept(delta) ?: kit.scroll(f.mX.toDouble(), f.mY.toDouble(), delta)
+    override fun mouseScrolled(mouse: Mouse): Boolean {
+        val f = frame(mouse.x, mouse.y)
+        wheel?.accept(mouse.scroll) ?: kit.scroll(mouse.at(f.mX.toDouble(), f.mY.toDouble()))
         return true
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && partsView.picker != null) { partsView.picker = null }
-        else if (keyCode == GLFW.GLFW_KEY_ESCAPE) { close() }
-        else focusedBox()?.keyPressed(keyCode, scanCode, modifiers)
+    override fun keyPressed(key: Key): Boolean {
+        if (key.isEscape && partsView.picker != null) { partsView.picker = null }
+        else if (key.isEscape) { close() }
+        else kit.focused()?.keyPressed(key)
         return true
     }
 
-    override fun charTyped(codePoint: Char, modifiers: Int) = focusedBox()?.charTyped(codePoint, modifiers) == true
+    override fun charTyped(char: Char) = kit.focused()?.charTyped(char) == true
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int): Boolean {
-        if (kit.drag(frame(mouseX, mouseY, screenWidth, screenHeight).mY.toDouble())) return true
+    override fun mouseDragged(mouse: Mouse): Boolean {
+        if (kit.drag(frame(mouse.x, mouse.y).mY.toDouble())) return true
         val row = pressedRow
         if (row != null && row.max > 0) {
-            val by = dragX / zoom
+            val by = mouse.dragX / zoom
             dragged += Math.abs(by)
             row.scrollBy(-by)
             if (dragged > 2) pressedChip = null
@@ -456,7 +448,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         return true
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseReleased(mouse: Mouse): Boolean {
         if (kit.release()) return true
         val pick = pressedChip
         pressedRow = null

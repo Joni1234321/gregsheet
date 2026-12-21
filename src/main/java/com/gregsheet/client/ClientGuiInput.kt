@@ -16,20 +16,16 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         ctx.wires.cancelWireDrag()
     }
 
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
-        stateMachine.currentState.onMouseDown(ctx, screen.toCanvasX(mouseX), screen.toCanvasY(mouseY), button)
+    fun mouseClicked(mouse: Mouse) = stateMachine.currentState.onMouseDown(ctx, screen.onBoard(mouse))
 
-    fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
-        val canvasMouseX = screen.toCanvasX(mouseX)
-        val canvasMouseY = screen.toCanvasY(mouseY)
-        return screen.nodeWidgets.any { it.isAnyEditorActive && it.mouseDragged(canvasMouseX, canvasMouseY, button, dragX, dragY) }
-            || stateMachine.currentState.onMouseDrag(ctx, canvasMouseX, canvasMouseY, button, dragX, dragY)
+    fun mouseDragged(mouse: Mouse): Boolean {
+        val m = screen.onBoard(mouse)
+        return screen.nodeWidgets.any { it.isAnyEditorActive && it.mouseDragged(m) } || stateMachine.currentState.onMouseDrag(ctx, m)
     }
 
-    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) =
-        stateMachine.currentState.onMouseUp(ctx, screen.toCanvasX(mouseX), screen.toCanvasY(mouseY), button)
-    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) =
-        ctx.panZoom.handleMouseScrolled(mouseX, mouseY, delta, screen).also { if (it) ClientTutorial.onPanOrZoom() }
+    fun mouseReleased(mouse: Mouse) = stateMachine.currentState.onMouseUp(ctx, screen.onBoard(mouse))
+    fun mouseScrolled(mouse: Mouse) =
+        ctx.panZoom.handleMouseScrolled(mouse, screen).also { if (it) ClientTutorial.onPanOrZoom() }
     fun renderMarquee(graphics: GuiGraphics) { if (isBoxSelecting) ctx.selection.renderMarquee(graphics, screen) }
     /** Every frame: carried cards keep gliding to their spot while the mouse rests. */
     fun tick() { (stateMachine.currentState as? NodeDragging)?.glide(ctx) }
@@ -67,9 +63,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
     /** A user interaction state on the board canvas. */
     interface State {
         fun onExit(ctx: Context) {}
-        fun onMouseDown(ctx: Context, canvasX: Double, canvasY: Double, button: Int) = false
-        fun onMouseDrag(ctx: Context, canvasX: Double, canvasY: Double, button: Int, dx: Double, dy: Double) = false
-        fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int) = false
+        fun onMouseDown(ctx: Context, mouse: Mouse) = false
+        fun onMouseDrag(ctx: Context, mouse: Mouse) = false
+        fun onMouseUp(ctx: Context, mouse: Mouse) = false
         /** Leaving the state runs onExit, which does the cleanup for most states. */
         fun cancel(ctx: Context) { ctx.stateMachine.returnToIdle() }
     }
@@ -97,14 +93,14 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
     /** Dragging a marquee selection box across the canvas. */
     class BoxSelecting : State {
-        override fun onMouseDrag(ctx: Context, canvasX: Double, canvasY: Double, button: Int, dx: Double, dy: Double): Boolean {
-            if (button != 0) return false
-            ctx.selection.updateBoxSelection(canvasX, canvasY)
+        override fun onMouseDrag(ctx: Context, mouse: Mouse): Boolean {
+            if (mouse.button != 0) return false
+            ctx.selection.updateBoxSelection(mouse.x, mouse.y)
             return true
         }
 
-        override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
-            if (button != 0) return false
+        override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
+            if (mouse.button != 0) return false
             finishMarqueeBoxSelection(ctx)
             ctx.stateMachine.returnToIdle()
             return true
@@ -135,28 +131,28 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.potentialRightClick = Toggle.OFF
         }
 
-        override fun onMouseDown(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
+        override fun onMouseDown(ctx: Context, mouse: Mouse): Boolean {
             val screen = ctx.screen
             if (ctx.contextMenu.open == Toggle.ON) {
-                if (ctx.contextMenu.mouseClicked(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button)) return true
+                if (ctx.contextMenu.mouseClicked(mouse.at(screen.toScreenX(mouse.x), screen.toScreenY(mouse.y)))) return true
                 ctx.contextMenu.close()
             }
-            if (handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) { return true }
-            if (screen.nodeWidgets.none { it.isPointInside(canvasX, canvasY) } && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true }
-            if (handleQuickAddButtonsClick(ctx, canvasX, canvasY, button)) return true
-            if (button == 0) {
+            if (handleNodeWidgetsClick(ctx, mouse)) { return true }
+            if (screen.nodeWidgets.none { it.isPointInside(mouse.x, mouse.y) } && ctx.wires.handleWireClick(mouse, screen)) { return true }
+            if (handleQuickAddButtonsClick(ctx, mouse)) return true
+            if (mouse.button == 0) {
                 ctx.quickAdd.clearQuickAddMarker()
-                ctx.selection.startBoxSelection(canvasX, canvasY)
+                ctx.selection.startBoxSelection(mouse.x, mouse.y)
                 if (!ClientGui.Safety.isShiftDown) screen.clearSelection()
                 ctx.stateMachine.transitionTo(BoxSelecting())
                 return true
             }
-            if (button == 1 || button == 2) {
-                ctx.rightClickStartMouseX = screen.toScreenX(canvasX)
-                ctx.rightClickStartMouseY = screen.toScreenY(canvasY)
-                ctx.rightClickStartCanvasX = canvasX
-                ctx.rightClickStartCanvasY = canvasY
-                ctx.potentialRightClick = toggle(button == 1)
+            if (mouse.button == 1 || mouse.button == 2) {
+                ctx.rightClickStartMouseX = screen.toScreenX(mouse.x)
+                ctx.rightClickStartMouseY = screen.toScreenY(mouse.y)
+                ctx.rightClickStartCanvasX = mouse.x
+                ctx.rightClickStartCanvasY = mouse.y
+                ctx.potentialRightClick = toggle(mouse.button == 1)
                 ctx.panZoom.startPan(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY)
                 ctx.stateMachine.transitionTo(Panning())
                 return true
@@ -164,37 +160,37 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             return false
         }
 
-        fun handleNodeWidgetsClick(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
+        fun handleNodeWidgetsClick(ctx: Context, mouse: Mouse): Boolean {
             val screen = ctx.screen
             val nodeWidgets = screen.nodeWidgets
             for (i in nodeWidgets.indices.reversed()) {
                 val widget = nodeWidgets[i]
-                if (!widget.isPointInside(canvasX, canvasY)) continue
-                if (button == 0) screen.actionHandler.bringNodeToFront(widget.node)
+                if (!widget.isPointInside(mouse.x, mouse.y)) continue
+                if (mouse.button == 0) screen.actionHandler.bringNodeToFront(widget.node)
                 // The resize handle comes first: its corner overlaps the last output tile.
-                if (button == 0 && widget.layoutBounds.resizeHandleBounds.contains(canvasX, canvasY)) {
+                if (mouse.button == 0 && widget.layoutBounds.resizeHandleBounds.contains(mouse)) {
                     ctx.resizingNode = widget
-                    ctx.resizeStartX = canvasX
-                    ctx.resizeStartY = canvasY
+                    ctx.resizeStartX = mouse.x
+                    ctx.resizeStartY = mouse.y
                     ctx.origNodeWidth = widget.node.cardWidth
                     ctx.origNodeHeight = widget.height
                     ctx.origCardHeight = widget.node.cardHeight
                     ctx.stateMachine.transitionTo(NodeResizing())
                     return true
                 }
-                if (ctx.wires.handlePortClick(widget, canvasX, canvasY, button, screen)) {
-                    ctx.dragStartMouseX = canvasX
-                    ctx.dragStartMouseY = canvasY
+                if (ctx.wires.handlePortClick(widget, mouse, screen)) {
+                    ctx.dragStartMouseX = mouse.x
+                    ctx.dragStartMouseY = mouse.y
                     if (ctx.wires.isDraggingWire) ctx.stateMachine.transitionTo(WireConnecting())
                     return true
                 }
-                if ((button == 0 && widget.checkDoubleClick(canvasX, canvasY)) || widget.mouseClicked(canvasX, canvasY, button)) return true
-                if (button == 0) {
+                if ((mouse.button == 0 && widget.checkDoubleClick(mouse.x, mouse.y)) || widget.mouseClicked(mouse)) return true
+                if (mouse.button == 0) {
                     val id = widget.node.id
                     if (ClientGui.Safety.isShiftDown) { screen.selectionModel.toggle(id) }
                     else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, Toggle.OFF) }
-                    if (widget.layoutBounds.isGrabArea(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) {
-                        startNodeDrag(ctx, widget, canvasX, canvasY)
+                    if (widget.layoutBounds.isGrabArea(mouse.x, mouse.y) && widget.nameEditor.editor.isEditing == Toggle.OFF) {
+                        startNodeDrag(ctx, widget, mouse.x, mouse.y)
                     }
                     return true
                 }
@@ -218,17 +214,17 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         }
 
         /** The quick-add marker's buttons: search, then junction. */
-        fun handleQuickAddButtonsClick(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
+        fun handleQuickAddButtonsClick(ctx: Context, mouse: Mouse): Boolean {
             val marker = ctx.quickAdd
-            if (button != 0 || !marker.hasQuickAddMarker()) return false
+            if (mouse.button != 0 || !marker.hasQuickAddMarker()) return false
             val markerX = marker.quickAddMarkerCanvasX
             val markerY = marker.quickAddMarkerCanvasY
-            if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true
-            if (canvasY < markerY - 10 || canvasY > markerY + 10) return false
-            if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
+            if (handleQuickAddFlyoutClick(ctx, markerX, markerY, mouse.x, mouse.y)) return true
+            if (mouse.y < markerY - 10 || mouse.y > markerY + 10) return false
+            if (mouse.x >= markerX - 44 && mouse.x <= markerX - 24) {
                 val search = ctx.screen.dialogManager.searchDialog
                 marker.wire?.let { search?.openForWire(it) } ?: search?.openAt(markerX, markerY)
-            } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
+            } else if (mouse.x >= markerX - 21 && mouse.x <= markerX - 1) {
                 marker.wire?.let {
                     addWiredJunction(ctx, it, null, 0.0)
                     return true
@@ -296,17 +292,17 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.stateMachine.returnToIdle()
         }
 
-        override fun onMouseDrag(ctx: Context, canvasX: Double, canvasY: Double, button: Int, dx: Double, dy: Double): Boolean {
+        override fun onMouseDrag(ctx: Context, mouse: Mouse): Boolean {
             val dragging = ctx.draggingNode
-            if (dragging == null || button != 0) return false
+            if (dragging == null || mouse.button != 0) return false
             if (moving == Toggle.OFF) {
-                if (!ctx.pastSlop(canvasX, canvasY)) return true
+                if (!ctx.pastSlop(mouse.x, mouse.y)) return true
                 moving = Toggle.ON
                 glideNanos = System.nanoTime()
                 collectRects(ctx)
             }
-            var wantDx = canvasX - ctx.dragStartMouseX
-            var wantDy = canvasY - ctx.dragStartMouseY
+            var wantDx = mouse.x - ctx.dragStartMouseX
+            var wantDy = mouse.y - ctx.dragStartMouseY
             var step = STEP
             val grid = ClientGuiCanvas.snapping
             if (grid) {
@@ -389,8 +385,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.screen.wireRenderer.markDirty()
         }
 
-        override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
-            if (button != 0 || ctx.draggingNode == null) return false
+        override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
+            if (mouse.button != 0 || ctx.draggingNode == null) return false
             gliding = Toggle.OFF
             glide(ctx)
             recordMove(ctx.screen, ctx.dragStartPositions)
@@ -433,13 +429,13 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.stateMachine.returnToIdle()
         }
 
-        override fun onMouseDrag(ctx: Context, canvasX: Double, canvasY: Double, button: Int, dx: Double, dy: Double): Boolean {
+        override fun onMouseDrag(ctx: Context, mouse: Mouse): Boolean {
             val resizingNode = ctx.resizingNode
-            if (resizingNode == null || button != 0) return false
+            if (resizingNode == null || mouse.button != 0) return false
             val origX = resizingNode.node.posX
             val origY = resizingNode.node.posY
-            val rawDeltaX = canvasX - ctx.resizeStartX
-            val rawDeltaY = canvasY - ctx.resizeStartY
+            val rawDeltaX = mouse.x - ctx.resizeStartX
+            val rawDeltaY = mouse.y - ctx.resizeStartY
             var newWidth = ctx.origNodeWidth + rawDeltaX
             var newHeight = ctx.origNodeHeight + rawDeltaY
             if (ClientGuiCanvas.snapping) {
@@ -453,9 +449,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             return true
         }
 
-        override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
+        override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
             val resizingNode = ctx.resizingNode
-            if (button != 0 || resizingNode == null) return false
+            if (mouse.button != 0 || resizingNode == null) return false
             resizingNode.textCache.markDirty()
             ctx.screen.wireRenderer.markDirty()
             ctx.stateMachine.returnToIdle()
@@ -467,17 +463,17 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
     class Panning : State {
         override fun onExit(ctx: Context) { ctx.potentialRightClick = Toggle.OFF }
 
-        override fun onMouseDrag(ctx: Context, canvasX: Double, canvasY: Double, button: Int, dx: Double, dy: Double): Boolean {
-            ctx.panZoom.panTo(ctx.screen.toScreenX(canvasX), ctx.screen.toScreenY(canvasY), ctx.screen)
+        override fun onMouseDrag(ctx: Context, mouse: Mouse): Boolean {
+            ctx.panZoom.panTo(ctx.screen.toScreenX(mouse.x), ctx.screen.toScreenY(mouse.y), ctx.screen)
             return true
         }
 
-        override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
-            if (button != 1 && button != 2) return false
-            if (button == 1 && ctx.potentialRightClick == Toggle.ON) {
+        override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
+            if (mouse.button != 1 && mouse.button != 2) return false
+            if (mouse.button == 1 && ctx.potentialRightClick == Toggle.ON) {
                 ctx.potentialRightClick = Toggle.OFF
-                val screenX = ctx.screen.toScreenX(canvasX)
-                val screenY = ctx.screen.toScreenY(canvasY)
+                val screenX = ctx.screen.toScreenX(mouse.x)
+                val screenY = ctx.screen.toScreenY(mouse.y)
                 if (!ClientGui.pastSlop(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY, screenX, screenY)) {
                     openAppropriateContextMenu(ctx, screenX, screenY, ctx.rightClickStartCanvasX, ctx.rightClickStartCanvasY)
                 }
@@ -516,23 +512,23 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.stateMachine.returnToIdle()
         }
 
-        override fun onMouseDown(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
-            if (button != 1) return false
+        override fun onMouseDown(ctx: Context, mouse: Mouse): Boolean {
+            if (mouse.button != 1) return false
             cancel(ctx)
             return true
         }
 
-        override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
-            if (button != 0) return false
+        override fun onMouseUp(ctx: Context, mouse: Mouse): Boolean {
+            if (mouse.button != 0) return false
             val screen = ctx.screen
             val start = ctx.wires.wireStartNode
             // A click on a tile lists the machine's recipes with its item; a wire put back on its own card wires nothing.
-            if (ctx.pastSlop(canvasX, canvasY) && start?.isPointInside(canvasX, canvasY) == false) {
-                ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)
+            if (ctx.pastSlop(mouse.x, mouse.y) && start?.isPointInside(mouse.x, mouse.y) == false) {
+                ctx.wires.handleWireReleased(mouse, screen)
             }
             else {
                 screen.selectionModel.clearPorts()
-                if (start != null && !ctx.pastSlop(canvasX, canvasY) && ClientGuiWires.Interaction.swapsRecipe(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx)) {
+                if (start != null && !ctx.pastSlop(mouse.x, mouse.y) && ClientGuiWires.Interaction.swapsRecipe(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx)) {
                     screen.selectNode(start.node.id, Toggle.OFF)
                     screen.dialogManager.openRecipeSwitchDialog(start.node, Port(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx))
                     ClientGui.Safety.clickSound(1.1f)

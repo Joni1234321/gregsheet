@@ -128,8 +128,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     fun getOutputRate(index: Int) = node.getOutputSlotRate(index, RateBasis.EFFECTIVE)
     fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) { ClientRenderCard.Painter(this, graphics, mouseX, mouseY).draw() }
     fun changeTier(direction: Int) = TierChange.changeTier(this, node, parent, direction)
-    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = Interaction.mouseScrolled(this, mouseX, mouseY, delta)
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = Interaction.mouseClicked(this, mouseX, mouseY, button)
+    fun mouseScrolled(mouse: Mouse) = Interaction.mouseScrolled(this, mouse)
+    fun mouseClicked(mouse: Mouse) = Interaction.mouseClicked(this, mouse)
 
     /** Opens Machine Settings from any plain part of a machine's card, or a module's page from its head row. */
     fun checkDoubleClick(canvasMouseX: Double, canvasMouseY: Double): Boolean {
@@ -152,24 +152,24 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         return true
     }
 
-    fun mouseDragged(canvasMouseX: Double, canvasMouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
-        if (button != 0) return false
+    fun mouseDragged(mouse: Mouse): Boolean {
+        if (mouse.button != 0) return false
         val x = node.posX.toInt()
-        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(canvasMouseX, (x + ClientRenderCard.nameX(node)).toDouble()) }
-        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(canvasMouseX, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
-        else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(canvasMouseX, (x + 6).toDouble()) }
-        else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(canvasMouseX, (x - 10).toDouble()) }
+        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(mouse.x, (x + ClientRenderCard.nameX(node)).toDouble()) }
+        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(mouse.x, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
+        else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(mouse.x, (x + 6).toDouble()) }
+        else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(mouse.x, (x - 10).toDouble()) }
         else { return false }
         return true
     }
 
     val isAnyEditorActive get() = nameEditor.editor.isEditing == Toggle.ON || countEditor.editor.isEditing == Toggle.ON
         || parallelEditor.editor.isEditing == Toggle.ON || targetBatchEditor.editor.isEditing == Toggle.ON
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = nameEditor.keyPressed(keyCode, scanCode, modifiers)
-        || countEditor.keyPressed(keyCode, scanCode, modifiers) || parallelEditor.keyPressed(keyCode, scanCode, modifiers)
-        || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers)
-    fun charTyped(codePoint: Char, modifiers: Int) = nameEditor.charTyped(codePoint, modifiers) || countEditor.charTyped(codePoint, modifiers)
-        || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers)
+    fun keyPressed(key: Key) = nameEditor.keyPressed(key)
+        || countEditor.keyPressed(key) || parallelEditor.keyPressed(key)
+        || targetBatchEditor.keyPressed(key)
+    fun charTyped(char: Char) = nameEditor.charTyped(char) || countEditor.charTyped(char)
+        || parallelEditor.charTyped(char) || targetBatchEditor.charTyped(char)
 
     companion object {
         val isVoidToggleModifier get() = Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown()
@@ -177,18 +177,18 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     }
 
     object Interaction {
-        fun mouseClicked(widget: ClientGuiCard, mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun mouseClicked(widget: ClientGuiCard, mouse: Mouse): Boolean {
             val node = widget.node
             val parent = widget.parent
-            if (!widget.isPointInside(mouseX, mouseY)) {
+            if (!widget.isPointInside(mouse.x, mouse.y)) {
                 widget.commitCountEdit()
                 return false
             }
-            if (button == 1 && handlePortRightClick(widget, mouseX, mouseY)) return true
-            if (node.isJunction) return handleJunctionClick(widget, mouseX, mouseY, button)
+            if (mouse.button == 1 && handlePortRightClick(widget, mouse.x, mouse.y)) return true
+            if (node.isJunction) return handleJunctionClick(widget, mouse)
             val bounds = widget.layoutBounds
             // The menu button opens the card's menu below it.
-            if (button == 0 && parent != null && bounds.menuBtnBounds.contains(mouseX, mouseY)) {
+            if (mouse.button == 0 && parent != null && bounds.menuBtnBounds.contains(mouse)) {
                 parent.selectNode(node.id, Toggle.OFF)
                 parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()),
                     parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), widget)
@@ -196,8 +196,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 return true
             }
             // The tier labels list the tiers to pick from: the head's the machine's, the power tile's its power's.
-            val label = bounds.tierLabelAt(mouseX, mouseY)
-            if (button == 0 && parent != null && label != null) {
+            val label = bounds.tierLabelAt(mouse.x, mouse.y)
+            if (mouse.button == 0 && parent != null && label != null) {
                 parent.selectNode(node.id, Toggle.OFF)
                 val x = parent.toScreenX(label.x.toDouble())
                 val y = parent.toScreenY((label.y + label.height + 1).toDouble())
@@ -208,27 +208,27 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 return true
             }
             // A row of a module's list opens its page with those machines selected; its number, or a right-click, asks for that machine's count.
-            val row = bounds.insideBounds.indexOfFirst { it.contains(mouseX, mouseY) }
-            if (parent != null && row >= 0 && (button == 1 || button == 0 && bounds.insideCount(row).contains(mouseX, mouseY))) {
+            val row = bounds.insideBounds.indexOfFirst { it.contains(mouse) }
+            if (parent != null && row >= 0 && (mouse.button == 1 || mouse.button == 0 && bounds.insideCount(row).contains(mouse))) {
                 parent.dialogManager.openInsideCountDialog(node, CoreSolverModules.inside(node)[row])
                 clickSound(1.1f)
                 return true
             }
-            if (button == 0 && parent != null && row >= 0 && !bounds.resizeHandleBounds.contains(mouseX, mouseY)) {
+            if (mouse.button == 0 && parent != null && row >= 0 && !bounds.resizeHandleBounds.contains(mouse)) {
                 val type = CoreSolverModules.inside(node)[row]
                 parent.openModuleSubPage(type.path.lastOrNull() ?: node)
                 parent.actionHandler.selectAndShow(type.nodes.map { it.id })
                 return true
             }
             // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
-            if (button == 0 && parent != null
-                && (bounds.machineIconBounds.contains(mouseX, mouseY) || bounds.nameBtnBounds.contains(mouseX, mouseY))) {
+            if (mouse.button == 0 && parent != null
+                && (bounds.machineIconBounds.contains(mouse) || bounds.nameBtnBounds.contains(mouse))) {
                 parent.selectNode(node.id, Toggle.OFF)
                 parent.dialogManager.openMachineConfigDialog(node, CoreCatalogAddon.Category.MACHINE)
                 clickSound(1.1f)
                 return true
             }
-            return handleCountButtonsAndEditors(widget, parent, node, mouseX, mouseY, button)
+            return handleCountButtonsAndEditors(widget, parent, node, mouse)
         }
 
         fun handlePortRightClick(widget: ClientGuiCard, mouseX: Double, mouseY: Double): Boolean {
@@ -295,21 +295,20 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
         fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.displayName ?: node.name
 
-        fun handleCountButtonsAndEditors(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, mouseX: Double, mouseY: Double,
-            button: Int): Boolean {
+        fun handleCountButtonsAndEditors(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, mouse: Mouse): Boolean {
             val bounds = widget.layoutBounds
-            if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) return adjustMachineCount(widget, parent, node, -1, shiftToggle())
-            if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouseX, mouseY)) {
-                widget.nameEditor.onClick(mouseX, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())
+            if (bounds.countMinusBtnBounds.contains(mouse)) return adjustMachineCount(widget, parent, node, -1, shiftToggle())
+            if (mouse.button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouse)) {
+                widget.nameEditor.onClick(mouse.x, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())
                 return true
             }
-            if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
+            if (bounds.countBoxBounds.contains(mouse)) {
                 if (widget.countEditor.editor.isEditing == Toggle.OFF) { widget.countEditor.startEditing() }
-                else { widget.countEditor.onClick(mouseX, (bounds.countBoxBounds.x + 2).toDouble(), shiftToggle()) }
+                else { widget.countEditor.onClick(mouse.x, (bounds.countBoxBounds.x + 2).toDouble(), shiftToggle()) }
                 return true
             }
-            if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) return adjustMachineCount(widget, parent, node, 1, shiftToggle())
-            if (!bounds.circuitIconBounds.contains(mouseX, mouseY)) return false
+            if (bounds.countPlusBtnBounds.contains(mouse)) return adjustMachineCount(widget, parent, node, 1, shiftToggle())
+            if (!bounds.circuitIconBounds.contains(mouse)) return false
             clickSound(1.1f)
             return true
         }
@@ -341,35 +340,35 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             widget.invalidateCache()
         }
 
-        fun handleJunctionClick(widget: ClientGuiCard, mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun handleJunctionClick(widget: ClientGuiCard, mouse: Mouse): Boolean {
             val node = widget.node
             val parent = widget.parent
-            if (widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0 || widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0) return false
-            if (button == 0 && widget.layoutBounds.targetBatchBadgeBounds.contains(mouseX, mouseY)) {
+            if (widget.getHoveredInputPortIndex(mouse.x, mouse.y) >= 0 || widget.getHoveredOutputPortIndex(mouse.x, mouse.y) >= 0) return false
+            if (mouse.button == 0 && widget.layoutBounds.targetBatchBadgeBounds.contains(mouse)) {
                 widget.commitCountEdit()
                 widget.targetBatchEditor.startEditing()
                 clickSound(1.1f)
                 return true
             }
-            if (button == 0 && widget.layoutBounds.linkedBadgeBounds.contains(mouseX, mouseY) && node.isLinkedJunction && parent != null
+            if (mouse.button == 0 && widget.layoutBounds.linkedBadgeBounds.contains(mouse) && node.isLinkedJunction && parent != null
                 && !blank(node.linkedSourcePageId)) {
                 parent.openPageAndFocusNode(node.linkedSourcePageId, node.linkedSourceNodeId)
                 clickSound(1.1f)
                 return true
             }
-            if (button != 1 || !Screen.hasShiftDown() || parent == null) return false
+            if (mouse.button != 1 || !Screen.hasShiftDown() || parent == null) return false
             parent.dialogManager.openJunctionSupplyDialog(node)
             clickSound(1.1f)
             return true
         }
 
-        fun mouseScrolled(widget: ClientGuiCard, mouseX: Double, mouseY: Double, delta: Double): Boolean {
+        fun mouseScrolled(widget: ClientGuiCard, mouse: Mouse): Boolean {
             val bounds = widget.layoutBounds
             val node = widget.node
-            val inIdx = bounds.getHoveredInputPortIndex(mouseX, mouseY)
-            if (inIdx >= 0 && inIdx < node.inputs.size) return handleInputPortScroll(widget, inIdx, delta)
-            return bounds.countBoxBounds.contains(mouseX, mouseY) && (node.isMachine || node.isModule)
-                && adjustMachineCount(widget, widget.parent, node, if (delta > 0) 1 else -1, shiftToggle())
+            val inIdx = bounds.getHoveredInputPortIndex(mouse.x, mouse.y)
+            if (inIdx >= 0 && inIdx < node.inputs.size) return handleInputPortScroll(widget, inIdx, mouse.scroll)
+            return bounds.countBoxBounds.contains(mouse) && (node.isMachine || node.isModule)
+                && adjustMachineCount(widget, widget.parent, node, if (mouse.scroll > 0) 1 else -1, shiftToggle())
         }
 
         fun handleInputPortScroll(widget: ClientGuiCard, inIdx: Int, delta: Double): Boolean {

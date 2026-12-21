@@ -69,7 +69,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val rowInfo = IdentityHashMap<CoreModelRecipe.Searchable, RowInfo>()
     /** A row's "20 s · 2 EU/t" and the lowest tier of machine that can run it, LV for a 4 EU/t recipe since there are no ULV machines (null without power). */
     class RowInfo(val text: String, val tier: Voltage?)
-    val filterDialog = ClientSearchFilter()
+    val filterDialog = ClientSearchFilter(parent)
     var visible = Toggle.OFF
     var hasTargetSpawnPos = Toggle.OFF
     var targetSpawnCanvasX = 0.0
@@ -215,25 +215,23 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         return if (searchBox.isFocused && searchBox.isVisible) searchBox else null
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = mouseClicked(mouseX, mouseY, button, parent.width, parent.height)
-
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenWidth: Int, screenHeight: Int): Boolean {
+    override fun mouseClicked(mouse: Mouse): Boolean {
         if (visible == Toggle.OFF) return false
-        if (filterDialog.visible == Toggle.ON) return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight)
+        if (filterDialog.visible == Toggle.ON) return filterDialog.mouseClicked(mouse)
         val l = layout()
-        previewCard(screenWidth, screenHeight)?.let { card ->
-            if (card.box.contains(mouseX, mouseY)) {
-                val ingredient = card.ingredientAt(mouseX.toInt(), mouseY.toInt())
-                if (ingredient != null && button == 0) Viewer.activeAdapter.handleHoveredIngredientClick(ingredient, searchBox)
-                else if (ingredient != null && button == 1) Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, Toggle.OFF)
+        previewCard()?.let { card ->
+            if (card.box.contains(mouse)) {
+                val ingredient = card.ingredientAt(mouse.x.toInt(), mouse.y.toInt())
+                if (ingredient != null && mouse.button == 0) Viewer.activeAdapter.handleHoveredIngredientClick(ingredient, searchBox)
+                else if (ingredient != null && mouse.button == 1) Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, Toggle.OFF)
                 return true
             }
         }
-        if (!ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) {
+        if (!ClientDialog.inside(mouse, l.x, l.y, l.w, l.h)) {
             hide()
             return true
         }
-        kit.click(mouseX, mouseY, button)
+        kit.click(mouse)
         /** Typing always goes to the search box. */
         searchBox.isFocused = true
         return true
@@ -325,50 +323,50 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         return nodes
     }
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
+    override fun mouseScrolled(mouse: Mouse): Boolean {
         if (visible == Toggle.OFF) return false
-        if (filterDialog.visible == Toggle.ON) return filterDialog.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height)
+        if (filterDialog.visible == Toggle.ON) return filterDialog.mouseScrolled(mouse)
         val l = layout()
         /** The upper bound is applied when drawing. */
-        if (l.hasTabs == Toggle.ON && ClientDialog.inside(mouseX, mouseY, l.listX, l.tabY, l.listW, TAB_H)) {
-            tabScroll = maxOf(0, tabScroll - sign(delta).toInt() * 40)
+        if (l.hasTabs == Toggle.ON && ClientDialog.inside(mouse, l.listX, l.tabY, l.listW, TAB_H)) {
+            tabScroll = maxOf(0, tabScroll - sign(mouse.scroll).toInt() * 40)
         }
-        else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = Toggle.ON }
+        else if (kit.scroll(mouse, 2.0)) { mouseCursor = Toggle.ON }
         return true
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyPressed(key: Key): Boolean {
         if (visible == Toggle.OFF) return false
-        if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(keyCode, scanCode, modifiers)
+        if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(key)
         val any = rows.isNotEmpty() || outsideRow()
         /** Enter does what a click on the lit row does; Up/Down move the light */
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && openFamily == null && openProduct == null) hide()
-        else if (keyCode == GLFW.GLFW_KEY_ESCAPE || (keyCode == GLFW.GLFW_KEY_BACKSPACE && openFamily != null && searchBox.value.isEmpty())) closeFamily()
-        else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && any) {
+        if (key.isEscape && openFamily == null && openProduct == null) hide()
+        else if (key.isEscape || (key.code == GLFW.GLFW_KEY_BACKSPACE && openFamily != null && searchBox.value.isEmpty())) closeFamily()
+        else if (key.isEnter && any) {
             if (cursorIndex() < 0) { addOutside() }
             else { pick(rows[cursorIndex()]) }
         }
-        else if ((keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) && any) moveCursor(if (keyCode == GLFW.GLFW_KEY_DOWN) 1 else -1)
-        else if (!lookUpPreviewIngredient(keyCode)) searchBox.keyPressed(keyCode, scanCode, modifiers)
+        else if ((key.code == GLFW.GLFW_KEY_UP || key.code == GLFW.GLFW_KEY_DOWN) && any) moveCursor(if (key.code == GLFW.GLFW_KEY_DOWN) 1 else -1)
+        else if (!lookUpPreviewIngredient(key.code)) searchBox.keyPressed(key)
         return true
     }
 
     /** R / U look up the recipes or uses of the ingredient hovered in the preview card. */
     fun lookUpPreviewIngredient(keyCode: Int): Boolean {
         if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
-        val ingredient = previewCard(parent.width, parent.height)?.ingredientAt(lastMouseX, lastMouseY)
+        val ingredient = previewCard()?.ingredientAt(lastMouseX, lastMouseY)
         return ingredient != null && Viewer.activeAdapter.handleHoveredIngredientLookup(ingredient, toggle(keyCode == GLFW.GLFW_KEY_R))
     }
 
-    override fun charTyped(codePoint: Char, modifiers: Int): Boolean {
+    override fun charTyped(char: Char): Boolean {
         if (visible == Toggle.OFF) return false
-        if (filterDialog.visible == Toggle.ON) return filterDialog.charTyped(codePoint, modifiers)
-        return searchBox.charTyped(codePoint, modifiers)
+        if (filterDialog.visible == Toggle.ON) return filterDialog.charTyped(char)
+        return searchBox.charTyped(char)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int) =
-        visible == Toggle.ON && (filterDialog.kit.drag(mouseY) || kit.drag(mouseY))
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = filterDialog.kit.release() || kit.release()
+    override fun mouseDragged(mouse: Mouse) =
+        visible == Toggle.ON && (filterDialog.kit.drag(mouse.y) || kit.drag(mouse.y))
+    override fun mouseReleased(mouse: Mouse) = filterDialog.kit.release() || kit.release()
     fun destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible) }
 
     /** "20 s · 2 EU/t" and the tier for a result row; empty text when the recipe has neither. */
@@ -453,17 +451,17 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             renderPreview(g, l, mouseX, mouseY, context.screenWidth, context.screenHeight)
             k.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(g, it, mouseX, mouseY) }
         }
-        if (filterDialog.visible == Toggle.ON) filterDialog.render(g, mouseX, mouseY, context.screenWidth, context.screenHeight)
+        if (filterDialog.visible == Toggle.ON) filterDialog.render(g, mouseX, mouseY)
     }
 
     /** The preview card stays while the mouse is near the dialog or the card. */
     fun renderPreview(g: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int, sw: Int, sh: Int) {
-        val card = previewCard(sw, sh)
+        val card = previewCard()
         if (card == null || !l.box.around(card.box).grow(16).contains(mouseX, mouseY)) { stickyHoverRecipe = null }
         else if (filterDialog.visible == Toggle.OFF) { card.render(g, mouseX, mouseY) }
     }
 
-    fun previewCard(sw: Int, sh: Int) = stickyHoverRecipe?.let { ClientSearchPreview.beside(it, layout().box, stickyHoverRowY, sw, sh) }
+    fun previewCard() = stickyHoverRecipe?.let { ClientSearchPreview.beside(it, layout().box, stickyHoverRowY, parent.width, parent.height) }
 
     fun headerTitle(): String {
         openFamily?.let { return it.title }

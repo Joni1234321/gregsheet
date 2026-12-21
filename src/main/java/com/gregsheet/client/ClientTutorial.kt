@@ -13,7 +13,6 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.eventbus.api.EventPriority
-import org.lwjgl.glfw.GLFW
 /**
  * The tutorial: the step-by-step basic tutorial, the fast track and the academy chapters
  * ([ClientTutorial.Tracks]). Board actions report in through the on... methods, and the board asks
@@ -472,7 +471,7 @@ object ClientTutorial {
             }
         }
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = button == 0 && Nudges.activeNudge != null && KIT.click(mouseX, mouseY)
+        fun mouseClicked(mouse: Mouse) = mouse.button == 0 && Nudges.activeNudge != null && KIT.click(mouse)
     }
 
     /** A tip: its text, the shortcut shown on it, the chapter it opens, and when it shows. */
@@ -737,8 +736,7 @@ object ClientTutorialUi {
             if (hasPrev) k.button(prevText, skipX - prevW - 6, btnY, prevW, 18) { ClientTutorial.previousStep() }
         }
 
-        fun mouseClicked(screen: ClientGuiScreen, screenW: Int, screenH: Int, mouseX: Double, mouseY: Double, button: Int) =
-            ClientTutorial.active == Toggle.ON && button == 0 && KIT.click(mouseX, mouseY)
+        fun mouseClicked(mouse: Mouse) = ClientTutorial.active == Toggle.ON && mouse.button == 0 && KIT.click(mouse)
 
         /** The card's title, with progress such as "Fast Track 2/4", "Chapter - 1/4" or "Step 3/13", and its text. */
         fun titleAndText(): Pair<String, String> {
@@ -813,11 +811,7 @@ object ClientTutorialUi {
             playSound(SoundEvents.UI_TOAST_OUT, 1.0F)
         }
 
-        override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) close()
-            else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) exitAndSwitch()
-            return true
-        }
+        override fun enter() { exitAndSwitch() }
     }
 
     /** Picks the fast track or one of the academy chapters. */

@@ -327,10 +327,10 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     fun isHovered(mouseX: Double, mouseY: Double, x: Int, width: Int) = mouseX >= x && mouseX <= x + width && mouseY >= tbY + 1 && mouseY <= tbY + tbH - 1
 
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button != 0) return false
+    fun mouseClicked(mouse: Mouse): Boolean {
+        if (mouse.button != 0) return false
         if (menuOpen == Toggle.ON) {
-            val row = rowAt(mouseX, mouseY)
+            val row = rowAt(mouse.x, mouse.y)
             if (row >= 0) {
                 clickSound()
                 if (menuItems[row].keepOpen == Toggle.OFF) menuOpen = Toggle.OFF
@@ -338,24 +338,21 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
                 if (menuOpen == Toggle.ON) buildMenu()
                 return true
             }
-            if (overMenu(mouseX, mouseY)) return true
-            if (!isHovered(mouseX, mouseY, anchorX(), menuBtnW[openMenu.ordinal])) menuOpen = Toggle.OFF
+            if (overMenu(mouse.x, mouse.y)) return true
+            if (!isHovered(mouse.x, mouse.y, anchorX(), menuBtnW[openMenu.ordinal])) menuOpen = Toggle.OFF
         }
-        val b = buttons.firstOrNull { isHovered(mouseX, mouseY, it.x, it.w) }
+        val b = buttons.firstOrNull { isHovered(mouse.x, mouse.y, it.x, it.w) }
         if (b != null) {
             clickSound()
             b.action()
             return true
         }
-        return mouseX >= tbX && mouseX <= tbX + tbW && mouseY >= tbY && mouseY <= tbY + tbH
+        return mouse.x >= tbX && mouse.x <= tbX + tbW && mouse.y >= tbY && mouse.y <= tbY + tbH
     }
 
-    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = false
-    fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) = false
-
-    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-        if (menuOpen == Toggle.OFF || !overMenu(mouseX, mouseY)) return false
-        menuScroll = clamp(menuScroll - Math.signum(delta).toInt() * ROW_H * 2, 0, contentHeight() - menuH)
+    fun mouseScrolled(mouse: Mouse): Boolean {
+        if (menuOpen == Toggle.OFF || !overMenu(mouse.x, mouse.y)) return false
+        menuScroll = clamp(menuScroll - Math.signum(mouse.scroll).toInt() * ROW_H * 2, 0, contentHeight() - menuH)
         return true
     }
 
@@ -394,53 +391,51 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
 /** Keyboard: Esc for pop-ups, board shortcuts, and EMI recipe lookups. Keys go to dialogs first, then the page tabs and the left dock, then the board. */
 object ClientGuiHotkeys {
-    fun keyPressed(screen: ClientGuiScreen, keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers) || screen.dialogManager.isAnyModalOpen) return true
+    fun keyPressed(screen: ClientGuiScreen, key: Key): Boolean {
+        if (screen.dialogManager.handleKeyPressed(key) || screen.dialogManager.isAnyModalOpen) return true
         val tabs = screen.pageTabBar
-        if (tabs.isEditing) return tabs.keyPressed(keyCode, scanCode, modifiers)
-        if (screen.dock.keyPressed(keyCode, scanCode, modifiers) || tabs.keyPressed(keyCode, scanCode, modifiers)) return true
+        if (tabs.isEditing) return tabs.keyPressed(key)
+        if (screen.dock.keyPressed(key) || tabs.keyPressed(key)) return true
         if (Viewer.isAnySearchFocused()) return false
         if (ClientTutorial.active == Toggle.ON && ClientTutorial.stepActionCompleted == Toggle.ON
-            && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+            && (key.code == GLFW.GLFW_KEY_SPACE || key.isEnter)) {
             ClientTutorial.nextStep()
             return true
         }
-        return boardKeyPressed(screen, keyCode, scanCode, modifiers)
+        return boardKeyPressed(screen, key)
     }
 
-    fun charTyped(screen: ClientGuiScreen, codePoint: Char, modifiers: Int): Boolean {
-        if (screen.dialogManager.handleCharTyped(codePoint, modifiers) || screen.dialogManager.isAnyModalOpen) return true
+    fun charTyped(screen: ClientGuiScreen, char: Char): Boolean {
+        if (screen.dialogManager.handleCharTyped(char) || screen.dialogManager.isAnyModalOpen) return true
         val tabs = screen.pageTabBar
-        if (tabs.isEditing) return tabs.charTyped(codePoint, modifiers)
-        if (screen.dock.charTyped(codePoint, modifiers) || tabs.charTyped(codePoint, modifiers)) return true
-        return !Viewer.isAnySearchFocused() && screen.nodeWidgets.any { it.charTyped(codePoint, modifiers) }
+        if (tabs.isEditing) return tabs.charTyped(char)
+        if (screen.dock.charTyped(char) || tabs.charTyped(char)) return true
+        return !Viewer.isAnySearchFocused() && screen.nodeWidgets.any { it.charTyped(char) }
     }
 
     /** The board shortcuts, once no pop-up, tab or dock took the key. */
-    fun boardKeyPressed(screen: ClientGuiScreen, keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && closeTopmost(screen)) return true
+    fun boardKeyPressed(screen: ClientGuiScreen, key: Key): Boolean {
+        if (key.isEscape && closeTopmost(screen)) return true
         val editing = screen.nodeWidgets.firstOrNull { it.isAnyEditorActive }
         if (editing != null) {
-            editing.keyPressed(keyCode, scanCode, modifiers)
+            editing.keyPressed(key)
             return true
         }
-        if (GregsheetMod.Keys.OPEN_BOARD.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode)) && screen.activeFocusedWidget == null) {
+        if (GregsheetMod.Keys.OPEN_BOARD.isActiveAndMatches(InputConstants.getKey(key.code, key.scan)) && screen.activeFocusedWidget == null) {
             screen.onClose()
             return true
         }
-        val isControl = (modifiers and GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown()
-        val isAlt = (modifiers and GLFW.GLFW_MOD_ALT) != 0 || Screen.hasAltDown()
-        val isShift = (modifiers and GLFW.GLFW_MOD_SHIFT) != 0 || Screen.hasShiftDown()
+        val isControl = key.ctrl || Screen.hasControlDown()
+        val isAlt = key.alt || Screen.hasAltDown()
+        val isShift = key.shift || Screen.hasShiftDown()
         val noMods = !isControl && !isAlt && !isShift
         // The checks further down read only the event's own modifier bits, not the live key state.
-        val ctrlBit = (modifiers and GLFW.GLFW_MOD_CONTROL) != 0
-        val shiftBit = (modifiers and GLFW.GLFW_MOD_SHIFT) != 0
-        if (isControl && controlKey(screen, keyCode, toggle(isShift))) return true
-        if (isAlt && !isControl && altKey(screen, keyCode, toggle(isShift))) return true
+        if (isControl && controlKey(screen, key.code, toggle(isShift))) return true
+        if (isAlt && !isControl && altKey(screen, key.code, toggle(isShift))) return true
         val mx = screen.toCanvasX(screen.lastMouseX)
         val my = screen.toCanvasY(screen.lastMouseY)
         val search = screen.dialogManager.searchDialog
-        when (keyCode) {
+        when (key.code) {
             GLFW.GLFW_KEY_C -> if (isShift && !isControl && !isAlt) {
                 closePopups(screen)
                 if (screen.selectionModel.selectedNodeIds.size >= 2) screen.performAutoConnectForSelection()
@@ -455,7 +450,7 @@ object ClientGuiHotkeys {
                 clickSound()
                 return true
             }
-            GLFW.GLFW_KEY_TAB -> if (modifiers == 0) {
+            GLFW.GLFW_KEY_TAB -> if (key.modifiers == 0) {
                 screen.dock.togglePages()
                 return true
             }
@@ -469,20 +464,20 @@ object ClientGuiHotkeys {
             }
             // Recipe lookup under the cursor: R (recipes) / U (uses)
             GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_U -> if (!isControl && !isAlt) {
-                if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true
-                for (i in screen.nodeWidgets.indices.reversed()) { if (recipeLookup(screen.nodeWidgets[i], mx, my, keyCode)) return true }
+                if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(key)) return true
+                for (i in screen.nodeWidgets.indices.reversed()) { if (recipeLookup(screen.nodeWidgets[i], mx, my, key.code)) return true }
             }
-            GLFW.GLFW_KEY_SPACE -> if (!ctrlBit && search != null && !search.isVisible) {
+            GLFW.GLFW_KEY_SPACE -> if (!key.ctrl && search != null && !search.isVisible) {
                 search.openAt(mx, my)
                 return true
             }
-            GLFW.GLFW_KEY_H -> if (!ctrlBit) {
+            GLFW.GLFW_KEY_H -> if (!key.ctrl) {
                 screen.hotkeyHudWidget.toggle()
                 return true
             }
             // All Pages: B opens it on Totals, M or Shift+B on Parts. Once open, the pop-up handles these keys itself.
-            GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_M -> if (!ctrlBit) {
-                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, toggle(shiftBit)))
+            GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_M -> if (!key.ctrl) {
+                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(key.code, toggle(key.shift)))
                 return true
             }
             GLFW.GLFW_KEY_K -> if (noMods) {
@@ -494,25 +489,25 @@ object ClientGuiHotkeys {
                 return true
             }
             // T cycles the time unit, Shift+T the fluid unit
-            GLFW.GLFW_KEY_T -> if (!ctrlBit) {
-                cycleUnit(toggle(shiftBit))
+            GLFW.GLFW_KEY_T -> if (!key.ctrl) {
+                cycleUnit(toggle(key.shift))
                 clickSound()
                 screen.markSummaryDirty()
                 return true
             }
-            GLFW.GLFW_KEY_HOME, GLFW.GLFW_KEY_0 -> if (keyCode != GLFW.GLFW_KEY_0 || ctrlBit) {
+            GLFW.GLFW_KEY_HOME, GLFW.GLFW_KEY_0 -> if (key.code != GLFW.GLFW_KEY_0 || key.ctrl) {
                 screen.actionHandler.fitToView()
                 return true
             }
             // F flips the selected machines, or fits the view with Shift or nothing selected
-            GLFW.GLFW_KEY_F -> if (!ctrlBit) {
-                if (shiftBit || screen.selectionModel.isEmpty) screen.actionHandler.fitToView() else screen.flipSelectedNodes()
+            GLFW.GLFW_KEY_F -> if (!key.ctrl) {
+                if (key.shift || screen.selectionModel.isEmpty) screen.actionHandler.fitToView() else screen.flipSelectedNodes()
                 return true
             }
         }
         // WASD and the arrow keys pan the canvas elsewhere; here they are only swallowed when panning applies.
-        return (modifiers and (GLFW.GLFW_MOD_CONTROL or GLFW.GLFW_MOD_ALT)) == 0 && screen.activeFocusedWidget == null && search?.isVisible != true
-            && keyCode in intArrayOf(GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT,
+        return !key.ctrl && !key.alt && screen.activeFocusedWidget == null && search?.isVisible != true
+            && key.code in intArrayOf(GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT,
                 GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_RIGHT)
     }
 

@@ -7,7 +7,6 @@ import com.gregsheet.core.CoreStoragePages.Page
 import com.mojang.blaze3d.systems.RenderSystem
 import java.util.Objects
 import java.util.TreeMap
-import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
@@ -432,47 +431,47 @@ object ClientGuiPages {
 
         // ---------------------------------------------------------------- mouse and keys
         /** Takes clicks inside the tab's content, and any click while the menu is open. */
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun mouseClicked(mouse: Mouse): Boolean {
             val box = renameBox
             if (box != null) {
-                if (box.mouseClicked(mouseX, mouseY, button)) return true
+                if (box.mouseClicked(mouse)) return true
                 finishRename(Toggle.ON)
             }
-            if (menu.mouseClicked(mouseX, mouseY)) return true
+            if (menu.mouseClicked(mouse)) return true
             searchBox.setFocused(false)
-            listFocused = toggle(inList(mouseX, mouseY))
-            if (!inArea(mouseX, mouseY)) return false
-            if (button == 0 && kit.click(mouseX, mouseY)) return true
-            if (hit(mouseX, mouseY, x + 6, top + 4, searchW(), 16)) {
-                if (button == 1) { searchBox.value = "" }
-                else { searchBox.mouseClicked(mouseX, mouseY, button) }
+            listFocused = toggle(inList(mouse.x, mouse.y))
+            if (!inArea(mouse.x, mouse.y)) return false
+            if (mouse.button == 0 && kit.click(mouse)) return true
+            if (hit(mouse.x, mouse.y, x + 6, top + 4, searchW(), 16)) {
+                if (mouse.button == 1) { searchBox.value = "" }
+                else { searchBox.mouseClicked(mouse) }
                 searchBox.setFocused(true)
             }
             else if (listFocused == Toggle.ON) {
-                val row = rowAt(mouseY)
-                if (row != null) { clickRow(row, mouseX, mouseY, button) }
+                val row = rowAt(mouse.y)
+                if (row != null) { clickRow(row, mouse) }
                 else {
                     selectedFolderPaths.clear()
                     selectedPageIds.clear()
-                    if (button == 1) openListMenu(mouseX, mouseY)
+                    if (mouse.button == 1) openListMenu(mouse.x, mouse.y)
                 }
             }
             return true
         }
 
-        fun clickRow(row: Row, mouseX: Double, mouseY: Double, button: Int) {
+        fun clickRow(row: Row, mouse: Mouse) {
             val ref = row.ref()
             val page = row.page
-            if (page != null && button <= 1 && mouseX >= badgeX(page) && mouseX <= x + w - 8) {
-                if (button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(mouseX, mouseY, page) }
+            if (page != null && mouse.button <= 1 && mouse.x >= badgeX(page) && mouse.x <= x + w - 8) {
+                if (mouse.button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(mouse.x, mouse.y, page) }
                 else { screen.dialogManager.openPageSettingsDialog(page) }
                 clickSound()
             }
-            else if (button == 1) {
+            else if (mouse.button == 1) {
                 if (!isSelected(ref)) selectOnly(ref)
-                openRowMenu(mouseX, mouseY, row)
+                openRowMenu(mouse.x, mouse.y, row)
             }
-            else if (button == 0) {
+            else if (mouse.button == 0) {
                 if (Screen.hasControlDown()) {
                     flip(if (ref.isFolder == Toggle.ON) selectedFolderPaths else selectedPageIds, ref.idOrPath)
                     cursor = ref
@@ -483,22 +482,22 @@ object ClientGuiPages {
                     cursor = ref
                     if (page != null) screen.openPage(page.id)
                     dragging = ref
-                    dragStartX = mouseX
-                    dragStartY = mouseY
+                    dragStartX = mouse.x
+                    dragStartY = mouse.y
                 }
                 clickSound()
             }
         }
 
-        fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
-            if (kit.drag(mouseY)) return true
+        fun mouseDragged(mouse: Mouse): Boolean {
+            if (kit.drag(mouse.y)) return true
             if (dragging == null) return false
-            if (ClientGui.pastSlop(dragStartX, dragStartY, mouseX, mouseY)) isDragging = Toggle.ON
+            if (ClientGui.pastSlop(dragStartX, dragStartY, mouse.x, mouse.y)) isDragging = Toggle.ON
             return true
         }
 
         /** Drops a dragged selection into the folder under the mouse. Folders may go to the top level, pages may not. */
-        fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun mouseReleased(mouse: Mouse): Boolean {
             if (kit.release()) return true
             val d = dragging ?: return false
             if (isDragging == Toggle.OFF) {
@@ -506,8 +505,8 @@ object ClientGuiPages {
                 selectOnly(d)
                 if (d.isFolder == Toggle.ON) flip(collapsedFolders, d.idOrPath)
             }
-            else if (inList(mouseX, mouseY)) {
-                val target = folderOf(rowAt(mouseY))
+            else if (inList(mouse.x, mouse.y)) {
+                val target = folderOf(rowAt(mouse.y))
                 if (!isSelected(d)) selectOnly(d)
                 for (f in selectedFolderPaths) { if (f != CoreStoragePages.ARCHIVE) pages().moveFolder(f, target) }
                 // Pages can't go to the top level, and dropped into the Archive their tabs close.
@@ -521,34 +520,34 @@ object ClientGuiPages {
             return true
         }
 
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) {
+        fun mouseScrolled(mouse: Mouse) {
             val page = hoveredBadgePage
             if (page == null) {
-                kit.scroll(mouseX, mouseY, delta)
+                kit.scroll(mouse)
                 return
             }
-            cycleTier(screen, page, toggle(delta > 0))
+            cycleTier(screen, page, toggle(mouse.scroll > 0))
             clickSound()
         }
 
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            val enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
+        fun keyPressed(key: Key): Boolean {
+            val enter = key.isEnter
             val box = renameBox
             if (box != null) {
-                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) { finishRename(toggle(enter)) }
-                else { box.keyPressed(keyCode, scanCode, modifiers) }
+                if (enter || key.isEscape) { finishRename(toggle(enter)) }
+                else { box.keyPressed(key) }
                 return true
             }
-            if (menu.open == Toggle.ON && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (menu.open == Toggle.ON && key.isEscape) {
                 menu.open = Toggle.OFF
                 return true
             }
             if (searchBox.isFocused) {
-                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) { searchBox.setFocused(false) }
-                else { searchBox.keyPressed(keyCode, scanCode, modifiers) }
+                if (enter || key.isEscape) { searchBox.setFocused(false) }
+                else { searchBox.keyPressed(key) }
                 return true
             }
-            return listFocused == Toggle.ON && modifiers == 0 && listKey(keyCode, toggle(enter))
+            return listFocused == Toggle.ON && key.modifiers == 0 && listKey(key.code, toggle(enter))
         }
 
         /** Arrows move through the rows and fold folders, Enter opens, F2 renames and Delete deletes. */
@@ -583,8 +582,8 @@ object ClientGuiPages {
             return true
         }
 
-        fun charTyped(codePoint: Char, modifiers: Int) =
-            renameBox?.charTyped(codePoint, modifiers) ?: (searchBox.isFocused && searchBox.charTyped(codePoint, modifiers))
+        fun charTyped(char: Char) =
+            renameBox?.charTyped(char) ?: (searchBox.isFocused && searchBox.charTyped(char))
 
         fun tick() {
             searchBox.tick()
@@ -792,36 +791,36 @@ object ClientGuiPages {
             graphics.drawCenteredString(font, label, x + NAV_W / 2, tabY + 5, if (hover) Theme.TEXT else Theme.MUTED)
         }
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun mouseClicked(mouse: Mouse): Boolean {
             val tabY = screen.pageTabY
-            if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) {
+            if (mouse.y < tabY || mouse.y > tabY + TAB_HEIGHT + 2) {
                 commitRename()
                 return false
             }
             val tabs = layoutTabs()
             updateScroll(tabs)
             val leftMargin = screen.dynamicLeftMargin
-            if (button == 0 && maxScrollX > 0) {
-                val left = scrollX > 1 && mouseX <= leftMargin + NAV_W + 2
-                if (left || (scrollX < maxScrollX - 1 && mouseX >= screen.width - NAV_W - 4 && mouseX <= screen.width)) {
+            if (mouse.button == 0 && maxScrollX > 0) {
+                val left = scrollX > 1 && mouse.x <= leftMargin + NAV_W + 2
+                if (left || (scrollX < maxScrollX - 1 && mouse.x >= screen.width - NAV_W - 4 && mouse.x <= screen.width)) {
                     commitRename()
                     scrollX = if (left) Math.max(0.0, scrollX - 80) else Math.min(maxScrollX, scrollX + 80)
                     clickSound()
                     return true
                 }
             }
-            val virtualMouseX = mouseX + scrollX
-            tabs.firstOrNull { virtualMouseX >= it.x && virtualMouseX <= it.x + it.w }?.let { return handleTabClick(it, button, virtualMouseX, mouseY, tabY) }
+            val virtualMouseX = mouse.x + scrollX
+            tabs.firstOrNull { virtualMouseX >= it.x && virtualMouseX <= it.x + it.w }?.let { return handleTabClick(it, mouse.at(virtualMouseX, mouse.y)) }
             val addX = endX(tabs)
-            if (virtualMouseX >= addX && virtualMouseX <= addX + 18 && button == 0) {
+            if (virtualMouseX >= addX && virtualMouseX <= addX + 18 && mouse.button == 0) {
                 addPage()
                 return true
             }
-            if (maxScrollX > 0 && mouseX <= addX + 38 && (button == 0 || button == 2)) {
+            if (maxScrollX > 0 && mouse.x <= addX + 38 && (mouse.button == 0 || mouse.button == 2)) {
                 commitRename()
                 resetCanvasInteraction()
                 isDraggingTabBar = Toggle.ON
-                dragStartX = mouseX
+                dragStartX = mouse.x
                 initialScrollX = scrollX
                 return true
             }
@@ -829,16 +828,18 @@ object ClientGuiPages {
             return false
         }
 
-        fun handleTabClick(tab: Tab, button: Int, virtualMouseX: Double, mouseY: Double, tabY: Int): Boolean {
+        /** The mouse is in the row of tabs, which scrolls. */
+        fun handleTabClick(tab: Tab, mouse: Mouse): Boolean {
+            val tabY = screen.pageTabY
             val index = tab.index
             val open = CoreStorage.pageManager.openPages
-            if ((open.size > 1 && button == 0 && virtualMouseX >= tab.x + tab.w - 14 && virtualMouseX <= tab.x + tab.w - 2) || button == 2) {
+            if ((open.size > 1 && mouse.button == 0 && mouse.x >= tab.x + tab.w - 14 && mouse.x <= tab.x + tab.w - 2) || mouse.button == 2) {
                 return handleCloseTabClick(index)
             }
             val page = open.getOrNull(index)
-            if (overBadge(tab, virtualMouseX, mouseY, tabY)) {
-                if (page == null || (button != 0 && button != 1)) return false
-                if (button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(screen.lastMouseX, tabY + TAB_HEIGHT + 2.0, page) }
+            if (overBadge(tab, mouse.x, mouse.y, tabY)) {
+                if (page == null || (mouse.button != 0 && mouse.button != 1)) return false
+                if (mouse.button == 0) { screen.canvasHandler.ctx.contextMenu.openForPageTier(screen.lastMouseX, tabY + TAB_HEIGHT + 2.0, page) }
                 else {
                     performTabSwitch(index)
                     screen.dialogManager.openPageSettingsDialog(page)
@@ -846,11 +847,11 @@ object ClientGuiPages {
                 clickSound()
                 return true
             }
-            if (button == 1 && page != null && page.isModuleSubPage) {
+            if (mouse.button == 1 && page != null && page.isModuleSubPage) {
                 screen.canvasHandler.ctx.contextMenu.openForModule(screen.lastMouseX, tabY + TAB_HEIGHT + 2.0, page) { startRename(index, page.name) }
                 return true
             }
-            if (button == 1 && page != null) {
+            if (mouse.button == 1 && page != null) {
                 if (Screen.hasShiftDown()) {
                     screen.dialogManager.openTemplateCloneDialog(page)
                     return true
@@ -860,7 +861,7 @@ object ClientGuiPages {
                 clickSound()
                 return true
             }
-            if (button != 0) return true
+            if (mouse.button != 0) return true
             val now = System.currentTimeMillis()
             if (now - lastClickTime < 350 && lastClickedTabIdx == index) {
                 startRename(index, tab.name)
@@ -948,47 +949,47 @@ object ClientGuiPages {
             clickSound()
         }
 
-        fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun mouseReleased(mouse: Mouse): Boolean {
             if (isDraggingTabBar == Toggle.OFF) return false
             isDraggingTabBar = Toggle.OFF
             return true
         }
 
-        fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
+        fun mouseDragged(mouse: Mouse): Boolean {
             if (isDraggingTabBar == Toggle.OFF || maxScrollX <= 0) return false
-            scrollX = clamp(initialScrollX + dragStartX - mouseX, 0.0, maxScrollX)
+            scrollX = clamp(initialScrollX + dragStartX - mouse.x, 0.0, maxScrollX)
             return true
         }
 
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
+        fun mouseScrolled(mouse: Mouse): Boolean {
             val tabY = screen.pageTabY
-            if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return false
-            val page = hoveredBadgePage(mouseX, mouseY)
+            if (mouse.y < tabY || mouse.y > tabY + TAB_HEIGHT + 2) return false
+            val page = hoveredBadgePage(mouse.x, mouse.y)
             if (page != null) {
-                cycleTier(screen, page, toggle(delta > 0))
+                cycleTier(screen, page, toggle(mouse.scroll > 0))
                 clickSound()
                 return true
             }
             if (maxScrollX <= 0) return false
             commitRename()
-            scrollX = clamp(scrollX - delta * 30, 0.0, maxScrollX)
+            scrollX = clamp(scrollX - mouse.scroll * 30, 0.0, maxScrollX)
             return true
         }
 
         val isEditing get() = editingPageIndex >= 0 && renameBox != null
 
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        fun keyPressed(key: Key): Boolean {
             if (!isEditing) return false
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { commitRename() }
-            else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (key.isEnter) { commitRename() }
+            else if (key.isEscape) {
                 editingPageIndex = -1
                 renameBox = null
             }
-            else { renameBox?.keyPressed(keyCode, scanCode, modifiers) }
+            else { renameBox?.keyPressed(key) }
             return true
         }
 
-        fun charTyped(codePoint: Char, modifiers: Int) = isEditing && renameBox?.charTyped(codePoint, modifiers) == true
+        fun charTyped(char: Char) = isEditing && renameBox?.charTyped(char) == true
 
         fun startRename(index: Int, currentName: String) {
             screen.pageBrowserDrawer.clearSearchFocus()

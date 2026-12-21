@@ -120,18 +120,17 @@ class ClientDialog(val screen: ClientGuiScreen) {
         graphics.pose().popPose()
     }
 
-    fun handleMouseClicked(mouseX: Double, mouseY: Double, button: Int, width: Int, height: Int): Boolean {
+    fun handleMouseClicked(mouse: Mouse): Boolean {
         val top = syncActiveModals() ?: return false
-        if (!top.mouseClicked(mouseX, mouseY, button, width, height) && top.closesOnOutsideClick()) { active.pop().close() }
+        if (!top.mouseClicked(mouse) && top.closesOnOutsideClick()) { active.pop().close() }
         return true
     }
 
-    fun handleMouseReleased(mouseX: Double, mouseY: Double, button: Int) = syncActiveModals()?.mouseReleased(mouseX, mouseY, button) == true
-    fun handleMouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, width: Int, height: Int) =
-        syncActiveModals()?.mouseDragged(mouseX, mouseY, button, dragX, dragY, width, height) == true
-    fun handleMouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = syncActiveModals()?.mouseScrolled(mouseX, mouseY, delta) == true
-    fun handleKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = syncActiveModals()?.keyPressed(keyCode, scanCode, modifiers) == true
-    fun handleCharTyped(codePoint: Char, modifiers: Int) = syncActiveModals()?.charTyped(codePoint, modifiers) == true
+    fun handleMouseReleased(mouse: Mouse) = syncActiveModals()?.mouseReleased(mouse) == true
+    fun handleMouseDragged(mouse: Mouse) = syncActiveModals()?.mouseDragged(mouse) == true
+    fun handleMouseScrolled(mouse: Mouse) = syncActiveModals()?.mouseScrolled(mouse) == true
+    fun handleKeyPressed(key: Key) = syncActiveModals()?.keyPressed(key) == true
+    fun handleCharTyped(char: Char) = syncActiveModals()?.charTyped(char) == true
 
     fun tick() {
         syncActiveModals()
@@ -278,34 +277,32 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
 
         /** Runs the topmost clickable under the mouse, as drawn last frame. */
-        fun click(mx: Double, my: Double) = click(mx, my, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-
-        fun click(mx: Double, my: Double, button: Int): Boolean {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                for (f in fields) f.box.setFocused(inside(mx, my, f.x, f.y, f.w, f.h))
+        fun click(mouse: Mouse): Boolean {
+            if (mouse.button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                for (f in fields) f.box.setFocused(inside(mouse, f.x, f.y, f.w, f.h))
                 val focused = focused()
                 if (focused != null) {
-                    focused.onClick(mx, my)
+                    focused.onClick(mouse.x, mouse.y)
                     return true
                 }
                 for (s in scrolls) {
-                    if (!s.overBar(mx, my)) continue
+                    if (!s.overBar(mouse)) continue
                     dragged = s
                     val thumb = s.thumbY()
-                    grab = if (my >= thumb && my <= thumb + s.thumbH()) my - thumb else s.thumbH() / 2.0
-                    return drag(my)
+                    grab = if (mouse.y >= thumb && mouse.y <= thumb + s.thumbH()) mouse.y - thumb else s.thumbH() / 2.0
+                    return drag(mouse.y)
                 }
             }
-            val hit = hits.lastOrNull { it.button == button && inside(mx, my, it.x, it.y, it.w, it.h) } ?: return false
+            val hit = hits.lastOrNull { it.button == mouse.button && inside(mouse, it.x, it.y, it.w, it.h) } ?: return false
             clickSound(1.0f)
             hit.action.run()
             return true
         }
 
-        /** Turns the wheel over a list. */
-        fun scroll(mx: Double, my: Double, delta: Double): Boolean {
-            val s = scrolls.firstOrNull { inside(mx, my, it.x, it.y, it.w, it.h) } ?: return false
-            s.moveTo(s.offset - Math.round(delta * s.step).toInt())
+        /** Turns the wheel over a list, that many steps a notch. */
+        fun scroll(mouse: Mouse, steps: Double = 1.0): Boolean {
+            val s = scrolls.firstOrNull { inside(mouse, it.x, it.y, it.w, it.h) } ?: return false
+            s.moveTo(s.offset - Math.round(mouse.scroll * steps * s.step).toInt())
             return true
         }
 
@@ -356,7 +353,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun bar(s: Scroll) {
             if (s.max() > 0) {
                 val barX = s.x + s.w - Scroll.BAR_W
-                val hov = dragged === s || s.overBar(mouseX.toDouble(), mouseY.toDouble())
+                val hov = dragged === s || s.overBar(Mouse(mouseX.toDouble(), mouseY.toDouble()))
                 g.fill(barX + 1, s.y, s.x + s.w, s.y + s.h, Theme.BAR)
                 g.fill(barX + 2, s.thumbY(), s.x + s.w - 1, s.thumbY() + s.thumbH(), if (hov) Theme.MUTED else Theme.HOVER_LINE)
             }
@@ -480,7 +477,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun thumbH() = Math.max(14, h * h / total)
         fun thumbY() = y + (h - thumbH()) * offset / max()
         fun moveTo(offset: Int) { this.offset = clamp(offset, 0, max()) }
-        fun overBar(mx: Double, my: Double) = max() > 0 && inside(mx, my, x + w - BAR_W, y, BAR_W, h)
+        fun overBar(mouse: Mouse) = max() > 0 && inside(mouse, x + w - BAR_W, y, BAR_W, h)
         fun toTop() { offset = 0 }
         fun offset() = offset
         fun by(pixels: Int) { moveTo(offset + pixels) }
@@ -549,31 +546,47 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
         /** What the Enter key does: the main button. */
         open fun enter() {}
-        override val focusedWidget: GuiEventListener? get() = kit.focused()
-        /** Clicks go to the menu or the parts drawn; any click inside the pop-up is swallowed. */
-        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
-            visible == Toggle.ON && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h))
+        /** The big text box shown now, if any: it gets the mouse and the keys before the parts drawn. */
+        open val textArea: ClientGuiWidgets.BoardEditBox? get() = null
+        /** The big text box while it has the keyboard. */
+        val writing get() = textArea?.takeIf { it.isFocused }
+        override val focusedWidget: GuiEventListener? get() = writing ?: kit.focused()
 
-        override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-            if (menu.open == Toggle.OFF) kit.scroll(mouseX, mouseY, delta)
+        /** Clicks go to the menu, the big text box or the parts drawn; any click inside the pop-up is swallowed. */
+        override fun mouseClicked(mouse: Mouse) =
+            visible == Toggle.ON && (menu.mouseClicked(mouse) || clickTextArea(mouse) || kit.click(mouse) || inside(mouse, x(), y(), w, h))
+
+        /** Its scroll bar is beside the box, so the box itself is asked first. */
+        fun clickTextArea(mouse: Mouse): Boolean {
+            val area = textArea ?: return false
+            area.isFocused = area.mouseClicked(mouse) || area.isMouseOver(mouse)
+            if (area.isFocused) kit.fields.forEach { it.box.isFocused = false }
+            return area.isFocused
+        }
+
+        override fun mouseScrolled(mouse: Mouse): Boolean {
+            if (menu.open == Toggle.OFF) { textArea?.takeIf { it.isMouseOver(mouse) }?.mouseScrolled(mouse) ?: kit.scroll(mouse) }
             return true
         }
 
-        override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int) =
-            kit.drag(mouseY)
-        override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release()
+        override fun mouseDragged(mouse: Mouse) = writing?.mouseDragged(mouse) ?: kit.drag(mouse.y)
 
-        override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                if (menu.open == Toggle.ON) menu.open = Toggle.OFF
-                else close()
+        override fun mouseReleased(mouse: Mouse): Boolean {
+            textArea?.mouseReleased(mouse)
+            return kit.release()
+        }
+
+        override fun keyPressed(key: Key): Boolean {
+            when {
+                key.isEscape && menu.open == Toggle.ON -> menu.open = Toggle.OFF
+                key.isEscape -> close()
+                key.isEnter && writing == null -> enter()
+                else -> focusedWidget?.keyPressed(key)
             }
-            else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { enter() }
-            else { kit.focused()?.keyPressed(keyCode, scanCode, modifiers) }
             return true
         }
 
-        override fun charTyped(codePoint: Char, modifiers: Int) = kit.focused()?.charTyped(codePoint, modifiers) == true
+        override fun charTyped(char: Char) = focusedWidget?.charTyped(char) == true
     }
 
     /** Asks before something that can't be undone. Enter does it; Esc or a click outside cancels. */
@@ -669,9 +682,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
 
         /** While open it takes every click: a row runs, anything else just closes the menu. */
-        fun mouseClicked(mouseX: Double, mouseY: Double): Boolean {
+        fun mouseClicked(mouse: Mouse): Boolean {
             if (open == Toggle.OFF) return false
-            val row = rowAt(mouseX, mouseY)
+            val row = rowAt(mouse.x, mouse.y)
             open = Toggle.OFF
             if (row >= 0) {
                 clickSound(1.0f)
@@ -689,19 +702,18 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun close()
         fun renderModal(context: ModalContext)
         val focusedWidget: GuiEventListener? get() = null
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = false
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenWidth: Int, screenHeight: Int) = mouseClicked(mouseX, mouseY, button)
-        fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = false
-        fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int) = false
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = false
+        fun mouseClicked(mouse: Mouse) = false
+        fun mouseReleased(mouse: Mouse) = false
+        fun mouseDragged(mouse: Mouse) = false
+        fun mouseScrolled(mouse: Mouse) = false
 
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            if (keyCode != GLFW.GLFW_KEY_ESCAPE) return false
+        fun keyPressed(key: Key): Boolean {
+            if (!key.isEscape) return false
             close()
             return true
         }
 
-        fun charTyped(codePoint: Char, modifiers: Int) = false
+        fun charTyped(char: Char) = false
         fun tick() {}
         fun requiresBackdropDim() = false
         fun closesOnOutsideClick() = false
@@ -715,6 +727,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         const val OFF_SCREEN = -10_000
         /** True if the point is inside the box, edges included. */
         fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int) = mx >= x && mx <= x + w && my >= y && my <= y + h
+        fun inside(mouse: Mouse, x: Int, y: Int, w: Int, h: Int) = inside(mouse.x, mouse.y, x, y, w, h)
         /** A tooltip line in a Theme colour. */
         fun line(s: String, color: Int): Component = Component.literal(s).withStyle { it.withColor(color and 0xFFFFFF) }
         /** A tooltip line like "Amount: 12": a grey label and a coloured value. */

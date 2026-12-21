@@ -283,65 +283,60 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     /** The start rows in the middle of an empty page. */
-    fun emptyStartClicked(vx: Double, vy: Double, button: Int): Boolean {
-        if (button != 0 || graph.nodes.isNotEmpty()) return false
-        when (ClientRender.Hud.emptyStartRowAt(canvasLeft, width, height, vx, vy) ?: return false) {
+    fun emptyStartClicked(mouse: Mouse): Boolean {
+        if (mouse.button != 0 || graph.nodes.isNotEmpty()) return false
+        when (ClientRender.Hud.emptyStartRowAt(canvasLeft, width, height, mouse.x, mouse.y) ?: return false) {
             ClientRender.Hud.EmptyRow.SEARCH -> screenCenterCanvasPosition.let { dialogManager.searchDialog?.openAt(it[0], it[1]) }
             ClientRender.Hud.EmptyRow.TUTORIAL -> dialogManager.openTutorialLauncher()
         }
         return true
     }
 
+    /** Minecraft gives window positions; the planner's parts take them at its own UI size. */
+    fun mouse(x: Double, y: Double, button: Int = 0, dragX: Double = 0.0, dragY: Double = 0.0, scroll: Double = 0.0) = viewportTransform.let {
+        Mouse(it.toVirtualX(x), it.toVirtualY(y), button, it.toVirtualX(dragX), it.toVirtualY(dragY), scroll)
+    }
+
+    /** The mouse in board units. */
+    fun onBoard(mouse: Mouse) = mouse.at(toCanvasX(mouse.x), toCanvasY(mouse.y))
+
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val vx = viewportTransform.toVirtualX(mouseX)
-        val vy = viewportTransform.toVirtualY(mouseY)
+        val m = mouse(mouseX, mouseY, button)
         // One edit at a time: whatever is clicked, what was typed on a card is done first. The Details panel edits a junction's amount in its own box.
-        if (vx < width - summaryRightOffset) { nodeWidgets.toList().forEach { it.commitEditOutside(toCanvasX(vx), toCanvasY(vy)) } }
-        return dialogManager.handleMouseClicked(vx, vy, button, width, height) || canvasHandler.ctx.contextMenu.mouseClicked(vx, vy, button)
-            || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(vx, vy, button))
-            || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button)
-            || pageTabBar.mouseClicked(vx, vy, button) || dock.mouseClicked(vx, vy, button) || hotkeyHudWidget.mouseClicked(vx, vy, button)
-            || detailsPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button)
-            || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button)
-            || super.mouseClicked(mouseX, mouseY, button)
+        if (m.x < width - summaryRightOffset) { nodeWidgets.toList().forEach { it.commitEditOutside(toCanvasX(m.x), toCanvasY(m.y)) } }
+        return dialogManager.handleMouseClicked(m) || canvasHandler.ctx.contextMenu.mouseClicked(m)
+            || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(m)) || ClientTutorialUi.Overlay.mouseClicked(m)
+            || ClientTutorial.NudgeToast.mouseClicked(m) || pageTabBar.mouseClicked(m) || dock.mouseClicked(m) || hotkeyHudWidget.mouseClicked(m)
+            || detailsPanel.mouseClicked(m) || statusBar.mouseClicked(m) || toolbarWidget.mouseClicked(m) || selectionToolbarWidget.mouseClicked(m)
+            || emptyStartClicked(m) || canvasHandler.mouseClicked(m) || super.mouseClicked(mouseX, mouseY, button)
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val vx = viewportTransform.toVirtualX(mouseX)
-        val vy = viewportTransform.toVirtualY(mouseY)
-        return dialogManager.handleMouseReleased(vx, vy, button) || dock.mouseReleased(vx, vy, button) || hotkeyHudWidget.mouseReleased(vx, vy, button)
-            || pageTabBar.mouseReleased(vx, vy, button) || toolbarWidget.mouseReleased(vx, vy, button) || canvasHandler.mouseReleased(vx, vy, button)
-            || super.mouseReleased(mouseX, mouseY, button)
+        val m = mouse(mouseX, mouseY, button)
+        return dialogManager.handleMouseReleased(m) || dock.mouseReleased(m) || hotkeyHudWidget.mouseReleased(m) || pageTabBar.mouseReleased(m)
+            || canvasHandler.mouseReleased(m) || super.mouseReleased(mouseX, mouseY, button)
     }
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
-        val vx = viewportTransform.toVirtualX(mouseX)
-        val vy = viewportTransform.toVirtualY(mouseY)
-        val vdx = viewportTransform.toVirtualX(dragX)
-        val vdy = viewportTransform.toVirtualY(dragY)
-        return dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy)
-            || hotkeyHudWidget.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy)
-            || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy) || canvasHandler.mouseDragged(vx, vy, button, vdx, vdy)
-            || super.mouseDragged(mouseX, mouseY, button, dragX, dragY)
+        val m = mouse(mouseX, mouseY, button, dragX, dragY)
+        return dialogManager.handleMouseDragged(m) || dock.mouseDragged(m) || hotkeyHudWidget.mouseDragged(m) || pageTabBar.mouseDragged(m)
+            || canvasHandler.mouseDragged(m) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY)
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
-        val vx = viewportTransform.toVirtualX(mouseX)
-        val vy = viewportTransform.toVirtualY(mouseY)
-        if (dialogManager.handleMouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || dock.mouseScrolled(vx, vy, delta)
-            || pageTabBar.mouseScrolled(vx, vy, delta) || detailsPanel.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) {
+        val m = mouse(mouseX, mouseY, scroll = delta)
+        if (dialogManager.handleMouseScrolled(m) || toolbarWidget.mouseScrolled(m) || dock.mouseScrolled(m) || pageTabBar.mouseScrolled(m)
+            || detailsPanel.mouseScrolled(m) || hotkeyHudWidget.mouseScrolled(m)) {
             return true
         }
-        val canvasMouseX = toCanvasX(vx)
-        val canvasMouseY = toCanvasY(vy)
-        for (i in nodeWidgets.indices.reversed()) { if (nodeWidgets[i].mouseScrolled(canvasMouseX, canvasMouseY, delta)) return true }
-        return canvasHandler.ctx.wires.handleWireScroll(canvasMouseX, canvasMouseY, delta, this) || canvasHandler.mouseScrolled(vx, vy, delta)
-            || super.mouseScrolled(mouseX, mouseY, delta)
+        val board = onBoard(m)
+        for (i in nodeWidgets.indices.reversed()) { if (nodeWidgets[i].mouseScrolled(board)) return true }
+        return canvasHandler.ctx.wires.handleWireScroll(board, this) || canvasHandler.mouseScrolled(m) || super.mouseScrolled(mouseX, mouseY, delta)
     }
 
-    override fun charTyped(codePoint: Char, modifiers: Int) = ClientGuiHotkeys.charTyped(this, codePoint, modifiers) || super.charTyped(codePoint, modifiers)
+    override fun charTyped(codePoint: Char, modifiers: Int) = ClientGuiHotkeys.charTyped(this, codePoint) || super.charTyped(codePoint, modifiers)
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) =
-        ClientGuiHotkeys.keyPressed(this, keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers)
+        ClientGuiHotkeys.keyPressed(this, Key(keyCode, scanCode, modifiers)) || super.keyPressed(keyCode, scanCode, modifiers)
     override fun getFocused(): GuiEventListener? = activeFocusedWidget ?: super.getFocused()
     override fun children(): List<GuiEventListener> =
         ArrayList<GuiEventListener>(super.children()).apply { activeFocusedWidget?.let { if (!contains(it)) add(it) } }

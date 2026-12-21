@@ -52,9 +52,9 @@ object ClientGuiWidgets {
             if (pauseHovered == Toggle.ON) renderTooltip(graphics, screen, label("tooltip.btn_pause_toggle"), mouseX, mouseY)
         }
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-            if (mouseY < screen.height - BAR_HEIGHT || mouseY > screen.height || button != 0) return false
-            kit.click(mouseX, mouseY)
+        fun mouseClicked(mouse: Mouse): Boolean {
+            if (mouse.y < screen.height - BAR_HEIGHT || mouse.y > screen.height || mouse.button != 0) return false
+            kit.click(mouse)
             return true
         }
     }
@@ -181,20 +181,20 @@ object ClientGuiWidgets {
             }
         }
 
-        fun isMouseOver(mouseX: Double, mouseY: Double) = expanded == Toggle.ON && inside(mouseX, mouseY, panelX(), panelY(), WIDTH, panelHeight())
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = isMouseOver(mouseX, mouseY) && kit.scroll(mouseX, mouseY, delta)
-        fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) = kit.drag(mouseY)
-        fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release()
+        fun isMouseOver(mouse: Mouse) = expanded == Toggle.ON && inside(mouse, panelX(), panelY(), WIDTH, panelHeight())
+        fun mouseScrolled(mouse: Mouse) = isMouseOver(mouse) && kit.scroll(mouse)
+        fun mouseDragged(mouse: Mouse) = kit.drag(mouse.y)
+        fun mouseReleased(mouse: Mouse) = kit.release()
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-            if (!isMouseOver(mouseX, mouseY)) return false
-            kit.click(mouseX, mouseY, button)
+        fun mouseClicked(mouse: Mouse): Boolean {
+            if (!isMouseOver(mouse)) return false
+            kit.click(mouse)
             return true
         }
     }
 
     /** Popup from All-Page Totals: how much each page makes and uses of one item or fluid. */
-    class ContributionPopup {
+    class ContributionPopup(val parent: ClientGuiScreen) {
         companion object {
             const val POPUP_WIDTH = 280
             const val POPUP_HEIGHT = 200
@@ -222,11 +222,11 @@ object ClientGuiWidgets {
             contributions = listOf()
         }
 
-        fun render(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, mouseX: Int, mouseY: Int) {
+        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val stack = targetStack
             if (visible == Toggle.OFF || stack == null) return
-            val px = (screenWidth - POPUP_WIDTH) / 2
-            val py = (screenHeight - POPUP_HEIGHT) / 2
+            val px = (parent.width - POPUP_WIDTH) / 2
+            val py = (parent.height - POPUP_HEIGHT) / 2
             val right = px + POPUP_WIDTH
             val k = kit.begin(graphics, mouseX, mouseY)
             graphics.layer(750.0f) {
@@ -256,16 +256,16 @@ object ClientGuiWidgets {
         }
 
         /** Swallows every click while open; the close button or a click outside closes it. */
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenWidth: Int, screenHeight: Int): Boolean {
+        fun mouseClicked(mouse: Mouse): Boolean {
             if (visible == Toggle.OFF) return false
-            if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close() }
-            else if (button == 0) { kit.click(mouseX, mouseY) }
+            if (!inside(mouse, (parent.width - POPUP_WIDTH) / 2, (parent.height - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) { close() }
+            else if (mouse.button == 0) { kit.click(mouse) }
             return true
         }
 
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        fun keyPressed(key: Key): Boolean {
             if (visible == Toggle.OFF) return false
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) close()
+            if (key.isEscape) close()
             return true
         }
     }
@@ -332,9 +332,9 @@ object ClientGuiWidgets {
             return if (b[0] == Double.MAX_VALUE) null else b
         }
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-            if (visible == Toggle.OFF || !inside(mouseX, mouseY, barX, barY, barWidth, BAR_HEIGHT)) return false
-            if (button == 0) kit.click(mouseX, mouseY)
+        fun mouseClicked(mouse: Mouse): Boolean {
+            if (visible == Toggle.OFF || !inside(mouse, barX, barY, barWidth, BAR_HEIGHT)) return false
+            if (mouse.button == 0) kit.click(mouse)
             return true
         }
 
@@ -389,9 +389,9 @@ object ClientGuiWidgets {
         val panelWidth get() = if (isVisible) PANEL_WIDTH else 0
         fun panelX() = screen.width - PANEL_WIDTH - 6
         fun panelY() = screen.toolbarY + 22
-        fun isMouseOver(mouseX: Double, mouseY: Double) = isVisible && inside(mouseX, mouseY, panelX(), panelY(), PANEL_WIDTH, panelHeight())
+        fun isMouseOver(mouse: Mouse) = isVisible && inside(mouse, panelX(), panelY(), PANEL_WIDTH, panelHeight())
         /** Swallows scrolling over the panel. */
-        fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = isMouseOver(mouseX, mouseY)
+        fun mouseScrolled(mouse: Mouse) = isMouseOver(mouse)
 
         fun panelHeight(): Int {
             val minH = max(160, screen.height - panelY() - 32)
@@ -418,18 +418,18 @@ object ClientGuiWidgets {
             }
         }
 
-        fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-            if (!isMouseOver(mouseX, mouseY)) return false
+        fun mouseClicked(mouse: Mouse): Boolean {
+            if (!isMouseOver(mouse)) return false
             val px = panelX()
             val py = panelY()
-            if (button == 0) {
-                if (inside(mouseX, mouseY, px + PANEL_WIDTH - 16, py + 5, 12, 12)) {
+            if (mouse.button == 0) {
+                if (inside(mouse, px + PANEL_WIDTH - 16, py + 5, 12, 12)) {
                     close()
                     return true
                 }
                 activeSection?.let {
                     it.bind(targetWidget)
-                    it.mouseClicked(px, py, mouseX, mouseY, button)
+                    it.mouseClicked(mouse)
                 }
             }
             return true
@@ -480,9 +480,9 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         highlightPos = cursorPos
     }
 
-    fun charTyped(codePoint: Char, modifiers: Int): Boolean {
-        if (isEditing == Toggle.OFF || (codePoint.code < 32 && codePoint != '\t') || !charFilter(codePoint)) return false
-        insertText(codePoint.toString())
+    fun charTyped(char: Char): Boolean {
+        if (isEditing == Toggle.OFF || (char.code < 32 && char != '\t') || !charFilter(char)) return false
+        insertText(char.toString())
         return true
     }
 
@@ -505,38 +505,38 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
     fun onDrag(relativeX: Double) { cursorPos = charIndexAt(relativeX) }
 
     /** Always consumes the key while editing, so it does not reach the canvas shortcuts. */
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    fun keyPressed(key: Key): Boolean {
         if (isEditing == Toggle.OFF) return false
-        val ctrl = (modifiers and GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown()
-        val shift = (modifiers and GLFW.GLFW_MOD_SHIFT) != 0 || Screen.hasShiftDown()
+        val ctrl = key.ctrl || Screen.hasControlDown()
+        val shift = key.shift || Screen.hasShiftDown()
         val keyboard = Minecraft.getInstance().keyboardHandler
         val len = buffer.length
-        if (ctrl && keyCode == GLFW.GLFW_KEY_A) {
+        if (ctrl && key.code == GLFW.GLFW_KEY_A) {
             highlightPos = 0
             cursorPos = len
-        } else if (ctrl && (keyCode == GLFW.GLFW_KEY_C || keyCode == GLFW.GLFW_KEY_X)) {
+        } else if (ctrl && (key.code == GLFW.GLFW_KEY_C || key.code == GLFW.GLFW_KEY_X)) {
             if (hasSelection()) {
                 keyboard.clipboard = selectedText
-                if (keyCode == GLFW.GLFW_KEY_X) deleteSelection()
+                if (key.code == GLFW.GLFW_KEY_X) deleteSelection()
             }
         }
-        else if (ctrl && keyCode == GLFW.GLFW_KEY_V) { insertText(keyboard.clipboard) }
-        else if (keyCode == GLFW.GLFW_KEY_HOME || keyCode == GLFW.GLFW_KEY_END) {
-            cursorPos = if (keyCode == GLFW.GLFW_KEY_HOME) 0 else len
+        else if (ctrl && key.code == GLFW.GLFW_KEY_V) { insertText(keyboard.clipboard) }
+        else if (key.code == GLFW.GLFW_KEY_HOME || key.code == GLFW.GLFW_KEY_END) {
+            cursorPos = if (key.code == GLFW.GLFW_KEY_HOME) 0 else len
             if (!shift) highlightPos = cursorPos
-        } else if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
-            if (ctrl) { cursorPos = if (keyCode == GLFW.GLFW_KEY_LEFT) previousWordBreak(cursorPos) else nextWordBreak(cursorPos) }
-            else if (!shift && hasSelection()) { cursorPos = if (keyCode == GLFW.GLFW_KEY_LEFT) selectionStart else selectionEnd }
-            else { cursorPos = if (keyCode == GLFW.GLFW_KEY_LEFT) max(0, cursorPos - 1) else min(len, cursorPos + 1) }
+        } else if (key.code == GLFW.GLFW_KEY_LEFT || key.code == GLFW.GLFW_KEY_RIGHT) {
+            if (ctrl) { cursorPos = if (key.code == GLFW.GLFW_KEY_LEFT) previousWordBreak(cursorPos) else nextWordBreak(cursorPos) }
+            else if (!shift && hasSelection()) { cursorPos = if (key.code == GLFW.GLFW_KEY_LEFT) selectionStart else selectionEnd }
+            else { cursorPos = if (key.code == GLFW.GLFW_KEY_LEFT) max(0, cursorPos - 1) else min(len, cursorPos + 1) }
             if (!shift) highlightPos = cursorPos
-        } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
+        } else if (key.code == GLFW.GLFW_KEY_BACKSPACE || key.code == GLFW.GLFW_KEY_DELETE) {
             if (hasSelection()) { deleteSelection() }
-            else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && cursorPos > 0) {
+            else if (key.code == GLFW.GLFW_KEY_BACKSPACE && cursorPos > 0) {
                 val from = if (ctrl) previousWordBreak(cursorPos) else cursorPos - 1
                 buffer.delete(from, cursorPos)
                 cursorPos = from
                 highlightPos = from
-            } else if (keyCode == GLFW.GLFW_KEY_DELETE && cursorPos < len) {
+            } else if (key.code == GLFW.GLFW_KEY_DELETE && cursorPos < len) {
                 buffer.delete(cursorPos, if (ctrl) nextWordBreak(cursorPos) else cursorPos + 1)
                 highlightPos = cursorPos
             }
@@ -583,19 +583,19 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             return txt
         }
 
-        open fun charTyped(codePoint: Char, modifiers: Int) = editor.charTyped(codePoint, modifiers)
+        open fun charTyped(char: Char) = editor.charTyped(char)
 
-        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        fun keyPressed(key: Key): Boolean {
             if (editor.isEditing == Toggle.OFF) return false
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || (escapeCommits == Toggle.ON && keyCode == GLFW.GLFW_KEY_ESCAPE)) {
+            if (key.isEnter || (escapeCommits == Toggle.ON && key.isEscape)) {
                 commit()
                 return true
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (key.isEscape) {
                 editor.stopEditing()
                 return true
             }
-            return editor.keyPressed(keyCode, scanCode, modifiers)
+            return editor.keyPressed(key)
         }
 
         fun onClick(mouseX: Double, textStartX: Double, shiftDown: Toggle) { editor.onClick(mouseX - textStartX, shiftDown) }
@@ -651,10 +651,10 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             return shownText
         }
 
-        override fun charTyped(codePoint: Char, modifiers: Int): Boolean {
+        override fun charTyped(char: Char): Boolean {
             if (editor.isEditing == Toggle.OFF) return false
-            if (codePoint == '.' && editor.text.contains(".") && !editor.selectedText.contains(".")) { return false }
-            return editor.charTyped(codePoint, modifiers)
+            if (char == '.' && editor.text.contains(".") && !editor.selectedText.contains(".")) { return false }
+            return editor.charTyped(char)
         }
     }
 

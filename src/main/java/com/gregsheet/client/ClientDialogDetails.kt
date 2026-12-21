@@ -17,7 +17,7 @@ object ClientDialogDetails {
     interface Section {
         fun bind(targetWidget: ClientGuiCard?)
         fun render(graphics: GuiGraphics, px: Int, py: Int, ph: Int, mouseX: Int, mouseY: Int)
-        fun mouseClicked(px: Int, py: Int, mouseX: Double, mouseY: Double, button: Int): Boolean
+        fun mouseClicked(mouse: Mouse): Boolean
         val contentHeight: Int
         val pendingTooltip: Component?
     }
@@ -39,7 +39,7 @@ object ClientDialogDetails {
         override fun render(graphics: GuiGraphics, px: Int, py: Int, ph: Int, mouseX: Int, mouseY: Int) {
             pendingTooltip = draw(kit.begin(graphics, mouseX, mouseY), px, py)
         }
-        override fun mouseClicked(px: Int, py: Int, mouseX: Double, mouseY: Double, button: Int) = button == 0 && kit.click(mouseX, mouseY)
+        override fun mouseClicked(mouse: Mouse) = mouse.button == 0 && kit.click(mouse)
         /** Draws the section and its click actions; returns the tooltip of the hovered part, or null. */
         abstract fun draw(k: Kit, px: Int, py: Int): Component?
         /** The bound node, or null when nothing is bound. */

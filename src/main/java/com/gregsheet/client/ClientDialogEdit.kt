@@ -20,10 +20,6 @@ object ClientDialogEdit {
         this.value = value
     }
 
-    fun field(box: EditBox, k: Kit, x: Int, y: Int, w: Int) { ClientGuiDock.field(k.g, box, x, y, w, box.height, k.mouseX, k.mouseY, 0f) }
-
-    fun isEnter(keyCode: Int) = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
-
     /** Searchable list of the ores a processing line can be swapped to. */
     class SwapOre(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 440, 250) {
         data class Row(val choice: OreChoice, val icon: ItemStack, val name: String)
@@ -49,7 +45,7 @@ object ClientDialogEdit {
             previews.clear()
             searchBox = input(w - 24, 16, 64, "")
             searchBox.setHint(label("swap_ore.hint"))
-            searchBox.isFocused = true
+            searchBox.setResponder { updateResults() }
             loading = Toggle.ON
             ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
             loadWhenReady()
@@ -81,7 +77,8 @@ object ClientDialogEdit {
 
         override fun draw(k: Kit, x: Int, y: Int) {
             frame(k, x, y, tr("swap_ore.title"))
-            field(searchBox, k, x + 12, y + 28, w - 24)
+            searchBox.isFocused = true
+            k.input(searchBox, x + 12, y + 28, w - 24, 16)
             var worked = Toggle.OFF
             k.list(scroll, results, x + 10, y + LIST_TOP, w - 20, LIST_HEIGHT, ROW_HEIGHT) { row, index, rx, ry, rw ->
                 k.row(rx, ry, rw, ROW_HEIGHT, toggle(index == selectedIndex)) {
@@ -146,23 +143,14 @@ object ClientDialogEdit {
             }
         }
 
-        override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            when (keyCode) {
-                GLFW.GLFW_KEY_ESCAPE -> close()
+        override fun enter() { confirm() }
+
+        override fun keyPressed(key: Key): Boolean {
+            when (key.code) {
                 GLFW.GLFW_KEY_UP -> moveSelection(-1)
                 GLFW.GLFW_KEY_DOWN -> moveSelection(1)
-                GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> confirm()
-                else -> {
-                    val query = searchBox.value
-                    searchBox.keyPressed(keyCode, scanCode, modifiers)
-                    if (query != searchBox.value) updateResults()
-                }
+                else -> return super.keyPressed(key)
             }
-            return true
-        }
-
-        override fun charTyped(codePoint: Char, modifiers: Int): Boolean {
-            if (searchBox.charTyped(codePoint, modifiers)) updateResults()
             return true
         }
 
@@ -215,7 +203,6 @@ object ClientDialogEdit {
             this.baseRate = baseRate
             visible = Toggle.ON
             rateEditBox = input(w - 32, 16, 32, "")
-            rateEditBox.isFocused = true
             rateEditBox.value = when {
                 currentRate <= EPS -> "1.0/s"
                 stack.isStressUnit -> ClientGuiFormat.formatRate(currentRate, stack)
@@ -238,7 +225,8 @@ object ClientDialogEdit {
                 ClientGuiFormat.formatRate(baseRate, stack)), x + 16, y + 48, Theme.MUTED)
             k.text(if (node == null) tr("editor.page_rate_note") else tr("editor.target_rate_current", ClientGuiFormat.formatExactNumber(node.machineCount)), x + 16, y + 60,
                 Theme.MUTED)
-            field(rateEditBox, k, x + 16, y + 80, w - 32)
+            rateEditBox.isFocused = true
+            k.input(rateEditBox, x + 16, y + 80, w - 32, 16)
             val count = requiredCount()
             if (count != null) {
                 k.text(tr(if (node == null) "editor.page_rate_preview" else "editor.target_rate_preview", ClientGuiFormat.formatExactNumber(count)), x + 16, y + 102, Theme.POWER)
@@ -255,23 +243,7 @@ object ClientDialogEdit {
             }
         }
 
-        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
-            visible == Toggle.ON && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button))
-
-        override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-            if (visible == Toggle.OFF) return false
-            if (isEnter(keyCode)) {
-                applyRate(Toggle.ON)
-                return true
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                close()
-                return true
-            }
-            return rateEditBox.keyPressed(keyCode, scanCode, modifiers)
-        }
-
-        override fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && rateEditBox.charTyped(codePoint, modifiers)
+        override fun enter() { applyRate(Toggle.ON) }
 
         /** Sets the count; with [balance] the page is then balanced around the card. */
         fun applyRate(balance: Toggle) {

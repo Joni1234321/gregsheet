@@ -300,11 +300,11 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
     }
 
     /** Up and down step through the ores. */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (menu.open == Toggle.ON || keyCode != GLFW.GLFW_KEY_UP && keyCode != GLFW.GLFW_KEY_DOWN) return super.keyPressed(keyCode, scanCode, modifiers)
+    override fun keyPressed(key: Key): Boolean {
+        if (menu.open == Toggle.ON || key.code != GLFW.GLFW_KEY_UP && key.code != GLFW.GLFW_KEY_DOWN) return super.keyPressed(key)
         val shown = shownOres()
         if (shown.isEmpty()) return true
-        val next = clamp(shown.indexOf(ore) + if (keyCode == GLFW.GLFW_KEY_UP) -1 else 1, 0, shown.size - 1)
+        val next = clamp(shown.indexOf(ore) + if (key.code == GLFW.GLFW_KEY_UP) -1 else 1, 0, shown.size - 1)
         pick(shown[next])
         oreScroll.show(next)
         return true

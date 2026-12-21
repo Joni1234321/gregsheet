@@ -9,7 +9,6 @@ import java.nio.file.*
 import java.util.Locale
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
 import net.minecraftforge.fml.loading.FMLPaths
 import org.lwjgl.glfw.GLFW
@@ -324,8 +323,8 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         symbolBox.isFocused = false
         box.isFocused = true
         for (c in piece) {
-            if (c == '\n') { box.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0) }
-            else { box.charTyped(c, 0) }
+            if (c == '\n') { box.keyPressed(Key(GLFW.GLFW_KEY_ENTER)) }
+            else { box.charTyped(c) }
         }
     }
 
@@ -514,36 +513,22 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     }
 
     // ---------------------------------------------------------------- mouse and keys
-    /** The text box while it has the keyboard. */
-    val writing: ClientGuiWidgets.BoardEditBox? get() = text?.takeIf { editing == Toggle.ON && it.isFocused }
-    override val focusedWidget: GuiEventListener? get() = writing ?: super.focusedWidget
+    override val textArea get() = text?.takeIf { editing == Toggle.ON }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val box = text
+    override fun mouseClicked(mouse: Mouse): Boolean {
         letGo()
-        pressX = mouseX
-        pressY = mouseY
-        if (editing == Toggle.ON && box != null) {
-            box.isFocused = box.isMouseOver(mouseX, mouseY)
-            if (box.isFocused) {
-                for (other in listOf(titleBox, symbolBox, searchBox, renameBox)) other.isFocused = false
-                box.mouseClicked(mouseX, mouseY, button)
-                return true
-            }
-        }
-        return super.mouseClicked(mouseX, mouseY, button)
+        pressX = mouse.x
+        pressY = mouse.y
+        return super.mouseClicked(mouse)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int): Boolean {
-        if (pressed == null) {
-            return writing?.mouseDragged(mouseX, mouseY, button, dragX, dragY)
-                ?: super.mouseDragged(mouseX, mouseY, button, dragX, dragY, screenWidth, screenHeight)
-        }
-        this.dragX = mouseX
-        this.dragY = mouseY
-        if (ClientGui.pastSlop(pressX, pressY, mouseX, mouseY)) dragging = Toggle.ON
+    override fun mouseDragged(mouse: Mouse): Boolean {
+        if (pressed == null) return super.mouseDragged(mouse)
+        dragX = mouse.x
+        dragY = mouse.y
+        if (ClientGui.pastSlop(pressX, pressY, mouse.x, mouse.y)) dragging = Toggle.ON
         val s = listScroll
-        dropOn = if (ClientDialog.inside(mouseX, mouseY, s.x, s.y, s.w, s.h)) rows().getOrNull((mouseY.toInt() - s.y + s.offset) / ROW_H)?.first
+        dropOn = if (ClientDialog.inside(mouse, s.x, s.y, s.w, s.h)) rows().getOrNull((mouse.y.toInt() - s.y + s.offset) / ROW_H)?.first
             ?.let { ownSection(if (it.kind == Kind.SECTION) it.key else it.parent) } else null
         return true
     }
@@ -556,37 +541,28 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     }
 
     /** A note dragged onto a section, or onto a note in it, goes there. */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseReleased(mouse: Mouse): Boolean {
         val note = pressed
         val section = dropOn
         if (dragging == Toggle.ON && note != null && section != null && section.key != note.parent) moveNote(note, section)
         letGo()
-        text?.mouseReleased(mouseX, mouseY, button)
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseReleased(mouse)
     }
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = text?.takeIf { editing == Toggle.ON && it.isMouseOver(mouseX, mouseY) }
-        ?.mouseScrolled(mouseX, mouseY, delta) ?: super.mouseScrolled(mouseX, mouseY, delta)
-
     /** Esc and Ctrl+S stop editing, which saves; Esc then closes. N closes, as it opens. */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        val typing = writing != null || kit.focused() != null
-        val done = keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_S && modifiers and GLFW.GLFW_MOD_CONTROL != 0
+    override fun keyPressed(key: Key): Boolean {
         when {
-            renaming != null && keyCode == GLFW.GLFW_KEY_ESCAPE -> renaming = null
-            renaming != null && ClientDialogEdit.isEnter(keyCode) -> finishRename()
-            editing == Toggle.ON && done -> stopEditing()
-            writing != null -> writing!!.keyPressed(keyCode, scanCode, modifiers)
-            editing == Toggle.ON && titleBox.isFocused && (keyCode == GLFW.GLFW_KEY_TAB || ClientDialogEdit.isEnter(keyCode)) -> {
+            renaming != null && key.isEscape -> renaming = null
+            renaming != null && key.isEnter -> finishRename()
+            editing == Toggle.ON && (key.isEscape || key.code == GLFW.GLFW_KEY_S && key.ctrl) -> stopEditing()
+            editing == Toggle.ON && titleBox.isFocused && (key.code == GLFW.GLFW_KEY_TAB || key.isEnter) -> {
                 titleBox.isFocused = false
                 text?.isFocused = true
             }
-            !typing && keyCode == GLFW.GLFW_KEY_N -> close()
-            !typing && keyCode == GLFW.GLFW_KEY_BACKSPACE -> back()
-            else -> return super.keyPressed(keyCode, scanCode, modifiers)
+            focusedWidget == null && key.code == GLFW.GLFW_KEY_N -> close()
+            focusedWidget == null && key.code == GLFW.GLFW_KEY_BACKSPACE -> back()
+            else -> return super.keyPressed(key)
         }
         return true
     }
-
-    override fun charTyped(codePoint: Char, modifiers: Int) = writing?.charTyped(codePoint, modifiers) ?: super.charTyped(codePoint, modifiers)
 }

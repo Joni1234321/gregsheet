@@ -17,12 +17,10 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.core.RegistryAccess
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.Recipe
 import net.minecraftforge.common.MinecraftForge
-import org.lwjgl.glfw.GLFW
 /**
  * Recipe search. Query syntax:
  * - AND (spaces or '&'): 'pyrolyse oil'
@@ -655,7 +653,7 @@ object ClientSearch {
 }
 
 /** Dialog for choosing which recipe categories the search shows, with a category search box. */
-class ClientSearchFilter {
+class ClientSearchFilter(val parent: ClientGuiScreen) {
     data class CategoryEntry(val id: String, val displayName: String, val count: Int)
 
     /** Where everything in the dialog sits. The three preset buttons are All, None and Defaults. */
@@ -706,19 +704,19 @@ class ClientSearchFilter {
         scroll.toTop()
     }
 
-    fun layout(screenW: Int, screenH: Int): Layout {
-        val w = minOf(340, screenW - 20)
-        val h = minOf(260, screenH - 20)
-        val x = (screenW - w) / 2
-        val y = (screenH - h) / 2
+    fun layout(): Layout {
+        val w = minOf(340, parent.width - 20)
+        val h = minOf(260, parent.height - 20)
+        val x = (parent.width - w) / 2
+        val y = (parent.height - h) / 2
         val btnW = IntArray(3) { font.width(PRESETS[it].string) + 8 }
         return Layout(x, y, w, h, IntArray(3) { i -> x + 8 + (0 until i).sumOf { btnW[it] + 4 } }, btnW, x + 8, y + 44, w - 16, h - 106)
     }
 
-    fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) {
+    fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         if (visible == Toggle.OFF) return
         val k = kit.begin(graphics, mouseX, mouseY)
-        val l = layout(screenW, screenH)
+        val l = layout()
         graphics.layer(1000f) {
             k.frame(l.x, l.y, l.w, l.h, tr("filter.title"))
             k.closeBox(l.x + l.w - 18, l.y + 3) { close() }
@@ -756,8 +754,10 @@ class ClientSearchFilter {
                 changed()
             }
             k.button(tr("filter.done"), l.doneX, l.doneY, 60, 16, ClientDialog.Kit.Style.PRIMARY) { close() }
-            if (unsuppHover) { ClientRenderTooltips.Board.renderTooltip(graphics, label("filter.include_unsupported.desc"), mouseX, mouseY, screenW, screenH) }
-            if (decoHover) { ClientRenderTooltips.Board.renderTooltip(graphics, label("filter.include_decoration.desc"), mouseX, mouseY, screenW, screenH) }
+            if (unsuppHover || decoHover) {
+                ClientRenderTooltips.Board.renderTooltip(graphics, label(if (unsuppHover) "filter.include_unsupported.desc" else "filter.include_decoration.desc"),
+                    mouseX, mouseY, parent.width, parent.height)
+            }
         }
     }
 
@@ -779,31 +779,31 @@ class ClientSearchFilter {
     }
 
     /** Left clicks go to the parts drawn; a click outside closes. The category search box keeps the typing focus. */
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenW: Int, screenH: Int): Boolean {
+    fun mouseClicked(mouse: Mouse): Boolean {
         if (visible == Toggle.OFF) return false
-        val l = layout(screenW, screenH)
-        if (!ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) return close()
-        if (button == 0 && kit.click(mouseX, mouseY)) return true
-        searchBox.mouseClicked(mouseX, mouseY, button)
+        val l = layout()
+        if (!ClientDialog.inside(mouse, l.x, l.y, l.w, l.h)) return close()
+        if (mouse.button == 0 && kit.click(mouse)) return true
+        searchBox.mouseClicked(mouse)
         searchBox.isFocused = true
         return true
     }
 
-    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double, screenW: Int, screenH: Int): Boolean {
+    fun mouseScrolled(mouse: Mouse): Boolean {
         if (visible == Toggle.OFF) return false
-        val l = layout(screenW, screenH)
-        if (ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) kit.scroll(mouseX, mouseY, delta * 2)
+        val l = layout()
+        if (ClientDialog.inside(mouse, l.x, l.y, l.w, l.h)) kit.scroll(mouse, 2.0)
         return true
     }
 
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    fun keyPressed(key: Key): Boolean {
         if (visible == Toggle.OFF) return false
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) return close()
-        searchBox.keyPressed(keyCode, scanCode, modifiers)
+        if (key.isEscape) return close()
+        searchBox.keyPressed(key)
         return true
     }
 
-    fun charTyped(codePoint: Char, modifiers: Int) = visible == Toggle.ON && searchBox.charTyped(codePoint, modifiers)
+    fun charTyped(char: Char) = visible == Toggle.ON && searchBox.charTyped(char)
 
     /**
      * Recipes for blocks that only look different. There are about 25,000 (a cable facade per block, every Chipped pattern, every dyed chest), so search
