@@ -338,7 +338,7 @@ object ClientGuiPages {
             val folder = row.node.folderPath
             val page = row.page
             if (selectedCount() > 1) { menu.addDanger(label("browser.delete_multiple_pages", selectedCount()).string) { deleteSelected() } }
-            else if (row.isModule) { menu.add(tr("subpage.open_canvas")) { screen.openPage(page!!.id) } }
+            else if (row.isModule) { menu.add(tr("subpage.open_canvas")) { screen.openPage(page!!.id) }.add(tr("menu.rename")) { startRename(ref) } }
             else if (page != null) {
                 menu.add(tr("browser.rename_page")) { startRename(ref) }
                     .add(tr("browser.clone_recipe")) { screen.dialogManager.openTemplateCloneDialog(page) }
@@ -413,10 +413,7 @@ object ClientGuiPages {
         }
 
         fun startRename(ref: TreeItemRef) {
-            if (ref == TreeItemRef(Toggle.ON, CoreStoragePages.ARCHIVE)
-                || (ref.isFolder == Toggle.OFF && CoreStorage.PageRegistry.resolvePage(ref.idOrPath)?.isModuleSubPage == true)) {
-                return
-            }
+            if (ref == TreeItemRef(Toggle.ON, CoreStoragePages.ARCHIVE)) return
             renaming = ref
             renameBox = ClientGuiDock.newField(Component.empty(), 64).apply {
                 value = nameOf(ref)
@@ -440,6 +437,7 @@ object ClientGuiPages {
                 val page = CoreStorage.PageRegistry.resolvePage(id)!!
                 if (page.isModuleSubPage) { CoreSolverModules.rename(page, name) }
                 else { page.name = name }
+                screen.markSummaryDirty()
                 return
             }
             val path = id.substring(0, id.lastIndexOf('/') + 1) + name

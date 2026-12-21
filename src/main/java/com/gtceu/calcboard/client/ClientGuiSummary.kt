@@ -434,6 +434,38 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         val scroll = ClientDialog.Scroll()
         var hovered: CoreStoragePages.Page? = null
         var overAdd = false
+        /** The module being renamed in its row, and the box it is typed in. */
+        var renaming: CoreStoragePages.Page? = null
+        var renameBox: EditBox? = null
+
+        fun startRename(page: CoreStoragePages.Page) {
+            renaming = page
+            renameBox = newField(Component.empty(), 64).apply {
+                value = page.name
+                moveCursorToEnd()
+                setHighlightPos(0)
+                setFocused(true)
+            }
+        }
+
+        fun finishRename(keep: Toggle) {
+            val page = renaming ?: return
+            val name = renameBox!!.value.trim()
+            renaming = null
+            renameBox = null
+            if (keep == Toggle.OFF || name.isEmpty() || name == page.name) return
+            CoreSolverModules.rename(page, name)
+            screen.markSummaryDirty()
+        }
+
+        /** Every key goes to the name being typed. Enter keeps it, Esc does not. */
+        fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+            val box = renameBox ?: return false
+            val enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
+            if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) { finishRename(toggle(enter)) }
+            else { box.keyPressed(keyCode, scanCode, modifiers) }
+            return true
+        }
 
         fun render(k: ClientDialog.Kit, x: Int, y: Int, w: Int, bottom: Int) {
             hovered = null
@@ -457,7 +489,9 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
                     }
                     else { k.textRight(if (cards.isEmpty()) tr("modules.unused") else "×" + cards.size, x + w - 8 - ClientDialog.Scroll.BAR_W, rowY + 6, Theme.FAINT) }
                     cards.firstOrNull()?.let { CoreSolverModules.main(it, Side.OUTPUT) }?.let { ClientRender.Ingredients.render(k.g, it, x + 6, rowY + 2) }
-                    k.text(font.plainSubstrByWidth(page.name, w - 70), x + 28, rowY + 6, if (cards.isEmpty()) Theme.MUTED else Theme.TEXT)
+                    val box = renameBox
+                    if (page === renaming && box != null) { field(k.g, box, x + 24, rowY + 1, w - 50, ROW_H - 2, k.mouseX, k.mouseY, 0f) }
+                    else { k.text(font.plainSubstrByWidth(page.name, w - 70), x + 28, rowY + 6, if (cards.isEmpty()) Theme.MUTED else Theme.TEXT) }
                     rowY += ROW_H
                 }
                 rowY
@@ -470,6 +504,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             menu.items.clear()
             menu.add("gui.gtcalcboard.modules.add_here", null) { screen.actionHandler.placeModule(page) }
             menu.add("gui.gtcalcboard.subpage.open_canvas", null) { screen.openModule(page) }
+            menu.add("gui.gtcalcboard.menu.rename", null) { startRename(page) }
             menu.add("gui.gtcalcboard.modules.delete", null, Toggle.ON) { screen.actionHandler.deleteModule(page) }
             menu.show(mouseX, mouseY)
             return true
@@ -545,6 +580,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     fun leave(t: Tab) {
         if (t == Tab.PAGES) screen.pageBrowserDrawer.onHidden()
+        if (t == Tab.MODULES) modules.finishRename(Toggle.ON)
         if (t == Tab.OVERVIEW) screen.summaryOverlay.clearHover()
     }
 
@@ -633,6 +669,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     // ---------------------------------------------------------------- input
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (modules.renameBox?.mouseClicked(mouseX, mouseY, button) == true) return true
+        modules.finishRename(Toggle.ON)
         if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouseX, mouseY, button)) return true
         if (!isMouseOver(mouseX, mouseY)) return false
         if (button == 0 && kit.click(mouseX, mouseY)) return true
@@ -654,10 +692,16 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers))
-    fun charTyped(codePoint: Char, modifiers: Int) = shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers)
-    /** The Pages tab's search or name box while it has the keyboard, else null. */
-    val focusedEditBox: EditBox? get() = if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
-    fun tick() { if (shows(Tab.PAGES)) screen.pageBrowserDrawer.tick() }
+        || modules.keyPressed(keyCode, scanCode, modifiers)
+    fun charTyped(codePoint: Char, modifiers: Int) = modules.renameBox?.charTyped(codePoint, modifiers)
+        ?: (shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers))
+    /** The Pages tab's search or name box, or a module's name box, while it has the keyboard, else null. */
+    val focusedEditBox: EditBox? get() = modules.renameBox ?: if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
+
+    fun tick() {
+        modules.renameBox?.tick()
+        if (shows(Tab.PAGES)) screen.pageBrowserDrawer.tick()
+    }
 
     companion object {
         const val MAX_W = 240

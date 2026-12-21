@@ -1049,7 +1049,7 @@
   "gui.gtcalcboard.modules.unused": "unused",
   "gui.gtcalcboard.modules.unused_tip": "Not on any page",
   "gui.gtcalcboard.modules.add_here": "Add to This Page",
-  "gui.gtcalcboard.modules.hint": "Click: open  +: add to this page  Right-click: more",
+  "gui.gtcalcboard.modules.hint": "Click: open  +: add to this page  Right-click: rename, delete",
   "gui.gtcalcboard.modules.delete": "Delete Module",
   "gui.gtcalcboard.modules.delete_title": "Delete Module",
   "gui.gtcalcboard.modules.delete_message": "Delete %s for good?",

@@ -161,6 +161,15 @@ object ClientCheck {
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-linked"))
+            // Renaming it in the Modules tab.
+            onGame { board.dock.modules.startRename(g.nodes.first { it.isModule }.dedicatedSubPage!!) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "module-rename"))
+            onGame {
+                board.dock.modules.renameBox!!.value = "My Module"
+                board.dock.modules.finishRename(Toggle.ON)
+                report.append("Renamed cards: ${g.nodes.filter { it.isModule }.map { it.name }} (expected My Module twice)\n")
+            }
             // The module's tier moves the machines inside, and undo puts them back.
             onGame {
                 val card = g.nodes.first { it.isModule }

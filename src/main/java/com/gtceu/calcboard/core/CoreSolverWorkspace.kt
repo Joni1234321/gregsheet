@@ -493,21 +493,23 @@ object CoreSolverModules {
         page?.name = name
     }
 
-    /** "Raw Iron → Iron Dust": main input and output, items first, then biggest rate. */
+    /** "Raw Iron → Iron Dust": main input ("Saplings" when it takes any) and output, items first, then biggest rate. */
     fun autoName(module: CoreModelNode): String {
-        val i = main(module, Side.INPUT)?.displayName ?: ""
+        val i = main(module, Side.INPUT)?.let { it.tagName ?: it.displayName } ?: ""
         val o = main(module, Side.OUTPUT)?.displayName ?: ""
         return if (i.isEmpty() || o.isEmpty()) i + o else "$i → $o"
     }
 
     /**
-     * The slot a module is mostly about: what its page only makes (or only takes) before a leftover of something its machines also use (or make),
-     * then items before fluids, then the biggest rate.
+     * The slot a module is mostly about: items before fluids, then the biggest rate. Of its outputs first what no machine inside uses, then a product
+     * before a leftover: an output is a leftover when an earlier output of its machine is wired on, like the saplings of a Greenhouse whose logs are.
      */
     fun main(module: CoreModelNode, side: Side): Stack? {
-        val machines = pageGraph(module)?.nodes.orEmpty().filter { !it.isJunction }
+        val page = pageGraph(module)
+        val machines = page?.nodes.orEmpty().filter { !it.isJunction }
+        fun isProduct(s: Stack) = machines.any { m -> s in m.outputs && page!!.connections.none { it.fromNodeId == m.id && it.outputIndex < m.outputs.indexOf(s) } }
         return module.slots(side).filterIndexed { i, _ -> !module.isPowerPort(side, i) }
-            .maxWithOrNull(compareBy({ s -> machines.none { s in it.slots(side.other()) } }, { !it.isFluid }, { it.amount }))
+            .maxWithOrNull(compareBy({ s -> side == Side.INPUT || machines.none { s in it.inputs } }, { side == Side.INPUT || isProduct(it) }, { !it.isFluid }, { it.amount }))
     }
 
     /** A name typed for a module goes to its page and to every card of it, and stays when the module changes. */
