@@ -31,7 +31,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     val targetBatchEditor = ClientGuiEditors.TargetBatch(this)
     val hiddenPortsPopup = ClientGuiWidgets.HiddenPortsPopup(this)
     val textCache = ClientRenderCard.TextCache()
-    var lastHeaderClickTime = 0L
+    var lastPlainClickTime = 0L
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
     data class LayoutKey(val x: Double, val y: Double, val cardW: Int, val cardH: Int, val autoH: Int, val facing: Facing, val inCount: Int, val outCount: Int, val hiddenIn: Int, val hiddenOut: Int, val addons: Int, val energy: CoreModelTypes.Energy, val tier: Voltage?, val targetBatch: Toggle, val module: Toggle, val circuit: Int, val targetBatchEditing: Toggle, val countText: String, val title: String, val supply: CoreModelTypes.Supply)
     var cachedBounds: ClientGuiLayout.Bounds? = null
@@ -136,15 +136,18 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = Interaction.mouseScrolled(this, mouseX, mouseY, delta)
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = Interaction.mouseClicked(this, mouseX, mouseY, button)
 
-    fun checkHeaderDoubleClick(canvasMouseX: Double, canvasMouseY: Double): Boolean {
-        if (!getLayoutBounds().isHeaderHovered(canvasMouseX, canvasMouseY)) return false
+    /** On the head row it renames (or opens a module); on the rest of a machine's card it opens Machine Settings. */
+    fun checkDoubleClick(canvasMouseX: Double, canvasMouseY: Double): Boolean {
+        val header = getLayoutBounds().isHeaderHovered(canvasMouseX, canvasMouseY)
+        if (!header && (node.isModule || node.isJunction || parent == null || !getLayoutBounds().isGrabArea(canvasMouseX, canvasMouseY))) return false
         val now = System.currentTimeMillis()
-        if (now - lastHeaderClickTime >= 350) {
-            lastHeaderClickTime = now
+        if (now - lastPlainClickTime >= 350) {
+            lastPlainClickTime = now
             return false
         }
         commitCountEdit()
-        if (node.isModule && node.subPageId.isNotEmpty() && parent != null) { parent.openModuleSubPage(node) }
+        if (!header) { parent?.dialogManager?.openMachineConfigDialog(node) }
+        else if (node.isModule && node.subPageId.isNotEmpty() && parent != null) { parent.openModuleSubPage(node) }
         else if (node.isJunction) {
             targetBatchEditor.startEditing()
             clickSound(1.1f)

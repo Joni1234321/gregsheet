@@ -430,60 +430,101 @@ object ClientCheck {
         }
     }
 
-    /** An EBF's machine settings: pictures with no energy hatch and with 2x HV 2A, and the result numbers for each. */
+    /** Machine settings, worked with real clicks: an EBF's part boxes and both pickers, its pattern, a machine with a parallel hatch, a distillation tower and a single block. */
     fun multiblock(out: Path): String {
         val report = StringBuilder()
-        val stats = { n: CoreModelNode -> "tier ${n.targetTier}, ${n.overclockResult.overclocks} OC, ${fmt("%.2f s", n.role.effectiveDurationSeconds)}, ${fmt("%.0f EU/t", n.overclockResult.eut)}, hatches ${CompatGregtechHatches.EnergyCalculator.energyHatches(n).joinToString { it.getName() }.ifEmpty { "none" }}\n" }
-        return onTempPage("Check: multiblock", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { board ->
-            val search = board.dialogManager.searchDialog!!
-            search.pick(search.rows[0])
-            search.hide()
-            val node = board.graph.nodes.first()
-            for (h in CompatGregtechHatches.EnergyCalculator.energyHatches(node)) CoreMods.getAdapterForNode(node).handleUninstallAddon(node, h)
-            board.dialogManager.openMachineConfigDialog(node)
-            report.append("Before: ${stats(node)}")
-        }) { board, pictures ->
-            val node = get { board.graph.nodes.first() }
-            Thread.sleep(300)
-            pictures.add(picture(out, "before"))
-            onGame {
-                val dialog = board.dialogManager.machineConfigDialog!!
-                dialog.tierRow.pickTier(node, Voltage.HV)
-                dialog.tierRow.setEnergy(node, CompatGregtechHatches.EnergyCalculator.energyHatches(node).first(), 2)
-                dialog.changed()
-                report.append("After HV, 2 hatches: ${stats(node)}buses ${dialog.tierRow.buses(node).joinToString { it.getName() }}\nExpected: tier EV (two hatches of one tier add one), HV buses\n")
-                dialog.setSelectedCategory(CoreCatalogAddon.Category.MAINTENANCE)
-                report.append("Maintenance cards: ${dialog.addonCatalogView.getFilteredCatalog(node).joinToString { it.getName() }}\nTabs: ${dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "ALL" }}\n")
+        val stats = { n: CoreModelNode -> "tier ${n.targetTier}, ${n.overclockResult.overclocks} OC, ${fmt("%.2f s", n.role.effectiveDurationSeconds)}, ${fmt("%.0f EU/t", n.overclockResult.eut)}" }
+        return onTempPage("Check: multiblock", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { openFirst(it) }) { board, pictures ->
+            val dialog = get { board.dialogManager.machineConfigDialog!! }
+            val parts = dialog.partsView
+            val node = get { dialog.node!! }
+            val shot = { name: String ->
+                Thread.sleep(300)
+                pictures.add(picture(out, name))
             }
-            Thread.sleep(300)
-            pictures.add(picture(out, "after"))
+            val list = { get { parts.boxes(node).joinToString(", ") { "${it.addon.id.substringAfter(':')}${if (it.origin == ClientDialogAddons.Parts.Origin.AUTO) " (auto)" else ""}${if (it.carries.isEmpty()) "" else " [${it.carries}]"}" } } }
+            // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates
+            val click = { button: Int, find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
+                Thread.sleep(300)
+                onGame {
+                    val h = find(dialog.kit.hits)
+                    val zoom = ClientDialogMachine.currentFontScale.scale
+                    dialog.mouseClicked((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2, (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button, board.width, board.height)
+                }
+                Thread.sleep(300)
+            }
+            // The box of the nth part of a slot, in drawing order
+            val box = { slot: ClientDialogAddons.Slot, nth: Int, hits: List<ClientDialog.Kit.Hit> ->
+                val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
+                val x = hits.filter { it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18 }.map { it.x }.distinct().sorted()[slot.column.ordinal]
+                hits.filter { it.h == ClientDialogAddons.Parts.BOX_H && it.x == x }.sortedBy { it.y }[inColumn.indexOf(inColumn.filter { it.slot == slot }[nth])]
+            }
+            val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
+                click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 27 && it.y == b.y + 17 } } }
+                click(0) { hits -> hits.filter { it.h == 16 }[get { parts.picker!!.let { p -> parts.variants(node, p.slot, p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) } }] }
+            }
+            val setKind = { slot: ClientDialogAddons.Slot, word: String ->
+                click(1) { hits -> box(slot, 0, hits) }
+                if (word == "me_input_bus") shot("kinds")
+                click(0) { hits -> hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.options(node).getValue(slot).distinctBy { ClientDialogAddons.groupKey(it) }.indexOfFirst { it.id.contains(word) }] }
+            }
+            shot("before")
+            report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
+            for (i in 0 until 2) click(0) { hits -> hits.first { it.h == 18 && it.x > hits.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } } }
+            report.append("Two energy hatches added: ${stats(node)}\n  boxes: ${list()}\n")
+            click(0) { hits -> box(ClientDialogAddons.Slot.ENERGY, 0, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 27 && it.y == b.y + 17 } } }
+            shot("tiers")
+            onGame { dialog.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
+            report.append("Esc closed only the picker: ${get { dialog.isVisible && parts.picker == null }} (expected true)\n")
+            setTier(ClientDialogAddons.Slot.ENERGY, 0, Voltage.HV)
+            setTier(ClientDialogAddons.Slot.ENERGY, 1, Voltage.HV)
+            report.append("Both HV: ${stats(node)} (expected EV, 2 OC, 1920 EU/t)\n")
+            setTier(ClientDialogAddons.Slot.ENERGY, 1, Voltage.MV)
+            report.append("Second to MV: ${stats(node)}\n  boxes: ${list()}\n  expected: hv then mv energy hatch\n")
+            setKind(ClientDialogAddons.Slot.ITEM_IN, "me_input_bus")
+            setKind(ClientDialogAddons.Slot.MAINTENANCE, "configurable")
+            setTier(ClientDialogAddons.Slot.MUFFLER, 0, Voltage.IV)
+            report.append("ME input bus, configurable maintenance, IV muffler: ${stats(node)}\n  boxes: ${list()}\n  tabs: ${get { dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "PARTS" } }}\n")
+            shot("after")
             onGame {
-                val dialog = board.dialogManager.machineConfigDialog!!
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
-                CompatGregtechMultiblocks.Patterns.LAYOUTS.clear()
                 val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
                 report.append("Pattern slices: ${layout?.slices?.joinToString(" | ") { it.joinToString("/") }}\n")
                 for (l in layout?.legend.orEmpty()) report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")
             }
-            Thread.sleep(300)
-            pictures.add(picture(out, "structure"))
-            onGame {
-                board.dialogManager.machineConfigDialog!!.close()
-                board.dialogManager.searchDialog!!.show("macerator")
+            shot("structure")
+            for (name in listOf("large chemical bath", "distillation tower", "macerator")) {
+                onGame {
+                    dialog.close()
+                    board.dialogManager.searchDialog!!.show(name)
+                }
+                Thread.sleep(1000)
+                onGame {
+                    openFirst(board)
+                    val n = dialog.node!!
+                    report.append("${n.name}: multiblock ${n.isMultiblock}, parallel hatches ${parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty().joinToString(" ") { ClientDialogAddons.tierOf(it)?.name ?: it.id }}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes\n")
+                }
+                shot(name.replace(' ', '_'))
             }
-            Thread.sleep(800)
             onGame {
-                val search = board.dialogManager.searchDialog!!
-                search.pick(search.rows[0])
-                search.hide()
-                val single = board.graph.nodes.last()
-                board.dialogManager.openMachineConfigDialog(single)
-                report.append("Single: ${single.name}, multiblock ${single.isMultiblock}, tiers with a machine: ${CoreModelTypes.Voltage.entries.filter { single.getWorkstationForTierFromList(it) != null }.joinToString(" ")}\n")
+                dialog.close()
+                val widget = board.findWidgetForNode(node)!!
+                val b = widget.getLayoutBounds()
+                val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first { b.isGrabArea(it.first, it.second) }
+                widget.checkDoubleClick(spot.first, spot.second)
+                widget.checkDoubleClick(spot.first, spot.second)
+                report.append("Double-click on the card opens its settings: ${dialog.isVisible && dialog.node === node} (expected true)\n")
+                dialog.close()
             }
-            Thread.sleep(300)
-            pictures.add(picture(out, "single"))
-            onGame { board.dialogManager.machineConfigDialog!!.close() }
         }
+    }
+
+    /** Places the first search result and opens its machine settings. */
+    fun openFirst(board: ClientGuiScreen) {
+        val search = board.dialogManager.searchDialog!!
+        search.pick(search.rows[0])
+        search.hide()
+        board.dialogManager.openMachineConfigDialog(board.graph.nodes.last())
     }
 
     /** A source or drain junction of one item at a fixed 0.4/s. */

@@ -230,7 +230,7 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                     if (ctx.wires.isDraggingWire) ctx.stateMachine.transitionTo(WireConnecting())
                     return true
                 }
-                if ((button == 0 && widget.checkHeaderDoubleClick(canvasX, canvasY)) || widget.mouseClicked(canvasX, canvasY, button)) return true
+                if ((button == 0 && widget.checkDoubleClick(canvasX, canvasY)) || widget.mouseClicked(canvasX, canvasY, button)) return true
                 if (button == 0) {
                     val id = widget.node.id
                     if (ClientGui.Safety.isShiftDown) { screen.selectionModel.toggle(id) }

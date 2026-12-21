@@ -47,7 +47,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** The text boxes drawn last frame: only these take clicks and keys. */
     val boxes = ArrayList<EditBox>()
     @JvmField var selectedCategory: Category? = null
-    val tierRow = ClientDialogAddons.TierRow(this)
+    val partsView = ClientDialogAddons.Parts(this)
     val structureView = ClientDialogMachineViews.Structure(this)
     val activeAddonsView = ClientDialogAddons.ActiveAddons(this)
     val addonCatalogView = ClientDialogAddons.CatalogView(this)
@@ -137,6 +137,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun setSelectedCategory(category: Category?) {
         selectedCategory = category
+        partsView.picker = null
         addonCatalogView.invalidateCache()
         categoryChips.reveal = Toggle.ON
     }
@@ -156,6 +157,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun rebind(node: CoreModelNode?) {
         this.node = node
+        partsView.picker = null
         if (node == null) return
         addonCatalogView.invalidateCache()
         // Keep the selected category only if this machine offers it
@@ -229,7 +231,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val w = f.w
         val innerX = x + 10
         val innerW = w - 20
-        val k = kit.begin(g, f.mX, f.mY)
+        val covered = partsView.picker != null
+        val k = kit.begin(g, if (covered) ClientDialog.OFF_SCREEN else f.mX, if (covered) ClientDialog.OFF_SCREEN else f.mY)
         k.panel(x, y, w, f.h)
         k.box(x, y, w, 23, Theme.BAR, Theme.LINE)
         drawTitleBar(k, f, node)
@@ -238,16 +241,14 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.g.fill(innerX + innerW - RESULT_W - 4, y + 30, innerX + innerW - RESULT_W - 3, y + 62, Theme.LINE)
         drawResult(k, node, innerX + innerW - RESULT_W, y + 28, RESULT_W)
         var top = y + 70
-        if (tierRow.shows(node)) {
-            k.box(x + 6, top, w - 12, 40, Theme.CARD, Theme.LINE)
-            tierRow.draw(k, node, innerX, top, innerW)
-            top += 44
+        val boxed = partsView.shows(node)
+        if (!boxed && node.addons.any { it.category !in ClientDialogAddons.ROW_CATEGORIES }) {
+            k.panel(x + 6, top, w - 12, 26)
+            activeAddonsView.draw(k, node, innerX, top, innerW)
+            top += 30
         }
-        k.panel(x + 6, top, w - 12, 26)
-        activeAddonsView.draw(k, node, innerX, top, innerW)
-        top += 30
         k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
-        categoryChips.draw(this, k, addonCatalogView.categories(node).map { cat -> ChipRow.Chip(text(if (cat == null) "gui.gtcalcboard.addon_cat.all" else cat.translatableKey), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
+        categoryChips.draw(this, k, addonCatalogView.categories(node).map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gtcalcboard.addon_cat.parts" else "gui.gtcalcboard.addon_cat.all"), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
         top += 24
         k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
         val bodyY = top + 4
@@ -261,7 +262,13 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             selectedCategory === Category.HEATER && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, innerX, bodyY, innerW)
             selectedCategory === Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, innerX, bodyY, innerW, bodyH)
             selectedCategory === Category.BACTERIA_STATS && CompatStarTech.Reflection.isBacterialHarvester(node) -> ClientDialogMachineViews.Bacteria.draw(k, node, innerX, bodyY, innerW, bodyH)
+            selectedCategory == null && boxed -> partsView.draw(k, node, innerX, bodyY, innerW, bodyH)
             else -> addonCatalogView.draw(k, node, innerX, bodyY, innerW, bodyH)
+        }
+        if (covered) {
+            k.mouseX = f.mX
+            k.mouseY = f.mY
+            partsView.drawPicker(k, node, f)
         }
         g.pose().popPose()
         deferredTooltip?.takeIf { it.isNotEmpty() }?.let {
@@ -375,15 +382,16 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         rebind(node)
     }
 
-    /** A list drawn with the kit scrolls itself; elsewhere the wheel does what the part under the mouse set. */
+    /** The wheel does what the part under the mouse set; elsewhere it scrolls the list there. */
     override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
         val f = frame(mouseX, mouseY, parent.width, parent.height)
-        if (!kit.scroll(f.mX.toDouble(), f.mY.toDouble(), delta)) wheel?.accept(delta)
+        wheel?.accept(delta) ?: kit.scroll(f.mX.toDouble(), f.mY.toDouble(), delta)
         return true
     }
 
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) close()
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && partsView.picker != null) { partsView.picker = null }
+        else if (keyCode == GLFW.GLFW_KEY_ESCAPE) { close() }
         else focusedBox()?.keyPressed(keyCode, scanCode, modifiers)
         return true
     }

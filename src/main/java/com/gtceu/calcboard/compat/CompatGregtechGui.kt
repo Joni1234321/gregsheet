@@ -81,22 +81,13 @@ class CompatGregtechGui : CompatGui.Handler {
     fun chipState(problem: String?, current: Toggle, currentText: String, clickKey: String): Component = if (problem != null) line(Theme.PROBLEM, problem) else if (current == Toggle.ON) line(Theme.POWER, currentText) else line(Theme.MUTED, text(clickKey))
     fun chipTooltip(name: String, description: String, state: Component) = listOf<Component>(line(Theme.TEXT, name)) + Pattern.compile("\n").split(description).map { line(Theme.MUTED, it) } + state
 
-    /** The Machine row: Single block when there is one, then each multiblock; with the parallel hatch button on the right when the machine takes one. */
+    /** The Machine row: Single block when there is one, then each multiblock. */
     fun controllerRow(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
-        val hatch = node.isMultiblock && supportsParallelHatch(node)
         val single = if (node.singleblockWorkstation == null || CoreModelNodeLogic.Workstations.isMultiblockOnly(node)) listOf() else listOf(Chip(text("gui.gtcalcboard.config.single_block"), toggle(!node.isMultiblock), Toggle.OFF, { if (node.isMultiblock) d.toggleMultiblock(node) }) { listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.single_block")), line(Theme.MUTED, text("gui.gtcalcboard.config.single_block_tip"))) })
         labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.machine"), single + controllerChips(node, { null }) { id ->
             if (!node.isMultiblock) d.toggleMultiblock(node)
             selectController(d, node, id)
-        }, "", x, y, if (hatch) w - 128 else w, h, 64)
-        if (!hatch) return
-        val bx = x + w - 120
-        val equipped = node.addons.firstOrNull { it.category === Category.PARALLEL }
-        if (equipped == null) { k.button(text("gui.gtcalcboard.config.install_parallel_hatch"), bx, y, 120, h) { d.setSelectedCategory(Category.PARALLEL) } }
-        else {
-            val hov = k.hover(bx, y, 120, h)
-            k.button(if (hov) text("gui.gtcalcboard.config.remove") else text("gui.gtcalcboard.config.parallel_hatch", equipped.parallelMultiplier), bx, y, 120, h, if (hov) Kit.Style.DANGER else Kit.Style.PRIMARY) { CoreMods.getAdapterForNode(node).handleUninstallAddon(node, equipped) }
-        }
+        }, "", x, y, w, h, 64)
     }
 
     fun selectController(d: ClientDialogMachine, node: CoreModelNode, id: ResourceLocation) {
@@ -106,7 +97,6 @@ class CompatGregtechGui : CompatGui.Handler {
         if (!supportsParallelHatch(node)) {
             node.addons.removeIf { it.category === Category.PARALLEL }
             node.parallel = 1
-            if (d.selectedCategory === Category.PARALLEL) d.setSelectedCategory(null)
         }
         if (!threading && d.selectedCategory === Category.THREADING) d.setSelectedCategory(null)
     }

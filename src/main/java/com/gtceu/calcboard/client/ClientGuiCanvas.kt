@@ -129,7 +129,10 @@ object ClientGuiCanvas {
                     add("gui.gtcalcboard.subpage.open_canvas", "Enter") { screen.openModuleSubPage(node) }
                     add("gui.gtcalcboard.menu.expand_module", null) { ClientGuiCard.Interaction.handleExpandModule(screen, node) }
                 }
-                else { add("gui.gtcalcboard.menu.switch_recipe", null) { screen.dialogManager.openRecipeSwitchDialog(node) } }
+                else {
+                    add("gui.gtcalcboard.menu.machine_settings", null) { screen.dialogManager.openMachineConfigDialog(node) }
+                    add("gui.gtcalcboard.menu.switch_recipe", null) { screen.dialogManager.openRecipeSwitchDialog(node) }
+                }
                 add("gui.gtcalcboard.menu.rename", null) { widget.nameEditor.startEditing() }
                 addBaseAnchorToggle(node)
                 addInspect(widget)
