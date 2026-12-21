@@ -186,8 +186,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
     /** Ore Routes, on that ore or the one looked at last. */
     fun openOreRoutes(material: String? = null) { oreRoutesDialog = show(oreRoutesDialog, { ClientDialogOres(screen) }) { it.open(material) } }
 
-    /** Power Options, for what the page is short of. */
-    fun openPowerOptions() { powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open() } }
+    /** Power Options, for what the page is short of; a notes page opens it on a tier with a fuel typed. */
+    fun openPowerOptions(tier: Voltage? = null, fuel: String = "") { powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open(tier, fuel) } }
     fun openFluidVeins() { veinsDialog = show(veinsDialog, { ClientDialogVeins(screen) }) { it.open() } }
 
     fun openMachineConfigDialog(node: CoreModelNode?, initialCategory: CoreCatalogAddon.Category? = null, onCloseCallback: Runnable? = null) {
@@ -536,6 +536,13 @@ class ClientDialog(val screen: ClientGuiScreen) {
         open fun frame(k: Kit, x: Int, y: Int, title: String) {
             k.frame(x, y, w, h, title)
             k.closeBox(x + w - 18, y + 3, ::close)
+        }
+
+        /** A button in the title bar that opens the pop-up's page in Notes. */
+        fun guide(k: Kit, x: Int, y: Int, page: String) {
+            val text = tr("popup.guide")
+            val over = k.button(text, x + w - 34 - font.width(text), y + 3, font.width(text) + 10, 14) { close(); parent.dialogManager.openNotes(page) }
+            if (over) k.tooltip = listOf(line(tr("popup.guide.tip"), Theme.TEXT))
         }
 
         /** The hint line along the bottom of the frame. Leave 16 free for it. */

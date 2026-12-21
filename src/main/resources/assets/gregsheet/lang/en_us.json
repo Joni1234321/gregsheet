@@ -207,6 +207,8 @@
   "gui.gregsheet.fluid_veins.already": "at its lowest",
   "gui.gregsheet.fluid_veins.dry": "runs dry",
   "gui.gregsheet.fluid_veins.hint": "A vein is 8 by 8 chunks. Every rig on it drains it.",
+  "gui.gregsheet.popup.guide": "Guide",
+  "gui.gregsheet.popup.guide.tip": "Open its page in Notes",
   "gui.gregsheet.power_options.menu": "Power Options...",
   "gui.gregsheet.tooltip.btn_power_options": "Compare fuels and generators for the power you need",
   "gui.gregsheet.power_options.title": "Power Options",

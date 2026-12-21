@@ -82,6 +82,19 @@ graph: grid
 | :benzene: Benzene | | x | x |
 | :nitrobenzene: Nitrobenzene | | | best |
 
+`graph: bars` draws a bar per row, as long as its number and in the colour of its text. [Power by Stage](power) has some.
+
+graph: bars
+| Fuel | EU/mB |
+| --- | --- |
+| :nitrobenzene: {green Nitrobenzene} | 3,200 |
+| :diesel: {orange Diesel} | 480 |
+| :benzene: {green Benzene} | 352 |
+
+## Tools
+
+A link to `open:ores`, `open:power` or `open:veins` opens that tool: [Ore Routes](open:ores:iron), [Power Options](open:power:hv:nitrobenzene), [Fluid Veins](open:veins). The ore, and the tier and fuel, can be left out. In a flowchart the whole box is the link.
+
 ## Outside the Game
 
 Every note is a small text file in `gregsheet/notes`, and every folder a folder there. Change it in any text editor and the page here follows within a second.

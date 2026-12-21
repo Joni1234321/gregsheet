@@ -1361,7 +1361,12 @@ object ClientCheck {
         try {
             return onTempPage("Check: notes", g, report, {}, {}) { board, pictures ->
                 val notes = board.dialogManager.notesDialog!!
-                val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "writing" to { notes.go("writing") }, "oil" to { notes.go("monifactory/oil") },
+                val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "power-bars" to { notes.pageScroll.offset = 230 },
+                    "power-link" to {
+                        notes.follow("open:power:hv:nitrobenzene")
+                        val power = board.dialogManager.powerDialog!!
+                        report.append("Power link: ${power.tier}, \"${power.searchBox.value}\", ${power.shown().size} fuels (expected HV, nitrobenzene, 1 or more)\n")
+                    }, "writing" to { board.dialogManager.powerDialog!!.close(); notes.go("writing") }, "oil" to { notes.go("monifactory/oil") },
                     "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },
                     "multiblocks-power" to { notes.follow(ClientNoteText.PICK + "Kind={yellow Power}") },
                     "multiblocks-ev" to { notes.follow(ClientNoteText.PICK + "Stage=:ev:") }, "multiblocks-typed" to {

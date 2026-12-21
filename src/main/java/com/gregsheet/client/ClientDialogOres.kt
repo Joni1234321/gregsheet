@@ -206,6 +206,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
     override fun draw(k: Kit, x: Int, y: Int) {
         update()
         frame(k, x, y, tr("ore_routes.title"))
+        guide(k, x, y, "monifactory/ores")
         k.input(searchBox, x + 8, y + 26, leftW(), 16)
         val shown = shownOres()
         k.list(oreScroll, shown, x + 8, y + 46, leftW(), h - 64, ORE_H) { row, _, rx, ry, rw ->

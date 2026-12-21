@@ -79,21 +79,22 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     /** What the pages have left over, a second. */
     var made = mapOf<Stack, Double>()
 
-    /** Asks for what the page is short of, or for one amp of the tier when it is short of nothing. */
-    fun open() {
+    /** Asks for what the page is short of, or for one amp of the tier when it is short of nothing. A notes page gives the tier and a fuel to look for. */
+    fun open(at: Voltage?, fuel: String) {
         fitSize(600, 330)
         visible = Toggle.ON
-        tier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: tier
+        tier = at ?: CoreStorage.pageManager.activePage.defaultVoltageTier ?: tier
+        if (fuel.isNotEmpty()) machine = null
         val short = -(CoreSolverSummary.powerPools(parent.graph.nodes).firstOrNull { it.steam == null }?.left ?: 0.0)
         wantedBox.value = fmt("%.0f", if (short > EPS) ceil(short) else tier.voltage.toDouble())
-        searchBox.value = ""
+        searchBox.value = fuel
         searchBox.isFocused = false
         wantedBox.isFocused = true
         made = CoreSolverSummary.Global.compute(CoreStorage.pageManager.pages.filter { !CoreStoragePages.isArchived(it) }).netOutputs
         options = listOf()
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
         load()
-        sort = if (options.any { mine(it) > EPS }) Sort.MINE else Sort.FUEL
+        sort = if (fuel.isEmpty() && options.any { mine(it) > EPS }) Sort.MINE else Sort.FUEL
     }
 
     fun load() {
@@ -125,6 +126,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
 
     override fun draw(k: Kit, x: Int, y: Int) {
         frame(k, x, y, tr("power_options.title"))
+        guide(k, x, y, "power")
         val leftW = minOf(170, w / 3)
         k.input(searchBox, x + 8, y + 26, leftW, 16)
         k.list(machineScroll, listOf(null) + options.distinctBy { it.machine }, x + 8, y + 46, leftW, h - 64, MACHINE_H) { o, _, rx, ry, rw ->
@@ -166,15 +168,19 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             tx += font.width(text) + 13
         }
         val shown = shown()
-        k.list(optionScroll, shown, x, ty + 22, w, y + h - 18 - ty - 22, OPTION_H) { o, _, rx, ry, rw -> drawOption(k, o, rx, ry, rw) }
+        val best = shown.groupBy { it.fuel.isItem }.mapValues { (_, kind) -> kind.maxOf { it.perUnit } }
+        k.list(optionScroll, shown, x, ty + 22, w, y + h - 18 - ty - 22, OPTION_H) { o, _, rx, ry, rw -> drawOption(k, o, rx, ry, rw, best[o.fuel.isItem]!!) }
         if (shown.isEmpty()) {
             k.textCenter(tr(when { options.isEmpty() && fuels.isEmpty() -> "swap_ore.loading"; sort == Sort.MINE -> "power_options.none_mine"; else -> "power_options.none" }),
                 x + w / 2, y + h / 2, Theme.MUTED)
         }
     }
 
-    /** The fuel with what the pages make of it, the generators for the wanted power, and the fuel that takes. */
-    fun drawOption(k: Kit, o: PowerOptions.Option, x: Int, y: Int, w: Int) {
+    /**
+     * The fuel with what the pages make of it, the generators for the wanted power, and the fuel that takes. The bar along the bottom is its EU per mB against
+     * [best], the most on the list; under Fuels I make it is how much of the wanted power the leftover gives, yellow until it is enough.
+     */
+    fun drawOption(k: Kit, o: PowerOptions.Option, x: Int, y: Int, w: Int, best: Double) {
         val wanted = wanted()
         val burns = ClientGuiFormat.formatRate(o.burns(wanted), o.fuel)
         val perUnit = tr(if (o.fuel.isFluid) "power_options.per_mb" else "power_options.per_item", Numbers.formatCompactNumber(o.perUnit))
@@ -186,6 +192,9 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
                 (if (CompatGregtechTurbines.isLargeTurbine(o.node)) listOf(line(tr("power_options.rotor"), Theme.MUTED)) else listOf()) +
                 line(tr("power_options.place"), Theme.MUTED)
         }
+        val part = if (sort == Sort.MINE) Math.min(1.0, mine * o.perUnit / TICKS_PER_SECOND / wanted) else o.perUnit / best
+        k.g.fill(x + 1, y + OPTION_H - 3, x + 1 + Math.max(2, ((w - 2) * part).toInt()), y + OPTION_H - 1,
+            if (part < 1 && sort == Sort.MINE) Theme.WIRE_POWER else Theme.POWER)
         ClientRender.Ingredients.render(k.g, o.fuel, x + 5, y + 6)
         val right = x + w - 6
         val edge = minOf(k.textRight(burns, right, y + 5, Theme.INPUT), k.textRight(perUnit, right, y + 16, Theme.FAINT)) - 6
@@ -236,6 +245,7 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
 
     override fun draw(k: Kit, x: Int, y: Int) {
         frame(k, x, y, tr("fluid_veins.title"))
+        guide(k, x, y, "monifactory/oil")
         val leftW = minOf(170, w / 3)
         k.list(veinScroll, veins, x + 8, y + 26, leftW, h - 44, VEIN_H) { v, _, rx, ry, rw ->
             k.row(rx, ry, rw, VEIN_H, toggle(v === vein)) { pick(v) }

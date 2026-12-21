@@ -18,7 +18,7 @@ import net.minecraftforge.registries.ForgeRegistries
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
  * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and seven things of our own: {red coloured} text, :symbols:, a line
  * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, "chart:" over one, which frames its items,
- * "graph: line" or "graph: grid", which draws it as a [Graph], "buttons:", which makes its texts buttons, and "flow:", which joins its cells with arrows.
+ * "graph: line", "graph: grid" or "graph: bars", which draws it as a [Graph], "buttons:", which makes its texts buttons, and "flow:", which joins its cells with arrows.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
@@ -91,7 +91,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
                     val over = lines.getOrNull(i - 1).orEmpty().trim()
                     val graph = Graph.KIND.matchEntire(over)?.groupValues?.get(1)
-                    if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { if (graph == "grid") it.grid(y) else it.line(y) } }
+                    if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { when (graph) { "grid" -> it.grid(y); "bars" -> it.bars(y); else -> it.line(y) } } }
                     else if (over == CHART) { y = chart(rows, y) }
                     else if (over == ENTRIES) { y = entries(rows, y) }
                     else if (over == FLOW) { y = steps(rows, y) }
@@ -312,7 +312,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
 
     /**
      * A flowchart: every row is a way from left to right, a cell is a box and arrows join it to the next one. A ^ makes the box above reach down to this row, so
-     * ways split and meet; an empty cell lets the arrow pass; a <br> starts a new line. A box takes the colour of its text.
+     * ways split and meet; an empty cell lets the arrow pass; a <br> starts a new line. A box takes the colour of its text, and a link in it makes the whole
+     * box the link.
      */
     fun steps(rows: List<List<String>>, top: Int): Int {
         class Step(val c: Int, val from: Int, val to: Int, val lines: List<List<Word>>, val color: Int?)
@@ -350,11 +351,15 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             val y = topOf(step.from)
             val w = widths[step.c] + 2 * CELL
             val h = bottoms[step.to] - y
-            put(Word(w, 0, height = h) {
+            val link = step.lines.flatten().firstNotNullOfOrNull { word -> word.link?.takeIf { !it.startsWith(ITEM_LINK) } }
+            put(Word(w, 0, link, height = h) {
                 it.fill(0, 0, w, h, if (step.color != null) Theme.alpha(step.color, 0x28) else Theme.CARD)
                 it.renderOutline(0, 0, w, h, step.color ?: Theme.CARD_LINE)
             }, lefts[step.c], y)
-            step.lines.fold(y + (h - heights[step]!!) / 2 + 2) { at, line -> flow(line, lefts[step.c] + CELL, at, widths[step.c]) }
+            step.lines.fold(y + (h - heights[step]!!) / 2 + 2) { at, line ->
+                flow(if (link == null) line else line.map { Word(it.width, it.space, tip = it.tip, height = it.height, draw = it.draw) },
+                    lefts[step.c] + CELL, at, widths[step.c])
+            }
         }
         return bottoms.last() + 6
     }
@@ -461,6 +466,29 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             return top + rows.size * ROW_H + 4
         }
 
+        /** A row per thing with one number: a bar as long as the number against the biggest, in the colour of the row's text, then the number and the heading. */
+        fun bars(top: Int): Int {
+            val things = rows.drop(1)
+            val names = things.map { words(it[0]) }
+            val values = things.map { NUMBER.find(it.getOrElse(1) { "" }.replace(",", ""))?.value?.toDouble() ?: 0.0 }
+            val texts = things.map { plain(shown(it.getOrElse(1) { "" }) + " " + shown(heads[1]), Look(color = Theme.MUTED), 0) }
+            val left = names.maxOf(::wide) + 2 * CELL
+            val room = Math.min(BARS_W, page.width - left - texts.maxOf { it.width } - 2 * CELL)
+            things.forEachIndexed { r, row ->
+                val y = top + r * ROW_H
+                val w = Math.max(2, Math.round(room * values[r] / Math.max(EPS, values.max())).toInt())
+                val color = COLOR.find(row[0])?.let { color(it.groupValues[1]) } ?: Theme.INPUT
+                page.fill(0, y, left + room + texts.maxOf { it.width } + 2 * CELL, ROW_H, if (r % 2 == 0) Theme.CARD else Theme.SLOT)
+                page.flow(names[r], CELL, y + 4, page.width)
+                page.put(Word(w, 0, tip = shown(row[0]) + "\n" + shown(row.getOrElse(1) { "" }) + " " + shown(heads[1]), height = ROW_H - 6) {
+                    it.fill(0, 0, w, ROW_H - 6, Theme.alpha(color, 0x60))
+                    it.fill(0, ROW_H - 8, w, ROW_H - 6, color)
+                }, left, y + 3)
+                page.put(texts[r], left + w + CELL, y + 4)
+            }
+            return top + things.size * ROW_H + 4
+        }
+
         /** A row per point along the bottom and a column per line. A row without a name is a point between two others. */
         fun line(top: Int): Int {
             val points = rows.drop(1)
@@ -538,9 +566,11 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         companion object {
             const val ROW_H = 16
             const val PLOT_H = 130
+            /** The longest bar. */
+            const val BARS_W = 360
             /** Pieces of a smooth line from one point to the next. */
             const val STEPS = 12
-            val KIND = Regex("graph: *(grid|line) *")
+            val KIND = Regex("graph: *(grid|line|bars) *")
             val NUMBER = Regex("\\d+(\\.\\d+)?")
         }
     }
@@ -555,7 +585,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         const val ITEM_LINK = "item:"
         /** The link of a filter: this, its column, = and the cell's text. */
         const val PICK = "pick:"
-        /** A link that opens Fluid Veins. */
+        /** A link that opens a tool: "open:veins", "open:ores:iron", "open:power:hv:nitrobenzene" (the ore, and the tier and fuel, can be left out). */
+        const val OPEN = "open:"
         const val VEINS = "open:veins"
         /** A filter's tiles: the least width, the room between two, and a picture's box with the room after it. */
         const val TILE_W = 66

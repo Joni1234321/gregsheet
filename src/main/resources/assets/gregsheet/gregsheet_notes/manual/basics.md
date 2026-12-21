@@ -27,4 +27,5 @@ position: 0
 - **Arrange** on the top bar lays the page out neatly along its wires.
 - **Power Options...** under **More** compares fuels and generators for the power you need: how many machines, and how much fuel a second. **Fuels I make** shows only what your pages have left over.
 - **Fluid Veins...** under **More** takes what the Prospector shows of an oil or gas vein, and tells what each Fluid Drilling Rig pumps, how long until the vein is at its lowest, and what it gives after that.
+- **Guide** at the top of these three opens the Notes page that goes with them, and those pages have links back.
 - **Ore Routes...** under **More** compares the ways to process an ore, each with its byproducts, machines and power. A click on one puts the whole line on the board.

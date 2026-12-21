@@ -22,7 +22,7 @@ Each ore has up to three byproducts of its own; EMI shows which. A Macerator giv
 
 ## Which Route
 
-All of them give 2 dust per ore. The numbers are the byproduct dust you get on top, per ore.
+All of them give 2 dust per ore. The numbers are the byproduct dust you get on top, per ore. [Ore Routes](open:ores:iron) has them for every ore and tier.
 
 | Route | Macerators below :hv: | :hv: Macerators |
 | --- | --- | --- |

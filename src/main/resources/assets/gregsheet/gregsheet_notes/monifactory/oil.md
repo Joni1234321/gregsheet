@@ -102,6 +102,8 @@ The tower is only worth it for the helium.
 
 ## What to Burn
 
+[Power Options](open:power) counts the generators and the fuel for the power you need.
+
 | Combustion Generator | EU/mB | Gas Turbine | EU/mB |
 | --- | --- | --- | --- |
 | Light Oil, Raw Oil | 5, 7.5 | :methane: Methane | 112 |
