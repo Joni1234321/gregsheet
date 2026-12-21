@@ -40,6 +40,7 @@ object ClientCheck {
             "drag" -> drag(out)
             "routing" -> routing(out)
             "tasks" -> tasks(out)
+            "typing" -> typing(out)
             "backups" -> backups(out)
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
@@ -55,7 +56,109 @@ object ClientCheck {
             "switch" -> switch(out)
             "multiblock" -> multiblock(out)
             "oreroutes" -> oreRoutes(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, typing, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes"
+        }
+    }
+
+    /** The game's own mouse and key events: the wheel, panning, another page and back, and typing into every kind of pop-up text box. */
+    fun typing(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val source = supplyTile(g, mac.inputs[0], Supply.FIXED_RATE, -300.0, 0.0)
+        val report = StringBuilder()
+        val pages = CoreStorage.pageManager
+        val other = CoreStoragePages.Page(UUID.randomUUID().toString(), "Check: typing, other page (temporary)", CoreModelGraph())
+        val file = ClientNotebook.Shelf.write(null, "Check typing", "Start")
+        try {
+            return onTempPage("Check: typing", g, report, { it.actionHandler.fitToView() }, {}) { board, pictures ->
+                val at = { x: Double, y: Double -> board.viewportTransform.let { v -> v.toGameX(x) to v.toGameY(y) } }
+                val press = { x: Double, y: Double, button: Int -> at(x, y).let { (gx, gy) -> board.mouseClicked(gx, gy, button) } }
+                val release = { x: Double, y: Double, button: Int -> at(x, y).let { (gx, gy) -> board.mouseReleased(gx, gy, button) } }
+                val type = { s: String -> s.forEach { if (it == '\n') board.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0) else board.charTyped(it, 0) } }
+                // Puts the text in the box that has the keyboard in place of what is there
+                val retype = { s: String ->
+                    board.keyPressed(GLFW.GLFW_KEY_END, 0, 0)
+                    repeat(20) { board.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0) }
+                    type(s)
+                }
+                val step = { action: () -> Unit ->
+                    onGame(action)
+                    Thread.sleep(250)
+                }
+                val view = { listOf(board.panX, board.panY, board.zoom) }
+                val mx = board.width / 2.0
+                val my = board.height - 80.0
+                step {
+                    val before = board.toCanvasX(mx) to board.zoom
+                    at(mx, my).let { (gx, gy) -> board.mouseScrolled(gx, gy, -1.0) }
+                    report.append("Wheel zooms: ${board.zoom < before.second}, round the mouse: ${Math.abs(board.toCanvasX(mx) - before.first) < 0.01} (expected true, true)\n")
+                    val (x, y) = board.panX to board.panY
+                    press(mx, my, 1)
+                    at(mx + 30, my - 20).let { (gx, gy) -> board.mouseDragged(gx, gy, 1, 30.0, -20.0) }
+                    release(mx + 30, my - 20, 1)
+                    report.append("Right drag pans by ${Math.round(board.panX - x)}, ${Math.round(board.panY - y)} (expected 30, -20)\n")
+                }
+                step {
+                    val mine = pages.activePage.id
+                    val left = view()
+                    pages.addPage(other)
+                    val fresh = view()
+                    board.setView(7.0, 8.0)
+                    board.openPage(mine)
+                    val back = view() == left
+                    board.openPage(other.id)
+                    report.append("New page starts at ${fresh.take(2)} (expected 40, 40), back as left: $back, the other too: ${view().take(2) == listOf(7.0, 8.0)} (expected true, true)\n")
+                    board.openPage(mine)
+                }
+                step { board.dialogManager.openSlotRateDialog(Port(mac, Side.OUTPUT, 0)) }
+                step { retype("2/s") }
+                pictures.add(picture(out, "rate"))
+                step { type("\n") }
+                report.append("Rate typed: ${fmt("%.3f", mac.getOutputSlotRate(0, RateBasis.NOMINAL))}/s, closed: ${!board.dialogManager.isAnyModalOpen} (expected 2.000/s, true)\n")
+                step { board.dialogManager.openJunctionSupplyDialog(source) }
+                step { board.dialogManager.junctionSupplyDialog!!.rateEditBox.let { press(it.x + 5.0, it.y + 4.0, 0) } }
+                step { retype("0.9/s") }
+                pictures.add(picture(out, "junction"))
+                step { type("\n") }
+                report.append("Source typed: ${fmt("%.3f", source.externalSupplyRate)}/s, closed: ${!board.dialogManager.isAnyModalOpen} (expected 0.900/s, true)\n")
+                val ores = board.dialogManager.swapOreDialog!!
+                step { board.dialogManager.openSwapOreDialog(CoreSolverOres.OreSlot(mac, 0), null) }
+                Thread.sleep(500)
+                step { type("gold") }
+                pictures.add(picture(out, "ores"))
+                report.append("Ores found: ${ores.results.map { it.name }} of ${ores.ores.size} (expected only gold)\n")
+                step { board.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
+                step {
+                    ClientDialogTasks.addToTasks(null, mac.machineDisplayName, listOf(mac.id))
+                    board.dialogManager.openTasks()
+                    board.dialogManager.tasksDialog!!.openTask(CoreTasks.tasks.last())
+                }
+                val task = CoreTasks.tasks.last()
+                step { board.dialogManager.tasksDialog!!.notes!!.let { press(it.x + 10.0, it.y + 10.0, 0) } }
+                step { type("Hi k\nthere") }
+                pictures.add(picture(out, "task"))
+                step { board.dialogManager.tasksDialog!!.let { press(it.notes!!.x + 10.0, it.y() + it.h - 30.0, 0) } }
+                report.append("Task notes: \"${task.notes.replace("\n", " / ")}\" (expected \"Hi k / there\")\n")
+                step { board.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
+                report.append("Esc goes to the task board: ${board.dialogManager.tasksDialog!!.shown == null && board.dialogManager.isAnyModalOpen} (expected true)\n")
+                step { board.dialogManager.tasksDialog!!.close() }
+                val notes = board.dialogManager.notesDialog!!
+                step { board.dialogManager.openNotes(ClientNotebook.Shelf.keyOf(file)) }
+                step { notes.edit() }
+                step { notes.text!!.let { press(it.x + it.width - 20.0, it.y + 8.0, 0) } }
+                step { type(" now\nn") }
+                pictures.add(picture(out, "note"))
+                step { board.keyPressed(GLFW.GLFW_KEY_S, 0, GLFW.GLFW_MOD_CONTROL) }
+                report.append("Note saved: \"${Files.readString(file).trim().replace("\n", " / ")}\", still open: ${notes.isVisible} (expected Start now / n, true)\n")
+                step { board.keyPressed(GLFW.GLFW_KEY_N, 0, 0) }
+                report.append("N closes Notes: ${!notes.isVisible} (expected true)\n")
+            }
+        } finally {
+            onGame {
+                CoreTasks.tasks.filter { task -> task.things.any { mac.id in it.nodeIds } }.forEach(CoreTasks::delete)
+                pages.removePage(other)
+            }
+            Files.deleteIfExists(file)
         }
     }
 
@@ -646,11 +749,11 @@ object ClientCheck {
             }, {
                 for (t in CoreTasks.tasks) {
                     if (t.things.none { th -> th.nodeIds.any(ids::contains) }) continue
-                    report.append("Task: ${t.title}, ${t.status}, âœ“ ${CoreTasks.ticked(t)}/${t.things.size}")
-                    for (th in t.things) report.append(", ${CoreTasks.count(th)}Ã— ${th.machine} (${th.nodeIds.size} machines)")
+                    report.append("Task: ${t.title}, ${t.status}, ✓ ${CoreTasks.ticked(t)}/${t.things.size}")
+                    for (th in t.things) report.append(", ${CoreTasks.count(th)}× ${th.machine} (${th.nodeIds.size} machines)")
                     report.append(if (CoreTasks.waiting(t)) ", waiting" else "").append('\n')
                 }
-                report.append("Expected: Build Centrifuge (1Ã— Centrifuge, 2 machines, shared) and Build Macerator (3Ã— Macerator, waiting), both TODO 0/1\n")
+                report.append("Expected: Build Centrifuge (1× Centrifuge, 2 machines, shared) and Build Macerator (3× Macerator, waiting), both TODO 0/1\n")
             }) { board, pictures ->
                 pictures.add(picture(out, "tasks"))
                 val centrifuge = get { CoreTasks.tasks.first { t -> t.things.any { th -> th.nodeIds.contains(a.id) } } }
