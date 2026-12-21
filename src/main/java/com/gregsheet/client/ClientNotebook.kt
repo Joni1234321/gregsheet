@@ -91,8 +91,6 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         /** The buttons over the text; what each types is in the lang key with .text after it. */
         val PIECES = listOf("notes.piece_heading", "notes.piece_bold", "notes.piece_list", "notes.piece_ticks", "notes.piece_table", "notes.piece_quote",
             "notes.piece_color")
-        /** What a page with a filtered table has. */
-        val FILTERED = Regex("(?m)^(filter|pick): .+\\n *\\|")
         /** The page read last, until the game closes. */
         var lastRead = "power"
     }
@@ -462,7 +460,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             k.button(tr("notes.delete"), right, y, deleteW, 16, Kit.Style.DANGER) { delete() }
             k.button(tr("notes.edit"), x + w - editW, y, editW, 16, Kit.Style.PRIMARY, ::edit)
         }
-        if (FILTERED in p.text) {
+        if (listOf(ClientNoteText.FILTERS, ClientNoteText.PICKER).any { "\n$it" in p.text }) {
             right -= 160
             k.input(filterBox, right, y, 154, 16)
             if (filterBox.value != filter.typed) filters[p.key] = filter.copy(typed = filterBox.value)
@@ -476,7 +474,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
 
     /** Lines get no longer than is easy to read, but a table with a filter, a chart, a table of buttons or a flowchart takes all the room. */
     fun drawText(k: Kit, s: String, x: Int, y: Int, w: Int, h: Int, follow: (String) -> Unit) {
-        val wide = if (listOf("filter:", "pick:", "chart:", "buttons:", "flow:").any { "\n$it" in "\n$s" }) w - 14 else Math.min(w - 14, 640)
+        val wide = if (listOf(ClientNoteText.FILTERS, ClientNoteText.PICKER, "chart:", "buttons:", "flow:").any { "\n$it" in "\n$s" }) w - 14 else Math.min(w - 14, 640)
         val shown = laidOut?.takeIf { it.text == s && it.width == wide && it.filter == filter } ?: ClientNoteText(s, wide, filter).also { laidOut = it }
         k.area(pageScroll, x, y, w, h, 24) { top ->
             shown.draw(k, x + 2, top + 6, y, y + h, follow)

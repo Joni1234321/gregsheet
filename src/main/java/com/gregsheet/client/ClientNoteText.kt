@@ -89,22 +89,24 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val end = (i until lines.size).firstOrNull { !lines[it].trimStart().startsWith("|") } ?: lines.size
                     val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
                         .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
-                    val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[2].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
                     val over = lines.getOrNull(i - 1).orEmpty().trim()
+                    val picking = over.startsWith(PICKER)
+                    val by = if (picking || over.startsWith(FILTERS)) over.substringAfter(':').split(",").map { it.trim() }
+                        .filter { it in rows.firstOrNull().orEmpty() } else listOf()
                     val graph = if (over.startsWith(GRAPH)) over.removePrefix(GRAPH).trim() else null
                     if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { when (graph) { "grid" -> it.grid(y); "bars" -> it.bars(y); else -> it.line(y) } } }
                     else if (over == CHART) { y = chart(rows, y) }
                     else if (over == ENTRIES) { y = entries(rows, y) }
                     else if (over == FLOW) { y = steps(rows, y) }
-                    else if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
+                    else if (by.isEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else {
-                        val picking = over.startsWith("pick:")
                         y = filters(by, rows[0], rows.drop(1), y, if (picking) null else by[0])
                         if (!picking || filter != Filter()) y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, y)
                     }
                     i = end - 1
                 }
-                (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW || line.startsWith(GRAPH)) &&
+                (line.startsWith(FILTERS) || line.startsWith(PICKER) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW ||
+                    line.startsWith(GRAPH)) &&
                     lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
@@ -612,7 +614,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         /** The line over a graph: this and grid, bars or line. */
         const val GRAPH = "graph:"
         const val ARROW = 12
-        val FILTER = Regex("(filter|pick): *(.+)")
+        /** The line over a table with a filter, and over one with buttons that shows no rows until one is picked. */
+        const val FILTERS = "filter:"
+        const val PICKER = "pick:"
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
         /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */
         val MARKS = Regex(":[a-z0-9_./-]+(:[a-z0-9_./-]+)?:|\\*\\*|\\{(#[0-9A-Fa-f]{6}|[a-z]+) |}")
