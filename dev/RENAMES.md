@@ -799,3 +799,17 @@ What was inside the objects `CoreModelTypes` and `CoreUtil` is at the top level 
 | the card drawing functions of `ClientRenderCard` | `ClientRenderCard.Painter` |
 | `ClientSearchPreview.calculatePreviewBounds`, `renderEmiPreviewDirect`... | `ClientSearchPreview.beside` / `ofEmi`, which give a `Card` |
 | `ClientGuiActions.missingRate` | `graph.missingRate(port)` |
+
+## The mod is Gregsheet (2026-12-21)
+
+Everything above was written before this, so read its paths and ids with these names.
+
+| Before | Now |
+|---|---|
+| mod id `gtcalcboard`, lang keys `gui.gtcalcboard.x`, `assets/gtcalcboard`, `/gtcalcboard` | `gregsheet`, `gui.gregsheet.x`, `assets/gregsheet`, `/gregsheet` |
+| package `com.gtceu.calcboard`, folder `com/gtceu/calcboard` | `com.gregsheet`, `com/gregsheet` |
+| `CalcBoardMod` | `GregsheetMod` |
+| `calcboard_notes` (our guide pages) | `gregsheet_notes` |
+| `gtcalcboard/calcboard_save.nbt`, `calcboard_cache` in the game folder | `gregsheet/gregsheet_save.nbt`, `gregsheet_cache` |
+| resource pack `Calcboard live text` | `Gregsheet live text` |
+| log prefix `[GTCalcBoard]` | `[Gregsheet]` |

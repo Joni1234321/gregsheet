@@ -1,0 +1,799 @@
+package com.gregsheet.client
+import com.gregsheet.client.ClientGui.Theme
+import com.gregsheet.compat.*
+import com.gregsheet.core.*
+import com.gregsheet.core.CoreModelNode.Naming
+import com.gregsheet.core.CoreModelRecipe.Stack
+import com.gregsheet.core.CoreSolver.Wiring
+import com.gregsheet.core.Numbers.formatCompactNumber
+import com.gregsheet.viewer.Viewer
+import com.mojang.blaze3d.systems.RenderSystem
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.*
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
+import org.lwjgl.opengl.GL11
+object ClientRenderTooltips {
+    fun percent(value: Double) = fmt("%.1f%%", value)
+
+    /** Tooltip lines: the first bright, the rest grey. Give a colour only when it means something. */
+    class Tip : ArrayList<Component>() {
+        fun line(text: String): Tip = apply { add(Component.literal(text)) }
+        fun line(color: Int, text: String): Tip = apply { add(colored(color, text)) }
+        /** "Label: value", with the value brighter than its label. */
+        fun value(label: String, shown: String): Tip = value(label, Theme.TEXT, shown, "")
+        fun value(label: String, color: Int, shown: String, after: String): Tip =
+            apply { add(Component.literal(label + (if (label.endsWith(":")) " " else ": ")).append(colored(color, shown)).append(after)) }
+        fun hint(text: String): Tip = line(Theme.FAINT, text)
+
+        /** Why a dead loop stands still, and what it needs from outside when it uses more than it gives back. */
+        fun deadLoop(n: CoreModelNode, reason: CoreSolver.Reason): Tip {
+            if (reason.back >= 1.0) { return line(tr("reason.dead_loop_desc")) }
+            line(tr("reason.loop_back", reason.backPercent())).line(tr("reason.loop_back_counts"))
+            val stack = n.inputs[reason.port]
+            return line(Theme.TEXT, tr("reason.loop_outside", ClientGuiFormat.formatRate(reason.outside, stack), stack.displayName)).hint(tr("reason.loop_fix"))
+        }
+        /** A key or click and what it does. */
+        fun keys(keys: String, does: String): Tip = hint("$keys: $does")
+        fun debug(label: String, value: Any?): Tip = hint("[Debug] $label: $value")
+
+        /** Why a machine can't run. */
+        fun problems(warnings: List<Component>): Tip = apply {
+            line(Theme.PROBLEM, "⚠ " + tr("node_warning.inactive"))
+            for (w in warnings) { line(Theme.PROBLEM, w.string) }
+        }
+
+        companion object { fun colored(color: Int, text: String): Component = Component.literal(text).withStyle { it.withColor(color) } }
+    }
+
+    object Board {
+        /** Draws a tooltip beside the mouse, kept inside the (possibly scaled) board area. */
+        fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) {
+            if (lines.isEmpty()) return
+            // Text with line breaks becomes several lines.
+            val shown = ArrayList<Component>(lines.size)
+            for (line in lines) {
+                val text = line.string
+                if (text.contains("\n")) {
+                    for (part in text.split("\n").dropLastWhile { it.isEmpty() }) shown.add(Component.literal(part).withStyle(line.style))
+                }
+                else { shown.add(line) }
+            }
+            var textW = 0
+            for (line in shown) { textW = Math.max(textW, font.width(line)) }
+            val w = textW + 10
+            val h = shown.size * 10 + (if (shown.size > 1) 9 else 7)
+            var x = mouseX + 10
+            if (x + w > screenWidth) { x = Math.max(4, mouseX - 10 - w) }
+            val y = clamp(mouseY - 14, 4, screenHeight - h)
+            graphics.flush()
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
+            RenderSystem.disableDepthTest()
+            graphics.layer(1400.0f) {
+                graphics.fill(x, y, x + w, y + h, Theme.PANEL)
+                graphics.renderOutline(x, y, w, h, Theme.LINE)
+                for (i in shown.indices) {
+                    graphics.drawString(font, shown[i], x + 5, y + 4 + i * 10 + (if (i > 0) 2 else 0), if (i == 0) Theme.TEXT else Theme.MUTED, false)
+                }
+            }
+            graphics.flush()
+            RenderSystem.enableDepthTest()
+        }
+
+        fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int) {
+            val scaled = ClientGuiScreen.currentTransform?.takeIf { it.isScaled }
+            renderComponentTooltip(graphics, lines, mouseX, mouseY, scaled?.virtualWidth ?: graphics.guiWidth(), scaled?.virtualHeight ?: graphics.guiHeight())
+        }
+
+        fun renderTooltip(graphics: GuiGraphics, component: Component, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) {
+            renderComponentTooltip(graphics, listOf(component), mouseX, mouseY, screenWidth, screenHeight)
+        }
+        fun renderTooltip(graphics: GuiGraphics, component: Component, mouseX: Int, mouseY: Int) {
+            renderComponentTooltip(graphics, listOf(component), mouseX, mouseY)
+        }
+        fun formatWeight(weight: Double) = when {
+            !weight.isFinite() || weight < 0.0 -> "1"
+            weight == Math.floor(weight) -> weight.toLong().toString()
+            else -> fmt("%.2f", weight).replace(ClientGuiFormat.TRAILING_ZEROS, "")
+        }
+    }
+
+    /** The mouse over the board, in GUI pixels and (cx, cy) in board units, with the board's tooltip for whatever is under it. */
+    class Hover(graphics: GuiGraphics, screen: ClientGuiScreen, mouseX: Int, mouseY: Int) : BoardFrame(graphics, screen, mouseX, mouseY) {
+        fun show(text: String) = show(listOf(Component.literal(text)))
+
+        fun show(lines: List<Component>): Boolean {
+            Board.renderComponentTooltip(graphics, lines, mouseX, mouseY, screen.width, screen.height)
+            return true
+        }
+
+        /** The board's tooltip for whatever is under the mouse: a card part, the drag hint, or a wire. */
+        fun renderTooltips() {
+            val graph = screen.graph
+            val nodeWidgets = screen.nodeWidgets
+            ClientRenderCard.hoveredSharedGroup = ""
+            for (i in nodeWidgets.indices.reversed()) { if (renderSharedTagTooltip(nodeWidgets[i], graph)) return }
+            for (i in nodeWidgets.indices.reversed()) {
+                val widget = nodeWidgets[i]
+                if (widget.isPointInside(cx, cy) && renderWidgetHoverAction(widget, graph)) { return }
+            }
+            if (!renderCanvasHandlerTooltips()) { renderWireTooltip() }
+        }
+
+        /** The tag under a shared card: every recipe's share of the machine, how busy it is and how many to build. */
+        fun renderSharedTagTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
+            val b = ClientRenderCard.sharedTagBounds(widget)
+            if (b == null || !b.contains(cx, cy)) return false
+            ClientRenderCard.hoveredSharedGroup = widget.node.properties.get(CoreModelProps.SHARED_GROUP)
+            val group = graph.sharedGroup(widget.node)
+            val busy = graph.sharedBusy(group)
+            val tip = Tip().line(tr("shared.title", widget.node.machineDisplayName))
+            for (n in group) { tip.value(n.name?.takeIf { it.isNotBlank() } ?: n.machineDisplayName, "×" + ClientGuiFormat.formatExactNumber(n.machineCount)) }
+            tip.line(tr("shared.busy", CoreModelGraph.machinesToBuild(busy), fmt("%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)))
+            tip.hint(tr("shared.hint"))
+            return show(tip)
+        }
+
+        fun renderWidgetHoverAction(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
+            val b = widget.layoutBounds
+            val node = widget.node
+            fun tierTip(key: String, tier: Voltage?, hint: String) =
+                if (node.isModule) Tip().line(tr("tooltip.module_tier", node.targetTier!!.name)).hint(tr("tooltip.module_tier_hint"))
+                else Tip().line(tr(key, tier!!.name)).hint(tr(hint))
+            return b.menuBtnBounds.contains(cx, cy) && show(tr("tooltip.card_menu"))
+                || b.powerTierBounds.contains(cx, cy) && show(tierTip("tooltip.power_tier", node.powerTier,
+                    if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint"))
+                || b.tierBounds.contains(cx, cy) && show(tierTip("tooltip.machine_tier", node.targetTier, "tooltip.machine_tier_hint"))
+                || renderInsideTooltip(widget)
+                || renderDeadLoopTooltip(widget, graph)
+                || renderJunctionTooltip(widget, graph)
+                || renderPortTooltip(widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT)
+                || renderPortTooltip(widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT)
+                || renderMachineIconTooltip(widget)
+                || renderCountBoxTooltip(widget)
+                || renderCircuitBadgeTooltip(widget)
+                || b.isHeaderHovered(cx, cy) && !node.role.isOperational(graph) && show(Tip().problems(node.getOperationalWarnings(graph)))
+        }
+
+        /** The bar at the foot of a card in a dead loop. */
+        fun renderDeadLoopTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
+            if (!widget.layoutBounds.reasonBarBounds.contains(cx, cy)) return false
+            val reason = CoreSolver.reason(graph, widget.node)?.takeIf { it.kind == CoreSolver.Reason.Kind.DEAD_LOOP } ?: return false
+            return show(Tip().line(reason.text(widget.node)).deadLoop(widget.node, reason))
+        }
+
+        /** A row of a module's list of machines: its full name, and what a click does. */
+        fun renderInsideTooltip(widget: ClientGuiCard): Boolean {
+            val row = widget.layoutBounds.insideBounds.indexOfFirst { it.contains(cx, cy) }
+            if (row < 0) return false
+            return show(Tip().line(CoreSolverModules.inside(widget.node)[row].name).hint(tr(
+                if (widget.layoutBounds.insideCount(row).contains(cx, cy)) "tooltip.inside_count_hint" else "tooltip.inside_hint")))
+        }
+
+        /** The machine in the middle of the card, or its name in the head row: its name, power, notes, and how to switch it. */
+        fun renderMachineIconTooltip(widget: ClientGuiCard): Boolean {
+            if (!widget.layoutBounds.machineIconBounds.contains(cx, cy) && !widget.layoutBounds.nameBtnBounds.contains(cx, cy)) { return false }
+            val n = widget.node
+            val graph = screen.graph
+            val adapter = CoreMods.getAdapterForNode(n)
+            val tip = Tip().line(n.machineDisplayName)
+            CoreSolverOres.cardName(graph, n)?.takeIf { it != n.machineDisplayName }?.let { tip.line(it) }
+            if (n.isMultiblock) {
+                tip.line(tr("tooltip.multiblock_structure"))
+                n.machineIcon?.let { Viewer.activeAdapter.buildTier(it) }?.let { tip.line(tr("tooltip.build_tier", it.name)) }
+            }
+            if (!n.role.isOperational(graph)) { tip.problems(n.getOperationalWarnings(graph)) }
+            tip.addAll(adapter.buildEnergyTooltip(n))
+            for (badge in CoreModelProps.Badges.getBadgesForNode(n, graph)) { tip.line(badge.text) }
+            tip.hint(tr("tooltip.switch_machine_hint"))
+            if (CoreStorage.isShowDebugInfo) {
+                tip.debug("Node ID", n.id)
+                n.recipeCategoryId?.let { tip.debug("Category", it) }
+                tip.debug("Adapter", adapter.javaClass.simpleName + " (Priority " + adapter.priority + ")")
+                n.machineIcon?.let { tip.debug("Machine Icon", it) }
+            }
+            return show(tip)
+        }
+
+        fun renderCanvasHandlerTooltips(): Boolean {
+            val canvasHandler = screen.canvasHandler
+            if (canvasHandler.ctx.wires.wireStartNode != null) {
+                return show(tr(if (Screen.hasShiftDown()) "tooltip.wire_mode_shift" else "tooltip.wire_mode_normal"))
+            }
+            if (mouseY >= screen.headerBottomY) {
+                val quickAdd = canvasHandler.ctx.quickAdd
+                if (quickAdd.hasQuickAddMarker()
+                    && renderQuickAddMarkerTooltips(canvasHandler, quickAdd.quickAddMarkerCanvasX, quickAdd.quickAddMarkerCanvasY)) { return true }
+            }
+            return false
+        }
+
+        fun renderWireTooltip() {
+            if (mouseY < screen.headerBottomY) return
+            val graph = screen.graph
+            val edge = screen.wireRenderer.findHoveredWire(cx, cy, 8.0) ?: return
+            val fromNode = graph.findNodeById(edge.fromNodeId) ?: return
+            val toNode = graph.findNodeById(edge.toNodeId) ?: return
+            val tip = Tip().line(fromNode.machineDisplayName + " → " + toNode.machineDisplayName)
+            // The junction's ingredient, else the wire's output slot, else its input slot.
+            val stack = (if (fromNode.isJunction) fromNode.junctionIngredient else null) ?: fromNode.outputs.getOrNull(edge.outputIndex) ?: toNode.inputs.getOrNull(edge.inputIndex)
+            if (stack != null) { tip.line(stack.displayName) }
+            val flow = CoreSolver.edgeFlow(graph, edge)
+            val demand = if (!toNode.isVoidSink) CoreSolver.demand(graph, toNode, edge.inputIndex) else 0.0
+            val flowLabel = tr("tooltip.allocated_flow")
+            // Not red when short: other wires may feed the rest of the slot.
+            if (demand > EPS) {
+                tip.value(flowLabel, if (flow >= demand - EPS) Theme.POWER else Theme.TEXT, ClientGuiFormat.formatRate(flow, stack),
+                    " / " + ClientGuiFormat.formatRate(demand, stack) + " (" + percent(Math.min(100.0, flow / demand * 100.0)) + ")")
+            }
+            else { tip.value(flowLabel, ClientGuiFormat.formatRate(flow, stack)) }
+            if (stack != null) { ClientGuiFormat.otherSlowForm(flow, stack)?.let { tip.line(it) } }
+            tip.line(if (edge.priority > 0) tr("tooltip.wire_priority", edge.priority) else tr("tooltip.wire_priority_default"))
+            if ((fromNode.isJunction && fromNode.junctionSplitMode == SplitMode.WEIGHTED) || Math.abs(edge.weight - 1.0) > EPS) {
+                tip.line(tr("tooltip.wire_weight", Board.formatWeight(edge.weight)))
+            }
+            if (edge.hasFixedLimit()) { tip.value(tr("junction.fixed_limit"), ClientGuiFormat.formatRate(edge.fixedFlowLimit, stack)) }
+            CompatPipes.fit(stack, flow)?.let { tip.value(CoreStorage.settings.pipeMod.displayName, it.text) }
+            tip.hint(tr("tooltip.wire_scroll_priority_hint"))
+            show(tip)
+        }
+
+        fun renderCircuitBadgeTooltip(widget: ClientGuiCard): Boolean {
+            val circuit = widget.node.circuitNumber
+            if (!widget.layoutBounds.circuitIconBounds.contains(cx, cy) || circuit < 0) return false
+            return show(Tip().line(tr("circuit_required", circuit)).line(tr("circuit_required_desc", circuit)))
+        }
+
+        /** The exact count, only when the big "x7.53" on the card is rounded. */
+        fun renderCountBoxTooltip(widget: ClientGuiCard): Boolean {
+            val count = widget.node.machineCount
+            val rated = CoreSolverModules.ratedBy(widget.node)
+            if (rated != null) {
+                return widget.layoutBounds.countBoxBounds.contains(cx, cy) && show(Tip().line(tr("tooltip.card_rate", rated.displayName)).hint(tr("tooltip.card_rate_hint")))
+            }
+            val exact = ClientGuiFormat.formatExactNumber(count)
+            if (!widget.layoutBounds.countBoxBounds.contains(cx, cy) || exact.replace(",", "") == ClientGuiEditors.Count.formatCount(count)) return false
+            return show(Tip().value(tr("count"), exact))
+        }
+
+        /** Formats a slot's rates: short, or short with the exact rate after it while Shift is held. */
+        class Rates(val stack: CoreModelRecipe.Stack) {
+            val showExact = toggle(Screen.hasShiftDown())
+
+            fun of(rate: Double): String {
+                val compact = ClientGuiFormat.formatRate(rate, stack)
+                val exact = ClientGuiFormat.formatExactRate(rate, stack)
+                return if (compact == exact || showExact == Toggle.OFF) compact else "$compact ($exact)"
+            }
+        }
+
+        /** Tooltip for a recipe card slot: amounts, how well it is fed or used, chance, and the controls. */
+        fun renderPortTooltip(widget: ClientGuiCard, idx: Int, side: Side): Boolean {
+            val node = widget.node
+            val stack = node.slots(side).getOrNull(idx) ?: return false
+            val graph = screen.graph
+            val isBatch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
+            val stats = when {
+                side == Side.INPUT -> if (isBatch) graph.getBatchInputPortStats(node, idx) else graph.getInputPortStats(node, idx)
+                isBatch -> graph.getBatchOutputPortStats(node, idx)
+                else -> graph.getOutputPortStats(node, idx)
+            }
+            val rates = Rates(stack)
+            var kind = tr(if (side == Side.INPUT) "input" else "output")
+            if (node.isAuxiliaryPort(side, idx)) {
+                val proj = node.projected(side).getOrNull(idx)
+                kind = tr(if (side == Side.INPUT) "port.auxiliary_input" else "port.auxiliary_output")
+                if (proj != null && !blank(proj.sourceAddonId)) { kind += " - " + proj.sourceAddonId }
+            }
+            val tip = Tip().line(stack.displayName).line(Theme.of(side), kind)
+            if (side == Side.OUTPUT && idx in node.voidedOutputs) { tip.line(Theme.VOIDED, tr("tooltip.voided_port")) }
+            tip.value(tr(if (side == Side.INPUT) "tooltip.demand" else "tooltip.production"), rates.of(stats.requiredOrProducedRate))
+            ClientGuiFormat.otherSlowForm(stats.requiredOrProducedRate, stack)?.let { tip.line(it) }
+            if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx) }
+            else { appendOutputPortStats(tip, stats, rates) }
+            appendChanceInfo(tip, node, stack, idx, side)
+            if (CoreStorage.isShowDebugInfo) {
+                tip.debug("Port", (if (side == Side.INPUT) "Input #" else "Output #") + idx)
+                stack.id?.let { tip.debug("ID", it) }
+            }
+            if (side == Side.INPUT && stack.hasAlternatives()) {
+                tip.keys(tr("tooltip.scroll_cycle"),
+                    tr("tooltip.tag_alts", (stack.alternatives.indexOf(stack.id) + 1).toString(), stack.alternatives.size.toString()))
+            }
+            // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
+            if (rates.showExact == Toggle.OFF) { return show(tip.keys("Shift", tr("tooltip.shift_more"))) }
+            if (ClientGuiWires.Interaction.swapsRecipe(node, side, idx)) { tip.keys("Click", tr(if (side == Side.INPUT) "tooltip.click_input" else "tooltip.click_output")) }
+            tip.keys("Drag", tr("tooltip.drag_connect"))
+            tip.keys("Shift+Drag", tr("tooltip.shift_auto_ratio"))
+            if (side == Side.OUTPUT) { tip.keys("Ctrl+Click", tr("tooltip.port_target_rate")) }
+            tip.keys("Right-Click", tr("tooltip.slot_menu"))
+            if (side == Side.OUTPUT) { tip.keys("Ctrl/Alt+Right-Click", tr("tooltip.alt_right_click_void")) }
+            tip.hint(tr("tooltip.recipes_uses"))
+            return show(tip)
+        }
+
+        /** Chance line, shown only for chanced slots; per-tier boosts show the base and boosted chance. */
+        fun appendChanceInfo(tip: Tip, node: CoreModelNode, stack: CoreModelRecipe.Stack, idx: Int, side: Side) {
+            val effChance = if (side == Side.INPUT) node.getEffectiveInputChance(idx) else node.getEffectiveOutputChance(idx)
+            val boosted = Math.abs(stack.tierChanceBoost) > 0.00001
+            if (effChance >= 1.0 && stack.chance >= 1.0 && !boosted) { return }
+            if (effChance <= 0.0) {
+                val reason = if (side == Side.OUTPUT && node.steamMode.isSteam) " (Steam Mode: No Byproducts)"
+                    else if (side == Side.OUTPUT && CompatGregtechPower.isMaceratorNode(node)) " (Requires " + (if (node.recipeTier.ordinal > Voltage.HV.ordinal) node.recipeTier else Voltage.HV).name + "+)"
+                    else ""
+                tip.line(Theme.PROBLEM, "⚠ " + tr("chance", "0") + reason)
+                return
+            }
+            var line = tr("chance", fmt("%.1f", (if (boosted) stack.chance else effChance) * 100.0))
+            if (boosted) {
+                line += fmt(" (%+.1f%%/Tier", stack.tierChanceBoost * 100.0)
+                if (node.tierDelta > 0 && Math.abs(effChance - stack.chance) > EPS) { line += " → " + percent(effChance * 100.0) }
+                line += ")"
+            }
+            tip.line(line)
+        }
+
+        /** " (xx.x% stat)" */
+        fun share(stats: CoreSolver.PortFlowStats, statKey: String) = " (" + percent(stats.percent) + " " + text(statKey) + ")"
+
+        fun appendInputPortStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates, graph: CoreModelGraph, node: CoreModelNode, inIdx: Int) {
+            if (stats.wiring == Wiring.UNWIRED) {
+                tip.hint(tr("tooltip.unconnected_raw"))
+                return
+            }
+            val supply = tr("tooltip.supply")
+            val got = rates.of(stats.connectedRate)
+            val fulfilled = share(stats, "gui.gregsheet.tooltip.fulfilled")
+            if (stats.isBalanced) { tip.value(supply, Theme.POWER, got, " (100%)") }
+            else if (stats.recirculating == Toggle.ON) { appendSteadyStateRecirculatingStats(tip, stats, rates, node) }
+            else if (stats.isInputDeficit) {
+                if (stats.unfedDampedLoop == Toggle.ON) {
+                    tip.line(Theme.PROBLEM, "⚠ " + tr("tooltip.damped_loop_unfed_title"))
+                    tip.line(tr("tooltip.damped_loop_unfed_desc"))
+                    tip.value(tr("tooltip.recirculation_ratio"), Theme.TEXT, percent(stats.recirculationRatio * 100.0),
+                        " (" + tr("tooltip.damped_loop_deficit_note") + ")")
+                    tip.line(Theme.TEXT, tr("tooltip.damped_loop_unfed_hint"))
+                }
+                val bufferNode = CoreSolver.findConnectedBufferNode(graph, node, inIdx)
+                if (bufferNode != null) {
+                    // A buffer junction feeds in bursts, so the machine runs part of the time.
+                    tip.value(supply, Theme.CAUTION, got, fulfilled)
+                    tip.line(Theme.CAUTION, tr("tooltip.intermittent_duty_cycle", percent(stats.percent)))
+                    tip.line(tr("tooltip.buffer_charge_info", fmt("%.2fs", bufferNode.getJunctionChargeDuration(graph)),
+                        formatCompactNumber(bufferNode.junctionBufferSize)))
+                } else {
+                    tip.value(supply, Theme.PROBLEM, got, fulfilled)
+                    tip.line(Theme.PROBLEM,
+                        "⚠ " + tr("tooltip.deficit") + ": -" + rates.of(stats.requiredOrProducedRate - stats.connectedRate) + " (-" + percent((1.0 - stats.ratio) * 100.0) + ")")
+                }
+            } else if (stats.upstreamThrottled == Toggle.ON) {
+                val surplus = Math.max(0.0, stats.connectedRate - stats.effectiveRate)
+                tip.value(supply, Theme.TEXT, got, fulfilled)
+                tip.line(tr("tooltip.upstream_throttled", rates.of(stats.effectiveRate)))
+                if (surplus > EPS) { tip.value(tr("tooltip.surplus"), "+" + rates.of(surplus)) }
+            } else {
+                tip.value(supply, Theme.TEXT, got, fulfilled)
+                tip.value(tr("tooltip.surplus"), Theme.TEXT, "+" + rates.of(Math.max(0.0, stats.connectedRate - stats.requiredOrProducedRate)),
+                    " (+" + percent(Math.max(0.0, (stats.ratio - 1.0) * 100.0)) + ")")
+            }
+            tip.hint(tr("tooltip.connected_producers", stats.connectionCount.toString()))
+        }
+
+        /** A loop that feeds itself: outside feed, the part that goes round, and the count that matches it. */
+        fun appendSteadyStateRecirculatingStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates, node: CoreModelNode) {
+            tip.line(Theme.TEXT, tr("tooltip.steady_state_recirculating"))
+            tip.value(tr("tooltip.external_net_feed"), rates.of(stats.externalSupplyRate))
+            tip.value(tr("tooltip.internal_recirculation"), Theme.TEXT, rates.of(stats.loopSupplyRate),
+                " (" + tr("tooltip.recirculation_ratio") + " " + percent(stats.recirculationRatio * 100.0) + ")")
+            tip.value(tr("tooltip.total_recirculation_throughput"), rates.of(stats.connectedRate))
+            tip.value(tr("tooltip.machine_effective_duty"), Theme.TEXT, percent(node.efficiency * 100.0),
+                " (" + tr("tooltip.rated_capacity") + ": " + rates.of(stats.requiredOrProducedRate) + ")")
+            val targetCount =
+                if (stats.requiredOrProducedRate > EPS) Math.round(node.machineCount * (stats.connectedRate / stats.requiredOrProducedRate) * 1000.0) / 1000.0
+                else 1.0
+            tip.hint(tr("tooltip.scale_to_steady_state", formatCompactNumber(targetCount)))
+        }
+
+        fun appendOutputPortStats(tip: Tip, stats: CoreSolver.PortFlowStats, rates: Rates) {
+            if (stats.wiring == Wiring.UNWIRED) {
+                tip.hint(tr("tooltip.unconnected_final"))
+                return
+            }
+            val consumed = tr("tooltip.consumed")
+            val used = rates.of(stats.connectedRate)
+            if (stats.isBalanced) { tip.value(consumed, Theme.POWER, used, " (100%)") }
+            else if (stats.isOutputSurplus) {
+                tip.value(consumed, Theme.TEXT, used, share(stats, "gui.gregsheet.tooltip.consumed_stat"))
+                tip.value(tr("tooltip.surplus"), Theme.TEXT, "+" + rates.of(stats.requiredOrProducedRate - stats.connectedRate),
+                    " (+" + percent((1.0 - stats.ratio) * 100.0) + ")")
+            } else {
+                tip.value(consumed, Theme.PROBLEM, used, share(stats, "gui.gregsheet.tooltip.demanded_stat"))
+                tip.line(Theme.PROBLEM,
+                    "⚠ " + tr("tooltip.deficit") + ": -" + rates.of(stats.connectedRate - stats.requiredOrProducedRate) + " (-" + percent((stats.ratio - 1.0) * 100.0) + ")")
+            }
+            tip.hint(tr("tooltip.connected_consumers", stats.connectionCount.toString()))
+        }
+
+        /** The quick-add marker's buttons, and the extra flyout buttons when it came from a dragged wire. */
+        fun renderQuickAddMarkerTooltips(canvasHandler: ClientGuiInput, qx: Double, qy: Double): Boolean {
+            val markerHandler = canvasHandler.ctx.quickAdd
+            val inJunctionCol = cx >= qx - 21 && cx <= qx - 1
+            if (inJunctionCol && markerHandler.wire != null) {
+                val inSub1 = cy >= qy - 34 && cy <= qy - 14
+                val inSub2 = cy >= qy - 58 && cy <= qy - 38
+                if (inSub1 || inSub2) {
+                    renderFlyoutTooltip(markerHandler, toggle(inSub1), toggle(inSub2))
+                    return true
+                }
+            }
+            if (cy < qy - 10 || cy > qy + 10) return false
+            val key = when {
+                cx >= qx - 44 && cx <= qx - 24 -> "gui.gregsheet.tooltip.quick_search"
+                inJunctionCol -> "gui.gregsheet.tooltip.quick_junction"
+                else -> null
+            }
+            return key != null && show(text(key))
+        }
+
+        /** Short or spare: supply/drain below, infinite/void above. Otherwise only infinite/void. */
+        fun renderFlyoutTooltip(markerHandler: ClientGuiCanvas.QuickAdd, inSub1: Toggle, inSub2: Toggle) {
+            val port = markerHandler.wire?.port ?: return
+            val side = port.side
+            val stack = port.stack
+            val stackName = stack?.displayName ?: "Ingredient"
+            val missing = screen.graph.missingRate(port)
+            val twoButtons = missing > EPS
+            if (twoButtons && inSub1 == Toggle.ON) {
+                show(tr(if (side == Side.INPUT) "tooltip.quick_supply" else "tooltip.quick_drain", stackName, ClientGuiFormat.formatRate(missing, stack)))
+            }
+            else if (if (twoButtons) inSub2 == Toggle.ON else inSub1 == Toggle.ON) {
+                show(tr(if (side == Side.INPUT) "tooltip.quick_infinite" else "tooltip.quick_void_sink", stackName))
+            }
+        }
+
+        /** Junction tooltip: flows in and out, buffer, target amount and time, and cross-page links. */
+        fun renderJunctionTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
+            val rNode = widget.node
+            if (!rNode.isJunction) { return false }
+            val rStack = rNode.inputs.firstOrNull() ?: return show(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else tr("tooltip.reroute_junction"))
+            val hasIncoming = graph.connections.any { it.toNodeId == rNode.id && it.inputIndex == 0 }
+            val upstreamSupply = CoreSolverWorkspace.calculateJunctionProduction(rNode, graph)
+            var downstreamDemand = CoreSolver.portDemand(graph, rNode, 0, RateBasis.NOMINAL)
+            var downstreamEffDemand = CoreSolver.portDemand(graph, rNode, 0, RateBasis.EFFECTIVE)
+            if (rNode.isFixedDrain) {
+                downstreamDemand += rNode.externalDrainRate
+                downstreamEffDemand += rNode.externalDrainRate
+            }
+            if (rNode.allocatedExportRate > 0.0) {
+                downstreamDemand += rNode.allocatedExportRate
+                downstreamEffDemand += rNode.allocatedExportRate
+            }
+            val hasSupply = hasIncoming || rNode.isExternalSupply || rNode.isInfiniteSupply
+            val isInputSource = toggle(!hasSupply && !rNode.isVoidSink && !rNode.isFixedDrain && downstreamDemand > EPS)
+            val tip = Tip().line(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else rStack.displayName)
+            if (rNode.naming == Naming.CUSTOM) { tip.line(rStack.displayName) }
+            if (rNode.hasTargetBatch()) { tip.line(tr(if (isInputSource == Toggle.ON) "dt.tooltip.title" else "eta.tooltip.title")) }
+            else if (rNode.naming == Naming.AUTO) { tip.line(tr("tooltip.reroute_junction")) }
+            if (rNode.isJunctionBuffer) {
+                val chargeSec = rNode.getJunctionChargeDuration(graph)
+                tip.value(tr("junction.mode_buffer"), ClientGuiFormat.formatBatchAmount(rNode.junctionBufferSize, rStack.type))
+                if (chargeSec > 0.0) { tip.line(tr("junction.charge_duration", fmt("%.2fs", chargeSec))) }
+            }
+            appendJunctionFlowRates(tip, rNode, rStack, graph, upstreamSupply, downstreamDemand, downstreamEffDemand, toggle(hasSupply), isInputSource)
+            if (rNode.hasTargetBatch()) { appendJunctionTargetBatch(tip, rNode, rStack, graph, upstreamSupply, downstreamDemand, isInputSource) }
+            if (rNode.isLinkedJunction) { appendLinkedSourceDetails(tip, rNode, graph) }
+            if (rNode.exportTargets.isNotEmpty()) {
+                tip.line(Theme.TEXT, tr("junction.export_targets_header"))
+                for (target in rNode.exportTargets) {
+                    tip.line("→ " + (CoreStorage.PageRegistry.resolvePage(target.targetPageId)?.name ?: target.targetPageId) + " [P" + target.priority + "]" + (if (target.fixedLimit > 0) fmt(" (Cap: %.1f)",
+                        target.fixedLimit) else ""))
+                }
+            }
+            if (rNode.hasTargetBatch()) { tip.hint(tr("eta.tooltip.click_edit")).hint(tr("eta.tooltip.shift_reset")) }
+            else { tip.hint(tr("eta.tooltip.click_set")) }
+            return show(tip)
+        }
+
+        fun appendJunctionFlowRates(tip: Tip, rNode: CoreModelNode, rStack: CoreModelRecipe.Stack, graph: CoreModelGraph, upstreamSupply: Double,
+            downstreamDemand: Double, downstreamEffDemand: Double, hasSupply: Toggle, isInputSource: Toggle) {
+            val supply = tr("tooltip.supply")
+            val demand = tr("tooltip.demand")
+            val surplus = " (" + tr("tooltip.surplus") + ")"
+            val net = tr("eta.tooltip.rate")
+            if (rNode.isFixedDrain) { tip.value(tr("junction.supply_mode.fixed_drain"), "-" + ClientGuiFormat.formatRate(rNode.externalDrainRate, rStack)) }
+            if (rNode.allocatedExportRate > 0.0) {
+                tip.value(tr("junction.tooltip.cross_page_export"), "-" + ClientGuiFormat.formatRate(rNode.allocatedExportRate, rStack))
+            }
+            val supStr = if (upstreamSupply.isInfinite()) "∞" else "+" + ClientGuiFormat.formatRate(upstreamSupply, rStack)
+            if (hasSupply == Toggle.ON) { tip.value(supply, supStr) }
+            if (downstreamDemand > EPS && !rNode.isFixedDrain) { tip.value(demand, "-" + ClientGuiFormat.formatRate(downstreamDemand, rStack)) }
+            if (downstreamEffDemand < downstreamDemand - 0.001 && !rNode.isFixedDrain) {
+                tip.line(tr("tooltip.upstream_throttled", ClientGuiFormat.formatRate(downstreamEffDemand, rStack)))
+            }
+            if (hasSupply == Toggle.ON && downstreamDemand > EPS) {
+                val netSurplus = upstreamSupply - downstreamEffDemand
+                if (upstreamSupply.isInfinite()) { tip.value(net, Theme.TEXT, "+∞", surplus) }
+                else if (Math.abs(netSurplus) < EPS) { tip.value(net, Theme.POWER, "$supply = $demand", "") }
+                else if (netSurplus > 0) { tip.value(net, Theme.TEXT, "+" + ClientGuiFormat.formatRate(netSurplus, rStack), surplus) }
+                else { tip.value(net, Theme.PROBLEM, "-" + ClientGuiFormat.formatRate(-netSurplus, rStack), " (" + tr("tooltip.deficit") + ")") }
+            } else if (isInputSource == Toggle.ON) {
+                val actualDrainRate = CoreSolverSummary.Eta.calculateNetOutflowRate(graph, rNode)
+                tip.value(tr("dt.tooltip.rate"), Theme.TEXT,
+                    "-" + ClientGuiFormat.formatRate(if (actualDrainRate > EPS) actualDrainRate else downstreamDemand, rStack),
+                    " (" + tr("tooltip.unconnected_raw") + ")")
+            }
+            else { tip.value(net, if (hasSupply == Toggle.ON) supStr else "0/s") }
+        }
+
+        fun appendJunctionTargetBatch(tip: Tip, rNode: CoreModelNode, rStack: CoreModelRecipe.Stack, graph: CoreModelGraph, upstreamSupply: Double,
+            downstreamDemand: Double, isInputSource: Toggle) {
+            val targetAmount = rNode.targetBatchAmount
+            tip.value(tr(if (isInputSource == Toggle.ON) "dt.tooltip.target" else "eta.tooltip.target"),
+                ClientGuiFormat.formatBatchAmount(targetAmount, rStack.type))
+            if (isInputSource == Toggle.ON) {
+                // How long the stored amount lasts.
+                tip.value(tr("dt.tooltip.duration"),
+                    ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, rNode, targetAmount, CoreSolverSummary.Eta.calculateNetOutflowRate(graph, rNode))))
+            } else {
+                // How long until the target amount is collected.
+                val netSurplus = upstreamSupply - downstreamDemand
+                val effectiveRate = if (upstreamSupply > EPS) (if (netSurplus > EPS) netSurplus else upstreamSupply) else 0.0
+                tip.value(tr("eta.tooltip.duration"), ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateETA(graph, rNode, targetAmount, effectiveRate)))
+                val totalEU = CoreSolverSummary.Eta.calculateTotalEnergyForBatch(graph, rNode, targetAmount)
+                if (totalEU > 0) { tip.value(tr("eta.tooltip.total_energy"), formatCompactNumber(totalEU) + " EU") }
+            }
+        }
+
+        fun appendLinkedSourceDetails(tip: Tip, rNode: CoreModelNode, graph: CoreModelGraph) {
+            val srcPageId = rNode.linkedSourcePageId
+            val srcNodeId = rNode.linkedSourceNodeId
+            val srcPage = if (!blank(srcPageId)) CoreStorage.PageRegistry.resolvePage(srcPageId) else null
+            val srcNode = srcPage?.graph?.findNodeById(srcNodeId)
+            if (srcPage == null || srcNode == null) { tip.line(Theme.PROBLEM, "⚠ " + tr("junction.badge_broken_link")) }
+            else {
+                tip.value(tr("junction.source_page_label"), if (!blank(srcPage.name)) srcPage.name else srcPageId)
+                tip.value(tr("junction.source_junction_label"), if (!blank(srcNode.name)) srcNode.name!! else srcNodeId)
+                val reqPri = CoreSolverWorkspace.getOutgoingMaxPriority(graph, rNode)
+                if (reqPri > 0) { tip.value(tr("junction.priority_label"), "P$reqPri") }
+                val metrics = CoreSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode)
+                val rStack = srcNode.junctionIngredient ?: rNode.junctionIngredient
+                val surplus = metrics.availableSurplus
+                tip.line(tr("junction.source_total_production", if (metrics.totalProduction.isInfinite()) "∞"
+                    else "+" + ClientGuiFormat.formatRate(metrics.totalProduction, rStack)))
+                tip.line(tr("junction.source_total_usage", "-" + ClientGuiFormat.formatRate(metrics.totalUsage, rStack)))
+                tip.line(tr("junction.source_available_surplus", if (surplus.isInfinite()) "+∞"
+                    else if (surplus > EPS) "+" + ClientGuiFormat.formatRate(surplus, rStack) else "0/s"))
+                tip.hint(tr("junction.click_to_jump"))
+            }
+            if (CoreSolverWorkspace.lastResult.isCircular(rNode.id)) { tip.line(Theme.PROBLEM, "⚠ " + tr("junction.badge_circular_loop")) }
+        }
+    }
+}
+
+/** Numbers, rates and amounts in the chosen time unit and fluid unit. */
+object ClientGuiFormat {
+    val BATCH_AMOUNT_PATTERN = Regex("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$")
+    val TRAILING_ZEROS = Regex("\\.?0+$")
+
+    var activeTimeUnit: RateUnit
+        get() = CoreStorage.settings.timeUnit
+        set(unit) {
+            CoreStorage.settings.timeUnit = unit
+            ClientGui.Prefs.onTimeUnitChanged(unit)
+        }
+
+    var activeFluidUnitMode: FluidUnit
+        get() = CoreStorage.settings.fluidUnitMode
+        set(mode) {
+            CoreStorage.settings.fluidUnitMode = mode
+            ClientGui.Prefs.onFluidUnitModeChanged(mode)
+        }
+
+    fun formatRate(rate: Double, stack: CoreModelRecipe.Stack?): String {
+        if (stack != null && stack.isStressUnit) { return formatCompactNumber(rate) + " SU" }
+        if (activeTimeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, stack) }
+        return formatRate(rate, stack?.type ?: Stack.Type.ITEM)
+    }
+
+    fun formatRate(rate: Double, type: Stack.Type) =
+        (if (CoreStorage.settings.slowRatesAsTime == Toggle.ON) formatSlowRate(rate, type, "/") else null) ?: formatPlainRate(rate, type)
+
+    /** How long one item, mB or bucket takes: "1/15s", "1 mB/2min". Null when the time unit in use gives at least one, or nothing moves. */
+    fun formatSlowRate(rate: Double, type: Stack.Type, between: String): String? {
+        val unit = when { type == Stack.Type.ITEM -> ""; activeFluidUnitMode == FluidUnit.ALWAYS_B -> " B"; else -> " mB" }
+        val perSecond = Math.abs(rate) / (if (unit == " B") 1000.0 else 1.0)
+        if (activeTimeUnit.isRecipeBatchMode || perSecond < 1e-9 || perSecond * activeTimeUnit.factor > 0.995) return null
+        val seconds = 1.0 / perSecond
+        val (time, name) = when {
+            seconds < 1.0 -> seconds * TICKS_PER_SECOND to "t"
+            seconds < 120.0 -> seconds to "s"
+            seconds < 7200.0 -> seconds / 60.0 to "min"
+            seconds < 172_800.0 -> seconds / 3600.0 to "h"
+            else -> seconds / 86_400.0 to "d"
+        }
+        return (if (rate < 0) "-1" else "1") + unit + between + formatWithTrimmedZeros(time, if (time < 10.0) 2 else 1, name, "")
+    }
+
+    /** For a tooltip: a slow rate written the other way than the board shows it, "1 every 15s" or "0.067/s"; null when it is not slow. */
+    fun otherSlowForm(rate: Double, stack: CoreModelRecipe.Stack): String? {
+        if (stack.isStressUnit) return null
+        return formatSlowRate(rate, stack.type, " " + tr("tooltip.every") + " ")
+            ?.let { if (CoreStorage.settings.slowRatesAsTime == Toggle.ON) formatPlainRate(rate, stack.type) else it }
+    }
+
+    /** "0.067/s", however slow. */
+    fun formatPlainRate(rate: Double, type: Stack.Type): String {
+        val timeUnit = activeTimeUnit
+        if (timeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, type) }
+        val scaled = rate * timeUnit.factor
+        val suffix = timeUnit.suffix
+        val fluidMode = activeFluidUnitMode
+        if (scaled == 0.0) { return zeroAmount(type) + suffix }
+        if (type == Stack.Type.ITEM) { return formatScaled(scaled, "", suffix, Toggle.ON) }
+        if (fluidMode == FluidUnit.ALWAYS_MB) { return formatScaled(scaled, " mB", suffix, Toggle.ON) }
+        if (fluidMode == FluidUnit.ALWAYS_B) { return formatScaled(scaled / 1000.0, " B", suffix, Toggle.ON) }
+        val abs = Math.abs(scaled)
+        return when {
+            abs >= 1000.0 -> formatCompactNumber(scaled / 1000.0) + " B" + suffix
+            abs >= 10.0 -> fmt("%.0f mB%s", scaled, suffix)
+            abs >= 1.0 -> formatWithTrimmedZeros(scaled, 1, " mB", suffix)
+            abs >= 0.01 -> formatWithTrimmedZeros(scaled, 3, " mB", suffix)
+            abs >= 0.0001 -> formatWithTrimmedZeros(scaled, 4, " mB", suffix)
+            else -> formatCompactNumber(scaled) + " mB" + suffix
+        }
+    }
+
+    /** Compact above 10k (and below 0.0001 when tinyCompact), otherwise fewer decimals the bigger the value. */
+    fun formatScaled(value: Double, unit: String, suffix: String, tinyCompact: Toggle): String {
+        val abs = Math.abs(value)
+        if (abs >= 10_000.0 || (tinyCompact == Toggle.ON && !(abs >= 0.0001))) { return formatCompactNumber(value) + unit + suffix }
+        return formatWithTrimmedZeros(value, selectBatchDecimals(abs), unit, suffix)
+    }
+
+    fun formatWithTrimmedZeros(value: Double, decimals: Int, unit: String, suffix: String) =
+        fmt("%.${decimals}f", value).replace(TRAILING_ZEROS, "") + unit + suffix
+    fun selectBatchDecimals(abs: Double) = when {
+        abs >= 100.0 -> 1
+        abs >= 1.0 -> 2
+        abs >= 0.01 -> 3
+        else -> 4
+    }
+    fun isWhole(value: Double) = Math.abs(value - Math.round(value)) < 0.0001
+
+    /** "+made -used" in the chosen units, both in the same one. */
+    fun formatFlow(made: Double, used: Double, stack: CoreModelRecipe.Stack): String {
+        if (stack.isStressUnit || activeTimeUnit.isRecipeBatchMode) {
+            return "+" + formatRecipeBatchAmount(made, stack) + " -" + formatRecipeBatchAmount(used, stack)
+        }
+        val timeUnit = activeTimeUnit
+        val sa = made * timeUnit.factor
+        val sb = used * timeUnit.factor
+        if (!stack.isFluid) { return "+${formatCompactNumber(sa)} -${formatCompactNumber(sb)}${timeUnit.suffix}" }
+        val fluidMode = activeFluidUnitMode
+        if (fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && (Math.abs(sa) >= 1000.0 || Math.abs(sb) >= 1000.0))) {
+            return "+${formatCompactNumber(sa / 1000.0)} -${formatCompactNumber(sb / 1000.0)} B${timeUnit.suffix}"
+        }
+        return "+${formatCompactNumber(sa)} -${formatCompactNumber(sb)} mB${timeUnit.suffix}"
+    }
+
+    fun formatRecipeBatchAmount(rawAmount: Double, stack: CoreModelRecipe.Stack?): String {
+        if (stack != null && stack.isStressUnit) { return formatCompactNumber(rawAmount) + " SU" }
+        return formatRecipeBatchAmount(rawAmount, stack?.type ?: Stack.Type.ITEM)
+    }
+
+    fun zeroAmount(type: Stack.Type) = if (type == Stack.Type.FLUID) (if (activeFluidUnitMode == FluidUnit.ALWAYS_B) "0 B" else "0 mB") else "0"
+
+    fun formatRecipeBatchAmount(rawAmount: Double, type: Stack.Type): String {
+        if (rawAmount == 0.0) { return zeroAmount(type) }
+        val abs = Math.abs(rawAmount)
+        if (type == Stack.Type.ITEM) {
+            if (abs >= 10_000.0) { return formatCompactNumber(rawAmount) }
+            return if (isWhole(rawAmount)) fmt("%.0f", rawAmount) else formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), "", "")
+        }
+        val fluidMode = activeFluidUnitMode
+        if (fluidMode == FluidUnit.ALWAYS_MB) { return formatScaled(rawAmount, " mB", "", Toggle.OFF) }
+        if (fluidMode == FluidUnit.ALWAYS_B) { return formatScaled(rawAmount / 1000.0, " B", "", Toggle.OFF) }
+        if (abs >= 1000.0) {
+            return if (isWhole(rawAmount / 1000.0)) fmt("%.0f B", rawAmount / 1000.0) else formatWithTrimmedZeros(rawAmount / 1000.0, 2, " B", "")
+        }
+        return if (isWhole(rawAmount)) fmt("%.0f mB", rawAmount) else formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), " mB", "")
+    }
+
+    fun formatExactRate(rate: Double, stack: CoreModelRecipe.Stack): String {
+        if (stack.isStressUnit) { return formatExactStress(rate) }
+        return formatExactRate(rate, stack.type)
+    }
+
+    fun formatExactStress(rate: Double) = if (isWhole(rate)) fmt("%,.0f SU", rate) else fmt("%,.2f SU", rate).replace(Regex("\\.?0+ SU"), " SU")
+
+    /** Exact rate with thousand separators, e.g. "1,080,000.00 B/s" or "3,200,000/s". */
+    fun formatExactRate(rate: Double, type: Stack.Type): String {
+        val timeUnit = activeTimeUnit
+        if (timeUnit.isRecipeBatchMode) { return formatExactBatchAmount(rate, type) }
+        val scaled = rate * timeUnit.factor
+        val suffix = timeUnit.suffix
+        val fluidMode = activeFluidUnitMode
+        if (type == Stack.Type.ITEM) { return fmt("%,.4f%s", scaled, suffix).replace(Regex("\\.?0+$suffix"), suffix) }
+        val abs = Math.abs(scaled)
+        if (fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && abs >= 1000.0)) {
+            return fmt("%,.4f B%s", scaled / 1000.0, suffix).replace(Regex("\\.?0+ B$suffix"), " B$suffix")
+        }
+        if (fluidMode != FluidUnit.ALWAYS_MB && abs < 1.0) { return fmt("%,.4f mB%s", scaled, suffix).replace(Regex("\\.?0+ mB$suffix"), " mB$suffix") }
+        return fmt("%,.2f mB%s", scaled, suffix)
+    }
+
+    fun formatExactBatchAmount(rawAmount: Double, type: Stack.Type): String {
+        if (rawAmount == 0.0) { return zeroAmount(type) }
+        if (type == Stack.Type.ITEM) { return if (isWhole(rawAmount)) fmt("%,.0f", rawAmount) else formatWithTrimmedZeros(rawAmount, 4, "", "") }
+        val fluidMode = activeFluidUnitMode
+        if (fluidMode == FluidUnit.ALWAYS_MB) { return fmt(if (isWhole(rawAmount)) "%,.0f mB" else "%,.2f mB", rawAmount) }
+        val bVal = rawAmount / 1000.0
+        if (fluidMode == FluidUnit.ALWAYS_B) { return if (isWhole(bVal)) fmt("%,.0f B", bVal) else fmt("%,.4f B", bVal).replace(Regex("\\.?0+ B"), " B") }
+        if (Math.abs(rawAmount) >= 1000.0) { return if (isWhole(bVal)) fmt("%,.0f B", bVal) else formatWithTrimmedZeros(bVal, 4, " B", "") }
+        return if (isWhole(rawAmount)) fmt("%,.0f mB", rawAmount) else formatWithTrimmedZeros(rawAmount, 4, " mB", "")
+    }
+
+    /** Exact number with thousand separators, e.g. "18,186,905,076,480". */
+    fun formatExactNumber(v: Double) = if (v == v.toLong().toDouble()) fmt("%,d", v.toLong()) else fmt("%,.4f", v).replace(TRAILING_ZEROS, "")
+
+    /** Duration like "< 1s", "24.5s", "24m 52s", "1h 30m", "2d 14h" or "∞". */
+    fun formatETA(seconds: Double) = when {
+        seconds.isNaN() || seconds.isInfinite() || seconds <= 0.0 -> "∞"
+        seconds < 1.0 -> "< 1s"
+        seconds < 60.0 -> fmt("%.1fs", seconds).replace(Regex("\\.0s$"), "s")
+        seconds < 3600.0 -> twoPart(seconds, 60.0, 1.0, 60, "m", "s")
+        seconds < 86400.0 -> twoPart(seconds, 3600.0, 60.0, 60, "h", "m")
+        else -> twoPart(seconds, 86400.0, 3600.0, 24, "d", "h")
+    }
+
+    fun twoPart(seconds: Double, big: Double, small: Double, perBig: Long, bigUnit: String, smallUnit: String): String {
+        var a = (seconds / big).toLong()
+        var b = Math.round((seconds % big) / small)
+        if (b >= perBig) {
+            a += 1
+            b = 0
+        }
+        return if (b > 0) "$a$bigUnit $b$smallUnit" else "$a$bigUnit"
+    }
+
+    /** Batch goal amount for cards, e.g. "100x", "1k x", "10 B", "500 mB". */
+    fun formatBatchAmount(amount: Double, type: Stack.Type): String {
+        if (amount <= 0.0) { return "0" }
+        if (type == Stack.Type.FLUID) { return if (usesBuckets(amount)) formatCompactNumber(amount / 1000.0) + " B" else formatCompactNumber(amount) + " mB" }
+        if (amount < 1_000_000.0 && amount == amount.toLong().toDouble()) { return formatExactNumber(amount) + "x" }
+        return formatCompactNumber(amount) + "x"
+    }
+
+    fun usesBuckets(amount: Double) = activeFluidUnitMode.let { it == FluidUnit.ALWAYS_B || (it != FluidUnit.ALWAYS_MB && amount >= 1000.0) }
+
+    /**
+     * Parses a typed batch amount with an optional unit ("100.1B", "500mB", "10k", "2st", "64x").
+     * Returns mB for fluids and a count for items. "MB" means megabuckets, any other case of "mb" means mB,
+     * and "m" means mB for fluids but million for items.
+     */
+    fun parseBatchAmount(input: String?, type: Stack.Type): Double {
+        val match = BATCH_AMOUNT_PATTERN.matchEntire(input?.trim()?.replace(",", "") ?: return 0.0) ?: return 0.0
+        val value = match.groupValues[1].toDouble()
+        val unit = match.groups[2]?.value ?: return value
+        if (unit == "MB") { return value * 1_000_000_000.0 }
+        if (unit == "m") { return if (type == Stack.Type.FLUID) value else value * 1_000_000.0 }
+        return value * when (unit.lowercase()) {
+            "st", "stack", "stacks", "stk" -> 64.0
+            "megabucket", "megabuckets", "g" -> 1_000_000_000.0
+            "b", "bucket", "buckets" -> if (type == Stack.Type.FLUID) 1000.0 else 1.0
+            "kb", "m" -> 1_000_000.0
+            "gb", "gigabucket", "gigabuckets", "t" -> 1_000_000_000_000.0
+            "k" -> 1_000.0
+            else -> 1.0
+        }
+    }
+
+    /** An amount as editable text for input fields. */
+    fun formatEditAmount(amount: Double, type: Stack.Type): String {
+        if (amount <= 0.0) { return if (type == Stack.Type.FLUID) (if (activeFluidUnitMode == FluidUnit.ALWAYS_MB) "10000mB" else "10B") else "100" }
+        if (type == Stack.Type.ITEM) { return formatCleanNumber(amount) }
+        return if (usesBuckets(amount)) formatCleanNumber(amount / 1000.0) + "B" else formatCleanNumber(amount) + "mB"
+    }
+
+    fun formatCleanNumber(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString() else fmt("%.4f", v).replace(TRAILING_ZEROS, "")
+}

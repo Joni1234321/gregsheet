@@ -18,7 +18,7 @@ import java.util.zip.ZipEntry;
  * or: HotPush check [pid] [agent jar] [check name] [folder for its pictures], which runs a check inside the game (dev/check.ps1).
  */
 public final class HotPush {
-    private static final String OUR_CLASSES = "com/gtceu/calcboard/";
+    private static final String OUR_CLASSES = "com/gregsheet/";
 
     public static void main(String[] args) throws Exception {
         if (args[0].equals("check")) {
@@ -53,9 +53,9 @@ public final class HotPush {
             if (Arrays.equals(entry.getValue(), before.get(entry.getKey()))) continue;
             if (entry.getKey().startsWith(OUR_CLASSES) && entry.getKey().endsWith(".class")) {
                 changed.put(entry.getKey(), entry.getValue());
-            } else if (entry.getKey().startsWith("assets/gtcalcboard/lang/") || entry.getKey().startsWith("assets/gtcalcboard/calcboard_notes/")) {
+            } else if (entry.getKey().startsWith("assets/gregsheet/lang/") || entry.getKey().startsWith("assets/gregsheet/gregsheet_notes/")) {
                 textChanged = true;
-            } else if (entry.getKey().startsWith("assets/gtcalcboard/web/")) {
+            } else if (entry.getKey().startsWith("assets/gregsheet/web/")) {
                 webChanged = true;
             } else if (entry.getKey().startsWith("assets/")) {
                 imagesChanged = true;

@@ -74,8 +74,8 @@ minecraft {
 
 // Mixins: only to skip drawing the world behind the board.
 mixin {
-    add sourceSets.main, 'gtcalcboard.refmap.json'
-    config 'gtcalcboard.mixins.json'
+    add sourceSets.main, 'gregsheet.refmap.json'
+    config 'gregsheet.mixins.json'
 }
 
 def localProperties = new Properties()
@@ -148,7 +148,7 @@ dependencies {
     def jeiPlusPlusFileId = System.getenv('jei_plus_plus_file_id') ?: project.findProperty('jei_plus_plus_file_id') ?: '8659409'
     def jeiUnofficialFileId = System.getenv('jei_unofficial_file_id') ?: System.getenv('JEI_UNOFFICIAL_FILE_ID') ?: project.findProperty('jei_unofficial_file_id') ?: '8723054'
 
-    println ">>> [GTCalcBoard] Active Recipe Viewer Profile: ${isJeiUnofficial ? 'jei_unofficial (JEIu)' : (isJeiOfficial ? 'jei (Official JEI + JEI++)' : 'emi')}"
+    println ">>> [Gregsheet] Active Recipe Viewer Profile: ${isJeiUnofficial ? 'jei_unofficial (JEIu)' : (isJeiOfficial ? 'jei (Official JEI + JEI++)' : 'emi')}"
 
     // EMI API & Runtime (Deobfuscated automatically by ForgeGradle)
     compileOnly fg.deobf("curse.maven:emi-580555:${emi_file_id}")
@@ -237,9 +237,9 @@ sourceSets {
 
 def clipboardJar = tasks.register('clipboardJar', Jar) {
     from sourceSets.clipboard.output
-    archiveFileName = 'gtcalcboard-clipboard.jar'
+    archiveFileName = 'gregsheet-clipboard.jar'
     destinationDirectory = layout.buildDirectory.dir('clipboard-helper')
-    manifest { attributes 'Main-Class': 'com.gtceu.calcboard.clipboard.ClipboardWorker' }
+    manifest { attributes 'Main-Class': 'com.gregsheet.clipboard.ClipboardWorker' }
 }
 tasks.named('processResources') {
     from(clipboardJar)
@@ -280,7 +280,7 @@ tasks.named('jar', Jar).configure {
             "Implementation-Version"  : project.jar.archiveVersion,
             "Implementation-Vendor"   : mod_authors,
             "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
-            "MixinConfigs"            : "gtcalcboard.mixins.json"
+            "MixinConfigs"            : "gregsheet.mixins.json"
         ])
     }
     finalizedBy 'reobfJar'

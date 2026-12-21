@@ -73,7 +73,7 @@ Every pop-up, recipe search and the Details panel are drawn with `ClientDialog.K
 The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages` and `ClientDialogPages`. `Kit.area` scrolls content of any height (Overview, guide, Pages tab). Only the add-on tray and catalog grid in `ClientDialogAddons` still scroll by themselves.
 All-Page Totals and the Parts List became one pop-up; blueprints were removed.
 The board's plain-key shortcuts in `ClientGuiHotkeys.handleKeyPressed` are one `switch`.
-The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
+The `ClientWeb*` files and `assets/gregsheet/web` belong to the browser board work.
 
 ### Step 3: what is left
 - Nothing big. `Integration.Vanilla` no longer exists, and module pins are gone.

@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const webDir = path.resolve(here, "../src/main/resources/assets/gtcalcboard/web");
+const webDir = path.resolve(here, "../src/main/resources/assets/gregsheet/web");
 const sampleFile = path.join(here, "web-sample.json");
 
 const args = process.argv.slice(2);

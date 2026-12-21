@@ -20,7 +20,7 @@ import java.util.zip.ZipEntry;
  * Runs inside the game. Replaces loaded classes all at once, so a push either fully applies or changes nothing.
  */
 public final class HotPushAgent {
-    private static final String OUR_CLASSES = "com.gtceu.calcboard.";
+    private static final String OUR_CLASSES = "com.gregsheet.";
     private static final String SCREEN = OUR_CLASSES + "client.ClientGuiScreen";
 
     public static void agentmain(String args, Instrumentation instrumentation) throws Exception {

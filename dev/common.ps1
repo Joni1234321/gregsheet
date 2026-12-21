@@ -21,7 +21,7 @@ function Build-Mod {
         if ($LASTEXITCODE -ne 0) { throw 'The build failed, so nothing was changed.' }
     } finally { Pop-Location }
     $version = (Select-String -Path (Join-Path $Root 'gradle.properties') -Pattern '^mod_version=(.+)$').Matches[0].Groups[1].Value.Trim()
-    $jar = Join-Path $Root "build\libs\gtcalcboard-1.20.1-$version.jar"
+    $jar = Join-Path $Root "build\libs\gregsheet-1.20.1-$version.jar"
     if (-not (Test-Path $jar)) { throw "The build finished but $jar is missing." }
     $jar
 }
@@ -57,28 +57,28 @@ if (-not (Test-Path $StartupAgent)) {
 }
 
 function Get-InstalledJar {
-    $jars = @(Get-ChildItem $Mods -Filter 'gtcalcboard-*.jar')
+    $jars = @(Get-ChildItem $Mods -Filter 'gregsheet-*.jar')
     if ($jars.Count -ne 1) { throw "Expected one calculator mod in the mods folder but found $($jars.Count)." }
     $jars[0]
 }
 
 # Button text, web pages and our notes reach a running game through a resource pack, because the game keeps the mod file open.
-$TextPackName = 'Calcboard live text'
+$TextPackName = 'Gregsheet live text'
 $TextPack = Join-Path $Game "resourcepacks\$TextPackName"
-$TextPackLang = Join-Path $TextPack 'assets\gtcalcboard\lang'
-$TextPackWeb = Join-Path $TextPack 'assets\gtcalcboard\web'
-$TextPackNotes = Join-Path $TextPack 'assets\gtcalcboard\calcboard_notes'
+$TextPackLang = Join-Path $TextPack 'assets\gregsheet\lang'
+$TextPackWeb = Join-Path $TextPack 'assets\gregsheet\web'
+$TextPackNotes = Join-Path $TextPack 'assets\gregsheet\gregsheet_notes'
 
 function Write-LiveText {
     New-Item -ItemType Directory -Force $TextPackLang | Out-Null
     # 15 is the pack format of Minecraft 1.20.1.
     $about = '{"pack":{"pack_format":15,"description":"Button text and web pages sent by dev/push.ps1. Safe to leave on."}}'
     [IO.File]::WriteAllText((Join-Path $TextPack 'pack.mcmeta'), $about)
-    Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\lang\*.json') $TextPackLang -Force
+    Copy-Item (Join-Path $Root 'src\main\resources\assets\gregsheet\lang\*.json') $TextPackLang -Force
     if (Test-Path $TextPackWeb) { Remove-Item $TextPackWeb -Recurse -Force }
-    Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\web') $TextPackWeb -Recurse
+    Copy-Item (Join-Path $Root 'src\main\resources\assets\gregsheet\web') $TextPackWeb -Recurse
     if (Test-Path $TextPackNotes) { Remove-Item $TextPackNotes -Recurse -Force }
-    Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\calcboard_notes') $TextPackNotes -Recurse
+    Copy-Item (Join-Path $Root 'src\main\resources\assets\gregsheet\gregsheet_notes') $TextPackNotes -Recurse
 }
 
 # The pack wins over the mod's own files, so its copies must go when a new mod file is installed.

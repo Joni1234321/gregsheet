@@ -10,10 +10,10 @@ For any AI or person working on this mod. `dev\push.ps1` builds the mod and swap
 | New classes | Works, checked on the real game 2026-12-19 | Works |
 | New or removed methods and fields | Works with the special Java below, checked on the real game 2026-12-19 | Works |
 | Button text and hover text (lang files) | Works through a resource pack, see below. Loaded by itself. | Works |
-| Web dashboard pages (`assets/gtcalcboard/web`) | Works through the same resource pack. The user refreshes the browser. | Works |
-| Pages of the Notes reader (`assets/gtcalcboard/calcboard_notes`) | Works through the same resource pack. Loaded by itself. | Works |
+| Web dashboard pages (`assets/gregsheet/web`) | Works through the same resource pack. The user refreshes the browser. | Works |
+| Pages of the Notes reader (`assets/gregsheet/gregsheet_notes`) | Works through the same resource pack. Loaded by itself. | Works |
 | Images | Needs a restart (the mod has none yet) | Works |
-| Mixins (`mixin/`, `gtcalcboard.mixins.json`) | Needs an install and a restart: Mixin applies them only at startup | Works |
+| Mixins (`mixin/`, `gregsheet.mixins.json`) | Needs an install and a restart: Mixin applies them only at startup | Works |
 
 After a push the calculator reopens by itself if it was open (`ClientGuiScreen.afterHotPush`, called by the agent).
 
@@ -71,7 +71,7 @@ Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" | Select-Object Process
 
 ## Button text and web pages
 
-`push.ps1` copies the lang files and the `web` folder into the resource pack `resourcepacks\Calcboard live text` in the Monifactory folder. The user switches it on once, under Options > Resource Packs, and the script says so if it is off. The pack must be on when the game starts: the game only looks in packs that had `gtcalcboard` files at start, which is why the lang files are emptied and never deleted.
+`push.ps1` copies the lang files and the `web` folder into the resource pack `resourcepacks\Gregsheet live text` in the Monifactory folder. The user switches it on once, under Options > Resource Packs, and the script says so if it is off. The pack must be on when the game starts: the game only looks in packs that had `gregsheet` files at start, which is why the lang files are emptied and never deleted.
 
 The push reloads only the language, which takes a moment, where F3+T reloads everything. The web server reads its files through the game's resource packs on every request (`ClientWeb.serveAsset`), so new web files show on the next browser refresh.
 

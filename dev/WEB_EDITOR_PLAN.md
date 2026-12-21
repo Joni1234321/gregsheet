@@ -15,7 +15,7 @@ The user wants the fastest way to keep changing the calculator. They chose a bro
 
 Not chosen: a fully separate web app. It would need 126,686 recipes exported and the machine maths rebuilt, then kept matching the modpack.
 
-The mod already has a view-only web dashboard (`/gtcalcboard web`, port 8080, switched on in the user's config). This plan adds editing to it.
+The mod already has a view-only web dashboard (`/gregsheet web`, port 8080, switched on in the user's config). This plan adds editing to it.
 
 ## When to start
 
@@ -33,11 +33,11 @@ Then make a branch `web-editor` from `dev`. Squash each usable piece into `dev`,
 
 - The user has not yet checked the clean-up in the game. That blocks moving `stable`, not starting this work.
 - `cleanup-unused` changes `CoreHistory` and `CoreModelGraph`. Read them again before using them. The notes below were written before that change.
-- The clean-up chat was asked to stay out of the `ClientWeb*` files and `assets/gtcalcboard/web`, and to hold back its pop-up and hotkey clean-up (the `DialogFrame` helper, and step 4 items 3, 4, 5 and 7 in `dev/SIMPLIFY.md`) until the user has tried the browser board. Those screens may be replaced by it.
+- The clean-up chat was asked to stay out of the `ClientWeb*` files and `assets/gregsheet/web`, and to hold back its pop-up and hotkey clean-up (the `DialogFrame` helper, and step 4 items 3, 4, 5 and 7 in `dev/SIMPLIFY.md`) until the user has tried the browser board. Those screens may be replaced by it.
 
 ## Steps
 
-Java paths are under `src/main/java/com/gtceu/calcboard/`. Web files are in `src/main/resources/assets/gtcalcboard/web/`.
+Java paths are under `src/main/java/com/gregsheet/`. Web files are in `src/main/resources/assets/gregsheet/web/`.
 
 ### 1. Fast preview (done)
 - `node dev/web-preview.mjs --sample` for a made-up board (`dev/web-sample.json`, edits faked), or without `--sample` for the running game. Then open http://localhost:5173/.
@@ -93,7 +93,7 @@ Read on 2026-12-19, before the code clean-up. Check that they still hold.
 
 - **Automated:** extend `LocalWebServerDaemonTest` and add `BoardEditApiTest`. Cover each edit, undo of each edit, an unknown page or machine, a missing key, and a request from another website. Then run the full suite. Only `StructuralCoilProtectionTest` is known to fail in a full run.
 - **Browser:** use the sample data to test dragging, wiring, deleting and undo, with screenshots.
-- **In the game, with the user:** back up their boards (`gtcalcboard\calcboard_save.nbt` in the Monifactory folder) and tell them before any install or push. Edit in the browser, then compare positions, wires and numbers in the game. Undo in the game, restart, and check that everything was saved.
+- **In the game, with the user:** back up their boards (`gregsheet\gregsheet_save.nbt` in the Monifactory folder) and tell them before any install or push. Edit in the browser, then compare positions, wires and numbers in the game. Undo in the game, restart, and check that everything was saved.
 - **Speed:** saving a web file should show in the browser in about a second.
 
 When done, add a short note to `CLAUDE.md` and delete this file.
