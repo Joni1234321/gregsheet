@@ -69,7 +69,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val headerBottomY = 41
     /** Where the board starts: right of the left dock, open or folded. */
     val canvasLeft get() = dock.reservedWidth()
-    val summaryRightOffset get() = if (detailsPanel.isVisible) detailsPanel.panelWidth + 6 else 0
+    val summaryRightOffset get() = if (detailsPanel.isVisible) ClientGuiWidgets.DetailsPanel.WIDTH else 0
     val activeFocusedWidget: GuiEventListener? get() =
         dialogManager.activeFocusedWidget ?: pageTabBar.renameBox?.takeIf { pageTabBar.isEditing && it.isFocused } ?: dock.focusedEditBox
     val isSmoothPanBlocked get() = Screen.hasControlDown() || Screen.hasAltDown() || dialogManager.isAnyModalOpen || pageTabBar.isEditing
@@ -142,8 +142,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             widgetByNode[node] = nw
             widgetByNodeId[node.id] = nw
         }
-        val oldTarget = detailsPanel.targetWidget
-        if (detailsPanel.isVisible && oldTarget != null) { detailsPanel.setTargetWidget(widgetByNodeId[oldTarget.node.id]) }
+        detailsPanel.card?.let { detailsPanel.show(widgetByNodeId[it.node.id]) }
         markSummaryDirty()
     }
 
@@ -227,13 +226,13 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         dock.render(graphics, mouseX, mouseY, partialTicks)
         toolbarWidget.render(graphics, mouseX, mouseY)
         hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks)
-        detailsPanel.render(graphics, mouseX, mouseY, partialTicks)
+        detailsPanel.render(graphics, mouseX, mouseY)
         selectionToolbarWidget.render(graphics, mouseX, mouseY)
         ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen))
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
         if (mouseY >= headerBottomY && toolbarWidget.menuOpen == OFF && canvasHandler.ctx.contextMenu.open == OFF
-            && !dock.renderTooltips(graphics, mouseX, mouseY)) {
+            && !dock.renderTooltips(graphics, mouseX, mouseY) && !detailsPanel.isMouseOver(Mouse(mouseX.toDouble(), mouseY.toDouble()))) {
             ClientRenderTooltips.Hover(graphics, this, mouseX, mouseY).renderTooltips()
         }
         toolbarWidget.renderTooltips(graphics, mouseX, mouseY)
@@ -298,7 +297,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val m = mouse(mouseX, mouseY, button)
         // One edit at a time: whatever is clicked, what was typed on a card is done first. The Details panel edits a junction's amount in its own box.
-        if (m.x < width - summaryRightOffset) { nodeWidgets.toList().forEach { it.commitEditOutside(toCanvasX(m.x), toCanvasY(m.y)) } }
+        if (!detailsPanel.isMouseOver(m)) { nodeWidgets.toList().forEach { it.commitEditOutside(toCanvasX(m.x), toCanvasY(m.y)) } }
         return dialogManager.handleMouseClicked(m) || canvasHandler.ctx.contextMenu.mouseClicked(m)
             || (toolbarWidget.menuOpen == ON && toolbarWidget.mouseClicked(m)) || ClientTutorialUi.Overlay.mouseClicked(m)
             || ClientTutorial.NudgeToast.mouseClicked(m) || pageTabBar.mouseClicked(m) || dock.mouseClicked(m) || hotkeyHudWidget.mouseClicked(m)
@@ -309,12 +308,14 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val m = mouse(mouseX, mouseY, button)
         return dialogManager.handleMouseReleased(m) || dock.mouseReleased(m) || hotkeyHudWidget.mouseReleased(m) || pageTabBar.mouseReleased(m)
+            || detailsPanel.kit.release()
             || canvasHandler.mouseReleased(m) || super.mouseReleased(mouseX, mouseY, button)
     }
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
         val m = mouse(mouseX, mouseY, button, dragX, dragY)
         return dialogManager.handleMouseDragged(m) || dock.mouseDragged(m) || hotkeyHudWidget.mouseDragged(m) || pageTabBar.mouseDragged(m)
+            || detailsPanel.kit.drag(m.y)
             || canvasHandler.mouseDragged(m) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY)
     }
 
@@ -350,20 +351,17 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     fun selectNode(id: String?, multi: Toggle) {
         selectionModel.select(id, multi)
-        if (multi == OFF && id != null) { detailsPanel.setTargetWidget(widgetByNodeId[id]?.takeIf { it.node.isJunction || it.node.isModule }) }
+        if (multi == OFF && id != null) { detailsPanel.show(widgetByNodeId[id]?.takeIf { it.node.isJunction || it.node.isModule }) }
     }
 
     fun deselectNode(id: String) {
         selectionModel.deselectNode(id)
-        if (detailsPanel.isVisible && detailsPanel.targetWidget?.node?.id == id) { detailsPanel.close() }
+        if (detailsPanel.card?.node?.id == id) { detailsPanel.show(null) }
     }
-
-    fun onDetailsOpened() { dock.onDetailsOpened() }
-    fun onDetailsClosed() { dock.onDetailsClosed() }
 
     fun clearSelection() {
         selectionModel.clear()
-        detailsPanel.close()
+        detailsPanel.show(null)
     }
 
     fun selectAll() { selectionModel.selectAll(this) }

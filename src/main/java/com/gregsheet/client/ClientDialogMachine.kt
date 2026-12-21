@@ -107,7 +107,12 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val to = Math.min(cx + widths[i], left + areaW)
                 if (to > from) {
                     val hov = k.hit(from, y, to - from, h) { d.press(this, c.pick) }
-                    if (c.tier != null) { ClientDialogDetails.Sections.tierChip(k.g, c.tier, cx, y, widths[i], h, c.selected, toggle(hov), OFF) }
+                    if (c.tier != null) {
+                        val lit = c.selected == ON || hov
+                        k.box(cx, y, widths[i], h, if (lit) Theme.CARD_LINE else Theme.CARD,
+                            when { c.selected == ON -> Theme.SELECTED; hov -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
+                        ClientGui.TierLabel.draw(k.g, c.tier, cx + (widths[i] - ClientGui.TierLabel.WIDTH) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2)
+                    }
                     else if (c.problem == ON) {
                         k.box(cx, y, widths[i], h, if (hov) Theme.CARD_LINE else Theme.CARD, if (c.selected == ON) Theme.SELECTED else Theme.PROBLEM)
                         k.textCenter(c.label, cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM)
@@ -277,6 +282,17 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
     }
 
+    /** "+512 EU/t" made, "-120 EU/t" used, in the machine's own unit. */
+    fun powerText(node: CoreModelNode, power: Double): String {
+        val unit = when (node.energyType) {
+            Energy.NONE -> return tr("energy_passive_stat")
+            Energy.KINETIC_SU -> "SU"
+            Energy.ELECTRIC_FE -> "FE/t"
+            else -> "EU/t"
+        }
+        return fmt(if (power > 0) "+%,.0f %s" else "%,.0f %s", if (power == 0.0) 0.0 else power, unit)
+    }
+
     /** What the settings give: tier, overclocks and parallel, then time and power for one machine, then for all of them; the recipe's own numbers on hover. */
     fun drawResult(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         val oc = node.overclockResult
@@ -290,9 +306,10 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         var end = k.text(if (steam) "${node.totalParallel}x" else tr("config.result_line", oc.overclocks, node.totalParallel), tx, y + 2, Theme.MUTED)
         val power = (if (node.isGenerator) 1.0 else -1.0) * Math.abs(node.role.singleMachinePower)
         val perMachine = if (steam) -steamPerTick(node) else power
-        val show = { amount: Double -> if (steam) tr("config.result_steam", fmt("%,.0f", amount)) else ClientDialogDetails.Sections.formatPower(node, amount) }
+        val show = { amount: Double -> if (steam) tr("config.result_steam", fmt("%,.0f", amount)) else powerText(node, amount) }
         val time = k.text(fmt("%.2f s", node.role.effectiveDurationSeconds), x, y + 13, Theme.TEXT)
-        k.text(k.fit(show(perMachine), x + w - time - 6), time + 6, y + 13, ClientDialogDetails.Sections.powerColor(perMachine))
+        k.text(k.fit(show(perMachine), x + w - time - 6), time + 6, y + 13,
+            when { perMachine > 0 -> Theme.POWER; perMachine < 0 -> Theme.OUTPUT; else -> Theme.MUTED })
         if (Math.abs(node.machineCount - 1.0) > EPS) {
             k.text(k.fit(tr("config.result_total", Numbers.formatCount(node.machineCount), show(perMachine * node.machineCount)), w), x, y + 24,
                 Theme.MUTED)

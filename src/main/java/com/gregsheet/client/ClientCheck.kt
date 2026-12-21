@@ -39,7 +39,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /** Every check; dev/check.ps1 asks for one by its name in lower case. Listed anew each time, so a live push can add one. */
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
-        ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::slow, ::export, ::gregtech,
+        ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::machines, ::families, ::generic, ::products, ::switch, ::multiblock, ::oreRoutes, ::powerOptions, ::veins, ::templates, ::pins)
 
     fun run(): String {
@@ -895,7 +895,7 @@ class ClientCheck(val name: String, val out: Path) {
             val button = seek((get { board.dock.width() } downTo 60 step 6).map { it.toDouble() to top }) { row()?.onButton == ON }
             shot("overview-void")
             onGame { click(button.first, button.second) }
-            expect("Voided in the Overview", get { asm.voidedOutputs.contains(0) })
+            expect("Voided in the Overview", get { mac.voidedOutputs.contains(0) })
             zoomFarOut()
             shot("tiles-far")
         }
@@ -957,6 +957,52 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("Used inside", rows(summary.usedInside()), "[]")
             }
             shot("nonrecipe")
+        }
+    }
+
+    /**
+     * The Details panel: a junction between two Macerators and two Ore Washers that want more, its target amount typed there; the same as a fixed supply; and a
+     * module with a second card and a note, renamed there.
+     */
+    fun details() {
+        val macs = listOf(0.0, 170.0).map { machine("gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, it, "minecraft:raw_iron", "gtceu:crushed_iron_ore") }
+        val hub = supplyTile(macs[0].outputs[0], Supply.NONE, W + 60, 110.0)
+        val takers = listOf(1.0, 2.0).map { machine("gtceu:lv_ore_washer", "Purified Iron", it, W + 160, 170.0 * (it - 1), "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore") }
+        for (m in macs) wire(m, hub)
+        for (t in takers) wire(hub, t)
+        onPage({ board.actionHandler.fitToView() }) {
+            val panel = board.detailsPanel
+            /** Clicks what the panel drew at that place in its list of clickable parts, types and presses Enter. */
+            fun type(hit: Int, text: String, picture: String) {
+                onGame {
+                    val h = panel.kit.hits[if (hit < 0) panel.kit.hits.size + hit else hit]
+                    click(h.x + h.w / 2.0, h.y + h.h / 2.0)
+                    text.forEach { board.charTyped(it, 0) }
+                }
+                shot(picture)
+                onGame { board.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0) }
+            }
+            shot("details-junction") { board.selectNode(hub.id, OFF) }
+            type(-1, "100", "details-typing")
+            expect("Typed target amount", get { hub.targetBatchAmount }, 100.0)
+            shot("details-supply") {
+                hub.supplyMode = Supply.FIXED_RATE
+                hub.externalSupplyRate = 2.0
+                hub.setJunctionBuffer(ON)
+                hub.junctionSplitMode = SplitMode.EQUAL
+                board.rebuildWidgets()
+            }
+            onGame {
+                hub.supplyMode = Supply.NONE
+                group(*takers.toTypedArray())
+                val page = moduleCard.dedicatedSubPage!!
+                page.note = "Wash with distilled water, not with plain water: it gives more, and the machines need less power."
+                board.actionHandler.placeModule(page)
+                board.selectNode(moduleCard.id, OFF)
+            }
+            shot("details-module")
+            type(0, " Two", "details-rename")
+            say("Renamed: ${get { moduleCard.name }} (expected the old name and Two)")
         }
     }
 

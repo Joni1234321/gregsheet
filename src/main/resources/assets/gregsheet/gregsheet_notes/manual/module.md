@@ -8,7 +8,7 @@ position: 4
 ## Modules and Shared Machines
 
 - **Ctrl + Shift + G**: Makes a Module: one card that shows only what goes in and out.
-- **Ctrl + Shift + S**: Share One Machine: the selected recipes take turns in the same machine, so you build fewer. Each gets a Shared tag under its card with how many machines to build for all of them, and how busy those are when it is less than all the time. Right-click a card, or use Details, to Unshare.
+- **Ctrl + Shift + S**: Share One Machine: the selected recipes take turns in the same machine, so you build fewer. Each gets a Shared tag under its card with how many machines to build for all of them, and how busy those are when it is less than all the time. Right-click a card to Unshare.
 
 ## Why Use a Module
 

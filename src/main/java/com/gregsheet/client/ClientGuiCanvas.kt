@@ -118,7 +118,7 @@ object ClientGuiCanvas {
         fun addInspect(widget: ClientGuiCard) {
             add("gui.gregsheet.menu.inspect_node", null) {
                 screen.selectNode(widget.node.id, OFF)
-                screen.detailsPanel.setTargetWidget(widget)
+                screen.detailsPanel.show(widget)
             }
         }
 

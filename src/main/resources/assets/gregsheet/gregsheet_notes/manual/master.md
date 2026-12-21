@@ -24,6 +24,13 @@ position: 3
 - **Modules**: Every module, the ones on a page first, with its highest tier. Click one to open its page. Drag it onto the board, or press +, to put it on this page.
 - Click the open tab again to fold the panel to a thin strip; click the strip to open it.
 
+## Details
+
+Click a junction or a module and Details opens on the right.
+
+- **Junction**: Every machine that gives (In) and takes (Out) with its rate, and what is left over or short. Click a machine to see it. Click **Target Amount** and type one to see how long it takes.
+- **Module**: Click the name to rename it. Below are its note, **×1 = 1 per Second**, **Balance Around This** and the other pages it is used on.
+
 ## More
 
 - **Settings** on the top bar opens Board Settings. **Pipes** picks GT pipes, Pipez or AE2 buses, and then shows the one picked; with GT pipe, its Fluid pipe and Item pipe rows pick the material; then a wire's tooltip says which pipe its flow needs, and bigger pipes draw thicker.

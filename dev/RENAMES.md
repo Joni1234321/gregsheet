@@ -601,6 +601,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | test `testutil/MinecraftBootstrapExtension` | test `TestMinecraftBootstrap` |
 | test `testutil/SimulatedGTEnvironment` | test `TestGTEnvironment` |
 | `ClientDialogDetailsSections` | `ClientDialogDetails.Sections` |
+| `ClientDialogDetails` with its `Module`, `Junction` and `Sections` | `ClientGuiWidgets.DetailsPanel` |
 | `ClientDialogMachinePicker` | `ClientDialogMachine.Picker` |
 | `ClientDialogSettings` | `ClientDialogTools.Settings` |
 | `ClientDialogTotals` | `ClientDialogAllPages` (tab Totals) |
