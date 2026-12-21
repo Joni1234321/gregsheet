@@ -2,7 +2,7 @@
 
 A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credit) used in the Monifactory modpack.
 The mod is called **Gregsheet** everywhere: on screen, mod id `gregsheet`, package `com.gregsheet`, command `/gregsheet`, folders and lang keys. Until 2026-12-21 the id was `gtcalcboard` (package `com.gtceu.calcboard`, class `CalcBoardMod`), and Amvermain's original still uses it. `dev/install.ps1` copies files kept under the old id once, and `CoreStorage.withNewId` changes it inside old boards and backups as they are read.
-The author's untouched 2.4.4 is `author/main`.
+The project's home is https://github.com/Joni1234321/gregsheet (`origin`, public since 2026-12-21). The author's untouched 2.4.4 is `author/main`; never push to `author`.
 
 ## What this project is
 A sandbox. The user forked the mod to rewrite it quickly for fun, not to ship it.
@@ -13,10 +13,11 @@ A sandbox. The user forked the mod to rewrite it quickly for fun, not to ship it
 - Enums and `switch` instead of booleans, number codes and fixed text. Our own fields, parameters and record parts are never `boolean`: a real pair gets its own enum (`Side.INPUT / OUTPUT`, `Facing.NORMAL / FLIPPED`), a plain on/off flag is a `Toggle` (`ON / OFF`, `other()` flips it). Use `switch` when an enum has three or more values or both arms do real work. Still `boolean`: methods that answer a question (`isJunction()`), a flag used inside one method, and what Minecraft or another mod asks for. No `boolean isX = type == X;` helpers: write the comparison where it is used. Saved boards, settings and web JSON keep `true` / `false`; convert when reading and writing. Give an enum field a starting value (a boolean started as false, an enum starts as null).
 
 ## Branches
-Like GitHub's "squash and merge, then delete branch", done locally because there is no GitHub repo of our own. Only `dev` and `stable` are permanent.
+Like GitHub's "squash and merge, then delete branch", done locally, without pull requests. Only `dev` and `stable` are permanent, and only they go to GitHub.
 1. Never commit directly on `dev`. Start each change with `git switch -c <short-name> dev`, and commit there as often as you like.
 2. When it is done and the tests pass, run `git rebase dev` if `dev` has moved. Then `git switch dev`, `git merge --squash <short-name>` and `git commit`: one commit per change, no merge commits.
 3. Check that `git diff dev..<short-name> --` is empty (the dots and dashes matter, because there is also a `dev` folder), then delete the branch with `git branch -D <short-name>` (`-d` refuses after a squash).
+4. Send it to GitHub with `git push origin dev`, without asking. Everyone can read it there, so commit no passwords, keys, email addresses or other private things. Never force-push: if GitHub refuses, `git fetch` and look at what is new first.
 - Other AI chats share the folder `gtcb`, so switching branches changes the files under them. Small changes take turns in `gtcb`; big ones get their own work folder.
   - **Small change** (a few files, quick): take the lock before `git switch -c`: `mkdir .git/folder-lock` (fails if another chat has it), then write your chat's name, branch and the time into `.git/folder-lock/owner.txt`. If `mkdir` fails, read `owner.txt` and wait, checking about once a minute; meanwhile don't switch branches, edit files or run gradle in `gtcb` (reading is fine). Release it as the very last step, with your branch deleted and `gtcb` clean on `dev`: `rm -r .git/folder-lock`.
   - **Big change** (many files, renames or long work): no lock while working. `git worktree add ../gtcb-work/<name> -b <name> dev` and work and test there (`JAVA_HOME` = the `.tools\jbrsdk-17*` folder in `gtcb`; `libs` is found in `gtcb` by itself). To finish, `git rebase dev` in the work folder, then take the lock and do steps 2 and 3 in `gtcb`. Then `git worktree remove ../gtcb-work/<name>`, delete the branch and release the lock.
@@ -24,7 +25,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
   - Push as soon as your change is merged into `dev`, without asking (the push saves the world first); just say you did. Then every push holds only one change. Pushes that pile up get big, and big pushes crash the game (see `dev/LIVE_UPDATES.md`).
   - A lock over an hour old whose branch no longer exists is stale: ask the user before removing it. `git worktree list` shows the open work folders.
 - Never delete a branch or work folder you did not make.
-- `stable` is the last version the user confirmed in the game, and moves only when they say so.
+- `stable` is the last version the user confirmed in the game, and moves only when they say so. Then `git push origin stable` too.
 
 ## Working with the user
 - They play Monifactory on this PC and test changes in the game. Keep answers short and in plain words, and use the button names shown in the game.
