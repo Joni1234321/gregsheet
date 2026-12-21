@@ -2,8 +2,6 @@ package com.gtceu.calcboard
 import com.gtceu.calcboard.compat.CompatGregtechAddons
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -15,7 +13,7 @@ class CalculationTest {
 
     @Test
     fun perfectOverclock() {
-        val res = CoreModelTypes.Overclock.PERFECT.calculate(100.0, 30.0, 2)
+        val res = Overclock.PERFECT.calculate(100.0, 30.0, 2)
         assertEquals(6.25, res.durationTicks, 0.001)
         assertEquals(480.0, res.eut, 0.001)
         assertEquals(20.0 / 6.25, res.cyclesPerSecond, 0.001)
@@ -105,7 +103,7 @@ class CalculationTest {
         val node = CoreModelNode.create("Test Machine", 100.0, 32.0, Voltage.LV)
         node.machineCount = 4.0
         node.targetTier = Voltage.LV
-        node.overclockMode = CoreModelTypes.Overclock.STANDARD
+        node.overclockMode = Overclock.STANDARD
         node.addOutput(item("minecraft:iron_ingot", 1.0))
         fun rate() = node.calculateOutputRates().values.first()
         assertEquals(0.8, rate(), 0.001)
@@ -254,7 +252,7 @@ class CalculationTest {
     fun steamIgnoresTheOldTier() {
         val node = CoreModelNode.create("Macerator", 80.0, 2.0, Voltage.ULV)
         node.targetTier = Voltage.UEV
-        node.steamMode = CoreModelTypes.SteamMode.HIGH_PRESSURE
+        node.steamMode = SteamMode.HIGH_PRESSURE
         assertEquals(0, node.tierDelta)
         val graph = CoreModelGraph()
         graph.addNode(node)

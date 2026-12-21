@@ -1,10 +1,7 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Naming
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolverOres.Items.MaterialChange
 import java.util.ArrayDeque
 import java.util.TreeMap
@@ -30,7 +27,10 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     data class OreChoice(val material: String, val itemId: ResourceLocation)
     /** leftBehind: nodes that lost a wire because they could not follow the new ore. */
     data class Result(val command: CoreHistory.SetNodes, val changedMachines: Int, val leftBehind: Set<String>)
-    /** Swap Ore on a module card. Nothing changes when a machine on its page can't follow: [blockedBy] names it. cutOutside: cards on the outer page that lost a wire because they don't take the new item. */
+    /**
+     * Swap Ore on a module card. Nothing changes when a machine on its page can't follow: [blockedBy] names it. cutOutside: cards on the outer page that lost a
+     * wire because they don't take the new item.
+     */
     data class ModuleResult(val command: CoreHistory.Command?, val changedMachines: Int, val blockedBy: String?, val cutOutside: Set<String>)
     data class Change(val node: CoreModelNode, val inputIndex: Int, val from: Stack, val to: Stack)
     data class Candidate(val recipe: CoreModelNode, val inputMismatch: Int, val sameCircuit: Toggle, val keptOutputs: Int, val distance: Double)
@@ -66,7 +66,10 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
      * Wires an item into a generic card: the card moves to its recipe for that item, the line after it follows as in a swap, and the wire is made.
      * Returns null, with the board untouched, when its machine has no recipe for the item.
      */
-    fun adopt(source: CoreModelNode, outputIndex: Int, node: CoreModelNode, inputIndex: Int) = carry(listOf(Change(node, inputIndex, node.inputs[inputIndex].copy(), createStack(stackAt(source, Side.OUTPUT, outputIndex)!!.id!!, node.inputs[inputIndex]))), "Wire into a card for any material") { listOf(ConnectionEdge(source.id, outputIndex, node.id, slotAfter(changed[node.id]!!.inputs, inputIndex))) }
+    fun adopt(source: CoreModelNode, outputIndex: Int, node: CoreModelNode, inputIndex: Int) = carry(listOf(Change(node, inputIndex, node.inputs[inputIndex].copy(), createStack(stackAt(source, Side.OUTPUT, outputIndex)!!.id!!, node.inputs[inputIndex]))),
+        "Wire into a card for any material") {
+        listOf(ConnectionEdge(source.id, outputIndex, node.id, slotAfter(changed[node.id]!!.inputs, inputIndex)))
+    }
 
     /** Carries the changes down the line. newWires: wires to add at the end, part of the same undo step. */
     fun carry(roots: List<Change>, description: String, newWires: () -> List<ConnectionEdge>): Result? {
@@ -121,12 +124,14 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         outer.clearConnections()
         outer.addConnections(edgesAfter)
         outer.invalidatePortStatsCache()
-        val command = CoreHistory.SwapModuleOre(module.id, result!!.command, inputsBefore, outputsBefore, copyOf(module.inputs), copyOf(module.outputs), edgesBefore, edgesAfter)
+        val command = CoreHistory.SwapModuleOre(module.id, result!!.command, inputsBefore, outputsBefore, copyOf(module.inputs), copyOf(module.outputs),
+            edgesBefore, edgesAfter)
         return ModuleResult(command, result.changedMachines, null, cut)
     }
 
     /** The first card that kept the old ore: unwired, still taking it, or a module with it on a slot. */
-    fun findBlocker(old: String, leftBehind: Set<String>) = (leftBehind.firstNotNullOfOrNull { graph.findNodeById(it) } ?: graph.nodes.firstOrNull { if (isPlainMachine(it)) findOreInput(it, old) >= 0 else it.isModule && (it.inputs.any { s -> isOre(s, old) } || it.outputs.any { s -> isOre(s, old) }) })?.machineDisplayName
+    fun findBlocker(old: String, leftBehind: Set<String>) = (leftBehind.firstNotNullOfOrNull { graph.findNodeById(it) } ?: graph.nodes.firstOrNull { if (isPlainMachine(it)) findOreInput(it,
+        old) >= 0 else it.isModule && (it.inputs.any { s -> isOre(s, old) } || it.outputs.any { s -> isOre(s, old) }) })?.machineDisplayName
 
     // ---------------------------------------------------------------- finding the line
     /** Slots where the ore enters the line. A junction or module pin is returned with input index 0. */
@@ -137,7 +142,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         for (id in members) {
             val node = graph.findNodeById(id)
             if (node == null || !canFollow(node, material)) { continue }
-            for (i in 0 until (if (isRelay(node)) 1 else node.inputs.size)) { if ((isRelay(node) || isOre(node.inputs[i], material)) && !isFedByMember(node, i, members, material)) { roots.add(OreSlot(node, i)) } }
+            for (i in 0 until (if (isRelay(node)) 1 else node.inputs.size)) {
+                if ((isRelay(node) || isOre(node.inputs[i], material)) && !isFedByMember(node, i, members, material)) { roots.add(OreSlot(node, i)) }
+            }
         }
         return if (roots.isEmpty()) listOf(clicked) else roots
     }
@@ -167,7 +174,8 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         return false
     }
 
-    fun carriesOre(edge: ConnectionEdge, material: String) = isOre(stackAt(graph.findNodeById(edge.fromNodeId), Side.OUTPUT, edge.outputIndex) ?: stackAt(graph.findNodeById(edge.toNodeId), Side.INPUT, edge.inputIndex), material)
+    fun carriesOre(edge: ConnectionEdge, material: String) = isOre(stackAt(graph.findNodeById(edge.fromNodeId), Side.OUTPUT, edge.outputIndex) ?: stackAt(graph.findNodeById(edge.toNodeId), Side.INPUT, edge.inputIndex),
+        material)
     fun firstMachineSlot(clicked: OreSlot) = findRoots(clicked).firstNotNullOfOrNull { toMachineSlot(it, clicked.ore()!!.material) } ?: clicked
     fun toMachineSlot(root: OreSlot, material: String) = if (isRelay(root.machine)) findConsumer(graph, root.machine, 0, material) else root
 
@@ -270,12 +278,16 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         val otherInputs = ArrayList(node.inputs)
         otherInputs.removeAt(inputIndex)
         val matches = ArrayList<CoreModelRecipe.Searchable>()
-        for (recipe in recipes.inCategory(node.recipeCategoryId)) { if (recipe.isSupported == Toggle.ON && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) { matches.add(recipe) } }
+        for (recipe in recipes.inCategory(node.recipeCategoryId)) {
+            if (recipe.isSupported == Toggle.ON && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) { matches.add(recipe) }
+        }
         matches.sortBy { recipe -> -otherInputs.count { recipe.hasExactInput(it.id) } }
         val candidates = ArrayList<Candidate>()
         for (match in matches.take(MAX_BUILT_CANDIDATES)) {
             val recipe = recipes.build(match)
-            if (recipe != null && node.recipeCategoryId == recipe.recipeCategoryId && indexOf(recipe.inputs, newId) >= 0) { candidates.add(rate(node, inputIndex, otherInputs, recipe, newId, material)) }
+            if (recipe != null && node.recipeCategoryId == recipe.recipeCategoryId && indexOf(recipe.inputs, newId) >= 0) {
+                candidates.add(rate(node, inputIndex, otherInputs, recipe, newId, material))
+            }
         }
         if (!namesItsOutputs(node, material)) {
             // The outputs give no hint (smelting magnetite makes iron), so only an unmistakable recipe will do.
@@ -324,7 +336,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         /** The ore slot behind a clicked slot, or null. An output leads to its machine's ore input or its target. */
         fun findOreSlot(graph: CoreModelGraph, node: CoreModelNode, side: Side, portIndex: Int): OreSlot? {
             if (!isPlainMachine(node)) { return null }
-            val ports = if (side == Side.INPUT) node.inputs else node.outputs
+            val ports = node.slots(side)
             if (portIndex < 0 || portIndex >= ports.size) { return null }
             val ore = oreOf(ports[portIndex]) ?: return null
             if (side == Side.INPUT) { return OreSlot(node, portIndex) }
@@ -333,38 +345,57 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             return findConsumer(graph, node, portIndex, ore.material)
         }
 
-        /** Whether a generic card's slot would take this item by moving to its recipe for it: the same kind of item of another material (Crushed Gold Ore into "Crushed Ore"). */
+        /**
+         * Whether a generic card's slot would take this item by moving to its recipe for it: the same kind of item of another material (Crushed Gold Ore into
+         * "Crushed Ore").
+         */
         fun adoptable(node: CoreModelNode, slot: Stack, item: Stack): Boolean {
             val material = node.genericMaterial
-            if (material.isEmpty() || slot.id == null || item.id == null || slot.type != item.type || slot.id == item.id || !Items.mentions(slot.id, material)) { return false }
+            if (material.isEmpty() || slot.id == null || item.id == null || slot.type != item.type || slot.id == item.id
+                || !Items.mentions(slot.id, material)) { return false }
             val ore = oreOf(slot)
             val other = oreOf(item)
             if (ore != null || other != null) { return ore?.form == other?.form }
             val change = Items.changeBetween(slot.id!!, item.id!!)
-            return change.from.isNotEmpty() && change.to.isNotEmpty() && "_${material}_".contains("_${change.from}_") && Items.rename(slot.id!!.path, change) == item.id!!.path
+            return change.from.isNotEmpty() && change.to.isNotEmpty() && "_${material}_".contains("_${change.from}_")
+                && Items.rename(slot.id!!.path, change) == item.id!!.path
         }
 
         /** A generic card shows as one until a real item is wired in: every wire into a slot that names its material must come from another generic card. */
-        fun showsGeneric(graph: CoreModelGraph, node: CoreModelNode, depth: Int = 0): Boolean = node.genericMaterial.isNotEmpty() && (depth > GENERIC_DEPTH || graph.connections.none { it.toNodeId == node.id && Items.mentions(node.inputs.getOrNull(it.inputIndex)?.id, node.genericMaterial) && !passesGeneric(graph, graph.findNodeById(it.fromNodeId), depth + 1) })
+        fun showsGeneric(graph: CoreModelGraph, node: CoreModelNode, depth: Int = 0): Boolean = node.genericMaterial.isNotEmpty()
+            && (depth > GENERIC_DEPTH || graph.connections.none { it.toNodeId == node.id && Items.mentions(node.inputs.getOrNull(it.inputIndex)?.id,
+                node.genericMaterial) && !passesGeneric(graph, graph.findNodeById(it.fromNodeId), depth + 1) })
         /** A junction passes on what it gets; one with nothing wired in is a real supply. */
-        fun passesGeneric(graph: CoreModelGraph, source: CoreModelNode?, depth: Int): Boolean = source != null && if (isRelay(source)) depth <= GENERIC_DEPTH && graph.connections.any { it.toNodeId == source.id } && graph.connections.none { it.toNodeId == source.id && !passesGeneric(graph, graph.findNodeById(it.fromNodeId), depth + 1) } else showsGeneric(graph, source, depth)
+        fun passesGeneric(graph: CoreModelGraph, source: CoreModelNode?, depth: Int): Boolean = source != null && if (isRelay(source)) depth <= GENERIC_DEPTH
+            && graph.connections.any { it.toNodeId == source.id }
+            && graph.connections.none { it.toNodeId == source.id && !passesGeneric(graph, graph.findNodeById(it.fromNodeId),
+                depth + 1) } else showsGeneric(graph, source, depth)
 
-        /** What a card's slot is called: on a card that shows as generic the material is left out ("Crushed Ore"), and an output without it is a byproduct that depends on the material. */
+        /**
+         * What a card's slot is called: on a card that shows as generic the material is left out ("Crushed Ore"), and an output without it is a byproduct that
+         * depends on the material.
+         */
         fun slotName(node: CoreModelNode, stack: Stack, side: Side): String {
             val graph = node.parentGraph
             if (graph == null || stack.id == null || !showsGeneric(graph, node)) { return stack.displayName }
-            return if (Items.mentions(stack.id, node.genericMaterial)) CoreModelRecipe.Families.words(CoreModelRecipe.Families.blanked(stack.id!!.path, node.genericMaterial, "")) else if (side == Side.OUTPUT) CoreUtil.text("gui.gtcalcboard.generic.byproduct") else stack.displayName
+            return when {
+                Items.mentions(stack.id, node.genericMaterial) -> CoreModelRecipe.Families.words(CoreModelRecipe.Families.blanked(stack.id!!.path,
+                    node.genericMaterial, ""))
+                side == Side.OUTPUT -> tr("generic.byproduct")
+                else -> stack.displayName
+            }
         }
 
         /** "Ore Washer (any Crushed Ore)" for a card that shows as generic and was not renamed; else its own name. */
         fun cardName(graph: CoreModelGraph?, node: CoreModelNode): String? {
             if (graph == null || node.naming == Naming.CUSTOM || !showsGeneric(graph, node)) { return node.name }
-            return CoreUtil.text("gui.gtcalcboard.generic.card_name", node.machineDisplayName, slotName(node, node.inputs.first { Items.mentions(it.id, node.genericMaterial) }, Side.INPUT))
+            return tr("generic.card_name", node.machineDisplayName,
+                slotName(node, node.inputs.first { Items.mentions(it.id, node.genericMaterial) }, Side.INPUT))
         }
 
         /** A machine on a module's page taking the ore on a module slot, or null. */
         fun findModuleOreSlot(module: CoreModelNode, side: Side, portIndex: Int): OreSlot? {
-            val ports = if (side == Side.INPUT) module.inputs else module.outputs
+            val ports = module.slots(side)
             val page = if (module.isModule) CoreSolverModules.pageGraph(module) else null
             val ore = (if (page != null && portIndex >= 0 && portIndex < ports.size) oreOf(ports[portIndex]) else null) ?: return null
             for (node in page!!.nodes) {
@@ -374,15 +405,19 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             return null
         }
 
-        fun moveModuleWire(outer: CoreModelGraph, module: CoreModelNode, edge: ConnectionEdge, inputsBefore: List<Stack>, outputsBefore: List<Stack>, change: MaterialChange): ConnectionEdge? {
+        fun moveModuleWire(outer: CoreModelGraph, module: CoreModelNode, edge: ConnectionEdge, inputsBefore: List<Stack>, outputsBefore: List<Stack>,
+            change: MaterialChange): ConnectionEdge? {
             val into = edge.toNodeId == module.id
             val outOf = edge.fromNodeId == module.id
             if (!into && !outOf) { return edge }
             val input = if (into) movedSlot(inputsBefore, edge.inputIndex, module.inputs, change) else edge.inputIndex
             val output = if (outOf) movedSlot(outputsBefore, edge.outputIndex, module.outputs, change) else edge.outputIndex
             if (input < 0 || output < 0) { return null }
-            val renamed = if (into) !inputsBefore[edge.inputIndex].matches(module.inputs[input]) else !outputsBefore[edge.outputIndex].matches(module.outputs[output])
-            if (renamed && !accepts(outer.findNodeById(edge.toNodeId), input, stackAt(outer.findNodeById(edge.fromNodeId), Side.OUTPUT, output))) { return null }
+            val renamed =
+                if (into) !inputsBefore[edge.inputIndex].matches(module.inputs[input])
+                else !outputsBefore[edge.outputIndex].matches(module.outputs[output])
+            if (renamed
+                && !accepts(outer.findNodeById(edge.toNodeId), input, stackAt(outer.findNodeById(edge.fromNodeId), Side.OUTPUT, output))) { return null }
             return ConnectionEdge(edge.fromNodeId, output, edge.toNodeId, input, edge.fixedFlowLimit, edge.priority, edge.weight)
         }
 
@@ -394,7 +429,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         }
 
         /** A machine that makes ore from something else (a miner) is stuck on its ore. */
-        fun canFollow(node: CoreModelNode, material: String) = if (isRelay(node)) !node.isLinkedJunction else isPlainMachine(node) && findOreInput(node, material) >= 0
+        fun canFollow(node: CoreModelNode, material: String) =
+            if (isRelay(node)) !node.isLinkedJunction
+            else isPlainMachine(node) && findOreInput(node, material) >= 0
 
         /** Follows a wire through junctions to the first machine that takes the ore. */
         fun findConsumer(graph: CoreModelGraph, source: CoreModelNode, outputIndex: Int, material: String): OreSlot? {
@@ -407,7 +444,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
                     if (node === source && !isRelay(node) && edge.outputIndex != outputIndex) { continue }
                     val target = graph.findNodeById(edge.toNodeId) ?: continue
                     if (isRelay(target)) { if (seen.add(target.id)) { queue.add(target) } }
-                    else if (isPlainMachine(target) && isOre(stackAt(target, Side.INPUT, edge.inputIndex), material)) { return OreSlot(target, edge.inputIndex) }
+                    else if (isPlainMachine(target) && isOre(stackAt(target, Side.INPUT, edge.inputIndex), material)) {
+                        return OreSlot(target, edge.inputIndex)
+                    }
                 }
             }
             return null
@@ -419,7 +458,8 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             for (i in old) { if (i in outputs.indices && outputs[i] >= 0) node.setOutputPortVoided(outputs[i], Toggle.ON) }
         }
 
-        fun rate(node: CoreModelNode, inputIndex: Int, otherInputs: List<Stack>, recipe: CoreModelNode, newId: ResourceLocation, material: MaterialChange): Candidate {
+        fun rate(node: CoreModelNode, inputIndex: Int, otherInputs: List<Stack>, recipe: CoreModelNode, newId: ResourceLocation,
+            material: MaterialChange): Candidate {
             val unmatched = ArrayList(recipe.inputs)
             val newInput = unmatched.removeAt(indexOf(unmatched, newId))
             var missing = 0
@@ -429,14 +469,18 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
                 else { missing++ }
             }
             val kept = matchNamedSlots(node.outputs, recipe.outputs, material).count { it >= 0 }
-            val distance = ratio(node.baseDurationTicks, recipe.baseDurationTicks) + ratio(node.baseEUt, recipe.baseEUt) + ratio(node.inputs[inputIndex].amount, newInput.amount)
+            val distance = ratio(node.baseDurationTicks, recipe.baseDurationTicks) + ratio(node.baseEUt, recipe.baseEUt) +
+                ratio(node.inputs[inputIndex].amount, newInput.amount)
             return Candidate(recipe, missing + unmatched.size, toggle(node.circuitNumber == recipe.circuitNumber), kept, distance)
         }
 
         fun ratio(a: Double, b: Double) = abs(ln((abs(a) + 1.0) / (abs(b) + 1.0)))
 
         /** A recipe continues the line only if it makes the counterpart of an old output; else any copper recipe would match. */
-        fun keepsAnOutput(node: CoreModelNode, recipe: CoreModelRecipe.Searchable, material: MaterialChange) = !namesItsOutputs(node, material) || node.outputs.any { Items.mentions(it.id, material.from) && (recipe.hasExactOutput(it.id) || recipe.hasOutputPath(Items.rename(it.id!!.path, material))) }
+        fun keepsAnOutput(node: CoreModelNode, recipe: CoreModelRecipe.Searchable, material: MaterialChange) = !namesItsOutputs(node, material)
+            || node.outputs.any {
+            Items.mentions(it.id, material.from) && (recipe.hasExactOutput(it.id) || recipe.hasOutputPath(Items.rename(it.id!!.path, material)))
+        }
         fun namesItsOutputs(node: CoreModelNode, material: MaterialChange) = node.outputs.any { Items.mentions(it.id, material.from) }
         fun outputIds(node: CoreModelNode) = node.outputs.mapTo(HashSet()) { it.id }
 
@@ -471,23 +515,30 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
             val moves = IntArray(before.size) { -1 }
             val used = HashSet<Int>()
             for (renamed in booleanArrayOf(false, true)) {
-                for (i in moves.indices) { if (moves[i] < 0) { moves[i] = after.indices.firstOrNull { (if (renamed) isRenamed(before[i], after[it], material) else before[i].matches(after[it])) && used.add(it) } ?: -1 } }
+                for (i in moves.indices) {
+                    if (moves[i] < 0) {
+                        moves[i] = after.indices.firstOrNull { (if (renamed) isRenamed(before[i], after[it],
+                            material) else before[i].matches(after[it])) && used.add(it) } ?: -1
+                    }
+                }
             }
             return moves
         }
 
         fun isSameIngredient(a: Stack, b: Stack) = a.matchesOrAlternative(b) || b.matchesOrAlternative(a)
-        fun isRenamed(before: Stack, after: Stack, material: MaterialChange) = before.type == after.type && after.id != null && Items.mentions(before.id, material.from) && Items.rename(before.id!!.path, material) == after.id!!.path
+        fun isRenamed(before: Stack, after: Stack, material: MaterialChange) = before.type == after.type && after.id != null
+            && Items.mentions(before.id, material.from) && Items.rename(before.id!!.path, material) == after.id!!.path
         fun sameSlots(count: Int) = IntArray(count) { it }
         fun indexOf(stacks: List<Stack>, id: ResourceLocation) = stacks.indexOfFirst { id == it.id || it.alternatives.contains(id) }
 
         fun stackAt(node: CoreModelNode?, side: Side, index: Int): Stack? {
             if (node == null) { return null }
             if (node.isJunction) { return node.junctionIngredient }
-            return (if (side == Side.INPUT) node.inputs else node.outputs).getOrNull(index)
+            return node.slots(side).getOrNull(index)
         }
 
-        fun entersSlot(edge: ConnectionEdge, node: CoreModelNode, inputIndex: Int) = edge.toNodeId == node.id && (isRelay(node) || edge.inputIndex == inputIndex)
+        fun entersSlot(edge: ConnectionEdge, node: CoreModelNode, inputIndex: Int) =
+            edge.toNodeId == node.id && (isRelay(node) || edge.inputIndex == inputIndex)
 
         fun createStack(id: ResourceLocation, like: Stack): Stack {
             val name = id.path.replace('_', ' ')
@@ -500,7 +551,11 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
 
         fun rockDistance(id: ResourceLocation, stone: String): Int {
             val rock = Items.parse(id)!!.stone
-            return if (rock == stone) 0 else if (rock.isEmpty()) 1 else 2
+            return when {
+                rock == stone -> 0
+                rock.isEmpty() -> 1
+                else -> 2
+            }
         }
 
         fun findOreInput(node: CoreModelNode, material: String) = node.inputs.indexOfFirst { isOre(it, material) }
@@ -518,7 +573,8 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
     object Items {
         const val ORE_SUFFIX = "_ore"
         /** Rocks an ore can sit in. Longest first, so "red_granite_" wins over "granite_". */
-        val STONES = listOf("deepslate", "netherrack", "nether", "endstone", "end", "stone", "granite", "red_granite", "diorite", "andesite", "marble", "basalt", "blackstone", "tuff", "sand", "red_sand", "gravel", "moon", "mars", "mercury", "venus", "glacio").sortedByDescending { it.length }
+        val STONES = listOf("deepslate", "netherrack", "nether", "endstone", "end", "stone", "granite", "red_granite", "diorite", "andesite", "marble",
+            "basalt", "blackstone", "tuff", "sand", "red_sand", "gravel", "moon", "mars", "mercury", "venus", "glacio").sortedByDescending { it.length }
         enum class Form { ORE, RAW, RAW_BLOCK, CRUSHED, PURIFIED, REFINED }
         /** stone: the rock around the ore, or empty. */
         data class OreItem(val form: Form, val material: String, val stone: String)
@@ -549,7 +605,9 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
 
         fun of(form: Form, material: String, stone: String) = if (material.isEmpty()) null else OreItem(form, material, stone)
 
-        /** Finds what was replaced between two names, e.g. "nickel" and "gold" for nickel_dust and gold_dust. Split drops trailing empty words, as Java's did. */
+        /**
+         * Finds what was replaced between two names, e.g. "nickel" and "gold" for nickel_dust and gold_dust. Split drops trailing empty words, as Java's did.
+         */
         fun changeBetween(from: ResourceLocation, to: ResourceLocation): MaterialChange {
             val fromOre = parse(from)
             val toOre = parse(to)

@@ -2,10 +2,6 @@ package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import java.util.function.BiConsumer
 import java.util.function.Consumer
@@ -63,7 +59,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
         welcomeDialog.screen = screen
         tutorialLauncherDialog.screen = screen
         allModals.clear()
-        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
+        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog,
+            searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog,
+            crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
     }
 
     fun trackModal(modal: Modal?) { if (modal != null && modal !in allModals) allModals.add(modal) }
@@ -105,10 +103,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         syncActiveModals()
         if (active.isEmpty()) return
         if (active.any { it.requiresBackdropDim() }) {
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 500.0f)
-            graphics.fill(0, 0, width, height, Theme.SHADE)
-            graphics.pose().popPose()
+            graphics.layer(500.0f) { graphics.fill(0, 0, width, height, Theme.SHADE) }
         }
         val context = ModalContext(graphics, width, height, mouseX, mouseY, partialTicks)
         // Only the top one sees the mouse, so nothing under it lights up or shows a tooltip.
@@ -129,7 +124,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
     }
 
     fun handleMouseReleased(mouseX: Double, mouseY: Double, button: Int) = syncActiveModals()?.mouseReleased(mouseX, mouseY, button) == true
-    fun handleMouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, width: Int, height: Int) = syncActiveModals()?.mouseDragged(mouseX, mouseY, button, dragX, dragY, width, height) == true
+    fun handleMouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, width: Int, height: Int) =
+        syncActiveModals()?.mouseDragged(mouseX, mouseY, button, dragX, dragY, width, height) == true
     fun handleMouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = syncActiveModals()?.mouseScrolled(mouseX, mouseY, delta) == true
     fun handleKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = syncActiveModals()?.keyPressed(keyCode, scanCode, modifiers) == true
     fun handleCharTyped(codePoint: Char, modifiers: Int) = syncActiveModals()?.charTyped(codePoint, modifiers) == true
@@ -161,17 +157,21 @@ class ClientDialog(val screen: ClientGuiScreen) {
         val (archived, rest) = pageIds.partition { CoreStoragePages.isArchived(CoreStorage.PageRegistry.resolvePage(it)!!) }
         if (rest.isNotEmpty()) {
             ClientDialogPages.delete(screen, rest, Toggle.OFF)
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.archived", rest.size))
+            ClientGuiWidgets.Notice.show(label("toast.archived", rest.size))
         }
         if (archived.isEmpty()) return
-        val message = if (archived.size == 1) text("gui.gtcalcboard.page_delete.desc", CoreStorage.PageRegistry.resolvePage(archived[0])?.name) else text("gui.gtcalcboard.dialog.delete_multiple_pages_desc", archived.size)
-        openConfirm(text("gui.gtcalcboard.page_delete.title"), message, text("gui.gtcalcboard.page_delete.confirm")) { ClientDialogPages.delete(screen, archived, Toggle.ON) }
+        val message =
+            if (archived.size == 1) tr("page_delete.desc", CoreStorage.PageRegistry.resolvePage(archived[0])?.name)
+            else tr("dialog.delete_multiple_pages_desc", archived.size)
+        openConfirm(tr("page_delete.title"), message, tr("page_delete.confirm")) { ClientDialogPages.delete(screen, archived, Toggle.ON) }
     }
 
     fun openJunctionSupplyDialog(node: CoreModelNode) { show(junctionSupplyDialog) { it.open(node) } }
     fun openTutorialExitDialog(targetPageIndex: Int) { show(tutorialExitDialog) { it.openForSwitch(targetPageIndex) } }
     fun openQuickPageSwitcher() { quickPageSwitcherDialog = show(quickPageSwitcherDialog, { ClientDialogPages.QuickSwitcher(screen) }) { it.open() } }
-    fun openTemplateCloneDialog(page: CoreStoragePages.Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) } }
+    fun openTemplateCloneDialog(page: CoreStoragePages.Page) {
+        templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) }
+    }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
     fun openRecipeSwitchDialog(node: CoreModelNode) { show(searchDialog) { it.openForSwitch(node) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */
@@ -191,10 +191,18 @@ class ClientDialog(val screen: ClientGuiScreen) {
         }
     }
 
-    fun openTargetOutputRateDialog(node: CoreModelNode, outputIndex: Int) { targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) } }
+    fun openTargetOutputRateDialog(node: CoreModelNode, outputIndex: Int) {
+        targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(node, outputIndex) }
+    }
     fun openTutorialLauncher() { show(tutorialLauncherDialog) { it.open() } }
-    fun openPageSettingsDialog(page: CoreStoragePages.Page) { pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) } }
-    fun openCrossPageSourceSearchDialog(consumerNode: CoreModelNode, initialPageId: String?, initialNodeId: String?, onSelect: BiConsumer<String, String>) { crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, { ClientDialogPages.SourceSearch(screen) }) { it.open(consumerNode, initialPageId, initialNodeId, onSelect) } }
+    fun openPageSettingsDialog(page: CoreStoragePages.Page) {
+        pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) }
+    }
+    fun openCrossPageSourceSearchDialog(consumerNode: CoreModelNode, initialPageId: String?, initialNodeId: String?, onSelect: BiConsumer<String, String>) {
+        crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, { ClientDialogPages.SourceSearch(screen) }) {
+            it.open(consumerNode, initialPageId, initialNodeId, onSelect)
+        }
+    }
 
     /**
      * Draws pop-up parts in the Theme colours and remembers what each one does when clicked.
@@ -218,7 +226,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
         /** How lists clip their rows; the machine settings, drawn scaled, set their own. */
         var scissor = Clipper { g, x1, y1, x2, y2 -> ClientGui.Scissor.enableScissor(g, x1, y1, x2, y2) }
         lateinit var g: GuiGraphics
-        lateinit var font: Font
         var mouseX = 0
         var mouseY = 0
 
@@ -228,13 +235,14 @@ class ClientDialog(val screen: ClientGuiScreen) {
             scrolls.clear()
             tooltip = null
             g = graphics
-            font = ClientGui.font
             this.mouseX = mouseX
             this.mouseY = mouseY
             return this
         }
 
-        fun hover(x: Int, y: Int, w: Int, h: Int) = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h) && clip.let { it == null || inside(mouseX.toDouble(), mouseY.toDouble(), it.x, it.y, it.w, it.h) }
+        fun hover(x: Int, y: Int, w: Int, h: Int) = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h) && clip.let {
+            it == null || inside(mouseX.toDouble(), mouseY.toDouble(), it.x, it.y, it.w, it.h)
+        }
         /** Makes a box clickable without drawing it. A null action is ignored. Returns whether it is hovered. */
         fun hit(x: Int, y: Int, w: Int, h: Int, action: Runnable?) = hit(x, y, w, h, GLFW.GLFW_MOUSE_BUTTON_LEFT, action)
         /** The same for the right mouse button. */
@@ -310,7 +318,10 @@ class ClientDialog(val screen: ClientGuiScreen) {
             bar(s)
         }
 
-        /** Content of any height that scrolls, with no frame or stripes: draw gets the y to start at and returns where it ended. That height counts from the next frame on. */
+        /**
+         * Content of any height that scrolls, with no frame or stripes: draw gets the y to start at and returns where it ended. That height counts from the
+         * next frame on.
+         */
         fun area(s: Scroll, x: Int, y: Int, w: Int, h: Int, step: Int, draw: IntUnaryOperator) {
             s.place(x, y, w, h, step, s.total)
             scissor.enable(g, x, y, x + w, y + h)
@@ -342,7 +353,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         /** The text box that has the keyboard, or null. */
         fun focused() = fields.firstOrNull { it.box.isFocused }?.box
         /** The text, cut off with ".." when it is wider than that. */
-        fun fit(s: String, w: Int) = ClientRenderCard.fit(font, s, w)
+        fun fit(s: String, w: Int) = ClientRenderCard.fit(s, w)
         /** The faint line at the bottom of a pop-up that says what a click and the keys do. */
         fun hint(s: String, x: Int, y: Int, w: Int) { text(fit(s, w), x, y, Theme.FAINT) }
 
@@ -384,8 +395,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
         /** A button that is lit while it is the current choice: tabs, chips and toggles. */
         fun tab(label: String, x: Int, y: Int, w: Int, h: Int, selected: Toggle, action: Runnable?): Boolean {
             val hov = hit(x, y, w, h, action)
-            box(x, y, w, h, if (selected == Toggle.ON || hov) Theme.CARD_LINE else Theme.CARD, if (selected == Toggle.ON) Theme.SELECTED else if (hov) Theme.HOVER_LINE else Theme.CARD_LINE)
-            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, if (selected == Toggle.ON) Theme.SELECTED else if (hov) Theme.TEXT else Theme.MUTED)
+            box(x, y, w, h, if (selected == Toggle.ON || hov) Theme.CARD_LINE else Theme.CARD, if (selected == Toggle.ON) Theme.SELECTED
+                else if (hov) Theme.HOVER_LINE else Theme.CARD_LINE)
+            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, when { selected == Toggle.ON -> Theme.SELECTED; hov -> Theme.TEXT; else -> Theme.MUTED })
             return hov
         }
 
@@ -399,7 +411,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun checkbox(label: String, x: Int, y: Int, w: Int, h: Int, checked: Toggle, action: Runnable?): Boolean {
             val hov = hit(x, y, w, h, action)
             val by = y + (h - 12) / 2
-            box(x + 4, by, 12, 12, Theme.SLOT, if (checked == Toggle.ON) Theme.POWER else if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
+            box(x + 4, by, 12, 12, Theme.SLOT, when { checked == Toggle.ON -> Theme.POWER; hov -> Theme.HOVER_LINE; else -> Theme.SLOT_LINE })
             if (checked == Toggle.ON) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER)
             g.drawString(font, label, x + 22, y + (h - 8) / 2, if (hov) Theme.TEXT else Theme.MUTED, false)
             return hov
@@ -491,8 +503,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
             if (visible == Toggle.OFF) return
             val busy = menu.open == Toggle.ON
             draw(kit.begin(context.graphics, if (busy) OFF_SCREEN else context.mouseX, if (busy) OFF_SCREEN else context.mouseY), x(), y())
-            kit.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(kit.g, kit.font, it, kit.mouseX, kit.mouseY) }
-            menu.render(kit.g, kit.font, context.mouseX, context.mouseY)
+            kit.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(kit.g, it, kit.mouseX, kit.mouseY) }
+            menu.render(kit.g, context.mouseX, context.mouseY)
         }
 
         abstract fun draw(k: Kit, x: Int, y: Int)
@@ -519,14 +531,16 @@ class ClientDialog(val screen: ClientGuiScreen) {
         open fun enter() {}
         override val focusedWidget: GuiEventListener? get() = kit.focused()
         /** Clicks go to the menu or the parts drawn; any click inside the pop-up is swallowed. */
-        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = visible == Toggle.ON && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h))
+        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
+            visible == Toggle.ON && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h))
 
         override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
             if (menu.open == Toggle.OFF) kit.scroll(mouseX, mouseY, delta)
             return true
         }
 
-        override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int) = kit.drag(mouseY)
+        override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double, screenWidth: Int, screenHeight: Int) =
+            kit.drag(mouseY)
         override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release()
 
         override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
@@ -569,13 +583,13 @@ class ClientDialog(val screen: ClientGuiScreen) {
             k.frame(x, y, w, h, title)
             k.g.renderOutline(x, y, w, h, Theme.PROBLEM)
             var lineY = y + 28
-            for (part in k.font.split(Component.literal(message), w - 24)) {
-                k.g.drawString(k.font, part, x + 12, lineY, Theme.MUTED, false)
+            for (part in font.split(Component.literal(message), w - 24)) {
+                k.g.drawString(font, part, x + 12, lineY, Theme.MUTED, false)
                 lineY += 11
             }
             val btnW = (w - 32) / 2
             val btnY = y + h - 30
-            k.button(text("gui.gtcalcboard.cancel"), x + 12, btnY, btnW, 20, ::close)
+            k.button(tr("cancel"), x + 12, btnY, btnW, 20, ::close)
             k.button(button, x + w - btnW - 12, btnY, btnW, 20, Kit.Style.DANGER, ::enter)
         }
     }
@@ -602,7 +616,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, Toggle.ON, action)) }
 
         fun openAt(mouseX: Double, mouseY: Double, left: Int, right: Int, bottom: Int) {
-            w = Math.max(100, items.maxOfOrNull { (it.picture?.width ?: ClientGui.font.width(it.label)) + 16 } ?: 0)
+            w = Math.max(100, items.maxOfOrNull { (it.picture?.width ?: font.width(it.label)) + 16 } ?: 0)
             x = clamp(right - w, left, mouseX.toInt())
             y = Math.min(mouseY.toInt(), bottom - height())
             open = toggle(!items.isEmpty())
@@ -616,20 +630,22 @@ class ClientDialog(val screen: ClientGuiScreen) {
             return if (row < items.size) row else -1
         }
 
-        fun render(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             if (open == Toggle.OFF) return
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 420.0f)
-            graphics.fill(x, y, x + w, y + height(), Theme.PANEL)
-            graphics.renderOutline(x, y, w, height(), Theme.CARD_LINE)
-            val hovered = rowAt(mouseX.toDouble(), mouseY.toDouble())
-            for ((i, item) in items.withIndex()) {
-                val ry = y + 2 + i * ROW_H
-                if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H)
-                if (item.picture != null) { item.picture.draw(graphics, x + 6, ry + 2) }
-                else { graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == Toggle.ON) Theme.PROBLEM else if (i == hovered) Theme.TEXT else Theme.MUTED, false) }
+            graphics.layer(420.0f) {
+                graphics.fill(x, y, x + w, y + height(), Theme.PANEL)
+                graphics.renderOutline(x, y, w, height(), Theme.CARD_LINE)
+                val hovered = rowAt(mouseX.toDouble(), mouseY.toDouble())
+                for ((i, item) in items.withIndex()) {
+                    val ry = y + 2 + i * ROW_H
+                    if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H)
+                    if (item.picture != null) { item.picture.draw(graphics, x + 6, ry + 2) }
+                    else {
+                        graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == Toggle.ON) Theme.PROBLEM
+                            else if (i == hovered) Theme.TEXT else Theme.MUTED, false)
+                    }
+                }
             }
-            graphics.pose().popPose()
         }
 
         /** While open it takes every click: a row runs, anything else just closes the menu. */
@@ -679,7 +695,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
         const val OFF_SCREEN = -10_000
         /** True if the point is inside the box, edges included. */
         fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int) = mx >= x && mx <= x + w && my >= y && my <= y + h
-        fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.$key", *args)
         /** A tooltip line in a Theme colour. */
         fun line(s: String, color: Int): Component = Component.literal(s).withStyle { it.withColor(color and 0xFFFFFF) }
         /** A tooltip line like "Amount: 12": a grey label and a coloured value. */

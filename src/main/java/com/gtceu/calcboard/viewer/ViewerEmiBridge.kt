@@ -1,18 +1,14 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.lower
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.EmiRecipe
 import dev.emi.emi.api.stack.EmiStack
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.item.*
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.*
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.*
+
 
 /** EMI catalog scans for CoreMods.ViewerBridge. Loaded by name: touch EMI only when loaded. */
 object ViewerEmiBridge : CoreMods.ViewerBridge {
@@ -20,7 +16,7 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
     @JvmStatic fun getInstance() = this
     override fun invalidateTextCaches() { ITEM_NAME_CACHE.clear() }
     override val viewerId = "emi"
-    override val isAvailable get() = CoreUtil.ModCompat.isEmiLoaded()
+    override val isAvailable get() = ModCompat.isEmiLoaded()
     override val isRecipeBakingComplete get() = ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()
     fun ready() = isAvailable && isRecipeBakingComplete
 
@@ -71,30 +67,45 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
             val itemId = p.itemId ?: continue
             candidateBlocks.add(itemId)
             val path = lower(itemId.path)
-            if (listOf("steam_import_", "steam_export_", "steam_input_", "steam_output_").any { path.startsWith(it) } || path == "steam_bus" || path == "steam_hatch") isSteam = true
+            if (listOf("steam_import_", "steam_export_", "steam_input_", "steam_output_").any { path.startsWith(it) } || path == "steam_bus"
+                || path == "steam_hatch") {
+                isSteam = true
+            }
         }
         // Coils only count on machines that take coils; elsewhere they are plain casings.
         if (!CoreCatalogMultiblocks.isCoilMultiblock(controllerId)) {
             slotCounts.coilSlots = 0
-            parts.replaceAll { if (it.category == CoreCatalogParts.Category.COIL) CoreCatalogParts.StructurePart(it.itemId, it.displayName, it.amount, CoreCatalogParts.Category.CASING) else it }
+            parts.replaceAll {
+                if (it.category == CoreCatalogParts.Category.COIL) {
+                    CoreCatalogParts.StructurePart(it.itemId, it.displayName, it.amount, CoreCatalogParts.Category.CASING)
+                }
+                else it
+            }
         }
         val abilities = HashSet<String>()
-        for ((count, ability) in listOf(slotCounts.inputBusSlots to "IMPORT_ITEMS", slotCounts.outputBusSlots to "EXPORT_ITEMS", slotCounts.inputHatchSlots to "IMPORT_FLUIDS", slotCounts.outputHatchSlots to "EXPORT_FLUIDS")) { if (count > 0 || !isSteam) abilities.add(if (isSteam) "STEAM_$ability" else ability) }
+        for ((count, ability) in listOf(slotCounts.inputBusSlots to "IMPORT_ITEMS", slotCounts.outputBusSlots to "EXPORT_ITEMS",
+            slotCounts.inputHatchSlots to "IMPORT_FLUIDS", slotCounts.outputHatchSlots to "EXPORT_FLUIDS")) {
+            if (count > 0 || !isSteam) abilities.add(if (isSteam) "STEAM_$ability" else ability)
+        }
         if (!isSteam) {
             abilities.add("INPUT_ENERGY")
             abilities.add("MAINTENANCE")
         }
         if (slotCounts.coilSlots > 0) abilities.add("HEATING_COILS")
-        return CoreCatalogParts.StructureDef(controllerId, if (hasName) controllerName else CoreUtil.RecipeConversion.formatName(controllerId.path), parts, slotCounts.coilSlots, slotCounts.energyHatchSlots, slotCounts.inputBusSlots, slotCounts.outputBusSlots, slotCounts.inputHatchSlots, slotCounts.outputHatchSlots, slotCounts.maintenanceSlots, Collections.unmodifiableSet(abilities), Collections.unmodifiableSet(candidateBlocks))
+        return CoreCatalogParts.StructureDef(controllerId, if (hasName) controllerName else RecipeConversion.formatName(controllerId.path), parts,
+            slotCounts.coilSlots, slotCounts.energyHatchSlots, slotCounts.inputBusSlots, slotCounts.outputBusSlots, slotCounts.inputHatchSlots,
+            slotCounts.outputHatchSlots, slotCounts.maintenanceSlots, Collections.unmodifiableSet(abilities), Collections.unmodifiableSet(candidateBlocks))
     }
 
     /** The controller's id and name: the recipe's output item, else from its id ("gtceu:multiblock/ebf" gives "gtceu:ebf"). */
     fun resolveController(recipe: EmiRecipe): Pair<ResourceLocation, String>? {
-        recipe.outputs.firstOrNull()?.itemStack?.takeIf { !blank(it) }?.let { stack -> keyOf(stack.item)?.let { return it to ITEM_NAME_CACHE.computeIfAbsent(stack.item) { itm -> itm.description.string } } }
+        recipe.outputs.firstOrNull()?.itemStack?.takeIf { !blank(it) }?.let { stack ->
+            keyOf(stack.item)?.let { return it to ITEM_NAME_CACHE.computeIfAbsent(stack.item) { itm -> itm.description.string } }
+        }
         val recipeId = recipe.id ?: return null
-        if (!recipeId.path.contains("/")) return recipeId to CoreUtil.RecipeConversion.formatName(recipeId.path)
+        if (!recipeId.path.contains("/")) return recipeId to RecipeConversion.formatName(recipeId.path)
         val machineName = recipeId.path.substringAfterLast('/')
-        return id(recipeId.namespace + ":" + machineName)?.let { it to CoreUtil.RecipeConversion.formatName(machineName) }
+        return id(recipeId.namespace + ":" + machineName)?.let { it to RecipeConversion.formatName(machineName) }
     }
 
     override fun discoverCategoryWorkstations(workstationConsumer: BiConsumer<ResourceLocation, ResourceLocation>) {
@@ -104,7 +115,9 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
             for (category in rm.categories ?: return) {
                 if (category?.id == null) continue
                 for (ingredient in rm.getWorkstations(category) ?: continue) {
-                    for (stack in ingredient?.emiStacks ?: continue) { if (stack != null && !stack.isEmpty && stack.id != null) workstationConsumer.accept(category.id, stack.id) }
+                    for (stack in ingredient?.emiStacks ?: continue) {
+                        if (stack != null && !stack.isEmpty && stack.id != null) workstationConsumer.accept(category.id, stack.id)
+                    }
                 }
             }
         } catch (ignored: Throwable) {}
@@ -112,7 +125,9 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
 
     override fun discoverRecipeOutputs(outputConsumer: Consumer<ItemStack>) {
         if (!ready()) return
-        try { EmiApi.getRecipeManager()?.recipes?.forEach { if (it != null) addOutputs(it.outputs) { stack -> outputConsumer.accept(stack) } } } catch (ignored: Throwable) {}
+        try {
+            EmiApi.getRecipeManager()?.recipes?.forEach { if (it != null) addOutputs(it.outputs) { stack -> outputConsumer.accept(stack) } }
+        } catch (ignored: Throwable) {}
     }
 
     override fun extractRecipeOutputs(recipe: Any?, outputs: MutableList<ItemStack>): Boolean {
@@ -134,11 +149,12 @@ object ViewerEmiBridge : CoreMods.ViewerBridge {
         if (!ready()) return
         forEachMultiblockRecipe { recipe ->
             val recipeId = recipe.id
-            val controllerId = (if (recipeId == null) null else if (recipeId.path.contains("/")) id(recipeId.namespace + ":" + recipeId.path.substringAfterLast('/')) else recipeId) ?: recipe.outputs?.firstNotNullOfOrNull { it?.id }
+            val controllerId = (when { recipeId == null -> null; recipeId.path.contains("/") -> id(recipeId.namespace + ":" + recipeId.path.substringAfterLast('/')); else -> recipeId }) ?: recipe.outputs?.firstNotNullOfOrNull { it?.id }
             if (controllerId != null) controllerConsumer.accept(controllerId)
         }
     }
 
     override fun findMachineIcon(recipe: Any?) = (recipe as? EmiRecipe)?.let { ViewerEmi.Converter.findMachineIcon(it) }
-    override fun findAllWorkstations(recipe: Any?): List<ResourceLocation> = (recipe as? EmiRecipe)?.let { ViewerEmi.Converter.findAllWorkstations(it) } ?: listOf()
+    override fun findAllWorkstations(recipe: Any?): List<ResourceLocation> =
+        (recipe as? EmiRecipe)?.let { ViewerEmi.Converter.findAllWorkstations(it) } ?: listOf()
 }

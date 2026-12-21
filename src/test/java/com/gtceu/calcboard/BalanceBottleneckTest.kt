@@ -3,7 +3,6 @@ import com.gtceu.calcboard.compat.CompatGregtechAddons
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

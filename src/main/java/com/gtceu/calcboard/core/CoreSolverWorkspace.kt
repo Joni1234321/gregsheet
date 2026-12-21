@@ -3,15 +3,8 @@ import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Naming
 import com.gtceu.calcboard.core.CoreModelNode.PortOrigin
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Ports.CrossPageTarget
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreStoragePages.Page
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
+import com.gtceu.calcboard.core.Ports.CrossPageTarget
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.Optional
@@ -24,9 +17,11 @@ import kotlin.math.min
  * linked junction then supplies what it was given. Pages are worked out source first; pages that link in a circle get nothing over those links.
  */
 object CoreSolverWorkspace {
-    data class InterPageLink(val sourcePageId: String, val sourceNodeId: String, val targetPageId: String, val targetNodeId: String, val priority: Int, val fixedLimit: Double)
+    data class InterPageLink(val sourcePageId: String, val sourceNodeId: String, val targetPageId: String, val targetNodeId: String, val priority: Int,
+        val fixedLimit: Double)
 
-    data class WorkspaceFlowResult(val topologicalOrder: List<String>, val circularPageIds: Set<String>, val circularNodeIds: Set<String>, val brokenLinkNodeIds: Set<String>, val starvedNodeIds: Set<String>, val allocatedRates: Map<String, Double>, val demandRates: Map<String, Double>) {
+    data class WorkspaceFlowResult(val topologicalOrder: List<String>, val circularPageIds: Set<String>, val circularNodeIds: Set<String>,
+        val brokenLinkNodeIds: Set<String>, val starvedNodeIds: Set<String>, val allocatedRates: Map<String, Double>, val demandRates: Map<String, Double>) {
         fun isBroken(nodeId: String) = brokenLinkNodeIds.contains(nodeId)
         fun isCircular(nodeId: String) = circularNodeIds.contains(nodeId)
         fun isStarved(nodeId: String) = starvedNodeIds.contains(nodeId)
@@ -34,7 +29,10 @@ object CoreSolverWorkspace {
         companion object { val EMPTY = WorkspaceFlowResult(listOf(), setOf(), setOf(), setOf(), setOf(), mapOf(), mapOf()) }
     }
 
-    data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double, val availableSurplus: Double) { companion object { val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) } }
+    data class SourceJunctionMetrics(val totalProduction: Double, val localDemand: Double, val remoteExport: Double, val totalUsage: Double,
+        val availableSurplus: Double) {
+        companion object { val EMPTY = SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0) }
+    }
 
     @Volatile var lastResult = WorkspaceFlowResult.EMPTY
     @Volatile var lastPageMap: Map<String, Page> = mapOf()
@@ -84,14 +82,23 @@ object CoreSolverWorkspace {
             val dst = getPage(t.targetPageId)
             val consumer = findConsumerNode(dst, pageId, junction.id)
             val priority = if (consumer != null) max(t.priority, getOutgoingMaxPriority(dst!!.graph, consumer)) else t.priority
-            val demand = if (consumer != null) lastResult.getDemandRate(consumer.id) else if (t.hasFixedLimit()) t.fixedLimit else 0.0
+            val demand = when {
+                consumer != null -> lastResult.getDemandRate(consumer.id)
+                t.hasFixedLimit() -> t.fixedLimit
+                else -> 0.0
+            }
             out[ConnectionEdge(junction.id, 0, "__cross_page__:" + t.targetPageId, 0, t.fixedLimit, priority, 1.0)] = demand
         }
         for (link in lastLinks) {
             if (link.sourceNodeId != junction.id || link.sourcePageId != pageId || !done.add(link.targetPageId)) { continue }
             val dst = getPage(link.targetPageId)
-            val consumer = if (dst == null) null else if (link.targetNodeId.isBlank()) findConsumerNode(dst, pageId, junction.id) else dst.graph.findNodeById(link.targetNodeId)
-            out[ConnectionEdge(junction.id, 0, "__cross_page__:" + link.targetPageId, 0, link.fixedLimit, link.priority, 1.0)] = if (consumer != null) lastResult.getDemandRate(consumer.id) else 0.0
+            val consumer = when {
+                dst == null -> null
+                link.targetNodeId.isBlank() -> findConsumerNode(dst, pageId, junction.id)
+                else -> dst.graph.findNodeById(link.targetNodeId)
+            }
+            out[ConnectionEdge(junction.id, 0, "__cross_page__:" + link.targetPageId, 0, link.fixedLimit, link.priority,
+                1.0)] = if (consumer != null) lastResult.getDemandRate(consumer.id) else 0.0
         }
         return out
     }
@@ -145,7 +152,9 @@ object CoreSolverWorkspace {
             allocated[id] = 0.0
             demands[id] = 0.0
         }
-        lastResult = WorkspaceFlowResult(order, Collections.unmodifiableSet(circular), Collections.unmodifiableSet(circularNodes), Collections.unmodifiableSet(broken), Collections.unmodifiableSet(starved), Collections.unmodifiableMap(allocated), Collections.unmodifiableMap(demands))
+        lastResult = WorkspaceFlowResult(order, Collections.unmodifiableSet(circular), Collections.unmodifiableSet(circularNodes),
+            Collections.unmodifiableSet(broken), Collections.unmodifiableSet(starved), Collections.unmodifiableMap(allocated),
+            Collections.unmodifiableMap(demands))
         // Worked out again now that the source pages know what their links ask for.
         for (id in involved) {
             val page = pageMap[id]
@@ -196,14 +205,17 @@ object CoreSolverWorkspace {
                     broken.add(n.id)
                     brokenPages.add(page.id)
                 }
-                else if (srcNode.exportTargets.none { it.targetPageId == page.id }) { links.add(InterPageLink(src!!.id, srcNode.id, page.id, n.id, getOutgoingMaxPriority(page.graph, n), 0.0)) }
+                else if (srcNode.exportTargets.none { it.targetPageId == page.id }) {
+                    links.add(InterPageLink(src!!.id, srcNode.id, page.id, n.id, getOutgoingMaxPriority(page.graph, n), 0.0))
+                }
             }
         }
         return links
     }
 
     /** Shares a source junction's flow over its own wires and its links, and hands each linked junction its part. */
-    fun shareOut(page: Page, node: CoreModelNode, pageMap: Map<String, Page>, links: List<InterPageLink>, circular: Set<String>, broken: MutableSet<String>, allocated: MutableMap<String, Double>, demands: MutableMap<String, Double>, starved: MutableSet<String>) {
+    fun shareOut(page: Page, node: CoreModelNode, pageMap: Map<String, Page>, links: List<InterPageLink>, circular: Set<String>, broken: MutableSet<String>,
+        allocated: MutableMap<String, Double>, demands: MutableMap<String, Double>, starved: MutableSet<String>) {
         val consumers = LinkedHashMap<CrossPageTarget, CoreModelNode>()
         val asked = LinkedHashMap<CrossPageTarget, Double>()
         for (t in node.exportTargets) {
@@ -213,7 +225,11 @@ object CoreSolverWorkspace {
                 continue
             }
             val consumer = findConsumerNode(dst, page.id, node.id)
-            val target = if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) CrossPageTarget(t.targetPageId, getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit) else t
+            val target =
+                if (consumer != null && getOutgoingMaxPriority(dst.graph, consumer) > t.priority) {
+                    CrossPageTarget(t.targetPageId, getOutgoingMaxPriority(dst.graph, consumer), t.fixedLimit)
+                }
+                else t
             if (consumer != null) { link(node, consumer, target, consumers) }
             val inCircle = circular.contains(page.id) && circular.contains(t.targetPageId)
             if (inCircle && consumer != null) { consumer.asJunction().allocatedInputRate = 0.0 }
@@ -224,7 +240,8 @@ object CoreSolverWorkspace {
         for (l in links) {
             if (l.sourcePageId != page.id || l.sourceNodeId != node.id || pageMap[l.targetPageId] == null) { continue }
             val dst = pageMap.getValue(l.targetPageId)
-            val consumer = (if (!l.targetNodeId.isBlank()) dst.graph.findNodeById(l.targetNodeId) else null) ?: findConsumerNode(dst, page.id, node.id) ?: continue
+            val consumer = (if (!l.targetNodeId.isBlank()) dst.graph.findNodeById(l.targetNodeId) else null) ?: findConsumerNode(dst, page.id,
+                node.id) ?: continue
             val target = CrossPageTarget(l.targetPageId, max(l.priority, getOutgoingMaxPriority(dst.graph, consumer)), l.fixedLimit)
             if (asked.containsKey(target)) { continue }
             link(node, consumer, target, consumers)
@@ -240,7 +257,8 @@ object CoreSolverWorkspace {
         val virtual = LinkedHashMap<ConnectionEdge, Double>()
         asked.forEach { (t, d) ->
             val demand = max(0.0, d)
-            val e = ConnectionEdge(node.id, 0, "__cross_page__:" + t.targetPageId, 0, if (t.hasFixedLimit()) min(demand, t.fixedLimit) else 0.0, t.priority, 1.0)
+            val e = ConnectionEdge(node.id, 0, "__cross_page__:" + t.targetPageId, 0, if (t.hasFixedLimit()) min(demand, t.fixedLimit) else 0.0, t.priority,
+                1.0)
             byWire[e] = t
             virtual[e] = demand
         }
@@ -309,7 +327,8 @@ object CoreSolverModules {
     /** How many module pages this page sits inside. */
     fun nestingDepth(page: Page?): Int {
         val visited = hashSetOf(page?.id)
-        return generateSequence(page?.parentPageId) { CoreStorage.PageRegistry.resolvePage(it)?.parentPageId }.takeWhile { it.isNotEmpty() && visited.add(it) }.count()
+        return generateSequence(page?.parentPageId) { CoreStorage.PageRegistry.resolvePage(it)?.parentPageId }.takeWhile { it.isNotEmpty() && visited.add(it) }
+            .count()
     }
 
     fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
@@ -343,7 +362,9 @@ object CoreSolverModules {
             val toInside = e.toNodeId in selected
             when {
                 e.fromNodeId in selected == toInside -> e.takeIf { !toInside }
-                toInside -> port(graph, e, module.inputs)?.let { ConnectionEdge(e.fromNodeId, e.outputIndex, module.id, it, e.fixedFlowLimit, e.priority, e.weight) }
+                toInside -> port(graph, e, module.inputs)?.let {
+                    ConnectionEdge(e.fromNodeId, e.outputIndex, module.id, it, e.fixedFlowLimit, e.priority, e.weight)
+                }
                 else -> port(graph, e, module.outputs)?.let { ConnectionEdge(module.id, it, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight) }
             }
         }
@@ -356,11 +377,14 @@ object CoreSolverModules {
 
     /** The module slot for the item a wire carries (the source's slot, or the target's when the source is a junction), or null. */
     fun port(graph: CoreModelGraph, e: ConnectionEdge, slots: List<Stack?>): Int? {
-        val item = graph.findNodeById(e.fromNodeId)?.takeIf { !it.isJunction }?.outputs?.getOrNull(e.outputIndex) ?: graph.findNodeById(e.toNodeId)?.takeIf { !it.isJunction }?.inputs?.getOrNull(e.inputIndex)
+        val item = graph.findNodeById(e.fromNodeId)?.takeIf { !it.isJunction }?.outputs?.getOrNull(e.outputIndex) ?: graph.findNodeById(e.toNodeId)
+            ?.takeIf { !it.isJunction }?.inputs?.getOrNull(e.inputIndex)
         return slots.indexOf(item).takeIf { it >= 0 }
     }
 
-    fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page) { if (module != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) } }
+    fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page) {
+        if (module != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) }
+    }
 
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
     fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph) {
@@ -371,7 +395,8 @@ object CoreSolverModules {
     }
 
     /** Saves from when modules had pin cards: the pins are dropped on load, so the module's slots point at missing nodes. */
-    fun pointsAtMissingNodes(module: CoreModelNode, subGraph: CoreModelGraph) = (module.moduleInputOrigins + module.moduleOutputOrigins).flatten().any { subGraph.findNodeById(it.internalNodeId) == null }
+    fun pointsAtMissingNodes(module: CoreModelNode, subGraph: CoreModelGraph) =
+        (module.moduleInputOrigins + module.moduleOutputOrigins).flatten().any { subGraph.findNodeById(it.internalNodeId) == null }
 
     /** Refreshes the module card on the parent page after its page changed. */
     fun syncParentModule(subPage: Page?) {
@@ -386,7 +411,8 @@ object CoreSolverModules {
         val rewired = edges.mapNotNull { e ->
             val inputIndex = if (e.toNodeId == module.id) movedPort(e.inputIndex, inputsBefore, module.inputs) else e.inputIndex
             val outputIndex = if (e.fromNodeId == module.id) movedPort(e.outputIndex, outputsBefore, module.outputs) else e.outputIndex
-            if (inputIndex < 0 || outputIndex < 0) null else ConnectionEdge(e.fromNodeId, outputIndex, e.toNodeId, inputIndex, e.fixedFlowLimit, e.priority, e.weight)
+            if (inputIndex < 0 || outputIndex < 0) null
+            else ConnectionEdge(e.fromNodeId, outputIndex, e.toNodeId, inputIndex, e.fixedFlowLimit, e.priority, e.weight)
         }
         if (rewired == edges) { return }
         parentGraph.clearConnections()
@@ -448,7 +474,8 @@ object CoreSolverModules {
     }
 
     /** Items already on the card first, then new ones in the order the page's machines list them. */
-    fun slotOrder(current: List<Stack>, rates: Map<Stack, Double>, subGraph: CoreModelGraph, side: Side) = ((current + subGraph.nodes.flatMap { if (side == Side.INPUT) it.inputs else it.outputs }).filter { it in rates } + rates.keys).distinct()
+    fun slotOrder(current: List<Stack>, rates: Map<Stack, Double>, subGraph: CoreModelGraph, side: Side) =
+        ((current + subGraph.nodes.flatMap { it.slots(side) }).filter { it in rates } + rates.keys).distinct()
     fun slot(stack: Stack, ratePerSecond: Double) = stack.withAmount(ratePerSecond).apply { chance = 1.0; tierChanceBoost = 0.0 }
 
     /** The machine slots behind a module slot, so Unpack can rewire them. */
@@ -463,7 +490,9 @@ object CoreSolverModules {
     }
 
     /** The module's own page graph, from the card or else from the page list. */
-    fun pageGraph(module: CoreModelNode): CoreModelGraph? = if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
+    fun pageGraph(module: CoreModelNode): CoreModelGraph? =
+        if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph
+        else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
 
     /** Expands a Compound Module back into its constituent sub-graph nodes and N:N connections. */
     fun expandModule(graph: CoreModelGraph, module: CoreModelNode): Boolean {
@@ -476,8 +505,12 @@ object CoreSolverModules {
         val scale = module.machineCount
         val rewired = graph.connections.flatMap { e ->
             when (module.id) {
-                e.toNodeId -> module.moduleInputOrigins.getOrNull(e.inputIndex).orEmpty().map { ConnectionEdge(e.fromNodeId, e.outputIndex, it.internalNodeId, it.internalPortIndex, e.fixedFlowLimit, e.priority, e.weight) }
-                e.fromNodeId -> module.moduleOutputOrigins.getOrNull(e.outputIndex).orEmpty().map { ConnectionEdge(it.internalNodeId, it.internalPortIndex, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight) }
+                e.toNodeId -> module.moduleInputOrigins.getOrNull(e.inputIndex).orEmpty().map {
+                    ConnectionEdge(e.fromNodeId, e.outputIndex, it.internalNodeId, it.internalPortIndex, e.fixedFlowLimit, e.priority, e.weight)
+                }
+                e.fromNodeId -> module.moduleOutputOrigins.getOrNull(e.outputIndex).orEmpty().map {
+                    ConnectionEdge(it.internalNodeId, it.internalPortIndex, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight)
+                }
                 else -> listOf(e)
             }
         }

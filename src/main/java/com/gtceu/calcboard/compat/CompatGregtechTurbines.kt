@@ -3,23 +3,8 @@ import com.gtceu.calcboard.compat.CompatGregtechMultiblocks.Mcf
 import com.gtceu.calcboard.compat.CompatGregtechMultiblocks.Mcf.ModuleType
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Energy
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage.*
 import com.gtceu.calcboard.core.CoreSolver.Wiring
-import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
+import com.gtceu.calcboard.core.Voltage.*
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
@@ -43,7 +28,8 @@ object CompatGregtechTurbines {
         if (!node.isGenerator && !hasRotor) return false
         if (CompatGregtechCombustion.isCombustionFamily(node)) return false
         if (CoreCatalogMultiblocks.isCoilMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId)) return false
-        return CoreCatalogMultiblocks.isTurbineRecipeCategory(node.recipeCategoryId) || CoreCatalogMultiblocks.isTurbineMachine(node.multiblockWorkstation) || isTurbineMachine(node.machineIcon) || hasRotor
+        return CoreCatalogMultiblocks.isTurbineRecipeCategory(node.recipeCategoryId) || CoreCatalogMultiblocks.isTurbineMachine(node.multiblockWorkstation)
+            || isTurbineMachine(node.machineIcon) || hasRotor
     }
 
     fun isTurbineMachine(icon: ResourceLocation?): Boolean {
@@ -70,8 +56,10 @@ object CompatGregtechTurbines {
     fun holderMin(baseTier: Voltage) = if (baseTier.ordinal >= HV.ordinal) baseTier else HV
     fun atLeast(tier: Voltage, min: Voltage) = if (tier.ordinal < min.ordinal) min else tier
     /** The next tier from min up to the last one, wrapping around. */
-    fun step(cur: Voltage, min: Voltage, direction: Int) = Voltage.entries[min.ordinal + Math.floorMod(maxOf(0, cur.ordinal - min.ordinal) + direction, Voltage.entries.size - min.ordinal)]
-    fun getRotorHolderTier(node: CoreModelNode) = atLeast(node.targetTier ?: node.properties.get(CompatGregtech.Properties.ROTOR_HOLDER_TIER), holderMin(getTurbineBaseTier(node)))
+    fun step(cur: Voltage, min: Voltage, direction: Int) =
+        Voltage.entries[min.ordinal + Math.floorMod(maxOf(0, cur.ordinal - min.ordinal) + direction, Voltage.entries.size - min.ordinal)]
+    fun getRotorHolderTier(node: CoreModelNode) =
+        atLeast(node.targetTier ?: node.properties.get(CompatGregtech.Properties.ROTOR_HOLDER_TIER), holderMin(getTurbineBaseTier(node)))
 
     fun setRotorHolderTier(node: CoreModelNode, tier: Voltage) {
         val clamped = atLeast(tier, holderMin(getTurbineBaseTier(node)))
@@ -92,7 +80,9 @@ object CompatGregtechTurbines {
     }
 
     fun getDynamoAmperage(node: CoreModelNode): Int {
-        if (node.properties.has(CompatGregtech.Properties.DYNAMO_AMPERAGE)) return clampDynamoAmperage(node, node.properties.get(CompatGregtech.Properties.DYNAMO_AMPERAGE))
+        if (node.properties.has(CompatGregtech.Properties.DYNAMO_AMPERAGE)) {
+            return clampDynamoAmperage(node, node.properties.get(CompatGregtech.Properties.DYNAMO_AMPERAGE))
+        }
         return node.addons.filterIsInstance<CompatGregtechAddons.EnergyHatch>().firstOrNull()?.let { clampDynamoAmperage(node, it.amperage) } ?: 16
     }
 
@@ -118,13 +108,17 @@ object CompatGregtechTurbines {
     fun supportsTurbineBoost(node: CoreModelNode) = isTurbine(node) && CoreMods.getAdapterForNode(node).supportsBoosterControl(node)
     fun isLubricantBoost(node: CoreModelNode) = supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST)
     fun isCoolantBoost(node: CoreModelNode) = supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.COOLANT_BOOST)
-    fun getTurbineBoostMultiplier(node: CoreModelNode) = if (CoreMods.getAdapterForNode(node) is CompatStarTech) CompatStarTech.Turbines.getTurbineBoostMultiplier(node) else 1.0
+    fun getTurbineBoostMultiplier(node: CoreModelNode) =
+        if (CoreMods.getAdapterForNode(node) is CompatStarTech) CompatStarTech.Turbines.getTurbineBoostMultiplier(node)
+        else 1.0
     /** +10% efficiency per rotor holder tier above the turbine's own tier. */
-    fun getTurbineHolderEfficiencyBonus(node: CoreModelNode) = if (!isLargeTurbine(node)) 0 else maxOf(0, (getRotorHolderTier(node).ordinal - getTurbineBaseTier(node).ordinal) * 10)
+    fun getTurbineHolderEfficiencyBonus(node: CoreModelNode) =
+        if (!isLargeTurbine(node)) 0
+        else maxOf(0, (getRotorHolderTier(node).ordinal - getTurbineBaseTier(node).ordinal) * 10)
 
     /** max(100, rotor efficiency * (100 + holder bonus) / 100), as in GTCEu Modern. */
     fun getTotalTurbineEfficiency(node: CoreModelNode): Int {
-        val rEff = rotor(node)?.let { if (it.rotorEfficiency > 0 && it.rotorEfficiency != 100) it.rotorEfficiency else if (it.durationMultiplier > 0) Math.round(it.durationMultiplier * 100.0).toInt() else it.rotorEfficiency } ?: if (node.rotorEfficiency > 0) node.rotorEfficiency else 100
+        val rEff = rotor(node)?.let { when { it.rotorEfficiency > 0 && it.rotorEfficiency != 100 -> it.rotorEfficiency; it.durationMultiplier > 0 -> Math.round(it.durationMultiplier * 100.0).toInt(); else -> it.rotorEfficiency } } ?: if (node.rotorEfficiency > 0) node.rotorEfficiency else 100
         return maxOf(100, Math.round((rEff * (100 + getTurbineHolderEfficiencyBonus(node))).toDouble() / 100.0).toInt())
     }
 
@@ -136,7 +130,9 @@ object CompatGregtechTurbines {
         return Math.floor(baseCap * ((if (rotorPower > 0) rotorPower else 100) / 100.0))
     }
 
-    fun cycleRotorHolderTier(node: CoreModelNode, direction: Int) { setRotorHolderTier(node, step(getRotorHolderTier(node), holderMin(getTurbineBaseTier(node)), direction)) }
+    fun cycleRotorHolderTier(node: CoreModelNode, direction: Int) {
+        setRotorHolderTier(node, step(getRotorHolderTier(node), holderMin(getTurbineBaseTier(node)), direction))
+    }
     /** The lowest GT dynamo hatch is LV. */
     fun cycleDynamoTier(node: CoreModelNode, direction: Int) { setDynamoTier(node, step(getDynamoTier(node), LV, direction)) }
 
@@ -149,12 +145,15 @@ object CompatGregtechTurbines {
     /** Dynamo hatch capacity: voltage times amps. */
     fun getDynamoMaxCapacity(node: CoreModelNode) = getDynamoTier(node).voltage.toDouble() * getDynamoAmperage(node)
     /** Generator ceiling: the smaller of rotor holder and dynamo capacity. */
-    fun getGeneratorMaxEUt(node: CoreModelNode) = if (!node.isGenerator || !isLargeTurbine(node)) Double.MAX_VALUE else minOf(getRotorHolderCapacity(node), getDynamoMaxCapacity(node))
+    fun getGeneratorMaxEUt(node: CoreModelNode) =
+        if (!node.isGenerator || !isLargeTurbine(node)) Double.MAX_VALUE
+        else minOf(getRotorHolderCapacity(node), getDynamoMaxCapacity(node))
 
     /** Rotor holder capacity with the fitted rotor's power, ignoring the dynamo. */
     fun getRotorHolderCapacity(node: CoreModelNode): Double {
         if (!isLargeTurbine(node)) return Double.MAX_VALUE
-        val power = rotor(node)?.rotorPower?.takeIf { it > 0 } ?: node.rotorPower.takeIf { it > 0 } ?: if (isNamedRotor(node.rotorName)) Rotors.getRotorStats(node.rotorName).power else 100
+        val power = rotor(node)?.rotorPower
+            ?.takeIf { it > 0 } ?: node.rotorPower.takeIf { it > 0 } ?: if (isNamedRotor(node.rotorName)) Rotors.getRotorStats(node.rotorName).power else 100
         return holderMaxEUt(node, getRotorHolderTier(node), power)
     }
 
@@ -211,7 +210,8 @@ object CompatGregtechTurbines {
     }
 
     /** A connected input of the turbine gets less than it needs. The node must be a turbine. */
-    fun hasTurbineFlowDeficit(node: CoreModelNode, graph: CoreModelGraph) = node.inputs.indices.any { i -> graph.getInputPortStats(node, i)?.let { it.wiring == Wiring.WIRED && it.isNominalDeficit } == true }
+    fun hasTurbineFlowDeficit(node: CoreModelNode, graph: CoreModelGraph) =
+        node.inputs.indices.any { i -> graph.getInputPortStats(node, i)?.let { it.wiring == Wiring.WIRED && it.isNominalDeficit } == true }
 
     /** Turbine rotors, read from GregTech by reflection. */
     object Rotors {
@@ -228,14 +228,23 @@ object CompatGregtechTurbines {
         /** Stats for a rotor material or id such as "gtceu:rotor_titanium"; the default when unknown. */
         fun getRotorStats(rotorIdentifier: String): RotorStats {
             if (rotorIdentifier.isEmpty()) return RotorStats.DEFAULT
-            val key = rotorIdentifier.lowercase().trim().let { if (it.startsWith("gtceu:rotor_")) it.substring(12) else if (it.startsWith("gtceu:")) it.substring(6) else it }
+            val key = rotorIdentifier.lowercase().trim().let {
+                when {
+                    it.startsWith("gtceu:rotor_") -> it.substring(12)
+                    it.startsWith("gtceu:") -> it.substring(6)
+                    else -> it
+                }
+            }
             return STATS_CACHE.computeIfAbsent(key) { computeRotorStats(it) } ?: RotorStats.DEFAULT
         }
 
-        fun getRotorStats(stack: ItemStack): RotorStats? = behaviourStats(stack, Toggle.ON) ?: materialOf(stack)?.takeIf { it.isNotEmpty() }?.let { getRotorStats(it) }
+        fun getRotorStats(stack: ItemStack): RotorStats? =
+            behaviourStats(stack, Toggle.ON) ?: materialOf(stack)?.takeIf { it.isNotEmpty() }?.let { getRotorStats(it) }
 
         fun materialOf(stack: ItemStack) = stack.tag?.takeIf { it.contains("GT.PartStats") }?.getCompound("GT.PartStats")?.getString("Material")
-        fun tagMaterial(stack: ItemStack, matName: String) { stack.orCreateTag.put("GT.PartStats", CompoundTag().apply { putString("Material", if (matName.contains(":")) matName else "gtceu:$matName") }) }
+        fun tagMaterial(stack: ItemStack, matName: String) {
+            stack.orCreateTag.put("GT.PartStats", CompoundTag().apply { putString("Material", if (matName.contains(":")) matName else "gtceu:$matName") })
+        }
 
         /** Stats GregTech's rotor behaviour reports for the stack. Without powerRequired a missing power counts as 100. */
         fun behaviourStats(stack: ItemStack, powerRequired: Toggle): RotorStats? {
@@ -277,7 +286,11 @@ object CompatGregtechTurbines {
             val ev = (Reflect.call(prop, "getEfficiency") as? Number ?: return null).toDouble()
             val pv = (Reflect.call(prop, "getPower") as? Number ?: return null).toDouble()
             val dv = (Reflect.call(prop, "getDurability") as? Number ?: return null).toDouble()
-            val eff = if (ev <= 10.0) Math.round(ev * 100.0).toInt() else if (ev <= 1000.0) Math.round(ev).toInt() else Math.round(ev / 100.0).toInt()
+            val eff = when {
+                ev <= 10.0 -> Math.round(ev * 100.0).toInt()
+                ev <= 1000.0 -> Math.round(ev).toInt()
+                else -> Math.round(ev / 100.0).toInt()
+            }
             val power = if (pv <= 10.0) Math.round(pv * 100.0).toInt() else Math.round(pv).toInt()
             return RotorStats(if (eff > 0) eff else 100, if (power > 0) power else 100, if (dv > 0) dv else 1600.0)
         }
@@ -287,7 +300,9 @@ object CompatGregtechTurbines {
             val stats = getRotorStats(stack) ?: return null
             var name = stack.hoverName.string
             if ((name.isEmpty() || has(name, "%s", "item.")) && cleanMatName != null) name = formatMatName(cleanMatName) + " Turbine Rotor"
-            val addon = CompatGregtechAddons.Rotor(if (!blank(cleanMatName)) "gtceu:rotor_$cleanMatName" else id.toString(), if (name.isEmpty()) id.toString() else name, text("gui.gtcalcboard.addon.turbine_efficiency_desc", stats.efficiency.toString()), id, stats.efficiency, if (stats.power > 0) stats.power else 100, if (stats.durability > 0) stats.durability else 1600.0)
+            val addon = CompatGregtechAddons.Rotor(if (!blank(cleanMatName)) "gtceu:rotor_$cleanMatName" else id.toString(),
+                if (name.isEmpty()) id.toString() else name, tr("addon.turbine_efficiency_desc", stats.efficiency.toString()), id, stats.efficiency,
+                if (stats.power > 0) stats.power else 100, if (stats.durability > 0) stats.durability else 1600.0)
             addon.itemStackSample = stack
             addon.discoverySource = "GTCEu TurbineRotorBehaviour API [$id]"
             return addon
@@ -310,9 +325,15 @@ object CompatGregtechTurbines {
             val rotorKey = rotorKey() ?: return
             val rotorItem = item(id("gtceu:turbine_rotor"))
             val materials = LinkedHashSet<Any>()
-            for (mat in CoreCatalogMultiblocks.getRegistryIterable(materialRegistry()) ?: listOf<Any>()) { if (mat != null && Reflect.`is`(MATERIAL_CLS, mat)) materials.add(mat) }
+            for (mat in CoreCatalogMultiblocks.getRegistryIterable(materialRegistry()) ?: listOf<Any>()) {
+                if (mat != null && Reflect.`is`(MATERIAL_CLS, mat)) materials.add(mat)
+            }
             val itemName = text("item.gtceu.turbine_rotor")
-            val pattern = if (itemName.isEmpty() || itemName.contains("item.")) "%s Turbine Rotor" else if (!itemName.contains("%s")) "%s $itemName" else itemName
+            val pattern = when {
+                itemName.isEmpty() || itemName.contains("item.") -> "%s Turbine Rotor"
+                !itemName.contains("%s") -> "%s $itemName"
+                else -> itemName
+            }
             for (mat in materials) addMaterialRotor(mat, rotorItem, rotorKey, pattern, list)
         }
 
@@ -327,7 +348,8 @@ object CompatGregtechTurbines {
             val stack = rotorStack(rotorItem, mat, matName)
             val stats = (if (stack.isEmpty) null else behaviourStats(stack, Toggle.ON)) ?: propertyStats(prop) ?: return
             val matDisplay = (Reflect.call(mat, "getLocalizedName") as? Component)?.string ?: formatMatName(clean)
-            val rotor = CompatGregtechAddons.Rotor("gtceu:rotor_$clean", pattern.format(matDisplay), text("gui.gtcalcboard.addon.turbine_efficiency_desc", stats.efficiency.toString()), id("gtceu:turbine_rotor"), stats.efficiency, stats.power, stats.durability)
+            val rotor = CompatGregtechAddons.Rotor("gtceu:rotor_$clean", pattern.format(matDisplay),
+                tr("addon.turbine_efficiency_desc", stats.efficiency.toString()), id("gtceu:turbine_rotor"), stats.efficiency, stats.power, stats.durability)
             if (!stack.isEmpty) rotor.itemStackSample = stack
             rotor.discoverySource = "GTCEu Material Rotor Registry [$clean]"
             if (list.none { it.id == rotor.id || it.name.equals(rotor.name, ignoreCase = true) }) list.add(rotor)
@@ -347,12 +369,17 @@ object CompatGregtechTurbines {
 
     /** Plasma turbine models: GTCEu's Large Plasma Turbine and Star Technology's Supreme and Nyinsane ones. */
     enum class Plasma(val matchingIcons: Set<ResourceLocation?>) {
-        LPT(setOf(id("gtceu:large_plasma_turbine"), id("gtceu:plasma_large_turbine"), id("gtceu:plasma_generator"), id("gtceu:plasma_generator_fuels"), id("gtceu:plasma_turbine"))), SPT(setOf(id("gtceu:supreme_plasma_turbine"), id("start_core:supreme_plasma_turbine"), id("gtceu_start:supreme_plasma_turbine"))), NPT(setOf(id("gtceu:nyinsane_plasma_turbine"), id("start_core:nyinsane_plasma_turbine"), id("gtceu_start:nyinsane_plasma_turbine")));
+        LPT(setOf(id("gtceu:large_plasma_turbine"), id("gtceu:plasma_large_turbine"), id("gtceu:plasma_generator"), id("gtceu:plasma_generator_fuels"),
+            id("gtceu:plasma_turbine"))), SPT(setOf(id("gtceu:supreme_plasma_turbine"), id("start_core:supreme_plasma_turbine"), id("gtceu_start:supreme_plasma_turbine"))), NPT(setOf(id("gtceu:nyinsane_plasma_turbine"), id("start_core:nyinsane_plasma_turbine"), id("gtceu_start:nyinsane_plasma_turbine")));
 
         companion object {
-            val PLASMA_CATEGORIES = setOf(id("gtceu:plasma_generator"), id("gtceu:plasma_turbine"), id("start_core:plasma_generator"), id("start_core:plasma_turbine"))
+            val PLASMA_CATEGORIES = setOf(id("gtceu:plasma_generator"), id("gtceu:plasma_turbine"), id("start_core:plasma_generator"),
+                id("start_core:plasma_turbine"))
             fun getModel(node: CoreModelNode) = node.machineIcon.let { icon -> entries.firstOrNull { icon in it.matchingIcons } } ?: LPT
-            fun isPlasmaTurbine(node: CoreModelNode) = node.recipeCategoryId in PLASMA_CATEGORIES || (listOf(node.machineIcon) + node.availableWorkstations).any { ws -> ws != null && entries.any { ws in it.matchingIcons } }
+            fun isPlasmaTurbine(node: CoreModelNode) = node.recipeCategoryId in PLASMA_CATEGORIES
+                || (listOf(node.machineIcon) + node.availableWorkstations).any { ws ->
+                ws != null && entries.any { ws in it.matchingIcons }
+            }
         }
     }
 
@@ -407,17 +434,23 @@ object CompatGregtechCombustion {
     val FERROCENIUM_SUPEROXIDE = id("gtceu:ferrocenium_superoxide")!!
     val DISTILLED_WATER = Coolant.DISTILLED_WATER.fluid
     val DEIONIZED_WATER = Coolant.DEIONIZED_WATER.fluid
-    val COMBUSTION_AUXILIARY_FLUIDS = setOf(OXYGEN, LIQUID_OXYGEN, LUBRICANT, TUNGSTEN_DISULFIDE, WHITE_FUMING_NITRIC_ACID, RED_FUMING_NITRIC_ACID, DIOXYGEN_DIFLUORIDE, FERROCENIUM_SUPEROXIDE, DISTILLED_WATER, DEIONIZED_WATER)
-    val SINGLEBLOCK_COMBUSTION_GENERATORS = setOf(LV_COMBUSTION_GENERATOR, MV_COMBUSTION_GENERATOR, HV_COMBUSTION_GENERATOR, LEGACY_LV_COMBUSTION_GENERATOR, LEGACY_MV_COMBUSTION_GENERATOR, LEGACY_HV_COMBUSTION_GENERATOR, COMBUSTION_GENERATOR)
-    val COMBUSTION_ENGINES = setOf(LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE, START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_COMBUSTION, START_T4_COMBUSTION, START_MCF)
+    val COMBUSTION_AUXILIARY_FLUIDS = setOf(OXYGEN, LIQUID_OXYGEN, LUBRICANT, TUNGSTEN_DISULFIDE, WHITE_FUMING_NITRIC_ACID, RED_FUMING_NITRIC_ACID,
+        DIOXYGEN_DIFLUORIDE, FERROCENIUM_SUPEROXIDE, DISTILLED_WATER, DEIONIZED_WATER)
+    val SINGLEBLOCK_COMBUSTION_GENERATORS = setOf(LV_COMBUSTION_GENERATOR, MV_COMBUSTION_GENERATOR, HV_COMBUSTION_GENERATOR, LEGACY_LV_COMBUSTION_GENERATOR,
+        LEGACY_MV_COMBUSTION_GENERATOR, LEGACY_HV_COMBUSTION_GENERATOR, COMBUSTION_GENERATOR)
+    val COMBUSTION_ENGINES = setOf(LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE, START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_COMBUSTION,
+        START_T4_COMBUSTION, START_MCF)
     val START_COMBUSTION_MODULES = setOf(START_T1_COMBUSTION, START_T2_COMBUSTION)
     val START_ROCKET_MODULES = setOf(START_T3_COMBUSTION, START_T4_COMBUSTION)
     val START_MODULES = START_COMBUSTION_MODULES + START_ROCKET_MODULES
-    val MACHINE_TIERS = mapOf(LV_COMBUSTION_GENERATOR to LV, MV_COMBUSTION_GENERATOR to MV, HV_COMBUSTION_GENERATOR to HV, LARGE_COMBUSTION_ENGINE to EV, EXTREME_COMBUSTION_ENGINE to IV, START_MCF to LuV, START_T1_COMBUSTION to LuV, START_T2_COMBUSTION to ZPM, START_T3_COMBUSTION to UV, START_T4_COMBUSTION to UEV)
+    val MACHINE_TIERS = mapOf(LV_COMBUSTION_GENERATOR to LV, MV_COMBUSTION_GENERATOR to MV, HV_COMBUSTION_GENERATOR to HV, LARGE_COMBUSTION_ENGINE to EV,
+        EXTREME_COMBUSTION_ENGINE to IV, START_MCF to LuV, START_T1_COMBUSTION to LuV, START_T2_COMBUSTION to ZPM, START_T3_COMBUSTION to UV,
+        START_T4_COMBUSTION to UEV)
     val COMBUSTION_CATEGORY_ID = id("gtceu:combustion_generator")
     val ROCKET_CATEGORY_ID = id("start_core:modular_rocket_module")
     fun isStarTRocketMachine(icon: ResourceLocation?) = icon in START_ROCKET_MODULES
-    fun isCombustionFamily(node: CoreModelNode) = isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId
+    fun isCombustionFamily(node: CoreModelNode) =
+        isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId
     fun isSingleblockCombustionGenerator(icon: ResourceLocation?) = icon in SINGLEBLOCK_COMBUSTION_GENERATORS
     fun isCombustionMachine(icon: ResourceLocation?) = isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon)
     fun isCombustionEngine(icon: ResourceLocation?) = icon in COMBUSTION_ENGINES
@@ -460,7 +493,8 @@ object CompatGregtechCombustion {
     val minCombustionTier get() = LV
     val maxCombustionTier get() = if (hasStarTCombustionModules()) ZPM else IV
     fun hasStarTCombustionModules() = ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION)
-    fun hasModularCombustionFrame() = (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF))
+    fun hasModularCombustionFrame() = (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF))
+        || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF))
     val availableCombustionTiers: List<Voltage> get() = mutableListOf(LV, MV, HV, EV, IV).apply { if (hasStarTCombustionModules()) addAll(listOf(LuV, ZPM)) }
 
     fun getCombustionMachineForTier(tier: Voltage) = when (tier) {
@@ -517,11 +551,13 @@ object CompatGregtechCombustion {
         return if (!isCombustionEngine(icon) || START_MCF == icon) 0L else MACHINE_TIERS[icon]!!.voltage
     }
 
-    fun isStarTModuleBoosted(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE).let { !blank(it) && !"none".equals(it, ignoreCase = true) }
+    fun isStarTModuleBoosted(node: CoreModelNode) =
+        node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE).let { !blank(it) && !"none".equals(it, ignoreCase = true) }
 
     /** What cools a Modular Combustion Frame; saved by its lower-case name. */
     enum class Coolant(val label: String, val key: String) {
-        NONE("None", "gui.gtcalcboard.mcf.coolant_none"), DISTILLED_WATER("Distilled (+20%)", "gui.gtcalcboard.mcf.coolant_distilled"), DEIONIZED_WATER("Deionized (+40%)", "gui.gtcalcboard.mcf.coolant_deionized");
+        NONE("None", "gui.gtcalcboard.mcf.coolant_none"), DISTILLED_WATER("Distilled (+20%)",
+            "gui.gtcalcboard.mcf.coolant_distilled"), DEIONIZED_WATER("Deionized (+40%)", "gui.gtcalcboard.mcf.coolant_deionized");
         val fluid: ResourceLocation? = id("gtceu:" + name.lowercase())
         fun addonId() = "start_core:" + name.lowercase() + "_coolant"
         fun next() = entries[(ordinal + 1) % entries.size]
@@ -571,7 +607,10 @@ object CompatGregtechCombustion {
     fun getMCFFuelDemandMbPerSec(node: CoreModelNode): Map<Mcf.Fuel, Double> {
         val demand = LinkedHashMap<Mcf.Fuel, Double>()
         if (!isModularCombustionFrame(node)) return demand
-        for (slot in Mcf.SlotConfig.readFromNode(node).activeSlots) { demand.merge(slot.fuel, slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2 else 1) / slot.fuel.energyPerMb * TICKS_PER_SECOND) { a, b -> a + b } }
+        for (slot in Mcf.SlotConfig.readFromNode(node).activeSlots) {
+            demand.merge(slot.fuel,
+                slot.moduleType.tier.voltage.toDouble() * (if (slot.oxidizerBoosted == Toggle.ON) 2 else 1) / slot.fuel.energyPerMb * TICKS_PER_SECOND) { a, b -> a + b }
+        }
         return demand
     }
 
@@ -597,7 +636,8 @@ object CompatGregtechCombustion {
         if (isExtremeCombustionEngine(node)) return if (LIQUID_OXYGEN == fluidId && isLiquidOxygenBoosted(node)) 80.0 else 0.0
         if (isStarTModule(node)) return moduleAuxiliaryRate(ModuleType.fromMachineId(node.machineIcon), toggle(isStarTModuleBoosted(node)), fluidId)
         if (!isModularCombustionFrame(node)) return 0.0
-        if (DISTILLED_WATER == fluidId || DEIONIZED_WATER == fluidId) return if (fluidId == getMCFCoolantType(node).fluid) getCentralCoolantDemandMbPerSec(node) else 0.0
+        if (DISTILLED_WATER == fluidId
+            || DEIONIZED_WATER == fluidId) return if (fluidId == getMCFCoolantType(node).fluid) getCentralCoolantDemandMbPerSec(node) else 0.0
         return Mcf.SlotConfig.readFromNode(node).activeSlots.sumOf { moduleAuxiliaryRate(it.moduleType, it.oxidizerBoosted, fluidId) }
     }
 
@@ -646,7 +686,8 @@ object CompatGregtechCombustion {
 
     /** Combustion engine addons: oxygen boosts, frame coolants and the Star Technology module oxidizers. */
     object Addon {
-        fun isCombustionBoostAddon(addon: CoreCatalogAddon) = addon.id == "gtceu:oxygen_boost" || addon.id == "gtceu:liquid_oxygen_boost" || isCoolantAddon(addon) || isOxidizerAddon(addon)
+        fun isCombustionBoostAddon(addon: CoreCatalogAddon) =
+            addon.id == "gtceu:oxygen_boost" || addon.id == "gtceu:liquid_oxygen_boost" || isCoolantAddon(addon) || isOxidizerAddon(addon)
         fun isCoolantAddon(addon: CoreCatalogAddon) = Coolant.DISTILLED_WATER.addonId() == addon.id || Coolant.DEIONIZED_WATER.addonId() == addon.id
         fun isOxidizerAddon(addon: CoreCatalogAddon) = addon.id.matches(Regex("start_core:t[1-4]_oxidizer_boost"))
 
@@ -661,7 +702,8 @@ object CompatGregtechCombustion {
             val id = addon.id
             if (id == "gtceu:oxygen_boost" || id == "gtceu:liquid_oxygen_boost") {
                 node.addons.removeIf { id == it.id }
-                node.properties.set(if (id == "gtceu:oxygen_boost") CompatGregtech.Properties.OXYGEN_BOOST else CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, true)
+                node.properties.set(if (id == "gtceu:oxygen_boost") CompatGregtech.Properties.OXYGEN_BOOST
+                    else CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, true)
             } else if (isCoolantAddon(addon)) {
                 node.addons.removeIf { isCoolantAddon(it) }
                 setCoolant(node, Coolant.valueOf(id.substring("start_core:".length, id.length - "_coolant".length).uppercase()))

@@ -6,19 +6,8 @@ import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreTasks.Priority
 import com.gtceu.calcboard.core.CoreTasks.Status
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.block
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.or
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
@@ -70,13 +59,16 @@ object ClientWeb {
         try { if (CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER?.get() == false) return } catch (ignored: Throwable) {}
         try { CalcBoardMod.Config.LOCAL_WEB_SERVER_PORT?.let { port = it.get() } } catch (ignored: Throwable) {}
         if (running == Toggle.ON) return
-        val bound = (port..port + 9).firstNotNullOfOrNull { p -> try { HttpServer.create(InetSocketAddress("127.0.0.1", p), 0).also { boundPort = p } } catch (ignored: IOException) { null } }
+        val bound = (port..port + 9).firstNotNullOfOrNull { p ->
+            try { HttpServer.create(InetSocketAddress("127.0.0.1", p), 0).also { boundPort = p } } catch (ignored: IOException) { null }
+        }
         if (bound == null) {
             CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to bind local web server on ports {}-{}", port, port + 9)
             return
         }
         server = bound
-        executor = Executors.newCachedThreadPool { runnable -> Thread(runnable, "GTCalcBoard-WebDaemon").apply { isDaemon = true } }.also { bound.executor = it }
+        executor = Executors.newCachedThreadPool { runnable -> Thread(runnable,
+            "GTCalcBoard-WebDaemon").apply { isDaemon = true } }.also { bound.executor = it }
         editKey = HexFormat.of().formatHex(ByteArray(24).also { SecureRandom().nextBytes(it) })
         val assets = get(::serveAsset)
         bound.createContext("/", assets)
@@ -85,14 +77,17 @@ object ClientWeb {
         bound.createContext("/api/pages", get { sendFromGame(it, ::pagesJson) })
         bound.createContext("/api/tasks", get { sendFromGame(it) { GSON.toJson(ClientWebJson.tasks()) } })
         bound.createContext("/api/events", get(SyncBus::handleSseConnection))
-        bound.createContext("/api/icon/item", get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderItemIconResult(it["id"], it["nbt"])) } })
+        bound.createContext("/api/icon/item",
+            get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderItemIconResult(it["id"], it["nbt"])) } })
         bound.createContext("/api/tier", get { ex ->
             val q = queryParams(ex)
-            val design = CoreModelTypes.TierDesign.entries.firstOrNull { it.name == q["design"] } ?: CoreModelTypes.TierDesign.WIKI
+            val design = TierDesign.entries.firstOrNull { it.name == q["design"] } ?: TierDesign.WIKI
             ex.responseHeaders.set("Cache-Control", "no-cache")
-            sendResponse(ex, 200, "image/png", ByteArrayOutputStream().also { ImageIO.write(ClientTierLabels.picture(design, CoreModelTypes.Voltage.fromName(q["name"])), "png", it) }.toByteArray())
+            sendResponse(ex, 200, "image/png",
+                ByteArrayOutputStream().also { ImageIO.write(ClientTierLabels.picture(design, Voltage.fromName(q["name"])), "png", it) }.toByteArray())
         })
-        bound.createContext("/api/icon/fluid", get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderFluidIconResult(it["id"], parseTint(it["tint"]))) } })
+        bound.createContext("/api/icon/fluid",
+            get { ex -> queryParams(ex).let { sendIcon(ex, ClientWebIcons.DiskCache.getOrRenderFluidIconResult(it["id"], parseTint(it["tint"]))) } })
         bound.createContext("/api/session", get { sendJson(it, 200, obj("editKey" to editKey)) })
         bound.createContext("/api/recipes", get(::serveRecipes))
         bound.createContext("/api/edit") { ex -> if (checkRequest(ex, "POST")) handleEdit(ex) }
@@ -138,7 +133,9 @@ object ClientWeb {
     }
 
     /** Browsers name the page that sent a request. Only our own page may edit. */
-    fun isOwnPage(origin: String?) = origin == null || lower(origin).let { it.startsWith("http://") && it.substring("http://".length).let { host -> !host.contains("/") && isLocalHost(host) } }
+    fun isOwnPage(origin: String?) = origin == null || lower(origin).let {
+        it.startsWith("http://") && it.substring("http://".length).let { host -> !host.contains("/") && isLocalHost(host) }
+    }
 
     fun sendError(exchange: HttpExchange, status: Int, message: String) {
         sendResponse(exchange, status, "text/plain; charset=UTF-8", message.toByteArray())
@@ -190,11 +187,22 @@ object ClientWeb {
 
     fun serveAsset(exchange: HttpExchange) {
         val path: String? = exchange.requestURI.path
-        val name = if (path == null || path == "/" || path == "/index.html") "index.html" else if (path.startsWith("/assets/")) path.substring("/assets/".length) else if (path.startsWith("/")) path.substring(1) else null
+        val name = when {
+            path == null || path == "/" || path == "/index.html" -> "index.html"
+            path.startsWith("/assets/") -> path.substring("/assets/".length)
+            path.startsWith("/") -> path.substring(1)
+            else -> null
+        }
         // Read through the resource packs, so a push (dev/push.ps1) shows web changes without a restart.
-        val content = name?.takeIf { !it.contains("..") }?.let { ResourceLocation.tryBuild(CalcBoardMod.MOD_ID, "web/$it") }?.let { location -> Minecraft.getInstance().resourceManager.getResource(location).orElse(null)?.let { resource -> try { resource.open().use { it.readAllBytes() } } catch (ignored: IOException) { null } } }
+        val content = name?.takeIf { !it.contains("..") }?.let { ResourceLocation.tryBuild(CalcBoardMod.MOD_ID, "web/$it") }?.let { location ->
+            Minecraft.getInstance().resourceManager.getResource(location).orElse(null)?.let { resource ->
+                try { resource.open().use { it.readAllBytes() } } catch (ignored: IOException) { null }
+            }
+        }
         if (name == null || content == null) return sendResponse(exchange, 404, "text/plain; charset=UTF-8", "404 Not Found".toByteArray())
-        sendResponse(exchange, 200, if (name.endsWith(".html")) "text/html; charset=UTF-8" else if (name.endsWith(".css")) "text/css; charset=UTF-8" else if (name.endsWith(".js")) "application/javascript; charset=UTF-8" else if (name.endsWith(".png")) "image/png" else if (name.endsWith(".svg")) "image/svg+xml" else if (name.endsWith(".json")) JSON else "text/plain; charset=UTF-8", content)
+        sendResponse(exchange, 200,
+            when { name.endsWith(".html") -> "text/html; charset=UTF-8"; name.endsWith(".css") -> "text/css; charset=UTF-8"; name.endsWith(".js") -> "application/javascript; charset=UTF-8"; name.endsWith(".png") -> "image/png"; name.endsWith(".svg") -> "image/svg+xml"; name.endsWith(".json") -> JSON; else -> "text/plain; charset=UTF-8" },
+            content)
     }
 
     /** ?pageId= for that page, else the open one (with the board's view when it is on screen). */
@@ -202,13 +210,15 @@ object ClientWeb {
         val pages = CoreStorage.pageManager
         pages.getPage(pageId).orElse(null)?.let { return ClientWebJson.serialize(it) }
         val page = pages.activePage
-        return (GameThread.gameOrNull()?.screen as? ClientGuiScreen)?.let { ClientWebJson.serialize(page.graph, page.id, page.name, it.panX, it.panY, it.zoom) } ?: ClientWebJson.serialize(page)
+        return (GameThread.gameOrNull()?.screen as? ClientGuiScreen)?.let { ClientWebJson.serialize(page.graph, page.id, page.name, it.panX, it.panY,
+            it.zoom) } ?: ClientWebJson.serialize(page)
     }
 
     fun pagesJson(): String {
         val pages = CoreStorage.pageManager
         val activeId = pages.activePage.id
-        return GSON.toJson(obj("activePageId" to activeId, "pages" to JsonArray().apply { for (p in pages.pages) add(obj("id" to p.id, "title" to p.name, "folder" to p.folderPath, "nodeCount" to p.graph.nodes.size, "isActive" to (p.id == activeId), "isModule" to p.isModuleSubPage)) }))
+        return GSON.toJson(obj("activePageId" to activeId,
+            "pages" to JsonArray().apply { for (p in pages.pages) add(obj("id" to p.id, "title" to p.name, "folder" to p.folderPath, "nodeCount" to p.graph.nodes.size, "isActive" to (p.id == activeId), "isModule" to p.isModuleSubPage)) }))
     }
 
     /**
@@ -217,9 +227,16 @@ object ClientWeb {
      */
     fun serveRecipes(exchange: HttpExchange) {
         val params = queryParams(exchange)
-        val context = try { GameThread.call { searchContext(params) } } catch (ignored: Exception) { return sendError(exchange, 503, "The game is busy. Try again.") }
+        val context = try { GameThread.call { searchContext(params) } } catch (ignored: Exception) {
+            return sendError(exchange, 503, "The game is busy. Try again.")
+        }
         val recipes = JsonArray()
-        ClientSearch.Query().computeSearchResults(params["q"] ?: "", context, Toggle.OFF, null, null, Toggle.OFF).recipes.asSequence().filter { it.recipeId != null }.take(MAX_RECIPE_RESULTS).forEach { sr -> recipes.add(obj("id" to sr.recipeId.toString(), "name" to sr.displayName, "machine" to (if (sr.categoryName.isEmpty()) sr.categoryId else sr.categoryName), "supported" to (sr.isSupported == Toggle.ON), "inputs" to stackIcons(sr.inputIds), "outputs" to stackIcons(sr.outputIds))) }
+        ClientSearch.Query().computeSearchResults(params["q"] ?: "", context, Toggle.OFF, null, null, Toggle.OFF).recipes.asSequence()
+            .filter { it.recipeId != null }.take(MAX_RECIPE_RESULTS).forEach { sr ->
+            recipes.add(obj("id" to sr.recipeId.toString(), "name" to sr.displayName,
+                "machine" to (if (sr.categoryName.isEmpty()) sr.categoryId else sr.categoryName), "supported" to (sr.isSupported == Toggle.ON),
+                "inputs" to stackIcons(sr.inputIds), "outputs" to stackIcons(sr.outputIds)))
+        }
         sendJson(exchange, 200, obj("loading" to (ClientSearch.Cache.cachedRecipeCount == 0), "recipes" to recipes))
     }
 
@@ -227,11 +244,15 @@ object ClientWeb {
         val node = CoreStorage.pageManager.getPage(params["page"] ?: "").orElse(null)?.graph?.findNodeById(params["node"] ?: "") ?: return null
         val side = if ("in" == params["side"]) Side.INPUT else Side.OUTPUT
         val port = params["port"]?.toIntOrNull() ?: return null
-        return (if (side == Side.INPUT) node.inputs else node.outputs).getOrNull(port)?.let { ClientSearchDialog.ContextualWireTarget(node, port, side, it, 0.0, 0.0, Toggle.OFF) }
+        return node.slots(side).getOrNull(port)?.let { ClientSearchDialog.ContextualWireTarget(node, port, side, it, 0.0, 0.0, Toggle.OFF) }
     }
 
     /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
-    fun stackIcons(ids: Array<ResourceLocation>?) = JsonArray().apply { ids?.filterNotNull()?.distinct()?.take(6)?.forEach { id -> add(obj("id" to id.toString(), "type" to if (!ForgeRegistries.ITEMS.containsKey(id) && ForgeRegistries.FLUIDS.containsKey(id)) "FLUID" else "ITEM")) } }
+    fun stackIcons(ids: Array<ResourceLocation>?) = JsonArray().apply {
+        ids?.filterNotNull()?.distinct()?.take(6)?.forEach { id ->
+            add(obj("id" to id.toString(), "type" to if (!ForgeRegistries.ITEMS.containsKey(id) && ForgeRegistries.FLUIDS.containsKey(id)) "FLUID" else "ITEM"))
+        }
+    }
 
     fun sendIcon(exchange: HttpExchange, result: ClientWebIcons.DiskCache.IconResult) {
         val headers = exchange.responseHeaders
@@ -246,7 +267,11 @@ object ClientWeb {
     fun parseTint(raw: String?): Int? {
         if (raw.isNullOrBlank()) return null
         val clean = raw.trim { it <= ' ' }
-        val (digits, radix) = if (clean.startsWith("#")) clean.substring(1) to 16 else if (clean.startsWith("0x") || clean.startsWith("0X")) clean.substring(2) to 16 else clean to 10
+        val (digits, radix) = when {
+            clean.startsWith("#") -> clean.substring(1) to 16
+            clean.startsWith("0x") || clean.startsWith("0X") -> clean.substring(2) to 16
+            else -> clean to 10
+        }
         return digits.toLongOrNull(radix)?.toInt()
     }
 
@@ -256,7 +281,9 @@ object ClientWeb {
         if (!isOwnPage(headers.getFirst("Origin"))) return sendError(exchange, 403, "Forbidden")
         val given = headers.getFirst(EDIT_KEY_HEADER)
         val expected = editKey
-        if (given == null || expected.isEmpty() || !MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())) return sendError(exchange, 403, "The edit key is missing or old. Reload the page.")
+        if (given == null || expected.isEmpty() || !MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())) {
+            return sendError(exchange, 403, "The edit key is missing or old. Reload the page.")
+        }
         val edit = try {
             exchange.requestBody.use {
                 val body = it.readNBytes(MAX_EDIT_BYTES + 1)
@@ -274,7 +301,8 @@ object ClientWeb {
     /** A Task board edit has "task" and no page; see Edits.task. */
     fun applyEdit(edit: JsonObject): JsonObject {
         if (edit.has("task")) return applyTaskEdit(edit)
-        val page = CoreStorage.pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "").orElse(null) ?: return editAnswer(Toggle.OFF, "That page no longer exists. Reload the page.")
+        val page = CoreStorage.pageManager.getPage(edit.get("page")?.takeIf { it.isJsonPrimitive }?.asString ?: "").orElse(null) ?: return editAnswer(Toggle.OFF,
+            "That page no longer exists. Reload the page.")
         val message = try { Edits.apply(page, edit) } catch (e: Edits.EditException) { return editAnswer(Toggle.OFF, e.message) }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         val screen = GameThread.gameOrNull()?.screen as? ClientGuiScreen
@@ -284,7 +312,9 @@ object ClientWeb {
         }
         CoreStorage.saveForCurrentContext()
         SyncBus.publishPageChanged(page.id)
-        return editAnswer(Toggle.ON, message).apply { add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)) }
+        return editAnswer(Toggle.ON, message).apply {
+            add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom))
+        }
     }
 
     /** Answers with the new Task board, and the task's id (a new one's, to open it). */
@@ -315,7 +345,8 @@ object ClientWeb {
         fun apply(page: CoreStoragePages.Page, edit: JsonObject): String {
             val graph = page.graph
             val history = page.historyManager
-            val command = when (text(edit, "action").let { id -> Action.entries.firstOrNull { lower(it.name) == id } ?: throw EditException("Unknown action: $id") }) {
+            val command = when (text(edit,
+                "action").let { id -> Action.entries.firstOrNull { lower(it.name) == id } ?: throw EditException("Unknown action: $id") }) {
                 Action.UNDO -> return "Undo: " + (history.undo(graph) ?: throw EditException("Nothing to undo.")).description
                 Action.REDO -> return "Redo: " + (history.redo(graph) ?: throw EditException("Nothing to redo.")).description
                 Action.MOVE -> move(graph, edit)
@@ -332,7 +363,9 @@ object ClientWeb {
 
         /** Changes the Task board by the rules the game's Tasks pop-up uses (CoreTasks). Not undoable, as in the game. Returns the task. */
         fun task(edit: JsonObject): CoreTasks.Task {
-            val action = text(edit, "task").let { id -> TaskAction.entries.firstOrNull { lower(it.name) == id } ?: throw EditException("Unknown task change: $id") }
+            val action = text(edit, "task").let { id ->
+                TaskAction.entries.firstOrNull { lower(it.name) == id } ?: throw EditException("Unknown task change: $id")
+            }
             if (action == TaskAction.CREATE) return CoreTasks.newTask(choice<Status>(edit, "status"), text(edit, "title"))
             val t = CoreTasks.find(text(edit, "id")) ?: throw EditException("That task is gone. Reload the page.")
             when (action) {
@@ -342,14 +375,19 @@ object ClientWeb {
                 TaskAction.STATUS -> CoreTasks.move(t, choice<Status>(edit, "status"))
                 TaskAction.PRIORITY -> t.priority = choice<Priority>(edit, "priority")
                 TaskAction.TICK -> CoreTasks.tick(t, t.things[index(edit, "thing", t.things.size)])
-                TaskAction.WAIT -> { if (!CoreTasks.waitOn(t, CoreTasks.find(text(edit, "other")) ?: throw EditException("That task is gone. Reload the page."))) throw EditException("It can't wait on that task: that one waits on it.") }
+                TaskAction.WAIT -> {
+                    if (!CoreTasks.waitOn(t, CoreTasks.find(text(edit, "other")) ?: throw EditException("That task is gone. Reload the page."))) {
+                        throw EditException("It can't wait on that task: that one waits on it.")
+                    }
+                }
                 TaskAction.UNWAIT -> t.waitingOn.remove(text(edit, "other"))
                 TaskAction.DELETE -> CoreTasks.delete(t)
             }
             return t
         }
 
-        inline fun <reified E : Enum<E>> choice(edit: JsonObject, key: String) = text(edit, key).let { v -> enumValues<E>().firstOrNull { it.name == v } ?: throw EditException("Unknown $key: $v") }
+        inline fun <reified E : Enum<E>> choice(edit: JsonObject, key: String) =
+            text(edit, key).let { v -> enumValues<E>().firstOrNull { it.name == v } ?: throw EditException("Unknown $key: $v") }
 
         fun move(graph: CoreModelGraph, edit: JsonObject): CoreHistory.Command {
             val deltas = HashMap<String, DoubleArray>()
@@ -416,7 +454,7 @@ object ClientWeb {
             val y = finite(edit.get("y"))
             val source = if (edit.has("node")) node(graph, text(edit, "node")) else null
             val side = if (source != null && "in" == text(edit, "side")) Side.INPUT else Side.OUTPUT
-            val port = if (source == null) -1 else index(edit, "port", (if (side == Side.INPUT) source.inputs else source.outputs).size)
+            val port = if (source == null) -1 else index(edit, "port", source.slots(side).size)
             val node = ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe) ?: throw EditException("The game could not turn this recipe into a machine.")
             node.posX = x
             node.posY = y
@@ -425,10 +463,12 @@ object ClientWeb {
             ClientWebIcons.Prewarmer.enqueue(node)
             val edges = ArrayList<CoreModelGraph.ConnectionEdge>()
             if (source != null) {
-                val stack = (if (side == Side.INPUT) source.inputs else source.outputs)[port]
-                val match = if (side == Side.INPUT) ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack) else ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack)
+                val stack = source.slots(side)[port]
+                val match =
+                    if (side == Side.INPUT) ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack)
+                    else ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack)
                 if (match >= 0) {
-                    val edge = if (side == Side.INPUT) CoreModelGraph.ConnectionEdge(node.id, match, source.id, port) else CoreModelGraph.ConnectionEdge(source.id, port, node.id, match)
+                    val edge = CoreModelGraph.ConnectionEdge.at(side, source.id, port, node.id, match)
                     addWire(graph, edge)
                     edges.add(edge)
                 }
@@ -454,9 +494,12 @@ object ClientWeb {
             return CoreModelGraph.ConnectionEdge(from.id, output, to.id, input)
         }
 
-        fun findWire(graph: CoreModelGraph, wanted: CoreModelGraph.ConnectionEdge) = graph.connections.firstOrNull { it.fromNodeId == wanted.fromNodeId && it.outputIndex == wanted.outputIndex && it.toNodeId == wanted.toNodeId && it.inputIndex == wanted.inputIndex }
+        fun findWire(graph: CoreModelGraph, wanted: CoreModelGraph.ConnectionEdge) = graph.connections.firstOrNull {
+            it.fromNodeId == wanted.fromNodeId && it.outputIndex == wanted.outputIndex && it.toNodeId == wanted.toNodeId && it.inputIndex == wanted.inputIndex
+        }
         fun node(graph: CoreModelGraph, id: String) = graph.findNodeById(id) ?: throw EditException("That machine is no longer on this page. Reload the page.")
-        fun field(edit: JsonObject, key: String, valid: (JsonElement) -> Boolean): JsonElement = edit.get(key)?.takeIf(valid) ?: throw EditException("Missing '$key'.")
+        fun field(edit: JsonObject, key: String, valid: (JsonElement) -> Boolean): JsonElement =
+            edit.get(key)?.takeIf(valid) ?: throw EditException("Missing '$key'.")
         fun text(edit: JsonObject, key: String): String = field(edit, key) { it.isJsonPrimitive }.asString
 
         fun index(edit: JsonObject, key: String, size: Int): Int {
@@ -465,7 +508,8 @@ object ClientWeb {
             return value.toInt()
         }
 
-        fun finite(value: JsonElement?): Double = (try { value?.asDouble } catch (ignored: RuntimeException) { null })?.takeIf { it.isFinite() } ?: throw EditException("Expected a number.")
+        fun finite(value: JsonElement?): Double =
+            (try { value?.asDouble } catch (ignored: RuntimeException) { null })?.takeIf { it.isFinite() } ?: throw EditException("Expected a number.")
     }
 
     /** Runs work on the game's main thread, or on this thread when there is no game (tests). */
@@ -476,7 +520,8 @@ object ClientWeb {
             return try { mc.submit(Supplier { work() }).get(5, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw (e.cause as? Exception) ?: e }
         }
 
-        fun gameOrNull(): Minecraft? = try { if (java.awt.GraphicsEnvironment.isHeadless()) null else Minecraft.getInstance() } catch (notInGame: Throwable) { null }
+        fun gameOrNull(): Minecraft? =
+            try { if (java.awt.GraphicsEnvironment.isHeadless()) null else Minecraft.getInstance() } catch (notInGame: Throwable) { null }
     }
 
     /** Sends live board updates to open web pages (Server-Sent Events). */
@@ -554,41 +599,56 @@ object ClientWeb {
 object ClientWebJson {
     val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
     fun serialize(page: CoreStoragePages.Page) = serialize(page.graph, page.id, page.name, page.panX, page.panY, page.zoom)
-    fun serialize(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String = GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
+    fun serialize(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): String =
+        GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom))
 
     fun serializeToJson(graph: CoreModelGraph, pageId: String?, pageTitle: String?, panX: Double, panY: Double, zoom: Double): JsonObject {
-        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"), "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name, "tierLabelWidth" to CoreStorage.tierLabels.width, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH, "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
+        val root = obj("version" to 1, "pageId" to or(pageId, "default"), "pageTitle" to or(pageTitle, "Untitled Page"),
+            "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name,
+            "tierLabelWidth" to CoreStorage.tierLabels.width, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH,
+            "viewport" to obj("panX" to panX, "panY" to panY, "zoom" to zoom))
         val wired = HashSet<String>()
         graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
         root.add("nodes", JsonArray().apply { graph.nodes.forEach { add(node(it, graph, wired)) } })
         root.add("connections", JsonArray().apply { graph.connections.forEach { add(connection(it, graph)) } })
         val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
-        overview.add("power", JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
+        overview.add("power",
+            JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
         root.add("overview", overview)
         return root
     }
 
     /** The page totals shown in the web Overview panel. Rates are per second. */
-    fun overview(balance: CoreSolverSummary.Balance) = obj("inputs" to totals(balance.rawInputs, -1), "outputs" to totals(balance.netOutputs, 1), "inside" to totals(balance.usedInside(), 1), "voided" to totals(balance.voidedOutputs, 1), "tier" to balance.highestVoltageTier.name, "tierVoltage" to balance.highestVoltageTier.voltage)
-    fun totals(rates: Map<CoreModelRecipe.Stack, Double>, sign: Int) = JsonArray().apply { rates.entries.sortedByDescending { abs(it.value) }.forEach { add(stack(it.key, sign * abs(it.value))) } }
+    fun overview(balance: CoreSolverSummary.Balance) = obj("inputs" to totals(balance.rawInputs, -1), "outputs" to totals(balance.netOutputs, 1),
+        "inside" to totals(balance.usedInside(), 1), "voided" to totals(balance.voidedOutputs, 1), "tier" to balance.highestVoltageTier.name,
+        "tierVoltage" to balance.highestVoltageTier.voltage)
+    fun totals(rates: Map<CoreModelRecipe.Stack, Double>, sign: Int) =
+        JsonArray().apply { rates.entries.sortedByDescending { abs(it.value) }.forEach { add(stack(it.key, sign * abs(it.value))) } }
 
     fun node(node: CoreModelNode, graph: CoreModelGraph, wired: Set<String>): JsonObject {
         val size = CoreLayout.savedSize(node)
         val group = graph.sharedGroup(node)
-        val o = obj("id" to node.id, "type" to if (node.isJunction) "JUNCTION" else if (node.isModule) "COMPOUND" else node.role.roleType.name, "title" to node.name, "machineId" to machineId(node), "tier" to node.targetTier?.name.takeIf { ClientGuiLayout.showsTier(node) }, "posX" to node.posX, "posY" to node.posY, "width" to size[0], "height" to size[1], "isFlipped" to (node.facing == Facing.FLIPPED))
-        if (group.size > 1) { o.add("shared", obj("index" to group.indexOf(node) + 1, "size" to group.size, "busy" to round3(graph.sharedBusy(group)), "group" to node.properties.get(CoreModelProps.SHARED_GROUP))) }
-        o.add("metrics", obj("eut" to round3(if (node.isGenerator) node.role.totalPower else -node.role.totalPower), "durationSec" to round3(node.role.effectiveDurationSeconds), "parallel" to node.totalParallel, "efficiency" to node.efficiency, "machineCount" to node.machineCount, "overclockMode" to node.overclockMode.name, "isGenerator" to node.isGenerator))
+        val o = obj("id" to node.id, "type" to when { node.isJunction -> "JUNCTION"; node.isModule -> "COMPOUND"; else -> node.role.roleType.name },
+            "title" to node.name, "machineId" to machineId(node), "tier" to node.targetTier?.name.takeIf { ClientGuiLayout.showsTier(node) },
+            "posX" to node.posX, "posY" to node.posY, "width" to size[0], "height" to size[1], "isFlipped" to (node.facing == Facing.FLIPPED))
+        if (group.size > 1) {
+            o.add("shared",
+                obj("index" to group.indexOf(node) + 1, "size" to group.size, "busy" to round3(graph.sharedBusy(group)), "group" to node.properties.get(CoreModelProps.SHARED_GROUP)))
+        }
+        o.add("metrics",
+            obj("eut" to round3(if (node.isGenerator) node.role.totalPower else -node.role.totalPower), "durationSec" to round3(node.role.effectiveDurationSeconds), "parallel" to node.totalParallel, "efficiency" to node.efficiency, "machineCount" to node.machineCount, "overclockMode" to node.overclockMode.name, "isGenerator" to node.isGenerator))
         /** The card's parts, from its top left, laid out as in the game. Hidden slots are left out. */
         val layout = ClientGuiLayout.compute(node, 0, 0, 0, Toggle.OFF)
         val card = layout.cardBounds
         for (side in listOf(Side.INPUT, Side.OUTPUT)) {
-            val stacks = if (side == Side.INPUT) node.inputs else node.outputs
+            val stacks = node.slots(side)
             val dir = if (side == Side.INPUT) "in" else "out"
             o.add(if (side == Side.INPUT) "inputs" else "outputs", JsonArray().apply {
                 for (port in layout.ports(side)) {
                     val i = port.portIndex
                     if (i >= stacks.size) continue
-                    val p = stack(stacks[i], if (side == Side.INPUT) CoreModelNodeLogic.Rates.getInputSlotRate(node, i, RateBasis.EFFECTIVE) else CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, RateBasis.EFFECTIVE))
+                    val p = stack(stacks[i], if (side == Side.INPUT) CoreModelNodeLogic.Rates.getInputSlotRate(node, i, RateBasis.EFFECTIVE)
+                        else CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, RateBasis.EFFECTIVE))
                     p.addProperty("portId", "${dir}_$i")
                     p.addProperty("wired", "${node.id}|$dir|$i" in wired)
                     if (side == Side.OUTPUT && i in node.voidedOutputs) p.addProperty("voided", true)
@@ -604,7 +664,10 @@ object ClientWebJson {
             })
         }
         if (!node.isJunction) o.addProperty("middleY", layout.countBoxBounds.y - 34 - card.y)
-        if (node.hasPowerTile()) { o.add("powerTile", obj("port" to node.powerSlot(), "tile" to rect(layout.powerTileBounds, card), "eut" to round3(abs(node.effectiveTotalEUt)), "amps" to round3(abs(node.effectiveTotalEUt) / or(node.powerTier, Voltage.LV).voltage), "tier" to or(node.powerTier, Voltage.LV).name)) }
+        if (node.hasPowerTile()) {
+            o.add("powerTile",
+                obj("port" to node.powerSlot(), "tile" to rect(layout.powerTileBounds, card), "eut" to round3(abs(node.effectiveTotalEUt)), "amps" to round3(abs(node.effectiveTotalEUt) / or(node.powerTier, Voltage.LV).voltage), "tier" to or(node.powerTier, Voltage.LV).name))
+        }
         CoreSolver.reason(graph, node)?.let { o.add("reason", obj("kind" to it.kind.name, "port" to it.port, "text" to it.text(node))) }
         if (node.isJunction) {
             o.addProperty("supplyMode", node.supplyMode.name)
@@ -616,13 +679,17 @@ object ClientWebJson {
             o.addProperty("allocatedInputRate", round3(node.allocatedInputRate))
             o.addProperty("allocatedExportRate", round3(node.allocatedExportRate))
             if (node.isLinkedJunction) o.add("linkedSource", linkedSource(node, graph))
-            if (node.exportTargets.isNotEmpty()) { o.add("exportTargets", JsonArray().apply { for (t in node.exportTargets) add(obj("targetPageId" to t.targetPageId, "targetPageName" to pageName(CoreStorage.PageRegistry.resolvePage(t.targetPageId), t.targetPageId), "priority" to t.priority, "fixedLimit" to round3(t.fixedLimit))) }) }
+            if (node.exportTargets.isNotEmpty()) {
+                o.add("exportTargets",
+                    JsonArray().apply { for (t in node.exportTargets) add(obj("targetPageId" to t.targetPageId, "targetPageName" to pageName(CoreStorage.PageRegistry.resolvePage(t.targetPageId), t.targetPageId), "priority" to t.priority, "fixedLimit" to round3(t.fixedLimit))) })
+            }
         }
         return o
     }
 
     /** A tile {x, y, w, h} from the card's top left. */
-    fun rect(r: ClientGuiLayout.Bounds.RectBounds, card: ClientGuiLayout.Bounds.RectBounds) = JsonArray().apply { for (v in intArrayOf(r.x - card.x, r.y - card.y, r.width, r.height)) add(v) }
+    fun rect(r: ClientGuiLayout.Bounds.RectBounds, card: ClientGuiLayout.Bounds.RectBounds) =
+        JsonArray().apply { for (v in intArrayOf(r.x - card.x, r.y - card.y, r.width, r.height)) add(v) }
 
     fun linkedSource(node: CoreModelNode, graph: CoreModelGraph): JsonObject {
         val srcPageId = node.linkedSourcePageId
@@ -630,8 +697,16 @@ object ClientWebJson {
         val srcPage = if (!blank(srcPageId)) CoreStorage.PageRegistry.resolvePage(srcPageId) else null
         val srcNode = srcPage?.graph?.findNodeById(srcNodeId)
         val demand = CoreSolver.portDemand(graph, node, 0, RateBasis.NOMINAL)
-        val link = obj("pageId" to srcPageId, "nodeId" to srcNodeId, "pageName" to pageName(srcPage, srcPageId), "nodeName" to (srcNode?.name?.takeIf { !blank(it) } ?: srcNodeId), "isBroken" to (srcPage == null || srcNode == null), "isCircular" to CoreSolverWorkspace.lastResult.isCircular(node.id), "demandRate" to round3(demand), "isStarved" to (demand > EPS && node.allocatedInputRate < demand - EPS), "priority" to CoreSolverWorkspace.getOutgoingMaxPriority(graph, node))
-        if (srcPage != null && srcNode != null) { CoreSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode).let { link.add("metrics", obj("totalProduction" to round3(it.totalProduction), "totalUsage" to round3(it.totalUsage), "availableSurplus" to round3(it.availableSurplus))) } }
+        val link = obj("pageId" to srcPageId, "nodeId" to srcNodeId, "pageName" to pageName(srcPage, srcPageId),
+            "nodeName" to (srcNode?.name?.takeIf { !blank(it) } ?: srcNodeId), "isBroken" to (srcPage == null || srcNode == null),
+            "isCircular" to CoreSolverWorkspace.lastResult.isCircular(node.id), "demandRate" to round3(demand),
+            "isStarved" to (demand > EPS && node.allocatedInputRate < demand - EPS), "priority" to CoreSolverWorkspace.getOutgoingMaxPriority(graph, node))
+        if (srcPage != null && srcNode != null) {
+            CoreSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode).let {
+                link.add("metrics",
+                    obj("totalProduction" to round3(it.totalProduction), "totalUsage" to round3(it.totalUsage), "availableSurplus" to round3(it.availableSurplus)))
+            }
+        }
         return link
     }
 
@@ -644,14 +719,16 @@ object ClientWebJson {
         return node.recipeCategoryId?.toString() ?: ""
     }
 
-    fun stack(stack: CoreModelRecipe.Stack, rate: Double) = obj("type" to if (stack.isFluid) "FLUID" else if (stack.isStressUnit) "STRESS" else "ITEM", "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "amount" to stack.amount, "ratePerSec" to round3(rate))
+    fun stack(stack: CoreModelRecipe.Stack, rate: Double) = obj("type" to when { stack.isFluid -> "FLUID"; stack.isStressUnit -> "STRESS"; else -> "ITEM" },
+        "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "amount" to stack.amount, "ratePerSec" to round3(rate))
 
     fun connection(edge: CoreModelGraph.ConnectionEdge, graph: CoreModelGraph): JsonObject {
         val out = graph.findNodeById(edge.fromNodeId)?.outputs?.getOrNull(edge.outputIndex)
         val rate = if (out != null) flowRate(graph, edge) else 0.0
-        val o = obj("fromNode" to edge.fromNodeId, "fromPort" to "out_${edge.outputIndex}", "toNode" to edge.toNodeId, "toPort" to "in_${edge.inputIndex}", "flowRate" to round3(rate))
+        val o = obj("fromNode" to edge.fromNodeId, "fromPort" to "out_${edge.outputIndex}", "toNode" to edge.toNodeId, "toPort" to "in_${edge.inputIndex}",
+            "flowRate" to round3(rate))
         out?.let { CompatPipes.fit(it, rate) }?.let { o.add("pipe", obj("step" to it.step, "count" to it.count, "text" to it.text, "tag" to it.tag)) }
-        o.addProperty("unit", if (out?.isFluid == true) "L/s" else if (out?.isStressUnit == true) "su" else "items/s")
+        o.addProperty("unit", when { out?.isFluid == true -> "L/s"; out?.isStressUnit == true -> "su"; else -> "items/s" })
         o.addProperty("priority", edge.priority)
         o.addProperty("weight", edge.weight)
         return o
@@ -664,11 +741,19 @@ object ClientWebJson {
         return if (to != null && !to.isJunction) minOf(flow, CoreSolver.demand(graph, to, edge.inputIndex)) else flow
     }
 
-    /** The Task board for the web: each thing with its live count, page name, machine icon and why it is gone; waiting and the tasks it may wait on come from CoreTasks too. */
+    /**
+     * The Task board for the web: each thing with its live count, page name, machine icon and why it is gone; waiting and the tasks it may wait on come from
+     * CoreTasks too.
+     */
     fun tasks(): JsonObject {
         CoreTasks.reloadIfOld()
         return obj("tasks" to JsonArray().apply {
-            for (t in CoreTasks.tasks) add(obj("id" to t.id, "title" to t.title, "status" to t.status.name, "priority" to t.priority.name, "notes" to t.notes, "made" to t.made, "statusSince" to t.statusSince, "waiting" to CoreTasks.waiting(t), "waitingOn" to strings(t.waitingOn), "candidates" to strings(CoreTasks.candidates(t).map { it.id }), "things" to JsonArray().apply { for (th in t.things) add(obj("pageId" to th.pageId, "pageName" to CoreStorage.PageRegistry.resolvePage(th.pageId)?.name, "machine" to th.machine, "icon" to CoreTasks.firstNode(th)?.let(::machineId), "count" to CoreTasks.count(th), "gone" to CoreTasks.gone(th)?.name, "ticked" to (th.ticked == Toggle.ON), "nodeIds" to strings(th.nodeIds))) }))
+            for (t in CoreTasks.tasks) {
+                add(obj("id" to t.id, "title" to t.title, "status" to t.status.name, "priority" to t.priority.name, "notes" to t.notes, "made" to t.made,
+                    "statusSince" to t.statusSince, "waiting" to CoreTasks.waiting(t), "waitingOn" to strings(t.waitingOn),
+                    "candidates" to strings(CoreTasks.candidates(t).map { it.id }),
+                    "things" to JsonArray().apply { for (th in t.things) add(obj("pageId" to th.pageId, "pageName" to CoreStorage.PageRegistry.resolvePage(th.pageId)?.name, "machine" to th.machine, "icon" to CoreTasks.firstNode(th)?.let(::machineId), "count" to CoreTasks.count(th), "gone" to CoreTasks.gone(th)?.name, "ticked" to (th.ticked == Toggle.ON), "nodeIds" to strings(th.nodeIds))) }))
+            }
         })
     }
 
@@ -690,13 +775,16 @@ object ClientWebIcons {
             return diskCacheDir
         }
 
-        fun defaultCacheDir(): Path = Minecraft.getInstance()?.gameDirectory?.toPath()?.resolve("calcboard_cache")?.resolve("icons_v2") ?: Path.of("build", "calcboard_cache", "icons_v2")
-        fun isPng(data: ByteArray?) = data != null && data.size >= 4 && data[0] == 0x89.toByte() && data[1] == 0x50.toByte() && data[2] == 0x4E.toByte() && data[3] == 0x47.toByte()
+        fun defaultCacheDir(): Path =
+            Minecraft.getInstance()?.gameDirectory?.toPath()?.resolve("calcboard_cache")?.resolve("icons_v2") ?: Path.of("build", "calcboard_cache", "icons_v2")
+        fun isPng(data: ByteArray?) =
+            data != null && data.size >= 4 && data[0] == 0x89.toByte() && data[1] == 0x50.toByte() && data[2] == 0x4E.toByte() && data[3] == 0x47.toByte()
         fun itemKey(itemId: String?, nbt: String?) = "item:" + (itemId ?: "unknown") + (if (nbt.isNullOrEmpty()) "" else ":$nbt")
         fun itemFile(itemId: String?, nbt: String?) = fileName("item", itemId, nbt?.let { Integer.toHexString(it.hashCode()) })
         fun fluidKey(fluidId: String?, tint: Int?) = "fluid:" + (fluidId ?: "unknown") + (if (tint != null) ":$tint" else "")
         fun fluidFile(fluidId: String?, tint: Int?) = fileName("fluid", fluidId, tint?.let { Integer.toHexString(it) })
-        fun fileName(prefix: String, id: String?, extra: String?) = prefix + "_" + (id?.let(::safe) ?: "unknown") + (if (extra.isNullOrEmpty()) "" else "_" + safe(extra)) + ".png"
+        fun fileName(prefix: String, id: String?, extra: String?) =
+            prefix + "_" + (id?.let(::safe) ?: "unknown") + (if (extra.isNullOrEmpty()) "" else "_" + safe(extra)) + ".png"
         fun safe(text: String) = text.replace(Regex("[^a-zA-Z0-9._-]"), "_")
 
         fun save(key: String, fileName: String, data: ByteArray?) {
@@ -719,11 +807,18 @@ object ClientWebIcons {
             return false
         }
 
-        fun getOrRenderItemIconResult(itemId: String?, nbt: String?) = getOrRender(itemKey(itemId, nbt), itemFile(itemId, nbt), { Renderer.renderItem(itemId, nbt) }) { placeholderIcon(initials(itemId), 0xFF1E293B.toInt(), 0xFF38BDF8.toInt()) }
-        fun getOrRenderFluidIconResult(fluidId: String?, tint: Int?) = getOrRender(fluidKey(fluidId, tint), fluidFile(fluidId, tint), { Renderer.renderFluid(fluidId) }) { placeholderIcon("~", if (tint != null && tint != 0) tint or 0xFF000000.toInt() else 0xFF06B6D4.toInt(), 0xFFFFFFFF.toInt()) }
+        fun getOrRenderItemIconResult(itemId: String?, nbt: String?) = getOrRender(itemKey(itemId, nbt), itemFile(itemId, nbt),
+            { Renderer.renderItem(itemId, nbt) }) {
+            placeholderIcon(initials(itemId), 0xFF1E293B.toInt(), 0xFF38BDF8.toInt())
+        }
+        fun getOrRenderFluidIconResult(fluidId: String?, tint: Int?) = getOrRender(fluidKey(fluidId, tint), fluidFile(fluidId, tint),
+            { Renderer.renderFluid(fluidId) }) {
+            placeholderIcon("~", if (tint != null && tint != 0) tint or 0xFF000000.toInt() else 0xFF06B6D4.toInt(), 0xFFFFFFFF.toInt())
+        }
 
         fun getOrRender(key: String, fileName: String, render: () -> ByteArray?, placeholder: () -> ByteArray): IconResult {
-            val data = memoryCache[key] ?: readFromDisk(fileName)?.also { memoryCache[key] = it } ?: (render() ?: return IconResult(placeholder(), Toggle.ON)).also {
+            val data = memoryCache[key] ?: readFromDisk(fileName)?.also { memoryCache[key] = it } ?: (render() ?: return IconResult(placeholder(), Toggle.ON))
+                .also {
                 memoryCache[key] = it
                 writeToDisk(fileName, it)
             }
@@ -903,12 +998,15 @@ object ClientWebIcons {
 
         fun renderFluidImageDirect(mc: Minecraft, fluidId: String?): NativeImage? {
             if (fluidId.isNullOrBlank()) return null
-            return id(fluidId)?.let { location -> renderOffscreen("fluid: $fluidId", Toggle.OFF) { ClientRender.Ingredients.renderFluid(it, location, 0, 0, 16) } }
+            return id(fluidId)?.let { location ->
+                renderOffscreen("fluid: $fluidId", Toggle.OFF) { ClientRender.Ingredients.renderFluid(it, location, 0, 0, 16) }
+            }
         }
 
         /** Draws at 2x into the shared 32x32 picture; null when it can't. */
         fun renderOffscreen(what: String, itemLighting: Toggle, draw: (GuiGraphics) -> Boolean): NativeImage? = try {
-            ClientGui.OffScreen.draw({ sharedTarget ?: TextureTarget(32, 32, true, Minecraft.ON_OSX).also { it.setClearColor(0f, 0f, 0f, 0f); sharedTarget = it } }, {}) { g, target ->
+            ClientGui.OffScreen.draw({ sharedTarget ?: TextureTarget(32, 32, true, Minecraft.ON_OSX).also { it.setClearColor(0f, 0f, 0f, 0f); sharedTarget = it } },
+                {}) { g, target ->
                 if (itemLighting == Toggle.ON) Lighting.setupFor3DItems()
                 g.pose().scale(2.0f, 2.0f, 1.0f)
                 val drawn = draw(g)
@@ -922,7 +1020,9 @@ object ClientWebIcons {
 
         fun resolveItemStack(itemId: String?, nbt: String?): ItemStack? {
             if (itemId.isNullOrBlank()) return null
-            if ("create:stress_units" == itemId || "create:stress" == itemId) { item(id("create:cogwheel"))?.takeIf { it !== Items.AIR }?.let { return ItemStack(it) } }
+            if ("create:stress_units" == itemId || "create:stress" == itemId) {
+                item(id("create:cogwheel"))?.takeIf { it !== Items.AIR }?.let { return ItemStack(it) }
+            }
             val location = id(itemId) ?: return null
             val item = item(location)?.takeIf { it !== Items.AIR } ?: block(location)?.asItem()?.takeIf { it !== Items.AIR } ?: return null
             val stack = ItemStack(item)

@@ -1,8 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.listTag
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Objects
@@ -36,8 +32,14 @@ object CoreModelRecipe {
             val nameLower: String,
             val categoryLower: String
     ) {
-        constructor(recipe: Any?, recipeId: ResourceLocation?, displayName: String, modId: String?, categoryId: String?, categoryName: String, inputIndex: String?, outputIndex: String?, inputIds: Array<ResourceLocation>?, outputIds: Array<ResourceLocation>?, inputNames: Array<String>?, outputNames: Array<String>?, isSupported: Toggle) : this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, "")
-        constructor(recipe: Any?, recipeId: ResourceLocation?, displayName: String, modId: String?, categoryId: String?, categoryName: String, inputIndex: String?, outputIndex: String?, inputIds: Array<ResourceLocation>?, outputIds: Array<ResourceLocation>?, inputNames: Array<String>?, outputNames: Array<String>?, isSupported: Toggle, workstationIndex: String?) : this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, workstationIndex, displayName.lowercase(), categoryName.lowercase())
+        constructor(recipe: Any?, recipeId: ResourceLocation?, displayName: String, modId: String?, categoryId: String?, categoryName: String,
+            inputIndex: String?, outputIndex: String?, inputIds: Array<ResourceLocation>?, outputIds: Array<ResourceLocation>?, inputNames: Array<String>?,
+            outputNames: Array<String>?,
+            isSupported: Toggle) : this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, "")
+        constructor(recipe: Any?, recipeId: ResourceLocation?, displayName: String, modId: String?, categoryId: String?, categoryName: String,
+            inputIndex: String?, outputIndex: String?, inputIds: Array<ResourceLocation>?, outputIds: Array<ResourceLocation>?, inputNames: Array<String>?,
+            outputNames: Array<String>?, isSupported: Toggle,
+            workstationIndex: String?) : this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, workstationIndex, displayName.lowercase(), categoryName.lowercase())
         fun hasExactInput(id: ResourceLocation?) = any(inputIds, id) { id == it }
         fun hasExactOutput(id: ResourceLocation?) = any(outputIds, id) { id == it }
         fun hasInputPath(path: String?) = any(inputIds, path) { path.equals(it.path, ignoreCase = true) }
@@ -98,24 +100,41 @@ object CoreModelRecipe {
             return out
         }
 
-        /** Every material name standing as whole words in an item name, longest first: "nether_quartz" then "quartz" in crushed_nether_quartz_ore, the rock and the ore in red_granite_almandine_ore, nothing in platinum for "tin". */
+        /**
+         * Every material name standing as whole words in an item name, longest first: "nether_quartz" then "quartz" in crushed_nether_quartz_ore, the rock and
+         * the ore in red_granite_almandine_ore, nothing in platinum for "tin".
+         */
         fun materialsIn(path: String): List<String> {
             val words = path.split('_')
-            return (words.size downTo 1).flatMap { length -> (0..words.size - length).map { words.subList(it, it + length).joinToString("_") } }.filter { it in materials }
+            return (words.size downTo 1).flatMap { length -> (0..words.size - length).map { words.subList(it, it + length).joinToString("_") } }
+                .filter { it in materials }
         }
 
         /** What an output is made of (its longest material name) that an input names too; the one most outputs are made of, then the first. */
         fun material(sr: Searchable, find: (String) -> List<String>): String? {
             val inputs = sr.inputIds?.flatMapTo(HashSet()) { find(it.path) } ?: return null
-            return sr.outputIds?.mapNotNull { find(it.path).firstOrNull() }?.filter { it in inputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
+            return sr.outputIds?.mapNotNull { find(it.path).firstOrNull() }?.filter { it in inputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }
+                ?.key
         }
 
-        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + inputShapes(sr, material, "*", find).sorted().joinToString(",") + "|" + sr.inputIds!!.filter { material !in find(it.path) }.joinToString(",") { it.path } + "|" + blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "*")
+        fun key(sr: Searchable, material: String, find: (String) -> List<String>) = sr.categoryId + "|" + inputShapes(sr, material, "*", find).sorted()
+            .joinToString(",") + "|" + sr.inputIds!!.filter { material !in find(it.path) }
+            .joinToString(",") { it.path } + "|" + blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "*")
         /** The inputs that name the material, with [mark] in its place and an ore block's rock left out: "crushed_*_ore", "*_ore". */
-        fun inputShapes(sr: Searchable, material: String, mark: String, find: (String) -> List<String>) = sr.inputIds!!.filter { material in find(it.path) }.map { id -> if (CoreSolverOres.Items.parse(id).let { it?.form == CoreSolverOres.Items.Form.ORE && it.material == material }) mark + CoreSolverOres.Items.ORE_SUFFIX else blanked(id.path, material, mark) }.distinct()
+        fun inputShapes(sr: Searchable, material: String, mark: String, find: (String) -> List<String>) = sr.inputIds!!.filter { material in find(it.path) }
+            .map { id ->
+                if (CoreSolverOres.Items.parse(id).let { it?.form == CoreSolverOres.Items.Form.ORE && it.material == material }) {
+                    mark + CoreSolverOres.Items.ORE_SUFFIX
+                }
+                else blanked(id.path, material, mark)
+            }
+            .distinct()
         fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
         /** "Crushed Ore → Purified Ore": the input with the shortest name and the first output that name the material, with the material left out. */
-        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(inputShapes(sr, material, "", find).minBy { it.length }, blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "")).joinToString(" → ") { shape -> words(shape) }
+        fun title(sr: Searchable, material: String, find: (String) -> List<String>) = listOf(inputShapes(sr, material, "", find).minBy { it.length },
+            blanked(sr.outputIds!!.first { material in find(it.path) }.path, material, "")).joinToString(" → ") { shape ->
+            words(shape)
+        }
 
         /** "crushed__ore" as "Crushed Ore"; an item named by its material alone is "Item", and raw ore "Raw Ore". */
         fun words(shape: String) = when (val text = shape.split('_').filter { it.isNotEmpty() }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }) {
@@ -231,12 +250,13 @@ object CoreModelRecipe {
 
         companion object {
             fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
-            fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) = Stack(Type.FLUID, id, name, amountMilliBuckets, chance)
-            fun stressUnit(amount: Double) = item(CoreUtil.id("create:stress_units"), "Stress Units", amount)
+            fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) =
+                Stack(Type.FLUID, id, name, amountMilliBuckets, chance)
+            fun stressUnit(amount: Double) = item(id("create:stress_units"), "Stress Units", amount)
 
             fun deserializeNBT(tag: CompoundTag): Stack {
                 val type = Type.valueOf(tag.getString("type"))
-                val id = if (tag.getString("id").isEmpty()) null else CoreUtil.id(tag.getString("id"))
+                val id = if (tag.getString("id").isEmpty()) null else id(tag.getString("id"))
                 val name = if (tag.contains("name")) tag.getString("name") else (id?.path ?: "")
                 val chance = if (tag.contains("chance")) tag.getDouble("chance") else 1.0
                 val stack = Stack(type, id, name, tag.getDouble("amount"), chance)
@@ -245,7 +265,7 @@ object CoreModelRecipe {
                     val altList = tag.getList("alternatives", Tag.TAG_STRING.toInt())
                     val alts = ArrayList<ResourceLocation>()
                     for (i in 0 until altList.size) {
-                        val altId = CoreUtil.id(altList.getString(i))
+                        val altId = id(altList.getString(i))
                         if (altId != null) alts.add(altId)
                     }
                     stack.setAlternatives(alts)
@@ -259,9 +279,9 @@ object CoreModelRecipe {
     class Details {
         var durationTicks = 20.0
         var eut = 0.0
-        var tier = CoreModelTypes.Voltage.ULV
+        var tier = Voltage.ULV
         var powerFlow = PowerFlow.CONSUMER
-        var energyType = CoreModelTypes.Energy.NONE
+        var energyType = Energy.NONE
         var backingRecipeTemp = 0
         var circuitNumber = -1
         var extraInputs: MutableList<Stack> = ArrayList()
@@ -293,10 +313,14 @@ object CoreModelRecipe {
         companion object { val EMPTY = Fingerprint("", 0, 0L) }
     }
 
-    /** The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. The constructor keeps its own copies of the stacks. */
-    class Spec(val recipeId: String?, val categoryId: ResourceLocation?, val baseDurationTicks: Double, val baseEUt: Double, baseInputs: List<Stack?>?, baseOutputs: List<Stack?>?) {
+    /**
+     * The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. The constructor keeps its own copies of the stacks.
+     */
+    class Spec(val recipeId: String?, val categoryId: ResourceLocation?, val baseDurationTicks: Double, val baseEUt: Double, baseInputs: List<Stack?>?,
+        baseOutputs: List<Stack?>?) {
         val baseInputs = copyStacks(baseInputs)
         val baseOutputs = copyStacks(baseOutputs)
+        fun slots(side: Side) = if (side == Side.INPUT) baseInputs else baseOutputs
 
         fun serializeNBT(): CompoundTag {
             val tag = CompoundTag()
@@ -310,7 +334,8 @@ object CoreModelRecipe {
         }
 
         companion object {
-            fun copyStacks(stacks: List<Stack?>?): List<Stack> = stacks?.filterNotNull()?.map { it.copy() }?.let { Collections.unmodifiableList(it) } ?: listOf()
+            fun copyStacks(stacks: List<Stack?>?): List<Stack> =
+                stacks?.filterNotNull()?.map { it.copy() }?.let { Collections.unmodifiableList(it) } ?: listOf()
 
             fun readStacks(tag: CompoundTag, key: String): List<Stack> {
                 val list = tag.getList(key, Tag.TAG_COMPOUND.toInt())
@@ -321,21 +346,26 @@ object CoreModelRecipe {
 
             fun deserializeNBT(tag: CompoundTag): Spec? {
                 if (tag.isEmpty) return null
-                return Spec(if (tag.contains("recipeId")) tag.getString("recipeId") else null, if (tag.contains("categoryId")) CoreUtil.id(tag.getString("categoryId")) else null, tag.getDouble("duration"), tag.getDouble("eut"), readStacks(tag, "baseInputs"), readStacks(tag, "baseOutputs"))
+                return Spec(if (tag.contains("recipeId")) tag.getString("recipeId") else null,
+                    if (tag.contains("categoryId")) id(tag.getString("categoryId")) else null, tag.getDouble("duration"), tag.getDouble("eut"),
+                    readStacks(tag, "baseInputs"), readStacks(tag, "baseOutputs"))
             }
         }
     }
 
     /** Builds the linked cards for a multi-step (layered) recipe. */
     object CompoundBuilder {
-        data class LayerSpec(val layerName: String?, val machineIcon: ResourceLocation?, val durationTicks: Double, val eut: Double, val inputs: List<Stack>?, val outputs: List<Stack>?) {
-            constructor(layerName: String?, durationTicks: Double, eut: Double, inputs: List<Stack>?, outputs: List<Stack>?) : this(layerName, null, durationTicks, eut, inputs, outputs)
+        data class LayerSpec(val layerName: String?, val machineIcon: ResourceLocation?, val durationTicks: Double, val eut: Double, val inputs: List<Stack>?,
+            val outputs: List<Stack>?) {
+            constructor(layerName: String?, durationTicks: Double, eut: Double, inputs: List<Stack>?,
+                outputs: List<Stack>?) : this(layerName, null, durationTicks, eut, inputs, outputs)
         }
 
         const val LAYER_SPACING_X = CoreModelNode.DEFAULT_CARD_WIDTH + CoreLayout.COLUMN_GAP
         val ROMAN = arrayOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI")
 
-        fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, layers: List<LayerSpec>?, startX: Double, startY: Double): List<CoreModelNode> {
+        fun build(baseMachineName: String, machineIcon: ResourceLocation?, baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage,
+            layers: List<LayerSpec>?, startX: Double, startY: Double): List<CoreModelNode> {
             if (layers.isNullOrEmpty()) return listOf()
             val groupId = UUID.randomUUID().toString()
             val totalLayers = layers.size
@@ -343,7 +373,8 @@ object CoreModelRecipe {
             var masterId: String? = null
             for (i in 0 until totalLayers) {
                 val spec = layers[i]
-                val node = CoreModelNode.create(spec.machineIcon ?: machineIcon, baseMachineName + " (Layer " + formatRoman(i + 1) + ")", if (spec.durationTicks > 0.0) spec.durationTicks else baseDurationTicks, if (spec.eut > 0.0) spec.eut else baseEUt, recipeTier)
+                val node = CoreModelNode.create(spec.machineIcon ?: machineIcon, baseMachineName + " (Layer " + formatRoman(i + 1) + ")",
+                    if (spec.durationTicks > 0.0) spec.durationTicks else baseDurationTicks, if (spec.eut > 0.0) spec.eut else baseEUt, recipeTier)
                 if (i == 0) masterId = node.id
                 node.setCompoundMetadata(groupId, i, totalLayers, masterId)
                 node.setPos(startX + i * LAYER_SPACING_X, startY)

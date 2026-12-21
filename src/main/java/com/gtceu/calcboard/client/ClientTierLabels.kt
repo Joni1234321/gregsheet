@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Theme
-import com.gtceu.calcboard.core.CoreModelTypes.TierDesign
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
+import com.gtceu.calcboard.core.*
 import java.awt.*
 import java.awt.geom.*
 import java.awt.image.BufferedImage
@@ -25,7 +24,8 @@ object ClientTierLabels {
             else -> {
                 // Our own are drawn in GUI pixels, 10 high.
                 g.scale(u.toDouble(), u.toDouble())
-                drawOwn(g, design, if (tier == null) Color(0xC8C8C8) else Color(Theme.tier(tier)), if (tier == null) 1f else (tier.ordinal + 1) / Voltage.entries.size.toFloat(), name, design.width.toFloat())
+                drawOwn(g, design, if (tier == null) Color(0xC8C8C8) else Color(Theme.tier(tier)), if (tier == null) 1f
+                    else (tier.ordinal + 1) / Voltage.entries.size.toFloat(), name, design.width.toFloat())
             }
         }
         g.dispose()
@@ -33,7 +33,8 @@ object ClientTierLabels {
     }
 
     /** part of a colour and the rest of the other. */
-    fun mix(a: Color, part: Float, b: Color) = Color((a.red * part + b.red * (1 - part)).toInt(), (a.green * part + b.green * (1 - part)).toInt(), (a.blue * part + b.blue * (1 - part)).toInt())
+    fun mix(a: Color, part: Float, b: Color) =
+        Color((a.red * part + b.red * (1 - part)).toInt(), (a.green * part + b.green * (1 - part)).toInt(), (a.blue * part + b.blue * (1 - part)).toInt())
     fun light(c: Color) = 0.299 * c.red + 0.587 * c.green + 0.114 * c.blue
     /** The colour with just enough white to be read on a dark card. */
     fun bright(c: Color) = generateSequence(1f) { it - 0.05f }.map { mix(c, it, Color.WHITE) }.first { light(it) >= 140 }
@@ -42,7 +43,8 @@ object ClientTierLabels {
     fun write(g: Graphics2D, name: String, font: Font, color: Color, x: Float, y: Float) {
         g.font = font
         g.color = color
-        g.drawString(name, x - font.getStringBounds(name, g.fontRenderContext).width.toFloat() / 2, y + font.createGlyphVector(g.fontRenderContext, "H").visualBounds.height.toFloat() / 2)
+        g.drawString(name, x - font.getStringBounds(name, g.fontRenderContext).width.toFloat() / 2,
+            y + font.createGlyphVector(g.fontRenderContext, "H").visualBounds.height.toFloat() / 2)
     }
 
     fun font(family: String, style: Int, size: Float) = Font(family, style, 1).deriveFont(size)
@@ -87,7 +89,8 @@ object ClientTierLabels {
                 val glow = Color(lit.red, lit.green, lit.blue, 38)
                 for (i in 6 downTo 1) outline(g, box, glow, 0.55f * i)
                 val letters = font("Consolas", Font.BOLD, 6.4f)
-                val shape = letters.createGlyphVector(g.fontRenderContext, name).getOutline(mid - letters.getStringBounds(name, g.fontRenderContext).width.toFloat() / 2, 5f + letters.createGlyphVector(g.fontRenderContext, "H").visualBounds.height.toFloat() / 2)
+                val shape = letters.createGlyphVector(g.fontRenderContext, name).getOutline(mid - letters.getStringBounds(name, g.fontRenderContext).width.toFloat() / 2,
+                    5f + letters.createGlyphVector(g.fontRenderContext, "H").visualBounds.height.toFloat() / 2)
                 for (i in 3 downTo 1) outline(g, shape, glow, 0.6f * i)
                 outline(g, box, mix(lit, 0.75f, Color.WHITE), 0.5f)
                 g.color = mix(lit, 0.35f, Color.WHITE)
@@ -96,12 +99,15 @@ object ClientTierLabels {
             // Machine metal with a lit lamp
             TierDesign.PLATE -> {
                 val box = RoundRectangle2D.Float(0.25f, 0.25f, w - 0.5f, 9.5f, 2f, 2f)
-                g.paint = LinearGradientPaint(0f, 0f, 0f, 10f, floatArrayOf(0f, 0.12f, 0.55f, 1f), arrayOf(Color(0x9A9DA6), Color(0x62656E), Color(0x3E4047), Color(0x2C2E33)))
+                g.paint = LinearGradientPaint(0f, 0f, 0f, 10f, floatArrayOf(0f, 0.12f, 0.55f, 1f),
+                    arrayOf(Color(0x9A9DA6), Color(0x62656E), Color(0x3E4047), Color(0x2C2E33)))
                 g.fill(box)
                 outline(g, box, Color(0x101113), 0.5f)
-                g.paint = RadialGradientPaint(4.1f, 5f, 3.2f, floatArrayOf(0.4f, 1f), arrayOf(Color(lit.red, lit.green, lit.blue, 150), Color(lit.red, lit.green, lit.blue, 0)))
+                g.paint = RadialGradientPaint(4.1f, 5f, 3.2f, floatArrayOf(0.4f, 1f),
+                    arrayOf(Color(lit.red, lit.green, lit.blue, 150), Color(lit.red, lit.green, lit.blue, 0)))
                 g.fill(Ellipse2D.Float(0.9f, 1.8f, 6.4f, 6.4f))
-                g.paint = RadialGradientPaint(Point2D.Float(4.1f, 5f), 1.7f, Point2D.Float(3.6f, 4.4f), floatArrayOf(0f, 0.45f, 1f), arrayOf(Color.WHITE, lit, c), MultipleGradientPaint.CycleMethod.NO_CYCLE)
+                g.paint = RadialGradientPaint(Point2D.Float(4.1f, 5f), 1.7f, Point2D.Float(3.6f, 4.4f), floatArrayOf(0f, 0.45f, 1f),
+                    arrayOf(Color.WHITE, lit, c), MultipleGradientPaint.CycleMethod.NO_CYCLE)
                 g.fill(Ellipse2D.Float(2.4f, 3.3f, 3.4f, 3.4f))
                 write(g, name, font("Arial", Font.BOLD, 6.2f), Color.WHITE, (w + 5.6f) / 2, 5f)
             }
@@ -164,7 +170,10 @@ object ClientTierLabels {
         g.fill(outer)
         // The stripe meets the thin borders on a slant. Auto runs LV to UV top to bottom.
         g.clip = outer
-        if (tier == null) { g.paint = LinearGradientPaint(0f, 0f, 0f, h.toFloat(), FloatArray(8) { it / 7f }, Array(8) { Color(Theme.tier(Voltage.entries[it + 1]) and 0xFFFFFF) }) }
+        if (tier == null) {
+            g.paint = LinearGradientPaint(0f, 0f, 0f, h.toFloat(), FloatArray(8) { it / 7f },
+                Array(8) { Color(Theme.tier(Voltage.entries[it + 1]) and 0xFFFFFF) })
+        }
         else { g.color = Color(Theme.tier(tier) and 0xFFFFFF) }
         g.fill(Path2D.Double().apply {
             moveTo(0.0, 0.0)
@@ -203,7 +212,8 @@ object ClientTierLabels {
                 val t = width * height / (width * width + height * height).toFloat()
                 val cx = x + width / 2f
                 val cy = y + height / 2f
-                g.paint = LinearGradientPaint(cx - height * t, cy - width * t, cx + height * t, cy + width * t, FloatArray(shades.size) { it / (shades.size - 1f) }, shades.toTypedArray())
+                g.paint = LinearGradientPaint(cx - height * t, cy - width * t, cx + height * t, cy + width * t,
+                    FloatArray(shades.size) { it / (shades.size - 1f) }, shades.toTypedArray())
             }
             g.fillRect(x, y, width, height)
         }

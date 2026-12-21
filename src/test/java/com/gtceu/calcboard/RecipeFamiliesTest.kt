@@ -1,10 +1,7 @@
 package com.gtceu.calcboard
+import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Families
 import com.gtceu.calcboard.core.CoreModelRecipe.Searchable
-import com.gtceu.calcboard.core.CoreModelGraph
-import com.gtceu.calcboard.core.CoreSolverOres
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.id
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith

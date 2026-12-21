@@ -6,18 +6,8 @@ import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolverOres.OreChoice
 import com.gtceu.calcboard.core.CoreSolverOres.OreSlot
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Numbers.round4
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.stackOf
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import net.minecraft.client.gui.components.*
 import net.minecraft.network.chat.Component
@@ -25,7 +15,7 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.item.ItemStack
 import org.lwjgl.glfw.GLFW
 object ClientDialogEdit {
-    fun input(w: Int, h: Int, maxLength: Int, value: String) = EditBox(ClientGui.font, 0, 0, w, h, Component.empty()).apply {
+    fun input(w: Int, h: Int, maxLength: Int, value: String) = EditBox(font, 0, 0, w, h, Component.empty()).apply {
         setMaxLength(maxLength)
         this.value = value
     }
@@ -58,7 +48,7 @@ object ClientDialogEdit {
             ores.clear()
             previews.clear()
             searchBox = input(w - 24, 16, 64, "")
-            searchBox.setHint(Component.translatable("gui.gtcalcboard.swap_ore.hint"))
+            searchBox.setHint(label("swap_ore.hint"))
             searchBox.isFocused = true
             loading = Toggle.ON
             ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
@@ -90,7 +80,7 @@ object ClientDialogEdit {
         override fun closesOnOutsideClick() = true
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, text("gui.gtcalcboard.swap_ore.title"))
+            frame(k, x, y, tr("swap_ore.title"))
             field(searchBox, k, x + 12, y + 28, w - 24)
             var worked = Toggle.OFF
             k.list(scroll, results, x + 10, y + LIST_TOP, w - 20, LIST_HEIGHT, ROW_HEIGHT) { row, index, rx, ry, rw ->
@@ -99,7 +89,7 @@ object ClientDialogEdit {
                     confirm()
                 }
                 if (!row.icon.isEmpty) k.g.renderItem(row.icon, rx + 3, ry + 2)
-                k.text(k.font.plainSubstrByWidth(row.name, NAME_W - 26), rx + 24, ry + 6, Theme.TEXT)
+                k.text(font.plainSubstrByWidth(row.name, NAME_W - 26), rx + 24, ry + 6, Theme.TEXT)
                 // One preview is worked out per frame, so the list stays smooth while the rest fill in.
                 var shown = previews[row.choice.material]
                 if (shown == null && worked == Toggle.OFF) {
@@ -109,8 +99,11 @@ object ClientDialogEdit {
                 }
                 drawOutputs(k, shown, rx + NAME_W - 1, ry, rx + rw - 6)
             }
-            if (results.isEmpty()) { k.g.drawCenteredString(k.font, text(if (loading == Toggle.ON) "gui.gtcalcboard.swap_ore.loading" else "gui.gtcalcboard.swap_ore.no_results"), x + w / 2, y + LIST_TOP + LIST_HEIGHT / 2 - 4, Theme.MUTED) }
-            k.text(text("gui.gtcalcboard.swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT)
+            if (results.isEmpty()) {
+                k.g.drawCenteredString(font, tr(if (loading == Toggle.ON) "swap_ore.loading" else "swap_ore.no_results"), x + w / 2,
+                    y + LIST_TOP + LIST_HEIGHT / 2 - 4, Theme.MUTED)
+            }
+            k.text(tr("swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT)
         }
 
         /** The line's outputs after the swap as icons, with their names and rates on hover. */
@@ -120,7 +113,7 @@ object ClientDialogEdit {
                 return
             }
             if (preview.failed == Toggle.ON) {
-                k.text(text("gui.gtcalcboard.swap_ore.cannot"), x, rowY + 6, Theme.FAINT)
+                k.text(tr("swap_ore.cannot"), x, rowY + 6, Theme.FAINT)
                 return
             }
             k.text("\u2192", x, rowY + 6, Theme.MUTED)
@@ -131,7 +124,9 @@ object ClientDialogEdit {
                     break
                 }
                 ClientRender.Ingredients.render(k.g, out.key, ix, rowY + 1)
-                if (k.hover(ix, rowY + 1, 16, 16)) { k.tooltip = listOf(line(Theme.TEXT, out.key.displayName), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.value, out.key))) }
+                if (k.hover(ix, rowY + 1, 16, 16)) {
+                    k.tooltip = listOf(line(Theme.TEXT, out.key.displayName), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.value, out.key)))
+                }
                 ix += 18
             }
         }
@@ -141,7 +136,9 @@ object ClientDialogEdit {
             try {
                 val copy = pageGraph!!.copy()!!
                 val machine = copy.findNodeById(slot.machine.id)
-                if (machine == null || CoreSolverOres(copy, ClientSearch.Source()).swap(OreSlot(machine, slot.inputIndex), choice.material) == null) { return Preview(listOf(), Toggle.ON) }
+                if (machine == null || CoreSolverOres(copy, ClientSearch.Source()).swap(OreSlot(machine, slot.inputIndex), choice.material) == null) {
+                    return Preview(listOf(), Toggle.ON)
+                }
                 return Preview(CoreSolverSummary.computeSummary(copy, Toggle.ON).netOutputs.entries.sortedByDescending { it.value }, Toggle.OFF)
             } catch (e: RuntimeException) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] Swap Ore preview failed for {}", choice.material, e)
@@ -217,21 +214,22 @@ object ClientDialogEdit {
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            k.frame(x, y, w, h, text("gui.gtcalcboard.editor.target_rate_title"))
+            k.frame(x, y, w, h, tr("editor.target_rate_title"))
             val stack = targetNode.outputs[outputIndex]
             ClientRender.Ingredients.render(k.g, stack, x + 16, y + 26)
             k.text(stack.displayName, x + 38, y + 30, Theme.TEXT)
-            k.text(text("gui.gtcalcboard.editor.target_rate_single", ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack)), x + 16, y + 48, Theme.MUTED)
-            k.text(text("gui.gtcalcboard.editor.target_rate_current", fmt("%.4f", targetNode.machineCount)), x + 16, y + 60, Theme.MUTED)
+            k.text(tr("editor.target_rate_single", ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack)), x + 16, y + 48, Theme.MUTED)
+            k.text(tr("editor.target_rate_current", fmt("%.4f", targetNode.machineCount)), x + 16, y + 60, Theme.MUTED)
             field(rateEditBox, k, x + 16, y + 80, w - 32)
             val count = requiredCount(stack)
-            if (count != null) { k.text(text("gui.gtcalcboard.editor.target_rate_preview", fmt("%.4f", count)), x + 16, y + 102, Theme.POWER) }
-            else { k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT) }
-            k.button(text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, ::applyRate)
-            k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, ::close)
+            if (count != null) { k.text(tr("editor.target_rate_preview", fmt("%.4f", count)), x + 16, y + 102, Theme.POWER) }
+            else { k.text(tr("editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT) }
+            k.button(tr("apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, ::applyRate)
+            k.button(tr("cancel_btn"), x + w - 60, y + h - 26, 48, 18, ::close)
         }
 
-        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = visible == Toggle.ON && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button))
+        override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
+            visible == Toggle.ON && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button))
 
         override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
             if (visible == Toggle.OFF) return false
@@ -257,18 +255,21 @@ object ClientDialogEdit {
             parent.recordCommand(CoreHistory.ModifyProperty.machineCount(targetNode.id, oldC, finalCount))
             parent.markSummaryDirty()
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
-            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("gui.gtcalcboard.editor.target_rate_applied", targetNode.name, fmt("%.4f", finalCount))))
+            ClientGuiWidgets.Notice.show(line(Theme.POWER, tr("editor.target_rate_applied", targetNode.name, fmt("%.4f", finalCount))))
             close()
         }
 
-        companion object { fun singleMachineRate(node: CoreModelNode, stack: CoreModelRecipe.Stack) = stack.amount * stack.chance * (node.effectiveCyclesPerSecond / Math.max(EPS, node.machineCount)) }
+        companion object {
+            fun singleMachineRate(node: CoreModelNode, stack: CoreModelRecipe.Stack) =
+                stack.amount * stack.chance * (node.effectiveCyclesPerSecond / Math.max(EPS, node.machineCount))
+        }
     }
 
     /** Makes a new page from a recipe, set up like the base machine of a page. */
     class TemplateClone(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 380, 270) {
-        val recipeSearchBox: EditBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.search_hint"), 64)
-        val folderBox: EditBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.folder_hint"), 64)
-        val pageNameBox: EditBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.name_hint"), 64)
+        val recipeSearchBox: EditBox = ClientGuiDock.newField(label("template_clone.search_hint"), 64)
+        val folderBox: EditBox = ClientGuiDock.newField(label("template_clone.folder_hint"), 64)
+        val pageNameBox: EditBox = ClientGuiDock.newField(label("template_clone.name_hint"), 64)
         lateinit var template: CoreCatalog.Template
         var selectedRecipe: CoreModelRecipe.Searchable? = null
         val searchResults = ArrayList<CoreModelRecipe.Searchable>()
@@ -278,7 +279,8 @@ object ClientDialogEdit {
         /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
         fun open(page: CoreStoragePages.Page?) {
             val basePage = page ?: CoreStorage.pageManager.activePage
-            template = (basePage.graph.findBaseNode() ?: basePage.graph.nodes.firstOrNull())?.let { CoreCatalog.Template.fromNode(it) } ?: CoreCatalog.Template(null, "Standard", null, null, null, 1, null, Build.SINGLEBLOCK)
+            template = (basePage.graph.findBaseNode() ?: basePage.graph.nodes.firstOrNull())?.let { CoreCatalog.Template.fromNode(it) } ?: CoreCatalog.Template(null,
+                "Standard", null, null, null, 1, null, Build.SINGLEBLOCK)
             visible = Toggle.ON
             selectedRecipe = null
             scroll.toTop()
@@ -295,7 +297,12 @@ object ClientDialogEdit {
             searchResults.clear()
             scroll.toTop()
             val query = lower(recipeSearchBox.value.trim())
-            ClientSearch.Cache.globalRecipes.asSequence().filter { query.isEmpty() || lower(it.displayName).contains(query) || lower(it.categoryName).contains(query) || lower(it.modId.orEmpty()).contains(query) }.take(100).toCollection(searchResults)
+            ClientSearch.Cache.globalRecipes.asSequence()
+                .filter {
+                    query.isEmpty() || lower(it.displayName).contains(query) || lower(it.categoryName).contains(query)
+                        || lower(it.modId.orEmpty()).contains(query)
+                }
+                .take(100).toCollection(searchResults)
         }
 
         fun canCreate() = selectedRecipe != null && pageNameBox.value.trim().isNotEmpty()
@@ -308,7 +315,7 @@ object ClientDialogEdit {
         override fun closesOnOutsideClick() = true
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, text("gui.gtcalcboard.template_clone.title"))
+            frame(k, x, y, tr("template_clone.title"))
             k.box(x + 14, y + 24, w - 28, 22, Theme.CARD, Theme.CARD_LINE)
             k.text(k.fit(template.displayName + " (" + template.hardwareSummary + ")", w - 40), x + 20, y + 31, Theme.TEXT)
             k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16)
@@ -318,15 +325,16 @@ object ClientDialogEdit {
                 val catX = k.textRight(r.categoryName, rx + rw - 6, ry + 6, Theme.FAINT)
                 k.text(k.fit(r.displayName, catX - rx - 34), rx + 26, ry + 6, if (r === selectedRecipe) Theme.SELECTED else Theme.TEXT)
             }
-            if (searchResults.isEmpty()) k.textCenter(text("gui.gtcalcboard.template_clone.no_recipes"), x + w / 2, y + 124, Theme.MUTED)
+            if (searchResults.isEmpty()) k.textCenter(tr("template_clone.no_recipes"), x + w / 2, y + 124, Theme.MUTED)
             val half = (w - 36) / 2
             val rightX = x + 22 + half
-            k.text(text("gui.gtcalcboard.template_clone.folder_label"), x + 14, y + 192, Theme.MUTED)
-            k.text(text("gui.gtcalcboard.template_clone.name_label"), rightX, y + 192, Theme.MUTED)
+            k.text(tr("template_clone.folder_label"), x + 14, y + 192, Theme.MUTED)
+            k.text(tr("template_clone.name_label"), rightX, y + 192, Theme.MUTED)
             k.input(folderBox, x + 14, y + 204, half, 16)
             k.input(pageNameBox, rightX, y + 204, half, 16)
-            k.button(text("gui.gtcalcboard.cancel"), x + w - 204, y + h - 30, 90, 20, this::close)
-            k.button(text("gui.gtcalcboard.template_clone.create_btn"), x + w - 108, y + h - 30, 94, 20, Kit.Style.PRIMARY, if (canCreate()) Runnable { performCreatePage() } else null)
+            k.button(tr("cancel"), x + w - 204, y + h - 30, 90, 20, this::close)
+            k.button(tr("template_clone.create_btn"), x + w - 108, y + h - 30, 94, 20, Kit.Style.PRIMARY,
+                if (canCreate()) Runnable { performCreatePage() } else null)
         }
 
         override fun enter() { if (canCreate()) performCreatePage() }
@@ -351,7 +359,7 @@ object ClientDialogEdit {
             }
             parent.rebuildWidgets()
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F)
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.template_cloned", pageName))
+            ClientGuiWidgets.Notice.show(label("toast.template_cloned", pageName))
             close()
         }
     }

@@ -1,7 +1,5 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

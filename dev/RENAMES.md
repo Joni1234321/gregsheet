@@ -778,3 +778,18 @@ Names inside the code that used old words now use the screen words: Frame became
 | `ClientRenderTooltips.Reroute` | `ClientRenderTooltips.JunctionTip` |
 | `frame` / `frames` (a Box) | `box` / `boxes` |
 | `reroute` (a junction node) | `junction` |
+
+## Shorter names (2026-12-21)
+
+What was inside the objects `CoreModelTypes` and `CoreUtil` is at the top level of the package `core` now, in the same files: `CoreModelTypes.Voltage` is `Voltage`, `CoreUtil.Reflect` is `Reflect`, `CoreUtil.Numbers.EPS` is `EPS`. Older tables above still say `CoreModelTypes.X`.
+
+| Before | Now |
+|---|---|
+| `text("gui.gtcalcboard.x")`, `ClientDialog.tr("x")` | `tr("x")` |
+| `Component.translatable("gui.gtcalcboard.x")` | `label("x")` |
+| `ClientGui.font`, `k.font`, `font: Font` parameters | `font` |
+| `graph.cachedPortStats(node, side, i)` | `graph.portStats(node, side, i)` |
+| `ClientRenderTooltips.NodeControls`, `NodePort`, `QuickAdd`, `JunctionTip` and the board part of `Board` | `ClientRenderTooltips.Hover` |
+| `ClientDialogMachineViews.ThreadingHelix` | `ClientDialogMachineViews.HelixView` |
+| `CompatGregtechMachines.Overclock` | `CompatGregtechMachines.NativeOverclock` |
+| `CompatGregtech.Ports`, `CompatStarTech.Ports` | `ProjectedPorts` in the same classes |

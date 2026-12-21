@@ -7,18 +7,6 @@ import com.gregtechceu.gtceu.common.block.CoilBlock
 import com.gregtechceu.gtceu.common.machine.multiblock.part.ParallelHatchPartMachine
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.block
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -49,9 +37,12 @@ object CompatGregtechHardware {
         }
 
         /** The eight GTCEu coils offered when the catalog has none, with their short names. */
-        val STANDARD_COILS = listOf("gtceu:cupronickel_coil_block" to "Cupronickel", "gtceu:kanthal_coil_block" to "Kanthal", "gtceu:nichrome_coil_block" to "Nichrome", "gtceu:rtm_alloy_coil_block" to "RTM Alloy", "gtceu:hssg_coil_block" to "HSS-G", "gtceu:naquadah_coil_block" to "Naquadah", "gtceu:trinium_coil_block" to "Trinium", "gtceu:tritanium_coil_block" to "Tritanium")
+        val STANDARD_COILS = listOf("gtceu:cupronickel_coil_block" to "Cupronickel", "gtceu:kanthal_coil_block" to "Kanthal",
+            "gtceu:nichrome_coil_block" to "Nichrome", "gtceu:rtm_alloy_coil_block" to "RTM Alloy", "gtceu:hssg_coil_block" to "HSS-G",
+            "gtceu:naquadah_coil_block" to "Naquadah", "gtceu:trinium_coil_block" to "Trinium", "gtceu:tritanium_coil_block" to "Tritanium")
         fun otherSpelling(key: String) = if (key.endsWith("_block")) key.removeSuffix("_block") else key + "_block"
-        data class CoilStats(val temperature: Int, val pyrolyseSpeedPercent: Int, val crackingEnergyPercent: Int, val chemicalSpeedPercent: Int, val chemicalEnergyPercent: Int, val smelterParallel: Int, val smelterEUt: Int)
+        data class CoilStats(val temperature: Int, val pyrolyseSpeedPercent: Int, val crackingEnergyPercent: Int, val chemicalSpeedPercent: Int,
+            val chemicalEnergyPercent: Int, val smelterParallel: Int, val smelterEUt: Int)
         fun isHeatingCoil(id: ResourceLocation?) = id != null && getCoilStats(id.toString()) != null
         fun getCoilStats(block: Block): CoilStats? = statsOf(block) ?: keyOf(block)?.let { getCoilStats(it.toString()) }
 
@@ -69,14 +60,19 @@ object CompatGregtechHardware {
         /** Null for a block that is not a heating coil. */
         fun statsOf(block: Block?) = (block as? CoilBlock)?.coilType?.let { statsFor(it.coilTemperature, it.tier, it.level, it.energyDiscount) }
 
-        /** GTRecipeModifiers' coil bonuses: the multi smelter runs 32 per coil level at that / (2 x energy discount) EU/t, the pyrolyse oven, cracker and (Star Technology) chemical reactor follow the coil tier. */
+        /**
+         * GTRecipeModifiers' coil bonuses: the multi smelter runs 32 per coil level at that / (2 x energy discount) EU/t, the pyrolyse oven, cracker and (Star
+         * Technology) chemical reactor follow the coil tier.
+         */
         fun statsFor(heat: Int, tier: Int, level: Int, discount: Int): CoilStats {
             val crackDiscount = if (tier <= 9) tier * 0.1 else 0.9 + (tier - 9) * 0.025
             val smelterParallel = 32 * maxOf(1, level)
-            return CoilStats(heat, if (tier == 0) 75 else 50 * (tier + 1), maxOf(1, Math.floor((1.0 - crackDiscount) * 100.0 + EPS).toInt()), 75 + tier * 25, maxOf(50, 100 - tier * 5), smelterParallel, maxOf(1.0, 4L * smelterParallel / (8.0 * maxOf(1, discount))).toInt())
+            return CoilStats(heat, if (tier == 0) 75 else 50 * (tier + 1), maxOf(1, Math.floor((1.0 - crackDiscount) * 100.0 + EPS).toInt()), 75 + tier * 25,
+                maxOf(50, 100 - tier * 5), smelterParallel, maxOf(1.0, 4L * smelterParallel / (8.0 * maxOf(1, discount))).toInt())
         }
 
-        fun coilAddon(id: ResourceLocation, name: String, stats: CoilStats, sample: ItemStack?) = CompatGregtechAddons.Coil(id.toString(), name, formatCoilDescription(stats), id, stats).also {
+        fun coilAddon(id: ResourceLocation, name: String, stats: CoilStats,
+            sample: ItemStack?) = CompatGregtechAddons.Coil(id.toString(), name, formatCoilDescription(stats), id, stats).also {
             if (sample != null) it.itemStackSample = sample
             it.discoverySource = "GTCEu ICoilType Block API [$id]"
         }
@@ -88,8 +84,11 @@ object CompatGregtechHardware {
         }
 
         fun formatCoilDescription(stats: CoilStats): String {
-            val desc = fmt("Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature, stats.smelterParallel, stats.pyrolyseSpeedPercent, stats.crackingEnergyPercent)
-            return if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) desc + fmt("\nChemical Reactor: %d%% Spd, %d%% Energy", stats.chemicalSpeedPercent, stats.chemicalEnergyPercent) else desc
+            val desc = fmt("Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy", stats.temperature, stats.smelterParallel,
+                stats.pyrolyseSpeedPercent, stats.crackingEnergyPercent)
+            return if (ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON) desc + fmt("\nChemical Reactor: %d%% Spd, %d%% Energy",
+                stats.chemicalSpeedPercent, stats.chemicalEnergyPercent)
+                else desc
         }
 
         fun discoverGTCEuCoils(list: MutableList<CoreCatalogAddon>) {
@@ -119,12 +118,15 @@ object CompatGregtechHardware {
             val map = LinkedHashMap<String, CoreCatalogAddon>()
             for (c in CoreCatalogAddon.Catalog.getAddonsByCategory(Category.COIL)) map.putIfAbsent(c.id, c)
             for (std in standardCoils) map.putIfAbsent(std.id, std)
-            return ArrayList(map.values).apply { sortWith(compareBy<CoreCatalogAddon> { coilTemperature(it).let { t -> if (t <= 0) 1800 else t } }.thenBy { it.name }) }
+            return ArrayList(map.values).apply {
+                sortWith(compareBy<CoreCatalogAddon> { coilTemperature(it).let { t -> if (t <= 0) 1800 else t } }.thenBy { it.name })
+            }
         }
 
         fun getCoilShortLabel(coil: CoreCatalogAddon): String {
             val temp = coilTemperature(coil).let { if (it <= 0) 1800 else it }
-            val name = (coil.name.takeIf { !it.isBlank() } ?: coil.id.substringAfter(':')).replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "").replace(" Block", "").trim()
+            val name = (coil.name.takeIf { !it.isBlank() } ?: coil.id.substringAfter(':')).replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "")
+                .replace(" Block", "").trim()
             val short = when (name.lowercase()) {
                 "cupronickel" -> "Cupro"
                 "kanthal" -> "Kanth"
@@ -147,7 +149,8 @@ object CompatGregtechHardware {
             val installed = getInstalledCoil(node)
             if (installed is CompatGregtechAddons.Coil) return installed.coilTemperature
             if (installed != null) getCoilStats(installed.id)?.let { return it.temperature }
-            val isCoilMb = node.isMultiblock && (node.machineIcon?.let { CoreCatalogMultiblocks.isCoilMultiblock(it) } ?: node.multiblockWorkstation?.let { CoreCatalogMultiblocks.isCoilMultiblock(it) } ?: CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId))
+            val isCoilMb = node.isMultiblock
+                && (node.machineIcon?.let { CoreCatalogMultiblocks.isCoilMultiblock(it) } ?: node.multiblockWorkstation?.let { CoreCatalogMultiblocks.isCoilMultiblock(it) } ?: CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId))
             return if (isCoilMb) 1800 else 0
         }
 
@@ -177,22 +180,33 @@ object CompatGregtechHardware {
 
         val CONFIG_HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.config.ConfigHolder")
         val KIND_CACHE: MutableMap<ResourceLocation, CoilMachineKind> = ConcurrentHashMap()
-        val KNOWN_COIL_MACHINE_KINDS = mapOf(id("gtceu:pyrolyse_oven") to CoilMachineKind.PYROLYSE_OVEN, id("gtceu:liquefaction_tower") to CoilMachineKind.PYROLYSE_OVEN, id("gtceu:nuclear_fuel_factory") to CoilMachineKind.PYROLYSE_OVEN, id("gtceu:electric_blast_furnace") to CoilMachineKind.BLAST_FURNACE, id("gtceu:alloy_blast_smelter") to CoilMachineKind.BLAST_FURNACE, id("gtceu:mega_blast_furnace") to CoilMachineKind.BLAST_FURNACE, id("gtceu:cracking_unit") to CoilMachineKind.CRACKING_UNIT, id("gtceu:cracker") to CoilMachineKind.CRACKING_UNIT, id("gtceu:super_cracker") to CoilMachineKind.CRACKING_UNIT, id("gtceu:multi_smelter") to CoilMachineKind.MULTI_SMELTER)
-        val KNOWN_CHEMICAL_REACTOR_IDS = setOf(id("gtceu:large_chemical_reactor"), id("gtceu:extreme_chemical_reactor"), id("gtceu:industrial_chemical_reactor"))
+        val KNOWN_COIL_MACHINE_KINDS = mapOf(id("gtceu:pyrolyse_oven") to CoilMachineKind.PYROLYSE_OVEN,
+            id("gtceu:liquefaction_tower") to CoilMachineKind.PYROLYSE_OVEN, id("gtceu:nuclear_fuel_factory") to CoilMachineKind.PYROLYSE_OVEN,
+            id("gtceu:electric_blast_furnace") to CoilMachineKind.BLAST_FURNACE, id("gtceu:alloy_blast_smelter") to CoilMachineKind.BLAST_FURNACE,
+            id("gtceu:mega_blast_furnace") to CoilMachineKind.BLAST_FURNACE, id("gtceu:cracking_unit") to CoilMachineKind.CRACKING_UNIT,
+            id("gtceu:cracker") to CoilMachineKind.CRACKING_UNIT, id("gtceu:super_cracker") to CoilMachineKind.CRACKING_UNIT,
+            id("gtceu:multi_smelter") to CoilMachineKind.MULTI_SMELTER)
+        val KNOWN_CHEMICAL_REACTOR_IDS = setOf(id("gtceu:large_chemical_reactor"), id("gtceu:extreme_chemical_reactor"),
+            id("gtceu:industrial_chemical_reactor"))
 
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
-        fun isStarTCoilReactor() = CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON || Reflect.get(Reflect.get(Reflect.getStatic(CONFIG_HOLDER_CLS, "INSTANCE"), "machines"), "lcrCoilBenefits") == true
-        fun getCoilMachineKind(machineId: ResourceLocation?) = if (machineId == null) CoilMachineKind.GENERIC else KIND_CACHE.computeIfAbsent(machineId) { readMachineKind(it) }
+        fun isStarTCoilReactor() = ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED == Toggle.ON
+            || Reflect.get(Reflect.get(Reflect.getStatic(CONFIG_HOLDER_CLS, "INSTANCE"), "machines"), "lcrCoilBenefits") == true
+        fun getCoilMachineKind(machineId: ResourceLocation?) =
+            if (machineId == null) CoilMachineKind.GENERIC
+            else KIND_CACHE.computeIfAbsent(machineId) { readMachineKind(it) }
         fun clearCache() { KIND_CACHE.clear() }
 
         fun readMachineKind(machineId: ResourceLocation): CoilMachineKind {
             val def = CompatGregtechReflection.getMachineDefinition(machineId) ?: return knownKind(machineId) ?: CoilMachineKind.GENERIC
             if (def !is MultiblockMachineDefinition || def.isGenerator) return CoilMachineKind.GENERIC
-            return inspectRecipeModifiers(def)?.takeIf { it != CoilMachineKind.GENERIC } ?: def.recipeTypes.orEmpty().firstNotNullOfOrNull { rt -> CoreCatalogMultiblocks.extractRecipeTypeId(rt)?.let { knownKind(it) } } ?: CoilMachineKind.GENERIC
+            return inspectRecipeModifiers(def)?.takeIf { it != CoilMachineKind.GENERIC } ?: def.recipeTypes.orEmpty()
+                .firstNotNullOfOrNull { rt -> CoreCatalogMultiblocks.extractRecipeTypeId(rt)?.let { knownKind(it) } } ?: CoilMachineKind.GENERIC
         }
 
         /** A modifier's toString can throw. */
-        fun inspectRecipeModifiers(def: MachineDefinition) = try { CompatGregtechReflection.getRecipeModifiers(def).firstNotNullOfOrNull { classifyModifierObject(it) } } catch (ignored: Throwable) { null }
+        fun inspectRecipeModifiers(def: MachineDefinition) =
+            try { CompatGregtechReflection.getRecipeModifiers(def).firstNotNullOfOrNull { classifyModifierObject(it) } } catch (ignored: Throwable) { null }
 
         /** By the modifier's name, else its text (KubeJS modifiers are wrapped in Rhino objects). */
         fun classifyModifierObject(modifier: Any): CoilMachineKind? {
@@ -226,7 +240,8 @@ object CompatGregtechHardware {
         }
 
         /** The kind from the list of known machine and recipe type ids; null if it is not on it. */
-        fun knownKind(id: ResourceLocation) = KNOWN_COIL_MACHINE_KINDS[id] ?: if (id in KNOWN_CHEMICAL_REACTOR_IDS && isStarTCoilReactor()) CoilMachineKind.CHEMICAL_REACTOR else null
+        fun knownKind(id: ResourceLocation) =
+            KNOWN_COIL_MACHINE_KINDS[id] ?: if (id in KNOWN_CHEMICAL_REACTOR_IDS && isStarTCoilReactor()) CoilMachineKind.CHEMICAL_REACTOR else null
 
         /** Sets the coil addon's duration, EU/t and parallel multipliers for the machine it goes into, by GTCEu's coil rules. */
         fun applyCoilModifiers(node: CoreModelNode, coilAddon: CoreCatalogAddon) {
@@ -246,7 +261,11 @@ object CompatGregtechHardware {
                 }
                 CoilMachineKind.PYROLYSE_OVEN -> {
                     val pyroSpeed = coilAddon.pyrolyseSpeedPercent
-                    val speedMult = if (pyroSpeed > 0 && (pyroSpeed != 100 || coilTemp >= 2700)) pyroSpeed / 100.0 else if (coilTemp < 2700) 0.75 else 1.0 + (0.50 * maxOf(0, (coilTemp - 2700) / 900))
+                    val speedMult = when {
+                        pyroSpeed > 0 && (pyroSpeed != 100 || coilTemp >= 2700) -> pyroSpeed / 100.0
+                        coilTemp < 2700 -> 0.75
+                        else -> 1.0 + (0.50 * maxOf(0, (coilTemp - 2700) / 900))
+                    }
                     duration = 1.0 / maxOf(0.01, speedMult)
                 }
                 CoilMachineKind.CRACKING_UNIT -> eut = coilAddon.crackingEnergyPercent / 100.0
@@ -304,7 +323,8 @@ object CompatGregtechHardware {
                 try {
                     f.setAccessible(true)
                     val value = f.get(obj)
-                    val tier = (if (direct) positiveInt(value) else null) ?: if (nested && value != null && value !== obj) inspectReflectorObject(value, depth + 1) else null
+                    val tier = (if (direct) positiveInt(value) else null) ?: if (nested && value != null && value !== obj) inspectReflectorObject(value,
+                        depth + 1) else null
                     if (tier != null) return tier
                 } catch (ignored: ReflectiveOperationException) {} catch (ignored: LinkageError) {}
             }
@@ -321,7 +341,7 @@ object CompatGregtechHardware {
             val tier = getReflectorTier(stack)
             if (tier <= 0) return null
             val name = stack.hoverName.string
-            val addon = CompatGregtechAddons.Reflector(id.toString(), if (name.isEmpty()) id.toString() else name, text("gui.gtcalcboard.addon.reflector_desc", tier), id, tier)
+            val addon = CompatGregtechAddons.Reflector(id.toString(), if (name.isEmpty()) id.toString() else name, tr("addon.reflector_desc", tier), id, tier)
             addon.itemStackSample = stack
             addon.discoverySource = "GTCEu / Star Technology Reflector Item [$id]"
             return addon
@@ -346,7 +366,10 @@ object CompatGregtechHardware {
             }
         }
 
-        fun standardReflector(tier: Int, source: String) = CompatGregtechAddons.Reflector(SYNTHETIC_PREFIX + tier, text("gui.gtcalcboard.addon.reflector_tier_name", tier), text("gui.gtcalcboard.addon.reflector_desc", tier), id("gtceu:fusion_reflector_t$tier"), tier).also { it.discoverySource = source }
+        fun standardReflector(tier: Int, source: String) = CompatGregtechAddons.Reflector(SYNTHETIC_PREFIX + tier, tr("addon.reflector_tier_name", tier),
+            tr("addon.reflector_desc", tier), id("gtceu:fusion_reflector_t$tier"), tier).also {
+            it.discoverySource = source
+        }
         fun tierOf(a: CoreCatalogAddon) = if (a is CompatGregtechAddons.Reflector) a.reflectorTier else 0
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
@@ -355,7 +378,8 @@ object CompatGregtechHardware {
             if (list.isEmpty()) { for (t in 1..5) list.add(standardReflector(t, "GTCEu Standard Reflector Specification")) }
             val realTiers = list.filter { !it.id.startsWith(SYNTHETIC_PREFIX) && it is CompatGregtechAddons.Reflector }.mapTo(HashSet()) { it.reflectorTier }
             list.removeIf { it.id.startsWith(SYNTHETIC_PREFIX) && it is CompatGregtechAddons.Reflector && it.reflectorTier in realTiers }
-            list.sortWith(compareBy<CoreCatalogAddon> { tierOf(it) }.thenBy { it.id.startsWith(SYNTHETIC_PREFIX) }.thenComparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) })
+            list.sortWith(compareBy<CoreCatalogAddon> { tierOf(it) }.thenBy { it.id.startsWith(SYNTHETIC_PREFIX) }.thenComparator { a, b -> a.name.compareTo(b.name,
+                ignoreCase = true) })
             return list
         }
 
@@ -370,7 +394,8 @@ object CompatGregtechHardware {
         fun getReflectorForTier(tier: Int): CoreCatalogAddon? {
             if (tier <= 0) return null
             val matching = allReflectors.filter { it is CompatGregtechAddons.Reflector && it.reflectorTier == tier }
-            return matching.firstOrNull { !it.id.startsWith(SYNTHETIC_PREFIX) } ?: matching.firstOrNull() ?: standardReflector(tier, "GTCEu Standard Reflector Specification")
+            return matching.firstOrNull { !it.id.startsWith(SYNTHETIC_PREFIX) } ?: matching.firstOrNull() ?: standardReflector(tier,
+                "GTCEu Standard Reflector Specification")
         }
 
         fun installReflector(node: CoreModelNode, tier: Int) {
@@ -387,7 +412,11 @@ object CompatGregtechHardware {
         fun getParallelStats(stack: ItemStack): ParallelStats? {
             if (stack.isEmpty) return null
             stack.tag?.let { tag ->
-                val key = if (tag.contains("Parallel")) "Parallel" else if (tag.contains("MaxParallel")) "MaxParallel" else null
+                val key = when {
+                    tag.contains("Parallel") -> "Parallel"
+                    tag.contains("MaxParallel") -> "MaxParallel"
+                    else -> null
+                }
                 if (key != null && tag.getInt(key) > 0) return ParallelStats(tag.getInt(key), toggle(tag.getBoolean("IsAbsolute")))
             }
             val blockItem = stack.item as? BlockItem ?: return keyOf(stack.item)?.let { getParallelStats(it.toString()) }
@@ -395,30 +424,39 @@ object CompatGregtechHardware {
             return keyOf(blockItem.block)?.let { getParallelStats(it.toString()) }
         }
 
-        fun getParallelStats(identifier: String): ParallelStats? = STATS_CACHE.computeIfAbsent(identifier.lowercase().trim().removePrefix("gtceu:")) { computeParallelStats(it) }
+        fun getParallelStats(identifier: String): ParallelStats? =
+            STATS_CACHE.computeIfAbsent(identifier.lowercase().trim().removePrefix("gtceu:")) { computeParallelStats(it) }
         /** Looks the machine up in GTRegistries.MACHINES. */
-        fun computeParallelStats(identifier: String) = CompatGregtechReflection.getMachineDefinition(id(if (identifier.contains(":")) identifier else "gtceu:$identifier"))?.let { extractStatsFromMachineDef(it) }
+        fun computeParallelStats(identifier: String) = CompatGregtechReflection.getMachineDefinition(id(if (identifier.contains(":")) identifier else "gtceu:$identifier"))?.let {
+            extractStatsFromMachineDef(it)
+        }
 
         /** Null when the machine is not a parallel hatch. A hatch class that changes modifyRecipe counts as absolute (Star Technology). */
         fun extractStatsFromMachineDef(def: MachineDefinition): ParallelStats? {
             val hatch = CompatGregtechHatches.offWorldMachine(def) as? ParallelHatchPartMachine ?: return null
-            return ParallelStats(hatch.currentParallel, toggle(hatch.javaClass != ParallelHatchPartMachine::class.java && hatch.javaClass.methods.any { it.name == "modifyRecipe" && it.declaringClass != ParallelHatchPartMachine::class.java }))
+            return ParallelStats(hatch.currentParallel,
+                toggle(hatch.javaClass != ParallelHatchPartMachine::class.java && hatch.javaClass.methods.any { it.name == "modifyRecipe" && it.declaringClass != ParallelHatchPartMachine::class.java }))
         }
 
-        fun parallelAddon(id: ResourceLocation, name: String, stats: ParallelStats, sample: ItemStack?, source: String) = CompatGregtechAddons.ParallelHatch(id.toString(), name, text(if (stats.isAbsolute == Toggle.ON) "gui.gtcalcboard.addon.absolute_parallel_hatch_desc" else "gui.gtcalcboard.addon.parallel_hatch_desc", stats.maxParallel.toString()), id, stats.maxParallel, stats.isAbsolute).also {
+        fun parallelAddon(id: ResourceLocation, name: String, stats: ParallelStats, sample: ItemStack?, source: String) = CompatGregtechAddons.ParallelHatch(id.toString(),
+            name, tr(if (stats.isAbsolute == Toggle.ON) "addon.absolute_parallel_hatch_desc" else "addon.parallel_hatch_desc", stats.maxParallel.toString()),
+            id, stats.maxParallel, stats.isAbsolute).also {
             if (sample != null) it.itemStackSample = sample
             it.discoverySource = source
         }
 
         /** Parallel hatches from GTCEu's machine registry. */
-        fun discoverGTCEuParallelHatches(collector: MutableList<CoreCatalogAddon>) { CompatGregtechHatches.scanMachineRegistry { processParallelMachineDefinition(it, collector) } }
+        fun discoverGTCEuParallelHatches(collector: MutableList<CoreCatalogAddon>) {
+            CompatGregtechHatches.scanMachineRegistry { processParallelMachineDefinition(it, collector) }
+        }
 
         fun processParallelMachineDefinition(def: MachineDefinition, collector: MutableList<CoreCatalogAddon>): Boolean {
             val id = def.id
             if (!id.path.lowercase().contains("parallel")) return false
             val stats = extractStatsFromMachineDef(def)?.takeIf { it.maxParallel > 1 } ?: return false
             val stack = item(id)?.takeIf { it !== Items.AIR }?.let { ItemStack(it) }
-            val addon = parallelAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: CoreUtil.RecipeConversion.formatName(id.path), stats, stack, "GTCEu Machine Registry [$id]")
+            val addon = parallelAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: RecipeConversion.formatName(id.path), stats, stack,
+                "GTCEu Machine Registry [$id]")
             if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon)
             return true
         }
@@ -436,7 +474,9 @@ object CompatGregtechHardware {
         val FUSION_MK3 = id("gtceu:uv_fusion_reactor")
         val FUSION_MK4 = id("gtceu:uev_fusion_reactor")
         val FUSION_MK5 = id("gtceu:uxv_fusion_reactor")
-        val REFLECTOR_FUSION = setOf(id("start_core:reflector_fusion_reactor_i"), id("start_core:reflector_fusion_reactor_ii"), id("start_core:reflector_fusion_reactor_iii"), id("start_core:reflector_fusion_reactor"), id("gtceu:reflector_fusion_reactor_i"), id("gtceu:reflector_fusion_reactor_ii"), id("gtceu:reflector_fusion_reactor_iii"), id("gtceu:reflector_fusion_reactor"))
+        val REFLECTOR_FUSION = setOf(id("start_core:reflector_fusion_reactor_i"), id("start_core:reflector_fusion_reactor_ii"),
+            id("start_core:reflector_fusion_reactor_iii"), id("start_core:reflector_fusion_reactor"), id("gtceu:reflector_fusion_reactor_i"),
+            id("gtceu:reflector_fusion_reactor_ii"), id("gtceu:reflector_fusion_reactor_iii"), id("gtceu:reflector_fusion_reactor"))
         val FUSION_MACHINES = setOf(id("gtceu:luv_fusion_reactor"), FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5)
         fun isFusionCategory(catId: ResourceLocation?) = catId != null && (catId.toString() == "gtceu:fusion_reactor" || catId in REFLECTOR_FUSION)
 
@@ -449,7 +489,7 @@ object CompatGregtechHardware {
         /** By start energy (GTCEu caps: 160M, 320M, 640M EU), else by the machine. */
         fun getFusionTier(node: CoreModelNode): Int {
             val startEU = node.euToStart
-            if (startEU > 0) return if (startEU <= 160_000_000L) 1 else if (startEU <= 320_000_000L) 2 else if (startEU <= 640_000_000L) 3 else 4
+            if (startEU > 0) return when { startEU <= 160_000_000L -> 1; startEU <= 320_000_000L -> 2; startEU <= 640_000_000L -> 3; else -> 4 }
             val icon = node.machineIcon ?: return 1
             if (FUSION_MK2 == icon || (icon in REFLECTOR_FUSION && icon.path.endsWith("_ii"))) return 2
             if (FUSION_MK3 == icon || (icon in REFLECTOR_FUSION && icon.path.endsWith("_iii"))) return 3

@@ -1,10 +1,6 @@
 package com.gtceu.calcboard
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import java.nio.file.*
 import java.util.Locale
@@ -151,7 +147,7 @@ class SolverSnapshotTest {
             val machines = ArrayList<CoreModelNode>()
             val count = 3 + r.nextInt(7)
             for (i in 0 until count) {
-                val m = CoreModelNode.create(ResourceLocation.tryParse("test:m$i"), "M$i", (20 + r.nextInt(380)).toDouble(), 30.0, CoreModelTypes.Voltage.LV)
+                val m = CoreModelNode.create(ResourceLocation.tryParse("test:m$i"), "M$i", (20 + r.nextInt(380)).toDouble(), 30.0, Voltage.LV)
                 val ins = if (i == 0) 0 else 1 + r.nextInt(2)
                 val outs = 1 + r.nextInt(2)
                 repeat(ins) { m.addInput(stack(r)) }
@@ -206,7 +202,7 @@ class SolverSnapshotTest {
             j.supplyMode = modes[r.nextInt(modes.size)]
             if (j.supplyMode == Supply.FIXED_RATE) j.externalSupplyRate = 0.5 + r.nextInt(20)
             if (j.supplyMode == Supply.FIXED_DRAIN) j.externalDrainRate = 0.5 + r.nextInt(5)
-            j.junctionSplitMode = CoreModelTypes.SplitMode.entries[r.nextInt(3)]
+            j.junctionSplitMode = SplitMode.entries[r.nextInt(3)]
             g.addNode(j)
             return j
         }

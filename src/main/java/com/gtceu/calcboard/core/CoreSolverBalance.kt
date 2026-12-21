@@ -2,11 +2,6 @@ package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelProps.Divergence
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Numbers.round4
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import java.util.Collections
 import kotlin.math.abs
@@ -35,11 +30,13 @@ object CoreSolverBalance {
     }
 
     /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
-    fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) = if (countMode == Counts.FRACTIONAL || graph.isShared(node)) round4(raw) else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
+    fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) =
+        if (countMode == Counts.FRACTIONAL || graph.isShared(node)) round4(raw)
+        else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
 
     fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {
         if (graph.nodes.isEmpty()) { return Result.EMPTY }
-        post(CoreModelTypes.Events.Graph.PreSolve(graph))
+        post(Events.Graph.PreSolve(graph))
         graph.cleanupInvalidConnections()
         for (n in graph.nodes) {
             n.properties.remove(CoreModelProps.DIVERGENCE_WARNING)
@@ -51,7 +48,11 @@ object CoreSolverBalance {
         val otherAnchors = graph.nodes.filter { it.anchoring == Anchoring.ANCHOR && it !== anchor }.associateTo(HashMap()) { it.id to it.machineCount }
         val count = anchor.machineCount
         val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.isPreserveFractionalAnchor
-        val target = if (anchor.isJunction) 1.0 else if (keepFraction) round4(count) else quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP)
+        val target = when {
+            anchor.isJunction -> 1.0
+            keepFraction -> round4(count)
+            else -> quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP)
+        }
         setCount(graph, anchor, target)
         for (id in otherAnchors.keys) { if (hasUnmetDemand(graph, graph.findNodeById(id)!!)) { warnings[id] = Divergence.ANCHOR_CONFLICT } }
         if (warnings.isEmpty()) {
@@ -68,7 +69,11 @@ object CoreSolverBalance {
             CoreSolver.solve(graph)
             for (loop in CoreSolver.loops(graph)) {
                 if (loop.speed >= 0.95) { continue }
-                for (id in loop.nodeIds) { if (!graph.findNodeById(id)!!.isJunction) { warnings.putIfAbsent(id, if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP) } }
+                for (id in loop.nodeIds) {
+                    if (!graph.findNodeById(id)!!.isJunction) {
+                        warnings.putIfAbsent(id, if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP)
+                    }
+                }
             }
         }
         warnings.forEach { (id, reason) ->
@@ -76,7 +81,7 @@ object CoreSolverBalance {
             n.properties.set(CoreModelProps.DIVERGENCE_WARNING, true)
             n.properties.set(CoreModelProps.DIVERGENCE_REASON, reason)
         }
-        post(CoreModelTypes.Events.Graph.PostSolve(graph))
+        post(Events.Graph.PostSolve(graph))
         return Result(graph.nodes.size, Collections.unmodifiableSet(warnings.keys), toggle(clamped[0]))
     }
 
@@ -88,7 +93,8 @@ object CoreSolverBalance {
     }
 
     /** The anchor and the other layers of its compound recipe. */
-    fun groupOf(graph: CoreModelGraph, n: CoreModelNode): Set<String> = linkedSetOf(n.id).apply { if (n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(this) { it.id } } }
+    fun groupOf(graph: CoreModelGraph, n: CoreModelNode): Set<String> =
+        linkedSetOf(n.id).apply { if (n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(this) { it.id } } }
 
     /**
      * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again from the
@@ -100,7 +106,9 @@ object CoreSolverBalance {
         if (s.run()) { return s.counts }
         start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
         val again = Spread(graph, anchor, Toggle.ON, warnings, clamped).apply { run() }
-        for (id in again.counts.keys) { if (again.loop.containsKey(id) && !again.anchors.contains(id)) { warnings.putIfAbsent(id, Divergence.RECIRCULATION_LOOP) } }
+        for (id in again.counts.keys) {
+            if (again.loop.containsKey(id) && !again.anchors.contains(id)) { warnings.putIfAbsent(id, Divergence.RECIRCULATION_LOOP) }
+        }
         return again.counts
     }
 
@@ -121,9 +129,15 @@ object CoreSolverBalance {
                 ins.getOrPut(e.toNodeId) { ArrayList() }.add(e)
                 outs.getOrPut(e.fromNodeId) { ArrayList() }.add(e)
             }
-            for (part in CoreSolver.stronglyConnected(g)) { if (part.size > 1 || outs(part.first()).any { part.contains(it.toNodeId) }) { for (id in part) { loop[id] = part } } }
+            for (part in CoreSolver.stronglyConnected(g)) {
+                if (part.size > 1 || outs(part.first()).any { part.contains(it.toNodeId) }) { for (id in part) { loop[id] = part } }
+            }
             anchors = groupOf(g, anchor)
-            if (ignoreLoops == Toggle.ON) { for (e in g.connections) { if (loop.containsKey(e.fromNodeId) && loop.getValue(e.fromNodeId).contains(e.toNodeId) && !anchors.contains(e.toNodeId)) { f.skip.add(e) } } }
+            if (ignoreLoops == Toggle.ON) {
+                for (e in g.connections) {
+                    if (loop.containsKey(e.fromNodeId) && loop.getValue(e.fromNodeId).contains(e.toNodeId) && !anchors.contains(e.toNodeId)) { f.skip.add(e) }
+                }
+            }
             val suppliers = HashSet<String>()
             for (id in anchors) { feeders(id, null, suppliers, Toggle.OFF) }
             down = reach(anchors, Toggle.ON) { !anchors.contains(it) && !suppliers.contains(it) }
@@ -257,7 +271,11 @@ object CoreSolverBalance {
             val todo = ArrayDeque(start)
             while (!todo.isEmpty()) {
                 val id = todo.poll()
-                for (e in if (forward == Toggle.ON) outs(id) else ins(id)) { for (next in groupOf(g, node(if (forward == Toggle.ON) e.toNodeId else e.fromNodeId))) { if (keep(next) && found.add(next)) { todo.add(next) } } }
+                for (e in if (forward == Toggle.ON) outs(id) else ins(id)) {
+                    for (next in groupOf(g, node(if (forward == Toggle.ON) e.toNodeId else e.fromNodeId))) {
+                        if (keep(next) && found.add(next)) { todo.add(next) }
+                    }
+                }
             }
             return found
         }
@@ -295,7 +313,8 @@ object CoreSolverBalance {
                 val scaled = r * scale
                 val whole = max(1.0, Math.round(scaled).toDouble())
                 val err = abs(scaled - whole) / max(1.0, scaled)
-                fits = fits and (if (tolerance <= 1e-5) abs(scaled - Math.round(scaled)) <= 0.005 else scaled < 0.8 || abs(scaled - whole) / scaled <= tolerance)
+                fits = fits and (if (tolerance <= 1e-5) abs(scaled - Math.round(scaled)) <= 0.005
+                    else scaled < 0.8 || abs(scaled - whole) / scaled <= tolerance)
                 if (scaled >= 0.8) { worst = max(worst, err) }
                 score += err * 10.0
                 machines += whole
@@ -318,20 +337,26 @@ object CoreSolverBalance {
     fun calculateConsumerMatchCount(graph: CoreModelGraph, producer: CoreModelNode, out: Int, consumer: CoreModelNode, input: Int): Double {
         if (consumer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
-        val made = if (producer.isJunction) CoreSolver.output(graph, producer, out) else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
+        val made =
+            if (producer.isJunction) CoreSolver.output(graph, producer, out)
+            else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
         val single = consumer.calculateSingleMachineInputRate(consumer.inputs[input])
         if (single <= EPS) { return 1.0 }
-        return quantize(graph, consumer, (made + otherSupply(graph, consumer, input, producer.id)) / single, if (graph.isShared(consumer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.DOWN)
+        return quantize(graph, consumer, (made + otherSupply(graph, consumer, input, producer.id)) / single,
+            if (graph.isShared(consumer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.DOWN)
     }
 
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
     fun calculateProducerMatchCount(graph: CoreModelGraph, producer: CoreModelNode, out: Int, consumer: CoreModelNode, input: Int): Double {
         if (producer.isJunction || out < 0 || out >= producer.outputs.size || input < 0 || input >= consumer.inputs.size) { return 1.0 }
-        val need = if (consumer.isJunction) CoreSolver.demand(graph, consumer, input) else consumer.calculateSingleMachineInputRate(consumer.inputs[input]) * consumer.machineCount
+        val need =
+            if (consumer.isJunction) CoreSolver.demand(graph, consumer, input)
+            else consumer.calculateSingleMachineInputRate(consumer.inputs[input]) * consumer.machineCount
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
         val single = producer.calculateSingleMachineOutputRate(producer.outputs[out]) * speed
         if (single <= EPS) { return 1.0 }
-        return quantize(graph, producer, max(0.0, need - otherSupply(graph, consumer, input, producer.id)) / single, if (graph.isShared(producer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.UP)
+        return quantize(graph, producer, max(0.0, need - otherSupply(graph, consumer, input, producer.id)) / single,
+            if (graph.isShared(producer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.UP)
     }
 
     fun otherSupply(graph: CoreModelGraph, consumer: CoreModelNode, input: Int, except: String): Double {

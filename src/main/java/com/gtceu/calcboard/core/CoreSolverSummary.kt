@@ -1,11 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Energy
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -88,7 +82,8 @@ object CoreSolverSummary {
             }
         }
         graph.captureSnapshot()
-        return Balance(t.usedEUt - t.madeEUt, t.madeSU - t.usedSU, t.madeFE - t.usedFE, t.tier, t.machineCount, t.breakdown, raw, net, balanced, made, used, voidedOut, t.fusionEU, t.fusionCounts, t.fusionStartEU, t.peakUsedEUt - t.peakMadeEUt)
+        return Balance(t.usedEUt - t.madeEUt, t.madeSU - t.usedSU, t.madeFE - t.usedFE, t.tier, t.machineCount, t.breakdown, raw, net, balanced, made, used,
+            voidedOut, t.fusionEU, t.fusionCounts, t.fusionStartEU, t.peakUsedEUt - t.peakMadeEUt)
     }
 
     /** What a producer slot's wires take, leaving out void sinks. */
@@ -106,7 +101,8 @@ object CoreSolverSummary {
      * A source's supply is not made here, so what it feeds counts as an Input; a fixed drain does not use, so what it takes counts as an Output.
      * Void sinks add what they swallow to Voided. A page link makes and uses on its two pages, so the item is used inside on both.
      */
-    fun addJunction(graph: CoreModelGraph, n: CoreModelNode, made: MutableMap<Stack, Double>, used: MutableMap<Stack, Double>, voided: MutableMap<Stack, Double>) {
+    fun addJunction(graph: CoreModelGraph, n: CoreModelNode, made: MutableMap<Stack, Double>, used: MutableMap<Stack, Double>, voided: MutableMap<Stack,
+        Double>) {
         val item = n.junctionIngredient
         if (n.isVoidSink) {
             for (e in graph.connections) {
@@ -222,12 +218,16 @@ object CoreSolverSummary {
         return CoreSolver.PortFlowStats(per, s.connectedRate * scale, s.connectionCount, s.wiring)
     }
 
-    /** What the page makes and takes of one kind of power: EU/t when steam is null, else that steam per second. Each card's share is above 0 when it makes, below 0 when it takes. */
+    /**
+     * What the page makes and takes of one kind of power: EU/t when steam is null, else that steam per second. Each card's share is above 0 when it makes,
+     * below 0 when it takes.
+     */
     class PowerPool(val steam: Stack?, val shares: Map<CoreModelNode, Double>) {
         val made = shares.values.filter { it > 0 }.sum()
         val left = shares.values.sum()
         /** Machines by name, makers first, then takers, biggest first. */
-        fun byMachine() = shares.entries.groupBy({ it.key.machineDisplayName }, { it.value }).map { it.key to it.value.sum() }.sortedWith(compareBy<Pair<String, Double>> { it.second < 0 }.thenByDescending { abs(it.second) })
+        fun byMachine() = shares.entries.groupBy({ it.key.machineDisplayName }, { it.value }).map { it.key to it.value.sum() }
+            .sortedWith(compareBy<Pair<String, Double>> { it.second < 0 }.thenByDescending { abs(it.second) })
     }
 
     /** The EU and the steam of these cards, each only when one of them makes or takes it. A turbine is in both; a stopped machine is in with 0 EU. */
@@ -247,11 +247,16 @@ object CoreSolverSummary {
         return listOf(PowerPool(null, eu), PowerPool(stack, steam)).filter { it.shares.isNotEmpty() }
     }
 
-    data class Balance(val totalEUt: Double, val totalSU: Double, val totalFE: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val rawInputs: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val voidedOutputs: Map<Stack, Double>, val totalFusionStartupEU: Long, val fusionTierCounts: Map<Int, Int>, val fusionTierStartupEU: Map<Int, Long>, val peakEUt: Double) {
+    data class Balance(val totalEUt: Double, val totalSU: Double, val totalFE: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int,
+        val machineBreakdown: Map<String, Int>, val rawInputs: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>,
+        val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val voidedOutputs: Map<Stack, Double>,
+        val totalFusionStartupEU: Long, val fusionTierCounts: Map<Int, Int>, val fusionTierStartupEU: Map<Int, Long>, val peakEUt: Double) {
         fun hasVoidedOutputs() = voidedOutputs.isNotEmpty()
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         fun usedInside() = totalProduction.mapValues { (s, made) -> min(made, totalConsumption.getOrDefault(s, 0.0)) }.filterValues { it > EPS }
-        companion object { val EMPTY = Balance(0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), 0L, mapOf(), mapOf(), 0.0) }
+        companion object {
+            val EMPTY = Balance(0.0, 0.0, 0.0, Voltage.ULV, 0, mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), mapOf(), 0L, mapOf(), mapOf(), 0.0)
+        }
     }
 
     /** Time estimates for a junction or slot: how long until a target amount has come in, or a stock has run out. */
@@ -271,7 +276,9 @@ object CoreSolverSummary {
 
         fun infiniteBehind(graph: CoreModelGraph, p: CoreModelNode?, seen: MutableSet<String>): Boolean {
             if (p == null || !seen.add(p.id) || !p.isJunction) { return false }
-            return p.isInfiniteSupply || graph.connections.any { it.toNodeId == p.id && it.inputIndex == 0 && infiniteBehind(graph, graph.findNodeById(it.fromNodeId), seen) }
+            return p.isInfiniteSupply || graph.connections.any {
+                it.toNodeId == p.id && it.inputIndex == 0 && infiniteBehind(graph, graph.findNodeById(it.fromNodeId), seen)
+            }
         }
 
         /** What leaves a node per second: its drain plus its wires. */
@@ -283,9 +290,11 @@ object CoreSolverSummary {
         }
 
         /** Seconds until the target amount has come in, in whole cycles of the slowest machine feeding it. */
-        fun calculateETA(graph: CoreModelGraph?, node: CoreModelNode, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF))
+        fun calculateETA(graph: CoreModelGraph?, node: CoreModelNode, amount: Double, rate: Double) =
+            wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.OFF))
         /** Seconds until a stock runs out, in whole cycles of the slowest machine using it. */
-        fun calculateDepletionTime(graph: CoreModelGraph?, node: CoreModelNode, amount: Double, rate: Double) = wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON))
+        fun calculateDepletionTime(graph: CoreModelGraph?, node: CoreModelNode, amount: Double, rate: Double) =
+            wholeCycles(amount, rate, slowestCycle(graph, node, Toggle.ON))
 
         fun wholeCycles(amount: Double, rate: Double, cycle: Double): Double {
             if (amount <= 0.0) { return 0.0 }
@@ -354,7 +363,11 @@ object CoreSolverSummary {
                 s.machineBreakdown.forEach { (k, v) -> breakdown.merge(k, v) { a, b -> a + b } }
                 if (s.highestVoltageTier.ordinal > tier.ordinal) { tier = s.highestVoltageTier }
                 for (n in graph.nodes) {
-                    val eut = if (n.energyType == Energy.ELECTRIC_FE) n.effectiveTotalEUt / 4.0 else if (n.energyType == Energy.ELECTRIC_EU) n.effectiveTotalEUt else 0.0
+                    val eut = when {
+                        n.energyType == Energy.ELECTRIC_FE -> n.effectiveTotalEUt / 4.0
+                        n.energyType == Energy.ELECTRIC_EU -> n.effectiveTotalEUt
+                        else -> 0.0
+                    }
                     if (n.isGenerator) { madeEUt += eut }
                     else { usedEUt += eut }
                     n.targetTier?.takeIf { n.energyType == Energy.ELECTRIC_EU && it.ordinal > tier.ordinal }?.let { tier = it }
@@ -391,7 +404,10 @@ object CoreSolverSummary {
         fun rate(map: Map<Stack, Double>, st: Stack) = find(map.keys, st)?.let { map.getValue(it) } ?: 0.0
     }
 
-    data class GlobalSummary(val selectedPages: List<CoreStoragePages.Page>, val totalGeneratedEUt: Double, val totalConsumedEUt: Double, val netEUt: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val rawInputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val itemContributions: Map<Stack, List<PageContribution>>) {
+    data class GlobalSummary(val selectedPages: List<CoreStoragePages.Page>, val totalGeneratedEUt: Double, val totalConsumedEUt: Double, val netEUt: Double,
+        val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val totalProduction: Map<Stack, Double>,
+        val totalConsumption: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val rawInputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>,
+        val itemContributions: Map<Stack, List<PageContribution>>) {
         data class PageContribution(val pageId: String, val pageName: String, val producedRate: Double, val consumedRate: Double) {
             fun netRate() = producedRate - consumedRate
             fun hasProduction() = producedRate > EPS

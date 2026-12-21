@@ -5,15 +5,6 @@ import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.client.ClientTutorial.Step
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Events
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.gui.*
@@ -48,7 +39,9 @@ object ClientTutorial {
         // Each event also looks up the tutorial page, which stops the tutorial if that page was deleted.
         val bus = MinecraftForge.EVENT_BUS
         bus.addListener(EventPriority.NORMAL, false, Events.Graph.WireConnected::class.java) { if (isTutorialGraph(it.graph)) onWireConnected(it.shiftDown) }
-        bus.addListener(EventPriority.NORMAL, false, Events.Graph.WireDisconnected::class.java) { if (isTutorialGraph(it.graph)) currentScreen?.rebuildWidgets() }
+        bus.addListener(EventPriority.NORMAL, false, Events.Graph.WireDisconnected::class.java) {
+            if (isTutorialGraph(it.graph)) currentScreen?.rebuildWidgets()
+        }
         bus.addListener(EventPriority.NORMAL, false, Events.Graph.JunctionInserted::class.java) { if (isTutorialGraph(it.graph)) onJunctionInserted() }
         bus.addListener(EventPriority.NORMAL, false, Events.Graph.JunctionConfigured::class.java) { isTutorialGraph(it.graph) }
         bus.addListener(EventPriority.NORMAL, false, Events.Graph.PostSolve::class.java) { isTutorialGraph(it.graph) }
@@ -99,12 +92,12 @@ object ClientTutorial {
     fun isTutorialGraph(graph: CoreModelGraph?) = active == Toggle.ON && graph != null && tutorialPage?.graph === graph
 
     fun startTutorial(screen: ClientGuiScreen?) {
-        begin(screen, Toggle.OFF, null, text("gui.gtcalcboard.tutorial.page_name"))
+        begin(screen, Toggle.OFF, null, tr("tutorial.page_name"))
         onStepEnter(currentStep)
     }
 
     fun startFastTrack(screen: ClientGuiScreen?) {
-        begin(screen, Toggle.ON, null, text("gui.gtcalcboard.tutorial.fast_track.page_name"))
+        begin(screen, Toggle.ON, null, tr("tutorial.fast_track.page_name"))
         setupTrackStep(Tracks.fastTrackSteps, 0)
     }
 
@@ -187,7 +180,9 @@ object ClientTutorial {
         stepActionCompleted = Toggle.OFF
         stepResultDescKey = null
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f)
-        if (fastTrackActive == Toggle.ON || activeChapterId != null) { setupTrackStep(trackSteps(), if (fastTrackActive == Toggle.ON) --fastTrackStepIndex else --activeChapterStepIndex) }
+        if (fastTrackActive == Toggle.ON || activeChapterId != null) {
+            setupTrackStep(trackSteps(), if (fastTrackActive == Toggle.ON) --fastTrackStepIndex else --activeChapterStepIndex)
+        }
         else {
             currentStep = Step.values()[currentStep.ordinal - 1]
             onStepEnter(currentStep)
@@ -216,7 +211,8 @@ object ClientTutorial {
         val graph = tutPage.graph
         if (step == Step.STEP_2_DRAG_TO_SEARCH) {
             // Reuse the macerator, else the first card, else add a macerator.
-            makerNodeId = (graph.findNodeById(makerNodeId) ?: graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-450.0, -50.0).also { graph.addNode(it) }).id
+            makerNodeId = (graph.findNodeById(makerNodeId) ?: graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-450.0,
+                -50.0).also { graph.addNode(it) }).id
         }
         else if (step.ordinal >= Step.STEP_3_JUNCTION.ordinal && step.ordinal <= Step.STEP_8_COMPOUND_MODULE.ordinal) {
             val maker = graph.findNodeById(makerNodeId) ?: newMaker(-450.0, -50.0).also { makerNodeId = it.id; graph.addNode(it) }
@@ -266,8 +262,10 @@ object ClientTutorial {
         return junction
     }
 
-    fun newMaker(x: Double, y: Double) = Tracks.machine("Macerator (Tutorial)", 20.0, 8.0, x, y, 1.0, listOf(Tracks.item("gtceu:iron_ore", "Iron Ore", 1.0)), listOf(Tracks.item("gtceu:crushed_iron_ore", "Crushed Iron Ore", 5.0)))
-    fun newWasher(x: Double, y: Double) = Tracks.machine("Ore Washer (Tutorial)", 20.0, 16.0, x, y, 1.0, listOf(Tracks.item("gtceu:crushed_iron_ore", "Crushed Iron Ore", 1.0)), listOf(Tracks.item("gtceu:purified_iron_ore", "Purified Iron Ore", 1.0)))
+    fun newMaker(x: Double, y: Double) = Tracks.machine("Macerator (Tutorial)", 20.0, 8.0, x, y, 1.0, listOf(Tracks.item("gtceu:iron_ore", "Iron Ore", 1.0)),
+        listOf(Tracks.item("gtceu:crushed_iron_ore", "Crushed Iron Ore", 5.0)))
+    fun newWasher(x: Double, y: Double) = Tracks.machine("Ore Washer (Tutorial)", 20.0, 16.0, x, y, 1.0,
+        listOf(Tracks.item("gtceu:crushed_iron_ore", "Crushed Iron Ore", 1.0)), listOf(Tracks.item("gtceu:purified_iron_ore", "Purified Iron Ore", 1.0)))
 
     fun connected(graph: CoreModelGraph, fromId: String?, toId: String?) = graph.connections.any { it.fromNodeId == fromId && it.toNodeId == toId }
     /** The first card (not a junction) with this name, or null. */
@@ -297,7 +295,9 @@ object ClientTutorial {
 
     fun onWireConnected(shiftDown: Toggle) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING) }
     fun onJunctionInserted() { if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION) }
-    fun onBalanceTriggered() { if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING) }
+    fun onBalanceTriggered() {
+        if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING)
+    }
     fun onRateUnitToggled() { completeFastTrack(3) }
     fun onIntegerRatioTriggered() { completeChapter("ch1_solver", 2) }
     fun onFractionalRatioTriggered() { if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3) }
@@ -310,7 +310,9 @@ object ClientTutorial {
     fun onPageSettingsConfigured() { completeChapter("ch4_workspace", 0) }
     fun onGlobalBalanceOpened() { completeChapter("ch4_workspace", 2) }
     fun onTargetBatchConfigured(node: CoreModelNode, amount: Double) { complete(Step.STEP_5_JUNCTION_ETA) }
-    fun onMachineSwitched(node: CoreModelNode, newWs: ResourceLocation?) { if (node.isMultiblock || ELECTRIC_BLAST_FURNACE_ID == newWs) complete(Step.STEP_6_MACHINE_SELECTOR) }
+    fun onMachineSwitched(node: CoreModelNode, newWs: ResourceLocation?) {
+        if (node.isMultiblock || ELECTRIC_BLAST_FURNACE_ID == newWs) complete(Step.STEP_6_MACHINE_SELECTOR)
+    }
     fun onMachineConfigOpened() { complete(Step.STEP_7_MACHINE_CONFIG) }
     fun onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_8_COMPOUND_MODULE) }
     fun onModuleExpanded() { complete(Step.STEP_8_COMPOUND_MODULE) }
@@ -323,9 +325,11 @@ object ClientTutorial {
     // --- Highlights ---
     fun waiting() = active == Toggle.ON && stepActionCompleted == Toggle.OFF
     /** The menu button of the card to balance around, whose menu holds Balance Around This. */
-    fun isNodeMenuGlowing(nodeId: String?) = waiting() && nodeId != null && inChapter("ch1_solver", 0) && tutorialPage?.let { findNode(it.graph, "Plate Bender") }?.id == nodeId
+    fun isNodeMenuGlowing(nodeId: String?) =
+        waiting() && nodeId != null && inChapter("ch1_solver", 0) && tutorialPage?.let { findNode(it.graph, "Plate Bender") }?.id == nodeId
     fun isMachineIconGlowing(nodeId: String?) = waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && selectorNodeId != null && selectorNodeId == nodeId
-    fun isMachineSelectorRowGlowing(machineId: ResourceLocation?) = waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && ELECTRIC_BLAST_FURNACE_ID == machineId
+    fun isMachineSelectorRowGlowing(machineId: ResourceLocation?) =
+        waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && ELECTRIC_BLAST_FURNACE_ID == machineId
     /** The junction step of the old advanced tutorial no longer exists, so no junction glows. */
     fun isJunctionGlowing(nodeId: String?) = false
 
@@ -355,7 +359,11 @@ object ClientTutorial {
         }
         if ("ch2_wiring" == activeChapterId) {
             tutorialPage?.let { page ->
-                val name = if (activeChapterStepIndex == 2 && side == Side.OUTPUT && portIdx == 1) "Air Separator" else if (activeChapterStepIndex == 3 && firstInput) "Plate Extruder" else null
+                val name = when {
+                    activeChapterStepIndex == 2 && side == Side.OUTPUT && portIdx == 1 -> "Air Separator"
+                    activeChapterStepIndex == 3 && firstInput -> "Plate Extruder"
+                    else -> null
+                }
                 if (name != null && findNode(page.graph, name)?.id == nodeId) return true
             }
         }
@@ -366,14 +374,17 @@ object ClientTutorial {
     }
 
     /** Pulsing border colour for highlighted buttons, between POWER and TEXT. */
-    fun getGlowBorderColor(defaultBorder: Int) = glowFactor().let { f -> Theme.alpha(intArrayOf(16, 8, 0).sumOf { lerp((Theme.POWER shr it) and 0xFF, (Theme.TEXT shr it) and 0xFF, f) shl it }, 0xFF) }
+    fun getGlowBorderColor(defaultBorder: Int) =
+        glowFactor().let { f -> Theme.alpha(intArrayOf(16, 8, 0).sumOf { lerp((Theme.POWER shr it) and 0xFF, (Theme.TEXT shr it) and 0xFF, f) shl it }, 0xFF) }
     fun getGlowBgColor(defaultBg: Int) = Theme.alpha(Theme.POWER, lerp(0x30, 0x60, glowFactor()))
     fun glowFactor() = (0.5 + 0.5 * Math.sin(System.currentTimeMillis() % 1200 / 600.0f * Math.PI)).toFloat()
     fun lerp(a: Int, b: Int, f: Float) = (a * (1 - f) + b * f).toInt()
 
     /** The steps of the basic tutorial. */
     enum class Step(suffix: String) {
-        STEP_1_ADD_RECIPE("step1"), STEP_2_DRAG_TO_SEARCH("step2"), STEP_3_JUNCTION("step3"), STEP_4_SHIFT_WIRING("step4"), STEP_5_JUNCTION_ETA("step5_junction"), STEP_6_MACHINE_SELECTOR("step5_selector"), STEP_7_MACHINE_CONFIG("step5"), STEP_8_COMPOUND_MODULE("step7"), COMPLETED("completed");
+        STEP_1_ADD_RECIPE("step1"), STEP_2_DRAG_TO_SEARCH("step2"), STEP_3_JUNCTION("step3"), STEP_4_SHIFT_WIRING("step4"),
+        STEP_5_JUNCTION_ETA("step5_junction"), STEP_6_MACHINE_SELECTOR("step5_selector"), STEP_7_MACHINE_CONFIG("step5"), STEP_8_COMPOUND_MODULE("step7"),
+        COMPLETED("completed");
         val stepNumber get() = ordinal + 1
         /** Lang keys are gui.gtcalcboard.tutorial.KEY_title, KEY_desc and KEY_result. */
         val key = "gui.gtcalcboard.tutorial.$suffix"
@@ -386,7 +397,11 @@ object ClientTutorial {
     /** One-time tips shown while using the board outside the tutorial. Clicking one opens the matching chapter. */
     object Nudges {
         const val NUDGE_DISPLAY_DURATION_MS = 5000L
-        val nudges = listOf(Nudge("nudge_auto_connect", Component.translatable("gui.gtcalcboard.nudge.auto_connect"), "Shift+C", "ch2_wiring") { g -> g.nodes.count { !it.isJunction } >= 2 && g.connections.isEmpty() }, Nudge("nudge_wire_reroute", Component.translatable("gui.gtcalcboard.nudge.wire_reroute"), "Double-Click", "ch2_wiring", ::hasLongWire), Nudge("nudge_loop_damped", Component.translatable("gui.gtcalcboard.nudge.loop_damped"), "Shift+RClick", "ch1_solver", ::hasDampedLoop), Nudge("nudge_byproduct_void", Component.translatable("gui.gtcalcboard.nudge.byproduct_void"), "Shift+RClick", "ch2_wiring", ::hasUnusedByproduct), Nudge("nudge_module_subpage", Component.translatable("gui.gtcalcboard.nudge.module_subpage"), "Double-Click", "ch3_packaging") { g -> g.nodes.any { it.isModule } })
+        val nudges = listOf(Nudge("nudge_auto_connect", label("nudge.auto_connect"), "Shift+C", "ch2_wiring") { g -> g.nodes.count { !it.isJunction } >= 2 && g.connections.isEmpty() },
+            Nudge("nudge_wire_reroute", label("nudge.wire_reroute"), "Double-Click", "ch2_wiring", ::hasLongWire),
+            Nudge("nudge_loop_damped", label("nudge.loop_damped"), "Shift+RClick", "ch1_solver", ::hasDampedLoop),
+            Nudge("nudge_byproduct_void", label("nudge.byproduct_void"), "Shift+RClick", "ch2_wiring", ::hasUnusedByproduct),
+            Nudge("nudge_module_subpage", label("nudge.module_subpage"), "Double-Click", "ch3_packaging") { g -> g.nodes.any { it.isModule } })
         val seenNudges = HashSet<String>()
 
         var nudgesEnabled = Toggle.ON
@@ -424,8 +439,14 @@ object ClientTutorial {
             from != null && to != null && Math.hypot(to.posX - from.posX, to.posY - from.posY) >= 2.0 * CoreModelNode.DEFAULT_CARD_WIDTH
         }
 
-        fun hasDampedLoop(graph: CoreModelGraph) = graph.nodes.any { n -> !n.isJunction && n.inputs.indices.any { i -> graph.getInputPortStats(n, i).let { it.unfedDampedLoop == Toggle.ON || it.recirculating == Toggle.ON } } }
-        fun hasUnusedByproduct(graph: CoreModelGraph) = graph.nodes.any { n -> !n.isJunction && n.outputs.indices.any { i -> graph.getOutputPortStats(n, i).surplusRate() > 0.001 && i !in n.voidedOutputs } }
+        fun hasDampedLoop(graph: CoreModelGraph) = graph.nodes.any { n ->
+            !n.isJunction && n.inputs.indices.any { i ->
+                graph.getInputPortStats(n, i).let { it.unfedDampedLoop == Toggle.ON || it.recirculating == Toggle.ON }
+            }
+        }
+        fun hasUnusedByproduct(graph: CoreModelGraph) = graph.nodes.any { n ->
+            !n.isJunction && n.outputs.indices.any { i -> graph.getOutputPortStats(n, i).surplusRate() > 0.001 && i !in n.voidedOutputs }
+        }
     }
 
     /** The tip box in the bottom-right corner. */
@@ -444,10 +465,12 @@ object ClientTutorial {
                 startChapter(screen, nudge.chapterId)
             }
             k.box(x, y, TOAST_WIDTH, TOAST_HEIGHT, Theme.PANEL, if (hover) Theme.HOVER_LINE else Theme.CARD_LINE)
-            k.text(text("gui.gtcalcboard.nudge.tip_tag"), x + 8, y + 6, Theme.TEXT)
+            k.text(tr("nudge.tip_tag"), x + 8, y + 6, Theme.TEXT)
             k.textRight(nudge.shortcut, x + TOAST_WIDTH - 22, y + 6, Theme.FAINT)
             k.closeBox(x + TOAST_WIDTH - 18, y + 3) { Nudges.dismissActiveNudge() }
-            k.font.split(nudge.message, TOAST_WIDTH - 16).take(2).forEachIndexed { i, line -> graphics.drawString(k.font, line, x + 8, y + 20 + i * 11, Theme.MUTED, false) }
+            font.split(nudge.message, TOAST_WIDTH - 16).take(2).forEachIndexed { i, line ->
+                graphics.drawString(font, line, x + 8, y + 20 + i * 11, Theme.MUTED, false)
+            }
         }
 
         fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = button == 0 && Nudges.activeNudge != null && KIT.click(mouseX, mouseY)
@@ -469,13 +492,18 @@ object ClientTutorial {
     object Tracks {
         val chapterById = LinkedHashMap<String, Chapter>()
         val chapterStepDefs = LinkedHashMap<String, List<StepDef>>()
-        val fastTrackSteps = steps("gui.gtcalcboard.tutorial.fast_track", { it.graph.clear() }, ::setupFastTrackStep2, ::setupFastTrackStep3, ::setupFastTrackStep4)
+        val fastTrackSteps = steps("gui.gtcalcboard.tutorial.fast_track", { it.graph.clear() }, ::setupFastTrackStep2, ::setupFastTrackStep3,
+            ::setupFastTrackStep4)
 
         init {
-            chapter("ch1_solver", "gui.gtcalcboard.tutorial.chapter.ch1", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.desc"), ::setupCh1Step1, ::setupCh1Step2, ::setupCh1Step3, ::setupCh1Step4)
-            chapter("ch2_wiring", "gui.gtcalcboard.tutorial.chapter.ch2", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch2.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch2.desc"), ::setupCh2Step1, ::setupCh2Step2, ::setupCh2Step3, ::setupCh2Step4)
-            chapter("ch3_packaging", "gui.gtcalcboard.tutorial.chapter.ch3", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch3.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch3.desc"), ::setupCh3Step1, ::setupCh3Step2, ::setupCh3Step3, ::setupCh3Step4)
-            chapter("ch4_workspace", "gui.gtcalcboard.tutorial.chapter.ch4", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.title"), Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.desc"), ::setupCh4Step1, { it.folderPath = "Factory/Refining" }, ::setupCh4Step3)
+            chapter("ch1_solver", "gui.gtcalcboard.tutorial.chapter.ch1", label("tutorial.chapter.ch1.title"), label("tutorial.chapter.ch1.desc"),
+                ::setupCh1Step1, ::setupCh1Step2, ::setupCh1Step3, ::setupCh1Step4)
+            chapter("ch2_wiring", "gui.gtcalcboard.tutorial.chapter.ch2", label("tutorial.chapter.ch2.title"), label("tutorial.chapter.ch2.desc"),
+                ::setupCh2Step1, ::setupCh2Step2, ::setupCh2Step3, ::setupCh2Step4)
+            chapter("ch3_packaging", "gui.gtcalcboard.tutorial.chapter.ch3", label("tutorial.chapter.ch3.title"), label("tutorial.chapter.ch3.desc"),
+                ::setupCh3Step1, ::setupCh3Step2, ::setupCh3Step3, ::setupCh3Step4)
+            chapter("ch4_workspace", "gui.gtcalcboard.tutorial.chapter.ch4", label("tutorial.chapter.ch4.title"), label("tutorial.chapter.ch4.desc"),
+                ::setupCh4Step1, { it.folderPath = "Factory/Refining" }, ::setupCh4Step3)
         }
 
         val chapters get() = ArrayList(chapterById.values)
@@ -487,13 +515,15 @@ object ClientTutorial {
         }
 
         /** Step n uses the lang keys PREFIX.stepN_title, PREFIX.stepN_desc and PREFIX.stepN_result. */
-        fun steps(keyPrefix: String, vararg setups: (CoreStoragePages.Page) -> Unit) = setups.mapIndexed { i, setup -> "$keyPrefix.step${i + 1}".let { StepDef("${it}_title", "${it}_desc", "${it}_result", setup) } }
+        fun steps(keyPrefix: String, vararg setups: (CoreStoragePages.Page) -> Unit) =
+            setups.mapIndexed { i, setup -> "$keyPrefix.step${i + 1}".let { StepDef("${it}_title", "${it}_desc", "${it}_result", setup) } }
         // --- Small builders for the practice boards ---
         fun item(key: String, name: String, amount: Double) = CoreModelRecipe.Stack.item(id(key), name, amount)
         fun fluid(key: String, name: String, amount: Double) = CoreModelRecipe.Stack.fluid(id(key), name, amount)
 
         /** An LV machine at (x, y) with these slots, and its machine count when one is given. */
-        fun machine(name: String, duration: Double, eut: Double, x: Double, y: Double, count: Double? = null, ins: List<CoreModelRecipe.Stack> = listOf(), outs: List<CoreModelRecipe.Stack> = listOf()) = CoreModelNode.create(name, duration, eut, Voltage.LV).also { node ->
+        fun machine(name: String, duration: Double, eut: Double, x: Double, y: Double, count: Double? = null, ins: List<CoreModelRecipe.Stack> = listOf(),
+            outs: List<CoreModelRecipe.Stack> = listOf()) = CoreModelNode.create(name, duration, eut, Voltage.LV).also { node ->
             node.setPos(x, y)
             ins.forEach(node::addInput)
             outs.forEach(node::addOutput)
@@ -509,10 +539,15 @@ object ClientTutorial {
 
         fun wire(graph: CoreModelGraph, from: CoreModelNode, to: CoreModelNode) { graph.addConnection(from.id, 0, to.id, 0) }
         // --- Fast track ---
-        fun setupFastTrackStep2(page: CoreStoragePages.Page) { makerNodeId = (page.graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-400.0, -40.0).also { fresh(page, it) }).id }
+        fun setupFastTrackStep2(page: CoreStoragePages.Page) {
+            makerNodeId = (page.graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-400.0, -40.0).also { fresh(page, it) }).id
+        }
 
         fun setupFastTrackStep3(page: CoreStoragePages.Page) {
-            if (page.graph.findNodeById(makerNodeId) != null && page.graph.findNodeById(washerNodeId) != null && connected(page.graph, makerNodeId, washerNodeId)) return
+            if (page.graph.findNodeById(makerNodeId) != null && page.graph.findNodeById(washerNodeId) != null
+                && connected(page.graph, makerNodeId, washerNodeId)) {
+                return
+            }
             val maker = newMaker(-400.0, -40.0)
             val washer = newWasher(250.0, -40.0)
             wire(fresh(page, maker, washer), maker, washer)
@@ -528,8 +563,10 @@ object ClientTutorial {
 
         // --- Chapter 1: the solver ---
         fun setupCh1Step1(page: CoreStoragePages.Page) {
-            val smelter = machine("Iron Smelter", 20.0, 32.0, -400.0, -40.0, 1.0, listOf(item("minecraft:iron_ore", "Iron Ore", 1.0)), listOf(item("minecraft:iron_ingot", "Iron Ingot", 1.0)))
-            val bender = machine("Plate Bender", 20.0, 32.0, 300.0, -40.0, 2.0, listOf(item("minecraft:iron_ingot", "Iron Ingot", 1.0)), listOf(item("gtceu:iron_plate", "Iron Plate", 1.0)))
+            val smelter = machine("Iron Smelter", 20.0, 32.0, -400.0, -40.0, 1.0, listOf(item("minecraft:iron_ore", "Iron Ore", 1.0)),
+                listOf(item("minecraft:iron_ingot", "Iron Ingot", 1.0)))
+            val bender = machine("Plate Bender", 20.0, 32.0, 300.0, -40.0, 2.0, listOf(item("minecraft:iron_ingot", "Iron Ingot", 1.0)),
+                listOf(item("gtceu:iron_plate", "Iron Plate", 1.0)))
             wire(fresh(page, smelter, bender), smelter, bender)
         }
 
@@ -539,16 +576,21 @@ object ClientTutorial {
         }
 
         fun setupCh1Step3(page: CoreStoragePages.Page) {
-            val wiremill = machine("Wire Mill", 40.0, 30.0, -400.0, -40.0, 2.0, listOf(item("minecraft:copper_ingot", "Copper Ingot", 1.0)), listOf(item("gtceu:copper_single_wire", "Copper Wire", 2.0)))
-            val assembler = machine("Cable Assembler", 40.0, 30.0, 300.0, -40.0, 1.0, listOf(item("gtceu:copper_single_wire", "Copper Wire", 3.0)), listOf(item("gtceu:copper_single_cable", "Copper Cable", 1.0)))
+            val wiremill = machine("Wire Mill", 40.0, 30.0, -400.0, -40.0, 2.0, listOf(item("minecraft:copper_ingot", "Copper Ingot", 1.0)),
+                listOf(item("gtceu:copper_single_wire", "Copper Wire", 2.0)))
+            val assembler = machine("Cable Assembler", 40.0, 30.0, 300.0, -40.0, 1.0, listOf(item("gtceu:copper_single_wire", "Copper Wire", 3.0)),
+                listOf(item("gtceu:copper_single_cable", "Copper Cable", 1.0)))
             assembler.anchoring = Anchoring.ANCHOR
             wire(fresh(page, wiremill, assembler), wiremill, assembler)
         }
 
         fun setupCh1Step4(page: CoreStoragePages.Page) {
             val feed = machine("Acid Supply Tank", 20.0, 30.0, -600.0, 40.0, 1.0, outs = listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 10.0)))
-            val bath = machine("Chemical Bath", 20.0, 30.0, -50.0, -70.0, 1.0, listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 100.0), item("minecraft:raw_iron", "Raw Iron", 1.0)), listOf(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0), item("gtceu:purified_iron_ore", "Purified Iron", 1.0)))
-            val centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 400.0, 40.0, 1.0, listOf(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0)), listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 80.0), item("gtceu:iron_dust", "Iron Dust", 1.0)))
+            val bath = machine("Chemical Bath", 20.0, 30.0, -50.0, -70.0, 1.0,
+                listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 100.0), item("minecraft:raw_iron", "Raw Iron", 1.0)),
+                listOf(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0), item("gtceu:purified_iron_ore", "Purified Iron", 1.0)))
+            val centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 400.0, 40.0, 1.0, listOf(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0)),
+                listOf(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 80.0), item("gtceu:iron_dust", "Iron Dust", 1.0)))
             // The tank is left unwired: the user wires it into the loop.
             val graph = fresh(page, feed, bath, centrifuge)
             wire(graph, bath, centrifuge)
@@ -574,7 +616,8 @@ object ClientTutorial {
         }
 
         fun setupCh2Step3(page: CoreStoragePages.Page) {
-            val separator = machine("Air Separator", 20.0, 30.0, -400.0, -40.0, null, listOf(fluid("gtceu:air", "Air", 200.0)), listOf(fluid("gtceu:nitrogen", "Nitrogen", 150.0), fluid("gtceu:oxygen", "Oxygen", 50.0)))
+            val separator = machine("Air Separator", 20.0, 30.0, -400.0, -40.0, null, listOf(fluid("gtceu:air", "Air", 200.0)),
+                listOf(fluid("gtceu:nitrogen", "Nitrogen", 150.0), fluid("gtceu:oxygen", "Oxygen", 50.0)))
             val consumer = machine("Nitrogen Consumer", 20.0, 30.0, 350.0, -40.0, ins = listOf(fluid("gtceu:nitrogen", "Nitrogen", 150.0)))
             wire(fresh(page, separator, consumer), separator, consumer)
         }
@@ -606,7 +649,8 @@ object ClientTutorial {
         fun setupCh3Step3(page: CoreStoragePages.Page) {
             page.graph.clear()
             val pages = CoreStorage.pageManager
-            val subPage = pages.pages.firstOrNull { it.isModuleSubPage && page.id == it.parentPageId }?.also { it.graph.clear() } ?: pages.addPage("Sub Module Page").also {
+            val subPage = pages.pages.firstOrNull { it.isModuleSubPage && page.id == it.parentPageId }
+                ?.also { it.graph.clear() } ?: pages.addPage("Sub Module Page").also {
                 it.pageType = CoreStorage.PageType.MODULE
                 it.parentPageId = page.id
             }
@@ -634,13 +678,17 @@ object ClientTutorial {
             page.graph.addNode(machine("LV Wiremill", 20.0, 30.0, 0.0, -40.0))
         }
 
-        fun setupCh4Step3(page: CoreStoragePages.Page) { fresh(page, machine("Page A Pump", 20.0, 100.0, 0.0, -40.0, outs = listOf(fluid("minecraft:water", "Water", 500.0)))) }
+        fun setupCh4Step3(page: CoreStoragePages.Page) {
+            fresh(page, machine("Page A Pump", 20.0, 100.0, 0.0, -40.0, outs = listOf(fluid("minecraft:water", "Water", 500.0))))
+        }
     }
 }
 
 object ClientTutorialUi {
     /** Draws text wrapped to a width, at most `max` lines. */
-    fun wrapped(k: Kit, text: Component, x: Int, y: Int, width: Int, lineH: Int, max: Int, color: Int) { k.font.split(text, width).take(max).forEachIndexed { i, line -> k.g.drawString(k.font, line, x, y + i * lineH, color, false) } }
+    fun wrapped(k: Kit, text: Component, x: Int, y: Int, width: Int, lineH: Int, max: Int, color: Int) {
+        font.split(text, width).take(max).forEachIndexed { i, line -> k.g.drawString(font, line, x, y + i * lineH, color, false) }
+    }
 
     /** A centred pop-up that shrinks to fit. Welcome and Launcher get the screen through its field. */
     abstract class Fitted(screen: ClientGuiScreen?, val maxW: Int, val maxH: Int) : ClientDialog.Popup(screen, maxW, maxH) {
@@ -659,14 +707,15 @@ object ClientTutorialUi {
     object Overlay {
         val KIT = Kit()
 
-        fun render(graphics: GuiGraphics, font: Font, screen: ClientGuiScreen, screenW: Int, screenH: Int, mouseX: Int, mouseY: Int) {
+        fun render(graphics: GuiGraphics, screen: ClientGuiScreen, screenW: Int, screenH: Int, mouseX: Int, mouseY: Int) {
             if (ClientTutorial.active == Toggle.OFF) return
             val k = KIT.begin(graphics, mouseX, mouseY)
             val done = ClientTutorial.stepActionCompleted == Toggle.ON
             val hasPrev = ClientTutorial.currentStep != Step.COMPLETED && ClientTutorial.hasPreviousStep()
-            val nextText = text(if (ClientTutorial.currentStep == Step.COMPLETED) "gui.gtcalcboard.tutorial.finish" else if (done) "gui.gtcalcboard.tutorial.continue_btn" else "gui.gtcalcboard.tutorial.next")
-            val skipText = text("gui.gtcalcboard.tutorial.skip")
-            val prevText = text("gui.gtcalcboard.tutorial.prev")
+            val nextText = text(if (ClientTutorial.currentStep == Step.COMPLETED) "gui.gtcalcboard.tutorial.finish"
+                else if (done) "gui.gtcalcboard.tutorial.continue_btn" else "gui.gtcalcboard.tutorial.next")
+            val skipText = tr("tutorial.skip")
+            val prevText = tr("tutorial.prev")
             val nextW = max(64, font.width(nextText) + 16)
             val skipW = max(54, font.width(skipText) + 16)
             val prevW = max(54, font.width(prevText) + 16)
@@ -683,18 +732,26 @@ object ClientTutorialUi {
             val btnY = y + h - 26
             val nextX = x + w - nextW - 10
             val skipX = nextX - skipW - 6
-            k.button(nextText, nextX, btnY, nextW, 18, if (ClientTutorial.currentStep == Step.COMPLETED || done) Kit.Style.PRIMARY else Kit.Style.NORMAL, if (ClientTutorial.currentStep == Step.COMPLETED) Runnable { ClientTutorial.stopTutorial() } else Runnable { ClientTutorial.nextStep() })
+            k.button(nextText, nextX, btnY, nextW, 18, if (ClientTutorial.currentStep == Step.COMPLETED || done) Kit.Style.PRIMARY else Kit.Style.NORMAL,
+                if (ClientTutorial.currentStep == Step.COMPLETED) Runnable { ClientTutorial.stopTutorial() } else Runnable { ClientTutorial.nextStep() })
             if (ClientTutorial.currentStep != Step.COMPLETED) k.button(skipText, skipX, btnY, skipW, 18) { ClientTutorial.stopTutorial() }
             if (hasPrev) k.button(prevText, skipX - prevW - 6, btnY, prevW, 18) { ClientTutorial.previousStep() }
         }
 
-        fun mouseClicked(screen: ClientGuiScreen, screenW: Int, screenH: Int, mouseX: Double, mouseY: Double, button: Int) = ClientTutorial.active == Toggle.ON && button == 0 && KIT.click(mouseX, mouseY)
+        fun mouseClicked(screen: ClientGuiScreen, screenW: Int, screenH: Int, mouseX: Double, mouseY: Double, button: Int) =
+            ClientTutorial.active == Toggle.ON && button == 0 && KIT.click(mouseX, mouseY)
 
         /** The card's title, with progress such as "Fast Track 2/4", "Chapter - 1/4" or "Step 3/13", and its text. */
         fun titleAndText(): Pair<String, String> {
             val step = ClientTutorial.currentStep
-            if (step == Step.COMPLETED) return Pair("★ " + text("gui.gtcalcboard.tutorial.completed_tag") + " " + text("gui.gtcalcboard.tutorial.completed_title"), text("gui.gtcalcboard.tutorial.completed_desc"))
-            val track = if (ClientTutorial.isFastTrackActive) Triple(ClientTutorial.Tracks.fastTrackSteps, ClientTutorial.fastTrackStepIndex, text("gui.gtcalcboard.tutorial.fast_track.tag") + " ") else if (ClientTutorial.isChapterActive) Triple(ClientTutorial.Tracks.getChapterSteps(ClientTutorial.activeChapterId), ClientTutorial.activeChapterStepIndex, (ClientTutorial.activeChapter?.title?.string ?: "Academy") + " - ") else null
+            if (step == Step.COMPLETED) return Pair("★ " + tr("tutorial.completed_tag") + " " + tr("tutorial.completed_title"), tr("tutorial.completed_desc"))
+            val track = when {
+                ClientTutorial.isFastTrackActive -> Triple(ClientTutorial.Tracks.fastTrackSteps, ClientTutorial.fastTrackStepIndex,
+                    tr("tutorial.fast_track.tag") + " ")
+                ClientTutorial.isChapterActive -> Triple(ClientTutorial.Tracks.getChapterSteps(ClientTutorial.activeChapterId),
+                    ClientTutorial.activeChapterStepIndex, (ClientTutorial.activeChapter?.title?.string ?: "Academy") + " - ")
+                else -> null
+            }
             val (progress, title, desc, result) = if (track != null) {
                 val (defs, index, label) = track
                 val stepNum = min(index + 1, defs.size)
@@ -703,7 +760,7 @@ object ClientTutorialUi {
             }
             else { listOf("Step " + step.stepNumber + "/" + (Step.entries.size - 1), text(step.titleKey), text(step.descKey), text(step.resultKey)) }
             if (ClientTutorial.stepActionCompleted == Toggle.OFF) return Pair("▶ [$progress] $title", desc)
-            return Pair(text("gui.gtcalcboard.tutorial.action_completed_tag") + " [" + progress + "] " + title, ClientTutorial.stepResultDescKey?.let { text(it) } ?: result)
+            return Pair(tr("tutorial.action_completed_tag") + " [" + progress + "] " + title, ClientTutorial.stepResultDescKey?.let { text(it) } ?: result)
         }
     }
 
@@ -715,13 +772,13 @@ object ClientTutorialUi {
         override fun draw(k: Kit, x: Int, y: Int) {
             k.g.fill(0, 0, k.g.guiWidth(), k.g.guiHeight(), 0xAA000000.toInt())
             k.box(x, y, w, h, Theme.PANEL, Theme.POWER)
-            val title = k.font.split(Component.literal("▶ " + text("gui.gtcalcboard.welcome.title")), w - 24)
-            title.forEachIndexed { i, line -> k.g.drawString(k.font, line, x + 12, y + 12 + i * 11, Theme.POWER, false) }
-            wrapped(k, Component.literal(text("gui.gtcalcboard.welcome.desc")), x + 12, y + 14 + title.size * 11, w - 24, 11, 5, Theme.MUTED)
+            val title = font.split(Component.literal("▶ " + tr("welcome.title")), w - 24)
+            title.forEachIndexed { i, line -> k.g.drawString(font, line, x + 12, y + 12 + i * 11, Theme.POWER, false) }
+            wrapped(k, Component.literal(tr("welcome.desc")), x + 12, y + 14 + title.size * 11, w - 24, 11, 5, Theme.MUTED)
             val btnW = (w - 32) / 2
             val btnY = y + h - 32
-            k.button(text("gui.gtcalcboard.welcome.skip"), x + 12, btnY, btnW, 22, this::hide)
-            k.button(text("gui.gtcalcboard.welcome.start"), x + w - btnW - 12, btnY, btnW, 22, Kit.Style.PRIMARY) {
+            k.button(tr("welcome.skip"), x + 12, btnY, btnW, 22, this::hide)
+            k.button(tr("welcome.start"), x + w - btnW - 12, btnY, btnW, 22, Kit.Style.PRIMARY) {
                 hide()
                 ClientTutorial.startFastTrack(screen)
             }
@@ -741,12 +798,12 @@ object ClientTutorialUi {
         override fun closesOnOutsideClick() = true
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.exit_dialog.title"))
-            wrapped(k, Component.literal(text("gui.gtcalcboard.tutorial.exit_dialog.desc").replace("\\n", "\n")), x + 12, y + 28, w - 24, 11, 4, Theme.MUTED)
+            k.frame(x, y, w, h, tr("tutorial.exit_dialog.title"))
+            wrapped(k, Component.literal(tr("tutorial.exit_dialog.desc").replace("\\n", "\n")), x + 12, y + 28, w - 24, 11, 4, Theme.MUTED)
             val btnW = (w - 32) / 2
             val btnY = y + h - 30
-            k.button(text("gui.gtcalcboard.tutorial.exit_dialog.cancel"), x + 12, btnY, btnW, 20, this::close)
-            k.button(text("gui.gtcalcboard.tutorial.exit_dialog.confirm"), x + w - btnW - 12, btnY, btnW, 20, Kit.Style.DANGER, this::exitAndSwitch)
+            k.button(tr("tutorial.exit_dialog.cancel"), x + 12, btnY, btnW, 20, this::close)
+            k.button(tr("tutorial.exit_dialog.confirm"), x + w - btnW - 12, btnY, btnW, 20, Kit.Style.DANGER, this::exitAndSwitch)
         }
 
         fun exitAndSwitch() {
@@ -769,7 +826,7 @@ object ClientTutorialUi {
         fun open() { visible = Toggle.ON }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.launcher.title"))
+            k.frame(x, y, w, h, tr("tutorial.launcher.title"))
             k.closeBox(x + w - 18, y + 3, this::close)
             // Fast track card: a click anywhere on it starts
             val cx = x + 12
@@ -780,13 +837,13 @@ object ClientTutorialUi {
                 ClientTutorial.startFastTrack(screen)
             }
             k.box(cx, cy, cw, 58, if (fastHover) Theme.ROW_HOVER else Theme.CARD, if (fastHover) Theme.TEXT else Theme.POWER)
-            k.text("⚡ " + text("gui.gtcalcboard.tutorial.fast_track.title"), cx + 8, cy + 8, Theme.POWER)
-            wrapped(k, Component.literal(text("gui.gtcalcboard.tutorial.fast_track.desc")), cx + 8, cy + 24, cw - 110, 11, 2, Theme.MUTED)
-            k.button("▶ " + text("gui.gtcalcboard.tutorial.launcher.start"), cx + cw - 94, cy + 19, 86, 20, Kit.Style.PRIMARY, null)
+            k.text("⚡ " + tr("tutorial.fast_track.title"), cx + 8, cy + 8, Theme.POWER)
+            wrapped(k, Component.literal(tr("tutorial.fast_track.desc")), cx + 8, cy + 24, cw - 110, 11, 2, Theme.MUTED)
+            k.button("▶ " + tr("tutorial.launcher.start"), cx + cw - 94, cy + 19, 86, 20, Kit.Style.PRIMARY, null)
             // Chapter cards, two to a row; a click anywhere on one starts it
             val gridY = y + 104
             val cardW = (cw - 8) / 2
-            k.g.drawCenteredString(k.font, "── " + text("gui.gtcalcboard.tutorial.launcher.academy_header") + " ──", cx + cw / 2, gridY, Theme.FAINT)
+            k.g.drawCenteredString(font, "── " + tr("tutorial.launcher.academy_header") + " ──", cx + cw / 2, gridY, Theme.FAINT)
             ClientTutorial.Tracks.chapters.take(4).forEachIndexed { i, ch ->
                 val px = cx + (i % 2) * (cardW + 8)
                 val py = gridY + 14 + (i / 2) * 74
@@ -795,14 +852,16 @@ object ClientTutorialUi {
                     ClientTutorial.startChapter(screen, ch.id)
                 }
                 k.box(px, py, cardW, 68, Theme.CARD, if (hover) Theme.HOVER_LINE else Theme.CARD_LINE)
-                k.g.drawString(k.font, ch.title, px + 6, py + 6, Theme.TEXT, false)
+                k.g.drawString(font, ch.title, px + 6, py + 6, Theme.TEXT, false)
                 wrapped(k, ch.description, px + 6, py + 19, cardW - 12, 10, 2, Theme.MUTED)
-                k.button(text("gui.gtcalcboard.tutorial.launcher.practice"), px + cardW - 74, py + 46, 68, 16, null)
+                k.button(tr("tutorial.launcher.practice"), px + cardW - 74, py + 46, 68, 16, null)
             }
             // Footer: hint toggle and hotkey list button
             val fy = y + h - 28
-            k.checkbox(text("gui.gtcalcboard.tutorial.launcher.enable_nudges"), cx - 4, fy, 164, 16, ClientTutorial.Nudges.nudgesEnabled) { ClientTutorial.Nudges.nudgesEnabled = ClientTutorial.Nudges.nudgesEnabled.other() }
-            k.button(text("gui.gtcalcboard.tutorial.launcher.view_hotkeys"), cx + cw - 124, fy, 124, 16, screen.hotkeyHudWidget::toggle)
+            k.checkbox(tr("tutorial.launcher.enable_nudges"), cx - 4, fy, 164, 16, ClientTutorial.Nudges.nudgesEnabled) {
+                ClientTutorial.Nudges.nudgesEnabled = ClientTutorial.Nudges.nudgesEnabled.other()
+            }
+            k.button(tr("tutorial.launcher.view_hotkeys"), cx + cw - 124, fy, 124, 16, screen.hotkeyHudWidget::toggle)
         }
     }
 
@@ -815,7 +874,7 @@ object ClientTutorialUi {
         /** Lang keys are gui.gtcalcboard.guide.cat_NAME, NAME_title and NAME_desc. */
         enum class GuideCategory {
             BASICS, SEARCH, WIRING, MASTER, MODULE, PAGES, SHORTCUTS;
-            fun lang(prefix: String, suffix: String) = text("gui.gtcalcboard.guide.$prefix${name.lowercase()}$suffix")
+            fun lang(prefix: String, suffix: String) = tr("guide.$prefix${name.lowercase()}$suffix")
         }
 
         fun open() {
@@ -836,10 +895,10 @@ object ClientTutorialUi {
         override fun closesOnOutsideClick() = true
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            k.frame(x, y, w, h, "? " + text("gui.gtcalcboard.guide.modal_title"))
+            k.frame(x, y, w, h, "? " + tr("guide.modal_title"))
             k.closeBox(x + w - 18, y + 3, this::close)
-            val tutText = "▶ " + text("gui.gtcalcboard.tutorial_btn")
-            val tutW = k.font.width(tutText) + 10
+            val tutText = "▶ " + tr("tutorial_btn")
+            val tutW = font.width(tutText) + 10
             k.button(tutText, x + w - 24 - tutW, y + 2, tutW, 16, Kit.Style.PRIMARY) {
                 close()
                 ClientTutorial.startTutorial(screen)
@@ -873,15 +932,15 @@ object ClientTutorialUi {
                         k.text(line.substring(3).trim(), contentX, renderY + 4, Theme.INPUT)
                         renderY += 16
                     } else if (line.startsWith(">")) {
-                        val tipLines = k.font.split(Component.literal(line.substring(1).trim()), contentW - 20)
+                        val tipLines = font.split(Component.literal(line.substring(1).trim()), contentW - 20)
                         val boxH = tipLines.size * 10 + 8
                         k.box(contentX, renderY, contentW - 8, boxH, Theme.CARD, Theme.CARD_LINE)
                         k.g.fill(contentX, renderY, contentX + 3, renderY + boxH, Theme.POWER)
-                        tipLines.forEachIndexed { i, tip -> k.g.drawString(k.font, tip, contentX + 8, renderY + 4 + i * 10, Theme.POWER, false) }
+                        tipLines.forEachIndexed { i, tip -> k.g.drawString(font, tip, contentX + 8, renderY + 4 + i * 10, Theme.POWER, false) }
                         renderY += boxH + 6
                     } else {
-                        for (wrapped in k.font.split(Component.literal(line), contentW - 10)) {
-                            k.g.drawString(k.font, wrapped, contentX, renderY, Theme.TEXT, false)
+                        for (wrapped in font.split(Component.literal(line), contentW - 10)) {
+                            k.g.drawString(font, wrapped, contentX, renderY, Theme.TEXT, false)
                             renderY += 11
                         }
                     }

@@ -1,22 +1,17 @@
 package com.gtceu.calcboard.client
-import com.gtceu.calcboard.compat.CompatSteam
-import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Events
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.client.ClientGui.PortRef
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
+import com.gtceu.calcboard.compat.CompatSteam
+import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 import net.minecraftforge.common.MinecraftForge
 object ClientGuiWires {
     /** The stack in a slot, or null when the slot does not exist. */
-    fun stackAt(node: CoreModelNode, side: Side, idx: Int) = (if (side == Side.INPUT) node.inputs else node.outputs).getOrNull(idx)
+    fun stackAt(node: CoreModelNode, side: Side, idx: Int) = node.slots(side).getOrNull(idx)
 
     /** Dropping a wire dragged from several selected slots at once. */
     object Bundle {
@@ -45,7 +40,7 @@ object ClientGuiWires {
                 val junction = CoreModelNode.createJunction(canvasX - 16, startY + (i * 36.0) - 16)
                 junction.bindJunctionIngredient(stack)
                 graph.addNode(junction)
-                val edge = if (pref.side == Side.INPUT) ConnectionEdge(junction.id, 0, srcNode.id, pref.portIndex) else ConnectionEdge(srcNode.id, pref.portIndex, junction.id, 0)
+                val edge = ConnectionEdge.at(pref.side, srcNode.id, pref.portIndex, junction.id)
                 graph.addConnection(edge)
                 createdNodes.add(junction)
                 createdEdges.add(edge)
@@ -55,15 +50,16 @@ object ClientGuiWires {
                 for (junction in createdNodes) { screen.selectNode(junction.id, Toggle.ON) }
                 screen.recordCommand(CoreHistory.AddNodes(createdNodes, createdEdges, "Create $count Junction Hubs"))
                 screen.markSummaryDirty()
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_junctions_created", count))
+                ClientGuiWidgets.Notice.show(label("toast.bundle_junctions_created", count))
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
         }
 
         /** Wires the slot to tn's first free matching slot. Returns 1 if wired. tnWidget may be null. */
-        fun linkFirstMatch(graph: CoreModelGraph, screen: ClientGuiScreen, src: CoreModelNode, portIdx: Int, srcSide: Side, tn: CoreModelNode, tnWidget: ClientGuiCard?, shiftDown: Toggle, subCmds: MutableList<CoreHistory.Command>): Int {
-            val srcStack = (if (srcSide == Side.INPUT) src.inputs else src.outputs)[portIdx]
-            val tnStacks = if (srcSide == Side.INPUT) tn.outputs else tn.inputs
+        fun linkFirstMatch(graph: CoreModelGraph, screen: ClientGuiScreen, src: CoreModelNode, portIdx: Int, srcSide: Side, tn: CoreModelNode,
+            tnWidget: ClientGuiCard?, shiftDown: Toggle, subCmds: MutableList<CoreHistory.Command>): Int {
+            val srcStack = src.slots(srcSide)[portIdx]
+            val tnStacks = tn.slots(srcSide.other())
             for (i in tnStacks.indices) {
                 if (srcSide == Side.INPUT) {
                     if (Connection.matchesIngredient(tnStacks[i], srcStack) && !Connection.isAlreadyConnected(graph, tn.id, i, src.id, portIdx)) {
@@ -79,7 +75,8 @@ object ClientGuiWires {
         }
 
         /** Adds the wire; with Shift the receiving machine count is set to use exactly what arrives. */
-        fun linkWire(graph: CoreModelGraph, from: CoreModelNode, outIdx: Int, to: CoreModelNode, inIdx: Int, shiftDown: Toggle, toWidget: ClientGuiCard?, subCmds: MutableList<CoreHistory.Command>): ConnectionEdge {
+        fun linkWire(graph: CoreModelGraph, from: CoreModelNode, outIdx: Int, to: CoreModelNode, inIdx: Int, shiftDown: Toggle, toWidget: ClientGuiCard?,
+            subCmds: MutableList<CoreHistory.Command>): ConnectionEdge {
             val edge = ConnectionEdge(from.id, outIdx, to.id, inIdx)
             graph.addConnection(edge)
             val oldMachineCount = if (shiftDown == Toggle.ON) to.machineCount else null
@@ -106,12 +103,12 @@ object ClientGuiWires {
                 if (srcNode == null || srcNode.id == tn.id) continue
                 val side = pref.side
                 val idx = pref.portIndex
-                val srcStacks = if (side == Side.INPUT) srcNode.inputs else srcNode.outputs
+                val srcStacks = srcNode.slots(side)
                 if (idx >= srcStacks.size) continue
                 if (tn.isJunction) {
                     // A junction takes the slot's ingredient.
                     tn.bindJunctionIngredient(srcStacks[idx])
-                    val edge = if (side == Side.INPUT) ConnectionEdge(tn.id, 0, srcNode.id, idx) else ConnectionEdge(srcNode.id, idx, tn.id, 0)
+                    val edge = ConnectionEdge.at(side, srcNode.id, idx, tn.id)
                     if (!Connection.isAlreadyConnected(graph, edge.fromNodeId, edge.outputIndex, edge.toNodeId, edge.inputIndex)) {
                         graph.addConnection(edge)
                         subCmds.add(CoreHistory.ConnectWire(edge))
@@ -125,7 +122,7 @@ object ClientGuiWires {
                 screen.markSummaryDirty()
                 targetWidget.invalidateCache()
                 for (nw in screen.nodeWidgets) { nw.invalidateCache() }
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_node_connected", connectedCount, tn.name))
+                ClientGuiWidgets.Notice.show(label("toast.bundle_node_connected", connectedCount, tn.name))
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
         }
@@ -134,11 +131,14 @@ object ClientGuiWires {
     /** Dropping a wire dragged from one slot. */
     object Single {
         /** Wires to the slot the wire snapped to, else opens recipe search when let go off every card. */
-        fun handleSingleWireDrop(wire: Interaction, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, graph: CoreModelGraph, quickAddMarkerHandler: ClientGuiCanvas.QuickAdd) {
+        fun handleSingleWireDrop(wire: Interaction, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, graph: CoreModelGraph,
+            quickAddMarkerHandler: ClientGuiCanvas.QuickAdd) {
             val start = wire.wireStartNode!!
             val target = wire.target(canvasMouseX, canvasMouseY)
             if (target != null) { connectWire(start, wire.wireStartPortIdx, wire.wireStartSide, target.card, target.index, graph, screen) }
-            else if (screen.dialogManager.searchDialog != null && screen.nodeWidgets.none { it.isPointInside(canvasMouseX, canvasMouseY) }) { handleContextualWireDrag(start, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler) }
+            else if (screen.dialogManager.searchDialog != null && screen.nodeWidgets.none { it.isPointInside(canvasMouseX, canvasMouseY) }) {
+                handleContextualWireDrag(start, wire.wireStartPortIdx, wire.wireStartSide, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler)
+            }
             screen.selectionModel.clearPorts()
         }
 
@@ -146,7 +146,8 @@ object ClientGuiWires {
          * Wires the dragged slot to a slot on another card. With Shift the other card's machine count is set to
          * match: as consumer when the drag started on an output, as producer when it started on an input.
          */
-        fun connectWire(startWidget: ClientGuiCard, startIdx: Int, startSide: Side, targetWidget: ClientGuiCard, targetIdx: Int, graph: CoreModelGraph, screen: ClientGuiScreen) {
+        fun connectWire(startWidget: ClientGuiCard, startIdx: Int, startSide: Side, targetWidget: ClientGuiCard, targetIdx: Int, graph: CoreModelGraph,
+            screen: ClientGuiScreen) {
             if (startIdx < 0 || targetIdx < 0) return
             val fromNode = if (startSide == Side.INPUT) targetWidget.node else startWidget.node
             val toNode = if (startSide == Side.INPUT) startWidget.node else targetWidget.node
@@ -154,7 +155,9 @@ object ClientGuiWires {
             val inIdx = if (startSide == Side.INPUT) startIdx else targetIdx
             val slot = toNode.inputs.getOrNull(inIdx)
             val item = CoreSolverOres.stackAt(fromNode, Side.OUTPUT, outIdx)
-            if (slot != null && item != null && !toNode.isJunction && !Connection.fits(item, slot, toNode) && CoreSolverOres.adoptable(toNode, slot, item)) return screen.actionHandler.wireIntoGeneric(fromNode, outIdx, toNode, inIdx, item.displayName)
+            if (slot != null && item != null && !toNode.isJunction && !Connection.fits(item, slot, toNode) && CoreSolverOres.adoptable(toNode, slot, item)) {
+                return screen.actionHandler.wireIntoGeneric(fromNode, outIdx, toNode, inIdx, item.displayName)
+            }
             bindJunctionStacks(fromNode, toNode, outIdx, inIdx)
             alignAlternativeFluids(fromNode, toNode, outIdx, inIdx, targetWidget, startWidget)
             val newEdge = ConnectionEdge(fromNode.id, outIdx, toNode.id, inIdx)
@@ -164,11 +167,14 @@ object ClientGuiWires {
             val oldMachineCount = if (shiftDown) adjusted.machineCount else null
             var newMachineCount: Double? = null
             if (shiftDown && outIdx < fromNode.outputs.size && inIdx < toNode.inputs.size) {
-                val matchedCount = if (startSide == Side.INPUT) CoreSolverBalance.calculateProducerMatchCount(graph, fromNode, outIdx, toNode, inIdx) else CoreSolverBalance.calculateConsumerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
+                val matchedCount =
+                    if (startSide == Side.INPUT) CoreSolverBalance.calculateProducerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
+                    else CoreSolverBalance.calculateConsumerMatchCount(graph, fromNode, outIdx, toNode, inIdx)
                 newMachineCount = matchedCount
                 adjusted.machineCount = matchedCount
                 targetWidget.invalidateCache()
-                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount)))
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name,
+                    ClientGuiEditors.Count.formatCount(matchedCount)))
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
             }
             else { playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f) }
@@ -186,21 +192,30 @@ object ClientGuiWires {
             val outStack = stackAt(fromNode, Side.OUTPUT, outIdx) ?: return
             val inStack = stackAt(toNode, Side.INPUT, inIdx) ?: return
             // A dynamo that can run as a boiler accepts any boiling fluid.
-            if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) { inStack.setAlternatives(CompatSteam.Recipes.allBoilingFluidInputs) }
+            if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) {
+                inStack.setAlternatives(CompatSteam.Recipes.allBoilingFluidInputs)
+            }
             if (Connection.matchesIngredient(outStack, inStack)) {
-                if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) { CompatSteam.Recipes.updateBoilerFluidRecipe(toNode, inStack.id) }
+                if (inStack.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) {
+                    CompatSteam.Recipes.updateBoilerFluidRecipe(toNode, inStack.id)
+                }
                 w1?.invalidateCache()
                 w2?.invalidateCache()
             }
         }
 
         /** Dropped on nothing: opens recipe search for the slot, or with Ctrl the small junction / drain / void popup. */
-        fun handleContextualWireDrag(wireStartNode: ClientGuiCard, wireStartPortIdx: Int, wireStartSide: Side, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen, quickAddMarkerHandler: ClientGuiCanvas.QuickAdd) {
+        fun handleContextualWireDrag(wireStartNode: ClientGuiCard, wireStartPortIdx: Int, wireStartSide: Side, canvasMouseX: Double, canvasMouseY: Double,
+            screen: ClientGuiScreen, quickAddMarkerHandler: ClientGuiCanvas.QuickAdd) {
             val srcNode = wireStartNode.node
             val shiftDown = toggle(ClientGui.Safety.isShiftDown)
             val stack = stackAt(srcNode, wireStartSide, wireStartPortIdx)
-            if (ClientGui.Safety.isControlDown) { quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown) }
-            else { screen.dialogManager.searchDialog?.openForContextualWire(srcNode, wireStartPortIdx, wireStartSide, stack, canvasMouseX, canvasMouseY, shiftDown) }
+            if (ClientGui.Safety.isControlDown) {
+                quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartSide, stack, shiftDown)
+            }
+            else {
+                screen.dialogManager.searchDialog?.openForContextualWire(srcNode, wireStartPortIdx, wireStartSide, stack, canvasMouseX, canvasMouseY, shiftDown)
+            }
         }
     }
 
@@ -250,11 +265,15 @@ object ClientGuiWires {
         /** matchesIngredient without picking the alternative, plus stress and the boiler case. */
         fun fits(out: CoreModelRecipe.Stack, inp: CoreModelRecipe.Stack, to: CoreModelNode): Boolean {
             if (out.isFluid != inp.isFluid) return false
-            if (out.id == inp.id || (out.isStressUnit && inp.isStressUnit) || out.id in inp.alternatives || inp.id in out.alternatives || inp.alternatives.any { it in out.alternatives }) return true
+            if (out.id == inp.id || (out.isStressUnit && inp.isStressUnit) || out.id in inp.alternatives || inp.id in out.alternatives
+                || inp.alternatives.any { it in out.alternatives }) {
+                return true
+            }
             return inp.isFluid && CompatSteam.Recipes.isDynamoToBoilerConvertible(to) && out.id in CompatSteam.Recipes.allBoilingFluidInputs
         }
 
-        fun isAlreadyConnected(graph: CoreModelGraph, fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) = graph.connections.any { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
+        fun isAlreadyConnected(graph: CoreModelGraph, fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) =
+            graph.connections.any { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
     }
 
     /** Mouse handling for slots and wires: starting and dropping drags, junctions, cutting, and priority. */
@@ -280,7 +299,7 @@ object ClientGuiWires {
         }
 
         /** The side the wire in hand plugs into. */
-        fun targetSide() = if (wireStartSide == Side.INPUT) Side.OUTPUT else Side.INPUT
+        fun targetSide() = wireStartSide.other()
 
         /** Every visible slot on another card that a single wire from the start slot could go to (bundles drop their own way). */
         fun findTakers(screen: ClientGuiScreen) {
@@ -290,20 +309,26 @@ object ClientGuiWires {
             for (w in screen.nodeWidgets) {
                 if (w === wireStartNode) continue
                 for (p in w.layoutBounds.ports(targetSide())) {
-                    if (!(if (wireStartSide == Side.OUTPUT) Connection.canWire(graph, start, wireStartPortIdx, w.node, p.portIndex) else Connection.canWire(graph, w.node, p.portIndex, start, wireStartPortIdx))) continue
+                    if (!(if (wireStartSide == Side.OUTPUT) Connection.canWire(graph, start, wireStartPortIdx, w.node, p.portIndex)
+                        else Connection.canWire(graph, w.node, p.portIndex, start, wireStartPortIdx))) {
+                        continue
+                    }
                     takers.add(Taker(w, p.portIndex))
                     takerCards.add(w)
                 }
             }
         }
 
-        /** The slot the wire goes to if let go here: the nearest taker tile within SNAP_RADIUS, else the nearest taker on the card under the mouse, else null. */
+        /**
+         * The slot the wire goes to if let go here: the nearest taker tile within SNAP_RADIUS, else the nearest taker on the card under the mouse, else null.
+         */
         fun target(canvasX: Double, canvasY: Double): Taker? {
             var best: Taker? = null
             var bestDist = Double.MAX_VALUE
             for (t in takers) {
                 val tile = t.card.layoutBounds.findPort(targetSide(), t.index)?.slotBounds ?: continue
-                val dist = Math.hypot(Math.max(0.0, Math.max(tile.x - canvasX, canvasX - tile.x - tile.width)), Math.max(0.0, Math.max(tile.y - canvasY, canvasY - tile.y - tile.height)))
+                val dist = Math.hypot(Math.max(0.0, Math.max(tile.x - canvasX, canvasX - tile.x - tile.width)),
+                    Math.max(0.0, Math.max(tile.y - canvasY, canvasY - tile.y - tile.height)))
                 if ((dist <= SNAP_RADIUS || t.card.isPointInside(canvasX, canvasY)) && dist < bestDist) {
                     best = t
                     bestDist = dist
@@ -325,7 +350,9 @@ object ClientGuiWires {
                 if (side == Side.INPUT && ClientGui.Safety.isShiftDown) {
                     // Shift+right-click on a loop input scales the loop to its steady state.
                     val graph = screen.graph
-                    if (graph.getInputPortStats(widget.node, idx).recirculating == Toggle.ON || CoreSolver.loopOf(graph, widget.node) != null) { screen.actionHandler.scaleLoopToSteadyState(widget.node.id) }
+                    if (graph.getInputPortStats(widget.node, idx).recirculating == Toggle.ON || CoreSolver.loopOf(graph, widget.node) != null) {
+                        screen.actionHandler.scaleLoopToSteadyState(widget.node.id)
+                    }
                     return true
                 }
                 if (side == Side.OUTPUT && ClientGuiCard.isVoidToggleModifier) {
@@ -387,7 +414,8 @@ object ClientGuiWires {
             return false
         }
 
-        fun insertJunctionNode(clickedEdge: ConnectionEdge, fromNode: CoreModelNode, toNode: CoreModelNode, canvasMouseX: Double, canvasMouseY: Double, screen: ClientGuiScreen) {
+        fun insertJunctionNode(clickedEdge: ConnectionEdge, fromNode: CoreModelNode, toNode: CoreModelNode, canvasMouseX: Double, canvasMouseY: Double,
+            screen: ClientGuiScreen) {
             val graph = screen.graph
             val junction = CoreModelNode.createJunction(canvasMouseX - 16, canvasMouseY - 16)
             if (clickedEdge.outputIndex < fromNode.outputs.size) { junction.bindJunctionIngredient(fromNode.outputs[clickedEdge.outputIndex]) }
@@ -412,7 +440,7 @@ object ClientGuiWires {
                 screen.wireRenderer.markDirty()
                 ClientTutorial.onWirePriorityChanged(hoveredEdge, newPri)
                 clickSound(Math.min(2.0, 1.0 + (newPri * 0.05)).toFloat())
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.priority_changed", newPri.toString()))
+                ClientGuiWidgets.Notice.show(label("toast.priority_changed", newPri.toString()))
             }
             return true
         }
@@ -422,7 +450,10 @@ object ClientGuiWires {
             if (start == null || button != 0) return false
             val canvasMouseX = screen.toCanvasX(mouseX)
             val canvasMouseY = screen.toCanvasY(mouseY)
-            if (screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(start.node.id, wireStartSide, wireStartPortIdx) && screen.selectionModel.selectedPorts.size > 1) { Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, start, screen) }
+            if (screen.selectionModel.hasSelectedPorts() && screen.selectionModel.isPortSelected(start.node.id, wireStartSide, wireStartPortIdx)
+                && screen.selectionModel.selectedPorts.size > 1) {
+                Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, start, screen)
+            }
             else { Single.handleSingleWireDrop(this, canvasMouseX, canvasMouseY, screen, screen.graph, quickAddMarkerHandler) }
             cancelWireDrag()
             return true

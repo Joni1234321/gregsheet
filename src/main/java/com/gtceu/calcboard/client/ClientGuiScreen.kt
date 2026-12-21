@@ -4,10 +4,6 @@ import com.gtceu.calcboard.client.ClientGui.Profiler
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.compat.CompatGui
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.*
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
@@ -30,7 +26,8 @@ import net.minecraft.world.entity.player.Inventory
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.opengl.GL11
 /** The calculator screen: holds the board, pop-ups and actions. */
-class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<ViewerEmiMenu>(ViewerEmiMenu(0, Minecraft.getInstance().player?.inventory), Minecraft.getInstance().player?.inventory ?: Inventory(null), Component.translatable("gui.gtcalcboard.title")) {
+class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<ViewerEmiMenu>(ViewerEmiMenu(0, Minecraft.getInstance().player?.inventory),
+    Minecraft.getInstance().player?.inventory ?: Inventory(null), label("title")) {
     @JvmField var panX = CoreStorage.pageManager.activePage.panX
     @JvmField var panY = CoreStorage.pageManager.activePage.panY
     @JvmField var zoom = CoreStorage.pageManager.activePage.zoom
@@ -76,9 +73,13 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     /** Where the board starts: right of the left dock, open or folded. */
     val canvasLeft get() = dock.reservedWidth()
     val summaryRightOffset get() = if (detailsPanel.isVisible) detailsPanel.panelWidth + 6 else 0
-    val activeFocusedWidget: GuiEventListener? get() = dialogManager.activeFocusedWidget ?: pageTabBar.renameBox?.takeIf { pageTabBar.isEditing && it.isFocused } ?: dock.focusedEditBox
-    val screenCenterCanvasPosition get() = freeSpotNear(graph, (width / 2.0 - panX) / zoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (height / 2.0 - panY) / zoom - 40.0)
-    val isSmoothPanBlocked get() = Screen.hasControlDown() || Screen.hasAltDown() || dialogManager.isAnyModalOpen || pageTabBar.isEditing || dialogManager.searchDialog?.isVisible == true || Viewer.isAnySearchFocused() || (getFocused() as? EditBox)?.canConsumeInput() == true || nodeWidgets.any { it.isAnyEditorActive }
+    val activeFocusedWidget: GuiEventListener? get() =
+        dialogManager.activeFocusedWidget ?: pageTabBar.renameBox?.takeIf { pageTabBar.isEditing && it.isFocused } ?: dock.focusedEditBox
+    val screenCenterCanvasPosition get() = freeSpotNear(graph, (width / 2.0 - panX) / zoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0,
+        (height / 2.0 - panY) / zoom - 40.0)
+    val isSmoothPanBlocked get() = Screen.hasControlDown() || Screen.hasAltDown() || dialogManager.isAnyModalOpen || pageTabBar.isEditing
+        || dialogManager.searchDialog?.isVisible == true || Viewer.isAnySearchFocused() || (getFocused() as? EditBox)?.canConsumeInput() == true
+        || nodeWidgets.any { it.isAnyEditorActive }
 
     init {
         imageWidth = 0
@@ -107,7 +108,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             mc?.setScreen(null)
             return
         }
-        font = ClientGui.font
+        font = ClientGui.BoardFont.font
         super.init()
         if (CoreStorage.unread != null) ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.board_unread"))
         clearForeignWidgets()
@@ -126,7 +127,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         }
         clearForeignWidgets()
         CompatGui.InventoryProfiles.ensureIntegrationHintInstalled()
-        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})", CoreStorage.pageManager.activePage.name, graph.nodes.size, graph.connections.size)
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})",
+            CoreStorage.pageManager.activePage.name, graph.nodes.size, graph.connections.size)
     }
 
     override fun removed() {
@@ -201,9 +203,10 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (showDebug) Profiler.startSection("Background")
         graphics.fill(0, 0, width, height, ClientGui.Theme.CANVAS)
         ClientRender.Hud.renderGridBackground(graphics, width, height, panX, panY, zoom)
-        if (graph.nodes.isEmpty()) ClientRender.Hud.renderEmptyStart(graphics, font, canvasLeft, width, height, localMouseX, localMouseY)
+        if (graph.nodes.isEmpty()) ClientRender.Hud.renderEmptyStart(graphics, canvasLeft, width, height, localMouseX, localMouseY)
         canvasHandler.tick()
-        canvasRenderer.renderCanvasScene(graphics, this, graph, nodeWidgets, wireRenderer, canvasHandler, panX, panY, zoom, width, height, localMouseX.toDouble(), localMouseY.toDouble(), partialTicks)
+        canvasRenderer.renderCanvasScene(graphics, this, graph, nodeWidgets, wireRenderer, canvasHandler, panX, panY, zoom, width, height,
+            localMouseX.toDouble(), localMouseY.toDouble(), partialTicks)
         if (showDebug) Profiler.startSection("UI Widgets")
         renderWidgetLayer(graphics, localMouseX, localMouseY, partialTicks)
         clearForeignWidgets()
@@ -211,7 +214,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         renderTopOverlays(graphics, localMouseX, localMouseY, partialTicks)
         if (showDebug) {
             Profiler.endSection()
-            Profiler.render(graphics, font, width, height, ClientGuiWidgets.StatusBar.BAR_HEIGHT)
+            Profiler.render(graphics, width, height, ClientGuiWidgets.StatusBar.BAR_HEIGHT)
             Profiler.endFrame()
         }
         graphics.pose().popPose()
@@ -225,16 +228,18 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks)
         detailsPanel.render(graphics, mouseX, mouseY, partialTicks)
         statusBar.render(graphics, mouseX, mouseY, partialTicks)
-        selectionToolbarWidget.render(graphics, font, mouseX, mouseY)
-        ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, toggle(dialogManager.isAnyModalOpen), favoritesDockWidget)
+        selectionToolbarWidget.render(graphics, mouseX, mouseY)
+        ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen), favoritesDockWidget)
         if (dialogManager.isAnyModalOpen) return
         clearDepth(graphics)
-        if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, font, mouseX, mouseY)) { ClientRenderTooltips.Board.renderTooltips(this, graphics, font, mouseX, mouseY) }
-        toolbarWidget.renderTooltips(graphics, font, mouseX, mouseY)
-        statusBar.renderTooltips(graphics, font, mouseX, mouseY)
-        pageTabBar.renderTooltips(graphics, font, mouseX, mouseY)
-        selectionToolbarWidget.renderTooltips(graphics, font, mouseX, mouseY)
-        detailsPanel.renderTooltips(graphics, font, mouseX, mouseY)
+        if (toolbarWidget.menuOpen == Toggle.OFF && !dock.renderTooltips(graphics, mouseX, mouseY)) {
+            ClientRenderTooltips.Hover(this, graphics, mouseX, mouseY).renderTooltips()
+        }
+        toolbarWidget.renderTooltips(graphics, mouseX, mouseY)
+        statusBar.renderTooltips(graphics, mouseX, mouseY)
+        pageTabBar.renderTooltips(graphics, mouseX, mouseY)
+        selectionToolbarWidget.renderTooltips(graphics, mouseX, mouseY)
+        detailsPanel.renderTooltips(graphics, mouseX, mouseY)
     }
 
     /** Draws what follows on top of everything already drawn this frame. */
@@ -249,10 +254,10 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             clearDepth(graphics)
             dialogManager.renderModals(graphics, width, height, mouseX, mouseY, partialTicks)
         }
-        canvasHandler.ctx.contextMenu.render(graphics, font, mouseX, mouseY)
-        ClientTutorialUi.Overlay.render(graphics, font, this, width, height, mouseX, mouseY)
+        canvasHandler.ctx.contextMenu.render(graphics, mouseX, mouseY)
+        ClientTutorialUi.Overlay.render(graphics, this, width, height, mouseX, mouseY)
         ClientTutorial.NudgeToast.render(graphics, this, mouseX, mouseY)
-        ClientGuiWidgets.Notice.render(graphics, font, width, height)
+        ClientGuiWidgets.Notice.render(graphics, width, height)
     }
 
     fun updateGraphSummaryIfDirty() {
@@ -276,7 +281,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     /** The start rows in the middle of an empty page. */
     fun emptyStartClicked(vx: Double, vy: Double, button: Int): Boolean {
         if (button != 0 || graph.nodes.isNotEmpty()) return false
-        when (ClientRender.Hud.emptyStartRowAt(font, canvasLeft, width, height, vx, vy) ?: return false) {
+        when (ClientRender.Hud.emptyStartRowAt(canvasLeft, width, height, vx, vy) ?: return false) {
             ClientRender.Hud.EmptyRow.SEARCH -> screenCenterCanvasPosition.let { dialogManager.searchDialog?.openAt(it[0], it[1]) }
             ClientRender.Hud.EmptyRow.TUTORIAL -> dialogManager.openTutorialLauncher()
         }
@@ -286,13 +291,21 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val vx = viewportTransform.toVirtualX(mouseX)
         val vy = viewportTransform.toVirtualY(mouseY)
-        return dialogManager.handleMouseClicked(vx, vy, button, width, height) || canvasHandler.ctx.contextMenu.mouseClicked(vx, vy, button) || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(vx, vy, button)) || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button) || pageTabBar.mouseClicked(vx, vy, button) || dock.mouseClicked(vx, vy, button) || hotkeyHudWidget.mouseClicked(vx, vy, button) || detailsPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button) || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button) || super.mouseClicked(mouseX, mouseY, button)
+        return dialogManager.handleMouseClicked(vx, vy, button, width, height) || canvasHandler.ctx.contextMenu.mouseClicked(vx, vy, button)
+            || (toolbarWidget.menuOpen == Toggle.ON && toolbarWidget.mouseClicked(vx, vy, button))
+            || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button)
+            || pageTabBar.mouseClicked(vx, vy, button) || dock.mouseClicked(vx, vy, button) || hotkeyHudWidget.mouseClicked(vx, vy, button)
+            || detailsPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button)
+            || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button)
+            || super.mouseClicked(mouseX, mouseY, button)
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val vx = viewportTransform.toVirtualX(mouseX)
         val vy = viewportTransform.toVirtualY(mouseY)
-        return dialogManager.handleMouseReleased(vx, vy, button) || dock.mouseReleased(vx, vy, button) || hotkeyHudWidget.mouseReleased(vx, vy, button) || pageTabBar.mouseReleased(vx, vy, button) || toolbarWidget.mouseReleased(vx, vy, button) || canvasHandler.mouseReleased(vx, vy, button) || super.mouseReleased(mouseX, mouseY, button)
+        return dialogManager.handleMouseReleased(vx, vy, button) || dock.mouseReleased(vx, vy, button) || hotkeyHudWidget.mouseReleased(vx, vy, button)
+            || pageTabBar.mouseReleased(vx, vy, button) || toolbarWidget.mouseReleased(vx, vy, button) || canvasHandler.mouseReleased(vx, vy, button)
+            || super.mouseReleased(mouseX, mouseY, button)
     }
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
@@ -300,23 +313,32 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         val vy = viewportTransform.toVirtualY(mouseY)
         val vdx = viewportTransform.toVirtualX(dragX)
         val vdy = viewportTransform.toVirtualY(dragY)
-        return dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy) || hotkeyHudWidget.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy) || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy) || canvasHandler.mouseDragged(vx, vy, button, vdx, vdy) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY)
+        return dialogManager.handleMouseDragged(vx, vy, button, vdx, vdy, width, height) || dock.mouseDragged(vx, vy, button, vdx, vdy)
+            || hotkeyHudWidget.mouseDragged(vx, vy, button, vdx, vdy) || pageTabBar.mouseDragged(vx, vy, button, vdx, vdy)
+            || toolbarWidget.mouseDragged(vx, vy, button, vdx, vdy) || canvasHandler.mouseDragged(vx, vy, button, vdx, vdy)
+            || super.mouseDragged(mouseX, mouseY, button, dragX, dragY)
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
         val vx = viewportTransform.toVirtualX(mouseX)
         val vy = viewportTransform.toVirtualY(mouseY)
-        if (dialogManager.handleMouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || dock.mouseScrolled(vx, vy, delta) || pageTabBar.mouseScrolled(vx, vy, delta) || detailsPanel.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) return true
+        if (dialogManager.handleMouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || dock.mouseScrolled(vx, vy, delta)
+            || pageTabBar.mouseScrolled(vx, vy, delta) || detailsPanel.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) {
+            return true
+        }
         val canvasMouseX = toCanvasX(vx)
         val canvasMouseY = toCanvasY(vy)
         for (i in nodeWidgets.indices.reversed()) { if (nodeWidgets[i].mouseScrolled(canvasMouseX, canvasMouseY, delta)) return true }
-        return canvasHandler.ctx.wires.handleWireScroll(canvasMouseX, canvasMouseY, delta, this) || canvasHandler.mouseScrolled(vx, vy, delta) || super.mouseScrolled(mouseX, mouseY, delta)
+        return canvasHandler.ctx.wires.handleWireScroll(canvasMouseX, canvasMouseY, delta, this) || canvasHandler.mouseScrolled(vx, vy, delta)
+            || super.mouseScrolled(mouseX, mouseY, delta)
     }
 
     override fun charTyped(codePoint: Char, modifiers: Int) = ClientGuiHotkeys.charTyped(this, codePoint, modifiers) || super.charTyped(codePoint, modifiers)
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = ClientGuiHotkeys.keyPressed(this, keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers)
+    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) =
+        ClientGuiHotkeys.keyPressed(this, keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers)
     override fun getFocused(): GuiEventListener? = activeFocusedWidget ?: super.getFocused()
-    override fun children(): List<GuiEventListener> = ArrayList<GuiEventListener>(super.children()).apply { activeFocusedWidget?.let { if (!contains(it)) add(it) } }
+    override fun children(): List<GuiEventListener> =
+        ArrayList<GuiEventListener>(super.children()).apply { activeFocusedWidget?.let { if (!contains(it)) add(it) } }
     fun toCanvasX(screenX: Double) = (screenX - panX) / zoom
     fun toCanvasY(screenY: Double) = (screenY - panY) / zoom
     fun toScreenX(canvasX: Double) = canvasX * zoom + panX
@@ -360,19 +382,21 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     fun openWebDashboard() {
         if (!CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
-            ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.disabled_hint"))
+            ClientGuiWidgets.Notice.problem(label("web.disabled_hint"))
             dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.WEB)
             return
         }
         if (ClientWeb.running == Toggle.OFF) { ClientWeb.start() }
         if (ClientWeb.running == Toggle.OFF) {
-            ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.bind_failed"))
+            ClientGuiWidgets.Notice.problem(label("web.bind_failed"))
             return
         }
         val url = ClientWeb.url
-        try { Util.getPlatform().openUri(URI.create(url)) } catch (t: Throwable) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to open system browser for web dashboard: {}", t.message) }
+        try {
+            Util.getPlatform().openUri(URI.create(url))
+        } catch (t: Throwable) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to open system browser for web dashboard: {}", t.message) }
         try { Minecraft.getInstance().keyboardHandler.clipboard = url } catch (ignored: Throwable) {}
-        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.web.opened", url))
+        ClientGuiWidgets.Notice.show(label("web.opened", url))
     }
 
     fun requestPngCapture() { pngCaptureRequested = Toggle.ON }
@@ -387,7 +411,9 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         return cachedSelectionSummary
     }
 
-    fun performAutoConnectForSelection() { selectionModel.selectedNodeIds.let { if (it.size >= 2) toolbarWidget.actionHandler.performAutoConnectForSelection(it) } }
+    fun performAutoConnectForSelection() {
+        selectionModel.selectedNodeIds.let { if (it.size >= 2) toolbarWidget.actionHandler.performAutoConnectForSelection(it) }
+    }
     fun openPageSettingsDialog() { dialogManager.openPageSettingsDialog(CoreStorage.pageManager.activePage) }
 
     /** Ends any wire drag or other canvas gesture before the page changes under it. */
@@ -496,8 +522,10 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             wasdVelY = 0.0
             return
         }
-        var dirX = (if (isKeyDown(window, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT)) 1.0 else 0.0) - (if (isKeyDown(window, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_RIGHT)) 1.0 else 0.0)
-        var dirY = (if (isKeyDown(window, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP)) 1.0 else 0.0) - (if (isKeyDown(window, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN)) 1.0 else 0.0)
+        var dirX = (if (isKeyDown(window, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT)) 1.0 else 0.0) - (if (isKeyDown(window, GLFW.GLFW_KEY_D,
+            GLFW.GLFW_KEY_RIGHT)) 1.0 else 0.0)
+        var dirY = (if (isKeyDown(window, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP)) 1.0 else 0.0) - (if (isKeyDown(window, GLFW.GLFW_KEY_S,
+            GLFW.GLFW_KEY_DOWN)) 1.0 else 0.0)
         if (dirX != 0.0 && dirY != 0.0) {
             dirX *= 1.0 / sqrt(2.0)
             dirY *= 1.0 / sqrt(2.0)
@@ -588,10 +616,12 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         val nextNodeCenterPosition: DoubleArray get() {
             val board = Minecraft.getInstance().screen as? ClientGuiScreen
             val transform = board?.viewportTransform ?: ClientGui.ViewportTransform().apply { update(Minecraft.getInstance()) }
-            return if (board == null || transform.isScaled) getNextNodeCenterPosition(transform.virtualWidth, transform.virtualHeight) else getNextNodeCenterPosition(board.width, board.height)
+            return if (board == null || transform.isScaled) getNextNodeCenterPosition(transform.virtualWidth, transform.virtualHeight)
+                else getNextNodeCenterPosition(board.width, board.height)
         }
 
-        fun getNextNodeCenterPosition(screenW: Int, screenH: Int) = freeSpotNear(CoreStorage.pageManager.activeGraph, (screenW / 2.0 - lastPanX) / lastZoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0)
+        fun getNextNodeCenterPosition(screenW: Int, screenH: Int) = freeSpotNear(CoreStorage.pageManager.activeGraph,
+            (screenW / 2.0 - lastPanX) / lastZoom - CoreModelNode.DEFAULT_CARD_WIDTH / 2.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0)
 
         /** Steps diagonally away from (x, y) until no machine sits there, so new machines do not stack. */
         fun freeSpotNear(graph: CoreModelGraph, x: Double, y: Double): DoubleArray {

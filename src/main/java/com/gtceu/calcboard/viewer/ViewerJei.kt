@@ -1,16 +1,11 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.addUnique
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.lower
+import java.lang.reflect.Proxy
+import java.util.concurrent.ConcurrentHashMap
+import java.util.stream.Stream
+import kotlin.math.max
 import mezz.jei.api.*
 import mezz.jei.api.constants.VanillaTypes
 import mezz.jei.api.gui.builder.*
@@ -30,10 +25,7 @@ import net.minecraft.world.item.crafting.*
 import net.minecraft.world.level.material.*
 import net.minecraftforge.fluids.FluidStack
 import net.minecraftforge.registries.ForgeRegistries
-import java.lang.reflect.Proxy
-import java.util.concurrent.ConcurrentHashMap
-import java.util.stream.Stream
-import kotlin.math.max
+
 
 /** JEI plugin entry, plus the JEI-only helpers. Only loaded when JEI is present. */
 @JeiPlugin
@@ -48,7 +40,7 @@ class ViewerJei : IModPlugin {
     /** Puts the parts list into JEI++'s recipe tree, through reflection. */
     object PlusPlus {
         const val PKG = "com.lingmu0.JeiPlusPlusMod.client."
-        fun isJeiPlusPlusLoaded() = CoreUtil.ModCompat.isModLoaded("jei_plus_plus") && CoreUtil.Reflect.cls(PKG + "RecipeTreeSession") != null
+        fun isJeiPlusPlusLoaded() = ModCompat.isModLoaded("jei_plus_plus") && Reflect.cls(PKG + "RecipeTreeSession") != null
 
         fun registerBoMGoal(jeiRuntime: IJeiRuntime?, summary: CoreCatalogParts.Summary?): Boolean {
             if (!isJeiPlusPlusLoaded() || summary == null || jeiRuntime == null) return false
@@ -66,12 +58,16 @@ class ViewerJei : IModPlugin {
                 }
                 if (inputList.isEmpty()) return false
                 // The root is the first controller, else the first part.
-                val rootOutput = summary.aggregatedItems.firstOrNull { it.category == CoreCatalogParts.Category.CONTROLLER }?.resolveItemStack()?.copy()?.takeIf { !it.isEmpty } ?: summary.aggregatedItems[0].resolveItemStack().copy()
+                val rootOutput = summary.aggregatedItems.firstOrNull { it.category == CoreCatalogParts.Category.CONTROLLER }?.resolveItemStack()?.copy()
+                    ?.takeIf { !it.isEmpty } ?: summary.aggregatedItems[0].resolveItemStack().copy()
                 rootOutput.count = 1
-                val primaryCategory = try { jeiRuntime.recipeManager?.createRecipeCategoryLookup()?.get()?.findFirst()?.orElse(null) } catch (ignored: Throwable) { null }
+                val primaryCategory =
+                    try { jeiRuntime.recipeManager?.createRecipeCategoryLookup()?.get()?.findFirst()?.orElse(null) } catch (ignored: Throwable) { null }
                 val bomId = "gtcalcboard:multiblock_bom"
-                val refObj = recipeRefCls.getConstructor(IRecipeCategory::class.java, Any::class.java, String::class.java, String::class.java).newInstance(primaryCategory, bomId, bomId, bomId)
-                val snapshotObj = snapshotCls.getConstructor(recipeRefCls, List::class.java, Int::class.javaPrimitiveType, List::class.java).newInstance(refObj, inputList, inputList.size, arrayListOf(rootOutput))
+                val refObj = recipeRefCls.getConstructor(IRecipeCategory::class.java, Any::class.java, String::class.java,
+                    String::class.java).newInstance(primaryCategory, bomId, bomId, bomId)
+                val snapshotObj = snapshotCls.getConstructor(recipeRefCls, List::class.java, Int::class.javaPrimitiveType,
+                    List::class.java).newInstance(refObj, inputList, inputList.size, arrayListOf(rootOutput))
                 val treeCtor = treeCls.getDeclaredConstructor(snapshotCls, ItemStack::class.java)
                 treeCtor.setAccessible(true)
                 val treeObj = treeCtor.newInstance(snapshotObj, rootOutput)
@@ -79,7 +75,7 @@ class ViewerJei : IModPlugin {
                 treeCls.getMethod("rebuild").invoke(treeObj)
                 for (fieldName in arrayOf("tree", "craftingTree")) { sessionCls.getDeclaredField(fieldName).also { it.setAccessible(true) }.set(null, treeObj) }
                 sessionCls.getMethod("setCraftingMode", Boolean::class.javaPrimitiveType).invoke(null, true)
-                CoreUtil.Reflect.callStatic(CoreUtil.Reflect.cls(PKG + "RecipeTreeFavorites"), "refreshNow")
+                Reflect.callStatic(Reflect.cls(PKG + "RecipeTreeFavorites"), "refreshNow")
                 CalcBoardMod.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI++ Recipe Tree!", inputList.size)
                 true
             } catch (t: Throwable) {
@@ -91,14 +87,16 @@ class ViewerJei : IModPlugin {
 
     /** Puts the parts list into a bookmark group of JEI Unofficial (by StardustMINUS), through reflection. */
     object Unofficial {
-        fun isJeiUnofficialLoaded(jeiRuntime: IJeiRuntime?) = try { bookmarkList(jeiRuntime)?.javaClass?.getMethod("createGroupForBookmarks", String::class.java, List::class.java) != null } catch (ignored: Throwable) { false }
+        fun isJeiUnofficialLoaded(jeiRuntime: IJeiRuntime?) = try { bookmarkList(jeiRuntime)?.javaClass?.getMethod("createGroupForBookmarks",
+            String::class.java, List::class.java) != null } catch (ignored: Throwable) { false }
 
         fun registerBoMGroup(jeiRuntime: IJeiRuntime?, summary: CoreCatalogParts.Summary?): Boolean {
             if (summary == null) return false
             return try {
                 val bookmarkList = bookmarkList(jeiRuntime) ?: return false
                 val ingredientManager = jeiRuntime?.ingredientManager ?: return false
-                val createPreservingAmount = Class.forName("mezz.jei.gui.bookmarks.IngredientBookmark").getMethod("createPreservingAmount", ITypedIngredient::class.java, IIngredientManager::class.java)
+                val createPreservingAmount = Class.forName("mezz.jei.gui.bookmarks.IngredientBookmark").getMethod("createPreservingAmount",
+                    ITypedIngredient::class.java, IIngredientManager::class.java)
                 val addBookmark = bookmarkList.javaClass.getMethod("add", Class.forName("mezz.jei.gui.bookmarks.IBookmark"))
                 val createGroup = bookmarkList.javaClass.getMethod("createGroupForBookmarks", String::class.java, List::class.java)
                 val createdBookmarks = ArrayList<Any>()
@@ -114,12 +112,15 @@ class ViewerJei : IModPlugin {
                     createdBookmarks.add(bookmark)
                 }
                 if (createdBookmarks.isEmpty()) return false
-                val groupTitle = if (!primaryControllerStack.isEmpty) "GTCalc: " + primaryControllerStack.hoverName.string else "GTCalc: Multiblock BOM (" + summary.totalUniqueItemTypes + ")"
+                val groupTitle =
+                    if (!primaryControllerStack.isEmpty) "GTCalc: " + primaryControllerStack.hoverName.string
+                    else "GTCalc: Multiblock BOM (" + summary.totalUniqueItemTypes + ")"
                 val groupId = createGroup.invoke(bookmarkList, groupTitle, createdBookmarks)
                 // Crafting mode for the group, and opening the bookmark panel, where this JEI build has them.
-                CoreUtil.Reflect.call(bookmarkList, "setGroupCraftingMode", groupId, true)
-                CoreUtil.Reflect.call(jeiRuntime?.bookmarkOverlay, "showBookmarkPanel")
-                CalcBoardMod.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI Unofficial group '{}'!", createdBookmarks.size, groupTitle)
+                Reflect.call(bookmarkList, "setGroupCraftingMode", groupId, true)
+                Reflect.call(jeiRuntime?.bookmarkOverlay, "showBookmarkPanel")
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI Unofficial group '{}'!", createdBookmarks.size,
+                    groupTitle)
                 true
             } catch (t: Throwable) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to register Multiblock BOM into JEI Unofficial: {}", t.message, t)
@@ -127,13 +128,13 @@ class ViewerJei : IModPlugin {
             }
         }
 
-        fun bookmarkList(jeiRuntime: IJeiRuntime?) = jeiRuntime?.bookmarkOverlay.let { CoreUtil.Reflect.call(it, "getBookmarkList") ?: CoreUtil.Reflect.get(it, "bookmarkList") }
+        fun bookmarkList(jeiRuntime: IJeiRuntime?) = jeiRuntime?.bookmarkOverlay.let { Reflect.call(it, "getBookmarkList") ?: Reflect.get(it, "bookmarkList") }
     }
 
     data class Wrapper<T>(val category: IRecipeCategory<T>?, val recipe: T?) {
         val recipeId: ResourceLocation? get() {
             if (category != null && recipe != null) { try { category.getRegistryName(recipe)?.let { return it } } catch (ignored: Throwable) {} }
-            return if (recipe is Recipe<*>) recipe.id else CoreUtil.Reflect.call(recipe, "getId") as? ResourceLocation
+            return if (recipe is Recipe<*>) recipe.id else Reflect.call(recipe, "getId") as? ResourceLocation
         }
     }
 
@@ -166,13 +167,15 @@ class ViewerJei : IModPlugin {
             for (input in inputs) { input?.id?.let { ins.add(it, STACK_DATA_CACHE) { input.displayName } } }
             val wsText = if (catResId != null) catalystText(cat, catResId, jeiRuntime) else ""
             ins.text.append(wsText)
-            if (catResId != null && CoreUtil.ModCompat.isCreateFamilyNamespace(catResId.namespace)) ins.addStressUnits()
+            if (catResId != null && ModCompat.isCreateFamilyNamespace(catResId.namespace)) ins.addStressUnits()
             val modId = (recipeId ?: catResId)?.let { lower(it.namespace).intern() } ?: ""
-            return Viewer.searchable(Wrapper(cat, recipe), recipeId, outputs.firstOrNull()?.displayName ?: categoryName.ifEmpty { "Recipe" }, modId, catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
+            return Viewer.searchable(Wrapper(cat, recipe), recipeId, outputs.firstOrNull()?.displayName ?: categoryName.ifEmpty { "Recipe" }, modId,
+                catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
         }
 
         /** Search text for the machines that run a category: its known workstations plus JEI's catalysts. */
-        fun catalystText(category: IRecipeCategory<*>, catId: ResourceLocation, jeiRuntime: IJeiRuntime?): String = CATEGORY_CATALYST_TEXT_CACHE.computeIfAbsent(catId) {
+        fun catalystText(category: IRecipeCategory<*>, catId: ResourceLocation,
+            jeiRuntime: IJeiRuntime?): String = CATEGORY_CATALYST_TEXT_CACHE.computeIfAbsent(catId) {
             val sb = StringBuilder()
             for (wsId in CoreCatalogCapabilities.getCapability(catId).availableWorkstations) sb.append(Viewer.idText(wsId))
             if (jeiRuntime != null) {
@@ -223,7 +226,9 @@ class ViewerJei : IModPlugin {
             override fun addItemStack(stack: ItemStack): IRecipeSlotBuilder = apply { collect(stack) }
             override fun addItemStacks(stacks: List<ItemStack>): IRecipeSlotBuilder = addIngredientsUnsafe(stacks)
             override fun addFluidStack(fluid: Fluid?, amount: Long): IRecipeSlotBuilder = addFluidStack(fluid, amount, null)
-            override fun addFluidStack(fluid: Fluid?, amount: Long, tag: CompoundTag?): IRecipeSlotBuilder = apply { if (fluid != null && fluid !== Fluids.EMPTY) fluidStacks.add(FluidStack(fluid, max(1L, amount).toInt()).also { if (tag != null) it.tag = tag }) }
+            override fun addFluidStack(fluid: Fluid?, amount: Long, tag: CompoundTag?): IRecipeSlotBuilder = apply {
+                if (fluid != null && fluid !== Fluids.EMPTY) fluidStacks.add(FluidStack(fluid, max(1L, amount).toInt()).also { if (tag != null) it.tag = tag })
+            }
             override fun addIngredients(ingredient: Ingredient): IRecipeSlotBuilder = apply { collect(ingredient) }
             override fun <I> addIngredients(ingredientType: IIngredientType<I>, ingredients: List<I?>): IRecipeSlotBuilder = addIngredientsUnsafe(ingredients)
             override fun <I> addIngredient(ingredientType: IIngredientType<I>, ingredient: I): IRecipeSlotBuilder = apply { collect(ingredient) }
@@ -245,10 +250,15 @@ class ViewerJei : IModPlugin {
         override fun createFocusLink(vararg acceptors: IIngredientAcceptor<*>) {}
 
         /** One stack per slot (first fluid, else first item), the rest as alternatives. */
-        fun extract(side: Side) = slots.filter { if (side == Side.OUTPUT) it.role == RecipeIngredientRole.OUTPUT else it.role == RecipeIngredientRole.INPUT || it.role == RecipeIngredientRole.CATALYST }.mapNotNull { slot ->
+        fun extract(side: Side) = slots.filter { if (side == Side.OUTPUT) it.role == RecipeIngredientRole.OUTPUT
+            else it.role == RecipeIngredientRole.INPUT || it.role == RecipeIngredientRole.CATALYST }.mapNotNull { slot ->
             val fs = slot.fluidStacks.firstOrNull()
             when {
-                fs != null -> keyOf(fs.fluid)?.let { id -> CoreModelRecipe.Stack.fluid(id, Converter.displayName(fs.displayName, id), fs.amount.toDouble()).also { stack -> slot.fluidStacks.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.fluid)) } } }
+                fs != null -> keyOf(fs.fluid)?.let { id ->
+                    CoreModelRecipe.Stack.fluid(id, Converter.displayName(fs.displayName, id), fs.amount.toDouble()).also { stack ->
+                        slot.fluidStacks.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.fluid)) }
+                    }
+                }
                 slot.itemStacks.isNotEmpty() -> Converter.itemStack(slot.itemStacks, slot.itemStacks[0].count.toDouble())
                 else -> null
             }
@@ -258,11 +268,15 @@ class ViewerJei : IModPlugin {
         fun proxy(): IRecipeLayoutBuilder = try {
             Proxy.newProxyInstance(IRecipeLayoutBuilder::class.java.classLoader, arrayOf(IRecipeLayoutBuilder::class.java)) { _, method, args ->
                 val name = method.name
-                if (name == "addSlot" || name == "addInputSlot" || name == "addOutputSlot" || name == "addSlotToWidget") slotProxy(newSlot(slotRole(name, args)))
-                else try { Layouts::class.java.getMethod(name, *method.parameterTypes).invoke(this, *(args ?: arrayOf())).let { if (it is CollectedSlot) slotProxy(it) else it } } catch (e: NoSuchMethodException) {
+                if (name == "addSlot" || name == "addInputSlot" || name == "addOutputSlot" || name == "addSlotToWidget") {
+                    slotProxy(newSlot(slotRole(name, args)))
+                }
+                else try { Layouts::class.java.getMethod(name,
+                    *method.parameterTypes).invoke(this, *(args ?: arrayOf())).let { if (it is CollectedSlot) slotProxy(it) else it } } catch (e: NoSuchMethodException) {
                     val ret = method.returnType
                     when {
-                        IRecipeSlotBuilder::class.java.isAssignableFrom(ret) || IIngredientAcceptor::class.java.isAssignableFrom(ret) -> slotProxy(newSlot(RecipeIngredientRole.INPUT))
+                        IRecipeSlotBuilder::class.java.isAssignableFrom(ret)
+                            || IIngredientAcceptor::class.java.isAssignableFrom(ret) -> slotProxy(newSlot(RecipeIngredientRole.INPUT))
                         ret == Boolean::class.javaPrimitiveType -> false
                         ret == Int::class.javaPrimitiveType -> 0
                         else -> null
@@ -273,10 +287,12 @@ class ViewerJei : IModPlugin {
 
         fun slotProxy(slot: CollectedSlot): IRecipeSlotBuilder = try {
             Proxy.newProxyInstance(IRecipeSlotBuilder::class.java.classLoader, arrayOf(IRecipeSlotBuilder::class.java)) { proxy, method, args ->
-                try { CollectedSlot::class.java.getMethod(method.name, *method.parameterTypes).invoke(slot, *(args ?: arrayOf())).let { if (it === slot) proxy else it } } catch (e: NoSuchMethodException) {
+                try { CollectedSlot::class.java.getMethod(method.name,
+                    *method.parameterTypes).invoke(slot, *(args ?: arrayOf())).let { if (it === slot) proxy else it } } catch (e: NoSuchMethodException) {
                     val ret = method.returnType
                     when {
-                        IRecipeSlotBuilder::class.java.isAssignableFrom(ret) || IIngredientAcceptor::class.java.isAssignableFrom(ret) || ret.name.endsWith("IPlaceable") || ret.isAssignableFrom(proxy.javaClass) -> proxy
+                        IRecipeSlotBuilder::class.java.isAssignableFrom(ret) || IIngredientAcceptor::class.java.isAssignableFrom(ret)
+                            || ret.name.endsWith("IPlaceable") || ret.isAssignableFrom(proxy.javaClass) -> proxy
                         ret == Int::class.javaPrimitiveType -> 16
                         ret == Boolean::class.javaPrimitiveType -> false
                         else -> null
@@ -291,10 +307,15 @@ class ViewerJei : IModPlugin {
 
     /** Turns a JEI recipe into a board node. */
     object Converter {
-        val VANILLA_CATEGORY_ICON_FALLBACKS = mapOf("smelting" to "furnace", "blasting" to "blast_furnace", "smoking" to "smoker", "crafting" to "crafting_table", "stonecutting" to "stonecutter", "smithing" to "smithing_table", "brewing" to "brewing_stand", "campfire_cooking" to "campfire", "anvil" to "anvil").entries.associate { id("minecraft:" + it.key) to id("minecraft:" + it.value) }
+        val VANILLA_CATEGORY_ICON_FALLBACKS = mapOf("smelting" to "furnace", "blasting" to "blast_furnace", "smoking" to "smoker",
+            "crafting" to "crafting_table", "stonecutting" to "stonecutter", "smithing" to "smithing_table", "brewing" to "brewing_stand",
+            "campfire_cooking" to "campfire", "anvil" to "anvil").entries.associate {
+            id("minecraft:" + it.key) to id("minecraft:" + it.value)
+        }
         fun categoryId(category: IRecipeCategory<*>): ResourceLocation? = category.recipeType?.uid
         fun title(category: IRecipeCategory<*>) = (try { category.title?.string } catch (ignored: Throwable) { null }) ?: ""
-        fun isGT(recipe: Any, catId: ResourceLocation?) = CompatGregtechRecipes.Handler.isGTRecipe(recipe) || (catId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(catId.namespace))
+        fun isGT(recipe: Any, catId: ResourceLocation?) =
+            CompatGregtechRecipes.Handler.isGTRecipe(recipe) || (catId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(catId.namespace))
 
         @Suppress("UNCHECKED_CAST")
         fun convert(wrapper: Wrapper<*>?): CoreModelNode? {
@@ -302,7 +323,7 @@ class ViewerJei : IModPlugin {
             val recipe = wrapper.recipe ?: return null
             val category = wrapper.category as IRecipeCategory<Any>
             val catId = categoryId(category)
-            val catName = title(category).ifEmpty { catId?.let { CoreUtil.RecipeConversion.formatName(it.path) } ?: "" }
+            val catName = title(category).ifEmpty { catId?.let { RecipeConversion.formatName(it.path) } ?: "" }
             val collector = Layouts(category, recipe)
             val inputs = ArrayList<CoreModelRecipe.Stack>()
             val outputs = ArrayList<CoreModelRecipe.Stack>()
@@ -330,9 +351,10 @@ class ViewerJei : IModPlugin {
             val ns = catId?.namespace
             when {
                 isGT -> {}
-                CoreUtil.ModCompat.isThermalLoaded() && ns == "thermal" -> CompatThermal.Recipes.adaptRecipeDetails(null, recipe, details)
-                CoreUtil.ModCompat.isCreateLoaded() && ns != null && ns != "create_new_age" && CoreUtil.ModCompat.isCreateFamilyNamespace(ns) -> CompatCreate.Recipes.adaptRecipeDetails(null, recipe, details)
-                CoreUtil.ModCompat.isCreateNewAgeLoaded() && ns == CompatNewAge.Recipes.MOD_ID -> CompatNewAge.Recipes.adaptRecipeDetails(null, recipe, details)
+                ModCompat.isThermalLoaded() && ns == "thermal" -> CompatThermal.Recipes.adaptRecipeDetails(null, recipe, details)
+                ModCompat.isCreateLoaded() && ns != null && ns != "create_new_age"
+                    && ModCompat.isCreateFamilyNamespace(ns) -> CompatCreate.Recipes.adaptRecipeDetails(null, recipe, details)
+                ModCompat.isCreateNewAgeLoaded() && ns == CompatNewAge.Recipes.MOD_ID -> CompatNewAge.Recipes.adaptRecipeDetails(null, recipe, details)
             }
             if (ns == "systeams") CoreMods.getAdapterForModId("systeams").adaptRecipeDetails(null, recipe, details)
             // Furnace-type recipes take their cooking time; crafting and stonecutting are instant. None use power.
@@ -346,7 +368,7 @@ class ViewerJei : IModPlugin {
             if (vanillaTicks != null) {
                 details.durationTicks = vanillaTicks
                 details.eut = 0.0
-                details.energyType = CoreModelTypes.Energy.NONE
+                details.energyType = Energy.NONE
             }
             if (details.overrideOutputs == Toggle.ON && details.customOutputs.isNotEmpty()) {
                 outputs.clear()
@@ -354,9 +376,10 @@ class ViewerJei : IModPlugin {
             }
             inputs.addAll(details.extraInputs)
             val inputItemName = (inputs.firstOrNull() ?: outputs.firstOrNull())?.displayName
-            val node = CoreModelNode.create(catId, if (catName.isEmpty()) (if (inputItemName != null) "$inputItemName Recipe" else "Recipe") else if (inputItemName != null) "$catName ($inputItemName)" else catName, details.durationTicks, details.eut, details.tier)
+            val node = CoreModelNode.create(catId, if (catName.isEmpty()) (if (inputItemName != null) "$inputItemName Recipe" else "Recipe")
+                else if (inputItemName != null) "$catName ($inputItemName)" else catName, details.durationTicks, details.eut, details.tier)
             node.setGenerator(details.powerFlow)
-            if (details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) node.energyType = details.energyType
+            if (details.energyType != Energy.ELECTRIC_EU) node.energyType = details.energyType
             val workstations = node.availableWorkstations
             workstations.clear()
             if (catId != null) {
@@ -380,8 +403,11 @@ class ViewerJei : IModPlugin {
             }
             val icon = when {
                 workstations.isNotEmpty() -> {
-                    val tieredWs = if (node.isMultiblock) null else node.getWorkstationForTier(CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, details.tier))
-                    if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs else workstations.firstOrNull { !CoreCatalogMultiblocks.isMultiblock(it) } ?: workstations[0]
+                    val tieredWs =
+                        if (node.isMultiblock) null
+                        else node.getWorkstationForTier(CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, details.tier))
+                    if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
+                    else workstations.firstOrNull { !CoreCatalogMultiblocks.isMultiblock(it) } ?: workstations[0]
                 }
                 catId != null -> if (ForgeRegistries.ITEMS.containsKey(catId)) catId else VANILLA_CATEGORY_ICON_FALLBACKS[catId] ?: catId
                 else -> null
@@ -401,8 +427,8 @@ class ViewerJei : IModPlugin {
                 node.targetTier = node.minFusionVoltageTier
                 Viewer.usePreferredMultiblockIcon(node)
             }
-            for (input in inputs) { if (input?.id != null && !CoreUtil.RecipeConversion.isIgnoredInput(input.id, input.chance)) node.addInput(input) }
-            for (out in outputs) { if (out?.id != null && !CoreUtil.RecipeConversion.isDummyConditionMarker(out.id)) node.addOutput(out) }
+            for (input in inputs) { if (input?.id != null && !RecipeConversion.isIgnoredInput(input.id, input.chance)) node.addInput(input) }
+            for (out in outputs) { if (out?.id != null && !RecipeConversion.isDummyConditionMarker(out.id)) node.addOutput(out) }
             Viewer.installCoilAndReflector(node)
             Viewer.finishNode(node)
             return node
@@ -429,19 +455,23 @@ class ViewerJei : IModPlugin {
 
         /** The recipe's result for this world's registries, else the empty ones, else an old getResultItem() without them. */
         fun resultItem(recipe: Recipe<*>): ItemStack {
-            try { Minecraft.getInstance().level?.let { level -> recipe.getResultItem(level.registryAccess()).let { if (!it.isEmpty) return it } } } catch (ignored: Throwable) {}
+            try {
+                Minecraft.getInstance().level?.let { level -> recipe.getResultItem(level.registryAccess()).let { if (!it.isEmpty) return it } }
+            } catch (ignored: Throwable) {}
             try { recipe.getResultItem(RegistryAccess.EMPTY).let { if (!it.isEmpty) return it } } catch (ignored: Throwable) {}
-            return CoreUtil.Reflect.call(recipe, "getResultItem") as? ItemStack ?: ItemStack.EMPTY
+            return Reflect.call(recipe, "getResultItem") as? ItemStack ?: ItemStack.EMPTY
         }
 
         /** A stack for the first item, with the others as alternatives; null if the item has no id. */
         fun itemStack(items: List<ItemStack>, amount: Double): CoreModelRecipe.Stack? {
             val primary = items[0]
             val id = keyOf(primary.item) ?: return null
-            return CoreModelRecipe.Stack.item(id, displayName(primary.hoverName, id), amount).also { stack -> items.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.item)) } }
+            return CoreModelRecipe.Stack.item(id, displayName(primary.hoverName, id), amount).also { stack ->
+                items.drop(1).forEach { addUnique(stack.alternatives, keyOf(it.item)) }
+            }
         }
 
-        fun displayName(name: Component, id: ResourceLocation) = name.string.ifEmpty { CoreUtil.RecipeConversion.formatName(id.path) }
+        fun displayName(name: Component, id: ResourceLocation) = name.string.ifEmpty { RecipeConversion.formatName(id.path) }
 
         /** The item catalysts JEI lists for a category (the machines that run it). */
         fun catalystItems(runtime: IJeiRuntime, category: IRecipeCategory<*>): List<ItemStack> {

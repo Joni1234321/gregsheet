@@ -3,20 +3,6 @@ import com.gregtechceu.gtceu.api.registry.GTRegistries
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.CompoundBuilder
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Energy
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.ModCompat
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import dev.emi.emi.api.recipe.EmiRecipe
 import dev.emi.emi.api.stack.EmiStack
 import java.lang.reflect.Method
@@ -54,7 +40,11 @@ object CompatGregtechRecipes {
         fun isGTCategoryNamespace(namespace: String) = namespace.lowercase() in listOf("gtceu", "start_core", "gtceu_start", "start", "star_technology")
         fun isGTRecipe(backing: Any?) = matchesGTRecipeShape(unwrapRecipe(backing))
         /** A recipe category's path to the id path and name of the machine it belongs to: Ore Grinding and Part Grinding are the Macerator's. */
-        val machineOfCategory: Map<String, Pair<String, String>> by lazy { GTRegistries.RECIPE_CATEGORIES.associate { it.registryKey.path to (it.recipeType.registryName.path to text(it.recipeType.registryName.toLanguageKey())) } }
+        val machineOfCategory: Map<String, Pair<String, String>> by lazy {
+            GTRegistries.RECIPE_CATEGORIES.associate {
+                it.registryKey.path to (it.recipeType.registryName.path to text(it.recipeType.registryName.toLanguageKey()))
+            }
+        }
         fun readRecipeTypeId(recipe: Any?) = CoreCatalogMultiblocks.extractRecipeTypeId(Reflect.get(recipe, "recipeType"))
 
         fun extractRecipeCategoryId(emiRecipeObj: Any?, backing: Any?): ResourceLocation? {
@@ -68,7 +58,8 @@ object CompatGregtechRecipes {
             val catId = if (emi) EmiGTCEuHelper.getCategoryId(emiRecipeObj) else null
             val recipeTypeId = if (isGTRecipe(backing)) readRecipeTypeId(backing) else null
             if (backing == null && (catId == null || !isGTCategoryNamespace(catId.namespace))) return false
-            val isGTBoiler = CompatGregtechPower.Boilers.isBoilerCategory(catId) || CompatGregtechPower.Boilers.isBoilerCategory(recipeTypeId) || (emi && EmiGTCEuHelper.hasCategoryOrId(emiRecipeObj) { CompatGregtechPower.Boilers.isBoilerCategory(it) })
+            val isGTBoiler = CompatGregtechPower.Boilers.isBoilerCategory(catId) || CompatGregtechPower.Boilers.isBoilerCategory(recipeTypeId)
+                || (emi && EmiGTCEuHelper.hasCategoryOrId(emiRecipeObj) { CompatGregtechPower.Boilers.isBoilerCategory(it) })
             if (!isGTBoiler) {
                 if (backing == null) return false
                 Details.extractGTRecipeDetails(backing, details)
@@ -81,8 +72,9 @@ object CompatGregtechRecipes {
             details.eut = 0.0
             details.tier = Voltage.ULV
             val isLiquidFuel = isLiquidFuelGTRecipe(backing) || (emi && EmiGTCEuHelper.isLiquidFuel(emiRecipeObj))
-            val isLargeBoiler = CompatGregtechPower.Boilers.isLargeBoilerCategory(catId) || CompatGregtechPower.Boilers.isLargeBoilerCategory(recipeTypeId) || (emi && EmiGTCEuHelper.hasCategoryOrId(emiRecipeObj) { CompatGregtechPower.Boilers.isLargeBoilerCategory(it) })
-            val totalSteam = (if (isLargeBoiler) 800.0 else if (isLiquidFuel) 15.0 else 6.0) * maxOf(1.0, details.durationTicks)
+            val isLargeBoiler = CompatGregtechPower.Boilers.isLargeBoilerCategory(catId) || CompatGregtechPower.Boilers.isLargeBoilerCategory(recipeTypeId)
+                || (emi && EmiGTCEuHelper.hasCategoryOrId(emiRecipeObj) { CompatGregtechPower.Boilers.isLargeBoilerCategory(it) })
+            val totalSteam = (when { isLargeBoiler -> 800.0; isLiquidFuel -> 15.0; else -> 6.0 }) * maxOf(1.0, details.durationTicks)
             details.overrideOutputs = Toggle.ON
             details.customOutputs.clear()
             details.customOutputs.add(Stack.fluid(id("gtceu:steam"), "Steam", totalSteam))
@@ -92,11 +84,16 @@ object CompatGregtechRecipes {
         }
 
         fun isLiquidFuelGTRecipe(backing: Any?): Boolean {
-            if ((Reflect.get(backing, "inputs") as? Map<*, *>)?.keys?.any { it != null && (it.javaClass.simpleName == "FluidRecipeCapability" || it.toString().equals("fluid", ignoreCase = true)) } == true) return true
+            if ((Reflect.get(backing, "inputs") as? Map<*,
+                *>)?.keys?.any { it != null && (it.javaClass.simpleName == "FluidRecipeCapability" || it.toString().equals("fluid", ignoreCase = true)) } == true) {
+                return true
+            }
             return Ingredients.extractGTRecipeContents(backing, "inputs").any { it.isFluid }
         }
 
-        fun findMatchingTickIngredient(tickIngredients: List<Stack>, target: Stack) = if (target.id == null) null else tickIngredients.firstOrNull { target.id == it.id && target.isFluid == it.isFluid }
+        fun findMatchingTickIngredient(tickIngredients: List<Stack>, target: Stack) =
+            if (target.id == null) null
+            else tickIngredients.firstOrNull { target.id == it.id && target.isFluid == it.isFluid }
 
         /** Follows non-static wrapper fields (up to 8 deep) to the GregTech recipe inside; the object itself if there is none. */
         fun unwrapRecipe(backing: Any?): Any? {
@@ -106,7 +103,8 @@ object CompatGregtechRecipes {
             for (i in 0 until 8) {
                 if (!visited.add(cur)) break
                 if (matchesGTRecipeShape(cur)) return cur
-                cur = RECIPE_BACKING_FIELDS.firstNotNullOfOrNull { name -> Reflect.field(cur.javaClass, name)?.takeIf { !Modifier.isStatic(it.modifiers) }?.let { Reflect.get(cur, name) }?.takeIf { it !== cur } } ?: break
+                cur = RECIPE_BACKING_FIELDS.firstNotNullOfOrNull { name -> Reflect.field(cur.javaClass,
+                    name)?.takeIf { !Modifier.isStatic(it.modifiers) }?.let { Reflect.get(cur, name) }?.takeIf { it !== cur } } ?: break
             }
             return backing
         }
@@ -137,11 +135,16 @@ object CompatGregtechRecipes {
             fun isLiquidFuel(emiRecipeObj: Any?) = inputStacks(emiRecipeObj).any { st ->
                 if (st == null) return@any false
                 val key = st.key
-                key is Fluid || (key != null && key.javaClass.simpleName.endsWith("Fluid")) || (st.id != null && ForgeRegistries.FLUIDS.containsKey(st.id)) || (st.itemStack?.item as? BucketItem)?.fluid?.let { it !== Fluids.EMPTY } == true
+                key is Fluid || (key != null && key.javaClass.simpleName.endsWith("Fluid")) || (st.id != null && ForgeRegistries.FLUIDS.containsKey(st.id))
+                    || (st.itemStack?.item as? BucketItem)?.fluid?.let { it !== Fluids.EMPTY } == true
             }
 
             /** A boiler burning fuel from a bucket gives the empty bucket back. */
-            fun enrichBucketOutputs(emiRecipeObj: Any?, details: CoreModelRecipe.Details) { if (inputStacks(emiRecipeObj).any { it?.id?.path?.endsWith("_bucket") == true }) details.customOutputs.add(Stack.item(id("minecraft:bucket"), "Bucket", 1.0)) }
+            fun enrichBucketOutputs(emiRecipeObj: Any?, details: CoreModelRecipe.Details) {
+                if (inputStacks(emiRecipeObj).any { it?.id?.path?.endsWith("_bucket") == true }) {
+                    details.customOutputs.add(Stack.item(id("minecraft:bucket"), "Bucket", 1.0))
+                }
+            }
         }
     }
 
@@ -152,14 +155,16 @@ object CompatGregtechRecipes {
             val result = ArrayList<Stack>()
             val unwrapped = Handler.unwrapRecipe(gtRecipe) ?: return result
             // The content map sits on the recipe, or on its data object.
-            val map = findMapOnObject(unwrapped, fieldName) ?: member(unwrapped, arrayOf("data", "getData", "getRecipeData"), "data", "recipeData", "mRecipeData")?.takeIf { it !== unwrapped }?.let { findMapOnObject(it, fieldName) } ?: return result
+            val map = findMapOnObject(unwrapped, fieldName) ?: member(unwrapped, arrayOf("data", "getData", "getRecipeData"), "data", "recipeData",
+                "mRecipeData")
+                ?.takeIf { it !== unwrapped }?.let { findMapOnObject(it, fieldName) } ?: return result
             val side = if (fieldName.lowercase().contains("input")) Side.INPUT else Side.OUTPUT
             for (contentList in map.values) {
                 for (contentObj in contentList as? List<*> ?: continue) {
                     val stack = parseGTContent(contentObj)
                     if (stack == null || stack.id == null) continue
-                    if (side == Side.INPUT && CoreUtil.RecipeConversion.isIgnoredInput(stack.id, stack.chance)) continue
-                    if (side == Side.OUTPUT && CoreUtil.RecipeConversion.isDummyConditionMarker(stack.id)) continue
+                    if (side == Side.INPUT && RecipeConversion.isIgnoredInput(stack.id, stack.chance)) continue
+                    if (side == Side.OUTPUT && RecipeConversion.isDummyConditionMarker(stack.id)) continue
                     result.add(stack)
                 }
             }
@@ -173,11 +178,14 @@ object CompatGregtechRecipes {
         }
 
         /** Per-tick contents (EU, fluids) scaled to one whole recipe run. */
-        fun extractTickIngredients(backing: Any?, fieldName: String, durationTicks: Double) = extractGTRecipeContents(backing, fieldName).map { it.withAmount(it.amount * maxOf(1.0, durationTicks)) }
+        fun extractTickIngredients(backing: Any?, fieldName: String, durationTicks: Double) =
+            extractGTRecipeContents(backing, fieldName).map { it.withAmount(it.amount * maxOf(1.0, durationTicks)) }
 
         fun parseGTContent(contentObj: Any?): Stack? {
             if (contentObj == null) return null
-            val inner = member(contentObj, arrayOf("content", "getContent", "getInner", "getStack", "getItems", "getItemStack", "getFluid", "getIngredient", "inner"), "content", "inner", "stack", "itemStack", "ingredient", "fluid") ?: contentObj
+            val inner = member(contentObj,
+                arrayOf("content", "getContent", "getInner", "getStack", "getItems", "getItemStack", "getFluid", "getIngredient", "inner"), "content", "inner",
+                "stack", "itemStack", "ingredient", "fluid") ?: contentObj
             // GregTech's Content gives the chance and its per-tier boost out of maxChance (usually 10000).
             val maxChance = maxOf(1.0, readNumber(contentObj, "maxChance", 10000.0, "maxChance", "getMaxChance"))
             val chance = clamp(readNumber(contentObj, "chance", maxChance, "chance", "getChance") / maxChance, 0.0, 1.0)
@@ -189,16 +197,19 @@ object CompatGregtechRecipes {
         }
 
         /** A number from the field, else from the first method; [fallback] if neither. */
-        fun readNumber(target: Any, field: String, fallback: Double, vararg methods: String) = ((if (Reflect.field(target.javaClass, field) != null) Reflect.get(target, field) else member(target, methods)) as? Number)?.toDouble() ?: fallback
+        fun readNumber(target: Any, field: String, fallback: Double, vararg methods: String) =
+            ((if (Reflect.field(target.javaClass, field) != null) Reflect.get(target, field) else member(target, methods)) as? Number)?.toDouble() ?: fallback
 
         fun convertToIngredientStack(inner: Any, chance: Double): Stack? {
             if (inner is ItemStack) return if (inner.isEmpty) null else Stack.item(keyOf(inner.item), inner.hoverName.string, inner.count.toDouble(), chance)
-            if (inner is FluidStack) return if (inner.isEmpty) null else Stack.fluid(keyOf(inner.fluid), inner.displayName.string, inner.amount.toDouble(), chance)
+            if (inner is FluidStack) return if (inner.isEmpty) null
+                else Stack.fluid(keyOf(inner.fluid), inner.displayName.string, inner.amount.toDouble(), chance)
             if (inner is Ingredient) {
                 val items = inner.items
                 if (items == null || items.isEmpty() || items[0].isEmpty) return null
                 val first = items[0]
-                val stack = Stack.item(keyOf(first.item), first.hoverName.string, ((Reflect.call(inner, "getAmount") as? Number)?.toLong() ?: 1L).toDouble(), chance)
+                val stack = Stack.item(keyOf(first.item), first.hoverName.string, ((Reflect.call(inner, "getAmount") as? Number)?.toLong() ?: 1L).toDouble(),
+                    chance)
                 for (item in items.drop(1)) { if (item != null && !item.isEmpty) stack.addAlternative(keyOf(item.item)) }
                 return stack
             }
@@ -269,7 +280,8 @@ object CompatGregtechRecipes {
 
         fun asList(result: Any?): List<Any?> = result as? List<*> ?: listOf()
 
-        fun buildCompoundCluster(backingRecipe: Any?, recipeObj: Any?, machineName: String, machineIcon: ResourceLocation?, preferredWorkstation: ResourceLocation?, tier: Voltage, startX: Double, startY: Double): List<CoreModelNode>? {
+        fun buildCompoundCluster(backingRecipe: Any?, recipeObj: Any?, machineName: String, machineIcon: ResourceLocation?,
+            preferredWorkstation: ResourceLocation?, tier: Voltage, startX: Double, startY: Double): List<CoreModelNode>? {
             val resolvedRecipe = resolveBackingRecipe(backingRecipe, recipeObj)
             val stepRecipes = extractLayeredSteps(resolvedRecipe)
             if (stepRecipes.size < 2) return null
@@ -287,11 +299,14 @@ object CompatGregtechRecipes {
                 Details.extractGTRecipeDetails(stepObj, stepDetails)
                 val stepDuration = if (stepDetails.durationTicks > 0.0) stepDetails.durationTicks else fallbackDurationPerStep
                 accumulatedDuration += stepDuration
-                layers.add(CompoundBuilder.LayerSpec("Layer " + CompoundBuilder.formatRoman(layers.size + 1), stepDuration, if (stepDetails.eut > 0.0) stepDetails.eut else baseEUt, Ingredients.extractGTRecipeContents(stepObj, "inputs"), Ingredients.extractGTRecipeContents(stepObj, "outputs")))
+                layers.add(CompoundBuilder.LayerSpec("Layer " + CompoundBuilder.formatRoman(layers.size + 1), stepDuration,
+                    if (stepDetails.eut > 0.0) stepDetails.eut else baseEUt, Ingredients.extractGTRecipeContents(stepObj, "inputs"),
+                    Ingredients.extractGTRecipeContents(stepObj, "outputs")))
                 validSteps.add(stepObj)
             }
             if (layers.size < 2) return null
-            val nodes = CompoundBuilder.build(machineName, machineIcon, if (accumulatedDuration > 0.0) accumulatedDuration else totalDurationTicks, baseEUt, tier, layers, startX, startY)
+            val nodes = CompoundBuilder.build(machineName, machineIcon, if (accumulatedDuration > 0.0) accumulatedDuration else totalDurationTicks, baseEUt,
+                tier, layers, startX, startY)
             val categoryId = Handler.extractRecipeCategoryId(recipeObj, resolvedRecipe)
             val workstations = resolveLayeredWorkstations(categoryId, recipeObj, machineIcon)
             val multiblockOnly = toggle(isMultiblockOnly(categoryId, workstations))
@@ -299,12 +314,15 @@ object CompatGregtechRecipes {
             return nodes
         }
 
-        fun configureLayerNode(node: CoreModelNode, stepObj: Any, categoryId: ResourceLocation?, workstations: List<ResourceLocation>, multiblockOnly: Toggle, preferredWorkstation: ResourceLocation?) {
+        fun configureLayerNode(node: CoreModelNode, stepObj: Any, categoryId: ResourceLocation?, workstations: List<ResourceLocation>, multiblockOnly: Toggle,
+            preferredWorkstation: ResourceLocation?) {
             if (categoryId != null) node.recipeCategoryId = categoryId
             if (!workstations.isEmpty()) node.availableWorkstations = ArrayList(workstations)
             if (multiblockOnly == Toggle.ON) {
                 node.setMultiblock(Build.MULTIBLOCK)
-                (preferredWorkstation ?: CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, node.availableWorkstations))?.let { node.machineIcon = it }
+                (preferredWorkstation ?: CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, node.availableWorkstations))?.let {
+                    node.machineIcon = it
+                }
             }
             CoreModelProps.Extractors.extractAll(stepObj, Details.extractRecipeDataTag(stepObj), categoryId, node.properties)
             // Fit the hardware each layer needs: coils for its temperature, a reflector for fusion.
@@ -313,7 +331,7 @@ object CompatGregtechRecipes {
             val reqReflector = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER)
             if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector)
             CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.machineIcon)
-            if (preferredWorkstation == null) CoreModelTypes.Presets.applyPresetIfPresent(node)
+            if (preferredWorkstation == null) Presets.applyPresetIfPresent(node)
             node.targetTier = CompatGregtechMachines.Workstations.sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
             node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, node.inputs, node.outputs))
         }
@@ -324,13 +342,19 @@ object CompatGregtechRecipes {
             cap.availableWorkstations.forEach { addUniqueWorkstation(workstations, it) }
             val bridge = CoreMods.ViewerBridges.activeBridge
             if (bridge != null && recipeObj != null) bridge.findAllWorkstations(recipeObj).forEach { addUniqueWorkstation(workstations, it) }
-            if (categoryId != null) CompatGregtechMachines.Workstations.deductMultiblocksFromGTRegistries(categoryId).forEach { addUniqueWorkstation(workstations, it) }
-            if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) workstations.removeIf { !CoreCatalogMultiblocks.isMultiblock(it) }
+            if (categoryId != null) CompatGregtechMachines.Workstations.deductMultiblocksFromGTRegistries(categoryId).forEach {
+                addUniqueWorkstation(workstations, it)
+            }
+            if (cap.hasMultiblockOption == Toggle.ON && cap.hasSingleblockOption == Toggle.OFF) workstations.removeIf {
+                !CoreCatalogMultiblocks.isMultiblock(it)
+            }
             if (workstations.isEmpty()) addUniqueWorkstation(workstations, initialIcon)
             return workstations
         }
 
-        fun addUniqueWorkstation(workstations: MutableList<ResourceLocation>, ws: ResourceLocation?) { if (ws != null && !CoreUtil.RecipeConversion.isIgnoredWorkstation(ws) && !workstations.contains(ws)) workstations.add(ws) }
+        fun addUniqueWorkstation(workstations: MutableList<ResourceLocation>, ws: ResourceLocation?) {
+            if (ws != null && !RecipeConversion.isIgnoredWorkstation(ws) && !workstations.contains(ws)) workstations.add(ws)
+        }
 
         fun isMultiblockOnly(categoryId: ResourceLocation?, workstations: List<ResourceLocation>): Boolean {
             val cap = CoreCatalogCapabilities.getCapability(categoryId)
@@ -339,7 +363,11 @@ object CompatGregtechRecipes {
         }
 
         /** The GregTech recipe behind the backing object, else the one inside GregTech's EMI recipe. */
-        fun resolveBackingRecipe(backingRecipe: Any?, recipeObj: Any?) = if (backingRecipe != null) Handler.unwrapRecipe(backingRecipe) else if (Reflect.`is`(GT_EMI_RECIPE, recipeObj)) Handler.unwrapRecipe(Reflect.get(recipeObj, "recipe")) else null
+        fun resolveBackingRecipe(backingRecipe: Any?, recipeObj: Any?) = when {
+            backingRecipe != null -> Handler.unwrapRecipe(backingRecipe)
+            Reflect.`is`(GT_EMI_RECIPE, recipeObj) -> Handler.unwrapRecipe(Reflect.get(recipeObj, "recipe"))
+            else -> null
+        }
     }
 
     /** Extracts GTCEu recipe runtime details including duration, EU/t, voltage tier, and temperature. */
@@ -348,8 +376,12 @@ object CompatGregtechRecipes {
             val backing = Handler.unwrapRecipe(rawBacking) ?: return
             val duration = extractDuration(backing)
             if (duration > 0.0) details.durationTicks = duration
-            val outputEUt = extractEUt(backing, arrayOf("getOutputEUt", "outputEUt", "getEUtOutput"), arrayOf("tickOutputs", "tick_outputs", "outputs"), "output_eut", "eut_output")
-            val inputEUt = if (outputEUt > 0.0) 0.0 else extractEUt(backing, arrayOf("getInputEUt", "inputEUt", "getEUtInput"), arrayOf("tickInputs", "tick_inputs", "inputs"), "eut", "EUt", "eu_per_tick", "input_eut", "voltage")
+            val outputEUt = extractEUt(backing, arrayOf("getOutputEUt", "outputEUt", "getEUtOutput"), arrayOf("tickOutputs", "tick_outputs", "outputs"),
+                "output_eut", "eut_output")
+            val inputEUt =
+                if (outputEUt > 0.0) 0.0
+                else extractEUt(backing, arrayOf("getInputEUt", "inputEUt", "getEUtInput"), arrayOf("tickInputs", "tick_inputs", "inputs"), "eut", "EUt",
+                    "eu_per_tick", "input_eut", "voltage")
             val eut = if (outputEUt > 0.0) outputEUt else inputEUt
             if (eut > 0.0) {
                 details.eut = eut
@@ -364,7 +396,8 @@ object CompatGregtechRecipes {
         }
 
         fun extractDuration(backing: Any): Double {
-            (callFirst(backing, "getDuration", "duration", "getDurationTicks", "durationTicks", "getTime", "time", "getCookingTime", "cookingTime") as? Number)?.toDouble()?.takeIf { it > 0 }?.let { return it }
+            (callFirst(backing, "getDuration", "duration", "getDurationTicks", "durationTicks", "getTime", "time", "getCookingTime", "cookingTime") as? Number)
+                ?.toDouble()?.takeIf { it > 0 }?.let { return it }
             (getFirst(backing, "duration", "durationTicks", "time", "cookingTime", "mDuration") as? Number)?.toDouble()?.takeIf { it > 0 }?.let { return it }
             return tagDouble(extractRecipeDataTag(backing), "duration", "duration_ticks", "time") ?: 0.0
         }
@@ -388,10 +421,13 @@ object CompatGregtechRecipes {
             if (energyObj is Number) return maxOf(0.0, energyObj.toDouble())
             // Voltage times amperage, from the first getter pair the object has both of.
             val type = energyObj.javaClass
-            val va = if (Reflect.method(type, "voltage") != null && Reflect.method(type, "amperage") != null) arrayOf("voltage", "amperage") else arrayOf("getVoltage", "getAmperage")
+            val va =
+                if (Reflect.method(type, "voltage") != null && Reflect.method(type, "amperage") != null) arrayOf("voltage", "amperage")
+                else arrayOf("getVoltage", "getAmperage")
             val v = Reflect.call(energyObj, va[0]) as? Number
             if (v != null && v.toLong() > 0) (Reflect.call(energyObj, va[1]) as? Number)?.let { return v.toLong().toDouble() * maxOf(1L, it.toLong()) }
-            return (callFirst(energyObj, "getEUt", "eut", "getAmount", "amount", "getContent", "content", "getValue", "value") as? Number)?.toDouble()?.takeIf { it > 0 } ?: 0.0
+            return (callFirst(energyObj, "getEUt", "eut", "getAmount", "amount", "getContent", "content", "getValue", "value") as? Number)?.toDouble()
+                ?.takeIf { it > 0 } ?: 0.0
         }
 
         /** The summed positive amounts of a content map entry whose capability key looks like EU or energy. */
@@ -416,7 +452,9 @@ object CompatGregtechRecipes {
             return (getFirst(backing, "temperature", "temp", "ebfTemp", "blastFurnaceTemp") as? Number)?.toInt()?.takeIf { it > 0 } ?: 0
         }
 
-        fun extractRecipeDataTag(backing: Any?) = if (backing == null) null else callFirst(backing, "data", "getData") as? CompoundTag ?: getFirst(backing, "data") as? CompoundTag
+        fun extractRecipeDataTag(backing: Any?) =
+            if (backing == null) null
+            else callFirst(backing, "data", "getData") as? CompoundTag ?: getFirst(backing, "data") as? CompoundTag
 
         /** The programmed circuit number of a recipe, from its data tag or its circuit input; -1 if none. */
         fun extractCircuitNumber(backing: Any?): Int {

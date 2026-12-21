@@ -1,22 +1,10 @@
 package com.gtceu.calcboard.client
+import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.FluidUnit
-import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
-import com.gtceu.calcboard.core.CoreModelTypes.RateUnit
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.WireAnimation
-import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
-import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.CoreModelNode.Facing
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
-import com.gtceu.calcboard.client.ClientGui.Theme
+import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.viewer.ViewerEmi
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
@@ -60,7 +48,9 @@ object ClientRender {
 
     /** Draws the board: wires, then cards with selected cards on top. */
     class Canvas {
-        fun renderCanvasScene(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph, nodeWidgets: List<ClientGuiCard>, wireRenderer: Wires, canvasHandler: ClientGuiInput?, panX: Double, panY: Double, zoom: Double, width: Int, height: Int, mouseX: Double, mouseY: Double, partialTicks: Float) {
+        fun renderCanvasScene(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph, nodeWidgets: List<ClientGuiCard>, wireRenderer: Wires,
+            canvasHandler: ClientGuiInput?, panX: Double, panY: Double, zoom: Double, width: Int, height: Int, mouseX: Double, mouseY: Double,
+            partialTicks: Float) {
             RenderSystem.enableDepthTest()
             RenderSystem.depthFunc(GL11.GL_LEQUAL)
             graphics.pose().pushPose()
@@ -75,20 +65,24 @@ object ClientRender {
             val screenBottom = (-panY + height) / zoom + 100
             val showDebug = CoreStorage.isShowDebugInfo
             if (showDebug) { ClientGui.Profiler.startSection("Wires") }
-            wireRenderer.renderWires(graphics, screen, graph, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom, zoom, screen::findWidgetForNode)
+            wireRenderer.renderWires(graphics, screen, graph, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom, zoom,
+                screen::findWidgetForNode)
             if (showDebug) { ClientGui.Profiler.startSection("Nodes") }
-            val topZ = renderNodeWidgets(graphics, screen, nodeWidgets, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom, partialTicks)
+            val topZ = renderNodeWidgets(graphics, screen, nodeWidgets, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom,
+                partialTicks)
             graphics.flush()
             RenderSystem.disableDepthTest()
             if (canvasHandler != null) {
                 val quickAdd = canvasHandler.ctx.quickAdd
                 quickAdd.checkMarkerCursorDistance(canvasMouseX, canvasMouseY)
-                if (quickAdd.hasQuickAddMarker()) { Hud.renderQuickAddMarker(graphics, ClientGui.font, quickAdd.quickAddMarkerCanvasX, quickAdd.quickAddMarkerCanvasY, canvasMouseX, canvasMouseY, quickAdd, graph) }
-                graphics.pose().pushPose()
-                graphics.pose().translate(0.0f, 0.0f, topZ + 20.0f)
-                renderTakers(graphics, canvasHandler.ctx.wires, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom)
-                canvasHandler.renderMarquee(graphics)
-                graphics.pose().popPose()
+                if (quickAdd.hasQuickAddMarker()) {
+                    Hud.renderQuickAddMarker(graphics, quickAdd.quickAddMarkerCanvasX, quickAdd.quickAddMarkerCanvasY, canvasMouseX, canvasMouseY, quickAdd,
+                        graph)
+                }
+                graphics.layer(topZ + 20.0f) {
+                    renderTakers(graphics, canvasHandler.ctx.wires, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom)
+                    canvasHandler.renderMarquee(graphics)
+                }
             }
             graphics.pose().popPose()
             graphics.flush()
@@ -96,14 +90,20 @@ object ClientRender {
             RenderSystem.disableDepthTest()
         }
 
-        /** While a wire is held: a soft breathing outline round every card that takes it and round each slot that does; the slot it would go to now is steady and brighter. */
-        fun renderTakers(graphics: GuiGraphics, wires: ClientGuiWires.Interaction, canvasMouseX: Double, canvasMouseY: Double, left: Double, right: Double, top: Double, bottom: Double) {
+        /**
+         * While a wire is held: a soft breathing outline round every card that takes it and round each slot that does; the slot it would go to now is steady
+         * and brighter.
+         */
+        fun renderTakers(graphics: GuiGraphics, wires: ClientGuiWires.Interaction, canvasMouseX: Double, canvasMouseY: Double, left: Double, right: Double,
+            top: Double, bottom: Double) {
             if (wires.wireStartNode == null || wires.takers.isEmpty()) return
             val breath = 0.65f + 0.35f * Math.sin(System.currentTimeMillis() / 1000.0 * Math.PI * 1.4).toFloat()
             val target = wires.target(canvasMouseX, canvasMouseY)
             for (card in wires.takerCards) {
                 val b = card.layoutBounds.cardBounds
-                if (b.x + b.width >= left && b.x <= right && b.y + b.height >= top && b.y <= bottom) { glow(graphics, b.x - 1, b.y - 1, b.width + 2, b.height + 2, 0.55f * breath, 0) }
+                if (b.x + b.width >= left && b.x <= right && b.y + b.height >= top && b.y <= bottom) {
+                    glow(graphics, b.x - 1, b.y - 1, b.width + 2, b.height + 2, 0.55f * breath, 0)
+                }
             }
             for (t in wires.takers) {
                 val s = t.card.layoutBounds.findPort(wires.targetSide(), t.index)?.slotBounds ?: continue
@@ -120,32 +120,37 @@ object ClientRender {
             for (i in 1..3) { graphics.renderOutline(x - i, y - i, w + 2 * i, h + 2 * i, Theme.alpha(Theme.POWER, (90 * strength * (4 - i) / 4).toInt())) }
         }
 
-        fun renderNodeWidgets(graphics: GuiGraphics, screen: ClientGuiScreen, nodeWidgets: List<ClientGuiCard>, canvasMouseX: Double, canvasMouseY: Double, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double, partialTicks: Float): Float {
+        fun renderNodeWidgets(graphics: GuiGraphics, screen: ClientGuiScreen, nodeWidgets: List<ClientGuiCard>, canvasMouseX: Double, canvasMouseY: Double,
+            screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double, partialTicks: Float): Float {
             if (nodeWidgets.isEmpty()) return 1.0f
             val deferredSelected = ArrayList<ClientGuiCard>()
             for (i in nodeWidgets.indices) {
                 val widget = nodeWidgets[i]
                 if (screen.selectionModel.isSelected(widget.node.id)) { deferredSelected.add(widget) }
-                else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) { renderSingleNode(graphics, widget, i * 0.5f + 1.0f, canvasMouseX, canvasMouseY, partialTicks) }
+                else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) {
+                    renderSingleNode(graphics, widget, i * 0.5f + 1.0f, canvasMouseX, canvasMouseY, partialTicks)
+                }
             }
             var topZ = nodeWidgets.size * 0.5f + 1.0f
             if (deferredSelected.isNotEmpty()) {
                 val selectedBaseZ = topZ + 50.0f
-                for (i in deferredSelected.indices) { if (isWithinViewport(deferredSelected[i], screenLeft, screenRight, screenTop, screenBottom)) renderSingleNode(graphics, deferredSelected[i], selectedBaseZ + i * 0.5f, canvasMouseX, canvasMouseY, partialTicks) }
+                for (i in deferredSelected.indices) {
+                    if (isWithinViewport(deferredSelected[i], screenLeft, screenRight, screenTop, screenBottom)) {
+                        renderSingleNode(graphics, deferredSelected[i], selectedBaseZ + i * 0.5f, canvasMouseX, canvasMouseY, partialTicks)
+                    }
+                }
                 topZ = selectedBaseZ + deferredSelected.size * 0.5f
             }
             return topZ
         }
 
-        fun isWithinViewport(widget: ClientGuiCard, left: Double, right: Double, top: Double, bottom: Double) = widget.node.posX + widget.node.cardWidth >= left && widget.node.posX <= right && widget.node.posY + widget.height >= top && widget.node.posY <= bottom
+        fun isWithinViewport(widget: ClientGuiCard, left: Double, right: Double, top: Double, bottom: Double) = widget.node.posX + widget.node.cardWidth >= left
+            && widget.node.posX <= right && widget.node.posY + widget.height >= top && widget.node.posY <= bottom
 
         fun renderSingleNode(graphics: GuiGraphics, widget: ClientGuiCard, zOffset: Float, mouseX: Double, mouseY: Double, partialTicks: Float) {
             RenderSystem.enableDepthTest()
             RenderSystem.depthFunc(GL11.GL_LEQUAL)
-            graphics.pose().pushPose()
-            graphics.pose().translate(0.0f, 0.0f, zOffset)
-            widget.render(graphics, mouseX.toInt(), mouseY.toInt(), partialTicks)
-            graphics.pose().popPose()
+            graphics.layer(zOffset) { widget.render(graphics, mouseX.toInt(), mouseY.toInt(), partialTicks) }
         }
     }
 
@@ -170,8 +175,12 @@ object ClientRender {
         const val BASE_TRAVEL_PERIOD_MS = 1600.0
         val BATCH_MULTIPLIER_CACHE = ConcurrentHashMap<String, Int>()
         fun clearCache() { BATCH_MULTIPLIER_CACHE.clear() }
-        fun getBatchMultiplier(node: CoreModelNode): Int = BATCH_MULTIPLIER_CACHE.computeIfAbsent(node.id) { node.role.effectiveDurationSeconds.let { if (it <= EPS || it >= 1.0) 1 else Math.ceil(1.0 / it).toInt() } }
-        fun computeBufferAnimationPeriodMs(chargeDurationSec: Double) = if (chargeDurationSec <= EPS) BASE_TRAVEL_PERIOD_MS.toFloat() else Math.max(1000.0, chargeDurationSec * 1000.0).toFloat()
+        fun getBatchMultiplier(node: CoreModelNode): Int = BATCH_MULTIPLIER_CACHE.computeIfAbsent(node.id) {
+            node.role.effectiveDurationSeconds.let { if (it <= EPS || it >= 1.0) 1 else Math.ceil(1.0 / it).toInt() }
+        }
+        fun computeBufferAnimationPeriodMs(chargeDurationSec: Double) =
+            if (chargeDurationSec <= EPS) BASE_TRAVEL_PERIOD_MS.toFloat()
+            else Math.max(1000.0, chargeDurationSec * 1000.0).toFloat()
         fun computeDeratedTravelPeriodMs(machineEfficiency: Float) = (BASE_TRAVEL_PERIOD_MS / clamp(machineEfficiency, 0.05f, 1.0f)).toFloat()
     }
 
@@ -182,12 +191,16 @@ object ClientRender {
 
         fun insert(wire: Wires.Wire) {
             val box = wire.box
-            for (cx in cell(box[0].toDouble())..cell(box[2].toDouble())) { for (cy in cell(box[1].toDouble())..cell(box[3].toDouble())) { grid.computeIfAbsent(key(cx, cy)) { ArrayList() }.add(wire) } }
+            for (cx in cell(box[0].toDouble())..cell(box[2].toDouble())) {
+                for (cy in cell(box[1].toDouble())..cell(box[3].toDouble())) { grid.computeIfAbsent(key(cx, cy)) { ArrayList() }.add(wire) }
+            }
         }
 
         fun queryCandidates(mouseX: Double, mouseY: Double, radius: Double): Collection<Wires.Wire> {
             val candidates = LinkedHashSet<Wires.Wire>()
-            for (cx in cell(mouseX - radius)..cell(mouseX + radius)) { for (cy in cell(mouseY - radius)..cell(mouseY + radius)) { grid[key(cx, cy)]?.let { candidates.addAll(it) } } }
+            for (cx in cell(mouseX - radius)..cell(mouseX + radius)) {
+                for (cy in cell(mouseY - radius)..cell(mouseY + radius)) { grid[key(cx, cy)]?.let { candidates.addAll(it) } }
+            }
             return candidates
         }
 
@@ -206,13 +219,18 @@ object ClientRender {
         val FLUID_RENDER_CACHE = ConcurrentHashMap<ResourceLocation, CachedFluid?>()
         val ITEM_RENDER_CACHE = ConcurrentHashMap<ResourceLocation, CachedItem?>()
         val PROGRAMMED_CIRCUIT_STACK_CACHE = ConcurrentHashMap<Int, ItemStack>()
-        val INT_CIRCUIT_STACK_METHOD: Method? = try { Class.forName("com.gregtechceu.gtceu.common.item.IntCircuitBehaviour").getMethod("stack", Int::class.javaPrimitiveType).also { it.isAccessible = true } } catch (ignored: Throwable) { null }
+        val INT_CIRCUIT_STACK_METHOD: Method? = try { Class.forName("com.gregtechceu.gtceu.common.item.IntCircuitBehaviour").getMethod("stack",
+            Int::class.javaPrimitiveType).also { it.isAccessible = true } } catch (ignored: Throwable) { null }
 
         fun getProgrammedCircuitStack(circuit: Int): ItemStack {
             if (circuit < 0) return ItemStack.EMPTY
             return PROGRAMMED_CIRCUIT_STACK_CACHE.computeIfAbsent(circuit) { c ->
-                try { (INT_CIRCUIT_STACK_METHOD?.invoke(null, c) as? ItemStack)?.takeIf { !it.isEmpty }?.let { return@computeIfAbsent it } } catch (ignored: Throwable) {}
-                ItemStack(CoreUtil.item(id("gtceu:programmed_circuit"))?.takeIf { it !== Items.AIR } ?: Items.REPEATER).also { it.orCreateTag.putInt("Configuration", c) }
+                try {
+                    (INT_CIRCUIT_STACK_METHOD?.invoke(null, c) as? ItemStack)?.takeIf { !it.isEmpty }?.let { return@computeIfAbsent it }
+                } catch (ignored: Throwable) {}
+                ItemStack(item(id("gtceu:programmed_circuit"))?.takeIf { it !== Items.AIR } ?: Items.REPEATER).also {
+                    it.orCreateTag.putInt("Configuration", c)
+                }
             }
         }
 
@@ -220,7 +238,7 @@ object ClientRender {
             try {
                 // A fluid is a solid square, so it sits 1px in to leave the slot frame showing, as an item's transparent edge does.
                 if (if (stack.isFluid) renderFluid(graphics, stack.id, x + 1, y + 1, 14) else renderItem(graphics, stack.id, x, y)) { return }
-                if (CoreUtil.ModCompat.isEmiLoaded()) {
+                if (ModCompat.isEmiLoaded()) {
                     try { if (EmiRenderHelper.renderEmi(graphics, stack, x, y)) { return } } catch (ignored: Throwable) {}
                 }
                 if (stack.isFluid) { graphics.fill(x + 1, y + 1, x + 15, y + 15, Theme.WIRE_FLUID) }
@@ -237,7 +255,7 @@ object ClientRender {
 
         fun renderItemStack(graphics: GuiGraphics, stack: ItemStack?, x: Int, y: Int): Boolean {
             if (stack == null || stack.isEmpty) return false
-            if (!stack.hasTag()) { CoreUtil.keyOf(stack.item)?.let { return renderItem(graphics, it, x, y) } }
+            if (!stack.hasTag()) { keyOf(stack.item)?.let { return renderItem(graphics, it, x, y) } }
             graphics.renderItem(stack, x, y)
             return true
         }
@@ -245,19 +263,26 @@ object ClientRender {
         /** Flat single-layer items are drawn as a tinted sprite, which is much cheaper than a full item render. */
         fun computeItem(id: ResourceLocation): CachedItem? {
             try {
-                val item = CoreUtil.item(id)?.takeIf { it !== Items.AIR } ?: CoreUtil.block(id)?.asItem()?.takeIf { it !== Items.AIR } ?: return null
+                val item = item(id)?.takeIf { it !== Items.AIR } ?: block(id)?.asItem()?.takeIf { it !== Items.AIR } ?: return null
                 val stack = ItemStack(item)
                 val mc = Minecraft.getInstance()
                 val model = mc.itemRenderer.getModel(stack, null, null, 0)
-                val sprite = if (model == null || model.isGui3d || model.isCustomRenderer) null else model.getParticleIcon(net.minecraftforge.client.model.data.ModelData.EMPTY)
-                if (sprite == null || hasMultipleTintLayers(model.getQuads(null, null, net.minecraft.util.RandomSource.create(42), net.minecraftforge.client.model.data.ModelData.EMPTY, null))) { return CachedItem(stack, null, 1.0f, 1.0f, 1.0f, 1.0f) }
+                val sprite =
+                    if (model == null || model.isGui3d || model.isCustomRenderer) null
+                    else model.getParticleIcon(net.minecraftforge.client.model.data.ModelData.EMPTY)
+                if (sprite == null
+                    || hasMultipleTintLayers(model.getQuads(null, null, net.minecraft.util.RandomSource.create(42), net.minecraftforge.client.model.data.ModelData.EMPTY, null))) {
+                    return CachedItem(stack, null, 1.0f, 1.0f, 1.0f, 1.0f)
+                }
                 val tint = mc.itemColors.getColor(stack, 0)
                 if (tint == -1) { return CachedItem(stack, sprite, 1.0f, 1.0f, 1.0f, 1.0f) }
-                return CachedItem(stack, sprite, ((tint shr 16) and 0xFF) / 255.0f, ((tint shr 8) and 0xFF) / 255.0f, (tint and 0xFF) / 255.0f, Math.max(0.01f, ((tint shr 24) and 0xFF) / 255.0f))
+                return CachedItem(stack, sprite, ((tint shr 16) and 0xFF) / 255.0f, ((tint shr 8) and 0xFF) / 255.0f, (tint and 0xFF) / 255.0f,
+                    Math.max(0.01f, ((tint shr 24) and 0xFF) / 255.0f))
             } catch (ignored: Throwable) { return null }
         }
 
-        fun hasMultipleTintLayers(quads: List<net.minecraft.client.renderer.block.model.BakedQuad>?) = quads != null && quads.any { it.isTinted && it.tintIndex > 0 }
+        fun hasMultipleTintLayers(quads: List<net.minecraft.client.renderer.block.model.BakedQuad>?) =
+            quads != null && quads.any { it.isTinted && it.tintIndex > 0 }
 
         fun renderFluid(graphics: GuiGraphics, id: ResourceLocation?, x: Int, y: Int, size: Int): Boolean {
             val cached = FLUID_RENDER_CACHE.computeIfAbsent(id ?: return false) { computeFluid(it) } ?: return false
@@ -266,8 +291,8 @@ object ClientRender {
         }
 
         fun resolveFluid(id: ResourceLocation): Fluid? {
-            CoreUtil.fluid(id)?.takeIf { it !== Fluids.EMPTY }?.let { return it }
-            for (ns in arrayOf("gtceu", "start_core", "gtceu_start")) { CoreUtil.fluid(id(ns + ":" + id.path))?.takeIf { it !== Fluids.EMPTY }?.let { return it } }
+            fluid(id)?.takeIf { it !== Fluids.EMPTY }?.let { return it }
+            for (ns in arrayOf("gtceu", "start_core", "gtceu_start")) { fluid(id(ns + ":" + id.path))?.takeIf { it !== Fluids.EMPTY }?.let { return it } }
             return null
         }
 
@@ -280,7 +305,8 @@ object ClientRender {
                 val sprite = Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS).apply(stillTexture) ?: return null
                 var tint = ext.getTintColor(fs)
                 if ((tint == -1 || tint == 0) && ext.tintColor != 0) { tint = ext.tintColor }
-                return CachedFluid(sprite, ((tint shr 16) and 0xFF) / 255.0f, ((tint shr 8) and 0xFF) / 255.0f, (tint and 0xFF) / 255.0f, Math.max(0.01f, ((tint shr 24) and 0xFF) / 255.0f))
+                return CachedFluid(sprite, ((tint shr 16) and 0xFF) / 255.0f, ((tint shr 8) and 0xFF) / 255.0f, (tint and 0xFF) / 255.0f,
+                    Math.max(0.01f, ((tint shr 24) and 0xFF) / 255.0f))
             } catch (ignored: Throwable) { return null }
         }
 
@@ -326,28 +352,28 @@ object ClientRender {
             endQuads()
         }
 
-        fun emptyStartWidth(font: Font): Int {
+        fun emptyStartWidth(): Int {
             var w = 150
             for (row in EmptyRow.entries) { w = Math.max(w, font.width(Component.translatable(row.key)) + 20) }
             return w
         }
 
         /** Which start row of an empty page is under the mouse, or null. */
-        fun emptyStartRowAt(font: Font, canvasLeft: Int, width: Int, height: Int, mouseX: Double, mouseY: Double): EmptyRow? {
-            val w = emptyStartWidth(font)
+        fun emptyStartRowAt(canvasLeft: Int, width: Int, height: Int, mouseX: Double, mouseY: Double): EmptyRow? {
+            val w = emptyStartWidth()
             val x = (canvasLeft + width - w) / 2
             val row = Math.floor((mouseY - height / 2.0) / EMPTY_ROW_H).toInt()
             return if (mouseX >= x && mouseX <= x + w && row >= 0 && row < EmptyRow.entries.size) EmptyRow.entries[row] else null
         }
 
         /** An empty page shows two ways to start instead of a blank board. */
-        fun renderEmptyStart(graphics: GuiGraphics, font: Font, canvasLeft: Int, width: Int, height: Int, mouseX: Int, mouseY: Int) {
-            val w = emptyStartWidth(font)
+        fun renderEmptyStart(graphics: GuiGraphics, canvasLeft: Int, width: Int, height: Int, mouseX: Int, mouseY: Int) {
+            val w = emptyStartWidth()
             val x = (canvasLeft + width - w) / 2
             val y = height / 2
-            val title = text("gui.gtcalcboard.empty.title")
+            val title = tr("empty.title")
             graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, Theme.MUTED, false)
-            val hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX.toDouble(), mouseY.toDouble())
+            val hovered = emptyStartRowAt(canvasLeft, width, height, mouseX.toDouble(), mouseY.toDouble())
             for (row in EmptyRow.entries) {
                 val rowY = y + row.ordinal * EMPTY_ROW_H
                 graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, if (row == hovered) Theme.ROW_HOVER else Theme.PANEL)
@@ -356,30 +382,32 @@ object ClientRender {
             }
         }
 
-        fun renderQuickAddMarker(graphics: GuiGraphics, font: Font, qx: Double, qy: Double, canvasMouseX: Double, canvasMouseY: Double, markerHandler: ClientGuiCanvas.QuickAdd?, graph: CoreModelGraph) {
+        fun renderQuickAddMarker(graphics: GuiGraphics, qx: Double, qy: Double, canvasMouseX: Double, canvasMouseY: Double,
+            markerHandler: ClientGuiCanvas.QuickAdd?, graph: CoreModelGraph) {
             graphics.fill((qx - 47).toInt(), (qy - 13).toInt(), (qx + 2).toInt(), (qy + 13).toInt(), Theme.PANEL)
             graphics.renderOutline((qx - 47).toInt(), (qy - 13).toInt(), 49, 26, Theme.LINE)
-            hudButton(graphics, font, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", Theme.TEXT)
-            hudButton(graphics, font, qx - 21, qy - 10, canvasMouseX, canvasMouseY, "↔", Theme.TEXT)
+            hudButton(graphics, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", Theme.TEXT)
+            hudButton(graphics, qx - 21, qy - 10, canvasMouseX, canvasMouseY, "↔", Theme.TEXT)
             // Flyout above the ↔ button when the marker came from a dragged wire.
             if (markerHandler == null || !markerHandler.hasQuickAddWireContext()) return
             if (!(canvasMouseX >= qx - 23 && canvasMouseX <= qx + 1 && canvasMouseY >= qy - 62 && canvasMouseY <= qy + 12)) return
             val srcNode = markerHandler.quickAddWireSourceNode
             val portIdx = markerHandler.quickAddWirePortIdx
             val side = markerHandler.quickAddWireSide
-            val stats = if (srcNode != null) (if (side == Side.INPUT) graph.getInputPortStats(srcNode, portIdx) else graph.getOutputPortStats(srcNode, portIdx)) else null
+            val stats = if (srcNode != null) (graph.portStats(srcNode, side, portIdx)) else null
             // A missing (input) or spare (output) amount adds a supply or drain button below.
             val twoButtons = stats != null && Math.max(0.0, stats.requiredOrProducedRate - stats.connectedRate) > EPS
             val top = if (twoButtons) 60 else 36
             graphics.fill((qx - 23).toInt(), (qy - top).toInt(), (qx + 1).toInt(), (qy - 11).toInt(), Theme.PANEL)
             graphics.renderOutline((qx - 23).toInt(), (qy - top).toInt(), 24, top - 11, Theme.LINE)
             val lowerY = qy - 34
-            if (twoButtons) { hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, if (side == Side.INPUT) "↑" else "↓", if (side == Side.INPUT) Theme.INPUT else Theme.OUTPUT) }
-            hudButton(graphics, font, qx - 21, if (twoButtons) qy - 58 else lowerY, canvasMouseX, canvasMouseY, if (side == Side.INPUT) "∞" else "✕", if (side == Side.INPUT) Theme.INPUT else Theme.VOIDED)
+            if (twoButtons) { hudButton(graphics, qx - 21, lowerY, canvasMouseX, canvasMouseY, if (side == Side.INPUT) "↑" else "↓", Theme.of(side)) }
+            hudButton(graphics, qx - 21, if (twoButtons) qy - 58 else lowerY, canvasMouseX, canvasMouseY, if (side == Side.INPUT) "∞" else "✕",
+                if (side == Side.INPUT) Theme.INPUT else Theme.VOIDED)
         }
 
         /** A 20x20 button that lights up under the mouse. */
-        fun hudButton(graphics: GuiGraphics, font: Font, bx: Double, by: Double, mx: Double, my: Double, icon: String, color: Int) {
+        fun hudButton(graphics: GuiGraphics, bx: Double, by: Double, mx: Double, my: Double, icon: String, color: Int) {
             val x = bx.toInt()
             val y = by.toInt()
             if (ClientDialog.inside(mx, my, x, y, 20, 20)) { Theme.hoverBox(graphics, x, y, 20, 20) }
@@ -390,72 +418,86 @@ object ClientRender {
             graphics.drawString(font, icon, x + (20 - font.width(icon)) / 2, y + 6, color, false)
         }
 
-        fun renderCentralLoadingCard(graphics: GuiGraphics, font: Font, screenWidth: Int, screenHeight: Int, anyModalOpen: Toggle, favoritesDockWidget: ClientGuiWidgets.FavoritesDock?) {
+        fun renderCentralLoadingCard(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, anyModalOpen: Toggle,
+            favoritesDockWidget: ClientGuiWidgets.FavoritesDock?) {
             if (anyModalOpen == Toggle.ON) return
             val tasks = ArrayList<LoadingTask>()
-            val recipesTitle = text("gui.gtcalcboard.status.task_recipes")
-            val inProgress = text("gui.gtcalcboard.status.in_progress")
+            val recipesTitle = tr("status.task_recipes")
+            val inProgress = tr("status.in_progress")
             if (ClientSearch.Cache.IS_CACHING == Toggle.ON) {
                 val phase = ClientSearch.Cache.CACHING_PROGRESS.phase
                 val pct = phase.number() * 100 / ClientSearch.Cache.LoadPhase.entries.size
                 tasks.add(LoadingTask(recipesTitle, pct, Toggle.OFF, "$pct%", Component.translatable(phase.key()).string))
             }
-            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading) { tasks.add(LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, text("gui.gtcalcboard.favorites_dock.loading_emi"))) }
+            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading) {
+                tasks.add(LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, tr("favorites_dock.loading_emi")))
+            }
             if (CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING) {
                 val pct = Math.round(CoreCatalogAddon.Catalog.exhaustiveProgress * 100.0).toInt()
-                tasks.add(LoadingTask(text("gui.gtcalcboard.status.task_addons"), pct, Toggle.OFF, "$pct%", text("gui.gtcalcboard.status.indexing_addons", pct)))
+                tasks.add(LoadingTask(tr("status.task_addons"), pct, Toggle.OFF, "$pct%", tr("status.indexing_addons", pct)))
             }
-            if (CoreCatalogParts.Structures.load.state != CoreUtil.Load.DONE) { tasks.add(LoadingTask(text("gui.gtcalcboard.status.task_multiblocks"), 50, Toggle.ON, inProgress, text("gui.gtcalcboard.status.indexing_multiblocks"))) }
+            if (CoreCatalogParts.Structures.load.state != Load.DONE) {
+                tasks.add(LoadingTask(tr("status.task_multiblocks"), 50, Toggle.ON, inProgress, tr("status.indexing_multiblocks")))
+            }
             if (tasks.isEmpty()) return
             val cardW = 340
             val rowH = 34
             val cardH = 26 + tasks.size * rowH + 4
             val cardX = (screenWidth - cardW) / 2
             val cardY = screenHeight - cardH - 24
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 450f)
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, Theme.PANEL)
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + 20, Theme.BAR)
-            graphics.fill(cardX, cardY + 19, cardX + cardW, cardY + 20, Theme.LINE)
-            graphics.renderOutline(cardX, cardY, cardW, cardH, Theme.LINE)
-            graphics.drawString(font, Component.translatable("gui.gtcalcboard.status.loading_header"), cardX + 8, cardY + 6, Theme.TEXT, false)
-            var curY = cardY + 24
-            val barX = cardX + 10
-            val barW = cardW - 20
-            for (task in tasks) {
-                graphics.drawString(font, task.title, cardX + 10, curY, Theme.TEXT, false)
-                graphics.drawString(font, task.statusText, cardX + cardW - 10 - font.width(task.statusText), curY, Theme.MUTED, false)
-                graphics.drawString(font, font.plainSubstrByWidth(task.subtitle, cardW - 20), cardX + 10, curY + 10, Theme.FAINT, false)
-                val barY = curY + 22
-                graphics.fill(barX, barY, barX + barW, barY + 3, Theme.CARD_LINE)
-                var fillX = barX
-                var fillW = (barW * clamp(task.percent / 100.0f, 0.05f, 1.0f)).toInt()
-                if (task.indeterminate == Toggle.ON) {
-                    fillW = 45
-                    fillX += ((System.currentTimeMillis() % 1500) / 1500.0f * (barW - fillW)).toInt()
+            graphics.layer(450f) {
+                graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, Theme.PANEL)
+                graphics.fill(cardX, cardY, cardX + cardW, cardY + 20, Theme.BAR)
+                graphics.fill(cardX, cardY + 19, cardX + cardW, cardY + 20, Theme.LINE)
+                graphics.renderOutline(cardX, cardY, cardW, cardH, Theme.LINE)
+                graphics.drawString(font, label("status.loading_header"), cardX + 8, cardY + 6, Theme.TEXT, false)
+                var curY = cardY + 24
+                val barX = cardX + 10
+                val barW = cardW - 20
+                for (task in tasks) {
+                    graphics.drawString(font, task.title, cardX + 10, curY, Theme.TEXT, false)
+                    graphics.drawString(font, task.statusText, cardX + cardW - 10 - font.width(task.statusText), curY, Theme.MUTED, false)
+                    graphics.drawString(font, font.plainSubstrByWidth(task.subtitle, cardW - 20), cardX + 10, curY + 10, Theme.FAINT, false)
+                    val barY = curY + 22
+                    graphics.fill(barX, barY, barX + barW, barY + 3, Theme.CARD_LINE)
+                    var fillX = barX
+                    var fillW = (barW * clamp(task.percent / 100.0f, 0.05f, 1.0f)).toInt()
+                    if (task.indeterminate == Toggle.ON) {
+                        fillW = 45
+                        fillX += ((System.currentTimeMillis() % 1500) / 1500.0f * (barW - fillW)).toInt()
+                    }
+                    graphics.fill(fillX, barY, fillX + fillW, barY + 3, Theme.POWER)
+                    curY += rowH
                 }
-                graphics.fill(fillX, barY, fillX + fillW, barY + 3, Theme.POWER)
-                curY += rowH
             }
-            graphics.pose().popPose()
         }
     }
 
     /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
-        data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String, val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float, val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float, val labelY: Float)
+        data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String,
+            val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float,
+            val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float, val labelY: Float)
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         data class Gap(val over: Int, val under: Int, val overPiece: FloatArray, val underPiece: FloatArray)
         /** A dot where wires p and q from one output part ways. */
         data class Dot(val p: Int, val q: Int, val x: Float, val y: Float)
-        /** What the wires were worked out with, besides their ends. Flow is new after every change to the board; cards is a hash of where the cards are, which routes go round. */
-        data class Stamp(val graph: CoreModelGraph, val flow: CoreSolver.Flow, val style: WireStyle, val pipes: PipeMod, val unit: RateUnit, val fluids: FluidUnit, val cards: Int)
+        /**
+         * What the wires were worked out with, besides their ends. Flow is new after every change to the board; cards is a hash of where the cards are, which
+         * routes go round.
+         */
+        data class Stamp(val graph: CoreModelGraph, val flow: CoreSolver.Flow, val style: WireStyle, val pipes: PipeMod, val unit: RateUnit,
+            val fluids: FluidUnit, val cards: Int)
         data class ResolvedWireEndpoints(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val fromDirX: Float, val toDirX: Float)
         data class PortAnchor(val x: Float, val y: Float, val dirX: Float)
         /** One wire before its path: its ends, what it carries, and from where. Wires from the same output share a source. */
-        data class Resolved(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val carried: CoreModelRecipe.Stack?, val source: String, val rate: Double)
-        /** A route kept from an earlier frame: what it was worked out for (its ends, the Wire Style and the cards near it) and its points, null where no way was found. */
+        data class Resolved(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode,
+            val carried: CoreModelRecipe.Stack?, val source: String, val rate: Double)
+        /**
+         * A route kept from an earlier frame: what it was worked out for (its ends, the Wire Style and the cards near it) and its points, null where no way was
+         * found.
+         */
         data class Route(val key: FloatArray, val path: FloatArray?)
         val wireSpatialIndex = WireIndex()
         var wires: List<Wire> = listOf()
@@ -474,15 +516,22 @@ object ClientRender {
         }
 
         fun findHoveredWire(canvasMouseX: Double, canvasMouseY: Double, maxDist: Double): ConnectionEdge? {
-            for (w in wireSpatialIndex.queryCandidates(canvasMouseX, canvasMouseY, maxDist)) { if (Connections.isPointNearWire(w.path, w.n, canvasMouseX, canvasMouseY, maxDist)) return w.edge }
+            for (w in wireSpatialIndex.queryCandidates(canvasMouseX, canvasMouseY, maxDist)) {
+                if (Connections.isPointNearWire(w.path, w.n, canvasMouseX, canvasMouseY, maxDist)) return w.edge
+            }
             return null
         }
 
         /** Works the wires out again after markDirty, a flow or wire setting change, or a moved wire end. */
         fun update(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?) {
             var cards = 0
-            for (node in graph.nodes) { widgets(node)?.let { cards = 31 * cards + doubleArrayOf(node.posX, node.posY, node.cardWidth.toDouble(), it.height.toDouble()).contentHashCode() } }
-            val now = Stamp(graph, CoreSolver.flow(graph), CoreStorage.settings.wireStyle, CoreStorage.settings.pipeMod, ClientGuiFormat.activeTimeUnit, ClientGuiFormat.activeFluidUnitMode, cards)
+            for (node in graph.nodes) {
+                widgets(node)?.let {
+                    cards = 31 * cards + doubleArrayOf(node.posX, node.posY, node.cardWidth.toDouble(), it.height.toDouble()).contentHashCode()
+                }
+            }
+            val now = Stamp(graph, CoreSolver.flow(graph), CoreStorage.settings.wireStyle, CoreStorage.settings.pipeMod, ClientGuiFormat.activeTimeUnit,
+                ClientGuiFormat.activeFluidUnitMode, cards)
             var same = dirty == Toggle.OFF && now == stamp
             var i = 0
             for (edge in graph.connections) {
@@ -518,7 +567,6 @@ object ClientRender {
             }
             val laneOf = Connections.lanes(all.map { it.pts }, all.map { it.source })
             val paths = shapes(graph, widgets, all, laneOf)
-            val font = ClientGui.font
             val built = ArrayList<Wire>()
             for (w in all.indices) {
                 val wire = all[w]
@@ -556,7 +604,8 @@ object ClientRender {
                     val mult = Particles.getBatchMultiplier(wire.from)
                     if (mult > 1) { badgeCode = mult.toFloat() }
                 }
-                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, toggle(showPriority), label, labelX, labelY))
+                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode,
+                    toggle(showPriority), label, labelX, labelY))
             }
             wires = built
             colors = IntArray(built.size)
@@ -576,7 +625,9 @@ object ClientRender {
         fun shapes(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, all: List<Resolved>, laneOf: FloatArray): Array<FloatArray> {
             val style = CoreStorage.settings.wireStyle
             val cards = ArrayList<FloatArray>()
-            for (node in graph.nodes) { widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) } }
+            for (node in graph.nodes) {
+                widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) }
+            }
             val shapes = arrayOfNulls<FloatArray>(all.size)
             val keys = arrayOfNulls<FloatArray>(all.size)
             val taken = HashMap<Long, String>()
@@ -608,7 +659,8 @@ object ClientRender {
                         kept = null
                         dirty = Toggle.ON
                     } else {
-                        val found = router.route(e.x1, e.y1, e.fromDirX, e.x2, e.y2, e.toDirX, Connections.STUB, CoreLayout.Router.near(e.x1, e.y1, e.x2, e.y2, cards), taken, wire.source)
+                        val found = router.route(e.x1, e.y1, e.fromDirX, e.x2, e.y2, e.toDirX, Connections.STUB,
+                            CoreLayout.Router.near(e.x1, e.y1, e.x2, e.y2, cards), taken, wire.source)
                         kept = Route(key, if (found != null && style == WireStyle.CURVED) CoreLayout.Router.smooth(found) else found)
                         routes[wire.edge] = kept
                     }
@@ -620,7 +672,8 @@ object ClientRender {
             return shapes.requireNoNulls()
         }
 
-        fun renderWires(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, screenLeft: Double, screenRight: Double, screenTop: Double, screenBottom: Double, zoom: Double, widgets: (CoreModelNode) -> ClientGuiCard?) {
+        fun renderWires(graphics: GuiGraphics, screen: ClientGuiScreen, graph: CoreModelGraph, canvasMouseX: Double, canvasMouseY: Double, screenLeft: Double,
+            screenRight: Double, screenTop: Double, screenBottom: Double, zoom: Double, widgets: (CoreModelNode) -> ClientGuiCard?) {
             val exporting = ExportScope.isActive
             update(graph, widgets)
             val hoveredEdge = if (exporting) null else findHoveredWire(canvasMouseX, canvasMouseY, 6.0)
@@ -630,8 +683,16 @@ object ClientRender {
                 val w = wires[i]
                 val hovered = w.edge == hoveredEdge
                 val glow = !hovered && !exporting && ClientTutorial.isWireGlowing(w.from.id, w.to.id)
-                colors[i] = if (hovered) Theme.TEXT else if (glow) ClientTutorial.getGlowBorderColor(Theme.POWER) else w.color
-                thick[i] = if (hovered) Math.max(2.0f, w.thickness + 0.5f) else if (glow) 3.0f else w.thickness
+                colors[i] = when {
+                    hovered -> Theme.TEXT
+                    glow -> ClientTutorial.getGlowBorderColor(Theme.POWER)
+                    else -> w.color
+                }
+                thick[i] = when {
+                    hovered -> Math.max(2.0f, w.thickness + 0.5f)
+                    glow -> 3.0f
+                    else -> w.thickness
+                }
                 val box = w.box
                 if (box[2] < screenLeft || box[0] > screenRight || box[3] < screenTop || box[1] > screenBottom) continue
                 Connections.addPathToBatch(w.path, w.n, colors[i], thick[i])
@@ -647,7 +708,6 @@ object ClientRender {
             Connections.endBatch()
             val animMode = CoreStorage.settings.wireAnimationMode
             if (!exporting && zoom >= 0.28 && animMode != WireAnimation.DISABLED) { Connections.renderPulseDotsBatch(graphics, visible, animMode) }
-            val font = ClientGui.font
             val showRates = !exporting && zoom >= 0.6
             for (w in visible) {
                 val hovered = w.edge == hoveredEdge
@@ -662,17 +722,14 @@ object ClientRender {
             if (zoom < 0.28) return
             for (w in visible) {
                 if (w.showPriority == Toggle.OFF) continue
-                graphics.pose().pushPose()
-                graphics.pose().translate(w.mid[0], w.mid[1], 0.0f)
-                val scale = ClientGui.crisp(graphics, 0.65f)
-                graphics.pose().scale(scale, scale, 1.0f)
-                val badge = "P" + w.edge.priority
-                val tw = font.width(badge)
-                val halfW = tw / 2
-                graphics.fill(-halfW - 3, -6, halfW + 3, 6, Theme.CANVAS)
-                graphics.renderOutline(-halfW - 3, -6, tw + 6, 12, Theme.SELECTED)
-                graphics.drawString(font, badge, -halfW, -4, Theme.SELECTED, false)
-                graphics.pose().popPose()
+                graphics.at(w.mid[0], w.mid[1], ClientGui.crisp(graphics, 0.65f)) {
+                    val badge = "P" + w.edge.priority
+                    val tw = font.width(badge)
+                    val halfW = tw / 2
+                    graphics.fill(-halfW - 3, -6, halfW + 3, 6, Theme.CANVAS)
+                    graphics.renderOutline(-halfW - 3, -6, tw + 6, 12, Theme.SELECTED)
+                    graphics.drawString(font, badge, -halfW, -4, Theme.SELECTED, false)
+                }
             }
         }
 
@@ -680,10 +737,12 @@ object ClientRender {
             fun resolvePortAnchor(widgets: (CoreModelNode) -> ClientGuiCard?, node: CoreModelNode, portIndex: Int, side: Side): PortAnchor {
                 val widget = widgets(node) ?: ClientGuiCard(node, null)
                 // Inputs point left and outputs right, mirrored when the card is flipped.
-                return PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex), if ((side == Side.INPUT) == (node.facing == Facing.FLIPPED)) 1.0f else -1.0f)
+                return PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex),
+                    if ((side == Side.INPUT) == (node.facing == Facing.FLIPPED)) 1.0f else -1.0f)
             }
 
-            fun resolveWireEndpointsForWidgets(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, edge: ConnectionEdge): ResolvedWireEndpoints? {
+            fun resolveWireEndpointsForWidgets(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?,
+                edge: ConnectionEdge): ResolvedWireEndpoints? {
                 val fromNode = graph.findNodeById(edge.fromNodeId) ?: return null
                 val toNode = graph.findNodeById(edge.toNodeId) ?: return null
                 val from = resolvePortAnchor(widgets, fromNode, edge.outputIndex, Side.OUTPUT)
@@ -692,7 +751,9 @@ object ClientRender {
             }
 
             /** Five thickness steps, like GregTech's tiny to huge pipes, against the page's biggest flow of that kind. */
-            fun thicknessFor(rate: Double, max: Double) = if (max <= 0) 1.5f else 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max)))
+            fun thicknessFor(rate: Double, max: Double) =
+                if (max <= 0) 1.5f
+                else 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max)))
 
             fun calculateSaturationRatio(graph: CoreModelGraph, toNode: CoreModelNode, inputIndex: Int): Float {
                 val stats = graph.getInputPortStats(toNode, inputIndex)
@@ -703,7 +764,9 @@ object ClientRender {
                 return Math.min(1.0, stats.connectedRate / targetReq).toFloat()
             }
 
-            /** Wire(s) following the mouse while dragging from a slot; all selected slots drag together. A single wire snaps onto the slot it would be wired to. */
+            /**
+             * Wire(s) following the mouse while dragging from a slot; all selected slots drag together. A single wire snaps onto the slot it would be wired to.
+             */
             fun renderActiveWireDragging(screen: ClientGuiScreen, graph: CoreModelGraph, wireStart: ClientGuiCard, canvasMouseX: Double, canvasMouseY: Double) {
                 val wires = screen.canvasHandler.ctx.wires
                 val side = wires.wireStartSide
@@ -711,16 +774,23 @@ object ClientRender {
                 val mx = canvasMouseX.toFloat()
                 val my = canvasMouseY.toFloat()
                 if (screen.selectionModel.isPortSelected(wireStart.node.id, side, portIdx) && screen.selectionModel.selectedPorts.size > 1) {
-                    for (p in screen.selectionModel.selectedPorts) { graph.findNodeById(p.nodeId)?.let { addDragWire(screen, it, p.portIndex, p.side, mx, my, if (p.side == Side.INPUT) 1.0f else -1.0f, Theme.SELECTED, 2.5f) } }
+                    for (p in screen.selectionModel.selectedPorts) {
+                        graph.findNodeById(p.nodeId)?.let {
+                            addDragWire(screen, it, p.portIndex, p.side, mx, my, if (p.side == Side.INPUT) 1.0f else -1.0f, Theme.SELECTED, 2.5f)
+                        }
+                    }
                     return
                 }
                 val target = wires.target(canvasMouseX, canvasMouseY)
-                val end = if (target != null) resolvePortAnchor(screen::findWidgetForNode, target.card.node, target.index, wires.targetSide()) else PortAnchor(mx, my, if (side == Side.INPUT) 1.0f else -1.0f)
+                val end =
+                    if (target != null) resolvePortAnchor(screen::findWidgetForNode, target.card.node, target.index, wires.targetSide())
+                    else PortAnchor(mx, my, if (side == Side.INPUT) 1.0f else -1.0f)
                 addDragWire(screen, wireStart.node, portIdx, side, end.x, end.y, end.dirX, if (Screen.hasShiftDown()) Theme.POWER else Theme.SELECTED, 3.0f)
             }
 
             /** A wire from a slot to (endX, endY), whose end faces endDir. */
-            fun addDragWire(screen: ClientGuiScreen, node: CoreModelNode, portIdx: Int, side: Side, endX: Float, endY: Float, endDir: Float, color: Int, thickness: Float) {
+            fun addDragWire(screen: ClientGuiScreen, node: CoreModelNode, portIdx: Int, side: Side, endX: Float, endY: Float, endDir: Float, color: Int,
+                thickness: Float) {
                 val anchor = resolvePortAnchor(screen::findWidgetForNode, node, portIdx, side)
                 if (side == Side.INPUT) { Connections.addWireToBatch(endX, endY, anchor.x, anchor.y, endDir, anchor.dirX, color, thickness) }
                 else { Connections.addWireToBatch(anchor.x, anchor.y, endX, endY, anchor.dirX, endDir, color, thickness) }
@@ -747,7 +817,9 @@ object ClientRender {
         }
 
         /** How far a control point sits from its end: half the span, or a short loop when the wire runs backwards. */
-        fun controlOffset(proj: Float) = if (proj >= 0.0f) Math.max(30.0f, proj * 0.5f) else Math.min(65.0f, Math.max(30.0f, 20.0f + Math.sqrt(-proj.toDouble()).toFloat() * 2.2f))
+        fun controlOffset(proj: Float) =
+            if (proj >= 0.0f) Math.max(30.0f, proj * 0.5f)
+            else Math.min(65.0f, Math.max(30.0f, 20.0f + Math.sqrt(-proj.toDouble()).toFloat() * 2.2f))
 
         /**
          * Writes the wire from (x1, y1) to (x2, y2) into out as x, y pairs, in the Wire Style setting, and returns the number of points.
@@ -759,7 +831,8 @@ object ClientRender {
             val cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X
             val cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X
             // Rough length: the average of the chord and the control polygon.
-            val length = (Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()) + Math.abs(cx1 - x1) + Math.hypot((cx2 - cx1).toDouble(), (y2 - y1).toDouble()) + Math.abs(x2 - cx2)).toFloat() * 0.5f
+            val length = (Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()) + Math.abs(cx1 - x1) + Math.hypot((cx2 - cx1).toDouble(),
+                (y2 - y1).toDouble()) + Math.abs(x2 - cx2)).toFloat() * 0.5f
             val pieces = clamp((length / 16.0f).toInt(), 16, 32)
             for (i in 0..pieces) {
                 val t = i.toFloat() / pieces
@@ -865,10 +938,15 @@ object ClientRender {
                     val qp = q.path
                     for (a in 1 until p.n) {
                         for (b in 1 until q.n) {
-                            if (!crossing(pp[2 * a - 2], pp[2 * a - 1], pp[2 * a], pp[2 * a + 1], qp[2 * b - 2], qp[2 * b - 1], qp[2 * b], qp[2 * b + 1], hit)) continue
-                            val pOver = Math.abs(pp[2 * a + 1] - pp[2 * a - 1]) * pieceLength(qp, b) > Math.abs(qp[2 * b + 1] - qp[2 * b - 1]) * pieceLength(pp, a)
+                            if (!crossing(pp[2 * a - 2], pp[2 * a - 1], pp[2 * a], pp[2 * a + 1], qp[2 * b - 2], qp[2 * b - 1], qp[2 * b], qp[2 * b + 1],
+                                hit)) {
+                                continue
+                            }
+                            val pOver = Math.abs(pp[2 * a + 1] - pp[2 * a - 1]) * pieceLength(qp,
+                                b) > Math.abs(qp[2 * b + 1] - qp[2 * b - 1]) * pieceLength(pp, a)
                             val gap = (if (pOver) p else q).thickness * 0.5f + 2.5f
-                            out.add(if (pOver) Wires.Gap(i, j, segment(hit, pp, a, gap + 1.0f), segment(hit, qp, b, gap)) else Wires.Gap(j, i, segment(hit, qp, b, gap + 1.0f), segment(hit, pp, a, gap)))
+                            out.add(if (pOver) Wires.Gap(i, j, segment(hit, pp, a, gap + 1.0f), segment(hit, qp, b, gap))
+                                else Wires.Gap(j, i, segment(hit, qp, b, gap + 1.0f), segment(hit, pp, a, gap)))
                         }
                     }
                 }
@@ -911,7 +989,10 @@ object ClientRender {
                     if (p.source != q.source) continue
                     partWays(p.path, p.n, q.path, q.n, at)
                     val pp = p.path
-                    if (Math.hypot((at[0] - pp[0]).toDouble(), (at[1] - pp[1]).toDouble()) < 1 || Math.hypot((at[0] - pp[2 * p.n - 2]).toDouble(), (at[1] - pp[2 * p.n - 1]).toDouble()) < 1) continue
+                    if (Math.hypot((at[0] - pp[0]).toDouble(), (at[1] - pp[1]).toDouble()) < 1
+                        || Math.hypot((at[0] - pp[2 * p.n - 2]).toDouble(), (at[1] - pp[2 * p.n - 1]).toDouble()) < 1) {
+                        continue
+                    }
                     if (out.any { Math.abs(it.x - at[0]) < 1 && Math.abs(it.y - at[1]) < 1 }) continue
                     out.add(Wires.Dot(i, j, at[0], at[1]))
                 }
@@ -920,7 +1001,8 @@ object ClientRender {
 
         fun addDotToBatch(x: Float, y: Float, r: Float, color: Int) {
             val batch = activeBatch ?: return
-            quad(batch, activePose!!, x - r, y - r, x + r, y + r, ((color shr 16) and 0xFF) / 255.0f, ((color shr 8) and 0xFF) / 255.0f, (color and 0xFF) / 255.0f, ((color shr 24) and 0xFF) / 255.0f)
+            quad(batch, activePose!!, x - r, y - r, x + r, y + r, ((color shr 16) and 0xFF) / 255.0f, ((color shr 8) and 0xFF) / 255.0f,
+                (color and 0xFF) / 255.0f, ((color shr 24) and 0xFF) / 255.0f)
         }
 
         /** Walks two paths that leave the same slot together, and writes where they stop running along the same line into out. */
@@ -1015,7 +1097,9 @@ object ClientRender {
             out4[3] += pad
         }
 
-        fun addWireToBatch(x1: Float, y1: Float, x2: Float, y2: Float, dir1X: Float, dir2X: Float, color: Int, thickness: Float) { addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, Float.NaN, SCRATCH_PATH), color, thickness) }
+        fun addWireToBatch(x1: Float, y1: Float, x2: Float, y2: Float, dir1X: Float, dir2X: Float, color: Int, thickness: Float) {
+            addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, Float.NaN, SCRATCH_PATH), color, thickness)
+        }
 
         /** One quad per piece, each stretched by half the thickness at both ends so corners close. */
         fun addPathToBatch(p: FloatArray, n: Int, color: Int, thickness: Float) {
@@ -1064,7 +1148,11 @@ object ClientRender {
                 val ratio = wire.sat
                 val fromEff = wire.fromEff
                 val badgeCode = wire.badgeCode
-                val periodMs = if (badgeCode == -1.0f) Particles.computeBufferAnimationPeriodMs(fromEff.toDouble()) else if (fromEff < 0.999f && fromEff > 0.0f) Particles.computeDeratedTravelPeriodMs(fromEff) else Particles.BASE_TRAVEL_PERIOD_MS.toFloat()
+                val periodMs = when {
+                    badgeCode == -1.0f -> Particles.computeBufferAnimationPeriodMs(fromEff.toDouble())
+                    fromEff < 0.999f && fromEff > 0.0f -> Particles.computeDeratedTravelPeriodMs(fromEff)
+                    else -> Particles.BASE_TRAVEL_PERIOD_MS.toFloat()
+                }
                 val pulseTime = computeEffectivePulseTime((now % periodMs.toLong()) / periodMs, ratio, mode)
                 if (pulseTime < 0.0f) continue
                 pointAt(wire.path, wire.n, pulseTime, SCRATCH_POINT)
@@ -1075,26 +1163,28 @@ object ClientRender {
                 val g = SCRATCH_RGB[1]
                 val b = SCRATCH_RGB[2]
                 quad(buffer, pose, dotX - 3.5f, dotY - 3.5f, dotX + 3.5f, dotY + 3.5f, r, g, b, 0.53f)
-                quad(buffer, pose, dotX - 2.0f, dotY - 2.0f, dotX + 2.0f, dotY + 2.0f, Math.min(1.0f, r + 0.3f), Math.min(1.0f, g + 0.3f), Math.min(1.0f, b + 0.3f), 1.0f)
+                quad(buffer, pose, dotX - 2.0f, dotY - 2.0f, dotX + 2.0f, dotY + 2.0f, Math.min(1.0f, r + 0.3f), Math.min(1.0f, g + 0.3f),
+                    Math.min(1.0f, b + 0.3f), 1.0f)
                 if (badgeCode > 1.0f || badgeCode == -1.0f) {
                     badgePositions.add(floatArrayOf(dotX, dotY))
                     badgeTexts.add(if (badgeCode > 1.0f) "${badgeCode.toInt()}x" else "Bx")
                 }
             }
             endQuads()
-            val font = ClientGui.font
             for (i in badgePositions.indices) {
-                graphics.pose().pushPose()
-                graphics.pose().translate(badgePositions[i][0] + 5.0f, badgePositions[i][1] - 4.0f, 0.0f)
-                val scale = ClientGui.crisp(graphics, 0.6f)
-                graphics.pose().scale(scale, scale, 1.0f)
-                graphics.drawString(font, badgeTexts[i], 0, 0, Theme.TEXT, true)
-                graphics.pose().popPose()
+                graphics.at(badgePositions[i][0] + 5.0f, badgePositions[i][1] - 4.0f, ClientGui.crisp(graphics, 0.6f)) {
+                    graphics.drawString(font, badgeTexts[i], 0, 0, Theme.TEXT, true)
+                }
             }
         }
 
         /** In rate-modulated mode a half-fed wire runs its dot over half the period and then waits. */
-        fun computeEffectivePulseTime(baseTime: Float, ratio: Float, mode: WireAnimation) = if (mode != WireAnimation.RATE_MODULATED) baseTime else if (ratio <= 0.001f) -1.0f else if (baseTime < ratio) baseTime / ratio else 1.0f
+        fun computeEffectivePulseTime(baseTime: Float, ratio: Float, mode: WireAnimation) = when {
+            mode != WireAnimation.RATE_MODULATED -> baseTime
+            ratio <= 0.001f -> -1.0f
+            baseTime < ratio -> baseTime / ratio
+            else -> 1.0f
+        }
 
         /** TEXT, or from PROBLEM to POWER as the wire gets fully fed. */
         fun computePulseRgb(ratio: Float, mode: WireAnimation, outRgb: FloatArray) {
@@ -1107,7 +1197,12 @@ object ClientRender {
         }
 
         fun isPointNearWire(p: FloatArray, n: Int, px: Double, py: Double, maxDist: Double): Boolean {
-            for (i in 1 until n) { if (distanceToSegmentSquared(px, py, p[2 * i - 2].toDouble(), p[2 * i - 1].toDouble(), p[2 * i].toDouble(), p[2 * i + 1].toDouble()) <= maxDist * maxDist) return true }
+            for (i in 1 until n) {
+                if (distanceToSegmentSquared(px, py, p[2 * i - 2].toDouble(), p[2 * i - 1].toDouble(), p[2 * i].toDouble(),
+                    p[2 * i + 1].toDouble()) <= maxDist * maxDist) {
+                    return true
+                }
+            }
             return false
         }
 

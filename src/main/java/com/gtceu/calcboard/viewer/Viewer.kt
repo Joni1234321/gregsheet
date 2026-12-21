@@ -1,30 +1,28 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.*
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.toggle
+import kotlin.math.min
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
-import kotlin.math.min
 
-/** Picks EMI, then JEI, then vanilla. EMI and JEI adapters load by name, so a missing mod is never touched. Also the parts of turning a recipe into a card that EMI and JEI share. */
+
+/**
+ * Picks EMI, then JEI, then vanilla. EMI and JEI adapters load by name, so a missing mod is never touched. Also the parts of turning a recipe into a card that
+ * EMI and JEI share.
+ */
 object Viewer {
     val FALLBACK_ADAPTER: Adapter = Vanilla()
 
     val adapters: List<Adapter> by lazy {
-        listOfNotNull(if (CoreUtil.ModCompat.isEmiLoaded()) load("com.gtceu.calcboard.viewer.ViewerEmiAdapter") else null, if (CoreUtil.ModCompat.isJeiLoaded()) load("com.gtceu.calcboard.viewer.ViewerJeiAdapter") else null, FALLBACK_ADAPTER)
+        listOfNotNull(if (ModCompat.isEmiLoaded()) load("com.gtceu.calcboard.viewer.ViewerEmiAdapter") else null,
+            if (ModCompat.isJeiLoaded()) load("com.gtceu.calcboard.viewer.ViewerJeiAdapter") else null, FALLBACK_ADAPTER)
     }
 
     fun load(className: String) = try { Class.forName(className).getConstructor().newInstance() as Adapter } catch (t: Throwable) {
@@ -38,7 +36,8 @@ object Viewer {
     /** Puts a recipe on the page as one undo step (a multi-step recipe is several cards). Returns the new machines. */
     fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
         val page = CoreStorage.pageManager.activePage
-        val nodes = (if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x, y) else null) ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
+        val nodes = (if (ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x,
+            y) else null) ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
         for (n in nodes) {
             ClientGuiActions.Provisioning.provision(n, page)
             page.graph.addNode(n)
@@ -60,10 +59,17 @@ object Viewer {
     }
 
     /** Search row icon for a recipe already turned into a board node: inputs, arrow, outputs. */
-    fun renderNodeRowIcon(graphics: GuiGraphics, font: Font, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics, font, listX, rowY, rn.inputs, if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs, { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) }, { s, x -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8) })
+    fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics,
+        listX, rowY, rn.inputs, if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs,
+        { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) },
+        { s, x -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8) })
 
-    /** Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs for generators, which get a ⚡), the matched output first, with a "+n" badge for the rest. */
-    fun <T> renderRowIcon(graphics: GuiGraphics, font: Font, listX: Int, rowY: Int, inputs: List<T>, powerFlow: PowerFlow, outputs: List<T>?, matched: (T) -> Boolean, draw: (T, Int) -> Unit): Int {
+    /**
+     * Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs for generators, which get a ⚡), the matched
+     * output first, with a "+n" badge for the rest.
+     */
+    fun <T> renderRowIcon(graphics: GuiGraphics, listX: Int, rowY: Int, inputs: List<T>, powerFlow: PowerFlow, outputs: List<T>?, matched: (T) -> Boolean,
+        draw: (T, Int) -> Unit): Int {
         var x = listX + 6
         fun badge(text: String) {
             graphics.drawString(font, text, x, rowY + 12, ClientGui.Theme.MUTED, false)
@@ -90,7 +96,9 @@ object Viewer {
         return x - listX
     }
 
-    fun usePreferredMultiblockIcon(node: CoreModelNode) { CoreMods.getAdapterForNode(node).getPreferredMultiblockWorkstation(node, node.availableWorkstations)?.let { node.machineIcon = it } }
+    fun usePreferredMultiblockIcon(node: CoreModelNode) {
+        CoreMods.getAdapterForNode(node).getPreferredMultiblockWorkstation(node, node.availableWorkstations)?.let { node.machineIcon = it }
+    }
 
     /** Recipe properties every viewer reads: mod-specific values, whether the category is supported, and temperature. */
     fun applyRecipeProperties(node: CoreModelNode, backing: Any?, catId: ResourceLocation?, details: CoreModelRecipe.Details) {
@@ -109,9 +117,10 @@ object Viewer {
 
     /** The saved preset, the tier the machine runs at, the recipe as first made (for later resets) and the fuel a combustion generator needs. */
     fun finishNode(node: CoreModelNode) {
-        CoreModelTypes.Presets.applyPresetIfPresent(node)
+        Presets.applyPresetIfPresent(node)
         node.targetTier = CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
-        val pureInputs = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null)?.sanitizeLegacyCoreInputs(node, node.inputs) ?: node.inputs
+        val pureInputs = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null)
+            ?.sanitizeLegacyCoreInputs(node, node.inputs) ?: node.inputs
         node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
         CompatGregtechCombustion.ensureCombustionInputs(node)
     }
@@ -119,7 +128,9 @@ object Viewer {
     /** Gives the stack the unused chance for its slot index, else the first unused chance with the same id. */
     fun applySlotChance(stack: CoreModelRecipe.Stack, index: Int, chances: List<CoreModelRecipe.Stack?>, used: BooleanArray) {
         val id = stack.id ?: return
-        val match = if (index < chances.size && !used[index] && id == chances[index]?.id) index else chances.indices.firstOrNull { !used[it] && id == chances[it]?.id } ?: return
+        val match =
+            if (index < chances.size && !used[index] && id == chances[index]?.id) index
+            else chances.indices.firstOrNull { !used[it] && id == chances[it]?.id } ?: return
         chances[match]?.let {
             stack.chance = it.chance
             stack.tierChanceBoost = it.tierChanceBoost
@@ -128,7 +139,8 @@ object Viewer {
     }
 
     /** Recipe count and a hash of the recipe (or category) ids, to tell when the recipes changed. */
-    fun fingerprint(viewerId: String, count: Int, ids: Iterable<Any?>) = CoreModelRecipe.Fingerprint(viewerId, count, ids.fold(1125899906842597L) { hash, id -> if (id == null) hash else hash * 31L + id.hashCode() })
+    fun fingerprint(viewerId: String, count: Int, ids: Iterable<Any?>) =
+        CoreModelRecipe.Fingerprint(viewerId, count, ids.fold(1125899906842597L) { hash, id -> if (id == null) hash else hash * 31L + id.hashCode() })
 
     /** " namespace:path path", lower case, for search text. */
     fun idText(id: ResourceLocation) = " " + lower(id.toString()) + " " + lower(id.path)
@@ -142,7 +154,11 @@ object Viewer {
         /** A recipe viewer's stack: its search text and name are made once per id and cached. */
         fun add(id: ResourceLocation, cache: MutableMap<ResourceLocation, Pair<String, String>>, name: () -> String) {
             ids.add(id)
-            val (n, searchText) = cache.computeIfAbsent(id) { name().let { n -> n to idText(id) + (if (Compat.Categories.isKineticUnitOrGear(id)) " su stress units kinetic 스트레스" else "") + (if (n.isEmpty()) "" else " " + lower(n)) } }
+            val (n, searchText) = cache.computeIfAbsent(id) {
+                name().let { n ->
+                    n to idText(id) + (if (Compat.Categories.isKineticUnitOrGear(id)) " su stress units kinetic 스트레스" else "") + (if (n.isEmpty()) "" else " " + lower(n))
+                }
+            }
             text.append(searchText)
             if (n.isNotEmpty()) names.add(n)
         }
@@ -165,7 +181,11 @@ object Viewer {
     }
 
     /** The search index entry for a recipe from its two sides and its machines' search text. */
-    fun searchable(recipe: Any, recipeId: ResourceLocation?, displayName: String, modId: String, categoryId: String, categoryName: String, inputs: IndexSide, outputs: IndexSide, wsText: String, catResId: ResourceLocation?) = CoreModelRecipe.Searchable(recipe, recipeId, displayName, modId, categoryId, categoryName, inputs.text.toString().trim(), outputs.text.toString().trim(), inputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), inputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), toggle(CoreMods.isCategorySupported(catResId)), wsText.trim())
+    fun searchable(recipe: Any, recipeId: ResourceLocation?, displayName: String, modId: String, categoryId: String, categoryName: String, inputs: IndexSide, outputs: IndexSide, wsText: String, catResId: ResourceLocation?) = CoreModelRecipe.Searchable(recipe,
+        recipeId, displayName, modId, categoryId, categoryName, inputs.text.toString().trim(), outputs.text.toString().trim(),
+        inputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.ids.takeIf { it.isNotEmpty() }?.toTypedArray(),
+        inputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(), outputs.names.takeIf { it.isNotEmpty() }?.toTypedArray(),
+        toggle(CoreMods.isCategorySupported(catResId)), wsText.trim())
 
     /** What the board needs from a recipe viewer (EMI, JEI, or the vanilla fallback). */
     interface Adapter {
@@ -192,12 +212,12 @@ object Viewer {
         }
 
         fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle): Boolean
-        fun renderRowIcon(graphics: GuiGraphics, font: Font, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?, matchedOutputName: String?): Int
+        fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?, matchedOutputName: String?): Int
         val isBoMGoalRegistrationSupported: Boolean
         fun registerBoMGoal(summary: CoreCatalogParts.Summary?)
         val isSearchFieldFocused: Boolean get() = false
         /** The earliest voltage tier this item or fluid can be made at, or null when unknown. */
-        fun earliestTier(id: ResourceLocation?): CoreModelTypes.Voltage? = null
+        fun earliestTier(id: ResourceLocation?): Voltage? = null
     }
 
     class Vanilla : Adapter {
@@ -212,14 +232,17 @@ object Viewer {
         }
 
         override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> = emptyList()
-        override fun convertToNode(viewerRecipe: Any?) = (viewerRecipe as? CoreModelNode)?.copy()?.also { CoreModelTypes.Presets.applyPresetIfPresent(it) }
+        override fun convertToNode(viewerRecipe: Any?) = (viewerRecipe as? CoreModelNode)?.copy()?.also { Presets.applyPresetIfPresent(it) }
         override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = false
         override fun displayUses(ingredient: CoreModelRecipe.Stack) = false
         override val favoriteRecipeIds: Set<ResourceLocation> get() = emptySet()
         override fun isFavorite(viewerRecipe: Any?) = false
         override fun toggleFavorite(viewerRecipe: Any?) {}
         override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = false
-        override fun renderRowIcon(graphics: GuiGraphics, font: Font, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?, matchedOutputName: String?) = if (viewerRecipe is CoreModelNode) renderNodeRowIcon(graphics, font, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName) else 58
+        override fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?,
+            matchedOutputName: String?) =
+            if (viewerRecipe is CoreModelNode) renderNodeRowIcon(graphics, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName)
+            else 58
         override val isBoMGoalRegistrationSupported get() = false
         override fun registerBoMGoal(summary: CoreCatalogParts.Summary?) {}
     }

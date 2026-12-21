@@ -1,6 +1,6 @@
 package com.gtceu.calcboard
+import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogMultiblocks as M
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import net.minecraft.resources.ResourceLocation
 /** Registers the multiblocks the tests use, since there is no running GregTech to find them. */
 object TestMultiblockFixtures {

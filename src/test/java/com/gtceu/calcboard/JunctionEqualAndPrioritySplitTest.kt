@@ -1,8 +1,6 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
-import com.gtceu.calcboard.core.CoreModelTypes.SplitMode
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** How a junction shares its flow over its wires: by priority (a full higher tier first), equally, and with capped wires. */
@@ -21,7 +19,7 @@ class JunctionEqualAndPrioritySplitTest {
             junction.junctionSplitMode = mode
             graph.addNode(junction)
             for ((i, line) in lines.withIndex()) {
-                val m = CoreModelNode.create(rl("gtceu:m$i"), "M$i", 20.0, 30.0, CoreModelTypes.Voltage.LV)
+                val m = CoreModelNode.create(rl("gtceu:m$i"), "M$i", 20.0, 30.0, Voltage.LV)
                 m.inputs.add(item("minecraft:iron_ingot", line.demand))
                 graph.addNode(m)
                 wire(m, line.limit, line.priority)

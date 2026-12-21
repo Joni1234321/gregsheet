@@ -1,19 +1,10 @@
 package com.gtceu.calcboard.client
-import com.gtceu.calcboard.client.ClientDialog.Companion.tr
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelNode.Naming
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.max
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
@@ -24,17 +15,19 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     enum class Tab(val key: String) { SUPPLY("junction.tab_supply_mode"), ALLOCATION("junction.tab_flow_allocation") }
 
     companion object {
-        fun newBox(maxLength: Int, key: String, text: String) = EditBox(ClientGui.font, 0, 0, 0, 14, Component.translatable("gui.gtcalcboard.junction.$key")).apply {
+        fun newBox(maxLength: Int, key: String, text: String) = EditBox(font, 0, 0, 0, 14, label("junction.$key")).apply {
             setMaxLength(maxLength)
             value = text
         }
 
-        fun tip(k: Kit, key: String, vararg args: Any?) { k.g.renderTooltip(k.font, Component.translatable("gui.gtcalcboard.$key", *args), k.mouseX, k.mouseY) }
+        fun tip(k: Kit, key: String, vararg args: Any?) { k.g.renderTooltip(font, label("$key", *args), k.mouseX, k.mouseY) }
         fun isRateMode(mode: Supply) = mode == Supply.FIXED_RATE || mode == Supply.FIXED_DRAIN
         /** Factor from per-second rates to the rate unit shown on screen. */
         fun timeFactor() = ClientGuiFormat.activeTimeUnit.let { if (!it.isRecipeBatchMode) it.factor else 1.0 }
         fun nameOr(name: String?, fallback: String) = name?.takeIf { it.isNotBlank() } ?: fallback
-        fun formatRate(rate: Double) = if (rate <= 0.0) "0.0" else fmt(if (rate >= 100.0) "%.2f" else if (rate >= 1.0) "%.3f" else "%.4f", rate).replace(Regex("\\.?0+$"), "")
+        fun formatRate(rate: Double) =
+            if (rate <= 0.0) "0.0"
+            else fmt(when { rate >= 100.0 -> "%.2f"; rate >= 1.0 -> "%.3f"; else -> "%.4f" }, rate).replace(Regex("\\.?0+$"), "")
         /** The number in a box, or 0 when it is not one. */
         fun num(box: EditBox) = box.value.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
     }
@@ -49,7 +42,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     lateinit var targetNode: CoreModelNode
     var activeTab = Tab.SUPPLY
     lateinit var selectedMode: Supply
-    lateinit var splitMode: CoreModelTypes.SplitMode
+    lateinit var splitMode: SplitMode
     var isAnchor = Toggle.OFF
     var buffering = Toggle.OFF
     lateinit var nameEditBox: EditBox
@@ -74,7 +67,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         activeTab = Tab.SUPPLY
         scroll.toTop()
         visible = Toggle.ON
-        nameEditBox = EditBox(ClientGui.font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"))
+        nameEditBox = EditBox(font, 0, 0, w - 42, 16, label("junction.name_hint"))
         nameEditBox.setMaxLength(48)
         nameEditBox.value = if (node.naming == Naming.CUSTOM) node.name else ""
         updateNameHint()
@@ -122,7 +115,9 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY)
         }
         if (isRateMode(selectedMode)) {
-            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor) { isAnchor = isAnchor.other() }) { tip(k, "junction.anchor_tooltip") }
+            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor) { isAnchor = isAnchor.other() }) {
+                tip(k, "junction.anchor_tooltip")
+            }
         }
         else if (selectedMode == Supply.LINKED_JUNCTION) { drawLinkedSource(k, x, y + 174) }
     }
@@ -138,12 +133,15 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun drawRateBox(k: Kit, x: Int, optY: Int) {
         val matchX = x + w - 50
         val unit = rateUnitLabel()
-        val unitW = k.font.width(unit)
+        val unitW = font.width(unit)
         val unitX = matchX - 4 - unitW
         place(k, rateEditBox, unitX - 60, optY, 56)
         k.text(unit, unitX, optY + 3, Theme.MUTED)
         if (k.hover(unitX, optY, unitW, 14)) tip(k, "junction.supply_rate_unit_tooltip")
-        if (k.button(tr("junction.match_btn"), matchX, optY, 42, 14) { rateEditBox.value = formatRate(matchRate() * timeFactor()) }) { tip(k, if (selectedMode == Supply.FIXED_RATE) "junction.match_demand_tooltip" else "junction.match_inflow_tooltip", ClientGuiFormat.formatRate(matchRate(), targetNode.junctionIngredient)) }
+        if (k.button(tr("junction.match_btn"), matchX, optY, 42, 14) { rateEditBox.value = formatRate(matchRate() * timeFactor()) }) {
+            tip(k, if (selectedMode == Supply.FIXED_RATE) "junction.match_demand_tooltip"
+                else "junction.match_inflow_tooltip", ClientGuiFormat.formatRate(matchRate(), targetNode.junctionIngredient))
+        }
     }
 
     fun matchRate() = if (selectedMode == Supply.FIXED_RATE) downstreamDemand() else upstreamInflow()
@@ -152,7 +150,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val stack = targetNode.junctionIngredient
         if (stack != null && stack.isStressUnit) return "SU"
         val suffix = ClientGuiFormat.activeTimeUnit.suffix
-        if (stack != null && stack.isFluid) { return (if (ClientGuiFormat.activeFluidUnitMode == CoreModelTypes.FluidUnit.ALWAYS_B) "B" else "mB") + suffix }
+        if (stack != null && stack.isFluid) { return (if (ClientGuiFormat.activeFluidUnitMode == FluidUnit.ALWAYS_B) "B" else "mB") + suffix }
         return suffix
     }
 
@@ -160,7 +158,8 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val page = sourcePage()
         val junction = sourceJunction(page)
         selectorRow(k, x, startY, "junction.source_page_label", if (page != null) nameOr(page.name, page.id) else tr("none_plain"), this::cycleSourcePage)
-        selectorRow(k, x, startY + 17, "junction.source_junction_label", if (junction != null) nameOr(junction.name, junction.id) else tr("none_plain"), this::cycleSourceJunction)
+        selectorRow(k, x, startY + 17, "junction.source_junction_label", if (junction != null) nameOr(junction.name, junction.id) else tr("none_plain"),
+            this::cycleSourceJunction)
         drawSourceStatus(k, x + 14, startY + 37, page, junction)
     }
 
@@ -169,7 +168,9 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         k.text(tr(captionKey), x + 14, rowY + 3, Theme.MUTED)
         val boxW = w - 148
         k.button("◀", x + 106, rowY, 14, 14) { cycle(-1) }
-        if (k.button(ClientDialogAddons.ellipsize(k.font, value, boxW - 8), x + 122, rowY, boxW, 14, this::openSourceSearch)) { k.g.renderComponentTooltip(k.font, listOf<Component>(line(Theme.TEXT, value), line(Theme.MUTED, tr("junction.search_source"))), k.mouseX, k.mouseY) }
+        if (k.button(ClientDialogAddons.ellipsize(value, boxW - 8), x + 122, rowY, boxW, 14, this::openSourceSearch)) {
+            k.g.renderComponentTooltip(font, listOf<Component>(line(Theme.TEXT, value), line(Theme.MUTED, tr("junction.search_source"))), k.mouseX, k.mouseY)
+        }
         k.button("▶", x + w - 24, rowY, 14, 14) { cycle(1) }
     }
 
@@ -180,13 +181,21 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         val supply = metrics.totalProduction
         val demand = metrics.totalUsage
         val net = supply - demand
-        val color = if (net > EPS) Theme.POWER else if (net < -EPS) Theme.PROBLEM else Theme.MUTED
-        val status = (if (net > EPS) "+" else if (net < -EPS) "-" else "") + ClientGuiFormat.formatRate(if (color == Theme.MUTED) 0.0 else Math.abs(net), stack)
+        val color = when {
+            net > EPS -> Theme.POWER
+            net < -EPS -> Theme.PROBLEM
+            else -> Theme.MUTED
+        }
+        val status = (when { net > EPS -> "+"; net < -EPS -> "-"; else -> "" }) + ClientGuiFormat.formatRate(if (color == Theme.MUTED) 0.0 else Math.abs(net), stack)
         k.text(tr("junction.source_net"), sx, sy, Theme.MUTED)
         k.text(status, x() + 122, sy, color)
-        if (k.hover(sx, sy - 2, x() + 122 + k.font.width(status) - sx, 12)) {
+        if (k.hover(sx, sy - 2, x() + 122 + font.width(status) - sx, 12)) {
             val prod = if (supply.isInfinite()) "∞" else "+" + ClientGuiFormat.formatRate(supply, stack)
-            k.g.renderComponentTooltip(k.font, listOf<Component>(line(Theme.TEXT, nameOr(junction.name, junction.id)), line(Theme.MUTED, tr("junction.source_total_production", prod)), line(Theme.MUTED, tr("junction.source_total_usage", "-" + ClientGuiFormat.formatRate(demand, stack))), line(Theme.MUTED, tr("junction.source_available_surplus", ClientGuiFormat.formatRate(max(0.0, metrics.availableSurplus), stack)))), k.mouseX, k.mouseY)
+            k.g.renderComponentTooltip(font,
+                listOf<Component>(line(Theme.TEXT, nameOr(junction.name, junction.id)), line(Theme.MUTED, tr("junction.source_total_production", prod)),
+                    line(Theme.MUTED, tr("junction.source_total_usage", "-" + ClientGuiFormat.formatRate(demand, stack))),
+                    line(Theme.MUTED, tr("junction.source_available_surplus", ClientGuiFormat.formatRate(max(0.0, metrics.availableSurplus), stack)))),
+                k.mouseX, k.mouseY)
         }
     }
 
@@ -244,7 +253,9 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun drawAllocationTab(k: Kit, x: Int, y: Int) {
         val inflow = CoreSolver.output(parent.graph, targetNode, 0)
         k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.junctionIngredient)), x + 14, y + 68, Theme.MUTED)
-        k.checkbox(tr(if (buffering == Toggle.ON) "junction.mode_buffer" else "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering) { buffering = buffering.other() }
+        k.checkbox(tr(if (buffering == Toggle.ON) "junction.mode_buffer" else "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering) {
+            buffering = buffering.other()
+        }
         if (buffering == Toggle.ON) {
             place(k, bufferSizeEditBox, x + w - 90, y + 83, 75)
             val size = num(bufferSizeEditBox)
@@ -252,9 +263,11 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         }
         val modeY = y + 102
         k.text(tr("junction.split_mode_label"), x + 14, modeY + 3, Theme.MUTED)
-        for (mode in CoreModelTypes.SplitMode.entries) {
+        for (mode in SplitMode.entries) {
             val key = lower(mode.name)
-            if (k.tab(tr("junction.split_mode.$key"), x + 78 + mode.ordinal * 84, modeY, 80, 14, toggle(splitMode == mode)) { splitMode = mode }) { tip(k, "junction.${key}_tooltip") }
+            if (k.tab(tr("junction.split_mode.$key"), x + 78 + mode.ordinal * 84, modeY, 80, 14, toggle(splitMode == mode)) { splitMode = mode }) {
+                tip(k, "junction.${key}_tooltip")
+            }
         }
         drawRows(k, x, y + 120)
     }
@@ -274,19 +287,22 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             if (edge == null) {
                 val pageId = row.pageId!!
                 val pageName = CoreStorage.PageRegistry.resolvePage(pageId)?.let { nameOr(it.name, pageId) } ?: pageId
-                if (k.button(ClientDialogAddons.ellipsize(k.font, pageName, 80), rx + 3, rowY, 88, 14) { cycleTargetPage(row) }) { k.g.renderComponentTooltip(k.font, listOf<Component>(line(Theme.TEXT, pageName), line(Theme.MUTED, tr("junction.next_page"))), k.mouseX, k.mouseY) }
+                if (k.button(ClientDialogAddons.ellipsize(pageName, 80), rx + 3, rowY, 88, 14) { cycleTargetPage(row) }) {
+                    k.g.renderComponentTooltip(font, listOf<Component>(line(Theme.TEXT, pageName), line(Theme.MUTED, tr("junction.next_page"))), k.mouseX,
+                        k.mouseY)
+                }
                 cell(k, "P:", "priority_label", row.priority, rx + 95, rowY, 12, 24)
                 cell(k, "Cap:", "fixed_limit", row.limit, rx + 135, rowY, 24, right - 21 - (rx + 159))
                 k.closeBox(right - 16, rowY) { rows.remove(row) }
             } else {
                 val to = parent.graph.findNodeById(edge.toNodeId)
                 val label = "#${edge.outputIndex + 1} → " + (if (to != null) nameOr(to.name, edge.toNodeId) else edge.toNodeId)
-                val labelW = if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) 88 else 137
-                k.text(ClientDialogAddons.ellipsize(k.font, label, labelW), rx + 3, rowY + 3, Theme.TEXT)
-                if (k.font.width(label) > labelW && k.hover(rx + 3, rowY, labelW, 14)) k.g.renderTooltip(k.font, line(Theme.TEXT, label), k.mouseX, k.mouseY)
+                val labelW = if (splitMode == SplitMode.WEIGHTED) 88 else 137
+                k.text(ClientDialogAddons.ellipsize(label, labelW), rx + 3, rowY + 3, Theme.TEXT)
+                if (font.width(label) > labelW && k.hover(rx + 3, rowY, labelW, 14)) k.g.renderTooltip(font, line(Theme.TEXT, label), k.mouseX, k.mouseY)
                 cell(k, "P:", "priority_label", row.priority, rx + 7 + labelW, rowY, 12, 26)
-                if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) cell(k, "W:", "weight_label", row.weight, rx + 137, rowY, 14, 32)
-                val capX = if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) rx + 187 else rx + 191
+                if (splitMode == SplitMode.WEIGHTED) cell(k, "W:", "weight_label", row.weight, rx + 137, rowY, 14, 32)
+                val capX = if (splitMode == SplitMode.WEIGHTED) rx + 187 else rx + 191
                 cell(k, "Cap:", "fixed_limit", row.limit, capX, rowY, 24, right - 3 - (capX + 24))
             }
         }
@@ -339,7 +355,9 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             val demand = CoreSolver.demand(graph, consumer, edge.inputIndex)
             var otherSupply = 0.0
             for (other in graph.connections) {
-                if (other.toNodeId == consumer.id && other.inputIndex == edge.inputIndex && other.fromNodeId != targetNode.id) { otherSupply += CoreSolver.edgeFlow(graph, other) }
+                if (other.toNodeId == consumer.id && other.inputIndex == edge.inputIndex && other.fromNodeId != targetNode.id) {
+                    otherSupply += CoreSolver.edgeFlow(graph, other)
+                }
             }
             totalDeficit += max(0.0, demand - otherSupply)
         }
@@ -395,17 +413,20 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         targetNode.junctionBufferSize = max(0.0, num(bufferSizeEditBox))
         if (isAnchor == Toggle.ON && isRateMode(selectedMode)) { graph.setBaseNode(targetNode) }
         else if (targetNode.anchoring == Anchoring.ANCHOR) { graph.setBaseNode(null) }
-        val targets = ArrayList<CoreModelTypes.Ports.CrossPageTarget>()
+        val targets = ArrayList<Ports.CrossPageTarget>()
         for (row in rows) {
             val priority = clamp(num(row.priority).toInt(), 0, 99)
             val cap = max(0.0, num(row.limit))
             val e = row.edge
-            if (e == null) { targets.add(CoreModelTypes.Ports.CrossPageTarget(row.pageId, priority, cap)) }
-            else { graph.setConnectionProperties(e.fromNodeId, e.outputIndex, e.toNodeId, e.inputIndex, cap, priority, if (row.weight.value.isBlank()) e.weight else max(0.0, num(row.weight))) }
+            if (e == null) { targets.add(Ports.CrossPageTarget(row.pageId, priority, cap)) }
+            else {
+                graph.setConnectionProperties(e.fromNodeId, e.outputIndex, e.toNodeId, e.inputIndex, cap, priority,
+                    if (row.weight.value.isBlank()) e.weight else max(0.0, num(row.weight)))
+            }
         }
         targetNode.asJunction().replaceExportTargets(targets)
         parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"))
-        MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.Graph.JunctionConfigured(graph, targetNode, selectedMode))
+        MinecraftForge.EVENT_BUS.post(Events.Graph.JunctionConfigured(graph, targetNode, selectedMode))
         CoreSolverWorkspace.coordinate(CoreStorage.pageManager.pages)
         parent.markSummaryDirty()
         parent.rebuildWidgets()

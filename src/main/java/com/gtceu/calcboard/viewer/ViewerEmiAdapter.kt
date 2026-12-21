@@ -1,9 +1,6 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.client.ClientSearch
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
 import dev.emi.emi.api.stack.*
@@ -17,10 +14,11 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 
+
 /** Created by [Viewer] only when EMI is loaded. */
 class ViewerEmiAdapter : Viewer.Adapter {
     override val viewerId = "emi"
-    override val isAvailable get() = CoreUtil.ModCompat.isEmiLoaded()
+    override val isAvailable get() = ModCompat.isEmiLoaded()
     override val isRecipeBakingComplete get() = ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()
     override fun runWhenReady(callback: Runnable?) { ViewerEmi.Lifecycle.runWhenEmiReady(callback) }
     override fun earliestTier(id: ResourceLocation?) = ViewerEmi.Progression.of(id)
@@ -28,8 +26,12 @@ class ViewerEmiAdapter : Viewer.Adapter {
     /** EMI's recipes once it has baked them, else none. */
     fun bakedRecipes(): List<EmiRecipe?> = if (!ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) listOf() else EmiApi.getRecipeManager()?.recipes ?: listOf()
 
-    override fun computeFingerprint() = try { bakedRecipes().let { if (it.isEmpty()) CoreModelRecipe.Fingerprint.EMPTY else Viewer.fingerprint(viewerId, it.size, it.map { r -> r?.id }) } } catch (t: Throwable) { CoreModelRecipe.Fingerprint.EMPTY }
-    override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> = try { bakedRecipes().mapNotNull { r -> try { ClientSearch.buildIndex(r) } catch (ignored: Throwable) { null } } } catch (t: Throwable) { emptyList() }
+    override fun computeFingerprint() = try { bakedRecipes().let { if (it.isEmpty()) CoreModelRecipe.Fingerprint.EMPTY
+        else Viewer.fingerprint(viewerId, it.size, it.map { r -> r?.id }) } } catch (t: Throwable) {
+        CoreModelRecipe.Fingerprint.EMPTY
+    }
+    override fun collectSearchableRecipes(): List<CoreModelRecipe.Searchable> =
+        try { bakedRecipes().mapNotNull { r -> try { ClientSearch.buildIndex(r) } catch (ignored: Throwable) { null } } } catch (t: Throwable) { emptyList() }
 
     override fun convertToNode(viewerRecipe: Any?) = when (viewerRecipe) {
         is EmiRecipe -> ViewerEmi.Converter.convert(viewerRecipe)
@@ -39,7 +41,8 @@ class ViewerEmiAdapter : Viewer.Adapter {
 
     override fun displayRecipes(ingredient: CoreModelRecipe.Stack) = display(ingredient, Toggle.ON)
     override fun displayUses(ingredient: CoreModelRecipe.Stack) = display(ingredient, Toggle.OFF)
-    fun display(ingredient: CoreModelRecipe.Stack, recipes: Toggle) = try { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } catch (ignored: Throwable) { false }
+    fun display(ingredient: CoreModelRecipe.Stack, recipes: Toggle) =
+        try { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } catch (ignored: Throwable) { false }
     override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = lookUp(hoveredIngredient as? EmiIngredient, isRecipes)
 
     /** Opens EMI on the recipes making the ingredient (recipes on), or using it. */
@@ -91,9 +94,14 @@ class ViewerEmiAdapter : Viewer.Adapter {
         return true
     }
 
-    override fun renderRowIcon(graphics: GuiGraphics, font: Font, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?, matchedOutputName: String?) = when (viewerRecipe) {
-        is EmiRecipe -> Viewer.renderRowIcon(graphics, font, listX, rowY, viewerRecipe.inputs.filter { !it.isEmpty && it.emiStacks.isNotEmpty() }.map { it.emiStacks[0] }, PowerFlow.CONSUMER, viewerRecipe.outputs, { s -> (matchedOutputId != null && matchedOutputId == s.id) || (matchedOutputName != null && s.name != null && matchedOutputName.equals(s.name.string, ignoreCase = true)) }, { s, x -> s.render(graphics, x, rowY + 8, 0f) })
-        is CoreModelNode -> Viewer.renderNodeRowIcon(graphics, font, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName)
+    override fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?,
+        matchedOutputName: String?) = when (viewerRecipe) {
+        is EmiRecipe -> Viewer.renderRowIcon(graphics, listX, rowY,
+            viewerRecipe.inputs.filter { !it.isEmpty && it.emiStacks.isNotEmpty() }.map { it.emiStacks[0] }, PowerFlow.CONSUMER, viewerRecipe.outputs,
+            { s -> (matchedOutputId != null && matchedOutputId == s.id) || (matchedOutputName != null && s.name != null && matchedOutputName.equals(s.name.string,
+                ignoreCase = true)) },
+            { s, x -> s.render(graphics, x, rowY + 8, 0f) })
+        is CoreModelNode -> Viewer.renderNodeRowIcon(graphics, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName)
         else -> 58
     }
 
@@ -130,7 +138,8 @@ class ViewerEmiAdapter : Viewer.Adapter {
         try { if (EmiApi.isSearchFocused()) return true } catch (ignored: Throwable) {}
         return try {
             val search = EmiScreenManager.search
-            search != null && (search.isFocused || search.canConsumeInput() || CoreUtil.Reflect.get(search, "isFocused") == true || CoreUtil.Reflect.get(search, "highlight") == true)
+            search != null
+                && (search.isFocused || search.canConsumeInput() || Reflect.get(search, "isFocused") == true || Reflect.get(search, "highlight") == true)
         } catch (ignored: Throwable) { false }
     }
 }

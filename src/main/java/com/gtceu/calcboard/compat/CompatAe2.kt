@@ -9,17 +9,6 @@ import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.ModCompat
-import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.listTag
-import com.gtceu.calcboard.core.CoreUtil.text
 import java.util.Objects
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
@@ -52,7 +41,9 @@ object CompatAe2 {
             // Outputs that a directly linked page makes besides its main one; those patterns are planned last.
             val secondaryByproducts = HashSet<ResourceLocation>()
             for (pid in patternCounts.keys) {
-                Patterns.getDirectBoundPage(pid)?.let { page -> for (outId in Patterns.extractAllPageOutputs(page).keys) { if (outId != pid.primaryOutputId) secondaryByproducts.add(outId) } }
+                Patterns.getDirectBoundPage(pid)?.let { page ->
+                    for (outId in Patterns.extractAllPageOutputs(page).keys) { if (outId != pid.primaryOutputId) secondaryByproducts.add(outId) }
+                }
             }
             val sortedEntries = patternCounts.entries.filter { it.value > 0 }.sortedBy { secondaryByproducts.contains(it.key.primaryOutputId) }
             // Directly linked pages first: their byproducts pay for the rest.
@@ -63,7 +54,9 @@ object CompatAe2 {
                 val netNeeded = netNeeded(count, outId, byproductPool)
                 if (netNeeded > 0.0) {
                     val batches = addDemand(demandMap, direct.id, direct, pid, netNeeded, Patterns.findPageBatchOutputAmount(direct, outId))
-                    for ((id, amount) in Patterns.extractPageOutputsForPrimary(direct, outId)) { if (id != outId) byproductPool.merge(id, batches * amount) { a, b -> a + b } }
+                    for ((id, amount) in Patterns.extractPageOutputsForPrimary(direct, outId)) {
+                        if (id != outId) byproductPool.merge(id, batches * amount) { a, b -> a + b }
+                    }
                 }
             }
             for ((pid, count) in sortedEntries) {
@@ -85,18 +78,23 @@ object CompatAe2 {
             val steps = ArrayList<PlanStep>()
             for (demand in demandMap.values) {
                 if (demand.maxBatches <= 0) continue
-                val spec = if (demand.page != null) PageDuration.evaluate(demand.page) else ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.displayName)
+                val spec =
+                    if (demand.page != null) PageDuration.evaluate(demand.page)
+                    else ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.displayName)
                 val batches = Math.ceil(demand.maxBatches.toDouble() / spec.effectiveParallel).toInt()
                 demands.add(demand)
-                steps.add(PlanStep(spec.primaryOutputName, demand.totalCount, spec.unitDurationTicks, batches * spec.unitDurationTicks, spec.pageId, spec.pageName))
+                steps.add(PlanStep(spec.primaryOutputName, demand.totalCount, spec.unitDurationTicks, batches * spec.unitDurationTicks, spec.pageId,
+                    spec.pageName))
             }
             if (steps.isEmpty()) return PlanResult.EMPTY
             return buildPipelinedResult(demands, steps, coProcessors)
         }
 
-        fun netNeeded(count: Long, outId: ResourceLocation?, byproductPool: Map<ResourceLocation, Double>) = Math.max(0.0, count - (if (outId != null) byproductPool.getOrDefault(outId, 0.0) else 0.0))
+        fun netNeeded(count: Long, outId: ResourceLocation?, byproductPool: Map<ResourceLocation, Double>) =
+            Math.max(0.0, count - (if (outId != null) byproductPool.getOrDefault(outId, 0.0) else 0.0))
 
-        fun addDemand(demandMap: MutableMap<String, PagePlanDemand>, key: String, page: CoreStoragePages.Page, pid: PatternId, netNeeded: Double, batchAmount: Double): Long {
+        fun addDemand(demandMap: MutableMap<String, PagePlanDemand>, key: String, page: CoreStoragePages.Page, pid: PatternId, netNeeded: Double,
+            batchAmount: Double): Long {
             val batches = Math.ceil(netNeeded / Math.max(1.0, batchAmount)).toLong()
             val demand = demandMap.computeIfAbsent(key) { PagePlanDemand(page, pid) }
             demand.maxBatches += batches
@@ -107,7 +105,10 @@ object CompatAe2 {
         /** Steps overlap: each starts once its feeders made one unit. The bottleneck is the longest step. */
         fun buildPipelinedResult(demands: List<PagePlanDemand>, steps: List<PlanStep>, coProcessors: Int): PlanResult {
             val n = steps.size
-            val predecessors = (0 until n).map { i -> demands[i].page?.let { page -> Patterns.extractAllPageInputs(page).flatMap { reqIn -> (0 until n).filter { j -> i != j && demandProducesInput(demands[j], reqIn) } } } ?: listOf() }
+            val predecessors = (0 until n).map { i ->
+                demands[i].page?.let { page -> Patterns.extractAllPageInputs(page).flatMap { reqIn -> (0 until n).filter { j -> i != j && demandProducesInput(demands[j],
+                    reqIn) } } } ?: listOf()
+            }
             val tStart = DoubleArray(n)
             val tFinish = DoubleArray(n)
             val done = BooleanArray(n)
@@ -131,7 +132,8 @@ object CompatAe2 {
             for (i in 0 until n) timing(i)
             val finalEtaTicks = Math.ceil(tFinish.fold(0.0) { a, b -> Math.max(a, b) }).toLong()
             val bottleneck = steps.maxByOrNull { it.totalDurationTicks }?.takeIf { it.totalDurationTicks > 0.0 }
-            return PlanResult(finalEtaTicks, formatEtaDuration(finalEtaTicks / TICKS_PER_SECOND), bottleneck?.stepName ?: "", bottleneck?.boundPageId ?: "", steps, coProcessors)
+            return PlanResult(finalEtaTicks, formatEtaDuration(finalEtaTicks / TICKS_PER_SECOND), bottleneck?.stepName ?: "", bottleneck?.boundPageId ?: "",
+                steps, coProcessors)
         }
 
         fun formatEtaDuration(seconds: Double): String {
@@ -144,18 +146,23 @@ object CompatAe2 {
             return if (hours > 0) fmt("~%dh %dm %ds", hours, mins, secs) else fmt("~%dm %ds", mins, secs)
         }
 
-        fun demandProducesInput(demand: PagePlanDemand, reqIn: ResourceLocation) = if (demand.page != null) Patterns.pageProducesOutput(demand.page, reqIn) else demand.patternId.primaryOutputId == reqIn
+        fun demandProducesInput(demand: PagePlanDemand, reqIn: ResourceLocation) =
+            if (demand.page != null) Patterns.pageProducesOutput(demand.page, reqIn)
+            else demand.patternId.primaryOutputId == reqIn
     }
 
     /** How long one run of a page takes and how many run at once: its slowest machine decides. */
     object PageDuration {
         fun evaluate(page: CoreStoragePages.Page): ProcessingSpec {
             if (page.graph.nodes.isEmpty()) return ProcessingSpec(20.0, 1, "", "Standard Crafting", "Item")
-            val criticalNode = page.graph.nodes.filter { !it.isJunction }.maxByOrNull { unitTicks(it) / parallel(it) } ?: return ProcessingSpec(20.0, 1, page.id, page.name, page.name)
-            return ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.id, page.name, criticalNode.outputs.firstOrNull()?.displayName ?: criticalNode.machineDisplayName)
+            val criticalNode = page.graph.nodes.filter { !it.isJunction }.maxByOrNull { unitTicks(it) / parallel(it) } ?: return ProcessingSpec(20.0, 1,
+                page.id, page.name, page.name)
+            return ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.id, page.name,
+                criticalNode.outputs.firstOrNull()?.displayName ?: criticalNode.machineDisplayName)
         }
 
-        fun unitTicks(node: CoreModelNode) = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node).let { if (it > 0.0) it else Math.max(1.0, node.baseDurationTicks) }
+        fun unitTicks(node: CoreModelNode) =
+            CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node).let { if (it > 0.0) it else Math.max(1.0, node.baseDurationTicks) }
         fun parallel(node: CoreModelNode) = Math.max(1, Math.round(node.totalParallel * node.machineCount).toInt())
     }
 
@@ -164,7 +171,11 @@ object CompatAe2 {
         fun createPageFromPatternStack(stack: ItemStack, level: Level?): CoreStoragePages.Page? {
             if (blank(stack)) return null
             val decoded = PatternDetailsHelper.decodePattern(stack, level)
-            if (decoded != null) return buildAndRegisterPage(PatternId.of(decoded), decoded.inputs?.mapNotNull { input -> input?.possibleInputs?.firstOrNull()?.let { convertGenericStack(it) } } ?: listOf(), decoded.outputs?.mapNotNull { convertGenericStack(it) } ?: listOf())
+            if (decoded != null) {
+                return buildAndRegisterPage(PatternId.of(decoded),
+                    decoded.inputs?.mapNotNull { input -> input?.possibleInputs?.firstOrNull()?.let { convertGenericStack(it) } } ?: listOf(),
+                    decoded.outputs?.mapNotNull { convertGenericStack(it) } ?: listOf())
+            }
             return buildAndRegisterPage(PatternId.of(stack, level), listOf(), listOf(Stack.item(keyOf(stack.item), stack.hoverName.string, 1.0, 1.0)))
         }
 
@@ -176,10 +187,14 @@ object CompatAe2 {
             val outputs = ArrayList<Stack>()
             var representative = ItemStack.EMPTY
             if (menu.mode == appeng.parts.encoding.EncodingMode.CRAFTING) {
-                for (slot in menu.craftingGridSlots) { if (slot != null && slot.hasItem()) slot.item.let { inputs.add(Stack.item(keyOf(it.item), it.hoverName.string, 1.0, 1.0)) } }
+                for (slot in menu.craftingGridSlots) {
+                    if (slot != null && slot.hasItem()) slot.item.let { inputs.add(Stack.item(keyOf(it.item), it.hoverName.string, 1.0, 1.0)) }
+                }
                 val outSlotIdx = menu.craftingGridSlots.size
                 representative = if (outSlotIdx < menu.slots.size) menu.getSlot(outSlotIdx).item else ItemStack.EMPTY
-                if (!representative.isEmpty) outputs.add(Stack.item(keyOf(representative.item), representative.hoverName.string, representative.count.toDouble(), 1.0))
+                if (!representative.isEmpty) {
+                    outputs.add(Stack.item(keyOf(representative.item), representative.hoverName.string, representative.count.toDouble(), 1.0))
+                }
             } else {
                 readProcessingSlots(menu.processingInputSlots, inputs)
                 readProcessingSlots(menu.processingOutputSlots, outputs)
@@ -188,7 +203,9 @@ object CompatAe2 {
             return TerminalPattern(PatternId.ofIngredients(inputs, outputs, outputs.firstOrNull()?.displayName ?: "Pattern", representative), inputs, outputs)
         }
 
-        fun readProcessingSlots(slots: Array<out Slot?>?, targetList: MutableList<Stack>) { slots?.forEach { if (it != null && it.hasItem()) convertGenericStack(GenericStack.fromItemStack(it.item))?.let { s -> targetList.add(s) } } }
+        fun readProcessingSlots(slots: Array<out Slot?>?, targetList: MutableList<Stack>) {
+            slots?.forEach { if (it != null && it.hasItem()) convertGenericStack(GenericStack.fromItemStack(it.item))?.let { s -> targetList.add(s) } }
+        }
 
         fun buildAndRegisterPage(patternId: PatternId, inputs: List<Stack>, outputs: List<Stack>): CoreStoragePages.Page {
             val name = patternId.displayName.let { if (it.isEmpty() || it == "AE2 Pattern") outputs.firstOrNull()?.displayName ?: "Pattern" else it }
@@ -198,7 +215,8 @@ object CompatAe2 {
             // Input slots down the left, output slots down the right.
             for ((i, stack) in (inputs + outputs).withIndex()) {
                 val side = if (i >= inputs.size) Side.OUTPUT else Side.INPUT
-                val junction = CoreModelNode.createJunction(if (side == Side.OUTPUT) 560.0 else 60.0, 60.0 + (if (side == Side.OUTPUT) i - inputs.size else i) * 45.0)
+                val junction = CoreModelNode.createJunction(if (side == Side.OUTPUT) 560.0 else 60.0,
+                    60.0 + (if (side == Side.OUTPUT) i - inputs.size else i) * 45.0)
                 junction.bindJunctionIngredient(stack.copy())
                 if (side == Side.OUTPUT) junction.setOutputPort(Toggle.ON)
                 junction.targetBatchAmount = stack.amount
@@ -217,12 +235,14 @@ object CompatAe2 {
     }
 
     /** A crafting time estimate: the total, the slowest step, and each step. */
-    data class PlanResult(val totalDurationTicks: Long, val formattedEta: String, val bottleneckName: String, val bottleneckPageId: String, val steps: List<PlanStep>, val coProcessors: Int) {
+    data class PlanResult(val totalDurationTicks: Long, val formattedEta: String, val bottleneckName: String, val bottleneckPageId: String,
+        val steps: List<PlanStep>, val coProcessors: Int) {
         companion object { val EMPTY = PlanResult(0L, "0s", "", "", listOf(), 0) }
     }
 
     /** One step of a crafting estimate: a linked page, or an unlinked pattern. */
-    data class PlanStep(val stepName: String, val totalCount: Long, val unitDurationTicks: Double, val totalDurationTicks: Double, val boundPageId: String, val boundPageName: String)
+    data class PlanStep(val stepName: String, val totalCount: Long, val unitDurationTicks: Double, val totalDurationTicks: Double, val boundPageId: String,
+        val boundPageName: String)
 
     /** How long one run of a page takes and how many run at once. */
     class ProcessingSpec(unitDurationTicks: Double, effectiveParallel: Int, pageId: String?, pageName: String?, primaryOutputName: String?) {
@@ -244,11 +264,15 @@ object CompatAe2 {
             return tag
         }
 
-        companion object { fun deserializeNBT(tag: CompoundTag) = Binding(PatternId.deserializeNBT(tag.getCompound("patternId")), tag.getString("pageId"), tag.getString("pageName"), tag.getLong("timestamp")) }
+        companion object {
+            fun deserializeNBT(tag: CompoundTag) =
+                Binding(PatternId.deserializeNBT(tag.getCompound("patternId")), tag.getString("pageId"), tag.getString("pageName"), tag.getLong("timestamp"))
+        }
     }
 
     /** Identifies a pattern by what it makes from what. Two ids are equal when their keys are. */
-    class PatternId(@get:JvmName("key") val key: String, displayName: String?, outputIcon: ItemStack?, @get:JvmName("primaryOutputId") val primaryOutputId: ResourceLocation?) {
+    class PatternId(@get:JvmName("key") val key: String, displayName: String?, outputIcon: ItemStack?,
+        @get:JvmName("primaryOutputId") val primaryOutputId: ResourceLocation?) {
         @get:JvmName("displayName") val displayName = displayName ?: "AE2 Pattern"
         val storedIcon: ItemStack = outputIcon?.copy() ?: ItemStack.EMPTY
         /** A copy, so callers can't change the stored icon. */
@@ -268,7 +292,8 @@ object CompatAe2 {
         override fun toString() = "PatternId[$key ($displayName)]"
 
         companion object {
-            fun ofKey(key: String, displayName: String?, outputIcon: ItemStack?) = PatternId(key, displayName, outputIcon, (if (!blank(outputIcon)) keyOf(outputIcon!!.item) else null) ?: if (!blank(key)) id(key) else null)
+            fun ofKey(key: String, displayName: String?, outputIcon: ItemStack?) =
+                PatternId(key, displayName, outputIcon, (if (!blank(outputIcon)) keyOf(outputIcon!!.item) else null) ?: if (!blank(key)) id(key) else null)
 
             fun of(pattern: IPatternDetails): PatternId {
                 val primaryOut = pattern.primaryOutput
@@ -297,8 +322,11 @@ object CompatAe2 {
                 return PatternId(if (tag != null) "tag:" + tag.toString().hashCode() else "item:$itemId", patternStack.hoverName.string, patternStack, itemId)
             }
 
-            fun ofIngredients(inputs: List<Stack>, outputs: List<Stack>, displayName: String, representative: ItemStack) = PatternId(listOf("out:" to outputs, "in:" to inputs).joinToString("") { (prefix, stacks) -> stacks.filter { it.id != null }.joinToString("") { prefix + it.id + "x" + it.amount.toLong() + ";" } }.ifEmpty { "empty" }, displayName, representative, outputs.firstOrNull()?.id)
-            fun appendGeneric(sb: StringBuilder, prefix: String, s: GenericStack?) { if (s?.what() != null) sb.append(prefix).append(s.what().id).append("x").append(s.amount()).append(";") }
+            fun ofIngredients(inputs: List<Stack>, outputs: List<Stack>, displayName: String, representative: ItemStack) = PatternId(listOf("out:" to outputs, "in:" to inputs).joinToString("") { (prefix, stacks) -> stacks.filter { it.id != null }.joinToString("") { prefix + it.id + "x" + it.amount.toLong() + ";" } }.ifEmpty { "empty" },
+                displayName, representative, outputs.firstOrNull()?.id)
+            fun appendGeneric(sb: StringBuilder, prefix: String, s: GenericStack?) {
+                if (s?.what() != null) sb.append(prefix).append(s.what().id).append("x").append(s.amount()).append(";")
+            }
 
             fun computePatternSignature(pattern: IPatternDetails): String {
                 val sb = StringBuilder()
@@ -308,9 +336,15 @@ object CompatAe2 {
                 return pattern.definition?.toString() ?: ("pattern:" + pattern.hashCode())
             }
 
-            fun resolveClientLevel(): Level? = if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) net.minecraft.client.Minecraft.getInstance().level else null
+            fun resolveClientLevel(): Level? =
+                if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+                    net.minecraft.client.Minecraft.getInstance().level
+                }
+                else null
 
-            fun deserializeNBT(tag: CompoundTag) = PatternId(tag.getString("key"), tag.getString("displayName"), if (tag.contains("icon")) ItemStack.of(tag.getCompound("icon")) else ItemStack.EMPTY, if (tag.contains("outputId")) id(tag.getString("outputId")) else null)
+            fun deserializeNBT(tag: CompoundTag) = PatternId(tag.getString("key"), tag.getString("displayName"),
+                if (tag.contains("icon")) ItemStack.of(tag.getCompound("icon")) else ItemStack.EMPTY,
+                if (tag.contains("outputId")) id(tag.getString("outputId")) else null)
         }
     }
 
@@ -370,10 +404,14 @@ object CompatAe2 {
         fun getBoundPage(patternId: PatternId): CoreStoragePages.Page? {
             getDirectBoundPage(patternId)?.let { return it }
             val outId = patternId.primaryOutputId ?: return null
-            return bindingsByPatternKey.values.firstNotNullOfOrNull { b -> CoreStorage.pageManager.getPage(b.pageId).orElse(null)?.takeIf { pageProducesOutput(it, outId) } }
+            return bindingsByPatternKey.values.firstNotNullOfOrNull { b ->
+                CoreStorage.pageManager.getPage(b.pageId).orElse(null)?.takeIf { pageProducesOutput(it, outId) }
+            }
         }
 
-        fun getBindingForPage(pageId: String?): Optional<Binding> = if (pageId.isNullOrEmpty()) Optional.empty() else Optional.ofNullable(pageIdToPatternKey[pageId]?.let { bindingsByPatternKey[it] })
+        fun getBindingForPage(pageId: String?): Optional<Binding> =
+            if (pageId.isNullOrEmpty()) Optional.empty()
+            else Optional.ofNullable(pageIdToPatternKey[pageId]?.let { bindingsByPatternKey[it] })
         fun isPageBound(pageId: String?) = !pageId.isNullOrEmpty() && pageIdToPatternKey.containsKey(pageId)
 
         fun clear() {
@@ -382,9 +420,12 @@ object CompatAe2 {
         }
 
         /** A slot with wires coming in and none going out: an output of the page. */
-        fun isOutputJunction(graph: CoreModelGraph, node: CoreModelNode) = node.isJunction && graph.connections.any { it.toNodeId == node.id } && graph.connections.none { it.fromNodeId == node.id }
-        fun isOutputSlotFor(graph: CoreModelGraph, node: CoreModelNode, outputId: ResourceLocation) = node.isJunction && node.junctionIngredient?.id == outputId && isOutputJunction(graph, node)
-        fun pageProducesOutput(page: CoreStoragePages.Page, outputId: ResourceLocation) = page.graph.nodes.any { node -> if (node.isJunction) isOutputSlotFor(page.graph, node, outputId) else node.outputs.any { outputId == it.id } }
+        fun isOutputJunction(graph: CoreModelGraph, node: CoreModelNode) =
+            node.isJunction && graph.connections.any { it.toNodeId == node.id } && graph.connections.none { it.fromNodeId == node.id }
+        fun isOutputSlotFor(graph: CoreModelGraph, node: CoreModelNode, outputId: ResourceLocation) =
+            node.isJunction && node.junctionIngredient?.id == outputId && isOutputJunction(graph, node)
+        fun pageProducesOutput(page: CoreStoragePages.Page, outputId: ResourceLocation) =
+            page.graph.nodes.any { node -> if (node.isJunction) isOutputSlotFor(page.graph, node, outputId) else node.outputs.any { outputId == it.id } }
 
         /** How much one run of the page makes: from its output slot, else from the machine making it, else 1. */
         fun findPageBatchOutputAmount(page: CoreStoragePages.Page, outputId: ResourceLocation?): Double {
@@ -472,7 +513,8 @@ object CompatAe2Gui {
             val stack = event.itemStack
             try { if (stack.isEmpty || !PatternDetailsHelper.isEncodedPattern(stack)) return } catch (ignored: Throwable) { return }
             val bound = CompatAe2.Patterns.getDirectBoundPage(CompatAe2.PatternId.of(stack))
-            event.toolTip.add(if (bound != null) line(Theme.INPUT, text("gui.gtcalcboard.ae2.tooltip.linked_page", bound.name)) else line(Theme.MUTED, text("gui.gtcalcboard.ae2.tooltip.create_hint")))
+            event.toolTip.add(if (bound != null) line(Theme.INPUT, tr("ae2.tooltip.linked_page", bound.name))
+                else line(Theme.MUTED, tr("ae2.tooltip.create_hint")))
         }
 
         /** Reads the plan from AE2's menu by reflection; the estimate is cached until the plan changes. */
@@ -525,34 +567,36 @@ object CompatAe2Gui {
             val y = if (top >= 28) top - 28 else top + screen.ySize + 2
             val w = Math.max(220, screen.xSize)
             k.panel(x, y, w, 26)
-            val title = text("gui.gtcalcboard.ae2.eta.title", eta.formattedEta)
+            val title = tr("ae2.eta.title", eta.formattedEta)
             k.text(title, x + 6, y + 4, Theme.TEXT)
-            if (linked > 0) k.textRight("$linked " + text("gui.gtcalcboard.ae2.badge.linked_short"), x + w - 6, y + 4, Theme.MUTED)
+            if (linked > 0) k.textRight("$linked " + tr("ae2.badge.linked_short"), x + w - 6, y + 4, Theme.MUTED)
             renderSlowestStep(k, x + 4, y + 13, w - 8, eta)
             if (k.hover(x, y, w, 12)) {
                 val lines = arrayListOf<Component>(line(Theme.TEXT, title))
-                if (eta.coProcessors > 0) lines.add(line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.coprocessors", eta.coProcessors)))
+                if (eta.coProcessors > 0) lines.add(line(Theme.MUTED, tr("ae2.eta.coprocessors", eta.coProcessors)))
                 for (step in eta.steps) {
                     val stepLinked = isLinked(step.boundPageId)
-                    lines.add(line(Theme.MUTED, step.stepName + " x" + step.totalCount + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks / TICKS_PER_SECOND)).append(line(if (stepLinked) Theme.INPUT else Theme.FAINT, " (" + (if (stepLinked) step.boundPageName else text("gui.gtcalcboard.ae2.eta.standard")) + ")")))
+                    lines.add(line(Theme.MUTED,
+                        step.stepName + " x" + step.totalCount + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks / TICKS_PER_SECOND)).append(line(if (stepLinked) Theme.INPUT else Theme.FAINT, " (" + (if (stepLinked) step.boundPageName else tr("ae2.eta.standard")) + ")")))
                 }
-                lines.add(line(Theme.FAINT, text("gui.gtcalcboard.ae2.eta.disclaimer")))
-                k.g.renderComponentTooltip(k.font, lines, k.mouseX, k.mouseY)
+                lines.add(line(Theme.FAINT, tr("ae2.eta.disclaimer")))
+                k.g.renderComponentTooltip(font, lines, k.mouseX, k.mouseY)
             }
         }
 
         /** The slowest step's name; a click opens its linked page, if it has one. */
         fun renderSlowestStep(k: Kit, x: Int, y: Int, w: Int, eta: CompatAe2.PlanResult) {
-            val label = ClientDialogAddons.ellipsize(k.font, text("gui.gtcalcboard.ae2.eta.slowest", eta.bottleneckName.ifEmpty { text("gui.gtcalcboard.ae2.eta.standard") }), w - 4)
+            val label = ClientDialogAddons.ellipsize(tr("ae2.eta.slowest", eta.bottleneckName.ifEmpty { tr("ae2.eta.standard") }), w - 4)
             val page = if (isLinked(eta.bottleneckPageId)) CoreStorage.pageManager.getPage(eta.bottleneckPageId).orElse(null) else null
             if (page == null) {
                 k.text(label, x + 2, y + 2, Theme.MUTED)
                 return
             }
-            val linkW = k.font.width(label) + 4
+            val linkW = font.width(label) + 4
             if (k.hit(x, y, linkW, 11) { if (CoreStorage.pageManager.openPage(page.id)) ClientGuiScreen.openScreen(Minecraft.getInstance().screen) }) {
                 Theme.hoverBox(k.g, x, y, linkW, 11)
-                k.g.renderComponentTooltip(k.font, listOf<Component>(line(Theme.TEXT, page.name), line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.bottleneck.click"))), k.mouseX, k.mouseY)
+                k.g.renderComponentTooltip(font, listOf<Component>(line(Theme.TEXT, page.name), line(Theme.MUTED, tr("ae2.eta.bottleneck.click"))), k.mouseX,
+                    k.mouseY)
             }
             k.text(label, x + 2, y + 2, Theme.INPUT)
         }
@@ -581,7 +625,8 @@ object CompatAe2Gui {
             val pattern = CompatAe2.PageGenerator.readTerminal(termMenu)
             val existing = CompatAe2.Patterns.getBoundPage(pattern.patternId)
             if (existing != null) switchToPage(existing, screen)
-            else announce(CompatAe2.PageGenerator.buildAndRegisterPage(pattern.patternId, pattern.inputs, pattern.outputs), screen, "gui.gtcalcboard.ae2.pattern_page_created")
+            else announce(CompatAe2.PageGenerator.buildAndRegisterPage(pattern.patternId, pattern.inputs, pattern.outputs), screen,
+                "gui.gtcalcboard.ae2.pattern_page_created")
             return true
         }
 
@@ -608,7 +653,10 @@ object CompatAe2Gui {
             val termMenu = (screen as? AbstractContainerScreen<*>)?.menu as? PatternEncodingTermMenu ?: return false
             val remaining = summary.filterPrepared(preparedItemIds)
             if (remaining.aggregatedItems.isEmpty()) return false
-            EncodingHelper.encodeProcessingRecipe(termMenu, remaining.aggregatedItems.mapNotNull { item -> item.resolveItemStack().takeIf { !it.isEmpty }?.let { listOf(GenericStack(AEItemKey.of(it), item.totalAmount.toLong())) } }, listOf())
+            EncodingHelper.encodeProcessingRecipe(termMenu,
+                remaining.aggregatedItems.mapNotNull { item -> item.resolveItemStack().takeIf { !it.isEmpty }?.let { listOf(GenericStack(AEItemKey.of(it),
+                    item.totalAmount.toLong())) } },
+                listOf())
             return true
         }
     }

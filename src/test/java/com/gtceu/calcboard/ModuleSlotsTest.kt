@@ -1,7 +1,5 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import net.minecraft.nbt.*
 import net.minecraft.resources.ResourceLocation
 import org.junit.jupiter.api.Assertions.*
@@ -89,7 +87,7 @@ class ModuleSlotsTest {
         fun item(id: String, name: String) = CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, 1.0)
 
         fun machine(graph: CoreModelGraph, name: String, ins: List<CoreModelRecipe.Stack>, outs: List<CoreModelRecipe.Stack>): CoreModelNode {
-            val node = CoreModelNode.create(name, 20.0, 30.0, CoreModelTypes.Voltage.LV)
+            val node = CoreModelNode.create(name, 20.0, 30.0, Voltage.LV)
             ins.forEach { node.addInput(it) }
             outs.forEach { node.addOutput(it) }
             graph.addNode(node)

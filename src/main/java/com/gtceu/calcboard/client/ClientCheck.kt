@@ -1,18 +1,6 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.SteamMode
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.lower
 import com.mojang.blaze3d.platform.NativeImage
 import java.nio.file.*
 import java.util.UUID
@@ -124,7 +112,10 @@ object ClientCheck {
         }) { _, pictures -> pictures.add(picture(out, "module")) }
     }
 
-    /** A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, after a card moves, in Right Angles with GT pipes, on wire hover, and the gap between the cards close up. */
+    /**
+     * A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, after a card moves, in
+     * Right Angles with GT pipes, on wire hover, and the gap between the cards close up.
+     */
     fun wires(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 80.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -170,7 +161,10 @@ object ClientCheck {
         }
     }
 
-    /** A Macerator wired to an Ore Washer with a Centrifuge in the way: the wire goes round it in each Wire Style, and runs straight again once the Centrifuge moves off. */
+    /**
+     * A Macerator wired to an Ore Washer with a Centrifuge in the way: the wire goes round it in each Wire Style, and runs straight again once the Centrifuge
+     * moves off.
+     */
     fun routing(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -203,7 +197,10 @@ object ClientCheck {
         return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.cardWidth.toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
     }
 
-    /** A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power and Steam rows. */
+    /**
+     * A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power and
+     * Steam rows.
+     */
     fun power(out: Path): String {
         val g = CoreModelGraph()
         val boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1.0, 0.0, 0.0, "minecraft:coal", "gtceu:tiny_ash_dust")
@@ -216,7 +213,8 @@ object ClientCheck {
         val takers = ArrayList<CoreModelNode>()
         val steps = arrayOf("minecraft:raw_iron", "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore", "gtceu:iron_dust")
         for (i in 0 until 3) {
-            val n = machine(g, "gtceu:lv_macerator", "Step ${i + 1}", (i + 1).toDouble(), W + 100 + (W + 80) * i, (120 + 70 * i).toDouble(), steps[i], steps[i + 1])
+            val n = machine(g, "gtceu:lv_macerator", "Step ${i + 1}", (i + 1).toDouble(), W + 100 + (W + 80) * i, (120 + 70 * i).toDouble(), steps[i],
+                steps[i + 1])
             // Its tier from before it ran on steam must not show or count
             n.targetTier = Voltage.UEV
             n.steamMode = SteamMode.HIGH_PRESSURE
@@ -232,7 +230,9 @@ object ClientCheck {
         return onTempPage("Check: power", g, report, { it.actionHandler.fitToView() }, {
             report.append("Steam cards with a tier label: ${takers.count(ClientGuiLayout::showsTier)} (expected 0)\n")
             report.append("Steam wires: ${g.connections.count(g::isPowerWire)} (expected 0)\n")
-            for (pool in CoreSolverSummary.powerPools(g.nodes)) report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made", pool.left, pool.made)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
+            for (pool in CoreSolverSummary.powerPools(g.nodes)) {
+                report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made", pool.left, pool.made)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
+            }
         }) { board, pictures ->
             pictures.add(picture(out, "power"))
             onGame { board.actionHandler.arrangeBoard() }
@@ -241,7 +241,10 @@ object ClientCheck {
         }
     }
 
-    /** Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Not Running and Underused. */
+    /**
+     * Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Not Running
+     * and Underused.
+     */
     fun reasons(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -261,7 +264,9 @@ object ClientCheck {
             CoreSolverSummary.computeSummary(g, Toggle.ON)
             board.actionHandler.fitToView()
         }, {
-            for (n in listOf(mac, wash, a, b, starved)) report.append("${n.name}: ${CoreSolver.reason(g, n)?.let { "${it.kind} \"${it.text(n)}\"" } ?: "full speed"}\n")
+            for (n in listOf(mac, wash, a, b, starved)) {
+                report.append("${n.name}: ${CoreSolver.reason(g, n)?.let { "${it.kind} \"${it.text(n)}\"" } ?: "full speed"}\n")
+            }
             report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n")
         }) { board, pictures ->
             pictures.add(picture(out, "reasons"))
@@ -270,7 +275,10 @@ object ClientCheck {
         }
     }
 
-    /** A 3-pixel press moves nothing; an Assembler dragged onto a Macerator stops beside it (one undo step); a wire held from the Macerator lights the Ore Washer and snaps to its slot. */
+    /**
+     * A 3-pixel press moves nothing; an Assembler dragged onto a Macerator stops beside it (one undo step); a wire held from the Macerator lights the Ore
+     * Washer and snaps to its slot.
+     */
     fun drag(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -336,7 +344,10 @@ object ClientCheck {
         }
     }
 
-    /** Two shared Centrifuges and a Macerator: a new task for one Centrifuge, the other added to it (one thing), and a new task for the Macerator; the Task board, the Centrifuge task's page, and the page after its thing is ticked (the task moves to Done). The tasks are removed afterwards. */
+    /**
+     * Two shared Centrifuges and a Macerator: a new task for one Centrifuge, the other added to it (one thing), and a new task for the Macerator; the Task
+     * board, the Centrifuge task's page, and the page after its thing is ticked (the task moves to Done). The tasks are removed afterwards.
+     */
     fun tasks(out: Path): String {
         val g = CoreModelGraph()
         val a = machine(g, "gtceu:lv_centrifuge", "Stone Dust", 0.4, 0.0, 0.0, "gtceu:stone_dust", "gtceu:quartz_sand_dust")
@@ -408,9 +419,10 @@ object ClientCheck {
             Thread.sleep(400)
             pictures.add(picture(out, "tiles-close"))
             // The card in every tier label design, the dropdown they are picked from (a real click on its last row), then back
-            fun click(x: Double, y: Double) = onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
+            fun click(x: Double, y: Double) =
+                onGame { val s = board.viewportTransform.toVirtualX(1.0); board.mouseClicked(x / s, y / s, 0); board.mouseReleased(x / s, y / s, 0) }
             val labels = CoreStorage.tierLabels
-            for (design in CoreModelTypes.TierDesign.entries) {
+            for (design in TierDesign.entries) {
                 onGame {
                     CoreStorage.settings.tierLabels = design
                     for (w in board.nodeWidgets) w.invalidateCache()
@@ -428,7 +440,7 @@ object ClientCheck {
             Thread.sleep(200)
             pictures.add(picture(out, "labels-dropdown"))
             click(settings.menu.x + 20.0, settings.menu.y + settings.menu.height() - 8.0)
-            report.append("Picked the last design in the dropdown: ${CoreStorage.tierLabels} (expected ${CoreModelTypes.TierDesign.entries.last()})\n")
+            report.append("Picked the last design in the dropdown: ${CoreStorage.tierLabels} (expected ${TierDesign.entries.last()})\n")
             onGame {
                 settings.close()
                 CoreStorage.settings.tierLabels = labels
@@ -457,7 +469,10 @@ object ClientCheck {
         }
     }
 
-    /** A fixed supply of Raw Iron into two Macerators whose Crushed Iron goes to a fixed drain, with the Overview open: the tiles' sizes, their wires and the Overview's rows. */
+    /**
+     * A fixed supply of Raw Iron into two Macerators whose Crushed Iron goes to a fixed drain, with the Overview open: the tiles' sizes, their wires and the
+     * Overview's rows.
+     */
     fun nonrecipe(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -484,14 +499,18 @@ object ClientCheck {
         }) { _, pictures -> pictures.add(picture(out, "nonrecipe")) }
     }
 
-    /** The page as the PNG export draws it, and an icon as the web board gets it (nothing goes to the clipboard); then the game's own window, which must look normal. */
+    /**
+     * The page as the PNG export draws it, and an icon as the web board gets it (nothing goes to the clipboard); then the game's own window, which must look
+     * normal.
+     */
     fun export(out: Path): String {
         val g = CoreModelGraph()
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
         val wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 100, 60.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, wash.id, 0)
         return onTempPage("Check: export", g, StringBuilder(), { it.actionHandler.fitToView() }, {}) { board, pictures ->
-            for ((name, draw) in listOf<Pair<String, () -> NativeImage>>("export" to { ClientGui.PngExporter.draw(board).first }, "icon" to { ClientWebIcons.Renderer.renderItemImageDirect(Minecraft.getInstance(), "gtceu:lv_macerator", null)!! })) {
+            for ((name, draw) in listOf<Pair<String,
+                () -> NativeImage>>("export" to { ClientGui.PngExporter.draw(board).first }, "icon" to { ClientWebIcons.Renderer.renderItemImageDirect(Minecraft.getInstance(), "gtceu:lv_macerator", null)!! })) {
                 val file = out.resolve("$name.png")
                 get(draw).use { it.writeToFile(file) }
                 pictures.add(file.toString())
@@ -507,7 +526,9 @@ object ClientCheck {
      */
     fun gregtech(out: Path): String {
         val lines = ArrayList<String>()
-        fun line(kind: String, key: Any?, value: () -> Any?) { lines.add("$kind $key = " + (try { value().toString() } catch (e: Throwable) { "threw $e" }).replace("\n", "\\n")) }
+        fun line(kind: String, key: Any?, value: () -> Any?) {
+            lines.add("$kind $key = " + (try { value().toString() } catch (e: Throwable) { "threw $e" }).replace("\n", "\\n"))
+        }
         fun sorted(tag: Tag?): String = when (tag) {
             is CompoundTag -> tag.allKeys.sorted().joinToString(",", "{", "}") { it + ":" + sorted(tag.get(it)) }
             is ListTag -> tag.joinToString(",", "[", "]") { sorted(it) }
@@ -517,11 +538,24 @@ object ClientCheck {
         for (def in reflection.machines!!) {
             val id = def.id
             line("machine", id) { CompatGregtechMachines.Analyzer.analyze(id, def) }
-            line("traits", id) { listOf(reflection.getMachineTier(def), reflection.isGenerator(def), reflection.isSteamMachine(def), reflection.hasTurbineSignature(def), reflection.deductTurbineSpecs(def), reflection.getRecipeModifiers(def).map { reflection.getRecipeModifierName(it) }, def.recipeTypes.orEmpty().map { CoreCatalogMultiblocks.extractRecipeTypeId(it) }) }
+            line("traits", id) {
+                listOf(reflection.getMachineTier(def), reflection.isGenerator(def), reflection.isSteamMachine(def), reflection.hasTurbineSignature(def),
+                    reflection.deductTurbineSpecs(def), reflection.getRecipeModifiers(def).map { reflection.getRecipeModifierName(it) },
+                    def.recipeTypes.orEmpty().map { CoreCatalogMultiblocks.extractRecipeTypeId(it) })
+            }
             line("coils", id) { CompatGregtechHardware.CoilModifiers.getCoilMachineKind(id) }
             line("energy hatch", id) { CompatGregtechHatches.EnergyHatches.getEnergyHatchStats(id) }
-            line("hatch", id) { CompatGregtechHatches.Hatches.statsOf(id)?.let { listOf(it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME, it.abilities.sorted()) } }
-            line("structure", id) { CoreCatalogParts.Structures.getStructure(id)?.let { listOf(it.copy(allowedAbilities = emptySet(), candidateBlocks = emptySet()), it.allowedAbilities.sorted(), it.candidateBlocks.map { b -> b.toString() }.sorted()) } }
+            line("hatch", id) {
+                CompatGregtechHatches.Hatches.statsOf(id)?.let {
+                    listOf(it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME, it.abilities.sorted())
+                }
+            }
+            line("structure", id) {
+                CoreCatalogParts.Structures.getStructure(id)?.let {
+                    listOf(it.copy(allowedAbilities = emptySet(), candidateBlocks = emptySet()), it.allowedAbilities.sorted(),
+                        it.candidateBlocks.map { b -> b.toString() }.sorted())
+                }
+            }
             line("pattern", id) { CompatGregtechMultiblocks.Patterns.layout(id) }
         }
         for ((id, capability) in CoreCatalogCapabilities.capabilities) line("category", id) { capability }
@@ -535,7 +569,11 @@ object ClientCheck {
         for (addon in CoreCatalogAddon.Catalog.allAddons) line("addon", addon.javaClass.simpleName + " " + addon.id) { sorted(addon.serializeNBT()) }
         for ((category, recipes) in ClientSearch.Cache.globalRecipes.groupBy { it.categoryId }) {
             for (recipe in recipes.sortedBy { it.recipeId.toString() }.let { all -> listOf(0, all.size / 2, all.size - 1).distinct().map(all::get) }) {
-                line("recipe", "$category ${recipe.recipeId}") { ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe)?.serializeNBT()?.let { sorted(it).replace(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "ID") } }
+                line("recipe", "$category ${recipe.recipeId}") {
+                    ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe)?.serializeNBT()?.let {
+                        sorted(it).replace(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "ID")
+                    }
+                }
             }
         }
         val file = out.resolve("gregtech.txt")
@@ -548,7 +586,9 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: search", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("benzene") }, { board ->
             val dialog = board.dialogManager.searchDialog!!
-            for (sr in dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(6)) report.append("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]\n")
+            for (sr in dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(6)) {
+                report.append("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]\n")
+            }
             report.append("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "search"))
@@ -556,7 +596,10 @@ object ClientCheck {
         }
     }
 
-    /** Recipe search for "crushed ore": recipes that repeat per material are one row each; a click lists the materials, "iron" narrows them and the pick lands on the board. */
+    /**
+     * Recipe search for "crushed ore": recipes that repeat per material are one row each; a click lists the materials, "iron" narrows them and the pick lands
+     * on the board.
+     */
     fun families(out: Path): String {
         val report = StringBuilder()
         return onTempPage("Check: families", CoreModelGraph(), report, {
@@ -565,14 +608,20 @@ object ClientCheck {
             it.dialogManager.searchDialog!!.show("crushed ore")
         }, { board ->
             val dialog = board.dialogManager.searchDialog!!
-            for (row in dialog.rows.take(8)) report.append(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials\n" else "Row: ${(row as? CoreModelRecipe.Searchable)?.displayName ?: row}\n")
+            for (row in dialog.rows.take(8)) {
+                report.append(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials\n" else "Row: ${(row as? CoreModelRecipe.Searchable)?.displayName ?: row}\n")
+            }
             report.append("Families in all: ${CoreModelRecipe.Families.members.values.distinctBy { it.family }.size} over ${CoreModelRecipe.Families.members.size} recipes, from ${CoreModelRecipe.Families.materials.size} material names\n")
             report.append("Expected: family rows such as Crushed Ore → Purified Ore [Ore Washer]\n")
-            (dialog.rows.firstOrNull { it is CoreModelRecipe.Searchable } as? CoreModelRecipe.Searchable)?.let { sr -> report.append("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialsIn(it) }}\n") }
+            (dialog.rows.firstOrNull { it is CoreModelRecipe.Searchable } as? CoreModelRecipe.Searchable)?.let { sr ->
+                report.append("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialsIn(it) }}\n")
+            }
         }) { board, pictures ->
             val dialog = board.dialogManager.searchDialog!!
             pictures.add(picture(out, "families-folded"))
-            val washing = dialog.rows.firstOrNull { it is ClientSearch.Query.FamilyRow && it.family.title.startsWith("Crushed") && it.family.title.contains("Purified") }
+            val washing = dialog.rows.firstOrNull {
+                it is ClientSearch.Query.FamilyRow && it.family.title.startsWith("Crushed") && it.family.title.contains("Purified")
+            }
             if (washing == null) {
                 report.append("No Crushed Ore → Purified Ore family row: stopped\n")
                 onGame { dialog.hide() }
@@ -597,7 +646,9 @@ object ClientCheck {
     /** A card for any material from recipe search, then a source of Crushed Gold Ore wired into it: the card's names before and after. */
     fun generic(out: Path): String {
         val report = StringBuilder()
-        val names = { n: CoreModelNode -> "${CoreSolverOres.cardName(n.parentGraph, n)}: in ${n.inputs.joinToString { CoreSolverOres.slotName(n, it, Side.INPUT) }}, out ${n.outputs.joinToString { CoreSolverOres.slotName(n, it, Side.OUTPUT) }}" }
+        val names = { n: CoreModelNode ->
+            "${CoreSolverOres.cardName(n.parentGraph, n)}: in ${n.inputs.joinToString { CoreSolverOres.slotName(n, it, Side.INPUT) }}, out ${n.outputs.joinToString { CoreSolverOres.slotName(n, it, Side.OUTPUT) }}"
+        }
         return onTempPage("Check: generic", CoreModelGraph(), report, {
             CoreModelRecipe.Families.builtFor = -1
             it.dialogManager.searchDialog!!.show("crushed ore")
@@ -611,10 +662,12 @@ object ClientCheck {
             pictures.add(picture(out, "generic-any"))
             onGame {
                 val node = board.graph.nodes.first()
-                val source = supplyTile(board.graph, CoreModelRecipe.Stack.item(id("gtceu:crushed_gold_ore"), "Crushed Gold Ore", 1.0), Supply.FIXED_RATE, node.posX - 260, node.posY + 40)
+                val source = supplyTile(board.graph, CoreModelRecipe.Stack.item(id("gtceu:crushed_gold_ore"), "Crushed Gold Ore", 1.0), Supply.FIXED_RATE,
+                    node.posX - 260, node.posY + 40)
                 board.rebuildWidgets()
                 report.append("Slot takes the wire: ${ClientGuiWires.Connection.canWire(board.graph, source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) })} (expected true)\n")
-                board.actionHandler.wireIntoGeneric(source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) }, "Crushed Gold Ore")
+                board.actionHandler.wireIntoGeneric(source, 0, node, node.inputs.indexOfFirst { CoreSolverOres.Items.mentions(it.id, node.genericMaterial) },
+                    "Crushed Gold Ore")
                 report.append("After the wire: ${names(node)}; wires ${board.graph.connections.size} (expected the gold recipe with its own byproducts, 1 wire)\n")
             }
             pictures.add(picture(out, "generic-gold"))
@@ -626,7 +679,10 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: machine", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { board ->
             val dialog = board.dialogManager.searchDialog!!
-            for (row in dialog.rows.take(4)) report.append(if (row is ClientSearch.Query.Machine) "Machine: ${row.name} (${row.count} recipes, first ${row.first.displayName})\n" else "Recipe: ${(row as CoreModelRecipe.Searchable).displayName}\n")
+            for (row in dialog.rows.take(4)) {
+                report.append(if (row is ClientSearch.Query.Machine) "Machine: ${row.name} (${row.count} recipes, first ${row.first.displayName})\n"
+                    else "Recipe: ${(row as CoreModelRecipe.Searchable).displayName}\n")
+            }
             report.append("Expected: Electric Blast Furnace as the first row\n")
             dialog.pick(dialog.rows[0])
             val node = board.graph.nodes.first()
@@ -638,11 +694,17 @@ object ClientCheck {
         }
     }
 
-    /** Machine settings, worked with real clicks: an EBF's part boxes and both pickers, its pattern, a machine with a parallel hatch, a distillation tower and a single block. */
+    /**
+     * Machine settings, worked with real clicks: an EBF's part boxes and both pickers, its pattern, a machine with a parallel hatch, a distillation tower and a
+     * single block.
+     */
     fun multiblock(out: Path): String {
         val report = StringBuilder()
-        val stats = { n: CoreModelNode -> "tier ${n.targetTier}, ${n.overclockResult.overclocks} OC, ${fmt("%.2f s", n.role.effectiveDurationSeconds)}, ${fmt("%.0f EU/t", n.overclockResult.eut)}" }
-        return onTempPage("Check: multiblock", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { openFirst(it) }) { board, pictures ->
+        val stats = { n: CoreModelNode ->
+            "tier ${n.targetTier}, ${n.overclockResult.overclocks} OC, ${fmt("%.2f s", n.role.effectiveDurationSeconds)}, ${fmt("%.0f EU/t", n.overclockResult.eut)}"
+        }
+        return onTempPage("Check: multiblock", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") },
+            { openFirst(it) }) { board, pictures ->
             val dialog = get { board.dialogManager.machineConfigDialog!! }
             val parts = dialog.partsView
             val node = get { dialog.node!! }
@@ -650,44 +712,66 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, name))
             }
-            val list = { get { parts.boxes(node).joinToString(", ") { "${it.addon.id.substringAfter(':')}${if (it.origin == ClientDialogAddons.Parts.Origin.AUTO) " (auto)" else ""}${if (it.carries.isEmpty()) "" else " [${it.carries.joinToString { s -> s.displayName }}]"}" } } }
-            // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates. It runs on the game thread, where get would wait for itself
+            val list = {
+                get {
+                    parts.boxes(node).joinToString(", ") {
+                        "${it.addon.id.substringAfter(':')}${if (it.origin == ClientDialogAddons.Parts.Origin.AUTO) " (auto)" else ""}${if (it.carries.isEmpty()) "" else " [${it.carries.joinToString { s -> s.displayName }}]"}"
+                    }
+                }
+            }
+            // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates. It runs on the game thread, where get would
+            // wait for itself
             val click = { button: Int, find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
                 Thread.sleep(300)
                 onGame {
                     val h = find(dialog.kit.hits)
                     val zoom = dialog.zoom
-                    dialog.mouseClicked((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2, (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button, board.width, board.height)
+                    dialog.mouseClicked((h.x + h.w / 2.0 - board.width / 2) * zoom + board.width / 2,
+                        (h.y + h.h / 2.0 - board.height / 2) * zoom + board.height / 2, button, board.width, board.height)
                 }
                 Thread.sleep(300)
             }
             // The box of the nth part of a slot, in drawing order
             val box = { slot: ClientDialogAddons.Slot, nth: Int, hits: List<ClientDialog.Kit.Hit> ->
                 val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
-                val x = hits.filter { (it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18) && it.y >= parts.scroll.y }.map { it.x }.distinct().sorted()[slot.column.ordinal]
-                hits.first { it.h == ClientDialogAddons.Parts.BOX_H && it.x == x && it.y == parts.scroll.y - parts.scroll.offset() + 14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4) }
+                val x = hits.filter { (it.h == ClientDialogAddons.Parts.BOX_H || it.h == 18) && it.y >= parts.scroll.y }.map { it.x }.distinct()
+                    .sorted()[slot.column.ordinal]
+                hits.first {
+                    it.h == ClientDialogAddons.Parts.BOX_H && it.x == x
+                        && it.y == parts.scroll.y - parts.scroll.offset() + 14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4)
+                }
             }
             // Scrolls the columns so that box is whole
             val reveal = { slot: ClientDialogAddons.Slot, nth: Int ->
                 onGame {
                     val inColumn = parts.boxes(node).filter { (it.slot?.column ?: ClientDialogAddons.Column.MACHINE) == slot.column }
-                    parts.scroll.show(14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4), ClientDialogAddons.Parts.BOX_H)
+                    parts.scroll.show(14 + inColumn.indexOf(inColumn.filter { it.slot == slot }[nth]) * (ClientDialogAddons.Parts.BOX_H + 4),
+                        ClientDialogAddons.Parts.BOX_H)
                 }
             }
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
                 reveal(slot, nth)
                 click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
-                click(0) { hits -> hits.filter { it.h == 16 }[parts.picker!!.let { p -> parts.variants(node, p.slot, p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) }] }
+                click(0) { hits ->
+                    hits.filter { it.h == 16 }[parts.picker!!.let { p -> parts.variants(node, p.slot,
+                        p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) }]
+                }
             }
             val setKind = { slot: ClientDialogAddons.Slot, word: String ->
                 reveal(slot, 0)
                 click(1) { hits -> box(slot, 0, hits) }
                 if (word == "me_input_bus") shot("kinds")
-                click(0) { hits -> hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.options(node).getValue(slot).distinctBy { ClientDialogAddons.groupKey(it) }.indexOfFirst { it.id.contains(word) }] }
+                click(0) { hits ->
+                    hits.filter { it.h == ClientDialogAddons.Parts.KIND_H }[parts.options(node).getValue(slot).distinctBy { ClientDialogAddons.groupKey(it) }.indexOfFirst { it.id.contains(word) }]
+                }
             }
             shot("before")
             report.append("Nothing chosen: ${stats(node)}\n  boxes: ${list()}\n  parts list: ${get { CoreMods.getAdapterForNode(node).resolveStructureParts(node, Toggle.OFF).joinToString { "${it.amount}x ${it.itemId?.path}" } }}\n")
-            for (i in 0 until 2) click(0) { hits -> hits.filter { it.y >= parts.scroll.y }.let { inside -> inside.first { it.h == 18 && it.x > inside.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } } } }
+            for (i in 0 until 2) click(0) { hits ->
+                hits.filter { it.y >= parts.scroll.y }.let { inside ->
+                    inside.first { it.h == 18 && it.x > inside.minOf { h -> if (h.h == 18 || h.h == ClientDialogAddons.Parts.BOX_H) h.x else 99999 } }
+                }
+            }
             report.append("Two energy hatches added: ${stats(node)}\n  boxes: ${list()}\n")
             click(0) { hits -> box(ClientDialogAddons.Slot.ENERGY, 0, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 4 && it.y == b.y + 16 } } }
             shot("tiers")
@@ -707,7 +791,9 @@ object ClientCheck {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
                 val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
                 report.append("Pattern slices: ${layout?.slices?.joinToString(" | ") { it.joinToString("/") }}\n")
-                for (l in layout?.legend.orEmpty()) report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")
+                for (l in layout?.legend.orEmpty()) {
+                    report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")
+                }
             }
             shot("structure")
             for (name in listOf("distillation tower", "centrifuge", "macerator")) {
@@ -750,7 +836,9 @@ object ClientCheck {
                         macerator.recipeTier = Voltage.LV
                     }
                     board.dialogManager.openMachineConfigDialog(macerator, CoreCatalogAddon.Category.MACHINE)
-                    tab.entries.first { it.choices.isNotEmpty() }.choices.indexOfFirst { (it.tier?.name ?: ClientDialogMachine.Machines.steamLabel(it.id)) == label }
+                    tab.entries.first { it.choices.isNotEmpty() }.choices.indexOfFirst {
+                        (it.tier?.name ?: ClientDialogMachine.Machines.steamLabel(it.id)) == label
+                    }
                 }
                 if (at < 0) {
                     report.append("The Machine tab has no $label (recipe is ${macerator.recipeTier})\n")
@@ -761,15 +849,23 @@ object ClientCheck {
                 report.append("Machine tab to $label: ${macerator.machineIcon}, tier ${macerator.targetTier}, steam ${macerator.steamMode}, ${fmt("%.2f s", macerator.role.effectiveDurationSeconds)}, still open ${dialog.isVisible}\n")
             }
             shot("machines")
-            onGame { for (e in tab.entries) report.append("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Machines.steamLabel(c.id)!! }}: ${e.tooltip.drop(2).dropLast(1).joinToString("; ") { it.string }}\n") }
-            click(0) { hits -> hits.filter { it.h == ClientDialogMachine.Machines.ROW_HEIGHT }[tab.entries.indexOfFirst { it.id.path == "large_maceration_tower" }] }
+            onGame {
+                for (e in tab.entries) {
+                    report.append("  ${e.tier ?: "-"} ${e.displayName}${e.choices.joinToString(" ", " [", "]") { c -> c.tier?.name ?: ClientDialogMachine.Machines.steamLabel(c.id)!! }}: ${e.tooltip.drop(2).dropLast(1).joinToString("; ") { it.string }}\n")
+                }
+            }
+            click(0) { hits ->
+                hits.filter { it.h == ClientDialogMachine.Machines.ROW_HEIGHT }[tab.entries.indexOfFirst { it.id.path == "large_maceration_tower" }]
+            }
             report.append("Clicked its row: ${macerator.machineIcon}, multiblock ${macerator.isMultiblock}, tab ${dialog.selectedCategory?.name()}\n")
             onGame { dialog.setSelectedCategory(null) }
             Thread.sleep(300)
             onGame {
                 val n = dialog.node!!
                 val hatches = parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty()
-                val row = dialog.kit.hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows -> rows.filter { it.x == rows.map { r -> r.x }.distinct().sorted().let { xs -> xs[xs.size / 2] } }.maxBy { it.y } }
+                val row = dialog.kit.hits.filter { it.h == 18 && it.y >= parts.scroll.y }.let { rows ->
+                    rows.filter { it.x == rows.map { r -> r.x }.distinct().sorted().let { xs -> xs[xs.size / 2] } }.maxBy { it.y }
+                }
                 row.action.run()
                 dialog.changed()
                 report.append("${n.machineIcon}: parallel hatches ${hatches.joinToString(" ") { "${ClientDialogAddons.tierOf(it)}=${it.parallelMultiplier}x" }}; the + row put in ${n.addons.lastOrNull()?.id}, parallel ${n.totalParallel}\n")
@@ -782,7 +878,9 @@ object ClientCheck {
                 dialog.close()
                 val widget = board.findWidgetForNode(node)!!
                 val b = widget.layoutBounds
-                val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first { b.isGrabArea(it.first, it.second) }
+                val spot = (0..200).map { Pair(b.cardBounds.x + b.cardBounds.width / 2.0, b.cardBounds.y + b.cardBounds.height - 1.0 - it) }.first {
+                    b.isGrabArea(it.first, it.second)
+                }
                 widget.checkDoubleClick(spot.first, spot.second)
                 widget.checkDoubleClick(spot.first, spot.second)
                 report.append("Double-click on the card opens its settings: ${dialog.isVisible && dialog.node === node} (expected true)\n")
@@ -792,7 +890,8 @@ object ClientCheck {
                 val single = machine(board.graph, "gtceu:lv_combustion_generator", "Combustion", 3.0, 0.0, 0.0, "minecraft:coal", "minecraft:charcoal")
                 single.setGenerator(PowerFlow.GENERATOR)
                 val steam = board.graph.nodes.first { it.name.orEmpty().startsWith("Centrifuge") || it.name.orEmpty().contains("Centrifuge") }
-                board.actionHandler.switchMachineWorkstation(steam, CoreModelNodeLogic.Workstations.getMultiblockWorkstations(steam).first { CoreCatalogMultiblocks.isSteamMultiblock(it) })
+                board.actionHandler.switchMachineWorkstation(steam,
+                    CoreModelNodeLogic.Workstations.getMultiblockWorkstations(steam).first { CoreCatalogMultiblocks.isSteamMultiblock(it) })
                 steam.machineCount = 3.0
                 board.dialogManager.openMachineConfigDialog(steam)
                 report.append("Steam Separator: ${steam.machineIcon}, ${steam.steamMode}, ${dialog.steamPerTick(steam)} mB/t; ")
@@ -874,7 +973,8 @@ object ClientCheck {
     }
 
     /** Opens the calculator on a temporary page, runs the steps a few frames apart, then puts everything back. */
-    fun onTempPage(title: String, graph: CoreModelGraph, report: StringBuilder, setup: (ClientGuiScreen) -> Unit, read: (ClientGuiScreen) -> Unit, shots: (ClientGuiScreen, MutableList<String>) -> Unit): String {
+    fun onTempPage(title: String, graph: CoreModelGraph, report: StringBuilder, setup: (ClientGuiScreen) -> Unit, read: (ClientGuiScreen) -> Unit,
+        shots: (ClientGuiScreen, MutableList<String>) -> Unit): String {
         val mc = Minecraft.getInstance()
         val pages = CoreStorage.pageManager
         var screenBefore: Screen? = null
@@ -906,7 +1006,8 @@ object ClientCheck {
 
     fun board() = Minecraft.getInstance().screen as? ClientGuiScreen ?: throw IllegalStateException("the calculator did not open")
 
-    fun machine(g: CoreModelGraph, machine: String, name: String, count: Double, x: Double, y: Double, input: String, output: String) = CoreModelNode.create(id(machine), name, 100.0, 30.0, Voltage.LV).also {
+    fun machine(g: CoreModelGraph, machine: String, name: String, count: Double, x: Double, y: Double, input: String,
+        output: String) = CoreModelNode.create(id(machine), name, 100.0, 30.0, Voltage.LV).also {
         it.addInput(CoreModelRecipe.Stack.item(id(input), input, 1.0))
         it.addOutput(CoreModelRecipe.Stack.item(id(output), output, 1.0))
         it.machineCount = count
@@ -918,7 +1019,8 @@ object ClientCheck {
     fun pointAt(board: ClientGuiScreen, canvasX: Double, canvasY: Double) {
         onGame {
             val window = Minecraft.getInstance().window
-            GLFW.glfwSetCursorPos(window.window, board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.guiScale, board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.guiScale)
+            GLFW.glfwSetCursorPos(window.window, board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.guiScale,
+                board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.guiScale)
         }
     }
 
@@ -931,5 +1033,6 @@ object ClientCheck {
 
     /** Runs on the game's main thread and waits for it. */
     fun onGame(action: () -> Unit) { get(action) }
-    fun <T> get(task: () -> T): T = try { Minecraft.getInstance().submit(Supplier { task() }).get(20, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw e.cause as? Exception ?: e }
+    fun <T> get(task: () -> T): T =
+        try { Minecraft.getInstance().submit(Supplier { task() }).get(20, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw e.cause as? Exception ?: e }
 }

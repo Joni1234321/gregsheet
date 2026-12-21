@@ -10,15 +10,6 @@ import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_H
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_PITCH
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_W
 import com.gtceu.calcboard.core.CoreModelNode.Facing
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.SteamMode
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -33,7 +24,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     val textCache = ClientRenderCard.TextCache()
     var lastPlainClickTime = 0L
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
-    data class LayoutKey(val x: Double, val y: Double, val cardW: Int, val cardH: Int, val autoH: Int, val facing: Facing, val inCount: Int, val outCount: Int, val addons: Int, val energy: CoreModelTypes.Energy, val tier: Voltage?, val targetBatch: Toggle, val module: Toggle, val circuit: Int, val targetBatchEditing: Toggle, val countText: String, val title: String, val supply: CoreModelTypes.Supply)
+    data class LayoutKey(val x: Double, val y: Double, val cardW: Int, val cardH: Int, val autoH: Int, val facing: Facing, val inCount: Int, val outCount: Int,
+        val addons: Int, val energy: Energy, val tier: Voltage?, val targetBatch: Toggle, val module: Toggle, val circuit: Int, val targetBatchEditing: Toggle,
+        val countText: String, val title: String, val supply: Supply)
     var cachedBounds: ClientGuiLayout.Bounds? = null
     var layoutKey: LayoutKey? = null
 
@@ -43,12 +36,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         val editing = targetBatchEditor.editor.isEditing
         val countText = countEditor.displayText
         val title = if (node.isJunction) "" else textCache.title(this, ClientRenderCard.graphOf(this), node)
-        val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size, node.addons.size, node.energyType, node.targetTier, toggle(node.hasTargetBatch()), toggle(node.isModule), node.circuitNumber, editing, countText, title, node.supplyMode)
+        val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size,
+            node.addons.size, node.energyType, node.targetTier, toggle(node.hasTargetBatch()), toggle(node.isModule), node.circuitNumber, editing, countText,
+            title, node.supplyMode)
         val cached = cachedBounds
         if (cached != null && key == layoutKey) return cached
-        val font = ClientGui.font
         layoutKey = key
-        return ClientGuiLayout.compute(node, font.width(countText), font.width(title), font.width(title.substringBefore(" (")), editing).also { cachedBounds = it }
+        return ClientGuiLayout.compute(node, font.width(countText), font.width(title), font.width(title.substringBefore(" (")),
+            editing).also { cachedBounds = it }
     }
 
     fun invalidateCache() {
@@ -70,7 +65,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     /** Where a wire meets the slot: the card edge level with its tile. A hidden slot's wire meets the edge beside the head row. */
     fun portX(side: Side, index: Int): Float {
         val b = layoutBounds
-        return b.findPort(side, index)?.anchorX ?: (if ((side == Side.INPUT) == (node.facing == Facing.FLIPPED)) b.cardBounds.x + b.cardBounds.width else b.cardBounds.x).toFloat()
+        return b.findPort(side, index)
+            ?.anchorX ?: (if ((side == Side.INPUT) == (node.facing == Facing.FLIPPED)) b.cardBounds.x + b.cardBounds.width else b.cardBounds.x).toFloat()
     }
 
     fun portY(side: Side, index: Int) = layoutBounds.let { b -> b.findPort(side, index)?.anchorY ?: (b.headerBounds.y + b.headerBounds.height / 2f) }
@@ -98,7 +94,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
     }
 
     fun disconnectPortWires(graph: CoreModelGraph, side: Side, portIndex: Int) = findPortWires(graph, side, portIndex).onEach { graph.removeConnection(it) }
-    fun findPortWires(graph: CoreModelGraph, side: Side, portIndex: Int) = graph.connections.filter { if (side == Side.INPUT) it.toNodeId == node.id && it.inputIndex == portIndex else it.fromNodeId == node.id && it.outputIndex == portIndex }
+    fun findPortWires(graph: CoreModelGraph, side: Side, portIndex: Int) = graph.connections.filter {
+        if (side == Side.INPUT) it.toNodeId == node.id && it.inputIndex == portIndex else it.fromNodeId == node.id && it.outputIndex == portIndex
+    }
 
     fun toggleOutputPortVoid(portIndex: Int) {
         if (portIndex < 0 || portIndex >= node.outputs.size) return
@@ -145,19 +143,22 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     fun mouseDragged(canvasMouseX: Double, canvasMouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
         if (button != 0) return false
-        val font = ClientGui.font
         val x = node.posX.toInt()
-        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(font, canvasMouseX, (x + ClientRenderCard.nameX(node)).toDouble()) }
-        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(font, canvasMouseX, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
-        else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(font, canvasMouseX, (x + 6).toDouble()) }
-        else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(font, canvasMouseX, (x - 10).toDouble()) }
+        if (nameEditor.editor.isEditing == Toggle.ON) { nameEditor.onDrag(canvasMouseX, (x + ClientRenderCard.nameX(node)).toDouble()) }
+        else if (countEditor.editor.isEditing == Toggle.ON) { countEditor.onDrag(canvasMouseX, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
+        else if (parallelEditor.editor.isEditing == Toggle.ON) { parallelEditor.onDrag(canvasMouseX, (x + 6).toDouble()) }
+        else if (targetBatchEditor.editor.isEditing == Toggle.ON) { targetBatchEditor.onDrag(canvasMouseX, (x - 10).toDouble()) }
         else { return false }
         return true
     }
 
-    val isAnyEditorActive get() = nameEditor.editor.isEditing == Toggle.ON || countEditor.editor.isEditing == Toggle.ON || parallelEditor.editor.isEditing == Toggle.ON || targetBatchEditor.editor.isEditing == Toggle.ON
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = nameEditor.keyPressed(keyCode, scanCode, modifiers) || countEditor.keyPressed(keyCode, scanCode, modifiers) || parallelEditor.keyPressed(keyCode, scanCode, modifiers) || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers)
-    fun charTyped(codePoint: Char, modifiers: Int) = nameEditor.charTyped(codePoint, modifiers) || countEditor.charTyped(codePoint, modifiers) || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers)
+    val isAnyEditorActive get() = nameEditor.editor.isEditing == Toggle.ON || countEditor.editor.isEditing == Toggle.ON
+        || parallelEditor.editor.isEditing == Toggle.ON || targetBatchEditor.editor.isEditing == Toggle.ON
+    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = nameEditor.keyPressed(keyCode, scanCode, modifiers)
+        || countEditor.keyPressed(keyCode, scanCode, modifiers) || parallelEditor.keyPressed(keyCode, scanCode, modifiers)
+        || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers)
+    fun charTyped(codePoint: Char, modifiers: Int) = nameEditor.charTyped(codePoint, modifiers) || countEditor.charTyped(codePoint, modifiers)
+        || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers)
 
     companion object {
         val isVoidToggleModifier get() = Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown()
@@ -178,7 +179,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             // The menu button opens the card's menu below it.
             if (button == 0 && parent != null && bounds.menuBtnBounds.contains(mouseX, mouseY)) {
                 parent.selectNode(node.id, Toggle.OFF)
-                parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()), parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), widget)
+                parent.canvasHandler.ctx.contextMenu.openForNode(parent.toScreenX(bounds.menuBtnBounds.x.toDouble()),
+                    parent.toScreenY((bounds.menuBtnBounds.y + bounds.menuBtnBounds.height + 1).toDouble()), widget)
                 clickSound(1.1f)
                 return true
             }
@@ -201,7 +203,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 return true
             }
             // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
-            if (button == 0 && parent != null && (bounds.machineIconBounds.contains(mouseX, mouseY) || widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.nameBtnBounds.contains(mouseX, mouseY))) {
+            if (button == 0 && parent != null
+                && (bounds.machineIconBounds.contains(mouseX, mouseY) || widget.nameEditor.editor.isEditing == Toggle.OFF && bounds.nameBtnBounds.contains(mouseX, mouseY))) {
                 parent.selectNode(node.id, Toggle.OFF)
                 parent.dialogManager.openMachineConfigDialog(node, CoreCatalogAddon.Category.MACHINE)
                 clickSound(1.1f)
@@ -226,7 +229,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
         fun scaleLoopOnShiftClick(widget: ClientGuiCard, inPort: Int) {
             val parent = widget.parent ?: return
-            if (parent.graph.getInputPortStats(widget.node, inPort).recirculating == Toggle.ON || CoreSolver.loopOf(parent.graph, widget.node) != null) { parent.actionHandler.scaleLoopToSteadyState(widget.node.id) }
+            if (parent.graph.getInputPortStats(widget.node, inPort).recirculating == Toggle.ON || CoreSolver.loopOf(parent.graph, widget.node) != null) {
+                parent.actionHandler.scaleLoopToSteadyState(widget.node.id)
+            }
         }
 
         fun edgesTouching(graph: CoreModelGraph, nodeId: (String) -> Boolean) = graph.connections.filter { nodeId(it.fromNodeId) || nodeId(it.toNodeId) }
@@ -268,22 +273,23 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         fun createBaseToggleCommand(previousBase: CoreModelNode?, node: CoreModelNode, now: Anchoring): CoreHistory.Command {
             val toggle = CoreHistory.ModifyProperty.baseAnchor(node.id, if (now == Anchoring.ANCHOR) Anchoring.FREE else Anchoring.ANCHOR, now)
             if (now == Anchoring.FREE || previousBase == null) return toggle
-            return CoreHistory.Compound(listOf(CoreHistory.ModifyProperty.baseAnchor(previousBase.id, Anchoring.ANCHOR, Anchoring.FREE), toggle), "Balance around " + getBaseDisplayName(node))
+            return CoreHistory.Compound(listOf(CoreHistory.ModifyProperty.baseAnchor(previousBase.id, Anchoring.ANCHOR, Anchoring.FREE), toggle),
+                "Balance around " + getBaseDisplayName(node))
         }
 
         fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.displayName ?: node.name
 
-        fun handleCountButtonsAndEditors(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, mouseX: Double, mouseY: Double, button: Int): Boolean {
+        fun handleCountButtonsAndEditors(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, mouseX: Double, mouseY: Double,
+            button: Int): Boolean {
             val bounds = widget.layoutBounds
-            val font = ClientGui.font
             if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) return adjustMachineCount(widget, parent, node, -1, shiftToggle())
             if (button == 0 && widget.nameEditor.editor.isEditing == Toggle.ON && bounds.headerBounds.contains(mouseX, mouseY)) {
-                widget.nameEditor.onClick(font, mouseX, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())
+                widget.nameEditor.onClick(mouseX, (node.posX.toInt() + ClientRenderCard.nameX(node)).toDouble(), shiftToggle())
                 return true
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY)) {
                 if (widget.countEditor.editor.isEditing == Toggle.OFF) { widget.countEditor.startEditing() }
-                else { widget.countEditor.onClick(font, mouseX, (bounds.countBoxBounds.x + 2).toDouble(), shiftToggle()) }
+                else { widget.countEditor.onClick(mouseX, (bounds.countBoxBounds.x + 2).toDouble(), shiftToggle()) }
                 return true
             }
             if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) return adjustMachineCount(widget, parent, node, 1, shiftToggle())
@@ -295,8 +301,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         fun adjustMachineCount(widget: ClientGuiCard, parent: ClientGuiScreen?, node: CoreModelNode, sign: Int, shift: Toggle): Boolean {
             widget.commitCountEdit()
             val oldVal = node.machineCount
-            val step = if (shift == Toggle.ON) 0.1 else if (sign > 0) (if (oldVal < 1.0) 0.05 else 1.0) else if (oldVal <= 1.0) 0.05 else 1.0
-            applyNewCount(widget, parent, node, oldVal, if (sign > 0) Math.round((oldVal + step) * 1000.0) / 1000.0 else Math.max(0.01, Math.round((oldVal - step) * 1000.0) / 1000.0))
+            val step = when {
+                shift == Toggle.ON -> 0.1
+                sign > 0 -> if (oldVal < 1.0) 0.05 else 1.0
+                oldVal <= 1.0 -> 0.05
+                else -> 1.0
+            }
+            applyNewCount(widget, parent, node, oldVal, if (sign > 0) Math.round((oldVal + step) * 1000.0) / 1000.0
+                else Math.max(0.01, Math.round((oldVal - step) * 1000.0) / 1000.0))
             return true
         }
 
@@ -323,7 +335,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 clickSound(1.1f)
                 return true
             }
-            if (button == 0 && widget.layoutBounds.linkedBadgeBounds.contains(mouseX, mouseY) && node.isLinkedJunction && parent != null && !blank(node.linkedSourcePageId)) {
+            if (button == 0 && widget.layoutBounds.linkedBadgeBounds.contains(mouseX, mouseY) && node.isLinkedJunction && parent != null
+                && !blank(node.linkedSourcePageId)) {
                 parent.openPageAndFocusNode(node.linkedSourcePageId, node.linkedSourceNodeId)
                 clickSound(1.1f)
                 return true
@@ -339,7 +352,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             val node = widget.node
             val inIdx = bounds.getHoveredInputPortIndex(mouseX, mouseY)
             if (inIdx >= 0 && inIdx < node.inputs.size) return handleInputPortScroll(widget, inIdx, delta)
-            return bounds.countBoxBounds.contains(mouseX, mouseY) && (node.isMachine || node.isModule) && adjustMachineCount(widget, widget.parent, node, if (delta > 0) 1 else -1, shiftToggle())
+            return bounds.countBoxBounds.contains(mouseX, mouseY) && (node.isMachine || node.isModule)
+                && adjustMachineCount(widget, widget.parent, node, if (delta > 0) 1 else -1, shiftToggle())
         }
 
         fun handleInputPortScroll(widget: ClientGuiCard, inIdx: Int, delta: Double): Boolean {
@@ -373,8 +387,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             if (CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) return false
             val adapter = CoreMods.getAdapterForNode(node)
             if (adapter.isBoilerRecipe(node)) {
-                val tiers = CoreModelTypes.BoilerTier.entries
-                val nextTier = tiers[(CoreModelTypes.BoilerTier.getBoilerTier(node).ordinal + direction + tiers.size) % tiers.size]
+                val tiers = BoilerTier.entries
+                val nextTier = tiers[(BoilerTier.getBoilerTier(node).ordinal + direction + tiers.size) % tiers.size]
                 node.machineIcon = nextTier.defaultIcon
                 node.setMultiblock(nextTier.build)
                 parent?.markSummaryDirty()
@@ -390,8 +404,10 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 if (node.isMultiblock) { minIdx = Math.max(minIdx, CompatGregtechTurbines.getTurbineBaseTier(node).ordinal) }
                 else { maxIdx = Voltage.HV.ordinal }
             }
-            if (!node.isMultiblock && node.supportsSteamMode()) { changeSteamModeTier(widget, node, parent, direction, minIdx, vanillaCooking)?.let { return it } }
-            else if (node.energyType == CoreModelTypes.Energy.NONE) {
+            if (!node.isMultiblock && node.supportsSteamMode()) {
+                changeSteamModeTier(widget, node, parent, direction, minIdx, vanillaCooking)?.let { return it }
+            }
+            else if (node.energyType == Energy.NONE) {
                 if (direction <= 0) return false
                 setLowestElectric(node, minIdx, vanillaCooking)
                 return applied(widget, node, parent)
@@ -434,13 +450,17 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             val oldTier = node.targetTier
             val curTier = oldTier ?: CompatGregtechCombustion.getCombustionTierForMachine(node.machineIcon) ?: Voltage.LV
             val nextOrdinal = curTier.ordinal + direction
-            if (nextOrdinal < CompatGregtechCombustion.minCombustionTier.ordinal || nextOrdinal > CompatGregtechCombustion.maxCombustionTier.ordinal || nextOrdinal == curTier.ordinal) return false
+            if (nextOrdinal < CompatGregtechCombustion.minCombustionTier.ordinal || nextOrdinal > CompatGregtechCombustion.maxCombustionTier.ordinal
+                || nextOrdinal == curTier.ordinal) {
+                return false
+            }
             val nextTier = Voltage.getByIndex(nextOrdinal)
             return CompatGregtechCombustion.syncCombustionMachine(node, nextTier) && appliedTier(widget, node, parent, oldTier, nextTier)
         }
 
         /** Returns null when the change is not a steam one and the electric tier logic should handle it. */
-        fun changeSteamModeTier(widget: ClientGuiCard, node: CoreModelNode, parent: ClientGuiScreen?, direction: Int, minIdx: Int, vanillaCooking: Toggle): Boolean? {
+        fun changeSteamModeTier(widget: ClientGuiCard, node: CoreModelNode, parent: ClientGuiScreen?, direction: Int, minIdx: Int,
+            vanillaCooking: Toggle): Boolean? {
             when (node.steamMode) {
                 SteamMode.LOW_PRESSURE -> {
                     if (direction > 0) { setSteam(node, SteamMode.HIGH_PRESSURE) }
@@ -462,7 +482,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 }
                 else -> {}
             }
-            if (node.energyType == CoreModelTypes.Energy.NONE) {
+            if (node.energyType == Energy.NONE) {
                 if (direction <= 0) return false
                 // supportsSteamMode() is always true here, so this step always goes to low pressure steam.
                 setSteam(node, SteamMode.LOW_PRESSURE)
@@ -475,7 +495,8 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             return applied(widget, node, parent)
         }
 
-        fun changeStandardElectricOrTurbineTier(widget: ClientGuiCard, node: CoreModelNode, parent: ClientGuiScreen?, direction: Int, minIdx: Int, maxIdx: Int): Boolean {
+        fun changeStandardElectricOrTurbineTier(widget: ClientGuiCard, node: CoreModelNode, parent: ClientGuiScreen?, direction: Int, minIdx: Int,
+            maxIdx: Int): Boolean {
             val curIdx = if (node.isLargeTurbine) CompatGregtechTurbines.getRotorHolderTier(node).ordinal else node.targetTier?.ordinal ?: Voltage.LV.ordinal
             val newIdx = curIdx + direction
             val oldTier = node.targetTier
@@ -534,7 +555,9 @@ object ClientGuiLayout {
     const val COUNT_SCALE_NARROW = 1.5f
 
     /** countTextW and titleW are the pixel widths of the count and the card's title; they only place the count box and the name button. */
-    fun compute(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int, targetBatchEditing: Toggle) = if (node.isJunction) computeJunctionLayout(node, targetBatchEditing) else computeStandardLayout(node, countTextW, titleW, machineW)
+    fun compute(node: CoreModelNode, countTextW: Int, titleW: Int, machineW: Int, targetBatchEditing: Toggle) =
+        if (node.isJunction) computeJunctionLayout(node, targetBatchEditing)
+        else computeStandardLayout(node, countTextW, titleW, machineW)
 
     /** The single slot on the left or right edge of a 32x32 junction. */
     fun sidePort(side: Side, x: Int, y: Int, onRight: Toggle): List<PortBounds> {
@@ -581,7 +604,8 @@ object ClientGuiLayout {
     }
 
     /** Whether the head row shows a tier label. Steam machines and boilers have no tier. */
-    fun showsTier(node: CoreModelNode) = node.targetTier != null && !node.isModule && !node.steamMode.isSteam && node.energyType != CoreModelTypes.Energy.NONE && node.energyType != CoreModelTypes.Energy.HEAT_OR_SELF
+    fun showsTier(node: CoreModelNode) =
+        node.targetTier != null && !node.isModule && !node.steamMode.isSteam && node.energyType != Energy.NONE && node.energyType != Energy.HEAT_OR_SELF
 
     /**
      * A machine card like GTNH Planner's: a head row (tier, machine name, menu button), input tiles down the left edge and outputs down the right
@@ -619,7 +643,8 @@ object ClientGuiLayout {
             // At the tile's inner end, level with the amps.
             node.powerTier?.takeIf { steam < 0 }?.let {
                 val w = ClientGui.TierLabel.WIDTH
-                b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3 else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 2, w, ClientGui.TierLabel.HEIGHT)
+                b.powerTierBounds = RectBounds(if (inputsRight == Toggle.ON) b.powerTileBounds.x + 3
+                    else b.powerTileBounds.x + TILE_W - 3 - w, b.powerTileBounds.y + 2, w, ClientGui.TierLabel.HEIGHT)
             }
             // The steam a steam machine or a generator burns is its power tile.
             if (steam >= 0) { b.inputPorts += port(steam, Side.INPUT, inputsRight, x, cardW, b.powerTileBounds) }
@@ -641,10 +666,14 @@ object ClientGuiLayout {
     }
 
     /** A tile on the card's left or right edge. */
-    fun tileAt(onRight: Toggle, x: Int, cardW: Int, tileY: Int) = RectBounds(if (onRight == Toggle.ON) x + cardW - TILE_INSET - TILE_W else x + TILE_INSET, tileY, TILE_W, TILE_H)
+    fun tileAt(onRight: Toggle, x: Int, cardW: Int, tileY: Int) =
+        RectBounds(if (onRight == Toggle.ON) x + cardW - TILE_INSET - TILE_W else x + TILE_INSET, tileY, TILE_W, TILE_H)
     /** The slot on a tile. The wire meets the card edge level with the tile's middle, and the hit box reaches over the edge to the wire's dot. */
-    fun port(index: Int, side: Side, onRight: Toggle, x: Int, cardW: Int, tile: RectBounds) = PortBounds(index, side, RectBounds(if (onRight == Toggle.ON) tile.x else x - 6, tile.y, TILE_W + TILE_INSET + 6, TILE_H), tile, (if (onRight == Toggle.ON) x + cardW else x).toFloat(), tile.y + TILE_H / 2f)
-    fun tiles(visible: List<Int>, side: Side, onRight: Toggle, x: Int, cardW: Int, top: Int) = visible.mapIndexed { r, i -> port(i, side, onRight, x, cardW, tileAt(onRight, x, cardW, top + r * TILE_PITCH)) }
+    fun port(index: Int, side: Side, onRight: Toggle, x: Int, cardW: Int, tile: RectBounds) = PortBounds(index, side,
+        RectBounds(if (onRight == Toggle.ON) tile.x else x - 6, tile.y, TILE_W + TILE_INSET + 6, TILE_H), tile,
+        (if (onRight == Toggle.ON) x + cardW else x).toFloat(), tile.y + TILE_H / 2f)
+    fun tiles(visible: List<Int>, side: Side, onRight: Toggle, x: Int, cardW: Int, top: Int) =
+        visible.mapIndexed { r, i -> port(i, side, onRight, x, cardW, tileAt(onRight, x, cardW, top + r * TILE_PITCH)) }
 
     class Bounds {
         data class RectBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
@@ -686,17 +715,25 @@ object ClientGuiLayout {
             return null
         }
 
-        fun tierLabelAt(mouseX: Double, mouseY: Double) = if (tierBounds.contains(mouseX, mouseY)) tierBounds else powerTierBounds.takeIf { it.contains(mouseX, mouseY) }
-        fun isPointInside(mouseX: Double, mouseY: Double) = cardBounds.contains(mouseX, mouseY) || hovered(inputPorts, mouseX, mouseY) != null || hovered(outputPorts, mouseX, mouseY) != null || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY)
+        fun tierLabelAt(mouseX: Double, mouseY: Double) =
+            if (tierBounds.contains(mouseX, mouseY)) tierBounds
+            else powerTierBounds.takeIf { it.contains(mouseX, mouseY) }
+        fun isPointInside(mouseX: Double, mouseY: Double) = cardBounds.contains(mouseX, mouseY) || hovered(inputPorts, mouseX, mouseY) != null
+            || hovered(outputPorts, mouseX, mouseY) != null || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY)
         fun getHoveredInputPortIndex(mouseX: Double, mouseY: Double) = hovered(inputPorts, mouseX, mouseY)?.portIndex ?: -1
         fun getHoveredOutputPortIndex(mouseX: Double, mouseY: Double) = hovered(outputPorts, mouseX, mouseY)?.portIndex ?: -1
         fun ports(side: Side) = if (side == Side.INPUT) inputPorts else outputPorts
         fun findPort(side: Side, index: Int) = ports(side).firstOrNull { it.portIndex == index }
-        fun getPortBounds(side: Side, index: Int) = findPort(side, index)?.slotBounds?.let { doubleArrayOf(it.x.toDouble(), it.y.toDouble(), (it.x + it.width).toDouble(), (it.y + it.height).toDouble()) }
+        fun getPortBounds(side: Side, index: Int) = findPort(side, index)?.slotBounds?.let {
+            doubleArrayOf(it.x.toDouble(), it.y.toDouble(), (it.x + it.width).toDouble(), (it.y + it.height).toDouble())
+        }
 
         /** A plain part of the card, where a press picks it up to drag: not a slot, button, count or badge. */
         fun isGrabArea(mouseX: Double, mouseY: Double): Boolean {
-            for (r in arrayOf(menuBtnBounds, nameBtnBounds, tierBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds, countPlusBtnBounds, circuitIconBounds, targetBatchBadgeBounds)) { if (r.contains(mouseX, mouseY)) return false }
+            for (r in arrayOf(menuBtnBounds, nameBtnBounds, tierBounds, powerTierBounds, machineIconBounds, countBoxBounds, countMinusBtnBounds,
+                countPlusBtnBounds, circuitIconBounds, targetBatchBadgeBounds)) {
+                if (r.contains(mouseX, mouseY)) return false
+            }
             return cardBounds.contains(mouseX, mouseY) && hovered(inputPorts, mouseX, mouseY) == null && hovered(outputPorts, mouseX, mouseY) == null
         }
 

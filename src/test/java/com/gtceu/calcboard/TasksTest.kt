@@ -1,6 +1,5 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreTasks.Priority
 import com.gtceu.calcboard.core.CoreTasks.Status
 import java.nio.file.Path
@@ -16,7 +15,7 @@ class TasksTest {
     fun roundTrip(@TempDir dir: Path) {
         val board = dir.resolve("board.nbt").toFile()
         val graph = CoreModelGraph()
-        val a = CoreModelNode.create("Centrifuge", 10.0, 30.0, CoreModelTypes.Voltage.LV)
+        val a = CoreModelNode.create("Centrifuge", 10.0, 30.0, Voltage.LV)
         a.machineCount = 2.4
         graph.addNode(a)
         CoreStorage.pageManager.pageList.clear()

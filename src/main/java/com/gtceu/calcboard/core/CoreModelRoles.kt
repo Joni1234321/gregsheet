@@ -1,15 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
-import com.gtceu.calcboard.core.CoreUtil.addUnique
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.listTag
-import com.gtceu.calcboard.core.CoreUtil.readEnum
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.IdentityHashMap
 import net.minecraft.nbt.*
@@ -50,23 +39,29 @@ object CoreModelRoles {
         override val defaultCardWidth get() = 32
         override val defaultCardHeight get() = 32
         override val isFixedSize get() = true
-        fun inRates(owner: CoreModelNode): Map<Int, Double> = java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getInputSlotRate(it, RateBasis.EFFECTIVE) })
-        fun outRates(owner: CoreModelNode): Map<Int, Double> = java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getOutputSlotRate(it, RateBasis.EFFECTIVE) })
+        fun inRates(owner: CoreModelNode): Map<Int, Double> =
+            java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getInputSlotRate(it, RateBasis.EFFECTIVE) })
+        fun outRates(owner: CoreModelNode): Map<Int, Double> =
+            java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getOutputSlotRate(it, RateBasis.EFFECTIVE) })
 
         /** Snapshot of a working card (machine or module); the caller computes the numbers in its own order. */
-        fun workingSnapshot(graph: CoreModelGraph, op: Toggle, nomCps: Double, efficiency: Double, singlePower: Double, totPower: Double, durSec: Double, totPar: Int, et: CoreModelTypes.Energy?): CalcSnapshot {
+        fun workingSnapshot(graph: CoreModelGraph, op: Toggle, nomCps: Double, efficiency: Double, singlePower: Double, totPower: Double, durSec: Double,
+            totPar: Int, et: Energy?): CalcSnapshot {
             val owner = owner!!
             val effCps = if (op == Toggle.ON) nomCps * efficiency else 0.0
-            return CalcSnapshot(owner.id, roleType, nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, toggle(effCps < nomCps * 0.999 && op == Toggle.ON), java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner), outRates(owner), java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getEffectiveInputChance(it) }), java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getEffectiveOutputChance(it) }))
+            return CalcSnapshot(owner.id, roleType, nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op,
+                toggle(effCps < nomCps * 0.999 && op == Toggle.ON), java.util.List.copyOf(owner.getOperationalWarnings(graph)), inRates(owner),
+                outRates(owner), java.util.Map.copyOf(owner.inputs.indices.associateWith { owner.getEffectiveInputChance(it) }),
+                java.util.Map.copyOf(owner.outputs.indices.associateWith { owner.getEffectiveOutputChance(it) }))
         }
     }
 
     /** A junction: splits, buffers or voids flow, and can take or give fixed external rates. */
     class Junction : Base() {
-        var supplyMode = CoreModelTypes.Supply.NONE
+        var supplyMode = Supply.NONE
             set(value) {
                 field = value
-                if (value != CoreModelTypes.Supply.LINKED_JUNCTION) allocatedInputRate = 0.0
+                if (value != Supply.LINKED_JUNCTION) allocatedInputRate = 0.0
             }
 
         /** The rate typed in; [currentSupplyRate] is what comes in now. */
@@ -79,9 +74,9 @@ object CoreModelRoles {
         // Kept here until attached; afterwards the owner's properties are the source of truth.
         var buffering = Toggle.OFF
         var storedBufferSize = 0.0
-        var storedSplitMode = CoreModelTypes.SplitMode.PROPORTIONAL
+        var storedSplitMode = SplitMode.PROPORTIONAL
         var boundIngredient: CoreModelRecipe.Stack? = null
-        val exportTargets = ArrayList<CoreModelTypes.Ports.CrossPageTarget>()
+        val exportTargets = ArrayList<Ports.CrossPageTarget>()
 
         var linkedSourcePageId = ""
             set(value) { field = value.trim() }
@@ -106,29 +101,29 @@ object CoreModelRoles {
                 owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, true)
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, storedBufferSize)
             }
-            if (storedSplitMode != CoreModelTypes.SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, storedSplitMode) }
+            if (storedSplitMode != SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, storedSplitMode) }
             if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, boundIngredient!!) }
             else { owner.junctionIngredient?.let { boundIngredient = it.copy() } }
         }
 
         val isExternalSupply get() = supplyMode.external == Toggle.ON
-        val isInfiniteSupply get() = supplyMode == CoreModelTypes.Supply.INFINITE
-        val isVoidSink get() = supplyMode == CoreModelTypes.Supply.VOID_SINK
-        val isFixedDrain get() = supplyMode == CoreModelTypes.Supply.FIXED_DRAIN
-        val isLinkedJunction get() = supplyMode == CoreModelTypes.Supply.LINKED_JUNCTION
-        val currentSupplyRate get() = if (supplyMode == CoreModelTypes.Supply.LINKED_JUNCTION) allocatedInputRate else externalSupplyRate
+        val isInfiniteSupply get() = supplyMode == Supply.INFINITE
+        val isVoidSink get() = supplyMode == Supply.VOID_SINK
+        val isFixedDrain get() = supplyMode == Supply.FIXED_DRAIN
+        val isLinkedJunction get() = supplyMode == Supply.LINKED_JUNCTION
+        val currentSupplyRate get() = if (supplyMode == Supply.LINKED_JUNCTION) allocatedInputRate else externalSupplyRate
 
         fun setLinkedSource(pageId: String?, nodeId: String?) {
             linkedSourcePageId = pageId ?: ""
             linkedSourceNodeId = nodeId ?: ""
         }
 
-        fun replaceExportTargets(targets: List<CoreModelTypes.Ports.CrossPageTarget>) {
+        fun replaceExportTargets(targets: List<Ports.CrossPageTarget>) {
             exportTargets.clear()
             targets.forEach { addExportTarget(it) }
         }
 
-        fun addExportTarget(target: CoreModelTypes.Ports.CrossPageTarget) {
+        fun addExportTarget(target: Ports.CrossPageTarget) {
             exportTargets.removeIf { it.targetPageId == target.targetPageId }
             exportTargets.add(target)
         }
@@ -147,7 +142,7 @@ object CoreModelRoles {
                 owner?.properties?.set(CoreModelProps.JUNCTION_BUFFER_SIZE, storedBufferSize)
             }
 
-        var splitMode: CoreModelTypes.SplitMode
+        var splitMode: SplitMode
             get() = owner?.properties?.get(CoreModelProps.JUNCTION_SPLIT_MODE) ?: storedSplitMode
             set(mode) {
                 storedSplitMode = mode
@@ -168,12 +163,12 @@ object CoreModelRoles {
 
         override fun serializeRoleNBT(tag: CompoundTag, visitedGraphs: MutableSet<CoreModelGraph>, depth: Int) {
             tag.putBoolean("isReroute", true)
-            if (supplyMode != CoreModelTypes.Supply.NONE) tag.putString("supplyMode", supplyMode.name)
+            if (supplyMode != Supply.NONE) tag.putString("supplyMode", supplyMode.name)
             if (externalSupplyRate > 0.0) tag.putDouble("externalSupplyRate", externalSupplyRate)
             if (externalDrainRate > 0.0) tag.putDouble("externalDrainRate", externalDrainRate)
             if (buffering == Toggle.ON) tag.putBoolean("isBuffer", true)
             if (storedBufferSize > 0.0) tag.putDouble("bufferSize", storedBufferSize)
-            if (storedSplitMode != CoreModelTypes.SplitMode.PROPORTIONAL) tag.putString("splitMode", storedSplitMode.name)
+            if (storedSplitMode != SplitMode.PROPORTIONAL) tag.putString("splitMode", storedSplitMode.name)
             boundIngredient?.let { tag.put("boundIngredient", it.serializeNBT()) }
             if (!linkedSourcePageId.isBlank()) tag.putString("linkedSourcePage", linkedSourcePageId)
             if (!linkedSourceNodeId.isBlank()) tag.putString("linkedSourceNode", linkedSourceNodeId)
@@ -189,12 +184,12 @@ object CoreModelRoles {
         }
 
         override fun deserializeRoleNBT(tag: CompoundTag) {
-            supplyMode = readEnum(tag, "supplyMode", CoreModelTypes.Supply::class.java, supplyMode)
+            supplyMode = readEnum(tag, "supplyMode", Supply::class.java, supplyMode)
             if (tag.contains("externalSupplyRate")) externalSupplyRate = tag.getDouble("externalSupplyRate")
             if (tag.contains("externalDrainRate")) externalDrainRate = tag.getDouble("externalDrainRate")
             if (tag.contains("isBuffer")) buffering = toggle(tag.getBoolean("isBuffer"))
             if (tag.contains("bufferSize")) storedBufferSize = tag.getDouble("bufferSize")
-            storedSplitMode = readEnum(tag, "splitMode", CoreModelTypes.SplitMode::class.java, storedSplitMode)
+            storedSplitMode = readEnum(tag, "splitMode", SplitMode::class.java, storedSplitMode)
             if (tag.contains("boundIngredient")) boundIngredient = CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient"))
             if (tag.contains("linkedSourcePage")) linkedSourcePageId = tag.getString("linkedSourcePage")
             if (tag.contains("linkedSourceNode")) linkedSourceNodeId = tag.getString("linkedSourceNode")
@@ -202,12 +197,15 @@ object CoreModelRoles {
                 exportTargets.clear()
                 for (t in tag.getList("exportTargets", Tag.TAG_COMPOUND.toInt())) {
                     t as CompoundTag
-                    if (!t.getString("pageId").isBlank()) { exportTargets.add(CoreModelTypes.Ports.CrossPageTarget(t.getString("pageId"), t.getInt("priority"), t.getDouble("limit"))) }
+                    if (!t.getString("pageId").isBlank()) {
+                        exportTargets.add(Ports.CrossPageTarget(t.getString("pageId"), t.getInt("priority"), t.getDouble("limit")))
+                    }
                 }
             }
         }
 
-        override fun captureSnapshot(graph: CoreModelGraph) = owner?.let { CalcSnapshot(it.id, roleType, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, Toggle.ON, Toggle.OFF, listOf(), inRates(it), outRates(it), mapOf(), mapOf()) } ?: CalcSnapshot.EMPTY
+        override fun captureSnapshot(graph: CoreModelGraph) = owner?.let { CalcSnapshot(it.id, roleType, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, Energy.NONE,
+            Toggle.ON, Toggle.OFF, listOf(), inRates(it), outRates(it), mapOf(), mapOf()) } ?: CalcSnapshot.EMPTY
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Junction {
             val cp = Junction()
@@ -228,7 +226,7 @@ object CoreModelRoles {
     }
 
     /** A singleblock or multiblock machine: tier, overclock, parallels, addons and machine count. */
-    class Machine(baseDurationTicks: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage?) : Base() {
+    class Machine(baseDurationTicks: Double, baseEUt: Double, recipeTier: Voltage?) : Base() {
         var machineIcon: ResourceLocation? = null
             set(value) {
                 if (field == value) return
@@ -256,15 +254,17 @@ object CoreModelRoles {
         var baseEUt = Math.abs(baseEUt)
             set(value) { field = Math.abs(value); markDirty() }
 
-        var recipeTier: CoreModelTypes.Voltage = recipeTier ?: CoreModelTypes.Voltage.getTierForVoltage(baseEUt.toLong())
+        var recipeTier: Voltage = recipeTier ?: Voltage.getTierForVoltage(baseEUt.toLong())
             set(value) { field = value; markDirty() }
 
-        var targetTier: CoreModelTypes.Voltage? = this.recipeTier
+        var targetTier: Voltage? = this.recipeTier
             set(value) {
                 val owner = owner
                 if (owner != null) {
                     field = CoreMods.getAdapterForNode(owner).sanitizeTargetTier(owner, value)
-                    if (build != Build.MULTIBLOCK && !owner.isLargeTurbine && !owner.steamMode.isSteam && !CoreCatalogMultiblocks.isMultiblock(machineIcon)) { owner.getWorkstationForTier(field)?.let { machineIcon = it } }
+                    if (build != Build.MULTIBLOCK && !owner.isLargeTurbine && !owner.steamMode.isSteam && !CoreCatalogMultiblocks.isMultiblock(machineIcon)) {
+                        owner.getWorkstationForTier(field)?.let { machineIcon = it }
+                    }
                     if (owner.isTurbine) owner.autoCalculateTurbineParallel()
                 }
                 else { field = value }
@@ -280,30 +280,30 @@ object CoreModelRoles {
         var customParallel = 0
             set(value) { field = Math.max(0, value); markDirty() }
 
-        var overclockMode = CoreModelTypes.Overclock.STANDARD
+        var overclockMode = Overclock.STANDARD
             set(value) { field = value; markDirty() }
 
         /** The tier picked for its power when that is below its own ([CoreModelNode.powerTier]). */
-        var powerLimit: CoreModelTypes.Voltage? = null
+        var powerLimit: Voltage? = null
         var powerFlow = PowerFlow.CONSUMER
 
         var efficiency = 1.0
             set(value) { field = value.coerceIn(0.0, 1.0) }
 
         /** Set by a recipe or a mod; null goes by the mod adapter ([energyType]). */
-        var energyTypeOverride: CoreModelTypes.Energy? = null
+        var energyTypeOverride: Energy? = null
             set(value) { field = value; markDirty() }
 
         var build = Build.SINGLEBLOCK
         val addons: MutableList<CoreCatalogAddon> = ArrayList()
-        @Transient var cachedOverclockResult: CoreModelTypes.Overclock.OverclockResult? = null
+        @Transient var cachedOverclockResult: Overclock.OverclockResult? = null
         @Transient var cachedModAdapter: CoreMods.Adapter? = null
         @Transient var cachedTotalParallel = -1
         @Transient var cachedNominalCps = -1.0
         @Transient var cachedSingleMachinePower = -1.0
         @Transient var cachedOperational: Boolean? = null
         @Transient var cachedOperationalGraph: CoreModelGraph? = null
-        constructor() : this(20.0, 0.0, CoreModelTypes.Voltage.ULV)
+        constructor() : this(20.0, 0.0, Voltage.ULV)
         override val roleType get() = Type.MACHINE
 
         override fun attach(owner: CoreModelNode) {
@@ -343,9 +343,12 @@ object CoreModelRoles {
             storedWorkstations.addAll(workstations)
         }
 
-        val isGenerator get() = powerFlow == PowerFlow.GENERATOR && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(recipeCategoryId)
+        val isGenerator get() = powerFlow == PowerFlow.GENERATOR && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon)
+            && !CoreCatalogMultiblocks.isCoilRecipeCategory(recipeCategoryId)
         fun setGenerator(powerFlow: PowerFlow) { this.powerFlow = powerFlow; markDirty() }
-        val energyType: CoreModelTypes.Energy get() = energyTypeOverride ?: owner.let { if (it != null) CoreMods.getAdapterForNode(it).getEnergyType(it) else CoreModelTypes.Energy.ELECTRIC_EU }
+        val energyType: Energy get() = energyTypeOverride ?: owner.let {
+            if (it != null) CoreMods.getAdapterForNode(it).getEnergyType(it) else Energy.ELECTRIC_EU
+        }
 
         fun setMultiblock(build: Build) {
             if (this.build == build) return
@@ -409,12 +412,16 @@ object CoreModelRoles {
         }
 
         override val totalPower get() = owner?.let { CoreModelNodeLogic.Performance.computeTotalEUt(it) } ?: 0.0
-        val overclockResult: CoreModelTypes.Overclock.OverclockResult get() = cachedOverclockResult ?: owner.let { if (it != null) CoreModelNodeLogic.Performance.computeOverclockResult(it) else CoreModelTypes.Overclock.OverclockResult(baseDurationTicks, baseEUt, 1.0, 0) }.also { cachedOverclockResult = it }
+        val overclockResult: Overclock.OverclockResult get() = cachedOverclockResult ?: owner.let { if (it != null) CoreModelNodeLogic.Performance.computeOverclockResult(it) else Overclock.OverclockResult(baseDurationTicks,
+            baseEUt, 1.0, 0) }.also {
+            cachedOverclockResult = it
+        }
         override val effectiveDurationSeconds get() = overclockResult.durationTicks / TICKS_PER_SECOND
 
         val totalParallel: Int get() {
             val owner = owner
-            if (customParallel > 0 && owner != null && owner.isMultiblock && (customParallel <= 1 || CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(owner.addons) > 1)) { customParallel = 0 }
+            if (customParallel > 0 && owner != null && owner.isMultiblock
+                && (customParallel <= 1 || CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(owner.addons) > 1)) { customParallel = 0 }
             if (customParallel > 0) return customParallel
             if (cachedTotalParallel < 1 && owner != null) cachedTotalParallel = CoreModelNodeLogic.Performance.computeTotalParallel(owner)
             return if (cachedTotalParallel > 0) cachedTotalParallel else 1
@@ -445,7 +452,9 @@ object CoreModelRoles {
             recipeCategoryId?.let { tag.putString("recipeCategoryId", it.toString()) }
             if (!addons.isEmpty()) { tag.put("addons", listTag(addons) { it.serializeNBT() }) }
             // Workstations are only saved when they differ from what the recipe category already gives.
-            if (!storedWorkstations.isEmpty() && storedWorkstations != capabilityWorkstations()) { tag.put("workstations", listTag(storedWorkstations) { StringTag.valueOf(it.toString()) }) }
+            if (!storedWorkstations.isEmpty() && storedWorkstations != capabilityWorkstations()) {
+                tag.put("workstations", listTag(storedWorkstations) { StringTag.valueOf(it.toString()) })
+            }
         }
 
         override fun deserializeRoleNBT(tag: CompoundTag) {
@@ -455,19 +464,19 @@ object CoreModelRoles {
             if (tag.contains("icon")) machineIcon = id(tag.getString("icon"))
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration")
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt")
-            recipeTier = readEnum(tag, "recipeTier", CoreModelTypes.Voltage::class.java, recipeTier)
-            targetTier = if (tag.contains("targetTier")) readEnum(tag, "targetTier", CoreModelTypes.Voltage::class.java, targetTier) else recipeTier
+            recipeTier = readEnum(tag, "recipeTier", Voltage::class.java, recipeTier)
+            targetTier = if (tag.contains("targetTier")) readEnum(tag, "targetTier", Voltage::class.java, targetTier) else recipeTier
             if (tag.contains("machineCount")) {
                 val count = tag.getDouble("machineCount")
                 machineCount = if (count.isFinite()) count else 1.0
             }
             if (tag.contains("parallel")) parallel = tag.getInt("parallel")
             if (tag.contains("customParallel")) customParallel = tag.getInt("customParallel")
-            overclockMode = readEnum(tag, "overclockMode", CoreModelTypes.Overclock::class.java, overclockMode)
-            powerLimit = readEnum(tag, "powerTier", CoreModelTypes.Voltage::class.java, powerLimit)
+            overclockMode = readEnum(tag, "overclockMode", Overclock::class.java, overclockMode)
+            powerLimit = readEnum(tag, "powerTier", Voltage::class.java, powerLimit)
             if (tag.contains("isGenerator")) powerFlow = if (tag.getBoolean("isGenerator")) PowerFlow.GENERATOR else PowerFlow.CONSUMER
             if (tag.contains("isMultiblock")) build = if (tag.getBoolean("isMultiblock")) Build.MULTIBLOCK else Build.SINGLEBLOCK
-            energyTypeOverride = readEnum(tag, "energyType", CoreModelTypes.Energy::class.java, energyTypeOverride)
+            energyTypeOverride = readEnum(tag, "energyType", Energy::class.java, energyTypeOverride)
             if (tag.contains("recipeCategoryId")) recipeCategoryId = id(tag.getString("recipeCategoryId"))
             if (tag.contains("workstations")) {
                 storedWorkstations.clear()
@@ -485,7 +494,8 @@ object CoreModelRoles {
         override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
             if (owner == null) return CalcSnapshot.EMPTY
             val op = isOperational(graph)
-            return workingSnapshot(graph, toggle(op), nominalCyclesPerSecond, efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, totalParallel, energyType)
+            return workingSnapshot(graph, toggle(op), nominalCyclesPerSecond, efficiency, singleMachinePower, if (op) totalPower else 0.0,
+                effectiveDurationSeconds, totalParallel, energyType)
         }
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): Machine {
@@ -529,9 +539,9 @@ object CoreModelRoles {
         var baseDurationTicks = 20.0
             set(value) { field = Math.max(1.0, value) }
 
-        var targetTier = CoreModelTypes.Voltage.LV
+        var targetTier = Voltage.LV
         var powerFlow = PowerFlow.CONSUMER
-        var energyType = CoreModelTypes.Energy.ELECTRIC_EU
+        var energyType = Energy.ELECTRIC_EU
         val portOriginManager = CoreModelNodeLogic.PortOrigins()
         constructor(subPageId: String) : this() { this.subPageId = subPageId }
         override val roleType get() = Type.MODULE
@@ -555,7 +565,7 @@ object CoreModelRoles {
             if (baseDurationTicks != 20.0) tag.putDouble("baseDuration", baseDurationTicks)
             if (powerFlow == PowerFlow.GENERATOR) tag.putBoolean("isGenerator", true)
             tag.putString("targetTier", targetTier.name)
-            if (energyType != CoreModelTypes.Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name)
+            if (energyType != Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name)
             portOriginManager.serialize(tag)
             subGraph?.let { if (depth < 16 && visitedGraphs.add(it)) { tag.put("subGraph", it.serializeNBT(0.0, 0.0, 1.0, visitedGraphs, depth + 1)) } }
         }
@@ -568,8 +578,8 @@ object CoreModelRoles {
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt")
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration")
             if (tag.contains("isGenerator")) powerFlow = if (tag.getBoolean("isGenerator")) PowerFlow.GENERATOR else PowerFlow.CONSUMER
-            targetTier = readEnum(tag, "targetTier", CoreModelTypes.Voltage::class.java, targetTier)
-            energyType = readEnum(tag, "energyType", CoreModelTypes.Energy::class.java, energyType)
+            targetTier = readEnum(tag, "targetTier", Voltage::class.java, targetTier)
+            energyType = readEnum(tag, "energyType", Energy::class.java, energyType)
             portOriginManager.deserialize(tag)
             if (tag.contains("subGraph")) subGraph = CoreModelGraph.deserializeNBT(tag.getCompound("subGraph"))
         }
@@ -577,7 +587,8 @@ object CoreModelRoles {
         override fun captureSnapshot(graph: CoreModelGraph): CalcSnapshot {
             val owner = owner ?: return CalcSnapshot.EMPTY
             val op = isOperational(graph)
-            return workingSnapshot(graph, toggle(op), cyclesPerSecond, owner.efficiency, singleMachinePower, if (op) totalPower else 0.0, effectiveDurationSeconds, 1, energyType)
+            return workingSnapshot(graph, toggle(op), cyclesPerSecond, owner.efficiency, singleMachinePower, if (op) totalPower else 0.0,
+                effectiveDurationSeconds, 1, energyType)
         }
 
         override fun copy(visitedGraphs: MutableSet<CoreModelGraph>, depth: Int): SubPage {
@@ -591,15 +602,23 @@ object CoreModelRoles {
             cp.powerFlow = powerFlow
             cp.energyType = energyType
             cp.portOriginManager.copyFrom(portOriginManager)
-            subGraph?.let { if (depth < 10) cp.subGraph = it.copy(Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()).apply { addAll(visitedGraphs) }, depth + 1) }
+            subGraph?.let {
+                if (depth < 10) {
+                    cp.subGraph = it.copy(Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()).apply { addAll(visitedGraphs) }, depth + 1)
+                }
+            }
             return cp
         }
     }
 
     /** Immutable snapshot of a node's worked-out throughput, power, duration and slot rates, for drawing. The callers pass immutable copies. */
-    data class CalcSnapshot(val nodeId: String, val roleType: Type, val nominalCyclesPerSecond: Double, val effectiveCyclesPerSecond: Double, val singleMachinePower: Double, val totalPower: Double, val effectiveTotalPower: Double, val durationSeconds: Double, val totalParallel: Int, val energyType: CoreModelTypes.Energy?, val isOperational: Toggle, val isStarved: Toggle, val operationalWarnings: List<Component>, val inputPortRates: Map<Int, Double>, val outputPortRates: Map<Int, Double>, val effectiveInputChances: Map<Int, Double>, val effectiveOutputChances: Map<Int, Double>) {
+    data class CalcSnapshot(val nodeId: String, val roleType: Type, val nominalCyclesPerSecond: Double, val effectiveCyclesPerSecond: Double,
+        val singleMachinePower: Double, val totalPower: Double, val effectiveTotalPower: Double, val durationSeconds: Double, val totalParallel: Int,
+        val energyType: Energy?, val isOperational: Toggle, val isStarved: Toggle, val operationalWarnings: List<Component>, val inputPortRates: Map<Int,
+        Double>, val outputPortRates: Map<Int, Double>, val effectiveInputChances: Map<Int, Double>, val effectiveOutputChances: Map<Int, Double>) {
         companion object {
-            val EMPTY = CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, CoreModelTypes.Energy.ELECTRIC_EU, Toggle.ON, Toggle.OFF, listOf(), mapOf(), mapOf(), mapOf(), mapOf())
+            val EMPTY = CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, Energy.ELECTRIC_EU, Toggle.ON, Toggle.OFF, listOf(), mapOf(), mapOf(),
+                mapOf(), mapOf())
         }
     }
 

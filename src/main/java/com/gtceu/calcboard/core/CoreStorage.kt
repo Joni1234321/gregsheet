@@ -3,13 +3,6 @@ import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreModelNode.Naming
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.listTag
-import com.gtceu.calcboard.core.CoreUtil.or
-import com.gtceu.calcboard.core.CoreUtil.readEnum
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.io.*
 import java.nio.file.*
 import java.time.LocalDateTime
@@ -51,7 +44,7 @@ object CoreStorage {
     fun resetToDefault() {
         pageManager.resetToDefault()
         settings.resetToDefault()
-        CoreModelTypes.Presets.clearAll()
+        Presets.clearAll()
         CoreTasks.tasks.clear()
         for (ext in storageExtensions.values) ext.onReset()
     }
@@ -72,9 +65,9 @@ object CoreStorage {
     val isPauseGameInSingleplayer get() = settings.pauseGameInSingleplayer == Toggle.ON
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == Toggle.ON
 
-    val tierLabels get() = or(settings.tierLabels, CoreModelTypes.TierDesign.WIKI)
+    val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
     /** The settings of a game this was pushed into have none yet. */
-    val typeface get() = or(settings.typeface, CoreModelTypes.Typeface.CONSOLAS)
+    val typeface get() = or(settings.typeface, Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
     /** The GregTech material picked for fluid or item pipes, or "" for the weakest that fits. */
     fun getGtPipe(type: CoreModelRecipe.Stack.Type): String = if (type == CoreModelRecipe.Stack.Type.FLUID) settings.gtFluidPipe else settings.gtItemPipe
@@ -110,14 +103,16 @@ object CoreStorage {
             val rootTag = CompoundTag()
             settings.serializeNBT(rootTag)
             pageManager.serializeNBT(rootTag)
-            rootTag.put("categoryPresets", CoreModelTypes.Presets.serializeNBT())
+            rootTag.put("categoryPresets", Presets.serializeNBT())
             rootTag.put("tasks", CoreTasks.save())
             for ((key, ext) in storageExtensions) { ext.serialize()?.let { rootTag.put(key, it) } }
             Backups.beforeSave(file, rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size)
             // Write a temp file first, so a crash mid-save never leaves a broken board file.
             val tempFile = File(file.parentFile, file.name + ".tmp")
             NbtIo.writeCompressed(rootTag, tempFile)
-            try { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) } catch (e: AtomicMoveNotSupportedException) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+            try {
+                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: AtomicMoveNotSupportedException) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
             return true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -132,15 +127,17 @@ object CoreStorage {
             val rootTag = NbtIo.readCompressed(file)
             Backups.pagesOnDisk[file] = rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size
             settings.deserializeNBT(rootTag)
-            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { CoreModelTypes.Presets.deserializeNBT(rootTag.getCompound("categoryPresets")) }
-            else { CoreModelTypes.Presets.clearAll() }
+            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND.toInt())) { Presets.deserializeNBT(rootTag.getCompound("categoryPresets")) }
+            else { Presets.clearAll() }
             CoreTasks.load(rootTag.getList("tasks", Tag.TAG_COMPOUND.toInt()))
             for ((key, ext) in storageExtensions) {
                 if (rootTag.contains(key, Tag.TAG_COMPOUND.toInt())) { ext.deserialize(rootTag.getCompound(key)) }
                 else { ext.onReset() }
             }
             // The AE2 part registers later; hand it its data when it does.
-            if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND.toInt()) && !storageExtensions.containsKey("ae2Bindings")) { pendingExtensionTags["ae2Bindings"] = rootTag.getCompound("ae2Bindings") }
+            if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND.toInt()) && !storageExtensions.containsKey("ae2Bindings")) {
+                pendingExtensionTags["ae2Bindings"] = rootTag.getCompound("ae2Bindings")
+            }
             pageManager.deserializeNBT(rootTag)
             unread = null
             return true
@@ -161,14 +158,20 @@ object CoreStorage {
         reloadForCurrentContext()
     }
 
-    val saveDirectory: File get() = File(try { net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile() } catch (t: Throwable) { File("build/tmp") }, "gtcalcboard").also { if (!it.exists()) it.mkdirs() }
+    val saveDirectory: File get() = File(try { net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile() } catch (t: Throwable) { File("build/tmp") },
+        "gtcalcboard").also {
+        if (!it.exists()) it.mkdirs()
+    }
 
     val defaultSaveFile: File get() {
         try { SaveFile.provider?.invoke(saveDirectory)?.let { return it } } catch (ignored: Throwable) {}
         return File(saveDirectory, "calcboard_save.nbt")
     }
 
-    /** Copies of a board file in a "backups" folder beside it, named by time and page count: before the first save over it in a game session, before a save that drops pages, and before a restore. Keeps the newest KEEP. */
+    /**
+     * Copies of a board file in a "backups" folder beside it, named by time and page count: before the first save over it in a game session, before a save that
+     * drops pages, and before a restore. Keeps the newest KEEP.
+     */
     object Backups {
         const val KEEP = 20
         val NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ROOT)
@@ -187,7 +190,8 @@ object CoreStorage {
             try {
                 val dir = File(board.parentFile, "backups")
                 dir.mkdirs()
-                Files.copy(board.toPath(), File(dir, LocalDateTime.now().format(NAME) + (if (pages == null) "" else "_${pages}p") + ".nbt").toPath(), StandardCopyOption.REPLACE_EXISTING)
+                Files.copy(board.toPath(), File(dir, LocalDateTime.now().format(NAME) + (if (pages == null) "" else "_${pages}p") + ".nbt").toPath(),
+                    StandardCopyOption.REPLACE_EXISTING)
                 list(board).drop(KEEP).forEach { it.delete() }
             } catch (e: Exception) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Board backup failed: {}", e.toString()) }
         }
@@ -256,15 +260,15 @@ object CoreStorage {
     /** User preferences and display settings for the Calculator Board. [CoreStorage] reads and writes the fields. */
     class Settings {
         var hasSeenWelcomePrompt = Toggle.OFF
-        var powerDisplayMode = CoreModelTypes.PowerDisplay.EUT
-        var fluidUnitMode = CoreModelTypes.FluidUnit.AUTO
-        var timeUnit = CoreModelTypes.RateUnit.PER_SECOND
+        var powerDisplayMode = PowerDisplay.EUT
+        var fluidUnitMode = FluidUnit.AUTO
+        var timeUnit = RateUnit.PER_SECOND
         var pauseGameInSingleplayer = Toggle.OFF
         var summaryOverlayCollapsed = Toggle.OFF
         /** The left dock's open tab (a ClientGuiDock.Tab name). Folded or not is summaryOverlayCollapsed. */
         var dockTab = "OVERVIEW"
-        var boardGuiScale = CoreModelTypes.GuiScale.AUTO
-        var wireAnimationMode = CoreModelTypes.WireAnimation.RATE_MODULATED
+        var boardGuiScale = GuiScale.AUTO
+        var wireAnimationMode = WireAnimation.RATE_MODULATED
 
         var maxHarmonizeScale = 16
             set(value) { field = clamp(value, 1, 256) }
@@ -273,10 +277,10 @@ object CoreStorage {
             set(value) { field = clamp(value, 0.0, 0.5) }
 
         var gridSnapEnabled = Toggle.OFF
-        var typeface = CoreModelTypes.Typeface.CONSOLAS
-        var tierLabels = CoreModelTypes.TierDesign.WIKI
-        var wireStyle = CoreModelTypes.WireStyle.CURVED
-        var pipeMod = CoreModelTypes.PipeMod.OFF
+        var typeface = Typeface.CONSOLAS
+        var tierLabels = TierDesign.WIKI
+        var wireStyle = WireStyle.CURVED
+        var pipeMod = PipeMod.OFF
         var gtFluidPipe = ""
         var gtItemPipe = ""
         var gridSnapSize = 16
@@ -292,7 +296,10 @@ object CoreStorage {
         }
 
         /** Every saved setting, in save order, each under its own name. */
-        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer, ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled, ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault, ::preserveFractionalAnchor)
+        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
+            ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
+            ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault,
+            ::preserveFractionalAnchor)
         /** Balance was called AutoRatio when its key was named. */
         fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
 
@@ -328,7 +335,9 @@ object CoreStorage {
                     else -> t.getDouble(k)
                 })
             }
-            if (!t.contains("wireAnimationMode") && t.contains("showWirePulseAnimation")) { wireAnimationMode = if (t.getBoolean("showWirePulseAnimation")) CoreModelTypes.WireAnimation.RATE_MODULATED else CoreModelTypes.WireAnimation.DISABLED }
+            if (!t.contains("wireAnimationMode") && t.contains("showWirePulseAnimation")) {
+                wireAnimationMode = if (t.getBoolean("showWirePulseAnimation")) WireAnimation.RATE_MODULATED else WireAnimation.DISABLED
+            }
             collapsedFolders.clear()
             val collapsedList = t.getList("collapsedFolders", Tag.TAG_STRING.toInt())
             for (i in collapsedList.indices) collapsedFolders.add(collapsedList.getString(i))
@@ -366,7 +375,7 @@ object CoreStorageNodes {
         tag.putString("roleType", role.roleType.name)
         // Written flat on the node tag. Older saves also have a "roleData" copy, still read on load.
         role.serializeRoleNBT(tag, visitedGraphs, depth)
-        node.steamMode?.let { if (it != CoreModelTypes.SteamMode.NONE) { tag.putString("steamMode", it.name) } }
+        node.steamMode?.let { if (it != SteamMode.NONE) { tag.putString("steamMode", it.name) } }
         return tag
     }
 
@@ -374,11 +383,14 @@ object CoreStorageNodes {
     fun deserialize(tag: CompoundTag): CoreModelNode? {
         val baseDuration = tag.getDouble("baseDuration")
         val baseEUt = tag.getDouble("baseEUt")
-        val recipeTier = (if (tag.contains("recipeTier")) readEnum(tag, "recipeTier", CoreModelTypes.Voltage::class.java, null as CoreModelTypes.Voltage?) else null) ?: CoreModelTypes.Voltage.getTierForVoltage(baseEUt.toLong())
+        val recipeTier = (if (tag.contains("recipeTier")) readEnum(tag, "recipeTier", Voltage::class.java,
+            null as Voltage?) else null) ?: Voltage.getTierForVoltage(baseEUt.toLong())
         val node = createNode(tag.getString("id"), tag.getString("name"), baseDuration, baseEUt, recipeTier, tag) ?: return null
         node.naming = if (tag.getBoolean("hasCustomName")) Naming.CUSTOM else Naming.AUTO
         if (tag.contains("properties", Tag.TAG_COMPOUND.toInt())) { node.properties.deserializeNBT(tag.getCompound("properties")) }
-        else if (tag.contains("threadingJson")) { node.properties.deserializeNBT(CompoundTag().apply { putString("threadingJson", tag.getString("threadingJson")) }) }
+        else if (tag.contains("threadingJson")) {
+            node.properties.deserializeNBT(CompoundTag().apply { putString("threadingJson", tag.getString("threadingJson")) })
+        }
         // Old saves kept these machine settings as loose tags; properties saved since then win.
         val props = node.properties
         if (tag.contains("recipeTemperature") && !props.hasById("ebf_temperature")) node.recipeTemperature = tag.getInt("recipeTemperature")
@@ -399,7 +411,7 @@ object CoreStorageNodes {
         readStacks(tag, "inputs", node.inputs)
         readStacks(tag, "outputs", node.outputs)
         if (tag.contains("steamMode")) {
-            try { node.steamMode = CoreModelTypes.SteamMode.valueOf(tag.getString("steamMode")) } catch (ignored: Throwable) {}
+            try { node.steamMode = SteamMode.valueOf(tag.getString("steamMode")) } catch (ignored: Throwable) {}
         }
         if (node.isJunction) {
             val bound = node.asJunction()?.boundIngredient
@@ -409,8 +421,10 @@ object CoreStorageNodes {
         } else {
             if (tag.contains("baseSpec", Tag.TAG_COMPOUND.toInt())) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))) }
             else {
-                val provider: CoreMods.PortProjection? = CoreMods.findExtension(node, CoreMods.PortProjection::class.java).orElse(null) ?: CoreMods.getAdapterForNode(node)
-                node.setBaseSpecOnly(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, provider?.sanitizeLegacyCoreInputs(node, node.inputs) ?: ArrayList(node.inputs), node.outputs.map { it.copy() }))
+                val provider: CoreMods.PortProjection? = CoreMods.findExtension(node,
+                    CoreMods.PortProjection::class.java).orElse(null) ?: CoreMods.getAdapterForNode(node)
+                node.setBaseSpecOnly(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt,
+                    provider?.sanitizeLegacyCoreInputs(node, node.inputs) ?: ArrayList(node.inputs), node.outputs.map { it.copy() }))
             }
             node.syncProjectedPorts()
         }
@@ -418,7 +432,7 @@ object CoreStorageNodes {
         return node
     }
 
-    fun createNode(id: String, name: String, baseDuration: Double, baseEUt: Double, recipeTier: CoreModelTypes.Voltage, tag: CompoundTag): CoreModelNode? {
+    fun createNode(id: String, name: String, baseDuration: Double, baseEUt: Double, recipeTier: Voltage, tag: CompoundTag): CoreModelNode? {
         // Modules used to have pin cards on their page; their slots are worked out now, so old pins are dropped.
         if (tag.contains("pinType") || "BOUNDARY_PIN" == tag.getString("roleType")) return null
         var type = if (tag.contains("roleType")) readEnum(tag, "roleType", CoreModelRoles.Type::class.java, null as CoreModelRoles.Type?) else null
@@ -428,12 +442,13 @@ object CoreStorageNodes {
         else if (type == null && tag.getBoolean("isModule")) { type = CoreModelRoles.Type.MODULE }
         return when (type) {
             null -> CoreModelNode(id, name, baseDuration, baseEUt, recipeTier).also { if (it.isMachine) it.asMachine()?.deserializeRoleNBT(tag) }
-            CoreModelRoles.Type.JUNCTION -> withRole(CoreModelNode(id, name, 0.0, 0.0, CoreModelTypes.Voltage.ULV), CoreModelRoles.Junction(), tag, roleData).also {
+            CoreModelRoles.Type.JUNCTION -> withRole(CoreModelNode(id, name, 0.0, 0.0, Voltage.ULV), CoreModelRoles.Junction(), tag, roleData).also {
                 it.cardWidth = 32
                 it.cardHeight = 32
             }
             CoreModelRoles.Type.MODULE -> withRole(CoreModelNode(id, name, baseDuration, baseEUt, recipeTier), CoreModelRoles.SubPage(), tag, roleData)
-            CoreModelRoles.Type.MACHINE -> withRole(CoreModelNode(id, name, baseDuration, baseEUt, recipeTier), CoreModelRoles.Machine(baseDuration, baseEUt, recipeTier), tag, roleData)
+            CoreModelRoles.Type.MACHINE -> withRole(CoreModelNode(id, name, baseDuration, baseEUt, recipeTier),
+                CoreModelRoles.Machine(baseDuration, baseEUt, recipeTier), tag, roleData)
         }
     }
 
@@ -497,14 +512,17 @@ object CoreStorageNodes {
                     if (origNode.isCompoundMaster) compoundMasterRemap[newGroupId] = newId
                 }
                 val shared = origNode.properties.get(CoreModelProps.SHARED_GROUP)
-                if (!shared.isEmpty()) { newNode.properties.set(CoreModelProps.SHARED_GROUP, sharedGroupRemap.getOrPut(shared) { UUID.randomUUID().toString() }) }
+                if (!shared.isEmpty()) {
+                    newNode.properties.set(CoreModelProps.SHARED_GROUP, sharedGroupRemap.getOrPut(shared) { UUID.randomUUID().toString() })
+                }
                 idMap[origNode.id] = newNode
                 newNodes.add(newNode)
             }
             for (newNode in newNodes) {
                 if (newNode.isCompoundNode) {
                     val newGroupId = compoundGroupRemap[newNode.compoundGroupId]!!
-                    newNode.setCompoundMetadata(newGroupId, newNode.compoundLayerIndex, newNode.compoundTotalLayers, compoundMasterRemap[newGroupId] ?: newNode.id)
+                    newNode.setCompoundMetadata(newGroupId, newNode.compoundLayerIndex, newNode.compoundTotalLayers,
+                        compoundMasterRemap[newGroupId] ?: newNode.id)
                 }
                 graph.addNode(newNode)
             }
@@ -514,7 +532,8 @@ object CoreStorageNodes {
                 val newFrom = idMap[orig.fromNodeId]
                 val newTo = idMap[orig.toNodeId]
                 if (newFrom == null || newTo == null) continue
-                val edge = CoreModelGraph.ConnectionEdge(newFrom.id, orig.outputIndex, newTo.id, orig.inputIndex, orig.fixedFlowLimit, orig.priority, orig.weight)
+                val edge = CoreModelGraph.ConnectionEdge(newFrom.id, orig.outputIndex, newTo.id, orig.inputIndex, orig.fixedFlowLimit, orig.priority,
+                    orig.weight)
                 graph.addConnection(edge)
                 newEdges.add(edge)
             }

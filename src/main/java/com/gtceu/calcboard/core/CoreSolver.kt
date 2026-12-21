@@ -1,13 +1,6 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelGraph.PortKey
-import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.SplitMode
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.TreeMap
@@ -25,13 +18,17 @@ object CoreSolver {
     enum class Wiring { UNWIRED, WIRED }
 
     /** What one slot needs or makes, and what its wires bring or take. */
-    data class PortFlowStats(val requiredOrProducedRate: Double, val connectedRate: Double, val connectionCount: Int, val wiring: Wiring, val effectiveRate: Double, val upstreamThrottled: Toggle, val recirculating: Toggle, val externalSupplyRate: Double, val loopSupplyRate: Double, val recirculationRatio: Double, val unfedDampedLoop: Toggle) {
-        constructor(requiredOrProducedRate: Double, connectedRate: Double, connectionCount: Int, wiring: Wiring) : this(requiredOrProducedRate, connectedRate, connectionCount, wiring, requiredOrProducedRate, Toggle.OFF, Toggle.OFF, 0.0, 0.0, 0.0, Toggle.OFF)
+    data class PortFlowStats(val requiredOrProducedRate: Double, val connectedRate: Double, val connectionCount: Int, val wiring: Wiring,
+        val effectiveRate: Double, val upstreamThrottled: Toggle, val recirculating: Toggle, val externalSupplyRate: Double, val loopSupplyRate: Double,
+        val recirculationRatio: Double, val unfedDampedLoop: Toggle) {
+        constructor(requiredOrProducedRate: Double, connectedRate: Double, connectionCount: Int, wiring: Wiring) : this(requiredOrProducedRate, connectedRate,
+            connectionCount, wiring, requiredOrProducedRate, Toggle.OFF, Toggle.OFF, 0.0, 0.0, 0.0, Toggle.OFF)
         @get:JvmName("getRatio") val ratio: Double get() = if (requiredOrProducedRate <= EPS) 1.0 else connectedRate / requiredOrProducedRate
         @get:JvmName("getPercent") val percent: Double get() = ratio * 100.0
         fun surplusRate() = max(0.0, requiredOrProducedRate - connectedRate)
         val isBalanced: Boolean get() = wiring == Wiring.WIRED && abs(connectedRate - requiredOrProducedRate) <= 0.001
-        val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != Toggle.ON && connectedRate < requiredOrProducedRate - 0.001 && connectedRate <= (if (effectiveRate > EPS) effectiveRate else requiredOrProducedRate) + 0.001
+        val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != Toggle.ON && connectedRate < requiredOrProducedRate - 0.001
+            && connectedRate <= (if (effectiveRate > EPS) effectiveRate else requiredOrProducedRate) + 0.001
         val isNominalDeficit: Boolean get() = wiring == Wiring.WIRED && recirculating == Toggle.OFF && connectedRate < requiredOrProducedRate - 0.001
         val isOutputSurplus: Boolean get() = wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - 0.001
         val isOutputDeficit: Boolean get() = wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + 0.001
@@ -58,9 +55,9 @@ object CoreSolver {
         fun text(n: CoreModelNode): String {
             val item = if (port >= 0) n.inputs[port].displayName else null
             return when (kind) {
-                Kind.SHORT -> if (item == null) CoreUtil.text("gui.gtcalcboard.reason.slow", percent()) else CoreUtil.text("gui.gtcalcboard.reason.short", percent(), item)
-                Kind.STARVED -> if (item == null) CoreUtil.text("gui.gtcalcboard.reason.stopped") else CoreUtil.text("gui.gtcalcboard.reason.starved", item)
-                Kind.DEAD_LOOP -> CoreUtil.text("gui.gtcalcboard.reason.dead_loop")
+                Kind.SHORT -> if (item == null) tr("reason.slow", percent()) else tr("reason.short", percent(), item)
+                Kind.STARVED -> if (item == null) tr("reason.stopped") else tr("reason.starved", item)
+                Kind.DEAD_LOOP -> tr("reason.dead_loop")
             }
         }
     }
@@ -77,7 +74,8 @@ object CoreSolver {
 
     fun edgeFlow(g: CoreModelGraph, e: ConnectionEdge): Double = flow(g).flow.getOrDefault(e, 0.0)
     /** What flows through a source or sink tile's one slot: out of a source, into a sink. */
-    fun tileFlow(g: CoreModelGraph, n: CoreModelNode) = g.connections.filter { if (n.supplyMode.tile == Side.OUTPUT) it.fromNodeId == n.id else it.toNodeId == n.id }.sumOf { edgeFlow(g, it) }
+    fun tileFlow(g: CoreModelGraph, n: CoreModelNode) =
+        g.connections.filter { if (n.supplyMode.tile == Side.OUTPUT) it.fromNodeId == n.id else it.toNodeId == n.id }.sumOf { edgeFlow(g, it) }
     /** What a producer slot sends out (a junction: what passes through it). */
     fun output(g: CoreModelGraph, n: CoreModelNode, out: Int) = flow(g).output(n, out)
     /** What one consumer slot takes at its current speed; through a junction, what the machines after it take. */
@@ -113,7 +111,8 @@ object CoreSolver {
         for (loop in loops(g)) {
             for (e in g.connections) {
                 val c = g.findNodeById(e.toNodeId)
-                if (!loop.nodeIds.contains(e.toNodeId) || c!!.isJunction || e.inputIndex >= c.inputs.size || !c.inputs[e.inputIndex].matchesOrAlternative(item)) { continue }
+                if (!loop.nodeIds.contains(e.toNodeId) || c!!.isJunction || e.inputIndex >= c.inputs.size
+                    || !c.inputs[e.inputIndex].matchesOrAlternative(item)) { continue }
                 total += edgeFlow(g, e)
                 if (loop.nodeIds.contains(e.fromNodeId)) { inside += edgeFlow(g, e) }
             }
@@ -122,7 +121,9 @@ object CoreSolver {
     }
 
     /** Finds a buffer junction feeding a consumer slot. */
-    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode, inputIndex: Int) = if (graph == null) null else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
+    fun findConnectedBufferNode(graph: CoreModelGraph?, consumer: CoreModelNode, inputIndex: Int) =
+        if (graph == null) null
+        else flow(graph).ins(consumer.id, inputIndex).firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunctionBuffer } }
 
     /** Wires by slot; with solving, every machine at full speed until [settle] or Balance moves them. */
     class Flow(val g: CoreModelGraph, val solving: Toggle) {
@@ -295,7 +296,11 @@ object CoreSolver {
         fun demand(c: CoreModelNode?, input: Int, basis: RateBasis, visiting: MutableSet<String> = HashSet()): Double {
             if (c == null || c.isVoidSink || !visiting.add(c.id)) { return 0.0 }
             try {
-                if (!c.isJunction) { return if (input < c.inputs.size) c.getInputSlotRate(input, RateBasis.NOMINAL) * (if (basis == RateBasis.EFFECTIVE) allowed(c, input) else 1.0) else 0.0 }
+                if (!c.isJunction) {
+                    return if (input < c.inputs.size) c.getInputSlotRate(input,
+                        RateBasis.NOMINAL) * (if (basis == RateBasis.EFFECTIVE) allowed(c, input) else 1.0)
+                        else 0.0
+                }
                 if (c.isInfiniteSupply) { return 0.0 }
                 val d = (if (c.isFixedDrain) c.externalDrainRate else 0.0) + c.allocatedExportRate + portDemand(c, 0, basis, visiting)
                 return if (c.isExternalSupply && !c.isLinkedJunction) max(0.0, d - c.externalSupplyRate) else d
@@ -351,7 +356,9 @@ object CoreSolver {
 
         /** How a producer's output is shared over these wires; links to other pages ask their given demand. */
         fun allocate(p: CoreModelNode, wires: List<ConnectionEdge>, total: Double, virtual: Map<ConnectionEdge, Double>): Map<ConnectionEdge, Double> {
-            if (wires.size == 1 && !wires[0].hasFixedLimit()) { return mapOf(wires[0] to if (virtual.containsKey(wires[0])) min(total, virtual.getValue(wires[0])) else total) }
+            if (wires.size == 1 && !wires[0].hasFixedLimit()) {
+                return mapOf(wires[0] to if (virtual.containsKey(wires[0])) min(total, virtual.getValue(wires[0])) else total)
+            }
             val d = wires.associateWithTo(HashMap()) { virtual[it] ?: asked(it, RateBasis.EFFECTIVE, HashSet()) }
             return Splitter(wires, d, virtual.keys, mode(p)).apply { run(total) }.alloc
         }
@@ -472,7 +479,11 @@ object CoreSolver {
                 val need = open.total { demand.getValue(it) }
                 val weights = open.total { weight(it) }
                 for (e in open) {
-                    val part = if (mode == SplitMode.WEIGHTED) (if (weights <= EPS) 1.0 / open.size else weight(e) / weights) else if (mode == SplitMode.EQUAL || need <= EPS) 1.0 / open.size else demand.getValue(e) / need
+                    val part = when {
+                        mode == SplitMode.WEIGHTED -> if (weights <= EPS) 1.0 / open.size else weight(e) / weights
+                        mode == SplitMode.EQUAL || need <= EPS -> 1.0 / open.size
+                        else -> demand.getValue(e) / need
+                    }
                     alloc.merge(e, rest * part) { a, b -> a + b }
                 }
             }
@@ -501,7 +512,7 @@ object CoreSolver {
 
             fun share(list: List<ConnectionEdge>, total: Double) {
                 val weights = list.total { weight(it) }
-                for (e in list) { alloc[e] = if (total <= 1e-6) 0.0 else if (weights <= 1e-6) total / list.size else total * weight(e) / weights }
+                for (e in list) { alloc[e] = when { total <= 1e-6 -> 0.0; weights <= 1e-6 -> total / list.size; else -> total * weight(e) / weights } }
             }
         }
 
@@ -519,9 +530,15 @@ object CoreSolver {
                     for (out in n.outputs.indices) {
                         val wires = outs(id, out)
                         val inside = wires.count { part.contains(it.toNodeId) }
-                        if (inside > 0) { circulating.getOrPut(key(n.outputs[out])) { DoubleArray(2) }[0] += n.getOutputSlotRate(out, RateBasis.NOMINAL) * inside / wires.size }
+                        if (inside > 0) {
+                            circulating.getOrPut(key(n.outputs[out])) { DoubleArray(2) }[0] += n.getOutputSlotRate(out, RateBasis.NOMINAL) * inside / wires.size
+                        }
                     }
-                    for (i in n.inputs.indices) { if (ins(id, i).any { part.contains(it.fromNodeId) }) { circulating.getOrPut(key(n.inputs[i])) { DoubleArray(2) }[1] += n.getInputSlotRate(i, RateBasis.NOMINAL) } }
+                    for (i in n.inputs.indices) {
+                        if (ins(id, i).any { part.contains(it.fromNodeId) }) {
+                            circulating.getOrPut(key(n.inputs[i])) { DoubleArray(2) }[1] += n.getInputSlotRate(i, RateBasis.NOMINAL)
+                        }
+                    }
                 }
                 var gain = 1.0
                 for (md in circulating.values) { if (md[0] > 0 && md[1] > EPS) { gain *= md[0] / md[1] } }
@@ -551,7 +568,9 @@ object CoreSolver {
             val short = connected && got < nominal - 0.001
             val unfed = loop != null && short && got - fromLoop <= EPS && wires.any { loop.nodeIds.contains(it.fromNodeId) }
             val recirculating = loop != null && short && fromLoop > EPS && !unfed
-            return PortFlowStats(nominal, got, count, if (connected) Wiring.WIRED else Wiring.UNWIRED, min(wanted, got), toggle(throttled), toggle(recirculating), if (recirculating) got - fromLoop else 0.0, if (recirculating) fromLoop else 0.0, if (recirculating || unfed) loop!!.gain else 0.0, toggle(unfed))
+            return PortFlowStats(nominal, got, count, if (connected) Wiring.WIRED else Wiring.UNWIRED, min(wanted, got), toggle(throttled),
+                toggle(recirculating), if (recirculating) got - fromLoop else 0.0, if (recirculating) fromLoop else 0.0,
+                if (recirculating || unfed) loop!!.gain else 0.0, toggle(unfed))
         }
 
         fun outputStats(n: CoreModelNode, out: Int): PortFlowStats {
@@ -576,7 +595,9 @@ object CoreSolver {
 
         companion object {
             fun close(a: Double, b: Double) = abs(a - b) <= 1e-9 * max(1.0, abs(b))
-            fun want(e: ConnectionEdge, asked: Map<ConnectionEdge, Double>) = if (e.hasFixedLimit()) min(asked.getValue(e), e.fixedFlowLimit) else asked.getValue(e)
+            fun want(e: ConnectionEdge, asked: Map<ConnectionEdge, Double>) =
+                if (e.hasFixedLimit()) min(asked.getValue(e), e.fixedFlowLimit)
+                else asked.getValue(e)
             fun mode(p: CoreModelNode): SplitMode? = if (p.isJunction) p.junctionSplitMode else SplitMode.PROPORTIONAL
             fun key(s: CoreModelRecipe.Stack) = "${s.type}:${s.id}"
         }

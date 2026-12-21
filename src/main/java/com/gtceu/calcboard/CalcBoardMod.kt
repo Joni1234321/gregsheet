@@ -2,8 +2,6 @@ package com.gtceu.calcboard
 import com.gtceu.calcboard.client.*
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.viewer.*
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.logging.LogUtils
@@ -34,7 +32,9 @@ import org.slf4j.Logger
 class CalcBoardMod(context: FMLJavaModLoadingContext) {
     init {
         // The mod is optional on both client and server.
-        context.registerExtensionPoint(IExtensionPoint.DisplayTest::class.java) { IExtensionPoint.DisplayTest({ IExtensionPoint.DisplayTest.IGNORESERVERONLY }, { _, _ -> true }) }
+        context.registerExtensionPoint(IExtensionPoint.DisplayTest::class.java) {
+            IExtensionPoint.DisplayTest({ IExtensionPoint.DisplayTest.IGNORESERVERONLY }, { _, _ -> true })
+        }
         ViewerEmiMenu.Types.MENUS.register(context.modEventBus)
         context.registerConfig(ModConfig.Type.CLIENT, Config.SPEC, "gtcalcboard-client.toml")
     }
@@ -48,9 +48,12 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         init {
             val builder = ForgeConfigSpec.Builder()
             builder.comment("Client-side configurations for GregTech Calculator Board").push("general")
-            SHOW_WELCOME_CHAT_MESSAGE = builder.comment("Whether to show a one-time welcome chat message upon first joining a world/server.", "If false, the welcome message will never be shown.").define("showWelcomeChatMessage", true)
-            ENABLE_LOCAL_WEB_SERVER = builder.comment("Whether to enable the local embedded web server daemon for the live board viewer dashboard.", "Disabled by default to save system resources and prevent background port binding.").define("enableLocalWebServer", false)
-            LOCAL_WEB_SERVER_PORT = builder.comment("Default port for the local embedded web server.", "If port is already occupied, the daemon automatically searches for available ports in 8080-8089.").defineInRange("localWebServerPort", 8080, 1024, 65535)
+            SHOW_WELCOME_CHAT_MESSAGE = builder.comment("Whether to show a one-time welcome chat message upon first joining a world/server.",
+                "If false, the welcome message will never be shown.").define("showWelcomeChatMessage", true)
+            ENABLE_LOCAL_WEB_SERVER = builder.comment("Whether to enable the local embedded web server daemon for the live board viewer dashboard.",
+                "Disabled by default to save system resources and prevent background port binding.").define("enableLocalWebServer", false)
+            LOCAL_WEB_SERVER_PORT = builder.comment("Default port for the local embedded web server.",
+                "If port is already occupied, the daemon automatically searches for available ports in 8080-8089.").defineInRange("localWebServerPort", 8080, 1024, 65535)
             builder.pop()
             SPEC = builder.build()
         }
@@ -60,7 +63,8 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         const val CATEGORY = "key.categories.gtcalcboard"
         val OPEN_BOARD = KeyMapping("key.gtcalcboard.open_board", KeyConflictContext.UNIVERSAL, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY)
         /** Opens the page of an AE2 pattern. Keeps its old name: a renamed static field is null after a live push. */
-        val ADD_RECIPE_TO_BOARD = KeyMapping("key.gtcalcboard.ae2_pattern_page", KeyConflictContext.GUI, KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_A, CATEGORY)
+        val ADD_RECIPE_TO_BOARD = KeyMapping("key.gtcalcboard.ae2_pattern_page", KeyConflictContext.GUI, KeyModifier.SHIFT, InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_A, CATEGORY)
     }
 
     /** Forge finds the handlers of a subscriber class by their static methods, hence . */
@@ -71,7 +75,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             event.enqueueWork {
                 CoreStorage.SaveFile.provider = ClientGui.Saves::getClientSaveFile
                 CoreCatalog.Crawler.levelRecipeProvider = ClientSearch.LevelRecipes
-                if (CoreUtil.ModCompat.isAe2Loaded()) {
+                if (ModCompat.isAe2Loaded()) {
                     CompatAe2.Patterns.start()
                     MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm::class.java)
                 }
@@ -151,7 +155,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         }
 
         fun cacheRecipesWhenViewerReady() {
-            if (CoreUtil.ModCompat.isEmiLoaded()) { ViewerEmi.Lifecycle.runWhenEmiReady { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null) } }
+            if (ModCompat.isEmiLoaded()) { ViewerEmi.Lifecycle.runWhenEmiReady { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null) } }
             else { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null) }
         }
 
@@ -163,7 +167,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged out. Saving local context and retaining catalogs.")
             try { CoreStorage.saveForCurrentContext() } catch (t: Throwable) { LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.message) }
             try { CoreStorage.resetToDefault() } catch (ignored: Throwable) {}
-            if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
+            if (ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
             try { ClientWeb.SyncBus.reset() } catch (ignored: Throwable) {}
         }
 
@@ -175,8 +179,9 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         }
 
         @SubscribeEvent @JvmStatic
-        fun onRecipesReady(event: CoreModelTypes.Events.CatalogLifecycle.RecipesReady) {
-            LOGGER.info("[GTCalcBoard] [Lifecycle] RecipesReady event received ({} recipes in {}ms). Triggering multiblock & addon deep scan...", event.recipeCount, event.elapsedMs)
+        fun onRecipesReady(event: Events.CatalogLifecycle.RecipesReady) {
+            LOGGER.info("[GTCalcBoard] [Lifecycle] RecipesReady event received ({} recipes in {}ms). Triggering multiblock & addon deep scan...",
+                event.recipeCount, event.elapsedMs)
             rescanCatalogs()
         }
 
@@ -196,7 +201,9 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             CompatGui.InventoryProfiles.ensureIntegrationHintInstalled()
         }
 
-        @SubscribeEvent(priority = EventPriority.LOWEST) @JvmStatic fun onScreenInitPost(event: ScreenEvent.Init.Post) { (event.screen as? ClientGuiScreen)?.clearForeignWidgets() }
+        @SubscribeEvent(priority = EventPriority.LOWEST) @JvmStatic fun onScreenInitPost(event: ScreenEvent.Init.Post) {
+            (event.screen as? ClientGuiScreen)?.clearForeignWidgets()
+        }
 
         @SubscribeEvent @JvmStatic
         fun onScreenKeyPressed(event: ScreenEvent.KeyPressed.Post) {
@@ -204,7 +211,11 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             if (mc.screen == null || mc.player == null || mc.level == null) return
             val screen = event.screen
             // Leave pause, options, keybind, death and config screens alone, and any screen where the player is typing; the board handles its own keys.
-            if (screen is PauseScreen || screen is OptionsScreen || screen is KeyBindsScreen || screen is DeathScreen || screen.javaClass.name.lowercase().contains("config") || isTyping(screen.focused, 0) || screen.children().any { isTyping(it, 0) } || Viewer.isAnySearchFocused() || mc.screen is ClientGuiScreen) return
+            if (screen is PauseScreen || screen is OptionsScreen || screen is KeyBindsScreen || screen is DeathScreen
+                || screen.javaClass.name.lowercase().contains("config") || isTyping(screen.focused, 0) || screen.children().any { isTyping(it, 0) }
+                || Viewer.isAnySearchFocused() || mc.screen is ClientGuiScreen) {
+                return
+            }
             val key = InputConstants.getKey(event.keyCode, event.scanCode)
             // Shift+A makes or opens the board page of an AE2 pattern.
             if (Keys.ADD_RECIPE_TO_BOARD.isActiveAndMatches(key) || (Screen.hasShiftDown() && event.keyCode == GLFW.GLFW_KEY_A)) {
@@ -224,7 +235,9 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         fun isTyping(listener: GuiEventListener?, depth: Int): Boolean {
             if (listener == null || depth > 4) return false
             if (listener is EditBox) return listener.canConsumeInput() || listener.isFocused
-            if (listener is ContainerEventHandler) return isTyping(listener.focused, depth + 1) || listener.children().any { it !== listener && it.isFocused && isTyping(it, depth + 1) }
+            if (listener is ContainerEventHandler) return isTyping(listener.focused, depth + 1) || listener.children().any {
+                it !== listener && it.isFocused && isTyping(it, depth + 1)
+            }
             if (!listener.isFocused || listener is AbstractButton) return false
             // Other mods' text fields: anything with canConsumeInput(), or named like a search/text box.
             val canConsume = CAN_CONSUME_INPUT.get(listener.javaClass)
@@ -235,13 +248,15 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         }
 
         val CAN_CONSUME_INPUT = object : ClassValue<Method?>() {
-            override fun computeValue(type: Class<*>): Method? = try { type.getMethod("canConsumeInput").apply { isAccessible = true } } catch (ignored: Throwable) { null }
+            override fun computeValue(type: Class<*>): Method? =
+                try { type.getMethod("canConsumeInput").apply { isAccessible = true } } catch (ignored: Throwable) { null }
         }
 
         val TYPING_CLASS_NAME = object : ClassValue<Boolean>() {
             override fun computeValue(type: Class<*>): Boolean {
                 val name = lower(type.simpleName)
-                return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox") || has(name, "search", "filter")
+                return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox")
+                    || has(name, "search", "filter")
             }
         }
 
@@ -265,7 +280,10 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
             val prefix = Component.translatable("gtcalcboard.chat.welcome.prefix").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
             val keyComponent = Component.keybind("key.gtcalcboard.open_board").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
             val text = Component.translatable("gtcalcboard.chat.welcome.text", keyComponent).withStyle(ChatFormatting.GRAY)
-            val openBtn = Component.translatable("gtcalcboard.chat.welcome.open_button").withStyle { it.withColor(ChatFormatting.GREEN).withUnderlined(true).withClickEvent(ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gtcalcboard open")).withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gtcalcboard.chat.welcome.open_button.tooltip"))) }
+            val openBtn = Component.translatable("gtcalcboard.chat.welcome.open_button").withStyle {
+                it.withColor(ChatFormatting.GREEN).withUnderlined(true).withClickEvent(ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gtcalcboard open"))
+                    .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gtcalcboard.chat.welcome.open_button.tooltip")))
+            }
             player.sendSystemMessage(Component.empty().append(prefix).append(" ").append(text).append(" ").append(openBtn))
         }
     }

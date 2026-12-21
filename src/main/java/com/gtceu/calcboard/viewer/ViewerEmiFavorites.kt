@@ -1,28 +1,22 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.client.*
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
 import dev.emi.emi.api.stack.*
 import dev.emi.emi.bom.BoM
 import dev.emi.emi.runtime.*
-import net.minecraft.client.gui.*
-import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
-import org.lwjgl.glfw.GLFW
 import java.util.UUID
 import java.util.WeakHashMap
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import net.minecraft.client.gui.*
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
+import org.lwjgl.glfw.GLFW
+
 
 /**
  * The left dock's Favorites tab when EMI is loaded: EMI's favourites in a list, a flyout right of the dock with the
@@ -86,10 +80,13 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         hoveredFavorite = null
     }
 
-    override fun isEmiLoading() = try { !EmiReloadManager.isLoaded() || EmiApi.getRecipeManager()?.recipes?.isEmpty() != false } catch (ignored: Throwable) { false }
+    override fun isEmiLoading() =
+        try { !EmiReloadManager.isLoaded() || EmiApi.getRecipeManager()?.recipes?.isEmpty() != false } catch (ignored: Throwable) { false }
 
     /** EMI's favourites sidebar (or its favourites list), without recipe favourites from filtered categories. */
-    fun favorites(): List<EmiFavorite> = ((try { if (!blank(EmiFavorites.favoriteSidebar)) EmiFavorites.favoriteSidebar else EmiFavorites.favorites } catch (ignored: Throwable) { null }) ?: listOf()).filter { it != null && !isExcluded(it.recipe) }
+    fun favorites(): List<EmiFavorite> = ((try { if (!blank(EmiFavorites.favoriteSidebar)) EmiFavorites.favoriteSidebar else EmiFavorites.favorites } catch (ignored: Throwable) { null }) ?: listOf()).filter {
+        it != null && !isExcluded(it.recipe)
+    }
 
     /** A recipe favourite: its recipe. A stack: recipes making it or run by it, EMI's default first. */
     fun findRecipesForFavorite(fav: EmiFavorite): List<EmiRecipe> = FAVORITE_RECIPES_CACHE.getOrPut(fav) {
@@ -115,15 +112,19 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
     fun previewRecipe() = activePreviewRecipe ?: hoveredFavorite?.recipe
     fun previewRowY() = if (activePreviewRecipe != null) activePreviewRowY else hoveredFavRowY
     fun previewAnchorX() = if (activeFlyoutFavorite != null) subX + SUB_WIDTH + 6 else dockW + 6
-    fun previewBounds(recipe: EmiRecipe): IntArray? = ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.width, screen.height)
-    fun previewIngredientAt(recipe: EmiRecipe, mouseX: Double, mouseY: Double) = ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(), previewRowY(), mouseX.toInt(), mouseY.toInt(), screen.width, screen.height) as? EmiIngredient
+    fun previewBounds(recipe: EmiRecipe): IntArray? =
+        ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.width, screen.height)
+    fun previewIngredientAt(recipe: EmiRecipe, mouseX: Double, mouseY: Double) = ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(),
+        previewRowY(), mouseX.toInt(), mouseY.toInt(), screen.width, screen.height) as? EmiIngredient
 
     fun spawnAtCenter(recipe: EmiRecipe) {
         val pos = screen.screenCenterCanvasPosition
         spawnRecipeNode(recipe, pos[0], pos[1])
     }
 
-    fun spawnRecipeNode(recipe: EmiRecipe, canvasX: Double, canvasY: Double) { if (Viewer.placeRecipe(recipe, canvasX, canvasY).isNotEmpty()) Viewer.announceRecipeAdded(extractRecipeDisplayName(recipe), screen) }
+    fun spawnRecipeNode(recipe: EmiRecipe, canvasX: Double, canvasY: Double) {
+        if (Viewer.placeRecipe(recipe, canvasX, canvasY).isNotEmpty()) Viewer.announceRecipeAdded(extractRecipeDisplayName(recipe), screen)
+    }
 
     /** Over the preview card: R / U look up the hovered ingredient, Space / Enter add the recipe. */
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
@@ -186,8 +187,10 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         if (button != 0) return false
         when {
             scroll.dragging == Toggle.ON -> scroll.drag(mouseY, listY, listH, favorites().size * ROW_HEIGHT)
-            subScroll.dragging == Toggle.ON -> if (activeFlyoutFavorite != null) subScroll.drag(mouseY, subListY, subListH, activeFlyoutRecipes.size * SUB_ROW_HEIGHT)
-            draggingFavorite != null || draggingFlyoutRecipe != null -> if (isDragging == Toggle.OFF && hypot(mouseX - dragStartX, mouseY - dragStartY) > 5) isDragging = Toggle.ON
+            subScroll.dragging == Toggle.ON -> if (activeFlyoutFavorite != null) subScroll.drag(mouseY, subListY, subListH,
+                activeFlyoutRecipes.size * SUB_ROW_HEIGHT)
+            draggingFavorite != null
+                || draggingFlyoutRecipe != null -> if (isDragging == Toggle.OFF && hypot(mouseX - dragStartX, mouseY - dragStartY) > 5) isDragging = Toggle.ON
             else -> return false
         }
         return true
@@ -233,41 +236,44 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
     }
 
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-        val font = ClientGui.font
         val favorites = favorites()
         hoveredFavorite = null
         if (screen.dialogManager.isAnyModalOpen || activeFlyoutFavorite?.let { it !in favorites } == true) closeFlyout()
-        graphics.pose().pushPose()
-        graphics.pose().translate(0f, 0f, 10f)
-        val mx = mouseX.toDouble()
-        val my = mouseY.toDouble()
-        // Close the flyout once the mouse leaves the dock, the flyout, the preview card and the gap between them.
-        val previewBounds = previewRecipe()?.let { previewBounds(it) }
-        val mouseInPreview = inside(previewBounds, mx, my)
-        val mouseInDockArea = hit(mx, my, 0, dockY, if (activeFlyoutFavorite != null) subX + SUB_WIDTH else dockW, screen.dock.bottom() - dockY)
-        val mouseInBridge = activeFlyoutFavorite != null && previewBounds != null && mouseX >= subX + SUB_WIDTH && mouseX <= previewBounds[0] && mouseY >= min(dockY, previewBounds[1]) && mouseY <= max(dockY + subH, previewBounds[1] + previewBounds[3])
-        if (scroll.dragging == Toggle.OFF && subScroll.dragging == Toggle.OFF && isDragging == Toggle.OFF && !mouseInDockArea && !mouseInPreview && !mouseInBridge) closeFlyout()
-        if (favorites.isEmpty()) {
-            if (isEmiLoading()) { drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.syncing"), listY + 16, ClientGui.Theme.MUTED) }
-            else {
-                drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.empty"), listY + 16, ClientGui.Theme.MUTED)
-                drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.empty_hint"), listY + 30, ClientGui.Theme.FAINT)
+        graphics.layer(10f) {
+            val mx = mouseX.toDouble()
+            val my = mouseY.toDouble()
+            // Close the flyout once the mouse leaves the dock, the flyout, the preview card and the gap between them.
+            val previewBounds = previewRecipe()?.let { previewBounds(it) }
+            val mouseInPreview = inside(previewBounds, mx, my)
+            val mouseInDockArea = hit(mx, my, 0, dockY, if (activeFlyoutFavorite != null) subX + SUB_WIDTH else dockW, screen.dock.bottom() - dockY)
+            val mouseInBridge = activeFlyoutFavorite != null && previewBounds != null && mouseX >= subX + SUB_WIDTH && mouseX <= previewBounds[0]
+                && mouseY >= min(dockY, previewBounds[1]) && mouseY <= max(dockY + subH, previewBounds[1] + previewBounds[3])
+            if (scroll.dragging == Toggle.OFF && subScroll.dragging == Toggle.OFF && isDragging == Toggle.OFF && !mouseInDockArea && !mouseInPreview
+                && !mouseInBridge) {
+                closeFlyout()
+            }
+            if (favorites.isEmpty()) {
+                if (isEmiLoading()) { drawCenteredLines(graphics, label("favorites_dock.syncing"), listY + 16, ClientGui.Theme.MUTED) }
+                else {
+                    drawCenteredLines(graphics, label("favorites_dock.empty"), listY + 16, ClientGui.Theme.MUTED)
+                    drawCenteredLines(graphics, label("favorites_dock.empty_hint"), listY + 30, ClientGui.Theme.FAINT)
+                }
+            }
+            else { renderFavoritesList(graphics, favorites, toggle(mouseInPreview), mx, my) }
+            if (activeFlyoutRecipes.isNotEmpty()) activeFlyoutFavorite?.let { renderFlyout(graphics, it, mx, my) }
+            if (isDragging == Toggle.ON && (draggingFavorite != null || draggingFlyoutRecipe != null)) {
+                graphics.layer(300f) {
+                    drawIcon(graphics, draggingFlyoutRecipe?.let { recipeIcon(it, null) } ?: draggingFavorite?.let { favoriteIcon(it) }, mouseX - 8, mouseY - 8)
+                }
             }
         }
-        else { renderFavoritesList(graphics, font, favorites, toggle(mouseInPreview), mx, my) }
-        if (activeFlyoutRecipes.isNotEmpty()) activeFlyoutFavorite?.let { renderFlyout(graphics, font, it, mx, my) }
-        if (isDragging == Toggle.ON && (draggingFavorite != null || draggingFlyoutRecipe != null)) {
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 300f)
-            drawIcon(graphics, draggingFlyoutRecipe?.let { recipeIcon(it, null) } ?: draggingFavorite?.let { favoriteIcon(it) }, mouseX - 8, mouseY - 8)
-            graphics.pose().popPose()
-        }
-        graphics.pose().popPose()
     }
 
-    fun drawCenteredLines(graphics: GuiGraphics, font: Font, text: Component, y: Int, color: Int) { font.split(text, dockW - 16).forEachIndexed { i, line -> graphics.drawString(font, line, (dockW - font.width(line)) / 2, y + 11 * i, color, false) } }
+    fun drawCenteredLines(graphics: GuiGraphics, text: Component, y: Int, color: Int) {
+        font.split(text, dockW - 16).forEachIndexed { i, line -> graphics.drawString(font, line, (dockW - font.width(line)) / 2, y + 11 * i, color, false) }
+    }
 
-    fun renderFavoritesList(graphics: GuiGraphics, font: Font, favorites: List<EmiFavorite>, mouseInPreview: Toggle, mouseX: Double, mouseY: Double) {
+    fun renderFavoritesList(graphics: GuiGraphics, favorites: List<EmiFavorite>, mouseInPreview: Toggle, mouseX: Double, mouseY: Double) {
         val totalH = favorites.size * ROW_HEIGHT
         scroll.fit(totalH, listH)
         val barDragging = scroll.dragging == Toggle.ON || subScroll.dragging == Toggle.ON
@@ -290,15 +296,19 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
             else if (activeFlyoutFavorite === fav) { graphics.fill(2, rowY, dockW - 2, rowY + ROW_HEIGHT - 1, ClientGui.Theme.CARD_LINE) }
             drawIcon(graphics, favoriteIcon(fav), 6, rowY + 3)
             val showRemove = rowHover || activeFlyoutFavorite === fav
-            graphics.drawString(font, font.plainSubstrByWidth(extractFavoriteName(fav), dockW - 26 - (if (showRemove) 20 else 6)), 26, rowY + 7, ClientGui.Theme.TEXT, false)
-            if (showRemove) graphics.drawString(font, "✕", dockW - 17, rowY + 6, if (!barDragging && onRemoveButton(mouseX, mouseY, rowY)) ClientGui.Theme.PROBLEM else ClientGui.Theme.FAINT, false)
+            graphics.drawString(font, font.plainSubstrByWidth(extractFavoriteName(fav), dockW - 26 - (if (showRemove) 20 else 6)), 26, rowY + 7,
+                ClientGui.Theme.TEXT, false)
+            if (showRemove) {
+                graphics.drawString(font, "✕", dockW - 17, rowY + 6,
+                    if (!barDragging && onRemoveButton(mouseX, mouseY, rowY)) ClientGui.Theme.PROBLEM else ClientGui.Theme.FAINT, false)
+            }
         }
         graphics.disableScissor()
         scroll.render(graphics, dockW, listY, listH, totalH, mouseX, mouseY)
     }
 
     /** The recipes of the hovered stack favourite, EMI's default one starred. */
-    fun renderFlyout(graphics: GuiGraphics, font: Font, fav: EmiFavorite, mouseX: Double, mouseY: Double) {
+    fun renderFlyout(graphics: GuiGraphics, fav: EmiFavorite, mouseX: Double, mouseY: Double) {
         graphics.fill(subX, dockY, subX + SUB_WIDTH, dockY + subH, ClientGui.Theme.PANEL)
         graphics.renderOutline(subX, dockY, SUB_WIDTH, subH, ClientGui.Theme.CARD_LINE)
         val count = activeFlyoutRecipes.size.toString()
@@ -316,36 +326,46 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         for ((i, recipe) in activeFlyoutRecipes.withIndex()) {
             val rowY = rowTop(subListY, i, SUB_ROW_HEIGHT, subScroll.y)
             if (rowY + SUB_ROW_HEIGHT < subListY || rowY > subListY + subListH) continue
-            if (!barDragging && !(subScroll.max > 0 && mouseX >= subX + SUB_WIDTH - SCROLLBAR_HIT_WIDTH) && hit(mouseX, mouseY, subX + 2, rowY, SUB_WIDTH - 4, SUB_ROW_HEIGHT)) {
+            if (!barDragging && !(subScroll.max > 0 && mouseX >= subX + SUB_WIDTH - SCROLLBAR_HIT_WIDTH)
+                && hit(mouseX, mouseY, subX + 2, rowY, SUB_WIDTH - 4, SUB_ROW_HEIGHT)) {
                 activePreviewRecipe = recipe
                 activePreviewRowY = rowY
                 ClientGui.Theme.hoverBox(graphics, subX + 2, rowY, SUB_WIDTH - 4, SUB_ROW_HEIGHT - 1)
             }
             drawIcon(graphics, recipeIcon(recipe, preferredWs), subX + 5, rowY + 6)
             val textX = if (isDefaultRecipe(fav, recipe)) graphics.drawString(font, "★ ", subX + 25, rowY + 4, ClientGui.Theme.SELECTED, false) else subX + 25
-            graphics.drawString(font, font.plainSubstrByWidth(recipeRowName(recipe, preferredWs), subX + 25 + textW - textX), textX, rowY + 4, ClientGui.Theme.TEXT, false)
+            graphics.drawString(font, font.plainSubstrByWidth(recipeRowName(recipe, preferredWs), subX + 25 + textW - textX), textX, rowY + 4,
+                ClientGui.Theme.TEXT, false)
             graphics.drawString(font, font.plainSubstrByWidth(workstationName(recipe), textW), subX + 25, rowY + 15, ClientGui.Theme.MUTED, false)
             val addBtnX = subX + SUB_WIDTH - ADD_W - 6
             val addHover = !barDragging && onAddButton(mouseX, mouseY, rowY)
             graphics.fill(addBtnX, rowY + 6, addBtnX + ADD_W, rowY + 22, if (addHover) ClientGui.Theme.CARD_LINE else ClientGui.Theme.CARD)
             graphics.renderOutline(addBtnX, rowY + 6, ADD_W, 16, if (addHover) ClientGui.Theme.HOVER_LINE else ClientGui.Theme.CARD_LINE)
-            graphics.drawCenteredString(font, text("gui.gtcalcboard.favorites_dock.add"), addBtnX + ADD_W / 2, rowY + 10, ClientGui.Theme.TEXT)
+            graphics.drawCenteredString(font, tr("favorites_dock.add"), addBtnX + ADD_W / 2, rowY + 10, ClientGui.Theme.TEXT)
         }
         graphics.disableScissor()
         subScroll.render(graphics, subX + SUB_WIDTH, subListY, subListH, totalH, mouseX, mouseY)
     }
 
-    override fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int): Boolean {
+    override fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean {
         if (isDragging == Toggle.ON) return false
         val preview = activePreviewRecipe
         if (preview != null && activeFlyoutFavorite != null) {
-            ClientSearchPreview.renderEmiPreviewDirect(graphics, preview, subX + SUB_WIDTH + 6, activePreviewRowY, mouseX, mouseY, 0f, screen.width, screen.height)
+            ClientSearchPreview.renderEmiPreviewDirect(graphics, preview, subX + SUB_WIDTH + 6, activePreviewRowY, mouseX, mouseY, 0f, screen.width,
+                screen.height)
             return true
         }
         val hovered = hoveredFavorite ?: return onFlyout(mouseX.toDouble(), mouseY.toDouble())
         val recipe = hovered.recipe
-        if (recipe != null) { ClientSearchPreview.renderEmiPreviewDirect(graphics, recipe, dockW + 6, hoveredFavRowY, mouseX, mouseY, 0f, screen.width, screen.height) }
-        else { ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, ClientRenderTooltips.Tip().line(extractFavoriteName(hovered)).line(text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hovered).size)).hint(text("gui.gtcalcboard.favorites_dock.hover_flyout_hint")).hint(text("gui.gtcalcboard.favorites_dock.click_hint")).hint(text("gui.gtcalcboard.favorites_dock.remove_hint")), mouseX, mouseY, screen.width, screen.height) }
+        if (recipe != null) {
+            ClientSearchPreview.renderEmiPreviewDirect(graphics, recipe, dockW + 6, hoveredFavRowY, mouseX, mouseY, 0f, screen.width, screen.height)
+        }
+        else {
+            ClientRenderTooltips.Board.renderComponentTooltip(graphics,
+                ClientRenderTooltips.Tip().line(extractFavoriteName(hovered)).line(tr("recipes_count", findRecipesForFavorite(hovered).size))
+                    .hint(tr("favorites_dock.hover_flyout_hint")).hint(tr("favorites_dock.click_hint")).hint(tr("favorites_dock.remove_hint")),
+                mouseX, mouseY, screen.width, screen.height)
+        }
         return true
     }
 
@@ -365,7 +385,8 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         fun wheel(delta: Double, step: Int) { y = clamp(y - delta * step) }
         fun thumbHeight(listH: Int, totalH: Int) = (listH.toFloat() / totalH * listH).toInt().coerceAtLeast(MIN_SCROLLBAR_HEIGHT)
         fun thumbY(listY: Int, listH: Int, thumbH: Int) = (listY + (y / max) * (listH - thumbH)).toInt()
-        fun onBar(mouseX: Double, mouseY: Double, right: Int, listY: Int, listH: Int) = hit(mouseX, mouseY, right - SCROLLBAR_HIT_WIDTH, listY, SCROLLBAR_HIT_WIDTH, listH)
+        fun onBar(mouseX: Double, mouseY: Double, right: Int, listY: Int, listH: Int) =
+            hit(mouseX, mouseY, right - SCROLLBAR_HIT_WIDTH, listY, SCROLLBAR_HIT_WIDTH, listH)
 
         /** A press in the bar column left of `right`: grab the thumb, or jump so the thumb centres on the mouse. */
         fun click(mouseX: Double, mouseY: Double, right: Int, listY: Int, listH: Int, totalH: Int): Boolean {
@@ -381,7 +402,9 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
             return true
         }
 
-        fun drag(mouseY: Double, listY: Int, listH: Int, totalH: Int) { if (max > 0) y = clamp((mouseY - listY - grabOffset) / (listH - thumbHeight(listH, totalH)).toDouble().coerceAtLeast(1.0) * max) }
+        fun drag(mouseY: Double, listY: Int, listH: Int, totalH: Int) {
+            if (max > 0) y = clamp((mouseY - listY - grabOffset) / (listH - thumbHeight(listH, totalH)).toDouble().coerceAtLeast(1.0) * max)
+        }
 
         fun render(graphics: GuiGraphics, right: Int, listY: Int, listH: Int, totalH: Int, mouseX: Double, mouseY: Double) {
             if (max <= 0) return
@@ -389,7 +412,8 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
             val top = thumbY(listY, listH, thumbH)
             val trackX = right - SCROLLBAR_TRACK_WIDTH - 1
             graphics.fill(trackX, listY, trackX + SCROLLBAR_TRACK_WIDTH, listY + listH, ClientGui.Theme.BAR)
-            graphics.fill(trackX, top, trackX + SCROLLBAR_TRACK_WIDTH, top + thumbH, if (dragging == Toggle.ON || onBar(mouseX, mouseY, right, listY, listH)) ClientGui.Theme.TEXT else ClientGui.Theme.HOVER_LINE)
+            graphics.fill(trackX, top, trackX + SCROLLBAR_TRACK_WIDTH, top + thumbH,
+                if (dragging == Toggle.ON || onBar(mouseX, mouseY, right, listY, listH)) ClientGui.Theme.TEXT else ClientGui.Theme.HOVER_LINE)
         }
     }
 
@@ -410,7 +434,8 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
         fun inside(b: IntArray?, x: Double, y: Double) = b != null && hit(x, y, b[0], b[1], b[2], b[3])
 
         /** Index of the visible row under the mouse in a list of the given x and width, or -1. */
-        fun rowAt(mouseX: Double, mouseY: Double, x: Int, width: Int, listY: Int, listH: Int, rowHeight: Int, scrollY: Double, count: Int) = (0 until count).firstOrNull { i -> rowTop(listY, i, rowHeight, scrollY).let { rowY -> rowY + rowHeight >= listY && rowY <= listY + listH && hit(mouseX, mouseY, x + 2, rowY, width - 4, rowHeight) } } ?: -1
+        fun rowAt(mouseX: Double, mouseY: Double, x: Int, width: Int, listY: Int, listH: Int, rowHeight: Int, scrollY: Double,
+            count: Int) = (0 until count).firstOrNull { i -> rowTop(listY, i, rowHeight, scrollY).let { rowY -> rowY + rowHeight >= listY && rowY <= listY + listH && hit(mouseX, mouseY, x + 2, rowY, width - 4, rowHeight) } } ?: -1
         fun rowTop(listY: Int, index: Int, rowHeight: Int, scrollY: Double) = (listY + index * rowHeight - scrollY).toInt()
 
         /** Hidden by the search filter settings. */
@@ -432,26 +457,33 @@ class ViewerEmiFavorites(val screen: ClientGuiScreen) : ClientGuiWidgets.Favorit
                 }
             }
             val name = extractFavoriteName(fav)
-            val fallback = CoreModelNode(UUID.randomUUID().toString(), name, 20.0, 100.0, CoreModelTypes.Voltage.ULV)
-            fav.emiStacks.firstOrNull()?.itemStack?.takeIf { !blank(it) }?.let { keyOf(it.item) }?.let { fallback.outputs.add(CoreModelRecipe.Stack.item(it, name, 1.0)) }
+            val fallback = CoreModelNode(UUID.randomUUID().toString(), name, 20.0, 100.0, Voltage.ULV)
+            fav.emiStacks.firstOrNull()?.itemStack?.takeIf { !blank(it) }?.let { keyOf(it.item) }?.let {
+                fallback.outputs.add(CoreModelRecipe.Stack.item(it, name, 1.0))
+            }
             return fallback
         }
 
         fun extractFavoriteName(fav: EmiFavorite) = fav.recipe?.let { extractRecipeDisplayName(it) } ?: fav.emiStacks.firstOrNull()?.name?.string ?: "Favorite"
-        fun extractRecipeDisplayName(recipe: EmiRecipe) = recipe.outputs.firstOrNull()?.emiStacks?.firstOrNull()?.name?.string ?: recipe.id?.path?.substringAfterLast('/') ?: "Recipe"
+        fun extractRecipeDisplayName(recipe: EmiRecipe) =
+            recipe.outputs.firstOrNull()?.emiStacks?.firstOrNull()?.name?.string ?: recipe.id?.path?.substringAfterLast('/') ?: "Recipe"
 
         /** The icon of a favourite: its recipe's first output, else its stack. */
         fun favoriteIcon(fav: EmiFavorite): EmiIngredient? = fav.recipe?.outputs?.firstOrNull() ?: fav.emiStacks.firstOrNull()
 
         /** First output, else first input, else the favourited machine, else the category's first machine. */
-        fun recipeIcon(recipe: EmiRecipe, preferredWs: ResourceLocation?): EmiIngredient? = recipe.outputs.firstOrNull()?.takeIf { it.emiStacks.isNotEmpty() } ?: recipe.inputs.firstOrNull()?.takeIf { it.emiStacks.isNotEmpty() } ?: preferredWs?.let { item(it) }?.let { EmiStack.of(it) } ?: EmiApi.getRecipeManager().getWorkstations(recipe.category)?.firstOrNull()?.emiStacks?.firstOrNull()
+        fun recipeIcon(recipe: EmiRecipe, preferredWs: ResourceLocation?): EmiIngredient? = recipe.outputs.firstOrNull()
+            ?.takeIf { it.emiStacks.isNotEmpty() } ?: recipe.inputs.firstOrNull()?.takeIf { it.emiStacks.isNotEmpty() } ?: preferredWs?.let { item(it) }
+            ?.let { EmiStack.of(it) } ?: EmiApi.getRecipeManager().getWorkstations(recipe.category)?.firstOrNull()?.emiStacks?.firstOrNull()
 
         fun drawIcon(graphics: GuiGraphics, icon: EmiIngredient?, x: Int, y: Int) {
             if (icon != null) icon.render(graphics, x, y, 0f, EmiIngredient.RENDER_ICON)
             else graphics.fill(x, y, x + 16, y + 16, ClientGui.Theme.INPUT)
         }
 
-        fun recipeRowName(recipe: EmiRecipe, preferredWs: ResourceLocation?) = listOf(recipe.outputs, recipe.inputs).firstNotNullOfOrNull { slots -> slots.firstOrNull()?.emiStacks?.firstOrNull()?.name?.string?.takeIf { it.isNotEmpty() } } ?: preferredWs?.let { CoreUtil.RecipeConversion.formatName(it.path) } ?: workstationName(recipe)
+        fun recipeRowName(recipe: EmiRecipe, preferredWs: ResourceLocation?) = listOf(recipe.outputs, recipe.inputs)
+            .firstNotNullOfOrNull { slots -> slots.firstOrNull()?.emiStacks?.firstOrNull()?.name?.string?.takeIf { it.isNotEmpty() } } ?: preferredWs
+            ?.let { RecipeConversion.formatName(it.path) } ?: workstationName(recipe)
         fun workstationName(recipe: EmiRecipe) = recipe.category?.name?.string?.takeIf { it.isNotEmpty() } ?: recipe.id?.path?.substringBefore('/') ?: "Recipe"
 
         fun isDefaultRecipe(fav: EmiFavorite, recipe: EmiRecipe): Boolean {

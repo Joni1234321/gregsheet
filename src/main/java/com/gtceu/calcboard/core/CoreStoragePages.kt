@@ -1,12 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.addUnique
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.listTag
-import com.gtceu.calcboard.core.CoreUtil.or
-import com.gtceu.calcboard.core.CoreUtil.readEnum
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Objects
 import java.util.Optional
 import java.util.UUID
@@ -312,7 +304,7 @@ class CoreStoragePages {
         var pageType = CoreStorage.PageType.STANDARD
         var parentPageId = ""
         var parentModuleNodeId = ""
-        var defaultVoltageTier: CoreModelTypes.Voltage? = null
+        var defaultVoltageTier: Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
         val graph: CoreModelGraph = graph ?: CoreModelGraph()
         var panX = 40.0
@@ -335,7 +327,7 @@ class CoreStoragePages {
 
         /** Steps through the tiers, with "none" (null) between the last and the first. */
         fun cycleVoltageTier(forward: Toggle) {
-            val tiers = CoreModelTypes.Voltage.values()
+            val tiers = Voltage.values()
             val next = (defaultVoltageTier?.ordinal ?: if (forward == Toggle.ON) -1 else tiers.size) + (if (forward == Toggle.ON) 1 else -1)
             defaultVoltageTier = if (next >= 0 && next < tiers.size) tiers[next] else null
         }
@@ -373,14 +365,17 @@ class CoreStoragePages {
             }
 
             fun deserializeNBT(tag: CompoundTag): Page {
-                val page = Page(tag.getString("id"), tag.getString("name"), if (tag.contains("graph")) CoreModelGraph.deserializeNBT(tag.getCompound("graph")) else CoreModelGraph())
+                val page = Page(tag.getString("id"), tag.getString("name"),
+                    if (tag.contains("graph")) CoreModelGraph.deserializeNBT(tag.getCompound("graph")) else CoreModelGraph())
                 if (tag.contains("pageType")) { page.pageType = readEnum(tag, "pageType", CoreStorage.PageType::class.java, page.pageType) }
                 page.parentPageId = tag.getString("parentPageId")
                 page.parentModuleNodeId = tag.getString("parentModuleNodeId")
                 page.folderPath = tag.getString("folderPath")
                 page.isFolderCollapsed = toggle(tag.getBoolean("isFolderCollapsed"))
                 if (tag.contains("icon", Tag.TAG_COMPOUND.toInt())) page.representativeIcon = ItemStack.of(tag.getCompound("icon"))
-                if (tag.contains("defaultVoltageTier")) { page.defaultVoltageTier = readEnum(tag, "defaultVoltageTier", CoreModelTypes.Voltage::class.java, page.defaultVoltageTier) }
+                if (tag.contains("defaultVoltageTier")) {
+                    page.defaultVoltageTier = readEnum(tag, "defaultVoltageTier", Voltage::class.java, page.defaultVoltageTier)
+                }
                 if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = toggle(tag.getBoolean("autoEquipEnergyHatches"))
                 if (tag.contains("panX")) page.panX = tag.getDouble("panX")
                 if (tag.contains("panY")) page.panY = tag.getDouble("panY")
@@ -406,22 +401,28 @@ object CoreTasks {
     /** Why a thing's machines can no longer be shown. */
     enum class Gone { PAGE, MACHINES }
 
-    /** Machines of one kind on one page, ticked once built. machine is the Overview's machine name (machineDisplayName); the count is not kept but read from that page's Overview. */
+    /**
+     * Machines of one kind on one page, ticked once built. machine is the Overview's machine name (machineDisplayName); the count is not kept but read from
+     * that page's Overview.
+     */
     class Thing(val pageId: String, val machine: String, val nodeIds: MutableList<String>, var ticked: Toggle)
 
     /** One card. waitingOn holds the ids of tasks to finish first; made and statusSince are epoch millis. */
-    class Task(val id: String, var title: String, var status: Status, var priority: Priority, var notes: String, val things: MutableList<Thing>, val waitingOn: MutableList<String>, val made: Long, var statusSince: Long)
+    class Task(val id: String, var title: String, var status: Status, var priority: Priority, var notes: String, val things: MutableList<Thing>,
+        val waitingOn: MutableList<String>, val made: Long, var statusSince: Long)
 
     /** In column order: a moved task goes to the end. */
     val tasks = ArrayList<Task>()
-    fun newTask(status: Status, title: String) = System.currentTimeMillis().let { Task(UUID.randomUUID().toString(), title, status, Priority.MEDIUM, "", ArrayList(), ArrayList(), it, it) }.also { tasks.add(it) }
+    fun newTask(status: Status, title: String) = System.currentTimeMillis()
+        .let { Task(UUID.randomUUID().toString(), title, status, Priority.MEDIUM, "", ArrayList(), ArrayList(), it, it) }.also { tasks.add(it) }
     fun find(id: String) = tasks.firstOrNull { it.id == id }
     /** Up to n unfinished tasks, last moved or made first. */
     fun recent(n: Int) = tasks.filter { it.status != Status.DONE }.sortedByDescending { it.statusSince }.take(n)
 
     /** Adds machines of one kind on a page to the task: to its thing for that page and machine, or as a new thing. */
     fun addMachines(task: Task, pageId: String, machine: String, nodeIds: Collection<String>) {
-        val thing = task.things.firstOrNull { it.pageId == pageId && it.machine == machine } ?: Thing(pageId, machine, ArrayList(), Toggle.OFF).also { task.things.add(it) }
+        val thing = task.things.firstOrNull { it.pageId == pageId && it.machine == machine } ?: Thing(pageId, machine, ArrayList(),
+            Toggle.OFF).also { task.things.add(it) }
         for (id in nodeIds) addUnique(thing.nodeIds, id)
     }
 
@@ -455,7 +456,8 @@ object CoreTasks {
     /** True when the task waits on a task that is not done yet. */
     fun waiting(task: Task) = task.waitingOn.any { find(it)?.let { o -> o.status != Status.DONE } ?: false }
     /** True when task waits on other, directly or through other tasks; other may then not wait on task. */
-    fun waitsOn(task: Task, other: Task, seen: MutableSet<String>): Boolean = task.waitingOn.any { it == other.id || (seen.add(it) && find(it)?.let { o -> waitsOn(o, other, seen) } == true) }
+    fun waitsOn(task: Task, other: Task, seen: MutableSet<String>): Boolean =
+        task.waitingOn.any { it == other.id || (seen.add(it) && find(it)?.let { o -> waitsOn(o, other, seen) } == true) }
     /** Tasks that wait on this one. */
     fun unblocks(task: Task) = tasks.filter { task.id in it.waitingOn }
 
@@ -473,7 +475,8 @@ object CoreTasks {
     }
 
     /** One of the thing's machines still on its page, for its icon. */
-    fun firstNode(thing: Thing) = CoreStorage.PageRegistry.resolvePage(thing.pageId)?.graph?.let { g -> thing.nodeIds.firstNotNullOfOrNull { g.findNodeById(it) } }
+    fun firstNode(thing: Thing) =
+        CoreStorage.PageRegistry.resolvePage(thing.pageId)?.graph?.let { g -> thing.nodeIds.firstNotNullOfOrNull { g.findNodeById(it) } }
 
     /** Tasks that live-pushed code finds in the old shape (no things) are read again from the board file, whose load gives them the new one. */
     fun reloadIfOld() {
@@ -510,17 +513,24 @@ object CoreTasks {
     fun strings(tag: CompoundTag, key: String) = tag.getList(key, Tag.TAG_STRING.toInt()).let { l -> MutableList(l.size) { l.getString(it) } }
     fun toggle(tag: CompoundTag, key: String) = toggle(tag.getBoolean(key))
 
-    /** Boards saved before the Task board have no list, and load none. A task saved before things (pageId, machine, done, total) gets one thing, ticked if it was all done, and is titled "Build machine" if it had no title. */
+    /**
+     * Boards saved before the Task board have no list, and load none. A task saved before things (pageId, machine, done, total) gets one thing, ticked if it
+     * was all done, and is titled "Build machine" if it had no title.
+     */
     fun load(list: ListTag) {
         tasks.clear()
         val now = System.currentTimeMillis()
         for (i in list.indices) {
             val t = list.getCompound(i)
-            val things = t.getList("things", Tag.TAG_COMPOUND.toInt()).mapTo(ArrayList()) { (it as CompoundTag).let { th -> Thing(th.getString("pageId"), th.getString("machine"), strings(th, "nodeIds"), toggle(th, "ticked")) } }
+            val things = t.getList("things", Tag.TAG_COMPOUND.toInt()).mapTo(ArrayList()) {
+                (it as CompoundTag).let { th -> Thing(th.getString("pageId"), th.getString("machine"), strings(th, "nodeIds"), toggle(th, "ticked")) }
+            }
             val machine = t.getString("machine")
             if (machine.isNotEmpty()) things.add(Thing(t.getString("pageId"), machine, strings(t, "nodeIds"), toggle(t.getInt("done") >= t.getInt("total"))))
             val made = t.getLong("made").takeIf { it > 0 } ?: now
-            tasks.add(Task(t.getString("id"), t.getString("title").ifEmpty { CoreUtil.text("gui.gtcalcboard.tasks.build", machine) }, readEnum(t, "status", Status::class.java, Status.TODO), readEnum(t, "priority", Priority::class.java, Priority.MEDIUM), t.getString("notes"), things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made))
+            tasks.add(Task(t.getString("id"), t.getString("title").ifEmpty { tr("tasks.build", machine) },
+                readEnum(t, "status", Status::class.java, Status.TODO), readEnum(t, "priority", Priority::class.java, Priority.MEDIUM), t.getString("notes"),
+                things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made))
         }
     }
 }

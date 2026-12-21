@@ -10,11 +10,11 @@ class WireRouteTest {
         val middle = floatArrayOf(200f, -20f, 120f, 120f)
         val right = floatArrayOf(400f, 0f, 120f, 80f)
         val cards = listOf(left, middle, right)
-        for (style in CoreModelTypes.WireStyle.entries) {
+        for (style in WireStyle.entries) {
             // From the left card's output on its right edge to the right card's input on its left edge, level with each other.
             var p = CoreLayout.Router(style).route(120f, 40f, 1f, 400f, 40f, -1f, 12f, CoreLayout.Router.near(120f, 40f, 400f, 40f, cards), HashMap(), "a")
             assertNotNull(p, "$style: a way round")
-            if (style == CoreModelTypes.WireStyle.CURVED) p = CoreLayout.Router.smooth(p!!)
+            if (style == WireStyle.CURVED) p = CoreLayout.Router.smooth(p!!)
             p!!
             assertTrue(CoreLayout.Router.hits(floatArrayOf(120f, 40f, 400f, 40f), 2, listOf(middle)), "the straight wire runs through the middle card")
             assertFalse(CoreLayout.Router.hits(p, p.size / 2, cards), "$style: route ${p.contentToString()} crosses no card")

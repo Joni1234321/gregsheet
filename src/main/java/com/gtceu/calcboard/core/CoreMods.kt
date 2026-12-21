@@ -1,11 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.text
 import java.util.Optional
 import java.util.concurrent.*
 import java.util.function.*
@@ -27,7 +20,7 @@ object CoreMods {
         try { Class.forName("com.gtceu.calcboard.compat.Compat").getMethod("registerBuiltinAdapters").invoke(null) } catch (ignored: Throwable) {}
         // Adapters from other mods and KubeJS
         try {
-            val event = CoreModelTypes.Events.AdapterRegister()
+            val event = Events.AdapterRegister()
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)
             event.getRegisteredAdapters().forEach { register(it) }
         } catch (ignored: Throwable) {}
@@ -91,7 +84,8 @@ object CoreMods {
 
     fun <T : Extension> findExtension(node: CoreModelNode, extensionClass: Class<T>): Optional<T> = getAdapterForNode(node).getExtension(extensionClass)
 
-    fun accumulateStructureSlots(itemId: ResourceLocation, category: CoreCatalogParts.Category, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) {
+    fun accumulateStructureSlots(itemId: ResourceLocation, category: CoreCatalogParts.Category, amount: Int,
+        slots: CoreCatalogParts.Structures.StructureSlotCounts) {
         init()
         for (a in ADAPTERS) {
             if (a.isLoaded && a.hasExtension(PartsProvider::class.java)) { a.accumulateStructureSlots(itemId, category, amount, slots) }
@@ -120,7 +114,7 @@ object CoreMods {
         fun initialize() {}
         fun invalidateTextCaches() {}
 
-        fun calculateTierDelta(node: CoreModelNode, targetTier: CoreModelTypes.Voltage, recipeTier: CoreModelTypes.Voltage): Int {
+        fun calculateTierDelta(node: CoreModelNode, targetTier: Voltage, recipeTier: Voltage): Int {
             return Math.max(0, targetTier.ordinal - recipeTier.ordinal)
         }
 
@@ -136,7 +130,8 @@ object CoreMods {
         fun isThreadingAvailable(node: CoreModelNode) = false
         fun hasThreading(node: CoreModelNode) = false
         fun setThreadingActive(node: CoreModelNode, active: Toggle) {}
-        val supportedExtensions: Set<Class<out Extension>>? get() = setOf(HardwareAddons::class.java, PartsProvider::class.java, EnergySimulation::class.java, CompoundRecipes::class.java, Boosters::class.java, CapabilityMatrixProvider::class.java, PortProjection::class.java)
+        val supportedExtensions: Set<Class<out Extension>>? get() = setOf(HardwareAddons::class.java, PartsProvider::class.java, EnergySimulation::class.java,
+            CompoundRecipes::class.java, Boosters::class.java, CapabilityMatrixProvider::class.java, PortProjection::class.java)
 
         @Suppress("UNCHECKED_CAST") fun <T : Any> getExtension(extensionClass: Class<T>): Optional<T> {
             if (!extensionClass.isInstance(this)) return Optional.empty()
@@ -145,8 +140,8 @@ object CoreMods {
         }
 
         fun <T : Any> hasExtension(extensionClass: Class<T>) = getExtension(extensionClass).isPresent
-        fun getWorkstationForTier(node: CoreModelNode, tier: CoreModelTypes.Voltage?): ResourceLocation? = if (tier == null) null else node.getWorkstationForTierFromList(tier)
-        fun getMinimumWorkstationTier(node: CoreModelNode): CoreModelTypes.Voltage? = null
+        fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?): ResourceLocation? = if (tier == null) null else node.getWorkstationForTierFromList(tier)
+        fun getMinimumWorkstationTier(node: CoreModelNode): Voltage? = null
         fun getRecipeCategoryIdForMachine(machineId: ResourceLocation): ResourceLocation? = null
         fun onAttach(node: CoreModelNode) {}
         fun onDetach(node: CoreModelNode) {}
@@ -175,16 +170,17 @@ object CoreMods {
     /** Compound (multi-step) recipes and recipe detail fixes. */
     interface CompoundRecipes : Extension {
         fun adaptRecipeDetails(emiRecipe: Any?, backingRecipe: Any?, details: CoreModelRecipe.Details) = false
-        fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double, startY: Double): List<CoreModelNode>? = null
+        fun buildCompoundRecipe(recipeObj: Any?, backingRecipe: Any?, preferredWorkstation: ResourceLocation?, startX: Double,
+            startY: Double): List<CoreModelNode>? = null
     }
 
     /** Energy forms (EU, FE, SU, steam), overclocking, parallels and machine power. */
     @JvmSuppressWildcards
     interface EnergySimulation : Extension {
-        fun getEnergyType(node: CoreModelNode) = CoreModelTypes.Energy.ELECTRIC_EU
+        fun getEnergyType(node: CoreModelNode) = Energy.ELECTRIC_EU
 
-        fun computeOverclock(node: CoreModelNode, targetTier: CoreModelTypes.Voltage?, powerFlow: PowerFlow): CoreModelTypes.Overclock.OverclockResult {
-            if (powerFlow == PowerFlow.GENERATOR) return CoreModelTypes.Overclock.OverclockResult(node.baseDurationTicks, node.baseEUt, 1.0, 0)
+        fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): Overclock.OverclockResult {
+            if (powerFlow == PowerFlow.GENERATOR) return Overclock.OverclockResult(node.baseDurationTicks, node.baseEUt, 1.0, 0)
             return node.overclockMode.calculate(node.baseDurationTicks, node.baseEUt, node.tierDelta)
         }
 
@@ -198,7 +194,7 @@ object CoreMods {
         fun getDefaultParallel(node: CoreModelNode) = 1
         fun autoTuneParallel(node: CoreModelNode) {}
         fun supportsSteamMode(node: CoreModelNode) = false
-        fun onSteamModeChanged(node: CoreModelNode, oldMode: CoreModelTypes.SteamMode, newMode: CoreModelTypes.SteamMode) {}
+        fun onSteamModeChanged(node: CoreModelNode, oldMode: SteamMode, newMode: SteamMode) {}
         fun computeEffectiveIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) = defaultRate
         fun computeSingleMachineIngredientRate(node: CoreModelNode, stack: CoreModelRecipe.Stack, side: Side, defaultRate: Double) = defaultRate
         fun getMaxParallelCapacity(node: CoreModelNode) = 1
@@ -210,10 +206,10 @@ object CoreMods {
         fun isLargeTurbine(node: CoreModelNode) = false
         fun isGenerator(node: CoreModelNode) = false
 
-        fun formatEnergyStats(node: CoreModelNode, displayMode: CoreModelTypes.PowerDisplay): String {
-            if (node.energyType == CoreModelTypes.Energy.NONE) return text("gui.gtcalcboard.energy_passive_stat")
+        fun formatEnergyStats(node: CoreModelNode, displayMode: PowerDisplay): String {
+            if (node.energyType == Energy.NONE) return tr("energy_passive_stat")
             val reduced = node.efficiency < 0.999
-            if (node.energyType == CoreModelTypes.Energy.HEAT_OR_SELF) { return if (reduced) fmt("§e♨%.0f%%", node.efficiency * 100.0) else "§6♨" }
+            if (node.energyType == Energy.HEAT_OR_SELF) { return if (reduced) fmt("§e♨%.0f%%", node.efficiency * 100.0) else "§6♨" }
             val eutStr = displayMode.formatNodePower(node)
             return if (reduced) fmt("§e⚡%.0f%% %s", node.efficiency * 100.0, eutStr) else eutStr
         }
@@ -221,8 +217,8 @@ object CoreMods {
         fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOf()
         fun isFusion(node: CoreModelNode) = false
         fun getFusionTier(node: CoreModelNode) = 0
-        fun getMinFusionVoltageTier(node: CoreModelNode): CoreModelTypes.Voltage? = null
-        fun sanitizeTargetTier(node: CoreModelNode, requestedTier: CoreModelTypes.Voltage?) = requestedTier
+        fun getMinFusionVoltageTier(node: CoreModelNode): Voltage? = null
+        fun sanitizeTargetTier(node: CoreModelNode, requestedTier: Voltage?) = requestedTier
     }
 
     /** Hardware addons: coils, rotors, reflectors, hatches, augments. */
@@ -241,8 +237,14 @@ object CoreMods {
         /** One-per-machine kinds replace; hatches, augments and magnets stack; others replace the same item. */
         fun onAddonInstalled(node: CoreModelNode, addon: CoreCatalogAddon) {
             val cat = addon.category
-            if (cat === CoreCatalogAddon.Category.COIL || cat === CoreCatalogAddon.Category.ROTOR || cat === CoreCatalogAddon.Category.REFLECTOR || cat === CoreCatalogAddon.Category.PARALLEL || cat === CoreCatalogAddon.Category.MAINTENANCE || cat === CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.isThermalUpgradeKit) { node.addons.removeIf { a -> a.category === cat || (addon.isThermalUpgradeKit && a.isThermalUpgradeKit) || a.id == addon.id } }
-            else if (cat !== CoreCatalogAddon.Category.ENERGY_HATCH && cat !== CoreCatalogAddon.Category.THERMAL_AUGMENT && cat != CoreCatalogAddon.Category.MAGNET) { node.addons.removeIf { a -> a.id == addon.id } }
+            if (cat === CoreCatalogAddon.Category.COIL || cat === CoreCatalogAddon.Category.ROTOR || cat === CoreCatalogAddon.Category.REFLECTOR
+                || cat === CoreCatalogAddon.Category.PARALLEL || cat === CoreCatalogAddon.Category.MAINTENANCE
+                || cat === CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.isThermalUpgradeKit) {
+                node.addons.removeIf { a -> a.category === cat || (addon.isThermalUpgradeKit && a.isThermalUpgradeKit) || a.id == addon.id }
+            }
+            else if (cat !== CoreCatalogAddon.Category.ENERGY_HATCH && cat !== CoreCatalogAddon.Category.THERMAL_AUGMENT && cat != CoreCatalogAddon.Category.MAGNET) {
+                node.addons.removeIf { a -> a.id == addon.id }
+            }
             node.addons.add(addon)
             node.markOverclockDirty()
         }
@@ -252,7 +254,8 @@ object CoreMods {
         fun getResetAddonCards(node: CoreModelNode): List<CoreCatalogAddon> = listOf()
 
         fun handleInstallAddon(node: CoreModelNode, addon: CoreCatalogAddon, shiftClick: Toggle) {
-            if (!node.isMultiblock && node.hasMultiblockOption() && addon.category !== CoreCatalogAddon.Category.CUSTOM && addon.category !== CoreCatalogAddon.Category.THERMAL_AUGMENT) {
+            if (!node.isMultiblock && node.hasMultiblockOption() && addon.category !== CoreCatalogAddon.Category.CUSTOM
+                && addon.category !== CoreCatalogAddon.Category.THERMAL_AUGMENT) {
                 node.setMultiblock(Build.MULTIBLOCK)
                 val mbWs = node.multiblockWorkstation
                 if (mbWs != null) node.machineIcon = mbWs
@@ -301,19 +304,25 @@ object CoreMods {
         fun scanMultiblockStructures() {}
         fun scanMultiblockStructure(machineId: ResourceLocation): CoreCatalogParts.StructureDef? = null
         fun classifyBOMPart(itemId: ResourceLocation): CoreCatalogParts.Category? = null
-        fun accumulateStructureSlots(itemId: ResourceLocation, category: CoreCatalogParts.Category, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) {}
+        fun accumulateStructureSlots(itemId: ResourceLocation, category: CoreCatalogParts.Category, amount: Int,
+            slots: CoreCatalogParts.Structures.StructureSlotCounts) {}
         fun populateExtraBOMParts(node: CoreModelNode, parts: MutableList<CoreCatalogParts.StructurePart>) {}
-        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle): List<CoreCatalogParts.StructurePart> = resolveStructureParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.MATCH_MACHINE)
+        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle): List<CoreCatalogParts.StructurePart> =
+            resolveStructureParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.MATCH_MACHINE)
 
         /** The controller (at the machine's tier) and one line per kind of installed addon. */
-        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle, hatchTierMode: CoreCatalogParts.HatchTierMode): List<CoreCatalogParts.StructurePart> {
+        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle,
+            hatchTierMode: CoreCatalogParts.HatchTierMode): List<CoreCatalogParts.StructurePart> {
             val list = ArrayList<CoreCatalogParts.StructurePart>()
             var machineId = node.machineIcon
             if (machineId == null && !node.availableWorkstations.isEmpty()) machineId = node.availableWorkstations[0]
             val targetTier = node.targetTier ?: node.recipeTier
             val tieredWs = node.getWorkstationForTierFromList(targetTier)
             if (tieredWs != null) machineId = tieredWs
-            if (machineId != null && isLikelyMachineOrStructure(node, machineId)) { list.add(CoreCatalogParts.StructurePart(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.path), 1, CoreCatalogParts.Category.CONTROLLER)) }
+            if (machineId != null && isLikelyMachineOrStructure(node, machineId)) {
+                list.add(CoreCatalogParts.StructurePart(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.path), 1,
+                    CoreCatalogParts.Category.CONTROLLER))
+            }
             val addonCounts = LinkedHashMap<ResourceLocation, Int>()
             val addonNames = LinkedHashMap<ResourceLocation, String>()
             for (addon in node.addons) {
@@ -321,7 +330,9 @@ object CoreMods {
                 addonCounts.merge(addon.itemIcon, 1) { a, b -> a + b }
                 addonNames[addon.itemIcon] = addon.name
             }
-            addonCounts.forEach { (icon, count) -> list.add(CoreCatalogParts.StructurePart(icon, addonNames.getOrDefault(icon, icon.path), count, CoreMods.classifyBOMPart(icon))) }
+            addonCounts.forEach { (icon, count) ->
+                list.add(CoreCatalogParts.StructurePart(icon, addonNames.getOrDefault(icon, icon.path), count, CoreMods.classifyBOMPart(icon)))
+            }
             populateExtraBOMParts(node, list)
             return list
         }
@@ -329,25 +340,30 @@ object CoreMods {
         fun isLikelyMachineOrStructure(node: CoreModelNode, machineId: ResourceLocation): Boolean {
             val path = machineId.path.lowercase()
             if (path == "air" || path == "barrier" || path == "structure_void") return false
-            if (node.isMultiblock || node.isGenerator || node.energyType != CoreModelTypes.Energy.NONE || !node.addons.isEmpty() || node.steamMode?.isSteam == true) return true
+            if (node.isMultiblock || node.isGenerator || node.energyType != Energy.NONE || !node.addons.isEmpty() || node.steamMode?.isSteam == true) {
+                return true
+            }
             return CoreCatalogMultiblocks.isMultiblock(machineId) || CoreCatalogParts.Structures.getStructure(machineId) != null
         }
 
         fun getMultiblockWorkstations(node: CoreModelNode): List<ResourceLocation> = listOf()
-        fun getPreferredMultiblockWorkstation(node: CoreModelNode, availableWorkstations: List<ResourceLocation>): ResourceLocation? = if (blank(availableWorkstations)) null else availableWorkstations[0]
+        fun getPreferredMultiblockWorkstation(node: CoreModelNode, availableWorkstations: List<ResourceLocation>): ResourceLocation? =
+            if (blank(availableWorkstations)) null
+            else availableWorkstations[0]
         fun getMultiblockCount(node: CoreModelNode, baseMachineCount: Int) = baseMachineCount
     }
 
     /** The ports a node shows, made from its base recipe and its hardware. By default the recipe's own ports. */
     @JvmSuppressWildcards
     interface PortProjection : Extension {
-        fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<CoreModelTypes.Ports.Projected> = asIs(baseSpec.baseInputs)
-        fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<CoreModelTypes.Ports.Projected> = asIs(baseSpec.baseOutputs)
+        fun projectInputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Ports.Projected> = asIs(baseSpec.baseInputs)
+        fun projectOutputPorts(node: CoreModelNode, baseSpec: CoreModelRecipe.Spec): List<Ports.Projected> = asIs(baseSpec.baseOutputs)
 
         fun sanitizeLegacyCoreInputs(node: CoreModelNode, savedInputs: List<CoreModelRecipe.Stack>): List<CoreModelRecipe.Stack> = savedInputs.map { it.copy() }
 
         companion object {
-            fun asIs(stacks: List<CoreModelRecipe.Stack>): List<CoreModelTypes.Ports.Projected> = java.util.Collections.unmodifiableList(stacks.mapIndexed { i, s -> CoreModelTypes.Ports.Projected.ofCore(s, i) })
+            fun asIs(stacks: List<CoreModelRecipe.Stack>): List<Ports.Projected> =
+                java.util.Collections.unmodifiableList(stacks.mapIndexed { i, s -> Ports.Projected.ofCore(s, i) })
         }
     }
 

@@ -1,11 +1,6 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.text
 import kotlin.math.*
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
@@ -15,7 +10,11 @@ object ClientGuiCanvas {
     fun gridSize() = CoreStorage.settings.gridSnapSize.let { if (it <= 0) 16 else it }
     fun snap(value: Double, gridSize: Int) = Math.round(value / gridSize.toDouble()) * gridSize.toDouble()
     /** The node, plus the other layers of a compound machine, which move with it. */
-    fun captureNodePositions(graph: CoreModelGraph, node: CoreModelNode, positions: MutableMap<String, DoubleArray>) { for (n in if (node.isCompoundNode) graph.findCompoundSiblingNodes(node.compoundGroupId) else listOf(node)) positions[n.id] = doubleArrayOf(n.posX, n.posY) }
+    fun captureNodePositions(graph: CoreModelGraph, node: CoreModelNode, positions: MutableMap<String, DoubleArray>) {
+        for (n in if (node.isCompoundNode) graph.findCompoundSiblingNodes(node.compoundGroupId) else listOf(node)) {
+            positions[n.id] = doubleArrayOf(n.posX, n.posY)
+        }
+    }
 
     /** Records one undo step for every card that moved since starts was captured, then clears it. */
     fun recordMove(screen: ClientGuiScreen, starts: MutableMap<String, DoubleArray>) {
@@ -37,13 +36,15 @@ object ClientGuiCanvas {
         val kit = ClientDialog.Kit()
 
         /** A menu row. A null label draws a dividing line. */
-        class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: CoreModelTypes.Voltage? = null) {
+        class Item(val label: String?, val shortcut: String?, val action: (() -> Unit)?, val danger: Toggle, val tier: Voltage? = null) {
             /** Where the label starts: after the tier label, if any. */
             fun textX() = if (tier == null) 8 else 40
             fun height() = if (label == null) 5 else 18
         }
 
-        fun add(labelKey: String, shortcut: String?, danger: Toggle = Toggle.OFF, action: () -> Unit) { items.add(Item(text(labelKey), shortcut, action, danger)) }
+        fun add(labelKey: String, shortcut: String?, danger: Toggle = Toggle.OFF, action: () -> Unit) {
+            items.add(Item(text(labelKey), shortcut, action, danger))
+        }
         /** A row whose text is not a lang key, such as a task's name. */
         fun addText(label: String, action: () -> Unit) { items.add(Item(label, null, action, Toggle.OFF)) }
         fun addSeparator() { items.add(Item(null, null, null, Toggle.OFF)) }
@@ -103,7 +104,9 @@ object ClientGuiCanvas {
                 add("gui.gtcalcboard.menu.rename", null) { widget.nameEditor.startEditing() }
                 addBaseAnchorToggle(node)
                 if (node.isModule) addInspect(widget)
-                if (!node.isModule) add("gui.gtcalcboard.menu.add_to_tasks", null) { openForTasks(menuX.toDouble(), menuY.toDouble(), node.machineDisplayName, listOf(node.id)) }
+                if (!node.isModule) add("gui.gtcalcboard.menu.add_to_tasks", null) {
+                    openForTasks(menuX.toDouble(), menuY.toDouble(), node.machineDisplayName, listOf(node.id))
+                }
                 addSeparator()
                 if (CoreSolver.loopOf(screen.graph, node) != null) { addSteadyState(node.id) }
                 addDuplicate(node)
@@ -121,7 +124,9 @@ object ClientGuiCanvas {
             }
         }
 
-        fun addBaseAnchorToggle(node: CoreModelNode) { add("gui.gtcalcboard.menu.toggle_base_anchor", null) { ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node) } }
+        fun addBaseAnchorToggle(node: CoreModelNode) {
+            add("gui.gtcalcboard.menu.toggle_base_anchor", null) { ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node) }
+        }
 
         fun addDuplicate(node: CoreModelNode) {
             add("gui.gtcalcboard.menu.duplicate_node", "Ctrl+D") {
@@ -160,9 +165,10 @@ object ClientGuiCanvas {
         }
 
         /** A tier with one machine's EU/t and time at it, worked out on a copy. */
-        fun addTier(node: CoreModelNode, tier: CoreModelTypes.Voltage, now: CoreModelTypes.Voltage?, change: (CoreModelNode) -> Unit, action: () -> Unit) {
+        fun addTier(node: CoreModelNode, tier: Voltage, now: Voltage?, change: (CoreModelNode) -> Unit, action: () -> Unit) {
             val role = node.copy().also(change).role
-            items.add(Item(CoreUtil.Numbers.formatCompactNumber(role.singleMachinePower) + " EU/t · " + CoreUtil.Numbers.formatCompactNumber(role.effectiveDurationSeconds) + " s", if (tier == now) text("gui.gtcalcboard.menu.power_tier_now") else null, action, Toggle.OFF, tier))
+            items.add(Item(Numbers.formatCompactNumber(role.singleMachinePower) + " EU/t · " + Numbers.formatCompactNumber(role.effectiveDurationSeconds) + " s",
+                if (tier == now) tr("menu.power_tier_now") else null, action, Toggle.OFF, tier))
         }
 
         /** The tiers a single block's machine comes in. A multiblock's tier hangs on its parts, so that opens Machine Settings. */
@@ -202,7 +208,9 @@ object ClientGuiCanvas {
 
         fun openForSelection(screenX: Double, screenY: Double) {
             items.clear()
-            if (screen.selectionModel.selectedNodeIds.size >= 2) { add("gui.gtcalcboard.menu.auto_connect", "Shift+C") { screen.performAutoConnectForSelection() } }
+            if (screen.selectionModel.selectedNodeIds.size >= 2) {
+                add("gui.gtcalcboard.menu.auto_connect", "Shift+C") { screen.performAutoConnectForSelection() }
+            }
             add("gui.gtcalcboard.menu.group_module", "Ctrl+Shift+G") { screen.toolbarWidget.actionHandler.performGroupIntoModule() }
             add("gui.gtcalcboard.menu.shared_frame", "Ctrl+Shift+S") { screen.actionHandler.shareSelection() }
             addSeparator()
@@ -217,19 +225,31 @@ object ClientGuiCanvas {
         fun openForPort(screenX: Double, screenY: Double, widget: ClientGuiCard, side: Side, portIndex: Int) {
             val node = widget.node
             val graph = screen.graph
-            val stacks = if (side == Side.INPUT) node.inputs else node.outputs
+            val stacks = node.slots(side)
             items.clear()
-            add(if (side == Side.INPUT) "gui.gtcalcboard.menu.find_maker" else "gui.gtcalcboard.menu.find_user", null) { openSearchFromSlot(widget, side, portIndex) }
-            if (portIndex in stacks.indices && !node.isPowerPort(side, portIndex)) { add(if (side == Side.INPUT) "gui.gtcalcboard.menu.take_from_outside" else "gui.gtcalcboard.menu.send_out", null) { screen.actionHandler.addOutsideTile(node, side, portIndex, stacks[portIndex], besideX(node, side), widget.portY(side, portIndex).toDouble()) } }
+            add(if (side == Side.INPUT) "gui.gtcalcboard.menu.find_maker" else "gui.gtcalcboard.menu.find_user", null) {
+                openSearchFromSlot(widget, side, portIndex)
+            }
+            if (portIndex in stacks.indices && !node.isPowerPort(side, portIndex)) {
+                add(if (side == Side.INPUT) "gui.gtcalcboard.menu.take_from_outside" else "gui.gtcalcboard.menu.send_out", null) {
+                    screen.actionHandler.addOutsideTile(node, side, portIndex, stacks[portIndex], besideX(node, side), widget.portY(side, portIndex).toDouble())
+                }
+            }
             addSeparator()
             if (side == Side.INPUT && graph.getInputPortStats(node, portIndex)?.recirculating == Toggle.ON) { addSteadyState(node.id) }
             if (side == Side.OUTPUT) {
-                add(if (portIndex in node.voidedOutputs) "gui.gtcalcboard.menu.unvoid_port" else "gui.gtcalcboard.menu.void_port", "Shift+R-Click") { widget.toggleOutputPortVoid(portIndex) }
+                add(if (portIndex in node.voidedOutputs) "gui.gtcalcboard.menu.unvoid_port" else "gui.gtcalcboard.menu.void_port", "Shift+R-Click") {
+                    widget.toggleOutputPortVoid(portIndex)
+                }
                 add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click") { screen.dialogManager.openTargetOutputRateDialog(node, portIndex) }
             }
-            if (side == Side.INPUT && portIndex in node.inputs.indices && node.inputs[portIndex].hasAlternatives()) { add("gui.gtcalcboard.menu.cycle_alternative", "Wheel") { ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1.0) } }
+            if (side == Side.INPUT && portIndex in node.inputs.indices && node.inputs[portIndex].hasAlternatives()) {
+                add("gui.gtcalcboard.menu.cycle_alternative", "Wheel") { ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1.0) }
+            }
             val module = if (node.isModule) node else null
-            val oreSlot = if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex) else CoreSolverOres.findOreSlot(graph, node, side, portIndex)
+            val oreSlot =
+                if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex)
+                else CoreSolverOres.findOreSlot(graph, node, side, portIndex)
             if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null) { screen.dialogManager.openSwapOreDialog(oreSlot, module) } }
             if (widget.isPortWired(side, portIndex)) { add("gui.gtcalcboard.menu.cut_port_wires", null) { widget.cutPortWires(side, portIndex) } }
             show(screenX, screenY)
@@ -238,44 +258,52 @@ object ClientGuiCanvas {
         /** Searches recipes for one slot. The pick lands beside the card, already wired. */
         fun openSearchFromSlot(widget: ClientGuiCard, side: Side, portIndex: Int) {
             val search = screen.dialogManager.searchDialog ?: return
-            val stacks = if (side == Side.INPUT) widget.node.inputs else widget.node.outputs
-            if (portIndex in stacks.indices) { search.openForContextualWire(widget.node, portIndex, side, stacks[portIndex], besideX(widget.node, side), widget.portY(side, portIndex).toDouble(), Toggle.OFF) }
+            val stacks = widget.node.slots(side)
+            if (portIndex in stacks.indices) {
+                search.openForContextualWire(widget.node, portIndex, side, stacks[portIndex], besideX(widget.node, side),
+                    widget.portY(side, portIndex).toDouble(), Toggle.OFF)
+            }
         }
 
         /** Where something wired to a slot goes: a column gap left of the card for an input, right of it for an output. */
-        fun besideX(node: CoreModelNode, side: Side) = if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP else node.posX + node.cardWidth + CoreLayout.COLUMN_GAP
+        fun besideX(node: CoreModelNode, side: Side) =
+            if (side == Side.INPUT) node.posX - CoreLayout.COLUMN_GAP
+            else node.posX + node.cardWidth + CoreLayout.COLUMN_GAP
 
         fun left() = min(menuX, screen.width - menuW - 8)
         fun top(menuH: Int) = min(menuY, screen.height - menuH - 8)
         fun menuHeight() = 6 + items.sumOf { it.height() }
 
-        fun render(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+        fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             if (open == Toggle.OFF || items.isEmpty()) return
             menuW = 160
-            for (item in items) { if (item.label != null) menuW = max(menuW, 8 + item.textX() + font.width(item.label) + (if (item.shortcut != null) 16 + font.width(item.shortcut) else 0)) }
+            for (item in items) {
+                if (item.label != null) {
+                    menuW = max(menuW, 8 + item.textX() + font.width(item.label) + (if (item.shortcut != null) 16 + font.width(item.shortcut) else 0))
+                }
+            }
             val menuH = menuHeight()
             val mx = left()
             val my = top(menuH)
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 450.0f)
-            val k = kit.begin(graphics, mouseX, mouseY)
-            k.panel(mx, my, menuW, menuH)
-            var curY = my + 3
-            for (item in items) {
-                if (item.label == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE) }
-                else {
-                    val hovered = k.hit(mx + 2, curY, menuW - 4, 17) {
-                        close()
-                        item.action?.invoke()
+            graphics.layer(450.0f) {
+                val k = kit.begin(graphics, mouseX, mouseY)
+                k.panel(mx, my, menuW, menuH)
+                var curY = my + 3
+                for (item in items) {
+                    if (item.label == null) { graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE) }
+                    else {
+                        val hovered = k.hit(mx + 2, curY, menuW - 4, 17) {
+                            close()
+                            item.action?.invoke()
+                        }
+                        if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
+                        if (item.tier != null) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
+                        k.text(item.label, mx + item.textX(), curY + 5, if (item.danger == Toggle.ON) Theme.PROBLEM else Theme.TEXT)
+                        if (item.shortcut != null) k.textRight(item.shortcut, mx + menuW - 8, curY + 5, Theme.FAINT)
                     }
-                    if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17)
-                    if (item.tier != null) ClientGui.TierLabel.draw(graphics, item.tier, mx + 8, curY + 4)
-                    k.text(item.label, mx + item.textX(), curY + 5, if (item.danger == Toggle.ON) Theme.PROBLEM else Theme.TEXT)
-                    if (item.shortcut != null) k.textRight(item.shortcut, mx + menuW - 8, curY + 5, Theme.FAINT)
+                    curY += item.height()
                 }
-                curY += item.height()
             }
-            graphics.pose().popPose()
         }
 
         fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
@@ -314,7 +342,8 @@ object ClientGuiCanvas {
             val oldZoom = screen.zoom
             val px = screen.viewportTransform.pixels()
             val p = oldZoom * px
-            val newZoom = screen.crispZoom(clamp((if (p < 1 || (p < 2 - EPS && delta < 0)) p * (if (delta > 0) 1.25 else 0.8) else Math.round(p) + Math.signum(delta)) / px, 0.25, 3.0))
+            val newZoom = screen.crispZoom(clamp((if (p < 1 || (p < 2 - EPS && delta < 0)) p * (if (delta > 0) 1.25 else 0.8)
+                else Math.round(p) + Math.signum(delta)) / px, 0.25, 3.0))
             if (abs(newZoom - oldZoom) < EPS) return false
             val pivotCanvasX = screen.toCanvasX(mouseX)
             val pivotCanvasY = screen.toCanvasY(mouseY)
@@ -348,7 +377,8 @@ object ClientGuiCanvas {
         fun checkMarkerCursorDistance(canvasMouseX: Double, canvasMouseY: Double) {
             if (markerShown == Toggle.OFF) return
             // Distance from the mouse to the marker's 96x28 box.
-            val dist = hypot(max(0.0, max(quickAddMarkerCanvasX - 48 - canvasMouseX, canvasMouseX - (quickAddMarkerCanvasX + 48))), max(0.0, max(quickAddMarkerCanvasY - 14 - canvasMouseY, canvasMouseY - (quickAddMarkerCanvasY + 14))))
+            val dist = hypot(max(0.0, max(quickAddMarkerCanvasX - 48 - canvasMouseX, canvasMouseX - (quickAddMarkerCanvasX + 48))),
+                max(0.0, max(quickAddMarkerCanvasY - 14 - canvasMouseY, canvasMouseY - (quickAddMarkerCanvasY + 14))))
             val now = System.currentTimeMillis()
             if (dist <= 15.0) { lastMarkerHoverTime = now }
             else if (dist > 60.0 || (dist > 35.0 && now - lastMarkerHoverTime > 350)) { clearQuickAddMarker() }
@@ -361,7 +391,8 @@ object ClientGuiCanvas {
             setWire(null, -1, Side.OUTPUT, null, Toggle.OFF)
         }
 
-        fun triggerContextualMarker(canvasX: Double, canvasY: Double, srcNode: CoreModelNode, portIdx: Int, side: Side, stack: CoreModelRecipe.Stack?, shiftBalance: Toggle) {
+        fun triggerContextualMarker(canvasX: Double, canvasY: Double, srcNode: CoreModelNode, portIdx: Int, side: Side, stack: CoreModelRecipe.Stack?,
+            shiftBalance: Toggle) {
             markerShown = Toggle.ON
             quickAddMarkerCanvasX = canvasX
             quickAddMarkerCanvasY = canvasY
@@ -441,6 +472,8 @@ object ClientGuiCanvas {
             graphics.renderOutline(minX, minY, maxX - minX, maxY - minY, Theme.SELECTED)
         }
 
-        fun selectPorts(screen: ClientGuiScreen, w: ClientGuiCard, side: Side, indices: IntRange, minX: Double, minY: Double, maxX: Double, maxY: Double) = indices.filter { w.isPortOverlapping(side, it, minX, minY, maxX, maxY) }.onEach { screen.selectionModel.selectPort(w.node.id, side, it, Toggle.ON) }.isNotEmpty()
+        fun selectPorts(screen: ClientGuiScreen, w: ClientGuiCard, side: Side, indices: IntRange, minX: Double, minY: Double, maxX: Double, maxY: Double) =
+            indices.filter { w.isPortOverlapping(side, it, minX, minY, maxX, maxY) }
+            .onEach { screen.selectionModel.selectPort(w.node.id, side, it, Toggle.ON) }.isNotEmpty()
     }
 }

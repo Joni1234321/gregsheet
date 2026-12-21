@@ -5,14 +5,6 @@ import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack.Type
-import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
-import com.gtceu.calcboard.core.CoreModelTypes.RateUnit
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
@@ -30,7 +22,8 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     class Button(val label: String, val tooltipKey: String, val color: Int, val action: () -> Unit, val x: Int, val w: Int, val icon: ItemStack)
 
     /** A row in a menu. A null label draws a dividing line. A selected row is lit up. A tier, when given, is drawn before the shortcut. */
-    class MenuItem(val label: String?, val shortcut: String?, val tooltipKey: String?, val action: () -> Unit, val keepOpen: Toggle, val selected: Toggle = Toggle.OFF, val icon: ItemStack = ItemStack.EMPTY, val tier: CoreModelTypes.Voltage? = null) {
+    class MenuItem(val label: String?, val shortcut: String?, val tooltipKey: String?, val action: () -> Unit, val keepOpen: Toggle,
+        val selected: Toggle = Toggle.OFF, val icon: ItemStack = ItemStack.EMPTY, val tier: Voltage? = null) {
         fun height() = if (label == null) 5 else ROW_H
     }
 
@@ -59,63 +52,62 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun closeDropdown() { menuOpen = Toggle.OFF }
 
     fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        graphics.pose().pushPose()
-        graphics.pose().translate(0f, 0f, 300.0f)
-        RenderSystem.disableDepthTest()
-        val font = ClientGui.font
-        tbX = screen.dynamicLeftMargin
-        tbY = screen.toolbarY
-        tbW = Math.max(200, screen.width - tbX - 8)
-        graphics.fill(tbX, tbY, tbX + tbW, tbY + tbH, Theme.BAR)
-        graphics.renderOutline(tbX, tbY, tbW, tbH, Theme.LINE)
-        layoutButtons(font)
-        for (b in buttons) drawButton(graphics, font, b, mouseX, mouseY)
-        if (menuOpen == Toggle.ON) renderMenu(graphics, font, mouseX, mouseY)
-        graphics.pose().popPose()
+        graphics.layer(300.0f) {
+            RenderSystem.disableDepthTest()
+            tbX = screen.dynamicLeftMargin
+            tbY = screen.toolbarY
+            tbW = Math.max(200, screen.width - tbX - 8)
+            graphics.fill(tbX, tbY, tbX + tbW, tbY + tbH, Theme.BAR)
+            graphics.renderOutline(tbX, tbY, tbW, tbH, Theme.LINE)
+            layoutButtons()
+            for (b in buttons) drawButton(graphics, b, mouseX, mouseY)
+            if (menuOpen == Toggle.ON) renderMenu(graphics, mouseX, mouseY)
+        }
     }
 
     /** Lays out the bar. On a narrow window Fit View and Tasks move into More (Tasks is always there too). */
-    fun layoutButtons(font: Font) {
+    fun layoutButtons() {
         val rightStart = tbX + tbW - 70
         for (hide in 0..1) {
             buttons.clear()
             fitInMenu = toggle(hide >= 1)
             var x = tbX + 2
-            x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
-            x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
-            if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
-            x = addMenu(font, x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
+            x = add(x, tr("arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
+            x = add(x, tr("auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
+            if (fitInMenu == Toggle.OFF) x = add(x, tr("fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
+            x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
             val pipes = CoreStorage.settings.pipeMod
-            x = addMenu(font, x, Menu.PIPES, (if (pipes == PipeMod.OFF) text("gui.gtcalcboard.settings.pipes") else pipes.displayName) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
-            if (fitInMenu == Toggle.OFF) x = add(font, x, text("gui.gtcalcboard.toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, screen.dialogManager::openTasks)
-            x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog)
-            x = addMenu(font, x, Menu.MORE, text("gui.gtcalcboard.toolbar.more") + " ▼", "gui.gtcalcboard.toolbar.more_tooltip")
+            x = addMenu(x, Menu.PIPES, (if (pipes == PipeMod.OFF) tr("settings.pipes") else pipes.displayName) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes",
+                if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
+            if (fitInMenu == Toggle.OFF) x = add(x, tr("toolbar.tasks"), "gui.gtcalcboard.tooltip.btn_tasks", Theme.TEXT, screen.dialogManager::openTasks)
+            x = add(x, tr("toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog)
+            x = addMenu(x, Menu.MORE, tr("toolbar.more") + " ▼", "gui.gtcalcboard.toolbar.more_tooltip")
             if (x <= rightStart) break
         }
         var x = rightStart + 6
-        x = add(font, x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, screen.actionHandler::undo) - GAP + 2
-        x = add(font, x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, screen.actionHandler::redo) - GAP + 6
-        add(font, x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, { screen.onClose() })
+        x = add(x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, screen.actionHandler::undo) - GAP + 2
+        x = add(x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, screen.actionHandler::redo) - GAP + 6
+        add(x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, { screen.onClose() })
     }
 
-    fun addMenu(font: Font, x: Int, menu: Menu, label: String, tooltipKey: String, icon: ItemStack = ItemStack.EMPTY): Int {
+    fun addMenu(x: Int, menu: Menu, label: String, tooltipKey: String, icon: ItemStack = ItemStack.EMPTY): Int {
         menuBtnX[menu.ordinal] = x
-        val end = add(font, x, label, tooltipKey, if (menuOpen == Toggle.ON && openMenu == menu) Theme.SELECTED else Theme.TEXT, { toggleMenu(menu) }, icon)
+        val end = add(x, label, tooltipKey, if (menuOpen == Toggle.ON && openMenu == menu) Theme.SELECTED else Theme.TEXT, { toggleMenu(menu) }, icon)
         menuBtnW[menu.ordinal] = end - GAP - x
         return end
     }
 
-    fun add(font: Font, x: Int, label: String, tooltipKey: String, color: Int, action: () -> Unit, icon: ItemStack = ItemStack.EMPTY): Int {
+    fun add(x: Int, label: String, tooltipKey: String, color: Int, action: () -> Unit, icon: ItemStack = ItemStack.EMPTY): Int {
         val w = Math.max(18, font.width(label) + 10 + (if (icon.isEmpty) 0 else ICON_W))
         buttons.add(Button(label, tooltipKey, color, action, x, w, icon))
         return x + w + GAP
     }
 
-    fun drawButton(graphics: GuiGraphics, font: Font, b: Button, mouseX: Int, mouseY: Int) {
+    fun drawButton(graphics: GuiGraphics, b: Button, mouseX: Int, mouseY: Int) {
         val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), b.x, b.w) || (menuOpen == Toggle.ON && b.x == anchorX())
         val close = "✕" == b.label
-        graphics.fill(b.x, tbY + 1, b.x + b.w, tbY + tbH - 1, if (!hovered) Theme.PANEL else if (close) 0xFF4A2224.toInt() else 0xFF29292D.toInt())
-        graphics.renderOutline(b.x, tbY + 1, b.w, tbH - 2, if (!hovered) Theme.LINE else if (close) Theme.PROBLEM else Theme.HOVER_LINE)
+        graphics.fill(b.x, tbY + 1, b.x + b.w, tbY + tbH - 1, when { !hovered -> Theme.PANEL; close -> 0xFF4A2224.toInt(); else -> 0xFF29292D.toInt() })
+        graphics.renderOutline(b.x, tbY + 1, b.w, tbH - 2, when { !hovered -> Theme.LINE; close -> Theme.PROBLEM; else -> Theme.HOVER_LINE })
         val iconW = if (b.icon.isEmpty) 0 else ICON_W
         if (iconW > 0) drawIcon(graphics, b.icon, b.x + 4, tbY + 3, 0.75f)
         graphics.drawCenteredString(font, b.label, b.x + iconW + (b.w - iconW) / 2, tbY + 5, if (hovered) Theme.TEXT else b.color)
@@ -136,7 +128,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         rates.addAll(summary.netOutputs.values)
         if (rates.isEmpty() || !mostlyTiny(rates, unit)) return
         val bigger = RateUnit.entries.firstOrNull { it != RateUnit.PER_RECIPE && it.factor > unit.factor && !mostlyTiny(rates, it) } ?: return
-        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.small_numbers", unit.suffix, bigger.suffix))
+        ClientGuiWidgets.Notice.show(label("toast.small_numbers", unit.suffix, bigger.suffix))
     }
 
     /** Opens a dropdown, or closes it when it is already open. */
@@ -156,15 +148,19 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         when (openMenu) {
             Menu.RATE -> {
                 val active = ClientGuiFormat.activeTimeUnit
-                for (unit in RateUnit.entries) { menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, Toggle.OFF, toggle(unit == active))) }
+                for (unit in RateUnit.entries) {
+                    menuItems.add(MenuItem(text(unit.translationKey), unit.suffix, null, { setTimeUnit(unit) }, Toggle.OFF, toggle(unit == active)))
+                }
             }
             Menu.PIPES -> pipePick.let { if (it != null) buildPipeMaterials(it) else buildPipesMenu() }
             Menu.MORE -> buildMoreMenu()
         }
-        val font = ClientGui.font
         menuW = if (openMenu == Menu.MORE) 160 else 0
         for (row in menuItems) {
-            if (row.label != null) { menuW = Math.max(menuW, font.width(row.label) + (if (row.icon.isEmpty) 0 else ICON_W) + (if (row.shortcut != null) font.width(row.shortcut) + 16 else 0) + (if (row.tier != null) ClientGui.TierLabel.WIDTH + 8 else 0) + 20) }
+            if (row.label != null) {
+                menuW = Math.max(menuW,
+                    font.width(row.label) + (if (row.icon.isEmpty) 0 else ICON_W) + (if (row.shortcut != null) font.width(row.shortcut) + 16 else 0) + (if (row.tier != null) ClientGui.TierLabel.WIDTH + 8 else 0) + 20)
+            }
         }
         val contentH = contentHeight()
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24))
@@ -183,17 +179,21 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(divider())
         for (type in Type.entries) {
             val picked = CompatPipes.materials(type).firstOrNull { it.id == CoreStorage.getGtPipe(type) }
-            val label = text(if (type == Type.FLUID) "gui.gtcalcboard.pipes.gt_fluid" else "gui.gtcalcboard.pipes.gt_item", picked?.name ?: text("gui.gtcalcboard.pipes.auto"))
-            menuItems.add(MenuItem(label, "▸", "gui.gtcalcboard.tooltip.pipes_pick_material", { pipePick = type }, Toggle.ON, Toggle.OFF, picked?.let { CompatPipes.icon(it, type) } ?: ItemStack.EMPTY))
+            val label = tr(if (type == Type.FLUID) "pipes.gt_fluid" else "pipes.gt_item", picked?.name ?: tr("pipes.auto"))
+            menuItems.add(MenuItem(label, "▸", "gui.gtcalcboard.tooltip.pipes_pick_material", { pipePick = type }, Toggle.ON, Toggle.OFF,
+                picked?.let { CompatPipes.icon(it, type) } ?: ItemStack.EMPTY))
         }
     }
 
     /** The GT materials for the fluid or item pipe, weakest first, after Back and Auto. */
     fun buildPipeMaterials(type: Type) {
         val picked = CoreStorage.getGtPipe(type)
-        menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.back"), null, null, { pipePick = null }, Toggle.ON))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, toggle(picked.isEmpty())))
-        for (m in CompatPipes.materials(type)) { menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON, toggle(m.id == picked), CompatPipes.icon(m, type), Viewer.activeAdapter.earliestTier(CompatPipes.pipeId(m, type)))) }
+        menuItems.add(MenuItem(tr("pipes.back"), null, null, { pipePick = null }, Toggle.ON))
+        menuItems.add(MenuItem(tr("pipes.gt_auto"), null, "gui.gtcalcboard.tooltip.pipes_gt_auto", { pickPipe(type, "") }, Toggle.ON, toggle(picked.isEmpty())))
+        for (m in CompatPipes.materials(type)) {
+            menuItems.add(MenuItem(m.name, CompatPipes.normalRate(m, type), "gui.gtcalcboard.tooltip.pipes_material", { pickPipe(type, m.id) }, Toggle.ON,
+                toggle(m.id == picked), CompatPipes.icon(m, type), Viewer.activeAdapter.earliestTier(CompatPipes.pipeId(m, type))))
+        }
     }
 
     fun pickPipe(type: Type, material: String) {
@@ -203,39 +203,47 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     fun buildMoreMenu() {
-        menuItems.add(MenuItem(text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", actionHandler::performAutoConnect, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
+        menuItems.add(MenuItem(tr("auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", actionHandler::performAutoConnect, Toggle.OFF))
+        menuItems.add(MenuItem(tr("auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact",
+            { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
         menuItems.add(divider())
-        if (fitInMenu == Toggle.ON) { menuItems.add(MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF)) }
+        if (fitInMenu == Toggle.ON) {
+            menuItems.add(MenuItem(tr("fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF))
+        }
         val fluidMode = ClientGuiFormat.activeFluidUnitMode
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", {
+        menuItems.add(MenuItem(tr("toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", {
             val next = fluidMode.next()
             ClientGuiFormat.activeFluidUnitMode = next
             CoreStorage.settings.fluidUnitMode = next
             CoreStorage.saveForCurrentContext()
             screen.markSummaryDirty()
         }, Toggle.ON))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (if (CoreStorage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", {
+        menuItems.add(MenuItem(tr("toolbar.grid_snap") + ": " + (if (CoreStorage.isGridSnapEnabled) "ON" else "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", {
             CoreStorage.settings.gridSnapEnabled = CoreStorage.settings.gridSnapEnabled.other()
             CoreStorage.saveForCurrentContext()
         }, Toggle.ON))
         menuItems.add(divider())
-        menuItems.add(MenuItem(text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, Toggle.OFF))
-        if (CoreUtil.ModCompat.isAe2Loaded()) {
+        menuItems.add(MenuItem(tr("png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, Toggle.OFF))
+        menuItems.add(MenuItem(tr("web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, Toggle.OFF))
+        if (ModCompat.isAe2Loaded()) {
             val activePage = CoreStorage.pageManager.activePage
-            menuItems.add(MenuItem(text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", { screen.dialogManager.patternBindingDialog?.open(activePage) }, Toggle.OFF))
+            menuItems.add(MenuItem(tr("ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind",
+                { screen.dialogManager.patternBindingDialog?.open(activePage) }, Toggle.OFF))
         }
         menuItems.add(divider())
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.tasks"), "K", "gui.gtcalcboard.tooltip.btn_tasks", screen.dialogManager::openTasks, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.backups.title"), null, "gui.gtcalcboard.tooltip.btn_backups", screen.dialogManager::openBackups, Toggle.OFF))
-        if (CoreUtil.ModCompat.isBoMSupported()) { menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list", { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS) }, Toggle.OFF)) }
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals", { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS) }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("toolbar.tasks"), "K", "gui.gtcalcboard.tooltip.btn_tasks", screen.dialogManager::openTasks, Toggle.OFF))
+        menuItems.add(MenuItem(tr("backups.title"), null, "gui.gtcalcboard.tooltip.btn_backups", screen.dialogManager::openBackups, Toggle.OFF))
+        if (ModCompat.isBoMSupported()) {
+            menuItems.add(MenuItem(tr("toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list",
+                { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS) }, Toggle.OFF))
+        }
+        menuItems.add(MenuItem(tr("toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals",
+            { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS) }, Toggle.OFF))
         menuItems.add(divider())
-        menuItems.add(MenuItem(text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", { screen.dialogManager.guideDialog?.open() }, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.hotkeys"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, Toggle.OFF))
+        menuItems.add(MenuItem(tr("guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", { screen.dialogManager.guideDialog?.open() }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, Toggle.OFF))
+        menuItems.add(MenuItem(tr("toolbar.hotkeys"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, Toggle.OFF))
     }
 
     fun menuTop() = tbY + tbH + 2
@@ -253,46 +261,51 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         return -1
     }
 
-    fun renderMenu(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+    fun renderMenu(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val top = menuTop()
-        graphics.pose().pushPose()
-        graphics.pose().translate(0f, 0f, 420.0f)
-        graphics.fill(menuX, top, menuX + menuW, top + menuH, Theme.PANEL)
-        graphics.renderOutline(menuX, top, menuW, menuH, Theme.CARD_LINE)
-        ClientGui.Scissor.enableScissor(graphics, menuX + 1, top + 1, menuX + menuW - 1, top + menuH - 1)
-        val hoveredRow = rowAt(mouseX.toDouble(), mouseY.toDouble())
-        var y = top + 2 - menuScroll
-        for ((i, row) in menuItems.withIndex()) {
-            if (row.label == null) { graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE) }
-            else {
-                if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H)
-                if (!row.icon.isEmpty) drawIcon(graphics, row.icon, menuX + 5, y + 2, 0.625f)
-                graphics.drawString(font, row.label, menuX + 6 + (if (row.icon.isEmpty) 0 else ICON_W), y + 3, if (row.selected == Toggle.ON) Theme.SELECTED else if (i == hoveredRow) Theme.TEXT else Theme.MUTED, false)
-                if (row.shortcut != null) { graphics.drawString(font, row.shortcut, menuX + menuW - font.width(row.shortcut) - 6, y + 3, Theme.FAINT, false) }
-                if (row.tier != null) { ClientGui.TierLabel.draw(graphics, row.tier, menuX + menuW - (if (row.shortcut != null) font.width(row.shortcut) + 12 else 6) - ClientGui.TierLabel.WIDTH, y + 2) }
+        graphics.layer(420.0f) {
+            graphics.fill(menuX, top, menuX + menuW, top + menuH, Theme.PANEL)
+            graphics.renderOutline(menuX, top, menuW, menuH, Theme.CARD_LINE)
+            ClientGui.Scissor.enableScissor(graphics, menuX + 1, top + 1, menuX + menuW - 1, top + menuH - 1)
+            val hoveredRow = rowAt(mouseX.toDouble(), mouseY.toDouble())
+            var y = top + 2 - menuScroll
+            for ((i, row) in menuItems.withIndex()) {
+                if (row.label == null) { graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE) }
+                else {
+                    if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H)
+                    if (!row.icon.isEmpty) drawIcon(graphics, row.icon, menuX + 5, y + 2, 0.625f)
+                    graphics.drawString(font, row.label, menuX + 6 + (if (row.icon.isEmpty) 0 else ICON_W), y + 3, if (row.selected == Toggle.ON) Theme.SELECTED
+                        else if (i == hoveredRow) Theme.TEXT else Theme.MUTED, false)
+                    if (row.shortcut != null) {
+                        graphics.drawString(font, row.shortcut, menuX + menuW - font.width(row.shortcut) - 6, y + 3, Theme.FAINT, false)
+                    }
+                    if (row.tier != null) {
+                        ClientGui.TierLabel.draw(graphics, row.tier,
+                            menuX + menuW - (if (row.shortcut != null) font.width(row.shortcut) + 12 else 6) - ClientGui.TierLabel.WIDTH, y + 2)
+                    }
+                }
+                y += row.height()
             }
-            y += row.height()
+            graphics.disableScissor()
+            val contentH = contentHeight()
+            if (contentH > menuH) {
+                val barH = Math.max(12, menuH * menuH / contentH)
+                val barY = top + (menuH - barH) * menuScroll / Math.max(1, contentH - menuH)
+                graphics.fill(menuX + menuW - 3, barY, menuX + menuW - 1, barY + barH, Theme.HOVER_LINE)
+            }
         }
-        graphics.disableScissor()
-        val contentH = contentHeight()
-        if (contentH > menuH) {
-            val barH = Math.max(12, menuH * menuH / contentH)
-            val barY = top + (menuH - barH) * menuScroll / Math.max(1, contentH - menuH)
-            graphics.fill(menuX + menuW - 3, barY, menuX + menuW - 1, barY + barH, Theme.HOVER_LINE)
-        }
-        graphics.pose().popPose()
     }
 
-    fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+    fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         if (menuOpen == Toggle.ON) {
             val row = rowAt(mouseX.toDouble(), mouseY.toDouble())
             val key = (if (row < 0) null else menuItems[row].tooltipKey) ?: return
             // Beside the menu rather than at the cursor, so it does not cover the other rows.
-            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(key), menuX + menuW - 6, mouseY + 8, screen.width, screen.height)
+            ClientRenderTooltips.Board.renderTooltip(graphics, Component.translatable(key), menuX + menuW - 6, mouseY + 8, screen.width, screen.height)
             return
         }
         val b = buttons.firstOrNull { isHovered(mouseX.toDouble(), mouseY.toDouble(), it.x, it.w) } ?: return
-        ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(b.tooltipKey), mouseX, mouseY, screen.width, screen.height)
+        ClientRenderTooltips.Board.renderTooltip(graphics, Component.translatable(b.tooltipKey), mouseX, mouseY, screen.width, screen.height)
     }
 
     fun isHovered(mouseX: Double, mouseY: Double, x: Int, width: Int) = mouseX >= x && mouseX <= x + width && mouseY >= tbY + 1 && mouseY <= tbY + tbH - 1
@@ -370,7 +383,8 @@ object ClientGuiHotkeys {
         if (tabs.isEditing) return tabs.keyPressed(keyCode, scanCode, modifiers)
         if (screen.dock.keyPressed(keyCode, scanCode, modifiers) || tabs.keyPressed(keyCode, scanCode, modifiers)) return true
         if (Viewer.isAnySearchFocused()) return false
-        if (ClientTutorial.active == Toggle.ON && ClientTutorial.stepActionCompleted == Toggle.ON && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+        if (ClientTutorial.active == Toggle.ON && ClientTutorial.stepActionCompleted == Toggle.ON
+            && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
             ClientTutorial.nextStep()
             return true
         }
@@ -412,14 +426,15 @@ object ClientGuiHotkeys {
         when (keyCode) {
             GLFW.GLFW_KEY_C -> if (isShift && !isControl && !isAlt) {
                 closePopups(screen)
-                if (screen.selectionModel.selectedNodeIds.size >= 2) screen.performAutoConnectForSelection() else screen.toolbarWidget.actionHandler.performAutoConnect()
+                if (screen.selectionModel.selectedNodeIds.size >= 2) screen.performAutoConnectForSelection()
+                else screen.toolbarWidget.actionHandler.performAutoConnect()
                 return true
             }
             GLFW.GLFW_KEY_G -> if (noMods) {
                 val snap = !CoreStorage.isGridSnapEnabled
                 CoreStorage.settings.gridSnapEnabled = toggle(snap)
                 CoreStorage.saveForCurrentContext()
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (if (snap) "ON" else "OFF")))
+                ClientGuiWidgets.Notice.show(label("toolbar.grid_snap").append(": " + (if (snap) "ON" else "OFF")))
                 clickSound()
                 return true
             }
@@ -475,7 +490,9 @@ object ClientGuiHotkeys {
             }
         }
         // WASD and the arrow keys pan the canvas elsewhere; here they are only swallowed when panning applies.
-        return (modifiers and (GLFW.GLFW_MOD_CONTROL or GLFW.GLFW_MOD_ALT)) == 0 && screen.activeFocusedWidget == null && search?.isVisible != true && keyCode in intArrayOf(GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_RIGHT)
+        return (modifiers and (GLFW.GLFW_MOD_CONTROL or GLFW.GLFW_MOD_ALT)) == 0 && screen.activeFocusedWidget == null && search?.isVisible != true
+            && keyCode in intArrayOf(GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT,
+                GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_RIGHT)
     }
 
     /** Escape closes the topmost thing that is open, in this order. */
@@ -496,11 +513,11 @@ object ClientGuiHotkeys {
         if (fluid == Toggle.ON) {
             val next = ClientGuiFormat.activeFluidUnitMode.next()
             ClientGuiFormat.activeFluidUnitMode = next
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.fluid_unit_changed", text(next.translationKey)))
+            ClientGuiWidgets.Notice.show(label("toast.fluid_unit_changed", text(next.translationKey)))
         } else {
             val next = ClientGuiFormat.activeTimeUnit.next()
             ClientGuiFormat.activeTimeUnit = next
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.time_unit_changed", next.suffix, text(next.translationKey)))
+            ClientGuiWidgets.Notice.show(label("toast.time_unit_changed", next.suffix, text(next.translationKey)))
             ClientTutorial.onRateUnitToggled()
         }
         CoreStorage.saveForCurrentContext()
@@ -525,7 +542,7 @@ object ClientGuiHotkeys {
             GLFW.GLFW_KEY_F3 -> {
                 CoreStorage.toggleDebugInfo()
                 CoreStorage.saveForCurrentContext()
-                ClientGuiWidgets.Notice.show(Component.translatable(if (CoreStorage.isShowDebugInfo) "gui.gtcalcboard.toast.debug_enabled" else "gui.gtcalcboard.toast.debug_disabled"))
+                ClientGuiWidgets.Notice.show(label(if (CoreStorage.isShowDebugInfo) "toast.debug_enabled" else "toast.debug_disabled"))
                 clickSound()
             }
             else -> return false
@@ -537,7 +554,8 @@ object ClientGuiHotkeys {
         when (keyCode) {
             GLFW.GLFW_KEY_R -> {
                 closePopups(screen)
-                if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) else screen.toolbarWidget.actionHandler.performDefaultBalance()
+                if (shift == Toggle.ON) screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL)
+                else screen.toolbarWidget.actionHandler.performDefaultBalance()
             }
             GLFW.GLFW_KEY_P -> {
                 closePopups(screen)

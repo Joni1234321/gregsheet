@@ -1,7 +1,6 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import net.minecraft.resources.ResourceLocation
 /** Short ways to build test boards: stacks named after their id, and machines wired with addInput / addOutput. */
 fun rl(id: String) = ResourceLocation.tryParse(id)!!

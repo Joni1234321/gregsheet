@@ -2,9 +2,6 @@ package com.gtceu.calcboard
 import com.gtceu.calcboard.compat.CompatGregtechAddons
 import com.gtceu.calcboard.compat.CompatGregtechPower
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test

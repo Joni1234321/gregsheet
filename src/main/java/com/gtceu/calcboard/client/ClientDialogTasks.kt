@@ -1,21 +1,20 @@
 package com.gtceu.calcboard.client
-import com.gtceu.calcboard.client.ClientDialog.Companion.tr
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreTasks.Priority
 import com.gtceu.calcboard.core.CoreTasks.Status
 import com.gtceu.calcboard.core.CoreTasks.Task
 import com.gtceu.calcboard.core.CoreTasks.Thing
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.stackOf
 import java.util.EnumMap
 import java.util.function.Consumer
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
-/** The Task board like GTNH Planner's: Blocked, To do, Doing and Done columns of build jobs, made with Add to Tasks on a card or an Overview Machines row. A click on a card opens its task page: title, notes and the machines to tick off, and on the right its status, priority and what it waits on. */
+/**
+ * The Task board like GTNH Planner's: Blocked, To do, Doing and Done columns of build jobs, made with Add to Tasks on a card or an Overview Machines row. A
+ * click on a card opens its task page: title, notes and the machines to tick off, and on the right its status, priority and what it waits on.
+ */
 class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 600, 320) {
     companion object {
         const val HEAD_H = 20
@@ -49,14 +48,19 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         /** "52m ago". */
         fun ago(since: Long): String {
             val min = (System.currentTimeMillis() - since) / 60_000
-            return if (min < 1) tr("tasks.just_now") else if (min < 60) tr("tasks.minutes_ago", min) else if (min < 1440) tr("tasks.hours_ago", min / 60) else tr("tasks.days_ago", min / 1440)
+            return when {
+                min < 1 -> tr("tasks.just_now")
+                min < 60 -> tr("tasks.minutes_ago", min)
+                min < 1440 -> tr("tasks.hours_ago", min / 60)
+                else -> tr("tasks.days_ago", min / 1440)
+            }
         }
     }
 
     val scrolls = EnumMap<Status, ClientDialog.Scroll>(Status::class.java).apply { for (s in Status.entries) put(s, ClientDialog.Scroll()) }
     val thingScroll = ClientDialog.Scroll()
     val sideScroll = ClientDialog.Scroll()
-    val titleBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.tasks.title_hint"), 80)
+    val titleBox = ClientGuiDock.newField(label("tasks.title_hint"), 80)
     /** The task whose page is open, or null for the board. */
     var shown: Task? = null
     /** Its notes, made when its page is first drawn. */
@@ -151,7 +155,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     fun drawTask(k: Kit, t: Task, x: Int, y: Int) {
         k.frame(x, y, w, h, "")
         val board = tr("tasks.board")
-        val backHov = k.hit(x + 4, y + 2, k.font.width(board) + 8, 16, ::back)
+        val backHov = k.hit(x + 4, y + 2, font.width(board) + 8, 16, ::back)
         val end = k.text(" / ", k.text(board, x + 8, y + 6, if (backHov) Theme.TEXT else Theme.MUTED), y + 6, Theme.FAINT)
         k.text(columnName(t.status), end, y + 6, Theme.TEXT)
         k.closeBox(x + w - 18, y + 3, ::back)
@@ -162,14 +166,11 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         if (renaming == Toggle.ON) { k.input(titleBox, lx, top, lw, 18) }
         else {
             val hov = k.hit(lx, top, lw, 18, ::startRename)
-            k.g.pose().pushPose()
-            k.g.pose().translate(lx.toFloat(), (top + 3).toFloat(), 0f)
-            k.g.pose().scale(1.5f, 1.5f, 1f)
-            k.text(k.fit(t.title, lw * 2 / 3), 0, 0, if (hov) Theme.SELECTED else Theme.TEXT)
-            k.g.pose().popPose()
+            k.g.at(lx, top + 3, 1.5f) { k.text(k.fit(t.title, lw * 2 / 3), 0, 0, if (hov) Theme.SELECTED else Theme.TEXT) }
         }
         k.text(tr("tasks.notes"), lx, top + 26, Theme.MUTED)
-        val box = notes?.takeIf { it.width == lw } ?: ClientGuiWidgets.BoardEditBox(ClientGui.font, lx, top + 38, lw, NOTES_H, Component.translatable("gui.gtcalcboard.tasks.notes_hint"), Component.empty()).also {
+        val box = notes
+            ?.takeIf { it.width == lw } ?: ClientGuiWidgets.BoardEditBox(font, lx, top + 38, lw, NOTES_H, label("tasks.notes_hint"), Component.empty()).also {
             it.setCharacterLimit(2000)
             it.value = notes?.value ?: t.notes
             notes = it
@@ -198,7 +199,8 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         CoreTasks.firstNode(th)?.machineIcon?.let { k.g.renderItem(stackOf(it), x + 24, y + (THING_H - 16) / 2) }
         val textX = x + 44
         val showX = x + w - 44
-        k.text(k.fit(if (count == null) th.machine else "$count× ${th.machine}", showX - textX - 4), textX, y + 3, if (gone != null) Theme.FAINT else if (th.ticked == Toggle.ON) Theme.MUTED else Theme.TEXT)
+        k.text(k.fit(if (count == null) th.machine else "$count× ${th.machine}", showX - textX - 4), textX, y + 3, if (gone != null) Theme.FAINT
+            else if (th.ticked == Toggle.ON) Theme.MUTED else Theme.TEXT)
         val where = if (gone != null) tr("tasks.gone_" + lower(gone.name)) else tr("tasks.on_page", CoreStorage.PageRegistry.resolvePage(th.pageId)!!.name)
         k.text(k.fit(where, showX - textX - 4), textX, y + 14, if (gone != null) Theme.CAUTION else Theme.FAINT)
         k.button(tr("tasks.show"), showX, y + 6, 40, 14, if (gone == null) Runnable { show(th) } else null)
@@ -236,7 +238,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             }
             val candidates = CoreTasks.candidates(t)
             val addY = cy
-            val addHov = k.hit(ix, cy, k.font.width(tr("tasks.add_waiting")) + 4, 12, if (candidates.isEmpty()) null else Runnable {
+            val addHov = k.hit(ix, cy, font.width(tr("tasks.add_waiting")) + 4, 12, if (candidates.isEmpty()) null else Runnable {
                 openMenu(ix, addY + 12) { m ->
                     for (o in candidates) {
                         m.add(o.title) {
@@ -246,7 +248,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
                     }
                 }
             })
-            k.text(tr("tasks.add_waiting"), ix, cy + 2, if (candidates.isEmpty()) Theme.FAINT else if (addHov) Theme.TEXT else Theme.INPUT)
+            k.text(tr("tasks.add_waiting"), ix, cy + 2, when { candidates.isEmpty() -> Theme.FAINT; addHov -> Theme.TEXT; else -> Theme.INPUT })
             cy += 20
             k.text(tr("tasks.unblocks"), ix, cy, Theme.FAINT)
             cy += 12
@@ -266,7 +268,8 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
             k.textRight(ago(t.made), ix + iw, cy, Theme.MUTED)
             val days = (System.currentTimeMillis() - t.statusSince) / 86_400_000L
             k.text(tr("tasks.time"), ix, cy + 12, Theme.FAINT)
-            k.textRight(k.fit(if (days < 1) tr("tasks.in_column_today", columnName(t.status)) else tr("tasks.in_column_days", columnName(t.status), days), iw - 30), ix + iw, cy + 12, Theme.MUTED)
+            k.textRight(k.fit(if (days < 1) tr("tasks.in_column_today", columnName(t.status))
+                else tr("tasks.in_column_days", columnName(t.status), days), iw - 30), ix + iw, cy + 12, Theme.MUTED)
             k.button(tr("tasks.delete_task"), ix, cy + 30, iw, 16, Kit.Style.DANGER) { confirmDelete(t) }
             cy + 30 + 16 + 8
         }
@@ -421,7 +424,8 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         return true
     }
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = notes?.takeIf { it.isMouseOver(mouseX, mouseY) }?.mouseScrolled(mouseX, mouseY, delta) ?: super.mouseScrolled(mouseX, mouseY, delta)
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) =
+        notes?.takeIf { it.isMouseOver(mouseX, mouseY) }?.mouseScrolled(mouseX, mouseY, delta) ?: super.mouseScrolled(mouseX, mouseY, delta)
 
     /** Esc leaves the notes or the title first, then goes from a task page back to the board, then closes. K closes, as it opens. */
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
@@ -450,5 +454,6 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         return super.keyPressed(keyCode, scanCode, modifiers)
     }
 
-    override fun charTyped(codePoint: Char, modifiers: Int) = notes?.takeIf { it.isFocused }?.charTyped(codePoint, modifiers) ?: super.charTyped(codePoint, modifiers)
+    override fun charTyped(codePoint: Char, modifiers: Int) =
+        notes?.takeIf { it.isFocused }?.charTyped(codePoint, modifiers) ?: super.charTyped(codePoint, modifiers)
 }

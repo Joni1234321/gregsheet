@@ -1,8 +1,8 @@
 package com.gtceu.calcboard.compat
 import com.google.gson.*
 import com.gregtechceu.gtceu.api.machine.MachineDefinition
-import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
+import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate
 import com.gregtechceu.gtceu.api.pattern.predicates.*
 import com.gregtechceu.gtceu.common.block.CoilBlock
@@ -12,17 +12,6 @@ import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogParts.Category
 import com.gtceu.calcboard.core.CoreCatalogParts.StructureDef
 import com.gtceu.calcboard.core.CoreCatalogParts.StructurePart
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.ThreadingHelix
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.ViewerEmi
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
@@ -39,15 +28,17 @@ import net.minecraftforge.registries.ForgeRegistries
 object CompatGregtechMultiblocks {
     object Scanner {
         fun scan(emiRecipeManager: Any?) {
-            if (!CoreUtil.ModCompat.isGTLoaded()) return
+            if (!ModCompat.isGTLoaded()) return
             try {
                 for (def in CompatGregtechReflection.machines ?: listOf()) {
-                    try { processScannedMachineDefinition(def) } catch (t: Throwable) { CalcBoardMod.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.message) }
+                    try {
+                        processScannedMachineDefinition(def)
+                    } catch (t: Throwable) { CalcBoardMod.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.message) }
                 }
             } catch (t: Throwable) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Scanner] GTCEu Registry scan failed: {}", t.message)
             }
-            if (CoreUtil.ModCompat.isEmiLoaded()) EmiGTCEuScanner.scan(emiRecipeManager)
+            if (ModCompat.isEmiLoaded()) EmiGTCEuScanner.scan(emiRecipeManager)
         }
 
         fun processScannedMachineDefinition(def: MachineDefinition) {
@@ -91,15 +82,20 @@ object CompatGregtechMultiblocks {
                     }
                     val recipes = if (manager is Iterable<*>) manager else Reflect.call(manager, "getRecipes")
                     if (recipes !is Iterable<*>) return
-                    for (recipe in recipes) { if (recipe is EmiRecipe && isMultiblockCategoryPath(recipe.category?.id?.path)) processGTCEuEmiMultiblockRecipe(recipe) }
+                    for (recipe in recipes) {
+                        if (recipe is EmiRecipe && isMultiblockCategoryPath(recipe.category?.id?.path)) processGTCEuEmiMultiblockRecipe(recipe)
+                    }
                 } catch (ignored: Throwable) {}
             }
 
-            fun isMultiblockCategoryPath(catPath: String?) = catPath != null && (catPath == "multiblock_info" || catPath == "multiblock" || catPath.startsWith("multiblock_") || catPath.endsWith("_multiblock"))
+            fun isMultiblockCategoryPath(catPath: String?) = catPath != null
+                && (catPath == "multiblock_info" || catPath == "multiblock" || catPath.startsWith("multiblock_") || catPath.endsWith("_multiblock"))
 
             fun processGTCEuEmiMultiblockRecipe(recipe: EmiRecipe?) {
                 if (recipe == null) return
-                val controllerId = recipe.id?.let { rid -> if (rid.path.contains("/")) id(rid.namespace + ":" + rid.path.substring(rid.path.lastIndexOf('/') + 1)) else rid } ?: recipe.outputs?.firstOrNull { it?.id != null }?.id ?: return
+                val controllerId = recipe.id
+                    ?.let { rid -> if (rid.path.contains("/")) id(rid.namespace + ":" + rid.path.substring(rid.path.lastIndexOf('/') + 1)) else rid } ?: recipe.outputs
+                    ?.firstOrNull { it?.id != null }?.id ?: return
                 var helixCount = 0
                 for (ei in recipe.inputs ?: return) {
                     for (es in ei?.emiStacks ?: continue) {
@@ -107,7 +103,9 @@ object CompatGregtechMultiblocks {
                         val stack = es.itemStack
                         if (blank(stack)) continue
                         val itemId = keyOf(stack.item)
-                        if (itemId != null && (ThreadingHelix.fromId(itemId) != null || ThreadingHelix.fromId(itemId.toString()) != null)) { helixCount = maxOf(helixCount, es.amount.toInt()) }
+                        if (itemId != null && (ThreadingHelix.fromId(itemId) != null || ThreadingHelix.fromId(itemId.toString()) != null)) {
+                            helixCount = maxOf(helixCount, es.amount.toInt())
+                        }
                     }
                 }
                 if (helixCount > 0) CoreCatalogMultiblocks.registerThreadingMultiblock(controllerId, helixCount)
@@ -122,14 +120,14 @@ object CompatGregtechMultiblocks {
         val BLOCK_ID_CACHE: MutableMap<Block, ResourceLocation?> = ConcurrentHashMap()
 
         fun scanSingle(controllerId: ResourceLocation): StructureDef? {
-            if (!CoreUtil.ModCompat.isGTLoaded()) return null
+            if (!ModCompat.isGTLoaded()) return null
             CoreCatalogParts.Structures.getStructureCached(controllerId)?.let { return it }
             val def = CompatGregtechReflection.getMachineDefinition(controllerId) ?: return null
             return try { scanDefinition(controllerId, def) } catch (ignored: Throwable) { null }
         }
 
         fun scan() {
-            if (!CoreUtil.ModCompat.isGTLoaded()) return
+            if (!ModCompat.isGTLoaded()) return
             var count = 0
             for (def in CompatGregtechReflection.machines ?: return) {
                 try { if (scanDefinition(def.id, def) != null && ++count % 3 == 0) Thread.yield() } catch (ignored: Throwable) {}
@@ -139,7 +137,9 @@ object CompatGregtechMultiblocks {
         /** Builds and registers the structure of a multiblock definition from its preview shapes; null if it has none. */
         fun scanDefinition(controllerId: ResourceLocation, def: MachineDefinition): StructureDef? {
             if (def !is MultiblockMachineDefinition) return null
-            val variants = def.matchingShapes.orEmpty().mapNotNullTo(ArrayList()) { shape -> (Reflect.call(shape, "getBlocks") as? Array<Array<Array<Any?>?>?>)?.let { parseShapeToDef(controllerId, it) } }
+            val variants = def.matchingShapes.orEmpty().mapNotNullTo(ArrayList()) { shape ->
+                (Reflect.call(shape, "getBlocks") as? Array<Array<Array<Any?>?>?>)?.let { parseShapeToDef(controllerId, it) }
+            }
             return if (variants.isEmpty()) null else finalizeAndRegisterStructure(controllerId, def, variants)
         }
 
@@ -158,11 +158,15 @@ object CompatGregtechMultiblocks {
                 for ((pId, amount) in partCounts) {
                     val category = CoreMods.classifyBOMPart(pId)
                     PartsResolver.accumulateStructureSlots(pId, category, amount, slots)
-                    if (pId != controllerId) parts.add(StructurePart(pId, partNames[pId]?.takeIf { isValidDisplayName(it) } ?: CoreCatalogParts.Structures.formatMachineName(pId.path), amount, category))
+                    if (pId != controllerId) {
+                        parts.add(StructurePart(pId,
+                            partNames[pId]?.takeIf { isValidDisplayName(it) } ?: CoreCatalogParts.Structures.formatMachineName(pId.path), amount, category))
+                    }
                 }
                 val controllerName = CoreCatalogParts.Structures.formatMachineName(controllerId.path)
                 parts.add(0, StructurePart(controllerId, controllerName, 1, Category.CONTROLLER))
-                return StructureDef(controllerId, controllerName, parts, slots.coilSlots, slots.energyHatchSlots, slots.inputBusSlots, slots.outputBusSlots, slots.inputHatchSlots, slots.outputHatchSlots, slots.maintenanceSlots)
+                return StructureDef(controllerId, controllerName, parts, slots.coilSlots, slots.energyHatchSlots, slots.inputBusSlots, slots.outputBusSlots,
+                    slots.inputHatchSlots, slots.outputHatchSlots, slots.maintenanceSlots)
             } catch (ignored: Throwable) { return null }
         }
 
@@ -203,15 +207,21 @@ object CompatGregtechMultiblocks {
             BLOCK_NAME_CACHE.clear()
         }
 
-        fun isValidDisplayName(name: String?) = name != null && !name.isBlank() && !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.")
+        fun isValidDisplayName(name: String?) =
+            name != null && !name.isBlank() && !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.")
 
         fun finalizeAndRegisterStructure(controllerId: ResourceLocation, def: MachineDefinition, rawVariants: MutableList<StructureDef>): StructureDef {
             rawVariants.sortBy { d -> d.parts.sumOf { it.amount } }
             val largest = rawVariants.last()
             val patternRes = Patterns.scanPattern(def)
-            val supportsCoilAbility = "HEATING_COILS" in patternRes.allowedAbilities || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(controllerId) != CoilMachineKind.GENERIC
+            val supportsCoilAbility = "HEATING_COILS" in patternRes.allowedAbilities
+                || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(controllerId) != CoilMachineKind.GENERIC
             val maxCoil = if (supportsCoilAbility) rawVariants.maxOf { it.coilSlotCount } else 0
-            val maxEnergy = if (patternRes.maxEnergyHatches > 0) patternRes.maxEnergyHatches else if ("INPUT_ENERGY" in patternRes.allowedAbilities) 2 else rawVariants.maxOf { it.energyHatchSlotCount }
+            val maxEnergy = when {
+                patternRes.maxEnergyHatches > 0 -> patternRes.maxEnergyHatches
+                "INPUT_ENERGY" in patternRes.allowedAbilities -> 2
+                else -> rawVariants.maxOf { it.energyHatchSlotCount }
+            }
             val maxMaint = if (patternRes.maxMaintenanceHatches > 0) patternRes.maxMaintenanceHatches else rawVariants.maxOf { it.maintenanceSlotCount }
             val finalAbilities = HashSet(patternRes.allowedAbilities)
             if (supportsCoilAbility && maxCoil > 0) {
@@ -221,31 +231,46 @@ object CompatGregtechMultiblocks {
             else { finalAbilities.remove("HEATING_COILS") }
             val sanitizedParts = if (supportsCoilAbility) largest.parts else coilsAsCasings(largest.parts)
             // Coil-looking blocks of a machine without coil bonuses are plain casings.
-            val sanitizedVariants = if (supportsCoilAbility) rawVariants else rawVariants.map { v -> StructureDef(v.controllerId, v.controllerName, coilsAsCasings(v.parts), 0, v.energyHatchSlotCount, v.inputBusSlotCount, v.outputBusSlotCount, v.inputHatchSlotCount, v.outputHatchSlotCount, v.maintenanceSlotCount, Collections.unmodifiableSet(HashSet(v.allowedAbilities).apply { remove("HEATING_COILS") }), v.candidateBlocks) }
+            val sanitizedVariants =
+                if (supportsCoilAbility) rawVariants
+                else rawVariants.map { v ->
+                    StructureDef(v.controllerId, v.controllerName, coilsAsCasings(v.parts), 0, v.energyHatchSlotCount, v.inputBusSlotCount,
+                        v.outputBusSlotCount, v.inputHatchSlotCount, v.outputHatchSlotCount, v.maintenanceSlotCount,
+                        Collections.unmodifiableSet(HashSet(v.allowedAbilities).apply { remove("HEATING_COILS") }), v.candidateBlocks)
+                }
             val allCandidates = HashSet(patternRes.candidateBlocks)
             for (p in sanitizedParts) p.itemId?.let { allCandidates.add(it) }
-            val canonicalDef = StructureDef(largest.controllerId, largest.controllerName, sanitizedParts, maxCoil, maxEnergy, rawVariants.maxOf { it.inputBusSlotCount }, rawVariants.maxOf { it.outputBusSlotCount }, rawVariants.maxOf { it.inputHatchSlotCount }, rawVariants.maxOf { it.outputHatchSlotCount }, maxMaint, Collections.unmodifiableSet(finalAbilities), Collections.unmodifiableSet(allCandidates))
+            val canonicalDef = StructureDef(largest.controllerId, largest.controllerName, sanitizedParts, maxCoil, maxEnergy,
+                rawVariants.maxOf { it.inputBusSlotCount }, rawVariants.maxOf { it.outputBusSlotCount }, rawVariants.maxOf { it.inputHatchSlotCount },
+                rawVariants.maxOf { it.outputHatchSlotCount }, maxMaint, Collections.unmodifiableSet(finalAbilities),
+                Collections.unmodifiableSet(allCandidates))
             CoreCatalogParts.Structures.registerStructure(canonicalDef, sanitizedVariants)
             return canonicalDef
         }
 
-        fun coilsAsCasings(parts: List<StructurePart>) = parts.map { if (it.category == Category.COIL) StructurePart(it.itemId, it.displayName, it.amount, Category.CASING) else it }
+        fun coilsAsCasings(parts: List<StructurePart>) =
+            parts.map { if (it.category == Category.COIL) StructurePart(it.itemId, it.displayName, it.amount, Category.CASING) else it }
     }
 
     object Patterns {
         /** GTCEu's PartAbility constants (the hatch kinds) with their names. */
         val KNOWN_PART_ABILITIES: Map<PartAbility, String> = IdentityHashMap<PartAbility, String>().apply {
-            for (f in PartAbility::class.java.fields) { if (Modifier.isStatic(f.modifiers)) (Reflect.getStatic(PartAbility::class.java, f.name) as? PartAbility)?.let { put(it, f.name.uppercase()) } }
+            for (f in PartAbility::class.java.fields) {
+                if (Modifier.isStatic(f.modifiers)) (Reflect.getStatic(PartAbility::class.java, f.name) as? PartAbility)?.let { put(it, f.name.uppercase()) }
+            }
         }
 
-        val STAR_T_THREADING_PRESENT = toggle(Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null)
+        val STAR_T_THREADING_PRESENT = toggle(Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"),
+            "statBlocks") != null)
 
         /** Recipe modifier name -> abilities it gives the multiblock. */
         val MODIFIER_ABILITIES = HashMap<String, List<String>>().apply {
             fun gives(abilities: List<String>, vararg modifierNames: String) { for (name in modifierNames) put(name, abilities) }
             gives(listOf("PARALLEL_HATCH"), "PARALLEL_HATCH", "ABSOLUTE_PARALLEL")
             gives(listOf("BATCH_MODE"), "BATCH_MODE")
-            gives(listOf("HEATING_COILS"), "EBF_OC", "EBF_OVERCLOCK", "ELECTRIC_BLAST_FURNACE", "HELL_FORGE_OC", "CRACKER_OC", "CRACKER_OVERCLOCK", "CRACKING_UNIT", "PYROLYSE_OVEN_OC", "PYROLYSE_OVEN_OVERCLOCK", "PYROLYSE_OVEN", "CHEMICAL_REACTOR_OC", "CHEMICAL_REACTOR_OVERCLOCK", "CHEMICAL_PLANT", "VACUUM_CHEMICAL_REACTION_CHAMBER", "LIQUEFACTION", "LIQUEFACTION_TOWER")
+            gives(listOf("HEATING_COILS"), "EBF_OC", "EBF_OVERCLOCK", "ELECTRIC_BLAST_FURNACE", "HELL_FORGE_OC", "CRACKER_OC", "CRACKER_OVERCLOCK",
+                "CRACKING_UNIT", "PYROLYSE_OVEN_OC", "PYROLYSE_OVEN_OVERCLOCK", "PYROLYSE_OVEN", "CHEMICAL_REACTOR_OC", "CHEMICAL_REACTOR_OVERCLOCK",
+                "CHEMICAL_PLANT", "VACUUM_CHEMICAL_REACTION_CHAMBER", "LIQUEFACTION", "LIQUEFACTION_TOWER")
             gives(listOf("COIL_PARALLEL", "HEATING_COILS"), "MULTI_SMELLTER_PARALLEL", "MULTI_SMELTER_PARALLEL", "MULTI_SMELTER")
             gives(listOf("THROUGHPUT_BOOSTING"), "THROUGHPUT_BOOSTING")
             gives(listOf("OVERPRESSURE"), "OVERPRESSURE")
@@ -266,7 +291,7 @@ object CompatGregtechMultiblocks {
         val LAYOUTS = ConcurrentHashMap<ResourceLocation, java.util.Optional<Layout>>()
 
         fun layout(controllerId: ResourceLocation?): Layout? {
-            if (controllerId == null || !CoreUtil.ModCompat.isGTLoaded()) return null
+            if (controllerId == null || !ModCompat.isGTLoaded()) return null
             // GregTech builds the pattern with its own code, which may fail.
             return LAYOUTS.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(try { buildLayout(it) } catch (t: Throwable) { null }) }.orElse(null)
         }
@@ -295,14 +320,16 @@ object CompatGregtechMultiblocks {
             val legend = ArrayList<Legend>()
             for ((p, c) in letters.entries.sortedBy { if (it.value == 'S') ' ' else it.value }) {
                 if (c == 'S') {
-                    legend.add(Legend(c, counts[c] ?: 0, Role.CONTROLLER, ItemStack(item(controllerId) ?: Items.AIR), listOf(Choice(listOf(def.descriptionId?.let { net.minecraft.network.chat.Component.translatable(it).string } ?: controllerId.path), listOf(), 0, 0))))
+                    legend.add(Legend(c, counts[c] ?: 0, Role.CONTROLLER, ItemStack(item(controllerId) ?: Items.AIR),
+                        listOf(Choice(listOf(def.descriptionId?.let { net.minecraft.network.chat.Component.translatable(it).string } ?: controllerId.path), listOf(), 0, 0))))
                     continue
                 }
                 val choices = ArrayList<Choice>()
                 var icon = ItemStack.EMPTY
                 var coil = Toggle.OFF
                 // The plain blocks (casings) first, then the hatches that may stand in for them
-                for ((sp, blocks) in (p.common + p.limited).map { it to collectPredicateBlocks(it).distinct() }.filter { it.second.isNotEmpty() }.sortedBy { (_, blocks) -> partAbilitiesOf(blocks[0]).isNotEmpty() }) {
+                for ((sp,
+                    blocks) in (p.common + p.limited).map { it to collectPredicateBlocks(it).distinct() }.filter { it.second.isNotEmpty() }.sortedBy { (_, blocks) -> partAbilitiesOf(blocks[0]).isNotEmpty() }) {
                     if (blocks.any { it is CoilBlock }) coil = Toggle.ON
                     // A hatch predicate lists every tier: the kinds all its blocks share name it
                     val kinds = blocks.map { partAbilitiesOf(it) }.reduce { a, b -> a.intersect(b).toHashSet() }
@@ -322,7 +349,8 @@ object CompatGregtechMultiblocks {
             return Layout(slices, slices.indices.map { reps?.getOrNull(it) ?: intArrayOf(1, 1) }, legend)
         }
 
-        data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int, val maxMaintenanceHatches: Int) {
+        data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int,
+            val maxMaintenanceHatches: Int) {
             companion object { val EMPTY = PatternScanResult(setOf(), setOf(), 0, 0) }
         }
 
@@ -350,8 +378,11 @@ object CompatGregtechMultiblocks {
             }
             enrichFromMachineDefinition(machineDef, ctx.abilities)
             if (ctx.coilBlocks.size > 1 && isFunctionalCoilMultiblock(machineDef)) ctx.abilities.add("HEATING_COILS")
-            val finalMaxEnergy = if (ctx.maxEnergyHatches == 0 && ("INPUT_ENERGY" in ctx.abilities || "OUTPUT_ENERGY" in ctx.abilities)) 2 else ctx.maxEnergyHatches
-            return PatternScanResult(Collections.unmodifiableSet(ctx.abilities), Collections.unmodifiableSet(ctx.candidateBlocks), finalMaxEnergy, ctx.maxMaintenanceHatches)
+            val finalMaxEnergy =
+                if (ctx.maxEnergyHatches == 0 && ("INPUT_ENERGY" in ctx.abilities || "OUTPUT_ENERGY" in ctx.abilities)) 2
+                else ctx.maxEnergyHatches
+            return PatternScanResult(Collections.unmodifiableSet(ctx.abilities), Collections.unmodifiableSet(ctx.candidateBlocks), finalMaxEnergy,
+                ctx.maxMaintenanceHatches)
         }
 
         fun scanSimpleList(list: List<SimplePredicate?>?, ctx: ScanContext) {
@@ -383,8 +414,10 @@ object CompatGregtechMultiblocks {
         }
 
         fun tighter(current: Int, maxCount: Int) = if (current == 0) maxCount else minOf(current, maxCount)
-        fun isFunctionalCoilMultiblock(multiDef: MultiblockMachineDefinition) = !multiDef.isGenerator && (CompatGregtechHardware.CoilModifiers.getCoilMachineKind(multiDef.id) != CoilMachineKind.GENERIC)
-        fun isEnergyHatchAbility(typeUpper: String) = typeUpper.contains("INPUT_ENERGY") || typeUpper == "INPUT_LASER" || typeUpper.contains("OUTPUT_ENERGY") || typeUpper == "OUTPUT_LASER"
+        fun isFunctionalCoilMultiblock(multiDef: MultiblockMachineDefinition) =
+            !multiDef.isGenerator && (CompatGregtechHardware.CoilModifiers.getCoilMachineKind(multiDef.id) != CoilMachineKind.GENERIC)
+        fun isEnergyHatchAbility(typeUpper: String) =
+            typeUpper.contains("INPUT_ENERGY") || typeUpper == "INPUT_LASER" || typeUpper.contains("OUTPUT_ENERGY") || typeUpper == "OUTPUT_LASER"
         /** Names of the GregTech part abilities (hatch kinds) that accept this block. */
         fun partAbilitiesOf(b: Block) = KNOWN_PART_ABILITIES.mapNotNullTo(HashSet()) { (ability, name) -> name.takeIf { ability.isApplicable(b) } }
 
@@ -436,7 +469,8 @@ object CompatGregtechMultiblocks {
             return if (has(path, "casing", "pipe", "glass", "wall", "grate", "frame", "coil", "magnet")) Category.CASING else null
         }
 
-        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle, hatchTierMode: CoreCatalogParts.HatchTierMode): List<StructurePart> = CompatGregtechParts.resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, hatchTierMode)
+        fun resolveStructureParts(node: CoreModelNode, dualLowerTierEnergyHatches: Toggle,
+            hatchTierMode: CoreCatalogParts.HatchTierMode): List<StructurePart> = CompatGregtechParts.resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, hatchTierMode)
 
         fun accumulateStructureSlots(itemId: ResourceLocation, category: Category, amount: Int, slots: CoreCatalogParts.Structures.StructureSlotCounts) {
             if (category == Category.COIL) {
@@ -444,7 +478,10 @@ object CompatGregtechMultiblocks {
                 return
             }
             val path = itemId.path.lowercase()
-            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target", "laser_source")) { slots.energyHatchSlots = maxOf(slots.energyHatchSlots, amount) }
+            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch"))
+                || has(path, "laser_target", "laser_source")) {
+                slots.energyHatchSlots = maxOf(slots.energyHatchSlots, amount)
+            }
             else if (has(path, "input_bus", "import_bus")) { slots.inputBusSlots = maxOf(slots.inputBusSlots, amount) }
             else if (has(path, "output_bus", "export_bus")) { slots.outputBusSlots = maxOf(slots.outputBusSlots, amount) }
             else if (has(path, "input_hatch", "fluid_import")) { slots.inputHatchSlots = maxOf(slots.inputHatchSlots, amount) }
@@ -456,11 +493,13 @@ object CompatGregtechMultiblocks {
     object Mcf {
         /** Fuels for GTCEu combustion engines and the Star Technology modular combustion frame. */
         enum class Fuel(val displayName: String, fluid: String, val energyPerMb: Double) {
-            CETANE_DIESEL("Cetane Diesel", "cetane_boosted_diesel", 720.0), DIESEL("Diesel", "diesel", 480.0), HIGH_OCTANE_GASOLINE("High Octane Gas", "high_octane_gasoline", 3200.0), GASOLINE("Gasoline", "gasoline", 1600.0), BIO_DIESEL("Bio Diesel", "bio_diesel", 256.0), ROCKET_FUEL("Rocket Fuel", "rocket_fuel", 5120.0), RP_1("RP-1", "rp_1", 7680.0), MONOMETHYLHYDRAZINE("Monomethylhydrazine", "monomethylhydrazine", 12800.0), SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel", "sorbitol_hypergolic_fuel", 20480.0);
+            CETANE_DIESEL("Cetane Diesel", "cetane_boosted_diesel", 720.0), DIESEL("Diesel", "diesel", 480.0), HIGH_OCTANE_GASOLINE("High Octane Gas", "high_octane_gasoline", 3200.0), GASOLINE("Gasoline", "gasoline", 1600.0), BIO_DIESEL("Bio Diesel", "bio_diesel", 256.0), ROCKET_FUEL("Rocket Fuel", "rocket_fuel", 5120.0), RP_1("RP-1", "rp_1", 7680.0), MONOMETHYLHYDRAZINE("Monomethylhydrazine", "monomethylhydrazine", 12800.0), SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel",
+                "sorbitol_hypergolic_fuel", 20480.0);
             val fluidId: ResourceLocation = id("gtceu:$fluid")!!
 
             companion object {
-                fun fromIdOrDefault(id: String, moduleType: ModuleType) = entries.firstOrNull { it.fluidId.toString().equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) || it.displayName.equals(id, ignoreCase = true) } ?: moduleType.defaultFuel
+                fun fromIdOrDefault(id: String, moduleType: ModuleType) = entries.firstOrNull { it.fluidId.toString().equals(id,
+                    ignoreCase = true) || it.name.equals(id, ignoreCase = true) || it.displayName.equals(id, ignoreCase = true) } ?: moduleType.defaultFuel
             }
         }
 
@@ -487,14 +526,19 @@ object CompatGregtechMultiblocks {
             companion object {
                 fun fromJson(json: JsonObject): Slot {
                     val type = ModuleType.fromNameOrDefault(if (json.has("type")) json.get("type").asString else "UCM")
-                    return Slot(if (json.has("slot")) json.get("slot").asInt else 0, toggle(json.has("enabled") && json.get("enabled").asBoolean), type, Fuel.fromIdOrDefault(if (json.has("fuel")) json.get("fuel").asString else "CETANE_DIESEL", type), toggle(!json.has("oxBoost") || json.get("oxBoost").asBoolean))
+                    return Slot(if (json.has("slot")) json.get("slot").asInt else 0, toggle(json.has("enabled") && json.get("enabled").asBoolean), type,
+                        Fuel.fromIdOrDefault(if (json.has("fuel")) json.get("fuel").asString else "CETANE_DIESEL", type),
+                        toggle(!json.has("oxBoost") || json.get("oxBoost").asBoolean))
                 }
             }
         }
 
         /** Star Technology modular combustion and rocket modules. */
-        enum class ModuleType(val displayName: String, val machineId: ResourceLocation?, val tier: Voltage, val baseAmps: Int, val boostAmps: Int, val lubricantFluid: ResourceLocation, val lubricantMbPerPeriod: Double, val oxidizerFluid: ResourceLocation, val oxidizerMbPerPeriod: Double) {
-            UCM("UCM (LuV)", CompatGregtechCombustion.START_T1_COMBUSTION, Voltage.LuV, 1, 5, CompatGregtechCombustion.LUBRICANT, 100.0, CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID, 324.0), SCM("SCM (ZPM)", CompatGregtechCombustion.START_T2_COMBUSTION, Voltage.ZPM, 1, 6, CompatGregtechCombustion.LUBRICANT, 200.0, CompatGregtechCombustion.RED_FUMING_NITRIC_ACID, 432.0), SRM("SRM (UV)", CompatGregtechCombustion.START_T3_COMBUSTION, Voltage.UV, 2, 8, CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 200.0, CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE, 756.0), NRM("NRM (UEV)", CompatGregtechCombustion.START_T4_COMBUSTION, Voltage.UEV, 2, 12, CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 400.0, CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE, 864.0);
+        enum class ModuleType(val displayName: String, val machineId: ResourceLocation?, val tier: Voltage, val baseAmps: Int, val boostAmps: Int,
+            val lubricantFluid: ResourceLocation, val lubricantMbPerPeriod: Double, val oxidizerFluid: ResourceLocation, val oxidizerMbPerPeriod: Double) {
+            UCM("UCM (LuV)", CompatGregtechCombustion.START_T1_COMBUSTION, Voltage.LuV, 1, 5, CompatGregtechCombustion.LUBRICANT, 100.0, CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID, 324.0), SCM("SCM (ZPM)", CompatGregtechCombustion.START_T2_COMBUSTION, Voltage.ZPM, 1, 6, CompatGregtechCombustion.LUBRICANT, 200.0, CompatGregtechCombustion.RED_FUMING_NITRIC_ACID, 432.0), SRM("SRM (UV)", CompatGregtechCombustion.START_T3_COMBUSTION, Voltage.UV, 2, 8, CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 200.0, CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE, 756.0), NRM("NRM (UEV)",
+                CompatGregtechCombustion.START_T4_COMBUSTION, Voltage.UEV, 2, 12, CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 400.0,
+                CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE, 864.0);
             /** The addon that turns on this module's oxidizer boost: t1 for UCM up to t4 for NRM. */
             val oxidizerAddonId get() = "start_core:t" + (ordinal + 1) + "_oxidizer_boost"
             val availableFuels get() = if (this == SRM || this == NRM) ROCKET_FUELS else COMBUSTION_FUELS
@@ -511,7 +555,8 @@ object CompatGregtechMultiblocks {
                 val COMBUSTION_FUELS = listOf(Fuel.CETANE_DIESEL, Fuel.HIGH_OCTANE_GASOLINE, Fuel.GASOLINE, Fuel.DIESEL, Fuel.BIO_DIESEL)
                 val ROCKET_FUELS = listOf(Fuel.ROCKET_FUEL, Fuel.RP_1, Fuel.MONOMETHYLHYDRAZINE, Fuel.SORBITOL_HYPERGOLIC_FUEL)
                 fun fromMachineId(id: ResourceLocation?) = entries.firstOrNull { it.machineId == id }
-                fun fromNameOrDefault(name: String) = entries.firstOrNull { it.name.equals(name, ignoreCase = true) || it.displayName.equals(name, ignoreCase = true) } ?: UCM
+                fun fromNameOrDefault(name: String) =
+                    entries.firstOrNull { it.name.equals(name, ignoreCase = true) || it.displayName.equals(name, ignoreCase = true) } ?: UCM
             }
         }
 
@@ -532,7 +577,9 @@ object CompatGregtechMultiblocks {
             }
 
             fun clearAll() { for (slot in slots) slot.enabled = Toggle.OFF }
-            fun saveToNode(node: CoreModelNode) { node.properties.set(CompatGregtech.Properties.MCF_SLOTS_DATA, JsonArray().apply { for (slot in slots) add(slot.toJson()) }.toString()) }
+            fun saveToNode(node: CoreModelNode) {
+                node.properties.set(CompatGregtech.Properties.MCF_SLOTS_DATA, JsonArray().apply { for (slot in slots) add(slot.toJson()) }.toString())
+            }
 
             companion object {
                 const val MAX_SLOTS = 8

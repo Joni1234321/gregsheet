@@ -3,14 +3,7 @@ import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.CompatAe2
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreStoragePages.Page
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.systems.RenderSystem
 import java.util.Objects
 import java.util.TreeMap
@@ -30,7 +23,12 @@ object ClientGuiPages {
         if (hover == Toggle.ON) graphics.renderOutline(x - 1, y, w + 2, 12, Theme.HOVER_LINE)
     }
 
-    fun renderTierTooltip(graphics: GuiGraphics, font: Font, page: Page, mouseX: Int, mouseY: Int, screen: ClientGuiScreen) { ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, listOf<Component>(Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_title", page.defaultVoltageTier?.name ?: "Auto"), Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_cycle"), Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_settings")), mouseX, mouseY, screen.width, screen.height) }
+    fun renderTierTooltip(graphics: GuiGraphics, page: Page, mouseX: Int, mouseY: Int, screen: ClientGuiScreen) {
+        ClientRenderTooltips.Board.renderComponentTooltip(graphics,
+            listOf<Component>(label("page_settings.badge_tooltip_title", page.defaultVoltageTier?.name ?: "Auto"), label("page_settings.badge_tooltip_cycle"),
+                label("page_settings.badge_tooltip_settings")),
+            mouseX, mouseY, screen.width, screen.height)
+    }
 
     fun cycleTier(screen: ClientGuiScreen, page: Page, forward: Toggle) {
         page.cycleVoltageTier(forward)
@@ -69,7 +67,7 @@ object ClientGuiPages {
         /** The Archive sits at the bottom edge of the panel with its own scroll, up to a third of the panel high. */
         val scroll = ClientDialog.Scroll()
         val archiveScroll = ClientDialog.Scroll()
-        val searchBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.browser.search_hint"), 64).apply { setResponder { this@Browser.scroll.toTop() } }
+        val searchBox = ClientGuiDock.newField(label("browser.search_hint"), 64).apply { setResponder { this@Browser.scroll.toTop() } }
         /** Where the dock last drew this tab. */
         var x = 0
         var top = 0
@@ -206,7 +204,6 @@ object ClientGuiPages {
             this.bottom = bottom
             hoveredBadgePage = null
             tip = null
-            val font = ClientGui.font
             val mx = if (menu.open == Toggle.ON) -1 else mouseX
             val my = if (menu.open == Toggle.ON) -1 else mouseY
             kit.begin(graphics, mx, my)
@@ -223,9 +220,9 @@ object ClientGuiPages {
             graphics.fill(bx + 39, top + 9, bx + 47, top + 17, Theme.PANEL)
             graphics.renderOutline(bx + 39, top + 9, 8, 8, color)
             graphics.fill(bx + 41, top + 12, bx + 45, top + 13, color)
-            renderTree(graphics, font, mx, my, partialTicks)
-            renderDragGhost(graphics, font, mouseX, mouseY)
-            menu.render(graphics, font, mouseX, mouseY)
+            renderTree(graphics, mx, my, partialTicks)
+            renderDragGhost(graphics, mouseX, mouseY)
+            menu.render(graphics, mouseX, mouseY)
         }
 
         /** One 16x16 button beside the search box. Returns the colour for its icon. */
@@ -236,10 +233,10 @@ object ClientGuiPages {
             return Theme.TEXT
         }
 
-        fun renderTree(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int, partialTicks: Float) {
+        fun renderTree(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
             val sections = sections()
             if (sections.all { it.rows.isEmpty() }) {
-                graphics.drawString(font, text("gui.gtcalcboard.none"), x + 10, listTop() + 4, Theme.FAINT, false)
+                graphics.drawString(font, tr("none"), x + 10, listTop() + 4, Theme.FAINT, false)
                 return
             }
             val active = pages().activePage
@@ -255,7 +252,8 @@ object ClientGuiPages {
                     while (i < sec.rows.size && rowsTop + i * ROW_H <= sec.bottom) {
                         val row = sec.rows[i]
                         val drop = !blank(dropFolder) && (row.node.folderPath + "/").startsWith("$dropFolder/")
-                        renderRow(graphics, font, row, rowsTop + i * ROW_H, toggle(row.page != null && row.page === active), toggle(drop), toggle(dragging == null && row === under), mouseX, mouseY, partialTicks)
+                        renderRow(graphics, row, rowsTop + i * ROW_H, toggle(row.page != null && row.page === active), toggle(drop),
+                            toggle(dragging == null && row === under), mouseX, mouseY, partialTicks)
                         i++
                     }
                     rowsTop + (sec.rows.size + (if (sec.scroll === scroll) 1 else 0)) * ROW_H
@@ -263,7 +261,7 @@ object ClientGuiPages {
             }
         }
 
-        fun renderRow(graphics: GuiGraphics, font: Font, row: Row, y: Int, active: Toggle, drop: Toggle, hover: Toggle, mouseX: Int, mouseY: Int, partialTicks: Float) {
+        fun renderRow(graphics: GuiGraphics, row: Row, y: Int, active: Toggle, drop: Toggle, hover: Toggle, mouseX: Int, mouseY: Int, partialTicks: Float) {
             val ref = row.ref()
             val page = row.page
             if (drop == Toggle.ON || isSelected(ref)) { graphics.fill(x, y, x + w, y + ROW_H, Theme.CARD_LINE) }
@@ -277,7 +275,9 @@ object ClientGuiPages {
             var nameX = ix + 14
             var right = x + w - 6
             val chevronColor = if (hover == Toggle.ON) Theme.TEXT else Theme.MUTED
-            if (page == null || hasModules(page)) drawChevron(graphics, cx, y + 4, toggle(collapsedFolders.contains(ref.idOrPath) && searchQuery().isEmpty()), chevronColor)
+            if (page == null || hasModules(page)) {
+                drawChevron(graphics, cx, y + 4, toggle(collapsedFolders.contains(ref.idOrPath) && searchQuery().isEmpty()), chevronColor)
+            }
             if (page == null) {
                 val iconColor = if (hover == Toggle.ON) Theme.MUTED else Theme.FAINT
                 if (ref.idOrPath == CoreStoragePages.ARCHIVE) { drawArchiveIcon(graphics, ix, y + 3, iconColor) }
@@ -287,13 +287,7 @@ object ClientGuiPages {
             else {
                 val icon = page.effectiveRepresentativeIcon
                 if (icon.isEmpty) { drawPageIcon(graphics, ix + 2, y + 2, Theme.FAINT) }
-                else {
-                    graphics.pose().pushPose()
-                    graphics.pose().translate(ix.toFloat(), (y + 2).toFloat(), 0f)
-                    graphics.pose().scale(ICON_SCALE, ICON_SCALE, ICON_SCALE)
-                    graphics.renderItem(icon, 0, 0)
-                    graphics.pose().popPose()
-                }
+                else { ClientGuiToolbar.drawIcon(graphics, icon, ix, y + 2, ICON_SCALE) }
             }
             val box = renameBox
             if (ref == renaming && box != null) return ClientGuiDock.field(graphics, box, nameX - 3, y, right - nameX + 3, ROW_H, mouseX, mouseY, partialTicks)
@@ -306,25 +300,26 @@ object ClientGuiPages {
                 if (badgeHover) hoveredBadgePage = page
                 right = badgeX - 4
             }
-            if (page != null && CompatAe2.Patterns.isPageBound(page.id) && !page.name.startsWith("[AE2]")) nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, Theme.INPUT, false)
+            if (page != null && CompatAe2.Patterns.isPageBound(page.id) && !page.name.startsWith("[AE2]")) {
+                nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, Theme.INPUT, false)
+            }
             val full = page?.name ?: row.node.simpleName
             val name = if (font.width(full) <= right - nameX) full else font.plainSubstrByWidth(full, right - nameX - font.width("..")) + ".."
             if (hover == Toggle.ON && name != full) tip = Component.literal(full)
             graphics.drawString(font, name, nameX, y + 3, if (page == null || active == Toggle.ON || hover == Toggle.ON) Theme.TEXT else Theme.MUTED, false)
         }
 
-        fun renderDragGhost(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+        fun renderDragGhost(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val d = dragging
             if (isDragging == Toggle.OFF || d == null) return
             val total = selectedCount()
-            val ghost = if (total > 1 && isSelected(d)) text("gui.gtcalcboard.browser.drag_multiple_ghost", nameOf(d), total - 1, total) else nameOf(d)
+            val ghost = if (total > 1 && isSelected(d)) tr("browser.drag_multiple_ghost", nameOf(d), total - 1, total) else nameOf(d)
             val gw = font.width(ghost) + 12
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 420.0f)
-            graphics.fill(mouseX + 8, mouseY + 4, mouseX + 8 + gw, mouseY + 18, Theme.PANEL)
-            graphics.renderOutline(mouseX + 8, mouseY + 4, gw, 14, Theme.HOVER_LINE)
-            graphics.drawString(font, ghost, mouseX + 14, mouseY + 7, Theme.TEXT, false)
-            graphics.pose().popPose()
+            graphics.layer(420.0f) {
+                graphics.fill(mouseX + 8, mouseY + 4, mouseX + 8 + gw, mouseY + 18, Theme.PANEL)
+                graphics.renderOutline(mouseX + 8, mouseY + 4, gw, 14, Theme.HOVER_LINE)
+                graphics.drawString(font, ghost, mouseX + 14, mouseY + 7, Theme.TEXT, false)
+            }
         }
 
         // ---------------------------------------------------------------- actions
@@ -333,24 +328,29 @@ object ClientGuiPages {
             val ref = row.ref()
             val folder = row.node.folderPath
             val page = row.page
-            if (selectedCount() > 1) { menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", selectedCount()).string) { deleteSelected() } }
-            else if (row.isModule) { menu.add(text("gui.gtcalcboard.subpage.open_canvas")) { screen.openPage(page!!.id) } }
+            if (selectedCount() > 1) { menu.addDanger(label("browser.delete_multiple_pages", selectedCount()).string) { deleteSelected() } }
+            else if (row.isModule) { menu.add(tr("subpage.open_canvas")) { screen.openPage(page!!.id) } }
             else if (page != null) {
-                menu.add(text("gui.gtcalcboard.browser.rename_page")) { startRename(ref) }
-                    .add(text("gui.gtcalcboard.browser.clone_recipe")) { screen.dialogManager.openTemplateCloneDialog(page) }
-                    .add(text("gui.gtcalcboard.browser.page_settings")) {
+                menu.add(tr("browser.rename_page")) { startRename(ref) }
+                    .add(tr("browser.clone_recipe")) { screen.dialogManager.openTemplateCloneDialog(page) }
+                    .add(tr("browser.page_settings")) {
                         screen.openPage(page.id)
                         screen.dialogManager.openPageSettingsDialog(page)
                     }
-                    .addDanger(text(if (CoreStoragePages.isArchived(page)) "gui.gtcalcboard.browser.delete_forever" else "gui.gtcalcboard.browser.delete_page")) { deleteSelected() }
+                    .addDanger(tr(if (CoreStoragePages.isArchived(page)) "browser.delete_forever" else "browser.delete_page")) { deleteSelected() }
             }
-            else if (folder == CoreStoragePages.ARCHIVE) { menu.addDanger(text("gui.gtcalcboard.browser.empty_archive")) { deleteSelected() } }
-            else { menu.add(text("gui.gtcalcboard.browser.new_page")) { newPage(folder) }.add(text("gui.gtcalcboard.browser.new_subfolder")) { newFolder(folder) }.add(text("gui.gtcalcboard.browser.rename_folder")) { startRename(ref) }.addDanger(text("gui.gtcalcboard.browser.delete_folder")) { deleteSelected() } }
+            else if (folder == CoreStoragePages.ARCHIVE) { menu.addDanger(tr("browser.empty_archive")) { deleteSelected() } }
+            else {
+                menu.add(tr("browser.new_page")) { newPage(folder) }.add(tr("browser.new_subfolder")) { newFolder(folder) }
+                    .add(tr("browser.rename_folder")) { startRename(ref) }.addDanger(tr("browser.delete_folder")) { deleteSelected() }
+            }
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
         }
 
         /** Right-click on the empty part of the list. */
-        fun openListMenu(mouseX: Double, mouseY: Double) { menu.clear().add(text("gui.gtcalcboard.browser.new_folder")) { newFolder("") }.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4) }
+        fun openListMenu(mouseX: Double, mouseY: Double) {
+            menu.clear().add(tr("browser.new_folder")) { newFolder("") }.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
+        }
 
         /** Archives the selected pages and folders; those already archived are deleted, after asking. */
         fun deleteSelected() {
@@ -371,7 +371,7 @@ object ClientGuiPages {
 
         /** Pages live in folders, so a new page needs one that isn't the Archive. */
         fun newPage(folder: String) {
-            if (folder.isEmpty() || folder == CoreStoragePages.ARCHIVE) return ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.browser.pick_folder"))
+            if (folder.isEmpty() || folder == CoreStoragePages.ARCHIVE) return ClientGuiWidgets.Notice.problem(label("browser.pick_folder"))
             searchBox.value = ""
             collapsedFolders.remove(folder)
             screen.pageTabBar.addPage(folder)
@@ -382,7 +382,7 @@ object ClientGuiPages {
         fun newFolder(parent: String) {
             searchBox.value = ""
             collapsedFolders.remove(parent)
-            val base = (if (parent.isEmpty()) "" else "$parent/") + text("gui.gtcalcboard.browser.new_folder")
+            val base = (if (parent.isEmpty()) "" else "$parent/") + tr("browser.new_folder")
             val taken = pages().allFolders
             var path = base
             var n = 2
@@ -404,7 +404,10 @@ object ClientGuiPages {
         }
 
         fun startRename(ref: TreeItemRef) {
-            if (ref == TreeItemRef(Toggle.ON, CoreStoragePages.ARCHIVE) || (ref.isFolder == Toggle.OFF && CoreStorage.PageRegistry.resolvePage(ref.idOrPath)?.isModuleSubPage == true)) return
+            if (ref == TreeItemRef(Toggle.ON, CoreStoragePages.ARCHIVE)
+                || (ref.isFolder == Toggle.OFF && CoreStorage.PageRegistry.resolvePage(ref.idOrPath)?.isModuleSubPage == true)) {
+                return
+            }
             renaming = ref
             renameBox = ClientGuiDock.newField(Component.empty(), 64).apply {
                 value = nameOf(ref)
@@ -434,7 +437,9 @@ object ClientGuiPages {
             val path = id.substring(0, id.lastIndexOf('/') + 1) + name
             if (path == id) return
             pages().renameFolder(id, path)
-            for (f in collapsedFolders.toList()) { if ("$f/".startsWith("$id/") && collapsedFolders.remove(f)) collapsedFolders.add(path + f.substring(id.length)) }
+            for (f in collapsedFolders.toList()) {
+                if ("$f/".startsWith("$id/") && collapsedFolders.remove(f)) collapsedFolders.add(path + f.substring(id.length))
+            }
             selectOnly(TreeItemRef(Toggle.ON, path))
         }
 
@@ -595,18 +600,19 @@ object ClientGuiPages {
             return true
         }
 
-        fun charTyped(codePoint: Char, modifiers: Int) = renameBox?.charTyped(codePoint, modifiers) ?: (searchBox.isFocused && searchBox.charTyped(codePoint, modifiers))
+        fun charTyped(codePoint: Char, modifiers: Int) =
+            renameBox?.charTyped(codePoint, modifiers) ?: (searchBox.isFocused && searchBox.charTyped(codePoint, modifiers))
 
         fun tick() {
             searchBox.tick()
             renameBox?.tick()
         }
 
-        fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+        fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val page = hoveredBadgePage
             val t = tip
-            if (page != null) { renderTierTooltip(graphics, font, page, mouseX, mouseY, screen) }
-            else if (t != null && isDragging == Toggle.OFF) { ClientRenderTooltips.Board.renderTooltip(graphics, font, t, mouseX, mouseY) }
+            if (page != null) { renderTierTooltip(graphics, page, mouseX, mouseY, screen) }
+            else if (t != null && isDragging == Toggle.OFF) { ClientRenderTooltips.Board.renderTooltip(graphics, t, mouseX, mouseY) }
         }
 
         companion object {
@@ -625,7 +631,8 @@ object ClientGuiPages {
             fun modulesByParent() = byName(pages().pages).filter { it.isModuleSubPage }.groupBy { it.parentPageId }
 
             /** A page matches a search by its name, its folder, or the name of a module inside it. */
-            fun matches(p: Page, query: String, modules: Map<String, List<Page>>): Boolean = lower(p.name).contains(query) || lower(p.folderPath).contains(query) || modules[p.id].orEmpty().any { matches(it, query, modules) }
+            fun matches(p: Page, query: String, modules: Map<String, List<Page>>): Boolean =
+                lower(p.name).contains(query) || lower(p.folderPath).contains(query) || modules[p.id].orEmpty().any { matches(it, query, modules) }
 
             /** Folders and normal pages; module pages are listed under their page by [addRows]. */
             fun buildFolderTree(query: String, modules: Map<String, List<Page>>): FolderTreeNode {
@@ -651,7 +658,9 @@ object ClientGuiPages {
             fun flip(set: MutableSet<String>, id: String) { if (!set.remove(id)) set.add(id) }
             /** The folder a new or dropped page goes in when it lands on this row. */
             fun folderOf(row: Row?) = row?.node?.folderPath ?: ""
-            fun nameOf(ref: TreeItemRef) = if (ref.isFolder == Toggle.ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1) else CoreStorage.PageRegistry.resolvePage(ref.idOrPath)!!.name
+            fun nameOf(ref: TreeItemRef) =
+                if (ref.isFolder == Toggle.ON) ref.idOrPath.substring(ref.idOrPath.lastIndexOf('/') + 1)
+                else CoreStorage.PageRegistry.resolvePage(ref.idOrPath)!!.name
 
             fun drawPageIcon(g: GuiGraphics, ix: Int, iy: Int, color: Int) {
                 g.renderOutline(ix, iy, 7, 9, color)
@@ -728,7 +737,8 @@ object ClientGuiPages {
             val activeIdx = activeIndex()
             return (0 until Math.max(1, open.size)).map { i ->
                 val page = open.getOrNull(i)
-                Tab(i, page?.name ?: "Page 1", toggle(page != null && CompatAe2.Patterns.isPageBound(page.id)), page?.defaultVoltageTier, toggle(i == activeIdx), screen.dynamicLeftMargin + i * (TAB_W + 3), TAB_W)
+                Tab(i, page?.name ?: "Page 1", toggle(page != null && CompatAe2.Patterns.isPageBound(page.id)), page?.defaultVoltageTier,
+                    toggle(i == activeIdx), screen.dynamicLeftMargin + i * (TAB_W + 3), TAB_W)
             }
         }
 
@@ -737,7 +747,8 @@ object ClientGuiPages {
             scrollX = clamp(scrollX, 0.0, maxScrollX)
         }
 
-        fun overBadge(tab: Tab, virtualMouseX: Double, mouseY: Double, tabY: Int) = editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, 12)
+        fun overBadge(tab: Tab, virtualMouseX: Double, mouseY: Double, tabY: Int) =
+            editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, 12)
 
         /** A module page whose parent is gone is cleaned up instead of being shown. */
         fun cleanUpOrphan(page: Page): Boolean {
@@ -748,12 +759,11 @@ object ClientGuiPages {
         }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
-            val font = ClientGui.font
             val tabY = screen.pageTabY
             tip = null
             val activePage = CoreStorage.pageManager.activePage
             if (activePage.isModuleSubPage) {
-                if (!cleanUpOrphan(activePage)) renderBreadcrumbBar(graphics, font, activePage, mouseX, mouseY, tabY)
+                if (!cleanUpOrphan(activePage)) renderBreadcrumbBar(graphics, activePage, mouseX, mouseY, tabY)
                 return
             }
             val tabs = layoutTabs()
@@ -764,23 +774,24 @@ object ClientGuiPages {
             graphics.pose().pushPose()
             graphics.pose().translate(0f, 0f, 300.0f)
             RenderSystem.disableDepthTest()
-            ClientGui.Scissor.enableScissor(graphics, if (hasLeftBtn) leftMargin + NAV_W + 2 else leftMargin - 2, tabY - 2, if (hasRightBtn) screen.width - NAV_W - 2 else screen.width, tabY + TAB_HEIGHT + 4)
+            ClientGui.Scissor.enableScissor(graphics, if (hasLeftBtn) leftMargin + NAV_W + 2 else leftMargin - 2, tabY - 2,
+                if (hasRightBtn) screen.width - NAV_W - 2 else screen.width, tabY + TAB_HEIGHT + 4)
             graphics.pose().pushPose()
             graphics.pose().translate(-scrollX.toFloat(), 0f, 0f)
             val virtualMouseX = mouseX + scrollX
-            for (tab in tabs) renderTab(graphics, font, tab, tabs.size, tabY, virtualMouseX, mouseY, partialTicks)
+            for (tab in tabs) renderTab(graphics, tab, tabs.size, tabY, virtualMouseX, mouseY, partialTicks)
             val addX = endX(tabs)
             val addHover = virtualMouseX >= addX && virtualMouseX <= addX + 18 && mouseY >= tabY && mouseY <= tabY + TAB_HEIGHT
             graphics.fill(addX, tabY, addX + 18, tabY + TAB_HEIGHT, if (addHover) Theme.ROW_HOVER else Theme.BAR)
             graphics.drawCenteredString(font, "+", addX + 9, tabY + 5, if (addHover) Theme.TEXT else Theme.MUTED)
             graphics.pose().popPose()
             graphics.disableScissor()
-            if (hasLeftBtn) renderNavButton(graphics, font, leftMargin, tabY, mouseX, mouseY, "«")
-            if (hasRightBtn) renderNavButton(graphics, font, screen.width - NAV_W - 2, tabY, mouseX, mouseY, "»")
+            if (hasLeftBtn) renderNavButton(graphics, leftMargin, tabY, mouseX, mouseY, "«")
+            if (hasRightBtn) renderNavButton(graphics, screen.width - NAV_W - 2, tabY, mouseX, mouseY, "»")
             graphics.pose().popPose()
         }
 
-        fun renderTab(graphics: GuiGraphics, font: Font, tab: Tab, count: Int, tabY: Int, virtualMouseX: Double, mouseY: Int, partialTicks: Float) {
+        fun renderTab(graphics: GuiGraphics, tab: Tab, count: Int, tabY: Int, virtualMouseX: Double, mouseY: Int, partialTicks: Float) {
             val x = tab.x
             val w = tab.w
             val hover = hit(virtualMouseX, mouseY.toDouble(), x, tabY, w, TAB_HEIGHT)
@@ -793,9 +804,14 @@ object ClientGuiPages {
             }
             else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.ROW_HOVER) }
             val box = renameBox
-            if (editingPageIndex == tab.index && box != null) return ClientGuiDock.field(graphics, box, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, virtualMouseX.toInt(), mouseY, partialTicks)
+            if (editingPageIndex == tab.index && box != null) {
+                return ClientGuiDock.field(graphics, box, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, virtualMouseX.toInt(), mouseY, partialTicks)
+            }
             drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY)))
-            if (drawName(graphics, font, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED) && hover) tip = tab.name
+            if (drawName(graphics, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED)
+                && hover) {
+                tip = tab.name
+            }
             if (count > 1) {
                 val closeX = x + w - 12
                 val closeHover = hit(virtualMouseX, mouseY.toDouble(), closeX, tabY + 4, 10, 10)
@@ -804,7 +820,7 @@ object ClientGuiPages {
             }
         }
 
-        fun renderNavButton(graphics: GuiGraphics, font: Font, x: Int, tabY: Int, mouseX: Int, mouseY: Int, label: String) {
+        fun renderNavButton(graphics: GuiGraphics, x: Int, tabY: Int, mouseX: Int, mouseY: Int, label: String) {
             val hover = hit(mouseX.toDouble(), mouseY.toDouble(), x, tabY, NAV_W, TAB_HEIGHT)
             graphics.fill(x, tabY, x + NAV_W, tabY + TAB_HEIGHT, if (hover) Theme.ROW_HOVER else Theme.BAR)
             graphics.renderOutline(x, tabY, NAV_W, TAB_HEIGHT, if (hover) Theme.HOVER_LINE else Theme.LINE)
@@ -853,7 +869,9 @@ object ClientGuiPages {
         fun handleTabClick(tab: Tab, button: Int, virtualMouseX: Double, mouseY: Double, tabY: Int): Boolean {
             val index = tab.index
             val open = CoreStorage.pageManager.openPages
-            if ((open.size > 1 && button == 0 && virtualMouseX >= tab.x + tab.w - 14 && virtualMouseX <= tab.x + tab.w - 2) || button == 2) return handleCloseTabClick(index)
+            if ((open.size > 1 && button == 0 && virtualMouseX >= tab.x + tab.w - 14 && virtualMouseX <= tab.x + tab.w - 2) || button == 2) {
+                return handleCloseTabClick(index)
+            }
             val page = open.getOrNull(index)
             if (overBadge(tab, virtualMouseX, mouseY, tabY)) {
                 if (page == null || (button != 0 && button != 1)) return false
@@ -1026,33 +1044,31 @@ object ClientGuiPages {
         }
 
         // ---------------------------------------------------------------- module page bar
-        fun renderBreadcrumbBar(graphics: GuiGraphics, font: Font, activePage: Page, mouseX: Int, mouseY: Int, tabY: Int) {
-            graphics.pose().pushPose()
-            graphics.pose().translate(0f, 0f, 300.0f)
-            RenderSystem.disableDepthTest()
-            var curX = screen.dynamicLeftMargin
-            val backLabel = text("gui.gtcalcboard.subpage.back")
-            val backW = font.width(backLabel) + 10
-            val backHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, backW, TAB_HEIGHT)
-            graphics.fill(curX, tabY, curX + backW, tabY + TAB_HEIGHT, if (backHover) Theme.CARD_LINE else Theme.CARD)
-            graphics.renderOutline(curX, tabY, backW, TAB_HEIGHT, if (backHover) Theme.HOVER_LINE else Theme.CARD_LINE)
-            graphics.drawString(font, backLabel, curX + 5, tabY + 5, Theme.TEXT, false)
-            curX += backW + 8
-            val parentText = parentText(activePage)
-            val parentW = font.width(parentText)
-            val parentHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, parentW, TAB_HEIGHT)
-            if (parentHover) graphics.fill(curX, tabY + 14, curX + parentW, tabY + 15, Theme.TEXT)
-            graphics.drawString(font, parentText, curX, tabY + 5, if (parentHover) Theme.TEXT else Theme.MUTED, false)
-            graphics.drawString(font, activePage.name, curX + parentW, tabY + 5, Theme.TEXT, false)
-            graphics.pose().popPose()
+        fun renderBreadcrumbBar(graphics: GuiGraphics, activePage: Page, mouseX: Int, mouseY: Int, tabY: Int) {
+            graphics.layer(300.0f) {
+                RenderSystem.disableDepthTest()
+                var curX = screen.dynamicLeftMargin
+                val backLabel = tr("subpage.back")
+                val backW = font.width(backLabel) + 10
+                val backHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, backW, TAB_HEIGHT)
+                graphics.fill(curX, tabY, curX + backW, tabY + TAB_HEIGHT, if (backHover) Theme.CARD_LINE else Theme.CARD)
+                graphics.renderOutline(curX, tabY, backW, TAB_HEIGHT, if (backHover) Theme.HOVER_LINE else Theme.CARD_LINE)
+                graphics.drawString(font, backLabel, curX + 5, tabY + 5, Theme.TEXT, false)
+                curX += backW + 8
+                val parentText = parentText(activePage)
+                val parentW = font.width(parentText)
+                val parentHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, parentW, TAB_HEIGHT)
+                if (parentHover) graphics.fill(curX, tabY + 14, curX + parentW, tabY + 15, Theme.TEXT)
+                graphics.drawString(font, parentText, curX, tabY + 5, if (parentHover) Theme.TEXT else Theme.MUTED, false)
+                graphics.drawString(font, activePage.name, curX + parentW, tabY + 5, Theme.TEXT, false)
+            }
         }
 
         fun handleBreadcrumbClick(activePage: Page, mouseX: Double, button: Int): Boolean {
             if (button != 0) return false
             // The back link and the parent's name both go back to the parent page.
-            val font = ClientGui.font
             val backX = screen.dynamicLeftMargin
-            val backW = font.width(text("gui.gtcalcboard.subpage.back")) + 10
+            val backW = font.width(tr("subpage.back")) + 10
             val parentX = backX + backW + 8
             if ((mouseX < backX || mouseX > backX + backW) && (mouseX < parentX || mouseX > parentX + font.width(parentText(activePage)))) return false
             screen.returnToParentPage()
@@ -1066,11 +1082,11 @@ object ClientGuiPages {
             return CoreStorage.pageManager.openPages.getOrNull(tab.index)
         }
 
-        fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+        fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
             val page = hoveredBadgePage(mouseX.toDouble(), mouseY.toDouble())
             val t = tip
-            if (page != null) { renderTierTooltip(graphics, font, page, mouseX, mouseY, screen) }
-            else if (t != null) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal(t), mouseX, mouseY) }
+            if (page != null) { renderTierTooltip(graphics, page, mouseX, mouseY, screen) }
+            else if (t != null) { ClientRenderTooltips.Board.renderTooltip(graphics, Component.literal(t), mouseX, mouseY) }
         }
 
         companion object {
@@ -1082,7 +1098,7 @@ object ClientGuiPages {
             fun endX(tabs: List<Tab>) = tabs.last().let { it.x + it.w + 3 }
 
             /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
-            fun drawName(graphics: GuiGraphics, font: Font, tab: Tab, maxX: Int, y: Int, color: Int): Boolean {
+            fun drawName(graphics: GuiGraphics, tab: Tab, maxX: Int, y: Int, color: Int): Boolean {
                 var x = tab.x + 4 + ClientGui.TierLabel.WIDTH + 4
                 if (tab.ae2 == Toggle.ON) x = graphics.drawString(font, "AE2 ", x, y, Theme.INPUT, false)
                 val cut = font.width(tab.name) > maxX - x

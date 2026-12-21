@@ -2,9 +2,6 @@ package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** Saving and loading pages, modules, All-Page Totals, and the one-time spread of old layouts. */
@@ -14,7 +11,7 @@ class GraphSerializationTest {
         val graph = CoreModelGraph()
         val node1 = graph.machine("Machine A", 100.0, listOf(item("minecraft:iron_ingot", 2.0)), listOf(fluid("gtceu:molten_iron", 288.0)), 2.5)
         node1.targetTier = Voltage.HV
-        node1.overclockMode = CoreModelTypes.Overclock.PERFECT
+        node1.overclockMode = Overclock.PERFECT
         node1.parallel = 4
         node1.anchoring = Anchoring.ANCHOR
         val node2 = graph.machine("Machine B", 80.0, listOf(fluid("gtceu:molten_iron", 144.0)), tier = Voltage.MV)
@@ -25,7 +22,7 @@ class GraphSerializationTest {
         assertEquals(1, loaded.connections.size)
         val l1 = loaded.findNodeById(node1.id)!!
         assertEquals(2.5, l1.machineCount, 0.001)
-        assertEquals(listOf<Any?>(Voltage.HV, CoreModelTypes.Overclock.PERFECT, 4, Anchoring.ANCHOR, 1, 1), listOf<Any?>(l1.targetTier, l1.overclockMode, l1.parallel, l1.anchoring, l1.inputs.size, l1.outputs.size))
+        assertEquals(listOf<Any?>(Voltage.HV, Overclock.PERFECT, 4, Anchoring.ANCHOR, 1, 1), listOf<Any?>(l1.targetTier, l1.overclockMode, l1.parallel, l1.anchoring, l1.inputs.size, l1.outputs.size))
         assertEquals(listOf(120.0, 80.0, 1.5), listOf(tag.getDouble("panX"), tag.getDouble("panY"), tag.getDouble("zoom")))
     }
 

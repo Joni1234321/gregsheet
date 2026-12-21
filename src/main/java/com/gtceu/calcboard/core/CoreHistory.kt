@@ -1,14 +1,13 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelNode.Facing
+import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.Side
+import com.gtceu.calcboard.core.CoreModelNode.Facing
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.Deque
 import java.util.IdentityHashMap
-import net.minecraft.resources.ResourceLocation
-import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.resources.ResourceLocation
 /** Manages the per-page Undo and Redo command history using a lightweight vector/delta model. */
 class CoreHistory {
     val undoStack: Deque<Command> = ArrayDeque()
@@ -46,7 +45,9 @@ class CoreHistory {
 
         fun delete(graph: CoreModelGraph, nodeIds: Set<String>): Result {
             val allTargetNodeIds = HashSet(nodeIds)
-            for (n in graph.nodes) { if (nodeIds.contains(n.id) && n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(allTargetNodeIds) { it.id } } }
+            for (n in graph.nodes) {
+                if (nodeIds.contains(n.id) && n.isCompoundNode) { graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(allTargetNodeIds) { it.id } }
+            }
             val removedNodes = graph.nodes.filter { allTargetNodeIds.contains(it.id) }
             val removedEdges = graph.connections.filter { allTargetNodeIds.contains(it.fromNodeId) || allTargetNodeIds.contains(it.toNodeId) }
             for (n in removedNodes) {
@@ -72,7 +73,8 @@ class CoreHistory {
     }
 
     /** Puts things on the board, or for the Remove commands takes them off, with the opposite on undo. */
-    open class Placement<T>(items: List<T>, override val description: String, val placing: Placing, val add: (CoreModelGraph, T) -> Unit, val remove: (CoreModelGraph, T) -> Unit) : Command {
+    open class Placement<T>(items: List<T>, override val description: String, val placing: Placing, val add: (CoreModelGraph, T) -> Unit,
+        val remove: (CoreModelGraph, T) -> Unit) : Command {
         val items: List<T> = ArrayList(items)
         open fun put(graph: CoreModelGraph) { items.forEach { add(graph, it) } }
         open fun take(graph: CoreModelGraph) { items.forEach { remove(graph, it) } }
@@ -81,7 +83,8 @@ class CoreHistory {
     }
 
     /** Recipe nodes and their wires. */
-    open class AddNodes constructor(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String, placing: Placing = Placing.ADD) : Placement<CoreModelNode>(nodes, description, placing, { g, n -> addMissing(g, n) }, { g, n -> g.removeNode(n) }) {
+    open class AddNodes constructor(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String,
+        placing: Placing = Placing.ADD) : Placement<CoreModelNode>(nodes, description, placing, { g, n -> addMissing(g, n) }, { g, n -> g.removeNode(n) }) {
         val edges = ArrayList(edges.orEmpty())
 
         override fun put(graph: CoreModelGraph) {
@@ -118,7 +121,8 @@ class CoreHistory {
     }
 
     /** A new wire, optionally with the machine count Shift-drag balanced. */
-    class ConnectWire constructor(val edge: ConnectionEdge, val scaledNodeId: String? = null, val oldMachineCount: Double? = null, val newMachineCount: Double? = null) : TwoWay {
+    class ConnectWire constructor(val edge: ConnectionEdge, val scaledNodeId: String? = null, val oldMachineCount: Double? = null,
+        val newMachineCount: Double? = null) : TwoWay {
         override val description get() = "Connect wire"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
@@ -136,7 +140,8 @@ class CoreHistory {
     }
 
     /** Grouping into a module and unpacking it: the card on one side, its contents on the other. */
-    abstract class ModuleSwap(val moduleNode: CoreModelNode, innerNodes: List<CoreModelNode>, innerEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>, capturedSubPage: CoreStoragePages.Page?) : Command {
+    abstract class ModuleSwap(val moduleNode: CoreModelNode, innerNodes: List<CoreModelNode>, innerEdges: List<ConnectionEdge>,
+        moduleEdges: List<ConnectionEdge>, capturedSubPage: CoreStoragePages.Page?) : Command {
         val innerNodes = ArrayList(innerNodes)
         val innerEdges = ArrayList(innerEdges)
         val moduleEdges = ArrayList(moduleEdges)
@@ -152,7 +157,8 @@ class CoreHistory {
         fun subPageId() = capturedSubPage?.id ?: moduleNode.subPageId
     }
 
-    class ExpandModule(moduleNode: CoreModelNode, expandedNodes: List<CoreModelNode>, restoredEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>, capturedSubPage: CoreStoragePages.Page?) : ModuleSwap(moduleNode, expandedNodes, restoredEdges, moduleEdges, capturedSubPage) {
+    class ExpandModule(moduleNode: CoreModelNode, expandedNodes: List<CoreModelNode>, restoredEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>,
+        capturedSubPage: CoreStoragePages.Page?) : ModuleSwap(moduleNode, expandedNodes, restoredEdges, moduleEdges, capturedSubPage) {
         override fun undo(graph: CoreModelGraph) {
             innerNodes.forEach { graph.removeNode(it) }
             innerEdges.forEach { graph.removeConnection(it) }
@@ -169,7 +175,8 @@ class CoreHistory {
         override val description get() = "Expand Module into ${innerNodes.size} components"
     }
 
-    class GroupModule(groupedNodes: List<CoreModelNode>, moduleNode: CoreModelNode, originalEdges: List<ConnectionEdge>, rewires: List<ConnectionEdge>) : ModuleSwap(moduleNode, groupedNodes, originalEdges, rewires, null) {
+    class GroupModule(groupedNodes: List<CoreModelNode>, moduleNode: CoreModelNode, originalEdges: List<ConnectionEdge>,
+        rewires: List<ConnectionEdge>) : ModuleSwap(moduleNode, groupedNodes, originalEdges, rewires, null) {
         override fun undo(graph: CoreModelGraph) {
             showInside(graph)
             subPageId()?.let { CoreSolverModules.removeModuleSubPageSafely(it) }
@@ -190,7 +197,9 @@ class CoreHistory {
         val newStates = HashMap(newStates)
         override val description get() = "Flip ${newStates.size} nodes horizontally"
         constructor(node: CoreModelNode, previousState: Facing, newState: Facing) : this(mapOf(node.id to previousState), mapOf(node.id to newState))
-        override fun apply(graph: CoreModelGraph, replay: Replay) { replay.pick(previousStates, newStates).forEach { (id, facing) -> graph.findNodeById(id)?.facing = facing } }
+        override fun apply(graph: CoreModelGraph, replay: Replay) {
+            replay.pick(previousStates, newStates).forEach { (id, facing) -> graph.findNodeById(id)?.facing = facing }
+        }
     }
 
     /** One setting of a node: count, tier, overclock, parallel, name or Balance anchor. */
@@ -208,15 +217,21 @@ class CoreHistory {
         }
 
         companion object {
-            fun machineCount(nodeId: String, oldVal: Double, newVal: Double) = ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
-            fun targetTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage?) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
-            fun powerTier(nodeId: String, oldVal: CoreModelTypes.Voltage?, newVal: CoreModelTypes.Voltage) = ModifyProperty<CoreModelTypes.Voltage>(nodeId, "power tier", oldVal, newVal) { _, n, v -> n.powerTier = v }
-            fun overclockMode(nodeId: String, oldVal: CoreModelTypes.Overclock?, newVal: CoreModelTypes.Overclock?) = ModifyProperty<CoreModelTypes.Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
+            fun machineCount(nodeId: String, oldVal: Double, newVal: Double) =
+                ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
+            fun targetTier(nodeId: String, oldVal: Voltage?, newVal: Voltage?) =
+                ModifyProperty<Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
+            fun powerTier(nodeId: String, oldVal: Voltage?, newVal: Voltage) =
+                ModifyProperty<Voltage>(nodeId, "power tier", oldVal, newVal) { _, n, v -> n.powerTier = v }
+            fun overclockMode(nodeId: String, oldVal: Overclock?, newVal: Overclock?) =
+                ModifyProperty<Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
             fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
-            fun customName(nodeId: String, oldVal: String?, newVal: String?) = ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }
+            fun customName(nodeId: String, oldVal: String?, newVal: String?) =
+                ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }
 
             /** Turning the anchor on takes it off every other node. */
-            fun baseAnchor(nodeId: String, oldVal: Anchoring?, newVal: Anchoring?) = ModifyProperty<Anchoring>(nodeId, "base anchor", oldVal, newVal) { g, n, v ->
+            fun baseAnchor(nodeId: String, oldVal: Anchoring?,
+                newVal: Anchoring?) = ModifyProperty<Anchoring>(nodeId, "base anchor", oldVal, newVal) { g, n, v ->
                 if (v == Anchoring.FREE) { n.anchoring = Anchoring.FREE }
                 else { for (other in g.nodes) other.anchoring = if (other.id == nodeId) Anchoring.ANCHOR else Anchoring.FREE }
             }
@@ -225,7 +240,9 @@ class CoreHistory {
 
     /** Arrange, as one undo step: where every card was before and after, by node id. */
     class ArrangeBoard(val before: Map<String, DoubleArray>, val after: Map<String, DoubleArray>) : TwoWay {
-        override fun apply(graph: CoreModelGraph, replay: Replay) { replay.pick(before, after).forEach { (id, p) -> graph.findNodeById(id)?.setPos(p[0], p[1]) } }
+        override fun apply(graph: CoreModelGraph, replay: Replay) {
+            replay.pick(before, after).forEach { (id, p) -> graph.findNodeById(id)?.setPos(p[0], p[1]) }
+        }
         override val description get() = "Arrange"
     }
 
@@ -240,18 +257,21 @@ class CoreHistory {
     }
 
     /** Picks an alternative ingredient on a slot. */
-    class SelectAlternative(val nodeId: String, val slotIndex: Int, val side: Side, val oldAlternativeId: ResourceLocation?, val newAlternativeId: ResourceLocation?) : TwoWay {
+    class SelectAlternative(val nodeId: String, val slotIndex: Int, val side: Side, val oldAlternativeId: ResourceLocation?,
+        val newAlternativeId: ResourceLocation?) : TwoWay {
         override val description get() = "Select alternative ingredient"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             val node = graph.findNodeById(nodeId) ?: return
-            val list = if (side == Side.INPUT) node.inputs else node.outputs
+            val list = node.slots(side)
             list.getOrNull(slotIndex)?.selectAlternative(replay.pick(oldAlternativeId, newAlternativeId))
         }
     }
 
     /** Swap Ore on a module card, its slots and outer wires, as one undo step. */
-    class SwapModuleOre(val moduleId: String, val onPage: Command, val inputsBefore: List<CoreModelRecipe.Stack>, val outputsBefore: List<CoreModelRecipe.Stack>, val inputsAfter: List<CoreModelRecipe.Stack>, val outputsAfter: List<CoreModelRecipe.Stack>, val edgesBefore: List<ConnectionEdge>, val edgesAfter: List<ConnectionEdge>) : TwoWay {
+    class SwapModuleOre(val moduleId: String, val onPage: Command, val inputsBefore: List<CoreModelRecipe.Stack>,
+        val outputsBefore: List<CoreModelRecipe.Stack>, val inputsAfter: List<CoreModelRecipe.Stack>, val outputsAfter: List<CoreModelRecipe.Stack>,
+        val edgesBefore: List<ConnectionEdge>, val edgesAfter: List<ConnectionEdge>) : TwoWay {
         override val description get() = "Swap ore in module"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
@@ -275,7 +295,8 @@ class CoreHistory {
      * Any change to the machine, settings or recipe of some nodes, as one undo step: each node's saved data before and after,
      * put back on the node with the same id, which keeps its place on the board. With wires given, the wires touching those nodes are put back too.
      */
-    class SetNodes(before: Map<String, CompoundTag>, after: Map<String, CompoundTag>, edgesBefore: List<ConnectionEdge>?, edgesAfter: List<ConnectionEdge>?, override val description: String) : TwoWay {
+    class SetNodes(before: Map<String, CompoundTag>, after: Map<String, CompoundTag>, edgesBefore: List<ConnectionEdge>?, edgesAfter: List<ConnectionEdge>?,
+        override val description: String) : TwoWay {
         val before = LinkedHashMap(before)
         val after = LinkedHashMap(after)
         val edgesBefore = edgesBefore?.let { touching(it, this.before.keys) }
@@ -299,16 +320,21 @@ class CoreHistory {
 
         companion object {
             /** The nodes' data as it is now, a compound machine's other layers included. */
-            fun save(nodes: Collection<CoreModelNode>): MutableMap<String, CompoundTag> = LinkedHashMap<String, CompoundTag>().also { saved -> nodes.forEach { save(saved, it) } }
+            fun save(nodes: Collection<CoreModelNode>): MutableMap<String, CompoundTag> =
+                LinkedHashMap<String, CompoundTag>().also { saved -> nodes.forEach { save(saved, it) } }
 
             /** Adds the node, and a compound machine's other layers, unless they are saved already. */
             fun save(saved: MutableMap<String, CompoundTag>, node: CoreModelNode) {
-                val layers = if (node.isCompoundNode && node.parentGraph != null) node.parentGraph!!.findCompoundSiblingNodes(node.compoundGroupId) else listOf(node)
+                val layers =
+                    if (node.isCompoundNode && node.parentGraph != null) node.parentGraph!!.findCompoundSiblingNodes(node.compoundGroupId)
+                    else listOf(node)
                 for (n in layers) saved.computeIfAbsent(n.id) { n.serializeNBT() }
             }
 
             /** The step from [before] to now. [edgesBefore] is every wire before, or null if wires did not change. */
-            fun since(graph: CoreModelGraph, before: Map<String, CompoundTag>, edgesBefore: List<ConnectionEdge>?, description: String) = SetNodes(before, before.keys.mapNotNull { id -> graph.findNodeById(id)?.let { id to it.serializeNBT() } }.toMap(), edgesBefore, if (edgesBefore != null) graph.connections else null, description)
+            fun since(graph: CoreModelGraph, before: Map<String, CompoundTag>, edgesBefore: List<ConnectionEdge>?, description: String) = SetNodes(before,
+                before.keys.mapNotNull { id -> graph.findNodeById(id)?.let { id to it.serializeNBT() } }.toMap(), edgesBefore,
+                if (edgesBefore != null) graph.connections else null, description)
 
             fun touching(edges: List<ConnectionEdge>, ids: Set<String>) = edges.filter { ids.contains(it.fromNodeId) || ids.contains(it.toNodeId) }
         }

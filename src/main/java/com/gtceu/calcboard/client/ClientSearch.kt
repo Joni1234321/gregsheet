@@ -7,12 +7,6 @@ import com.gtceu.calcboard.client.ClientSearchDialog.ContextualWireTarget
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelRecipe.Families.Family
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.*
 import java.io.*
 import java.nio.file.Path
@@ -50,8 +44,10 @@ object ClientSearch {
     enum class MatchType { GENERAL, MOD_ID, TAG, CATEGORY, MACHINE }
 
     /** A search word with its _ and space variants worked out once. */
-    data class QueryTerm(val text: String, val type: MatchType, val scope: Scope, val negated: Toggle, val spaced: String, val under: String, val clean: String) {
-        constructor(text: String, type: MatchType, scope: Scope, negated: Toggle) : this(text, type, scope, negated, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replace(Regex("_+$"), "").trim())
+    data class QueryTerm(val text: String, val type: MatchType, val scope: Scope, val negated: Toggle, val spaced: String, val under: String,
+        val clean: String) {
+        constructor(text: String, type: MatchType, scope: Scope, negated: Toggle) : this(text, type, scope, negated, text.replace('_', ' ').trim(),
+            text.replace(' ', '_').trim(), text.replace(Regex("_+$"), "").trim())
     }
 
     data class AndGroup(val terms: List<QueryTerm>)
@@ -59,9 +55,16 @@ object ClientSearch {
     /** A query prefix. needsMore: only counts when more text follows it. */
     data class Prefix(val text: String, val scope: Scope, val type: MatchType, val needsMore: Toggle)
     val TOKEN_PATTERN = Regex("(!?(?:in:|input:|out:|output:|>|<|\\^|m:|ws:|machine:|workstation:))?\"([^\"]*)\"|\\[([^\\]]*)\\]|(\\S+)")
-    val SCOPE_PREFIXES = listOf(Prefix("in:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), Prefix("input:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), Prefix(">", Scope.INPUT, MatchType.GENERAL, Toggle.ON), Prefix("out:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), Prefix("output:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), Prefix("<", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON), Prefix("^", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON))
-    val TYPE_PREFIXES = listOf(Prefix("@", Scope.ALL, MatchType.MOD_ID, Toggle.ON), Prefix("#", Scope.ALL, MatchType.TAG, Toggle.ON), Prefix("[", Scope.ALL, MatchType.CATEGORY, Toggle.ON), Prefix("%", Scope.ALL, MatchType.CATEGORY, Toggle.ON), Prefix("m:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("ws:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("machine:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("workstation:", Scope.ALL, MatchType.MACHINE, Toggle.ON))
-    val BARE_OPERATORS = listOf("&", "|", "!", "@", "#", "%", "[", "]", "in:", "input:", "out:", "output:", ">", "<", "^", "m:", "ws:", "machine:", "workstation:")
+    val SCOPE_PREFIXES = listOf(Prefix("in:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), Prefix("input:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF),
+        Prefix(">", Scope.INPUT, MatchType.GENERAL, Toggle.ON), Prefix("out:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF),
+        Prefix("output:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), Prefix("<", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON),
+        Prefix("^", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON))
+    val TYPE_PREFIXES = listOf(Prefix("@", Scope.ALL, MatchType.MOD_ID, Toggle.ON), Prefix("#", Scope.ALL, MatchType.TAG, Toggle.ON),
+        Prefix("[", Scope.ALL, MatchType.CATEGORY, Toggle.ON), Prefix("%", Scope.ALL, MatchType.CATEGORY, Toggle.ON),
+        Prefix("m:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("ws:", Scope.ALL, MatchType.MACHINE, Toggle.ON),
+        Prefix("machine:", Scope.ALL, MatchType.MACHINE, Toggle.ON), Prefix("workstation:", Scope.ALL, MatchType.MACHINE, Toggle.ON))
+    val BARE_OPERATORS = listOf("&", "|", "!", "@", "#", "%", "[", "]", "in:", "input:", "out:", "output:", ">", "<", "^", "m:", "ws:", "machine:",
+        "workstation:")
     val COLOR_PATTERN = Regex("§[0-9a-fk-or]")
 
     fun discoverCategories(allRecipes: List<CoreModelRecipe.Searchable>): Map<String, CategoryInfo> {
@@ -79,7 +82,8 @@ object ClientSearch {
     fun buildIndex(recipe: Any?): CoreModelRecipe.Searchable? {
         if (recipe is ViewerJei.Wrapper<*>) { return ViewerJei.Indexer.buildIndex(recipe, ViewerJeiAdapter.jeiRuntime) }
         val className = recipe?.javaClass?.name ?: return null
-        return if (CoreUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.viewer.ViewerEmi")) ViewerEmi.Indexer.buildIndex(recipe) else null
+        return if (ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.viewer.ViewerEmi")) ViewerEmi.Indexer.buildIndex(recipe)
+            else null
     }
 
     /** Parses a search query into OR groups of AND terms. */
@@ -90,7 +94,8 @@ object ClientSearch {
             var trimmedPart = part.trim()
             if (trimmedPart.isEmpty()) continue
             if (trimmedPart.count { it == '"' } % 2 != 0) { trimmedPart += "\"" }
-            val terms = TOKEN_PATTERN.findAll(trimmedPart).mapNotNull { m -> parseToken(m.groups[1]?.value, m.groups[2]?.value, m.groups[3]?.value, m.groups[4]?.value) }.toList()
+            val terms = TOKEN_PATTERN.findAll(trimmedPart)
+                .mapNotNull { m -> parseToken(m.groups[1]?.value, m.groups[2]?.value, m.groups[3]?.value, m.groups[4]?.value) }.toList()
             if (terms.isNotEmpty()) orGroups.add(AndGroup(terms))
         }
         return ParsedQuery(orGroups, toggle(orGroups.isEmpty()))
@@ -152,7 +157,8 @@ object ClientSearch {
 
     fun stripFormatting(str: String?): String = str.orEmpty().replace(COLOR_PATTERN, "")
     /** text, or one of its variants with spaces, underscores or trailing underscores changed; empty variants are skipped. */
-    fun containsAny(hay: String, text: String, spaced: String, under: String, clean: String) = hay.contains(text) || (spaced.isNotEmpty() && hay.contains(spaced)) || (under.isNotEmpty() && hay.contains(under)) || (clean.isNotEmpty() && hay.contains(clean))
+    fun containsAny(hay: String, text: String, spaced: String, under: String, clean: String) = hay.contains(text)
+        || (spaced.isNotEmpty() && hay.contains(spaced)) || (under.isNotEmpty() && hay.contains(under)) || (clean.isNotEmpty() && hay.contains(clean))
 
     fun matchesTerm(recipe: CoreModelRecipe.Searchable, term: QueryTerm): Boolean {
         val t = term.text
@@ -165,14 +171,17 @@ object ClientSearch {
         val catId = recipe.categoryId.orEmpty()
         val scope = term.scope
         return when (term.type) {
-            MatchType.MOD_ID -> (scope == Scope.ALL && mod.contains(t)) || (scope != Scope.OUTPUT && inp.contains(t)) || (scope != Scope.INPUT && out.contains(t))
+            MatchType.MOD_ID -> (scope == Scope.ALL && mod.contains(t)) || (scope != Scope.OUTPUT && inp.contains(t))
+                || (scope != Scope.INPUT && out.contains(t))
             MatchType.TAG -> (scope != Scope.OUTPUT && containsAny(inp, t, "", un, "")) || (scope != Scope.INPUT && containsAny(out, t, "", un, ""))
-            MatchType.CATEGORY -> scope == Scope.ALL && (catId.contains(t) || catId.contains(un) || recipe.categoryLower.contains(t) || recipe.categoryLower.contains(sp))
+            MatchType.CATEGORY -> scope == Scope.ALL
+                && (catId.contains(t) || catId.contains(un) || recipe.categoryLower.contains(t) || recipe.categoryLower.contains(sp))
             MatchType.MACHINE -> scope == Scope.ALL && matchesWorkstation(recipe, t, sp, un, cl)
             MatchType.GENERAL -> when (scope) {
                 Scope.INPUT -> containsAny(inp, t, sp, un, cl)
                 Scope.OUTPUT -> containsAny(out, t, sp, un, cl) || containsAny(recipe.nameLower, t, sp, un, cl)
-                Scope.ALL -> containsAny(recipe.nameLower, t, sp, un, cl) || containsAny(out, t, sp, un, cl) || containsAny(inp, t, sp, un, cl) || containsAny(recipe.categoryLower, t, sp, "", cl) || containsAny(catId, t, "", un, "") || mod.contains(t)
+                Scope.ALL -> containsAny(recipe.nameLower, t, sp, un, cl) || containsAny(out, t, sp, un, cl) || containsAny(inp, t, sp, un, cl)
+                    || containsAny(recipe.categoryLower, t, sp, "", cl) || containsAny(catId, t, "", un, "") || mod.contains(t)
             }
         }
     }
@@ -181,7 +190,9 @@ object ClientSearch {
         val ws = recipe.workstationSearchIndex()
         if (ws.isNotEmpty()) return containsAny(ws, t, sp, un, cl)
         val catId = id("${recipe.modId}:${recipe.categoryId}") ?: return false
-        return CoreCatalogCapabilities.getCapability(catId).availableWorkstations.any { containsAny(it.path.lowercase(), t, sp, un, "") || it.toString().lowercase().contains(t) }
+        return CoreCatalogCapabilities.getCapability(catId).availableWorkstations.any {
+            containsAny(it.path.lowercase(), t, sp, un, "") || it.toString().lowercase().contains(t)
+        }
     }
 
     fun outputId(recipe: CoreModelRecipe.Searchable, i: Int) = recipe.outputIds?.getOrNull(i)
@@ -189,10 +200,16 @@ object ClientSearch {
     /** The output matching the wire target (id, then name) or the query; shown first in the row. */
     fun findMatchedOutput(recipe: CoreModelRecipe.Searchable, query: ParsedQuery?, contextId: ResourceLocation?, contextName: String?): MatchedOutputResult? {
         if (contextId != null) {
-            recipe.outputIds?.forEachIndexed { i, outId -> if (outId == contextId || outId.path.equals(contextId.path, ignoreCase = true)) { return MatchedOutputResult(outId, recipe.outputNames?.getOrNull(i), i) } }
+            recipe.outputIds?.forEachIndexed { i, outId ->
+                if (outId == contextId || outId.path.equals(contextId.path, ignoreCase = true)) {
+                    return MatchedOutputResult(outId, recipe.outputNames?.getOrNull(i), i)
+                }
+            }
         }
         if (!blank(contextName)) {
-            recipe.outputNames?.forEachIndexed { i, outName -> if (outName.equals(contextName, ignoreCase = true)) { return MatchedOutputResult(outputId(recipe, i), outName, i) } }
+            recipe.outputNames?.forEachIndexed { i, outName ->
+                if (outName.equals(contextName, ignoreCase = true)) { return MatchedOutputResult(outputId(recipe, i), outName, i) }
+            }
         }
         if (query == null || query.isEmpty == Toggle.ON || recipe.outputNames == null) return null
         for (term in query.orGroups.flatMap { it.terms }) {
@@ -203,13 +220,19 @@ object ClientSearch {
     }
 
     fun matchOutputTerm(recipe: CoreModelRecipe.Searchable, term: QueryTerm, exactOnly: Toggle): MatchedOutputResult? {
-        recipe.outputNames!!.forEachIndexed { i, outName -> if (matchesOutputNameOrPath(outName, outputId(recipe, i), term.text, term.spaced, term.under, exactOnly)) { return MatchedOutputResult(outputId(recipe, i), outName, i) } }
+        recipe.outputNames!!.forEachIndexed { i, outName ->
+            if (matchesOutputNameOrPath(outName, outputId(recipe, i), term.text, term.spaced, term.under, exactOnly)) {
+                return MatchedOutputResult(outputId(recipe, i), outName, i)
+            }
+        }
         return null
     }
 
     fun matchesOutputNameOrPath(outName: String, outId: ResourceLocation?, t: String, tSpaced: String, tUnder: String, exactOnly: Toggle): Boolean {
         val n = outName.lowercase()
-        if (if (exactOnly == Toggle.ON) n.startsWith(t) || n.startsWith(tSpaced) else n.contains(t) || (tSpaced.isNotEmpty() && n.contains(tSpaced))) return true
+        if (if (exactOnly == Toggle.ON) n.startsWith(t) || n.startsWith(tSpaced) else n.contains(t) || (tSpaced.isNotEmpty() && n.contains(tSpaced))) {
+            return true
+        }
         val p = outId?.path?.lowercase() ?: return false
         return if (exactOnly == Toggle.ON) p.startsWith(t) || p.startsWith(tUnder) else p.contains(t) || (tUnder.isNotEmpty() && p.contains(tUnder))
     }
@@ -227,8 +250,9 @@ object ClientSearch {
             val full = terms.joinToString(" ") { it.text }
             if (full.isEmpty()) continue
             val fullUnder = full.replace(' ', '_')
-            score += if (dn == full) 20000 else if (dn.startsWith(full)) 10000 else if (dn.contains(full)) 6000 else 0
-            score += if (cat == full || catId == full || catId == fullUnder) 18000 else if (cat.contains(full) || catId.contains(full) || catId.contains(fullUnder)) 9000 else 0
+            score += when { dn == full -> 20000; dn.startsWith(full) -> 10000; dn.contains(full) -> 6000; else -> 0 }
+            score += if (cat == full || catId == full || catId == fullUnder) 18000
+                else if (cat.contains(full) || catId.contains(full) || catId.contains(fullUnder)) 9000 else 0
         }
         return score
     }
@@ -240,18 +264,29 @@ object ClientSearch {
         val out = recipe.outputSearchIndex()
         val mod = recipe.modId.orEmpty()
         when (term.type) {
-            MatchType.CATEGORY -> return if (cat == t || catId == t || catId == tUnder) 20000 else if (cat.contains(t) || catId.contains(t) || catId.contains(tUnder)) 10000 else 0
+            MatchType.CATEGORY -> return if (cat == t || catId == t || catId == tUnder) 20000
+                else if (cat.contains(t) || catId.contains(t) || catId.contains(tUnder)) 10000 else 0
             MatchType.MACHINE -> return recipe.workstationSearchIndex().let { if (it.contains(t) || it.contains(tUnder)) 15000 else 0 }
             MatchType.MOD_ID -> {
-                if (term.scope != Scope.ALL) { return (if (term.scope == Scope.INPUT) inp else out).let { if (it.startsWith("$t:") || it.contains(" $t:")) 10000 else 0 } }
-                return if (mod == t) 10000 else if (mod.contains(t)) 5000 else 0
+                if (term.scope != Scope.ALL) {
+                    return (if (term.scope == Scope.INPUT) inp else out).let { if (it.startsWith("$t:") || it.contains(" $t:")) 10000 else 0 }
+                }
+                return when {
+                    mod == t -> 10000
+                    mod.contains(t) -> 5000
+                    else -> 0
+                }
             }
             MatchType.TAG -> return if (inp.contains(t) || inp.contains(tUnder) || out.contains(t) || out.contains(tUnder)) 8000 else 0
             MatchType.GENERAL -> {}
         }
-        if (term.scope == Scope.OUTPUT) { return (if (dn == t) 12000 else if (dn.startsWith(t)) 6000 else if (dn.contains(t)) 3000 else 0) + (if (out.contains(t)) 3000 else 0) }
+        if (term.scope == Scope.OUTPUT) {
+            return (when { dn == t -> 12000; dn.startsWith(t) -> 6000; dn.contains(t) -> 3000; else -> 0 }) + (if (out.contains(t)) 3000 else 0)
+        }
         if (term.scope == Scope.INPUT) { return if (inp.contains(t)) 4000 else 0 }
-        return (if (dn == t) 10000 else if (dn.startsWith(t)) 5000 else if (dn.contains(t)) 2500 else 0) + (if (cat == t || catId == t || catId == tUnder) 4000 else if (cat.contains(t) || catId.contains(t) || catId.contains(tUnder)) 2000 else 0) + (if (out.contains(t)) 1500 else if (inp.contains(t)) 800 else 0)
+        return (when { dn == t -> 10000; dn.startsWith(t) -> 5000; dn.contains(t) -> 2500; else -> 0 }) +
+            (when { cat == t || catId == t || catId == tUnder -> 4000; cat.contains(t) || catId.contains(t) || catId.contains(tUnder) -> 2000; else -> 0 }) +
+            (when { out.contains(t) -> 1500; inp.contains(t) -> 800; else -> 0 })
     }
 
     /** Recipe viewer recipes by machine. Make a new one per action, so none survive a reload. */
@@ -259,7 +294,11 @@ object ClientSearch {
         val recipes = Cache.globalRecipes
         val byCategory = HashMap<ResourceLocation, List<CoreModelRecipe.Searchable>>()
         /** The index keeps only the path of a category, so recipes from same-named categories are told apart when they are built. */
-        override fun inCategory(categoryId: ResourceLocation?): List<CoreModelRecipe.Searchable> = if (categoryId == null) listOf() else byCategory.getOrPut(categoryId) { recipes.filter { categoryId.path.equals(it.categoryId, ignoreCase = true) || categoryId.toString().equals(it.categoryId, ignoreCase = true) } }
+        override fun inCategory(categoryId: ResourceLocation?): List<CoreModelRecipe.Searchable> =
+            if (categoryId == null) listOf()
+            else byCategory.getOrPut(categoryId) {
+                recipes.filter { categoryId.path.equals(it.categoryId, ignoreCase = true) || categoryId.toString().equals(it.categoryId, ignoreCase = true) }
+            }
         override fun build(recipe: CoreModelRecipe.Searchable) = ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe)
     }
 
@@ -274,7 +313,9 @@ object ClientSearch {
             fun key() = "gui.gtcalcboard.loading_recipe_phase.${minOf(number(), 3)}"
         }
 
-        val INDEX_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "GTCalcBoard-RecipeIndexer").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+        val INDEX_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "GTCalcBoard-RecipeIndexer").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+        }
         val GLOBAL_RECIPES: MutableList<CoreModelRecipe.Searchable> = Collections.synchronizedList(ArrayList())
         val ON_COMPLETE_CALLBACKS: MutableList<Runnable> = Collections.synchronizedList(ArrayList())
         val FAVORITES_LISTENERS = CopyOnWriteArrayList<Runnable>()
@@ -323,7 +364,8 @@ object ClientSearch {
             }
             val currentFingerprint = adapter.computeFingerprint()
             if (GLOBAL_CACHED == Toggle.ON && CACHED_FINGERPRINT.matches(currentFingerprint)) {
-                CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.", currentFingerprint.recipeCount, viewer)
+                CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.",
+                    currentFingerprint.recipeCount, viewer)
                 dispatchCompletedCallbacks()
                 return
             }
@@ -331,7 +373,11 @@ object ClientSearch {
             startIndexingAsync(adapter, currentFingerprint, viewer)
         }
 
-        fun dispatchCompletedCallbacks() { synchronized(ON_COMPLETE_CALLBACKS) { ArrayList(ON_COMPLETE_CALLBACKS).also { ON_COMPLETE_CALLBACKS.clear() } }.forEach { Minecraft.getInstance().execute(it) } }
+        fun dispatchCompletedCallbacks() {
+            synchronized(ON_COMPLETE_CALLBACKS) { ArrayList(ON_COMPLETE_CALLBACKS).also { ON_COMPLETE_CALLBACKS.clear() } }.forEach {
+                Minecraft.getInstance().execute(it)
+            }
+        }
 
         fun startIndexingAsync(adapter: Viewer.Adapter, fingerprint: CoreModelRecipe.Fingerprint, viewer: String) {
             IS_CACHING = Toggle.ON
@@ -357,7 +403,7 @@ object ClientSearch {
                     CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.DONE, "Completed")
                     val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
                     CalcBoardMod.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size, viewer, elapsedMs)
-                    try { MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.RecipesReady(tempList.size, elapsedMs)) } catch (ignored: Throwable) {}
+                    try { MinecraftForge.EVENT_BUS.post(Events.CatalogLifecycle.RecipesReady(tempList.size, elapsedMs)) } catch (ignored: Throwable) {}
                     dispatchCompletedCallbacks()
                 } catch (t: Throwable) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t) } finally { IS_CACHING = Toggle.OFF }
             }, INDEX_EXECUTOR)
@@ -376,7 +422,8 @@ object ClientSearch {
             pendingSearchTask = null
         }
 
-        fun scheduleSearch(query: String?, contextualTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?, onResults: (Results) -> Unit) {
+        fun scheduleSearch(query: String?, contextualTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?,
+            onResults: (Results) -> Unit) {
             val currentVersion = searchVersion.incrementAndGet()
             cancelPendingSearch()
             if (query.isNullOrBlank()) {
@@ -387,7 +434,9 @@ object ClientSearch {
                 try {
                     if (currentVersion == searchVersion.get()) {
                         val results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON)
-                        if (currentVersion == searchVersion.get()) { Minecraft.getInstance().execute { if (currentVersion == searchVersion.get()) onResults(results) } }
+                        if (currentVersion == searchVersion.get()) {
+                            Minecraft.getInstance().execute { if (currentVersion == searchVersion.get()) onResults(results) }
+                        }
                     }
                 } catch (t: Throwable) { t.printStackTrace() }
             }, 50, TimeUnit.MILLISECONDS)
@@ -409,8 +458,12 @@ object ClientSearch {
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
         data class Machine(val categoryId: String, val name: String, val count: Int, val first: CoreModelRecipe.Searchable)
 
-        /** onlyCategory: the tab's category id, or null for all. family: list only this family's members. fold: matches of one family, three materials or more, become one row. */
-        fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?, fold: Toggle): Results {
+        /**
+         * onlyCategory: the tab's category id, or null for all. family: list only this family's members. fold: matches of one family, three materials or more,
+         * become one row.
+         */
+        fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?,
+            family: Family?, fold: Toggle): Results {
             val parsedQuery = parseQuery(query)
             currentParsedQuery = parsedQuery
             val sourceList = if (ClientTutorial.active == Toggle.ON) tutorialDummyRecipes else Cache.globalRecipes.ifEmpty {
@@ -418,20 +471,31 @@ object ClientSearch {
                 return Results.EMPTY
             }
             val target = contextualWireTarget?.sourceStack
-            val wantProducers = toggle(target != null && contextualWireTarget?.sourceSide == CoreModelTypes.Side.INPUT)
+            val wantProducers = toggle(target != null && contextualWireTarget?.sourceSide == Side.INPUT)
             val targetIdPath = target?.id?.path?.lowercase()
             val targetName = target?.displayName?.lowercase()
             val excludeCategories = ClientSearchFilter.Config.excludedCategories.isNotEmpty()
             val favoriteIds = Cache.favoriteRecipeIds
             val hasQuery = toggle(!query.isNullOrBlank())
-            val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target) else null
+            val contextualDefaultId = if (target != null && ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target) else null
             currentContextualDefaultRecipeId = contextualDefaultId
-            val members = if (ClientTutorial.active == Toggle.ON) mapOf() else CoreModelRecipe.Families.current(Cache.GLOBAL_VERSION, sourceList) { CompatPipes.materialNames() }
-            val candidates = sourceList.parallelStream().filter { sr -> (family == null || members[sr]?.family === family) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
+            val members =
+                if (ClientTutorial.active == Toggle.ON) mapOf()
+                else CoreModelRecipe.Families.current(Cache.GLOBAL_VERSION, sourceList) { CompatPipes.materialNames() }
+            val candidates = sourceList.parallelStream()
+                .filter { sr ->
+                    (family == null || members[sr]?.family === family) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
+                        && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON)
+                        && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery)
+                }
+                .map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
                 val cat = sr.categoryId
-                /** Vanilla crafting and furnace recipes come after a machine that does the same job; GregTech's recycling (parts ground or melted back into their material) comes last. */
-                var totalScore = contextualScore + if (cat?.contains("recycling") == true) -100 else if (cat in VANILLA_CATEGORIES) 0 else 100
+                /**
+                 * Vanilla crafting and furnace recipes come after a machine that does the same job; GregTech's recycling (parts ground or melted back into
+                 * their material) comes last.
+                 */
+                var totalScore = contextualScore + when { cat?.contains("recycling") == true -> -100; cat in VANILLA_CATEGORIES -> 0; else -> 100 }
                 if (hasQuery == Toggle.ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
                 ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds))
@@ -439,7 +503,7 @@ object ClientSearch {
             val counts = HashMap<String?, Int>()
             val names = HashMap<String?, String?>()
             /** A tab is a machine: GregTech's Ore Grinding and Part Grinding count under the Macerator. */
-            val machineOf = if (CoreUtil.ModCompat.isGTLoaded()) CompatGregtechRecipes.Handler.machineOfCategory else mapOf()
+            val machineOf = if (ModCompat.isGTLoaded()) CompatGregtechRecipes.Handler.machineOfCategory else mapOf()
             for (sr in candidates) {
                 val machine = machineOf[sr.recipe.categoryId]
                 val id = machine?.first ?: sr.recipe.categoryId
@@ -450,14 +514,26 @@ object ClientSearch {
             val only = onlyCategory?.takeIf { it in counts }
             /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
             val listed = candidates.filter { only == null || only == (machineOf[it.recipe.categoryId]?.first ?: it.recipe.categoryId) }
-            val folded = if (fold == Toggle.OFF || family != null || showFavoritesOnly == Toggle.ON) listOf() else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }.map { (f, matches) -> FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score }) }.filter { it.materials >= CoreModelRecipe.Families.MIN_MATERIALS }
+            val folded =
+                if (fold == Toggle.OFF || family != null || showFavoritesOnly == Toggle.ON) listOf()
+                else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }
+                    .map { (f, matches) -> FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score }) }.filter {
+                    it.materials >= CoreModelRecipe.Families.MIN_MATERIALS
+                }
             val foldedFamilies = folded.mapTo(HashSet()) { it.family }
-            val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = toggle(CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null), contextualDefaultId, hasQuery, parsedQuery))) }
+            val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map {
+                it.copy(isDefault = toggle(ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null),
+                    contextualDefaultId, hasQuery, parsedQuery)))
+            }
             /** Families go first, so on equal scores they stay ahead of the plain rows and are not cut off. */
-            return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe }).sortedByDescending { it.first }.take(150).map { it.second }, tabs, if (target == null && only == null && family == null && showFavoritesOnly == Toggle.OFF) findMachines(query.orEmpty(), sourceList) else listOf())
+            return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe }).sortedByDescending { it.first }.take(150).map { it.second },
+                tabs,
+                if (target == null && only == null && family == null && showFavoritesOnly == Toggle.OFF) findMachines(query.orEmpty(), sourceList) else listOf())
         }
 
-        /** Up to three machines for a plain query (no prefixes): by name ("blast") or initials ("ebf"), best fit first, each with its first supported recipe. */
+        /**
+         * Up to three machines for a plain query (no prefixes): by name ("blast") or initials ("ebf"), best fit first, each with its first supported recipe.
+         */
         fun findMachines(query: String, sourceList: List<CoreModelRecipe.Searchable>): List<Machine> {
             val q = query.trim().lowercase().replace(Regex("\\s+"), " ")
             if (q.length < 2 || q.any { it in ":[]@#%|!<>^&\"" }) return listOf()
@@ -466,21 +542,31 @@ object ClientSearch {
             for ((id, info) in cats) {
                 val name = info.displayName.lowercase()
                 val initials = name.split(' ', '-').filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
-                val score = if (name == q || initials == q) 3 else if (name.startsWith(q) || initials.startsWith(q)) 2 else if (name.contains(q)) 1 else 0
+                val score = when {
+                    name == q || initials == q -> 3
+                    name.startsWith(q) || initials.startsWith(q) -> 2
+                    name.contains(q) -> 1
+                    else -> 0
+                }
                 if (score > 0 && !ClientSearchFilter.Config.isCategoryExcluded(id)) fit[id] = score
             }
             if (fit.isEmpty()) return listOf()
             val first = HashMap<String, CoreModelRecipe.Searchable>()
             for (sr in sourceList) { if (sr.isSupported == Toggle.ON && sr.categoryId in fit) first.putIfAbsent(sr.categoryId!!, sr) }
-            return first.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { cats[it]!!.count }).take(3).map { Machine(it, cats[it]!!.displayName, cats[it]!!.count, first[it]!!) }
+            return first.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { cats[it]!!.count }).take(3).map {
+                Machine(it, cats[it]!!.displayName, cats[it]!!.count, first[it]!!)
+            }
         }
 
         companion object {
-            val SEARCH_SCHEDULER: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "GTCalcBoard-SearchScheduler").apply { isDaemon = true } }
+            val SEARCH_SCHEDULER: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+                Thread(r, "GTCalcBoard-SearchScheduler").apply { isDaemon = true }
+            }
             val VANILLA_CATEGORIES = setOf("crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing")
 
             /** How well a recipe fits the wire being dragged: it must consume (or, for producers, make) the target. */
-            fun contextualScore(sr: CoreModelRecipe.Searchable, target: CoreModelRecipe.Stack, wantProducers: Toggle, targetIdPath: String?, targetName: String?): Int {
+            fun contextualScore(sr: CoreModelRecipe.Searchable, target: CoreModelRecipe.Stack, wantProducers: Toggle, targetIdPath: String?,
+                targetName: String?): Int {
                 val producers = wantProducers == Toggle.ON
                 val targetId = target.id
                 if (targetId != null && (if (producers) sr.hasExactOutput(targetId) else sr.hasExactInput(targetId))) return 100000
@@ -491,16 +577,27 @@ object ClientSearch {
 
             val tutorialDummyRecipes: List<CoreModelRecipe.Searchable> get() {
                 val crushed = id("gtceu:crushed_iron_ore")
-                val washer = CoreModelNode.create("Ore Washer (Tutorial)", 20.0, 16.0, CoreModelTypes.Voltage.LV).apply { addInput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 1.0)); addOutput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "Purified Iron Ore", 1.0)) }
-                val macerator = CoreModelNode.create("Macerator (Tutorial)", 20.0, 8.0, CoreModelTypes.Voltage.LV).apply { addInput(CoreModelRecipe.Stack.item(id("gtceu:iron_ore"), "Iron Ore", 1.0)); addOutput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 5.0)) }
-                val centrifuge = CoreModelNode.create("Thermal Centrifuge (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV).apply { addInput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 2.0)); addOutput(CoreModelRecipe.Stack.item(id("gtceu:refined_iron_ore"), "Refined Iron Ore", 2.0)) }
-                return arrayListOf(tutorialRecipe(washer, "ore_washer", "Ore Washer"), tutorialRecipe(macerator, "macerator", "Macerator"), tutorialRecipe(centrifuge, "thermal_centrifuge", "Thermal Centrifuge"))
+                val washer = CoreModelNode.create("Ore Washer (Tutorial)", 20.0, 16.0, Voltage.LV).apply {
+                    addInput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 1.0))
+                    addOutput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "Purified Iron Ore", 1.0))
+                }
+                val macerator = CoreModelNode.create("Macerator (Tutorial)", 20.0, 8.0, Voltage.LV).apply {
+                    addInput(CoreModelRecipe.Stack.item(id("gtceu:iron_ore"), "Iron Ore", 1.0))
+                    addOutput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 5.0))
+                }
+                val centrifuge = CoreModelNode.create("Thermal Centrifuge (Tutorial)", 20.0, 32.0, Voltage.LV).apply {
+                    addInput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 2.0))
+                    addOutput(CoreModelRecipe.Stack.item(id("gtceu:refined_iron_ore"), "Refined Iron Ore", 2.0))
+                }
+                return arrayListOf(tutorialRecipe(washer, "ore_washer", "Ore Washer"), tutorialRecipe(macerator, "macerator", "Macerator"),
+                    tutorialRecipe(centrifuge, "thermal_centrifuge", "Thermal Centrifuge"))
             }
 
             fun tutorialRecipe(template: CoreModelNode, categoryId: String, categoryName: String): CoreModelRecipe.Searchable {
                 val ins = SideIndex(template.inputs)
                 val outs = SideIndex(template.outputs)
-                return CoreModelRecipe.Searchable(template, template.recipeCategoryId ?: template.machineIcon, template.name!!, "gtceu", categoryId, categoryName, ins.index, outs.index, ins.ids, outs.ids, ins.names, outs.names, Toggle.ON)
+                return CoreModelRecipe.Searchable(template, template.recipeCategoryId ?: template.machineIcon, template.name!!, "gtceu", categoryId,
+                    categoryName, ins.index, outs.index, ins.ids, outs.ids, ins.names, outs.names, Toggle.ON)
             }
         }
 
@@ -528,7 +625,9 @@ object ClientSearch {
             }
         }
 
-        override fun getRecipeResultItem(recipe: Recipe<*>?): ItemStack = try { recipe!!.getResultItem(Minecraft.getInstance().level?.registryAccess() ?: RegistryAccess.EMPTY) } catch (ignored: Throwable) { try { recipe!!.getResultItem(RegistryAccess.EMPTY) } catch (ignored2: Throwable) { ItemStack.EMPTY } }
+        override fun getRecipeResultItem(recipe: Recipe<*>?): ItemStack = try { recipe!!.getResultItem(Minecraft.getInstance().level?.registryAccess() ?: RegistryAccess.EMPTY) } catch (ignored: Throwable) {
+            try { recipe!!.getResultItem(RegistryAccess.EMPTY) } catch (ignored2: Throwable) { ItemStack.EMPTY }
+        }
         override val selectedLanguage: String get() = Minecraft.getInstance().languageManager.selected
         override val registryAccess get() = Minecraft.getInstance().level?.registryAccess()
     }
@@ -539,18 +638,19 @@ class ClientSearchFilter {
     data class CategoryEntry(val id: String, val displayName: String, val count: Int)
 
     /** Where everything in the dialog sits. The three preset buttons are All, None and Defaults. */
-    class Layout(val x: Int, val y: Int, val w: Int, val h: Int, val btnX: IntArray, val btnW: IntArray, val listX: Int, val listY: Int, val listW: Int, val listH: Int) {
+    class Layout(val x: Int, val y: Int, val w: Int, val h: Int, val btnX: IntArray, val btnW: IntArray, val listX: Int, val listY: Int, val listW: Int,
+        val listH: Int) {
         val unsuppY get() = listY + listH + 4
         val doneX get() = x + (w - 60) / 2
         val doneY get() = y + h - 20
     }
 
-    val searchBox = EditBox(ClientGui.font, 0, 0, 100, 14, Component.translatable("gui.gtcalcboard.search")).apply {
+    val searchBox = EditBox(font, 0, 0, 100, 14, label("search")).apply {
         setMaxLength(256)
         setBordered(false)
         setTextColor(Theme.TEXT)
         setResponder { applyFilter(it) }
-        setHint(Component.translatable("gui.gtcalcboard.filter.search_hint"))
+        setHint(label("filter.search_hint"))
     }
     val kit = ClientDialog.Kit()
     val allCategories = ArrayList<CategoryEntry>()
@@ -584,7 +684,7 @@ class ClientSearchFilter {
         scroll.toTop()
     }
 
-    fun layout(font: Font, screenW: Int, screenH: Int): Layout {
+    fun layout(screenW: Int, screenH: Int): Layout {
         val w = minOf(340, screenW - 20)
         val h = minOf(260, screenH - 20)
         val x = (screenW - w) / 2
@@ -596,41 +696,41 @@ class ClientSearchFilter {
     fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) {
         if (visible == Toggle.OFF) return
         val k = kit.begin(graphics, mouseX, mouseY)
-        val font = k.font
-        val l = layout(font, screenW, screenH)
-        graphics.pose().pushPose()
-        graphics.pose().translate(0f, 0f, 1000f)
-        k.frame(l.x, l.y, l.w, l.h, text("gui.gtcalcboard.filter.title"))
-        k.closeBox(l.x + l.w - 18, l.y + 3) { close() }
-        /** All / None / Defaults, then the category search box */
-        val btnY = l.y + 26
-        for (i in 0 until 3) { k.button(PRESETS[i].string, l.btnX[i], btnY, l.btnW[i], 14) { applyPreset(i) } }
-        val boxX = l.btnX[2] + l.btnW[2] + 6
-        val boxW = l.x + l.w - 8 - boxX
-        k.box(boxX, btnY, boxW, 14, Theme.BAR, if (searchBox.isFocused) Theme.HOVER_LINE else Theme.CARD_LINE)
-        searchBox.x = boxX + 4
-        searchBox.y = btnY + 3
-        searchBox.width = boxW - 8
-        searchBox.render(graphics, mouseX, mouseY, 0f)
-        /** The categories, each a checkbox row with its recipe count */
-        k.list(scroll, filteredCategories, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { entry, _, rx, ry, rw ->
-            val included = !Config.isCategoryExcluded(entry.id)
-            k.row(rx, ry, rw, ROW_HEIGHT, Toggle.OFF, null)
-            k.checkbox(font.plainSubstrByWidth(entry.displayName, rw - 70), rx - 1, ry, rw, ROW_HEIGHT, toggle(included)) {
-                Config.setCategoryExcluded(entry.id, toggle(included))
+        val l = layout(screenW, screenH)
+        graphics.layer(1000f) {
+            k.frame(l.x, l.y, l.w, l.h, tr("filter.title"))
+            k.closeBox(l.x + l.w - 18, l.y + 3) { close() }
+            /** All / None / Defaults, then the category search box */
+            val btnY = l.y + 26
+            for (i in 0 until 3) { k.button(PRESETS[i].string, l.btnX[i], btnY, l.btnW[i], 14) { applyPreset(i) } }
+            val boxX = l.btnX[2] + l.btnW[2] + 6
+            val boxW = l.x + l.w - 8 - boxX
+            k.box(boxX, btnY, boxW, 14, Theme.BAR, if (searchBox.isFocused) Theme.HOVER_LINE else Theme.CARD_LINE)
+            searchBox.x = boxX + 4
+            searchBox.y = btnY + 3
+            searchBox.width = boxW - 8
+            searchBox.render(graphics, mouseX, mouseY, 0f)
+            /** The categories, each a checkbox row with its recipe count */
+            k.list(scroll, filteredCategories, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { entry, _, rx, ry, rw ->
+                val included = !Config.isCategoryExcluded(entry.id)
+                k.row(rx, ry, rw, ROW_HEIGHT, Toggle.OFF, null)
+                k.checkbox(font.plainSubstrByWidth(entry.displayName, rw - 70), rx - 1, ry, rw, ROW_HEIGHT, toggle(included)) {
+                    Config.setCategoryExcluded(entry.id, toggle(included))
+                    changed()
+                }
+                k.textRight(entry.count.toString(), rx + rw - 6, ry + 5, Theme.FAINT)
+            }
+            if (filteredCategories.isEmpty()) {
+                graphics.drawCenteredString(font, tr("no_matching_recipes"), l.listX + l.listW / 2, l.listY + l.listH / 2 - 4, Theme.MUTED)
+            }
+            val unsuppHover = k.checkbox(tr("filter.include_unsupported"), l.listX, l.unsuppY, l.listW, 14, Config.includeUnsupported) {
+                Config.includeUnsupported = Config.includeUnsupported.other()
+                Config.changed()
                 changed()
             }
-            k.textRight(entry.count.toString(), rx + rw - 6, ry + 5, Theme.FAINT)
+            k.button(tr("filter.done"), l.doneX, l.doneY, 60, 16, ClientDialog.Kit.Style.PRIMARY) { close() }
+            if (unsuppHover) { ClientRenderTooltips.Board.renderTooltip(graphics, label("filter.include_unsupported.desc"), mouseX, mouseY, screenW, screenH) }
         }
-        if (filteredCategories.isEmpty()) { graphics.drawCenteredString(font, text("gui.gtcalcboard.no_matching_recipes"), l.listX + l.listW / 2, l.listY + l.listH / 2 - 4, Theme.MUTED) }
-        val unsuppHover = k.checkbox(text("gui.gtcalcboard.filter.include_unsupported"), l.listX, l.unsuppY, l.listW, 14, Config.includeUnsupported) {
-            Config.includeUnsupported = Config.includeUnsupported.other()
-            Config.changed()
-            changed()
-        }
-        k.button(text("gui.gtcalcboard.filter.done"), l.doneX, l.doneY, 60, 16, ClientDialog.Kit.Style.PRIMARY) { close() }
-        if (unsuppHover) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.include_unsupported.desc"), mouseX, mouseY, screenW, screenH) }
-        graphics.pose().popPose()
     }
 
     /** All, None or Defaults; while searching, All and None only touch the categories shown. */
@@ -653,7 +753,7 @@ class ClientSearchFilter {
     /** Left clicks go to the parts drawn; a click outside closes. The category search box keeps the typing focus. */
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenW: Int, screenH: Int): Boolean {
         if (visible == Toggle.OFF) return false
-        val l = layout(ClientGui.font, screenW, screenH)
+        val l = layout(screenW, screenH)
         if (!ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) return close()
         if (button == 0 && kit.click(mouseX, mouseY)) return true
         searchBox.mouseClicked(mouseX, mouseY, button)
@@ -663,7 +763,7 @@ class ClientSearchFilter {
 
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double, screenW: Int, screenH: Int): Boolean {
         if (visible == Toggle.OFF) return false
-        val l = layout(ClientGui.font, screenW, screenH)
+        val l = layout(screenW, screenH)
         if (ClientDialog.inside(mouseX, mouseY, l.x, l.y, l.w, l.h)) kit.scroll(mouseX, mouseY, delta * 2)
         return true
     }
@@ -679,7 +779,8 @@ class ClientSearchFilter {
 
     /** Which recipe categories are hidden, saved to a JSON file in the config folder. */
     object Config {
-        val DEFAULT_EXCLUSIONS = setOf("gtceu:world_interaction", "world_interaction", "gtceu:fluid_canning", "fluid_canning", "gtceu:fluid_encapsulation", "fluid_encapsulation")
+        val DEFAULT_EXCLUSIONS = setOf("gtceu:world_interaction", "world_interaction", "gtceu:fluid_canning", "fluid_canning", "gtceu:fluid_encapsulation",
+            "fluid_encapsulation")
         val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
         val excluded = HashSet(DEFAULT_EXCLUSIONS)
         val changeListeners = CopyOnWriteArrayList<Runnable>()
@@ -768,17 +869,21 @@ class ClientSearchFilter {
             val file = configFile()
             try {
                 file.parentFile?.let { if (!it.exists()) it.mkdirs() }
-                FileWriter(file).use { writer -> GSON.toJson(ConfigData().apply { excludedCategories = HashSet(excluded); includeUnsupported = this@Config.includeUnsupported == Toggle.ON }, writer) }
+                FileWriter(file).use { writer ->
+                    GSON.toJson(ConfigData().apply { excludedCategories = HashSet(excluded); includeUnsupported = this@Config.includeUnsupported == Toggle.ON },
+                        writer)
+                }
             } catch (t: Throwable) { t.printStackTrace() }
         }
 
         /** Reflection, so this also works outside Forge (tests). */
-        fun configFile() = (CoreUtil.Reflect.call(CoreUtil.Reflect.getStatic(CoreUtil.Reflect.cls("net.minecraftforge.fml.loading.FMLPaths"), "CONFIGDIR"), "get") as? Path)?.resolve("gtcalcboard_filters.json")?.toFile() ?: File("config/gtcalcboard_filters.json")
+        fun configFile() = (Reflect.call(Reflect.getStatic(Reflect.cls("net.minecraftforge.fml.loading.FMLPaths"), "CONFIGDIR"), "get") as? Path)
+            ?.resolve("gtcalcboard_filters.json")?.toFile() ?: File("config/gtcalcboard_filters.json")
         init { load() }
     }
 
     companion object {
-        val PRESETS = arrayOf(Component.translatable("gui.gtcalcboard.filter.all"), Component.translatable("gui.gtcalcboard.filter.none"), Component.translatable("gui.gtcalcboard.filter.defaults"))
+        val PRESETS = arrayOf(label("filter.all"), label("filter.none"), label("filter.defaults"))
         const val ROW_HEIGHT = 18
         var LAST_DISCOVERED: Map<String, ClientSearch.CategoryInfo>? = null
     }

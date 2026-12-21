@@ -3,15 +3,8 @@ import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
-import java.util.function.Consumer
 import java.io.File
+import java.util.function.Consumer
 import kotlin.reflect.KMutableProperty0
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
@@ -30,32 +23,38 @@ class ClientDialogTools {
         var activeTab = SettingsTab.HUD
         val presetScroll = ClientDialog.Scroll()
         val maxScaleInput = ClientGuiDock.newField(Component.empty(), 4)
-        val hudChoices = listOf(choice("gui_scale_label", CoreModelTypes.GuiScale.entries, { it.displayName }, { CoreStorage.settings.boardGuiScale }) {
+        val hudChoices = listOf(choice("gui_scale_label", GuiScale.entries, { it.displayName }, { CoreStorage.settings.boardGuiScale }) {
             CoreStorage.settings.boardGuiScale = it
             parent.onGuiScaleChanged()
-        }, choice("show_pulse_anim", CoreModelTypes.WireAnimation.entries, { it.displayName }, { CoreStorage.settings.wireAnimationMode }) { CoreStorage.settings.wireAnimationMode = it }, choice("wire_style", CoreModelTypes.WireStyle.entries, { it.displayName }, { CoreStorage.settings.wireStyle }) { CoreStorage.settings.wireStyle = it }, choice("font", CoreModelTypes.Typeface.entries, { it.family }, { CoreStorage.typeface }) {
+        }, choice("show_pulse_anim", WireAnimation.entries, { it.displayName }, { CoreStorage.settings.wireAnimationMode }) { CoreStorage.settings.wireAnimationMode = it }, choice("wire_style", WireStyle.entries, { it.displayName }, { CoreStorage.settings.wireStyle }) { CoreStorage.settings.wireStyle = it }, choice("font", Typeface.entries, { it.family }, { CoreStorage.typeface }) {
             CoreStorage.settings.typeface = it
             for (w in parent.nodeWidgets) w.invalidateCache()
         }, Choice("tier_labels", { "" }, { tierSample(CoreStorage.tierLabels) }) { m ->
-            for (design in CoreModelTypes.TierDesign.entries) m.add(tierSample(design), changes {
+            for (design in TierDesign.entries) m.add(tierSample(design), changes {
                 CoreStorage.settings.tierLabels = design
                 for (w in parent.nodeWidgets) w.invalidateCache()
             })
         })
 
-        val hudChecks = listOf(check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed), check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
-        val unitChoices = listOf(choice("time_unit_label", CoreModelTypes.RateUnit.entries, { it.suffix + " (" + text(it.translationKey) + ")" }, { CoreStorage.settings.timeUnit }) {
+        val hudChecks = listOf(check("collapse_summary", CoreStorage.settings::summaryOverlayCollapsed),
+            check("grid_snap", CoreStorage.settings::gridSnapEnabled), check("show_debug_info", CoreStorage.settings::showDebugInfo))
+        val unitChoices = listOf(choice("time_unit_label", RateUnit.entries, { it.suffix + " (" + text(it.translationKey) + ")" },
+            { CoreStorage.settings.timeUnit }) {
             CoreStorage.settings.timeUnit = it
             ClientGuiFormat.activeTimeUnit = it
-        }, choice("fluid_unit_label", CoreModelTypes.FluidUnit.entries, { it.label + " (" + text(it.translationKey) + ")" }, { CoreStorage.settings.fluidUnitMode }) {
+        }, choice("fluid_unit_label", FluidUnit.entries, { it.label + " (" + text(it.translationKey) + ")" }, { CoreStorage.settings.fluidUnitMode }) {
             CoreStorage.settings.fluidUnitMode = it
             ClientGuiFormat.activeFluidUnitMode = it
-        }, choice("power_unit_label", CoreModelTypes.PowerDisplay.entries, { it.label }, { CoreStorage.settings.powerDisplayMode }) { CoreStorage.settings.powerDisplayMode = it })
+        }, choice("power_unit_label", PowerDisplay.entries, { it.label }, { CoreStorage.settings.powerDisplayMode }) { CoreStorage.settings.powerDisplayMode = it })
 
-        val ratioMode = listOf(choice("auto_ratio_default_mode", listOf(Toggle.OFF, Toggle.ON), { tr(if (it == Toggle.ON) "auto_ratio_mode_fractional" else "auto_ratio_mode_integer") }, { CoreStorage.settings.balanceFractionalDefault }) { CoreStorage.settings.balanceFractionalDefault = it })
-        val tolerance = listOf(choice("surplus_tolerance_label", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20), { fmt("%.0f%% (%s)", it * 100.0, tr(if (it <= EPS) "exact_match_only" else "tolerance_allowed")) }, { CoreStorage.settings.harmonizeSurplusTolerance }) { CoreStorage.settings.harmonizeSurplusTolerance = it })
+        val ratioMode = listOf(choice("auto_ratio_default_mode", listOf(Toggle.OFF, Toggle.ON),
+            { tr(if (it == Toggle.ON) "settings.auto_ratio_mode_fractional" else "settings.auto_ratio_mode_integer") },
+            { CoreStorage.settings.balanceFractionalDefault }) { CoreStorage.settings.balanceFractionalDefault = it })
+        val tolerance = listOf(choice("surplus_tolerance_label", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20),
+            { fmt("%.0f%% (%s)", it * 100.0, tr(if (it <= EPS) "settings.exact_match_only" else "settings.tolerance_allowed")) },
+            { CoreStorage.settings.harmonizeSurplusTolerance }) { CoreStorage.settings.harmonizeSurplusTolerance = it })
 
-        val preserveUnits = Check({ tr("preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
+        val preserveUnits = Check({ tr("settings.preserve_units") }, { ClientGui.Prefs.isPreserveUnitPreferences }) {
             val cur = ClientGui.Prefs.isPreserveUnitPreferences
             ClientGui.Prefs.setPreserveUnitPreferences(toggle(!cur))
             if (!cur) {
@@ -100,9 +99,12 @@ class ClientDialogTools {
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, tr("title"))
+            frame(k, x, y, tr("settings.title"))
             k.box(x, y + HEADER_H, SIDEBAR_WIDTH, h - HEADER_H, Theme.BAR, Theme.LINE)
-            for (tab in SettingsTab.entries) { k.tab(tr(tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H, toggle(tab == activeTab)) { activeTab = tab } }
+            for (tab in SettingsTab.entries) {
+                k.tab(tr("settings." + tab.key), x + 4, y + HEADER_H + 6 + tab.ordinal * (TAB_BTN_H + 4), SIDEBAR_WIDTH - 8, TAB_BTN_H,
+                    toggle(tab == activeTab)) { activeTab = tab }
+            }
             val cx = x + SIDEBAR_WIDTH + 8
             val cy = y + HEADER_H + 8
             val cw = w - SIDEBAR_WIDTH - 16
@@ -115,17 +117,19 @@ class ClientDialogTools {
             }
         }
 
-        fun <T> choice(labelKey: String, values: List<T>, name: (T) -> String, current: () -> T, set: (T) -> Unit) = Choice(labelKey, { name(current()) }, null) { m -> for (v in values) m.add(name(v), changes { set(v) }) }
+        fun <T> choice(labelKey: String, values: List<T>, name: (T) -> String, current: () -> T, set: (T) -> Unit) =
+            Choice(labelKey, { name(current()) }, null) { m -> for (v in values) m.add(name(v), changes { set(v) }) }
 
         /** A few tiers in this design, shown in the dropdown in place of a name. */
-        fun tierSample(design: CoreModelTypes.TierDesign) = ClientDialog.Menu.Picture(6 * 27) { g, x, y -> for (i in 0 until 6) ClientGui.TierLabel.draw(g, CoreModelTypes.Voltage.entries[i + 1], x + i * 27, y, design) }
+        fun tierSample(design: TierDesign) =
+            ClientDialog.Menu.Picture(6 * 27) { g, x, y -> for (i in 0 until 6) ClientGui.TierLabel.draw(g, Voltage.entries[i + 1], x + i * 27, y, design) }
 
         /** The choices one under another, 24 apart: the name on the left, and on the right a field that opens its menu under itself. */
         fun drawChoices(k: Kit, choices: List<Choice>, x: Int, y: Int, w: Int) {
             for ((i, c) in choices.withIndex()) {
                 val fy = y + i * 24
                 val hov = k.hit(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18) { openMenu(x + w - 4 - CHOICE_W, fy + 18, c.fill) }
-                k.text(tr(c.labelKey), x, fy + 5, Theme.TEXT)
+                k.text(tr("settings." + c.labelKey), x, fy + 5, Theme.TEXT)
                 k.box(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
                 if (c.picture != null) { c.picture.invoke().draw(k.g, x + w + 1 - CHOICE_W, fy + 4) }
                 else { k.text(k.fit(c.text(), CHOICE_W - 20), x + w + 1 - CHOICE_W, fy + 5, Theme.TEXT) }
@@ -133,37 +137,42 @@ class ClientDialogTools {
             }
         }
 
-        fun drawChecks(k: Kit, checks: List<Check>, x: Int, y: Int, w: Int) { for ((i, c) in checks.withIndex()) k.checkbox(c.label(), x, y + i * 24, w, 22, toggle(c.checked()), changes(c.toggle)) }
+        fun drawChecks(k: Kit, checks: List<Check>, x: Int, y: Int, w: Int) {
+            for ((i, c) in checks.withIndex()) k.checkbox(c.label(), x, y + i * 24, w, 22, toggle(c.checked()), changes(c.toggle))
+        }
 
         /** GUI scale, HUD overlays, animations and card layout. */
         fun drawHud(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("hud_desc"), x, y, Theme.MUTED)
+            k.text(tr("settings.hud_desc"), x, y, Theme.MUTED)
             drawChoices(k, hudChoices, x, y + 18, w)
             drawChecks(k, hudChecks, x, y + 142, w)
         }
 
         /** Measurement units, rate display and game pause (singleplayer only). */
         fun drawUnits(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("units_desc"), x, y, Theme.MUTED)
+            k.text(tr("settings.units_desc"), x, y, Theme.MUTED)
             drawChoices(k, unitChoices, x, y + 18, w)
             drawChecks(k, if (Minecraft.getInstance().hasSingleplayerServer()) listOf(preserveUnits, pause) else listOf(preserveUnits), x, y + 98, w)
         }
 
         /** Balance preferences, harmonize limits and tolerances. */
         fun drawRatio(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("ratio_desc"), x, y, Theme.MUTED)
+            k.text(tr("settings.ratio_desc"), x, y, Theme.MUTED)
             drawChoices(k, ratioMode, x, y + 14, w)
-            k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor), changes { CoreStorage.settings.preserveFractionalAnchor = CoreStorage.settings.preserveFractionalAnchor.other() })
-            k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
+            k.checkbox(tr("settings.preserve_fractional_anchor"), x, y + 36, w, 18, toggle(CoreStorage.isPreserveFractionalAnchor),
+                changes { CoreStorage.settings.preserveFractionalAnchor = CoreStorage.settings.preserveFractionalAnchor.other() })
+            k.text(tr("settings.max_harmonize_scale_label"), x, y + 60, Theme.TEXT)
             k.button("-", x + w - 84, y + 56, 16, 16) { setScale(Math.max(1, CoreStorage.settings.maxHarmonizeScale - 1)) }
             k.input(maxScaleInput, x + w - 66, y + 56, 44, 16)
             k.button("+", x + w - 20, y + 56, 16, 16) { setScale(Math.min(256, CoreStorage.settings.maxHarmonizeScale + 1)) }
-            for ((i, scale) in SCALE_PRESETS.withIndex()) k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.settings.maxHarmonizeScale)) { setScale(scale) }
+            for ((i, scale) in SCALE_PRESETS.withIndex()) {
+                k.tab("${scale}x", x + w - 190 + i * 31, y + 76, 28, 14, toggle(scale == CoreStorage.settings.maxHarmonizeScale)) { setScale(scale) }
+            }
             drawChoices(k, tolerance, x, y + 96, w)
             val hintY = y + 118
             k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE)
-            k.text(tr("ratio_hint_title"), x + 8, hintY + 5, Theme.TEXT)
-            for (i in 1..3) k.text(tr("ratio_hint_line$i"), x + 8, hintY + 6 + i * 12, Theme.MUTED)
+            k.text(tr("settings.ratio_hint_title"), x + 8, hintY + 5, Theme.TEXT)
+            for (i in 1..3) k.text(tr("settings.ratio_hint_line$i"), x + 8, hintY + 6 + i * 12, Theme.MUTED)
         }
 
         fun setScale(value: Int) {
@@ -174,32 +183,32 @@ class ClientDialogTools {
 
         /** Machine category default presets: browse and clear. */
         fun drawPresets(k: Kit, x: Int, y: Int, w: Int, h: Int) {
-            k.text(tr("presets_desc"), x, y, Theme.MUTED)
-            val presets = CoreModelTypes.Presets.allPresets
+            k.text(tr("settings.presets_desc"), x, y, Theme.MUTED)
+            val presets = Presets.allPresets
             if (presets.isEmpty()) {
-                k.text(tr("no_presets"), x + 4, y + 28, Theme.MUTED)
-                k.text(tr("no_presets_hint"), x + 4, y + 42, Theme.FAINT)
+                k.text(tr("settings.no_presets"), x + 4, y + 28, Theme.MUTED)
+                k.text(tr("settings.no_presets_hint"), x + 4, y + 42, Theme.FAINT)
                 return
             }
-            k.button(tr("clear_all_presets"), x + w - 68, y - 2, 64, 16, Kit.Style.DANGER, changes { CoreModelTypes.Presets.clearAll() })
+            k.button(tr("settings.clear_all_presets"), x + w - 68, y - 2, 64, 16, Kit.Style.DANGER, changes { Presets.clearAll() })
             k.list(presetScroll, presets.entries.toList(), x, y + 18, w - 4, h - 18, 24) { (catId, preset), _, rx, ry, rw ->
                 k.row(rx, ry, rw, 24, Toggle.OFF, null)
                 preset.machineIcon?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 4, ry + 4) }
                 k.text(k.fit(catId.toString(), 124), rx + 26, ry + 8, Theme.TEXT)
                 val parts = ArrayList<String>()
-                if (preset.build == Build.MULTIBLOCK) parts.add(text("gui.gtcalcboard.multiblock_badge"))
+                if (preset.build == Build.MULTIBLOCK) parts.add(tr("multiblock_badge"))
                 parts.add(preset.targetTier.name)
-                if (preset.parallel > 1) parts.add(text("gui.gtcalcboard.parallel", preset.parallel))
-                if (preset.addons.isNotEmpty()) parts.add(tr("preset_addons", preset.addons.size))
+                if (preset.parallel > 1) parts.add(tr("parallel", preset.parallel))
+                if (preset.addons.isNotEmpty()) parts.add(tr("settings.preset_addons", preset.addons.size))
                 k.text(k.fit(parts.joinToString(", "), rw - 186), rx + 156, ry + 8, Theme.MUTED)
-                k.button("✕", rx + rw - 24, ry + 3, 20, 18, Kit.Style.DANGER, changes { CoreModelTypes.Presets.removePreset(catId) })
+                k.button("✕", rx + rw - 24, ry + 3, 20, 18, Kit.Style.DANGER, changes { Presets.removePreset(catId) })
             }
         }
 
         /** Turns the local web dashboard on and off. */
         fun drawWeb(k: Kit, x: Int, y: Int, w: Int) {
-            k.text(tr("web_server_section"), x, y, Theme.MUTED)
-            k.checkbox(tr("enable_web_server"), x, y + 12, w, 20, toggle(CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get())) {
+            k.text(tr("settings.web_server_section"), x, y, Theme.MUTED)
+            k.checkbox(tr("settings.enable_web_server"), x, y + 12, w, 20, toggle(CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get())) {
                 val wasEnabled = CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()
                 CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled)
                 CalcBoardMod.Config.SPEC.save()
@@ -220,8 +229,8 @@ class ClientDialogTools {
             const val HEADER_H = 20
             const val TAB_BTN_H = 24
             val SCALE_PRESETS = listOf(4, 8, 16, 32, 64, 128)
-            fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.settings.$key", *args)
-            fun check(key: String, setting: KMutableProperty0<Toggle>) = Check({ tr(key) }, { setting.get() == Toggle.ON }) { setting.set(setting.get().other()) }
+            fun check(key: String, setting: KMutableProperty0<Toggle>) =
+                Check({ tr("settings." + key) }, { setting.get() == Toggle.ON }) { setting.set(setting.get().other()) }
         }
     }
 
@@ -238,7 +247,7 @@ class ClientDialogTools {
         fun open() {
             val candidates = scanCandidates(parent.graph)
             if (candidates.isEmpty()) {
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.dialog.auto_connect.no_connections"))
+                ClientGuiWidgets.Notice.show(label("dialog.auto_connect.no_connections"))
                 return
             }
             entries = candidates
@@ -255,20 +264,22 @@ class ClientDialogTools {
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, tr("title"))
-            k.text(tr("desc"), x + 10, y + 30, Theme.MUTED)
-            k.button(tr("select_all"), x + w - 170, y + 26, 74, 16) { selectAll(Toggle.ON) }
-            k.button(tr("deselect_all"), x + w - 92, y + 26, 82, 16) { selectAll(Toggle.OFF) }
+            frame(k, x, y, tr("dialog.auto_connect.title"))
+            k.text(tr("dialog.auto_connect.desc"), x + 10, y + 30, Theme.MUTED)
+            k.button(tr("dialog.auto_connect.select_all"), x + w - 170, y + 26, 74, 16) { selectAll(Toggle.ON) }
+            k.button(tr("dialog.auto_connect.deselect_all"), x + w - 92, y + 26, 82, 16) { selectAll(Toggle.OFF) }
             k.list(scroll, entries, x + 10, y + 46, w - 20, h - 80, ROW_H) { entry, _, rx, ry, rw ->
                 k.row(rx, ry, rw, ROW_H, Toggle.OFF, null)
                 k.checkbox("", rx, ry, rw, ROW_H, entry.selected) { entry.selected = entry.selected.other() }
                 ClientRender.Ingredients.render(k.g, entry.stack, rx + 22, ry + 2)
-                val wiresX = k.textRight(tr("wire_count", entry.wires), rx + rw - 6, ry + 6, if (entry.selected == Toggle.ON) Theme.MUTED else Theme.FAINT)
+                val wiresX = k.textRight(tr("dialog.auto_connect.wire_count", entry.wires), rx + rw - 6, ry + 6,
+                    if (entry.selected == Toggle.ON) Theme.MUTED else Theme.FAINT)
                 k.text(k.fit(entry.stack.displayName, wiresX - rx - 50), rx + 42, ry + 6, if (entry.selected == Toggle.ON) Theme.TEXT else Theme.FAINT)
             }
             val wires = selectedWireCount
-            k.button(text("gui.gtcalcboard.cancel"), x + 10, y + h - 28, 80, 20, ::close)
-            k.button(tr("connect_count", wires), x + 96, y + h - 28, w - 106, 20, Kit.Style.PRIMARY, if (wires > 0) Runnable { executeConnect() } else null)
+            k.button(tr("cancel"), x + 10, y + h - 28, 80, 20, ::close)
+            k.button(tr("dialog.auto_connect.connect_count", wires), x + 96, y + h - 28, w - 106, 20, Kit.Style.PRIMARY,
+                if (wires > 0) Runnable { executeConnect() } else null)
         }
 
         override fun closesOnOutsideClick() = true
@@ -282,7 +293,6 @@ class ClientDialogTools {
 
         companion object {
             const val ROW_H = 20
-            fun tr(key: String, vararg args: Any?) = text("gui.gtcalcboard.dialog.auto_connect.$key", *args)
 
             fun scanCandidates(graph: CoreModelGraph): List<ResourceEntry> {
                 val byId = LinkedHashMap<ResourceLocation, ResourceEntry>()
@@ -293,7 +303,10 @@ class ClientDialogTools {
                         for (to in graph.nodes) {
                             if (from === to || (fromFeedsJunction && !to.isJunction)) continue
                             for ((inIdx, input) in to.inputs.withIndex()) {
-                                if (!ClientGuiActions.Toolbar.canConnectPort(graph, index, from, out, to, inIdx, input) || index.isPortConnected(graph, from.id, outIdx, to.id, inIdx)) continue
+                                if (!ClientGuiActions.Toolbar.canConnectPort(graph, index, from, out, to, inIdx, input)
+                                    || index.isPortConnected(graph, from.id, outIdx, to.id, inIdx)) {
+                                    continue
+                                }
                                 if (!from.isJunction && !to.isJunction) {
                                     val feedingJunction = index.findFeedingJunction(graph, to.id, inIdx)
                                     if (feedingJunction != null && index.isPortConnected(graph, from.id, outIdx, feedingJunction.id, 0)) continue
@@ -328,17 +341,19 @@ class ClientDialogTools {
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {
-            frame(k, x, y, text("gui.gtcalcboard.backups.title"))
+            frame(k, x, y, tr("backups.title"))
             k.list(scroll, files, x + 10, y + 24, w - 20, h - 44, 20) { file, _, rx, ry, rw ->
-                k.rightHit(rx, ry, rw, 20) { openMenu { menu -> menu.add(text("gui.gtcalcboard.backups.open_folder")) { Util.getPlatform().openFile(file.parentFile) } } }
-                k.row(rx, ry, rw, 20, Toggle.OFF) { parent.dialogManager.openConfirm(text("gui.gtcalcboard.backups.load_title"), text("gui.gtcalcboard.backups.load_desc"), text("gui.gtcalcboard.backups.load")) { restore(file) } }
+                k.rightHit(rx, ry, rw, 20) { openMenu { menu -> menu.add(tr("backups.open_folder")) { Util.getPlatform().openFile(file.parentFile) } } }
+                k.row(rx, ry, rw, 20, Toggle.OFF) {
+                    parent.dialogManager.openConfirm(tr("backups.load_title"), tr("backups.load_desc"), tr("backups.load")) { restore(file) }
+                }
                 val sizeX = k.textRight(fmt("%.0f KB", Math.ceil(file.length() / 1024.0)), rx + rw - 6, ry + 6, Theme.FAINT)
                 val pages = CoreStorage.Backups.pages(file)
-                if (pages >= 0) k.textRight(text(if (pages == 1) "gui.gtcalcboard.backups.page" else "gui.gtcalcboard.backups.pages", pages), sizeX - 12, ry + 6, Theme.MUTED)
+                if (pages >= 0) k.textRight(tr(if (pages == 1) "backups.page" else "backups.pages", pages), sizeX - 12, ry + 6, Theme.MUTED)
                 k.text(CoreStorage.Backups.`when`(file), rx + 6, ry + 6, Theme.TEXT)
             }
-            if (files.isEmpty()) k.textCenter(text("gui.gtcalcboard.backups.empty"), x + w / 2, y + h / 2 - 4, Theme.MUTED)
-            hint(k, text("gui.gtcalcboard.backups.hint"))
+            if (files.isEmpty()) k.textCenter(tr("backups.empty"), x + w / 2, y + h / 2 - 4, Theme.MUTED)
+            hint(k, tr("backups.hint"))
         }
 
         /** Loads a backup in place of the board (backing the board up first) and reopens the screen on it. */

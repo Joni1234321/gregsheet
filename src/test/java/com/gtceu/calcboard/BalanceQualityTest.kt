@@ -2,8 +2,6 @@ package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.nio.file.*
 import net.minecraft.nbt.*
 import org.junit.jupiter.api.Assertions.*

@@ -5,13 +5,7 @@ import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreModelNode.Naming
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolverBalance.Mode
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.text
 import java.util.UUID
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.nbt.CompoundTag
@@ -85,7 +79,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val before = CoreHistory.SetNodes.save(listOf(node))
         CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, newWs)
         ClientTutorial.onMachineSwitched(node, newWs)
-        val machineDisplayName = if (!newMachineDisplayName.isNullOrBlank()) newMachineDisplayName else CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs)
+        val machineDisplayName =
+            if (!newMachineDisplayName.isNullOrBlank()) newMachineDisplayName
+            else CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs)
         val graph = screen.graph
         if (node.naming == Naming.AUTO) {
             node.name = computeSwitchedNodeName(node.name, machineDisplayName)
@@ -119,13 +115,15 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     fun swapOre(slot: CoreSolverOres.OreSlot, ore: CoreSolverOres.OreChoice, oreName: String) {
-        val result = CoreSolverOres(screen.graph, ClientSearch.Source()).swap(slot, ore.material) ?: return problem("message.gtcalcboard.ore_swap_failed", oreName)
+        val result = CoreSolverOres(screen.graph, ClientSearch.Source()).swap(slot, ore.material) ?: return problem("message.gtcalcboard.ore_swap_failed",
+            oreName)
         finishSwap(result.command, oreName, result.changedMachines, result.leftBehind, "message.gtcalcboard.ore_swapped_partly")
     }
 
     /** A wire into a card for any material: the card, and the line after it, move to the item's material and the wire is made; one undo step. */
     fun wireIntoGeneric(from: CoreModelNode, outputIndex: Int, to: CoreModelNode, inputIndex: Int, itemName: String) {
-        val result = CoreSolverOres(screen.graph, ClientSearch.Source()).adopt(from, outputIndex, to, inputIndex) ?: return problem("message.gtcalcboard.generic_no_recipe", to.machineDisplayName, itemName)
+        val result = CoreSolverOres(screen.graph, ClientSearch.Source()).adopt(from, outputIndex, to, inputIndex) ?: return problem("message.gtcalcboard.generic_no_recipe",
+            to.machineDisplayName, itemName)
         finishSwap(result.command, itemName, result.changedMachines, result.leftBehind, "message.gtcalcboard.ore_swapped_partly")
     }
 
@@ -197,30 +195,37 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
-    /** Take from Outside (an input) or Send Out (an output): a source or drain tile wired to the slot at what it lacks or has left over, endless or a void when nothing. */
+    /**
+     * Take from Outside (an input) or Send Out (an output): a source or drain tile wired to the slot at what it lacks or has left over, endless or a void when
+     * nothing.
+     */
     fun addOutsideTile(node: CoreModelNode, side: Side, port: Int, stack: CoreModelRecipe.Stack, x: Double, y: Double) {
         val rate = missingRate(screen.graph, node, side, port)
-        addWiredJunction(node, side, port, stack, x, y, if (side == Side.INPUT) (if (rate > EPS) CoreModelTypes.Supply.FIXED_RATE else CoreModelTypes.Supply.INFINITE) else if (rate > EPS) CoreModelTypes.Supply.FIXED_DRAIN else CoreModelTypes.Supply.VOID_SINK, rate)
+        addWiredJunction(node, side, port, stack, x, y, if (side == Side.INPUT) (if (rate > EPS) Supply.FIXED_RATE else Supply.INFINITE)
+            else if (rate > EPS) Supply.FIXED_DRAIN else Supply.VOID_SINK, rate)
     }
 
-    /** A junction wired to a slot, the end of its wire at (x, y), as one undo step. Mode null keeps it a plain junction; rate is a fixed supply's or drain's. */
-    fun addWiredJunction(node: CoreModelNode, side: Side, port: Int, stack: CoreModelRecipe.Stack?, x: Double, y: Double, mode: CoreModelTypes.Supply?, rate: Double) {
+    /**
+     * A junction wired to a slot, the end of its wire at (x, y), as one undo step. Mode null keeps it a plain junction; rate is a fixed supply's or drain's.
+     */
+    fun addWiredJunction(node: CoreModelNode, side: Side, port: Int, stack: CoreModelRecipe.Stack?, x: Double, y: Double, mode: Supply?, rate: Double) {
         val graph = screen.graph
         val junction = CoreModelNode.createJunction(x, y)
         junction.bindJunctionIngredient(stack)
         junction.targetBatchAmount = 0.0
         if (mode != null) junction.supplyMode = mode
-        if (mode == CoreModelTypes.Supply.FIXED_RATE) { junction.externalSupplyRate = rate }
-        else if (mode == CoreModelTypes.Supply.FIXED_DRAIN) { junction.externalDrainRate = rate }
+        if (mode == Supply.FIXED_RATE) { junction.externalSupplyRate = rate }
+        else if (mode == Supply.FIXED_DRAIN) { junction.externalDrainRate = rate }
         // The junction's slot meets the wire: its output on the right edge for an input, its input on the left for an output.
         junction.setPos(if (side == Side.INPUT) x - junction.cardWidth else x, y - junction.displayHeight / 2.0)
         graph.addNode(junction)
-        val edge = if (side == Side.INPUT) ConnectionEdge(junction.id, 0, node.id, port) else ConnectionEdge(node.id, port, junction.id, 0)
+        val edge = ConnectionEdge.at(side, node.id, port, junction.id)
         graph.addConnection(edge)
-        screen.recordCommand(CoreHistory.AddNodes(listOf(junction), listOf(edge), if (mode == null) "Add Junction Node" else "Add " + mode.name + " Junction Node"))
+        screen.recordCommand(CoreHistory.AddNodes(listOf(junction), listOf(edge), if (mode == null) "Add Junction Node"
+            else "Add " + mode.name + " Junction Node"))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
-        MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.Graph.JunctionInserted(graph, null, junction))
+        MinecraftForge.EVENT_BUS.post(Events.Graph.JunctionInserted(graph, null, junction))
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
@@ -254,7 +259,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun arrangeBoard() {
         val graph = screen.graph
         if (graph.nodes.isEmpty()) return
-        screen.recordCommand(CoreLayout.arrange(graph, { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(), it.height.toDouble()) } ?: CoreLayout.savedSize(node) }, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0))
+        screen.recordCommand(CoreLayout.arrange(graph,
+            { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(),
+                it.height.toDouble()) } ?: CoreLayout.savedSize(node) },
+            if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         fitToView()
@@ -297,7 +305,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val top = screen.headerBottomY.toDouble()
         val bottom = (screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT).toDouble()
         val padding = 60.0
-        val zoom = screen.crispZoom(clamp(Math.min(Math.max(150.0, right - left - padding * 2) / contentW, Math.max(150.0, bottom - top - padding * 2) / contentH), 0.25, maxZoom))
+        val zoom = screen.crispZoom(clamp(Math.min(Math.max(150.0, right - left - padding * 2) / contentW, Math.max(150.0, bottom - top - padding * 2) / contentH),
+            0.25, maxZoom))
         setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom)
     }
 
@@ -325,7 +334,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.rebuildWidgets()
         screen.markSummaryDirty()
         ClientTutorial.onLoopScaled()
-        notice("message.gtcalcboard.steady_state_scaled", subCmds.size.toString(), CoreUtil.Numbers.formatCompactNumber(Math.max(0.001, Math.round(targetNode.machineCount * 1000.0) / 1000.0)))
+        notice("message.gtcalcboard.steady_state_scaled", subCmds.size.toString(),
+            Numbers.formatCompactNumber(Math.max(0.001, Math.round(targetNode.machineCount * 1000.0) / 1000.0)))
         playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
         return true
     }
@@ -333,7 +343,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     companion object {
         fun notice(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.show(Component.translatable(key, *args)) }
         fun problem(key: String, vararg args: Any?) { ClientGuiWidgets.Notice.problem(Component.translatable(key, *args)) }
-        fun isTierCandidate(node: CoreModelNode) = node.energyType == CoreModelTypes.Energy.ELECTRIC_EU && !node.isModule
+        fun isTierCandidate(node: CoreModelNode) = node.energyType == Energy.ELECTRIC_EU && !node.isModule
 
         /** Grows the bounds {minX, minY, maxX, maxY} round the card. */
         fun grow(b: DoubleArray, n: CoreModelNode, height: Int = n.displayHeight) {
@@ -375,12 +385,13 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         /** What a slot still lacks (an input) or has left over (an output) past its wires, per second. */
         fun missingRate(graph: CoreModelGraph, node: CoreModelNode, side: Side, port: Int): Double {
-            val stats = if (side == Side.INPUT) graph.getInputPortStats(node, port) else graph.getOutputPortStats(node, port)
+            val stats = graph.portStats(node, side, port)
             return Math.max(0.0, stats.requiredOrProducedRate - stats.connectedRate)
         }
 
         /** Records the grouping for undo and tells the player; shared by the right-click menu and the toolbar. */
-        fun recordModuleGrouping(screen: ClientGuiScreen, graph: CoreModelGraph, origNodes: List<CoreModelNode>, origEdges: List<ConnectionEdge>, moduleNode: CoreModelNode) {
+        fun recordModuleGrouping(screen: ClientGuiScreen, graph: CoreModelGraph, origNodes: List<CoreModelNode>, origEdges: List<ConnectionEdge>,
+            moduleNode: CoreModelNode) {
             screen.recordCommand(CoreHistory.GroupModule(origNodes.filterNot(graph.nodes::contains), moduleNode, origEdges, ArrayList(graph.connections)))
             screen.clearSelection()
             screen.rebuildWidgets()
@@ -397,8 +408,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         fun provision(node: CoreModelNode, page: CoreStoragePages.Page) {
             val targetTier = page.defaultVoltageTier ?: return
-            if (node.energyType != CoreModelTypes.Energy.ELECTRIC_EU) return
-            val effectiveTier = atLeast(targetTier, if (node.isGenerator && node.isMultiblock && node.baseEUt > 0) Voltage.getTierForVoltage(Math.ceil(node.baseEUt / 2.0).toLong()) else node.recipeTier)
+            if (node.energyType != Energy.ELECTRIC_EU) return
+            val effectiveTier = atLeast(targetTier,
+                if (node.isGenerator && node.isMultiblock && node.baseEUt > 0) Voltage.getTierForVoltage(Math.ceil(node.baseEUt / 2.0).toLong()) else node.recipeTier)
             if (node.isMultiblock) { provisionMultiblock(node, page, effectiveTier) }
             else { provisionSingleblock(node, CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, effectiveTier)) }
         }
@@ -406,7 +418,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         fun provisionMultiblock(node: CoreModelNode, page: CoreStoragePages.Page, effectiveTier: Voltage) {
             if (page.autoEquipEnergyHatches == Toggle.OFF) return
             if (node.addons.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH }) return
-            if (CoreModelTypes.Presets.getPreset(node.recipeCategoryId)?.addons?.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH } == true) return
+            if (Presets.getPreset(node.recipeCategoryId)?.addons?.any { it.category == CoreCatalogAddon.Category.ENERGY_HATCH } == true) return
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier)
         }
 
@@ -424,7 +436,12 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             else { screen.dialogManager.openAutoConnectDialog() }
         }
 
-        fun performAutoConnectForSelection(targetNodeIds: Set<String>) { if (targetNodeIds.size >= 2) runAutoConnect(screen, null, targetNodeIds, "Auto Connect Selection ", "gui.gtcalcboard.toast.auto_connected_selection", "gui.gtcalcboard.toast.no_connections_selection") }
+        fun performAutoConnectForSelection(targetNodeIds: Set<String>) {
+            if (targetNodeIds.size >= 2) {
+                runAutoConnect(screen, null, targetNodeIds, "Auto Connect Selection ", "gui.gtcalcboard.toast.auto_connected_selection",
+                    "gui.gtcalcboard.toast.no_connections_selection")
+            }
+        }
 
         /** Alt: exact, Shift: no waste, otherwise the Default Ratio Mode setting. */
         fun performBalance() {
@@ -454,7 +471,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 val oldC = oldCounts.getOrDefault(n.id, 1.0)
                 if (Math.abs(oldC - n.machineCount) > EPS) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, n.machineCount))
             }
-            if (subCmds.isNotEmpty()) screen.recordCommand(CoreHistory.Compound(subCmds, when (mode) { Mode.HARMONIZED -> "Balance, no waste ($baseName)"; Mode.FRACTIONAL -> "Balance, exact ($baseName)"; Mode.INTEGER_CEIL -> "Balance ($baseName)" }))
+            if (subCmds.isNotEmpty()) {
+                screen.recordCommand(CoreHistory.Compound(subCmds,
+                    when (mode) { Mode.HARMONIZED -> "Balance, no waste ($baseName)"; Mode.FRACTIONAL -> "Balance, exact ($baseName)"; Mode.INTEGER_CEIL -> "Balance ($baseName)" }))
+            }
             refreshCounts()
             when (mode) {
                 Mode.HARMONIZED -> ClientTutorial.onIntegerRatioTriggered()
@@ -470,7 +490,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
             }
             else {
-                notice(if (mode == Mode.FRACTIONAL && baseNode != null) "message.gtcalcboard.auto_ratio_fractional" else "message.gtcalcboard.auto_ratio_matched", baseName)
+                notice(if (mode == Mode.FRACTIONAL && baseNode != null) "message.gtcalcboard.auto_ratio_fractional"
+                    else "message.gtcalcboard.auto_ratio_matched", baseName)
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
         }
@@ -482,7 +503,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         /** Max Flow: every machine to MAX tier (or its recipe tier if higher), then Balance. */
         fun performMaxThroughputOptimization() {
-            class Old(val tier: Voltage?, val overclock: CoreModelTypes.Overclock, val parallel: Int, val count: Double)
+            class Old(val tier: Voltage?, val overclock: Overclock, val parallel: Int, val count: Double)
             val graph = screen.graph
             val baseNode = anchorNode(graph)
             val old = graph.nodes.associateTo(HashMap()) { it.id to Old(it.targetTier, it.overclockMode, it.parallel, it.machineCount) }
@@ -508,14 +529,22 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             if (selectedIds.size < 2 && graph.nodes.size < 2) return problem("message.gtcalcboard.group_min_nodes")
             val origNodes = ArrayList(graph.nodes)
             val origEdges = ArrayList(graph.connections)
-            val name = text("gui.gtcalcboard.default_compound_name")
-            (if (selectedIds.size >= 2) graph.groupIntoModule(selectedIds, name) else graph.groupIntoModule(name))?.let { recordModuleGrouping(screen, graph, origNodes, origEdges, it) }
+            val name = tr("default_compound_name")
+            (if (selectedIds.size >= 2) graph.groupIntoModule(selectedIds, name) else graph.groupIntoModule(name))?.let {
+                recordModuleGrouping(screen, graph, origNodes, origEdges, it)
+            }
         }
 
         companion object {
-            fun performAutoConnectWithFilter(screen: ClientGuiScreen?, allowedItemIds: Set<ResourceLocation>?) { if (screen != null) runAutoConnect(screen, allowedItemIds, null, "Auto Connect ", "gui.gtcalcboard.toast.auto_connected", "gui.gtcalcboard.dialog.auto_connect.no_connections") }
+            fun performAutoConnectWithFilter(screen: ClientGuiScreen?, allowedItemIds: Set<ResourceLocation>?) {
+                if (screen != null) {
+                    runAutoConnect(screen, allowedItemIds, null, "Auto Connect ", "gui.gtcalcboard.toast.auto_connected",
+                        "gui.gtcalcboard.dialog.auto_connect.no_connections")
+                }
+            }
 
-            fun runAutoConnect(screen: ClientGuiScreen, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?, label: String, doneKey: String, noneKey: String) {
+            fun runAutoConnect(screen: ClientGuiScreen, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?, label: String, doneKey: String,
+                noneKey: String) {
                 val subCommands = ArrayList<CoreHistory.Command>()
                 val addedEdges = autoConnect(screen.graph, subCommands, allowedItemIds, targetNodeIds)
                 if (addedEdges.isNotEmpty()) subCommands.add(CoreHistory.AddNodes(listOf(), addedEdges, label + addedEdges.size + " wires"))
@@ -528,7 +557,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 screen.markSummaryDirty()
             }
 
-            fun autoConnect(graph: CoreModelGraph, subCommands: MutableList<CoreHistory.Command>, allowedItemIds: Set<ResourceLocation>?, targetNodeIds: Set<String>?): List<ConnectionEdge> {
+            fun autoConnect(graph: CoreModelGraph, subCommands: MutableList<CoreHistory.Command>, allowedItemIds: Set<ResourceLocation>?,
+                targetNodeIds: Set<String>?): List<ConnectionEdge> {
                 val addedEdges = ArrayList<ConnectionEdge>()
                 val index = AutoConnectGraphIndex(graph)
                 for (from in graph.nodes) {
@@ -571,7 +601,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 return addedEdges
             }
 
-            fun canConnectPort(graph: CoreModelGraph, index: AutoConnectGraphIndex, from: CoreModelNode, out: CoreModelRecipe.Stack, to: CoreModelNode, inIdx: Int, input: CoreModelRecipe.Stack): Boolean {
+            fun canConnectPort(graph: CoreModelGraph, index: AutoConnectGraphIndex, from: CoreModelNode, out: CoreModelRecipe.Stack, to: CoreModelNode,
+                inIdx: Int, input: CoreModelRecipe.Stack): Boolean {
                 val isExactMatch = out == input || out.id == input.id
                 if (isExactMatch || index.isInputPortFed(to.id, inIdx)) return isExactMatch
                 return input.matchesOrAlternative(out) && !graph.reaches(to.id, from.id)
@@ -597,8 +628,12 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             fun containsEdge(edge: ConnectionEdge) = edge in edgeSet
             fun getOutEdges(fromNodeId: String, outIdx: Int): List<ConnectionEdge> = outEdges[fromNodeId + ":" + outIdx] ?: listOf()
             fun isInputPortFed(toNodeId: String, inIdx: Int) = inEdges.containsKey(toNodeId + ":" + inIdx)
-            fun isOutputFeedingJunction(graph: CoreModelGraph, fromNodeId: String, outIdx: Int, targetNodeIds: Set<String>?) = getOutEdges(fromNodeId, outIdx).any { (targetNodeIds == null || it.toNodeId in targetNodeIds) && graph.findNodeById(it.toNodeId)?.isJunction == true }
-            fun findFeedingJunction(graph: CoreModelGraph, toNodeId: String, inIdx: Int) = inEdges[toNodeId + ":" + inIdx].orEmpty().firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunction } }
+            fun isOutputFeedingJunction(graph: CoreModelGraph, fromNodeId: String, outIdx: Int,
+                targetNodeIds: Set<String>?) = getOutEdges(fromNodeId, outIdx).any {
+                (targetNodeIds == null || it.toNodeId in targetNodeIds) && graph.findNodeById(it.toNodeId)?.isJunction == true
+            }
+            fun findFeedingJunction(graph: CoreModelGraph, toNodeId: String, inIdx: Int) =
+                inEdges[toNodeId + ":" + inIdx].orEmpty().firstNotNullOfOrNull { e -> graph.findNodeById(e.fromNodeId)?.takeIf { it.isJunction } }
 
             /** True if the output already reaches that input, directly or through junctions. */
             fun isPortConnected(graph: CoreModelGraph, fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int): Boolean {

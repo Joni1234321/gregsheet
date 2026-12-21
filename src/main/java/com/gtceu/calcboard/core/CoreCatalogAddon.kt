@@ -1,14 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.CalcBoardMod
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.block
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Objects
@@ -61,13 +52,18 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
 
     /** Traits, custom addons and our own lang keys use their given name; others prefer the item's name. */
     fun resolveName(): String {
-        val preferExplicit = category === Category.MULTIBLOCK_TRAIT || category === Category.CUSTOM || givenName?.let { it.startsWith("gui.gtcalcboard.") || it.startsWith("item.gtcalcboard.") || it.startsWith("block.gtcalcboard.") } == true || "gtceu:rotor_standard" == id || "gtceu:reflector_none" == id
-        val explicit = givenName?.takeIf { !it.isEmpty() && !it.contains("%s") }?.let { n -> if (n.contains(".")) text(n).takeIf { !it.contains("%s") } ?: n else n }
+        val preferExplicit = category === Category.MULTIBLOCK_TRAIT || category === Category.CUSTOM
+            || givenName?.let { it.startsWith("gui.gtcalcboard.") || it.startsWith("item.gtcalcboard.") || it.startsWith("block.gtcalcboard.") } == true
+            || "gtceu:rotor_standard" == id || "gtceu:reflector_none" == id
+        val explicit = givenName?.takeIf { !it.isEmpty() && !it.contains("%s") }?.let { n ->
+            if (n.contains(".")) text(n).takeIf { !it.contains("%s") } ?: n else n
+        }
         if (preferExplicit && explicit != null) return explicit
         // The sample stack's name, with "Nx " in front for stacks of more than one.
         storedSample?.takeIf { !it.isEmpty }?.let { s ->
             val n = s.hoverName.string
-            if (!n.isEmpty() && !n.contains("%s")) return if (s.count > 1 && !n.startsWith("${s.count}x") && !n.startsWith("${s.count} ")) "${s.count}x $n" else n
+            if (!n.isEmpty()
+                && !n.contains("%s")) return if (s.count > 1 && !n.startsWith("${s.count}x") && !n.startsWith("${s.count} ")) "${s.count}x $n" else n
         }
         if (explicit != null) return explicit
         iconItem()?.description?.string?.let { if (!it.contains("%s")) return it }
@@ -82,7 +78,9 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
     /** The given description (translated if it is a lang key), else the item tooltip. */
     fun resolveDescription(): String {
         if (!givenDescription.trim().isEmpty()) {
-            if (givenDescription.startsWith("gui.gtcalcboard.") || givenDescription.startsWith("item.") || givenDescription.startsWith("block.")) { return text(givenDescription) }
+            if (givenDescription.startsWith("gui.gtcalcboard.") || givenDescription.startsWith("item.") || givenDescription.startsWith("block.")) {
+                return text(givenDescription)
+            }
             return givenDescription
         }
         tooltipDescription(storedSample)?.let { return it }
@@ -99,7 +97,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
             cachedResolvedDescription = null
         }
 
-    val renderItemStack: ItemStack get() = storedSample?.takeIf { !it.isEmpty } ?: iconItem()?.let { ItemStack(it).also { s -> storedSample = s } } ?: ItemStack.EMPTY
+    val renderItemStack: ItemStack get() = storedSample?.takeIf { !it.isEmpty } ?: iconItem()
+        ?.let { ItemStack(it).also { s -> storedSample = s } } ?: ItemStack.EMPTY
     val isThermalUpgradeKit get() = upgradeTierKit == Toggle.ON || (category === Category.THERMAL_AUGMENT && parallelMultiplier > 1)
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
     open fun forMachine(node: CoreModelNode): CoreCatalogAddon = CoreMods.getAdapterForNode(node).tailorAddon(this, node)
@@ -197,7 +196,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
             }
 
             fun get(id: String): Category = REGISTRY.getOrDefault(id.lowercase(), CUSTOM)
-            fun values(): Collection<Category> = Collections.unmodifiableList(ArrayList(REGISTRY.values).apply { sortWith { a, b -> Integer.compare(b.priority, a.priority) } })
+            fun values(): Collection<Category> =
+                Collections.unmodifiableList(ArrayList(REGISTRY.values).apply { sortWith { a, b -> Integer.compare(b.priority, a.priority) } })
         }
     }
 
@@ -273,7 +273,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
             if (scan == Scan.DONE && isDirty == Toggle.OFF) return CompletableFuture.completedFuture(null)
             scan = Scan.RUNNING
             exhaustiveProgress = 0.0
-            return CompletableFuture.supplyAsync({ CoreCatalog.Crawler.crawlExhaustiveRecipesParallel { p -> exhaustiveProgress = p } }, Util.backgroundExecutor()).thenAccept { extraList ->
+            return CompletableFuture.supplyAsync({ CoreCatalog.Crawler.crawlExhaustiveRecipesParallel { p -> exhaustiveProgress = p } },
+                Util.backgroundExecutor()).thenAccept { extraList ->
                 if (!extraList.isEmpty()) {
                     synchronized(loadedAddons) { replaceAll(extraList) }
                 }
@@ -281,7 +282,7 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
                 exhaustiveProgress = 1.0
                 catalogVersion++
                 CalcBoardMod.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", loadedAddons.size)
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.AddonsReady(loadedAddons.size))
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(Events.CatalogLifecycle.AddonsReady(loadedAddons.size))
             }.exceptionally {
                 scan = Scan.NONE
                 null
@@ -362,7 +363,9 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         fun isCombustionMachine(node: CoreModelNode) = CoreMods.getAdapterForNode(node).isCombustionMachine(node)
         fun getRelevantCategories(node: CoreModelNode) = CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node)
         /** The whole-number fields, saved under their own names. */
-        val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent, CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent, CoreCatalogAddon::smelterParallel, CoreCatalogAddon::rotorEfficiency, CoreCatalogAddon::rotorPower, CoreCatalogAddon::reflectorTier)
+        val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent,
+            CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent,
+            CoreCatalogAddon::smelterParallel, CoreCatalogAddon::rotorEfficiency, CoreCatalogAddon::rotorPower, CoreCatalogAddon::reflectorTier)
 
         /** Builds the mod's subclass when a factory is registered for the category. */
         fun deserializeNBT(tag: CompoundTag): CoreCatalogAddon? {
@@ -413,24 +416,29 @@ object CoreCatalogParts {
             val machineUsage = fmt("%s (x%d)", machineName, machineCount)
             for (part in resolvedParts) {
                 if (part.itemId == null || part.itemId.path == "air") continue
-                itemMap.computeIfAbsent(part.itemId) { ItemTotal(part.itemId, part.displayName, part.category) }.add(part.amount * machineCount, listOf(machineUsage))
+                itemMap.computeIfAbsent(part.itemId) { ItemTotal(part.itemId, part.displayName, part.category) }.add(part.amount * machineCount,
+                    listOf(machineUsage))
             }
         }
         // Controllers, casings, coils, hatches, other; then most needed first.
-        val aggregatedItems = itemMap.values.map { it.toEntry() }.sortedWith(compareBy<Summary.BOMItemEntry> { it.category.ordinal }.thenByDescending { it.totalAmount })
+        val aggregatedItems =
+            itemMap.values.map { it.toEntry() }.sortedWith(compareBy<Summary.BOMItemEntry> { it.category.ordinal }.thenByDescending { it.totalAmount })
         return Summary(aggregatedItems, machineContributions, totalMultiblocks, aggregatedItems.size)
     }
 
     fun firstMachineId(node: CoreModelNode) = node.machineIcon ?: node.availableWorkstations.firstOrNull()
 
     /** Machines inside modules count times the module's machine count; each module keeps its shared machines to itself. */
-    fun flatten(sourceNodes: List<CoreModelNode>, multiplier: Double, scope: String, flatNodes: MutableList<CoreModelNode>, depth: Int, visitedGraphs: MutableSet<CoreModelGraph>) {
+    fun flatten(sourceNodes: List<CoreModelNode>, multiplier: Double, scope: String, flatNodes: MutableList<CoreModelNode>, depth: Int,
+        visitedGraphs: MutableSet<CoreModelGraph>) {
         if (depth > MAX_MODULE_DEPTH) return
         for (node in sourceNodes) {
             if (node.isJunction) continue
             if (node.isModule) {
                 val subGraph = node.subGraph
-                if (subGraph != null && visitedGraphs.add(subGraph)) { flatten(subGraph.nodes, multiplier * Math.max(1.0, node.machineCount), scope + node.id + "/", flatNodes, depth + 1, visitedGraphs) }
+                if (subGraph != null && visitedGraphs.add(subGraph)) {
+                    flatten(subGraph.nodes, multiplier * Math.max(1.0, node.machineCount), scope + node.id + "/", flatNodes, depth + 1, visitedGraphs)
+                }
                 continue
             }
             val shared = node.properties.get(CoreModelProps.SHARED_GROUP)
@@ -448,7 +456,8 @@ object CoreCatalogParts {
     /** A compound layer that is not the master is built by the master when it is a multiblock or the same machine. */
     fun isCoveredByCompoundMaster(node: CoreModelNode, nodes: Collection<CoreModelNode>): Boolean {
         if (!node.isCompoundNode || node.isCompoundMaster) return false
-        if (node.isMultiblock || CoreCatalogMultiblocks.isMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isMultiblock(node.multiblockWorkstation)) { return true }
+        if (node.isMultiblock || CoreCatalogMultiblocks.isMultiblock(node.machineIcon)
+            || CoreCatalogMultiblocks.isMultiblock(node.multiblockWorkstation)) { return true }
         val groupId = node.compoundGroupId
         for (other in nodes) {
             if (groupId == other.compoundGroupId && other.isCompoundMaster) { return node.machineIcon == other.machineIcon }
@@ -467,7 +476,8 @@ object CoreCatalogParts {
             return this
         }
 
-        fun toEntry() = Summary.BOMItemEntry(itemId, displayName, totalAmount, totalAmount / 64, totalAmount % 64, category, Collections.unmodifiableList(usedByMachines))
+        fun toEntry() =
+            Summary.BOMItemEntry(itemId, displayName, totalAmount, totalAmount / 64, totalAmount % 64, category, Collections.unmodifiableList(usedByMachines))
     }
 
     /** Display names and item stacks for parts. */
@@ -503,7 +513,8 @@ object CoreCatalogParts {
         /** False for blank names and untranslated lang keys. */
         fun isValidDisplayName(name: String?): Boolean {
             if (name == null || name.isBlank()) return false
-            return !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.") && !name.startsWith("gtceu.") && !name.contains(".gtceu.")
+            return !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.") && !name.startsWith("gtceu.")
+                && !name.contains(".gtceu.")
         }
     }
 
@@ -518,7 +529,8 @@ object CoreCatalogParts {
         fun previous() = entries[(ordinal - 1 + entries.size) % entries.size]
     }
 
-    data class Summary(val aggregatedItems: List<BOMItemEntry>, val machineContributions: List<MachineBOMContribution>, val totalMultiblockCount: Int, val totalUniqueItemTypes: Int) {
+    data class Summary(val aggregatedItems: List<BOMItemEntry>, val machineContributions: List<MachineBOMContribution>, val totalMultiblockCount: Int,
+        val totalUniqueItemTypes: Int) {
         /** The same list without the items marked as prepared. */
         fun filterPrepared(preparedIds: Set<ResourceLocation>): Summary {
             if (preparedIds.isEmpty()) return this
@@ -529,7 +541,8 @@ object CoreCatalogParts {
         fun getPreparedItems(preparedIds: Set<ResourceLocation>) = aggregatedItems.filter { preparedIds.contains(it.itemId) }
 
         /** displayName() gives the resolved name; rawDisplayName is the one it was made with. */
-        data class BOMItemEntry(val itemId: ResourceLocation, val rawDisplayName: String?, val totalAmount: Int, val stackCount: Int, val remainder: Int, val category: Category, val usedByMachines: List<String>) {
+        data class BOMItemEntry(val itemId: ResourceLocation, val rawDisplayName: String?, val totalAmount: Int, val stackCount: Int, val remainder: Int,
+            val category: Category, val usedByMachines: List<String>) {
             @get:JvmName("displayName") val displayName: String get() = Names.resolve(itemId, rawDisplayName)
 
             fun formatStackCount(): String {
@@ -542,7 +555,8 @@ object CoreCatalogParts {
             fun resolveItemStack() = Names.resolveItemStack(itemId)
         }
 
-        data class MachineBOMContribution(val node: CoreModelNode, val machineName: String, val physicalMachineCount: Int, val requiredParts: List<StructurePart>)
+        data class MachineBOMContribution(val node: CoreModelNode, val machineName: String, val physicalMachineCount: Int,
+            val requiredParts: List<StructurePart>)
 
         companion object {
             /** Adds up several pages' lists. */
@@ -555,7 +569,10 @@ object CoreCatalogParts {
                 for (s in summaries) {
                     totalMultiblocks += s.totalMultiblockCount
                     contributions.addAll(s.machineContributions)
-                    for (item in s.aggregatedItems) { itemMap.computeIfAbsent(item.itemId) { ItemTotal(item.itemId, item.displayName, item.category) }.add(item.totalAmount, item.usedByMachines) }
+                    for (item in s.aggregatedItems) {
+                        itemMap.computeIfAbsent(item.itemId) { ItemTotal(item.itemId, item.displayName,
+                            item.category) }.add(item.totalAmount, item.usedByMachines)
+                    }
                 }
                 val aggregated = itemMap.values.map { it.toEntry() }
                 return Summary(aggregated, Collections.unmodifiableList(contributions), totalMultiblocks, aggregated.size)
@@ -569,14 +586,14 @@ object CoreCatalogParts {
         val STRUCTURE_VARIANTS: MutableMap<ResourceLocation, List<StructureDef>> = ConcurrentHashMap()
         val NEGATIVE_CACHE: MutableSet<ResourceLocation> = ConcurrentHashMap.newKeySet()
         /** Made on first use: a live push leaves a new static field null. */
-        var loadOrNull: CoreUtil.Once? = null
-        val load get() = loadOrNull ?: CoreUtil.Once().also { loadOrNull = it }
+        var loadOrNull: Once? = null
+        val load get() = loadOrNull ?: Once().also { loadOrNull = it }
 
         fun clear() {
             STRUCTURES.clear()
             STRUCTURE_VARIANTS.clear()
             NEGATIVE_CACHE.clear()
-            load.state = CoreUtil.Load.NOT_STARTED
+            load.state = Load.NOT_STARTED
         }
 
         fun invalidateTextCaches() {
@@ -595,9 +612,13 @@ object CoreCatalogParts {
                         CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.modId, t.message)
                     }
                 }
-                CoreMods.ViewerBridges.activeBridges.forEach { b -> b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) } }
+                CoreMods.ViewerBridges.activeBridges.forEach { b ->
+                    b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) }
+                }
             } catch (ignored: Throwable) {}
-            try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size)) } catch (ignored: Throwable) {}
+            try {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size))
+            } catch (ignored: Throwable) {}
         }
 
         /** Registers under the controller id and under its "multiblock_info/" alias. */
@@ -638,11 +659,13 @@ object CoreCatalogParts {
         }
 
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
-        fun getMatchingStructure(machineId: ResourceLocation, requiredFluidOut: Int, requiredItemOut: Int, requiredFluidIn: Int, requiredItemIn: Int): StructureDef? {
+        fun getMatchingStructure(machineId: ResourceLocation, requiredFluidOut: Int, requiredItemOut: Int, requiredFluidIn: Int,
+            requiredItemIn: Int): StructureDef? {
             initializeAsync()
             val variants = STRUCTURE_VARIANTS[machineId] ?: withoutFolder(machineId)?.let { STRUCTURE_VARIANTS[it] } ?: return getStructure(machineId)
             for (def in variants) {
-                if (def.outputHatchSlotCount >= requiredFluidOut && def.outputBusSlotCount >= requiredItemOut && def.inputHatchSlotCount >= requiredFluidIn && def.inputBusSlotCount >= requiredItemIn) { return def }
+                if (def.outputHatchSlotCount >= requiredFluidOut && def.outputBusSlotCount >= requiredItemOut && def.inputHatchSlotCount >= requiredFluidIn
+                    && def.inputBusSlotCount >= requiredItemIn) { return def }
             }
             return variants[variants.size - 1]
         }
@@ -653,7 +676,12 @@ object CoreCatalogParts {
             mergedAbilities.addAll(emiDef.allowedAbilities)
             val mergedCandidates = HashSet(existing.candidateBlocks)
             mergedCandidates.addAll(emiDef.candidateBlocks)
-            return StructureDef(existing.controllerId, existing.controllerName, if (existing.parts.size >= emiDef.parts.size) existing.parts else emiDef.parts, Math.max(existing.coilSlotCount, emiDef.coilSlotCount), Math.max(existing.energyHatchSlotCount, emiDef.energyHatchSlotCount), Math.max(existing.inputBusSlotCount, emiDef.inputBusSlotCount), Math.max(existing.outputBusSlotCount, emiDef.outputBusSlotCount), Math.max(existing.inputHatchSlotCount, emiDef.inputHatchSlotCount), Math.max(existing.outputHatchSlotCount, emiDef.outputHatchSlotCount), Math.max(existing.maintenanceSlotCount, emiDef.maintenanceSlotCount), Collections.unmodifiableSet(mergedAbilities), Collections.unmodifiableSet(mergedCandidates))
+            return StructureDef(existing.controllerId, existing.controllerName, if (existing.parts.size >= emiDef.parts.size) existing.parts else emiDef.parts,
+                Math.max(existing.coilSlotCount, emiDef.coilSlotCount), Math.max(existing.energyHatchSlotCount, emiDef.energyHatchSlotCount),
+                Math.max(existing.inputBusSlotCount, emiDef.inputBusSlotCount), Math.max(existing.outputBusSlotCount, emiDef.outputBusSlotCount),
+                Math.max(existing.inputHatchSlotCount, emiDef.inputHatchSlotCount), Math.max(existing.outputHatchSlotCount, emiDef.outputHatchSlotCount),
+                Math.max(existing.maintenanceSlotCount, emiDef.maintenanceSlotCount), Collections.unmodifiableSet(mergedAbilities),
+                Collections.unmodifiableSet(mergedCandidates))
         }
 
         class StructureSlotCounts {
@@ -671,11 +699,15 @@ object CoreCatalogParts {
     }
 
     /** A multiblock's parts and how many hatch/bus/coil slots it has. */
-    data class StructureDef constructor(val controllerId: ResourceLocation, val controllerName: String?, val parts: List<StructurePart>, val coilSlotCount: Int, val energyHatchSlotCount: Int, val inputBusSlotCount: Int, val outputBusSlotCount: Int, val inputHatchSlotCount: Int, val outputHatchSlotCount: Int, val maintenanceSlotCount: Int, val allowedAbilities: Set<String> = emptySet(), val candidateBlocks: Set<ResourceLocation> = emptySet()) {
+    data class StructureDef constructor(val controllerId: ResourceLocation, val controllerName: String?, val parts: List<StructurePart>,
+        val coilSlotCount: Int, val energyHatchSlotCount: Int, val inputBusSlotCount: Int, val outputBusSlotCount: Int, val inputHatchSlotCount: Int,
+        val outputHatchSlotCount: Int, val maintenanceSlotCount: Int, val allowedAbilities: Set<String> = emptySet(),
+        val candidateBlocks: Set<ResourceLocation> = emptySet()) {
         /** STEAM and STEAM_IMPORT_FLUIDS count as the same ability. */
         fun supportsAbility(abilityName: String): Boolean {
             val upper = abilityName.uppercase()
-            return allowedAbilities.contains(upper) || ("STEAM_IMPORT_FLUIDS" == upper && allowedAbilities.contains("STEAM")) || ("STEAM" == upper && allowedAbilities.contains("STEAM_IMPORT_FLUIDS"))
+            return allowedAbilities.contains(upper) || ("STEAM_IMPORT_FLUIDS" == upper && allowedAbilities.contains("STEAM"))
+                || ("STEAM" == upper && allowedAbilities.contains("STEAM_IMPORT_FLUIDS"))
         }
 
         fun isCandidateBlock(blockId: ResourceLocation?) = blockId != null && candidateBlocks.contains(blockId)

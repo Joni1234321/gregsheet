@@ -2,12 +2,6 @@ package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGuiCanvas.captureNodePositions
 import com.gtceu.calcboard.client.ClientGuiCanvas.recordMove
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import kotlin.math.*
 import net.minecraft.client.gui.GuiGraphics
 /** High-level canvas interaction coordinator delegating events to the StateMachine. */
@@ -22,16 +16,20 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         ctx.wires.cancelWireDrag()
     }
 
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) = stateMachine.currentState.onMouseDown(ctx, screen.toCanvasX(mouseX), screen.toCanvasY(mouseY), button)
+    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) =
+        stateMachine.currentState.onMouseDown(ctx, screen.toCanvasX(mouseX), screen.toCanvasY(mouseY), button)
 
     fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
         val canvasMouseX = screen.toCanvasX(mouseX)
         val canvasMouseY = screen.toCanvasY(mouseY)
-        return screen.nodeWidgets.any { it.isAnyEditorActive && it.mouseDragged(canvasMouseX, canvasMouseY, button, dragX, dragY) } || stateMachine.currentState.onMouseDrag(ctx, canvasMouseX, canvasMouseY, button, dragX, dragY)
+        return screen.nodeWidgets.any { it.isAnyEditorActive && it.mouseDragged(canvasMouseX, canvasMouseY, button, dragX, dragY) }
+            || stateMachine.currentState.onMouseDrag(ctx, canvasMouseX, canvasMouseY, button, dragX, dragY)
     }
 
-    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = stateMachine.currentState.onMouseUp(ctx, screen.toCanvasX(mouseX), screen.toCanvasY(mouseY), button)
-    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) = ctx.panZoom.handleMouseScrolled(mouseX, mouseY, delta, screen).also { if (it) ClientTutorial.onPanOrZoom() }
+    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) =
+        stateMachine.currentState.onMouseUp(ctx, screen.toCanvasX(mouseX), screen.toCanvasY(mouseY), button)
+    fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) =
+        ctx.panZoom.handleMouseScrolled(mouseX, mouseY, delta, screen).also { if (it) ClientTutorial.onPanOrZoom() }
     fun renderMarquee(graphics: GuiGraphics) { if (isBoxSelecting) ctx.selection.renderMarquee(graphics, screen) }
     /** Every frame: carried cards keep gliding to their spot while the mouse rests. */
     fun tick() { (stateMachine.currentState as? NodeDragging)?.glide(ctx) }
@@ -62,7 +60,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         var rightClickStartCanvasY = 0.0
         var potentialRightClick = Toggle.OFF
         /** Whether the mouse at this board point has gone [ClientGui.DRAG_SLOP] from where it was pressed. */
-        fun pastSlop(canvasX: Double, canvasY: Double) = ClientGui.pastSlop(screen.toScreenX(dragStartMouseX), screen.toScreenY(dragStartMouseY), screen.toScreenX(canvasX), screen.toScreenY(canvasY))
+        fun pastSlop(canvasX: Double, canvasY: Double) =
+            ClientGui.pastSlop(screen.toScreenX(dragStartMouseX), screen.toScreenY(dragStartMouseY), screen.toScreenX(canvasX), screen.toScreenY(canvasY))
     }
 
     /** A user interaction state on the board canvas. */
@@ -116,7 +115,10 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             val screen = ctx.screen
             ctx.quickAdd.clearQuickAddMarker()
             // A click without a real drag only ends the box; onExit stops it.
-            if (!ClientGui.pastSlop(screen.toScreenX(handler.boxSelectStartX), screen.toScreenY(handler.boxSelectStartY), screen.toScreenX(handler.boxSelectCurX), screen.toScreenY(handler.boxSelectCurY))) return
+            if (!ClientGui.pastSlop(screen.toScreenX(handler.boxSelectStartX), screen.toScreenY(handler.boxSelectStartY),
+                screen.toScreenX(handler.boxSelectCurX), screen.toScreenY(handler.boxSelectCurY))) {
+                return
+            }
             handler.finishBoxSelection(screen, toggle(ClientGui.Safety.isShiftDown))
             val selection = screen.selectionModel
             if (selection.selectedNodeIds.size == 1) { screen.selectNode(selection.selectedNodeIds.first(), Toggle.OFF) }
@@ -192,7 +194,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                     val id = widget.node.id
                     if (ClientGui.Safety.isShiftDown) { screen.selectionModel.toggle(id) }
                     else if (!screen.selectionModel.isSelected(id)) { screen.selectNode(id, Toggle.OFF) }
-                    if (widget.layoutBounds.isGrabArea(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) { startNodeDrag(ctx, widget, canvasX, canvasY) }
+                    if (widget.layoutBounds.isGrabArea(canvasX, canvasY) && widget.nameEditor.editor.isEditing == Toggle.OFF) {
+                        startNodeDrag(ctx, widget, canvasX, canvasY)
+                    }
                     return true
                 }
             }
@@ -208,7 +212,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             ctx.dragStartPositions.clear()
             val selection = ctx.screen.selectionModel
             val graph = ctx.screen.graph
-            for (id in if (selection.isSelected(widget.node.id)) selection.selectedNodeIds else setOf(widget.node.id)) graph.findNodeById(id)?.let { captureNodePositions(graph, it, ctx.dragStartPositions) }
+            for (id in if (selection.isSelected(widget.node.id)) selection.selectedNodeIds else setOf(widget.node.id)) graph.findNodeById(id)?.let {
+                captureNodePositions(graph, it, ctx.dragStartPositions)
+            }
             ctx.stateMachine.transitionTo(NodeDragging())
         }
 
@@ -230,7 +236,10 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog?.openForContextualWire(marker.quickAddWireSourceNode!!, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack!!, markerX, markerY, marker.quickAddWireShiftBalance) }
+                if (marker.hasQuickAddWireContext()) {
+                    ctx.screen.dialogManager.searchDialog?.openForContextualWire(marker.quickAddWireSourceNode!!, marker.quickAddWirePortIdx,
+                        marker.quickAddWireSide, marker.quickAddWireStack!!, markerX, markerY, marker.quickAddWireShiftBalance)
+                }
                 else { ctx.screen.dialogManager.searchDialog?.openAt(markerX, markerY) }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
@@ -263,7 +272,8 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         /** Adds a junction at the marker wired to the marker's slot; mode null keeps a plain junction. */
         fun addWiredJunction(ctx: Context, markerX: Double, markerY: Double, mode: Supply?, rate: Double) {
             val marker = ctx.quickAdd
-            ctx.screen.actionHandler.addWiredJunction(marker.quickAddWireSourceNode!!, marker.quickAddWireSide, marker.quickAddWirePortIdx, marker.quickAddWireStack!!, markerX, markerY, mode, rate)
+            ctx.screen.actionHandler.addWiredJunction(marker.quickAddWireSourceNode!!, marker.quickAddWireSide, marker.quickAddWirePortIdx,
+                marker.quickAddWireStack!!, markerX, markerY, mode, rate)
             marker.clearQuickAddMarker()
         }
     }
@@ -277,7 +287,10 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
     class NodeDragging : State {
         var moving = Toggle.OFF
         var gliding = Toggle.OFF
-        /** The carried cards, the cards in the way and those of them near the mouse, as {x, y, w, h} when the drag began; block is the carried cards' bounds, the same way. */
+        /**
+         * The carried cards, the cards in the way and those of them near the mouse, as {x, y, w, h} when the drag began; block is the carried cards' bounds,
+         * the same way.
+         */
         val carried = ArrayList<DoubleArray>()
         val obstacles = ArrayList<DoubleArray>()
         val near = ArrayList<DoubleArray>()
@@ -350,7 +363,10 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             obstacles.removeIf { o -> carried.any { overlaps(it, 0.0, 0.0, o, 0.0) } }
         }
 
-        /** The move nearest (wantDx, wantDy) that puts no carried card on another: itself if clear, else the first clear spot on rings of steps round it, else itself. */
+        /**
+         * The move nearest (wantDx, wantDy) that puts no carried card on another: itself if clear, else the first clear spot on rings of steps round it, else
+         * itself.
+         */
         fun nearestClear(wantDx: Double, wantDy: Double, step: Int): DoubleArray {
             if (carried.isEmpty()) return doubleArrayOf(wantDx, wantDy)
             val reach = RINGS * step + MARGIN
@@ -358,7 +374,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             near.clear()
             obstacles.filterTo(near) { overlaps(area, 0.0, 0.0, it, 0.0) }
             if (clearAt(wantDx, wantDy)) return doubleArrayOf(wantDx, wantDy)
-            for (r in 1..RINGS) { for (o in ring(r)) { if (clearAt(wantDx + o[0] * step, wantDy + o[1] * step)) return doubleArrayOf(wantDx + o[0] * step, wantDy + o[1] * step) } }
+            for (r in 1..RINGS) {
+                for (o in ring(r)) { if (clearAt(wantDx + o[0] * step, wantDy + o[1] * step)) return doubleArrayOf(wantDx + o[0] * step, wantDy + o[1] * step) }
+            }
             return doubleArrayOf(wantDx, wantDy)
         }
 
@@ -407,9 +425,12 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             /** When the spot jumps this far (board pixels) away from where the mouse wants it, it glides; otherwise it follows the mouse at once. */
             const val JUMP = 12.0
             /** Whether rectangle a, moved by (dx, dy), comes closer than margin to rectangle b. */
-            fun overlaps(a: DoubleArray, dx: Double, dy: Double, b: DoubleArray, margin: Double) = a[0] + dx - margin < b[0] + b[2] && b[0] < a[0] + dx + a[2] + margin && a[1] + dy - margin < b[1] + b[3] && b[1] < a[1] + dy + a[3] + margin
+            fun overlaps(a: DoubleArray, dx: Double, dy: Double, b: DoubleArray, margin: Double) =
+                a[0] + dx - margin < b[0] + b[2] && b[0] < a[0] + dx + a[2] + margin && a[1] + dy - margin < b[1] + b[3] && b[1] < a[1] + dy + a[3] + margin
             /** The steps {dx, dy} at ring r (the larger of |dx| and |dy| is r), nearest first. */
-            fun ring(r: Int) = (-r..r).flatMap { y -> (-r..r).filter { x -> max(abs(x), abs(y)) == r }.map { x -> intArrayOf(x, y) } }.sortedBy { it[0] * it[0] + it[1] * it[1] }
+            fun ring(r: Int) = (-r..r).flatMap { y -> (-r..r).filter { x -> max(abs(x), abs(y)) == r }.map { x -> intArrayOf(x, y) } }.sortedBy {
+                it[0] * it[0] + it[1] * it[1]
+            }
         }
     }
 
@@ -472,7 +493,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
                 ctx.potentialRightClick = Toggle.OFF
                 val screenX = ctx.screen.toScreenX(canvasX)
                 val screenY = ctx.screen.toScreenY(canvasY)
-                if (!ClientGui.pastSlop(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY, screenX, screenY)) { openAppropriateContextMenu(ctx, screenX, screenY, ctx.rightClickStartCanvasX, ctx.rightClickStartCanvasY) }
+                if (!ClientGui.pastSlop(ctx.rightClickStartMouseX, ctx.rightClickStartMouseY, screenX, screenY)) {
+                    openAppropriateContextMenu(ctx, screenX, screenY, ctx.rightClickStartCanvasX, ctx.rightClickStartCanvasY)
+                }
             }
             ctx.stateMachine.returnToIdle()
             return true
@@ -492,7 +515,10 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
 
         fun isInsideSelectionBounds(screen: ClientGuiScreen, canvasX: Double, canvasY: Double): Boolean {
             val cards = screen.nodeWidgets.filter { screen.selectionModel.isSelected(it.node.id) }
-            return cards.isNotEmpty() && canvasX >= cards.minOf { it.node.posX } && canvasX <= cards.maxOf { it.node.posX + it.node.cardWidth } && canvasY >= cards.minOf { it.node.posY } && canvasY <= cards.maxOf { it.node.posY + it.height }
+            return cards.isNotEmpty() && canvasX >= cards.minOf { it.node.posX } && canvasX <= cards.maxOf { it.node.posX + it.node.cardWidth }
+                && canvasY >= cards.minOf { it.node.posY } && canvasY <= cards.maxOf {
+                it.node.posY + it.height
+            }
         }
     }
 
@@ -515,7 +541,9 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
             if (button != 0) return false
             val screen = ctx.screen
             // A click on a slot, or a wire put back on its own card, wires nothing.
-            if (ctx.pastSlop(canvasX, canvasY) && ctx.wires.wireStartNode?.isPointInside(canvasX, canvasY) == false) { ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen, ctx.quickAdd) }
+            if (ctx.pastSlop(canvasX, canvasY) && ctx.wires.wireStartNode?.isPointInside(canvasX, canvasY) == false) {
+                ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen, ctx.quickAdd)
+            }
             else { screen.selectionModel.clearPorts() }
             ctx.stateMachine.returnToIdle()
             return true

@@ -1,6 +1,5 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreUtil.fmt
 import java.io.File
 import java.nio.file.*
 import org.junit.jupiter.api.Assertions.*
@@ -47,6 +46,6 @@ class BoardBackupTest {
         field.isAccessible = true
         field.set(CoreStorage.settings, null)
         CoreStorage.resetToDefault()
-        assertEquals(CoreModelTypes.TierDesign.WIKI, field.get(CoreStorage.settings))
+        assertEquals(TierDesign.WIKI, field.get(CoreStorage.settings))
     }
 }

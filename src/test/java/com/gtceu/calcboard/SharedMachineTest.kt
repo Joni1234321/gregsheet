@@ -9,7 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 @ExtendWith(TestMinecraftBootstrap::class)
 class SharedMachineTest {
     fun cutter(graph: CoreModelGraph, name: String, count: Double, group: String): CoreModelNode {
-        val n = CoreModelNode.create(ResourceLocation.tryParse("gtceu:lv_cutter"), name, 20.0, 30.0, CoreModelTypes.Voltage.LV)
+        val n = CoreModelNode.create(ResourceLocation.tryParse("gtceu:lv_cutter"), name, 20.0, 30.0, Voltage.LV)
         n.machineCount = count
         n.properties.set(CoreModelProps.SHARED_GROUP, group)
         graph.addNode(n)

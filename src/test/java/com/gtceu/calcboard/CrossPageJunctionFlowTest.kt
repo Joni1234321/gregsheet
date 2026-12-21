@@ -1,13 +1,12 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Ports.CrossPageTarget
-import com.gtceu.calcboard.core.CoreModelTypes.Supply
+import com.gtceu.calcboard.core.Ports.CrossPageTarget
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** Junctions linked across pages share the source's flow by priority or equally, find loops between pages, and keep their item when saved. */
 class CrossPageJunctionFlowTest {
     fun junction(id: String, name: String): CoreModelNode {
-        val node = CoreModelNode.create(rl("gtceu:junction"), name, 20.0, 0.0, CoreModelTypes.Voltage.LV)
+        val node = CoreModelNode.create(rl("gtceu:junction"), name, 20.0, 0.0, Voltage.LV)
         node.id = id
         node.setRole(CoreModelRoles.Junction())
         node.bindJunctionIngredient(CoreModelRecipe.Stack.item(rl("minecraft:oak_log"), "Oak Log", 1.0))
@@ -15,7 +14,7 @@ class CrossPageJunctionFlowTest {
     }
 
     fun consumer(id: String, name: String, rate: Double): CoreModelNode {
-        val node = CoreModelNode.create(rl("gtceu:consumer"), name, 20.0, 30.0, CoreModelTypes.Voltage.LV)
+        val node = CoreModelNode.create(rl("gtceu:consumer"), name, 20.0, 30.0, Voltage.LV)
         node.id = id
         node.inputs.add(CoreModelRecipe.Stack.item(rl("minecraft:oak_log"), "Oak Log", rate))
         return node
@@ -64,7 +63,7 @@ class CrossPageJunctionFlowTest {
     @Test
     fun multiPageEqualSplit() {
         val (a, producer) = source(90.0, CrossPageTarget("page_b", 0, 0.0), CrossPageTarget("page_c", 0, 0.0))
-        producer.junctionSplitMode = CoreModelTypes.SplitMode.EQUAL
+        producer.junctionSplitMode = SplitMode.EQUAL
         val result = CoreSolverWorkspace.coordinate(listOf(a, taker("page_b", "cons_b", 100.0).first, taker("page_c", "cons_c", 100.0).first))
         assertEquals(45.0, (result.allocatedRates["cons_b"] ?: 0.0), 0.001)
         assertEquals(45.0, (result.allocatedRates["cons_c"] ?: 0.0), 0.001)

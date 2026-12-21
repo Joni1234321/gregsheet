@@ -2,18 +2,6 @@ package com.gtceu.calcboard.client
 import com.google.gson.*
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.FluidUnit
-import com.gtceu.calcboard.core.CoreModelTypes.RateUnit
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.font.GlyphInfo
 import com.mojang.blaze3d.font.SheetGlyphInfo
 import com.mojang.blaze3d.pipeline.TextureTarget
@@ -55,6 +43,21 @@ import net.minecraft.world.level.storage.LevelResource
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper
 import org.joml.Matrix4f
 import org.lwjgl.opengl.*
+/** The font of all the planner's text; the rest of the game keeps Minecraft's. */
+val font: Font get() = ClientGui.BoardFont.font
+
+/** Draws in a layer this far in front. */
+inline fun GuiGraphics.layer(z: Float, draw: () -> Unit) = at(0f, 0f, 1f, z, draw)
+/** Draws with this point as the origin, scaled. */
+inline fun GuiGraphics.at(x: Int, y: Int, scale: Float, z: Float = 0f, draw: () -> Unit) = at(x.toFloat(), y.toFloat(), scale, z, draw)
+inline fun GuiGraphics.at(x: Float, y: Float, scale: Float, z: Float = 0f, draw: () -> Unit) {
+    pose().pushPose()
+    pose().translate(x, y, z)
+    pose().scale(scale, scale, 1f)
+    draw()
+    pose().popPose()
+}
+
 object ClientGui {
     /** How far, in GUI pixels, a press must move before it drags instead of clicking: cards, the marquee, right-click panning, wires and page rows. */
     const val DRAG_SLOP = 6
@@ -62,10 +65,12 @@ object ClientGui {
     fun pastSlop(startX: Double, startY: Double, x: Double, y: Double) = max(abs(x - startX), abs(y - startY)) >= DRAG_SLOP
     /** Screen pixels per GUI unit where the pose stands now. */
     fun pixels(graphics: GuiGraphics) = Minecraft.getInstance().window.guiScale * graphics.pose().last().pose().m00()
-    /** The font of all the planner's text; the rest of the game keeps Minecraft's. */
-    val font get() = BoardFont.font
-    /** The text scale nearest s at which each pixel of Minecraft's font covers whole screen pixels, so it stays sharp; s itself when that is under one pixel, or for a smooth font. */
-    fun crisp(graphics: GuiGraphics, s: Float) = pixels(graphics).let { px -> if (px * s < 1 || CoreStorage.typeface != CoreModelTypes.Typeface.PIXEL) s else (Math.round(px * s) / px).toFloat() }
+    /**
+     * The text scale nearest s at which each pixel of Minecraft's font covers whole screen pixels, so it stays sharp; s itself when that is under one pixel, or
+     * for a smooth font.
+     */
+    fun crisp(graphics: GuiGraphics, s: Float) =
+        pixels(graphics).let { px -> if (px * s < 1 || CoreStorage.typeface != Typeface.PIXEL) s else (Math.round(px * s) / px).toFloat() }
 
     /** A picture drawn with Java 2D as a texture that is smooth at every zoom: it holds smaller copies of itself, whatever the drawing asks for. */
     class SmoothTexture(image: BufferedImage, name: ResourceLocation, smallerCopies: Int) : AbstractTexture() {
@@ -73,7 +78,11 @@ object ClientGui {
             TextureUtil.prepareImage(getId(), smallerCopies, image.width, image.height)
             NativeImage(image.width, image.height, false).use { pixels ->
                 // Minecraft wants red and blue the other way round.
-                for (y in 0 until image.height) { for (x in 0 until image.width) image.getRGB(x, y).let { pixels.setPixelRGBA(x, y, (it and 0xFF00FF00.toInt()) or (it shr 16 and 0xFF) or (it and 0xFF shl 16)) } }
+                for (y in 0 until image.height) {
+                    for (x in 0 until image.width) image.getRGB(x, y).let {
+                        pixels.setPixelRGBA(x, y, (it and 0xFF00FF00.toInt()) or (it shr 16 and 0xFF) or (it and 0xFF shl 16))
+                    }
+                }
                 pixels.upload(0, 0, 0, false)
             }
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
@@ -97,8 +106,9 @@ object ClientGui {
         const val PAD = RES
         const val SHEET_W = 2048
         val getFontSet: Method = ObfuscationReflectionHelper.findMethod(Font::class.java, "m_92863_", ResourceLocation::class.java)
-        val smooth = HashMap<CoreModelTypes.Typeface, SmoothFont>()
-        val font = Font({ name -> if (name != Style.DEFAULT_FONT || CoreStorage.typeface == CoreModelTypes.Typeface.PIXEL) minecrafts(name) else smooth.getOrPut(CoreStorage.typeface) { SmoothFont(CoreStorage.typeface) } }, false)
+        val smooth = HashMap<Typeface, SmoothFont>()
+        val font = Font({ name -> if (name != Style.DEFAULT_FONT || CoreStorage.typeface == Typeface.PIXEL) minecrafts(name)
+            else smooth.getOrPut(CoreStorage.typeface) { SmoothFont(CoreStorage.typeface) } }, false)
         fun minecrafts(name: ResourceLocation) = getFontSet.invoke(Minecraft.getInstance().font, name) as FontSet
 
         class Letter(val sheetX: Int, val sheetY: Int, val width: Int, val wide: Float) : GlyphInfo {
@@ -107,7 +117,7 @@ object ClientGui {
             override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = drawn!!
         }
 
-        class SmoothFont(face: CoreModelTypes.Typeface) : FontSet(Minecraft.getInstance().textureManager, id("gtcalcboard:font/" + lower(face.name))!!) {
+        class SmoothFont(face: Typeface) : FontSet(Minecraft.getInstance().textureManager, id("gtcalcboard:font/" + lower(face.name))!!) {
             val texture = id("gtcalcboard:font/" + lower(face.name))!!
             val awt = java.awt.Font(face.family, java.awt.Font.PLAIN, (face.size * RES).toInt())
             val context = FontRenderContext(null, true, true)
@@ -145,7 +155,8 @@ object ClientGui {
                 val top = 10 - (ascent + PAD) / RES.toFloat()
                 for ((c, l) in letters) {
                     g.drawString(String(Character.toChars(c)), l.sheetX + PAD, l.sheetY + PAD + ascent)
-                    l.drawn = BakedGlyph(types, l.sheetX / SHEET_W.toFloat(), (l.sheetX + l.width) / SHEET_W.toFloat(), l.sheetY / sheetH.toFloat(), (l.sheetY + rowH) / sheetH.toFloat(), -PAD / RES.toFloat(), (l.width - PAD) / RES.toFloat(), top, top + rowH / RES.toFloat())
+                    l.drawn = BakedGlyph(types, l.sheetX / SHEET_W.toFloat(), (l.sheetX + l.width) / SHEET_W.toFloat(), l.sheetY / sheetH.toFloat(),
+                        (l.sheetY + rowH) / sheetH.toFloat(), -PAD / RES.toFloat(), (l.width - PAD) / RES.toFloat(), top, top + rowH / RES.toFloat())
                 }
                 g.dispose()
                 // White everywhere, so smoothing does not darken the edges.
@@ -170,7 +181,8 @@ object ClientGui {
             if (transform != null && transform.isScaled) {
                 val gx1 = floor(transform.toGameX(minX.toDouble())).toInt()
                 val gy1 = floor(transform.toGameY(minY.toDouble())).toInt()
-                graphics.enableScissor(gx1, gy1, max(gx1, ceil(transform.toGameX(maxX.toDouble())).toInt()), max(gy1, ceil(transform.toGameY(maxY.toDouble())).toInt()))
+                graphics.enableScissor(gx1, gy1, max(gx1, ceil(transform.toGameX(maxX.toDouble())).toInt()),
+                    max(gy1, ceil(transform.toGameY(maxY.toDouble())).toInt()))
             }
             else { graphics.enableScissor(minX, minY, max(minX, maxX), max(minY, maxY)) }
         }
@@ -211,7 +223,9 @@ object ClientGui {
             FRACTION_PATTERN.matchEntire(trimmed)?.groupValues?.let { g ->
                 val numerator = g[1].toDouble()
                 val denominator = g[2].toDouble()
-                if (denominator > 0.00001 && numerator > 0.0) { return OptionalDouble.of(max(EPS, numerator / (denominator * resolveTimeFactor(g[3], defaultUnit)))) }
+                if (denominator > 0.00001 && numerator > 0.0) {
+                    return OptionalDouble.of(max(EPS, numerator / (denominator * resolveTimeFactor(g[3], defaultUnit))))
+                }
             }
             val standard = STANDARD_PATTERN.matchEntire(trimmed)?.groupValues ?: return OptionalDouble.empty()
             val value = standard[1].toDouble()
@@ -231,6 +245,7 @@ object ClientGui {
 
     /** The board's colours, matching the web board's (web/style.css and C in web/js/draw.js). */
     object Theme {
+        fun of(side: Side) = if (side == Side.INPUT) INPUT else OUTPUT
         const val CANVAS = 0xFF1C1C1E.toInt()
         const val DOT = 0xFF2C2C31.toInt()
         const val PANEL = 0xFF202023.toInt()
@@ -306,11 +321,16 @@ object ClientGui {
         object Textures { val names = HashMap<String, ResourceLocation>() }
 
         /** Draws the label with its top left at x, y. Returns its width. */
-        fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int, design: CoreModelTypes.TierDesign = CoreStorage.tierLabels): Int {
-            val texture = Textures.names.getOrPut(design.name + tier) { id("gtcalcboard:tier/" + lower(design.name + "_" + tier))!!.also { SmoothTexture(ClientTierLabels.picture(design, tier), it, 4) } }
+        fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int, design: TierDesign = CoreStorage.tierLabels): Int {
+            val texture = Textures.names.getOrPut(design.name + tier) {
+                id("gtcalcboard:tier/" + lower(design.name + "_" + tier))!!.also { SmoothTexture(ClientTierLabels.picture(design, tier), it, 4) }
+            }
             graphics.drawManaged {
                 val quad = graphics.bufferSource().getBuffer(RenderType.text(texture))
-                for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) { quad.vertex(graphics.pose().last().pose(), (x + u * design.width).toFloat(), (y + v * HEIGHT).toFloat(), 0f).color(-1).uv(u.toFloat(), v.toFloat()).uv2(LightTexture.FULL_BRIGHT).endVertex() }
+                for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) {
+                    quad.vertex(graphics.pose().last().pose(), (x + u * design.width).toFloat(), (y + v * HEIGHT).toFloat(), 0f).color(-1)
+                        .uv(u.toFloat(), v.toFloat()).uv2(LightTexture.FULL_BRIGHT).endVertex()
+                }
             }
             return design.width
         }
@@ -336,7 +356,8 @@ object ClientGui {
             val lRoot = Math.cbrt((0.4122214708f * rLin + 0.5363325363f * gLin + 0.0514459929f * bLin).toDouble()).toFloat()
             val mRoot = Math.cbrt((0.2119034982f * rLin + 0.6806995451f * gLin + 0.1073969566f * bLin).toDouble()).toFloat()
             val sRoot = Math.cbrt((0.0883024619f * rLin + 0.2817188376f * gLin + 0.6299787005f * bLin).toDouble()).toFloat()
-            return Oklab(0.2104542553f * lRoot + 0.7936177850f * mRoot - 0.0040720468f * sRoot, 1.9779984951f * lRoot - 2.4285922050f * mRoot + 0.4505937099f * sRoot, 0.0259040371f * lRoot + 0.7827717662f * mRoot - 0.8086757660f * sRoot)
+            return Oklab(0.2104542553f * lRoot + 0.7936177850f * mRoot - 0.0040720468f * sRoot,
+                1.9779984951f * lRoot - 2.4285922050f * mRoot + 0.4505937099f * sRoot, 0.0259040371f * lRoot + 0.7827717662f * mRoot - 0.8086757660f * sRoot)
         }
 
         fun oklabToSRgb(alpha: Int, L: Float, a: Float, b: Float): Int {
@@ -418,7 +439,7 @@ object ClientGui {
             totalFrameTimeMs = if (totalFrameTimeMs == 0.0) lastBoardMs else totalFrameTimeMs * 0.85 + lastBoardMs * 0.15
         }
 
-        fun render(graphics: GuiGraphics, font: Font, screenWidth: Int, screenHeight: Int, bottomOffset: Int) {
+        fun render(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int, bottomOffset: Int) {
             val panelW = 184
             val rowH = 11
             val panelH = 16 + (timers.size + 3) * rowH + 6
@@ -430,24 +451,25 @@ object ClientGui {
             // The game's Max Framerate (260 means unlimited); at the cap, Rest of Game is mostly waiting.
             val maxFps = Minecraft.getInstance().options.framerateLimit().get()
             val fpsStr = "$fps" + (if (maxFps < 260) " / $maxFps" else "") + " FPS"
-            graphics.drawString(font, text("gui.gtcalcboard.debug.profiler_title"), x + 6, y + 4, Theme.TEXT, false)
+            graphics.drawString(font, tr("debug.profiler_title"), x + 6, y + 4, Theme.TEXT, false)
             graphics.drawString(font, fpsStr, x + panelW - font.width(fpsStr) - 6, y + 4, Theme.MUTED, false)
             var curY = y + 18
             for ((name, timer) in timers) {
-                renderMetricRow(graphics, font, x, curY, panelW, name, timer.emaDurationMs, 1.0, 4.0)
+                renderMetricRow(graphics, x, curY, panelW, name, timer.emaDurationMs, 1.0, 4.0)
                 curY += rowH
             }
             graphics.fill(x + 4, curY + 1, x + panelW - 4, curY + 2, Theme.LINE)
-            renderMetricRow(graphics, font, x, curY + 3, panelW, text("gui.gtcalcboard.debug.total_frame"), totalFrameTimeMs, 8.0, 16.0)
-            renderMetricRow(graphics, font, x, curY + 3 + rowH, panelW, text("gui.gtcalcboard.debug.rest_of_game"), restOfGameMs, 8.0, 16.0)
-            renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, text("gui.gtcalcboard.debug.slowest_frame"), slowestMs, 8.0, 16.0)
+            renderMetricRow(graphics, x, curY + 3, panelW, tr("debug.total_frame"), totalFrameTimeMs, 8.0, 16.0)
+            renderMetricRow(graphics, x, curY + 3 + rowH, panelW, tr("debug.rest_of_game"), restOfGameMs, 8.0, 16.0)
+            renderMetricRow(graphics, x, curY + 3 + 2 * rowH, panelW, tr("debug.slowest_frame"), slowestMs, 8.0, 16.0)
         }
 
         /** Green below greenMs, yellow below yellowMs, red above. Whole frames are judged against 60 FPS. */
-        fun renderMetricRow(graphics: GuiGraphics, font: Font, x: Int, y: Int, w: Int, label: String, ms: Double, greenMs: Double, yellowMs: Double) {
+        fun renderMetricRow(graphics: GuiGraphics, x: Int, y: Int, w: Int, label: String, ms: Double, greenMs: Double, yellowMs: Double) {
             val valStr = fmt("%.2f ms", ms)
             graphics.drawString(font, label, x + 6, y, Theme.MUTED, false)
-            graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, if (ms < greenMs) Theme.POWER else if (ms < yellowMs) Theme.CAUTION else Theme.PROBLEM, false)
+            graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, if (ms < greenMs) Theme.POWER
+                else if (ms < yellowMs) Theme.CAUTION else Theme.PROBLEM, false)
         }
     }
 
@@ -462,7 +484,10 @@ object ClientGui {
         var bottom = Double.NEGATIVE_INFINITY
 
         fun include(x: Double, y: Double, width: Double, height: Double) {
-            if (!x.isFinite() || !y.isFinite() || !width.isFinite() || !height.isFinite() || width < 0 || height < 0 || !(x + width).isFinite() || !(y + height).isFinite()) { throw IllegalArgumentException("Invalid flow geometry") }
+            if (!x.isFinite() || !y.isFinite() || !width.isFinite() || !height.isFinite() || width < 0 || height < 0 || !(x + width).isFinite()
+                || !(y + height).isFinite()) {
+                throw IllegalArgumentException("Invalid flow geometry")
+            }
             left = min(left, x)
             top = min(top, y)
             right = max(right, x + width)
@@ -501,12 +526,15 @@ object ClientGui {
                 directory.toFile().deleteOnExit()
                 directory.resolve("clipboard.jar").also { jar ->
                     jar.toFile().deleteOnExit()
-                    (PngClipboard::class.java.getResourceAsStream("/gtcalcboard-clipboard.jar") ?: throw IOException("Clipboard helper missing from mod JAR")).use { Files.copy(it, jar) }
+                    (PngClipboard::class.java.getResourceAsStream("/gtcalcboard-clipboard.jar") ?: throw IOException("Clipboard helper missing from mod JAR")).use { Files.copy(it,
+                        jar) }
                     helper = jar
                 }
             }
             val java = Path.of(System.getProperty("java.home"), "bin", if (System.getProperty("os.name", "").startsWith("Windows")) "java.exe" else "java")
-            val next = ProcessBuilder(java.toString(), "-Xmx256m", "-Djava.awt.headless=false", "-jar", jar.toString(), ProcessHandle.current().pid().toString()).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val next = ProcessBuilder(java.toString(), "-Xmx256m", "-Djava.awt.headless=false", "-jar", jar.toString(),
+                ProcessHandle.current().pid().toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
             var ready = false
             try {
                 next.outputStream.use { it.write(png) }
@@ -536,7 +564,9 @@ object ClientGui {
             val drawTarget = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
             val readTarget = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
             val blend = GL11.glIsEnabled(GL11.GL_BLEND)
-            val blendFunction = intArrayOf(GL14.GL_BLEND_SRC_RGB, GL14.GL_BLEND_DST_RGB, GL14.GL_BLEND_SRC_ALPHA, GL14.GL_BLEND_DST_ALPHA).map { GL11.glGetInteger(it) }
+            val blendFunction = intArrayOf(GL14.GL_BLEND_SRC_RGB, GL14.GL_BLEND_DST_RGB, GL14.GL_BLEND_SRC_ALPHA, GL14.GL_BLEND_DST_ALPHA).map {
+                GL11.glGetInteger(it)
+            }
             val shaderColor = RenderSystem.getShaderColor().clone()
             val depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC)
             val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
@@ -558,7 +588,8 @@ object ClientGui {
                 modelView.setIdentity()
                 modelView.translate(0f, 0f, -11000f)
                 RenderSystem.applyModelViewMatrix()
-                RenderSystem.setProjectionMatrix(Matrix4f().setOrtho(0f, picture.width.toFloat(), picture.height.toFloat(), 0f, 1000f, 21000f), VertexSorting.ORTHOGRAPHIC_Z)
+                RenderSystem.setProjectionMatrix(Matrix4f().setOrtho(0f, picture.width.toFloat(), picture.height.toFloat(), 0f, 1000f, 21000f),
+                    VertexSorting.ORTHOGRAPHIC_Z)
                 RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
                 RenderSystem.depthMask(true)
                 RenderSystem.enableDepthTest()
@@ -610,7 +641,9 @@ object ClientGui {
                 CompletableFuture.runAsync { finish(image, plan) }
             } catch (e: IllegalArgumentException) {
                 busy = Toggle.OFF
-                if (e.message == "empty" || e.message == "too_large") { toast(if (e.message == "empty") "gui.gtcalcboard.png.empty" else "gui.gtcalcboard.png.too_large") }
+                if (e.message == "empty" || e.message == "too_large") {
+                    toast(if (e.message == "empty") "gui.gtcalcboard.png.empty" else "gui.gtcalcboard.png.too_large")
+                }
                 else {
                     CalcBoardMod.LOGGER.error("Invalid flow geometry during PNG capture", e)
                     toast("gui.gtcalcboard.png.failed")
@@ -640,8 +673,10 @@ object ClientGui {
             return render(screen, nodes, widgets, plan) to plan
         }
 
-        fun render(screen: ClientGuiScreen, nodes: List<ClientGuiCard>, widgets: Map<String, ClientGuiCard>, plan: ImageBounds.Plan): NativeImage = ClientRender.ExportScope().use {
-            OffScreen.draw({ TextureTarget(plan.width, plan.height, true, Minecraft.ON_OSX).also { it.setClearColor(0.055f, 0.065f, 0.085f, 1.0f) } }, { it.destroyBuffers() }) { g, target ->
+        fun render(screen: ClientGuiScreen, nodes: List<ClientGuiCard>, widgets: Map<String, ClientGuiCard>,
+            plan: ImageBounds.Plan): NativeImage = ClientRender.ExportScope().use {
+            OffScreen.draw({ TextureTarget(plan.width, plan.height, true, Minecraft.ON_OSX).also { it.setClearColor(0.055f, 0.065f, 0.085f, 1.0f) } },
+                { it.destroyBuffers() }) { g, target ->
                 g.pose().scale(ImageBounds.SCALE.toFloat(), ImageBounds.SCALE.toFloat(), 1f)
                 g.pose().translate(-plan.left, -plan.top, 0.0)
                 val graph = screen.graph
@@ -649,12 +684,10 @@ object ClientGui {
                 val bottom = plan.top + plan.height / ImageBounds.SCALE.toDouble()
                 // Coordinates outside the content avoid hover effects, including negative-position boards.
                 val mouse = -Double.MAX_VALUE
-                ClientRender.Wires().renderWires(g, screen, graph, mouse, mouse, plan.left, right, plan.top, bottom, ImageBounds.SCALE.toDouble(), { widgets[it.id] })
+                ClientRender.Wires().renderWires(g, screen, graph, mouse, mouse, plan.left, right, plan.top, bottom, ImageBounds.SCALE.toDouble(),
+                    { widgets[it.id] })
                 for (i in nodes.indices) {
-                    g.pose().pushPose()
-                    g.pose().translate(0f, 0f, 1 + i * min(0.5f, 1000.0f / nodes.size))
-                    nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE, 0f)
-                    g.pose().popPose()
+                    g.layer(1 + i * min(0.5f, 1000.0f / nodes.size)) { nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE, 0f) }
                 }
                 g.flush()
                 Screenshot.takeScreenshot(target)
@@ -776,7 +809,9 @@ object ClientGui {
             json.addProperty("preserveUnitPreferences", preserveUnits == Toggle.ON)
             json.addProperty("preferredTimeUnit", preferredTimeUnit.name)
             json.addProperty("preferredFluidUnitMode", preferredFluidUnitMode.name)
-            try { FileWriter(preferencesFile, StandardCharsets.UTF_8).use { GSON.toJson(json, it) } } catch (t: Throwable) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.message) }
+            try {
+                FileWriter(preferencesFile, StandardCharsets.UTF_8).use { GSON.toJson(json, it) }
+            } catch (t: Throwable) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.message) }
         }
     }
 
@@ -827,7 +862,9 @@ object ClientGui {
         fun selectPortRange(nodeId: String?, side: Side, targetPortIndex: Int) {
             if (nodeId == null) return
             val last = lastSelectedPort
-            if (last != null && last.nodeId == nodeId && last.side == side) { for (i in min(last.portIndex, targetPortIndex)..max(last.portIndex, targetPortIndex)) selectedPorts.add(PortRef(nodeId, side, i)) }
+            if (last != null && last.nodeId == nodeId && last.side == side) {
+                for (i in min(last.portIndex, targetPortIndex)..max(last.portIndex, targetPortIndex)) selectedPorts.add(PortRef(nodeId, side, i))
+            }
             else { selectPort(nodeId, side, targetPortIndex, Toggle.ON) }
         }
 
@@ -909,19 +946,19 @@ object ClientGui {
         fun openWeb(): Int {
             val mc = Minecraft.getInstance()
             if (!CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
-                tell(mc, Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint")))
+                tell(mc, Component.literal("§e⚠ ").append(label("web.disabled_hint")))
                 return 0
             }
             if (ClientWeb.running == Toggle.OFF) ClientWeb.start()
             if (ClientWeb.running == Toggle.OFF) {
-                tell(mc, Component.literal("§c⚠ ").append(Component.translatable("gui.gtcalcboard.web.bind_failed")))
+                tell(mc, Component.literal("§c⚠ ").append(label("web.bind_failed")))
                 return 0
             }
             val url = ClientWeb.url
             mc.tell {
                 try { Util.getPlatform().openUri(URI.create(url)) } catch (ignored: Throwable) {}
                 mc.keyboardHandler.clipboard = url
-                tell(mc, Component.translatable("gui.gtcalcboard.web.opened", url))
+                tell(mc, label("web.opened", url))
             }
             return 1
         }
@@ -932,7 +969,9 @@ object ClientGui {
     object Saves {
         fun getClientSaveFile(defaultSaveDir: File): File? {
             val mc = Minecraft.getInstance()
-            mc.singleplayerServer?.let { server -> try { return boardFile(File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard")) } catch (ignored: Throwable) {} }
+            mc.singleplayerServer?.let { server ->
+                try { return boardFile(File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard")) } catch (ignored: Throwable) {}
+            }
             val current = mc.currentServer
             if (current != null && !blank(current.ip)) { return boardFile(File(defaultSaveDir, "servers/" + current.ip.replace(Regex("[^a-zA-Z0-9.-]"), "_"))) }
             return null

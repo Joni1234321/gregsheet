@@ -1,6 +1,4 @@
 package com.gtceu.calcboard.core
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
 import java.util.ArrayDeque
 import java.util.PriorityQueue
 import java.util.function.Function
@@ -170,8 +168,15 @@ object CoreLayout {
             }
             // Cards line up by their top edge, so the first slots of a chain sit on one straight line.
             val topOf = HashMap<Int, Double>()
-            for (c in columns.indices) { stackColumn(items, columns[c], topOf) { v -> neighbourTop(v, ins[v], outs[v], column, column[v]!!, Toggle.ON, topOf) } }
-            for (c in columns.size - 2 downTo 0) { stackColumn(items, columns[c], topOf) { v -> if (ins[v].any { p -> column.containsKey(p) && column[p]!! < c }) topOf[v] else neighbourTop(v, ins[v], outs[v], column, c, Toggle.OFF, topOf) } }
+            for (c in columns.indices) {
+                stackColumn(items, columns[c], topOf) { v -> neighbourTop(v, ins[v], outs[v], column, column[v]!!, Toggle.ON, topOf) }
+            }
+            for (c in columns.size - 2 downTo 0) {
+                stackColumn(items, columns[c], topOf) { v ->
+                    if (ins[v].any { p -> column.containsKey(p) && column[p]!! < c }) topOf[v]
+                    else neighbourTop(v, ins[v], outs[v], column, c, Toggle.OFF, topOf)
+                }
+            }
             var minY = Double.MAX_VALUE
             var maxY = -Double.MAX_VALUE
             for (v in group) {
@@ -262,7 +267,8 @@ object CoreLayout {
          * The corner points (x, y pairs) from the slot at (x1, y1) facing d1 (1 right, -1 left) to the slot at (x2, y2) facing d2, running straight out of
          * each slot for stub first, round the cards (x, y, w, h) from near, and off cells another output has in taken. Null when there is no way within the caps.
          */
-        fun route(x1: Float, y1: Float, d1: Float, x2: Float, y2: Float, d2: Float, stub: Float, cards: List<FloatArray>, taken: Map<Long, String>, source: String): FloatArray? {
+        fun route(x1: Float, y1: Float, d1: Float, x2: Float, y2: Float, d2: Float, stub: Float, cards: List<FloatArray>, taken: Map<Long, String>,
+            source: String): FloatArray? {
             val sx = cell(x1 + stub * d1)
             val sy = cell(y1)
             val ex = cell(x2 + stub * d2)
@@ -337,11 +343,15 @@ object CoreLayout {
                         val nx = cx + DX[nh]
                         val ny = cy + DY[nh]
                         // No sharp turns, no cards, and no slant across a card's corner.
-                        if (turn > 2 || nx < 0 || ny < 0 || nx >= w || ny >= h || kind[ny * w + nx].toInt() == 2 || nh % 2 == 1 && (kind[cy * w + nx].toInt() == 2 || kind[ny * w + cx].toInt() == 2)) continue
+                        if (turn > 2 || nx < 0 || ny < 0 || nx >= w || ny >= h || kind[ny * w + nx].toInt() == 2
+                            || nh % 2 == 1 && (kind[cy * w + nx].toInt() == 2 || kind[ny * w + cx].toInt() == 2)) {
+                            continue
+                        }
                         val n = (ny * w + nx) * 8 + nh
                         val dx = Math.abs(nx + ox - ex)
                         val dy = Math.abs(ny + oy - ey)
-                        val cost = g[s] + (if (nh % 2 == 1) DIAGONAL else 1f) + (if (kind[ny * w + nx].toInt() == 1) TAKEN else 0f) + (if (turn == 1) TURN_45 else if (turn == 2) TURN_90 else 0f)
+                        val cost = g[s] + (if (nh % 2 == 1) DIAGONAL else 1f) + (if (kind[ny * w + nx].toInt() == 1) TAKEN else 0f) + (if (turn == 1) TURN_45
+                            else if (turn == 2) TURN_90 else 0f)
                         if (cost >= g[n]) continue
                         g[n] = cost
                         from[n] = s
@@ -372,9 +382,14 @@ object CoreLayout {
             fun cell(v: Float) = Math.floor((v / CELL).toDouble()).toInt()
             fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
             /** The cards (x, y, w, h) near a wire between these two points: the ones a search between them can meet. */
-            fun near(x1: Float, y1: Float, x2: Float, y2: Float, cards: List<FloatArray>): List<FloatArray> = cards.filter { r -> r[0] < Math.max(x1, x2) + PAD * CELL && r[0] + r[2] > Math.min(x1, x2) - PAD * CELL && r[1] < Math.max(y1, y2) + PAD * CELL && r[1] + r[3] > Math.min(y1, y2) - PAD * CELL }
+            fun near(x1: Float, y1: Float, x2: Float, y2: Float, cards: List<FloatArray>): List<FloatArray> = cards.filter { r ->
+                r[0] < Math.max(x1, x2) + PAD * CELL && r[0] + r[2] > Math.min(x1, x2) - PAD * CELL && r[1] < Math.max(y1, y2) + PAD * CELL
+                    && r[1] + r[3] > Math.min(y1, y2) - PAD * CELL
+            }
             /** Whether the first n points of the path (x, y pairs) run through the inside of any of the cards. Slots on a card's edge do not count. */
-            fun hits(p: FloatArray, n: Int, cards: List<FloatArray>) = cards.any { r -> (1 until n).any { k -> crosses(p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1], r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1) } }
+            fun hits(p: FloatArray, n: Int, cards: List<FloatArray>) = cards.any { r ->
+                (1 until n).any { k -> crosses(p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1], r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1) }
+            }
 
             /** Whether the piece a-b runs through the box (x0, y0)-(x1, y1), by clipping it to the box. */
             fun crosses(ax: Float, ay: Float, bx: Float, by: Float, x0: Float, y0: Float, x1: Float, y1: Float): Boolean {

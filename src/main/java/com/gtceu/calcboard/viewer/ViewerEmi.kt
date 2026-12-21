@@ -1,33 +1,25 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.*
 import com.gtceu.calcboard.client.ClientSearch.ParsedQuery
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.RecipeConversion
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.addUnique
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.fluid
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import com.gtceu.calcboard.core.CoreUtil.lower
 import dev.emi.emi.api.*
 import dev.emi.emi.api.recipe.*
+import dev.emi.emi.api.recipe.EmiRecipe
 import dev.emi.emi.api.recipe.handler.*
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler
-import dev.emi.emi.api.recipe.EmiRecipe
 import dev.emi.emi.api.stack.*
 import dev.emi.emi.api.widget.*
 import dev.emi.emi.bom.BoM
 import dev.emi.emi.runtime.EmiReloadManager
+import java.util.ArrayDeque
+import java.util.Collections
+import java.util.concurrent.*
+import java.util.concurrent.atomic.*
+import kotlin.jvm.optionals.getOrNull
+import kotlin.math.abs
+import kotlin.math.max
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
@@ -41,20 +33,16 @@ import net.minecraft.world.item.*
 import net.minecraft.world.item.crafting.*
 import net.minecraft.world.level.material.*
 import net.minecraftforge.registries.ForgeRegistries
-import java.util.ArrayDeque
-import java.util.Collections
-import java.util.concurrent.*
-import java.util.concurrent.atomic.*
-import kotlin.jvm.optionals.getOrNull
-import kotlin.math.abs
-import kotlin.math.max
+
 
 /** EMI plugin entry, plus the EMI-only helpers. Only loaded when EMI is present. */
 @EmiEntrypoint
 class ViewerEmi : EmiPlugin {
     override fun register(registry: EmiRegistry) {
         registry.addDragDropHandler(ClientGuiScreen::class.java, DragDrop())
-        if (ViewerEmiMenu.Types.BOARD_MENU.isPresent) { try { registry.addRecipeHandler(ViewerEmiMenu.Types.BOARD_MENU.get(), RecipeHandler()) } catch (ignored: Throwable) {} }
+        if (ViewerEmiMenu.Types.BOARD_MENU.isPresent) {
+            try { registry.addRecipeHandler(ViewerEmiMenu.Types.BOARD_MENU.get(), RecipeHandler()) } catch (ignored: Throwable) {}
+        }
         CoreCatalogAddon.Catalog.markDirty()
         ClientSearch.Cache.clearGlobalCache()
     }
@@ -88,14 +76,17 @@ class ViewerEmi : EmiPlugin {
             return true
         }
 
-        override fun getTooltip(recipe: EmiRecipe?, context: EmiCraftContext<ViewerEmiMenu>?): List<ClientTooltipComponent> = listOf("title", "desc1").map { ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_$it").visualOrderText) }
+        override fun getTooltip(recipe: EmiRecipe?, context: EmiCraftContext<ViewerEmiMenu>?): List<ClientTooltipComponent> =
+            listOf("title", "desc1").map { ClientTooltipComponent.create(label("emi.add_button_$it").visualOrderText) }
     }
 
     /** Indexes only after EMI baked its recipes, polling on a background thread. */
     object Lifecycle {
         val PENDING_ACTIONS: MutableList<Runnable> = CopyOnWriteArrayList()
         val WATCHER_RUNNING = AtomicBoolean(false)
-        val SCHEDULER: ScheduledExecutorService by lazy { Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "GTCalcBoard-EmiWatcher").apply { isDaemon = true } } }
+        val SCHEDULER: ScheduledExecutorService by lazy {
+            Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "GTCalcBoard-EmiWatcher").apply { isDaemon = true } }
+        }
         var CURRENT_POLL_TASK: ScheduledFuture<*>? = null
         fun isEmiRecipeBakingComplete() = try { EmiReloadManager.isLoaded() && !blank(EmiApi.getRecipeManager()?.recipes) } catch (ignored: Throwable) { false }
 
@@ -126,13 +117,18 @@ class ViewerEmi : EmiPlugin {
                     when {
                         Minecraft.getInstance().level == null && attempts.incrementAndGet() > 20 -> reset()
                         isEmiRecipeBakingComplete() -> {
-                            CalcBoardMod.LOGGER.info("[GTCalcBoard] [Lifecycle] EMI recipe baking verified complete. Dispatching deferred indexing actions ({} tasks)...", PENDING_ACTIONS.size)
+                            CalcBoardMod.LOGGER.info("[GTCalcBoard] [Lifecycle] EMI recipe baking verified complete. Dispatching deferred indexing actions ({} tasks)...",
+                                PENDING_ACTIONS.size)
                             val actions = ArrayList(PENDING_ACTIONS)
                             reset()
-                            for (act in actions) { CompletableFuture.runAsync({ try { act.run() } catch (t: Throwable) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [Lifecycle] Error executing post-EMI action: ", t) } }, Util.backgroundExecutor()) }
+                            for (act in actions) {
+                                CompletableFuture.runAsync({ try { act.run() } catch (t: Throwable) { CalcBoardMod.LOGGER.error("[GTCalcBoard] [Lifecycle] Error executing post-EMI action: ", t) } },
+                                    Util.backgroundExecutor())
+                            }
                         }
                         attempts.incrementAndGet() >= 240 -> {
-                            CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Lifecycle] EMI recipe baking wait timed out (60s). Discarding {} pending actions.", PENDING_ACTIONS.size)
+                            CalcBoardMod.LOGGER.warn("[GTCalcBoard] [Lifecycle] EMI recipe baking wait timed out (60s). Discarding {} pending actions.",
+                                PENDING_ACTIONS.size)
                             reset()
                         }
                         else -> {}
@@ -152,10 +148,16 @@ class ViewerEmi : EmiPlugin {
         }
 
         /** Default for an output matching any positive term of the query. */
-        fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups.any { group -> group.terms.any { it.negated == Toggle.OFF && matches(out, it.text) } } }
+        fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle,
+            parsedQuery: ParsedQuery?) = isDefault(recipeObj, hasContext, finalContextualDefaultId) { out ->
+            hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups.any { group ->
+                group.terms.any { it.negated == Toggle.OFF && matches(out, it.text) }
+            }
+        }
 
         /** Default for an output matching the search box text. */
-        fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle, searchBoxValue: String?): Boolean {
+        fun isDefaultRecipe(recipeObj: Any?, hasContext: Toggle, finalContextualDefaultId: ResourceLocation?, hasQuery: Toggle,
+            searchBoxValue: String?): Boolean {
             val q = searchBoxValue?.let { lower(it.trim()) } ?: ""
             return isDefault(recipeObj, hasContext, finalContextualDefaultId) { q.isEmpty() || matches(it, q) }
         }
@@ -166,13 +168,15 @@ class ViewerEmi : EmiPlugin {
             return try {
                 recipeObj.outputs.any { out ->
                     val def = BoM.getRecipe(out)
-                    ((def != null && (def == recipeObj || (def.id != null && def.id == recipeObj.id))) || BoM.isDefaultRecipe(out, recipeObj)) && queryMatch(out)
+                    ((def != null && (def == recipeObj || (def.id != null && def.id == recipeObj.id))) || BoM.isDefaultRecipe(out, recipeObj))
+                        && queryMatch(out)
                 }
             } catch (ignored: Throwable) { false }
         }
 
         /** Name or ID contains the (lower-case) text. */
-        fun matches(out: EmiStack, text: String) = (out.name?.let { lower(it.string) } ?: "").contains(text) || (out.id?.let { lower(it.toString()) } ?: "").contains(text)
+        fun matches(out: EmiStack, text: String) =
+            (out.name?.let { lower(it.string) } ?: "").contains(text) || (out.id?.let { lower(it.toString()) } ?: "").contains(text)
     }
 
     object Stacks {
@@ -185,7 +189,8 @@ class ViewerEmi : EmiPlugin {
             if (ingredient.isFluid) {
                 FLUID_EMI_CACHE[stackId]?.let { return it }
                 // GregTech fluids may live under another namespace in some packs.
-                val found = sequenceOf(stackId, id("gtceu:" + stackId.path), id("start_core:" + stackId.path), id("gtceu_start:" + stackId.path)).map { fluid(it) }.firstOrNull { it != null && it !== Fluids.EMPTY } ?: return EmiStack.EMPTY
+                val found = sequenceOf(stackId, id("gtceu:" + stackId.path), id("start_core:" + stackId.path), id("gtceu_start:" + stackId.path))
+                    .map { fluid(it) }.firstOrNull { it != null && it !== Fluids.EMPTY } ?: return EmiStack.EMPTY
                 return EmiStack.of(found, max(1L, ingredient.amount.toLong())).also { FLUID_EMI_CACHE[stackId] = it }
             }
             try {
@@ -195,7 +200,9 @@ class ViewerEmi : EmiPlugin {
                 }
                 ITEM_EMI_CACHE[stackId]?.let { return it }
                 val found = item(stackId)
-                if (found != null && found !== Items.AIR) return EmiStack.of(found, max(1L, Math.round(ingredient.amount))).also { ITEM_EMI_CACHE[stackId] = it }
+                if (found != null && found !== Items.AIR) return EmiStack.of(found, max(1L, Math.round(ingredient.amount))).also {
+                    ITEM_EMI_CACHE[stackId] = it
+                }
             } catch (ignored: Throwable) {}
             return EmiStack.EMPTY
         }
@@ -208,7 +215,13 @@ class ViewerEmi : EmiPlugin {
             if (recipeObj !is EmiRecipe) return null
             val backing = Details.unwrapBackingRecipe(recipeObj)
             val catId = recipeObj.category?.id
-            return CoreMods.allLoadedAdapters.firstNotNullOfOrNull { if (it.isLoaded && (catId == null || it.handlesCategory(catId))) it.buildCompoundRecipe(recipeObj, backing, null, startX, startY)?.takeIf { nodes -> nodes.isNotEmpty() } else null }
+            return CoreMods.allLoadedAdapters.firstNotNullOfOrNull {
+                if (it.isLoaded
+                    && (catId == null || it.handlesCategory(catId))) it.buildCompoundRecipe(recipeObj, backing, null, startX, startY)?.takeIf { nodes ->
+                    nodes.isNotEmpty()
+                }
+                else null
+            }
         }
     }
 
@@ -220,7 +233,8 @@ class ViewerEmi : EmiPlugin {
         override fun getWidth() = displayWidth
         override fun getHeight() = displayHeight
         override fun <T : Widget?> add(widget: T): T = widget.also { if (it != null) widgets.add(it) }
-        fun getHoveredIngredient(originX: Int, originY: Int, mouseX: Int, mouseY: Int) = (widgets.lastOrNull { it is SlotWidget && it.bounds?.contains(mouseX - originX, mouseY - originY) == true } as SlotWidget?)?.stack
+        fun getHoveredIngredient(originX: Int, originY: Int, mouseX: Int, mouseY: Int) =
+            (widgets.lastOrNull { it is SlotWidget && it.bounds?.contains(mouseX - originX, mouseY - originY) == true } as SlotWidget?)?.stack
 
         fun render(graphics: GuiGraphics, originX: Int, originY: Int, mouseX: Int, mouseY: Int, partialTick: Float) {
             val localMouseX = mouseX - originX
@@ -231,13 +245,20 @@ class ViewerEmi : EmiPlugin {
                 try {
                     widget.render(graphics, localMouseX, localMouseY, partialTick)
                     val b = widget.bounds
-                    if (widget is SlotWidget && b != null && b.contains(localMouseX, localMouseY)) graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0x55FFFFFF)
+                    if (widget is SlotWidget && b != null && b.contains(localMouseX, localMouseY)) {
+                        graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0x55FFFFFF)
+                    }
                 } catch (ignored: Throwable) {} // Other mods' widgets can throw while drawing outside their own screen.
             }
             graphics.pose().popPose()
         }
 
-        fun renderTooltips(graphics: GuiGraphics, font: Font, originX: Int, originY: Int, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) { widgets.asReversed().asSequence().filter { it.bounds?.contains(mouseX - originX, mouseY - originY) == true }.map { tooltipFor(it) }.firstOrNull { it.isNotEmpty() }?.let { ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, it, mouseX, mouseY, screenW, screenH) } }
+        fun renderTooltips(graphics: GuiGraphics, originX: Int, originY: Int, mouseX: Int, mouseY: Int, screenW: Int, screenH: Int) {
+            widgets.asReversed().asSequence().filter { it.bounds?.contains(mouseX - originX, mouseY - originY) == true }.map { tooltipFor(it) }
+                .firstOrNull { it.isNotEmpty() }?.let {
+                ClientRenderTooltips.Board.renderComponentTooltip(graphics, it, mouseX, mouseY, screenW, screenH)
+            }
+        }
 
         /** A slot's first stack: its item tooltip, else EMI's tooltip text, else its name and amount. */
         fun tooltipFor(widget: Widget): List<Component> {
@@ -251,8 +272,11 @@ class ViewerEmi : EmiPlugin {
 
     /** A made-up EMI recipe holding every part of the parts list, set as EMI's craft goal. */
     class PartsRecipe(summary: CoreCatalogParts.Summary) : EmiRecipe {
-        val parts: List<EmiIngredient> = summary.aggregatedItems.mapNotNull { item -> item.resolveItemStack().takeIf { !it.isEmpty }?.let { EmiStack.of(it, item.totalAmount.toLong()) } }
-        val project: List<EmiStack> = listOf(EmiStack.of(ItemStack(Items.COMPASS).apply { setHoverName(Component.literal("§6Factory Multiblock BOM (" + summary.totalMultiblockCount + " Multiblocks, " + summary.totalUniqueItemTypes + " Items)")) }, 1))
+        val parts: List<EmiIngredient> = summary.aggregatedItems.mapNotNull { item ->
+            item.resolveItemStack().takeIf { !it.isEmpty }?.let { EmiStack.of(it, item.totalAmount.toLong()) }
+        }
+        val project: List<EmiStack> = listOf(EmiStack.of(ItemStack(Items.COMPASS).apply { setHoverName(Component.literal("§6Factory Multiblock BOM (" + summary.totalMultiblockCount + " Multiblocks, " + summary.totalUniqueItemTypes + " Items)")) },
+            1))
         override fun getCategory(): EmiRecipeCategory = VanillaEmiRecipeCategories.CRAFTING
         override fun getId(): ResourceLocation? = ID
         override fun getInputs(): List<EmiIngredient> = Collections.unmodifiableList(parts)
@@ -278,7 +302,10 @@ class ViewerEmi : EmiPlugin {
                 val adapter = CoreMods.getAdapterForCategory(catId)
                 if (!adapter.adaptRecipeDetails(recipe, backing, details) && backing != null) {
                     if (CompatGregtechRecipes.Handler.isGTRecipe(backing)) { CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details) }
-                    else if (CoreMods.allLoadedAdapters.none { it !== adapter && it.adaptRecipeDetails(recipe, backing, details) } && backing is AbstractCookingRecipe) { details.durationTicks = backing.cookingTime.toDouble() }
+                    else if (CoreMods.allLoadedAdapters.none { it !== adapter && it.adaptRecipeDetails(recipe, backing,
+                        details) } && backing is AbstractCookingRecipe) {
+                        details.durationTicks = backing.cookingTime.toDouble()
+                    }
                 }
             } catch (ignored: Throwable) {}
             if (details.powerFlow == PowerFlow.CONSUMER && catId != null && isGeneratorCategory(catId)) details.powerFlow = PowerFlow.GENERATOR
@@ -288,44 +315,67 @@ class ViewerEmi : EmiPlugin {
         /** Dynamos, turbines, generators and Thermal fuel categories. */
         fun isGeneratorCategory(catId: ResourceLocation): Boolean {
             val path = catId.path
-            return path.startsWith("dynamo") || path.endsWith("dynamo") || path.startsWith("turbine") || path.endsWith("turbine") || path.endsWith("_generator") || GENERATOR_CATEGORY_PATHS.contains(path) || (catId.namespace in setOf("thermal", "thermal_expansion", "systeams") && (path.endsWith("fuel") || path.endsWith("fuels")))
+            return path.startsWith("dynamo") || path.endsWith("dynamo") || path.startsWith("turbine") || path.endsWith("turbine") || path.endsWith("_generator")
+                || GENERATOR_CATEGORY_PATHS.contains(path)
+                || (catId.namespace in setOf("thermal", "thermal_expansion", "systeams") && (path.endsWith("fuel") || path.endsWith("fuels")))
         }
 
         /** The game recipe behind an EMI recipe: backing recipe, a field or getter, else the same id. */
         fun unwrapBackingRecipe(recipe: EmiRecipe?): Any? {
             if (recipe == null) return null
-            val found = recipe.backingRecipe ?: generateSequence<Class<*>>(recipe.javaClass) { it.superclass }.takeWhile { it != Any::class.java }.firstNotNullOfOrNull { scanClass(recipe, it) }
+            val found = recipe.backingRecipe ?: generateSequence<Class<*>>(recipe.javaClass) { it.superclass }.takeWhile { it != Any::class.java }
+                .firstNotNullOfOrNull {
+                scanClass(recipe, it)
+            }
             if (found != null) return unwrapInnerRecipe(found)
             val recipeId = recipe.id ?: return null
             val rm = Minecraft.getInstance().level?.recipeManager ?: return null
             // EMI's auto-generated packing recipes: try the plain recipe ID.
-            val plainId = if (recipeId.path.contains("automatic_packing/")) id(recipeId.namespace + ":" + recipeId.path.replace("automatic_packing/", "")) else null
+            val plainId =
+                if (recipeId.path.contains("automatic_packing/")) id(recipeId.namespace + ":" + recipeId.path.replace("automatic_packing/", ""))
+                else null
             return (rm.byKey(recipeId).getOrNull() ?: plainId?.let { rm.byKey(it).getOrNull() })?.let { unwrapInnerRecipe(it) }
         }
 
         fun scanClass(recipe: EmiRecipe, cur: Class<*>): Any? {
-            for (name in arrayOf("recipe", "gtRecipe", "backingRecipe", "originalRecipe", "target", "source", "value", "delegate")) { try { cur.getDeclaredField(name).also { it.setAccessible(true) }.get(recipe)?.let { if (it !== recipe) return it } } catch (ignored: Throwable) {} }
-            for (name in arrayOf("getRecipe", "recipe", "getGTRecipe", "gtRecipe", "getOriginalRecipe", "originalRecipe", "getValue", "value")) { try { cur.getDeclaredMethod(name).also { it.setAccessible(true) }.invoke(recipe)?.let { if (it !== recipe) return it } } catch (ignored: Throwable) {} }
-            for (f in cur.declaredFields) { try { f.also { it.setAccessible(true) }.get(recipe).let { if (it !== recipe && it is Recipe<*>) return it } } catch (ignored: Throwable) {} }
+            for (name in arrayOf("recipe", "gtRecipe", "backingRecipe", "originalRecipe", "target", "source", "value", "delegate")) {
+                try {
+                    cur.getDeclaredField(name).also { it.setAccessible(true) }.get(recipe)?.let { if (it !== recipe) return it }
+                } catch (ignored: Throwable) {}
+            }
+            for (name in arrayOf("getRecipe", "recipe", "getGTRecipe", "gtRecipe", "getOriginalRecipe", "originalRecipe", "getValue", "value")) {
+                try {
+                    cur.getDeclaredMethod(name).also { it.setAccessible(true) }.invoke(recipe)?.let { if (it !== recipe) return it }
+                } catch (ignored: Throwable) {}
+            }
+            for (f in cur.declaredFields) {
+                try { f.also { it.setAccessible(true) }.get(recipe).let { if (it !== recipe && it is Recipe<*>) return it } } catch (ignored: Throwable) {}
+            }
             return null
         }
 
         /** Follows up to three getRecipe() / value() / recipe() wrappers. */
         fun unwrapInnerRecipe(obj: Any): Any {
             var cur = obj
-            repeat(3) { cur = arrayOf("getRecipe", "value", "recipe").firstNotNullOfOrNull { name -> Reflect.call(cur, name)?.takeIf { it !== cur } } ?: return cur }
+            repeat(3) {
+                cur = arrayOf("getRecipe", "value", "recipe").firstNotNullOfOrNull { name -> Reflect.call(cur, name)?.takeIf { it !== cur } } ?: return cur
+            }
             return cur
         }
     }
 
-    /** Output chances (and GregTech's per-tier chance boost) for each slot, read from the recipe behind the EMI recipe, as stacks for [Viewer.applySlotChance]. */
+    /**
+     * Output chances (and GregTech's per-tier chance boost) for each slot, read from the recipe behind the EMI recipe, as stacks for [Viewer.applySlotChance].
+     */
     object Chances {
         fun extractSlotChances(recipe: EmiRecipe, side: Side): List<CoreModelRecipe.Stack> {
             val list = ArrayList<CoreModelRecipe.Stack>()
             val backing = Details.unwrapBackingRecipe(recipe) ?: return list
             val key = if (side == Side.INPUT) "inputs" else "outputs"
-            if (CoreUtil.ModCompat.isGTLoaded() && CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
-                for (k in arrayOf(key, if (side == Side.INPUT) "tickInputs" else "tickOutputs")) { CompatGregtechRecipes.Ingredients.extractGTRecipeContents(backing, k)?.forEach { if (it?.id != null) list.add(it) } }
+            if (ModCompat.isGTLoaded() && CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
+                for (k in arrayOf(key, if (side == Side.INPUT) "tickInputs" else "tickOutputs")) {
+                    CompatGregtechRecipes.Ingredients.extractGTRecipeContents(backing, k)?.forEach { if (it?.id != null) list.add(it) }
+                }
                 if (list.isNotEmpty()) return list
             }
             // Create: getRollableResults() gives ProcessingOutputs with a stack and a chance.
@@ -339,21 +389,24 @@ class ViewerEmi : EmiPlugin {
                 if (list.isNotEmpty()) return list
             }
             // GregTech recipe that the handler did not recognise: read its content map by reflection.
-            val slotMap = if (CoreUtil.ModCompat.isGTLoaded() && backing.javaClass.name.contains("GTRecipe")) Reflect.get(backing, key) as? Map<*, *> else null
+            val slotMap = if (ModCompat.isGTLoaded() && backing.javaClass.name.contains("GTRecipe")) Reflect.get(backing, key) as? Map<*, *> else null
             for (contentList in slotMap?.values ?: listOf()) {
                 if (contentList !is List<*>) continue
                 for (content in contentList) {
                     if (content == null) continue
                     val chance = readNumber(content, "chance", 1.0).let { if (it > 1.0) it / 10000.0 else it }
                     val boost = readNumber(content, "tierChanceBoost", 0.0).let { if (abs(it) > 1.0) it / 10000.0 else it }
-                    contentResourceId(content)?.let { list.add(CoreModelRecipe.Stack.item(it, null, 1.0, clamp(chance, 0.0, 1.0)).apply { tierChanceBoost = boost }) }
+                    contentResourceId(content)?.let {
+                        list.add(CoreModelRecipe.Stack.item(it, null, 1.0, clamp(chance, 0.0, 1.0)).apply { tierChanceBoost = boost })
+                    }
                 }
             }
             return list
         }
 
         /** Field `name`, else `name()` or `name`, when it is a number. */
-        fun readNumber(obj: Any, name: String, fallback: Double) = ((Reflect.get(obj, name) as? Number) ?: (Reflect.call(obj, name) as? Number) ?: (Reflect.call(obj, "get" + name.replaceFirstChar { it.uppercaseChar() }) as? Number))?.toDouble() ?: fallback
+        fun readNumber(obj: Any, name: String, fallback: Double) = ((Reflect.get(obj, name) as? Number) ?: (Reflect.call(obj, name) as? Number) ?: (Reflect.call(obj,
+            "get" + name.replaceFirstChar { it.uppercaseChar() }) as? Number))?.toDouble() ?: fallback
 
         /** Digs through content wrappers (up to five levels) for the item or fluid ID. */
         fun contentResourceId(content: Any): ResourceLocation? {
@@ -377,7 +430,13 @@ class ViewerEmi : EmiPlugin {
             else -> null
         }
 
-        fun probe(inner: Any): Any? = arrayOf("content", "getContent", "getInner", "getStack", "getItems", "getMatchingStacks", "getItemStack", "getFluid", "getRawFluid", "getIngredient", "inner").firstNotNullOfOrNull { name -> Reflect.call(inner, name)?.takeIf { it !== inner } } ?: arrayOf("content", "inner", "stack", "itemStack", "ingredient", "fluid").firstNotNullOfOrNull { name -> Reflect.get(inner, name)?.takeIf { it !== inner } }
+        fun probe(inner: Any): Any? = arrayOf("content", "getContent", "getInner", "getStack", "getItems", "getMatchingStacks", "getItemStack", "getFluid",
+            "getRawFluid", "getIngredient", "inner")
+            .firstNotNullOfOrNull { name -> Reflect.call(inner, name)?.takeIf { it !== inner } } ?: arrayOf("content", "inner", "stack", "itemStack",
+                "ingredient", "fluid")
+            .firstNotNullOfOrNull { name ->
+            Reflect.get(inner, name)?.takeIf { it !== inner }
+        }
     }
 
     /** Search index entries for EMI recipes. */
@@ -396,7 +455,7 @@ class ViewerEmi : EmiPlugin {
             val outs = Viewer.IndexSide()
             recipe.outputs?.forEach { indexStack(it, outs) }
             recipe.inputs?.forEach { input -> input?.emiStacks?.forEach { indexStack(it, ins) } }
-            if (catResId != null && CoreUtil.ModCompat.isCreateFamilyNamespace(catResId.namespace)) ins.addStressUnits()
+            if (catResId != null && ModCompat.isCreateFamilyNamespace(catResId.namespace)) ins.addStressUnits()
             // Generators and boilers: index the fuel and output that their mod adapter adds.
             if (catResId != null && Compat.Categories.isGeneratorOrBoilerCategory(catResId)) {
                 try {
@@ -407,9 +466,12 @@ class ViewerEmi : EmiPlugin {
             }
             val wsText = if (cat != null) workstationText(cat) else ""
             ins.text.append(wsText)
-            val categoryName = if (cat == null) "" else CATEGORY_NAME_CACHE.computeIfAbsent(cat) { c -> (try { c.name?.string?.intern() } catch (ignored: Throwable) { null }) ?: "" }
+            val categoryName =
+                if (cat == null) ""
+                else CATEGORY_NAME_CACHE.computeIfAbsent(cat) { c -> (try { c.name?.string?.intern() } catch (ignored: Throwable) { null }) ?: "" }
             val displayName = (try { recipe.outputs?.firstOrNull()?.let { stackName(it) }?.takeIf { it.isNotEmpty() } } catch (ignored: Throwable) { null }) ?: recipe.id?.let { RecipeConversion.formatName(it.path.substringAfterLast('/')) } ?: "Unknown Recipe"
-            return Viewer.searchable(recipe, recipeId, displayName, (recipeId ?: catResId)?.let { lower(it.namespace).intern() } ?: "", catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
+            return Viewer.searchable(recipe, recipeId, displayName, (recipeId ?: catResId)?.let { lower(it.namespace).intern() } ?: "",
+                catResId?.let { lower(it.path).intern() } ?: "", categoryName, ins, outs, wsText, catResId)
         }
 
         /** IDs and names of the category's machines, so searching a machine finds its recipes. */
@@ -446,7 +508,7 @@ class ViewerEmi : EmiPlugin {
             val catId = recipe.category?.id
             val node = CoreModelNode.create(recipeName(recipe), details.durationTicks, details.eut, details.tier)
             node.setGenerator(details.powerFlow)
-            if (details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) node.energyType = details.energyType
+            if (details.energyType != Energy.ELECTRIC_EU) node.energyType = details.energyType
             if (catId != null) {
                 node.recipeCategoryId = catId
                 val cap = CoreCatalogCapabilities.getCapability(catId)
@@ -455,10 +517,12 @@ class ViewerEmi : EmiPlugin {
             assignWorkstationsAndIcon(node, recipe, details)
             val backing = Details.unwrapBackingRecipe(recipe)
             Viewer.applyRecipeProperties(node, backing, catId, details)
-            if (details.energyType == CoreModelTypes.Energy.ELECTRIC_FE || (catId != null && (catId.namespace == "thermal" || catId.namespace == "systeams"))) {
+            if (details.energyType == Energy.ELECTRIC_FE || (catId != null && (catId.namespace == "thermal" || catId.namespace == "systeams"))) {
                 val energyRF = CompatThermal.extractEnergyRF(backing)
                 if (energyRF > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF.toDouble()) }
-                else if (details.durationTicks > 0 && details.eut > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut) }
+                else if (details.durationTicks > 0 && details.eut > 0) {
+                    node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut)
+                }
             }
             if (details.circuitNumber >= 0) node.circuitNumber = details.circuitNumber
             addIngredients(node, recipe, details, backing)
@@ -472,7 +536,8 @@ class ViewerEmi : EmiPlugin {
 
         /** "Category (First Input)", falling back to the recipe ID or the first input. */
         fun recipeName(recipe: EmiRecipe): String {
-            val catName = recipe.category?.id?.path?.takeIf { it != "default" && it.isNotEmpty() }?.let { RecipeConversion.formatName(it) }?.takeIf { it.isNotEmpty() }
+            val catName = recipe.category?.id?.path?.takeIf { it != "default" && it.isNotEmpty() }?.let { RecipeConversion.formatName(it) }
+                ?.takeIf { it.isNotEmpty() }
             val inputName = recipe.inputs.firstOrNull()?.emiStacks?.firstOrNull()?.name?.string
             if (catName != null) return if (blank(inputName)) catName else "$catName ($inputName)"
             val idPath = recipe.id?.path?.substringAfterLast('/') ?: ""
@@ -487,7 +552,9 @@ class ViewerEmi : EmiPlugin {
             workstations.clear()
             workstations.addAll(findAllWorkstations(recipe).filter { !RecipeConversion.isIgnoredWorkstation(it) })
             val tieredWs = node.getWorkstationForTier(CoreMods.getAdapterForNode(node).sanitizeTargetTier(node, details.tier))
-            val icon = if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs else findMachineIcon(recipe)
+            val icon =
+                if (tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) tieredWs
+                else findMachineIcon(recipe)
             if (icon != null && !RecipeConversion.isIgnoredWorkstation(icon)) {
                 node.machineIcon = icon
                 if (!workstations.contains(icon)) workstations.add(0, icon)
@@ -512,7 +579,8 @@ class ViewerEmi : EmiPlugin {
             val usedOutputChances = BooleanArray(outputChances.size)
             for ((i, out) in recipe.outputs.withIndex()) {
                 if (out == null || out.isEmpty || RecipeConversion.isDummyConditionMarker(out.id)) continue
-                val stack = scaleToTickIngredient(convertEmiStack(out, out.amount.toDouble(), out.chance.toDouble())?.takeIf { !RecipeConversion.isDummyConditionMarker(it.id) } ?: continue, tickOutputs)
+                val stack = scaleToTickIngredient(convertEmiStack(out, out.amount.toDouble(), out.chance.toDouble())?.takeIf { !RecipeConversion.isDummyConditionMarker(it.id) } ?: continue,
+                    tickOutputs)
                 Viewer.applySlotChance(stack, i, outputChances, usedOutputChances)
                 node.addOutput(stack)
             }
@@ -530,7 +598,10 @@ class ViewerEmi : EmiPlugin {
             for (t in tick ?: return) { if (t?.id != null && existing.none { it != null && it.id == t.id && it.isFluid == t.isFluid }) add(t.copy()) }
         }
 
-        /** One input slot: the first usable stack, scaled to its per-tick GregTech amount, with every usable stack (and fluid tag member) as an alternative. Also picks up the programmed circuit number. */
+        /**
+         * One input slot: the first usable stack, scaled to its per-tick GregTech amount, with every usable stack (and fluid tag member) as an alternative.
+         * Also picks up the programmed circuit number.
+         */
         fun convertInput(node: CoreModelNode, input: EmiIngredient, tickInputs: List<CoreModelRecipe.Stack>?): CoreModelRecipe.Stack? {
             val reqAmount = input.amount
             val reqChance = input.chance
@@ -543,7 +614,8 @@ class ViewerEmi : EmiPlugin {
                     if (circuit >= 0) node.circuitNumber = circuit
                 }
                 if (RecipeConversion.isIgnoredInput(stack.id, (if (reqChance > 0) reqChance else stack.chance).toDouble())) continue
-                val converted = convertEmiStack(stack, (if (reqAmount > 0) reqAmount else max(1L, stack.amount)).toDouble(), (if (reqChance > 0) reqChance else if (stack.chance > 0) stack.chance else 1.0f).toDouble())
+                val converted = convertEmiStack(stack, (if (reqAmount > 0) reqAmount else max(1L, stack.amount)).toDouble(), (if (reqChance > 0) reqChance
+                    else if (stack.chance > 0) stack.chance else 1.0f).toDouble())
                 if (converted?.id == null || RecipeConversion.isIgnoredInput(converted.id, converted.chance)) continue
                 addUnique(altIds, converted.id)
                 if (primary == null) primary = converted
@@ -603,7 +675,10 @@ class ViewerEmi : EmiPlugin {
             (allWs.firstOrNull { !CoreCatalogMultiblocks.isMultiblock(it) } ?: allWs.firstOrNull())?.let { return it }
             val catId = recipe.category?.id ?: return null
             if (ForgeRegistries.ITEMS.containsKey(catId)) return catId
-            return listOf(catId.namespace + ":lv_" + catId.path, catId.namespace + ":" + catId.path + "_lv", "gtceu:lv_" + catId.path, "gtceu:" + catId.path).firstNotNullOfOrNull { name -> id(name)?.takeIf { ForgeRegistries.ITEMS.containsKey(it) } }
+            return listOf(catId.namespace + ":lv_" + catId.path, catId.namespace + ":" + catId.path + "_lv", "gtceu:lv_" + catId.path,
+                "gtceu:" + catId.path).firstNotNullOfOrNull { name ->
+                id(name)?.takeIf { ForgeRegistries.ITEMS.containsKey(it) }
+            }
         }
 
         fun convertEmiStack(stack: EmiStack, amount: Double, chance: Double): CoreModelRecipe.Stack? {
@@ -612,9 +687,17 @@ class ViewerEmi : EmiPlugin {
             val displayName = stack.name.string
             val key = stack.key
             if (key is Fluid && key !== Fluids.EMPTY) return CoreModelRecipe.Stack.fluid(keyOf(key) ?: id, displayName, amount, chance)
-            if (key != null && key.javaClass.name.contains("FluidStack")) return CoreModelRecipe.Stack.fluid((Reflect.call(key, "getFluid") as? Fluid)?.takeIf { it !== Fluids.EMPTY }?.let { keyOf(it) } ?: id, displayName, amount, chance)
-            val fluidId = if (id == null) null else if (ForgeRegistries.FLUIDS.containsKey(id)) id else firstFluidInTag(id)
-            return if (fluidId != null) CoreModelRecipe.Stack.fluid(fluidId, displayName, amount, chance) else CoreModelRecipe.Stack.item(id, displayName, amount, chance)
+            if (key != null && key.javaClass.name.contains("FluidStack")) {
+                return CoreModelRecipe.Stack.fluid((Reflect.call(key, "getFluid") as? Fluid)?.takeIf { it !== Fluids.EMPTY }?.let { keyOf(it) } ?: id,
+                    displayName, amount, chance)
+            }
+            val fluidId = when {
+                id == null -> null
+                ForgeRegistries.FLUIDS.containsKey(id) -> id
+                else -> firstFluidInTag(id)
+            }
+            return if (fluidId != null) CoreModelRecipe.Stack.fluid(fluidId, displayName, amount, chance)
+                else CoreModelRecipe.Stack.item(id, displayName, amount, chance)
         }
 
         /** The first fluid of the fluid tag with this id (the tag id itself if that is the empty fluid), or null when there is no such tag or it is empty. */
@@ -643,16 +726,16 @@ class ViewerEmi : EmiPlugin {
      * its own tier (GregTech's EU/t; ULV for others) and its inputs' tiers, taking the earliest choice of each input. Worked out once, in the background.
      */
     object Progression {
-        @Volatile var tiers: Map<ResourceLocation, CoreModelTypes.Voltage>? = null
+        @Volatile var tiers: Map<ResourceLocation, Voltage>? = null
         val STARTED = AtomicBoolean()
 
         /** The tier, or null while it is still being worked out or when nothing makes it. */
-        fun of(id: ResourceLocation?): CoreModelTypes.Voltage? {
+        fun of(id: ResourceLocation?): Voltage? {
             if (STARTED.compareAndSet(false, true)) Lifecycle.runWhenEmiReady { tiers = work() }
             return tiers?.get(id)
         }
 
-        fun work(): Map<ResourceLocation, CoreModelTypes.Voltage> {
+        fun work(): Map<ResourceLocation, Voltage> {
             val recipeTier = ArrayList<Int>()
             val recipeOutputs = ArrayList<List<ResourceLocation>>()
             val missing = ArrayList<Int>()
@@ -667,15 +750,18 @@ class ViewerEmi : EmiPlugin {
                 if (outs.isEmpty()) continue
                 val index = recipeTier.size
                 val slots = r.inputs.filter { it != null && !it.isEmpty }
-                slots.forEachIndexed { j, slot -> for (st in slot.emiStacks) { st.id?.let { uses.computeIfAbsent(it) { ArrayList() }.add(intArrayOf(index, j)) } } }
-                recipeTier.add(if (CompatGregtechRecipes.Handler.isGTCategoryNamespace(cat.namespace)) CoreModelRecipe.Details().also { CompatGregtechRecipes.Details.extractGTRecipeDetails(Details.unwrapBackingRecipe(r), it) }.tier.ordinal else 0)
+                slots.forEachIndexed { j, slot ->
+                    for (st in slot.emiStacks) { st.id?.let { uses.computeIfAbsent(it) { ArrayList() }.add(intArrayOf(index, j)) } }
+                }
+                recipeTier.add(if (CompatGregtechRecipes.Handler.isGTCategoryNamespace(cat.namespace)) CoreModelRecipe.Details().also { CompatGregtechRecipes.Details.extractGTRecipeDetails(Details.unwrapBackingRecipe(r),
+                    it) }.tier.ordinal else 0)
                 recipeOutputs.add(outs)
                 missing.add(slots.size)
                 slotDone.add(BooleanArray(slots.size))
                 made.addAll(outs)
             }
-            val best = HashMap<ResourceLocation, CoreModelTypes.Voltage>()
-            val voltages = CoreModelTypes.Voltage.values()
+            val best = HashMap<ResourceLocation, Voltage>()
+            val voltages = Voltage.values()
             val later = List(voltages.size) { ArrayList<Int>() }
             val now = ArrayDeque<ResourceLocation>()
             for (id in uses.keys) { if (!made.contains(id)) now.add(id) }

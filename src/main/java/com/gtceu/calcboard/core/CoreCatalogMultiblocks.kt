@@ -1,8 +1,5 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.CalcBoardMod
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.id
 import java.util.Collections
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -34,8 +31,8 @@ object CoreCatalogMultiblocks {
     val COMBUSTION_GENERATOR = id("gtceu:combustion_generator")
     val STEAM_ORE_FACTORIES = setOfNotNull(id("gtceu:steam_ore_factory"), id("gtceu:bronze_steam_ore_factory"), id("gtceu:steel_steam_ore_factory"))
     /** Made on first use: a live push leaves a new static field null. */
-    var loadOrNull: CoreUtil.Once? = null
-    val load get() = loadOrNull ?: CoreUtil.Once().also { loadOrNull = it }
+    var loadOrNull: Once? = null
+    val load get() = loadOrNull ?: Once().also { loadOrNull = it }
 
     /** Adds the controller to the set and marks it as a multiblock. */
     fun addController(set: MutableSet<ResourceLocation>, controllerId: ResourceLocation) {
@@ -71,7 +68,7 @@ object CoreCatalogMultiblocks {
     }
 
     /** Registers the controller (and its large_/_large alias) and the recipe type. Combustion engines are not turbines. */
-    fun registerTurbine(controllerId: ResourceLocation?, recipeCategoryId: ResourceLocation?, baseTier: CoreModelTypes.Voltage?, baseProduction: Double) {
+    fun registerTurbine(controllerId: ResourceLocation?, recipeCategoryId: ResourceLocation?, baseTier: Voltage?, baseProduction: Double) {
         if (controllerId != null) {
             if (isCombustionEngine(controllerId)) return
             val alias = CoreCatalog.Turbines.getTurbineAlias(controllerId)
@@ -88,13 +85,17 @@ object CoreCatalogMultiblocks {
 
     fun registerBatchModeMultiblock(controllerId: ResourceLocation) { addController(BATCH_MODE_CONTROLLERS, controllerId) }
     fun registerThroughputBoostingMultiblock(controllerId: ResourceLocation) { addController(THROUGHPUT_BOOSTING_CONTROLLERS, controllerId) }
-    fun supportsThroughputBoosting(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, THROUGHPUT_BOOSTING_CONTROLLERS, "THROUGHPUT_BOOSTING") { registerThroughputBoostingMultiblock(it) }
+    fun supportsThroughputBoosting(controllerId: ResourceLocation?) =
+        knownOrShapeHas(controllerId, THROUGHPUT_BOOSTING_CONTROLLERS, "THROUGHPUT_BOOSTING") { registerThroughputBoostingMultiblock(it) }
     fun registerBulkProcessingMultiblock(controllerId: ResourceLocation) { addController(BULK_PROCESSING_CONTROLLERS, controllerId) }
-    fun supportsBulkProcessing(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, BULK_PROCESSING_CONTROLLERS, "BULK_PROCESSING") { registerBulkProcessingMultiblock(it) }
+    fun supportsBulkProcessing(controllerId: ResourceLocation?) =
+        knownOrShapeHas(controllerId, BULK_PROCESSING_CONTROLLERS, "BULK_PROCESSING") { registerBulkProcessingMultiblock(it) }
     fun registerOverpressureMultiblock(controllerId: ResourceLocation) { OVERPRESSURE_CONTROLLERS.add(controllerId) }
-    fun supportsOverpressure(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, OVERPRESSURE_CONTROLLERS, "OVERPRESSURE") { registerOverpressureMultiblock(it) }
+    fun supportsOverpressure(controllerId: ResourceLocation?) =
+        knownOrShapeHas(controllerId, OVERPRESSURE_CONTROLLERS, "OVERPRESSURE") { registerOverpressureMultiblock(it) }
     fun registerCoilParallelMultiblock(controllerId: ResourceLocation) { addController(COIL_PARALLEL_CONTROLLERS, controllerId) }
-    fun isCoilParallelMultiblock(controllerId: ResourceLocation?) = knownOrShapeHas(controllerId, COIL_PARALLEL_CONTROLLERS, "COIL_PARALLEL") { registerCoilParallelMultiblock(it) }
+    fun isCoilParallelMultiblock(controllerId: ResourceLocation?) =
+        knownOrShapeHas(controllerId, COIL_PARALLEL_CONTROLLERS, "COIL_PARALLEL") { registerCoilParallelMultiblock(it) }
     fun isCoilParallelMultiblock(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { isCoilParallelMultiblock(it) }
     fun isSteamOreFactory(node: CoreModelNode): Boolean = anyMachine(node.machineIcon, node.availableWorkstations) { STEAM_ORE_FACTORIES.contains(it) }
     fun registerParallelHatchMultiblock(controllerId: ResourceLocation) { addController(PARALLEL_HATCH_CONTROLLERS, controllerId) }
@@ -120,11 +121,16 @@ object CoreCatalogMultiblocks {
     }
 
     fun registerBaselineSteamMultiblocks() {
-        for (name in listOf("steam_grinder", "steam_oven", "steam_compressor", "steam_hammer", "steam_alloy_smelter", "steam_purifier", "steam_rock_breaker", "steam_kiln")) { registerSteamMultiblock(id("gtceu:$name")!!, 8) }
+        for (name in listOf("steam_grinder", "steam_oven", "steam_compressor", "steam_hammer", "steam_alloy_smelter", "steam_purifier", "steam_rock_breaker",
+            "steam_kiln")) {
+            registerSteamMultiblock(id("gtceu:$name")!!, 8)
+        }
         for (rl in STEAM_ORE_FACTORIES) registerSteamMultiblock(rl, 6)
     }
 
-    fun registerDefaultParallel(controllerId: ResourceLocation, defaultParallel: Int) { if (defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS[controllerId] = defaultParallel }
+    fun registerDefaultParallel(controllerId: ResourceLocation, defaultParallel: Int) {
+        if (defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS[controllerId] = defaultParallel
+    }
     fun isSteamMultiblock(machineId: ResourceLocation?) = machineId != null && STEAM_MULTIBLOCKS.contains(machineId)
 
     /** A multiblock with an energy hatch added runs on EU, not steam. */
@@ -136,11 +142,11 @@ object CoreCatalogMultiblocks {
     }
 
     /** Steam use per tick; low pressure uses half. */
-    fun getSteamMultiblockConsumption(machineId: ResourceLocation?, mode: CoreModelTypes.SteamMode): Double {
+    fun getSteamMultiblockConsumption(machineId: ResourceLocation?, mode: SteamMode): Double {
         if (machineId == null) return 32.0
         val customRate = STEAM_MULTIBLOCK_CONSUMPTIONS[machineId]
-        if (customRate != null) return if (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) customRate / 2.0 else customRate
-        return if (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) 32.0 else 64.0
+        if (customRate != null) return if (mode == SteamMode.LOW_PRESSURE) customRate / 2.0 else customRate
+        return if (mode == SteamMode.LOW_PRESSURE) 32.0 else 64.0
     }
 
     fun initializeAsync(): CompletableFuture<Void> = load.runAsync { scan(null) }
@@ -163,8 +169,10 @@ object CoreCatalogMultiblocks {
 
     /** Forgets everything and scans again; rmObj is the recipe viewer's recipe manager, if any. */
     fun reinitialize(rmObj: Any? = null) {
-        load.state = CoreUtil.Load.NOT_STARTED
-        for (c in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, COIL_RECIPE_CATEGORIES, TURBINE_CONTROLLERS, TURBINE_RECIPE_CATEGORIES, BATCH_MODE_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BULK_PROCESSING_CONTROLLERS, OVERPRESSURE_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, LASER_HATCH_CONTROLLERS, PERFECT_OVERCLOCK_MACHINES, STEAM_MULTIBLOCKS)) { c.clear() }
+        load.state = Load.NOT_STARTED
+        for (c in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, COIL_RECIPE_CATEGORIES, TURBINE_CONTROLLERS, TURBINE_RECIPE_CATEGORIES,
+            BATCH_MODE_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BULK_PROCESSING_CONTROLLERS, OVERPRESSURE_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS,
+            LASER_HATCH_CONTROLLERS, PERFECT_OVERCLOCK_MACHINES, STEAM_MULTIBLOCKS)) { c.clear() }
         CoreCatalog.Turbines.clear()
         DEFAULT_MULTIBLOCK_PARALLELS.clear()
         STEAM_MULTIBLOCK_CONSUMPTIONS.clear()
@@ -184,12 +192,17 @@ object CoreCatalogMultiblocks {
     }
 
     /** Checks the machine icon alone if there is one, else the workstations, then the recipe type. Turbines never do. */
-    fun supportsParallelHatch(machineIcon: ResourceLocation?, availableWorkstations: List<ResourceLocation?>? = null, categoryId: ResourceLocation? = null): Boolean {
+    fun supportsParallelHatch(machineIcon: ResourceLocation?, availableWorkstations: List<ResourceLocation?>? = null,
+        categoryId: ResourceLocation? = null): Boolean {
         initialize()
-        val check = { rl: ResourceLocation? -> rl != null && !isTurbineMachine(rl) && knownOrShapeHas(rl, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH") { registerParallelHatchMultiblock(it) } }
+        val check = { rl: ResourceLocation? ->
+            rl != null && !isTurbineMachine(rl) && knownOrShapeHas(rl, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH") { registerParallelHatchMultiblock(it) }
+        }
         if (machineIcon != null) return check(machineIcon)
         if (availableWorkstations != null && availableWorkstations.any(check)) return true
-        return categoryId != null && !isTurbineRecipeCategory(categoryId) && knownOrShapeHas(categoryId, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH") { registerParallelHatchMultiblock(it) }
+        return categoryId != null && !isTurbineRecipeCategory(categoryId) && knownOrShapeHas(categoryId, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH") {
+            registerParallelHatchMultiblock(it)
+        }
     }
 
     /** Checks the machine icon alone if there is one, else the workstations. */
@@ -216,7 +229,7 @@ object CoreCatalogMultiblocks {
     fun getTurbineBaseProduction(node: CoreModelNode) = CoreCatalog.Turbines.getTurbineBaseProduction(node)
     fun requiresMinimumBaseTier(turbineId: ResourceLocation?) = CoreCatalog.Turbines.requiresMinimumBaseTier(turbineId)
 
-    fun getTurbineBaseTier(machineId: ResourceLocation?): CoreModelTypes.Voltage? {
+    fun getTurbineBaseTier(machineId: ResourceLocation?): Voltage? {
         initialize()
         return CoreCatalog.Turbines.getTurbineBaseTier(machineId)
     }
@@ -229,7 +242,10 @@ object CoreCatalogMultiblocks {
     fun isMultiblock(workstationId: ResourceLocation?): Boolean {
         if (workstationId == null) return false
         initialize()
-        for (set in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BATCH_MODE_CONTROLLERS, STEAM_MULTIBLOCKS)) { if (set.contains(workstationId)) return true }
+        for (set in listOf(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS,
+            BATCH_MODE_CONTROLLERS, STEAM_MULTIBLOCKS)) {
+            if (set.contains(workstationId)) return true
+        }
         if (THREADING_MAX_HELIX_CAPACITY.containsKey(workstationId)) return true
         if (CoreCatalogParts.Structures.getStructure(workstationId) != null) return true
         if (CoreMods.getAdapterForModId(workstationId.namespace).isMultiblock(workstationId)) return true
@@ -325,10 +341,15 @@ object CoreCatalogMultiblocks {
         }
         if (!has(def.javaClass.name.lowercase(), "multiblock") && CoreCatalogParts.Structures.getStructure(machineId) == null) return false
         registerMultiblock(machineId)
-        if (hasCoilsInShape(machineId) || CoreMods.getAdapterForModId(machineId.namespace).isCoilMultiblock(machineId)) { registerCoilMultiblock(machineId, recipeCategoryId) }
+        if (hasCoilsInShape(machineId) || CoreMods.getAdapterForModId(machineId.namespace).isCoilMultiblock(machineId)) {
+            registerCoilMultiblock(machineId, recipeCategoryId)
+        }
         val shape = CoreCatalogParts.Structures.getStructure(machineId)
         if (shape != null && shape.supportsAbility("PARALLEL_HATCH") && !isTurbineMachine(machineId)) registerParallelHatchMultiblock(machineId)
-        if (shape != null && (shape.supportsAbility("INPUT_LASER") || shape.supportsAbility("LASER_TARGET_HATCH") || shape.supportsAbility("LASER_SOURCE_HATCH"))) { registerLaserHatchMultiblock(machineId) }
+        if (shape != null
+            && (shape.supportsAbility("INPUT_LASER") || shape.supportsAbility("LASER_TARGET_HATCH") || shape.supportsAbility("LASER_SOURCE_HATCH"))) {
+            registerLaserHatchMultiblock(machineId)
+        }
         if (isThreadingFromCatalog(machineId)) {
             val helixes = CoreCatalogParts.Structures.getStructure(machineId)?.parts?.filter { isHelixPart(it.itemId) }?.maxOfOrNull { it.amount } ?: 0
             registerThreadingMultiblock(machineId, if (helixes > 0) helixes else 8)
@@ -342,7 +363,7 @@ object CoreCatalogMultiblocks {
         return defStruct.candidateBlocks.any { b -> isHelixPart(b) || ("start_core" == b.namespace && "threading_controller" == b.path) }
     }
 
-    fun isHelixPart(itemId: ResourceLocation?) = CoreModelTypes.ThreadingHelix.fromId(itemId) != null
+    fun isHelixPart(itemId: ResourceLocation?) = ThreadingHelix.fromId(itemId) != null
 
     /** A recipe type's id from any mod: Forge registry, fields, getters, GT registry, then toString. */
     fun extractRecipeTypeId(rt: Any?): ResourceLocation? {

@@ -1,6 +1,5 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolver.Reason.Kind
 import com.gtceu.calcboard.core.CoreSolver.Wiring
 import org.junit.jupiter.api.Assertions.*

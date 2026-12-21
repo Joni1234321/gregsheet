@@ -1,7 +1,6 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
 import net.minecraft.resources.ResourceLocation
 import org.junit.jupiter.api.Assertions.*

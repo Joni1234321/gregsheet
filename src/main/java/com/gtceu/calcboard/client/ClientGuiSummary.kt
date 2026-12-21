@@ -3,12 +3,6 @@ import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.client.ClientRenderTooltips.Tip
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.gtceu.calcboard.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.gui.*
@@ -47,9 +41,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     class Problem(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
 
     /** What the scrolling part of the panel needs to draw a row. */
-    class Area(val graphics: GuiGraphics, val font: Font, val x: Int, val width: Int, val top: Int, val height: Int, val mouseX: Int, val mouseY: Int) {
+    class Area(val graphics: GuiGraphics, val x: Int, val width: Int, val top: Int, val height: Int, val mouseX: Int, val mouseY: Int) {
         fun shows(rowY: Int) = rowY >= top - 16 && rowY <= top + height
-        fun hovers(rowY: Int, rowH: Int) = mouseX >= x + 8 && mouseX <= x + width - 8 && mouseY >= rowY - 2 && mouseY <= rowY + rowH && mouseY >= top && mouseY <= top + height
+        fun hovers(rowY: Int, rowH: Int) =
+            mouseX >= x + 8 && mouseX <= x + width - 8 && mouseY >= rowY - 2 && mouseY <= rowY + rowH && mouseY >= top && mouseY <= top + height
     }
 
     /** Fills highlightIds from whatever row the mouse is on. */
@@ -61,7 +56,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         for (node in screen.graph.nodes) {
             if (node.isJunction) continue
             if (h is Machine && !node.isModule && h.name == node.machineDisplayName) highlightIds.add(node.id)
-            if (h is Row && ((h.section != "inputs" && has(node.outputs, h.stack)) || ((h.section == "inputs" || h.section == "inside") && has(node.inputs, h.stack)))) highlightIds.add(node.id)
+            if (h is Row
+                && ((h.section != "inputs" && has(node.outputs, h.stack)) || ((h.section == "inputs" || h.section == "inside") && has(node.inputs, h.stack)))) {
+                highlightIds.add(node.id)
+            }
         }
     }
 
@@ -76,7 +74,6 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     /** Draws the tab in the dock's content area: x, y and width w, down to bottom. */
     fun render(k: ClientDialog.Kit, x: Int, y: Int, w: Int, bottom: Int, summary: CoreSolverSummary.Balance) {
         val graphics = k.g
-        val font = k.font
         val mouseX = k.mouseX
         val mouseY = k.mouseY
         areaX = x
@@ -93,10 +90,13 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         var curY = y + 6
         val showSU = Math.abs(summary.totalSU) > 0.001
         val stressY = curY
-        if (showSU) { curY = renderLabelValue(graphics, font, x, w, curY, text("gui.gtcalcboard.total_stress"), fmt("%,.0f SU", summary.totalSU)) }
+        if (showSU) { curY = renderLabelValue(graphics, x, w, curY, tr("total_stress"), fmt("%,.0f SU", summary.totalSU)) }
         val showFusion = summary.totalFusionStartupEU > 0
         val fusionY = curY
-        if (showFusion) { curY = renderLabelValue(graphics, font, x, w, curY, text("gui.gtcalcboard.fusion_start_buffer"), CoreUtil.Numbers.formatCompactNumber(summary.totalFusionStartupEU.toDouble()) + " EU") }
+        if (showFusion) {
+            curY = renderLabelValue(graphics, x, w, curY, tr("fusion_start_buffer"),
+                Numbers.formatCompactNumber(summary.totalFusionStartupEU.toDouble()) + " EU")
+        }
         if (mouseX >= x + 8 && mouseX <= x + w - 8) {
             if (showSU && mouseY >= stressY - 2 && mouseY <= stressY + 12) { hover = Header.STRESS }
             else if (showFusion && mouseY >= fusionY - 2 && mouseY <= fusionY + 12) { hover = Header.FUSION }
@@ -104,26 +104,32 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         val headerBottom = if (showSU || showFusion) curY + 1 else y
         if (showSU || showFusion) graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, Theme.LINE)
         // Scrolling sections. Their height is measured while drawing, so scrolling uses last frame's height.
-        val area = Area(graphics, font, x, w, headerBottom + 4, bottom - headerBottom - 8, mouseX, mouseY)
+        val area = Area(graphics, x, w, headerBottom + 4, bottom - headerBottom - 8, mouseX, mouseY)
         k.area(scroll, x + 1, area.top, w - 2, area.height, 18) { rowY ->
             var r = rowY
             val (underused, stopped) = slowMachines.partition { it.reason?.kind == CoreSolver.Reason.Kind.SHORT && it.warnings.isEmpty() }
             if (stopped.isNotEmpty()) r = renderSlowSection(area, r, "stopped", "gui.gtcalcboard.summary.stopped", Theme.PROBLEM, stopped)
             if (powerPools.isNotEmpty()) r = renderPowerSection(area, r, summary)
-            r = renderStackSection(area, r, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT, Toggle.OFF, Toggle.OFF, Side.INPUT)
-            r = renderStackSection(area, r, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs, 1.0, Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT)
+            r = renderStackSection(area, r, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs, -1.0, Theme.INPUT,
+                Toggle.OFF, Toggle.OFF, Side.INPUT)
+            r = renderStackSection(area, r, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs, 1.0,
+                Theme.OUTPUT, Toggle.OFF, Toggle.ON, Side.OUTPUT)
             // Rows here can't open the batch calculator: nothing enters or leaves the page.
-            r = renderStackSection(area, r, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1.0, Theme.MUTED, Toggle.OFF, Toggle.OFF, Side.OUTPUT)
-            if (summary.hasVoidedOutputs()) { r = renderStackSection(area, r, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, Toggle.ON, Toggle.ON, Side.OUTPUT) }
+            r = renderStackSection(area, r, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1.0,
+                Theme.MUTED, Toggle.OFF, Toggle.OFF, Side.OUTPUT)
+            if (summary.hasVoidedOutputs()) {
+                r = renderStackSection(area, r, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs, 1.0, Theme.VOIDED, Toggle.ON,
+                    Toggle.ON, Side.OUTPUT)
+            }
             if (underused.isNotEmpty()) r = renderSlowSection(area, r, "underused", "gui.gtcalcboard.summary.underused", Theme.MUTED, underused)
             renderMachinesSection(area, r, summary)
         }
         updateHighlight()
     }
 
-    fun renderSummaryRow(area: Area, key: String, y: Int, stack: CoreModelRecipe.Stack, rate: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side) {
+    fun renderSummaryRow(area: Area, key: String, y: Int, stack: CoreModelRecipe.Stack, rate: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle,
+        side: Side) {
         val graphics = area.graphics
-        val font = area.font
         val x = area.x
         val panelW = area.width
         val mouseX = area.mouseX
@@ -147,53 +153,58 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         if (rowHover) hover = Row(stack, key, rate, side, voided, toggle(onButton))
     }
 
-    fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int) {
+    fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val tip = Tip()
         val summary = lastSummary
         val h = hover
         if (h == Header.STRESS && summary != null) {
             val amount = fmt("%,.0f", Math.abs(summary.totalSU))
-            tip.line(text("gui.gtcalcboard.total_stress"))
-            if (summary.totalSU >= 0) { tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount)) }
+            tip.line(tr("total_stress"))
+            if (summary.totalSU >= 0) { tip.line(tr("summary.capacity_surplus", amount)) }
             else {
-                tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.stress_deficit", amount))
-                tip.line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.tooltip.overstressed"))
+                tip.line(Theme.PROBLEM, tr("summary.stress_deficit", amount))
+                tip.line(Theme.PROBLEM, "⚠ " + tr("tooltip.overstressed"))
             }
         }
         else if (h == Header.FUSION && summary != null) {
-            tip.line(text("gui.gtcalcboard.fusion_start_buffer_title"))
-            tip.line(text("gui.gtcalcboard.badge.required_ignition_energy", fmt("%,d", summary.totalFusionStartupEU)))
-            tip.line(Theme.TEXT, text("gui.gtcalcboard.fusion_breakdown_title"))
-            summary.fusionTierCounts.forEach { (fTier, count) -> tip.value("Fusion Mk$fTier", Theme.TEXT, "×$count", " (" + CoreUtil.Numbers.formatCompactNumber(summary.fusionTierStartupEU.getOrDefault(fTier, 0L).toDouble()) + " EU)") }
-            tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"))
+            tip.line(tr("fusion_start_buffer_title"))
+            tip.line(tr("badge.required_ignition_energy", fmt("%,d", summary.totalFusionStartupEU)))
+            tip.line(Theme.TEXT, tr("fusion_breakdown_title"))
+            summary.fusionTierCounts.forEach { (fTier, count) ->
+                tip.value("Fusion Mk$fTier", Theme.TEXT, "×$count",
+                    " (" + Numbers.formatCompactNumber(summary.fusionTierStartupEU.getOrDefault(fTier, 0L).toDouble()) + " EU)")
+            }
+            tip.hint(tr("fusion_start_buffer_desc"))
         }
-        else if (h is Row && h.onButton == Toggle.ON) { tip.line(text(if (h.voided == Toggle.ON) "gui.gtcalcboard.tooltip.unmark_void" else "gui.gtcalcboard.tooltip.mark_as_void")) }
+        else if (h is Row && h.onButton == Toggle.ON) { tip.line(tr(if (h.voided == Toggle.ON) "tooltip.unmark_void" else "tooltip.mark_as_void")) }
         else if (h is ProblemRow) {
             val p = h.machine
             tip.line(p.node.machineDisplayName)
             if (p.reason != null) { tip.line(ClientRenderCard.reasonColor(p.reason), p.reason.text(p.node)) }
-            if (p.reason != null && p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) { tip.line(text("gui.gtcalcboard.reason.dead_loop_desc")) }
+            if (p.reason != null && p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) { tip.line(tr("reason.dead_loop_desc")) }
             else if (p.reason == null && p.warnings.isEmpty()) { tip.problems(listOf()) }
             for (w in p.warnings) tip.line(Theme.PROBLEM, w.string)
-            tip.hint(text("gui.gtcalcboard.summary.click_show"))
+            tip.hint(tr("summary.click_show"))
         }
         else if (h is Power) {
-            tip.line(text(if (h.pool.steam == null) "gui.gtcalcboard.summary.power" else "gui.gtcalcboard.summary.steam"))
-            if (screen.selectionModel.selectedNodeIds.isNotEmpty()) tip.line(text("gui.gtcalcboard.tooltip.selection_summary_hint", screen.selectionModel.selectedNodeIds.size))
+            tip.line(tr(if (h.pool.steam == null) "summary.power" else "summary.steam"))
+            if (screen.selectionModel.selectedNodeIds.isNotEmpty()) tip.line(tr("tooltip.selection_summary_hint", screen.selectionModel.selectedNodeIds.size))
             val machines = h.pool.byMachine()
             for ((name, amount) in machines.take(12)) tip.value(name, if (amount > 0) Theme.POWER else Theme.OUTPUT, powerAmount(h.pool, amount), "")
-            if (machines.size > 12) tip.line(text("gui.gtcalcboard.summary.power_more", machines.size - 12))
-            if (h.pool.steam == null && summary != null && Math.abs(summary.peakEUt + h.pool.left) > 0.01) tip.value(text("gui.gtcalcboard.summary.power_full_speed"), powerAmount(h.pool, -summary.peakEUt))
-            tip.hint(text("gui.gtcalcboard.summary.click_show"))
+            if (machines.size > 12) tip.line(tr("summary.power_more", machines.size - 12))
+            if (h.pool.steam == null && summary != null && Math.abs(summary.peakEUt + h.pool.left) > 0.01) {
+                tip.value(tr("summary.power_full_speed"), powerAmount(h.pool, -summary.peakEUt))
+            }
+            tip.hint(tr("summary.click_show"))
         }
-        else if (h is Machine) { tip.line(h.name).hint(text("gui.gtcalcboard.summary.click_select")) }
+        else if (h is Machine) { tip.line(h.name).hint(tr("summary.click_select")) }
         else if (h is Row) {
             tip.line(h.stack.displayName)
-            tip.line(text("gui.gtcalcboard.summary.rate", (if (h.rate > 0) "+" else "") + ClientGuiFormat.formatExactRate(h.rate, h.stack)))
-            tip.hint(text("gui.gtcalcboard.summary.click_show"))
-            tip.hint(text("gui.gtcalcboard.tooltip.recipes_uses"))
+            tip.line(tr("summary.rate", (if (h.rate > 0) "+" else "") + ClientGuiFormat.formatExactRate(h.rate, h.stack)))
+            tip.hint(tr("summary.click_show"))
+            tip.hint(tr("tooltip.recipes_uses"))
         }
-        ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY)
+        ClientRenderTooltips.Board.renderComponentTooltip(graphics, tip, mouseX, mouseY)
     }
 
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
@@ -231,7 +242,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         val r = hover as? Row ?: return false
-        if (r.onButton == Toggle.ON || (modifiers and GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown() || (modifiers and GLFW.GLFW_MOD_ALT) != 0 || Screen.hasAltDown()) return false
+        if (r.onButton == Toggle.ON || (modifiers and GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown() || (modifiers and GLFW.GLFW_MOD_ALT) != 0
+            || Screen.hasAltDown()) {
+            return false
+        }
         if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false
         val adapter = Viewer.activeAdapter
         val success = if (keyCode == GLFW.GLFW_KEY_R) adapter.displayRecipes(r.stack) else adapter.displayUses(r.stack)
@@ -241,7 +255,6 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     /** "▼ INPUTS 2 ... /s": fold arrow, coloured name, count (if any), and the unit on the right. Returns where the rows start. */
     fun renderSectionHeader(area: Area, curY: Int, key: String, color: Int, labelKey: String, count: Int?, right: String): Int {
-        val font = area.font
         val g = area.graphics
         val x = area.x + 6
         val y = curY + 4
@@ -258,11 +271,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return y + 14
     }
 
-    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<CoreModelRecipe.Stack, Double>, sign: Double, rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side): Int {
+    fun renderStackSection(area: Area, startY: Int, key: String, labelKey: String, emptyKey: String?, stacks: Map<CoreModelRecipe.Stack, Double>, sign: Double,
+        rateColor: Int, voided: Toggle, hasActionButton: Toggle, side: Side): Int {
         var curY = renderSectionHeader(area, startY, key, rateColor, labelKey, stacks.size, ClientGuiFormat.activeTimeUnit.suffix)
         if (foldedSections.contains(key)) return curY
         if (stacks.isEmpty() && emptyKey != null) {
-            area.graphics.drawString(area.font, text(emptyKey), area.x + 18, curY + 2, Theme.FAINT, false)
+            area.graphics.drawString(font, text(emptyKey), area.x + 18, curY + 2, Theme.FAINT, false)
             curY += 14
         }
         for ((stack, rate) in stacks) {
@@ -276,29 +290,37 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun renderSlowSection(area: Area, startY: Int, key: String, labelKey: String, color: Int, machines: List<Problem>): Int {
         var curY = renderSectionHeader(area, startY, key, color, labelKey, machines.size, "")
         if (foldedSections.contains(key)) return curY
-        val font = area.font
         for (p in machines) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 14)) {
                     hover = ProblemRow(p)
                     Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 18)
                 }
-                val right = if (p.reason == null) "" else if (p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) text("gui.gtcalcboard.reason.loop") else p.reason.percent().toString() + "%"
+                val right = when {
+                    p.reason == null -> ""
+                    p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP -> tr("reason.loop")
+                    else -> p.reason.percent().toString() + "%"
+                }
                 val rightW = font.width(right)
                 var textX = area.x + 18
                 if (p.reason != null && p.reason.port >= 0) {
                     ClientRender.Ingredients.render(area.graphics, p.node.inputs[p.reason.port], textX, curY)
                     textX += 20
                 }
-                area.graphics.drawString(font, font.plainSubstrByWidth(p.node.machineDisplayName, area.x + area.width - 14 - rightW - textX), textX, curY + 4, Theme.TEXT, false)
-                area.graphics.drawString(font, right, area.x + area.width - 10 - rightW, curY + 4, if (p.reason == null) Theme.PROBLEM else ClientRenderCard.reasonColor(p.reason), false)
+                area.graphics.drawString(font, font.plainSubstrByWidth(p.node.machineDisplayName, area.x + area.width - 14 - rightW - textX), textX, curY + 4,
+                    Theme.TEXT, false)
+                area.graphics.drawString(font, right, area.x + area.width - 10 - rightW, curY + 4, if (p.reason == null) Theme.PROBLEM
+                    else ClientRenderCard.reasonColor(p.reason), false)
             }
             curY += 18
         }
         return curY + 2
     }
 
-    /** Two rows: Power, "+6 EU/t · 0.19A" and the page's highest tier, and Steam, "+96 mB/t". Each is what is left over, or below 0 what is used from outside: red when the page's own makers fall short. */
+    /**
+     * Two rows: Power, "+6 EU/t · 0.19A" and the page's highest tier, and Steam, "+96 mB/t". Each is what is left over, or below 0 what is used from outside:
+     * red when the page's own makers fall short.
+     */
     fun renderPowerSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gtcalcboard.summary.power", null, "")
         if (foldedSections.contains("power")) return curY
@@ -315,10 +337,15 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     ClientGui.TierLabel.draw(area.graphics, tier, right, curY + 1)
                     right -= 4
                 }
-                val amps = CoreUtil.Numbers.formatAmps(pool.left / tier.voltage, null)
-                val value = if (pool.steam != null) powerAmount(pool, pool.left) else if (CoreStorage.settings.powerDisplayMode == CoreModelTypes.PowerDisplay.AMPS) (if (pool.left > EPS) "+" else "") + amps else powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
-                area.graphics.drawString(area.font, text(if (pool.steam == null) "gui.gtcalcboard.summary.power" else "gui.gtcalcboard.summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
-                area.graphics.drawString(area.font, value, right - area.font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
+                val amps = Numbers.formatAmps(pool.left / tier.voltage, null)
+                val value = when {
+                    pool.steam != null -> powerAmount(pool, pool.left)
+                    CoreStorage.settings.powerDisplayMode == PowerDisplay.AMPS -> (if (pool.left > EPS) "+" else "") + amps
+                    else -> powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
+                }
+                area.graphics.drawString(font, tr(if (pool.steam == null) "summary.power" else "summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
+                area.graphics.drawString(font, value, right - font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER
+                    else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
             }
             curY += 14
         }
@@ -328,7 +355,6 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun renderMachinesSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         var curY = renderSectionHeader(area, startY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount, "")
         if (foldedSections.contains("machines")) return curY
-        val font = area.font
         for ((name, n) in summary.machineBreakdown) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 12)) {
@@ -356,9 +382,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         fun has(stacks: List<CoreModelRecipe.Stack?>, stack: CoreModelRecipe.Stack) = stacks.any { it != null && it == stack }
 
         /** "+224 EU/t" or "-64 mB/t". */
-        fun powerAmount(pool: CoreSolverSummary.PowerPool, amount: Double) = (if (amount > EPS) "+" else if (amount < -EPS) "-" else "") + (if (pool.steam == null) CoreUtil.Numbers.formatCompactNumber(Math.abs(amount)) + " EU/t" else ClientGuiFormat.formatRate(Math.abs(amount), pool.steam))
+        fun powerAmount(pool: CoreSolverSummary.PowerPool, amount: Double) = (when { amount > EPS -> "+"; amount < -EPS -> "-"; else -> "" }) + (if (pool.steam == null) Numbers.formatCompactNumber(Math.abs(amount)) + " EU/t" else ClientGuiFormat.formatRate(Math.abs(amount),
+            pool.steam))
 
-        fun renderLabelValue(graphics: GuiGraphics, font: Font, x: Int, w: Int, curY: Int, label: String, value: String): Int {
+        fun renderLabelValue(graphics: GuiGraphics, x: Int, w: Int, curY: Int, label: String, value: String): Int {
             graphics.drawString(font, label, x + 8, curY, Theme.MUTED, false)
             graphics.drawString(font, value, x + w - 8 - font.width(value), curY, Theme.TEXT, false)
             return curY + 13
@@ -484,7 +511,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             val hover = kit.hit(0, top, STRIP_W, bottom - top) { setFolded(Toggle.OFF) }
             graphics.fill(0, top, STRIP_W, bottom, if (hover) Theme.ROW_HOVER else Theme.PANEL)
             graphics.fill(STRIP_W - 1, top, STRIP_W, bottom, Theme.LINE)
-            graphics.drawString(kit.font, "»", 4, top + 8, if (hover) Theme.TEXT else Theme.MUTED, false)
+            graphics.drawString(font, "»", 4, top + 8, if (hover) Theme.TEXT else Theme.MUTED, false)
             graphics.pose().popPose()
             return
         }
@@ -506,10 +533,10 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     fun renderTabs(w: Int, top: Int) {
         val tabs = tabs()
         val gap = 3
-        val extra = Math.max(0, (w - 8 - gap * (tabs.size - 1) - tabs.sumOf { kit.font.width(label(it)) }) / tabs.size)
+        val extra = Math.max(0, (w - 8 - gap * (tabs.size - 1) - tabs.sumOf { font.width(label(it)) }) / tabs.size)
         var x = 4
         for ((i, t) in tabs.withIndex()) {
-            val tw = if (i == tabs.size - 1) w - 4 - x else kit.font.width(label(t)) + extra
+            val tw = if (i == tabs.size - 1) w - 4 - x else font.width(label(t)) + extra
             if (kit.tab(label(t), x, top + 4, tw, 14, toggle(t == tab)) { clickTab(t) }) hoveredTab = t
             x += tw + gap
         }
@@ -521,13 +548,13 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     /** Draws the dock's tooltips. True when the mouse is on the dock, so the board shows none. */
-    fun renderTooltips(graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int): Boolean {
-        if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, font, mouseX, mouseY)) return true
+    fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean {
+        if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, mouseX, mouseY)) return true
         if (!isMouseOver(mouseX.toDouble(), mouseY.toDouble())) return false
-        if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY) }
-        else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.fold_hint"), mouseX, mouseY) }
-        else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY) }
-        else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, font, mouseX, mouseY) }
+        if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.unfold_hint"), mouseX, mouseY) }
+        else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.fold_hint"), mouseX, mouseY) }
+        else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, mouseX, mouseY) }
+        else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, mouseX, mouseY) }
         return true
     }
 
@@ -541,8 +568,12 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         return true // the rest of the dock swallows clicks, so they don't reach the board
     }
 
-    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release() || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button))
-    fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) = kit.drag(mouseY) || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY))
+    fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = kit.release()
+        || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button))
+        || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button))
+    fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double) = kit.drag(mouseY)
+        || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY))
+        || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY))
 
     fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double): Boolean {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseScrolled(mouseX, mouseY, delta)) return true
@@ -552,7 +583,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         return true
     }
 
-    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers))
+    fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers))
+        || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers))
     fun charTyped(codePoint: Char, modifiers: Int) = shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers)
     /** The Pages tab's search or name box while it has the keyboard, else null. */
     val focusedEditBox: EditBox? get() = if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
@@ -565,7 +597,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
         // ---------------------------------------------------------------- shared parts for the dock's tabs
         /** A text box to draw with [field]. */
-        fun newField(hint: Component, maxLength: Int) = EditBox(ClientGui.font, 0, 0, 100, 10, hint).apply {
+        fun newField(hint: Component, maxLength: Int) = EditBox(font, 0, 0, 100, 10, hint).apply {
             setHint(hint)
             setMaxLength(maxLength)
         }

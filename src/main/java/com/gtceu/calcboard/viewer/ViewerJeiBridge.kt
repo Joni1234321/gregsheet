@@ -1,15 +1,14 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreUtil.keyOf
-import net.minecraft.resources.ResourceLocation
 import java.util.function.BiConsumer
+import net.minecraft.resources.ResourceLocation
+
 
 /** JEI recipe viewer bridge; does nothing until the JEI runtime is up. */
 object ViewerJeiBridge : CoreMods.ViewerBridge {
     @JvmStatic fun getInstance() = this
     override val viewerId = "jei"
-    override val isAvailable get() = CoreUtil.ModCompat.isJeiLoaded()
+    override val isAvailable get() = ModCompat.isJeiLoaded()
     override val isRecipeBakingComplete get() = ViewerJeiAdapter.jeiRuntime != null
 
     override fun discoverCategoryWorkstations(workstationConsumer: BiConsumer<ResourceLocation, ResourceLocation>) {

@@ -14,19 +14,6 @@ import com.gtceu.calcboard.core.CoreCatalogParts.Category
 import com.gtceu.calcboard.core.CoreCatalogParts.HatchTierMode
 import com.gtceu.calcboard.core.CoreCatalogParts.StructureDef
 import com.gtceu.calcboard.core.CoreCatalogParts.StructurePart
-import com.gtceu.calcboard.core.CoreModelTypes.Energy
-import com.gtceu.calcboard.core.CoreModelTypes.ThreadingHelix
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreModelTypes.Voltage
-import com.gtceu.calcboard.core.CoreUtil.Reflect
-import com.gtceu.calcboard.core.CoreUtil.blank
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.has
-import com.gtceu.calcboard.core.CoreUtil.hasWord
-import com.gtceu.calcboard.core.CoreUtil.id
-import com.gtceu.calcboard.core.CoreUtil.item
-import com.gtceu.calcboard.core.CoreUtil.lower
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.lang.reflect.Proxy
 import java.util.Collections
 import java.util.EnumMap
@@ -61,8 +48,11 @@ object CompatGregtechHatches {
         val NULL_STATS = EnergyHatchStats(Voltage.ULV, 0, Kind.NORMAL, Direction.INPUT)
 
         data class EnergyHatchStats(val tier: Voltage, val amperage: Int, val kind: Kind, val direction: Direction)
-        fun hatchAddon(id: ResourceLocation, name: String, stats: EnergyHatchStats) = CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier, stats.amperage, stats.kind, stats.direction)
-        fun addIfAbsent(collector: MutableList<CoreCatalogAddon>, addon: CoreCatalogAddon) { if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon) }
+        fun hatchAddon(id: ResourceLocation, name: String, stats: EnergyHatchStats) =
+            CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier, stats.amperage, stats.kind, stats.direction)
+        fun addIfAbsent(collector: MutableList<CoreCatalogAddon>, addon: CoreCatalogAddon) {
+            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon)
+        }
 
         /** From GTCEu's machine registry and the item registry. */
         fun discoverGTCEuEnergyHatches(collector: MutableList<CoreCatalogAddon>) {
@@ -74,7 +64,7 @@ object CompatGregtechHatches {
             val id = def.id
             val stats = readStats(def) ?: return false
             val stack = item(id)?.takeIf { it !== Items.AIR }?.let { ItemStack(it) }
-            val addon = hatchAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: CoreUtil.RecipeConversion.formatName(id.path), stats)
+            val addon = hatchAddon(id, stack?.takeIf { !it.isEmpty }?.hoverName?.string ?: RecipeConversion.formatName(id.path), stats)
             if (stack != null) addon.itemStackSample = stack
             addon.discoverySource = "GTCEu Machine Registry [$id]"
             addIfAbsent(collector, addon)
@@ -107,7 +97,10 @@ object CompatGregtechHatches {
             return getEnergyHatchStats(id)
         }
 
-        fun formatHatchDescription(stats: EnergyHatchStats) = fmt("%s (%s, %,dA)", if (stats.direction == Direction.OUTPUT) (if (stats.kind == Kind.LASER) "Laser Source Output" else "Dynamo Output Hatch") else (if (stats.kind == Kind.LASER) "Laser Target Input" else "Energy Input Hatch"), stats.tier.name, stats.amperage)
+        fun formatHatchDescription(stats: EnergyHatchStats) = fmt("%s (%s, %,dA)",
+            if (stats.direction == Direction.OUTPUT) (if (stats.kind == Kind.LASER) "Laser Source Output" else "Dynamo Output Hatch")
+                else (if (stats.kind == Kind.LASER) "Laser Target Input" else "Energy Input Hatch"),
+            stats.tier.name, stats.amperage)
 
         /** Puts in the tier's plain 2A energy input (or, on a generator, dynamo) hatch in place of the current ones. */
         fun installDefaultEnergyHatch(node: CoreModelNode, targetTier: Voltage?): Boolean {
@@ -117,14 +110,16 @@ object CompatGregtechHatches {
             val isDynamo = node.isGenerator
             val hatchId = id("gtceu:" + lower(targetTier.name) + (if (isDynamo) "_energy_output_hatch" else "_energy_input_hatch")) ?: return false
             val amp = getEnergyHatchStats(hatchId)?.amperage ?: 2
-            CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, targetTier.name + (if (isDynamo) " Dynamo Hatch (" else " Energy Input Hatch (") + amp + "A)", EnergyHatchStats(targetTier, amp, Kind.NORMAL, if (isDynamo) Direction.OUTPUT else Direction.INPUT)))
+            CompatGregtechAddons.Lifecycle.onAddonInstalled(node,
+                hatchAddon(hatchId, targetTier.name + (if (isDynamo) " Dynamo Hatch (" else " Energy Input Hatch (") + amp + "A)", EnergyHatchStats(targetTier, amp, Kind.NORMAL, if (isDynamo) Direction.OUTPUT else Direction.INPUT)))
             node.targetTier = targetTier
             node.markOverclockDirty()
             return true
         }
 
         /** Asks GTCEu; the answer, even "not a hatch", is cached. */
-        fun getEnergyHatchStats(id: ResourceLocation): EnergyHatchStats? = STATS_CACHE.getOrPut(id) { CompatGregtechReflection.getMachineDefinition(id)?.let { readStats(it) } ?: NULL_STATS }.takeIf { it !== NULL_STATS }
+        fun getEnergyHatchStats(id: ResourceLocation): EnergyHatchStats? =
+            STATS_CACHE.getOrPut(id) { CompatGregtechReflection.getMachineDefinition(id)?.let { readStats(it) } ?: NULL_STATS }.takeIf { it !== NULL_STATS }
 
         /** Reads an energy hatch from its abilities and the machine built off-world. Null if it is not one. */
         fun readStats(def: MachineDefinition): EnergyHatchStats? {
@@ -140,17 +135,27 @@ object CompatGregtechHatches {
                 else -> Kind.NORMAL
             }
             // The amps from the machine or what it stores power in; else 256A laser, 64A substation, 2A.
-            val amps = (machine as? EnergyHatchPartMachine)?.amperage ?: containerAmps(machine) ?: when (kind) { Kind.LASER -> 256; Kind.SUBSTATION -> 64; Kind.NORMAL -> 2 }
+            val amps = (machine as? EnergyHatchPartMachine)?.amperage ?: containerAmps(machine) ?: when (kind) { Kind.LASER ->
+                256
+                Kind.SUBSTATION -> 64
+                Kind.NORMAL -> 2
+            }
             return EnergyHatchStats(Voltage.entries.getOrNull(def.tier) ?: Voltage.LV, amps, kind, if (isOutput) Direction.OUTPUT else Direction.INPUT)
         }
 
         /** Laser hatches keep theirs in buffer; one of Star Technology's in energyContainer. */
-        fun containerAmps(machine: Any?) = listOf("energyContainer", "buffer").firstNotNullOfOrNull { field -> Reflect.get(machine, field)?.let { box -> listOf("getInputAmperage", "getOutputAmperage").firstNotNullOfOrNull { (Reflect.call(box, it) as? Number)?.toInt()?.takeIf { amps -> amps > 0 } } } }
+        fun containerAmps(machine: Any?) = listOf("energyContainer", "buffer").firstNotNullOfOrNull { field ->
+            Reflect.get(machine, field)?.let { box ->
+                listOf("getInputAmperage", "getOutputAmperage").firstNotNullOfOrNull {
+                    (Reflect.call(box, it) as? Number)?.toInt()?.takeIf { amps -> amps > 0 }
+                }
+            }
+        }
 
         fun parseEnergyHatch(stack: ItemStack?, id: ResourceLocation): CoreCatalogAddon? {
             val sample = stack?.takeIf { !blank(it) }
             val stats = (if (sample != null) resolveStatsForItem(sample.item, id) else getEnergyHatchStats(id)) ?: return null
-            val addon = hatchAddon(id, sample?.hoverName?.string ?: CoreUtil.RecipeConversion.formatName(id.path), stats)
+            val addon = hatchAddon(id, sample?.hoverName?.string ?: RecipeConversion.formatName(id.path), stats)
             if (sample != null) addon.itemStackSample = sample
             return addon
         }
@@ -190,7 +195,7 @@ object CompatGregtechHatches {
         fun requiresEnergyHatch(node: CoreModelNode): Boolean {
             if (!node.isMultiblock || node.isModule) return false
             if (node.isTurbine || CompatGregtechTurbines.isTurbine(node) || node.isFusion || CompatGregtechHardware.Fusion.isFusion(node)) return false
-            if (node.energyType != CoreModelTypes.Energy.ELECTRIC_EU) return false
+            if (node.energyType != Energy.ELECTRIC_EU) return false
             if (CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechCombustion.isCombustionFamily(node)) return false
             return !node.steamMode.isSteam && !CoreCatalogMultiblocks.isSteamMultiblock(node)
         }
@@ -206,7 +211,9 @@ object CompatGregtechHatches {
         }
 
         /** With a parallel hatch on a machine set above its recipe tier: the tier it runs at, else null. */
-        fun parallelOverclockTier(node: CoreModelNode): Voltage? = node.targetTier?.takeIf { node.addons.any { a -> a is CompatGregtechAddons.ParallelHatch || a.category === CoreCatalogAddon.Category.PARALLEL } && it > node.recipeTier }
+        fun parallelOverclockTier(node: CoreModelNode): Voltage? = node.targetTier?.takeIf {
+            node.addons.any { a -> a is CompatGregtechAddons.ParallelHatch || a.category === CoreCatalogAddon.Category.PARALLEL } && it > node.recipeTier
+        }
 
         /** Volts x amps over the hatches; without hatches, 16A at the machine tier for parallel machines. */
         fun getMaxEUtCapacity(node: CoreModelNode): Long {
@@ -220,7 +227,8 @@ object CompatGregtechHatches {
             if (hatches.isNotEmpty()) {
                 val totalInputVoltage = hatches.sumOf { it.tier.voltage * it.amperage }
                 val inputAmperage = hatches.sumOf { it.amperage.toLong() }
-                return if (totalInputVoltage <= 1 || inputAmperage <= 1) totalInputVoltage else calculateEffectiveOverclockVoltage(totalInputVoltage, inputAmperage)
+                return if (totalInputVoltage <= 1 || inputAmperage <= 1) totalInputVoltage
+                    else calculateEffectiveOverclockVoltage(totalInputVoltage, inputAmperage)
             }
             return if (node.isMultiblock && !requiresEnergyHatch(node)) parallelOverclockTier(node)?.voltage ?: Long.MAX_VALUE else Long.MAX_VALUE
         }
@@ -258,12 +266,14 @@ object CompatGregtechHatches {
         }
 
         fun isPowerOfFour(l: Long) = l != 0L && (l and (l - 1)) == 0L && (l and 0x55555555L) != 0L
-        fun hasEnergyHatch(node: CoreModelNode) = node.addons.any { it is CompatGregtechAddons.EnergyHatch || it.category === CoreCatalogAddon.Category.ENERGY_HATCH }
+        fun hasEnergyHatch(node: CoreModelNode) =
+            node.addons.any { it is CompatGregtechAddons.EnergyHatch || it.category === CoreCatalogAddon.Category.ENERGY_HATCH }
     }
 
     object Hatches {
         val STATS_CACHE = ConcurrentHashMap<ResourceLocation, GTHatchStats>()
-        data class GTHatchStats(val hatchType: HatchType, val tier: Voltage, val slotCapacity: Int, val tankCapacityMB: Long, val isME: Toggle, val abilities: Set<String>)
+        data class GTHatchStats(val hatchType: HatchType, val tier: Voltage, val slotCapacity: Int, val tankCapacityMB: Long, val isME: Toggle,
+            val abilities: Set<String>)
 
         /** Input and output buses and hatches from GTCEu's machine registry. */
         fun discoverGTCEuHatches(collector: MutableList<CoreCatalogAddon>) { scanMachineRegistry { processMachineDefHatch(it, collector) } }
@@ -272,7 +282,8 @@ object CompatGregtechHatches {
             val id = def.id
             val stats = statsOf(id) ?: return false
             val stack = item(id)?.let { ItemStack(it) } ?: ItemStack.EMPTY
-            val addon = CompatGregtechAddons.Hatch(id.toString(), if (!stack.isEmpty) stack.hoverName.string else CoreUtil.RecipeConversion.formatName(id.path), formatHatchDescription(stats), id, stats.hatchType, stats.tier, stats.slotCapacity, stats.tankCapacityMB, stats.isME)
+            val addon = CompatGregtechAddons.Hatch(id.toString(), if (!stack.isEmpty) stack.hoverName.string else RecipeConversion.formatName(id.path),
+                formatHatchDescription(stats), id, stats.hatchType, stats.tier, stats.slotCapacity, stats.tankCapacityMB, stats.isME)
             addon.setAbilities(stats.abilities)
             addon.itemStackSample = stack
             addon.discoverySource = "GTCEu Machine Registry [$id]"
@@ -293,12 +304,20 @@ object CompatGregtechHatches {
             val (type, slots, me) = when {
                 isSteam && has(path, "input_bus", "import_bus") -> typed(abilities, HatchType.ITEM_INPUT, 4, Toggle.OFF, "STEAM_IMPORT_ITEMS")
                 isSteam && has(path, "output_bus", "export_bus") -> typed(abilities, HatchType.ITEM_OUTPUT, 4, Toggle.OFF, "STEAM_EXPORT_ITEMS")
-                isSteam && (has(path, "input_hatch", "fluid_import") || path == "steam_hatch") -> typed(abilities, HatchType.FLUID_INPUT, 1, Toggle.OFF, "STEAM_IMPORT_FLUIDS")
+                isSteam
+                    && (has(path, "input_hatch", "fluid_import") || path == "steam_hatch") -> typed(abilities, HatchType.FLUID_INPUT, 1, Toggle.OFF,
+                        "STEAM_IMPORT_FLUIDS")
                 isSteam && has(path, "output_hatch", "fluid_export") -> typed(abilities, HatchType.FLUID_OUTPUT, 1, Toggle.OFF, "STEAM_EXPORT_FLUIDS")
                 isSteam -> null
                 path.contains("dual") && has(path, "hatch", "bus") -> {
-                    val dualSlots = if (path.contains("4x")) 4 else if (path.contains("9x")) 9 else if (path.contains("16x")) 16 else 4
-                    if (has(path, "output", "export")) typed(abilities, HatchType.DUAL_OUTPUT, dualSlots, Toggle.OFF, "EXPORT_ITEMS", "EXPORT_FLUIDS") else typed(abilities, HatchType.DUAL_INPUT, dualSlots, Toggle.OFF, "IMPORT_ITEMS", "IMPORT_FLUIDS")
+                    val dualSlots = when {
+                        path.contains("4x") -> 4
+                        path.contains("9x") -> 9
+                        path.contains("16x") -> 16
+                        else -> 4
+                    }
+                    if (has(path, "output", "export")) typed(abilities, HatchType.DUAL_OUTPUT, dualSlots, Toggle.OFF, "EXPORT_ITEMS", "EXPORT_FLUIDS")
+                    else typed(abilities, HatchType.DUAL_INPUT, dualSlots, Toggle.OFF, "IMPORT_ITEMS", "IMPORT_FLUIDS")
                 }
                 path.contains("pattern") -> typed(abilities, HatchType.ME_PATTERN_PROVIDER, 16, Toggle.ON, "IMPORT_ITEMS", "IMPORT_FLUIDS")
                 has(path, "input_bus", "import_bus") -> typed(abilities, HatchType.ITEM_INPUT, getBusSlotCount(tier), isME, "IMPORT_ITEMS")
@@ -307,8 +326,11 @@ object CompatGregtechHatches {
                 has(path, "output_hatch", "fluid_export") -> typed(abilities, HatchType.FLUID_OUTPUT, extractMultiHatchSlots(path), isME, "EXPORT_FLUIDS")
                 else -> null
             } ?: return null
-            val baseTank = if (isSteam) (if (has(path, "hp_", "high_pressure")) 16000L else 8000L) else tankPerSlotMB(tier, if (type == HatchType.FLUID_INPUT || type == HatchType.FLUID_OUTPUT) slots else 1)
-            return GTHatchStats(type, tier, slots, if (type.isFluid == Toggle.ON) baseTank * slots else 0L, me, Collections.unmodifiableSet(abilities)).also { STATS_CACHE[id] = it }
+            val baseTank =
+                if (isSteam) if (has(path, "hp_", "high_pressure")) 16000L else 8000L
+                else tankPerSlotMB(tier, if (type == HatchType.FLUID_INPUT || type == HatchType.FLUID_OUTPUT) slots else 1)
+            return GTHatchStats(type, tier, slots, if (type.isFluid == Toggle.ON) baseTank * slots else 0L, me,
+                Collections.unmodifiableSet(abilities)).also { STATS_CACHE[id] = it }
         }
 
         /** The hatch kind, slots and ME flag; adds the abilities that go with it. */
@@ -320,13 +342,22 @@ object CompatGregtechHatches {
         /** GTCEu's ItemBusPartMachine.getInventorySize: (1 + tier, at most 9) squared: ULV 1, LV 4 ... UHV+ 100. */
         fun getBusSlotCount(tier: Voltage) = (1 + Math.min(9, tier.ordinal)).let { it * it }
         /** GTCEu's FluidHatchPartMachine.getTankCapacity: a 1x/4x/9x tank is 8000/2000/1000 mB, doubled per tier to UHV. */
-        fun tankPerSlotMB(tier: Voltage, tanks: Int) = (if (tanks >= 9) 1000L else if (tanks >= 4) 2000L else 8000L) shl Math.min(9, tier.ordinal)
-        fun extractMultiHatchSlots(path: String) = if (has(path, "16x", "hexadecatuple")) 16 else if (has(path, "9x", "nonuple")) 9 else if (has(path, "4x", "quad")) 4 else 1
+        fun tankPerSlotMB(tier: Voltage, tanks: Int) = (when { tanks >= 9 -> 1000L; tanks >= 4 -> 2000L; else -> 8000L }) shl Math.min(9, tier.ordinal)
+        fun extractMultiHatchSlots(path: String) = when {
+            has(path, "16x", "hexadecatuple") -> 16
+            has(path, "9x", "nonuple") -> 9
+            has(path, "4x", "quad") -> 4
+            else -> 1
+        }
 
         fun formatHatchDescription(stats: GTHatchStats): String {
-            if (listOf("STEAM_IMPORT_ITEMS", "STEAM_EXPORT_ITEMS", "STEAM_IMPORT_FLUIDS", "STEAM_EXPORT_FLUIDS").any { it in stats.abilities }) { return if (stats.hatchType.isFluid == Toggle.ON) fmt("Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB) else fmt("Steam Item Bus (%d Slots)", stats.slotCapacity) }
+            if (listOf("STEAM_IMPORT_ITEMS", "STEAM_EXPORT_ITEMS", "STEAM_IMPORT_FLUIDS", "STEAM_EXPORT_FLUIDS").any { it in stats.abilities }) {
+                return if (stats.hatchType.isFluid == Toggle.ON) fmt("Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB)
+                    else fmt("Steam Item Bus (%d Slots)", stats.slotCapacity)
+            }
             if (stats.isME == Toggle.ON) return "ME Automation Hatch (" + stats.slotCapacity + " Slots)"
-            return if (stats.hatchType.isFluid == Toggle.ON) fmt("%s Fluid Hatch (%dx, %,d mB)", stats.tier.name, stats.slotCapacity, stats.tankCapacityMB) else fmt("%s Item Bus (%d Slots)", stats.tier.name, stats.slotCapacity)
+            return if (stats.hatchType.isFluid == Toggle.ON) fmt("%s Fluid Hatch (%dx, %,d mB)", stats.tier.name, stats.slotCapacity, stats.tankCapacityMB)
+                else fmt("%s Item Bus (%d Slots)", stats.tier.name, stats.slotCapacity)
         }
 
     }
@@ -342,10 +373,12 @@ object CompatGregtechParts {
 
     /** The four kinds of bus and hatch slot a multiblock has. */
     enum class IoKind(val idSuffix: String, val steamAbility: String, val deficitKey: String) {
-        ITEM_IN("_input_bus", "STEAM_IMPORT_ITEMS", "item_input_slot_deficit"), ITEM_OUT("_output_bus", "STEAM_EXPORT_ITEMS", "item_slot_deficit"), FLUID_IN("_input_hatch", "STEAM_IMPORT_FLUIDS", "fluid_input_slot_deficit"), FLUID_OUT("_output_hatch", "STEAM_EXPORT_FLUIDS", "fluid_slot_deficit");
+        ITEM_IN("_input_bus", "STEAM_IMPORT_ITEMS", "item_input_slot_deficit"), ITEM_OUT("_output_bus", "STEAM_EXPORT_ITEMS", "item_slot_deficit"), FLUID_IN("_input_hatch",
+            "STEAM_IMPORT_FLUIDS", "fluid_input_slot_deficit"), FLUID_OUT("_output_hatch", "STEAM_EXPORT_FLUIDS", "fluid_slot_deficit");
         val isBus get() = this == ITEM_IN || this == ITEM_OUT
         /** How many slots of this kind the node's recipe has. */
-        fun recipeSlots(node: CoreModelNode) = (if (this == ITEM_IN || this == FLUID_IN) node.inputs else node.outputs).count { if (isBus) it.isItem else it.isFluid }
+        fun recipeSlots(node: CoreModelNode) =
+            (if (this == ITEM_IN || this == FLUID_IN) node.inputs else node.outputs).count { if (isBus) it.isItem else it.isFluid }
 
         companion object {
             /** The slot kinds a bus or hatch of this type fills. */
@@ -364,15 +397,25 @@ object CompatGregtechParts {
     fun isSteamInputHatchId(id: ResourceLocation?) = id == STEAM_INPUT_HATCH_ID || id == STEAM_HATCH_ID
     fun isSteamBusId(id: ResourceLocation?) = id == STEAM_INPUT_BUS_ID || id == STEAM_OUTPUT_BUS_ID
     /** A hatch/bus part named after its item. */
-    fun named(id: ResourceLocation, amount: Int) = StructurePart(id, CoreCatalogParts.Names.resolve(id, CoreCatalogParts.Structures.formatMachineName(id.path)), amount, Category.HATCH_BUS)
+    fun named(id: ResourceLocation, amount: Int) =
+        StructurePart(id, CoreCatalogParts.Names.resolve(id, CoreCatalogParts.Structures.formatMachineName(id.path)), amount, Category.HATCH_BUS)
     fun addonPart(addon: CoreCatalogAddon, amount: Int) = StructurePart(addon.itemIcon, addon.name, amount, Category.HATCH_BUS)
-    fun steamInputHatch() = StructurePart(STEAM_INPUT_HATCH_ID, CoreCatalogParts.Names.resolve(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"), 1, Category.HATCH_BUS)
-    fun maintenancePart(equippedMaint: CoreCatalogAddon?, amount: Int) = if (equippedMaint?.itemIcon != null) addonPart(equippedMaint, amount) else StructurePart(MAINTENANCE_HATCH_ID, CoreCatalogParts.Names.resolve(MAINTENANCE_HATCH_ID, "Maintenance Hatch"), amount, Category.HATCH_BUS)
+    fun steamInputHatch() =
+        StructurePart(STEAM_INPUT_HATCH_ID, CoreCatalogParts.Names.resolve(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"), 1, Category.HATCH_BUS)
+    fun maintenancePart(equippedMaint: CoreCatalogAddon?, amount: Int) =
+        if (equippedMaint?.itemIcon != null) addonPart(equippedMaint, amount)
+        else StructurePart(MAINTENANCE_HATCH_ID, CoreCatalogParts.Names.resolve(MAINTENANCE_HATCH_ID, "Maintenance Hatch"), amount, Category.HATCH_BUS)
 
     fun isSteamMachine(node: CoreModelNode, def: StructureDef?): Boolean {
-        if (node.steamMode.isSteam || CoreCatalogMultiblocks.isSteamMultiblock(node) || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isSteamMultiblock(node.multiblockWorkstation)) return true
+        if (node.steamMode.isSteam || CoreCatalogMultiblocks.isSteamMultiblock(node) || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)
+            || CoreCatalogMultiblocks.isSteamMultiblock(node.multiblockWorkstation)) {
+            return true
+        }
         if (def == null) return false
-        if (CoreCatalogMultiblocks.isSteamMultiblock(def.controllerId) || def.supportsAbility("STEAM") || IoKind.entries.any { def.supportsAbility(it.steamAbility) }) return true
+        if (CoreCatalogMultiblocks.isSteamMultiblock(def.controllerId) || def.supportsAbility("STEAM")
+            || IoKind.entries.any { def.supportsAbility(it.steamAbility) }) {
+            return true
+        }
         return def.parts.any { isSteamInputHatchId(it.itemId) || isSteamBusId(it.itemId) }
     }
 
@@ -388,12 +431,19 @@ object CompatGregtechParts {
                 req[IoKind.ITEM_IN] = 1
                 continue
             }
-            for (kind in IoKind.of(gh.hatchType)) { if (!(isDT && kind == IoKind.FLUID_OUT)) req[kind] = Math.max(1, 1 + Math.max(0, req.getValue(kind) - gh.slotCapacity)) }
+            for (kind in IoKind.of(gh.hatchType)) {
+                if (!(isDT && kind == IoKind.FLUID_OUT)) req[kind] = Math.max(1, 1 + Math.max(0, req.getValue(kind) - gh.slotCapacity))
+            }
         }
-        val def = (listOf(machineId) + node.availableWorkstations).firstNotNullOfOrNull { CoreCatalogParts.Structures.getMatchingStructure(it, req.getValue(IoKind.FLUID_OUT), req.getValue(IoKind.ITEM_OUT), req.getValue(IoKind.FLUID_IN), req.getValue(IoKind.ITEM_IN)) }
+        val def = (listOf(machineId) + node.availableWorkstations).firstNotNullOfOrNull {
+            CoreCatalogParts.Structures.getMatchingStructure(it, req.getValue(IoKind.FLUID_OUT), req.getValue(IoKind.ITEM_OUT), req.getValue(IoKind.FLUID_IN),
+                req.getValue(IoKind.ITEM_IN))
+        }
         val tier = node.targetTier ?: Voltage.LV
         val isSteam = toggle(isSteamMachine(node, def))
-        val list = if (def == null) resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches) else PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode).build()
+        val list =
+            if (def == null) resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches)
+            else PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode).build()
         return if (CompatGregtechCombustion.isModularCombustionFrame(node)) appendMCFModuleParts(node, list) else list
     }
 
@@ -409,9 +459,12 @@ object CompatGregtechParts {
         val list = ArrayList<StructurePart>()
         val adapter = CoreMods.getAdapterForNode(node)
         val machineId = (adapter.getWorkstationForTier(node, tier) ?: node.machineIcon)?.takeIf { adapter.isLikelyMachineOrStructure(node, it) } ?: return list
-        list.add(StructurePart(machineId, CoreCatalogParts.Names.resolve(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.path)), 1, Category.CONTROLLER))
+        list.add(StructurePart(machineId, CoreCatalogParts.Names.resolve(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.path)), 1,
+            Category.CONTROLLER))
         if (isSteam == Toggle.ON) { list.add(steamInputHatch()) }
-        else if (node.energyType == Energy.ELECTRIC_EU) { list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), if (dualLowerTierEnergyHatches == Toggle.ON) 2 else 1)) }
+        else if (node.energyType == Energy.ELECTRIC_EU) {
+            list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), if (dualLowerTierEnergyHatches == Toggle.ON) 2 else 1))
+        }
         for (addon in node.addons) { if (addon.itemIcon != null) list.add(addonPart(addon, 1)) }
         return list
     }
@@ -430,7 +483,8 @@ object CompatGregtechParts {
     }
 
     /** The parts list for one machine with a known structure, built in steps. */
-    class PartsBuild(val node: CoreModelNode, val def: StructureDef, val tier: Voltage, val isSteam: Toggle, val dualLowerTierEnergyHatches: Toggle, val tierMode: HatchTierMode) {
+    class PartsBuild(val node: CoreModelNode, val def: StructureDef, val tier: Voltage, val isSteam: Toggle, val dualLowerTierEnergyHatches: Toggle,
+        val tierMode: HatchTierMode) {
         val list = ArrayList<StructurePart>()
         val customHatches = ArrayList<CoreCatalogAddon>()
         /**
@@ -446,7 +500,11 @@ object CompatGregtechParts {
         val equippedMuffler = node.addons.lastOrNull { it.category === CoreCatalogAddon.Category.MAINTENANCE && lower(it.id).contains("muffler") }
         val equippedParallel = node.addons.firstOrNull { it.category === CoreCatalogAddon.Category.PARALLEL }
         val equippedEnergyHatches = node.addons.filter { it.category === CoreCatalogAddon.Category.ENERGY_HATCH }
-        val equippedHelixes: Map<ThreadingHelix, Int>? = if (node.hasThreading() && CompatStarTech.Threading.getThreadingConfig(node).totalHelixCount > 0) CompatStarTech.Threading.getThreadingConfig(node).helixCounts else null
+        val equippedHelixes: Map<ThreadingHelix, Int>? =
+            if (node.hasThreading() && CompatStarTech.Threading.getThreadingConfig(node).totalHelixCount > 0) {
+                CompatStarTech.Threading.getThreadingConfig(node).helixCounts
+            }
+            else null
         var handledEnergyHatch = Toggle.OFF
         var handledMaint = Toggle.OFF
         var handledParallel = Toggle.OFF
@@ -459,7 +517,9 @@ object CompatGregtechParts {
             for (addon in node.addons) {
                 val h = when {
                     addon is CompatGregtechAddons.Hatch -> addon
-                    addon.category === CoreCatalogAddon.Category.HATCH_BUS -> CompatGregtechHatches.Hatches.statsOf(addon.itemIcon)?.let { CompatGregtechAddons.Hatch(addon.id, addon.name, addon.description, addon.itemIcon, it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME) } ?: CompatGregtechAddons.Hatch(addon.id, addon.name, addon.description, addon.itemIcon)
+                    addon.category === CoreCatalogAddon.Category.HATCH_BUS -> CompatGregtechHatches.Hatches.statsOf(addon.itemIcon)?.let { CompatGregtechAddons.Hatch(addon.id,
+                        addon.name, addon.description, addon.itemIcon, it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB,
+                        it.isME) } ?: CompatGregtechAddons.Hatch(addon.id, addon.name, addon.description, addon.itemIcon)
                     else -> continue
                 }
                 customHatches.add(h)
@@ -492,7 +552,9 @@ object CompatGregtechParts {
                     list.add(addonPart(equippedParallel, part.amount))
                 }
             }
-            else if (has(path, "data_access", "computing_data", "optical_data", "object_holder")) { if (itemId != null && node.addons.any { itemId == it.itemIcon }) list.add(part) }
+            else if (has(path, "data_access", "computing_data", "optical_data", "object_holder")) {
+                if (itemId != null && node.addons.any { itemId == it.itemIcon }) list.add(part)
+            }
             else if (path.contains("helix")) {
                 if (handledHelixes == Toggle.OFF) {
                     handledHelixes = Toggle.ON
@@ -503,10 +565,17 @@ object CompatGregtechParts {
                     }
                 }
             }
-            else if (part.category == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(itemId)) { list.add(if (equippedCoil?.itemIcon != null && def.coilSlotCount > 0) StructurePart(equippedCoil.itemIcon, equippedCoil.name, part.amount, Category.COIL) else part) }
-            else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target", "laser_source")) {
+            else if (part.category == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(itemId)) {
+                list.add(if (equippedCoil?.itemIcon != null && def.coilSlotCount > 0) StructurePart(equippedCoil.itemIcon, equippedCoil.name, part.amount,
+                    Category.COIL) else part)
+            }
+            else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || has(path, "laser_target",
+                "laser_source")) {
                 handledEnergyHatch = Toggle.ON
-                if (!placeSteamOrEquippedEnergy()) list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), if (dualLowerTierEnergyHatches == Toggle.ON) Math.max(2, part.amount * 2) else part.amount))
+                if (!placeSteamOrEquippedEnergy()) {
+                    list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches),
+                        if (dualLowerTierEnergyHatches == Toggle.ON) Math.max(2, part.amount * 2) else part.amount))
+                }
             }
             else if (has(path, "input_bus", "import_bus", "item_import")) { addIoPart(IoKind.ITEM_IN, part) }
             else if (has(path, "output_bus", "export_bus", "item_export")) { addIoPart(IoKind.ITEM_OUT, part) }
@@ -516,7 +585,10 @@ object CompatGregtechParts {
                 handledMaint = Toggle.ON
                 if (isSteam == Toggle.OFF) list.add(maintenancePart(equippedMaint, part.amount))
             }
-            else if (path.contains("muffler")) { list.add(if (equippedMuffler?.itemIcon != null) addonPart(equippedMuffler, part.amount) else named(tieredId(if (tier < Voltage.LV) Voltage.LV else tier, "_muffler_hatch"), part.amount)) }
+            else if (path.contains("muffler")) {
+                list.add(if (equippedMuffler?.itemIcon != null) addonPart(equippedMuffler, part.amount)
+                    else named(tieredId(if (tier < Voltage.LV) Voltage.LV else tier, "_muffler_hatch"), part.amount))
+            }
             else { list.add(part) }
         }
 
@@ -535,20 +607,25 @@ object CompatGregtechParts {
         fun addIoPart(kind: IoKind, part: StructurePart?) {
             val partId = part?.itemId
             if (part != null) handled.add(kind)
-            val steam = isSteam == Toggle.ON || def.supportsAbility(kind.steamAbility) || (kind == IoKind.FLUID_IN && def.supportsAbility("STEAM")) || (if (kind.isBus) isSteamBusId(partId) else kind == IoKind.FLUID_IN && isSteamInputHatchId(partId))
+            val steam = isSteam == Toggle.ON || def.supportsAbility(kind.steamAbility) || (kind == IoKind.FLUID_IN && def.supportsAbility("STEAM"))
+                || (if (kind.isBus) isSteamBusId(partId) else kind == IoKind.FLUID_IN && isSteamInputHatchId(partId))
             val exact = part == null || kind in custom
             val count = if (exact) needed.getValue(kind) else recipeCount.getValue(kind)
             val id: ResourceLocation
             val amount: Int
             if (kind.isBus) {
-                val busTier = if (tierMode == HatchTierMode.AUTO_MINIMUM) (if (count <= 4) Voltage.LV else if (count <= 9) Voltage.MV else Voltage.HV) else determineHatchTier(tier, tierMode)
+                val busTier =
+                    if (tierMode == HatchTierMode.AUTO_MINIMUM) when { count <= 4 -> Voltage.LV; count <= 9 -> Voltage.MV; else -> Voltage.HV }
+                    else determineHatchTier(tier, tierMode)
                 val slotsPerBus = if (steam) 4 else Math.max(1, CompatGregtechHatches.Hatches.getBusSlotCount(busTier))
                 id = if (steam) (if (kind == IoKind.ITEM_IN) STEAM_INPUT_BUS_ID else STEAM_OUTPUT_BUS_ID) else tieredId(busTier, kind.idSuffix)
                 val buses = Math.ceil(count.toDouble() / slotsPerBus.toDouble()).toInt()
                 amount = if (exact || count > 0) buses else part!!.amount
             }
             else {
-                id = if (steam) partId?.takeIf { isSteamInputHatchId(it) } ?: STEAM_INPUT_HATCH_ID else tieredId(determineHatchTier(tier, tierMode), kind.idSuffix)
+                id =
+                    if (steam) partId?.takeIf { isSteamInputHatchId(it) } ?: STEAM_INPUT_HATCH_ID
+                    else tieredId(determineHatchTier(tier, tierMode), kind.idSuffix)
                 amount = if (exact) count else Math.max(part!!.amount, count)
             }
             if (!exact || amount > 0) list.add(named(id, amount))
@@ -566,9 +643,15 @@ object CompatGregtechParts {
 
         /** Adds the hatches and buses the recipe needs that the structure did not list. */
         fun addMissingParts(baseHatchCount: Int) {
-            if (handledEnergyHatch == Toggle.OFF && !placeSteamOrEquippedEnergy() && baseHatchCount == 0 && !node.isGenerator && node.energyType != Energy.NONE && node.energyType != Energy.KINETIC_SU) list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), if (dualLowerTierEnergyHatches == Toggle.ON) 2 else 1))
+            if (handledEnergyHatch == Toggle.OFF && !placeSteamOrEquippedEnergy() && baseHatchCount == 0 && !node.isGenerator && node.energyType != Energy.NONE
+                && node.energyType != Energy.KINETIC_SU) {
+                list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), if (dualLowerTierEnergyHatches == Toggle.ON) 2 else 1))
+            }
             for (kind in IoKind.entries) { if (kind !in handled && needed.getValue(kind) > 0 && kind !in custom) addIoPart(kind, null) }
-            if (handledMaint == Toggle.OFF && isSteam == Toggle.OFF && (equippedMaint?.itemIcon != null || (baseHatchCount == 0 && node.energyType != Energy.NONE))) list.add(maintenancePart(equippedMaint, 1))
+            if (handledMaint == Toggle.OFF && isSteam == Toggle.OFF
+                && (equippedMaint?.itemIcon != null || (baseHatchCount == 0 && node.energyType != Energy.NONE))) {
+                list.add(maintenancePart(equippedMaint, 1))
+            }
         }
     }
 
@@ -586,7 +669,9 @@ object CompatGregtechParts {
 
     fun appendMCFModuleParts(node: CoreModelNode, list: List<StructurePart>): List<StructurePart> {
         val result = ArrayList(list)
-        if (result.none { CompatGregtechCombustion.START_MCF == it.itemId }) result.add(0, StructurePart(CompatGregtechCombustion.START_MCF, "Modular Combustion Frame", 1, Category.CONTROLLER))
+        if (result.none { CompatGregtechCombustion.START_MCF == it.itemId }) {
+            result.add(0, StructurePart(CompatGregtechCombustion.START_MCF, "Modular Combustion Frame", 1, Category.CONTROLLER))
+        }
         val laserTier = CompatGregtechCombustion.getLaserHatchRecommendation(CompatGregtechCombustion.computeMCFTotalPower(node)).tier
         result.add(StructurePart(tieredId(laserTier, "_laser_source_hatch"), laserTier.name + " Laser Source Hatch", 1, Category.HATCH_BUS))
         for (slot in CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).activeSlots) {
@@ -609,11 +694,13 @@ object CompatGregtechParts {
 
     /** The GTCEu item `<tier><suffix>`, e.g. `gtceu:hv_input_bus`; no tier means LV. */
     fun tieredId(tier: Voltage, suffix: String): ResourceLocation = id("gtceu:" + lower(tier.name) + suffix)!!
-    fun resolveEnergyHatchId(tier: Voltage, dualLowerTier: Toggle) = tieredId(if (dualLowerTier == Toggle.ON && tier.ordinal > 0) Voltage.getByIndex(tier.ordinal - 1) else tier, "_energy_input_hatch")
+    fun resolveEnergyHatchId(tier: Voltage, dualLowerTier: Toggle) =
+        tieredId(if (dualLowerTier == Toggle.ON && tier.ordinal > 0) Voltage.getByIndex(tier.ordinal - 1) else tier, "_energy_input_hatch")
 
     fun isReplaceableCasing(itemId: ResourceLocation?): Boolean {
         if (itemId == null) return false
         val path = lower(itemId.path)
-        return !has(path, "pipe", "frame", "glass", "gearbox", "firebox", "coil", "filter", "grate", "muffler", "rotor", "turbine") && has(path, "casing", "wall", "plating", "hull")
+        return !has(path, "pipe", "frame", "glass", "gearbox", "firebox", "coil", "filter", "grate", "muffler", "rotor", "turbine")
+            && has(path, "casing", "wall", "plating", "hull")
     }
 }

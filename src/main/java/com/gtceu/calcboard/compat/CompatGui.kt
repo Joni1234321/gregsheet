@@ -1,16 +1,12 @@
 package com.gtceu.calcboard.compat
 import com.gtceu.calcboard.CalcBoardMod
-import com.gtceu.calcboard.client.ClientDialogMachine
 import com.gtceu.calcboard.client.ClientDialog.Kit
+import com.gtceu.calcboard.client.ClientDialogMachine
 import com.gtceu.calcboard.client.ClientGui.Theme
+import com.gtceu.calcboard.client.font
 import com.gtceu.calcboard.compat.CompatCreate.Properties
 import com.gtceu.calcboard.compat.CompatCreate.Properties.BoilerBottleneck
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.fmt
-import com.gtceu.calcboard.core.CoreUtil.text
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import java.nio.file.Files
 import net.minecraftforge.api.distmarker.*
 import net.minecraftforge.fml.ModList
@@ -55,18 +51,18 @@ object CompatGui {
 
     /** A button of the header's second line, as wide as its text needs. Returns where the next one starts. */
     fun option(k: Kit, label: String, x: Int, y: Int, minW: Int, selected: Toggle, action: Runnable): Int {
-        val w = Math.max(minW, k.font.width(label) + 10)
+        val w = Math.max(minW, font.width(label) + 10)
         k.tab(label, x, y + 18, w, 16, selected, action)
         return x + w + 4
     }
 
     fun singleblockNote(k: Kit, x: Int, y: Int) {
-        k.text(text("gui.gtcalcboard.config.singleblock_parallel_fixed"), x, y + 6, Theme.TEXT)
-        k.text(text("gui.gtcalcboard.config.singleblock_parallel_desc"), x, y + 22, Theme.MUTED)
+        k.text(tr("config.singleblock_parallel_fixed"), x, y + 6, Theme.TEXT)
+        k.text(tr("config.singleblock_parallel_desc"), x, y + 22, Theme.MUTED)
     }
 
     fun parallelRow(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
-        titleLine(k, text("gui.gtcalcboard.config.base_parallel", node.parallel), text("gui.gtcalcboard.config.total_effective", node.totalParallel), x, y, w)
+        titleLine(k, tr("config.base_parallel", node.parallel), tr("config.total_effective", node.totalParallel), x, y, w)
         var bx = x
         for (p in intArrayOf(1, 4, 16, 64, 256)) bx = option(k, "${p}x", bx, y, 34, toggle(node.parallel == p)) { node.parallel = p }
     }
@@ -82,7 +78,7 @@ object CompatGui {
                 return
             }
             parallelRow(k, node, x, y, w)
-            if (node.isGenerator) k.button(text("gui.gtcalcboard.config.auto_parallel"), x + w - 90, y + 18, 90, 16) { node.autoCalculateTurbineParallel() }
+            if (node.isGenerator) k.button(tr("config.auto_parallel"), x + w - 90, y + 18, 90, 16) { node.autoCalculateTurbineParallel() }
         }
     }
 
@@ -122,7 +118,7 @@ object CompatGui {
             }
             singleblockNote(k, x, y)
             val scale = node.combinedParallelMultiplier
-            if (scale > 1) k.textRight(text("gui.gtcalcboard.config.augment_scale", scale), x + w, y + 6, Theme.POWER)
+            if (scale > 1) k.textRight(tr("config.augment_scale", scale), x + w, y + 6, Theme.POWER)
         }
     }
 
@@ -133,10 +129,11 @@ object CompatGui {
 
         override fun drawHeader(dialog: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
             if (node.isGenerator) {
-                titleLine(k, text("gui.gtcalcboard.config.magnet_count", node.addons.count { CompatNewAge.isMagnet(it) }), text("gui.gtcalcboard.config.magnet_force", CompatNewAge.calculateTotalMagnetStrength(node)), x, y, w)
-                k.button(text("gui.gtcalcboard.config.clear_magnets"), x + w - 100, y + 18, 100, 16, Kit.Style.DANGER) { node.addons.removeIf { CompatNewAge.isMagnet(it) } }
+                titleLine(k, tr("config.magnet_count", node.addons.count { CompatNewAge.isMagnet(it) }),
+                    tr("config.magnet_force", CompatNewAge.calculateTotalMagnetStrength(node)), x, y, w)
+                k.button(tr("config.clear_magnets"), x + w - 100, y + 18, 100, 16, Kit.Style.DANGER) { node.addons.removeIf { CompatNewAge.isMagnet(it) } }
             }
-            else { titleLine(k, text("gui.gtcalcboard.config.motor_speed"), "${node.rpm} RPM", x, y, w) }
+            else { titleLine(k, tr("config.motor_speed"), "${node.rpm} RPM", x, y, w) }
             var bx = x
             for (rpm in intArrayOf(16, 32, 64, 128, 256)) bx = option(k, "$rpm RPM", bx, y, 44, toggle(node.rpm == rpm)) { node.rpm = rpm }
         }
@@ -149,30 +146,36 @@ object CompatGui {
 
         override fun drawHeader(dialog: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
             if (Compat.KineticAdapter.isFanProcessingRecipe(node)) {
-                k.text(text("gui.gtcalcboard.encased_fan"), x, y + 6, Theme.TEXT)
-                k.text(text("gui.gtcalcboard.tooltip.fan_fixed_duration_hint"), x, y + 22, Theme.MUTED)
+                k.text(tr("encased_fan"), x, y + 6, Theme.TEXT)
+                k.text(tr("tooltip.fan_fixed_duration_hint"), x, y + 22, Theme.MUTED)
                 return
             }
             var bx = x
             if (Properties.isCreateBoiler(node)) {
                 val cur = node.properties.get(Properties.BOILER_LEVEL)
-                val title = text("gui.gtcalcboard.create.boiler_title") + ": " + boilerLevelName(cur)
+                val title = tr("create.boiler_title") + ": " + boilerLevelName(cur)
                 titleLine(k, title, stress(node.baseEUt), x, y, w)
-                k.text(bottleneckText(node.properties.get(Properties.BOILER_SIZE_BLOCKS), node.properties.get(Properties.BOILER_HEAT_LEVEL), node.properties.get(Properties.BOILER_WATER_MB_TICK)), x + k.font.width(title) + 10, y + 4, Theme.PROBLEM)
+                k.text(bottleneckText(node.properties.get(Properties.BOILER_SIZE_BLOCKS), node.properties.get(Properties.BOILER_HEAT_LEVEL), node.properties.get(Properties.BOILER_WATER_MB_TICK)),
+                    x + font.width(title) + 10, y + 4, Theme.PROBLEM)
                 for (lvl in BOILER_LEVEL_PRESETS) bx = option(k, boilerLevelName(lvl), bx, y, 32, toggle(cur == lvl)) { Properties.applyBoilerLevel(node, lvl) }
                 bx = option(k, "-", bx, y, 20, Toggle.OFF) { Properties.cycleBoilerLevel(node, -1) }
                 option(k, "+", bx, y, 20, Toggle.OFF) { Properties.cycleBoilerLevel(node, 1) }
             } else if (Properties.isWindmill(node)) {
                 val stored = node.properties.get(Properties.WINDMILL_SAILS)
                 val cur = if (stored <= 0) 8 else stored
-                titleLine(k, text("gui.gtcalcboard.create.windmill_title") + ": " + text("gui.gtcalcboard.create.sails", cur), stress(node.baseEUt) + ", " + node.rpm + " RPM", x, y, w)
-                for (s in WINDMILL_SAIL_PRESETS) { bx = option(k, text("gui.gtcalcboard.create.sails", s), bx, y, 38, toggle(cur == s)) { Properties.applyWindmillSails(node, s) } }
+                titleLine(k, tr("create.windmill_title") + ": " + tr("create.sails", cur), stress(node.baseEUt) + ", " + node.rpm + " RPM", x, y, w)
+                for (s in WINDMILL_SAIL_PRESETS) {
+                    bx = option(k, tr("create.sails", s), bx, y, 38, toggle(cur == s)) { Properties.applyWindmillSails(node, s) }
+                }
                 bx = option(k, "-8", bx, y, 24, Toggle.OFF) { Properties.applyWindmillSails(node, cur - 8) }
                 option(k, "+8", bx, y, 24, Toggle.OFF) { Properties.applyWindmillSails(node, cur + 8) }
             } else {
                 val gen = node.isGenerator
-                titleLine(k, text(if (gen) "gui.gtcalcboard.kinetic_generator" else "gui.gtcalcboard.rotation_speed_controller") + ": " + node.rpm + " RPM", if (gen) stress(node.effectiveTotalEUt) else "", x, y, w)
-                for (rpm in if (gen) GENERATOR_RPM_PRESETS else MACHINE_RPM_PRESETS) { bx = option(k, "$rpm RPM", bx, y, 44, toggle(node.rpm == rpm)) { node.rpm = rpm } }
+                titleLine(k, tr(if (gen) "kinetic_generator" else "rotation_speed_controller") + ": " + node.rpm + " RPM",
+                    if (gen) stress(node.effectiveTotalEUt) else "", x, y, w)
+                for (rpm in if (gen) GENERATOR_RPM_PRESETS else MACHINE_RPM_PRESETS) {
+                    bx = option(k, "$rpm RPM", bx, y, 44, toggle(node.rpm == rpm)) { node.rpm = rpm }
+                }
             }
         }
 
@@ -181,13 +184,13 @@ object CompatGui {
             val GENERATOR_RPM_PRESETS = intArrayOf(4, 8, 16, 32, 64)
             val BOILER_LEVEL_PRESETS = intArrayOf(0, 1, 4, 9, 18)
             val WINDMILL_SAIL_PRESETS = intArrayOf(8, 16, 32, 64, 128)
-            fun boilerLevelName(level: Int) = if (level == 0) text("gui.gtcalcboard.create.boiler_passive") else text("gui.gtcalcboard.create.boiler_level", level)
+            fun boilerLevelName(level: Int) = if (level == 0) tr("create.boiler_passive") else tr("create.boiler_level", level)
 
             /** What holds the boiler back, with a warning mark, or an empty text. */
             fun bottleneckText(size: Int, heat: Int, water: Int) = when (Properties.getBottleneck(size, heat, water)) {
-                BoilerBottleneck.SIZE -> "⚠ " + text("gui.gtcalcboard.create.boiler_bn_size")
-                BoilerBottleneck.WATER -> "⚠ " + text("gui.gtcalcboard.create.boiler_bn_water")
-                BoilerBottleneck.HEAT -> "⚠ " + text("gui.gtcalcboard.create.boiler_bn_heat")
+                BoilerBottleneck.SIZE -> "⚠ " + tr("create.boiler_bn_size")
+                BoilerBottleneck.WATER -> "⚠ " + tr("create.boiler_bn_water")
+                BoilerBottleneck.HEAT -> "⚠ " + tr("create.boiler_bn_heat")
                 BoilerBottleneck.NONE, BoilerBottleneck.INACTIVE -> ""
             }
 
@@ -206,30 +209,33 @@ object CompatGui {
                 val water = node.properties.get(Properties.BOILER_WATER_MB_TICK)
                 drawSummary(k, node, size, heat, water, x, y, w)
                 var by = y + 38
-                var bx = row(k, text("gui.gtcalcboard.create.boiler_size_value", size, Properties.getSizeLevel(size)), x, by, w)
+                var bx = row(k, tr("create.boiler_size_value", size, Properties.getSizeLevel(size)), x, by, w)
                 bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerSize(node, size - 4) }
                 bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerSize(node, size + 4) }
                 for (p in SIZE_PRESETS) bx = button(k, p.toString(), bx, by, toggle(size == p)) { Properties.setBoilerSize(node, p) }
                 by += 30
-                bx = row(k, text("gui.gtcalcboard.create.boiler_heat") + ": " + boilerLevelName(heat), x, by, w)
+                bx = row(k, tr("create.boiler_heat") + ": " + boilerLevelName(heat), x, by, w)
                 bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerHeat(node, heat - 1) }
                 bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerHeat(node, heat + 1) }
                 for (p in BOILER_LEVEL_PRESETS) bx = button(k, boilerLevelName(p), bx, by, toggle(heat == p)) { Properties.setBoilerHeat(node, p) }
                 by += 30
-                bx = row(k, text("gui.gtcalcboard.create.boiler_water_supply") + fmt(": %d mB/t (%,d mB/s)", water, water * 20), x, by, w)
+                bx = row(k, tr("create.boiler_water_supply") + fmt(": %d mB/t (%,d mB/s)", water, water * 20), x, by, w)
                 bx = button(k, "-", bx, by, Toggle.OFF) { Properties.setBoilerWater(node, water - 10) }
                 bx = button(k, "+", bx, by, Toggle.OFF) { Properties.setBoilerWater(node, water + 10) }
-                button(k, text("gui.gtcalcboard.create.boiler_auto_match"), bx, by, Toggle.OFF) { Properties.setBoilerWater(node, clamp(if (heat > 0) heat else 1, 1, Properties.getSizeLevel(size)) * 10) }
+                button(k, tr("create.boiler_auto_match"), bx, by, Toggle.OFF) {
+                    Properties.setBoilerWater(node, clamp(if (heat > 0) heat else 1, 1, Properties.getSizeLevel(size)) * 10)
+                }
                 by += 30
                 val heated = burners(node, Toggle.OFF)
                 val superheated = burners(node, Toggle.ON)
                 val room = heated + superheated < 9
                 val any = heated + superheated > 0
-                bx = row(k, text("gui.gtcalcboard.create.boiler_burners_value", heated + superheated, heated, superheated), x, by, w)
-                bx = button(k, text("gui.gtcalcboard.create.add_heated"), bx, by, Toggle.OFF, if (room) Runnable { installHeater(node, Toggle.OFF) } else null)
-                bx = button(k, text("gui.gtcalcboard.create.add_superheated"), bx, by, Toggle.OFF, if (room) Runnable { installHeater(node, Toggle.ON) } else null)
-                bx = button(k, "-1", bx, by, Toggle.OFF, if (any) Runnable { adapter(node).onAddonRemoved(node, node.addons.removeAt(node.addons.size - 1)) } else null)
-                button(k, text("gui.gtcalcboard.create.clear_burners"), bx, by, Toggle.OFF, if (any) Runnable {
+                bx = row(k, tr("create.boiler_burners_value", heated + superheated, heated, superheated), x, by, w)
+                bx = button(k, tr("create.add_heated"), bx, by, Toggle.OFF, if (room) Runnable { installHeater(node, Toggle.OFF) } else null)
+                bx = button(k, tr("create.add_superheated"), bx, by, Toggle.OFF, if (room) Runnable { installHeater(node, Toggle.ON) } else null)
+                bx = button(k, "-1", bx, by, Toggle.OFF,
+                    if (any) Runnable { adapter(node).onAddonRemoved(node, node.addons.removeAt(node.addons.size - 1)) } else null)
+                button(k, tr("create.clear_burners"), bx, by, Toggle.OFF, if (any) Runnable {
                     node.addons.clear()
                     Properties.setBoilerHeat(node, 0)
                 } else null)
@@ -244,13 +250,14 @@ object CompatGui {
 
             /** A button in a settings row; without an action it is switched off. Returns where the next one starts. */
             fun button(k: Kit, label: String, x: Int, y: Int, selected: Toggle, action: Runnable?): Int {
-                val w = Math.max(18, k.font.width(label) + 8)
+                val w = Math.max(18, font.width(label) + 8)
                 if (selected == Toggle.ON) k.tab(label, x, y + 5, w, 16, Toggle.ON, action)
                 else k.button(label, x, y + 5, w, 16, action)
                 return x + w + 4
             }
 
-            fun burners(node: CoreModelNode, superheated: Toggle) = node.addons.count { it is CompatCreate.HeaterAddon && it.isSuperheated == (superheated == Toggle.ON) }
+            fun burners(node: CoreModelNode, superheated: Toggle) =
+                node.addons.count { it is CompatCreate.HeaterAddon && it.isSuperheated == (superheated == Toggle.ON) }
             fun adapter(node: CoreModelNode) = CoreMods.getAdapterForNode(node) as CompatCreate
 
             fun installHeater(node: CoreModelNode, superheated: Toggle) {
@@ -261,16 +268,16 @@ object CompatGui {
             fun drawSummary(k: Kit, node: CoreModelNode, size: Int, heat: Int, water: Int, x: Int, y: Int, w: Int) {
                 k.panel(x, y, w, 34)
                 val level = Properties.calculateEffectiveLevel(size, heat, water)
-                if (level < 0) { k.text(text("gui.gtcalcboard.create.boiler_inactive"), x + 6, y + 5, Theme.PROBLEM) }
+                if (level < 0) { k.text(tr("create.boiler_inactive"), x + 6, y + 5, Theme.PROBLEM) }
                 else {
                     k.text(boilerLevelName(level) + " (" + stress(node.baseEUt) + ")", x + 6, y + 5, Theme.TEXT)
                     val problem = bottleneckText(size, heat, water)
-                    k.textRight(problem.ifEmpty { text("gui.gtcalcboard.create.boiler_bn_balanced") }, x + w - 6, y + 5, if (problem.isEmpty()) Theme.POWER else Theme.PROBLEM)
+                    k.textRight(problem.ifEmpty { tr("create.boiler_bn_balanced") }, x + w - 6, y + 5, if (problem.isEmpty()) Theme.POWER else Theme.PROBLEM)
                 }
                 val barW = (w - 20) / 3
-                bar(k, text("gui.gtcalcboard.create.boiler_size"), size, 72, x + 6, y + 18, barW, Theme.MUTED)
-                bar(k, text("gui.gtcalcboard.create.boiler_heat"), heat, 18, x + 10 + barW, y + 18, barW, Theme.OUTPUT)
-                bar(k, text("gui.gtcalcboard.create.boiler_water_supply"), water, 180, x + 14 + barW * 2, y + 18, barW, Theme.WIRE_FLUID)
+                bar(k, tr("create.boiler_size"), size, 72, x + 6, y + 18, barW, Theme.MUTED)
+                bar(k, tr("create.boiler_heat"), heat, 18, x + 10 + barW, y + 18, barW, Theme.OUTPUT)
+                bar(k, tr("create.boiler_water_supply"), water, 180, x + 14 + barW * 2, y + 18, barW, Theme.WIRE_FLUID)
             }
 
             fun bar(k: Kit, label: String, current: Int, max: Int, x: Int, y: Int, w: Int, color: Int) {

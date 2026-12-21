@@ -1,13 +1,6 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
-import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
-import com.gtceu.calcboard.core.CoreModelTypes.Side
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolverBalance.Counts
-import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
-import com.gtceu.calcboard.core.CoreUtil.clamp
-import com.gtceu.calcboard.core.CoreUtil.listTag
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -25,7 +18,8 @@ class CoreModelGraph {
     val currentSnapshot = AtomicReference(Snapshot.EMPTY)
     var cachedSummary: CoreSolverSummary.Balance? = null
 
-    fun captureSnapshot() = Snapshot(nodeList.associateTo(HashMap()) { it.id to it.role.captureSnapshot(this) }, System.currentTimeMillis()).also { currentSnapshot.set(it) }
+    fun captureSnapshot() =
+        Snapshot(nodeList.associateTo(HashMap()) { it.id to it.role.captureSnapshot(this) }, System.currentTimeMillis()).also { currentSnapshot.set(it) }
 
     fun getNodeSnapshot(nodeId: String): CoreModelRoles.CalcSnapshot {
         val snap = currentSnapshot.get()
@@ -49,7 +43,8 @@ class CoreModelGraph {
     }
 
     /** A wire. A plain class, not a record, because the constructor tidies its numbers; equals, hashCode and toString are a record's. */
-    class ConnectionEdge constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
+    class ConnectionEdge constructor(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0,
+        weight: Double = 1.0) {
         @get:JvmName("fromNodeId") val fromNodeId = fromNodeId
         @get:JvmName("outputIndex") val outputIndex = outputIndex
         @get:JvmName("toNodeId") val toNodeId = toNodeId
@@ -58,7 +53,9 @@ class CoreModelGraph {
         @get:JvmName("priority") val priority = clamp(priority, 0, 99)
         @get:JvmName("weight") val weight = sanitizeWeight(weight)
         fun hasFixedLimit() = fixedFlowLimit > EPS
-        override fun equals(other: Any?) = other is ConnectionEdge && fromNodeId == other.fromNodeId && outputIndex == other.outputIndex && toNodeId == other.toNodeId && inputIndex == other.inputIndex && fixedFlowLimit.compareTo(other.fixedFlowLimit) == 0 && priority == other.priority && weight.compareTo(other.weight) == 0
+        override fun equals(other: Any?) = other is ConnectionEdge && fromNodeId == other.fromNodeId && outputIndex == other.outputIndex
+            && toNodeId == other.toNodeId && inputIndex == other.inputIndex && fixedFlowLimit.compareTo(other.fixedFlowLimit) == 0 && priority == other.priority
+            && weight.compareTo(other.weight) == 0
         override fun hashCode() = (((((fromNodeId.hashCode() * 31 + outputIndex) * 31 + toNodeId.hashCode()) * 31 + inputIndex) * 31 + fixedFlowLimit.hashCode()) * 31 + priority) * 31 + weight.hashCode()
         override fun toString() = "ConnectionEdge[fromNodeId=$fromNodeId, outputIndex=$outputIndex, toNodeId=$toNodeId, inputIndex=$inputIndex, fixedFlowLimit=$fixedFlowLimit, priority=$priority, weight=$weight]"
 
@@ -75,12 +72,17 @@ class CoreModelGraph {
         }
 
         companion object {
+            /** The wire between a slot and the slot of another card. */
+            fun at(side: Side, nodeId: String, port: Int, otherId: String, otherPort: Int = 0) =
+                if (side == Side.INPUT) ConnectionEdge(otherId, otherPort, nodeId, port)
+                else ConnectionEdge(nodeId, port, otherId, otherPort)
             fun sanitizeWeight(w: Double) = if (w.isFinite() && w >= 0.0) w else 1.0
 
             fun deserializeNBT(tag: CompoundTag): ConnectionEdge {
                 // A missing key reads as 0; a negative weight loads as 0, not as the default 1.
                 val weight = if (tag.contains("weight")) max(0.0, tag.getDouble("weight")) else 1.0
-                return ConnectionEdge(tag.getString("fromNode"), tag.getInt("outIdx"), tag.getString("toNode"), tag.getInt("inIdx"), tag.getDouble("fixedLimit"), tag.getInt("priority"), weight)
+                return ConnectionEdge(tag.getString("fromNode"), tag.getInt("outIdx"), tag.getString("toNode"), tag.getInt("inIdx"),
+                    tag.getDouble("fixedLimit"), tag.getInt("priority"), weight)
             }
         }
     }
@@ -227,8 +229,11 @@ class CoreModelGraph {
         invalidatePortStatsCache()
     }
 
-    fun indexOf(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) = edgeList.indexOfFirst { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
-    fun addConnection(edge: ConnectionEdge) { addConnection(edge.fromNodeId, edge.outputIndex, edge.toNodeId, edge.inputIndex, edge.fixedFlowLimit, edge.priority, edge.weight) }
+    fun indexOf(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) =
+        edgeList.indexOfFirst { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
+    fun addConnection(edge: ConnectionEdge) {
+        addConnection(edge.fromNodeId, edge.outputIndex, edge.toNodeId, edge.inputIndex, edge.fixedFlowLimit, edge.priority, edge.weight)
+    }
     fun addConnections(edges: Collection<ConnectionEdge>) { for (e in edges) { addConnection(e) } }
 
     fun removeConnection(edge: ConnectionEdge): Boolean {
@@ -237,7 +242,8 @@ class CoreModelGraph {
         return true
     }
 
-    fun removeConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) = removeConnectionIf { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
+    fun removeConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int) =
+        removeConnectionIf { it.fromNodeId == fromNodeId && it.outputIndex == outIdx && it.toNodeId == toNodeId && it.inputIndex == inIdx }
 
     fun removeConnectionIf(filter: Predicate<ConnectionEdge>): Boolean {
         if (!edgeList.removeIf(filter)) { return false }
@@ -275,7 +281,8 @@ class CoreModelGraph {
     fun balanceHarmonized(anchor: CoreModelNode) = CoreSolverBalance.balanceHarmonized(this, anchor)
     /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
     /** Steam goes through the page's steam pool, like EU, so no wire may carry it into a power slot or out of a boiler. */
-    fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true || findNodeById(edge.fromNodeId)?.isPowerOutput(edge.outputIndex) == true
+    fun isPowerWire(edge: ConnectionEdge) =
+        findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true || findNodeById(edge.fromNodeId)?.isPowerOutput(edge.outputIndex) == true
     /** Whether following the wires from one machine leads to the other. */
     fun reaches(fromId: String, toId: String): Boolean {
         val seen = linkedSetOf(fromId)
@@ -290,11 +297,13 @@ class CoreModelGraph {
 
     /** Drops steam wires that older versions made: on load, and on pages already open when new code is pushed. */
     fun dropPowerWires() { if (edgeList.removeIf { isPowerWire(it) }) invalidatePortStatsCache() }
-    fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)
-    fun getOutputPortStats(node: CoreModelNode, outputIndex: Int) = cachedPortStats(node, Side.OUTPUT, outputIndex)
+    fun getInputPortStats(node: CoreModelNode, inputIndex: Int) = portStats(node, Side.INPUT, inputIndex)
+    fun getOutputPortStats(node: CoreModelNode, outputIndex: Int) = portStats(node, Side.OUTPUT, outputIndex)
 
-    fun cachedPortStats(node: CoreModelNode, side: Side, index: Int): CoreSolver.PortFlowStats {
-        return portStatsCache.getOrPut(PortKey(node.id, side, index)) { if (side == Side.INPUT) CoreSolverSummary.getInputPortStats(this, node, index) else CoreSolverSummary.getOutputPortStats(this, node, index) }
+    fun portStats(node: CoreModelNode, side: Side, index: Int): CoreSolver.PortFlowStats {
+        return portStatsCache.getOrPut(PortKey(node.id, side, index)) {
+            if (side == Side.INPUT) CoreSolverSummary.getInputPortStats(this, node, index) else CoreSolverSummary.getOutputPortStats(this, node, index)
+        }
     }
 
     fun getBatchInputPortStats(node: CoreModelNode, inputIndex: Int) = CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex)
@@ -307,7 +316,8 @@ class CoreModelGraph {
     fun groupIntoModule(targetNodeIds: Set<String>, moduleName: String?) = CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName)
 
     // ---------------------------------------------------------------- saving
-    fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0, visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
+    fun serializeNBT(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 1.0,
+        visitedGraphs: MutableSet<CoreModelGraph> = Collections.newSetFromMap(IdentityHashMap()), depth: Int = 0): CompoundTag {
         val tag = CompoundTag()
         tag.putDouble("panX", panX)
         tag.putDouble("panY", panY)
@@ -342,7 +352,10 @@ class CoreModelGraph {
         targetNode.recipeTier = newRecipeTemplate.recipeTier
         targetNode.recipeCategoryId = newRecipeTemplate.recipeCategoryId
         var incomingSpec = newRecipeTemplate.baseSpec
-        if (incomingSpec.baseInputs.isEmpty() && incomingSpec.baseOutputs.isEmpty()) { incomingSpec = CoreModelRecipe.Spec(targetNode.id, newRecipeTemplate.recipeCategoryId, newRecipeTemplate.baseDurationTicks, newRecipeTemplate.baseEUt, newRecipeTemplate.inputs, newRecipeTemplate.outputs) }
+        if (incomingSpec.baseInputs.isEmpty() && incomingSpec.baseOutputs.isEmpty()) {
+            incomingSpec = CoreModelRecipe.Spec(targetNode.id, newRecipeTemplate.recipeCategoryId, newRecipeTemplate.baseDurationTicks,
+                newRecipeTemplate.baseEUt, newRecipeTemplate.inputs, newRecipeTemplate.outputs)
+        }
         targetNode.setBaseSpec(incomingSpec)
         CoreModelNodeLogic.HardwareSync.reconcileForRecipe(targetNode, newRecipeTemplate)
         targetNode.syncProjectedPorts()
@@ -354,7 +367,8 @@ class CoreModelGraph {
             if (oldIdx < 0 || oldIdx >= oldPorts.size) { continue }
             val newIdx = findMatchingPortIndex(if (incoming) targetNode.inputs else targetNode.outputs, oldPorts[oldIdx])
             if (newIdx < 0) { continue }
-            newEdges.add(if (incoming) ConnectionEdge(edge.fromNodeId, edge.outputIndex, nodeId, newIdx, edge.fixedFlowLimit, edge.priority, edge.weight) else ConnectionEdge(nodeId, newIdx, edge.toNodeId, edge.inputIndex, edge.fixedFlowLimit, edge.priority, edge.weight))
+            newEdges.add(if (incoming) ConnectionEdge(edge.fromNodeId, edge.outputIndex, nodeId, newIdx, edge.fixedFlowLimit, edge.priority, edge.weight)
+                else ConnectionEdge(nodeId, newIdx, edge.toNodeId, edge.inputIndex, edge.fixedFlowLimit, edge.priority, edge.weight))
         }
         edgeList.removeIf { touches(it) }
         for (e in newEdges) { if (!edgeList.contains(e)) { edgeList.add(e) } }
@@ -370,8 +384,12 @@ class CoreModelGraph {
         return true
     }
 
-    fun setConnectionPriority(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, priority: Int) = replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) { ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, it.fixedFlowLimit, priority, it.weight) }
-    fun setConnectionProperties(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, limit: Double, priority: Int, weight: Double) = replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) { ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, limit, priority, weight) }
+    fun setConnectionPriority(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int,
+        priority: Int) = replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) {
+        ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, it.fixedFlowLimit, priority, it.weight)
+    }
+    fun setConnectionProperties(fromNodeId: String, outputIndex: Int, toNodeId: String, inputIndex: Int, limit: Double, priority: Int, weight: Double) =
+        replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex) { ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, limit, priority, weight) }
 
     /** The calculation state of every node on a board. Only captureSnapshot makes one, from a map nothing else holds. */
     data class Snapshot(val nodeSnapshots: Map<String, CoreModelRoles.CalcSnapshot>, val timestamp: Long) {

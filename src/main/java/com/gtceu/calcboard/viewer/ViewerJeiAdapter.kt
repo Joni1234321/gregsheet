@@ -1,10 +1,9 @@
 package com.gtceu.calcboard.viewer
-
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.Toggle
-import com.gtceu.calcboard.core.CoreUtil.fluid
-import com.gtceu.calcboard.core.CoreUtil.item
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.max
 import mezz.jei.api.constants.VanillaTypes
 import mezz.jei.api.forge.ForgeTypes
 import mezz.jei.api.recipe.*
@@ -16,14 +15,12 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraft.world.level.material.Fluids
 import net.minecraftforge.fluids.FluidStack
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.max
+
 
 /** Created by [Viewer] only when JEI is loaded. */
 class ViewerJeiAdapter : Viewer.Adapter {
     override val viewerId = "jei"
-    override val isAvailable get() = CoreUtil.ModCompat.isJeiLoaded()
+    override val isAvailable get() = ModCompat.isJeiLoaded()
     override val isRecipeBakingComplete get() = jeiRuntime != null
 
     override fun runWhenReady(callback: Runnable?) {
@@ -64,7 +61,9 @@ class ViewerJeiAdapter : Viewer.Adapter {
             for (category in categories) {
                 if (category?.recipeType == null) continue
                 try {
-                    for (recipe in (recipeManager.createRecipeLookup(category.recipeType) ?: continue).get().toList()) { ViewerJei.Indexer.buildIndex(category, recipe, runtime)?.let { list.add(it) } }
+                    for (recipe in (recipeManager.createRecipeLookup(category.recipeType) ?: continue).get().toList()) {
+                        ViewerJei.Indexer.buildIndex(category, recipe, runtime)?.let { list.add(it) }
+                    }
                 } catch (t: Throwable) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] [JEI] Failed to collect recipes for category '{}': {}", category.recipeType.uid, t.message) }
             }
         } catch (t: Throwable) { CalcBoardMod.LOGGER.error("Failed to collect searchable recipes from JEI", t) }
@@ -116,23 +115,30 @@ class ViewerJeiAdapter : Viewer.Adapter {
         else -> null
     }
 
-    override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = hoveredIngredient is CoreModelRecipe.Stack && showFocus(hoveredIngredient, if (isRecipes == Toggle.ON) RecipeIngredientRole.OUTPUT else RecipeIngredientRole.INPUT)
+    override fun handleHoveredIngredientLookup(hoveredIngredient: Any?, isRecipes: Toggle) = hoveredIngredient is CoreModelRecipe.Stack
+        && showFocus(hoveredIngredient, if (isRecipes == Toggle.ON) RecipeIngredientRole.OUTPUT else RecipeIngredientRole.INPUT)
 
-    override fun renderRowIcon(graphics: GuiGraphics, font: Font, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?, matchedOutputName: String?): Int {
+    override fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?,
+        matchedOutputName: String?): Int {
         val rn = when (viewerRecipe) {
             is CoreModelNode -> viewerRecipe
             is ViewerJei.Wrapper<*> -> ViewerJei.Converter.convert(viewerRecipe)
             else -> null
         }
-        return if (rn != null) Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) else 58
+        return if (rn != null) Viewer.renderNodeRowIcon(graphics, rn, listX, rowY, matchedOutputId, matchedOutputName) else 58
     }
 
     override val isBoMGoalRegistrationSupported get() = ViewerJei.PlusPlus.isJeiPlusPlusLoaded() || ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime)
 
     override fun registerBoMGoal(summary: CoreCatalogParts.Summary?) {
         if (summary == null) return
-        val success = if (ViewerJei.PlusPlus.isJeiPlusPlusLoaded()) ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary) else ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary)
-        if (success) Minecraft.getInstance().player?.displayClientMessage(Component.translatable("message.gtcalcboard.bom_registered_jei", summary.totalUniqueItemTypes), true)
+        val success =
+            if (ViewerJei.PlusPlus.isJeiPlusPlusLoaded()) ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary)
+            else ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary)
+        if (success) {
+            Minecraft.getInstance().player?.displayClientMessage(Component.translatable("message.gtcalcboard.bom_registered_jei", summary.totalUniqueItemTypes),
+                true)
+        }
     }
 
     /** Whether JEI's ingredient search or bookmark panel has the keyboard (its methods looked up by name). */
@@ -140,7 +146,8 @@ class ViewerJeiAdapter : Viewer.Adapter {
         val runtime = jeiRuntime ?: return false
         return try {
             val overlay = runtime.ingredientListOverlay
-            CoreUtil.Reflect.call(overlay, "hasKeyboardFocus") == true || CoreUtil.Reflect.call(overlay, "isFilterFocused") == true || CoreUtil.Reflect.call(runtime.bookmarkOverlay, "hasKeyboardFocus") == true
+            Reflect.call(overlay, "hasKeyboardFocus") == true || Reflect.call(overlay, "isFilterFocused") == true
+                || Reflect.call(runtime.bookmarkOverlay, "hasKeyboardFocus") == true
         } catch (ignored: Throwable) { false }
     }
 
