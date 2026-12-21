@@ -101,6 +101,22 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
+    /** Puts a finished line of machines, on a graph of its own until now, under what is on the page, selected and in view. One undo step. */
+    fun placeRoute(line: CoreModelGraph, oreName: String) {
+        val nodes = line.nodes.toList()
+        val top = screen.graph.nodes.maxOfOrNull { it.posY + it.displayHeight + 80 } ?: 0.0
+        nodes.forEach { it.setPos(screen.graph.nodes.minOfOrNull { n -> n.posX } ?: 0.0, top) }
+        CoreLayout.arrange(line, CoreLayout::savedSize, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0)
+        val step = CoreHistory.AddNodes(nodes, line.connections.toList(), "Add ore route")
+        step.redo(screen.graph)
+        screen.recordCommand(step)
+        screen.rebuildWidgets()
+        screen.markSummaryDirty()
+        selectAndShow(nodes.map { it.id })
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
+        notice("message.gregsheet.ore_route_placed", oreName, nodes.size)
+    }
+
     /** Gives this card a module of its own, a copy of the one it shared, so changing it leaves the other cards alone. */
     fun makeOwnCopy(module: CoreModelNode) {
         val shared = module.dedicatedSubPage ?: return

@@ -54,7 +54,8 @@ object ClientCheck {
             "products" -> products(out)
             "switch" -> switch(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
+            "oreroutes" -> oreRoutes(out)
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, buildtier, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock, oreroutes"
         }
     }
 
@@ -909,6 +910,49 @@ object ClientCheck {
                 .joinToString("\t")
         })
         return "OK: ${all.size} recipes in $file\n"
+    }
+
+    /** Ore Routes: iron at LV and HV (the byproducts per ore are in our ore notes), ruby's gems, what gives gallium, and a route put on the board and undone. */
+    fun oreRoutes(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: ore routes", CoreModelGraph(), report, { it.dialogManager.openOreRoutes("iron") }, { board ->
+            val dialog = board.dialogManager.oreRoutesDialog!!
+            report.append("Ores: ${dialog.ores.size}; without a route: ${dialog.ores.filter { o -> OreRoutes.MOVES.none { m -> m.from == OreRoutes.Stage.RAW && OreRoutes.recipes(ClientSearch.Source(), m).any { sr -> sr.inputIds!!.any { m.from.isStage(it, o.material) } } } }.map { it.name }}\n")
+            for (tier in listOf(Voltage.LV, Voltage.HV)) {
+                report.append("Iron at $tier\n")
+                for (r in OreRoutes(ClientSearch.Source(), "iron", tier).routes(1.0)) {
+                    report.append("  ${r.graph.nodes.joinToString(" > ") { "${it.machineDisplayName} x${fmt("%.2f", it.machineCount)}" }}: byproducts ${fmt("%.2f", r.byproducts)}, ${r.machines} machines, ${fmt("%.0f", r.eut)} EU/t; ")
+                    report.append("${r.perOre.joinToString { "${it.first.displayName} ${fmt("%.2f", it.second)}" }}; uses ${r.uses.joinToString { "${it.first.displayName} ${fmt("%.0f", it.second)}" }}\n")
+                }
+            }
+            report.append("Expected byproducts, LV then HV: Macerator, Macerator, Centrifuge 0.22 / 0.64; with an Ore Washer 0.89 / 1.31; Thermal Centrifuge 0.67 / 1.09; both 1.33 / 1.75. Always 2 Iron Dust.\n")
+        }) { board, pictures ->
+            val dialog = board.dialogManager.oreRoutesDialog!!
+            pictures.add(picture(out, "iron-lv"))
+            onGame { dialog.tier = Voltage.HV; dialog.pick(dialog.ores.first { it.material == "ruby" }) }
+            Thread.sleep(400)
+            pictures.add(picture(out, "ruby-hv"))
+            onGame {
+                dialog.searchBox.value = "gallium"
+                report.append("Gallium comes from: ${dialog.shownOres().map { it.name }}\n")
+                dialog.pick(dialog.shownOres().first())
+            }
+            Thread.sleep(400)
+            pictures.add(picture(out, "gallium"))
+            onGame {
+                val route = dialog.sorted().first()
+                dialog.place(route)
+                val summary = CoreSolverSummary.computeSummary(board.graph)
+                report.append("Placed: ${board.graph.nodes.size} cards, ${board.graph.connections.size} wires, speeds ${board.graph.nodes.map { fmt("%.3f", it.efficiency) }} (expected 1 each); ")
+                report.append("page makes ${summary.netOutputs.map { "${it.key.displayName} ${fmt("%.2f", it.value)}" }}, the row said ${route.perOre.map { "${it.first.displayName} ${fmt("%.2f", it.second)}" }}\n")
+            }
+            Thread.sleep(800)
+            pictures.add(picture(out, "placed"))
+            onGame {
+                board.actionHandler.undo()
+                report.append("After undo: ${board.graph.nodes.size} cards (expected 0)\n")
+            }
+        }
     }
 
     /** Recipe search for "benzene": each row's time, power and tier label; then "oak log": fluid amounts on the icons. */

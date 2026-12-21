@@ -37,6 +37,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var insideCountDialog: ClientDialogEdit.InsideCount? = null
     var pageSettingsDialog: ClientDialogPages.Settings? = null
     var swapOreDialog: ClientDialogEdit.SwapOre? = null
+    var oreRoutesDialog: ClientDialogOres? = null
 
     fun init() {
         quickPageSwitcherDialog = quickPageSwitcherDialog ?: ClientDialogPages.QuickSwitcher(screen)
@@ -180,6 +181,9 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openRecipeSwitchDialog(node: CoreModelNode, clicked: Port? = null) { show(searchDialog) { it.openForSwitch(node, clicked) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */
     fun openSwapOreDialog(slot: CoreSolverOres.OreSlot, module: CoreModelNode?) { show(swapOreDialog) { it.open(slot, module) } }
+
+    /** Ore Routes, on that ore or the one looked at last. */
+    fun openOreRoutes(material: String? = null) { oreRoutesDialog = show(oreRoutesDialog, { ClientDialogOres(screen) }) { it.open(material) } }
 
     fun openMachineConfigDialog(node: CoreModelNode?, initialCategory: CoreCatalogAddon.Category? = null, onCloseCallback: Runnable? = null) {
         if (node == null) return

@@ -222,6 +222,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, Toggle.OFF))
         menuItems.add(MenuItem(tr("max_flow"), null, "gui.gregsheet.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, Toggle.OFF))
         menuItems.add(divider())
+        addOreRoutes()
         menuItems.add(MenuItem(tr("fit_view"), "Home", "gui.gregsheet.tooltip.btn_fit_view", screen.actionHandler::fitToView, Toggle.OFF))
         val fluidMode = ClientGuiFormat.activeFluidUnitMode
         menuItems.add(MenuItem(tr("toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gregsheet.tooltip.btn_fluid_unit", {
@@ -258,6 +259,9 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(tr("tutorial_btn"), null, "gui.gregsheet.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, Toggle.OFF))
         menuItems.add(MenuItem(tr("toolbar.hotkeys"), "H", "gui.gregsheet.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, Toggle.OFF))
     }
+
+    /** Apart from [buildMoreMenu] for the same reason as [addPerSecond]. */
+    fun addOreRoutes() { menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, Toggle.OFF)) }
 
     fun menuTop() = tbY + tbH + 2
     fun contentHeight() = 4 + menuItems.sumOf { it.height() }

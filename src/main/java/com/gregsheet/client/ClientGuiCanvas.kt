@@ -66,6 +66,7 @@ object ClientGuiCanvas {
             add("gui.gregsheet.menu.add_recipe", "Space") { screen.dialogManager.searchDialog?.openAt(canvasX, canvasY) }
             add("gui.gregsheet.menu.paste", "Ctrl+V") { screen.pasteSelection(canvasX, canvasY) }
             add("gui.gregsheet.menu.add_junction", "J") { screen.actionHandler.addJunctionAt(canvasX, canvasY) }
+            addOreRoutes(null)
             addSeparator()
             add("gui.gregsheet.menu.auto_connect", "Shift+C") { screen.toolbarWidget.actionHandler.performAutoConnect() }
             add("gui.gregsheet.menu.auto_ratio", "Alt+R") { screen.toolbarWidget.actionHandler.performDefaultBalance() }
@@ -344,6 +345,7 @@ object ClientGuiCanvas {
                 if (module != null) CoreSolverOres.findModuleOreSlot(node, side, portIndex)
                 else CoreSolverOres.findOreSlot(graph, node, side, portIndex)
             if (oreSlot != null) { add("gui.gregsheet.menu.swap_ore", null) { screen.dialogManager.openSwapOreDialog(oreSlot, module) } }
+            if (oreSlot != null) { addOreRoutes(oreSlot.ore()!!.material) }
             val stack = stacks.getOrNull(portIndex)
             if (stack != null && !node.isPowerPort(side, portIndex)) {
                 node.dedicatedSubPage?.let { addMainSlot(it, side, stack, if (side == Side.INPUT) "menu.main_input" else "menu.main_product") }
@@ -357,6 +359,8 @@ object ClientGuiCanvas {
             if (widget.isPortWired(side, portIndex)) { add("gui.gregsheet.menu.cut_port_wires", null) { widget.cutPortWires(side, portIndex) } }
             show(screenX, screenY)
         }
+
+        fun addOreRoutes(material: String?) { add("gui.gregsheet.ore_routes.menu", null) { screen.dialogManager.openOreRoutes(material) } }
 
         /** Makes the slot the one its module is named after, or, when it was picked before, lets the module pick by itself again. */
         fun addMainSlot(module: CoreStoragePages.Page, side: Side, stack: CoreModelRecipe.Stack, key: String) {
