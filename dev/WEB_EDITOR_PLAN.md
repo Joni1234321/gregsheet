@@ -96,4 +96,4 @@ Read on 2026-12-19, before the code clean-up. Check that they still hold.
 - **In the game, with the user:** back up their boards (`gregsheet\gregsheet_save.nbt` in the Monifactory folder) and tell them before any install or push. Edit in the browser, then compare positions, wires and numbers in the game. Undo in the game, restart, and check that everything was saved.
 - **Speed:** saving a web file should show in the browser in about a second.
 
-When done, add a short note to `CLAUDE.md` and delete this file.
+When done, add a short note to `dev/features/web.md` and delete this file.
