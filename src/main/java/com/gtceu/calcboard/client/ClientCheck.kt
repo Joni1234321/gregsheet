@@ -518,9 +518,14 @@ object ClientCheck {
             }
             // Switch Machine: one row for the macerator, whose tier and steam labels are clicked; then on to the multiblock
             val macerator = get { dialog.node!! }
-            for (label in listOf("LV", "EV", "LP", "")) {
+            for (label in listOf("LP", "LV", "EV", "HP", "LP", "LV", "")) {
                 onGame {
                     dialog.close()
+                    // The first LP is asked of the HV recipe, which steam can't run; then it becomes an LV one
+                    if (label == "LV") {
+                        macerator.baseEUt = 16.0
+                        macerator.recipeTier = Voltage.LV
+                    }
                     board.dialogManager.openMachineSelectorDialog(macerator)
                 }
                 Thread.sleep(300)

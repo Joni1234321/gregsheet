@@ -305,7 +305,7 @@ class CompatGregtechGui : CompatGui.Handler {
 
     /** A single block: the Machine row, then its tier, steam ones first. */
     fun singleHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
-        val steam = if (node.supportsSteamMode()) listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF, { node.steamMode = m }) { listOf(line(Theme.TEXT, m.displayName), line(Theme.MUTED, text("gui.gtcalcboard.config.steam_speed", fmt("%.1fx", 1 / m.durationMultiplier)))) } } else listOf()
+        val steam = if (node.steamMode.isSteam || (node.supportsSteamMode() && node.recipeTier <= Voltage.LV)) listOf(SteamMode.LOW_PRESSURE, SteamMode.HIGH_PRESSURE).map { m -> Chip(m.displayName, toggle(node.steamMode == m), Toggle.OFF, { node.steamMode = m }) { listOf(line(Theme.TEXT, m.displayName), line(Theme.MUTED, text("gui.gtcalcboard.config.steam_speed", fmt("%.1fx", 1 / m.durationMultiplier)))) } } else listOf()
         val tiers = Voltage.entries.filter { it == node.targetTier || it in d.tierMachines }.map { t -> Chip(t.name, toggle(!node.steamMode.isSteam && node.targetTier == t), Toggle.OFF, { setTier(d, node, t) }, null).apply { tier = t } }
         if (steam.isEmpty() && tiers.size <= 1) {
             controllerRow(d, k, node, x, y + 12, w, 16)

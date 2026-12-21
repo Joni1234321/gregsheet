@@ -506,6 +506,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             // The recipe viewer names only some tiers of a machine
             wsSet.addAll(findTierMachines(node).values)
             wsSet.removeIf { ws -> ws != currentIcon && !node.isGenerator && !CoreCatalogMultiblocks.isMultiblock(ws) && extractTier(ws).let { it != null && it < node.recipeTier } }
+            // GregTech's steam machines only run recipes up to LV
+            if (node.recipeTier > CoreModelTypes.Voltage.LV) wsSet.removeIf { it != currentIcon && (steamLabel(it) != null || CoreCatalogMultiblocks.isSteamMultiblock(it)) }
             val isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty
             for (ws in wsSet) {
                 if (multiblockOnly && !CoreCatalogMultiblocks.isMultiblock(ws)) continue

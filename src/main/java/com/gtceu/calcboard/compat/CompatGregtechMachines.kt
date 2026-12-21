@@ -210,7 +210,11 @@ object CompatGregtechMachines {
                 node.setMultiblock(Build.SINGLEBLOCK)
                 node.customParallel = 0
                 if (node.parallel > 1 && CoreCatalogMultiblocks.isMultiblock(oldIcon)) node.parallel = 1
-                if (!Capabilities.isSteamDefinition(CompatGregtechReflection.getMachineDefinition(newIcon), newIcon) && node.steamMode.isSteam) node.steamMode = SteamMode.NONE
+                // A steam machine runs on steam at its own pressure, anything else on EU
+                val path = lower(newIcon?.path.orEmpty())
+                if (path.startsWith("lp_steam_")) { node.steamMode = SteamMode.LOW_PRESSURE }
+                else if (path.startsWith("hp_steam_")) { node.steamMode = SteamMode.HIGH_PRESSURE }
+                else if (!Capabilities.isSteamDefinition(CompatGregtechReflection.getMachineDefinition(newIcon), newIcon) && node.steamMode.isSteam) { node.steamMode = SteamMode.NONE }
             }
             if (oldIcon != null && oldIcon != newIcon) {
                 if (CompatGregtechCombustion.START_MCF == oldIcon) node.restoreBaseRecipe()
