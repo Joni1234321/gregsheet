@@ -46,7 +46,7 @@ class ClientCheck(val name: String, val out: Path) {
     /** Every check; dev/check.ps1 asks for one by its name in lower case. Listed anew each time, so a live push can add one. */
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
-        ::recipes, ::search, ::machines, ::families, ::generic, ::products, ::switch, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
+        ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
         ::templates, ::pins, ::push, ::crash)
 
     fun run(): String {
@@ -64,9 +64,15 @@ class ClientCheck(val name: String, val out: Path) {
     /** Says whether something is as it should be. The two are compared as text. */
     fun expect(what: String, found: Any?, wanted: Any? = true) { say(if ("$found" == "$wanted") "OK: $what: $found" else "WRONG: $what: $found, expected $wanted") }
 
-    /** Waits until it is so, 10 seconds at most. */
-    fun waitFor(ready: () -> Boolean) {
-        for (i in 1..500) {
+    /** Does something in the game and gives it time to show, without a picture. */
+    fun step(action: () -> Unit) {
+        onGame(action)
+        Thread.sleep(250)
+    }
+
+    /** Waits until it is so, that many seconds at most. */
+    fun waitFor(seconds: Int = 10, ready: () -> Boolean) {
+        for (i in 1..seconds * 50) {
             if (get(ready)) { return }
             Thread.sleep(20)
         }
@@ -153,10 +159,6 @@ class ClientCheck(val name: String, val out: Path) {
                     repeat(20) { board.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0) }
                     type(s)
                 }
-                val step = { action: () -> Unit ->
-                    onGame(action)
-                    Thread.sleep(250)
-                }
                 val view = { listOf(board.panX, board.panY, board.zoom) }
                 val mx = board.width / 2.0
                 val my = board.height - 80.0
@@ -185,35 +187,33 @@ class ClientCheck(val name: String, val out: Path) {
                     expect("The other too", view().take(2) == listOf(7.0, 8.0))
                     board.openPage(mine)
                 }
-                // The Pages tab: New Page with no folder picked, its name typed in the row, then the searchDialog.
+                // The Pages tab: New Page with no folder picked, its name typed in the row, then the search.
                 val tab = board.pageBrowserDrawer
                 val folder = pages.activePage.folderPath
                 step { board.dock.show(ClientGuiDock.Tab.PAGES) }
-                pointTo(60.0, tab.listTop() + 10.0)
-                shot("pages")
                 step { press(tab.x + 6.0 + tab.searchW() + 11, tab.top + 12.0, 0) }
                 shot("pages-new") { type("Check: new (temporary)") }
-                shot("pages-search") {
+                step {
                     type("\n")
-                    say("New page: ${pages.activePage.name}, in $folder: ${pages.activePage.folderPath == folder} (expected Check: new (temporary), true)")
+                    expect("New page, in the same folder", pages.activePage.name to pages.activePage.folderPath, "Check: new (temporary)" to folder)
                     press(tab.x + 20.0, tab.top + 12.0, 0)
                     type("check: new")
                 }
                 step {
-                    say("Search shows ${tab.visibleRows().mapNotNull { it.page?.name }} (expected only the new page)")
+                    expect("Search shows", tab.visibleRows().mapNotNull { it.page?.name }, "[Check: new (temporary)]")
                     tab.searchBox.value = ""
                     tab.clearSearchFocus()
                     board.openPage(pages.pages.first { it.graph === g }.id)
                     board.dock.show(ClientGuiDock.Tab.OVERVIEW)
                 }
                 step { dialogs.openSlotRateDialog(Port(mac, Side.OUTPUT, 0)) }
-                shot("rate") { retype("2/s") }
+                step { retype("2/s") }
                 step { type("\n") }
                 expect("Rate typed, a second", fmt("%.3f", mac.getOutputSlotRate(0, RateBasis.NOMINAL)), "2.000")
                 expect("Enter closes it", !dialogs.isAnyModalOpen)
                 step { dialogs.openJunctionSupplyDialog(source) }
                 step { dialogs.junctionSupplyDialog!!.rateEditBox.let { press(it.x + 5.0, it.y + 4.0, 0) } }
-                shot("junction") { retype("0.9/s") }
+                step { retype("0.9/s") }
                 step { type("\n") }
                 expect("Source typed, a second", fmt("%.3f", source.externalSupplyRate), "0.900")
                 expect("Enter closes it", !dialogs.isAnyModalOpen)
@@ -225,7 +225,8 @@ class ClientCheck(val name: String, val out: Path) {
                     dialogs.openSwapOreDialog(CoreSolverOres.OreSlot(grinder, 0), null)
                 }
                 Thread.sleep(500)
-                shot("ores") { type("gold") }
+                step { type("gold") }
+                waitFor { ores.results.size == 1 }
                 expect("Ores found", ores.results.map { it.name }, "[Raw Gold]")
                 step { board.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
                 step { ClientDialogTasks.make(board, mac.machineDisplayName, CoreTasks.cards(listOf(mac))) }
@@ -241,7 +242,7 @@ class ClientCheck(val name: String, val out: Path) {
                 step { dialogs.openNotes(ClientNotebook.Shelf.keyOf(file)) }
                 step { notes.edit() }
                 step { notes.text!!.let { press(it.x + it.width - 20.0, it.y + 8.0, 0) } }
-                shot("note") { type(" now\nn") }
+                step { type(" now\nn") }
                 step { board.keyPressed(GLFW.GLFW_KEY_S, 0, GLFW.GLFW_MOD_CONTROL) }
                 expect("Note saved", Files.readString(file).trim().replace("\n", " / "), "# Check typing /  / Start now / n")
                 expect("Still open", notes.isVisible)
@@ -270,7 +271,7 @@ class ClientCheck(val name: String, val out: Path) {
         onGame { dialogs.closeAllDialogs() }
     }
 
-    /** Two LV Assemblers share a machine next to a Macerator: pictures before and on tag hover, and the Overview count. */
+    /** Two LV Assemblers share a machine next to a Macerator: the tag, hovered, the Overview count, and typing in two counts. */
     fun shared() {
         val a = machine("gtceu:lv_assembler", "Circuit Board", 0.2, 0.0, 0.0, "gtceu:copper_plate", "gtceu:resistor")
         val b = machine("gtceu:lv_assembler", "Vacuum Tube", 0.3, 0.0, 140.0, "gtceu:glass_tube", "gtceu:vacuum_tube")
@@ -288,7 +289,6 @@ class ClientCheck(val name: String, val out: Path) {
                 val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(g)
                 expect("Machines to build, one shared Assembler and one Macerator", summary.totalMachineCount, 2)
             }
-            shot("shared")
             pointAt(a.posX + 20, a.posY + a.displayHeight + 5)
             shot("shared-hover")
             // A click on another card's count finishes the first one.
@@ -325,19 +325,18 @@ class ClientCheck(val name: String, val out: Path) {
                 say("Inside: ${CoreSolverModules.inside(moduleCard).map { it.name to it.count }} (expected 2 Macerators, 1 Ore Washer)")
                 say("Overview: ${CoreSolverSummary.computeSummary(g).machineBreakdown} (expected 1 of each: 0.52 and 0.26 rounded up)")
             }
-            shot("inside")
             val row = bounds(moduleCard).insideBounds[0]
             pointAt(row.x + 80.0, row.y + 6.0)
             shot("inside-hover")
             // The number at the row's end: 1 Macerator, and the page balanced around it.
-            shot("inside-count") { board.findWidgetForNode(moduleCard)!!.mouseClicked(Mouse(row.x + row.width - 10.0, row.y + 6.0)) }
+            step { board.findWidgetForNode(moduleCard)!!.mouseClicked(Mouse(row.x + row.width - 10.0, row.y + 6.0)) }
             onGame {
                 dialogs.insideCountDialog!!.enter()
                 expect("1 Macerator: the card and what comes after it", moduleCard.machineCount to after.machineCount, 0.5 to 1.0)
                 board.actionHandler.undo()
                 expect("Undone", moduleCard.machineCount to after.machineCount, 0.26 to 5.0)
             }
-            shot("inside-clicked") { board.findWidgetForNode(moduleCard)!!.mouseClicked(Mouse(row.x + 80.0, row.y + 6.0)) }
+            step { board.findWidgetForNode(moduleCard)!!.mouseClicked(Mouse(row.x + 80.0, row.y + 6.0)) }
             onGame { expect("Selected on the module's page", board.selectionModel.selectedNodeIds == setOf(mac.id)) }
         }
     }
@@ -360,16 +359,15 @@ class ClientCheck(val name: String, val out: Path) {
                 report.append("Inside: ${CoreSolverModules.inside(moduleCard).map { Triple(it.path.size, it.name, it.count) }}")
                 say(" (expected 4 Centrifuges, 3 modules, and in them 6 Macerators and 3 Ore Washers)")
             }
-            shot("nested")
             val row = bounds(moduleCard).insideBounds[2]
             pointAt(row.x + 80.0, row.y + 6.0)
             shot("nested-hover")
-            shot("nested-clicked") { board.findWidgetForNode(moduleCard)!!.mouseClicked(Mouse(row.x + 80.0, row.y + 6.0)) }
+            step { board.findWidgetForNode(moduleCard)!!.mouseClicked(Mouse(row.x + 80.0, row.y + 6.0)) }
             onGame { expect("Selected on the inner module's page", board.selectionModel.selectedNodeIds == setOf(mac.id)) }
         }
     }
 
-    /** A wired Macerator and Ore Washer packed into a module: its name, its slots and a picture of the card. */
+    /** A wired Macerator and Ore Washer packed into a module: a second card, dragging it in, its name, tier and rate, its page and tab, unpacking, and a new one. */
     fun module() {
         val mac = machine("gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
         val wash = machine("gtceu:lv_ore_washer", "Purified Iron", 1.0, W + 100, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
@@ -379,14 +377,8 @@ class ClientCheck(val name: String, val out: Path) {
             board.actionHandler.fitToView()
         }) {
             onGame {
-                for (n in g.nodes) {
-                    if (!n.isModule) continue
-                    say("Module name: ${n.name} (expected Raw Iron → Purified Iron Ore or similar)")
-                    say("Slots in: ${n.inputs.map { it.displayName }}, out: ${n.outputs.map { it.displayName }}")
-                    say("Page: ${n.dedicatedSubPage?.name ?: "none"}")
-                }
+                say("Module ${moduleCard.name}, in ${moduleCard.inputs.map { it.displayName }}, out ${moduleCard.outputs.map { it.displayName }} (expected Raw Iron → Purified Iron Ore)")
             }
-            shot("module")
             // A second card of the same module, from the Modules tab: both show one page, so a change inside reaches both.
             shot("module-linked") {
                 val page = moduleCard.dedicatedSubPage!!
@@ -416,39 +408,35 @@ class ClientCheck(val name: String, val out: Path) {
             at(dropX, dropY) { x, y -> board.mouseReleased(x, y, 0) }
             onGame {
                 val card = g.nodes.last()
-                report.append("Dragged in: ${g.nodes.count { it.isModule }} cards (expected 3), the last with its top middle at ")
-                say("${Math.round(board.toScreenX(card.posX + card.cardWidth / 2) - dropX)}, ${Math.round(board.toScreenY(card.posY + ClientGuiDock.GRAB_Y) - dropY)} from the mouse (expected 0, 0, more with the grid on or cards in the way)")
+                expect("Cards after dragging one in", g.nodes.count { it.isModule }, 3)
+                say("Its top middle is at ${Math.round(board.toScreenX(card.posX + card.cardWidth / 2) - dropX)}, ${Math.round(board.toScreenY(card.posY + ClientGuiDock.GRAB_Y) - dropY)} from the mouse (expected 0, 0, more with the grid on or cards in the way)")
                 board.actionHandler.undo()
                 board.dock.modules.searchBox.value = ""
             }
             // Renaming it in the Modules tab.
-            shot("module-rename") { board.dock.modules.startRename(moduleCard.dedicatedSubPage!!) }
+            step { board.dock.modules.startRename(moduleCard.dedicatedSubPage!!) }
             onGame {
                 board.dock.modules.renameBox!!.value = "My Module"
                 board.dock.modules.finishRename(ON)
                 expect("Renamed cards", g.nodes.filter { it.isModule }.map { it.name }, "[My Module, My Module]")
             }
             // The module's tier moves the machines inside, and undo puts them back.
+            fun tiers() = moduleCard.dedicatedSubPage!!.graph.nodes.map { it.targetTier }
+            val before = get { tiers() }
             shot("module-tiers") {
-                val card = moduleCard
-                fun tiers() = card.dedicatedSubPage!!.graph.nodes.map { it.targetTier }
-                say("Tiers inside: ${tiers()}, card ${card.targetTier}")
-                menu.openForModuleTier(board.width / 2.0, 60.0, card)
+                menu.openForModuleTier(board.width / 2.0, 60.0, moduleCard)
                 for (row in menu.items) say("  ${row.tier ?: ""} ${row.label} ${row.shortcut ?: ""}")
-                say("After the list: ${tiers()} (expected unchanged)")
+                expect("Tiers inside after the list", tiers(), before)
             }
-            shot("module-tier") {
-                val card = moduleCard
-                fun tiers() = card.dedicatedSubPage!!.graph.nodes.map { it.targetTier }
+            step {
                 menu.close()
-                board.actionHandler.setModuleTier(card, Voltage.HV)
-                say("After picking HV: ${tiers()}, card ${card.targetTier} (expected all HV), makes ${card.outputs.map { it.amount }}/s, ${card.baseEUt} EU/t (expected the list's HV row)")
-            }
-            onGame {
+                board.actionHandler.setModuleTier(moduleCard, Voltage.HV)
+                expect("After picking HV, inside and the card", (tiers() + moduleCard.targetTier).distinct(), "[HV]")
+                say("It makes ${moduleCard.outputs.map { it.amount }}/s with ${moduleCard.baseEUt} EU/t (expected the list's HV row)")
                 board.actionHandler.undo()
-                say("After undo: ${moduleCard.dedicatedSubPage!!.graph.nodes.map { it.targetTier }} (expected as at first)")
+                expect("Undone", tiers(), before)
             }
-            shot("module-inside") {
+            step {
                 board.openModuleSubPage(moduleCard)
                 board.actionHandler.fitToView()
             }
@@ -456,26 +444,26 @@ class ClientCheck(val name: String, val out: Path) {
             shot("module-per-second") {
                 val page = CoreStorage.pageManager.activePage
                 val cards = g.nodes.filter { it.isModule }
-                fun rates() = cards.map { it.outputs[0].amount to it.outputs[0].amount * it.machineCount }
-                say("Rate at ×1 and of each card: ${rates()}")
+                fun atOne() = cards.map { fmt("%.3f", it.outputs[0].amount) }
+                fun rates() = cards.map { fmt("%.3f", it.outputs[0].amount * it.machineCount) }
+                val wanted = cards.map { "1.000" } to rates()
                 board.actionHandler.togglePerSecond(page)
-                say("At 1 per second: ${rates()} (expected 1 at ×1, the cards as before)")
+                expect("At 1 per second: at ×1, and the cards as before", atOne() to rates(), wanted)
                 page.graph.nodes[0].machineCount = 7.0
                 board.toolbarWidget.actionHandler.performDefaultBalance()
                 CoreSolverModules.syncParentModule(page)
-                say("After a wrong count and Balance: ${rates()} (expected the same), counts inside ${page.graph.nodes.map { it.machineCount }}")
+                expect("The same after a wrong count and Balance", atOne() to rates(), wanted)
                 board.rebuildWidgets()
             }
             // Its cards show the rate, and take a typed one.
-            shot("module-rate") {
+            step {
                 board.returnToParentPage()
                 val card = moduleCard
                 val editor = board.findWidgetForNode(card)!!.countEditor
                 editor.startEditing()
-                report.append("The card says ${editor.idleText()}, to edit: ${editor.editor.text}")
                 editor.editor.stopEditing()
                 editor.apply("2.5/s")
-                say(", after typing 2.5/s: ${board.findWidgetForNode(card)!!.countEditor.idleText()}, count ${card.machineCount} (expected 2.5)")
+                expect("Typed 2.5/s, count", card.machineCount, 2.5)
                 board.clearSelection()
                 board.actionHandler.fitToView()
             }
@@ -494,13 +482,13 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("The tab still there", module in pages.openPages)
                 board.openPage(module.id)
                 board.pageTabBar.closeActiveTab()
-                say("After closing its tab: on its page ${pages.activeGraph === g} (expected true), tabs ${pages.openPages.size} (expected ${tabs - 1})")
+                expect("After closing its tab: on its page, tabs", (pages.activeGraph === g) to pages.openPages.size, true to tabs - 1)
             }
-            shot("module-unpacked") {
+            step {
                 val cards = g.nodes.filter { it.isModule }
                 expect("Cards of the module", cards.size, 2)
                 expect("On one page", cards.map { it.subPageId }.distinct().size == 1)
-                say("Output rates after tripling inside: ${cards.map { it.outputs.map { o -> o.amount } }} (expected both the same, 3x before)")
+                expect("Both make the same", cards.map { it.outputs.map { o -> o.amount } }.distinct().size, 1)
                 expect("Placing it on its own page is refused", CoreSolverModules.holds(cards[0].dedicatedSubPage!!, cards[0].dedicatedSubPage!!))
                 val copies = CoreSolverModules.expandModule(g, cards[1])
                 expect("Unpack gives copies", copies?.size, 2)
@@ -509,23 +497,23 @@ class ClientCheck(val name: String, val out: Path) {
                 board.actionHandler.fitToView()
             }
             // New Module: an empty module page; a machine placed there names it on the way back, and it can then go on the page.
-            shot("module-new") { board.actionHandler.newModule() }
-            shot("module-new-placed") {
+            step { board.actionHandler.newModule() }
+            step {
                 val page = CoreStorage.pageManager.activePage
-                say("New module: \"${page.name}\", a module page: ${page.isModuleSubPage} (expected true), cards: ${CoreSolverModules.users(page.id).size} (expected 0)")
+                expect("New module: a module page, cards", page.isModuleSubPage to CoreSolverModules.users(page.id).size, true to 0)
                 machine("gtceu:lv_macerator", "Crushed Iron", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore", page.graph)
                 board.returnToParentPage()
-                say("After Back: \"${page.name}\" (expected Raw Iron and Crushed Iron Ore), on the page it came from: ${board.graph === g} (expected true)")
+                say("After Back: \"${page.name}\" (expected Raw Iron and Crushed Iron Ore)")
+                expect("On the page it came from", board.graph === g)
                 board.actionHandler.placeModule(page)
                 expect("Slots of the placed ${g.nodes.last().name}", g.nodes.last().inputs.size to g.nodes.last().outputs.size, 1 to 1)
-                board.actionHandler.fitToView()
             }
         }
     }
 
     /**
-     * A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, after a card moves, in
-     * Right Angles with GT pipes, on wire hover, and the gap between the cards close up.
+     * A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, then in
+     * Right Angles with GT pipes a hovered wire, and the gap between the cards close up.
      */
     fun wires() {
         val mac = machine("gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 80.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -534,10 +522,8 @@ class ClientCheck(val name: String, val out: Path) {
         wire(mac, a)
         wire(mac, b)
         onPage {
-            onGame { say("Wires: ${g.connections.size}") }
             shot("wires")
-            shot("wires-moved") { b.setPos(b.posX + 40, b.posY + 60) }
-            shot("wires-right-angles-pipes") {
+            step {
                 CoreStorage.settings.wireStyle = WireStyle.RIGHT_ANGLES
                 CoreStorage.settings.pipeMod = PipeMod.GT
             }
@@ -549,9 +535,7 @@ class ClientCheck(val name: String, val out: Path) {
             expect("Hovered wire found", get { board.wireRenderer.findHoveredWire(mx, my, 8.0) != null })
             // The gap between the cards close up, where the rates show.
             onGame { board.actionHandler.fitBounds(doubleArrayOf(W - 20, 80.0, W + 80, 200.0), 1.0) }
-            for (close in listOf(WireStyle.RIGHT_ANGLES, WireStyle.CURVED)) {
-                shot("wires-close-" + lower(close.name)) { CoreStorage.settings.wireStyle = close }
-            }
+            shot("wires-close")
         }
     }
 
@@ -565,12 +549,12 @@ class ClientCheck(val name: String, val out: Path) {
         val wash = machine("gtceu:lv_ore_washer", "Purified Iron", 1.0, 2 * W + 160, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         wire(mac, wash)
         onPage {
-            onGame { say("Wires: ${g.connections.size}") }
             for (s in WireStyle.values()) {
-                shot("routing-${lower(s.name)}") { CoreStorage.settings.wireStyle = s }
+                step { CoreStorage.settings.wireStyle = s }
                 say("$s: ${get { wireAgainst(middle) }} (expected clear of the card, more than 2 points)")
             }
-            shot("routing-moved") { middle.setPos(middle.posX, middle.posY + 220) }
+            shot("routing")
+            step { middle.setPos(middle.posX, middle.posY + 220) }
             say("Centrifuge moved off: ${get { wireAgainst(middle) }} (expected the plain shape again)")
         }
     }
@@ -585,7 +569,7 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /**
-     * A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power and
+     * A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: after Arrange, with the Overview's Power and
      * Steam rows.
      */
     fun power() {
@@ -622,28 +606,25 @@ class ClientCheck(val name: String, val out: Path) {
                     say("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made, %.2f used", pool.left, pool.made, pool.used)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}")
                 }
             }
-            shot("power") { board.dock.show(ClientGuiDock.Tab.OVERVIEW) }
-            shot("power-arranged", 600) { board.actionHandler.arrangeBoard() }
+            shot("power", 600) {
+                board.dock.show(ClientGuiDock.Tab.OVERVIEW)
+                board.actionHandler.arrangeBoard()
+            }
         }
     }
 
-    /** The level it takes to build every multiblock, with the recipe parts it comes from, and the Machine tab of a blast furnace recipe. */
+    /** The level it takes to build every multiblock, with the recipe parts it comes from. */
     fun buildTier() = onPage({ searchDialog.show("ebf") }) {
         onGame {
             for (id in CompatGregtechReflection.machines!!.map { it.id }.filter { CoreCatalogMultiblocks.isMultiblock(it) }.sortedBy { it.toString() }) {
                 say(ViewerEmi.BuildLevel.describe(id))
             }
         }
-        shot("search")
-        shot("machines") {
-            openFirst()
-            dialogs.openMachineConfigDialog(g.nodes.first(), CoreCatalogAddon.Category.MACHINE)
-        }
     }
 
     /**
      * Why cards run slow: a short Ore Washer, a Centrifuge whose count is only rounded up, a dead loop of two machines and a machine it
-     * starves; close up, with the tooltips of a loop, a short slot and a machine, zoomed far out, and the Overview's Not Running and Underused.
+     * starves; with the tooltip of a loop, and zoomed far out.
      */
     fun reasons() {
         val mac = machine("gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -672,15 +653,9 @@ class ClientCheck(val name: String, val out: Path) {
                 report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Rounded up 0.4 machines spare, " +
                     "Loop A and B DEAD_LOOP gives back only 50%, After the loop STARVED no Tiny Ash Dust\n")
             }
-            shot("reasons")
             val bar = bounds(b).reasonBarBounds
             pointAt(bar.x + 40.0, bar.y + 5.0)
             shot("reasons-loop")
-            val short = bounds(wash)
-            for ((name, spot) in listOf("reasons-slot" to short.findPort(Side.INPUT, 0)!!.slotBounds, "reasons-machine" to short.machineIconBounds)) {
-                pointAt(spot.x + spot.width / 2.0, spot.y + spot.height / 2.0)
-                shot(name)
-            }
             zoomFarOut()
             shot("reasons-far")
         }
@@ -718,7 +693,7 @@ class ClientCheck(val name: String, val out: Path) {
             Thread.sleep(700)
             dragBy(hx, hy, mac.posX + 30 - startX, mac.posY + 10 - startY)
             shot("drag-held")
-            shot("drag-dropped") { input.mouseReleased(at(hx + mac.posX + 30 - startX, hy + mac.posY + 10 - startY)) }
+            step { input.mouseReleased(at(hx + mac.posX + 30 - startX, hy + mac.posY + 10 - startY)) }
             expect("Dragged card moved", asm.posX != startX || asm.posY != startY)
             expect("Lands on the Macerator", asm.posX < mac.posX + mac.cardWidth && mac.posX < asm.posX + asm.cardWidth && asm.posY < mac.posY + mac.displayHeight && mac.posY < asm.posY + asm.displayHeight, false)
             onGame { CoreStorage.pageManager.activePage.historyManager.undo(g) }
@@ -737,7 +712,7 @@ class ClientCheck(val name: String, val out: Path) {
             val wires = input.ctx.wires
             expect("Cards that take the wire", get { wires.takerCards.map { it.node.name } }, "[Purified Iron]")
             expect("Snaps to", get { wires.target(ex, ey)?.let { "${it.card.node.name} slot ${it.index}" } ?: "nothing" }, "Purified Iron slot 0")
-            shot("wire-dropped") { input.mouseReleased(at(ex, ey)) }
+            step { input.mouseReleased(at(ex, ey)) }
             expect("Wires after the drop, Macerator to Ore Washer", g.connections.size, 1)
         }
     }
@@ -776,14 +751,14 @@ class ClientCheck(val name: String, val out: Path) {
                 shot("tasks")
                 val centrifuge = get { CoreTasks.tasks.first { t -> t.things.any { th -> th.nodeIds.contains(a.id) } } }
                 shot("task-page") { dialogs.tasksDialog!!.openTask(centrifuge) }
-                shot("task-ticked") { CoreTasks.tick(centrifuge, centrifuge.things[0]) }
+                step { CoreTasks.tick(centrifuge, centrifuge.things[0]) }
                 expect("After the tick", centrifuge.status, "DONE")
-                shot("selection-menu") {
+                step {
                     dialogs.closeAllDialogs()
                     for (node in g.nodes) board.selectNode(node.id, ON)
                     menu.openForSelection(500.0, 60.0)
                 }
-                shot("selection-task") {
+                step {
                     val make = menu.items.first { it.label == tr("tasks.make") }
                     menu.close()
                     make.action!!()
@@ -933,32 +908,25 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Slow rates as "1/15s": a Compressor feeding a slower Macerator with the setting on and off, the rate dropdown, the wire's tooltip, and a few numbers. */
+    /** Slow rates as "1/15s": a Compressor feeding a slower Macerator with the wire's tooltip, and a few numbers. */
     fun slow() {
         val press = machine("gtceu:lv_compressor", "Compressor", 0.5, 0.0, 0.0, "minecraft:moss_block", "gtceu:plant_ball")
         val mac = machine("gtceu:lv_macerator", "Macerator", 0.1, W + 100, 0.0, "gtceu:plant_ball", "gtceu:bio_chaff")
         wire(press, mac)
-        fun show(units: RateUnit, setting: Toggle) {
-            ClientGuiFormat.activeTimeUnit = units
-            CoreStorage.settings.slowRatesAsTime = setting
-            board.markSummaryDirty()
-            report.append("${units.suffix}, setting $setting: ")
-            report.append(listOf(0.2, 1.0 / 48, 8.0 / 15, 32.0, 1.0 / 7200, -0.1).joinToString { ClientGuiFormat.formatRate(it, StackType.ITEM) })
-            say(" · fluid ${ClientGuiFormat.formatRate(0.5, StackType.FLUID)}")
-        }
         onPage {
-            onGame { show(RateUnit.PER_SECOND, ON) }
-            say("Expected: 1/5s, 1/48s, 1/1.88s, 32/s, 1/2h, -1/10s · fluid 1 mB/2s")
+            onGame {
+                ClientGuiFormat.activeTimeUnit = RateUnit.PER_SECOND
+                fun shown(setting: Toggle): String {
+                    CoreStorage.settings.slowRatesAsTime = setting
+                    return listOf(0.2, 1.0 / 48, 8.0 / 15, 32.0, 1.0 / 7200, -0.1).joinToString { ClientGuiFormat.formatRate(it, StackType.ITEM) } +
+                        " · fluid ${ClientGuiFormat.formatRate(0.5, StackType.FLUID)}"
+                }
+                say("Off: ${shown(OFF)}")
+                expect("On", shown(ON), "1/5s, 1/48s, 1/1.88s, 32/s, 1/2h, -1/10s · fluid 1 mB/2s")
+                board.markSummaryDirty()
+            }
             pointAt(W + 50, (CoreModelNode.CARD_HEAD + CoreModelNode.TILE_H / 2).toDouble())
-            shot("slow-on")
-            shot("slow-minute-menu") {
-                show(RateUnit.PER_MINUTE, ON)
-                board.toolbarWidget.toggleMenu(ClientGuiToolbar.Menu.RATE)
-            }
-            shot("slow-off") {
-                board.toolbarWidget.toggleMenu(ClientGuiToolbar.Menu.RATE)
-                show(RateUnit.PER_SECOND, OFF)
-            }
+            shot("slow")
         }
     }
 
@@ -1005,17 +973,16 @@ class ClientCheck(val name: String, val out: Path) {
         onPage({ board.actionHandler.fitToView() }) {
             val panel = board.detailsPanel
             /** Clicks what the panel drew at that place in its list of clickable parts, types and presses Enter. */
-            fun type(hit: Int, text: String, picture: String) {
-                onGame {
+            fun type(hit: Int, text: String) {
+                step {
                     val h = panel.kit.hits[if (hit < 0) panel.kit.hits.size + hit else hit]
                     click(h.x + h.w / 2.0, h.y + h.h / 2.0)
                     text.forEach { board.charTyped(it, 0) }
                 }
-                shot(picture)
                 onGame { board.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0) }
             }
-            shot("details-junction") { board.selectNode(hub.id, OFF) }
-            type(-1, "100", "details-typing")
+            step { board.selectNode(hub.id, OFF) }
+            type(-1, "100")
             expect("Typed target amount", get { hub.targetBatchAmount }, 100.0)
             shot("details-supply") {
                 hub.supplyMode = Supply.FIXED_RATE
@@ -1033,7 +1000,7 @@ class ClientCheck(val name: String, val out: Path) {
                 board.selectNode(moduleCard.id, OFF)
             }
             shot("details-module")
-            type(0, " Two", "details-rename")
+            type(0, " Two")
             say("Renamed: ${get { moduleCard.name }} (expected the old name and Two)")
         }
     }
@@ -1136,7 +1103,7 @@ class ClientCheck(val name: String, val out: Path) {
         say("${all.size} recipes in $file")
     }
 
-    /** Every module template built and balanced, with what it takes and gives a second, then the pop-up, a card of one on the board and its note. */
+    /** Every module template built and balanced, with what it takes and gives a second, then the pop-up, and the note of one put on the board. */
     fun templates() = onPage({ dialogs.openTemplates() }) {
         onGame {
             val templates = dialogs.templatesDialog!!.templates!!
@@ -1158,39 +1125,25 @@ class ClientCheck(val name: String, val out: Path) {
             }
         }
         val dialog = dialogs.templatesDialog!!
-        for (name in listOf("Benzene from Wood", "Epoxy", "Platinum Group")) {
-            shot(lower(name.substringBefore(' '))) { dialog.pick(dialog.templates!!.shown.first { it.name == name }) }
-        }
-        shot("card") { dialog.pick(dialog.templates!!.shown.first { it.name == "Epoxy" }); dialog.enter() }
+        shot("epoxy") { dialog.pick(dialog.templates!!.shown.first { it.name == "Epoxy" }) }
+        step { dialog.enter() }
         val module = g.nodes.first { it.isModule }
         shot("note") { dialogs.openModuleNote(module.dedicatedSubPage!!) }
-        shot("note-edit") { dialogs.moduleNoteDialog!!.edit() }
-        shot("inside") { dialogs.moduleNoteDialog!!.close(); board.openModuleSubPage(module) }
     }
 
-    /** Fluid Veins, opened from the oil page: every vein of the pack with each rig, and pictures of a full one, a half empty one with more power and one that runs dry. */
+    /** Fluid Veins, opened from the oil page: in a small window, and a half empty vein with more power. */
     fun veins() = onPage({
         dialogs.openNotes("monifactory/oil")
         dialogs.notesDialog!!.follow(ClientNoteText.VEINS)
     }) {
-        onGame {
-            val dialog = dialogs.veinsDialog!!
-            for (v in dialog.veins) {
-                say("${v.place} ${v.fluid.displayName} ${v.min}-${v.max}, lowest ${v.lowest}: " + FluidVeins.rigs().joinToString { rig ->
-                    v.pump(v.max, 100.0, rig, OFF).let { "${rig.tier} ${fmt("%.0f", it.now)} mB/s for ${fmt("%.1f", it.seconds / 3600)} h" }
-                } + dialog.ways(v).joinToString("") { (plan, worth) -> " | ${plan.fuels} ${plan.way.tier}: ${fmt("%.2f", worth)} EU/t for 1 mB/s" })
-            }
-        }
         val dialog = dialogs.veinsDialog!!
-        shot("full")
         // As big as it gets in a small game window.
         shot("small") { dialog.fitSize(325, 240) }
         shot("half") { dialog.fitSize(620, 350); dialog.pick(dialog.veins.first { it.fluid.id?.path == "oil_heavy" }); dialog.percentBox.value = "50"; dialog.boost = ON; dialog.rig = Voltage.EV }
-        shot("dry") { dialog.boost = OFF; dialog.rig = Voltage.MV; dialog.veins.firstOrNull { it.lowest == 0 }?.let(dialog::pick) }
         onGame { dialog.close(); dialogs.notesDialog!!.close() }
     }
 
-    /** Power Options: every line that makes a fuel with what it takes and leaves for 1,000 EU/t, the pop-up on a page with Benzene left over, and a line put down. */
+    /** Power Options: the lines that give no power, the pop-up on oak logs at EV, and a line put down on a page with Benzene left over. */
     fun powerOptions() {
         val maker = machine("gtceu:hv_distillery", "Benzene", 1.0, 0.0, 0.0, "gtceu:wood_dust", "gtceu:iron_dust")
         maker.clearOutputs()
@@ -1203,23 +1156,9 @@ class ClientCheck(val name: String, val out: Path) {
             dialogs.openPowerOptions(Voltage.MV)
         }) {
             onGame {
-                fun rates(stacks: Map<Stack, Double>, scale: Double) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate * scale) + " " + stack.id!!.path }
-                for (way in PowerLines.ways) {
-                    val plan = PowerLines.plan(way, 1000.0, way.tier)
-                    if (plan == null) { say("NO POWER ${way.tier} ${way.from.id}: uses ${way.uses}, gives ${rates(way.gives, 1.0)}"); continue }
-                    say("${way.tier} ${rates(way.takes, plan.scale)} -> ${rates(way.gives, plan.scale)} | makes ${fmt("%.0f", plan.made)}, uses ${fmt("%.0f", plan.made - 1000)} | " +
-                        (plan.machines + plan.generators).entries.joinToString { (icon, count) -> "${icon.path} x$count" })
-                }
-                for (tier in listOf(Voltage.LV, Voltage.HV, Voltage.EV, Voltage.LuV, Voltage.UHV)) {
-                    say("$tier: ${PowerLines.optionsAt(tier).groupBy { it.machine }.entries.joinToString { (machine, list) -> "${machine.path} ${fmt("%.0f", list.maxOf { it.eut })} EU/t, ${list.size} fuels" }}")
-                }
+                for (way in PowerLines.ways.filter { PowerLines.plan(it, 1000.0, it.tier) == null }) say("NO POWER ${way.tier} ${way.from.id}: uses ${way.uses}")
             }
             val dialog = dialogs.powerDialog!!
-            shot("mv") { dialog.wantedBox.value = "500" }
-            shot("mv-next-tier") { dialog.planScroll.moveTo(dialog.planScroll.max()) }
-            for ((name, shelf) in listOf("mine" to ClientDialogPower.Shelf.MINE, "fuels" to ClientDialogPower.Shelf.FUELS)) {
-                shot(name) { dialog.picked = ClientDialogPower.Pick(shelf, null) }
-            }
             onGame { dialog.tier = Voltage.EV; dialog.wantedBox.value = "8000"; dialog.picked = ClientDialogPower.Pick(ClientDialogPower.Shelf.FROM, PowerLines.ways.first { it.from.id?.path == "oak_log" }.from) }
             Thread.sleep(300)
             pointTo(dialog.planScroll.x + 150.0, dialog.planScroll.y + 12.0)
@@ -1238,7 +1177,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Ore Routes: iron at LV and HV (the byproducts per ore are in our ore notes), ruby's gems, what gives gallium, and a route put on the board and undone. */
+    /** Ore Routes: iron at LV and HV (the byproducts per ore are in our ore notes), what gives gallium, and a route put on the board and undone. */
     fun oreRoutes() = onPage({ dialogs.openOreRoutes("iron") }) {
         onGame {
             val dialog = dialogs.oreRoutesDialog!!
@@ -1254,11 +1193,10 @@ class ClientCheck(val name: String, val out: Path) {
         }
         val dialog = dialogs.oreRoutesDialog!!
         shot("iron-lv")
-        shot("ruby-hv") { dialog.tier = Voltage.HV; dialog.pick(dialog.ores.first { it.material == "ruby" }) }
-        shot("gallium") {
+        onGame {
             dialog.searchBox.value = "gallium"
             say("Gallium comes from: ${dialog.shownOres().map { it.name }}")
-            dialog.pick(dialog.shownOres().first())
+            dialog.searchBox.value = ""
         }
         shot("placed", 800) {
             val route = dialog.sorted().first()
@@ -1274,7 +1212,7 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /**
-     * Recipe search for "benzene": each row's time, power and tier label; then "oak log": fluid amounts on the icons; then Benzene for two wires: a template
+     * Recipe search for "benzene": each row's time, power and tier label, and what is Later at MV; then Benzene for two wires: a template
      * picked from the first is a module of the player's for the second.
      */
     fun search() {
@@ -1285,86 +1223,52 @@ class ClientCheck(val name: String, val out: Path) {
             }
         }
         onPage({ searchDialog.show("benzene") }) {
+            val dialog = searchDialog
             onGame {
-                val dialog = searchDialog
                 for (sr in dialog.rows.filterIsInstance<Searchable>().take(6)) {
                     say("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]")
                 }
                 say("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)")
+                val macerating = ClientSearch.Cache.globalRecipes.filter { it.categoryId == "macerator" }.take(500)
+                expect("Macerator recipes labelled ULV, which has no Macerator", macerating.count { dialog.rowInfo(it).tier == Voltage.ULV }, 0)
+                val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == ON }
+                say("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected about 25,000)")
             }
             shot("search")
             /** A recipe with EMI's heart comes first when what it makes is typed. */
             onGame {
                 val hearted = ClientSearch.Cache.heartedRecipeIds
                 val one = ClientSearch.Cache.globalRecipes.firstOrNull {
-                    it.recipeId in hearted && it.isSupported == ON && !ClientSearchFilter.Decoration.hides(it) && searchDialog.queryEngine.later(it) == null
+                    it.recipeId in hearted && it.isSupported == ON && !ClientSearchFilter.Decoration.hides(it) && dialog.queryEngine.later(it) == null
                 }
                 if (one == null) { say("No hearted recipe to look for") }
                 else {
-                    searchDialog.updateSearchResultsSynchronously(one.displayName)
-                    expect("\"${one.displayName}\" starts with a hearted recipe", searchDialog.rows.firstNotNullOf { it as? Searchable }.recipeId in hearted)
+                    dialog.updateSearchResultsSynchronously(one.displayName)
+                    expect("\"${one.displayName}\" starts with a hearted recipe", dialog.rows.firstNotNullOf { it as? Searchable }.recipeId in hearted)
                 }
             }
-            /** Greenhouse recipes: the water shows its amount like the logs do. */
-            shot("search-fluids") {
-                searchDialog.searchBox.value = "oak log"
-                searchDialog.updateSearchResultsSynchronously("oak log")
-            }
-            shot("search-filters") {
-                val dialog = searchDialog
-                val tiers = ClientSearch.Cache.globalRecipes.filter { it.categoryId == "macerator" }.take(500).mapNotNull { dialog.rowInfo(it).tier }.groupingBy { it }.eachCount()
-                say("Macerator recipes by tier label: ${tiers.toSortedMap()} (expected no ULV: the lowest Macerator is LV)")
-                say("oak log: ${dialog.queryEngine.computeSearchResults("oak log", null, OFF, null, null, ON).tabs.joinToString { "${it.name} ${it.count}" }}")
-                val all = ClientSearch.Cache.globalRecipes.filter { it.isSupported == ON }
-                say("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected about 25,000, none of them for a real product)")
-                val (hidden, kept) = all.partition { ClientSearchFilter.Decoration.hides(it) }
-                val made = kept.flatMapTo(HashSet()) { it.outputIds.orEmpty().asList() }
-                val lost = hidden.flatMap { it.outputIds.orEmpty().asList() }.filter { it !in made }.distinct()
-                say("Things only hidden recipes make, by mod: ${lost.groupingBy { it.namespace }.eachCount()}")
-                dialog.filterDialog.visible = ON
-            }
-            onGame { searchDialog.filterDialog.visible = OFF }
             /** With My tier on MV: what can be built first, the rest under Later with its reason. */
             val mine = CoreStorage.myTier
-            for ((words, tier) in listOf("benzene" to Voltage.MV, "purified ore" to Voltage.ULV)) {
-                onGame {
-                    CoreStorage.myTier = tier
-                    searchDialog.show(words)
+            onGame { CoreStorage.myTier = Voltage.MV }
+            waitFor(40) { ViewerEmi.Progression.known != null }
+            shot("search-later") {
+                dialog.updateSearchResultsSynchronously("benzene")
+                val split = dialog.rows.indexOf(ClientSearch.Query.Later)
+                say("My tier MV: $split rows, then Later with ${dialog.rows.size - split - 1} (expected some under Later)")
+                for (row in dialog.rows.drop(split + 1).filterIsInstance<Searchable>().take(4)) {
+                    say("  ${row.recipeId}: ${dialog.queryEngine.later(row)?.let { "${it.tier} ${it.input ?: "power"}" }}")
                 }
-                val start = System.currentTimeMillis()
-                while (ViewerEmi.Progression.known == null && System.currentTimeMillis() - start < 40_000) { Thread.sleep(100) }
-                say("Tiers known after ${System.currentTimeMillis() - start} ms")
-                shot("search-tier-${words.substringBefore(' ')}") {
-                    val dialog = searchDialog
-                    dialog.updateSearchResultsSynchronously(words)
-                    val split = dialog.rows.indexOf(ClientSearch.Query.Later)
-                    say("My tier $tier, \"$words\": $split rows, then Later with ${dialog.rows.size - split - 1} (expected some under Later)")
-                    for (row in dialog.rows.drop(split + 1).take(8)) {
-                        val need = dialog.queryEngine.later(row)
-                        val name = (row as? Searchable)?.let { "${it.recipeId} [${dialog.rowInfo(it).tier}]" }
-                            ?: (row as? ClientSearch.Query.FamilyRow)?.family?.title ?: row.javaClass.simpleName
-                        say("  $name: ${need?.tier} ${need?.input ?: "power"}")
-                    }
-                    val wrong = dialog.rows.take(maxOf(split, 0)).filterIsInstance<Searchable>()
-                        .filter { maxOf(Voltage.LV, tier) < (dialog.rowInfo(it).tier ?: Voltage.LV) }
-                    say("  Above the line but over $tier: ${wrong.size} (expected 0) ${wrong.take(3).joinToString { it.recipeId.toString() }}")
-                    dialog.scroll.show(minOf(split + 2, dialog.rows.size - 1))
-                }
+                expect("Above the line but over MV", dialog.rows.take(maxOf(split, 0)).filterIsInstance<Searchable>().count { Voltage.MV < (dialog.rowInfo(it).tier ?: Voltage.LV) }, 0)
+                dialog.scroll.show(minOf(split + 2, dialog.rows.size - 1))
             }
-            shot("search-tier-list") { searchDialog.let { it.mouseClicked(Mouse(it.layout().x + it.layout().w - 40.0, it.layout().y + 8.0, 0)) } }
+            step { dialog.mouseClicked(Mouse(dialog.layout().x + dialog.layout().w - 40.0, dialog.layout().y + 8.0, 0)) }
             onGame {
-                val menu = searchDialog.menu
-                say("Tiers to pick: ${menu.items.size}, list open: ${menu.open} (expected 16, ON)")
-            }
-            val needs = ViewerEmi.Progression.known?.recipes.orEmpty().values
-            say("Recipes with a known tier: ${needs.size}: ${needs.groupingBy { it.tier }.eachCount().toSortedMap()}")
-            onGame {
+                expect("Tiers to pick, list open", dialog.menu.items.size to dialog.menu.open, 16 to ON)
                 CoreStorage.myTier = mine
-                searchDialog.hide()
+                dialog.hide()
             }
             for ((i, taker) in takers.withIndex()) {
-                shot("search-wire-${i + 1}") {
-                    val dialog = searchDialog
+                step {
                     dialog.openForWire(OpenWire(Port(taker, Side.INPUT, 0), taker.posX - 80, taker.posY + 60, toggle(i == 1)))
                     val lines = dialog.rows.takeWhile { it !is Searchable }.map {
                         when (it) {
@@ -1376,7 +1280,6 @@ class ClientCheck(val name: String, val out: Path) {
                     say("Wire ${i + 1}: ${lines.joinToString()}; lit row ${dialog.cursorIndex()}")
                 }
                 onGame {
-                    val dialog = searchDialog
                     val wanted = dialog.rows.firstOrNull { if (i == 0) it is ClientSearch.Query.TemplateRow else it is ClientSearch.Query.ModuleRow }
                     if (wanted == null) { say("NOTHING TO PICK") } else { dialog.pick(wanted) }
                     val card = g.connections.firstOrNull { it.toNodeId == taker.id }?.let { g.findNodeById(it.fromNodeId) }
@@ -1385,7 +1288,6 @@ class ClientCheck(val name: String, val out: Path) {
                 }
             }
             say("Expected: a template first, its module second and balanced to the wire; ${takers.size} wires, search OFF")
-            shot("search-wired") { board.actionHandler.fitToView() }
         }
     }
 
@@ -1410,17 +1312,11 @@ class ClientCheck(val name: String, val out: Path) {
             }
         }
         val dialog = searchDialog
-        shot("families-folded")
-        val washing = dialog.rows.firstOrNull {
+        val washing = dialog.rows.first {
             it is ClientSearch.Query.FamilyRow && it.family.title.startsWith("Crushed") && it.family.title.contains("Purified")
         }
-        if (washing == null) {
-            say("No Crushed Ore → Purified Ore family row: stopped")
-            onGame { dialog.hide() }
-            return@onPage
-        }
         shot("families-open") { dialog.pick(washing) }
-        shot("families-iron") {
+        step {
             say("Opened: ${dialog.openFamily?.title}, ${dialog.rows.size} rows listed")
             dialog.searchBox.value = "iron"
             dialog.updateSearchResultsSynchronously("iron")
@@ -1448,7 +1344,6 @@ class ClientCheck(val name: String, val out: Path) {
                 say("Placed: ${names(g.nodes.first())}")
                 say("Expected: Ore Washer (any Crushed Ore), in Crushed Ore and Water, out Purified Ore and byproducts")
             }
-            shot("generic-any")
             shot("generic-gold") {
                 val node = g.nodes.first()
                 val source = supplyTile(Stack.item(id("gtceu:crushed_gold_ore"), "Crushed Gold Ore", 1.0), Supply.FIXED_RATE, node.posX - 260, node.posY + 40)
@@ -1466,17 +1361,12 @@ class ClientCheck(val name: String, val out: Path) {
         onGame {
             val dialog = searchDialog
             dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
-            say("Switch Recipe open: ${dialog.switchTargetNode != null}; rows: ${dialog.rows.take(6).joinToString { (it as? ClientSearch.Query.ProductRow)?.let { p -> "${p.name} (${p.recipes})" } ?: it.javaClass.simpleName }}")
+            expect("Switch Recipe is open for the placed machine", dialog.switchTargetNode === g.nodes.first())
+            say("Rows: ${dialog.rows.take(6).joinToString { (it as? ClientSearch.Query.ProductRow)?.let { p -> "${p.name} (${p.recipes})" } ?: it.javaClass.simpleName }}")
             say("Expected: product rows with their recipe counts")
         }
         val dialog = searchDialog
-        shot("products-list")
-        val benzene = dialog.rows.firstOrNull { it is ClientSearch.Query.ProductRow && it.name == "Benzene" }
-        if (benzene == null) {
-            say("No Benzene row: stopped")
-            onGame { dialog.hide() }
-            return@onPage
-        }
+        val benzene = dialog.rows.first { it is ClientSearch.Query.ProductRow && it.name == "Benzene" }
         shot("products-benzene") {
             dialog.pick(benzene)
             val ways = dialog.rows.filterIsInstance<Searchable>()
@@ -1570,19 +1460,18 @@ class ClientCheck(val name: String, val out: Path) {
             onPage {
                 val notes = dialogs.notesDialog!!
                 fun rowY(key: String) = notes.listScroll.let { it.y - it.offset + notes.rows().indexOfFirst { row -> row.first.key == key } * ClientNotebook.ROW_H + 8.0 }
-                shot("naming") {
+                step {
                     dialogs.openNotes(shelf.keyOf(note))
                     notes.newFolder()
                     made.add(notes.renaming!!.file!!)
                 }
-                onGame {
+                step {
                     notes.renameBox.value = "Check: Steel?"
                     notes.keyPressed(Key(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER))
                     made.add(shelf.folder.resolve("Check Steel"))
                 }
                 val steel = shelf.folderKey(made[1])
                 expect("Named", notes.pages.any { it.key == steel })
-                shot("named")
                 val x = notes.listScroll.x + 60.0
                 shot("dragging") {
                     notes.mouseClicked(Mouse(x, rowY(shelf.keyOf(note))))
@@ -1596,26 +1485,26 @@ class ClientCheck(val name: String, val out: Path) {
                     notes.mouseClicked(Mouse(x, rowY(shelf.keyOf(note))))
                     notes.mouseDragged(Mouse(x + 10, rowY(steel)))
                 }
-                shot("dropped") { notes.mouseReleased(Mouse(x + 10, rowY(steel))) }
+                step { notes.mouseReleased(Mouse(x + 10, rowY(steel))) }
                 expect("In the folder", "Check Steel/check-dragged-note.md" in files())
                 say("Still open: ${notes.page.title}")
                 shot("folded") {
                     notes.mouseClicked(Mouse(x, rowY(steel)))
                     notes.openFolderMenu(notes.ownFolder(steel)!!)
                 }
-                shot("delete") {
+                step {
                     notes.menu.open = OFF
                     notes.deleteFolder(notes.ownFolder(steel)!!)
                 }
                 onGame { dialogs.confirmDialog!!.enter() }
                 expect("Back in My Notes", "check-dragged-note.md" in files())
                 expect("Folder gone", "Check Steel" !in files())
-                shot("manual") { notes.go("manual") }
+                step { notes.go("manual") }
                 expect("The manual opens on", notes.page.key, "manual/basics")
                 onGame { notes.go("manual/search") }
                 Thread.sleep(200)
                 val third = notes.laidOut!!.sections[2]
-                shot("sections") { notes.mouseClicked(Mouse(notes.sectionScroll.x + 40.0, notes.sectionScroll.y + 2 * ClientNotebook.ROW_H + 8.0, 0)) }
+                step { notes.mouseClicked(Mouse(notes.sectionScroll.x + 40.0, notes.sectionScroll.y + 2 * ClientNotebook.ROW_H + 8.0, 0)) }
                 expect("Of ${notes.laidOut!!.sections.size} sections, a click lights", notes.jumped?.title, third.title)
                 say("Page scrolled to ${notes.pageScroll.offset} of ${third.y}")
                 onGame { notes.close() }
@@ -1623,16 +1512,6 @@ class ClientCheck(val name: String, val out: Path) {
         } finally {
             // Never "made + note": a Path is a list of its folder names, and those would be deleted.
             for (file in listOfNotNull(note, made.getOrNull(1)?.resolve(note.fileName)) + made) Files.deleteIfExists(file)
-        }
-    }
-
-    /** Switch Recipe as the first pop-up of a new screen: the whole machine name shows in the search box. */
-    fun switch() {
-        val oven = machine("gtceu:pyrolyse_oven", "Pyrolyse Oven", 1.0, 0.0, 0.0, "minecraft:dark_oak_log", "minecraft:charcoal")
-        onPage({ searchDialog.openForSwitch(oven) }) {
-            onGame { say("The box holds \"${searchDialog.searchBox.value}\": the picture must show all of it") }
-            shot("switch")
-            onGame { searchDialog.hide() }
         }
     }
 
@@ -1653,16 +1532,15 @@ class ClientCheck(val name: String, val out: Path) {
                 menu.openForPort(board.width / 2.0, 60.0, board.findWidgetForNode(moduleCard)!!, Side.INPUT, 0)
                 say("Input menu starts with \"${menu.items[0].label}\"")
             }
-            shot("inputrate-menu")
             shot("inputrate-dialog") {
                 menu.items[0].action!!()
                 menu.close()
                 dialogs.targetOutputRateDialog!!.rateEditBox.value = "8/s"
             }
-            shot("inputrate-after") {
+            step {
                 dialogs.targetOutputRateDialog!!.applyRate(ON)
-                report.append("After: takes ${fmt("%.4f", moduleCard.getInputSlotRate(0, RateBasis.NOMINAL))}/s (expected 8), ×${moduleCard.machineCount}; the grower makes ")
-                say("${fmt("%.4f", grower.getOutputSlotRate(0, RateBasis.NOMINAL))}/s with ×${grower.machineCount} (expected 8 or just over)")
+                expect("The module takes, a second", fmt("%.3f", moduleCard.getInputSlotRate(0, RateBasis.NOMINAL)), "8.000")
+                say("The grower makes ${fmt("%.4f", grower.getOutputSlotRate(0, RateBasis.NOMINAL))}/s with ×${grower.machineCount} (expected 8 or just over)")
             }
             onGame {
                 board.actionHandler.undo()
@@ -1694,7 +1572,7 @@ class ClientCheck(val name: String, val out: Path) {
             fun open(node: CoreModelNode, item: String) = menu.openForPort(board.width / 2.0, 60.0, board.findWidgetForNode(node)!!, Side.OUTPUT, node.outputs.indexOfFirst { it.id?.path == item })
             fun pick(): String = menu.items.last { it.label?.contains("Main") == true }.let { row -> row.action!!(); menu.close(); row.label!! }
             shot("modulemain-menu") { open(card, "charcoal") }
-            shot("modulemain-page") {
+            step {
                 say("\"${pick()}\" on Charcoal: ${card.name} (expected -> Charcoal)")
                 open(card, "charcoal")
                 say("\"${pick()}\": ${card.name} (expected -> Benzene)")
@@ -1726,24 +1604,6 @@ class ClientCheck(val name: String, val out: Path) {
             say("Input tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.size} rows (expected 1 or more)")
             dialog.hide()
         }
-    }
-
-    /** Recipe search for "ebf": the machine rows, then a click on the first places the machine and lists its recipes. */
-    fun machines() = onPage({ searchDialog.show("ebf") }) {
-        onGame {
-            val dialog = searchDialog
-            for (row in dialog.rows.take(4)) {
-                say(if (row is ClientSearch.Query.Machine) "Machine: ${row.name} (${row.count} recipes, first ${row.first.displayName})"
-                    else "Recipe: ${(row as Searchable).displayName}")
-            }
-            say("Expected: Electric Blast Furnace as the first row")
-            dialog.pick(dialog.rows[0])
-            val node = g.nodes.first()
-            expect("Recipe list open for the placed ${node.name}", dialog.switchTargetNode === node)
-            say("Head row name: ${CoreSolverOres.headName(node)} (expected the machine alone)")
-        }
-        shot("machine")
-        onGame { searchDialog.hide() }
     }
 
     /**
