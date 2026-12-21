@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.client
-import com.gtceu.calcboard.compat.CompatGregtechAddons
-import com.gtceu.calcboard.compat.CompatGregtechHatches
+import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Build
 import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
@@ -449,22 +448,24 @@ object ClientCheck {
             pictures.add(picture(out, "before"))
             onGame {
                 val dialog = board.dialogManager.machineConfigDialog!!
-                val opts = dialog.energyRow.options(node)
-                report.append("Energy options: ${opts.size}, tiers ${opts.map { it.tier }.distinct().joinToString(" ")}\n")
-                dialog.energyRow.set(node, opts.first { it.tier == Voltage.HV && it.kind == CompatGregtechAddons.EnergyHatch.Kind.NORMAL }, 2)
+                dialog.tierRow.pickTier(node, Voltage.HV)
+                dialog.tierRow.setEnergy(node, CompatGregtechHatches.EnergyCalculator.energyHatches(node).first(), 2)
                 dialog.changed()
-                report.append("After 2x HV: ${stats(node)}Expected: tier EV (two hatches of one tier add one)\n")
-            }
-            onGame {
-                val dialog = board.dialogManager.machineConfigDialog!!
-                val hatches = dialog.hatchRow.options(node)
-                dialog.hatchRow.set(node, hatches.filter { it.isME == Toggle.OFF && it.tier == Voltage.HV })
-                dialog.changed()
-                report.append("Hatch tiers: ${hatches.map { it.tier }.distinct().joinToString(" ")}; after HV: ${node.addons.filterIsInstance<CompatGregtechAddons.Hatch>().joinToString { it.getName() }}\n")
-                report.append("Catalog rows: ${dialog.addonCatalogView.getFilteredCatalog(node).size}, tabs: ${dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "ALL" }}\n")
+                report.append("After HV, 2 hatches: ${stats(node)}buses ${dialog.tierRow.buses(node).joinToString { it.getName() }}\nExpected: tier EV (two hatches of one tier add one), HV buses\n")
+                dialog.setSelectedCategory(CoreCatalogAddon.Category.MAINTENANCE)
+                report.append("Maintenance cards: ${dialog.addonCatalogView.getFilteredCatalog(node).joinToString { it.getName() }}\nTabs: ${dialog.addonCatalogView.categories(node).joinToString { it?.name() ?: "ALL" }}\n")
             }
             Thread.sleep(300)
             pictures.add(picture(out, "after"))
+            onGame {
+                val dialog = board.dialogManager.machineConfigDialog!!
+                dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
+                val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon)
+                report.append("Pattern slices: ${layout?.slices?.joinToString(" | ") { it.joinToString("/") }}\n")
+                for (l in layout?.legend.orEmpty()) report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "structure"))
             onGame {
                 board.dialogManager.machineConfigDialog!!.close()
                 board.dialogManager.searchDialog!!.show("macerator")

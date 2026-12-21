@@ -158,6 +158,98 @@ object ClientDialogMachineViews {
         }
     }
 
+    /** The multiblock's pattern the way GregTech's code writes it: a block of letters per slice, and what each letter may be. Hovering a letter or its legend row lights both. */
+    class Structure(val dialog: ClientDialogMachine) {
+        val scroll = ClientDialog.Scroll()
+        /** The letter under the mouse last frame, or null. */
+        var lit: Char? = null
+
+        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
+            val layout = CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) ?: return
+            val roles = layout.legend.associate { it.letter to it.role }
+            val legendW = Math.min(300, w / 2)
+            val lx = x + w - legendW - 8
+            var hovered: Char? = null
+            k.area(scroll, x, y, w, h, 12) { top ->
+                var sx = x
+                var sy = top
+                var rowH = 0
+                for ((i, slice) in layout.slices.withIndex()) {
+                    val rep = layout.repeats[i]
+                    val label = "${i + 1}" + if (rep[0] != 1 || rep[1] != 1) " ×${rep[0]}–${rep[1]}" else ""
+                    val sw = Math.max(slice.maxOf { it.length } * CELL_W, k.font.width(label))
+                    if (sx > x && sx + sw > lx - 8) {
+                        sx = x
+                        sy += rowH + 8
+                        rowH = 0
+                    }
+                    k.text(label, sx, sy, Theme.FAINT)
+                    // GregTech lists a slice's rows bottom first: drawn top first, as it is built
+                    for ((r, row) in slice.asReversed().withIndex()) {
+                        for ((c, ch) in row.withIndex()) {
+                            if (ch == ' ') continue
+                            val cx = sx + c * CELL_W
+                            val cy = sy + 11 + r * CELL_H
+                            if (ch == lit) k.g.fill(cx, cy, cx + CELL_W, cy + CELL_H, Theme.CARD_LINE)
+                            if (k.hover(cx, cy, CELL_W, CELL_H)) hovered = ch
+                            k.textCenter(ch.toString(), cx + CELL_W / 2 + 1, cy + 1, color(roles[ch]))
+                        }
+                    }
+                    sx += sw + 12
+                    rowH = Math.max(rowH, 11 + slice.size * CELL_H)
+                }
+                var ly = top
+                for (l in layout.legend) {
+                    val lines = describe(l)
+                    val lh = Math.max(20, lines.size * 10 + 6)
+                    if (l.letter == lit) k.g.fill(lx, ly, lx + legendW, ly + lh, Theme.CARD_LINE)
+                    if (k.hover(lx, ly, legendW, lh)) hovered = l.letter
+                    k.text(l.letter.toString(), lx + 3, ly + 6, color(l.role))
+                    ClientDialogAddons.renderItem(k, l.icon, lx + 12, ly + 2)
+                    k.textRight("${l.count}", lx + legendW - 3, ly + 6, Theme.FAINT)
+                    for ((i, t) in lines.withIndex()) k.text(ClientDialogAddons.ellipsize(k.font, t, legendW - 58), lx + 32, ly + 6 + i * 10, if (i == 0) Theme.TEXT else Theme.MUTED)
+                    ly += lh + 2
+                }
+                Math.max(sy + rowH, ly)
+            }
+            lit = hovered
+            if (hovered != null && hovered != '·') dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.structure.letter", hovered.toString())), line(Theme.MUTED, text("gui.gtcalcboard.structure.order")))
+        }
+
+        fun color(role: CompatGregtechMultiblocks.Patterns.Role?) = when (role) {
+            CompatGregtechMultiblocks.Patterns.Role.CONTROLLER -> Theme.SELECTED
+            CompatGregtechMultiblocks.Patterns.Role.HATCH, CompatGregtechMultiblocks.Patterns.Role.PART -> Theme.INPUT
+            CompatGregtechMultiblocks.Patterns.Role.COIL -> Theme.OUTPUT
+            CompatGregtechMultiblocks.Patterns.Role.CASING -> Theme.TEXT
+            else -> Theme.FAINT
+        }
+
+        /** One line per choice: block names, or hatch kinds, with GregTech's limits; the first choice of a coil letter reads "Heating coil". */
+        fun describe(l: CompatGregtechMultiblocks.Patterns.Legend): List<String> {
+            if (l.role == CompatGregtechMultiblocks.Patterns.Role.AIR) return listOf(text("gui.gtcalcboard.structure.air"))
+            if (l.role == CompatGregtechMultiblocks.Patterns.Role.CONTROLLER) return listOf(l.choices.firstOrNull()?.names?.firstOrNull().orEmpty(), text("gui.gtcalcboard.structure.controller"))
+            return l.choices.mapIndexed { i, c ->
+                val what = if (l.role == CompatGregtechMultiblocks.Patterns.Role.COIL && c.names.size > 1) text("gui.gtcalcboard.structure.coil") else if (c.names.isEmpty()) c.abilities.joinToString(" / ") { ability(it) } else c.names.take(2).joinToString(", ") + if (c.names.size > 2) " +${c.names.size - 2}" else ""
+                val limit = when {
+                    c.min > 0 && c.min == c.max -> text("gui.gtcalcboard.structure.exactly", c.min)
+                    c.min > 0 && c.max > 0 -> text("gui.gtcalcboard.structure.range", c.min, c.max)
+                    c.max > 0 -> text("gui.gtcalcboard.structure.max", c.max)
+                    c.min > 0 -> text("gui.gtcalcboard.structure.at_least", c.min)
+                    else -> ""
+                }
+                (if (i > 0) text("gui.gtcalcboard.structure.or") + " " else "") + what + (if (limit.isEmpty()) "" else " ($limit)")
+            }
+        }
+
+        /** "IMPORT_ITEMS" reads "Input bus"; kinds without a name of ours are written out. */
+        fun ability(name: String) = ("gui.gtcalcboard.structure.ability." + lower(name)).let { key -> if (net.minecraft.client.resources.language.I18n.exists(key)) text(key) else CoreCatalogParts.Structures.formatMachineName(lower(name)) }
+
+        companion object {
+            const val CELL_W = 7
+            const val CELL_H = 9
+        }
+    }
+
     /** Manual override of recipe duration, base EU/t and ingredient amounts. */
     class RecipeOverride(val dialog: ClientDialogMachine) {
         /** A small labelled button in a row, 2 apart from the one before. */

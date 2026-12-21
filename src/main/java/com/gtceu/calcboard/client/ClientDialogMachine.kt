@@ -47,8 +47,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** The text boxes drawn last frame: only these take clicks and keys. */
     val boxes = ArrayList<EditBox>()
     @JvmField var selectedCategory: Category? = null
-    val energyRow = ClientDialogAddons.EnergyRow(this)
-    val hatchRow = ClientDialogAddons.HatchRow(this)
+    val tierRow = ClientDialogAddons.TierRow(this)
+    val structureView = ClientDialogMachineViews.Structure(this)
     val activeAddonsView = ClientDialogAddons.ActiveAddons(this)
     val addonCatalogView = ClientDialogAddons.CatalogView(this)
     val customAddonBuilderView = ClientDialogAddons.CustomAddon(this)
@@ -238,15 +238,10 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.g.fill(innerX + innerW - RESULT_W - 4, y + 30, innerX + innerW - RESULT_W - 3, y + 62, Theme.LINE)
         drawResult(k, node, innerX + innerW - RESULT_W, y + 28, RESULT_W)
         var top = y + 70
-        if (energyRow.options(node).isNotEmpty()) {
+        if (tierRow.shows(node)) {
             k.box(x + 6, top, w - 12, 40, Theme.CARD, Theme.LINE)
-            energyRow.draw(k, node, innerX, top, innerW)
+            tierRow.draw(k, node, innerX, top, innerW)
             top += 44
-        }
-        if (hatchRow.options(node).isNotEmpty()) {
-            k.box(x + 6, top, w - 12, 22, Theme.CARD, Theme.LINE)
-            hatchRow.draw(k, node, innerX, top, innerW)
-            top += 26
         }
         k.panel(x + 6, top, w - 12, 26)
         activeAddonsView.draw(k, node, innerX, top, innerW)
@@ -261,6 +256,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         when {
             selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW)
             selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, innerX, bodyY, innerW, bodyH)
+            selectedCategory === Category.STRUCTURE -> structureView.draw(k, node, innerX, bodyY, innerW, bodyH)
             selectedCategory === Category.THREADING -> threadingHelixView.draw(k, node, innerX, bodyY, innerW, bodyH)
             selectedCategory === Category.HEATER && CompatCreate.Properties.isCreateBoiler(node) -> CompatGui.Create.BoilerView.draw(k, node, innerX, bodyY, innerW)
             selectedCategory === Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node) -> mcfConfigView.draw(k, node, innerX, bodyY, innerW, bodyH)

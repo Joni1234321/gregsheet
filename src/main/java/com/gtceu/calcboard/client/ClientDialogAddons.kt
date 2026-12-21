@@ -52,89 +52,110 @@ object ClientDialogAddons {
     val ROW_CATEGORIES = setOf(Category.ENERGY_HATCH, Category.HATCH_BUS, Category.COIL, Category.REFLECTOR)
     /** Room for a row's name on the left. */
     const val LABEL_W = 60
-    const val ROW_H = 20
-    /** The bus and hatch kinds the Hatches row fills. */
+    /** Catalog card size: two lines, the icon on the left. */
+    const val CARD_H = 34
+    const val CARD_MIN_W = 150
+    /** The bus and hatch kinds the Tier row fills. */
     val TYPES = setOf(HatchType.ITEM_INPUT, HatchType.ITEM_OUTPUT, HatchType.FLUID_INPUT, HatchType.FLUID_OUTPUT)
 
-    // ---- Energy hatches ----
-    /** Energy hatches as one choice: tier, amps and how many. A pick replaces the hatches already there. */
-    class EnergyRow(val dialog: ClientDialogMachine) {
+    // ---- Tier ----
+    /** The tier word in an add-on's id ("gtceu:hv_muffler_hatch" is HV), or null. */
+    fun tierOf(addon: CoreCatalogAddon) = Voltage.entries.lastOrNull { hasWord(lower(addon.id.substringAfter(':')), lower(it.name)) }
+    /** The id without its tier word: the same for every tier of one part. */
+    fun groupKey(addon: CoreCatalogAddon) = lower(addon.id).split('_', ':').filter { w -> Voltage.entries.none { lower(it.name) == w } }.joinToString("_")
+
+    /** One tier for a multiblock's parts: the energy hatches (with amps and how many), the buses and hatches, and tiered parts such as the muffler. */
+    class TierRow(val dialog: ClientDialogMachine) {
         val tiers = ClientDialogMachine.ChipRow()
         val amps = ClientDialogMachine.ChipRow()
-        /** One hatch per tier, amps and kind that this machine takes, lowest first; built again after each change. */
-        var cache: List<EnergyHatch>? = null
-        fun options(node: CoreModelNode) = cache ?: CoreCatalogAddon.Catalog.getInstance().getAllAddons().filterIsInstance<EnergyHatch>().filter { it.isCompatibleWith(node) }.sortedWith(compareBy<EnergyHatch>({ it.tier }, { it.amperage }, { it.kind })).distinctBy { Triple(it.tier, it.amperage, it.kind) }.also { cache = it }
+        /** One energy hatch per tier, amps and kind that this machine takes, lowest first; built again after each change. */
+        var energyCache: List<EnergyHatch>? = null
+        /** The plain and ME buses and hatches this machine takes, lowest tier first. */
+        var hatchCache: List<CompatGregtechAddons.Hatch>? = null
+        fun invalidate() {
+            energyCache = null
+            hatchCache = null
+        }
+
+        fun energyOptions(node: CoreModelNode) = energyCache ?: CoreCatalogAddon.Catalog.getInstance().getAllAddons().filterIsInstance<EnergyHatch>().filter { it.isCompatibleWith(node) }.sortedWith(compareBy<EnergyHatch>({ it.tier }, { it.amperage }, { it.kind })).distinctBy { Triple(it.tier, it.amperage, it.kind) }.also { energyCache = it }
+        fun hatchOptions(node: CoreModelNode) = hatchCache ?: CoreCatalogAddon.Catalog.getInstance().getAllAddons().filterIsInstance<CompatGregtechAddons.Hatch>().filter { it.hatchType in TYPES && !has(lower(it.id), "stocking", "pattern", "buffer", "tag") && it.isCompatibleWith(node) }.sortedBy { it.tier }.also { hatchCache = it }
+        fun shows(node: CoreModelNode) = node.isMultiblock && (energyOptions(node).isNotEmpty() || hatchOptions(node).isNotEmpty())
+        fun buses(node: CoreModelNode) = node.addons.filterIsInstance<CompatGregtechAddons.Hatch>()
+        /** The tier the parts follow: the energy hatches', else the plain buses'. */
+        fun current(node: CoreModelNode) = CompatGregtechHatches.EnergyCalculator.energyHatches(node).firstOrNull()?.tier ?: buses(node).firstOrNull { it.isME == Toggle.OFF }?.tier
         fun ampsLabel(h: EnergyHatch) = "${h.amperage}A" + if (h.kind == EnergyHatch.Kind.LASER) " " + text("gui.gtcalcboard.config.energy_laser") else ""
+        /** How many of each kind the recipe needs: one item bus each way, one hatch per fluid. */
+        fun needed(node: CoreModelNode) = mapOf(HatchType.ITEM_INPUT to min(1, node.inputs.count { it.isItem }), HatchType.ITEM_OUTPUT to min(1, node.outputs.count { it.isItem }), HatchType.FLUID_INPUT to node.inputs.count { it.isFluid }, HatchType.FLUID_OUTPUT to node.outputs.count { it.isFluid })
 
         fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
-            val opts = options(node)
+            val energy = energyOptions(node)
             val installed = CompatGregtechHatches.EnergyCalculator.energyHatches(node)
             val first = installed.firstOrNull()
-            val count = max(1, installed.size)
-            val tier = first?.tier ?: node.targetTier ?: node.recipeTier
-            val atTier = opts.filter { it.tier == tier }
-            k.text(text("gui.gtcalcboard.config.row.energy"), x, y + 6, Theme.MUTED)
-            tiers.draw(dialog, k, opts.map { it.tier }.distinct().map { t ->
-                ClientDialogMachine.ChipRow.Chip(t.name, if (first?.tier == t) Toggle.ON else Toggle.OFF, Toggle.OFF, {
-                    val same = opts.filter { it.tier == t }
-                    set(node, same.firstOrNull { it.amperage == first?.amperage && it.kind == first?.kind } ?: same.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: same.first(), count)
-                }, null).apply { this.tier = t }
-            }, x + LABEL_W, y + 3, w - LABEL_W, 15, 26)
+            val tier = current(node)
+            val me = if (buses(node).firstOrNull()?.isME == Toggle.ON) Toggle.ON else Toggle.OFF
+            k.text(text("gui.gtcalcboard.config.row.tier"), x, y + 6, Theme.MUTED)
+            tiers.draw(dialog, k, (energy.map { it.tier } + hatchOptions(node).filter { it.isME == Toggle.OFF }.map { it.tier }).distinct().sorted().map { t -> ClientDialogMachine.ChipRow.Chip(t.name, if (tier == t) Toggle.ON else Toggle.OFF, Toggle.OFF, { pickTier(node, t) }, null).apply { this.tier = t } }, x + LABEL_W, y + 3, w - LABEL_W, 15, 26)
             k.text(text("gui.gtcalcboard.config.row.amps"), x, y + 25, Theme.MUTED)
-            amps.draw(dialog, k, atTier.map { h -> ClientDialogMachine.ChipRow.Chip(ampsLabel(h), if (first != null && h.amperage == first.amperage && h.kind == first.kind) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, h, count) }) { listOf(line(Theme.TEXT, ChatFormatting.stripFormatting(h.getName()).orEmpty()), line(Theme.MUTED, h.getDescription())) } }, x + LABEL_W, y + 22, 150, 15, 30)
+            val atTier = energy.filter { it.tier == (tier ?: node.targetTier ?: node.recipeTier) }
+            val count = max(1, installed.size)
+            amps.draw(dialog, k, atTier.map { h -> ClientDialogMachine.ChipRow.Chip(ampsLabel(h), if (first != null && h.amperage == first.amperage && h.kind == first.kind) Toggle.ON else Toggle.OFF, Toggle.OFF, { setEnergy(node, h, count) }) { listOf(line(Theme.TEXT, ChatFormatting.stripFormatting(h.getName()).orEmpty()), line(Theme.MUTED, h.getDescription())) } }, x + LABEL_W, y + 22, 120, 15, 30)
+            var cx = k.text(text("gui.gtcalcboard.config.row.energy_hatches"), x + LABEL_W + 128, y + 25, Theme.MUTED) + 6
             val maxCount = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node)
-            var cx = k.text(text("gui.gtcalcboard.config.row.hatches"), x + 218, y + 25, Theme.MUTED) + 6
-            for (n in ((1..maxCount).take(4) + (if (maxCount > 4) listOf(maxCount) else listOf())).distinct()) {
-                val nw = k.font.width("$n") + 10
-                k.tab("$n", cx, y + 22, nw, 15, if (installed.size == n) Toggle.ON else Toggle.OFF) { set(node, first ?: atTier.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: atTier.firstOrNull(), n) }
-                cx += nw + 3
+            if (energy.isNotEmpty()) {
+                for (n in ((1..maxCount).take(4) + (if (maxCount > 4) listOf(maxCount) else listOf())).distinct()) {
+                    val nw = k.font.width("$n") + 10
+                    k.tab("$n", cx, y + 22, nw, 15, if (installed.size == n) Toggle.ON else Toggle.OFF) { setEnergy(node, first ?: atTier.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: atTier.firstOrNull(), n) }
+                    cx += nw + 3
+                }
             }
+            if (hatchOptions(node).any { it.isME == Toggle.ON }) {
+                val label = text("gui.gtcalcboard.config.me_buses")
+                if (k.tab(label, cx + 8, y + 22, k.font.width(label) + 12, 15, me) { setBuses(node, tier, me.other()) }) dialog.deferredTooltip = listOf(line(Theme.TEXT, label), line(Theme.MUTED, text("gui.gtcalcboard.config.me_buses_tip")))
+            }
+            if (k.closeBox(x + w - 14, y + 22) {
+                setEnergy(node, null, 0)
+                setBuses(node, null, Toggle.OFF)
+            }) dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.tier_remove")))
             if (node.isGenerator) return
             val runs = CompatGregtechHatches.EnergyCalculator.getPrimaryEnergyHatchTier(node)
             if (runs == null) {
-                if (CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) k.textRight("⚠ " + text("gui.gtcalcboard.config.energy_none"), x + w, y + 25, Theme.OUTPUT)
+                if (CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) k.textRight("⚠ " + text("gui.gtcalcboard.config.energy_none"), x + w - 20, y + 25, Theme.OUTPUT)
                 return
             }
-            if (k.closeBox(x + w - 14, y + 22) { set(node, null, 0) }) dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.energy_remove")))
             val lx = x + w - 20 - ClientGui.TierLabel.width(runs)
             ClientGui.TierLabel.draw(k.g, runs, lx, y + 24)
             k.textRight(text("gui.gtcalcboard.config.energy_runs_at"), lx - 4, y + 25, Theme.MUTED)
         }
 
+        /** Everything that follows the tier moves to t: energy hatches (same amps and count), buses and hatches, and tiered parts such as the muffler. */
+        fun pickTier(node: CoreModelNode, t: Voltage) {
+            val installed = CompatGregtechHatches.EnergyCalculator.energyHatches(node)
+            val first = installed.firstOrNull()
+            val same = energyOptions(node).filter { it.tier == t }
+            (same.firstOrNull { it.amperage == first?.amperage && it.kind == first?.kind } ?: same.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: same.firstOrNull())?.let { setEnergy(node, it, max(1, installed.size)) }
+            setBuses(node, t, if (buses(node).firstOrNull()?.isME == Toggle.ON) Toggle.ON else Toggle.OFF)
+            val adapter = CoreMods.getAdapterForNode(node)
+            for (a in node.addons.filter { it.category !in ROW_CATEGORIES && tierOf(it) != null && tierOf(it) != t }) {
+                val key = groupKey(a)
+                CoreCatalogAddon.Catalog.getInstance().getAllAddons().firstOrNull { groupKey(it) == key && tierOf(it) == t && it.isCompatibleWith(node) }?.let {
+                    adapter.handleUninstallAddon(node, a)
+                    adapter.handleInstallAddon(node, it, Toggle.OFF)
+                }
+            }
+        }
+
         /** Takes out every energy hatch, then puts in count of pick. */
-        fun set(node: CoreModelNode, pick: EnergyHatch?, count: Int) {
+        fun setEnergy(node: CoreModelNode, pick: EnergyHatch?, count: Int) {
             val adapter = CoreMods.getAdapterForNode(node)
             for (h in CompatGregtechHatches.EnergyCalculator.energyHatches(node)) adapter.handleUninstallAddon(node, h)
             if (pick != null) repeat(count) { adapter.handleInstallAddon(node, pick, Toggle.OFF) }
         }
-    }
 
-    // ---- Buses and hatches ----
-    /** Buses and hatches as one choice: Auto (the parts list picks them by machine tier), a tier, or ME. A pick puts in one item bus each way and one hatch per fluid. */
-    class HatchRow(val dialog: ClientDialogMachine) {
-        val chips = ClientDialogMachine.ChipRow()
-        /** The plain buses and hatches this machine takes, lowest tier first; built again after each change. */
-        var cache: List<CompatGregtechAddons.Hatch>? = null
-        fun options(node: CoreModelNode) = cache ?: (if (node.isMultiblock) CoreCatalogAddon.Catalog.getInstance().getAllAddons().filterIsInstance<CompatGregtechAddons.Hatch>().filter { it.hatchType in TYPES && !has(lower(it.id), "stocking", "pattern", "buffer", "tag") && it.isCompatibleWith(node) }.sortedBy { it.tier } else listOf()).also { cache = it }
-
-        /** How many of each kind the recipe needs. */
-        fun needed(node: CoreModelNode) = mapOf(HatchType.ITEM_INPUT to min(1, node.inputs.count { it.isItem }), HatchType.ITEM_OUTPUT to min(1, node.outputs.count { it.isItem }), HatchType.FLUID_INPUT to node.inputs.count { it.isFluid }, HatchType.FLUID_OUTPUT to node.outputs.count { it.isFluid })
-
-        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
-            val opts = options(node)
-            val first = node.addons.filterIsInstance<CompatGregtechAddons.Hatch>().firstOrNull()
-            k.text(text("gui.gtcalcboard.config.row.hatches"), x, y + 7, Theme.MUTED)
-            val auto = ClientDialogMachine.ChipRow.Chip(text("gui.gtcalcboard.config.hatches_auto"), if (first == null) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, listOf()) }) { listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.hatches_auto")), line(Theme.MUTED, text("gui.gtcalcboard.config.hatches_auto_tip"))) }
-            val tiers = opts.filter { it.isME == Toggle.OFF }.map { it.tier }.distinct().map { t -> ClientDialogMachine.ChipRow.Chip(t.name, if (first != null && first.isME == Toggle.OFF && first.tier == t) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, opts.filter { it.isME == Toggle.OFF && it.tier == t }) }, null).apply { tier = t } }
-            val me = opts.filter { it.isME == Toggle.ON }
-            val meChip = if (me.isEmpty()) listOf() else listOf(ClientDialogMachine.ChipRow.Chip("ME", if (first?.isME == Toggle.ON) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, me) }) { listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.hatches_me"))) })
-            chips.draw(dialog, k, listOf(auto) + tiers + meChip, x + LABEL_W, y + 3, w - LABEL_W, 15, 26)
-        }
-
-        /** Takes out every bus and hatch, then puts in what the recipe needs from these. */
-        fun set(node: CoreModelNode, from: List<CompatGregtechAddons.Hatch>) {
+        /** Takes out every bus and hatch, then puts in what the recipe needs: the ME ones, or the plain ones of this tier (none for a null tier). */
+        fun setBuses(node: CoreModelNode, tier: Voltage?, me: Toggle) {
             val adapter = CoreMods.getAdapterForNode(node)
             for (h in node.addons.filter { it.category == Category.HATCH_BUS }) adapter.handleUninstallAddon(node, h)
+            val from = hatchOptions(node).filter { if (me == Toggle.ON) it.isME == Toggle.ON else it.isME == Toggle.OFF && it.tier == tier }
             for ((type, count) in needed(node)) { from.firstOrNull { it.hatchType == type }?.let { h -> repeat(count) { adapter.handleInstallAddon(node, h, Toggle.OFF) } } }
         }
     }
@@ -214,8 +235,8 @@ object ClientDialogAddons {
         }
     }
 
-    // ---- Catalog rows ----
-    /** One catalog row: the name fitted to the row, a tier label for tiered parts, and a short effect. */
+    // ---- Catalog cards ----
+    /** One catalog card: the name (without its tier word, which the tier label shows), the tier label and a short effect. */
     class CardData(val addon: CoreCatalogAddon, val name: String, val tier: Voltage?, val badge: String, val installed: Toggle, val count: Int, val thermalFull: Toggle)
 
     fun buildCardData(font: Font, node: CoreModelNode, addon: CoreCatalogAddon, w: Int): CardData {
@@ -223,17 +244,18 @@ object ClientDialogAddons {
         // A reset card counts as installed while no add-on of its kind is
         val installed = if (isResetCard(addon)) node.addons.none { it.category == (if ("gtceu:rotor_standard" == addon.id) Category.ROTOR else Category.REFLECTOR) } else count > 0
         val thermalFull = addon.category == Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit && node.addons.count { it.category == Category.THERMAL_AUGMENT && !it.isThermalUpgradeKit } >= 3
-        val tier = Voltage.entries.lastOrNull { hasWord(lower(addon.id.substringAfter(':')), lower(it.name)) }
-        val badge = ClientDialogMachine.addonBadge(node, addon).takeIf { it != text("gui.gtcalcboard.addon.subtitle.default") }.orEmpty()
-        return CardData(addon, ellipsize(font, addon.getName(), w - 60 - font.width(badge) - (tier?.let { ClientGui.TierLabel.width(it) + 4 } ?: 0)), tier, badge, if (installed) Toggle.ON else Toggle.OFF, count, if (thermalFull) Toggle.ON else Toggle.OFF)
+        val tier = tierOf(addon)
+        val name = if (tier == null) addon.getName() else addon.getName().replace(Regex("^" + tier.name + " ", RegexOption.IGNORE_CASE), "")
+        val badge = ClientDialogMachine.addonBadge(node, addon).takeIf { it != text("gui.gtcalcboard.addon.subtitle.default") && it != "⚡" + tier?.name }.orEmpty()
+        return CardData(addon, ellipsize(font, name, w - 38), tier, ellipsize(font, badge, w - 28 - (tier?.let { ClientGui.TierLabel.width(it) + 4 } ?: 0)), if (installed) Toggle.ON else Toggle.OFF, count, if (thermalFull) Toggle.ON else Toggle.OFF)
     }
 
-    fun renderRow(k: Kit, card: CardData, x: Int, y: Int, w: Int, hover: Toggle) {
-        val right = x + w - 6
-        renderItem(k, card.addon.renderItemStack, x + 3, y + 2)
-        k.text(card.name, x + 23, y + 6, if (card.installed == Toggle.ON) Theme.POWER else if (card.thermalFull == Toggle.ON) Theme.FAINT else Theme.TEXT)
-        val badgeX = k.textRight(card.badge, right - 22, y + 6, Theme.MUTED)
-        if (card.tier != null) ClientGui.TierLabel.draw(k.g, card.tier, badgeX - 4 - ClientGui.TierLabel.width(card.tier), y + 5)
+    fun renderCard(k: Kit, card: CardData, x: Int, y: Int, w: Int, hover: Toggle) {
+        val right = x + w - 4
+        renderItem(k, card.addon.renderItemStack, x + 4, y + 9)
+        k.text(card.name, x + 24, y + 6, if (card.installed == Toggle.ON) Theme.POWER else if (card.thermalFull == Toggle.ON) Theme.FAINT else Theme.TEXT)
+        val bx = if (card.tier == null) x + 24 else x + 28 + ClientGui.TierLabel.draw(k.g, card.tier, x + 24, y + 19)
+        k.text(card.badge, bx, y + 20, Theme.MUTED)
         if (card.installed == Toggle.ON) { k.textRight(if (hover == Toggle.ON) "✕" else if (card.count > 1) "${card.count}x" else "✔", right, y + 6, if (hover == Toggle.ON) Theme.PROBLEM else Theme.POWER) }
         else if (card.thermalFull == Toggle.ON) { k.textRight("3/3", right, y + 6, Theme.FAINT) }
         else { k.textRight("+", right, y + 6, if (hover == Toggle.ON) Theme.POWER else Theme.MUTED) }
@@ -275,9 +297,10 @@ object ClientDialogAddons {
         for (a in CoreCatalogAddon.Catalog.getInstance().getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
         val list = arrayListOf<Category?>(null)
         for (cat in CoreCatalogAddon.getRelevantCategories(node)) {
-            if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat in ROW_CATEGORIES || list.contains(cat)) continue
+            if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.STRUCTURE || cat in ROW_CATEGORIES || list.contains(cat)) continue
             if (cat == Category.THREADING || cat == Category.MCF_MODULE || cat == Category.BACTERIA_STATS || (cat == Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) || activeCategories.contains(cat)) { list.add(cat) }
         }
+        if (node.isMultiblock && CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) != null) list.add(Category.STRUCTURE)
         list.add(Category.MANUAL_OVERRIDE)
         list.add(Category.CUSTOM)
         return list
@@ -286,7 +309,7 @@ object ClientDialogAddons {
     fun inCategory(addon: CoreCatalogAddon, sel: Category?, rel: List<Category?>?) = if (sel != null) addon.category == sel else (rel == null || rel.contains(addon.category))
 
     // ---- Add-on catalog view ----
-    /** Searchable add-on catalog: one scrolling list. */
+    /** Searchable add-on catalog: a scrolling grid of cards. */
     class CatalogView(val dialog: ClientDialogMachine) {
         val scroll = ClientDialog.Scroll()
         var cachedFilteredCatalog: List<CoreCatalogAddon>? = null
@@ -310,8 +333,7 @@ object ClientDialogAddons {
         fun invalidateCache() {
             cachedFilteredCatalog = null
             cachedFilterCategories = null
-            dialog.energyRow.cache = null
-            dialog.hatchRow.cache = null
+            dialog.tierRow.invalidate()
         }
 
         fun categories(node: CoreModelNode) = cachedFilterCategories ?: categoriesForFilter(node).also { cachedFilterCategories = it }
@@ -337,8 +359,9 @@ object ClientDialogAddons {
             }
             // Reset cards first, then by category priority, tier or temperature, parallel, name and id
             filtered.sortWith(compareBy<CoreCatalogAddon> { !isResetCard(it) }.thenByDescending { it.category.priority }.thenBy { it.category.id }.thenBy { categorySpecificKey(it) }.thenBy { it.parallelMultiplier }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.getName() }.thenBy { it.id })
-            cachedFilteredCatalog = filtered
-            return filtered
+            // The tiers of one part are one card: the installed one, else the one nearest the machine's tier
+            val tier = (dialog.tierRow.current(node) ?: node.targetTier ?: node.recipeTier).ordinal
+            return filtered.groupBy { if (tierOf(it) == null) it.id else groupKey(it) }.values.map { group -> group.firstOrNull { a -> node.addons.any { it.id == a.id } } ?: group.minBy { Math.abs((tierOf(it)?.ordinal ?: tier) - tier) } }.also { cachedFilteredCatalog = it }
         }
 
         fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int, height: Int) {
@@ -357,11 +380,17 @@ object ClientDialogAddons {
                 renderEmptyCatalog(k, node, startX, width, startY + height / 2, startY + 18)
                 return
             }
-            k.list(scroll, filtered, startX, startY + 18, width, height - 18, ROW_H) { addon, _, rx, ry, rw ->
-                val card = buildCardData(k.font, node, addon, rw)
-                val hover = k.row(rx, ry, rw, ROW_H, card.installed) { handleCardClick(node, addon, dialog.button) }
-                renderRow(k, card, rx, ry, rw, if (hover) Toggle.ON else Toggle.OFF)
-                if (hover) dialog.deferredTooltip = catalogTooltip(node, addon)
+            val cols = max(2, (width - 10) / CARD_MIN_W)
+            val cardW = (width - 10 - (cols - 1) * 4) / cols
+            k.list(scroll, filtered.chunked(cols), startX, startY + 18, width, height - 18, CARD_H + 4) { row, _, rx, ry, _ ->
+                for ((i, addon) in row.withIndex()) {
+                    val bx = rx + 2 + i * (cardW + 4)
+                    val card = buildCardData(k.font, node, addon, cardW)
+                    val hover = k.hit(bx, ry + 2, cardW, CARD_H) { handleCardClick(node, addon, dialog.button) }
+                    k.box(bx, ry + 2, cardW, CARD_H, if (hover) Theme.CARD_LINE else if (card.installed == Toggle.ON) Theme.CARD else Theme.SLOT, if (card.installed == Toggle.ON) (if (hover) Theme.PROBLEM else Theme.SELECTED) else if (hover) Theme.HOVER_LINE else Theme.SLOT_LINE)
+                    renderCard(k, card, bx, ry + 2, cardW, if (hover) Toggle.ON else Toggle.OFF)
+                    if (hover) dialog.deferredTooltip = catalogTooltip(node, addon)
+                }
             }
         }
 

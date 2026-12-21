@@ -18,6 +18,7 @@ import com.gtceu.calcboard.core.CoreUtil.Reflect
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.id
+import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.viewer.ViewerEmi
 import dev.emi.emi.api.EmiApi
@@ -260,6 +261,75 @@ object CompatGregtechMultiblocks {
             gives(listOf("BULK_PROCESSING"), "BULK_PROCESSING", "BULKING")
             gives(listOf("THREADING"), "THREADING", "THREADING_MACHINE")
             gives(listOf("REFLECTOR"), "REFLECTOR_FUSION_REACTOR")
+        }
+
+        /** What a letter of the pattern stands for, which decides its colour. */
+        enum class Role { CONTROLLER, AIR, COIL, HATCH, CASING, PART }
+        /** One choice for a letter: blocks by name, or hatch kinds (part ability names), with GregTech's count limits (0 is none). */
+        data class Choice(val names: List<String>, val abilities: List<String>, val min: Int, val max: Int)
+        /** One letter of the pattern: how often it is in the pattern, an icon, and what may go there. */
+        data class Legend(val letter: Char, val count: Int, val role: Role, val icon: ItemStack, val choices: List<Choice>)
+        /** A multiblock's pattern as GregTech's code writes it: one slice per aisle with its rows bottom to top, each slice's repeat range, and the letters. */
+        data class Layout(val slices: List<List<String>>, val repeats: List<IntArray>, val legend: List<Legend>)
+        /** Worked out once per controller; an empty Optional when it has no pattern. */
+        val LAYOUTS = ConcurrentHashMap<ResourceLocation, java.util.Optional<Layout>>()
+
+        fun layout(controllerId: ResourceLocation?): Layout? {
+            if (controllerId == null || !CoreUtil.ModCompat.isGTLoaded()) return null
+            // GregTech builds the pattern with its own code, which may fail.
+            return LAYOUTS.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(try { buildLayout(it) } catch (t: Throwable) { null }) }.orElse(null)
+        }
+
+        /** GregTech's own letters are gone once the pattern is built: each different predicate gets one, the controller S and air a dot. */
+        fun buildLayout(controllerId: ResourceLocation): Layout? {
+            val def = Reflect.call(CompatGregtechHatches.machines(), "get", controllerId) as? MultiblockMachineDefinition ?: return null
+            val pattern = def.patternFactory?.get() ?: return null
+            val grid = Reflect.get(pattern, "blockMatches") as? Array<Array<Array<TraceabilityPredicate?>?>?> ?: return null
+            val letters = IdentityHashMap<TraceabilityPredicate, Char>()
+            val counts = HashMap<Char, Int>()
+            var next = 'A'
+            val slices = grid.map { plane ->
+                plane.orEmpty().map { row ->
+                    row.orEmpty().map { p ->
+                        val c = when {
+                            p == null || p.isAny -> ' '
+                            p.isAir -> '·'
+                            else -> letters.getOrPut(p) { if (p.isController) 'S' else next.also { next = if (next + 1 == 'S') next + 2 else next + 1 } }
+                        }
+                        counts.merge(c, 1, Int::plus)
+                        c
+                    }.joinToString("")
+                }
+            }
+            val legend = ArrayList<Legend>()
+            for ((p, c) in letters.entries.sortedBy { if (it.value == 'S') ' ' else it.value }) {
+                if (c == 'S') {
+                    legend.add(Legend(c, counts[c] ?: 0, Role.CONTROLLER, ItemStack(item(controllerId) ?: Items.AIR), listOf(Choice(listOf(def.descriptionId?.let { net.minecraft.network.chat.Component.translatable(it).string } ?: controllerId.path), listOf(), 0, 0))))
+                    continue
+                }
+                val choices = ArrayList<Choice>()
+                var icon = ItemStack.EMPTY
+                var coil = Toggle.OFF
+                for (sp in p.common + p.limited) {
+                    val blocks = collectPredicateBlocks(sp).distinct()
+                    if (blocks.isEmpty()) continue
+                    if (blocks.any { it is CoilBlock }) coil = Toggle.ON
+                    // A hatch predicate lists every tier: the kinds all its blocks share name it
+                    val kinds = blocks.map { partAbilitiesOf(it) }.reduce { a, b -> a.intersect(b).toHashSet() }
+                    if (icon.isEmpty) icon = ItemStack(blocks[0].asItem())
+                    choices.add(Choice(if (kinds.isEmpty()) blocks.map { it.name.string }.distinct() else listOf(), kinds.sorted(), sp.minCount, sp.maxCount))
+                }
+                val role = when {
+                    coil == Toggle.ON -> Role.COIL
+                    choices.all { it.names.isEmpty() } -> Role.PART
+                    choices.any { it.names.isEmpty() } -> Role.HATCH
+                    else -> Role.CASING
+                }
+                legend.add(Legend(c, counts[c] ?: 0, role, icon, choices))
+            }
+            if (counts.containsKey('·')) legend.add(Legend('·', counts['·'] ?: 0, Role.AIR, ItemStack.EMPTY, listOf()))
+            val reps = Reflect.get(pattern, "aisleRepetitions") as? Array<IntArray>
+            return Layout(slices, slices.indices.map { reps?.getOrNull(it) ?: intArrayOf(1, 1) }, legend)
         }
 
         data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int, val maxMaintenanceHatches: Int) {
