@@ -52,6 +52,7 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 - `| a | b |` makes a table; the **Table** button writes one, and `<br>` in a cell starts a new line
 - `---` draws a line across
 - `filter: Stage, Kind` right above a table lets you narrow it down by those two columns, like the [Multiblocks](monifactory/multiblocks) page
+- `pick: Item, Kind` does the same with buttons only, and shows no rows until you pick one, like the [Veins](monifactory/veins) page
 - `chart:` right above a table frames its items, in the colour of their text, like the [Circuits](monifactory/circuits) page
 - `buttons:` right above a table makes its texts buttons, with `;` between two and the steps in brackets for the tooltip, like the [Production Lines](monifactory/lines) page
 

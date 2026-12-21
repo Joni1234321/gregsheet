@@ -17,7 +17,8 @@ import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
  * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and seven things of our own: {red coloured} text, :symbols:, a line
- * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, "chart:" over one, which frames its items,
+ * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with ("pick: Stage, Kind" has only buttons, and no rows until
+ * one is picked), "chart:" over one, which frames its items,
  * "graph: line", "graph: grid" or "graph: bars", which draws it as a [Graph], "buttons:", which makes its texts buttons, and "flow:", which joins its cells with arrows.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
@@ -88,7 +89,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val end = (i until lines.size).firstOrNull { !lines[it].trimStart().startsWith("|") } ?: lines.size
                     val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
                         .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
-                    val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
+                    val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[2].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
                     val over = lines.getOrNull(i - 1).orEmpty().trim()
                     val graph = if (over.startsWith(GRAPH)) over.removePrefix(GRAPH).trim() else null
                     if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { when (graph) { "grid" -> it.grid(y); "bars" -> it.bars(y); else -> it.line(y) } } }
@@ -96,7 +97,11 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     else if (over == ENTRIES) { y = entries(rows, y) }
                     else if (over == FLOW) { y = steps(rows, y) }
                     else if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
-                    else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
+                    else {
+                        val picking = over.startsWith("pick:")
+                        y = filters(by, rows[0], rows.drop(1), y, if (picking) null else by[0])
+                        if (!picking || filter != Filter()) y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, y)
+                    }
                     i = end - 1
                 }
                 (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW || line.startsWith(GRAPH)) &&
@@ -169,10 +174,10 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
     }
 
     /**
-     * What narrows the table under it down. The first column's values are tiles with a picture per row, in the colour of its text in the last of the columns; the
-     * other columns' values are buttons. All count the rows left by what else is picked. Returns the y under them.
+     * What narrows the table under it down. The values of the column [tiled] are tiles with a picture per row, in the colour of its text in the last of the columns;
+     * the other columns' values are buttons. All count the rows left by what else is picked. Returns the y under them.
      */
-    fun filters(by: List<String>, heads: List<String>, rows: List<List<String>>, top: Int): Int {
+    fun filters(by: List<String>, heads: List<String>, rows: List<List<String>>, top: Int, tiled: String?): Int {
         fun cell(row: List<String>, head: String) = row.getOrNull(heads.indexOf(head)).orEmpty()
         fun color(row: List<String>) = COLOR.find(cell(row, by.last()))?.let { color(it.groupValues[1]) } ?: Theme.MUTED
         fun button(head: String, value: String, x: Int, y: Int, w: Int, h: Int) = put(Word(w, 0, "$PICK$head=$value", height = h) {
@@ -181,33 +186,36 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             it.renderOutline(0, 0, w, h, if (on) Theme.SELECTED else Theme.CARD_LINE)
         }, x, y)
         fun number(n: Int) = plain(n.toString(), Look(color = if (n > 0) Theme.TEXT else Theme.FAINT), 0)
-        val tiles = rows.groupBy { cell(it, by[0]) }.toList()
-        val across = Math.min(tiles.size, (width + GAP) / (TILE_W + GAP))
-        val tileW = (width + GAP) / across - GAP
-        val icons = (tileW - 6) / ICON
-        val tileH = 21 + tiles.maxOf { (it.second.size + icons - 1) / icons } * ICON
-        tiles.forEachIndexed { n, (value, inside) ->
-            val x = n % across * (tileW + GAP)
-            val y = top + n / across * (tileH + GAP)
-            button(by[0], value, x, y, tileW, tileH)
-            flow(words(value), x + 4, y + 5, width)
-            number(inside.count { filter.keeps(it, heads, by[0]) }).let { put(it, x + tileW - 4 - it.width, y + 5) }
-            inside.forEachIndexed { i, row ->
-                val left = filter.keeps(row, heads, by[0])
-                val picture = words(row[0]).firstOrNull { it.tip != null }
-                val name = MARKS.replace(row.joinToString("\n"), "").lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
-                put(Word(ICON - 1, 0, tip = if (left) name else null, height = ICON - 1) {
-                    it.fill(0, 0, ICON - 1, ICON - 1, if (left) Theme.alpha(color(row), 0x38) else Theme.SLOT)
-                    if (left) {
-                        it.fill(0, ICON - 2, ICON - 1, ICON - 1, color(row))
-                        if (picture != null) it.at(1, 1, 1f) { picture.draw(it) }
-                    }
-                }, x + 4 + i % icons * ICON, y + 18 + i / icons * ICON)
-            }
-        }
         var x = 0
-        var y = top + ((tiles.size + across - 1) / across) * (tileH + GAP) + 2
-        for (head in by.drop(1)) {
+        var y = top
+        if (tiled != null) {
+            val tiles = rows.groupBy { cell(it, tiled) }.toList()
+            val across = Math.min(tiles.size, (width + GAP) / (TILE_W + GAP))
+            val tileW = (width + GAP) / across - GAP
+            val icons = (tileW - 6) / ICON
+            val tileH = 21 + tiles.maxOf { (it.second.size + icons - 1) / icons } * ICON
+            tiles.forEachIndexed { n, (value, inside) ->
+                val tileX = n % across * (tileW + GAP)
+                val tileY = top + n / across * (tileH + GAP)
+                button(tiled, value, tileX, tileY, tileW, tileH)
+                flow(words(value), tileX + 4, tileY + 5, width)
+                number(inside.count { filter.keeps(it, heads, tiled) }).let { put(it, tileX + tileW - 4 - it.width, tileY + 5) }
+                inside.forEachIndexed { i, row ->
+                    val left = filter.keeps(row, heads, tiled)
+                    val picture = words(row[0]).firstOrNull { it.tip != null }
+                    val name = MARKS.replace(row.joinToString("\n"), "").lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+                    put(Word(ICON - 1, 0, tip = if (left) name else null, height = ICON - 1) {
+                        it.fill(0, 0, ICON - 1, ICON - 1, if (left) Theme.alpha(color(row), 0x38) else Theme.SLOT)
+                        if (left) {
+                            it.fill(0, ICON - 2, ICON - 1, ICON - 1, color(row))
+                            if (picture != null) it.at(1, 1, 1f) { picture.draw(it) }
+                        }
+                    }, tileX + 4 + i % icons * ICON, tileY + 18 + i / icons * ICON)
+                }
+            }
+            y += ((tiles.size + across - 1) / across) * (tileH + GAP) + 2
+        }
+        for (head in by) if (head != tiled) {
             for ((value, inside) in rows.groupBy { cell(it, head) }) {
                 val shown = words(value) + plain("", Look(), 6) + number(inside.count { filter.keeps(it, heads, head) })
                 val w = shown.sumOf { it.width + it.space } + 12
@@ -224,7 +232,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         }
         val left = rows.count { filter.keeps(it, heads) }
         return if (left == rows.size) y else flow(words(tr("notes.filtered", left, rows.size) + " · ", Look(color = Theme.MUTED)) +
-            words(tr("notes.show_all"), Look(color = Theme.INPUT, link = "$PICK=")), 0, y + 1, width) + 3
+            words(tr(if (tiled == null) "notes.pick_none" else "notes.show_all"), Look(color = Theme.INPUT, link = "$PICK=")), 0, y + 1, width) + 3
     }
 
     /** A table with all columns but the first equally wide: an item in a frame of its text's colour, with the text small under it, like a page of achievements. */
@@ -602,7 +610,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         /** The line over a graph: this and grid, bars or line. */
         const val GRAPH = "graph:"
         const val ARROW = 12
-        val FILTER = Regex("filter: *(.+)")
+        val FILTER = Regex("(filter|pick): *(.+)")
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
         /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */
         val MARKS = Regex(":[a-z0-9_./-]+(:[a-z0-9_./-]+)?:|\\*\\*|\\{(#[0-9A-Fa-f]{6}|[a-z]+) |}")

@@ -1308,6 +1308,7 @@
   "gui.gregsheet.notes.filter": "Search this table...",
   "gui.gregsheet.notes.filtered": "%s of %s",
   "gui.gregsheet.notes.show_all": "Show all",
+  "gui.gregsheet.notes.pick_none": "Clear",
   "gui.gregsheet.notes.item_click": "Click: recipes",
   "gui.gregsheet.notes.title_hint": "Title",
   "gui.gregsheet.notes.text_hint": "Write here...",

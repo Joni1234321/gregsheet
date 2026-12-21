@@ -1364,6 +1364,14 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, page))
             }
+            onGame { notes.go("monifactory/veins") }
+            Thread.sleep(300)
+            pictures.add(picture(out, "veins"))
+            val material = notes.laidOut!!.placed.first { it.word.link.orEmpty().startsWith(ClientNoteText.PICK) && "Iron" in it.word.link!! }
+            onGame { notes.follow(material.word.link!!) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "veins-iron"))
+            onGame { notes.follow(ClientNoteText.PICK + "=") }
             onGame { notes.go("monifactory/lines") }
             Thread.sleep(300)
             pictures.add(picture(out, "lines"))
