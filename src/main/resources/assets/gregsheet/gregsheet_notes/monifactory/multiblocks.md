@@ -5,7 +5,8 @@ position: 0
 
 # Multiblocks
 
-**At once** is how many recipes it runs together. For ×4 to ×4096 the Parallel Control Hatch decides: :iv: 4, :luv: 16, :zpm: 64, :uv: 256, :uhv: 1024, :uev: 4096. **Voltage** is where its recipes start, or what a generator gives. Two Energy Hatches of the same tier run recipes one tier higher.
+- **At once:** recipes together. ×4 to ×4096 is the Parallel Control Hatch: ×4 at :iv:, 4 times more per tier.
+- **Voltage:** where its recipes start, or what a generator gives. Two Energy Hatches of one tier run recipes one tier higher.
 
 filter: Stage, Kind
 | Multiblock | Stage | Kind | At once | Voltage | What it does |

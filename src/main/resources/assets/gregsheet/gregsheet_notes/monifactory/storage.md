@@ -17,7 +17,7 @@ chart:
 | Chest, items | :gtceu:lv_super_chest: 4M | :gtceu:mv_super_chest: 8M | :gtceu:hv_super_chest: 16M | :gtceu:ev_super_chest: 32M | :gtceu:iv_quantum_chest: 64M | :gtceu:luv_quantum_chest: 128M | :gtceu:zpm_quantum_chest: 256M | :gtceu:uv_quantum_chest: 512M | :gtceu:uhv_quantum_chest: 1 billion | :gtceu:uev_quantum_chest: 2 billion |
 | Tank, buckets | :gtceu:lv_super_tank: 4k | :gtceu:mv_super_tank: 8k | :gtceu:hv_super_tank: 16k | :gtceu:ev_super_tank: 32k | :gtceu:iv_quantum_tank: 64k | :gtceu:luv_quantum_tank: 128k | :gtceu:zpm_quantum_tank: 256k | :gtceu:uv_quantum_tank: 512k | :gtceu:uhv_quantum_tank: 1.02M | :gtceu:uev_quantum_tank: 2.05M |
 
-Conveyors and pumps stop getting faster at :luv:. One :lv: Super Chest holds about twice what a full 256k cell does. Steam machines never push their products out, but the Coke Oven Hatch does.
+One :lv: Super Chest holds about twice what a full 256k cell does. Steam machines never push their products out, but the Coke Oven Hatch does.
 
 ## Crates and Drums
 

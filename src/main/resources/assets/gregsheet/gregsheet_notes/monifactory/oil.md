@@ -45,11 +45,11 @@ flow:
 | ^ | ^ | ^ | :refinery_gas: Refinery Gas | :gtceu:lv_centrifuge: Centrifuge :lv: | :lpg: {green LPG}<br>320 EU/mB | | |
 | :natural_gas: Natural Gas | | ^ | ^ | ^ | :methane: {green Methane}<br>112 EU/mB | | |
 
-{orange Orange} burns in Combustion Generators, {green green} in Gas Turbines. The Distillation Tower is made of :hv: parts; until then an :mv: Distillery does its step, one output at a time.
+{orange Orange} burns in Combustion Generators, {green green} in Gas Turbines: [every fuel](power). The Distillation Tower is made of :hv: parts; until then an :mv: Distillery does its step, one output at a time.
 
 ## Veins
 
-Rates for an :mv: rig, the number the Prospector shows. A vein is 8 by 8 chunks. [Fluid Veins](open:veins) works out one vein for every rig.
+Rates for an :mv: rig. A vein is 8 by 8 chunks. [Fluid Veins](open:veins) works out one vein for every rig.
 
 | Where | Vein | Full, mB/s | Lowest, mB/s |
 | --- | --- | --- | --- |
@@ -66,8 +66,6 @@ Rates for an :mv: rig, the number the Prospector shows. A vein is 8 by 8 chunks.
 
 ## The Rigs
 
-Only the first is made of parts of its own tier.
-
 | Rig | Made of | Pumps | A 275 mB/s vein is at its lowest after |
 | --- | --- | --- | --- |
 | :gtceu:mv_fluid_drilling_rig: :mv: | :mv: parts, Vanadium Steel | 1× | about 1 day |
@@ -78,7 +76,7 @@ Power from one tier above the rig's own gives 50% more.
 
 ## What Each Oil Gives
 
-Per 1,000 mB, after taking the sulfur out. Power counts Diesel, the gas split in a Centrifuge and spare Heavy Fuel as Benzene, without what the processing uses.
+Per 1,000 mB, without what the processing uses.
 
 | Oil | Heavy Fuel | Light Fuel | Naphtha | Gas | Power |
 | --- | --- | --- | --- | --- | --- |
@@ -87,7 +85,7 @@ Per 1,000 mB, after taking the sulfur out. Power counts Diesel, the gas split in
 | :oil_medium: Raw Oil | 150 | 750 | 1,200 | 600 | 560 EU/mB |
 | :oil_light: Light Oil | 67 | 133 | 200 | 1,600 | 430 EU/mB |
 
-**Heavy Oil** gives by far the most Benzene, so it is the one for Nitrobenzene. It needs :hv: power to distill.
+**Heavy Oil** is the one for Nitrobenzene. It needs :hv: power to distill.
 
 ## Natural Gas
 
@@ -97,18 +95,3 @@ Neither it nor Naphtha burns as it is in this pack.
 | --- | --- | --- |
 | :gtceu:lv_centrifuge: Centrifuge, :lv: | half Methane, half LPG | {green 216 EU/mB} |
 | :gtceu:distillation_tower: Distillation Tower, :mv: | mostly Methane, with ethane, propane, butane and some helium | 135 EU/mB |
-
-The tower is only worth it for the helium.
-
-## What to Burn
-
-[Power Options](open:power) counts the generators and the fuel for the power you need.
-
-| Combustion Generator | EU/mB | Gas Turbine | EU/mB |
-| --- | --- | --- | --- |
-| Light Oil, Raw Oil | 5, 7.5 | :methane: Methane | 112 |
-| :diesel: Diesel | 480 | :lpg: LPG | 320 |
-| :cetane_boosted_diesel: Cetane-Boosted Diesel | 1,440 | :benzene: Benzene | 352 |
-| :gasoline: Gasoline | 1,600 | :nitrobenzene: **Nitrobenzene** | 3,200 |
-| :high_octane_gasoline: High Octane Gasoline | 3,200 | :wither_gas: Wither-Doped Gas | 16,384 |
-| :jean_gasoline: JEAN Gasoline | 20,480 | | |

@@ -5,7 +5,7 @@ position: 5
 
 # Wires
 
-Loss is volts per block and amp in a cable; a bare wire loses twice that. Green loses nothing. The amps are for a 1× wire: a 16× one carries 16 times as much. From :iv: on, long runs go by laser pipe.
+Loss is per block and amp in a cable; a bare wire loses twice that. Amps are for a 1× wire.
 
 | Wire | Voltage | Loss | Amps |
 | --- | --- | --- | --- |

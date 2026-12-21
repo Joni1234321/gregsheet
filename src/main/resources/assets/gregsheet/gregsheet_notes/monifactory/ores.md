@@ -12,11 +12,11 @@ flow:
 | ^ | ^ | ^ | ^ | ^ | :gtceu:lv_thermal_centrifuge: Thermal Centrifuge<br>{orange 33% second}<br>takes crushed ore too | :gtceu:refined_iron_ore: Refined ore | :gtceu:lv_macerator: Macerator<br>{orange 14% third} | ^ |
 | ^ | ^ | ^ | :gtceu:lv_macerator: Macerator<br>{orange 14% first} | :gtceu:impure_iron_dust: Impure pile | | | :gtceu:lv_centrifuge: Centrifuge<br>{orange 11% first} | ^ |
 
-{orange Orange} is the chance of a byproduct, and which of the ore's three it is. A Macerator gives them only from :hv: on. The other machines give them at any tier. [Ore Routes](open:ores:iron) lists every ore's byproducts.
+{orange Orange} is the chance of a byproduct, and which of the ore's three. Macerators give theirs only from :hv: on.
 
 ## Which Route
 
-Byproduct dust on top of the 2 dust per ore, and what :hv: Macerators add. All start with a Macerator.
+Byproduct dust per ore, on top of the 2.
 
 graph: bars
 | Route | per ore | :hv: |
@@ -26,17 +26,6 @@ graph: bars
 | Thermal Centrifuge, Macerator | 0.67 | +0.42 |
 | Macerator, Centrifuge | 0.22 | +0.42 |
 
-- **Steam:** Steam Grinder twice, then the Steam Separator. That is the last route.
-- **:lv: and :mv::** the orange route, with a :gtceu:lv_forge_hammer: **Forge Hammer** in place of the second Macerator. It takes half a second instead of 20 and loses nothing yet. Never hammer the raw ore itself: that gives half the crushed ore.
-- **:hv: and up:** the orange route with :hv: Macerators.
-- **Thermal Centrifuge:** slow and hungry, so send only the ores whose byproducts you need through it.
+Before :hv:, use a :gtceu:lv_forge_hammer: **Forge Hammer** for the second Macerator: half a second instead of 20. Never on the raw ore, which gives half the crushed ore.
 
-[Ore Routes](open:ores:iron) has the routes for every ore and tier, with machines and power.
-
-## For Some Ores Only
-
-- :gtceu:lv_chemical_bath: **Chemical Bath:** washes with mercury, sodium persulfate or nitric acid, for a 70% chance of one certain byproduct.
-- :gtceu:lv_electromagnetic_separator: **Electromagnetic Separator:** takes the purified pile of magnetic ores in place of the Centrifuge.
-- :gtceu:lv_sifter: **Sifter:** turns purified gem ore into gems, up to exquisite ones.
-
-At :iv: the [large machines](multiblocks) run many recipes at once, and the slow steps stop mattering.
+[Ore Routes](open:ores:iron) compares the routes for every ore.
