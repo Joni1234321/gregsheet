@@ -421,18 +421,18 @@ object ClientSearch {
             pendingSearchTask = null
         }
 
-        fun scheduleSearch(query: String?, contextualTarget: OpenWire?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?,
+        fun scheduleSearch(query: String?, contextualTarget: OpenWire?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?, products: Toggle, product: ResourceLocation?,
             onResults: (Results) -> Unit) {
             val currentVersion = searchVersion.incrementAndGet()
             cancelPendingSearch()
             if (query.isNullOrBlank()) {
-                onResults(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON))
+                onResults(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON, products, product))
                 return
             }
             pendingSearchTask = SEARCH_SCHEDULER.schedule(Runnable {
                 try {
                     if (currentVersion == searchVersion.get()) {
-                        val results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON)
+                        val results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON, products, product)
                         if (currentVersion == searchVersion.get()) {
                             Minecraft.getInstance().execute { if (currentVersion == searchVersion.get()) onResults(results) }
                         }
@@ -454,6 +454,8 @@ object ClientSearch {
         data class AnyMaterial(val family: Family)
         /** One row for a recipe that repeats per material: a click lists its members. materials: how many of them match the search. */
         data class FamilyRow(val family: Family, val materials: Int, val score: Int)
+        /** One row for something the listed recipes make, in Switch Recipe: a click lists the recipes that give it. */
+        data class ProductRow(val id: ResourceLocation, val name: String, val recipes: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
         data class Machine(val categoryId: String, val name: String, val count: Int, val first: CoreModelRecipe.Searchable)
 
@@ -462,7 +464,7 @@ object ClientSearch {
          * become one row.
          */
         fun computeSearchResults(query: String?, wire: OpenWire?, showFavoritesOnly: Toggle, onlyCategory: String?,
-            family: Family?, fold: Toggle): Results {
+            family: Family?, fold: Toggle, products: Toggle = Toggle.OFF, product: ResourceLocation? = null): Results {
             val parsedQuery = parseQuery(query)
             currentParsedQuery = parsedQuery
             val sourceList = if (ClientTutorial.active == Toggle.ON) tutorialDummyRecipes else Cache.globalRecipes.ifEmpty {
@@ -483,7 +485,7 @@ object ClientSearch {
                 else CoreModelRecipe.Families.current(Cache.GLOBAL_VERSION, sourceList) { CompatPipes.materialNames() }
             val candidates = sourceList.parallelStream()
                 .filter { sr ->
-                    (family == null || members[sr]?.family === family) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
+                    (family == null || members[sr]?.family === family) && (product == null || sr.hasExactOutput(product)) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
                         && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON)
                         && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery)
                 }
@@ -523,6 +525,19 @@ object ClientSearch {
             val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map {
                 it.copy(isDefault = toggle(ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null),
                     contextualDefaultId, hasQuery, parsedQuery)))
+            }
+            if (products == Toggle.ON && product == null && family == null && target == null && showFavoritesOnly == Toggle.OFF) {
+                /** Products the search words name; with no words (only the machine, as Switch Recipe opens), all of them. */
+                val words = parsedQuery.orGroups.flatMap { it.terms }.filter { it.type == MatchType.GENERAL && it.negated == Toggle.OFF && it.scope != Scope.INPUT }
+                val made = LinkedHashMap<ResourceLocation, ProductRow>()
+                for (scored in listed) {
+                    if (members[scored.recipe]?.family in foldedFamilies) { continue }
+                    scored.recipe.outputIds?.forEachIndexed { i, id ->
+                        val name = scored.recipe.outputNames?.getOrNull(i) ?: id.path
+                        if (words.isEmpty() || words.any { matchesOutputNameOrPath(name, id, it.text, it.spaced, it.under, Toggle.OFF) }) { made.merge(id, ProductRow(id, name, 1, scored.score)) { a, b -> a.copy(recipes = a.recipes + 1, score = maxOf(a.score, b.score)) } }
+                    }
+                }
+                return Results((folded.sortedBy { it.family.title }.map { it.score to it } + made.values.sortedBy { it.name }.map { it.score to it }).sortedByDescending { it.first }.take(150).map { it.second }, tabs, listOf())
             }
             /** Families go first, so on equal scores they stay ahead of the plain rows and are not cut off. */
             return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe }).sortedByDescending { it.first }.take(150).map { it.second },

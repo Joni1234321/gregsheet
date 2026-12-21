@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.item.*
 import net.minecraft.world.level.material.Fluids
@@ -48,6 +49,16 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var openFamily: CoreModelRecipe.Families.Family? = null
     /** What was typed before the family was opened: Back puts it back. */
     var textBeforeFamily = ""
+    /** Switch Recipe lists what the machine can make first; this is the product whose recipes are listed, after a click on its row. */
+    var openProduct: ClientSearch.Query.ProductRow? = null
+    /** What Switch Recipe opened with (the card's machine): kept in the box while a product is open, so only that machine's recipes are listed. */
+    var prefill = ""
+    /** A product row's icon. */
+    val productStacks = HashMap<ResourceLocation, CoreModelRecipe.Stack>()
+    /** Rate and power per unit of the open product for a recipe on the card being switched, worked out once. */
+    val productInfo = IdentityHashMap<CoreModelRecipe.Searchable, ProductInfo>()
+    /** rate: the product per second from one machine. */
+    class ProductInfo(val rate: Double, val text: String, val tier: Voltage?)
     /** Each machine row's icon, read from its first recipe once. */
     val machineIcons = HashMap<String, ItemStack>()
     var tabs: List<ClientSearch.Query.Tab> = listOf()
@@ -86,7 +97,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun layout(): Layout {
         val w = minOf(460, parent.width - 24)
         val h = minOf(300, parent.height - 24)
-        return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2 || openFamily != null), toggle(outsideRow()),
+        return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2 || openFamily != null || openProduct != null), toggle(outsideRow()),
             font.width(tr("search.help_btn")) + 12, font.width(tr("filter.btn")) + 12)
     }
 
@@ -122,6 +133,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun show(prefill: String) {
         visible = Toggle.ON
         openFamily = null
+        openProduct = null
+        this.prefill = prefill
         selectedTab = null
         tabScroll = 0
         stickyHoverRecipe = null
@@ -145,19 +158,22 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun onSearchQueryChanged(query: String?) {
         scroll.toTop()
-        queryEngine.scheduleSearch(query, wire, showFavoritesOnly, selectedTab, openFamily) { applyResults(it) }
+        queryEngine.scheduleSearch(query, wire, showFavoritesOnly, selectedTab, openFamily, toggle(switchTargetNode != null), openProduct?.id) { applyResults(it) }
     }
 
     fun updateSearchResultsSynchronously(query: String?) {
-        applyResults(queryEngine.computeSearchResults(query, wire, showFavoritesOnly, selectedTab, openFamily, Toggle.ON))
+        applyResults(queryEngine.computeSearchResults(query, wire, showFavoritesOnly, selectedTab, openFamily, Toggle.ON, toggle(switchTargetNode != null), openProduct?.id))
     }
 
     fun applyResults(results: ClientSearch.Query.Results) {
         rowInfo.clear()
+        productInfo.clear()
         rows.clear()
         rows.addAll(results.machines)
         openFamily?.let { rows.add(ClientSearch.Query.AnyMaterial(it)) }
-        rows.addAll(results.rows)
+        /** The ways to make the open product, fastest first. */
+        if (openProduct != null && openFamily == null) { rows.addAll(results.recipes.sortedByDescending { productInfo(it).rate }) }
+        else { rows.addAll(results.rows) }
         tabs = results.tabs
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
         cursor = 0
@@ -224,8 +240,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         mouseCursor = Toggle.ON
     }
 
-    /** Back from a family's members to the results it was picked from. */
+    /** Back from a family's members, or a product's recipes, to the results it was picked from. */
     fun closeFamily() {
+        if (openFamily == null) { openProduct = null }
         openFamily = null
         searchBox.value = textBeforeFamily
         updateSearchResultsSynchronously(textBeforeFamily)
@@ -242,6 +259,14 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             scroll.toTop()
             searchBox.value = ""
             updateSearchResultsSynchronously("")
+            return
+        }
+        if (row is ClientSearch.Query.ProductRow) {
+            textBeforeFamily = searchBox.value
+            openProduct = row
+            scroll.toTop()
+            searchBox.value = prefill
+            updateSearchResultsSynchronously(prefill)
             return
         }
         if (row is ClientSearch.Query.Machine) {
@@ -310,7 +335,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(keyCode, scanCode, modifiers)
         val any = rows.isNotEmpty() || outsideRow()
         /** Enter does what a click on the lit row does; Up/Down move the light */
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && openFamily == null) hide()
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && openFamily == null && openProduct == null) hide()
         else if (keyCode == GLFW.GLFW_KEY_ESCAPE || (keyCode == GLFW.GLFW_KEY_BACKSPACE && openFamily != null && searchBox.value.isEmpty())) closeFamily()
         else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && any) {
             if (cursorIndex() < 0) { addOutside() }
@@ -389,10 +414,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 filterDialog.visible = Toggle.ON
             }
             val family = openFamily
-            if (family != null) {
+            val product = openProduct
+            if (family != null || product != null) {
                 val backW = font.width(tr("search.family_back")) + 12
                 k.tab(tr("search.family_back"), l.listX, l.tabY, backW, TAB_H, Toggle.OFF) { closeFamily() }
-                k.text(k.fit(tr("search.family_info", family.materialCount), l.listW - backW - 6), l.listX + backW + 6, l.tabY + 3, Theme.MUTED)
+                k.text(k.fit(if (family != null) tr("search.family_info", family.materialCount) else tr("search.product_info", rows.size, product!!.name), l.listW - backW - 6), l.listX + backW + 6, l.tabY + 3, Theme.MUTED)
             }
             else if (l.hasTabs == Toggle.ON) { renderTabs(k, l) }
             if (l.hasOutside == Toggle.ON) renderOutsideRow(k, l)
@@ -409,12 +435,13 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                     is ClientSearch.Query.FamilyRow -> renderFamilyRow(k, row.family,
                         tr("search.family_row", row.family.members[0].categoryName.ifEmpty { row.family.members[0].categoryId.orEmpty() }, row.materials), x,
                         y, w, lit) { pick(row) }
-                    is ClientSearch.Query.AnyMaterial -> renderFamilyRow(k, row.family, tr("search.family_any"), x, y, w, lit) { pick(row) }
+                    is ClientSearch.Query.ProductRow -> renderProductRow(k, row, x, y, w, lit)
+                is ClientSearch.Query.AnyMaterial -> renderFamilyRow(k, row.family, tr("search.family_any"), x, y, w, lit) { pick(row) }
                     else -> renderRow(k, row as CoreModelRecipe.Searchable, x, y, w, lit)
                 }
             }
             if (rows.isEmpty()) renderEmptyList(k, l)
-            k.hint(text(if (family != null) "gui.gtcalcboard.search.hint_family" else if (switchTargetNode != null) "gui.gtcalcboard.search.hint_switch"
+            k.hint(text(if (family != null) "gui.gtcalcboard.search.hint_family" else if (product != null) "gui.gtcalcboard.search.hint_product" else if (switchTargetNode != null) "gui.gtcalcboard.search.hint_switch"
                 else "gui.gtcalcboard.search.hint"), l.listX, l.y + l.h - 14, l.listW)
             renderPreview(g, l, mouseX, mouseY, context.screenWidth, context.screenHeight)
             k.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(g, it, mouseX, mouseY) }
@@ -433,6 +460,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun headerTitle(): String {
         openFamily?.let { return it.title }
+        openProduct?.let { return it.name }
         switchTargetNode?.let { return tr("switch_recipe.title", it.name) }
         val target = wire ?: return tr("hotkey_hud.add")
         return tr(if (target.port.side == Side.INPUT) "search.producers_for" else "search.consumers_for", target.port.stack?.displayName ?: "Item")
@@ -477,13 +505,16 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.port?.stack?.id, target?.port?.stack?.displayName)
         val iconW = Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
         /** Name first. Second line: recipe type (unless it is the open tab's name), time and power, matched output. */
-        val name = sr.displayName
+        val made = if (openFamily == null) openProduct else null
+        /** A way to make the open product is named by what goes in, and says how much comes out and what a unit costs in power. */
+        val name = if (made == null) sr.displayName else sr.inputNames?.distinct()?.joinToString(" + ")?.ifEmpty { null } ?: sr.displayName
         val second = ArrayList<String>()
         val cat = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
-        if (cat.isNotEmpty() && tabs.none { it.categoryId == selectedTab && it.name == cat }) second.add(cat)
-        val info = rowInfo(sr)
+        /** In Switch Recipe the machine is the card's own, so its name is left out. */
+        if (switchTargetNode == null && cat.isNotEmpty() && tabs.none { it.categoryId == selectedTab && it.name == cat }) second.add(cat)
+        val info = if (made == null) rowInfo(sr) else productInfo(sr).let { RowInfo(it.text, it.tier) }
         if (info.text.isNotEmpty()) second.add(info.text)
-        matched?.name?.let { if (it.isNotEmpty() && !it.equals(name, ignoreCase = true)) second.add(it) }
+        if (made == null) matched?.name?.let { if (it.isNotEmpty() && !it.equals(name, ignoreCase = true)) second.add(it) }
         val starX = x + w - 20
         val starY = y + 7
         val textX = x - 1 + maxOf(58, iconW + 4)
@@ -523,6 +554,37 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
      * A recipe that repeats per material, folded into one row: "Crushed Ore → Purified Ore", its icons stepping through the materials each second; a click
      * lists them.
      */
+    /** Something the card's machine can make, in Switch Recipe: its icon, name and how many recipes give it; a click lists them. */
+    fun renderProductRow(k: ClientDialog.Kit, row: ClientSearch.Query.ProductRow, x: Int, y: Int, w: Int, lit: Toggle) {
+        k.hit(x, y, w, ROW_HEIGHT) { pick(row) }
+        if (lit == Toggle.ON) {
+            k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.ROW_HOVER)
+            k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
+        }
+        ClientRender.Ingredients.render(k.g, productStacks.getOrPut(row.id) { if (item(row.id).let { it != null && it !== Items.AIR }) CoreModelRecipe.Stack.item(row.id, row.name, 1.0) else CoreModelRecipe.Stack.fluid(row.id, row.name, 1.0) }, x + 6, y + 8)
+        k.text(k.fit(row.name, w - 56), x + 28, y + 5, Theme.TEXT)
+        k.text(k.fit(tr("search.product_row", row.recipes), w - 56), x + 28, y + 17, Theme.MUTED)
+        k.text("▶", x + w - 16, y + 12, if (lit == Toggle.ON) Theme.TEXT else Theme.FAINT)
+    }
+
+    /**
+     * How a recipe would do on the card being switched: a copy of the card, one machine, takes the recipe, and its full-speed rate of the open product and its
+     * power give "87.5 mB/s · 0.73 EU/mB".
+     */
+    fun productInfo(sr: CoreModelRecipe.Searchable): ProductInfo = productInfo.computeIfAbsent(sr) { k ->
+        val recipe = (try { Spawner.convertRecipeToNode(k.recipe) } catch (e: RuntimeException) { null }) ?: return@computeIfAbsent ProductInfo(0.0, "", null)
+        val copy = CoreModelNode.deserializeNBT(switchTargetNode!!.serializeNBT())!!
+        copy.machineCount = 1.0
+        val scratch = CoreModelGraph()
+        scratch.addNode(copy)
+        scratch.switchNodeRecipe(copy, recipe)
+        val index = copy.outputs.indexOfFirst { it.id == openProduct!!.id }
+        val rate = copy.getOutputSlotRate(index, RateBasis.NOMINAL)
+        if (rate <= EPS) return@computeIfAbsent ProductInfo(0.0, "", null)
+        val power = abs(copy.role.singleMachinePower.takeIf { it != 0.0 } ?: (copy.overclockResult.eut * com.gtceu.calcboard.compat.CompatGregtechPower.computePowerEffectiveParallel(copy)))
+        ProductInfo(rate, listOfNotNull(ClientGuiFormat.formatRate(rate, copy.outputs[index]), if (power > 0) tr(if (copy.outputs[index].isFluid) "search.product_power_fluid" else "search.product_power_item", Numbers.formatCompactNumber(power * TICKS_PER_SECOND / rate)) else null).joinToString(" · "), if (power > 0) copy.recipeTier else null)
+    }
+
     fun renderFamilyRow(k: ClientDialog.Kit, family: CoreModelRecipe.Families.Family, note: String, x: Int, y: Int, w: Int, lit: Toggle, action: Runnable) {
         k.hit(x, y, w, ROW_HEIGHT, action)
         if (lit == Toggle.ON) {

@@ -40,6 +40,7 @@ object ClientCheck {
             "machine" -> machine(out)
             "families" -> families(out)
             "generic" -> generic(out)
+            "products" -> products(out)
             "multiblock" -> multiblock(out)
             else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, export, gregtech, search, machine, multiblock"
         }
@@ -677,6 +678,40 @@ object ClientCheck {
                 report.append("After the wire: ${names(node)}; wires ${board.graph.connections.size} (expected the gold recipe with its own byproducts, 1 wire)\n")
             }
             pictures.add(picture(out, "generic-gold"))
+        }
+    }
+
+    /** Switch Recipe on a Distillery: the products it can make, then the ways to make Benzene with their rate and power per unit, and a pick. */
+    fun products(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: products", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("distillery") }, { board ->
+            val dialog = board.dialogManager.searchDialog!!
+            dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
+            report.append("Switch Recipe open: ${dialog.switchTargetNode != null}; rows: ${dialog.rows.take(6).joinToString { (it as? ClientSearch.Query.ProductRow)?.let { p -> "${p.name} (${p.recipes})" } ?: it.javaClass.simpleName }}\n")
+            report.append("Expected: product rows with their recipe counts\n")
+        }) { board, pictures ->
+            val dialog = board.dialogManager.searchDialog!!
+            pictures.add(picture(out, "products-list"))
+            val benzene = dialog.rows.firstOrNull { it is ClientSearch.Query.ProductRow && it.name == "Benzene" }
+            if (benzene == null) {
+                report.append("No Benzene row: stopped\n")
+                onGame { dialog.hide() }
+                return@onTempPage
+            }
+            onGame {
+                dialog.pick(benzene)
+                val ways = dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>()
+                for (sr in ways.take(6)) report.append("${sr.inputNames?.joinToString(" + ")}: ${dialog.productInfo(sr).text}\n")
+                report.append("Fastest first: ${ways.map { dialog.productInfo(it).rate }.let { it == it.sortedDescending() }} (expected true)\n")
+            }
+            pictures.add(picture(out, "products-benzene"))
+            onGame {
+                val first = dialog.rows.first { it is CoreModelRecipe.Searchable } as CoreModelRecipe.Searchable
+                val told = dialog.productInfo(first).rate
+                val node = dialog.switchTargetNode!!
+                dialog.pick(first)
+                report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
+            }
         }
     }
 
