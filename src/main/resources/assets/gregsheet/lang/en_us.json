@@ -186,7 +186,7 @@
   "gui.gregsheet.fluid_veins.title": "Fluid Veins",
   "gui.gregsheet.fluid_veins.range": "%s to %s",
   "gui.gregsheet.fluid_veins.none": "This pack has no fluid veins",
-  "gui.gregsheet.fluid_veins.shown": "Prospector shows",
+  "gui.gregsheet.fluid_veins.shown": "Prospector",
   "gui.gregsheet.fluid_veins.left": "% left",
   "gui.gregsheet.fluid_veins.boost": "Power one tier higher: 50% more",
   "gui.gregsheet.fluid_veins.now": "Starts at",

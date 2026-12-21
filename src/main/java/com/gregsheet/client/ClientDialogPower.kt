@@ -431,10 +431,14 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val atTier = maxOf(CoreStorage.pageManager.activePage.defaultVoltageTier ?: Voltage.MV, Voltage.MV)
         val burnt = ways.firstOrNull { it.first.way === way } ?: ways.filter { it.first.way.tier <= atTier }.maxByOrNull { it.second }
             ?: ways.minByOrNull { it.first.way.tier }
-        var tx = k.text(k.fit(tr(if (ways.isEmpty()) "fluid_veins.no_fuel" else "fluid_veins.burn"), w), x, y + 67, Theme.MUTED) + 6
-        for ((plan, _) in ways) {
+        val tabs = ways.map { (plan, _) ->
             val names = plan.burners[0].option.fuel.displayName + (if (plan.burners.size > 1) " +${plan.burners.size - 1}" else "")
-            val text = if (plan.way.line == null) names else "$names, ${plan.way.tier.name}"
+            plan to if (plan.way.line == null) names else "$names, ${plan.way.tier.name}"
+        }
+        val title = tr(if (ways.isEmpty()) "fluid_veins.no_fuel" else "fluid_veins.burn")
+        // The buttons go before their title when a small window has no room for both.
+        var tx = if (font.width(title) + 6 + tabs.sumOf { font.width(it.second) + 13 } > w + 3) x else k.text(title, x, y + 67, Theme.MUTED) + 6
+        for ((plan, text) in tabs) {
             if (k.tab(text, tx, y + 62, font.width(text) + 10, 18, toggle(plan.way === burnt!!.first.way)) { way = plan.way }) {
                 k.tooltip = listOf(line(plan.fuels, Theme.TEXT)) + plan.way.line?.nodes.orEmpty().filter { !it.isJunction }.map { line(OreRoutes.machineName(it), Theme.MUTED) }
             }
