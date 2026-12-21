@@ -306,7 +306,6 @@ object ClientGui {
     object Theme {
         fun of(side: Side) = if (side == Side.INPUT) INPUT else OUTPUT
         const val CANVAS = 0xFF1C1C1E.toInt()
-        const val DOT = 0xFF2C2C31.toInt()
         const val PANEL = 0xFF202023.toInt()
         const val BAR = 0xFF18181A.toInt()
         const val LINE = 0xFF2E2E33.toInt()

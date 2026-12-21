@@ -74,7 +74,6 @@ enum class BoilerTier(val displayName: String, val formatCode: String, val speed
     }
 
     fun getSteamRatePerSec(isLiquid: Toggle) = if (isLiquid == Toggle.ON) steamRatePerSecLiquid else steamRatePerSecSolid
-    val defaultIcon: ResourceLocation? get() = defaultSolidIcon ?: defaultLiquidIcon
     fun getDefaultIcon(isLiquid: Toggle) = if (isLiquid == Toggle.ON) defaultLiquidIcon else defaultSolidIcon
 
     companion object {

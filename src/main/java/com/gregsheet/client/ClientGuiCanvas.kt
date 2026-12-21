@@ -200,7 +200,7 @@ object ClientGuiCanvas {
                 val before = CoreHistory.SetNodes.save(screen.graph.sharedGroup(node) + node)
                 change(node)
                 if (node.isCompoundNode) screen.graph.syncCompoundParameters(node)
-                ClientGuiCard.TierChange.applied(widget, node, screen)
+                widget.machineChanged()
                 screen.recordCommand(CoreHistory.SetNodes.since(screen.graph, before, null, "Machine tier"))
             }
         }
@@ -215,7 +215,7 @@ object ClientGuiCanvas {
             if (node.isMultiblock) { addHatchTiers(widget) }
             else {
                 for ((tier, machine) in ClientDialogMachine.findTierMachines(node)) {
-                    addMachineTier(widget, tier, if (node.steamMode.isSteam) null else node.targetTier) { ClientGuiCard.TierChange.setTier(it, tier, machine) }
+                    addMachineTier(widget, tier, if (node.steamMode.isSteam) null else node.targetTier) { ClientGuiCard.Interaction.setTier(it, tier, machine) }
                 }
             }
             if (items.count { it.tier != null } >= 2) { show(screenX, screenY) }
@@ -290,7 +290,7 @@ object ClientGuiCanvas {
             items.clear()
             for (tier in own + machines.keys) {
                 addMachineTier(widget, tier, node.powerTier, toggle(tier in machines)) {
-                    if (tier in machines) { ClientGuiCard.TierChange.setTier(it, tier, machines[tier]) }
+                    if (tier in machines) { ClientGuiCard.Interaction.setTier(it, tier, machines[tier]) }
                     else { it.powerTier = tier }
                 }
             }
@@ -338,7 +338,7 @@ object ClientGuiCanvas {
                 }
             }
             if (side == Side.INPUT && portIndex in node.inputs.indices && node.inputs[portIndex].hasAlternatives()) {
-                add("gui.gregsheet.menu.cycle_alternative", "Wheel") { ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1.0) }
+                add("gui.gregsheet.menu.cycle_alternative", "Wheel") { widget.handleInputPortScroll(portIndex, -1.0) }
             }
             val module = if (node.isModule) node else null
             val oreSlot =

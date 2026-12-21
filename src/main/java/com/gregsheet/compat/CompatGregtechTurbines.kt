@@ -487,8 +487,6 @@ object CompatGregtechCombustion {
     }
 
     fun isModularCombustionFrame(icon: ResourceLocation) = START_MCF == icon
-    val minCombustionTier get() = LV
-    val maxCombustionTier get() = if (hasStarTCombustionModules()) ZPM else IV
     fun hasStarTCombustionModules() = ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION)
     fun hasModularCombustionFrame() = (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF))
         || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF))
@@ -504,8 +502,6 @@ object CompatGregtechCombustion {
         ZPM -> if (hasStarTCombustionModules()) START_T2_COMBUSTION else null
         else -> null
     }
-
-    fun getCombustionTierForMachine(icon: ResourceLocation?) = if (icon == null) null else MACHINE_TIERS[normalizeMachineIcon(icon)]
 
     fun normalizeMachineIcon(icon: ResourceLocation) = when (icon) {
         LEGACY_LV_COMBUSTION_GENERATOR -> LV_COMBUSTION_GENERATOR

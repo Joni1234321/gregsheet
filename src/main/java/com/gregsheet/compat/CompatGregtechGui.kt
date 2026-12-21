@@ -1,7 +1,6 @@
 package com.gregsheet.compat
 import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientDialogAddons
-import com.gregsheet.client.ClientDialogMachine
 import com.gregsheet.client.ClientDialogMachine.ChipRow.Chip
 import com.gregsheet.client.ClientDialogMachine.Companion.line
 import com.gregsheet.client.ClientGui

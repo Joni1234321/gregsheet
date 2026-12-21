@@ -17,7 +17,6 @@ object CoreLayout {
     /** A card's saved size, for when the screen has not measured it. */
     fun savedSize(node: CoreModelNode) = doubleArrayOf(node.cardWidth.toDouble(), node.displayHeight.toDouble())
     /** Pages saved before the slot tiles were laid out for 120-wide cards with 18px rows. */
-    const val OLD_CARD_WIDTH = 120.0
     const val SPREAD_X = 2.5
     const val SPREAD_Y = 1.4
 

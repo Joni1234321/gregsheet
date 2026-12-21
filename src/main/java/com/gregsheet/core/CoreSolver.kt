@@ -29,7 +29,6 @@ object CoreSolver {
         val isBalanced: Boolean get() = wiring == Wiring.WIRED && abs(connectedRate - requiredOrProducedRate) <= 0.001
         val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != Toggle.ON && connectedRate < requiredOrProducedRate - 0.001
             && connectedRate <= (if (effectiveRate > EPS) effectiveRate else requiredOrProducedRate) + 0.001
-        val isNominalDeficit: Boolean get() = wiring == Wiring.WIRED && recirculating == Toggle.OFF && connectedRate < requiredOrProducedRate - 0.001
         val isOutputSurplus: Boolean get() = wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - 0.001
         val isOutputDeficit: Boolean get() = wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + 0.001
         companion object { val NONE = PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) }

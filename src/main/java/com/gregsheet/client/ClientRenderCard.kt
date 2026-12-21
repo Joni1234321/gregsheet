@@ -1,6 +1,5 @@
 package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Theme
-import com.gregsheet.client.ClientGuiLayout.Bounds
 import com.gregsheet.client.ClientGuiLayout.Bounds.*
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
@@ -13,7 +12,6 @@ import com.gregsheet.core.Numbers.formatCompactNumber
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 /** Draws recipe cards, junctions and module pins on the board. */

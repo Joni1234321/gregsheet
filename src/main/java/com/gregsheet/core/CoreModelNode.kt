@@ -575,15 +575,12 @@ class CoreModelNode {
     fun projected(side: Side) = if (side == Side.INPUT) projectedInputs else projectedOutputs
     fun isAuxiliaryPort(side: Side, index: Int) = projected(side).getOrNull(index)?.isAuxiliary == true
     fun getProjectedInput(index: Int) = projectedInputs.getOrNull(index)
-    fun getProjectedOutput(index: Int) = projectedOutputs.getOrNull(index)
-    fun isAuxiliaryInputPort(index: Int) = getProjectedInput(index)?.isAuxiliary == true
     /** A slot that takes power and is no recipe part: a steam machine's steam, or steam into a generator. */
     fun isPowerInput(index: Int) = getProjectedInput(index)?.let { takesPower(it) } == true
     fun takesPower(port: Ports.Projected) = port.sourceAddonId == Ports.STEAM_MODE || isGenerator && port.stack.isFluid && port.stack.id?.path == "steam"
     /** Steam a machine makes, like a boiler's: it goes to the page's steam pool, so the slot takes no wire. */
     fun isPowerOutput(index: Int) = !isJunction && outputs.getOrNull(index)?.let { it.isFluid && it.id?.path == "steam" } == true
     fun isPowerPort(side: Side, index: Int) = if (side == Side.INPUT) isPowerInput(index) else isPowerOutput(index)
-    fun isAuxiliaryOutputPort(index: Int) = getProjectedOutput(index)?.isAuxiliary == true
 
     /** Re-projects the slots and makes the plain slot lists match them. */
     fun syncProjectedPorts() {
