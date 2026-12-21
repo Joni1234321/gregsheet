@@ -1276,6 +1276,11 @@ object ClientCheck {
             val notes = board.dialogManager.notesDialog!!
             Thread.sleep(300)
             pictures.add(picture(out, "circuits"))
+            for (page in listOf("wires", "power-tools")) {
+                onGame { notes.go("monifactory/$page") }
+                Thread.sleep(300)
+                pictures.add(picture(out, page))
+            }
             onGame { notes.go("monifactory/lines") }
             Thread.sleep(300)
             pictures.add(picture(out, "lines"))
