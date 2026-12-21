@@ -232,13 +232,13 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             for ((c, cell) in row.drop(1).withIndex()) {
                 val middle = headW + c * colW + colW / 2
                 val color = COLOR.find(cell)?.let { color(it.groupValues[1]) }
-                val (items, texts) = words(cell).partition { it.tip != null }
+                val (items, texts) = words(cell).filter { it.width > 0 }.partition { it.tip != null }
                 items.forEachIndexed { i, item -> put(Word(FRAME, 0, item.link, item.tip, FRAME) {
                     it.fill(0, 0, FRAME, FRAME, if (color != null) Theme.alpha(color, 0x38) else Theme.ROW_HOVER)
                     it.renderOutline(0, 0, FRAME, FRAME, color ?: Theme.HOVER_LINE)
                     it.at(3, 5, 1.54f) { item.draw(it) }
                 }, middle + i * (FRAME + 2) - (items.size * (FRAME + 2) - 2) / 2, y + 2) }
-                val need = Math.max(1, texts.sumOf { it.width + it.space })
+                val need = Math.max(1, texts.sumOf { it.width + it.space } - (texts.lastOrNull()?.space ?: 0))
                 val scale = Math.min(if (framed) 0.85f else 1f, (colW - 4f) / need)
                 flow(texts, middle - Math.round(need * scale / 2), y + (if (framed) FRAME + 4 else 4), width, scale)
             }
@@ -288,7 +288,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             k.g.at(px, py, p.scale) { p.word.draw(k.g) }
             val link = p.word.link
             if (link != null && k.hit(px, py - 1, w, h + 2) { follow(link) }) {
-                if (p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
+                if (p.word.height == FRAME) { k.g.renderOutline(px, py, w, h, Theme.TEXT) }
+                else if (p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
                 else { k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT) }
             }
             if (p.word.tip != null && k.hover(px, py, w, h)) {
