@@ -15,7 +15,7 @@ For any AI or person working on this mod. `dev\push.ps1` builds the mod and swap
 | Images | Needs a restart (the mod has none yet) | Works |
 | Mixins (`mixin/`, `gregsheet.mixins.json`) | Needs an install and a restart: Mixin applies them only at startup | Works |
 
-After a push the calculator reopens by itself if it was open (`ClientGuiScreen.afterHotPush`, called by the agent).
+An open calculator is put away before the swap (`ClientGuiScreen.beforeHotPush` shows `PushScreen` instead) and reopens by itself after it (`afterHotPush`), both called by the agent. Before that, one frame of the old board could be drawn by the new code with its new fields still empty: on 2026-12-21 `ClientGuiSummary.machineIcons` crashed the game that way. If the push fails, the board comes back after 10 seconds. The check `push` tests this.
 
 The first push of a game session also starts a hidden helper (`dev\install-on-exit.ps1`). When the game closes, it copies what the game was running into the mods folder and empties the pack, so the next start already has the pushed version. The user agreed to this on 2026-12-19. It writes to `.tools\hotpush\install-on-exit.log`. Run `install.ps1` only for changes that were never pushed.
 
@@ -85,7 +85,7 @@ Files in the pack win over the files inside the mod. `install.ps1` and the helpe
 - A new value in an enum the game already loaded is `null` there, and every `when` over that enum keeps its old numbers. Rename the enum, so that it is loaded fresh, and write those `when`s as above, or install.
 - A value removed from an enum stays in its `entries` until the game restarts, so list the values by hand where that would show.
 - Turning a class into an `object` (or back) cannot be pushed: what the game holds in the old one is lost and the new one is never set up. Install with the game closed.
-- If the game behaves oddly after several pushes, install and restart before looking for a bug.
+- If the game behaves oddly after several pushes, install and restart before looking for a bug. The same after a crash that ended on the title screen: the Not Enough Crashes mod keeps the game running, but what was half drawn is not cleaned up. On 2026-12-21 the next crash, three minutes later, was in a drawing buffer (`BufferBuilder.putFloat`), and the user saw an invisible chest (not proven to be the same cause). Tell the user to restart the game.
 - A new setting (`CoreStorage.Settings`) starts as null in the running game, and so does one whose type changed. `fillMissing` gives it its default after each push. On 2026-12-21, before it was there, a null setting stopped the board from loading, and the empty board was saved over the user's pages (a backup had them). A board file that was not read through is never saved over now (`CoreStorage.unread`).
 - A new or renamed class inside a `sealed` interface or class that is already loaded cannot be pushed (`could not add [...]`, nothing is changed): the running game knows the old list of children. Keep the old class names, or install.
 - `FAILED: java.lang.VerifyError` with no text can hide another error. On 2026-12-21 it was `attempted duplicate class definition` for `ClientRenderCard$Painter`: after many pushes the game held a stale entry for that class, so trying again never helps (nothing is swapped, the game goes on). Close, install and start again. To see the real error, turn on Java's log in the game for one try: `.tools\jbrsdk-17*\bin\jcmd <pid> VM.log output=file=<file> what=exceptions=info,redefine+class+load=info`, and off again with `what=all=off`.

@@ -40,7 +40,7 @@ class ClientCheck(val name: String, val out: Path) {
     /** Every check; dev/check.ps1 asks for one by its name in lower case. Listed anew each time, so a live push can add one. */
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
-        ::recipes, ::search, ::machines, ::families, ::generic, ::products, ::switch, ::multiblock, ::oreRoutes, ::powerOptions, ::veins, ::templates, ::pins)
+        ::recipes, ::search, ::machines, ::families, ::generic, ::products, ::switch, ::multiblock, ::oreRoutes, ::powerOptions, ::veins, ::templates, ::pins, ::push)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -85,6 +85,14 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     fun screenshot() { shot("screen", 0) }
+
+    /** What a live push does around its swap: the open board makes way for a stand-in screen, and comes back afterwards. */
+    fun push() = onPage {
+        ClientGuiScreen.beforeHotPush()
+        expect("The board is away while the code is swapped", get { Minecraft.getInstance().screen is ClientGuiScreen.PushScreen })
+        ClientGuiScreen.afterHotPush(OFF)
+        expect("The board is back after the push", get { Minecraft.getInstance().screen is ClientGuiScreen })
+    }
 
     /** The game's own mouse and key events: the wheel, panning, another page and back, and typing into every kind of pop-up text box. */
     fun typing() {

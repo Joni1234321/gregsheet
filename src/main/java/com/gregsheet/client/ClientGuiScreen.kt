@@ -20,6 +20,7 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.opengl.GL11
@@ -556,6 +557,15 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
 
     override fun isPauseScreen() = CoreStorage.isPauseGameInSingleplayer
 
+    /** Stands in for the board during a live push: the old board has the new code's fields still empty, so drawing it once more crashes. */
+    class PushScreen(val board: ClientGuiScreen) : Screen(Component.empty()) {
+        var ticks = 0
+
+        /** A push that failed does not reopen the board, so it comes back by itself after 10 seconds. */
+        override fun tick() { if (++ticks == 200) { openScreen(board) } }
+        override fun isPauseScreen() = false
+    }
+
     companion object {
         val currentTransform get() = (Minecraft.getInstance().screen as? ClientGuiScreen)?.viewportTransform
 
@@ -566,11 +576,16 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             Minecraft.getInstance().setScreen(newScreen)
         }
 
-        /** Saves the world before a live push (dev/hotpush), so a crash loses nothing. Found by name: keep it here. */
+        /**
+         * Before a live push (dev/hotpush): saves the world, so a crash loses nothing, and puts [PushScreen] in place of the open board.
+         * Found by name: keep it here.
+         */
         @JvmStatic fun beforeHotPush(): String {
-            val server = Minecraft.getInstance().singleplayerServer ?: return ""
-            server.submit(Supplier { server.saveEverything(true, true, true) }).get(60, TimeUnit.SECONDS)
-            return " World saved first."
+            val mc = Minecraft.getInstance()
+            val server = mc.singleplayerServer
+            server?.submit(Supplier { server.saveEverything(true, true, true) })?.get(60, TimeUnit.SECONDS)
+            mc.submit { (mc.screen as? ClientGuiScreen)?.let { mc.setScreen(PushScreen(it)) } }.get(10, TimeUnit.SECONDS)
+            return if (server == null) "" else " World saved first."
         }
 
         /** Runs a ClientCheck for dev/check.ps1 and returns its report. Found by name: keep it here. */
@@ -591,7 +606,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                     page.graph.machineTypes = null
                 }
                 CoreStorage.pageManager.upgradePages()
-                if (mc.screen is ClientGuiScreen) openScreen(mc.screen)
+                (mc.screen as? ClientGuiScreen ?: (mc.screen as? PushScreen)?.board)?.let { openScreen(it) }
                 /** Restarted, so a web address added by the push (/api/...) answers; open web pages reconnect by themselves. */
                 if (ClientWeb.running == ON) {
                     ClientWeb.stop()
