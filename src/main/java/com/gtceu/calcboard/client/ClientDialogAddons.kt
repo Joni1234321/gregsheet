@@ -64,7 +64,7 @@ object ClientDialogAddons {
     /** The id without its tier word: the same for every tier of one part. */
     fun groupKey(addon: CoreCatalogAddon) = lower(addon.id).split('_', ':').filter { w -> Voltage.entries.none { lower(it.name) == w } }.joinToString("_")
     /** The name without colour codes and without its tier word, which the tier label shows. */
-    fun plainName(addon: CoreCatalogAddon) = ChatFormatting.stripFormatting(addon.getName()).orEmpty().let { n -> tierOf(addon)?.let { n.replace(Regex("^" + it.name + " ", RegexOption.IGNORE_CASE), "") } ?: n }
+    fun plainName(addon: CoreCatalogAddon) = ChatFormatting.stripFormatting(addon.getName()).orEmpty().let { n -> tierOf(addon)?.let { n.replace(Regex("^${it.name} | ${it.name}$", RegexOption.IGNORE_CASE), "") } ?: n }
 
     enum class Column { INPUT, MACHINE, OUTPUT }
     /** What a part of a multiblock is for, and the column its box is in. */

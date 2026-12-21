@@ -101,7 +101,7 @@
   "gui.gtcalcboard.parts.auto": "Auto",
   "gui.gtcalcboard.parts.auto_tip": "Auto: the parts list counts this one by itself. Change it to pick your own.",
   "gui.gtcalcboard.parts.spare": "Not needed by this recipe",
-  "gui.gtcalcboard.parts.room": "Holds %s",
+  "gui.gtcalcboard.parts.room": "Slots: %s",
   "gui.gtcalcboard.parts.remove": "Take it out",
   "gui.gtcalcboard.parts.tier_tip": "Click to pick the tier",
   "gui.gtcalcboard.parts.tier_wheel": "Scroll for one tier up or down",

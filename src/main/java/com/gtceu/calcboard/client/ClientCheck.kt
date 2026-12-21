@@ -443,7 +443,7 @@ object ClientCheck {
                 pictures.add(picture(out, name))
             }
             val list = { get { parts.boxes(node).joinToString(", ") { "${it.addon.id.substringAfter(':')}${if (it.origin == ClientDialogAddons.Parts.Origin.AUTO) " (auto)" else ""}${if (it.carries.isEmpty()) "" else " [${it.carries}]"}" } } }
-            // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates
+            // Clicks what was drawn there last: find gets the clickable areas, in the pop-up's own coordinates. It runs on the game thread, where get would wait for itself
             val click = { button: Int, find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
                 Thread.sleep(300)
                 onGame {
@@ -461,7 +461,7 @@ object ClientCheck {
             }
             val setTier = { slot: ClientDialogAddons.Slot, nth: Int, tier: Voltage ->
                 click(0) { hits -> box(slot, nth, hits).let { b -> hits.first { it.h == 14 && it.x == b.x + 27 && it.y == b.y + 17 } } }
-                click(0) { hits -> hits.filter { it.h == 16 }[get { parts.picker!!.let { p -> parts.variants(node, p.slot, p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) } }] }
+                click(0) { hits -> hits.filter { it.h == 16 }[parts.picker!!.let { p -> parts.variants(node, p.slot, p.box.addon).map { ClientDialogAddons.tierOf(it) }.indexOf(tier) }] }
             }
             val setKind = { slot: ClientDialogAddons.Slot, word: String ->
                 click(1) { hits -> box(slot, 0, hits) }
@@ -493,7 +493,7 @@ object ClientCheck {
                 for (l in layout?.legend.orEmpty()) report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")
             }
             shot("structure")
-            for (name in listOf("large chemical bath", "distillation tower", "macerator")) {
+            for (name in listOf("distillation tower", "macerator")) {
                 onGame {
                     dialog.close()
                     board.dialogManager.searchDialog!!.show(name)
@@ -502,10 +502,38 @@ object ClientCheck {
                 onGame {
                     openFirst(board)
                     val n = dialog.node!!
-                    report.append("${n.name}: multiblock ${n.isMultiblock}, parallel hatches ${parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty().joinToString(" ") { ClientDialogAddons.tierOf(it)?.name ?: it.id }}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes\n")
+                    if (n.isMultiblock) {
+                        for (i in 1..12) n.addOutput(CoreModelRecipe.Stack.fluid(id("minecraft:water"), "Water", 10.0 * i))
+                        dialog.changed()
+                    }
+                    report.append("${n.name}: multiblock ${n.isMultiblock}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes\n")
                 }
                 shot(name.replace(' ', '_'))
+                onGame {
+                    val n = dialog.node!!
+                    if (n.isMultiblock) {
+                        dialog.mouseScrolled(board.width / 2.0, board.height / 2.0, -3.0)
+                        report.append("  the wheel scrolls the columns: ${parts.scroll.offset > 0} (expected true)\n")
+                    }
+                    else {
+                        dialog.toggleMultiblock(n)
+                        dialog.changed()
+                    }
+                }
             }
+            Thread.sleep(300)
+            onGame {
+                val n = dialog.node!!
+                val hatches = parts.options(n)[ClientDialogAddons.Slot.PARALLEL].orEmpty()
+                val row = dialog.kit.hits.filter { it.h == 18 }.let { rows -> rows.filter { it.x == rows.map { r -> r.x }.distinct().sorted().let { xs -> xs[xs.size / 2] } }.maxBy { it.y } }
+                row.action.run()
+                dialog.changed()
+                report.append("${n.machineIcon}: parallel hatches ${hatches.joinToString(" ") { "${ClientDialogAddons.tierOf(it)}=${it.parallelMultiplier}x" }}; the + row put in ${n.addons.lastOrNull()?.id}, parallel ${n.totalParallel}\n")
+                parts.boxes(n).firstOrNull { it.slot == ClientDialogAddons.Slot.PARALLEL }?.let { b -> parts.change(n, b, hatches.last()) }
+                dialog.changed()
+                report.append("  changed to ${hatches.lastOrNull()?.id}: parallel ${n.totalParallel}\n")
+            }
+            shot("parallel")
             onGame {
                 dialog.close()
                 val widget = board.findWidgetForNode(node)!!
