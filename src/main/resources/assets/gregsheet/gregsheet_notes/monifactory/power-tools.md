@@ -1,6 +1,6 @@
 ---
 parent: monifactory
-position: 6
+position: 8
 ---
 
 # Power Tools
