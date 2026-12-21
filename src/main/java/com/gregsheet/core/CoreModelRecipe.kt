@@ -312,22 +312,6 @@ object CoreModelRecipe {
         var extraOutputs: MutableList<Stack> = ArrayList()
         var overrideOutputs = Toggle.OFF
         var customOutputs: MutableList<Stack> = ArrayList()
-
-        fun copy(): Details {
-            val copy = Details()
-            copy.durationTicks = durationTicks
-            copy.eut = eut
-            copy.tier = tier
-            copy.powerFlow = powerFlow
-            copy.energyType = energyType
-            copy.backingRecipeTemp = backingRecipeTemp
-            copy.circuitNumber = circuitNumber
-            copy.extraInputs = ArrayList(extraInputs)
-            copy.extraOutputs = ArrayList(extraOutputs)
-            copy.overrideOutputs = overrideOutputs
-            copy.customOutputs = ArrayList(customOutputs)
-            return copy
-        }
     }
 
     /** Fingerprint of the loaded recipe set, so indexing can be skipped when nothing changed. */

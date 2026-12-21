@@ -256,6 +256,9 @@ class CoreStoragePages {
             set(value) { field = clamp(value, 0.2, 3.0) }
 
         val historyManager = CoreHistory()
+        val saved get() = fields(::name, ::folderPath, ::isFolderCollapsed, ::pageType, ::autoEquipEnergyHatches, ::panX, ::panY, ::zoom)
+        /** What only a module's page saves. */
+        val moduleSaved get() = fields(::parentPageId, ::parentModuleNodeId, ::perSecond)
         constructor(name: String?) : this(UUID.randomUUID().toString(), name, CoreModelGraph())
         val isModuleSubPage get() = pageType == CoreStorage.PageType.MODULE
 
@@ -269,25 +272,16 @@ class CoreStoragePages {
         fun serializeNBT(): CompoundTag {
             val tag = CompoundTag()
             tag.putString("id", id)
-            tag.putString("name", name)
-            tag.putString("folderPath", folderPath)
-            tag.putBoolean("isFolderCollapsed", isFolderCollapsed == Toggle.ON)
-            tag.putString("pageType", pageType.name)
+            tag.putFields(saved)
             if (isModuleSubPage) {
-                tag.putString("parentPageId", parentPageId)
-                tag.putString("parentModuleNodeId", parentModuleNodeId)
+                tag.putFields(moduleSaved)
                 tag.putBoolean("autoName", naming == CoreModelNode.Naming.AUTO)
-                tag.putBoolean("perSecond", perSecond == Toggle.ON)
                 if (note.isNotEmpty()) tag.putString("note", note)
                 mainInput?.let { tag.putString("mainInput", it.toString()) }
                 mainOutput?.let { tag.putString("mainOutput", it.toString()) }
             }
             if (!representativeIcon.isEmpty()) tag.put("icon", representativeIcon.save(CompoundTag()))
             defaultVoltageTier?.let { tag.putString("defaultVoltageTier", it.name) }
-            tag.putBoolean("autoEquipEnergyHatches", autoEquipEnergyHatches == Toggle.ON)
-            tag.putDouble("panX", panX)
-            tag.putDouble("panY", panY)
-            tag.putDouble("zoom", zoom)
             tag.put("graph", graph.serializeNBT())
             return tag
         }
@@ -298,24 +292,15 @@ class CoreStoragePages {
             fun deserializeNBT(tag: CompoundTag): Page {
                 val page = Page(tag.getString("id"), tag.getString("name"),
                     if (tag.contains("graph")) CoreModelGraph.deserializeNBT(tag.getCompound("graph")) else CoreModelGraph())
-                if (tag.contains("pageType")) { page.pageType = readEnum(tag, "pageType", CoreStorage.PageType::class.java, page.pageType) }
-                page.parentPageId = tag.getString("parentPageId")
-                page.parentModuleNodeId = tag.getString("parentModuleNodeId")
+                tag.readFields(page.saved + page.moduleSaved)
                 if (tag.getBoolean("autoName")) { page.naming = CoreModelNode.Naming.AUTO }
-                page.perSecond = toggle(tag.getBoolean("perSecond"))
                 page.note = tag.getString("note")
                 if (tag.contains("mainInput")) { page.mainInput = id(tag.getString("mainInput")) }
                 if (tag.contains("mainOutput")) { page.mainOutput = id(tag.getString("mainOutput")) }
-                page.folderPath = tag.getString("folderPath")
-                page.isFolderCollapsed = toggle(tag.getBoolean("isFolderCollapsed"))
                 if (tag.contains("icon", Tag.TAG_COMPOUND.toInt())) page.representativeIcon = ItemStack.of(tag.getCompound("icon"))
                 if (tag.contains("defaultVoltageTier")) {
                     page.defaultVoltageTier = readEnum(tag, "defaultVoltageTier", Voltage::class.java, page.defaultVoltageTier)
                 }
-                if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = toggle(tag.getBoolean("autoEquipEnergyHatches"))
-                if (tag.contains("panX")) page.panX = tag.getDouble("panX")
-                if (tag.contains("panY")) page.panY = tag.getDouble("panY")
-                if (tag.contains("zoom")) page.zoom = tag.getDouble("zoom")
                 return page
             }
         }

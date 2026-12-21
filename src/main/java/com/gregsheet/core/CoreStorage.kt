@@ -12,7 +12,6 @@ import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.reflect.*
 import net.minecraft.nbt.*
 /** The open board: its pages, settings, saving and loading. The board file is read the first time anything here is used. */
 object CoreStorage {
@@ -260,46 +259,23 @@ object CoreStorage {
             deserializeNBT(CompoundTag().also { Settings().serializeNBT(it) })
         }
 
-        /** Every saved setting, in save order, each under its own name. */
-        val saved get() = listOf<KMutableProperty0<*>>(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
+        /** Every saved setting. Balance was called AutoRatio when its name was given. */
+        val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
-            ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::balanceFractionalDefault,
-            ::preserveFractionalAnchor, ::slowRatesAsTime, ::myTier)
-        /** Balance was called AutoRatio when its key was named. */
-        fun key(p: KProperty<*>) = if (p.name == "balanceFractionalDefault") "autoRatioFractionalDefault" else p.name
+            ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::preserveFractionalAnchor,
+            ::slowRatesAsTime, ::myTier) + ("autoRatioFractionalDefault" to ::balanceFractionalDefault)
 
         fun serializeNBT(tag: CompoundTag) {
-            for (p in saved) {
-                when (val v = p.get()) {
-                    is Toggle -> tag.putBoolean(key(p), v == Toggle.ON)
-                    is Enum<*> -> tag.putString(key(p), v.name)
-                    is String -> tag.putString(key(p), v)
-                    is Int -> tag.putInt(key(p), v)
-                    is Double -> tag.putDouble(key(p), v)
-                }
-            }
+            tag.putFields(saved)
             if (!collapsedFolders.isEmpty()) { tag.put("collapsedFolders", listTag(collapsedFolders) { StringTag.valueOf(it) }) }
         }
 
         /** Gives a setting that is still null its default: one that a push into the running game added to these older settings. */
-        @Suppress("UNCHECKED_CAST")
-        fun fillMissing() { for ((p, default) in saved zip Settings().saved) { if (p.get() == null) (p as KMutableProperty0<Any?>).set(default.get()) } }
+        fun fillMissing() { copyFields(Settings().saved.filterKeys { saved[it]!!.get() == null }, saved) }
 
-        /** Missing keys and unknown enum names leave the current value. */
-        @Suppress("UNCHECKED_CAST")
         fun deserializeNBT(t: CompoundTag) {
             fillMissing()
-            for (p in saved) {
-                val k = key(p)
-                if (!t.contains(k)) continue
-                (p as KMutableProperty0<Any>).set(when (val v = p.get()) {
-                    is Toggle -> toggle(t.getBoolean(k))
-                    is Enum<*> -> v.declaringJavaClass.enumConstants.firstOrNull { it.name == t.getString(k) } ?: v
-                    is String -> t.getString(k)
-                    is Int -> t.getInt(k)
-                    else -> t.getDouble(k)
-                })
-            }
+            t.readFields(saved)
             if (!t.contains("wireAnimationMode") && t.contains("showWirePulseAnimation")) {
                 wireAnimationMode = if (t.getBoolean("showWirePulseAnimation")) WireAnimation.RATE_MODULATED else WireAnimation.DISABLED
             }

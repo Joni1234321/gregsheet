@@ -374,6 +374,7 @@ object Presets {
         var steamMode = SteamMode.NONE
         val addons: MutableList<CoreCatalogAddon> = ArrayList()
         val properties = CoreModelProps.Store()
+        val saved get() = fields(::targetTier, ::parallel, ::overclockMode)
 
         fun applyTo(node: CoreModelNode) {
             if (build == Build.SINGLEBLOCK) node.setMultiblock(Build.SINGLEBLOCK)
@@ -400,9 +401,7 @@ object Presets {
             tag.putString("categoryId", categoryId.toString())
             if (machineIcon != null) tag.putString("machineIcon", machineIcon.toString())
             tag.putBoolean("isMultiblock", build == Build.MULTIBLOCK)
-            tag.putString("targetTier", targetTier.name)
-            tag.putInt("parallel", parallel)
-            tag.putString("overclockMode", overclockMode.name)
+            tag.putFields(saved)
             if (steamMode.isSteam) tag.putString("steamMode", steamMode.name)
             if (addons.isNotEmpty()) { tag.put("addons", listTag(addons) { it.serializeNBT() }) }
             val propTag = properties.serializeNBT()
@@ -429,9 +428,7 @@ object Presets {
                 val preset = Preset(id(tag.getString("categoryId")) ?: return null)
                 if (tag.contains("machineIcon")) preset.machineIcon = id(tag.getString("machineIcon"))
                 preset.build = if (tag.getBoolean("isMultiblock")) Build.MULTIBLOCK else Build.SINGLEBLOCK
-                preset.targetTier = readEnum(tag, "targetTier", Voltage::class.java, preset.targetTier)
-                preset.parallel = max(1, tag.getInt("parallel"))
-                preset.overclockMode = readEnum(tag, "overclockMode", Overclock::class.java, preset.overclockMode)
+                tag.readFields(preset.saved)
                 preset.steamMode = readEnum(tag, "steamMode", SteamMode::class.java, preset.steamMode)
                 if (tag.contains("addons", Tag.TAG_LIST.toInt())) {
                     val addonList = tag.getList("addons", Tag.TAG_COMPOUND.toInt())

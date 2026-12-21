@@ -6,6 +6,7 @@ import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Function
+import kotlin.reflect.KMutableProperty0
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
@@ -24,6 +25,44 @@ fun text(key: String, vararg args: Any?): String = Component.translatable(key, *
 /** The saved enum under this key, or the current value when it is missing or unknown. */
 @Suppress("UNCHECKED_CAST") fun <E : Enum<E>, T : E?> readEnum(tag: CompoundTag, key: String, type: Class<E>, current: T): T =
     try { java.lang.Enum.valueOf(type, tag.getString(key)) as T } catch (ignored: IllegalArgumentException) { current }
+/**
+ * The fields an object saves, each by the name it is saved under. The object lists them once: `val saved get() = fields(::parallel, ::note)`, and a field
+ * saved under another name as `+ ("isBuffer" to ::buffering)`.
+ */
+typealias Fields = Map<String, KMutableProperty0<*>>
+fun fields(vararg own: KMutableProperty0<*>): Fields = own.associateBy { it.name }
+/** The fields that are not as in a new object. */
+infix fun Fields.unlike(new: Fields) = filter { (name, field) -> field.get() != new[name]!!.get() }
+
+fun CompoundTag.putFields(fields: Fields) {
+    for ((name, field) in fields) {
+        when (val value = field.get()) {
+            is Toggle -> putBoolean(name, value == Toggle.ON)
+            is Enum<*> -> putString(name, value.name)
+            is String -> putString(name, value)
+            is Int -> putInt(name, value)
+            is Double -> putDouble(name, value)
+        }
+    }
+}
+
+/** Missing names, unknown enum names and broken numbers leave a field as it is. */
+@Suppress("UNCHECKED_CAST")
+fun CompoundTag.readFields(fields: Fields) {
+    for ((name, field) in fields) {
+        if (!contains(name)) continue
+        (field as KMutableProperty0<Any>).set(when (val value = field.get()) {
+            is Toggle -> toggle(getBoolean(name))
+            is Enum<*> -> value.declaringJavaClass.enumConstants.firstOrNull { it.name == getString(name) } ?: value
+            is String -> getString(name)
+            is Int -> getInt(name)
+            else -> getDouble(name).let { if (it.isFinite()) it else value }
+        })
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+fun copyFields(from: Fields, to: Fields) { for ((name, field) in from) (to[name] as KMutableProperty0<Any?>).set(field.get()) }
 fun <T> listTag(items: Collection<T>, save: Function<in T, out Tag>) = ListTag().apply { for (item in items) add(save.apply(item)) }
 fun lower(text: String) = text.lowercase()
 fun fmt(pattern: String, vararg args: Any?): String = String.format(Locale.ROOT, pattern, *args)

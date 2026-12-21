@@ -48,6 +48,9 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
     var rotorMaxEUt = 1600.0
     var reflectorTier = 0
 
+    val saved get() = fields(::modId, ::durationMultiplier, ::eutMultiplier, ::parallelMultiplier, ::powerConstant, ::upgradeTierKit, ::rotorMaxEUt, ::magneticForce,
+        ::coilTemperature, ::pyrolyseSpeedPercent, ::crackingEnergyPercent, ::chemicalSpeedPercent, ::chemicalEnergyPercent, ::smelterParallel, ::rotorEfficiency,
+        ::rotorPower, ::reflectorTier)
     val name: String get() = cachedResolvedName ?: resolveName().also { cachedResolvedName = it }
 
     /** Traits, custom addons and our own lang keys use their given name; others prefer the item's name. */
@@ -107,15 +110,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
     /** A plain copy (not of the subclass) with all numbers. */
     open fun copy(): CoreCatalogAddon {
         val cp = CoreCatalogAddon(id, givenName, category, givenDescription, itemIcon)
-        cp.modId = modId
+        copyFields(saved, cp.saved)
         cp.storedSample = storedSample?.copy()
-        cp.durationMultiplier = durationMultiplier
-        cp.eutMultiplier = eutMultiplier
-        cp.parallelMultiplier = parallelMultiplier
-        cp.powerConstant = powerConstant
-        cp.upgradeTierKit = upgradeTierKit
-        for (p in INT_FIELDS) p.set(cp, p.get(this))
-        cp.rotorMaxEUt = rotorMaxEUt
         cp.discoverySource = discoverySource
         return cp
     }
@@ -124,35 +120,21 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         val tag = CompoundTag()
         tag.putString("id", id)
         givenName?.let { if (!it.isEmpty()) tag.putString("name", it) }
-        if (!modId.isEmpty()) tag.putString("modId", modId)
         if (category !== Category.CUSTOM) tag.putString("category", category.id)
         if (!givenDescription.isEmpty()) tag.putString("description", givenDescription)
         if (itemIcon != null) tag.putString("icon", itemIcon.toString())
-        if (Math.abs(durationMultiplier - 1.0) > EPS) tag.putDouble("durationMultiplier", durationMultiplier)
-        if (Math.abs(eutMultiplier - 1.0) > EPS) tag.putDouble("eutMultiplier", eutMultiplier)
-        if (parallelMultiplier != 0) tag.putInt("parallelMultiplier", parallelMultiplier)
-        if (powerConstant == Toggle.ON) tag.putBoolean("powerConstant", true)
-        if (upgradeTierKit == Toggle.ON) tag.putBoolean("upgradeTierKit", true)
-        if (rotorMaxEUt != 0.0) tag.putDouble("rotorMaxEUt", rotorMaxEUt)
-        for (p in INT_FIELDS) { if (p.get(this) != 0) tag.putInt(p.name, p.get(this)) }
+        tag.putFields(saved.filterValues { it.get() !in NO_EFFECT })
         if (!blank(discoverySource)) tag.putString("discoverySource", discoverySource)
         storedSample?.let { if (!it.isEmpty) tag.put("itemStackSample", it.serializeNBT()) }
         return tag
     }
 
     open fun deserializeAdditionalNBT(tag: CompoundTag) {
-        if (tag.contains("modId")) modId = tag.getString("modId")
+        tag.readFields(saved)
         if (tag.contains("itemStackSample")) {
             try { itemStackSample = ItemStack.of(tag.getCompound("itemStackSample")) } catch (ignored: Throwable) {}
         }
-        if (tag.contains("durationMultiplier")) this.durationMultiplier = tag.getDouble("durationMultiplier")
-        if (tag.contains("eutMultiplier")) this.eutMultiplier = tag.getDouble("eutMultiplier")
-        if (tag.contains("parallelMultiplier")) this.parallelMultiplier = tag.getInt("parallelMultiplier")
-        if (tag.contains("powerConstant")) powerConstant = toggle(tag.getBoolean("powerConstant"))
-        if (tag.contains("upgradeTierKit")) { upgradeTierKit = toggle(tag.getBoolean("upgradeTierKit")) }
-        else if (tag.contains("isUpgradeKit")) { upgradeTierKit = toggle(tag.getBoolean("isUpgradeKit")) }
-        for (p in INT_FIELDS) { if (tag.contains(p.name)) p.set(this, tag.getInt(p.name)) }
-        if (tag.contains("rotorMaxEUt")) rotorMaxEUt = tag.getDouble("rotorMaxEUt")
+        if (!tag.contains("upgradeTierKit") && tag.contains("isUpgradeKit")) upgradeTierKit = toggle(tag.getBoolean("isUpgradeKit"))
         if (tag.contains("discoverySource")) discoverySource = tag.getString("discoverySource")
     }
 
@@ -361,10 +343,8 @@ open class CoreCatalogAddon(val id: String, var givenName: String?, category: Ca
         fun isTurbineMachine(node: CoreModelNode) = node.isTurbine
         fun isCombustionMachine(node: CoreModelNode) = node.adapter.isCombustionMachine(node)
         fun getRelevantCategories(node: CoreModelNode) = node.adapter.getApplicableAddonCategories(node)
-        /** The whole-number fields, saved under their own names. */
-        val INT_FIELDS = listOf(CoreCatalogAddon::magneticForce, CoreCatalogAddon::coilTemperature, CoreCatalogAddon::pyrolyseSpeedPercent,
-            CoreCatalogAddon::crackingEnergyPercent, CoreCatalogAddon::chemicalSpeedPercent, CoreCatalogAddon::chemicalEnergyPercent,
-            CoreCatalogAddon::smelterParallel, CoreCatalogAddon::rotorEfficiency, CoreCatalogAddon::rotorPower, CoreCatalogAddon::reflectorTier)
+        /** Values that are not saved. */
+        val NO_EFFECT = setOf<Any>("", 0, 0.0, 1.0, Toggle.OFF)
 
         /** Builds the mod's subclass when a factory is registered for the category. */
         fun deserializeNBT(tag: CompoundTag): CoreCatalogAddon? {
