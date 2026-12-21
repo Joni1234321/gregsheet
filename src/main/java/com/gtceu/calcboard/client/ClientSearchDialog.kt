@@ -67,7 +67,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var tabScroll = 0
     /** Time and power per result row, worked out once when the row is first shown. */
     val rowInfo = IdentityHashMap<CoreModelRecipe.Searchable, RowInfo>()
-    /** A row's "20 s · 2 EU/t" and the tier its power needs (null without power). */
+    /** A row's "20 s · 2 EU/t" and the lowest tier of machine that can run it, LV for a 4 EU/t recipe since there are no ULV machines (null without power). */
     class RowInfo(val text: String, val tier: Voltage?)
     val filterDialog = ClientSearchFilter()
     var visible = Toggle.OFF
@@ -370,7 +370,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val seconds = node.baseDurationTicks / TICKS_PER_SECOND
         val power = abs(node.baseEUt)
         RowInfo(listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · "),
-            if (power > 0) node.recipeTier else null)
+            if (power > 0) node.targetTier ?: node.recipeTier else null)
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
