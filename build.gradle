@@ -284,6 +284,8 @@ tasks.named('jar', Jar).configure {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // The mixin's mappings and refmap are written only when it is compiled: an incremental compile skips it and reobfJar then finds no file.
+    options.incremental = false
     options.compilerArgs << "-Xlint:deprecation" << "-Xlint:unchecked"
 }
 
