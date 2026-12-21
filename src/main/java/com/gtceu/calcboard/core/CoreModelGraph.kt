@@ -43,8 +43,12 @@ class CoreModelGraph {
     /** The board's worked-out flows; cleared with every change. */
     var flow: CoreSolver.Flow? = null
 
+    /** The machine types on this page, for the list on its module cards ([CoreSolverModules.inside]); null until worked out and after a change. */
+    var machineTypes: List<CoreSolverModules.Inside>? = null
+
     fun markSummaryDirty() {
         cachedSummary = null
+        machineTypes = null
         flow = null
     }
 

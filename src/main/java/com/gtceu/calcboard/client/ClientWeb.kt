@@ -663,6 +663,14 @@ object ClientWebJson {
                 }
             })
         }
+        if (node.isModule) {
+            o.add("inside", JsonArray().apply {
+                for ((row, type) in layout.insideBounds.zip(CoreSolverModules.inside(node))) {
+                    add(obj("name" to type.name, "machineId" to machineId(type.nodes[0]), "tier" to ClientRenderCard.tierOf(type)?.name,
+                        "count" to type.count * node.machineCount, "tile" to rect(row, card)))
+                }
+            })
+        }
         if (!node.isJunction) o.addProperty("middleY", layout.countBoxBounds.y - 34 - card.y)
         if (node.hasPowerTile()) {
             o.add("powerTile",

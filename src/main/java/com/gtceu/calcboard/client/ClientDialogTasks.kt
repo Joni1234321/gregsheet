@@ -367,10 +367,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     fun show(th: Thing) {
         close()
         parent.openPage(th.pageId)
-        val ids = th.nodeIds.filter { parent.graph.findNodeById(it) != null }
-        parent.selectionModel.clear()
-        parent.selectionModel.selectedNodeIds.addAll(ids)
-        parent.actionHandler.showNodes(ids)
+        parent.actionHandler.selectAndShow(th.nodeIds)
     }
 
     /** The column under that x, or null. */

@@ -692,7 +692,24 @@ function drawNodeCard(n) {
     for (const [list, isInput] of [[n.inputs || [], true], [n.outputs || [], false]]) {
         for (const port of list) if (port.tile) drawTile(n, port, isInput);
     }
+    if (n.inside && n.inside.length) drawInside(n);
     if (n.shared) drawSharedTag(n, x, y + h);
+}
+
+/** A module's list of the machines inside it: tier, machine, name and how many the card stands for. Like ClientRenderCard.renderInside. */
+function drawInside(n) {
+    ctx.fillStyle = C.slotLine;
+    ctx.fillRect(n.posX + 4, n.posY + n.inside[0].tile[1] - 3, n.width - 8, 1);
+    for (const m of n.inside) {
+        const [tx, ty, tw, th] = m.tile, x = n.posX + tx, mid = n.posY + ty + th / 2, iconX = x + 6 + chipW();
+        if (m.tier) drawTierChip(m.tier, x + 2, mid);
+        drawMachineIcon({ machineId: m.machineId, title: m.name }, iconX, mid - 6, 12);
+        const count = "×" + trimZeros(m.count.toFixed(4));
+        ctx.font = font(9.5);
+        const room = tw - 6 - chipW() - 26 - ctx.measureText(count).width;
+        drawText(truncateText(ctx, stripFormatting(m.name), room), iconX + 16, mid + 0.5, C.muted, 9.5);
+        drawText(count, x + tw - 4, mid + 0.5, C.text, 9.5, 400, "right");
+    }
 }
 
 /**

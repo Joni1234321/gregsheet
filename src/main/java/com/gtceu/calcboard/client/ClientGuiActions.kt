@@ -351,6 +351,14 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (b[0] != Double.MAX_VALUE) fitBounds(b, 1.0)
     }
 
+    /** Selects those of these machines that are on the open page and moves the view to them. */
+    fun selectAndShow(nodeIds: Collection<String>) {
+        val ids = nodeIds.filter { screen.graph.findNodeById(it) != null }
+        screen.selectionModel.clear()
+        screen.selectionModel.selectedNodeIds.addAll(ids)
+        showNodes(ids)
+    }
+
     fun fitBounds(b: DoubleArray, maxZoom: Double) {
         val contentW = Math.max(60.0, b[2] - b[0])
         val contentH = Math.max(60.0, b[3] - b[1])

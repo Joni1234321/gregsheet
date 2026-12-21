@@ -134,6 +134,7 @@ object ClientRenderTooltips {
             return b.menuBtnBounds.contains(cx, cy) && show(tr("tooltip.card_menu"))
                 || b.powerTierBounds.contains(cx, cy) && show(powerTierTip())
                 || b.tierBounds.contains(cx, cy) && show(Tip().line(tr("tooltip.machine_tier", node.targetTier!!.name)).hint(tr("tooltip.machine_tier_hint")))
+                || renderInsideTooltip(widget)
                 || renderJunctionTooltip(widget, graph)
                 || renderPortTooltip(widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT)
                 || renderPortTooltip(widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT)
@@ -141,6 +142,15 @@ object ClientRenderTooltips {
                 || renderCountBoxTooltip(widget)
                 || renderCircuitBadgeTooltip(widget)
                 || b.isHeaderHovered(cx, cy) && !node.role.isOperational(graph) && show(Tip().problems(node.getOperationalWarnings(graph)))
+        }
+
+        /** A row of a module's list of machines: how many its page has, and the card's own count they are multiplied by. */
+        fun renderInsideTooltip(widget: ClientGuiCard): Boolean {
+            val row = widget.layoutBounds.insideBounds.indexOfFirst { it.contains(cx, cy) }
+            if (row < 0) return false
+            val type = CoreSolverModules.inside(widget.node)[row]
+            return show(Tip().line(type.name).line(tr("tooltip.inside_count", ClientGuiFormat.formatExactNumber(type.count),
+                ClientGuiFormat.formatExactNumber(widget.node.machineCount))).hint(tr("tooltip.inside_hint")))
         }
 
         /** The machine in the middle of the card, or its name in the head row: its name, power, notes, and how to switch it. */

@@ -424,6 +424,8 @@
   "gui.gtcalcboard.tooltip.machine_tier_hint": "Click: change the machine's tier",
   "gui.gtcalcboard.menu.power_tier_now": "now",
   "gui.gtcalcboard.menu.power_tier_upgrade": "upgrades machine",
+  "gui.gtcalcboard.tooltip.inside_count": "%s on the module's page × %s, this card's count",
+  "gui.gtcalcboard.tooltip.inside_hint": "Click: show on the module's page",
   "gui.gtcalcboard.tooltip.card_menu": "Menu: Switch Recipe, Balance Around This, Flip Sides, Delete and more",
   "gui.gtcalcboard.favorites_dock.syncing": "Syncing EMI/JEI recipes...",
   "gui.gtcalcboard.tooltip.scroll_cycle": "Mouse Wheel",

@@ -217,14 +217,17 @@ class CoreModelNode {
 
     /**
      * The card's own height: the head row, one tile per shown slot down each side (the power tile last on the input side) or the machine and its count if
-     * taller, the hidden-slots badge and the reason bar.
+     * taller, a module's list of machines and the reason bar.
      */
     val autoCardHeight: Int
         get() {
             if (isJunction) return role.defaultCardHeight
             val rows = max(inputs.size - (if (powerSlot() >= 0) 1 else 0) + (if (hasPowerTile()) 1 else 0), outputs.size)
-            return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + (if (hasReasonBar()) 11 else 0)
+            return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + insideHeight + (if (hasReasonBar()) 11 else 0)
         }
+
+    /** The height of the list of machines inside, under a module card's tiles; 0 on other cards. */
+    val insideHeight: Int get() = if (isModule) CoreSolverModules.inside(this).size.let { if (it > 0) it * INSIDE_PITCH + 4 else 0 } else 0
 
     /** Whether the card ends in a bar saying why the machine runs below full speed ([CoreSolver.reason]). */
     fun hasReasonBar() = !isJunction && efficiency < CoreSolver.FULL_SPEED
@@ -789,6 +792,8 @@ class CoreModelNode {
         const val TILE_W = 100
         const val TILE_H = 24
         const val TILE_PITCH = 26
+        /** A row of the list of machines inside a module. */
+        const val INSIDE_PITCH = 14
         /** A source or sink junction drawn as one slot tile. */
         const val SUPPLY_TILE_W = 112
         const val SUPPLY_TILE_H = 30

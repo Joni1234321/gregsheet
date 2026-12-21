@@ -6,6 +6,7 @@ import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelNode.Companion.CARD_HEAD
+import com.gtceu.calcboard.core.CoreModelNode.Companion.INSIDE_PITCH
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_H
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_PITCH
 import com.gtceu.calcboard.core.CoreModelNode.Companion.TILE_W
@@ -194,6 +195,14 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 else if (label === bounds.powerTierBounds) { parent.canvasHandler.ctx.contextMenu.openForPowerTier(x, y, widget) }
                 else { parent.canvasHandler.ctx.contextMenu.openForMachineTier(x, y, widget) }
                 clickSound(1.1f)
+                return true
+            }
+            // A row of a module's list opens its page with those machines selected.
+            val row = bounds.insideBounds.indexOfFirst { it.contains(mouseX, mouseY) }
+            if (button == 0 && parent != null && row >= 0 && !bounds.resizeHandleBounds.contains(mouseX, mouseY)) {
+                val ids = CoreSolverModules.inside(node)[row].nodes.map { it.id }
+                parent.openModuleSubPage(node)
+                parent.actionHandler.selectAndShow(ids)
                 return true
             }
             // Clicking the machine in the middle of the card, or its name, picks another machine, as in the author's mod.
@@ -638,7 +647,7 @@ object ClientGuiLayout {
         }
         b.outputPorts = tiles(node.outputs.indices.toList(), Side.OUTPUT, inputsRight.other(), x, cardW, top)
         val mid = x + cardW / 2
-        val iconY = top + Math.max(0, (h - CARD_HEAD - foot - 54) / 2)
+        val iconY = top + Math.max(0, (h - CARD_HEAD - foot - node.insideHeight - 54) / 2)
         if (!node.isModule && node.machineIcon != null) { b.machineIconBounds = Box(mid - 16, iconY, 32, 32) }
         b.countScale = if ((countTextW + 6) * COUNT_SCALE + 32 <= cardW - 2 * (TILE_INSET + TILE_W) - 4) COUNT_SCALE else COUNT_SCALE_NARROW
         val countBoxW = ((countTextW + 6) * b.countScale).toInt() + 6
@@ -648,6 +657,10 @@ object ClientGuiLayout {
         b.countMinusBtnBounds = Box(countBoxX - 13, countY + 3, 12, 12)
         b.countPlusBtnBounds = Box(countBoxX + countBoxW + 1, countY + 3, 12, 12)
         if (node.circuitNumber >= 0) { b.circuitIconBounds = Box(mid + 24, top + 1, 16, 16) }
+        if (node.isModule) {
+            val listY = y + h - foot - 2 - node.insideHeight + 4
+            b.insideBounds = CoreSolverModules.inside(node).indices.map { Box(x + 4, listY + it * INSIDE_PITCH, cardW - 8, INSIDE_PITCH) }
+        }
         b.resizeHandleBounds = Box(x + cardW - 8, y + h - 8, 8, 8)
         return b
     }
@@ -682,6 +695,8 @@ object ClientGuiLayout {
         var powerTierBounds = Box.EMPTY
         var reasonBarBounds = Box.EMPTY
         var targetBatchBadgeBounds = Box.EMPTY
+        /** A module's rows of machines inside it, in the order of [CoreSolverModules.inside]. */
+        var insideBounds: List<Box> = listOf()
         var autoHeight = 0
         var cardHeight = 0
         var countScale = COUNT_SCALE
@@ -712,6 +727,7 @@ object ClientGuiLayout {
                 countPlusBtnBounds, circuitIconBounds, targetBatchBadgeBounds)) {
                 if (r.contains(mouseX, mouseY)) return false
             }
+            if (insideBounds.any { it.contains(mouseX, mouseY) }) return false
             return cardBounds.contains(mouseX, mouseY) && hovered(inputPorts, mouseX, mouseY) == null && hovered(outputPorts, mouseX, mouseY) == null
         }
 

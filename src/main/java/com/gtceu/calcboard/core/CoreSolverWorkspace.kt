@@ -454,6 +454,7 @@ object CoreSolverModules {
      * (voided slots excluded), as the Overview shows them. Slots already on the card keep their place.
      */
     fun syncModulePortsFromSubGraph(module: CoreModelNode, subGraph: CoreModelGraph) {
+        subGraph.machineTypes = null
         val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph)
         val inputs = slotOrder(module.inputs, summary.rawInputs, subGraph, Side.INPUT)
         val outputs = slotOrder(module.outputs, summary.netOutputs, subGraph, Side.OUTPUT)
@@ -533,6 +534,19 @@ object CoreSolverModules {
     }
 
     fun pageGraph(module: CoreModelNode) = module.subGraph
+
+    /** One machine type on a module's page, as the Overview groups them; a module on that page is a type of its own. */
+    class Inside(val name: String, val nodes: List<CoreModelNode>) {
+        /** How many the page has, fractions kept. */
+        val count get() = nodes.sumOf { it.machineCount }
+    }
+
+    /** The machine types inside a module, most machines first: the list at the foot of its card. */
+    fun inside(module: CoreModelNode): List<Inside> {
+        val page = pageGraph(module) ?: return listOf()
+        return page.machineTypes ?: page.nodes.filter { !it.isJunction && (!it.isCompoundNode || it.isCompoundMaster) }.groupBy { it.machineDisplayName }
+            .map { (name, nodes) -> Inside(name, nodes) }.sortedByDescending { it.count }.also { page.machineTypes = it }
+    }
 
     /**
      * Unpack: copies of the module's machines, with ids of their own, take the card's place, wired as the card was and scaled by its count.

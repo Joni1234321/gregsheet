@@ -26,6 +26,12 @@ object ClientRenderCard {
     fun getOrCreateMachineIcon(iconId: ResourceLocation?): ItemStack =
         if (iconId == null) ItemStack.EMPTY
         else MACHINE_ICON_CACHE.computeIfAbsent(iconId) { stackOf(it) }
+    /** The picture a machine goes by: a module's is its main output, empty when it makes nothing solid. */
+    fun iconOf(node: CoreModelNode): ItemStack =
+        if (!node.isModule) getOrCreateMachineIcon(node.machineIcon)
+        else CoreSolverModules.main(node, Side.OUTPUT)?.let { if (it.isFluid) null else getOrCreateMachineIcon(it.id) } ?: ItemStack.EMPTY
+    /** The highest tier among a module's machines of one type, or null when they show none (steam). */
+    fun tierOf(inside: CoreSolverModules.Inside) = inside.nodes.filter { ClientGuiLayout.showsTier(it) }.mapNotNull { it.targetTier }.maxOrNull()
     fun graphOf(widget: ClientGuiCard) = widget.parent?.graph ?: (Minecraft.getInstance().screen as? ClientGuiScreen)?.graph
     fun isNodeSelected(node: CoreModelNode) =
         !ClientRender.ExportScope.isActive && (Minecraft.getInstance().screen as? ClientGuiScreen)?.selectionModel?.isSelected(node.id) == true
@@ -101,6 +107,7 @@ object ClientRenderCard {
             renderReason()
             renderHead()
             renderTiles()
+            renderInside()
             renderMachine()
             renderCount()
             renderCircuitIcon()
@@ -218,11 +225,7 @@ object ClientRenderCard {
         fun renderMachine() {
             val iconY = bounds.countBoxBounds.y - 34
             val iconX = x + (cardW - 32) / 2
-            val stack =
-                if (node.isModule) {
-                    CoreSolverModules.main(node, Side.OUTPUT)?.let { if (it.isFluid) ItemStack.EMPTY else getOrCreateMachineIcon(it.id) } ?: ItemStack.EMPTY
-                }
-                else getOrCreateMachineIcon(node.machineIcon)
+            val stack = iconOf(node)
             if (bounds.machineIconBounds.contains(mx, my)) { Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36) }
             if (ClientTutorial.isMachineIconGlowing(node.id)) {
                 graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED))
@@ -294,6 +297,25 @@ object ClientRenderCard {
             }
             for (port in bounds.ports(Side.INPUT)) { renderTile(port) }
             for (port in bounds.ports(Side.OUTPUT)) { renderTile(port) }
+        }
+
+        /** A module's list of the machines inside it: tier, machine, name and how many this card stands for (its page's count times its own). */
+        fun renderInside() {
+            val rows = bounds.insideBounds
+            if (rows.isEmpty()) return
+            graphics.fill(x + 4, rows[0].y - 3, x + cardW - 4, rows[0].y - 2, Theme.SLOT_LINE)
+            for ((row, type) in rows.zip(CoreSolverModules.inside(node))) {
+                val hover = row.contains(mx, my)
+                if (hover) { Theme.hoverBox(graphics, row) }
+                tierOf(type)?.let { ClientGui.TierLabel.draw(graphics, it, row.x + 2, row.y + 2) }
+                val iconX = row.x + 6 + ClientGui.TierLabel.WIDTH
+                val icon = iconOf(type.nodes[0])
+                if (!icon.isEmpty) { graphics.at(iconX, row.y + 1, 0.75f) { ClientRender.Ingredients.renderItemStack(graphics, icon, 0, 0) } }
+                val count = "×" + ClientGuiFormat.formatExactNumber(type.count * node.machineCount)
+                val countX = row.x + row.width - 4 - font.width(count)
+                graphics.drawString(font, count, countX, row.y + 3, Theme.TEXT, false)
+                graphics.drawString(font, fit(type.name, countX - iconX - 22), iconX + 16, row.y + 3, if (hover) Theme.TEXT else Theme.MUTED, false)
+            }
         }
 
         /**

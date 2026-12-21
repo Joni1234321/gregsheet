@@ -25,6 +25,7 @@ object ClientCheck {
             "screenshot" -> "OK: " + picture(out, "screen")
             "shared" -> shared(out)
             "module" -> module(out)
+            "moduleinside" -> moduleInside(out)
             "wires" -> wires(out)
             "power" -> power(out)
             "reasons" -> reasons(out)
@@ -44,7 +45,7 @@ object ClientCheck {
             "generic" -> generic(out)
             "products" -> products(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
         }
     }
 
@@ -89,6 +90,34 @@ object ClientCheck {
             pointAt(board, a.posX + 20, a.posY + a.displayHeight + 5)
             Thread.sleep(500)
             pictures.add(picture(out, "shared-hover"))
+        }
+    }
+
+    /** Two Macerators and an Ore Washer in a module at ×0.26: its list of machines, a hovered row, and a click on it. */
+    fun moduleInside(out: Path): String {
+        val g = CoreModelGraph()
+        val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
+        val wash = machine(g, "gtceu:mv_ore_washer", "Purified Iron", 1.0, W + 100, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        g.addConnection(mac.id, 0, wash.id, 0)
+        val report = StringBuilder()
+        return onTempPage("Check: machines inside", g, report, { board ->
+            for (n in listOf(mac, wash)) { board.selectNode(n.id, Toggle.ON) }
+            board.toolbarWidget.actionHandler.performGroupIntoModule()
+            g.nodes.first { it.isModule }.machineCount = 0.26
+            board.markSummaryDirty()
+            board.clearSelection()
+            board.actionHandler.fitToView()
+        }, { report.append("Inside: ${CoreSolverModules.inside(g.nodes.first { it.isModule }).map { it.name to it.count }} (expected 2 Macerators, 1 Ore Washer)\n") }) {
+            board, pictures ->
+            pictures.add(picture(out, "inside"))
+            val row = board.findWidgetForNode(g.nodes.first { it.isModule })!!.layoutBounds.insideBounds[0]
+            pointAt(board, row.x + 80.0, row.y + 6.0)
+            Thread.sleep(500)
+            pictures.add(picture(out, "inside-hover"))
+            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + 80.0, row.y + 6.0, 0) }
+            Thread.sleep(500)
+            pictures.add(picture(out, "inside-clicked"))
+            onGame { report.append("Selected on the module's page: ${board.selectionModel.selectedNodeIds == setOf(mac.id)} (expected true)\n") }
         }
     }
 
