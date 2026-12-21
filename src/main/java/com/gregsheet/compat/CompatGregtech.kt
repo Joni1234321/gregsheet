@@ -237,7 +237,6 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
         val LUBRICANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("lubricant_boost", OFF))
         val COOLANT_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("coolant_boost", OFF))
         val ROTOR_WEAR_PER_SEC: CoreModelProps.Key<Double> = CoreModelProps.register(CoreModelProps.Key.ofDouble("rotor_wear_per_sec", 0.0))
-        val EBF_PERFECT_OC_COUNT: CoreModelProps.Key<Int> = CoreModelProps.register(CoreModelProps.Key.ofInt("ebf_perfect_oc_count", 0))
         val OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("oxygen_boost", OFF))
         val LIQUID_OXYGEN_BOOST: CoreModelProps.Key<Boolean> = CoreModelProps.register(CoreModelProps.Key.ofBoolean("liquid_oxygen_boost", OFF))
         val COMBUSTION_COOLANT_TYPE: CoreModelProps.Key<CompatGregtechCombustion.Coolant> = CoreModelProps.register(CoreModelProps.Key.ofEnumLowerCase("combustion_coolant_type",

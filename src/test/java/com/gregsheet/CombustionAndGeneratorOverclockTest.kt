@@ -50,11 +50,28 @@ class CombustionAndGeneratorOverclockTest {
         node.machineIcon = rl("gtceu:electric_blast_furnace")
         node.recipeTemperature = 1200
         adapter.onAddonInstalled(node, CompatGregtechAddons.Coil("gtceu:kanthal_coil", "Kanthal Coil", "2700K", null, CompatGregtechHardware.Coils.CoilStats(2700, 200, 80, 125, 80, 32, 16)))
-        assertEquals(1, node.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT))
+        assertEquals(1, CompatGregtechHardware.CoilModifiers.perfectOverclocks(node))
         assertTrue(CompatGregtechPower.computeOverclock(node, Voltage.IV, PowerFlow.CONSUMER).durationTicks <= 30.0)
-        // Reading another coil's tooltip leaves the card as it is
-        CompatGregtechHardware.Coils.effects(node, CompatGregtechHardware.Coils.standardCoils.first())
-        assertEquals(1, node.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT))
+    }
+
+    /** 1900 K in 2700 K Kanthal coils: 800 K to spare at MV, nothing yet; an HV hatch adds 100 K, so 5% less power, and back at MV it is gone. */
+    @Test
+    fun coilBonusFollowsTheTier() {
+        val node = CoreModelNode("node-ebf", "EBF Node", 100.0, 100.0, Voltage.MV)
+        node.setMultiblock(Build.MULTIBLOCK)
+        node.machineIcon = rl("gtceu:electric_blast_furnace")
+        node.recipeTemperature = 1900
+        CompatGregtechHardware.Coils.installCoil(node, CompatGregtechHardware.Coils.standardCoils[1])
+        val eut = { tier: Voltage ->
+            node.addons.removeIf { it is CompatGregtechAddons.EnergyHatch }
+            node.addAddon(CompatGregtechAddons.EnergyHatch("gtceu:hatch", "Hatch", "", null, tier, 2))
+            node.overclockResult.eut
+        }
+        assertEquals(listOf(100.0, 380.0, 100.0), listOf(eut(Voltage.MV), eut(Voltage.HV), eut(Voltage.MV)))
+        // A board saved with the bonus of another tier loads right
+        eut(Voltage.HV)
+        CompatGregtechHardware.Coils.getInstalledCoil(node)!!.eutMultiplier = 1.0
+        assertEquals(380.0, CoreModelNode.deserializeNBT(node.serializeNBT())!!.overclockResult.eut)
     }
 
     @Test

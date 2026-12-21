@@ -49,6 +49,9 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
     /** targetTier is unused: the node's own tier is read. */
     override fun computeOverclock(node: CoreModelNode, targetTier: Voltage?, powerFlow: PowerFlow): OverclockResult {
         if (node.isModule) return OverclockResult(Math.max(1.0, node.baseDurationTicks), node.baseEUt, 1.0, 0)
+        val coil = CompatGregtechHardware.Coils.getInstalledCoil(node)
+        // A coil that is not GregTech's keeps its own numbers
+        if (coil is CompatGregtechAddons.Coil) { CompatGregtechHardware.CoilModifiers.applyCoilModifiers(node, coil) }
         if (node.energyType == Energy.NONE) {
             return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
         }
@@ -95,7 +98,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
         var isSubticking = false
         val maxParallels = getHatchAndHardwareParallelLimit(node)
         var runningDuration = resolvePreOverclockBaseDuration(node)
-        val ebfPerfectOCs = node.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT)
+        val ebfPerfectOCs = CompatGregtechHardware.CoilModifiers.perfectOverclocks(node)
         for (i in 0 until maxTierDelta) {
             val nextEUt = currentEUt * energyFactor
             if (nextEUt > maxVoltage) break

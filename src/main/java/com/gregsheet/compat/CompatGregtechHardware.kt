@@ -83,14 +83,10 @@ object CompatGregtechHardware {
             return coilAddon(id, if (name.isEmpty()) id.toString() else name, stats, stack)
         }
 
-        /**
-         * What the coil gives this machine, a line each, for its tooltip. Tried on a copy, because fitting a coil also sets the card's perfect overclocks. The
-         * tier named is the first that has room for all of them.
-         */
+        /** What the coil gives this machine, a line each, for its tooltip. The tier named is the first that has room for all its perfect overclocks. */
         fun effects(node: CoreModelNode, coil: CoreCatalogAddon): List<String> {
-            val trial = node.copy()
-            val fitted = tailorCoilAddon(coil, trial)
-            val perfect = trial.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT)
+            val fitted = tailorCoilAddon(coil, node)
+            val perfect = CoilModifiers.perfectOverclocks(node, coil)
             val needed = Voltage.entries[minOf(maxOf(node.recipeTier, Voltage.LV).ordinal + perfect, Voltage.MAX.ordinal)]
             return listOfNotNull(
                 if (fitted.parallelMultiplier > 1) tr("config.coil.parallel", fitted.parallelMultiplier) else null,
@@ -237,22 +233,22 @@ object CompatGregtechHardware {
         fun knownKind(id: ResourceLocation) =
             KNOWN_COIL_MACHINE_KINDS[id] ?: if (id in KNOWN_CHEMICAL_REACTOR_IDS && isStarTCoilReactor()) CoilMachineKind.CHEMICAL_REACTOR else null
 
-        /** Sets the coil addon's duration, EU/t and parallel multipliers for the machine it goes into, by GTCEu's coil rules. */
+        fun kindOf(node: CoreModelNode) = (node.machineIcon ?: node.multiblockWorkstation
+            ?: node.recipeCategoryId?.let { CoreCatalogCapabilities.getCapability(it).defaultWorkstation ?: it })?.let { getCoilMachineKind(it) }
+
+        /**
+         * Sets the coil addon's duration, EU/t and parallel multipliers for the machine it goes into, by GTCEu's coil rules. They hang on the machine's tier and
+         * recipe too, so every calculation of the card does this again ([CompatGregtechPower.computeOverclock]).
+         */
         fun applyCoilModifiers(node: CoreModelNode, coilAddon: CoreCatalogAddon) {
-            val targetId = node.machineIcon ?: node.multiblockWorkstation ?: node.recipeCategoryId?.let { CoreCatalogCapabilities.getCapability(it).defaultWorkstation ?: it } ?: return
-            val kind = getCoilMachineKind(targetId)
-            val reqTemp = node.recipeTemperature
+            val kind = kindOf(node) ?: return
             val coilTemp = coilAddon.coilTemperature
-            // Only the blast furnace gets perfect overclocks from its coil; it sets the count itself below.
-            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0)
             var duration = 1.0
             var eut = 1.0
             var parallel = 1
             when (kind) {
-                CoilMachineKind.BLAST_FURNACE, CoilMachineKind.GENERIC -> {
-                    applyBlastFurnaceModifier(node, coilAddon, reqTemp, coilTemp, toggle(kind == CoilMachineKind.BLAST_FURNACE))
-                    return
-                }
+                // 5% less for every 900K to spare
+                CoilMachineKind.BLAST_FURNACE, CoilMachineKind.GENERIC -> eut = Math.pow(0.95, spareHeat(node, coilAddon).toDouble())
                 CoilMachineKind.PYROLYSE_OVEN -> {
                     val pyroSpeed = coilAddon.pyrolyseSpeedPercent
                     val speedMult = when {
@@ -275,23 +271,13 @@ object CompatGregtechHardware {
             coilAddon.parallelMultiplier = parallel
         }
 
-        /**
-         * GTCEu blast furnace rule: the machine's heat is the coil plus 100K per voltage tier above MV. Every 900K
-         * above the recipe takes 5% off EU/t, and on a real blast furnace every 1800K gives one perfect overclock.
-         */
-        fun applyBlastFurnaceModifier(node: CoreModelNode, coilAddon: CoreCatalogAddon, reqTemp: Int, coilTemp: Int, isBlastFurnace: Toggle) {
-            val totalMachineTemp = coilTemp + 100 * maxOf(0, (node.targetTier ?: node.recipeTier).ordinal - 2)
-            coilAddon.durationMultiplier = 1.0
-            coilAddon.parallelMultiplier = 1
-            if (reqTemp <= 0 || totalMachineTemp <= reqTemp) {
-                coilAddon.eutMultiplier = 1.0
-                node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0)
-                return
-            }
-            val discountAmount = (totalMachineTemp - reqTemp) / 900
-            coilAddon.eutMultiplier = Math.pow(0.95, discountAmount.toDouble())
-            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, if (isBlastFurnace == ON) discountAmount / 2 else 0)
-        }
+        /** How many times 900K the machine is above its recipe. Its heat is the coil plus 100K per voltage tier above MV. */
+        fun spareHeat(node: CoreModelNode, coil: CoreCatalogAddon) = if (node.recipeTemperature <= 0) 0
+            else maxOf(0, (coil.coilTemperature + 100 * maxOf(0, (node.targetTier ?: node.recipeTier).ordinal - 2) - node.recipeTemperature) / 900)
+
+        /** GTCEu blast furnace rule: every 1800K above the recipe makes one overclock perfect. */
+        fun perfectOverclocks(node: CoreModelNode, coil: CoreCatalogAddon? = Coils.getInstalledCoil(node)) =
+            if (coil != null && kindOf(node) == CoilMachineKind.BLAST_FURNACE) spareHeat(node, coil) / 2 else 0
     }
 
     object Reflectors {
