@@ -1038,10 +1038,13 @@ object ClientCheck {
         val g = CoreModelGraph()
         val grower = machine(g, "gtceu:lv_chemical_reactor", "Grower", 1.0, 0.0, 0.0, "minecraft:bone_meal", "minecraft:oak_log")
         val oven = machine(g, "gtceu:lv_chemical_reactor", "Oven", 65.3, W + 100, 0.0, "minecraft:oak_log", "minecraft:charcoal")
+        val press = machine(g, "gtceu:lv_chemical_reactor", "Press", 65.3, 2 * W + 200, 0.0, "minecraft:charcoal", "minecraft:diamond")
         g.addConnection(grower.id, 0, oven.id, 0)
+        g.addConnection(oven.id, 0, press.id, 0)
         val report = StringBuilder()
         return onTempPage("Check: inputrate", g, report, { board ->
             board.selectNode(oven.id, Toggle.OFF)
+            board.selectNode(press.id, Toggle.ON)
             board.toolbarWidget.actionHandler.performGroupIntoModule()
             board.clearSelection()
             board.actionHandler.fitToView()
