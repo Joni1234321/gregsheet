@@ -368,6 +368,10 @@ object ClientCheck {
             report.append("Wire ends on the card edges: ${wire.x1.toDouble() == mac.posX + W && wire.x2.toDouble() == asm.posX} (expected true)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "tiles"))
+            // Close up on one card, for a small game window.
+            onGame { board.actionHandler.showNodes(listOf(asm.id)) }
+            Thread.sleep(400)
+            pictures.add(picture(out, "tiles-close"))
             onGame { board.findWidgetForNode(asm)!!.let { w -> w.getLayoutBounds().powerTierBounds.let { b -> board.canvasHandler.ctx.contextMenu.openForPowerTier(board.toScreenX(b.x.toDouble()), board.toScreenY(b.y + b.height + 1.0), w) } } }
             pictures.add(picture(out, "tiles-menu"))
             onGame { board.canvasHandler.ctx.contextMenu.close() }
