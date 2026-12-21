@@ -56,9 +56,14 @@ object CoreStorage {
         for (ext in storageExtensions.values) ext.onReset()
     }
 
+    /** A board file that is there but has not been read through: never saved over, since the board in memory is not the one in it. */
+    var unread: File? = null
+
     fun reloadForCurrentContext() {
+        val file = defaultSaveFile
+        unread = file.takeIf { it.exists() }
         resetToDefault()
-        loadFromFile(defaultSaveFile)
+        loadFromFile(file)
     }
 
     fun saveForCurrentContext() { saveToFile(defaultSaveFile) }
@@ -91,6 +96,10 @@ object CoreStorage {
     }
 
     fun saveToFile(file: File, panX: Double, panY: Double, zoom: Double): Boolean {
+        if (file == unread) {
+            CalcBoardMod.LOGGER.warn("[GTCalcBoard] Not saved: {} could not be read, and saving would lose what is in it", file)
+            return false
+        }
         try {
             val parent = file.parentFile
             if (parent != null && !parent.exists()) parent.mkdirs()
@@ -119,6 +128,7 @@ object CoreStorage {
     fun loadFromFile(file: File): Boolean {
         try {
             if (!file.exists()) return false
+            unread = file
             val rootTag = NbtIo.readCompressed(file)
             Backups.pagesOnDisk[file] = rootTag.getList("pages", Tag.TAG_COMPOUND.toInt()).size
             settings.deserializeNBT(rootTag)
@@ -132,6 +142,7 @@ object CoreStorage {
             // The AE2 part registers later; hand it its data when it does.
             if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND.toInt()) && !storageExtensions.containsKey("ae2Bindings")) { pendingExtensionTags["ae2Bindings"] = rootTag.getCompound("ae2Bindings") }
             pageManager.deserializeNBT(rootTag)
+            unread = null
             return true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -298,9 +309,14 @@ object CoreStorage {
             if (!collapsedFolders.isEmpty()) { tag.put("collapsedFolders", listTag(collapsedFolders) { StringTag.valueOf(it) }) }
         }
 
+        /** Gives a setting that is still null its default: one that a push into the running game added to these older settings. */
+        @Suppress("UNCHECKED_CAST")
+        fun fillMissing() { for ((p, default) in saved zip Settings().saved) { if (p.get() == null) (p as KMutableProperty0<Any?>).set(default.get()) } }
+
         /** Missing keys and unknown enum names leave the current value. */
         @Suppress("UNCHECKED_CAST")
         fun deserializeNBT(t: CompoundTag) {
+            fillMissing()
             for (p in saved) {
                 val k = key(p)
                 if (!t.contains(k)) continue

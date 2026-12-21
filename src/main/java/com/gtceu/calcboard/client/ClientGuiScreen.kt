@@ -109,6 +109,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         }
         font = ClientGui.font
         super.init()
+        if (CoreStorage.unread != null) ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.board_unread"))
         clearForeignWidgets()
         applyViewportSize()
         dialogManager.init()
@@ -570,6 +571,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
+                CoreStorage.settings.fillMissing()
                 ClientGui.TierLabel.Textures.names.clear()
                 ClientGui.BoardFont.smooth.clear()
                 // Pages loaded before the push still hold wires the new code refuses.

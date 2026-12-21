@@ -677,6 +677,7 @@
   "gui.gtcalcboard.backups.load_title": "Load Backup",
   "gui.gtcalcboard.backups.load_desc": "Load this backup? Your board now is backed up first.",
   "gui.gtcalcboard.backups.load": "Load",
+  "message.gtcalcboard.board_unread": "Your board could not be read, so nothing is saved over it. More > Backups has older copies.",
   "message.gtcalcboard.backup_load_fail": "Could not load the backup.",
   "message.gtcalcboard.backup_loaded": "Loaded the backup from %s.",
   "gui.gtcalcboard.cancel": "Cancel",

@@ -1,6 +1,7 @@
 package com.gtceu.calcboard
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreUtil.fmt
+import java.io.File
 import java.nio.file.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -24,5 +25,28 @@ class BoardBackupTest {
         assertEquals(CoreStorage.Backups.KEEP, kept.size)
         assertEquals(3, CoreStorage.Backups.pages(kept[0]))
         assertEquals("2000-01-01_00-00-00-006.nbt", kept[kept.size - 1].name)
+    }
+
+    /** A board file that cannot be read stays as it is, however often the board is saved. */
+    @Test
+    fun unreadableBoardIsNotSavedOver(@TempDir dir: File) {
+        val board = File(dir, "board.nbt")
+        board.writeText("not a board")
+        assertFalse(CoreStorage.loadFromFile(board))
+        assertFalse(CoreStorage.saveToFile(board))
+        assertEquals("not a board", board.readText())
+        CoreStorage.unread = null
+        assertTrue(CoreStorage.saveToFile(board))
+        assertTrue(CoreStorage.loadFromFile(board))
+    }
+
+    /** A setting left null, as a live push leaves a new one, gets its default instead of stopping the load. */
+    @Test
+    fun nullSettingGetsItsDefault() {
+        val field = CoreStorage.Settings::class.java.getDeclaredField("tierLabels")
+        field.isAccessible = true
+        field.set(CoreStorage.settings, null)
+        CoreStorage.resetToDefault()
+        assertEquals(CoreModelTypes.TierDesign.WIKI, field.get(CoreStorage.settings))
     }
 }
