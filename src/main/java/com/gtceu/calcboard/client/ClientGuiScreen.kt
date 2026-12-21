@@ -113,6 +113,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         clearForeignWidgets()
         applyViewportSize()
         dialogManager.init()
+        // A board read before the game had its item tags named its modules without them.
+        for (page in CoreStorage.pageManager.pages.filter { it.isModuleSubPage }) CoreSolverModules.users(page.id).forEach { CoreSolverModules.applyAutoName(it.second, page) }
         CoreStorage.pageManager.pageRemovalListener = Consumer { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
         rebuildWidgets()
         ClientWebIcons.Prewarmer.enqueue(graph)

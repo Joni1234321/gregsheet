@@ -9,6 +9,7 @@ import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.nbt.*
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.tags.ItemTags
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.material.Fluids
 import net.minecraftforge.registries.ForgeRegistries
@@ -211,17 +212,23 @@ object CoreModelRecipe {
          */
         val tagName: String? get() =
             if (type != Type.ITEM || alternatives.size < 2) null
-            else TAG_NAMES.getOrPut(alternatives.toList()) { try { findTagName() } catch (e: RuntimeException) { "" } }.ifEmpty { null }
+            else (TagNames.found[alternatives] ?: try { findTagName() } catch (e: RuntimeException) { "" }?.also { TagNames.found[alternatives.toList()] = it })?.ifEmpty { null }
 
-        /** The tag's translated name where the game has one ("tag.item.minecraft.logs"), else its id as words. */
-        fun findTagName(): String {
-            val tags = ForgeRegistries.ITEMS.tags() ?: return ""
+        /**
+         * The tag's translated name where the game has one ("tag.item.minecraft.logs"), else its id as words. Null while the game has no tags yet: the board
+         * is read before they are there.
+         */
+        fun findTagName(): String? {
+            val tags = ForgeRegistries.ITEMS.tags()?.takeIf { !it.getTag(ItemTags.LOGS).isEmpty } ?: return null
             val items = alternatives.mapNotNull { ForgeRegistries.ITEMS.getValue(it) }
             val tag = tags.getReverseTag(items[0]).orElse(null)?.tagKeys?.toList()?.filter { key -> items.all { tags.getTag(key).contains(it) } }
                 ?.minByOrNull { tags.getTag(it).size() }?.location ?: return ""
             val key = "tag.item.${tag.namespace}.${tag.path.replace('/', '.')}"
             return text(key).takeIf { it != key } ?: tag.path.split('/', '_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
         }
+
+        /** Tag names by the choices they stand for, "" for choices without a tag. */
+        object TagNames { val found = ConcurrentHashMap<List<ResourceLocation>, String>() }
 
         /** The name from the item or fluid registry, or null when there is no usable one. */
         fun resolveRegistryDisplayName(): String? {
@@ -266,8 +273,6 @@ object CoreModelRecipe {
         override fun hashCode() = Objects.hash(type, id)
 
         companion object {
-            /** A slot's choices to the name of their tag; empty when they share none. */
-            val TAG_NAMES = ConcurrentHashMap<List<ResourceLocation>, String>()
             fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
             fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) =
                 Stack(Type.FLUID, id, name, amountMilliBuckets, chance)
